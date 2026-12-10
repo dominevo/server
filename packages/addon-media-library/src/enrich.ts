@@ -119,6 +119,24 @@ function fileLayer(item: NewItem): Fields {
 
 const DEFAULT_LOOKUP_BY: readonly LookupKey[] = ['tvdbId', 'imdbId']
 
+/** What one provider match says about a series or movie, per field. */
+function fieldsOfMatch(match: ProviderMatch): Fields {
+  return {
+    ...NO_LOCAL,
+    title: match.title,
+    year: match.year,
+    overview: match.overview,
+    translations: match.translations ?? null,
+    details: match.details ?? null,
+    tvdbId: match.tvdbId,
+    tmdbId: match.tmdbId,
+    imdbId: match.imdbId,
+    poster: match.poster,
+    fanart: match.fanart,
+    seasonPosters: match.seasonPosters ?? null,
+  }
+}
+
 /** Only the ids a provider understands are handed to it. */
 function usable(provider: MetadataProvider, ids: LookupIds): LookupIds {
   const keys = provider.lookupBy ?? DEFAULT_LOOKUP_BY
@@ -381,21 +399,7 @@ class Enricher {
         held,
       )
       this.seriesMatch.set(`${provider.id}:${item.id}`, match)
-      if (match === null) return NO_LOCAL
-      return {
-        ...NO_LOCAL,
-        title: match.title,
-        year: match.year,
-        overview: match.overview,
-        translations: match.translations ?? null,
-        details: match.details ?? null,
-        tvdbId: match.tvdbId,
-        tmdbId: match.tmdbId,
-        imdbId: match.imdbId,
-        poster: match.poster,
-        fanart: match.fanart,
-        seasonPosters: match.seasonPosters ?? null,
-      }
+      return match === null ? NO_LOCAL : fieldsOfMatch(match)
     }
     const parent = item.parentId === null ? undefined : resolved.get(item.parentId)
     if (parent === undefined || item.seasonNumber === null || item.episodeNumber === null) {
@@ -422,6 +426,44 @@ class Enricher {
       poster: found.still,
       details: found.details ?? null,
     }
+  }
+
+  /**
+   * After the chain: a provider that found nothing on its turn is asked again by id when a later one
+   * supplied an id it understands (TMDB runs before TVDB, so it never saw the tvdb or imdb id TVDB gave).
+   * Only while TMDB's own id is still unknown, and never for a pinned item (a pin's answer is final).
+   */
+  private async askAgainByIds(item: NewItem, acc: Fields): Promise<Fields> {
+    if (item.kind === 'episode' || acc.tmdbId !== null || this.deps.pins?.has(item.id) === true) {
+      return NO_LOCAL
+    }
+    const gained: LookupIds = {
+      tvdbId: acc.tvdbId,
+      imdbId: acc.imdbId,
+      tmdbId: null,
+    }
+    if (!hasId(gained)) return NO_LOCAL
+    let out = NO_LOCAL
+    for (const step of this.steps) {
+      const provider = this.provider(step)
+      if (provider === null || provider.lookup === undefined || !this.canAsk(provider, item))
+        continue
+      if (this.seriesMatch.get(`${provider.id}:${item.id}`) !== null) continue
+      const ids = usable(provider, gained)
+      if (!hasId(ids)) continue
+      const kind = item.kind === 'movie' ? 'movie' : 'series'
+      const found = await this.lookup(provider, provider.lookup.bind(provider), item, kind, ids)
+      if (found === null) continue
+      this.seriesMatch.set(`${provider.id}:${item.id}`, found)
+      this.deps.logger.info(
+        'a provider that missed by title found the item by the ids a later one gave',
+        {
+          meta: { provider: provider.id, item: item.id },
+        },
+      )
+      out = fill(out, fieldsOfMatch(found))
+    }
+    return out
   }
 
   private canAsk(provider: MetadataProvider, item: NewItem): boolean {
@@ -500,6 +542,7 @@ class Enricher {
       }
     }
     applyPin()
+    acc = fill(acc, await this.askAgainByIds(item, acc))
     acc = fill(acc, fileLayer(item))
     const title = acc.title ?? item.title
     return {

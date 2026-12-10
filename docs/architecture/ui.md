@@ -11,6 +11,8 @@ applies-to:
   - packages/addon-admin-ui/src/lib/node-url-selection.ts
   - packages/addon-admin-ui/src/pages/system/Cluster.tsx
   - packages/ui-library/src/composites/node-picker.tsx
+  - packages/ui-library/src/composites/config-node-path-field.tsx
+  - packages/ui-library/src/composites/path-browser-view.tsx
   - packages/addon-admin-ui/src/lib/__tests__/mount.spec.ts
   - packages/addon-admin-ui/src/hooks/useNodeUrlSelection.ts
   - packages/addon-admin-ui/src/components/device/tabs/device-export-tab.ts
@@ -54,7 +56,7 @@ applies-to:
 covers:
   - packages/addon-admin-ui/src/**
   - packages/ui-library/src/**
-last-verified: 2026-12-06
+last-verified: 2026-12-10
 ---
 
 # Admin UI
@@ -548,6 +550,16 @@ session are not integration-instance records yet and keep their own switch, list
   canonical case. `device-export` is `exposesDeviceSettings: true` with no
   `deviceConfig.ui`, so `export-hap`, `export-alexa` and the Home Assistant
   export each build their own section in `getDeviceSettingsContribution`.
+
+### A folder on a node is the `node-path` field ([D1151](../decisions/adr-1151-a-node-path-in-a-settings-form-is-one-field-type.md))
+
+A schema field of `type: 'node-path'` renders a folder picker: one path, or a
+`list` (stored as the legacy newline-joined string with `listStorage: 'lines'`,
+or as an array). The ui-library draws it (`ConfigNodePathFieldControl` over
+`PathBrowserView`); the host answers the browsing through
+`NodePathSourceProvider` (admin-ui's is `AdminNodePathSources`, admins only).
+Without a source the field is plain text. It edits the form draft; Save writes.
+The storage form's path widget uses the same view and source.
 
 ### The device page merges TWO sources, and only one of them carries tabs
 

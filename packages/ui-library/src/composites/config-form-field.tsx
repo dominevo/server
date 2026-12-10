@@ -13,6 +13,7 @@ import type {
   ConfigField,
   ConfigGroupField,
   ConfigIconField,
+  ConfigNodePathField,
   ConfigInfoField,
   ConfigInstanceSelectField,
   ConfigMultiSelectField,
@@ -96,6 +97,7 @@ import { ConfigDiscoveredSelectControl } from './config-discovered-select-field'
 import type { TranslationFn } from './config-form-builder'
 import { resolveLabel } from './config-form-builder'
 import { ConfigIconFieldControl } from './config-icon-field'
+import { ConfigNodePathFieldControl } from './config-node-path-field'
 import { ConfigInstanceSelectControl } from './config-instance-select-field'
 import { isKeychainFieldValue, SecretFieldControl } from './config-secret-field'
 import { useConfirm, usePrompt } from './confirm-dialog'
@@ -1205,6 +1207,53 @@ function NodeSelectBody({
           </option>
         ))}
       </Select>
+    </FieldWrapper>
+  )
+}
+
+/** The node whose disk a `node-path` field browses: the hub, a fixed node, or the one another field holds. */
+function nodePathNodeId(
+  field: ConfigNodePathField,
+  values: Readonly<Record<string, unknown>>,
+): string {
+  if (field.node.kind === 'fixed') return field.node.nodeId
+  if (field.node.kind === 'field') {
+    const chosen = values[field.node.key]
+    return typeof chosen === 'string' && chosen !== '' ? chosen : 'hub'
+  }
+  return 'hub'
+}
+
+function NodePathField({
+  field,
+  value,
+  values,
+  onChange,
+  disabled,
+  translationFn,
+}: {
+  field: ConfigNodePathField
+  value: unknown
+  values: Readonly<Record<string, unknown>>
+  onChange: (v: unknown) => void
+  disabled?: boolean
+  translationFn?: TranslationFn
+}) {
+  return (
+    <FieldWrapper
+      label={field.label}
+      description={field.description}
+      required={field.required}
+      span={fieldSpan(field) ?? (field.list ? 4 : undefined)}
+      translationFn={translationFn}
+    >
+      <ConfigNodePathFieldControl
+        field={field}
+        value={value}
+        nodeId={nodePathNodeId(field, values)}
+        disabled={disabled}
+        onChange={onChange}
+      />
     </FieldWrapper>
   )
 }
@@ -3281,6 +3330,17 @@ function FormFieldBody({
         <NodeSelectField
           field={field as ConfigNodeSelectField}
           value={value}
+          onChange={handleChange}
+          disabled={disabled}
+          translationFn={translationFn}
+        />
+      )
+    case 'node-path':
+      return (
+        <NodePathField
+          field={field}
+          value={value}
+          values={values}
           onChange={handleChange}
           disabled={disabled}
           translationFn={translationFn}

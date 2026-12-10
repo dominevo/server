@@ -228,6 +228,7 @@ export {
   dehydrateConfigField,
   dehydrateSchema,
   hydrateSchema,
+  isConfigNodePathField,
   resolveHydratedFieldValue,
   WELL_KNOWN_TAB_MAP,
   WELL_KNOWN_TABS,

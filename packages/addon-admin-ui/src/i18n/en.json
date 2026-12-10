@@ -3691,9 +3691,6 @@
       "closeLocationStateChoices": "Close location state choices"
     },
     "pathBrowser": {
-      "newFolder": "new folder",
-      "create": "Create",
-      "free": "{{free}} free / {{total}}",
       "label": "Folder on the node"
     }
   },
@@ -12268,6 +12265,27 @@
         "rewritten": "Kept, without this device",
         "dropped": "Left as it is — only the link to this device is forgotten"
       }
+    },
+    "pathBrowser": {
+      "browseFailed": "browse failed",
+      "notBrowsable": "This node can't be browsed remotely. Enter the path manually.",
+      "unavailable": "browse unavailable",
+      "createFailed": "create failed",
+      "placeholder": "/absolute/path",
+      "breadcrumb": "Current folder",
+      "free": "{{free}} free / {{total}}",
+      "newFolder": "new folder",
+      "create": "Create"
+    },
+    "nodePath": {
+      "remove": "Remove {{path}}",
+      "none": "No folder chosen",
+      "add": "Add folder…",
+      "browse": "Browse…",
+      "title": "Choose a folder",
+      "cancel": "Cancel",
+      "select": "Select",
+      "linesHint": "One absolute path per line"
     }
   },
   "helpers": {

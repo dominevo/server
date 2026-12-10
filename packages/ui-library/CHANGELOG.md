@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deleting a device now shows what uses it and what the delete will do to each use, and holds the delete back when something blocks it
 - Segmented choices on chart windows, device-card chip rows, the step inspector, the device picker's group-by and the tag colour dialog now share one control, with arrow-key navigation
 - ViewSwitch: a segment strip wider than its container now scrolls inside itself, and takes a fill option to span the full width.
+- New headless path model (breadcrumb, join, list codec) shared by folder browsers.
+- Added the node-path settings field (PathBrowserView, NodePathSourceProvider): pick one folder or a list of folders on a node, with a plain-text fallback when no browse source is provided.
+
 
 ### Added
 
