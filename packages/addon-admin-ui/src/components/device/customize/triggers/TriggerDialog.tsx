@@ -20,7 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Checkbox,
+  Switch,
   OneItemPicker,
   InfoHint,
   ViewSwitch,
@@ -321,12 +321,12 @@ export function TriggerDialog({
             />
             {holdable && (
               <label className="flex items-center gap-2 text-xs text-foreground-muted">
-                <Checkbox
+                <Switch
                   aria-label={t('customize.triggers.holdOff')}
                   checked={hold !== null}
                   disabled={busy}
                   data-testid="trigger-hold"
-                  onChange={(e) => setHoldPicked(e.target.checked ? DEFAULT_ON_FOR_SECONDS : null)}
+                  onCheckedChange={(next) => setHoldPicked(next ? DEFAULT_ON_FOR_SECONDS : null)}
                 />
                 {t('customize.triggers.holdOff')}
               </label>
