@@ -1004,7 +1004,7 @@ describe('stationary trigger and condition', () => {
   })
 
   it('audio: a listed label fires and hands deviceId, className, score, dbfs, origin to the steps', async () => {
-    const AUDIO = 'pipeline-analytics.audio-fire'
+    const AUDIO = 'pipeline-analytics.audio-heard'
     const scream = {
       deviceId: 7,
       timestamp: 1_000,
@@ -1040,7 +1040,7 @@ describe('stationary trigger and condition', () => {
   })
 
   it('audio: a loud unlabelled peak fires; a quiet unlisted label is traced, logged per device, and never fires', async () => {
-    const AUDIO = 'pipeline-analytics.audio-fire'
+    const AUDIO = 'pipeline-analytics.audio-heard'
     const block = await load({
       when: { kind: 'audio', deviceId: 7, labels: ['scream'], loudDbfs: -20 },
       actions: [SIREN],
@@ -1072,6 +1072,28 @@ describe('stationary trigger and condition', () => {
     })
     await settle(5_000)
     expect(h.mutate).toHaveBeenCalledTimes(1)
+    // A level peak has no label and no score: null in the bag and the trace, never '' / 0.
+    const peak = h.traces().find((t) => t.trigger.vars['origin'] === 'level')
+    expect(peak?.trigger.vars).toMatchObject({ className: null, score: null, dbfs: -8 })
+  })
+
+  it('audio: a malformed event starts nothing and is logged, per device when it names one', async () => {
+    const AUDIO = 'pipeline-analytics.audio-heard'
+    const block = await load({
+      when: { kind: 'audio', deviceId: 7, loudDbfs: -20 },
+      actions: [SIREN],
+    })
+    const h = start(block)
+    await settle()
+    h.emit(AUDIO, { deviceId: 7, timestamp: 1_000, origin: 'echo', dbfs: -5 })
+    h.emit(AUDIO, { timestamp: 2_000, origin: 'level', dbfs: -5 })
+    await settle()
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(h.traces()).toHaveLength(0)
+    const lines = h.logs.filter((l) => l.msg === 'audio trigger ignored a malformed event')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]?.meta).toMatchObject({ tags: { deviceId: 7 } })
+    expect(lines[1]?.meta).not.toHaveProperty('tags')
   })
 
   it('stationary-present reads the zone-analytics slice: runs when parked, skips when not', async () => {

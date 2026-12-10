@@ -42,7 +42,7 @@ const STATIONARY_DESCRIPTIONS: Readonly<Record<keyof StationaryVars, string>> = 
 const AUDIO_DESCRIPTIONS: Readonly<Record<keyof AudioVars, string>> = {
   deviceId: 'the camera that heard it',
   className: 'what it heard, empty when the sound was only loud',
-  score: 'how sure the classifier was, 0 when the sound was only loud',
+  score: 'how sure the classifier was, empty when the sound was only loud',
   dbfs: 'how loud it was in dBFS, empty when the level was not measured',
   origin: 'classified (a labelled sound) or level (a loud peak with no label)',
 }

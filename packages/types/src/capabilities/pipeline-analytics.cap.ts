@@ -43,7 +43,7 @@ import { MaskPolygonShapeSchema, MaskRectShapeSchema } from './mask-shape.js'
 import { RETRAIN_REVIEW_STATUSES } from '../retrain-review.js'
 import { CLUSTER_MODEL_CHOICE_UNREADABLE_REASONS } from '../pipeline/cluster-model-scope.js'
 import { AudioClassifyOutcomeSchema } from './schemas/detection-shared.js'
-import { AudioFireSchema } from './schemas/audio-fire.js'
+import { AudioHeardSchema } from './schemas/audio-heard.js'
 import { ClipSearchStrictnessSchema } from '../types/clip-model.js'
 import { BoundingBoxSchema } from './schemas/detection-shared.js'
 import { EventCategory } from '../enums/event-category.js'
@@ -4278,10 +4278,10 @@ export const pipelineAnalyticsCapability = {
     },
     /**
      * A camera heard something an automation may act on: one per persisted
-     * audio event, one per level peak with no label (`AudioFireSchema`).
+     * audio event, one per level peak with no label (`AudioHeardSchema`).
      */
-    onAudioFire: {
-      data: AudioFireSchema,
+    onAudioHeard: {
+      data: AudioHeardSchema,
       notOperatorFacing:
         'judged by the automation audio trigger (labels, score, loud threshold) — a bare "audio fired" would run on every sound',
     },

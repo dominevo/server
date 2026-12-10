@@ -3936,7 +3936,7 @@ export {
   type PackageLlmVerdict,
   PackageLlmVerdictSchema,
 } from './schemas/package-llm-verdict.js'
-export { type AudioFire, type AudioFireOrigin, AudioFireSchema } from './schemas/audio-fire.js'
+export { type AudioHeard, type AudioHeardOrigin, AudioHeardSchema } from './schemas/audio-heard.js'
 export {
   type ZoneRule,
   type ZoneRuleMode,

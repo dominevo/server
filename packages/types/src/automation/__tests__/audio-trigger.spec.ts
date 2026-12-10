@@ -68,8 +68,8 @@ describe('evaluateAudioTrigger', () => {
     expect(d.kind).toBe('fire')
     expect(d.kind === 'fire' && d.vars).toEqual({
       deviceId: 7,
-      className: '',
-      score: 0,
+      className: null,
+      score: null,
       dbfs: -12,
       origin: 'level',
     })
@@ -98,11 +98,34 @@ describe('evaluateAudioTrigger', () => {
     expect(d.kind === 'fire' && d.vars.dbfs).toBeNull()
   })
 
-  it('ignores another device and a malformed event without a trace', () => {
+  it('ignores another device without a trace', () => {
     expect(evaluateAudioTrigger(labels, classified({ deviceId: 8 })).kind).toBe('ignore')
-    expect(evaluateAudioTrigger(labels, classified({ deviceId: 'x' })).kind).toBe('ignore')
-    expect(evaluateAudioTrigger(labels, classified({ origin: 'echo' })).kind).toBe('ignore')
-    expect(evaluateAudioTrigger(labels, classified({ className: 5 })).kind).toBe('ignore')
+  })
+
+  it('a malformed event is named as one, with the device when it is readable', () => {
+    expect(evaluateAudioTrigger(labels, classified({ deviceId: 'x' }))).toMatchObject({
+      kind: 'malformed',
+      deviceId: null,
+    })
+    expect(evaluateAudioTrigger(labels, classified({ origin: 'echo' }))).toMatchObject({
+      kind: 'malformed',
+      deviceId: 7,
+    })
+    expect(evaluateAudioTrigger(labels, classified({ className: 5 }))).toMatchObject({
+      kind: 'malformed',
+      deviceId: 7,
+    })
+    expect(evaluateAudioTrigger(labels, classified({ score: null }))).toMatchObject({
+      kind: 'malformed',
+      deviceId: 7,
+    })
+  })
+
+  it('a level-only fire never passes a minimum score: unscored is not 0', () => {
+    const anyScore: AudioTriggerSpec = { deviceId: 7, labels: ['scream'], minScore: 0 }
+    const d = evaluateAudioTrigger(anyScore, level({ className: 'scream' }))
+    expect(d.kind).toBe('reject')
+    expect(d.kind === 'reject' && d.vars).toMatchObject({ className: null, score: null })
   })
 })
 

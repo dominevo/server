@@ -80,7 +80,7 @@ describe('triggerVariablesOf', () => {
       score: 0.9,
       dbfs: -20,
     })
-    if (decision.kind === 'ignore') throw new Error(decision.why)
+    if (decision.kind === 'ignore' || decision.kind === 'malformed') throw new Error(decision.why)
     expect([...names(audio)].sort()).toEqual(Object.keys(decision.vars).sort())
   })
 

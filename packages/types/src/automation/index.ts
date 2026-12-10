@@ -75,7 +75,12 @@ export type {
   StationaryVars,
 } from './stationary-trigger.js'
 export { evaluateStationaryTrigger } from './stationary-trigger.js'
-export type { AudioDecision, AudioFireInput, AudioTriggerSpec, AudioVars } from './audio-trigger.js'
+export type {
+  AudioDecision,
+  AudioHeardInput,
+  AudioTriggerSpec,
+  AudioVars,
+} from './audio-trigger.js'
 export {
   AUDIO_TRIGGER_LABELS,
   AUDIO_TRIGGER_LOUD_DBFS_MAX,

@@ -15,7 +15,7 @@ import type {
   AddRetrainFrameFromRecordingResult,
   AudioEvent,
   AudioEventDraft,
-  AudioFire,
+  AudioHeard,
   ClearTrackRelationInput,
   ClearTrackRelationResult,
   ConfigSectionWithValues,
@@ -9114,7 +9114,7 @@ export default class PipelineAnalyticsAddon
     readonly dbfs: number
     readonly measuredDbfs: number | null
     readonly knobs: AudioEpisodeKnobs
-  }): Promise<void> {
+  }): Promise<boolean> {
     const prior =
       this.frameState.audioEpisodeByDevice.get(input.deviceId) ?? emptyAudioEpisodeState()
     const { nextState, action } = observeAudioEpisode(
@@ -9125,27 +9125,31 @@ export default class PipelineAnalyticsAddon
     this.frameState.audioEpisodeByDevice.set(input.deviceId, nextState)
     switch (action.kind) {
       case 'none':
-        return
+        return false
       case 'open':
-        await this.openAudioEpisode(input, action)
-        return
+        return this.openAudioEpisode(input, action)
       case 'hold':
         await this.holdAudioEpisode(input, action)
-        return
+        return false
       case 'close':
         await this.persistAudioEpisodeLastSeen(action, input.timestamp, true)
-        return
+        return false
       case 'replace':
         await this.persistAudioEpisodeLastSeen(action.closed, input.timestamp, true)
-        await this.openAudioEpisode(input, action.opened)
-        return
+        return this.openAudioEpisode(input, action.opened)
     }
   }
 
   /**
    * The ONE writer for a classified audio observation: the durable row, the
    * Notification Center hook fired in the same persist moment (D-2), the
-   * track-level `audioLabels` stamp, and the telemetry event.
+   * track-level `audioLabels` stamp, and the two telemetry events: the
+   * detection event every audio row announces, and the `classified` audio-heard
+   * event an automation `audio` trigger judges.
+   *
+   * Answers whether the audio-heard event went out. False is a write that
+   * failed: no row, so nothing was announced, and the caller may still report
+   * the frame's level peak.
    *
    * Shared by both routes on purpose. `audioEpisodeEnabled` selects WHEN this
    * runs (once per episode, or once per heartbeat), never WHETHER — a knob
@@ -9162,7 +9166,7 @@ export default class PipelineAnalyticsAddon
     readonly rms: number
     readonly dbfs: number
     readonly measuredDbfs: number | null
-  }): Promise<void> {
+  }): Promise<boolean> {
     // Built WITHOUT an id: the column is a rowid alias and SQLite assigns it,
     // so the id is knowable only from the insert's reply (D474).
     const draft: AudioEventDraft = {
@@ -9187,7 +9191,7 @@ export default class PipelineAnalyticsAddon
     // A failed write is already logged by the store with the deviceId. There is
     // no id to hand on, and inventing one would put a dangling reference on the
     // event bus and inside a media key (D474).
-    if (insertedId === null) return
+    if (insertedId === null) return false
     const ev: AudioEvent = { ...draft, id: insertedId }
     this.notificationCenter?.onAudioEventPersisted(ev)
     this.trackStore?.addAudioLabelEpisode(
@@ -9212,7 +9216,7 @@ export default class PipelineAnalyticsAddon
         timestamp: ev.timestamp,
       },
     })
-    this.emitAudioFire({
+    this.emitAudioHeard({
       deviceId: input.deviceId,
       timestamp: ev.timestamp,
       origin: 'classified',
@@ -9221,23 +9225,25 @@ export default class PipelineAnalyticsAddon
       // The row stores 0 for a frame with no level; a fire says "not measured".
       dbfs: input.measuredDbfs,
     })
+    return true
   }
 
   /**
    * The instant an automation `audio` trigger judges: one per persisted
-   * classified event, one per level peak with no label. Telemetry (D8) — a
+   * classified event, one per level peak on a frame that did not announce
+   * itself as classified. Telemetry (D8) — a
    * dropped fire misses a run and corrupts nothing.
    */
-  private emitAudioFire(fire: AudioFire): void {
+  private emitAudioHeard(fire: AudioHeard): void {
     this.ctx.eventBus.emit({
-      id: `pa-audio-fire-${fire.deviceId}-${fire.timestamp}`,
+      id: `pa-audio-heard-${fire.deviceId}-${fire.timestamp}`,
       timestamp: new Date(fire.timestamp),
       source: {
         type: 'addon',
         id: 'pipeline-analytics',
         addonId: 'pipeline-analytics',
       },
-      category: EventCategory.PipelineAnalyticsAudioFire,
+      category: EventCategory.PipelineAnalyticsAudioHeard,
       data: fire,
     })
   }
@@ -9257,13 +9263,13 @@ export default class PipelineAnalyticsAddon
     readonly rms: number
     readonly dbfs: number
     readonly measuredDbfs: number | null
-  }): Promise<void> {
+  }): Promise<boolean> {
     const last = this.frameState.lastAudioInsertByDevice.get(input.deviceId)
     const sameClass = last?.className === input.className
     const heartbeatDue =
       last === undefined || input.timestamp - last.atMs >= AUDIO_EVENT_HEARTBEAT_MS
-    if (sameClass && !heartbeatDue) return
-    await this.persistClassifiedAudio(input)
+    if (sameClass && !heartbeatDue) return false
+    return this.persistClassifiedAudio(input)
   }
 
   private async openAudioEpisode(
@@ -9277,11 +9283,11 @@ export default class PipelineAnalyticsAddon
       readonly measuredDbfs: number | null
     },
     ref: AudioEpisodeRef,
-  ): Promise<void> {
-    await this.persistClassifiedAudio({ ...input, className: ref.className })
-    if (this.hasLiveVisualTrack(input.deviceId, input.timestamp)) return
+  ): Promise<boolean> {
+    const heard = await this.persistClassifiedAudio({ ...input, className: ref.className })
+    if (this.hasLiveVisualTrack(input.deviceId, input.timestamp)) return heard
     const materializer = this.syntheticTracks
-    if (materializer === null) return
+    if (materializer === null) return heard
     try {
       const track = await materializer.materialize({
         cameraId: input.deviceId,
@@ -9313,6 +9319,7 @@ export default class PipelineAnalyticsAddon
         meta: { className: ref.className, error: errMsg(err) },
       })
     }
+    return heard
   }
 
   private async holdAudioEpisode(
@@ -9393,10 +9400,12 @@ export default class PipelineAnalyticsAddon
     //     → classification path — hysteresis opens ONE episode (event +
     //       synthetic track) and holds it; a 5 s heartbeat used to spam both.
     //   • Everything else (low score, silence class, no classification):
-    //     → level path — driven by the per-device rolling-window detector
-    //       (observeLevel); emits only on genuine loudness peaks / heartbeats;
-    //       frames below the silence floor never emit. The hysteresis state
-    //       is still fed (className=null) so the close-gap can fire.
+    //     → no row. The hysteresis state is still fed (className=null) so the
+    //       close-gap can fire.
+    //   • EVERY frame, whichever route it takes, feeds the per-device level
+    //     detector (observeLevel): a genuine loudness peak is reported as a
+    //     `level` audio-heard event unless the frame already reported itself
+    //     as `classified`. Frames below the silence floor never report.
     // Operators wanting per-chunk telemetry should subscribe to the
     // `pipeline.audio-inference-result` bus event directly instead.
     const settings = await this.resolveDeviceAudioSettings(deviceId)
@@ -9444,6 +9453,18 @@ export default class PipelineAnalyticsAddon
       ncAudioSampleFromFrame(frame, timestamp, settings),
     )
 
+    // Level detector — EVERY analysed frame, BEFORE the route split, for the
+    // reason the markers and the notification window are: "how loud" is a
+    // question about every frame. Fed after the split it saw only unlabelled
+    // frames, so a loud window held for corroboration, and speech turning into
+    // shouting inside an open episode, were never judged loud at all.
+    const levelPeakDbfs = this.observeAudioLevelPeak(
+      deviceId,
+      timestamp,
+      level?.dbfs ?? null,
+      settings,
+    )
+
     const topForRouter = topClassification
       ? {
           className: topClassification.macroClass,
@@ -9464,11 +9485,9 @@ export default class PipelineAnalyticsAddon
         )
         return
       }
-      // Corroboration window. It sits HERE, not on the level path, because a
-      // held frame must produce NOTHING: routing it to the level detector
-      // would let a loud unconfirmed bark emit an unclassified event and swap
-      // the event rather than suppress it. A held frame is skipped exactly the
-      // way a classified frame already skips the level detector below.
+      // Corroboration window. A held frame persists NOTHING and announces no
+      // label: one uncorroborated window is not a bark. How loud it was is a
+      // separate fact, and a peak is still reported below, without a label.
       const confirm = observeAudioConfirm(
         this.frameState.audioConfirmByDevice.get(deviceId) ?? emptyAudioConfirmState(),
         { className: route.className, timestampMs: timestamp },
@@ -9489,6 +9508,7 @@ export default class PipelineAnalyticsAddon
             confirmWindowSec: settings.audioConfirmWindowSec,
           },
         })
+        this.emitAudioLevelPeak(deviceId, timestamp, levelPeakDbfs)
         return
       }
       const classified = {
@@ -9505,14 +9525,17 @@ export default class PipelineAnalyticsAddon
       }
       // The knob selects the WRITER, not whether there is one. Off ⇒ the
       // pre-episode heartbeat rule, still persisting + still notifying.
-      if (!settings.audioEpisodeEnabled) {
-        await this.persistClassifiedAudioUngrouped(classified)
-        return
-      }
-      await this.driveAudioEpisode({
-        ...classified,
-        knobs: this.audioEpisodeKnobs(settings),
-      })
+      const heard = settings.audioEpisodeEnabled
+        ? await this.driveAudioEpisode({
+            ...classified,
+            knobs: this.audioEpisodeKnobs(settings),
+          })
+        : await this.persistClassifiedAudioUngrouped(classified)
+      // A frame that announced itself as `classified` already carries its
+      // level: a second event for the same instant would run a loud trigger
+      // twice. Every other classified frame (held inside an episode, between
+      // heartbeats, a failed write) still reports its peak.
+      if (!heard) this.emitAudioLevelPeak(deviceId, timestamp, levelPeakDbfs)
       return
     }
 
@@ -9532,11 +9555,26 @@ export default class PipelineAnalyticsAddon
       })
     }
 
-    // Level path — drive the per-device rolling-window detector.
+    this.emitAudioLevelPeak(deviceId, timestamp, levelPeakDbfs)
+  }
+
+  /**
+   * Feed one frame to the per-device level detector and answer the measured
+   * level when the frame is a genuine PEAK, else null. The detector's own
+   * cooldown is the rate bound: at most one peak per camera per
+   * `levelMaxWaitSec`. Its heartbeat is a keep-alive, not a sound, and an
+   * unmeasured frame is never a peak.
+   */
+  private observeAudioLevelPeak(
+    deviceId: number,
+    timestamp: number,
+    measuredDbfs: number | null,
+    settings: AudioDetectionSettings,
+  ): number | null {
     const st = this.frameState.levelStateByDevice.get(deviceId) ?? emptyLevelState()
     const res = observeLevel(
       st,
-      { timestampMs: timestamp, dbfs: level?.dbfs ?? -Infinity },
+      { timestampMs: timestamp, dbfs: measuredDbfs ?? -Infinity },
       {
         windowMs: settings.levelWindowSec * 1000,
         deviationDb: settings.levelDeviationDb,
@@ -9545,17 +9583,22 @@ export default class PipelineAnalyticsAddon
       },
     )
     this.frameState.levelStateByDevice.set(deviceId, res.nextState)
-    // No row for the level path: the level itself is device history (fed above,
-    // before the route split). A genuine PEAK is still an instant an automation
-    // may act on; the detector's heartbeat is a keep-alive, not a sound.
-    if (res.reason !== 'peak' || level === undefined) return
-    this.emitAudioFire({
+    return res.reason === 'peak' ? measuredDbfs : null
+  }
+
+  /**
+   * Report a level peak as a `level` audio-heard event. No row: the level
+   * itself is device history, fed before the route split.
+   */
+  private emitAudioLevelPeak(deviceId: number, timestamp: number, peakDbfs: number | null): void {
+    if (peakDbfs === null) return
+    this.emitAudioHeard({
       deviceId,
       timestamp,
       origin: 'level',
       className: null,
       score: null,
-      dbfs: level.dbfs,
+      dbfs: peakDbfs,
     })
   }
 

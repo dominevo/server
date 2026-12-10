@@ -6,7 +6,7 @@ date: 2026-12-10
 supersedes:
 applies-to:
   - packages/types/src/automation/audio-trigger.ts
-  - packages/types/src/capabilities/schemas/audio-fire.ts
+  - packages/types/src/capabilities/schemas/audio-heard.ts
   - packages/addon-post-analysis/src/pipeline-analytics/index.ts
 ---
 
@@ -33,13 +33,20 @@ and every consumer reads it), or give the trigger its own event.
 ## Decision
 
 An audio trigger judges ONE dedicated event,
-`EventCategory.PipelineAnalyticsAudioFire` (`AudioFireSchema`, discriminated on
+`EventCategory.PipelineAnalyticsAudioHeard` (`AudioHeardSchema`, discriminated on
 `origin`). `addon-post-analysis` emits it once per persisted classified audio
 event (`origin: 'classified'`, with the label, its score, and the measured
-level or `null`) and once per genuine level PEAK on an unlabelled frame
-(`origin: 'level'`, no label, no score). The level detector's heartbeat is not
-a fire. No level row is written: level rows stay history. `onDetectionEvent`
-is unchanged.
+level or `null`) and once per genuine level PEAK (`origin: 'level'`, no label,
+no score). EVERY analysed frame reaches the level detector, whichever route its
+classification takes: a loud window held for corroboration, and a loud frame
+held inside an open episode, are peaks like an unlabelled one. A frame that
+already announced itself as `classified` carries its level and is not announced
+a second time. The detector's cooldown bounds peaks to one per camera per
+`levelMaxWaitSec`, and its heartbeat is not a fire. No level row is written:
+level rows stay history. `onDetectionEvent` is unchanged.
+
+The event is named for what happened (`audio-heard`, `onAudioHeard`), not
+`audio-fire`: that name is the Fire / Smoke event kind.
 
 The trigger (`audio` leaf of a `when` tree, `audio` source of a linked
 trigger) is `labels` OR `loud`: `labels` (with the optional `minScore`) match a
@@ -54,7 +61,15 @@ is never "any sound".
   level detector's cooldown for peaks).
 - A classified fire on a frame with no level carries `dbfs: null`, so the `0`
   the stored row uses for "no level" can never satisfy a loud threshold.
+- A level fire has no label and no score, and the run's variables say so:
+  `className` and `score` are `null`, never `''` and `0`, so a `minScore: 0`
+  cannot be satisfied by a sound nobody scored.
+- The level detector's baseline now includes classified frames. Fed only from
+  unlabelled ones, it never judged a loud labelled window at all.
 - Events are telemetry: a dropped fire misses a run. Nothing durable hangs on it.
+- A payload that is not an audio-heard event starts nothing and is logged at
+  debug, tagged with the device when it names one. Another camera's event is
+  ignored silently: that is every event but one's own.
 - `silence` is not an offerable label (`AUDIO_TRIGGER_LABELS`): the classified
   route never persists it.
 - Nothing fires for a camera whose audio analysis is off. The source must be
@@ -66,6 +81,7 @@ is never "any sound".
 
 Specs: `packages/types/src/automation/__tests__/audio-trigger.spec.ts` (the
 rule and the refused shapes), `generated-block.spec.ts` (the subscription),
-and `packages/addon-post-analysis/src/pipeline-analytics/__tests__/audio-fire-event.spec.ts`
-(one fire per persisted event, a peak fires, a heartbeat does not, no row).
+and `packages/addon-post-analysis/src/pipeline-analytics/__tests__/audio-heard-event.spec.ts`
+(one fire per persisted event, a peak fires on an unlabelled, a held and an
+uncorroborated frame, one event per frame, a heartbeat does not fire, no row).
 No guard.

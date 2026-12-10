@@ -565,7 +565,7 @@ Enum: `"f32le" \| "pcmu" \| "pcma"`
 - `classifyOutcome?`: `AudioClassifyOutcomeSchema`
 - `mediaUrl?`: `string`
 
-### `AudioFireSchema`
+### `AudioHeardSchema`
 
 - `{ deviceId: number; timestamp: number; origin: "classified"; className: string; score: number; dbfs: number \| null }`
 - `{ deviceId: number; timestamp: number; origin: "level"; className: null; score: null; dbfs: number }`

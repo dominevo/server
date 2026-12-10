@@ -762,8 +762,8 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'detection',
     'Stationary object changed',
   ),
-  [EventCategory.PipelineAnalyticsAudioFire]: e(
-    EventCategory.PipelineAnalyticsAudioFire,
+  [EventCategory.PipelineAnalyticsAudioHeard]: e(
+    EventCategory.PipelineAnalyticsAudioHeard,
     'detection',
     'Audio heard',
   ),

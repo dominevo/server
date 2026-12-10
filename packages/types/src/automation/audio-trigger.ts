@@ -1,9 +1,9 @@
 /**
  * The `audio` trigger: its shape (shared by the `when` leaf and the linked
- * trigger source) and its per-event decision — does this audio fire start a
- * run, and if not, WHY not.
+ * trigger source) and its per-event decision — does this audio-heard event
+ * start a run, and if not, WHY not.
  *
- * Source: `EventCategory.PipelineAnalyticsAudioFire` — payload {@link AudioFire}
+ * Source: `EventCategory.PipelineAnalyticsAudioHeard` — payload {@link AudioHeard}
  * (`deviceId`, `timestamp`, `origin` classified|level, `className`, `score`,
  * `dbfs`). The device is in the DATA.
  *
@@ -25,7 +25,7 @@
  * the labels, or a loud threshold.
  */
 import { z } from 'zod'
-import type { AudioFireOrigin } from '../capabilities/schemas/audio-fire.js'
+import type { AudioHeardOrigin } from '../capabilities/schemas/audio-heard.js'
 import { AUDIO_MACRO_LABELS } from '../catalogs/audio-classmap.js'
 import type { LabelDefinition } from '../types/labels.js'
 
@@ -93,7 +93,7 @@ export const AudioTriggerSpecSchema = z.object(audioTriggerFields).superRefine(r
 export type AudioTriggerSpec = z.infer<typeof AudioTriggerSpecSchema>
 
 /** The fields of an audio fire the trigger reads (all `unknown`: off the bus). */
-export interface AudioFireInput {
+export interface AudioHeardInput {
   readonly deviceId?: unknown
   readonly origin?: unknown
   readonly className?: unknown
@@ -104,39 +104,47 @@ export interface AudioFireInput {
 /** What an audio run exposes to conditions and actions. */
 export interface AudioVars {
   readonly deviceId: number
-  /** The macro label; empty on a level-only fire. */
-  readonly className: string
-  /** The label's score; 0 on a level-only fire. */
-  readonly score: number
+  /** The macro label; null on a level-only fire: it carries none, which is not an empty one. */
+  readonly className: string | null
+  /** The label's score; null on a level-only fire: unscored is never a number a floor could compare. */
+  readonly score: number | null
   /** The measured level; null when the frame carried none. */
   readonly dbfs: number | null
-  readonly origin: AudioFireOrigin
+  readonly origin: AudioHeardOrigin
 }
 
 export type AudioDecision =
-  /** Not this trigger's business (other device, malformed): neither fired nor traced. */
+  /** Another camera's event: not this trigger's business, neither fired nor traced. */
   | { readonly kind: 'ignore'; readonly why: string }
+  /**
+   * Not an audio-heard event at all. Neither fired nor traced, but the caller
+   * LOGS it: a payload that stopped parsing would otherwise look like a camera
+   * that hears nothing. `deviceId` is null when even that was unreadable.
+   */
+  | { readonly kind: 'malformed'; readonly why: string; readonly deviceId: number | null }
   | { readonly kind: 'reject'; readonly reason: string; readonly vars: AudioVars }
   | { readonly kind: 'fire'; readonly reason: string; readonly vars: AudioVars }
 
-function isOrigin(value: unknown): value is AudioFireOrigin {
+function isOrigin(value: unknown): value is AudioHeardOrigin {
   return value === 'classified' || value === 'level'
 }
 
-/** The fire's own facts, or null when the event is not one. */
-function varsOf(event: AudioFireInput): AudioVars | null {
+/** The event's own facts, or why it is not an audio-heard event. */
+function varsOf(event: AudioHeardInput): AudioVars | string {
   const { deviceId, origin } = event
-  if (typeof deviceId !== 'number' || !isOrigin(origin)) return null
+  if (typeof deviceId !== 'number') return 'no numeric deviceId'
+  if (!isOrigin(origin)) return `unknown origin ${String(origin)}`
   const dbfs = typeof event.dbfs === 'number' && Number.isFinite(event.dbfs) ? event.dbfs : null
-  if (origin === 'level') return { deviceId, className: '', score: 0, dbfs, origin }
-  if (typeof event.className !== 'string' || typeof event.score !== 'number') return null
+  if (origin === 'level') return { deviceId, className: null, score: null, dbfs, origin }
+  if (typeof event.className !== 'string') return 'a classified event with no label'
+  if (typeof event.score !== 'number') return 'a classified event with no score'
   return { deviceId, className: event.className, score: event.score, dbfs, origin }
 }
 
 /** Why the labels do not match this fire, or null when they do. */
 function labelMiss(trigger: AudioTriggerConditions, vars: AudioVars): string | null {
   if (trigger.labels === undefined) return 'no labels asked'
-  if (vars.origin === 'level') return 'a level peak carries no label'
+  if (vars.className === null || vars.score === null) return 'a level peak carries no label'
   if (!trigger.labels.includes(vars.className)) {
     return `${vars.className} is not one of [${trigger.labels.join(', ')}]`
   }
@@ -156,10 +164,16 @@ function loudMiss(trigger: AudioTriggerConditions, vars: AudioVars): string | nu
 
 export function evaluateAudioTrigger(
   trigger: AudioTriggerSpec,
-  event: AudioFireInput,
+  event: AudioHeardInput,
 ): AudioDecision {
   const vars = varsOf(event)
-  if (vars === null) return { kind: 'ignore', why: 'malformed audio-fire event' }
+  if (typeof vars === 'string') {
+    return {
+      kind: 'malformed',
+      why: `malformed audio-heard event: ${vars}`,
+      deviceId: typeof event.deviceId === 'number' ? event.deviceId : null,
+    }
+  }
   if (vars.deviceId !== trigger.deviceId) {
     return { kind: 'ignore', why: `device ${vars.deviceId} is not the trigger's camera` }
   }

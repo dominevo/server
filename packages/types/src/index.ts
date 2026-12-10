@@ -890,7 +890,7 @@ export type {
   StationaryTrigger,
   StationaryVars,
   AudioDecision,
-  AudioFireInput,
+  AudioHeardInput,
   AudioTriggerSpec,
   AudioVars,
   DeviceFiredDecision,

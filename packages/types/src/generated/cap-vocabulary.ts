@@ -5293,7 +5293,7 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         },
         icon: 'radar',
       },
-      onAudioFire: {
+      onAudioHeard: {
         notOperatorFacing: 'judged by the automation audio trigger (labels, score, loud threshold) — a bare "audio fired" would run on every sound',
       },
     },
