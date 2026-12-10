@@ -113,6 +113,7 @@ const PATTERN_CANDIDATES: readonly string[] = [
   'mqtt://example.com',
   'abcdef0',
   '0'.repeat(64),
+  `SHA256:${'A'.repeat(43)}`, // an SSH host-key fingerprint
   'A',
   '0',
   '1',
