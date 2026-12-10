@@ -12273,6 +12273,26 @@
         "rewritten": "Mantenuti, senza questo dispositivo",
         "dropped": "Lasciati com'erano — viene dimenticato solo il collegamento a questo dispositivo"
       }
+    },
+    "pathBrowser": {
+      "browseFailed": "esplorazione non riuscita",
+      "notBrowsable": "Questo nodo non puo essere esplorato da remoto. Inserisci il percorso a mano.",
+      "unavailable": "esplorazione non disponibile",
+      "createFailed": "creazione non riuscita",
+      "placeholder": "/percorso/assoluto",
+      "breadcrumb": "Cartella corrente",
+      "free": "{{free}} liberi / {{total}}",
+      "newFolder": "nuova cartella",
+      "create": "Crea"
+    },
+    "nodePath": {
+      "remove": "Rimuovi {{path}}",
+      "none": "Nessuna cartella scelta",
+      "add": "Aggiungi cartella…",
+      "browse": "Sfoglia…",
+      "title": "Scegli una cartella",
+      "cancel": "Annulla",
+      "select": "Seleziona"
     }
   },
   "helpers": {

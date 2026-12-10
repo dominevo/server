@@ -14803,6 +14803,13 @@
       "summary": ""
     },
     {
+      "name": "NodePathSourceProvider",
+      "kind": "component",
+      "area": "contexts",
+      "file": "packages/ui-library/src/contexts/node-path-source.tsx",
+      "summary": "Where a `node-path` field browses. The library draws the field; a host that can reach a node's disk (the admin UI, over `filesystem-browse`) supplies the {@link PathSource} for a node. A host that supplies none gets t…"
+    },
+    {
       "name": "NodePicker",
       "kind": "component",
       "area": "composites",
@@ -15707,6 +15714,39 @@
           "type": "boolean",
           "optional": true,
           "doc": "Multi-line entry (a PEM key): a textarea masked by the browser."
+        }
+      ]
+    },
+    {
+      "name": "PathBrowserView",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/path-browser-view.tsx",
+      "summary": "Navigates a {@link PathSource} — drill in, jump to a suggested root, create a folder, type a path — and reports the chosen absolute path. It knows no transport: the node's disk, a file-manager target or a fixture all …",
+      "props": [
+        {
+          "name": "source",
+          "type": "PathSource",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onChange",
+          "type": "(path: string) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "allowCreate",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Offer \"new folder\" (when the source can). Default true."
         }
       ]
     },
@@ -23977,6 +24017,13 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-navigation.ts",
       "summary": "useNavigation — drive a `navigation` robot camera from the UI."
+    },
+    {
+      "name": "useNodePathSourceFor",
+      "kind": "hook",
+      "area": "contexts",
+      "file": "packages/ui-library/src/contexts/node-path-source.tsx",
+      "summary": "The source for a node, or null when the host supplies none."
     },
     {
       "name": "useOptionalSystem",
