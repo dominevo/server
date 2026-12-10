@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 678 methods carry a device reference, of which
- * 222 are on SYSTEM-scope caps.
+ * Coverage: 682 methods carry a device reference, of which
+ * 224 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -153,6 +153,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceManager.getDeviceSettingsAggregate': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceStatusAggregate': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceStatusAggregateBatch': [{ name: "deviceIds", form: "array", optional: false }] as const,
+  'deviceManager.getDeviceUse': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getLinkedDevices': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getLinkedDevicesBatch': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'deviceManager.getSettingsSchema': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -201,6 +202,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceOps.getStreamSources': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceOps.runAction': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceOps.setConfig': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceRemovalHook.describeDeviceUse': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceRemovalHook.onDeviceRemoved': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceRuns.getCurrentRun': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceRuns.getRun': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -241,7 +243,9 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'error.acknowledgeFault': [{ name: "deviceId", form: "single", optional: false }] as const,
   'error.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'error.listFaultTypes': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'eventEmitter.getOptions': [{ name: "deviceId", form: "single", optional: false }] as const,
   'eventEmitter.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'eventEmitter.setSettings': [{ name: "deviceId", form: "single", optional: false }] as const,
   'faceGallery.getFaceByTrack': [{ name: "deviceId", form: "single", optional: false }] as const,
   'faceGallery.listRecentFaces': [{ name: "deviceId", form: "single", optional: true }, { name: "deviceIds", form: "array", optional: true }] as const,
   'fanControl.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -758,6 +762,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceManager.getDeviceSettingsAggregate",
   "deviceManager.getDeviceStatusAggregate",
   "deviceManager.getDeviceStatusAggregateBatch",
+  "deviceManager.getDeviceUse",
   "deviceManager.getLinkedDevices",
   "deviceManager.getLinkedDevicesBatch",
   "deviceManager.getSettingsSchema",
@@ -800,6 +805,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceManager.updateConfig",
   "deviceManager.updateDeviceField",
   "deviceManager.updateDeviceFieldsBatch",
+  "deviceRemovalHook.describeDeviceUse",
   "deviceRemovalHook.onDeviceRemoved",
   "deviceState.claimFields",
   "deviceState.getCapSlice",

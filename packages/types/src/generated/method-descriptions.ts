@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1672 of 1684 methods.
+ * Coverage: 1676 of 1688 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -534,7 +534,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "error.acknowledgeFault": "Confirm or clear one fault the device reports; see {@link AcknowledgeFaultInputSchema}.",
   "error.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "error.listFaultTypes": "The fault codes this device's integration can raise; [] when it declares none.",
+  "eventEmitter.getOptions": "The device's double-press opt-in and its bounds.",
   "eventEmitter.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "eventEmitter.setSettings": "Turn the double-press synthesis on or off, or change its window.",
   "faceGallery.assignFace": "Assign a detected face to an identity.",
   "faceGallery.assignFaces": "Batch-assign many buffered faces to one identity. Returns per-face results.",
   "faceGallery.auditIdentitySamples": "Re-analyse ONE person's enrolled samples against the whole gallery.",

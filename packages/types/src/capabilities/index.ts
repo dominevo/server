@@ -2923,6 +2923,14 @@ export {
   type IEnumSensorProvider,
 } from './enum-sensor.cap.js'
 export {
+  DOUBLE_PRESS_DEFAULT_WINDOW_MS,
+  DOUBLE_PRESS_EVENT_ID,
+  DOUBLE_PRESS_MAX_WINDOW_MS,
+  DOUBLE_PRESS_MIN_WINDOW_MS,
+  type DoublePressOptions,
+  DoublePressOptionsSchema,
+  type DoublePressSettingsPatch,
+  DoublePressSettingsPatchSchema,
   type EventEmitterStatus,
   EventEmitterStatusSchema,
   type EventFire,

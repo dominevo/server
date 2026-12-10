@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import {
+  optionalMethod,
+  type CapabilityDefinition,
+  type InferProvider,
+} from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 import { EventVocabularyEntrySchema } from './event-vocabulary.js'
@@ -42,13 +46,56 @@ export const EventEmitterStatusSchema = z.object({
 })
 export type EventEmitterStatus = z.infer<typeof EventEmitterStatusSchema>
 
+/** The native token of the event the kernel derives from two presses (D1147). */
+export const DOUBLE_PRESS_EVENT_ID = 'double-press'
+/** Window a freshly enabled opt-in starts with. */
+export const DOUBLE_PRESS_DEFAULT_WINDOW_MS = 400
+export const DOUBLE_PRESS_MIN_WINDOW_MS = 150
+export const DOUBLE_PRESS_MAX_WINDOW_MS = 1500
+
+/** What the device's double-press opt-in is, and what it may be set to. */
+export const DoublePressOptionsSchema = z.object({
+  /** False when the device declares no press to pair (an open vocabulary). */
+  supported: z.boolean(),
+  enabled: z.boolean(),
+  windowMs: z.number().int(),
+  minWindowMs: z.number().int(),
+  maxWindowMs: z.number().int(),
+})
+export type DoublePressOptions = z.infer<typeof DoublePressOptionsSchema>
+
+export const DoublePressSettingsPatchSchema = z.object({
+  enabled: z.boolean().optional(),
+  windowMs: z
+    .number()
+    .int()
+    .min(DOUBLE_PRESS_MIN_WINDOW_MS)
+    .max(DOUBLE_PRESS_MAX_WINDOW_MS)
+    .optional(),
+})
+export type DoublePressSettingsPatch = z.infer<typeof DoublePressSettingsPatchSchema>
+
 export const eventEmitterCapability = {
   name: 'event-emitter',
   scope: 'device',
   deviceNative: true,
   mode: 'singleton',
   deviceTypes: [DeviceType.EventEmitter],
-  methods: {},
+  // The double-press opt-in (D1147) is a derived form: the kernel installs both
+  // methods at native-cap registration, so no provider writes one.
+  deviceConfig: {
+    ui: { kind: 'derived-form', builderId: 'event-double-press', tab: 'general' },
+  },
+  methods: {
+    /** The device's double-press opt-in and its bounds. */
+    getOptions: optionalMethod(z.object({ deviceId: z.number() }), DoublePressOptionsSchema),
+    /** Turn the double-press synthesis on or off, or change its window. */
+    setSettings: optionalMethod(
+      z.object({ deviceId: z.number(), settings: DoublePressSettingsPatchSchema }),
+      z.void(),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+  },
   events: {
     onEvent: {
       data: EventFireSchema,

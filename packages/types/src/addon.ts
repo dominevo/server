@@ -137,6 +137,24 @@ export {
 } from './interfaces/addon-peer-bytes.js'
 export type * from './interfaces/addon-peer-bytes.js'
 export { EventCategory } from './enums/event-category.js'
+// The double-press gate and settings run inside the runner closure: the event
+// emitter's constants + schemas and the event vocabulary helpers, by their deep
+// modules (the schema barrel is refused there, D28).
+export {
+  DOUBLE_PRESS_DEFAULT_WINDOW_MS,
+  DOUBLE_PRESS_EVENT_ID,
+  DOUBLE_PRESS_MAX_WINDOW_MS,
+  DOUBLE_PRESS_MIN_WINDOW_MS,
+  DoublePressSettingsPatchSchema,
+  EventEmitterStatusSchema,
+  EventFireSchema,
+} from './capabilities/event-emitter.cap.js'
+export {
+  conventionalEventVocabulary,
+  eventTypesOfVocabulary,
+  findVocabularyEntry,
+  readEventVocabulary,
+} from './capabilities/event-vocabulary.js'
 // Plain-data cap input defaults — a `.default()` only runs where the schema is
 // PARSED (the tRPC router), and an addon's `ctx.api` call never goes there.
 export { CAP_INPUT_DEFAULTS, withCapInputDefaults } from './generated/cap-input-defaults.js'

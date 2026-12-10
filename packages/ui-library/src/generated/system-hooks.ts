@@ -1475,6 +1475,12 @@ export const useErrorAcknowledgeFault: typeof trpc.error.acknowledgeFault.useMut
 /** Generated alias around `trpc.error.getStatus.useQuery`. */
 export const useErrorGetStatus: typeof trpc.error.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.error.getStatus.useQuery)
 
+/** Generated alias around `trpc.eventEmitter.getOptions.useQuery`. */
+export const useEventEmitterGetOptions: typeof trpc.eventEmitter.getOptions.useQuery = /*#__PURE__*/ alias(() => trpc.eventEmitter.getOptions.useQuery)
+
+/** Generated alias around `trpc.eventEmitter.setSettings.useMutation`. */
+export const useEventEmitterSetSettings: typeof trpc.eventEmitter.setSettings.useMutation = /*#__PURE__*/ alias(() => trpc.eventEmitter.setSettings.useMutation)
+
 /** Generated alias around `trpc.eventEmitter.getStatus.useQuery`. */
 export const useEventEmitterGetStatus: typeof trpc.eventEmitter.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.eventEmitter.getStatus.useQuery)
 

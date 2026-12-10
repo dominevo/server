@@ -61,7 +61,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `energy-system` | 1 | ✓ | ✓ | 16 series | — | — |
 | `enum-sensor` | 1 | ✓ | ✓ | 1 series | — | — |
 | `error` | 3 | ✓ | ✓ | none | — | `provider-dreame` |
-| `event-emitter` | 1 | ✓ | ✓ | none | — | — |
+| `event-emitter` | 3 | ✓ | ✓ | none | — | — |
 | `fan-control` | 7 | ✓ | ✓ | 2 series | — | — |
 | `feature-probe` | 1 | ✓ | ✓ | none | — | — |
 | `flood` | 1 | ✓ | ✓ | 1 series | — | — |

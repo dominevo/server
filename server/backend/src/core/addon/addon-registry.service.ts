@@ -3796,6 +3796,7 @@ export class AddonRegistryService {
         registry: this.deviceRegistry,
         capabilityRegistry: this.capabilityRegistry,
         streamProbe: kernelStreamProbe,
+        deviceSettings: settingsView,
       })
 
     // Captured for use inside the `ctx` object-literal getters/methods below

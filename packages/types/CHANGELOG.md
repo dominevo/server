@@ -20,7 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mesh node diagnostics carry unreadReason, saying why a node has no figures
 - A linked trigger can send the commanded device any vocabulary action it offers, with its args (a button press, a fan oscillating, a brightness level); only switch.on can be held on for a time
 - Added a read-only "what refers to this device" query (deviceManager.getDeviceUse), answered by each addon that holds references to a device
+- event-emitter gains the double-press opt-in (getOptions and setSettings, shown as a device setting)
+- Device runtime state accepts a write filter per cap, used to keep a held press out of the event-emitter slice
 
+### Added
 
 
 ### Added

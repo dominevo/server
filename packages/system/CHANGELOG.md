@@ -179,6 +179,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a repeated 'update available' for the same package, node and version now stays one alert card instead of stacking
 - A discovered device saved before its device type was retired (ESPHome boards seen as 'hub') is no longer offered for adoption with that type, which failed the adopt; it is offered again, correctly typed, as soon as the device is seen on the network.
 - setLocation now resolves an area id or name through the area model instead of answering "room not found"
+- An event-emitter device can opt in to double-press detection from its device page: two presses of one button inside the window arrive as one double press, a single press is delivered after the window
 
 ### Removed
 
