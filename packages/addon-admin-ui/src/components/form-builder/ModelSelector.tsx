@@ -1,7 +1,14 @@
-import { useState } from 'react'
-import { Info, ExternalLink, Check, Cpu } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Info, ExternalLink, Cpu } from 'lucide-react'
 import { buildModelVariantGroups } from '@dominevo/types'
-import { GroupedModelSelector, Button, Input, ViewSwitch } from '@dominevo/ui-library'
+import {
+  GroupedModelSelector,
+  Input,
+  SelectorInlineList,
+  ViewSwitch,
+  useSelectorLabels,
+  type SelectorOption,
+} from '@dominevo/ui-library'
 import type { ConfigModelSelectorField, ModelCatalogEntry } from '../../types/config-ui'
 import { useTranslation } from 'react-i18next'
 
@@ -42,60 +49,29 @@ function formatFormats(entry: ModelCatalogEntry): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Model catalog card
+// Model catalog row — the body of one selector row (the core draws the tick,
+// the focus ring, the disabled look and the click).
 // ---------------------------------------------------------------------------
 
-function ModelCard({
-  entry,
-  selected,
-  onSelect,
-  disabled,
-}: {
-  entry: ModelCatalogEntry
-  selected: boolean
-  onSelect: () => void
-  disabled?: boolean
-}) {
+function ModelRowBody({ entry }: { entry: ModelCatalogEntry }) {
   const { t } = useTranslation()
   const size = formatSize(entry)
-  const dims = formatDimensions(entry)
   const formats = formatFormats(entry)
 
   return (
-    <Button
-      variant="unstyled"
-      type="button"
-      onClick={onSelect}
-      disabled={disabled}
-      className={[
-        'w-full text-left rounded-lg border p-3 transition-all',
-        selected
-          ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-          : 'border-border bg-background hover:border-foreground-subtle/40 hover:bg-surface-hover/50',
-        disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
-      ].join(' ')}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-foreground truncate">{entry.name}</span>
-            {selected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
-          </div>
-          <p className="text-caption text-foreground-subtle mt-0.5 line-clamp-2">
-            {entry.description}
-          </p>
-        </div>
-      </div>
-
-      {/* Metadata row */}
-      <div className="flex items-center gap-3 mt-2 flex-wrap">
+    <span className="block min-w-0 space-y-1">
+      <span className="block truncate text-xs font-semibold text-foreground">{entry.name}</span>
+      <span className="block line-clamp-2 text-caption text-foreground-subtle">
+        {entry.description}
+      </span>
+      <span className="flex flex-wrap items-center gap-3">
         <span className="inline-flex items-center gap-1 text-caption text-foreground-subtle">
           <Cpu className="h-3 w-3" />
-          {dims}
+          {formatDimensions(entry)}
         </span>
         {size && <span className="text-caption text-foreground-subtle">{size}</span>}
         {formats.length > 0 && (
-          <div className="flex gap-1">
+          <span className="flex gap-1">
             {formats.map((fmt) => (
               <span
                 key={fmt}
@@ -104,15 +80,15 @@ function ModelCard({
                 {fmt}
               </span>
             ))}
-          </div>
+          </span>
         )}
         {entry.labels.length > 0 && (
           <span className="text-caption text-foreground-subtle">
             {t('common.labels', { count: entry.labels.length })}
           </span>
         )}
-      </div>
-    </Button>
+      </span>
+    </span>
   )
 }
 
@@ -129,6 +105,7 @@ interface ModelSelectorProps {
 
 export function ModelSelector({ field, value, onChange, disabled }: ModelSelectorProps) {
   const { t } = useTranslation()
+  const selectorLabels = useSelectorLabels()
   const catalog = field.catalog ?? []
   const hasCatalog = catalog.length > 0
   // Grouped families present (yolo26 …) → use the Family→Tier→Variant selector.
@@ -147,13 +124,34 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
         ]
       : []),
     ...(allowCustomPath
-      ? [{ id: 'custom' as TabId, label: t('formBuilder.modelSelector.customPath', 'Custom Path') }]
+      ? [
+          {
+            id: 'custom' as TabId,
+            label: t('formBuilder.modelSelector.customPath', 'Custom Path'),
+          },
+        ]
       : []),
   ]
 
   const [activeTab, setActiveTab] = useState<TabId>(hasCatalog ? 'catalog' : 'custom')
 
   const currentValue = value === undefined || value === null ? '' : String(value)
+  const locked = disabled === true || field.disabled === true
+
+  // The flat list: legacy entries never appear; `detail` carries the
+  // description so the core's search finds a model by what it says it does.
+  const listed = useMemo(() => catalog.filter((entry) => entry.legacy !== true), [catalog])
+  const rowById = useMemo(() => new Map(listed.map((entry) => [entry.id, entry])), [listed])
+  const options = useMemo(
+    (): readonly SelectorOption[] =>
+      listed.map((entry) => ({
+        value: entry.id,
+        label: entry.name,
+        detail: entry.description,
+        disabled: locked,
+      })),
+    [listed, locked],
+  )
 
   return (
     <div className="space-y-3">
@@ -168,7 +166,7 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
       )}
 
       {/* Catalog tab — grouped variant selector when the catalog declares
-          families (yolo26 …), else the flat card list (face/plate/custom). */}
+          families (yolo26 …), else the flat selector list (face/plate/custom). */}
       {activeTab === 'catalog' && hasCatalog && hasGroups && (
         <GroupedModelSelector
           catalog={catalog}
@@ -178,19 +176,19 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
         />
       )}
       {activeTab === 'catalog' && hasCatalog && !hasGroups && (
-        <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
-          {catalog
-            .filter((entry) => entry.legacy !== true)
-            .map((entry) => (
-              <ModelCard
-                key={entry.id}
-                entry={entry}
-                selected={currentValue === entry.id}
-                onSelect={() => onChange(entry.id)}
-                disabled={disabled || field.disabled}
-              />
-            ))}
-        </div>
+        <SelectorInlineList
+          kind="single"
+          label={t('formBuilder.modelSelector.list', 'Models')}
+          value={currentValue === '' ? null : currentValue}
+          onPick={(id) => onChange(id)}
+          options={options}
+          emptyMessage={t('formBuilder.modelSelector.noModels', 'No models to choose from.')}
+          labels={selectorLabels}
+          renderOption={(option) => {
+            const entry = rowById.get(option.value)
+            return entry === undefined ? option.label : <ModelRowBody entry={entry} />
+          }}
+        />
       )}
 
       {/* Fallback when no catalog is available */}

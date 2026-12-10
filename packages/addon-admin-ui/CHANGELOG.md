@@ -28,17 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Triggered by section of a device's Customize tab picks any action the device offers, not only on, off and toggle; holding a switch on for a time is a checkbox on switch.on
 - The device page's Delete shows what uses the device before you confirm
 - The model selector's catalog / custom-path switch and the root detector choice use the shared segmented control
-
-
-
-
-
-
-
-
-
-
-
+- The model field's list of models now uses the shared selector: same rows, keyboard, search on long lists and an empty message.
 
 ## [0.1.84] - 2026-12-08
 

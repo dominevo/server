@@ -5329,7 +5329,9 @@
       "enterPathLikeDataModels": "Enter path like /data/models/custom.onnx or https://...",
       "acceptedFormats": "Accepted formats:",
       "howToConvertYourModel": "How to convert your model",
-      "source": "Model source"
+      "source": "Model source",
+      "noModels": "No models to choose from.",
+      "list": "Models"
     },
     "searchableMultiSelectField": {
       "searchToAdd": "Search to add…"
