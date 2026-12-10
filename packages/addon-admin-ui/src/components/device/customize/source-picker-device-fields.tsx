@@ -8,6 +8,8 @@ import {
   Button,
   DeviceName,
   ErrorBox,
+  SelectorInlineList,
+  type SelectorOption,
   useDeviceLabel,
   useDeviceManagerGetWireableFields,
   useDeviceStateGetSnapshot,
@@ -51,6 +53,23 @@ export function DeviceFields({
   const rows = pickerFieldRows(device, liveWireableCatalog(catalog.data, live), live, targetKind)
   const hidden = rows.filter((r) => r.source === null).length
   const ref: CompositionSourceRef = { addonId: device.addonId, stableId: device.stableId }
+  const liveValues = snapshot.status === 'success'
+  const pickable = new Map<string, SourcePick>()
+  const options: SelectorOption[] = []
+  for (const r of rows) {
+    if (r.source === null) continue
+    const value = `${r.cap}.${r.path}`
+    pickable.set(value, {
+      device,
+      ref,
+      cap: r.cap,
+      path: r.path,
+      kind: r.kind,
+      source: r.source,
+      value: r.value,
+    })
+    options.push({ value, label: value, detail: formatLiveValue(r.value, liveValues) })
+  }
   return (
     <div className="flex flex-col gap-1">
       <Button
@@ -68,40 +87,25 @@ export function DeviceFields({
           })}
         </p>
       )}
-      <ul role="listbox" aria-label={t('customize.picker.fields')} className="flex flex-col gap-1">
-        {rows.map((r) => {
-          const source = r.source
-          if (source === null) return null
-          const pick = (): void =>
-            onPick({
-              device,
-              ref,
-              cap: r.cap,
-              path: r.path,
-              kind: r.kind,
-              source,
-              value: r.value,
-            })
-          return (
-            <li
-              key={`${r.cap}.${r.path}`}
-              role="option"
-              aria-selected={selected?.cap === r.cap && selected.path === r.path}
-              tabIndex={0}
-              className="flex justify-between gap-2 text-caption cursor-pointer hover:bg-surface-hover rounded px-1"
-              onClick={pick}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') pick()
-              }}
-            >
-              <span className="font-mono">
-                {r.cap}.{r.path}
-              </span>
-              <span>{formatLiveValue(r.value, snapshot.status === 'success')}</span>
-            </li>
-          )
-        })}
-      </ul>
+      <SelectorInlineList
+        kind="single"
+        label={t('customize.picker.fields')}
+        options={options}
+        value={
+          selected !== undefined && selected !== null ? `${selected.cap}.${selected.path}` : null
+        }
+        onPick={(value) => {
+          const row = pickable.get(value)
+          if (row !== undefined) onPick(row)
+        }}
+        labels={{ searchPlaceholder: t('customize.picker.searchFields') }}
+        renderOption={(option) => (
+          <span className="flex justify-between gap-2 text-caption">
+            <span className="font-mono">{option.label}</span>
+            <span>{option.detail}</span>
+          </span>
+        )}
+      />
       {hidden > 0 && targetKind !== null && (
         <p className="text-caption text-foreground-subtle">
           {t('customize.picker.hidden', {

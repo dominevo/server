@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- The assignment picker's field list uses the shared selector list: same rows and readings, now with search when a device has eight fields or more
 
 ## [0.1.84] - 2026-12-08
 

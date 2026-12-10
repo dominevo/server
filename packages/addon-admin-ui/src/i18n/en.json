@@ -2586,7 +2586,8 @@
       "fields": "Fields",
       "hidden_one": "{{count}} field is not {{kind}} and cannot be used here",
       "hidden_other": "{{count}} fields are not {{kind}} and cannot be used here",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "searchFields": "Search fields…"
     },
     "kinds": {
       "number": "a number",

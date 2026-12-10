@@ -2661,7 +2661,8 @@
       "fields": "Campi",
       "hidden_one": "{{count}} campo non è {{kind}} e non si può usare qui",
       "hidden_other": "{{count}} campi non sono {{kind}} e non si possono usare qui",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "searchFields": "Cerca campi…"
     },
     "kinds": {
       "number": "un numero",
