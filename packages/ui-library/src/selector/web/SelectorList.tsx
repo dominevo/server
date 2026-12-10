@@ -341,7 +341,7 @@ export function SelectorList(props: SelectorListProps): JSX.Element {
           rowClass,
           row.depth > 0 && (compact ? 'pl-8' : 'pl-6'),
           option.disabled === true
-            ? 'cursor-not-allowed text-foreground-disabled'
+            ? 'cursor-not-allowed text-foreground-disabled opacity-50'
             : cn(
                 'cursor-pointer',
                 option.tone === 'danger' ? 'text-danger' : 'text-foreground',

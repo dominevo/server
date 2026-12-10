@@ -83,6 +83,7 @@ describe('ModelSelector flat catalog', () => {
       )
       const row = screen.getAllByRole('option')[0] as HTMLElement
       expect(row.getAttribute('aria-disabled')).toBe('true')
+      expect(row.className).toContain('opacity-50')
       fireEvent.click(row)
       expect(onChange).not.toHaveBeenCalled()
       cleanup()
