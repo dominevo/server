@@ -385,6 +385,25 @@ describe('followed series', () => {
     expect(rows.filter((row) => row.hasFile)).toEqual([])
   })
 
+  it('hasFile marks nothing for a stray season file next to a partly downloaded season', async () => {
+    world.tmdbEpisodes.set(
+      1399,
+      Array.from({ length: 4 }, (_unused, season) =>
+        [1, 2, 3].map((episode) => ep(season + 1, episode, day(-60))),
+      ).flat(),
+    )
+    await library([
+      seriesRow(SERIES, 'X', 1399, 2011),
+      episodeRow(SERIES, 1, 1, `${TV_ROOT}/X/Season 01/X - S01E01.mkv`),
+      episodeRow(SERIES, 5, 3, `${TV_ROOT}/X/Season 05/X - S05E03.mkv`),
+    ])
+    await service.follow({ seriesId: SERIES })
+    const rows = await service.followEpisodes(SERIES)
+    expect(rows.filter((row) => row.hasFile).map((row) => [row.season, row.episode])).toEqual([
+      [1, 1],
+    ])
+  })
+
   it('hasFile does not read a normally numbered season by position', async () => {
     world.tmdbEpisodes.set(
       1399,

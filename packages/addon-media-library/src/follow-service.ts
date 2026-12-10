@@ -807,8 +807,19 @@ export class FollowService {
       if (entry.season <= lastSeason || !splits) continue
       let before = 0
       for (const [other, last] of longest) if (other >= 1 && other < entry.season) before += last
-      const absolute = byAbsolute.get(before + entry.episode)
-      if (absolute !== undefined) out.add(absolute)
+      const target = byAbsolute.get(before + entry.episode)
+      if (target === undefined) continue
+      // Only a row of the catalog season the library holds short, past the episodes it holds of it.
+      const [targetSeason, targetEpisode] = target.split('x').map(Number)
+      const held = targetSeason === undefined ? undefined : longest.get(targetSeason)
+      if (
+        targetSeason !== undefined &&
+        targetEpisode !== undefined &&
+        held !== undefined &&
+        held < inSeason(targetSeason).length &&
+        targetEpisode > held
+      )
+        out.add(target)
     }
     return out
   }

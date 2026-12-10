@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_STEPS, enrichItems } from '../enrich.js'
 import { MatchCache } from '../match-cache.js'
 import type { LookupIds, MetadataProvider, ProviderMatch } from '../metadata.js'
+import type { PinnedIds } from '../pins.js'
 import { newItem } from '../new-item.js'
 import type { LocalReader } from '../sidecars.js'
 import { recordingLogger } from './helpers.js'
@@ -26,7 +27,7 @@ const match = (providerId: string, over: Partial<ProviderMatch>): ProviderMatch 
 })
 
 describe('a TMDB id found by ids a later provider gained', () => {
-  const run = async (asked: LookupIds[]) => {
+  const run = async (asked: LookupIds[], pins?: ReadonlyMap<string, PinnedIds>) => {
     const tmdb: MetadataProvider = {
       id: 'tmdb',
       kinds: ['series'],
@@ -61,6 +62,7 @@ describe('a TMDB id found by ids a later provider gained', () => {
         images: [],
         cache: new MatchCache(() => 0),
         logger: recordingLogger(),
+        ...(pins === undefined ? {} : { pins }),
       },
     )
     return item
@@ -71,5 +73,13 @@ describe('a TMDB id found by ids a later provider gained', () => {
     const item = await run(asked)
     expect(item?.tmdbId).toBe(603)
     expect(asked).toEqual([{ tvdbId: null, imdbId: 'tt1', tmdbId: null }])
+  })
+
+  it('does not ask again for a pinned item: a pin answers for itself', async () => {
+    const asked: LookupIds[] = []
+    const pins = new Map([['s', { tvdbId: 7, tmdbId: null, imdbId: null }]])
+    const item = await run(asked, pins)
+    expect(item?.tmdbId).toBeNull()
+    expect(asked).toEqual([{ tvdbId: 7, imdbId: null, tmdbId: null }])
   })
 })
