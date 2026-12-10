@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1689 method paths across 231 capabilities.
+ * Coverage: 1690 method paths across 231 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -938,6 +938,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.listRules': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.listRuleTags': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.listSnoozes': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'notificationRules.mintDeviceCommandButtons': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notificationRules.previewStateSummary': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.previewTemplate': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.renameAlarmProfile': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

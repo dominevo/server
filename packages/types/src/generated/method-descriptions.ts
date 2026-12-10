@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1677 of 1689 methods.
+ * Coverage: 1678 of 1690 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -911,6 +911,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.listRules": "List the notification rules.",
   "notificationRules.listRuleTags": "Every rule of every kind with its tags (D1054) — event rules, summaries, timelapses and calendar-events rules. The tags cap counts and rewrites from this one read; a rule without tags is listed with [].",
   "notificationRules.listSnoozes": "Snooze windows currently in effect, plus any whose digest has not yet gone out. caller: 'required': a user sees their OWN windows and the global ones that silence them, never another person's private silence. An admin sees every window — a household-wide silence is exactly the thing an operator has to be able to find and cancel.",
+  "notificationRules.mintDeviceCommandButtons": "Mint the tap-through buttons a notification sent OUTSIDE a rule carries (an automation's or an Action's notify step): one vocabulary action on one device per button, on the same token plane a rule's buttons use (D47) — a single-use device-command grant per button, redeemed by the centre's own callback route. The caller attaches actions to the notification it sends through notification-output.",
   "notificationRules.previewStateSummary": "The STATE SUMMARY a system rule would send now (D647) — for a saved rule or an unsaved draft. Pure: sends nothing, stamps nothing. A MUTATION only for transport (a whole rule does not belong in a GET URL). Admin, like testRule: it names devices and nodes across the installation.",
   "notificationRules.previewTemplate": "Render a template with example values, through the hub's text catalog. Pure: sends nothing. A MUTATION only for transport — a 2.5k-char draft in a batched GET URL risks length limits — so access stays view, the same as getTemplateCatalog.",
   "notificationRules.renameAlarmProfile": "Rename a profile (Default included — only the name, never the id).",
