@@ -11,6 +11,7 @@ import {
   type TemplateInstance,
   type Locale,
   type TransitionActor,
+  type TransitionFire,
   type TransitionRowOutcome,
   type TransitionValue,
   vocabActionIdFor,
@@ -45,6 +46,10 @@ export interface ActuationPhrases {
   readonly command: string
   /** Template with `{{source}}`: a linked trigger, by the device that fires it. */
   readonly trigger: string
+  /** The field of a row that is a fire of the device's own event (a button press). */
+  readonly event: string
+  /** Template with `{{event}}` and `{{count}}`: one event fired several times in a burst. */
+  readonly eventRepeated: string
 }
 
 /** The command stamped on a row that names no status field (`*`). */
@@ -92,6 +97,8 @@ export interface ActuationDetails {
   readonly field: string
   readonly from: string
   readonly to: string
+  /** What the row says happened: `from → to`, or the event that fired. */
+  readonly change: string
   /** The kind of actor (user, automation, device ...). */
   readonly actorKind: string
   /** The named actor: the user, the automation, the add-on. */
@@ -320,6 +327,14 @@ function commandText(transition: DeviceTransition): string | null {
   return command.error === undefined ? call : `${call} — ${command.error}`
 }
 
+/** A fire in the operator's words: the part that fired, the event, and how often in the burst. */
+function fireText(fire: TransitionFire, phrases: ActuationPhrases): string {
+  const event =
+    fire.sourceId === undefined ? fire.eventType : `${fire.sourceId} · ${fire.eventType}`
+  if (fire.count <= 1) return event
+  return phrases.eventRepeated.replace('{{event}}', event).replace('{{count}}', String(fire.count))
+}
+
 /** One row, newest-friendly: the caller sorts. */
 export function actuationRow(
   transition: DeviceTransition,
@@ -330,7 +345,12 @@ export function actuationRow(
 ): ActuationRowView {
   const from = formatSide(transition.capName, transition.field, transition.from, locale, phrases)
   const to = formatSide(transition.capName, transition.field, transition.to, locale, phrases)
-  const field = actuationFieldLabel(transition.capName, transition.field, locale)
+  const fire = transition.fire
+  const field =
+    fire === undefined
+      ? actuationFieldLabel(transition.capName, transition.field, locale)
+      : phrases.event
+  const change = fire === undefined ? `${from} → ${to}` : fireText(fire, phrases)
   const actor = actuationActorLabel(transition.actor, names, phrases)
   const command = transition.field === NO_FIELD ? transition.command : undefined
   const commandName =
@@ -352,6 +372,7 @@ export function actuationRow(
       field,
       from,
       to,
+      change,
       actorKind: actuationActorKindLabel(transition.actor, phrases),
       actorName: actor,
       command: commandText(transition),
@@ -360,7 +381,7 @@ export function actuationRow(
     },
     absolute: actuationAbsoluteTime(transition.at, locale),
     field: commandName === undefined ? field : phrases.command.replace('{{method}}', commandName),
-    change: commandName === undefined ? `${from} → ${to}` : '',
+    change: commandName === undefined ? change : '',
     result: commandName === undefined ? null : outcomeLabel(transition.outcome, phrases),
     actor,
     actorHref,

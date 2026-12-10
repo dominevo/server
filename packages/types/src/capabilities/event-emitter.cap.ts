@@ -124,7 +124,9 @@ export const eventEmitterCapability = {
    */
   durability: 'session',
   /**
-   * History (D850): none — `eventCountSinceStart` resets with the addon; events live in ledgers.
+   * History (D850): none — `eventCountSinceStart` resets with the addon, and an enum series is
+   * change-only (two `single` presses would be one point). Each fire is a row of the event-fire
+   * ledger device-history keeps from `EventEmitted` (D1159), read through `device-transitions`.
    */
   history: 'none',
   vocabulary: { noun: 'Event source', order: 5280 },

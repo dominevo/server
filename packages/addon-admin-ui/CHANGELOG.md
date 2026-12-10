@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Button and knob presses are recorded: each press is a row of the device's Interactions list, and a fast run of the same event (a knob turn) is one row with a count
+
 ### Changed
 
 - Customize: each linked trigger (Triggered by and Used by) shows its last activation and a dialog with the recent ones: when, source event and outcome
@@ -22,7 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Accent-coloured text now uses the AA-contrast text token, so links and highlights stay readable in the light theme
 - Network now warns when no TURN server is configured, since remote live view may fail outside the home network
-
 - Styles for the Net tools addon page are scanned by the admin UI build
 
 

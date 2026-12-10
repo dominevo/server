@@ -12,6 +12,9 @@ import { OnBehalfSchema } from './command-origin-claim.js'
  * `device`, actor `device`) is a change of an audited field read back from the
  * device-history raw series; it is never stored. `from` is `null` when the
  * previous value is unknown (never a made-up value - D393).
+ *
+ * A third source reads as a device row too (D1159): a fire of the device's own event
+ * (a button press), kept in its own ledger and carried here with `fire`.
  */
 
 /** A status value as a transition carries it. */
@@ -48,7 +51,11 @@ export const TransitionActorSchema = z.discriminatedUnion('kind', [
     runId: z.string(),
     automationId: z.string().optional(),
   }),
-  z.object({ kind: z.literal('scheduler'), addonId: z.string(), schedulerId: z.string() }),
+  z.object({
+    kind: z.literal('scheduler'),
+    addonId: z.string(),
+    schedulerId: z.string(),
+  }),
   z.object({ kind: z.literal('composition'), owner: z.string() }),
   z.object({ kind: z.literal('node'), nodeId: z.string() }),
   z.object({ kind: z.literal('device') }),
@@ -85,6 +92,36 @@ export const TransitionCommandSchema = z.object({
 })
 export type TransitionCommand = z.infer<typeof TransitionCommandSchema>
 
+/**
+ * One row of the event-fire ledger (D1159): a burst of fires of ONE event of a device.
+ * A single press is a burst of one. `at` is the first fire; `lastAt` and `count` grow
+ * while the same event keeps firing inside the burst window.
+ */
+export const DeviceEventFireSchema = z.object({
+  /** `f:${deviceId}:${at}:${seq}:${eventType}` - the write is idempotent on it. */
+  id: z.string(),
+  deviceId: z.number().int(),
+  /** The native token, verbatim (`single`, `rotate_left`). */
+  eventType: z.string(),
+  /** The part of the device that fired, when its vocabulary declares sources. */
+  sourceId: z.string().optional(),
+  /** The first fire of the burst. */
+  at: z.number(),
+  /** The last fire of the burst. */
+  lastAt: z.number(),
+  count: z.number().int().positive(),
+})
+export type DeviceEventFire = z.infer<typeof DeviceEventFireSchema>
+
+/** What a transition row carries when it is a fire of the device's own event (D1159). */
+export const TransitionFireSchema = DeviceEventFireSchema.pick({
+  eventType: true,
+  sourceId: true,
+  lastAt: true,
+  count: true,
+})
+export type TransitionFire = z.infer<typeof TransitionFireSchema>
+
 export const DeviceTransitionSchema = z.object({
   /** `${deviceId}:${at}:${seq}` - the write is idempotent on it. */
   id: z.string(),
@@ -97,6 +134,8 @@ export const DeviceTransitionSchema = z.object({
   outcome: TransitionRowOutcomeSchema,
   actor: TransitionActorSchema,
   command: TransitionCommandSchema.optional(),
+  /** Present on a row read from the event-fire ledger: `to` is the event, this is the burst. */
+  fire: TransitionFireSchema.optional(),
 })
 export type DeviceTransition = z.infer<typeof DeviceTransitionSchema>
 

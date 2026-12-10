@@ -8,6 +8,7 @@ import { makeRecordsWorld } from '../../../sqlite-storage/__tests__/support/reco
 import { type CapturedLog, recordingLogger } from '../../__tests__/support/real-door.js'
 import { DAY_MS } from '../../time/bucket-time.js'
 import type { FieldChange } from '../change-coalescing.js'
+import { EventFiresLedger } from '../event-fires-ledger.js'
 import { KERNEL_CALLER, TransitionsService } from '../transitions-service.js'
 
 const T0 = Date.UTC(2026, 10, 1, 12, 0, 0)
@@ -41,8 +42,15 @@ async function makeRig(changes: readonly FieldChange[] = []) {
     secrets: null,
   })
   let yields = 0
+  const fires = new EventFiresLedger({
+    records,
+    logger: recordingLogger(logs),
+    schedule: () => () => undefined,
+  })
+  await fires.open()
   const service = new TransitionsService({
     records,
+    fires,
     logger: recordingLogger(logs),
     clock: () => T0 + 1_000_000,
     derived: {
@@ -54,7 +62,7 @@ async function makeRig(changes: readonly FieldChange[] = []) {
     },
   })
   await service.open()
-  return { service, logs, yields: () => yields }
+  return { service, fires, logs, yields: () => yields }
 }
 
 describe('record', () => {
@@ -331,5 +339,120 @@ describe('retention and removal', () => {
     expect(await service.removeDevice(1)).toBe(2)
     expect((await service.list({ deviceId: 1, limit: 10 })).transitions).toEqual([])
     expect((await service.list({ deviceId: 2, limit: 10 })).transitions).toHaveLength(1)
+  })
+})
+
+describe('event fires (D1159)', () => {
+  const press = (eventType: string, timestamp: number, seq: number, deviceId = 1) => ({
+    deviceId,
+    eventType,
+    data: null,
+    timestamp,
+    seq,
+  })
+
+  it('reads a fire as a device row of the event-emitter cap, with its burst', async () => {
+    const { service, fires } = await makeRig()
+    fires.handleEvent(press('rotate_left', T0, 1))
+    fires.handleEvent(press('rotate_left', T0 + 200, 2))
+    fires.handleEvent(press('single', T0 + 5000, 3))
+    fires.handleEvent(press('single', T0 + 6000, 4, 2))
+    await fires.flush()
+    const page = await service.list({ deviceId: 1, limit: 10 })
+    expect(page.transitions).toEqual([
+      {
+        id: `f:1:${T0 + 5000}:3:single`,
+        deviceId: 1,
+        at: T0 + 5000,
+        capName: 'event-emitter',
+        field: 'event',
+        from: null,
+        to: 'single',
+        outcome: 'device',
+        actor: { kind: 'device' },
+        fire: { eventType: 'single', lastAt: T0 + 5000, count: 1 },
+      },
+      {
+        id: `f:1:${T0}:1:rotate_left`,
+        deviceId: 1,
+        at: T0,
+        capName: 'event-emitter',
+        field: 'event',
+        from: null,
+        to: 'rotate_left',
+        outcome: 'device',
+        actor: { kind: 'device' },
+        fire: { eventType: 'rotate_left', lastAt: T0 + 200, count: 2 },
+      },
+    ])
+  })
+
+  it('merges fires with commands and derived changes under one cursor, losing and repeating none', async () => {
+    const change: FieldChange = {
+      capName: 'battery',
+      field: 'level',
+      at: T0 + 1500,
+      from: 80,
+      to: 79,
+    }
+    const { service, fires } = await makeRig([change])
+    await service.record(KERNEL_CALLER, [
+      transition({ id: '1:1:c0', at: T0 + 1000 }),
+      transition({ id: '1:2:c1', at: T0 + 3000 }),
+    ])
+    fires.handleEvent(press('single', T0 + 1000, 1))
+    fires.handleEvent(press('double', T0 + 2000, 2))
+    fires.handleEvent(press('hold', T0 + 4000, 3))
+    await fires.flush()
+    const seen: string[] = []
+    let cursor: string | undefined
+    for (let i = 0; i < 10; i += 1) {
+      const page = await service.list({
+        deviceId: 1,
+        limit: 1,
+        ...(cursor !== undefined ? { cursor } : {}),
+      })
+      seen.push(...page.transitions.map((t) => t.fire?.eventType ?? t.id))
+      if (page.nextCursor === null) break
+      cursor = page.nextCursor
+    }
+    expect(seen).toEqual([
+      'hold',
+      '1:2:c1',
+      'double',
+      `chg:1:${T0 + 1500}:battery.level`,
+      'single',
+      '1:1:c0',
+    ])
+  })
+
+  it('selects fires by their cap and as the device actor, and leaves them out of an outcome filter', async () => {
+    const { service, fires } = await makeRig()
+    await service.record(KERNEL_CALLER, [transition({ id: '1:1:c0', at: T0 })])
+    fires.handleEvent(press('single', T0 + 1000, 1))
+    await fires.flush()
+    const ids = async (filter: Partial<Parameters<typeof service.list>[0]>) =>
+      (await service.list({ deviceId: 1, limit: 10, ...filter })).transitions.map(
+        (t) => t.fire?.eventType ?? t.id,
+      )
+    expect(await ids({ capName: 'event-emitter' })).toEqual(['single'])
+    expect(await ids({ capName: 'switch' })).toEqual(['1:1:c0'])
+    expect(await ids({ actorKind: 'device' })).toEqual(['single'])
+    expect(await ids({ actorKind: 'user' })).toEqual(['1:1:c0'])
+    expect(await ids({ outcome: 'ok' })).toEqual(['1:1:c0'])
+    expect(await ids({ atFrom: T0 + 1000 })).toEqual(['single'])
+    expect(await ids({ atTo: T0 + 1000 })).toEqual(['1:1:c0'])
+  })
+
+  it('sweeps the fires with the commands, under the same cutoff', async () => {
+    const { service, fires } = await makeRig()
+    await service.record(KERNEL_CALLER, [transition({ id: '1:1:c0', at: T0 - 3 * DAY_MS })])
+    fires.handleEvent(press('single', T0 - 3 * DAY_MS, 1))
+    fires.handleEvent(press('single', T0, 2))
+    await fires.flush()
+    expect(await service.sweep(T0 - DAY_MS)).toBe(2)
+    expect((await service.list({ deviceId: 1, limit: 10 })).transitions.map((t) => t.at)).toEqual([
+      T0,
+    ])
   })
 })

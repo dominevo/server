@@ -8,8 +8,13 @@
  * — got "device-history is starting — the history store is not open yet",
  * because the store only opens in `onHubReachable`.
  */
-import { createRecordsAccess, type AddonContext, type SystemEvent } from '@dominevo/types'
-import { afterEach, describe, expect, it } from 'vitest'
+import {
+  createRecordsAccess,
+  EventCategory,
+  type AddonContext,
+  type SystemEvent,
+} from '@dominevo/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { DeviceHistoryAddon } from '../device-history.addon.js'
 import { openRealDoor, type RealDoor, silentLogger } from './support/real-door.js'
@@ -47,7 +52,13 @@ afterEach(async () => {
   rd = null
 })
 
-async function fakeContext(door: RealDoor['door'], events: SystemEvent[]): Promise<AddonContext> {
+type BusHandler = (event: SystemEvent) => void
+
+async function fakeContext(
+  door: RealDoor['door'],
+  events: SystemEvent[],
+  handlers: Map<string, BusHandler> = new Map(),
+): Promise<AddonContext> {
   const world = makeRecordsWorld()
   await world.provider.init()
   const records = createRecordsAccess({
@@ -64,7 +75,10 @@ async function fakeContext(door: RealDoor['door'], events: SystemEvent[]): Promi
       emit: (event: SystemEvent) => {
         events.push(event)
       },
-      subscribe: () => () => undefined,
+      subscribe: (filter: { readonly category: string }, handler: BusHandler) => {
+        handlers.set(filter.category, handler)
+        return () => handlers.delete(filter.category)
+      },
     },
     settings: { readAddonStore: async () => ({}) },
     addDisposer: () => undefined,
@@ -133,5 +147,46 @@ describe('device-history readiness', () => {
 
     await addon.shutdown()
     expect(readiness(events, 'device-history').at(-1)).toBe('down')
+  })
+
+  it('records a fired event from the bus, reads it back as a device row and deletes it with the device', async () => {
+    rd = await openRealDoor()
+    const handlers = new Map<string, BusHandler>()
+    const addon = new DeviceHistoryAddon()
+    const init = await addon.initialize(await fakeContext(rd.door, [], handlers))
+    await addon.onHubReachable()
+    const providers = init !== undefined && 'providers' in init ? (init.providers ?? []) : []
+    const call = (capName: string, method: string, input: unknown): Promise<unknown> => {
+      const provider = providers.find((p) => p.capability.name === capName)?.provider
+      return Reflect.apply(Reflect.get(provider ?? {}, method), provider, [input])
+    }
+    const at = Date.now() - 60_000
+    handlers.get(EventCategory.EventEmitted)?.({
+      id: 'e1',
+      timestamp: new Date(at),
+      source: { type: 'device', id: 7 },
+      category: EventCategory.EventEmitted,
+      data: { deviceId: 7, eventType: 'single', data: null, timestamp: at, seq: 1 },
+    })
+    await vi.waitFor(async () => {
+      expect(
+        await call('device-transitions', 'listTransitions', { deviceId: 7, limit: 10 }),
+      ).toEqual({
+        transitions: [
+          expect.objectContaining({
+            capName: 'event-emitter',
+            to: 'single',
+            at,
+            fire: { eventType: 'single', lastAt: at, count: 1 },
+          }),
+        ],
+        nextCursor: null,
+      })
+    })
+    expect(
+      await call('device-removal-hook', 'onDeviceRemoved', { deviceId: 7, deletedAt: Date.now() }),
+    ).toEqual({ counts: { series: 0, deviceRuns: 0, deviceTransitions: 0, deviceEventFires: 1 } })
+    await addon.shutdown()
+    expect(handlers.has(EventCategory.EventEmitted)).toBe(false)
   })
 })

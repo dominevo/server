@@ -67,6 +67,8 @@ function phrasesOf(t: UiTextFn): ActuationPhrases {
     failed: t('uiLibrary.deviceCard.history.outcome.failed', 'Failed'),
     command: t('uiLibrary.deviceCard.history.commandRow', 'Command: {{method}}'),
     trigger: t('uiLibrary.deviceCard.history.actorTrigger', 'Trigger: {{source}}'),
+    event: t('uiLibrary.deviceCard.history.eventRow', 'Event'),
+    eventRepeated: t('uiLibrary.deviceCard.history.eventRepeated', '{{event}} ×{{count}}'),
   }
 }
 
@@ -102,7 +104,7 @@ function detailLines(row: ActuationRowView, t: UiTextFn): readonly DetailLine[] 
     },
     {
       label: t('uiLibrary.deviceCard.history.detail.change', 'Change'),
-      value: `${d.from} → ${d.to}`,
+      value: d.change,
     },
     {
       label: t('uiLibrary.deviceCard.history.detail.actor', 'Who'),

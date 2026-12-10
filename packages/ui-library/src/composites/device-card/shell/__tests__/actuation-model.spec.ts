@@ -55,6 +55,8 @@ const PHRASES: ActuationPhrases = {
   failed: 'Failed',
   command: 'Command: {{method}}',
   trigger: 'Trigger: {{source}}',
+  event: 'Event',
+  eventRepeated: '{{event}} ×{{count}}',
 }
 
 const NO_NAMES: ActuationNameBook = {
@@ -429,5 +431,52 @@ describe('a core block as the actor', () => {
       NO_NAMES,
     )
     expect(italian.field).toBe('Command: Commuta')
+  })
+})
+
+describe('a fired event (a button press)', () => {
+  const press = (count: number): DeviceTransition =>
+    row({
+      id: 'f:201:1:1:rotate_left',
+      at: NOW - 60_000,
+      capName: 'event-emitter',
+      field: 'event',
+      from: null,
+      to: 'rotate_left',
+      outcome: 'device',
+      actor: { kind: 'device' },
+      fire: { eventType: 'rotate_left', lastAt: NOW - 59_000, count },
+    })
+
+  it('reads as the event that fired, never as a change from unknown', () => {
+    const view = actuationRow(press(1), NOW, 'en', PHRASES, NO_NAMES)
+    expect(view.field).toBe('Event')
+    expect(view.change).toBe('rotate_left')
+    expect(view.details.change).toBe('rotate_left')
+    expect(view.actor).toBe('The device')
+    expect(view.result).toBeNull()
+  })
+
+  it('says how many times a burst fired', () => {
+    const view = actuationRow(press(12), NOW, 'en', PHRASES, NO_NAMES)
+    expect(view.change).toBe('rotate_left ×12')
+    expect(view.details.change).toBe('rotate_left ×12')
+  })
+
+  it('names the part of the device that fired', () => {
+    const base = press(2)
+    const view = actuationRow(
+      { ...base, fire: { eventType: 'single', sourceId: 'button_2', lastAt: base.at, count: 2 } },
+      NOW,
+      'en',
+      PHRASES,
+      NO_NAMES,
+    )
+    expect(view.change).toBe('button_2 · single ×2')
+  })
+
+  it('keeps from and to as the change of any other row', () => {
+    const view = actuationRow(row({ id: 'a', at: NOW }), NOW, 'en', PHRASES, NO_NAMES)
+    expect(view.details.change).toBe('28°C → 22°C')
   })
 })

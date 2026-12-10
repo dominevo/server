@@ -2,14 +2,17 @@
  * The transition ledger as the device-history addon sees it (D1022, D1084): the
  * declared kind of stored COMMAND rows, the kernel-only writer, the paged reads, the
  * retention sweep and the device-removal hook body (D865). A device read merges the
- * stored commands with the device's own changes derived from its raw history series.
+ * stored commands with the device's own changes derived from its raw history series
+ * and with the fires of its own events, read from the event-fire ledger (D1159).
  *
  * Reads go to the store: an answered empty page is "no transitions". The
  * ledger is not a second copy of any device fact - the hub mirror stays the
  * one authority, and nothing here is read back to decide a device's state.
  */
 import {
+  type DeviceEventFire,
   type DeviceTransition,
+  eventEmitterCapability,
   type IScopedLogger,
   InvalidRecordError,
   type RecordKindHandle,
@@ -22,13 +25,18 @@ import {
   type TransitionRefusalReason,
   type TransitionsStatus,
 } from '@dominevo/types'
-import { DAY_MS } from '../time/bucket-time.js'
 import type { FieldChange } from './change-coalescing.js'
 import type { DerivedChanges } from './derived-changes.js'
 import { deviceTransitionsRecordKinds } from './device-transitions-record-kinds.js'
+import type { EventFiresLedger } from './event-fires-ledger.js'
+import { sweepKindBefore } from './sweep-kind.js'
 
 /** The only caller `record` accepts: the hub kernel's device-manager states its own id. */
 export const KERNEL_CALLER = 'device-manager'
+
+/** The cap a fire row is filed under, and the field it names: the event that fired. */
+export const FIRE_CAP_NAME: string = eventEmitterCapability.name
+export const FIRE_FIELD = 'event'
 
 export interface TransitionsServiceDeps {
   readonly records: RecordsAccess
@@ -36,6 +44,8 @@ export interface TransitionsServiceDeps {
   readonly clock: () => number
   /** The device's own changes, read from device-history. */
   readonly derived: Pick<DerivedChanges, 'read'>
+  /** The fires of the device's own events: read as device rows, swept with the commands. */
+  readonly fires: Pick<EventFiresLedger, 'page' | 'sweep'>
   /** Gives the thread back between delete slices; a spec counts it. */
   readonly yieldNow?: () => Promise<void>
 }
@@ -94,10 +104,15 @@ function isRejectedRow(err: unknown): boolean {
   return err instanceof InvalidRecordError || err instanceof RecordTooLargeError
 }
 
-/** Where a row sits in the merged order: time, then source (a command before a change), then id. */
+/**
+ * Where a row sits in the merged order: time, then source (newest first, a fire before a
+ * command before a change), then id.
+ */
+type RowSource = 0 | 1 | 2
+
 interface SortKey {
   readonly at: number
-  readonly source: 0 | 1
+  readonly source: RowSource
   readonly id: string
 }
 
@@ -108,6 +123,14 @@ interface Keyed {
 
 const SOURCE_CHANGE = 0
 const SOURCE_COMMAND = 1
+const SOURCE_FIRE = 2
+
+function sourceOf(token: string): RowSource | null {
+  if (token === '0') return SOURCE_CHANGE
+  if (token === '1') return SOURCE_COMMAND
+  if (token === '2') return SOURCE_FIRE
+  return null
+}
 
 function compareKeys(a: SortKey, b: SortKey): number {
   if (a.at !== b.at) return a.at - b.at
@@ -157,6 +180,30 @@ function changeKey(deviceId: number, change: FieldChange): Keyed {
   }
 }
 
+/** A row of the event-fire ledger as a device row: `to` is the event, `fire` is its burst. */
+function fireKey(fire: DeviceEventFire): Keyed {
+  return {
+    key: { at: fire.at, source: SOURCE_FIRE, id: fire.id },
+    row: {
+      id: fire.id,
+      deviceId: fire.deviceId,
+      at: fire.at,
+      capName: FIRE_CAP_NAME,
+      field: FIRE_FIELD,
+      from: null,
+      to: fire.eventType,
+      outcome: 'device',
+      actor: { kind: 'device' },
+      fire: {
+        eventType: fire.eventType,
+        ...(fire.sourceId !== undefined ? { sourceId: fire.sourceId } : {}),
+        lastAt: fire.lastAt,
+        count: fire.count,
+      },
+    },
+  }
+}
+
 function cursorOf(item: Keyed): string {
   return `${item.key.at}.${item.key.source}.${item.key.id}`
 }
@@ -165,15 +212,11 @@ function parseCursor(cursor: string): SortKey {
   const first = cursor.indexOf('.')
   const second = cursor.indexOf('.', first + 1)
   const at = Number(cursor.slice(0, first))
-  const source = cursor.slice(first + 1, second)
-  if (first < 0 || second < 0 || !Number.isFinite(at) || (source !== '0' && source !== '1')) {
+  const source = sourceOf(cursor.slice(first + 1, second))
+  if (first < 0 || second < 0 || !Number.isFinite(at) || source === null) {
     throw new Error('invalid cursor')
   }
-  return {
-    at,
-    source: source === '1' ? SOURCE_COMMAND : SOURCE_CHANGE,
-    id: cursor.slice(second + 1),
-  }
+  return { at, source, id: cursor.slice(second + 1) }
 }
 
 /** Take the first `count` rows of several newest-first sources, merged into one newest-first run. */
@@ -297,10 +340,11 @@ export class TransitionsService {
   }
 
   /**
-   * One time-ordered page of a device's commands and its own changes, newest first. The cursor
-   * is the sort key of the last row returned (time, source, id), so a page boundary is the same
-   * whichever source the last row came from. `outcome` and every actor kind but `device` select
-   * commands; `actorKind: 'device'` selects the derived changes.
+   * One time-ordered page of a device's commands, its own changes and its event fires, newest
+   * first. The cursor is the sort key of the last row returned (time, source, id), so a page
+   * boundary is the same whichever source the last row came from. `outcome` and every actor kind
+   * but `device` select commands; `actorKind: 'device'` selects the derived changes and the
+   * fires; `capName` selects the fires when it names the event-emitter cap.
    */
   async list(input: ListTransitionsInput): Promise<TransitionPage> {
     assertOneFilter({
@@ -315,6 +359,9 @@ export class TransitionsService {
     const sources: AsyncIterable<Keyed>[] = []
     if (wantCommands) sources.push(this.commandRows(input, after))
     if (wantChanges) sources.push(await this.changeRows(input, after))
+    if (wantChanges && (input.capName === undefined || input.capName === FIRE_CAP_NAME)) {
+      sources.push(this.fireRows(input, after))
+    }
     const page = await takeMerged(sources, input.limit + 1)
     const rows = page.slice(0, input.limit)
     const last = rows[rows.length - 1]
@@ -382,6 +429,34 @@ export class TransitionsService {
                 })
       for (const record of page.records) {
         const keyed = commandKey(record.data)
+        if (after === null || compareKeys(keyed.key, after) < 0) yield keyed
+      }
+      if (page.nextCursor === null) return
+      cursor = page.nextCursor
+    }
+  }
+
+  /** The device's event fires, newest first, strictly after the cursor. */
+  private async *fireRows(
+    input: ListTransitionsInput,
+    after: SortKey | null,
+  ): AsyncGenerator<Keyed> {
+    // The cursor's own millisecond is read again (`atTo` is exclusive) and cut below.
+    const atTo = Math.min(
+      input.atTo ?? Number.POSITIVE_INFINITY,
+      after === null ? Infinity : after.at + 1,
+    )
+    let cursor: string | undefined
+    for (;;) {
+      const page = await this.deps.fires.page({
+        deviceId: input.deviceId,
+        atFrom: input.atFrom,
+        atTo: Number.isFinite(atTo) ? atTo : undefined,
+        limit: input.limit + 1,
+        cursor,
+      })
+      for (const fire of page.records) {
+        const keyed = fireKey(fire)
         if (after === null || compareKeys(keyed.key, after) < 0) yield keyed
       }
       if (page.nextCursor === null) return
@@ -467,24 +542,17 @@ export class TransitionsService {
   }
 
   /**
-   * Delete every row older than `cutoff` (a row AT the cutoff is kept), in
-   * day-wide slices from the oldest row, yielding between them. Answers the
-   * rows deleted.
+   * Delete every command and every event fire older than `cutoff` (a row AT the cutoff is
+   * kept), in day-wide slices from the oldest row, yielding between them. Answers the rows
+   * deleted. One cutoff for both ledgers: `transitionDays` (D1159).
    */
   async sweep(cutoff: number): Promise<number> {
-    const handle = this.kind()
-    const oldest = await handle.query({ desc: false, limit: 1 })
-    const first = oldest.records[0]?.at
-    if (first === undefined || first === null || first >= cutoff) return 0
-    const yieldNow = this.deps.yieldNow ?? yieldToEventLoop
-    let deleted = 0
-    for (let lo = first; lo < cutoff; lo += DAY_MS) {
-      deleted += await handle.deleteWhere({
-        atBefore: Math.min(lo + DAY_MS, cutoff),
-      })
-      await yieldNow()
-    }
-    return deleted
+    const commands = await sweepKindBefore(
+      this.kind(),
+      cutoff,
+      this.deps.yieldNow ?? yieldToEventLoop,
+    )
+    return commands + (await this.deps.fires.sweep(cutoff))
   }
 
   /** The D865 hook body: how many transition rows the removal deleted. */

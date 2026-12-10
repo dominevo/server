@@ -27,7 +27,12 @@ function row(id: string, at: number): DeviceTransition {
     from: false,
     to: true,
     outcome: 'ok',
-    actor: { kind: 'user', userId: 'u1', username: 'ada', credential: 'session' },
+    actor: {
+      kind: 'user',
+      userId: 'u1',
+      username: 'ada',
+      credential: 'session',
+    },
   }
 }
 
@@ -45,6 +50,10 @@ async function rig() {
     clock: () => h.now(),
     yieldNow: async () => {},
     derived: { read: async () => [] },
+    fires: {
+      page: async () => ({ records: [], nextCursor: null }),
+      sweep: async () => 0,
+    },
   })
   await service.open()
   h.runtime.retentionJob.attachTransitions(service)

@@ -11032,7 +11032,9 @@
         "yesterday": "Yesterday",
         "actorOnBehalf": "{{addon}} · {{principal}}",
         "commandRow": "Command: {{method}}",
-        "actorTrigger": "Trigger: {{source}}"
+        "actorTrigger": "Trigger: {{source}}",
+        "eventRow": "Event",
+        "eventRepeated": "{{event}} ×{{count}}"
       },
       "plug": {
         "on": "On",

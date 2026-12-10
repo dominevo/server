@@ -48,6 +48,7 @@ import { DEFAULT_RETENTION, type RetentionPolicy } from './retention/retention.j
 import { HistoryRuntime } from './runtime/history-runtime.js'
 import { DeviceRunsService } from './runs/device-runs-service.js'
 import { DerivedChanges } from './transitions/derived-changes.js'
+import { EventFiresLedger } from './transitions/event-fires-ledger.js'
 import { HistoryChangePort } from './transitions/history-change-port.js'
 import { TransitionsService } from './transitions/transitions-service.js'
 import { parseRawOverride, readRawOverrides } from './retention/device-raw-overrides.js'
@@ -99,6 +100,8 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
   private runsProvider: IDeviceRunsProvider | null = null
   private runs: DeviceRunsService | null = null
   private transitions: TransitionsService | null = null
+  private fires: EventFiresLedger | null = null
+  private unsubscribeFires: (() => void) | null = null
 
   /** This instance's readiness generation (the base class keeps its own private). */
   private readonly readinessGeneration: string = `device-history-${Date.now().toString(36)}`
@@ -267,16 +270,24 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
         const { series } = await this.requireRuntime().removeDevice(input.deviceId)
         const deviceRuns = (await this.runs?.removeDevice(input.deviceId)) ?? 0
         const deviceTransitions = (await this.transitions?.removeDevice(input.deviceId)) ?? 0
-        if (series > 0 || deviceRuns > 0 || deviceTransitions > 0) {
+        const deviceEventFires = (await this.fires?.removeDevice(input.deviceId)) ?? 0
+        if (series > 0 || deviceRuns > 0 || deviceTransitions > 0 || deviceEventFires > 0) {
           this.ctx.logger.info('device-history: removed the history of a deleted device', {
             tags: { deviceId: input.deviceId },
             meta: {
-              counts: { series, deviceRuns, deviceTransitions },
+              counts: {
+                series,
+                deviceRuns,
+                deviceTransitions,
+                deviceEventFires,
+              },
               deletedAt: input.deletedAt,
             },
           })
         }
-        return { counts: { series, deviceRuns, deviceTransitions } }
+        return {
+          counts: { series, deviceRuns, deviceTransitions, deviceEventFires },
+        }
       },
       listDeviceData: async () => [
         ...[...this.requireRuntime().seriesByDevice()].map(([deviceId, count]) => ({
@@ -291,6 +302,11 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
         })),
         ...((await this.transitions?.countByDevice()) ?? []).map(({ deviceId, count }) => ({
           store: 'transitions',
+          deviceId,
+          count,
+        })),
+        ...((await this.fires?.countByDevice()) ?? []).map(({ deviceId, count }) => ({
+          store: 'event-fires',
           deviceId,
           count,
         })),
@@ -350,7 +366,9 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     const runsOpened = await runs.open()
     this.runsProvider = runsOpened.provider
     this.runs = runs
-    const transitions = await this.openTransitions(runtime)
+    const fires = await this.openFires()
+    this.fires = fires
+    const transitions = await this.openTransitions(runtime, fires)
     this.transitions = transitions
     runtime.retentionJob.attachTransitions(transitions)
     const settings = this.ctx.settings
@@ -368,6 +386,12 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
         runtime.capture.handleState(deviceId, capName, slice, at)
         runs.handleState(deviceId, capName, slice, at)
       },
+    )
+    // A device's own event (a button press) has no state series: it is a row of the fire
+    // ledger. The bus may drop one (D8) - then that press is missing from history, no more.
+    this.unsubscribeFires = this.ctx.eventBus.subscribe(
+      { category: EventCategory.EventEmitted },
+      (event) => fires.handleEvent(event.data),
     )
     this.ctx.addDisposer(async () => this.stopRuntime())
     this.runtime = runtime
@@ -427,7 +451,20 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     })
   }
 
-  private async openTransitions(runtime: HistoryRuntime): Promise<TransitionsService> {
+  private async openFires(): Promise<EventFiresLedger> {
+    const records = this.ctx.records
+    if (records === undefined) {
+      throw new Error('device-history needs ctx.records on the hub for the event-fire ledger')
+    }
+    const fires = new EventFiresLedger({ records, logger: this.ctx.logger })
+    await fires.open()
+    return fires
+  }
+
+  private async openTransitions(
+    runtime: HistoryRuntime,
+    fires: EventFiresLedger,
+  ): Promise<TransitionsService> {
     const { ctx } = this
     const records = ctx.records
     if (records === undefined) {
@@ -437,6 +474,7 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
       records,
       logger: ctx.logger,
       clock: () => Date.now(),
+      fires,
       derived: new DerivedChanges(
         new HistoryChangePort({
           registry: runtime.registry,
@@ -453,6 +491,9 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
   private async stopRuntime(): Promise<void> {
     this.unsubscribe?.()
     this.unsubscribe = null
+    this.unsubscribeFires?.()
+    this.unsubscribeFires = null
+    await this.fires?.stop()
     await this.runs?.stop()
     await this.runtime?.stop()
   }
@@ -464,6 +505,7 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     this.runs = null
     this.runsProvider = null
     this.transitions = null
+    this.fires = null
   }
 
   protected override scopedSettingsCapabilities(): readonly string[] {

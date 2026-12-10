@@ -11054,7 +11054,9 @@
         "yesterday": "Ieri",
         "actorOnBehalf": "{{addon}} · {{principal}}",
         "commandRow": "Comando: {{method}}",
-        "actorTrigger": "Trigger: {{source}}"
+        "actorTrigger": "Trigger: {{source}}",
+        "eventRow": "Evento",
+        "eventRepeated": "{{event}} ×{{count}}"
       },
       "plug": {
         "on": "Accesa",

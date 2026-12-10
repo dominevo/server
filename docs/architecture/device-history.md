@@ -433,11 +433,11 @@ a `detail` branch so a mower or vacuum adds a branch, not a kind.
   the `power-meter.power` chart (an open run reaches now); a row opens the run
   plus 15 minutes either side. An unanswered or failed read shows neither.
 
-## Device transitions (D1022, D1084)
+## Device transitions (D1022, D1084, D1159)
 
 The builtin also provides `device-transitions`: the audit of who commanded a
-device, and the device's own changes beside it. Two sources, one time-ordered
-list:
+device, and the device's own changes and fired events beside it. Three sources,
+one time-ordered list:
 
 - **Stored commands.** One row per command, written when the call completes.
   Record kind `device-transitions` (events DB, class `audit`,
@@ -455,6 +455,22 @@ list:
   with outcome `device` and actor `device`, ids `chg:<deviceId>:<at>:<cap>.<field>`.
   A field whose cap has no `history` block has no series and no derived row; a
   window older than the raw retention has none either.
+- **Event fires (D1159).** A fired event of the device (cap `event-emitter`: a
+  button press, a knob turn) is a row of the record kind `device-event-fires`
+  (events DB, class `ledger`, `deviceRemoval: 'delete'`), written by
+  `device-history/transitions/event-fires-ledger.ts` from
+  `EventCategory.EventEmitted`. The cap has no history series: an enum series is
+  change-only and two `single` presses would be one point. Consecutive fires of
+  the same event of the same part of a device are ONE row (`at` the first fire,
+  `lastAt`, `count`) while each fire comes less than 1 s after the previous one
+  (`FIRE_BURST_WINDOW_MS`) and the row is under 60 s long (`FIRE_BURST_MAX_MS`). The rule runs on write, from
+  in-memory state. A burst is written when it opens and at most once per 2 s
+  while it grows (`FIRE_FLUSH_MS`); a device opens at most 60 rows per minute
+  (`FIRE_ROWS_PER_MINUTE_MAX`), and fires past it are refused, counted and logged
+  with `tags: { deviceId }`. `listTransitions` answers a fire as a device row:
+  cap `event-emitter`, field `event`, `to` the event, and `fire`
+  (`eventType`, `sourceId`, `lastAt`, `count`). The bus may drop an event (D8):
+  that press is then missing from the list, and nothing else depends on it.
 
 - **Observation.** The hub tRPC mount, the UDS parent and an in-process hub
   addon's own client report a vocabulary command through
@@ -480,13 +496,16 @@ list:
   seen before is the device being learned, not a change. A cover opening is
   `state closed->open` and `position 0->100`, not `open`, `6`, `opening`, `open`,
   `100`. The row is stamped with the burst's last change.
-- **Reads.** `listTransitions` (per device, paged) merges both sources newest
-  first under one cursor `<at>.<source>.<id>`, so a page boundary is the same
-  whichever source the last row came from. One filter at a time: `capName`,
-  `actorKind` (`device` selects the derived changes) or `outcome` (commands only).
+- **Reads.** `listTransitions` (per device, paged) merges the three sources
+  newest first under one cursor `<at>.<source>.<id>`, so a page boundary is the
+  same whichever source the last row came from. One filter at a time: `capName`
+  (`event-emitter` selects the fires), `actorKind` (`device` selects the derived
+  changes and the fires) or `outcome` (commands only).
   `getTransition` and `listRecentTransitions` (admin) answer stored commands only;
-  `getStatus` (`rows`, `lastWriteAt`, `refused`). `transitionDays` is the
-  retention of the stored commands.
+  `getStatus` (`rows`, `lastWriteAt`, `refused`) counts the commands.
+  `transitionDays` is the retention of the stored commands and of the event
+  fires: one cutoff, one sweep. The removal hook deletes both, under the counts
+  `deviceTransitions` and `deviceEventFires`.
 
 Blind spots: a command from an agent through `$hub-cap-fwd`, a co-located
 provider in a grouped runner, a hub-main builtin on the shared broker client and
