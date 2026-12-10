@@ -353,6 +353,37 @@ describe('DetailScheduler', () => {
       expect(scheduler.tick(50)).toHaveLength(1)
     })
 
+    it('a fresh observation lifts the give-up — the track keeps getting its crops (D60)', () => {
+      const scheduler = new DetailScheduler()
+      scheduler.onTrackStarted('t1', 'person', [periodic('face', { minIntervalMs: 0 })], 0)
+      scheduler.onFrameMiss('t1', 'face', 10)
+      scheduler.onFrameMiss('t1', 'face', 20)
+      expect(scheduler.onFrameMiss('t1', 'face', 30)).toBe('abandoned')
+      expect(scheduler.tick(40)).toHaveLength(0)
+
+      expect(scheduler.onFreshFrame('t1')).toEqual(['face'])
+      expect(scheduler.tick(50)).toHaveLength(1)
+    })
+
+    it('the lift is bounded — a track that never recovers is abandoned for good', () => {
+      const scheduler = new DetailScheduler()
+      scheduler.onTrackStarted('t1', 'person', [periodic('face', { minIntervalMs: 0 })], 0)
+      let lifts = 0
+      for (let round = 0; round < 10; round++) {
+        for (let i = 0; i < 3; i++) scheduler.onFrameMiss('t1', 'face', round * 100 + i)
+        lifts += scheduler.onFreshFrame('t1').length
+      }
+      expect(lifts).toBe(3)
+      expect(scheduler.tick(100_000)).toHaveLength(0)
+    })
+
+    it('a fresh observation does nothing for a step that was not abandoned', () => {
+      const scheduler = new DetailScheduler()
+      scheduler.onTrackStarted('t1', 'person', [periodic('face', { minIntervalMs: 0 })], 0)
+      scheduler.onFrameMiss('t1', 'face', 10)
+      expect(scheduler.onFreshFrame('t1')).toEqual([])
+    })
+
     it('onFrameMiss on an unknown track/step is a no-op, never throws', () => {
       const scheduler = new DetailScheduler()
       expect(() => scheduler.onFrameMiss('ghost', 'face', 1000)).not.toThrow()

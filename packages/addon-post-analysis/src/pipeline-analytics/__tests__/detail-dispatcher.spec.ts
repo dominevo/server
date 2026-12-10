@@ -156,6 +156,41 @@ describe('TrackDetailDispatcher — permanent frame-miss give-up (retry loop fix
     // new-track + at most a few bounded retries, never ~31.
     expect(runDetailSubtree.mock.calls.length).toBeLessThanOrEqual(4)
   })
+
+  it('logs the give-up with the device tag, and a fresh observation of the track resumes the step (D60)', async () => {
+    const hit: RunDetailSubtreeResult = { details: [] }
+    let live = false
+    const runDetailSubtree = vi.fn(async () => (live ? hit : null))
+    const routeResults = vi.fn(async () => {})
+    const warns: Array<{ message: string; tags: unknown }> = []
+    const logger = silentLogger()
+    logger.warn = (message: string, extras?: { tags?: unknown }) => {
+      warns.push({ message, tags: extras?.tags })
+    }
+    dispatcher = new TrackDetailDispatcher({
+      runDetailSubtree,
+      routeResults,
+      logger,
+      tickIntervalMs: 1000,
+    })
+
+    dispatcher.onTrackStarted(DEVICE_ID, 't1', 'person', PERIODIC_FACE, frame(0.9, 0), 0)
+    for (let i = 0; i < 10; i++) {
+      await vi.advanceTimersByTimeAsync(1000)
+      await flush()
+    }
+    const callsWhenAbandoned = runDetailSubtree.mock.calls.length
+    const abandonLine = warns.find((w) => w.message.includes('abandoned after consecutive'))
+    expect(abandonLine?.tags).toEqual({ deviceId: DEVICE_ID })
+
+    live = true
+    dispatcher.onFrame(DEVICE_ID, 't1', PERIODIC_FACE, frame(0.9, 11_000), 11_000)
+    for (let i = 0; i < 3; i++) {
+      await vi.advanceTimersByTimeAsync(1000)
+      await flush()
+    }
+    expect(runDetailSubtree.mock.calls.length).toBeGreaterThan(callsWhenAbandoned)
+  })
 })
 
 describe('composeDetailSteps (identity-aware face chain composition)', () => {

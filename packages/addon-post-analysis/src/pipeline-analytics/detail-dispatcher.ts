@@ -385,6 +385,16 @@ export class TrackDetailDispatcher {
       return
     }
     dev.tracks.set(trackId, frame)
+    const lifted = dev.scheduler.onFreshFrame(trackId)
+    if (lifted.length > 0) {
+      this.deps.logger.info(
+        'detail steps re-armed — the track was observed again after a give-up',
+        {
+          tags: { deviceId },
+          meta: { trackId, stepIds: [...lifted] },
+        },
+      )
+    }
     const improved = dev.candidateBest.observe(trackId, frame.confidence, frame.timestamp)
     if (!improved) return
     const requests = dev.scheduler.onCandidateImproved(trackId, nowMs)
@@ -581,7 +591,7 @@ export class TrackDetailDispatcher {
           tags: { deviceId },
           meta: { trackId: req.trackId, stepId: req.stepId, handle: handleKey(frame.frameHandle) },
         })
-        dev.scheduler.onFrameMiss(req.trackId, req.stepId, Date.now())
+        this.recordFrameMiss(deviceId, dev, req)
         continue
       }
       dev.inFlight += 1
@@ -590,6 +600,21 @@ export class TrackDetailDispatcher {
         this.pump(deviceId, dev)
       })
     }
+  }
+
+  /**
+   * Feed a frame-plane miss to the scheduler and SAY when it ends the step for
+   * the track: an abandonment drops the enrichment (faces, plates) of a live
+   * track, and a branch that drops work logs it (D391). A fresh observation of
+   * the track lifts it again, bounded (`DetailScheduler.onFreshFrame`).
+   */
+  private recordFrameMiss(deviceId: number, dev: DeviceState, req: DetailRequest): void {
+    const outcome = dev.scheduler.onFrameMiss(req.trackId, req.stepId, Date.now())
+    if (outcome !== 'abandoned') return
+    this.deps.logger.warn(
+      'detail step abandoned after consecutive frame misses — retried when the track is next observed',
+      { tags: { deviceId }, meta: { trackId: req.trackId, stepId: req.stepId } },
+    )
   }
 
   private async dispatch(
@@ -622,7 +647,7 @@ export class TrackDetailDispatcher {
     // instead of the unbounded null-confidence retry, so a permanently-stale
     // track stops re-scheduling instead of looping every tick forever.
     if (details === null) {
-      dev.scheduler.onFrameMiss(req.trackId, req.stepId, Date.now())
+      this.recordFrameMiss(deviceId, dev, req)
       return
     }
     let topScore: number | null = null

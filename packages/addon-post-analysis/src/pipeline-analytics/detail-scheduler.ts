@@ -7,6 +7,9 @@ export interface DetailRequest {
   readonly reason: 'new-track' | 'improve' | 'periodic' | 'retry'
 }
 
+/** What a frame-plane miss did to the step's schedule. */
+export type FrameMissOutcome = 'ignored' | 'retrying' | 'abandoned'
+
 /** Default backoff/period when a step's cadence omits `minIntervalMs`. */
 const DEFAULT_MIN_INTERVAL_MS = 1000
 
@@ -25,6 +28,17 @@ const DEFAULT_ONCE_MAX_PER_TRACK = 3
  */
 const MAX_CONSECUTIVE_FRAME_MISSES = 3
 
+/**
+ * How many times a frame-miss abandonment is lifted by a FRESH observation of
+ * the same track (D60: media a later pass depends on is retried until it
+ * LANDS, under a bound). The give-up above is right about the handle it
+ * missed on — it is wrong about the track, which keeps being observed with new
+ * frames whose leases are alive. Each lift costs at most
+ * {@link MAX_CONSECUTIVE_FRAME_MISSES} more attempts, so the worst case for a
+ * track that never recovers is bounded, not a loop.
+ */
+const MAX_FRAME_MISS_REARMS = 3
+
 interface StepState {
   readonly announce: DetailStepAnnounce
   firedCount: number
@@ -34,8 +48,10 @@ interface StepState {
   retryPending: boolean
   /** Run of frame-plane misses with no resolved result in between (see onFrameMiss). */
   consecutiveFrameMisses: number
-  /** Terminal give-up flag: the frame is permanently unrecoverable for this track. */
+  /** Give-up flag: the frame handle this step missed on is unrecoverable (see onFreshFrame). */
   abandoned: boolean
+  /** How many times a fresh observation lifted the give-up (bounded by MAX_FRAME_MISS_REARMS). */
+  rearms: number
 }
 
 /**
@@ -70,6 +86,7 @@ export class DetailScheduler {
         retryPending: false,
         consecutiveFrameMisses: 0,
         abandoned: false,
+        rearms: 0,
       }
       steps.set(stepAnnounce.stepId, state)
       requests.push({ trackId, stepId: stepAnnounce.stepId, reason: 'new-track' })
@@ -193,24 +210,54 @@ export class DetailScheduler {
    * track — this is the give-up that breaks the permanent-retry loop. `_nowMs`
    * is accepted for signature symmetry (backoff is anchored to `lastFiredAt`).
    */
-  onFrameMiss(trackId: string, stepId: string, _nowMs: number): void {
+  onFrameMiss(trackId: string, stepId: string, _nowMs: number): FrameMissOutcome {
     const steps = this.tracks.get(trackId)
-    if (!steps) return
+    if (!steps) return 'ignored'
     const state = steps.get(stepId)
-    if (!state) return
-    if (state.sticky || state.abandoned) return
+    if (!state) return 'ignored'
+    if (state.sticky || state.abandoned) return 'ignored'
 
     state.consecutiveFrameMisses += 1
     if (state.consecutiveFrameMisses >= MAX_CONSECUTIVE_FRAME_MISSES) {
       state.abandoned = true
       state.retryPending = false
-      return
+      return 'abandoned'
     }
     // Below the give-up bound: re-arm a retry exactly as a failed attempt would,
     // still bounded by maxPerTrack.
     if (this.underMaxPerTrack(state)) {
       state.retryPending = true
     }
+    return 'retrying'
+  }
+
+  /**
+   * A NEW frame of the track was observed — a fresh handle with a live lease.
+   * A step abandoned on frame misses is given another bounded run: the give-up
+   * concluded the handle it kept missing on was gone, never that the track's
+   * faces and plates are unreadable for the rest of its life. Without this,
+   * three consecutive lease losses in a busy second dropped the crops of a
+   * track that stayed in view for minutes. Bounded by
+   * {@link MAX_FRAME_MISS_REARMS} lifts per step and, as ever, `maxPerTrack`;
+   * the retry still waits out the step's `minIntervalMs`.
+   *
+   * @returns the ids of the steps whose give-up was lifted (the caller logs them).
+   */
+  onFreshFrame(trackId: string): readonly string[] {
+    const steps = this.tracks.get(trackId)
+    if (!steps) return []
+    const lifted: string[] = []
+    for (const state of steps.values()) {
+      if (!state.abandoned || state.sticky) continue
+      if (state.rearms >= MAX_FRAME_MISS_REARMS) continue
+      if (!this.underMaxPerTrack(state)) continue
+      state.rearms += 1
+      state.abandoned = false
+      state.consecutiveFrameMisses = 0
+      state.retryPending = true
+      lifted.push(state.announce.stepId)
+    }
+    return lifted
   }
 
   /**
