@@ -12,6 +12,7 @@ import {
   type EspLink,
   type EspLinkFactory,
 } from './esphome-link.js'
+import { isMdnsHostname, resolveMdnsHost } from './esphome-mdns.js'
 
 /** Starts a one-shot timer and returns its cancel. Injected so the schedule is testable. */
 export type EspScheduler = (run: () => void, delayMs: number) => () => void
@@ -36,6 +37,8 @@ export interface EspRegistryDeps {
   readonly schedule?: EspScheduler
   /** 0..1, for the reconnect jitter. */
   readonly random?: () => number
+  /** Turns a `.local` name into an address; defaults to an mDNS A query. */
+  readonly resolveHost?: (hostname: string) => Promise<string>
   readonly onConnected?: (brokerId: string) => void
   readonly onDisconnected?: (brokerId: string) => void
   /**
@@ -107,7 +110,10 @@ class BoardSession {
     private readonly deps: Required<
       Pick<EspRegistryDeps, 'factory' | 'logger' | 'hub' | 'schedule' | 'random'>
     > &
-      Pick<EspRegistryDeps, 'onConnected' | 'onDisconnected' | 'onPermanentFailure'>,
+      Pick<
+        EspRegistryDeps,
+        'onConnected' | 'onDisconnected' | 'onPermanentFailure' | 'resolveHost'
+      >,
   ) {}
 
   get connected(): boolean {
@@ -148,7 +154,8 @@ class BoardSession {
     this.abort = new AbortController()
     const { logger } = this.deps
     try {
-      const link = await this.deps.factory.open(this.connection, this.abort.signal)
+      const connection = await this.resolveConnection(this.connection)
+      const link = await this.deps.factory.open(connection, this.abort.signal)
       if (this.stopped || generation !== this.generation) {
         await link.close()
         return
@@ -161,6 +168,22 @@ class BoardSession {
       logger.warn('esphome: board connection failed', {
         meta: { brokerId: this.id, reason: failure.reason, error: this.error },
       })
+    }
+  }
+
+  /** A `.local` host becomes an address for THIS attempt only; a reconnect resolves again. */
+  private async resolveConnection(connection: EspConnection): Promise<EspConnection> {
+    if (!isMdnsHostname(connection.host)) return connection
+    const resolveHost = this.deps.resolveHost ?? resolveMdnsHost
+    try {
+      const address = await resolveHost(connection.host)
+      this.deps.logger.info('esphome: resolved board hostname over mDNS', {
+        meta: { brokerId: this.id, hostname: connection.host, address },
+      })
+      return { ...connection, host: address }
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : String(err)
+      throw new EspLinkError('unreachable', detail)
     }
   }
 
@@ -195,7 +218,11 @@ class BoardSession {
     if (this.stopped) return
     this.fail(cause ?? new EspLinkError('unreachable', 'connection closed'))
     this.deps.logger.warn('esphome: board connection lost', {
-      meta: { brokerId: this.id, reason: cause?.reason ?? 'closed', error: this.error },
+      meta: {
+        brokerId: this.id,
+        reason: cause?.reason ?? 'closed',
+        error: this.error,
+      },
     })
   }
 
@@ -227,7 +254,10 @@ class BoardSession {
       await link.close()
     } catch (err: unknown) {
       this.deps.logger.warn('esphome: closing the board session failed', {
-        meta: { brokerId: this.id, error: scrubSecrets(errMsg(err), this.connection) },
+        meta: {
+          brokerId: this.id,
+          error: scrubSecrets(errMsg(err), this.connection),
+        },
       })
     }
     this.deps.onDisconnected?.(this.id)
@@ -246,6 +276,7 @@ export class EspBrokerRegistry {
       hub: deps.hub ?? espLinkHub,
       schedule: deps.schedule ?? defaultSchedule,
       random: deps.random ?? Math.random,
+      ...(deps.resolveHost !== undefined ? { resolveHost: deps.resolveHost } : {}),
       ...(deps.onConnected !== undefined ? { onConnected: deps.onConnected } : {}),
       ...(deps.onDisconnected !== undefined ? { onDisconnected: deps.onDisconnected } : {}),
       ...(deps.onPermanentFailure !== undefined
@@ -349,7 +380,11 @@ export class EspBrokerRegistry {
       name: session.name,
       kind: ESP_BROKER_KIND,
       status: session.status,
-      info: { ...session.info, host: session.connection.host, port: session.connection.port },
+      info: {
+        ...session.info,
+        host: session.connection.host,
+        port: session.connection.port,
+      },
       lastCheckedAt: session.lastCheckedAt,
       error: session.error,
     }

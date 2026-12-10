@@ -14,11 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each ESPHome board links to its own web page from the device page.
 - The ESPHome Builder (editor, compile, install, logs) now runs inside the hub and opens as an admin-only app; secrets.yaml stays in the keychain.
 - A system backup no longer carries the ESPHome Builder toolchain environments (builder/envs); the builder config stays backed up.
+- An ESPHome board added by hand with a .local hostname now connects: the name is resolved with an mDNS query before each connection attempt.
 
 ### Removed
 
 - Removed the addon's one-time data migrations; a fresh install builds the end state directly and old ledger rows stay inert
-
 
 ## [0.1.1] - 2026-11-28
 

@@ -53,7 +53,7 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve()
 }
 
-function setup(factory: FakeFactory) {
+function setup(factory: FakeFactory, resolveHost?: (hostname: string) => Promise<string>) {
   const lines: LogLine[] = []
   const { scheduler, queue } = manualScheduler()
   const hub = new EspLinkHub()
@@ -64,6 +64,7 @@ function setup(factory: FakeFactory) {
     logger: captureLogger(lines),
     schedule: scheduler,
     random: () => 0.5,
+    resolveHost: resolveHost ?? (async (hostname) => hostname),
     onConnected: (id) => events.push(`up:${id}`),
     onDisconnected: (id) => events.push(`down:${id}`),
     onPermanentFailure: (id, reason) => events.push(`permanent:${id}:${reason}`),
@@ -71,7 +72,12 @@ function setup(factory: FakeFactory) {
   return { registry, hub, lines, queue, events }
 }
 
-const connection = { host: 'board-a.local', port: 6053, noisePsk: PSK, password: '' }
+const connection = {
+  host: 'board-a.local',
+  port: 6053,
+  noisePsk: PSK,
+  password: '',
+}
 
 describe('board session', () => {
   it('connects, attaches the link and reports connected', async () => {
@@ -164,7 +170,10 @@ describe('board session', () => {
     const { registry } = setup(factory)
     const entry = await registry.createEntry('Board A', connection)
     await flush()
-    await registry.updateEntry(entry.id, { ...connection, noisePsk: 'bmV3LWtleQ==' })
+    await registry.updateEntry(entry.id, {
+      ...connection,
+      noisePsk: 'bmV3LWtleQ==',
+    })
     await flush()
     expect(registry.get(entry.id)?.status).toBe('connected')
     expect(factory.opened.at(-1)?.noisePsk).toBe('bmV3LWtleQ==')
@@ -201,5 +210,56 @@ describe('the encryption key stays secret', () => {
     await flush()
     expect(lines.length).toBeGreaterThan(0)
     expect(JSON.stringify(lines)).not.toContain('noisePsk')
+  })
+})
+
+describe('a .local host name', () => {
+  it('reaches the factory as the address mDNS answered, resolved again on every attempt', async () => {
+    const answers = ['192.0.2.31', '192.0.2.32']
+    const asked: string[] = []
+    const first = new FakeLink([])
+    const factory = new FakeFactory(first, new FakeLink([]))
+    const { registry, queue, lines } = setup(factory, async (hostname) => {
+      asked.push(hostname)
+      return answers[asked.length - 1] ?? ''
+    })
+    const entry = await registry.createEntry('Board A', connection)
+    await flush()
+    expect(factory.opened.map((c) => c.host)).toEqual(['192.0.2.31'])
+    expect(lines.some((l) => l.message.includes('mDNS'))).toBe(true)
+
+    first.drop(new EspLinkError('unreachable', 'heartbeat stalled'))
+    await flush()
+    queue
+      .filter((q) => !q.cancelled)
+      .at(-1)
+      ?.run()
+    await flush()
+    expect(asked).toEqual(['board-a.local', 'board-a.local'])
+    expect(factory.opened.map((c) => c.host)).toEqual(['192.0.2.31', '192.0.2.32'])
+    expect(registry.get(entry.id)?.status).toBe('connected')
+  })
+
+  it('a failed resolution is unreachable and names the hostname, with no connect attempt', async () => {
+    const factory = new FakeFactory(new FakeLink([]))
+    const { registry } = setup(factory, async (hostname) => {
+      throw new Error(`mDNS could not resolve '${hostname}': no answer`)
+    })
+    const entry = await registry.createEntry('Board A', connection)
+    await flush()
+    const row = registry.get(entry.id)
+    expect(row?.status).toBe('unreachable')
+    expect(row?.error).toContain('board-a.local')
+    expect(factory.opened).toEqual([])
+  })
+
+  it('an IP literal is never resolved', async () => {
+    const factory = new FakeFactory(new FakeLink([]))
+    const { registry } = setup(factory, async () => {
+      throw new Error('must not be called')
+    })
+    await registry.createEntry('Board A', { ...connection, host: '192.0.2.9' })
+    await flush()
+    expect(factory.opened.map((c) => c.host)).toEqual(['192.0.2.9'])
   })
 })
