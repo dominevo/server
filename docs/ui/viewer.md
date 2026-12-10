@@ -34,6 +34,7 @@ styles:
 | Tabs / segments | `SegmentedControl`, `SegmentBlock` |
 | Any modal sheet | `SheetModal` — a bottom sheet on iOS / Android, a centred dialog on the web (`sheetPresentation`); never a raw React Native `Modal` |
 | Pick from a list, with search | `PickerSheet` (+ `PickerSheetButton`) |
+| Choose one or several values (a filter facet, a field) | `Selector` (`viewer/src/components/ui/selector/`: `Selector`, `SelectorSurface`, `SelectorList`, `selector-rows.ts`) — the viewer face of the shared headless core in `@dominevo/ui-library/headless` (`useSelector`, the selector model, keyboard and a11y rules). `LibraryFilterBar` facets and `DeviceFilterBar` Type / Area / Location use it. Its sheet dims with the `scrim` `ColorTokens` entry, never a literal |
 | Confirm / tell / ask | `useConfirm`, `useNotice`, `usePrompt` from `confirm.tsx` (under `ConfirmProvider`) |
 | A menu / a dropdown | `AnchoredMenu`, `AnchoredDropdown` — drawn on `GlassSurface` (`bar` wash), so every menu is the tab bar's material |
 | A Library page's header | `LibraryFilterBar` — chips, then sort (⇅), `⋯` (`HeaderOverflowMenu` items via `more`) and the primary "+" (`primary`) in ONE row, the count as `summary` |

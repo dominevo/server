@@ -186,3 +186,34 @@ of an accepted batch, are logged as `client-log ingest dropped a viewer batch`
 (`warn`, tags `source=viewer` + `user`, meta `reason`, `status`,
 `droppedEntries`, `suppressed`), at most once per reason and user per minute,
 `suppressed` carrying how many were kept quiet.
+
+## Viewer client: what it does with each answer
+
+The shipper lives in the viewer (`src/lib/logger.ts`); the verdict per answer is
+a pure table in `src/lib/log-ship-policy.ts`. It ships every 4 s, at most 200
+entries per request, and never sends a body it knows is over 512 KiB.
+
+| Answer | The viewer |
+| --- | --- |
+| 2xx | done; the batch limit returns to 200 and any wait is cleared. A `rejected` count in the answer is added to the drop counter |
+| 400 | drops the batch and counts it — resending the same lines cannot help |
+| 413 | requeues the lines and halves the batch for the next attempt; a single entry that still does not fit is dropped and counted |
+| no answer right after a 413 | treated as that 413, once — the hub closes the request it refused, so the next attempt can die on that socket |
+| 429 | keeps the batch and waits at least `retry-after` (seconds; capped at 1 h). Not even a fatal-error flush goes through |
+| 500 / anything else | keeps the batch and backs off: 8 s, doubling per consecutive refusal, capped at 5 min |
+| no answer otherwise | requeues (bounded); the ship interval is the retry cadence |
+
+Every dropped line is counted, and the totals are logged at most once a minute.
+
+What is captured beyond the app's own `log.*` calls (`src/lib/log-capture.ts`):
+`console.warn` / `console.error`, at most 60 lines per minute (the suppressed
+count is logged), and unhandled promise rejections through the Hermes rejection
+tracker (release builds only).
+
+On iOS and Android every kept entry also goes to a file sink
+(`src/lib/log-file-sink.ts`, wired by `src/lib/log-file-native.ts`): segments of
+256 KiB, 4 MiB in total, the oldest closed segment pruned first. Settings → Logs
+offers Share (the files, as one export) and Clear.
+
+The shipper's and the file sink's own scopes (`log-ship`, `log-file`) are never
+shipped to the hub: a line about a failed ship must not become the next batch.
