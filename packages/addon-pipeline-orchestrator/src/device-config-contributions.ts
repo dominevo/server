@@ -35,6 +35,7 @@ import type {
   AddonContext,
   CameraDetectionSource,
   ClusterDetectionDefaults,
+  ConfigFieldWithValue,
   ConfigSectionWithValues,
   ConfigUISchema,
   ConfigUISchemaWithValues,
@@ -43,6 +44,7 @@ import type {
 import {
   CAMERA_SENSORS_SETTINGS_KEY,
   createEvent,
+  DEVICE_ACTIVITY_UNAVAILABLE_DESCRIPTION,
   DeviceType,
   EventCategory,
   errMsg,
@@ -54,6 +56,7 @@ import {
   readCameraDetectionSource,
   storedFromPick,
 } from './camera-detection-source.js'
+import { DEVICE_ACTIVITY_SOURCE } from './device-activity-source.js'
 import { validateCameraSensorsPatch } from './camera-sensors/settings.js'
 import { resolveIngestOwner } from './ingest-owner.js'
 import type { NodeTopologyService } from './node-topology.js'
@@ -90,6 +93,27 @@ export interface DeviceConfigContributionsDeps {
   readonly redispatchAllActiveCameras: (reason: string) => Promise<void>
   /** `this.loadShed!.clearOnSettingsChange()`. */
   readonly clearOnSettingsChange: () => void
+}
+
+/**
+ * The Motion Sources picker offers `device-activity` only where the device can
+ * raise it — the SAME `hasActivitySignal` authority that defaults it on. A value
+ * already STORED stays visible (never silently dropped), marked as not reported.
+ */
+function offerDeviceActivityOnlyWhereRaised(
+  field: ConfigFieldWithValue,
+  hasActivitySignal: boolean,
+  stored: unknown,
+): ConfigFieldWithValue {
+  if (field.type !== 'multiselect' || hasActivitySignal) return field
+  const isStored = Array.isArray(stored) && stored.includes(DEVICE_ACTIVITY_SOURCE)
+  return {
+    ...field,
+    options: (field.options ?? []).flatMap((option) => {
+      if (option.value !== DEVICE_ACTIVITY_SOURCE) return [option]
+      return isStored ? [{ ...option, description: DEVICE_ACTIVITY_UNAVAILABLE_DESCRIPTION }] : []
+    }),
+  }
 }
 
 export class DeviceConfigContributions {
@@ -249,7 +273,14 @@ export class DeviceConfigContributions {
         })),
       },
       rawWithDefaults,
-    ).sections
+    ).sections.map((section) => ({
+      ...section,
+      fields: section.fields.map((field) =>
+        field.key === 'motionSources'
+          ? offerDeviceActivityOnlyWhereRaised(field, hasActivitySignal, raw['motionSources'])
+          : field,
+      ),
+    }))
     // Zones tab is contributed declaratively here: a `top-tab` section
     // hoists into the device-detail tab bar, keyed by tab id `zones`
     // (well-known tab → label "Zones", icon "shapes"). The single

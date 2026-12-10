@@ -459,7 +459,7 @@ export type MotionSources = z.infer<typeof MotionSourcesSchema>
 export const MOTION_SOURCE_LABELS: Readonly<Record<MotionSource, string>> = {
   analyzer: 'Frame-diff Analyzer (motion addon)',
   onboard: 'Camera sensors',
-  'device-activity': 'Device activity (the device says it is working)',
+  'device-activity': 'While the device is working',
 }
 
 /** A value this build does not know (a newer node's) is shown as itself. */
@@ -467,6 +467,13 @@ export function motionSourceLabel(value: string): string {
   const parsed = MotionSourceEnum.safeParse(value)
   return parsed.success ? MOTION_SOURCE_LABELS[parsed.data] : value
 }
+
+/** Help text of the `device-activity` option. */
+export const DEVICE_ACTIVITY_DESCRIPTION =
+  'Analyse the camera while the device reports it is doing its job — a robot vacuum while it cleans.'
+
+/** Help text of a stored `device-activity` pick on a device that cannot raise it. */
+export const DEVICE_ACTIVITY_UNAVAILABLE_DESCRIPTION = 'Not reported by this device'
 
 /** The order the motion-source picker offers them in (not the enum's order). */
 const MOTION_SOURCE_PICKER_ORDER: readonly MotionSource[] = [
@@ -914,9 +921,9 @@ export const RunnerCameraDeviceUIFields: readonly ConfigField[] = [
     label: 'Motion Sources',
     labelKey: 'server:runnerCameraDeviceUIFields.motionSources.label',
     default: ['analyzer'],
-    // `device-activity` is offered on every camera, defaulted on only where
-    // the device can raise it (the orchestrator's `hasActivitySignal` ladder)
-    // — a camera that never publishes `recording-signal` simply never fires it.
+    // The static list carries `device-activity`; the orchestrator's per-device
+    // contribution drops it for a device that cannot raise it (the
+    // `hasActivitySignal` authority), keeping it only when already stored.
     options: MOTION_SOURCE_PICKER_ORDER.map((value) =>
       value === 'onboard'
         ? {
@@ -924,7 +931,13 @@ export const RunnerCameraDeviceUIFields: readonly ConfigField[] = [
             label: MOTION_SOURCE_LABELS[value],
             description: "The camera's own motion, plus any sensor attached to it",
           }
-        : { value, label: MOTION_SOURCE_LABELS[value] },
+        : value === 'device-activity'
+          ? {
+              value,
+              label: MOTION_SOURCE_LABELS[value],
+              description: DEVICE_ACTIVITY_DESCRIPTION,
+            }
+          : { value, label: MOTION_SOURCE_LABELS[value] },
     ),
   },
   // `detectionSources` is deliberately NOT a field here: it is the first control
