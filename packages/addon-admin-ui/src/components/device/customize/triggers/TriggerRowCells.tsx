@@ -4,10 +4,15 @@
  * its "off again after" time (source column), and the active switch with edit and
  * remove (actions). The row is a summary: the dialog edits it, and nothing here writes.
  */
-import { IconButton } from '@dominevo/ui-library'
+import { IconButton, useDeviceStateGetCapSlice } from '@dominevo/ui-library'
 import { Pencil, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  EVENT_EMITTER_CAP,
+  firedEvents,
+  firedVocabularyOf,
+} from '../../../../pages/build/automation/fired-model'
 import { LinkedNameCell } from '../kinds/LinkedNameCell'
 import { RowActiveSwitch } from '../table/RowActiveSwitch'
 import { formatSeconds } from '../../../../pages/system/notification-digest.helpers'
@@ -60,11 +65,42 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
   }
 }
 
+/** How many events a row spells out before it counts the rest. */
+const EVENTS_SHOWN = 2
+
+/**
+ * The events of a stored link that names none: the ones its device declares, as the
+ * dialog's chips show them. Nothing until the device answered.
+ */
+function useDeclaredEvents(deviceId: number, enabled: boolean): readonly string[] {
+  const query = useDeviceStateGetCapSlice({ deviceId, capName: EVENT_EMITTER_CAP }, { enabled })
+  if (!enabled) return []
+  const state = firedVocabularyOf({ status: query.status, data: query.data })
+  return state.kind === 'known' ? firedEvents(state.vocabulary, undefined).map((e) => e.id) : []
+}
+
 function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
   const { t } = useTranslation()
   const summary = filterSummary(row.filter)
+  const declared = useDeclaredEvents(
+    row.deviceId,
+    row.filter.kind === 'fired' && summary.events.length === 0,
+  )
+  const events = summary.events.length === 0 ? declared : summary.events
+  const shown = events.slice(0, EVENTS_SHOWN).join(', ')
+  // A link names every event it fires on, so the row keeps the first few and counts the rest.
+  const eventText =
+    events.length > EVENTS_SHOWN
+      ? t('customize.triggers.eventsMore', {
+          shown,
+          more: events.length - EVENTS_SHOWN,
+        })
+      : shown
   return (
-    <span className="min-w-0 break-words text-xs text-foreground-subtle">
+    <span
+      className="min-w-0 break-words text-xs text-foreground-subtle"
+      {...(events.length > EVENTS_SHOWN ? { title: events.join(', ') } : {})}
+    >
       {row.filter.kind === 'motion'
         ? t('customize.triggers.motionDetected')
         : row.filter.kind === 'detection'
@@ -72,12 +108,14 @@ function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
           : summary.custom
             ? t('customize.triggers.customFilter')
             : [
-                summary.events.length === 0
-                  ? t('customize.triggers.anyEvent')
-                  : summary.events.join(', '),
+                ...(events.length === 0 ? [] : [eventText]),
                 ...(summary.parts.length === 0
                   ? []
-                  : [t('customize.triggers.partsNamed', { parts: summary.parts.join(', ') })]),
+                  : [
+                      t('customize.triggers.partsNamed', {
+                        parts: summary.parts.join(', '),
+                      }),
+                    ]),
               ].join(' · ')}
       {row.condition !== null && (
         <span className="ml-1 text-caption text-foreground-muted">
@@ -107,7 +145,10 @@ function TriggerAction({
       {state.actionLabelOf(row.action)}
       {row.onForSeconds !== null && hold && (
         <span className="ml-1 text-foreground-subtle">
-          · {t('customize.triggers.heldFor', { time: formatSeconds(row.onForSeconds) })}
+          ·{' '}
+          {t('customize.triggers.heldFor', {
+            time: formatSeconds(row.onForSeconds),
+          })}
         </span>
       )}
     </span>

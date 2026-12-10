@@ -3289,8 +3289,6 @@
       "event": "Evento",
       "action": "Azione",
       "active": "Attivo",
-      "anyEvent": "Qualsiasi evento",
-      "anyPart": "Qualsiasi parte",
       "events": "Eventi",
       "parts": "Parti del dispositivo",
       "partsNamed": "parti {{parts}}",
@@ -3342,7 +3340,8 @@
       },
       "kindLabel": "Tipo di attivazione",
       "eventsLoading": "Caricamento degli eventi del dispositivo…",
-      "stateKept": "Reagisce al cambio di stato salvato; resta com'è."
+      "stateKept": "Reagisce al cambio di stato salvato; resta com'è.",
+      "eventsMore": "{{shown}} +{{more}} altri"
     },
     "usedBy": {
       "section": "Usato da",

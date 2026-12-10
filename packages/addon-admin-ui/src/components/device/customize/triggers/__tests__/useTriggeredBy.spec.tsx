@@ -113,7 +113,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useDeviceStateGetCapSlice: () => slice.current,
     useDeviceManagerListAreas: () => ({ data: [] }),
     // The rows' activation history asks for traces; none is the answer these specs do not look at.
-    useCoreBlocksGetTraces: () => ({ data: { traces: [], lastError: null }, error: null }),
+    useCoreBlocksGetTraces: () => ({
+      data: { traces: [], lastError: null },
+      error: null,
+    }),
     useCoreBlocksListTemplateInstances: () => ({
       ...instances.current,
       refetch: vi.fn(async () => undefined),
@@ -922,17 +925,155 @@ describe('Triggered by rows', () => {
       expect(create).not.toHaveBeenCalled()
     })
 
-    it('an existing link keeps its saved events and its "All" chip', () => {
+    it('an existing link offers no "All" chip, for its events or its parts', () => {
       declareEvents()
       renderTable()
       openEdit()
       const events = screen.getByRole('group', { name: 'Events' })
+      const parts = screen.getByRole('group', { name: 'Parts of the device' })
       expect(
         within(events)
           .getAllByRole('button')
           .map((c) => c.textContent),
-      ).toContain('Short press')
-      expect(within(events).queryByRole('button', { name: /^Any event$|^All/i })).not.toBeNull()
+      ).toEqual(['Short press', 'Long press'])
+      expect(
+        within(parts)
+          .getAllByRole('button')
+          .map((c) => c.textContent),
+      ).toEqual(['Top', '2'])
+      expect(screen.queryByText(/Any event|Any part/)).toBeNull()
+    })
+
+    it('an existing link with its last event switched off cannot be saved', () => {
+      declareEvents()
+      renderTable()
+      openEdit()
+      const events = screen.getByRole('group', { name: 'Events' })
+      const save = within(screen.getByRole('dialog')).getByRole('button', {
+        name: /^Save$/i,
+      })
+      expect((save as HTMLButtonElement).disabled).toBe(false)
+      fireEvent.click(within(events).getByRole('button', { name: 'Short press' }))
+      expect(
+        within(events)
+          .getAllByRole('button')
+          .every((c) => c.getAttribute('aria-pressed') === 'false'),
+      ).toBe(true)
+      expect((save as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.getByRole('alert').textContent).toContain('Pick at least one event')
+      fireEvent.click(within(events).getByRole('button', { name: 'Long press' }))
+      expect((save as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    describe('a link stored without an event list', () => {
+      const UNFILTERED = {
+        ...LIVE,
+        values: linkedTriggerActionValues({
+          targetDeviceId: 5767,
+          action: { actionId: 'switch.toggle' },
+          sources: [{ kind: 'device-fired', deviceId: 12 }],
+        }),
+      }
+
+      it('shows every declared event on, and its row names them', () => {
+        declareEvents()
+        instances.current = {
+          status: 'success',
+          data: { instances: [UNFILTERED] },
+        }
+        renderTable()
+        expect(screen.getByText('PRESS_SHORT, PRESS_LONG')).toBeTruthy()
+        expect(screen.queryByText(/Any event/)).toBeNull()
+        openEdit()
+        const events = screen.getByRole('group', { name: 'Events' })
+        const chips = within(events).getAllByRole('button')
+        expect(chips.map((c) => c.textContent)).toEqual(['Short press', 'Long press'])
+        expect(chips.every((c) => c.getAttribute('aria-pressed') === 'true')).toBe(true)
+      })
+
+      it('its row spells out the first two events and counts the rest', () => {
+        const ids = ['A', 'B', 'C', 'D', 'E']
+        slice.current = {
+          status: 'success',
+          data: {
+            eventTypes: ids,
+            vocabulary: ids.map((id) => ({ id, label: `Event ${id}` })),
+            lastEvent: null,
+            eventCountSinceStart: 0,
+          },
+        }
+        instances.current = {
+          status: 'success',
+          data: { instances: [UNFILTERED] },
+        }
+        renderTable()
+        expect(screen.getByText('A, B +3 more').getAttribute('title')).toBe('A, B, C, D, E')
+      })
+
+      it('is written with the explicit list the next time its dialog is saved', async () => {
+        declareEvents()
+        instances.current = {
+          status: 'success',
+          data: { instances: [UNFILTERED] },
+        }
+        renderTable()
+        openEdit()
+        await saveDialog()
+        const params = await writtenParams()
+        expect(params?.sources).toEqual([
+          {
+            kind: 'device-fired',
+            deviceId: 12,
+            eventIds: ['PRESS_SHORT', 'PRESS_LONG'],
+          },
+        ])
+      })
+
+      it('switching one event off leaves the others, never an empty list', async () => {
+        declareEvents()
+        instances.current = {
+          status: 'success',
+          data: { instances: [UNFILTERED] },
+        }
+        renderTable()
+        openEdit()
+        fireEvent.click(screen.getByRole('button', { name: 'Long press' }))
+        await saveDialog()
+        const params = await writtenParams()
+        expect(params?.sources).toEqual([
+          { kind: 'device-fired', deviceId: 12, eventIds: ['PRESS_SHORT'] },
+        ])
+      })
+
+      it('stays as stored while the device has not said which events it declares', async () => {
+        instances.current = {
+          status: 'success',
+          data: { instances: [UNFILTERED] },
+        }
+        renderTable()
+        openEdit()
+        await saveDialog()
+        expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+        expect(update).not.toHaveBeenCalled()
+      })
+    })
+
+    it('the last part cannot be switched off, and every part on writes no part list', async () => {
+      declareEvents()
+      renderTable()
+      openEdit()
+      const parts = screen.getByRole('group', { name: 'Parts of the device' })
+      fireEvent.click(within(parts).getByRole('button', { name: 'Top' }))
+      fireEvent.click(within(parts).getByRole('button', { name: '2' }))
+      expect(within(parts).getByRole('button', { name: '2' }).getAttribute('aria-pressed')).toBe(
+        'true',
+      )
+      fireEvent.click(within(parts).getByRole('button', { name: 'Top' }))
+      await saveDialog()
+      const params = await writtenParams()
+      expect(params?.sources).toEqual([
+        { kind: 'device-fired', deviceId: 12, eventIds: ['PRESS_SHORT'] },
+      ])
     })
 
     it('the time window and the device-state limit are written with the trigger', async () => {
@@ -1140,7 +1281,11 @@ describe('Triggered by rows', () => {
           data: { instances: [oneSource(motion, { actionId: 'switch.on' })] },
         }
         renderTable()
-        fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Telecamera/i }))
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: /Edit the trigger from .*Telecamera/i,
+          }),
+        )
         expect(kindRadio('Motion').getAttribute('aria-checked')).toBe('true')
         await pickAction(/turn off/i)
         await saveDialog()
@@ -1154,14 +1299,22 @@ describe('Triggered by rows', () => {
           data: {
             instances: [
               oneSource(
-                { kind: 'detection', deviceIds: [15], subjects: [{ macro: 'person' }] },
+                {
+                  kind: 'detection',
+                  deviceIds: [15],
+                  subjects: [{ macro: 'person' }],
+                },
                 { actionId: 'switch.on' },
               ),
             ],
           },
         }
         renderTable()
-        fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Telecamera/i }))
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: /Edit the trigger from .*Telecamera/i,
+          }),
+        )
         expect(kindRadio('Detection').getAttribute('aria-checked')).toBe('true')
         expect(screen.getByRole('group', { name: 'Detected classes' })).toBeTruthy()
       })
@@ -1173,7 +1326,11 @@ describe('Triggered by rows', () => {
         data: {
           instances: [
             oneSource(
-              { kind: 'detection', deviceIds: [15], subjects: [{ macro: 'person' }] },
+              {
+                kind: 'detection',
+                deviceIds: [15],
+                subjects: [{ macro: 'person' }],
+              },
               { actionId: 'switch.on' },
             ),
           ],
@@ -1186,7 +1343,11 @@ describe('Triggered by rows', () => {
       withCamera.current = true
       declareEvents()
       renderTable()
-      fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Telecamera/i }))
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /Edit the trigger from .*Telecamera/i,
+        }),
+      )
       fireEvent.click(
         within(screen.getByRole('radiogroup', { name: 'Kind of trigger' })).getByRole('radio', {
           name: 'Event',
@@ -1222,7 +1383,11 @@ describe('Triggered by rows', () => {
       ])
       declareEvents()
       renderTable()
-      fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Termometro/i }))
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /Edit the trigger from .*Termometro/i,
+        }),
+      )
       fireEvent.click(
         within(screen.getByRole('radiogroup', { name: 'Kind of trigger' })).getByRole('radio', {
           name: 'Event',

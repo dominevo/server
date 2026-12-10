@@ -3214,8 +3214,6 @@
       "event": "Event",
       "action": "Action",
       "active": "Active",
-      "anyEvent": "Any event",
-      "anyPart": "Any part",
       "events": "Events",
       "parts": "Parts of the device",
       "partsNamed": "parts {{parts}}",
@@ -3267,7 +3265,8 @@
       },
       "kindLabel": "Kind of trigger",
       "eventsLoading": "Loading the events of this device…",
-      "stateKept": "Reacts to the stored state change; it is kept as it is."
+      "stateKept": "Reacts to the stored state change; it is kept as it is.",
+      "eventsMore": "{{shown}} +{{more}} more"
     },
     "usedBy": {
       "section": "Used by",

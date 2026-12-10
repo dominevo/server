@@ -32,7 +32,7 @@ export const MOTION_CAP = 'motion'
 const EVENT_EMITTER_CAP = 'event-emitter'
 const MOTION_FIELD = 'detected'
 
-/** What a row fires on. Empty `events` / `parts` mean any. */
+/** What a row fires on. Empty `events` / `parts`: the stored link names none, so it is unfiltered. */
 export type TriggerFilter =
   | {
       readonly kind: 'fired'
@@ -413,12 +413,12 @@ export function chipIds(declared: readonly string[], stored: readonly string[]):
   return [...declared, ...stored.filter((id) => !declared.includes(id))]
 }
 
-/** The chips that are off for a stored pick; an empty pick is "any", every chip on. */
+/** The part chips that are off. A pick naming no part is every part: every chip on. */
 export function chipsOff(ids: readonly string[], picked: readonly string[]): ReadonlySet<string> {
   return new Set(picked.length === 0 ? [] : ids.filter((id) => !picked.includes(id)))
 }
 
-/** The pick the chips say: every chip on is "any" (empty); every chip off is no pick at all (null). */
+/** The parts the chips say: every chip on names no part (unfiltered); every chip off is no pick at all (null). */
 export function pickedOf(
   ids: readonly string[],
   off: ReadonlySet<string>,
@@ -428,10 +428,70 @@ export function pickedOf(
   return on.length === ids.length ? [] : on
 }
 
+/**
+ * The event chips that are off. The dialog's own pick (`explicit`) is exactly the events
+ * it names, none included. A stored link that names no event is unfiltered, and shows
+ * every chip on.
+ */
+export function eventChipsOff(
+  ids: readonly string[],
+  picked: readonly string[],
+  explicit: boolean,
+): ReadonlySet<string> {
+  if (!explicit && picked.length === 0) return new Set()
+  return new Set(ids.filter((id) => !picked.includes(id)))
+}
+
+export interface ExplicitFiredInput {
+  /** What the operator picked in the dialog; null: untouched. */
+  readonly fired: FiredPick | null
+  /** The pick of a stored event link the dialog owns; null for a new link or a filter it does not own. */
+  readonly stored: FiredPick | null
+  /** The events the device declares; null until it answered. */
+  readonly declared: readonly string[] | null
+}
+
+/**
+ * The pick Save hands back. A stored link that names no event is written with the events
+ * the device declares, the list its chips showed. Everything else is what the operator
+ * picked, or null: left as stored.
+ */
+export function explicitFired(input: ExplicitFiredInput): FiredPick | null {
+  const { fired, stored, declared } = input
+  if (fired !== null) return fired
+  if (stored === null || stored.events.length > 0) return null
+  if (declared === null || declared.length === 0) return null
+  return { events: declared, parts: stored.parts }
+}
+
+/** Whether an event link has its events: none picked (`missing`), or not yet known (`loading`). */
+export type EventsNeed = 'ok' | 'missing' | 'loading'
+
+export interface EventsNeedInput {
+  readonly kind: TriggerSourceKind | null
+  /** A new link, or a stored one moved to this kind: nothing is picked until the operator picks. */
+  readonly fresh: boolean
+  readonly fired: FiredPick | null
+  /** The events the device declares; null until it answered. */
+  readonly declared: readonly string[] | null
+}
+
+/**
+ * An event link names the events it fires on, so it is never saved with none. A device
+ * that declares no event has nothing to pick: its link is unfiltered.
+ */
+export function eventsNeed(input: EventsNeedInput): EventsNeed {
+  if (input.kind !== 'emitter') return 'ok'
+  const none = input.fired === null ? input.fresh : input.fired.events.length === 0
+  if (!none) return 'ok'
+  if (input.declared === null) return 'loading'
+  return input.declared.length === 0 ? 'ok' : 'missing'
+}
+
 export interface FilterSummary {
-  /** Event tokens, or categories; empty = any event. */
+  /** Event tokens, or categories; empty: the link names none. */
   readonly events: readonly string[]
-  /** Parts of the device; empty = any part. */
+  /** Parts of the device; empty: the link names none. */
   readonly parts: readonly string[]
   readonly custom: boolean
 }
@@ -462,9 +522,9 @@ export type DialogMissing = 'source' | 'events' | 'eventsLoading' | 'action' | '
 export interface DialogMissingInput {
   readonly deviceId: number | null
   readonly kind: TriggerSourceKind | null
-  /** A new event link with the device's events known and none picked. */
+  /** An event link with the device's events known and none picked. */
   readonly eventsMissing: boolean
-  /** A new event link whose device has not yet answered which events it declares. */
+  /** An event link with none picked whose device has not yet answered which events it declares. */
   readonly eventsLoading: boolean
   readonly action: TemplateActionValue | null
   readonly conditionBroken: boolean

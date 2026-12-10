@@ -49,6 +49,8 @@ import {
   type DetectionClass,
   defaultKindOf,
   dialogMissing,
+  eventsNeed,
+  explicitFired,
   type FiredPick,
   replacesFilter,
   type TriggerConditions,
@@ -131,7 +133,7 @@ export function TriggerDialog({
   )
   const [holdPicked, setHoldPicked] = useState<number | null | undefined>(undefined)
   const devices = useAutomationDevices()
-  const [eventsDeclared, setEventsDeclared] = useState<number | null>(null)
+  const [eventsDeclared, setEventsDeclared] = useState<readonly string[] | null>(null)
   const conditionBroken = guardProblem(condition) !== null
   const deviceId = picked[0] ?? null
   const listing = useCandidateListing(true, candidates, [], null)
@@ -150,22 +152,25 @@ export function TriggerDialog({
       : ownRow
         ? initial.kind
         : defaultKindOf(kinds)
-  // A condition the stored source cannot carry over to another kind starts from "any".
+  // A condition the stored source cannot carry over to another kind starts with nothing picked.
   const sameKind = initial !== null && kind === initial.kind
   const firedShown = fired ?? (sameKind ? initial.pick : NO_PICK)
   const classesShown =
     classes ?? (sameKind && initial.classes.length > 0 ? initial.classes : DEFAULT_CLASSES)
   const replaces = sameKind && fired === null && replacesFilter(initial.filter)
 
-  // A new link names the events it fires on: with none picked it cannot be saved. A device
-  // that declares no events at all has nothing to pick, so its link is on any.
-  const noEventPicked =
-    (initial === null || !sameKind) &&
-    kind === 'emitter' &&
-    firedShown.events.length === 0 &&
-    eventsDeclared !== 0
-  const eventsMissing = noEventPicked && eventsDeclared !== null
-  const eventsLoading = noEventPicked && eventsDeclared === null
+  // An event link names the events it fires on: with none picked it cannot be saved, new
+  // or stored. A device that declares no events at all has nothing to pick.
+  const fresh = initial === null || !sameKind
+  const need = eventsNeed({ kind, fresh, fired, declared: eventsDeclared })
+  const eventsMissing = need === 'missing'
+  const eventsLoading = need === 'loading'
+  // A stored link that names no event is written with the list its chips showed.
+  const firedSaved = explicitFired({
+    fired,
+    stored: sameKind && initial.filter.kind === 'fired' ? initial.pick : null,
+    declared: eventsDeclared,
+  })
 
   // The action starts from the stored one, or the device's default for this kind of source.
   const action =
@@ -185,7 +190,10 @@ export function TriggerDialog({
         : kind !== null && kind !== 'emitter'
           ? DEFAULT_ON_FOR_SECONDS
           : null
-  const target: ActionTarget = { kind: 'devices', ids: targetDevices.map((d) => d.id) }
+  const target: ActionTarget = {
+    kind: 'devices',
+    ids: targetDevices.map((d) => d.id),
+  }
   const pickedStep: AutomationCommandStep | undefined =
     action === null ? undefined : { kind: 'command', target, ...action }
   const missing = dialogMissing({
@@ -261,7 +269,7 @@ export function TriggerDialog({
                       deviceId={deviceId}
                       pick={firedShown}
                       onChange={setFired}
-                      fresh={initial === null || !sameKind}
+                      explicit={fresh || fired !== null}
                       onEventsDeclared={setEventsDeclared}
                     />
                     {eventsMissing && (
@@ -359,13 +367,13 @@ export function TriggerDialog({
           </Button>
           <Button
             type="button"
-            disabled={busy || noEventPicked || missing.length > 0}
+            disabled={busy || missing.length > 0}
             onClick={() => {
               if (deviceId === null || kind === null || action === null) return
               onSave({
                 deviceId,
                 kind,
-                fired,
+                fired: firedSaved,
                 classes,
                 condition: isEmptyCondition(condition) ? undefined : condition,
                 action,

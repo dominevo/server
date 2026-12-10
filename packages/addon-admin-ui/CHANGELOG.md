@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Customize: each linked trigger (Triggered by and Used by) shows its last activation and a dialog with the recent ones: when, source event and outcome
 - The notification test panel knows the live attachment type (it offers no sample for it)
+- Customize → Triggered by: the event and part chips wrap onto several lines, and "Any event" / "Any part" are gone — a link always names its events, cannot be saved with none, and a link stored without an event list shows every declared event on and is saved with that list
 
 ### Fixed
 

@@ -9,6 +9,9 @@ import { describe, expect, it } from 'vitest'
 import {
   chipIds,
   chipsOff,
+  eventChipsOff,
+  eventsNeed,
+  explicitFired,
   canHold,
   dialogMissing,
   withActionHold,
@@ -242,15 +245,61 @@ describe('the event and part chips', () => {
     expect(chipIds(['1', '2'], ['2', '9'])).toEqual(['1', '2', '9'])
   })
 
-  it('reads "any" as every chip on, and a pick as the others off', () => {
+  it('a stored pick naming no part is every part: every chip on', () => {
     expect([...chipsOff(['1', '2', '3'], [])]).toEqual([])
     expect([...chipsOff(['1', '2', '3'], ['2'])]).toEqual(['1', '3'])
   })
 
-  it('writes every chip on as "any" and refuses an empty pick', () => {
+  it('writes every part on as no part list and refuses an empty pick', () => {
     expect(pickedOf(['1', '2'], new Set())).toEqual([])
     expect(pickedOf(['1', '2'], new Set(['1']))).toEqual(['2'])
     expect(pickedOf(['1', '2'], new Set(['1', '2']))).toBeNull()
+  })
+
+  it("a stored link naming no event shows every event on; the dialog's own pick is exactly what it names", () => {
+    expect([...eventChipsOff(['a', 'b'], [], false)]).toEqual([])
+    expect([...eventChipsOff(['a', 'b'], ['b'], false)]).toEqual(['a'])
+    expect([...eventChipsOff(['a', 'b'], [], true)]).toEqual(['a', 'b'])
+    expect([...eventChipsOff(['a', 'b'], ['a'], true)]).toEqual(['b'])
+  })
+
+  it('an untouched stored link naming no event is saved as the events the device declares', () => {
+    const stored = { events: [], parts: ['1'] }
+    expect(explicitFired({ fired: null, stored, declared: ['a', 'b'] })).toEqual({
+      events: ['a', 'b'],
+      parts: ['1'],
+    })
+    // What the operator picked wins; a stored list, an unknown or empty vocabulary and a
+    // filter the dialog does not own are left as they are.
+    const fired = { events: ['a'], parts: [] }
+    expect(explicitFired({ fired, stored, declared: ['a', 'b'] })).toBe(fired)
+    expect(
+      explicitFired({
+        fired: null,
+        stored: { events: ['a'], parts: [] },
+        declared: ['a', 'b'],
+      }),
+    ).toBeNull()
+    expect(explicitFired({ fired: null, stored, declared: null })).toBeNull()
+    expect(explicitFired({ fired: null, stored, declared: [] })).toBeNull()
+    expect(explicitFired({ fired: null, stored: null, declared: ['a'] })).toBeNull()
+  })
+
+  it('an event link needs at least one event, whether it is new or stored', () => {
+    const base = {
+      kind: 'emitter' as const,
+      fresh: false,
+      fired: null,
+      declared: ['a', 'b'],
+    }
+    expect(eventsNeed(base)).toBe('ok')
+    expect(eventsNeed({ ...base, fired: { events: [], parts: [] } })).toBe('missing')
+    expect(eventsNeed({ ...base, fired: { events: ['a'], parts: [] } })).toBe('ok')
+    expect(eventsNeed({ ...base, fresh: true })).toBe('missing')
+    expect(eventsNeed({ ...base, fresh: true, declared: null })).toBe('loading')
+    // A device that declares no event has nothing to pick: its link is unfiltered.
+    expect(eventsNeed({ ...base, fresh: true, declared: [] })).toBe('ok')
+    expect(eventsNeed({ ...base, kind: 'motion', fresh: true })).toBe('ok')
   })
 })
 
@@ -350,7 +399,10 @@ describe('on for a time, motion and cameras', () => {
         ],
       }),
     )
-    expect(triggerRows([named]).rows[0]?.filter).toEqual({ kind: 'custom', of: 'camera' })
+    expect(triggerRows([named]).rows[0]?.filter).toEqual({
+      kind: 'custom',
+      of: 'camera',
+    })
   })
 
   it('another held-capable action keeps the time; one that cannot be held drops it', () => {
@@ -632,7 +684,13 @@ describe('moving a row to another source device', () => {
       ...linkedTriggerActionValues({
         targetDeviceId: 4,
         action: { actionId: 'switch.on' },
-        sources: [{ kind: 'detection', deviceIds: [9], subjects: [{ macro: 'person' }] }],
+        sources: [
+          {
+            kind: 'detection',
+            deviceIds: [9],
+            subjects: [{ macro: 'person' }],
+          },
+        ],
       }),
     })
     expect(withRowSource(stored, 9, 9, 'camera', 'emitter')?.sources).toEqual([

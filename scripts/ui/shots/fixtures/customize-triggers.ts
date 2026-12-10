@@ -195,6 +195,39 @@ const get = (name: string): ((i: unknown) => unknown) => {
   return typeof h === 'function' ? (i: unknown) => Reflect.apply(h, undefined, [i]) : () => h
 }
 
+/** A rotary wall control: many events, no parts. */
+const KNOB_EVENTS: readonly (readonly [string, string])[] = [
+  ['PRESS_SHORT', 'Short press'],
+  ['PRESS_LONG', 'Long press'],
+  ['PRESS_DOUBLE', 'Double press'],
+  ['PRESS_RELEASE', 'Released after hold'],
+  ['ROTATE_LEFT', 'Rotated left'],
+  ['ROTATE_RIGHT', 'Rotated right'],
+  ['ROTATE_LEFT_PRESSED', 'Rotated left while pressed'],
+  ['ROTATE_RIGHT_PRESSED', 'Rotated right while pressed'],
+]
+const REMOTE_KEYS = ['1', '2', '3', '4', '5', '6']
+
+/** What each event source declares it fires, so the dialog offers its events and parts. */
+function emitterSlice(deviceId: number): unknown {
+  const vocabulary =
+    deviceId === 420
+      ? KNOB_EVENTS.map(([id, label]) => ({ id, label }))
+      : REMOTE_KEYS.flatMap((key) =>
+          KNOB_EVENTS.slice(0, 4).map(([id, label]) => ({
+            id,
+            label,
+            source: { id: key, label: `Key ${key}` },
+          })),
+        )
+  return {
+    eventTypes: [...new Set(vocabulary.map((v) => v.id))],
+    vocabulary,
+    lastEvent: null,
+    eventCountSinceStart: 0,
+  }
+}
+
 /** The target is also dimmable and oscillates, so its action picker lists more than on / off / toggle. */
 function bindingsOf(i: { deviceId?: number }): unknown {
   const answer = get('deviceManager.getBindings')(i)
@@ -241,6 +274,10 @@ export default defineFixtures({
           typeof answer === 'object' && answer !== null && 'entries' in answer ? answer.entries : []
         return { deviceId, entries }
       }),
+    'deviceState.getCapSlice': (i: { deviceId: number; capName: string }) =>
+      i.capName === 'event-emitter' && (i.deviceId === 420 || i.deviceId === 421)
+        ? emitterSlice(i.deviceId)
+        : get('deviceState.getCapSlice')(i),
     'tags.list': [],
     'heroLayout.getHeroModel': null,
     'coreBlocks.list': { blocks: [] },
