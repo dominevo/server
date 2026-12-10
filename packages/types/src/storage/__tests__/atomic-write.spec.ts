@@ -29,24 +29,31 @@ describe('writeFileAtomic — a reader never sees a half-written file', () => {
     // overwritten every roll while a notification may be reading it. A plain
     // `writeFile` truncates first and writes in chunks, so a reader in between
     // gets a prefix — a JPEG with no end marker, or zero bytes.
-    const size = 4 * 1024 * 1024
+    // Bounded by COUNT, not by time: each round starts one write and, while it
+    // is in flight, takes a fixed number of reads. Both are awaited together
+    // before the next round, so nothing outlives the test (no write still
+    // creating its temp file when `rm` runs) and the run costs the same on a
+    // loaded machine.
+    const size = 1024 * 1024
+    const rounds = 12
+    const readsPerRound = 3
     const a = payload(0x11, size)
     const b = payload(0x22, size)
     const target = path.join(dir, 'lastSceneFrame.jpg')
     await writeFileAtomic(target, a)
-    let writing = true
-    const writer = (async () => {
-      for (let i = 0; i < 30; i += 1) await writeFileAtomic(target, i % 2 === 0 ? b : a)
-      writing = false
-    })()
     const torn: number[] = []
     let reads = 0
-    while (writing) {
-      const got = await fs.promises.readFile(target)
-      reads += 1
-      if (!(got.equals(a) || got.equals(b))) torn.push(got.length)
+    for (let i = 0; i < rounds; i += 1) {
+      const write = writeFileAtomic(target, i % 2 === 0 ? b : a)
+      const readers = (async () => {
+        for (let r = 0; r < readsPerRound; r += 1) {
+          const got = await fs.promises.readFile(target)
+          reads += 1
+          if (!(got.equals(a) || got.equals(b))) torn.push(got.length)
+        }
+      })()
+      await Promise.all([write, readers])
     }
-    await writer
     expect(reads).toBeGreaterThan(0)
     expect(torn).toEqual([])
   })

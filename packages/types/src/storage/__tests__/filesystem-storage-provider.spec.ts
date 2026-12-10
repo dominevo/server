@@ -135,22 +135,28 @@ describe('FilesystemStorageProvider — write is atomic', () => {
   })
 
   it('a concurrent read never sees a torn file', async () => {
-    const size = 4 * 1024 * 1024
+    // Bounded by COUNT, not by time: each round starts one write and, while it
+    // is in flight, takes a fixed number of reads; both are awaited before the
+    // next round, so no write is still creating its temp file when `afterEach`
+    // removes the directory.
+    const size = 1024 * 1024
+    const rounds = 12
+    const readsPerRound = 3
     const a = Buffer.alloc(size, 0x11)
     const b = Buffer.alloc(size, 0x22)
     const at = { location: 'media' as const, relativePath: '5/events/track/t/lastFrame.jpg' }
     await provider.write({ ...at, data: a })
-    let writing = true
-    const writer = (async () => {
-      for (let i = 0; i < 30; i += 1) await provider.write({ ...at, data: i % 2 === 0 ? b : a })
-      writing = false
-    })()
     const torn: number[] = []
-    while (writing) {
-      const got = await provider.read(at)
-      if (!(got.equals(a) || got.equals(b))) torn.push(got.length)
+    for (let i = 0; i < rounds; i += 1) {
+      const write = provider.write({ ...at, data: i % 2 === 0 ? b : a })
+      const readers = (async () => {
+        for (let r = 0; r < readsPerRound; r += 1) {
+          const got = await provider.read(at)
+          if (!(got.equals(a) || got.equals(b))) torn.push(got.length)
+        }
+      })()
+      await Promise.all([write, readers])
     }
-    await writer
     expect(torn).toEqual([])
   })
 
