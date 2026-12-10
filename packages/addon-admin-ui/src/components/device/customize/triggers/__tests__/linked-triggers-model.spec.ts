@@ -3,6 +3,7 @@ import {
   linkedTriggerActionValues,
   type TemplateInstance,
 } from '@dominevo/types'
+import { defaultActionOf } from '../../../../device-do-action/default-action'
 import { deviceActions } from '../../../../device-do-action/action-picker-model'
 import { describe, expect, it } from 'vitest'
 import {
@@ -11,7 +12,6 @@ import {
   canHold,
   dialogMissing,
   withActionHold,
-  defaultActionOf,
   filterSummary,
   pickedOf,
   newTriggerParams,
@@ -208,25 +208,25 @@ describe('what a device can be commanded with', () => {
   const offered = (caps: readonly string[]) => deviceActions({ id: 1, caps })
 
   it('a switch starts toggled by a button and turned on by a state source', () => {
-    expect(defaultActionOf(offered(['switch']), 'emitter')).toEqual({
+    expect(defaultActionOf(offered(['switch']), true)).toEqual({
       actionId: 'switch.toggle',
     })
-    expect(defaultActionOf(offered(['switch']), 'motion')).toEqual({
+    expect(defaultActionOf(offered(['switch']), false)).toEqual({
       actionId: 'switch.on',
     })
   })
 
   it('a device that is no switch starts from its first action that asks for nothing', () => {
-    expect(defaultActionOf(offered(['button']), 'emitter')).toEqual({
+    expect(defaultActionOf(offered(['button']), true)).toEqual({
       actionId: 'button.press',
     })
     // brightness.set asks for a level: never picked on the operator's behalf
-    expect(defaultActionOf(offered(['brightness']), 'emitter')?.actionId).not.toBe('brightness.set')
+    expect(defaultActionOf(offered(['brightness']), true)?.actionId).not.toBe('brightness.set')
   })
 
   it('offers nothing to start from when the device offers nothing', () => {
-    expect(defaultActionOf(offered(['motion']), 'emitter')).toBeNull()
-    expect(defaultActionOf([], 'emitter')).toBeNull()
+    expect(defaultActionOf(offered(['motion']), true)).toBeNull()
+    expect(defaultActionOf([], true)).toBeNull()
   })
 
   it('only switch.on can be held', () => {

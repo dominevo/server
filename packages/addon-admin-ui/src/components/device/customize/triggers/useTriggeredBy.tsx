@@ -46,6 +46,7 @@ import {
 import { useCapIndex } from '../assignments/use-cap-index'
 import { vocabLocale } from '../../../../pages/build/flow/command-vocab'
 import { deviceActions } from '../../../device-do-action/action-picker-model'
+import { defaultActionOf } from '../../../device-do-action/default-action'
 import { useDevicesBoundCaps } from '../../../device-do-action/use-device-bound-caps'
 import type { AutomationDevice } from '../../../../pages/build/automation/automation-data'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
@@ -53,7 +54,6 @@ import { useDraftSection } from '../customize-draft'
 import type { Known } from '../known'
 import { useConfirmRemove } from '../use-confirm-remove'
 import {
-  defaultActionOf,
   editPickOf,
   MOTION_CAP,
   newTriggerParams,
@@ -565,7 +565,9 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
           candidates={candidates}
           kindsOf={kindsOf}
           targetDevices={targetDevices}
-          defaultActionFor={(kind) => (offered === null ? null : defaultActionOf(offered, kind))}
+          defaultActionFor={(kind) =>
+            offered === null ? null : defaultActionOf(offered, kind === 'emitter')
+          }
           maxOnForSeconds={maxOnForSeconds}
           initial={dialogState.kind === 'edit' ? initialOf(dialogState.row) : null}
           busy={busy}

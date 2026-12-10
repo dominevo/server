@@ -15,14 +15,9 @@ import {
   linkedTriggerActionValues,
   onForActionOf,
   type AutomationWhen,
-  type ResolvedVocabAction,
   type TemplateActionValue,
   type TemplateInstance,
 } from '@dominevo/types'
-
-/** The one action that can be held on for a time (planning#1084): only `switch.on` has a way back. */
-export const HOLDABLE_ACTION_ID = 'switch.on'
-const TOGGLE_ACTION_ID = 'switch.toggle'
 
 /** The time a new "on for" starts with. */
 export const DEFAULT_ON_FOR_SECONDS = 300
@@ -371,26 +366,6 @@ export function sourceKindsOf(
     ...(state ? (['motion'] as const) : []),
     ...(camera ? (['camera'] as const) : []),
   ]
-}
-
-/** An action with no arg the operator must fill: it can be stored as picked. */
-function needsNoArgs(action: ResolvedVocabAction): boolean {
-  return action.openArgs.every((arg) => arg.optional === true)
-}
-
-/**
- * The action a new row starts with, from what the target offers: a switch is
- * toggled (or turned on, for a state source), anything else starts from its
- * first action that asks for nothing. Null when it offers none.
- */
-export function defaultActionOf(
-  offered: readonly ResolvedVocabAction[],
-  sourceKind: TriggerSourceKind,
-): TemplateActionValue | null {
-  const ids = offered.filter(needsNoArgs).map((a) => a.id)
-  const preferred = sourceKind === 'emitter' ? TOGGLE_ACTION_ID : HOLDABLE_ACTION_ID
-  const id = ids.includes(preferred) ? preferred : ids[0]
-  return id === undefined ? null : { actionId: id }
 }
 
 /**
