@@ -7,8 +7,14 @@
  */
 
 import type { DataStoreDatabase } from '@dominevo/types'
-import { Checkbox, FormField, useBackupListAvailableDatabases } from '@dominevo/ui-library'
+import {
+  FormField,
+  SelectorInlineList,
+  useBackupListAvailableDatabases,
+  type SelectorOption,
+} from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
+import { useSelectorLabels } from '../../lib/use-selector-labels'
 import {
   type AvailableDatabases,
   BACKUP_DATABASE_IDS,
@@ -19,7 +25,6 @@ import {
   isSnapshotsOnly,
   notCreatedHint,
   orderedSelection,
-  toggleDatabase,
 } from './backup-databases'
 
 export interface BackupDatabasePickerProps {
@@ -36,6 +41,7 @@ export function BackupDatabasePicker({
   testId = 'backup-databases',
 }: BackupDatabasePickerProps) {
   const { t } = useTranslation()
+  const labels = useSelectorLabels()
   const query = useBackupListAvailableDatabases()
   const available: AvailableDatabases | undefined = query.data
   const snapshotsOnly = selected.size > 0 && isSnapshotsOnly(orderedSelection(selected))
@@ -46,41 +52,33 @@ export function BackupDatabasePicker({
         ? 'Snapshots only: configuration and files are not part of this backup.'
         : null
 
+  const options: readonly SelectorOption[] = BACKUP_DATABASE_IDS.map((id) => ({
+    value: id,
+    label: databaseLabel(id),
+    detail:
+      databasePresence(id, available) === 'absent' ? notCreatedHint() : databaseDescription(id),
+    disabled: disabled || isDatabaseDisabled(id, available, selected),
+  }))
+  const isDatabaseId = (value: string): value is DataStoreDatabase =>
+    BACKUP_DATABASE_IDS.some((id) => id === value)
+
   return (
     <FormField
       label={t('backup.backupDatabasePicker.whatToBackUp', 'What to back up')}
       required
       {...(hint !== null ? { description: hint } : {})}
     >
-      <div
-        className="divide-y divide-border rounded border border-border bg-background"
-        data-testid={testId}
-      >
-        {BACKUP_DATABASE_IDS.map((id) => {
-          const presence = databasePresence(id, available)
-          const rowDisabled = disabled || isDatabaseDisabled(id, available, selected)
-          return (
-            <label
-              key={id}
-              className={`flex items-start gap-2 px-3 py-2 text-xs ${rowDisabled ? 'opacity-60' : 'cursor-pointer hover:bg-primary/5'}`}
-            >
-              <Checkbox
-                checked={selected.has(id)}
-                disabled={rowDisabled}
-                onChange={() => onChange(toggleDatabase(selected, id))}
-                data-testid={`${testId}-${id}`}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-1.5 text-foreground">
-                  {databaseLabel(id)}
-                </span>
-                <span className="block text-caption text-foreground-subtle">
-                  {presence === 'absent' ? notCreatedHint() : databaseDescription(id)}
-                </span>
-              </span>
-            </label>
-          )
-        })}
+      <div className="rounded border border-border bg-background" data-testid={testId}>
+        <SelectorInlineList
+          kind="multi"
+          label={t('backup.backupDatabasePicker.whatToBackUp', 'What to back up')}
+          options={options}
+          value={[...selected]}
+          onChange={(next) => onChange(new Set(next.filter(isDatabaseId)))}
+          searchable={false}
+          emptyMessage={t('selector.noOptions')}
+          labels={labels}
+        />
       </div>
     </FormField>
   )

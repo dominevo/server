@@ -101,6 +101,12 @@ describe('archive databases', () => {
   })
 })
 
+function listRow(value: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-value="${value}"]`)
+  if (el === null) throw new Error(`no row ${value}`)
+  return el
+}
+
 describe('BackupDatabasePicker', () => {
   it('shows a database that does not exist yet disabled, with the hint, not hidden', () => {
     available.data = { answered: true, databases: ['settings', 'events'] }
@@ -108,26 +114,23 @@ describe('BackupDatabasePicker', () => {
     expect(screen.getByText('Configuration & files')).toBeTruthy()
     expect(screen.getByText('Events & detections')).toBeTruthy()
     expect(screen.getByText('History (statistics)')).toBeTruthy()
-    const history = screen.getByTestId('backup-databases-history') as HTMLInputElement
-    expect(history.disabled).toBe(true)
+    expect(listRow('history').getAttribute('aria-disabled')).toBe('true')
     expect(screen.getByText('Created when this feature is enabled')).toBeTruthy()
-    expect((screen.getByTestId('backup-databases-events') as HTMLInputElement).disabled).toBe(false)
+    expect(listRow('events').getAttribute('aria-disabled')).toBeNull()
   })
 
   it('reports the toggled selection', () => {
     available.data = { answered: true, databases: ['settings', 'events'] }
     const onChange = vi.fn()
     render(<BackupDatabasePicker selected={set('settings')} onChange={onChange} />)
-    fireEvent.click(screen.getByTestId('backup-databases-events'))
+    fireEvent.click(listRow('events'))
     const next = onChange.mock.calls[0]?.[0] as ReadonlySet<DataStoreDatabase>
     expect([...databasesPayload(next)]).toEqual(['settings', 'events'])
   })
 
   it('does not call a database absent while the owner has not answered', () => {
     render(<BackupDatabasePicker selected={set('settings')} onChange={() => undefined} />)
-    expect((screen.getByTestId('backup-databases-history') as HTMLInputElement).disabled).toBe(
-      false,
-    )
+    expect(listRow('history').getAttribute('aria-disabled')).toBeNull()
     expect(screen.queryByText('Created when this feature is enabled')).toBeNull()
   })
 })

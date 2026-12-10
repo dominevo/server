@@ -10,33 +10,17 @@
  *   - `mode='single'`: returns the picked address (string) or `null`.
  *   - `mode='multiple'`: returns the full selected set as `string[]`.
  *
- * Visual: grouped by kind (LAN/Wi-Fi/Docker/VPN/Loopback/Other), each
+ * Visual: the shared selector list, grouped by kind (LAN/Wi-Fi/Docker/VPN/Loopback/Other), each
  * row shows name + family badge + address + CIDR + auto-preferred
  * flag. Loopback is rendered but always disabled — it's the SDK's
  * mandatory last-resort fallback and the cap forces it through.
  */
 import { useMemo } from 'react'
-import { Network, Wifi, Boxes, Lock, Server, Check, AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import type { LocalInterface } from '@dominevo/types'
+import { SelectorInlineList, type SelectorGroup, type SelectorOption } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
-
-const KIND_ICON: Record<string, typeof Network> = {
-  lan: Network,
-  wifi: Wifi,
-  docker: Boxes,
-  vpn: Lock,
-  loopback: Server,
-  other: Server,
-}
-
-const KIND_LABEL: Record<string, string> = {
-  lan: 'LAN',
-  wifi: 'Wi-Fi',
-  docker: 'Docker',
-  vpn: 'VPN',
-  loopback: 'Loopback',
-  other: 'Other',
-}
+import { useSelectorLabels } from '../../lib/use-selector-labels'
 
 const KIND_ORDER: Array<LocalInterface['kind']> = [
   'lan',
@@ -77,6 +61,7 @@ export type AddressSelectorProps = (SingleProps | MultipleProps) & {
 
 export function AddressSelector(props: AddressSelectorProps) {
   const { t } = useTranslation()
+  const labels = useSelectorLabels()
   const { interfaces, disabled, hideLoopback, ipv4Only, emptyMessage } = props
 
   const filtered = useMemo(() => {
@@ -87,35 +72,34 @@ export function AddressSelector(props: AddressSelectorProps) {
     })
   }, [interfaces, hideLoopback, ipv4Only])
 
-  const grouped = useMemo(() => {
+  const { groups, byAddress } = useMemo(() => {
     const buckets = new Map<LocalInterface['kind'], LocalInterface[]>()
     for (const iface of filtered) {
       const list = buckets.get(iface.kind) ?? []
       list.push(iface)
       buckets.set(iface.kind, list)
     }
-    return KIND_ORDER.filter((k) => buckets.has(k)).map((k) => ({
-      kind: k,
-      items: buckets.get(k)!,
-    }))
-  }, [filtered])
-
-  const isSelected = (address: string): boolean => {
-    if (props.mode === 'single') return props.value === address
-    return props.value.includes(address)
-  }
-
-  const toggle = (iface: LocalInterface): void => {
-    if (disabled || iface.kind === 'loopback') return
-    if (props.mode === 'single') {
-      props.onChange(props.value === iface.address ? null : iface.address)
-      return
-    }
-    const set = new Set(props.value)
-    if (set.has(iface.address)) set.delete(iface.address)
-    else set.add(iface.address)
-    props.onChange([...set])
-  }
+    const lookup = new Map<string, LocalInterface>()
+    const built: SelectorGroup[] = KIND_ORDER.filter((k) => buckets.has(k)).map((k) => {
+      const items = buckets.get(k) ?? []
+      const options: SelectorOption[] = items.map((iface) => {
+        lookup.set(iface.address, iface)
+        return {
+          value: iface.address,
+          label: iface.name,
+          detail: iface.address,
+          // Loopback is the SDK's mandatory last-resort fallback: shown, never toggled.
+          disabled: iface.kind === 'loopback',
+        }
+      })
+      return {
+        id: k,
+        title: `${t(`shared.addressSelector.kind.${k}`)} · ${String(items.length)}`,
+        options,
+      }
+    })
+    return { groups: built, byAddress: lookup }
+  }, [filtered, t])
 
   if (filtered.length === 0) {
     return (
@@ -126,99 +110,67 @@ export function AddressSelector(props: AddressSelectorProps) {
     )
   }
 
-  return (
-    <div className="flex flex-col gap-3">
-      {grouped.map(({ kind, items }) => {
-        const Icon = KIND_ICON[kind] ?? Server
-        return (
-          <div key={kind} className="rounded-md border border-border overflow-hidden">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-surface-hover/30 border-b border-border">
-              <Icon className="h-3.5 w-3.5 text-foreground-subtle" />
-              <span className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
-                {KIND_LABEL[kind] ?? kind}
-              </span>
-              <span className="text-caption text-foreground-subtle">· {items.length}</span>
-            </div>
-            <ul className="divide-y divide-border">
-              {items.map((iface) => {
-                const checked = isSelected(iface.address)
-                const isLoopback = iface.kind === 'loopback'
-                // `plausible` = backend's heuristic flag. Non-plausible
-                // entries (link-local, multicast, docker, vpn, …) get a
-                // muted row + amber warning badge so the operator sees
-                // them but understands why they're risky to pin.
-                const isNonPlausible = !iface.plausible && !isLoopback
-                return (
-                  <li
-                    key={`${iface.name}-${iface.family}-${iface.address}`}
-                    className={`flex items-center gap-3 px-3 py-2 ${
-                      isLoopback
-                        ? 'opacity-60 cursor-not-allowed'
-                        : disabled
-                          ? 'opacity-60'
-                          : isNonPlausible
-                            ? 'cursor-pointer hover:bg-surface-hover/30 bg-amber-500/[0.04]'
-                            : 'cursor-pointer hover:bg-surface-hover/30'
-                    }`}
-                    onClick={() => toggle(iface)}
-                  >
-                    <span
-                      className={`flex items-center justify-center h-4 w-4 rounded ${
-                        props.mode === 'single' ? 'rounded-full' : 'rounded'
-                      } border ${
-                        checked
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-surface'
-                      }`}
-                    >
-                      {checked && <Check className="h-3 w-3" />}
-                    </span>
-                    <div
-                      className={`flex-1 min-w-0 ${isNonPlausible ? 'text-foreground-subtle' : ''}`}
-                    >
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`font-mono text-xs font-semibold ${
-                            isNonPlausible ? 'text-foreground-subtle' : 'text-foreground'
-                          }`}
-                        >
-                          {iface.name}
-                        </span>
-                        <span className="text-caption rounded px-1.5 py-0.5 bg-foreground-subtle/10 text-foreground-subtle font-mono">
-                          {iface.family}
-                        </span>
-                        {iface.preferred && (
-                          <span className="text-caption rounded-full px-2 py-0.5 font-medium bg-primary/15 text-primary">
-                            {t('shared.addressSelector.autoPreferred', 'Auto-preferred')}
-                          </span>
-                        )}
-                        {isLoopback && (
-                          <span className="text-caption rounded-full px-2 py-0.5 font-medium bg-foreground-subtle/15 text-foreground-subtle">
-                            {t('shared.addressSelector.alwaysIncluded', 'Always included')}
-                          </span>
-                        )}
-                        {isNonPlausible && (
-                          <span
-                            className="inline-flex items-center gap-1 text-caption rounded-full px-2 py-0.5 font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                            title={iface.plausibleReason || undefined}
-                          >
-                            <AlertTriangle className="h-2.5 w-2.5" />
-                            {t('shared.addressSelector.unlikelyUsable', 'Unlikely usable')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-foreground-subtle mt-0.5 font-mono break-all">
-                        {iface.address}
-                        {iface.cidr && iface.cidr !== iface.address ? ` (${iface.cidr})` : ''}
-                      </div>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )
-      })}
-    </div>
+  const renderOption = (option: SelectorOption) => {
+    const iface = byAddress.get(option.value)
+    if (iface === undefined) return option.label
+    const isLoopback = iface.kind === 'loopback'
+    // `plausible` = backend's heuristic flag. Non-plausible entries (link-local,
+    // multicast, docker, vpn, …) get a muted row + warning badge so the operator
+    // sees them but understands why they're risky to pin.
+    const isNonPlausible = !iface.plausible && !isLoopback
+    return (
+      <span className={`block min-w-0 ${isNonPlausible ? 'text-foreground-subtle' : ''}`}>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-xs font-semibold">{iface.name}</span>
+          <span className="rounded bg-foreground-subtle/10 px-1.5 py-0.5 font-mono text-caption text-foreground-subtle">
+            {iface.family}
+          </span>
+          {iface.preferred && (
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-caption font-medium text-primary">
+              {t('shared.addressSelector.autoPreferred', 'Auto-preferred')}
+            </span>
+          )}
+          {isLoopback && (
+            <span className="rounded-full bg-foreground-subtle/15 px-2 py-0.5 text-caption font-medium text-foreground-subtle">
+              {t('shared.addressSelector.alwaysIncluded', 'Always included')}
+            </span>
+          )}
+          {isNonPlausible && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-caption font-medium text-warning"
+              title={iface.plausibleReason || undefined}
+            >
+              <AlertTriangle className="h-2.5 w-2.5" />
+              {t('shared.addressSelector.unlikelyUsable', 'Unlikely usable')}
+            </span>
+          )}
+        </span>
+        <span className="mt-0.5 block break-all font-mono text-xs text-foreground-subtle">
+          {iface.address}
+          {iface.cidr && iface.cidr !== iface.address ? ` (${iface.cidr})` : ''}
+        </span>
+      </span>
+    )
+  }
+
+  const common = {
+    label: t('shared.addressSelector.label', 'Addresses'),
+    groups: disabled
+      ? groups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o, disabled: true })) }))
+      : groups,
+    emptyMessage: t('shared.addressSelector.noAddressesAvailable', 'No addresses available.'),
+    labels,
+    renderOption,
+  }
+
+  return props.mode === 'single' ? (
+    <SelectorInlineList
+      kind="single"
+      {...common}
+      value={props.value}
+      onPick={(address) => props.onChange(props.value === address ? null : address)}
+    />
+  ) : (
+    <SelectorInlineList kind="multi" {...common} value={props.value} onChange={props.onChange} />
   )
 }

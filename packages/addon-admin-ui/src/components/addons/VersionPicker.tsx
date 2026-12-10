@@ -1,7 +1,14 @@
-import { Button, formatLocaleDate, useAddonsGetVersions } from '@dominevo/ui-library'
-import { Check, Download, Loader2, Upload, X } from 'lucide-react'
+import {
+  Button,
+  formatLocaleDate,
+  SelectorInlineList,
+  type SelectorOption,
+  useAddonsGetVersions,
+} from '@dominevo/ui-library'
+import { Download, Loader2, Upload, X } from 'lucide-react'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import { useSelectorLabels } from '../../lib/use-selector-labels'
 import { hiddenOlderVersionCount, isDeprecatedVersion, versionsForPicker } from './visible-versions'
 
 interface VersionPickerProps {
@@ -26,24 +33,6 @@ interface VersionPickerProps {
    */
   onSelect?: (version: string) => void
   selectedVersion?: string
-  /** Render in flow (inside a dialog) instead of as a popover anchored to its parent. */
-  inline?: boolean
-}
-
-function positionBelowParent(el: HTMLDivElement | null): void {
-  if (!el) return
-  const rect = el.parentElement?.getBoundingClientRect()
-  if (!rect) return
-  const spaceBelow = window.innerHeight - rect.bottom
-  const spaceAbove = rect.top
-  if (spaceBelow < 280 && spaceAbove > spaceBelow) {
-    el.style.bottom = `${window.innerHeight - rect.top + 4}px`
-    el.style.top = 'auto'
-  } else {
-    el.style.top = `${rect.bottom + 4}px`
-    el.style.bottom = 'auto'
-  }
-  el.style.right = `${window.innerWidth - rect.right}px`
 }
 
 export function VersionPicker({
@@ -54,23 +43,102 @@ export function VersionPicker({
   onClose,
   onSelect,
   selectedVersion,
-  inline = false,
 }: VersionPickerProps) {
   const { t } = useTranslation()
+  const labels = useSelectorLabels()
   const isOverridden = installSource === 'upload' || installSource === 'local'
   const [showOlder, setShowOlder] = useState(false)
   const { data: versions, isLoading, isError } = useAddonsGetVersions({ name: packageName })
   const listed = versions ? versionsForPicker(versions, showOlder) : []
   const hiddenOlder = versions ? hiddenOlderVersionCount(versions) : 0
 
+  const options: readonly SelectorOption[] = listed.map((v) => ({
+    value: v.version,
+    label: v.version,
+  }))
+  const byVersion = new Map(listed.map((v) => [v.version, v]))
+  const renderVersion = (option: SelectorOption) => {
+    const v = byVersion.get(option.value)
+    if (v === undefined) return option.label
+    const isCurrent = v.version === currentVersion
+    const isPreRelease = /-(alpha|beta|rc|dev|canary|next)/i.test(v.version)
+    return (
+      <span className="flex items-center gap-2 text-caption">
+        <span
+          className={`font-mono flex-1 text-left ${isCurrent ? 'text-primary font-semibold' : isPreRelease ? 'text-warning' : 'text-foreground'}`}
+        >
+          {v.version}
+        </span>
+        {isCurrent && (
+          <span className="text-caption rounded-full px-1.5 py-0.5 font-medium bg-primary/10 text-primary">
+            {t('common.current')}
+          </span>
+        )}
+        {v.distTags.map((tag) => (
+          <span
+            key={tag}
+            className={`text-caption rounded-full px-1.5 py-0.5 font-medium ${
+              tag === 'latest'
+                ? 'bg-success/15 text-success'
+                : tag === 'beta'
+                  ? 'bg-warning/15 text-warning'
+                  : 'bg-surface-hover text-foreground-subtle'
+            }`}
+          >
+            {tag}
+          </span>
+        ))}
+        {isDeprecatedVersion(v) && (
+          <span className="text-caption text-danger line-through">{t('common.deprecated')}</span>
+        )}
+        <span className="text-caption text-foreground-subtle shrink-0">
+          {formatLocaleDate(v.publishedAt)}
+        </span>
+        {onSelect === undefined && (
+          <Download className="h-3 w-3 shrink-0 text-foreground-subtle">
+            <title>
+              {isCurrent
+                ? t('addons.versionPicker.reInstallFromNpm', 'Re-install {{version}} from npm', {
+                    version: v.version,
+                  })
+                : t('addons.versionPicker.install', 'Install {{version}}', { version: v.version })}
+            </title>
+          </Download>
+        )}
+      </span>
+    )
+  }
+  // Selection mode (update flow): a row SELECTS the version, the caller's Update
+  // button installs. Otherwise a row IS the install.
+  const list =
+    onSelect !== undefined ? (
+      <SelectorInlineList
+        kind="single"
+        label={t('addons.versionPicker.versions', 'Versions')}
+        options={options}
+        value={selectedVersion ?? null}
+        onPick={onSelect}
+        searchable={false}
+        renderOption={renderVersion}
+        emptyMessage={t('addons.versionPicker.noVersionsFound', 'No versions found')}
+        labels={labels}
+      />
+    ) : (
+      <SelectorInlineList
+        kind="menu"
+        label={t('addons.versionPicker.versions', 'Versions')}
+        options={options}
+        onPick={onInstall}
+        searchable={false}
+        renderOption={renderVersion}
+        emptyMessage={t('addons.versionPicker.noVersionsFound', 'No versions found')}
+        labels={labels}
+      />
+    )
+
   return (
     <div
-      className={
-        inline
-          ? 'w-full overflow-hidden rounded-lg border border-border bg-surface'
-          : 'fixed z-50 w-72 rounded-lg border border-border bg-surface shadow-xl overflow-hidden'
-      }
-      ref={inline ? undefined : positionBelowParent}
+      className="w-full overflow-hidden rounded-lg border border-border bg-surface"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Header */}
@@ -130,101 +198,7 @@ export function VersionPicker({
       {/* Version list — latest and non-deprecated rows. Older deprecated
           versions stay behind an explicit control so a rollback is still
           possible. */}
-      {listed.length > 0 && (
-        <div className="max-h-64 overflow-auto divide-y divide-border">
-          {listed.map((v) => {
-            const isCurrent = v.version === currentVersion
-            const isSelected = onSelect !== undefined && v.version === selectedVersion
-            const isPreRelease = /-(alpha|beta|rc|dev|canary|next)/i.test(v.version)
-            const rowBody = (
-              <>
-                <span
-                  className={`font-mono flex-1 text-left ${isCurrent ? 'text-primary font-semibold' : isPreRelease ? 'text-warning' : 'text-foreground'}`}
-                >
-                  {v.version}
-                </span>
-                {isCurrent && (
-                  <span className="text-caption rounded-full px-1.5 py-0.5 font-medium bg-primary/10 text-primary">
-                    {t('common.current')}
-                  </span>
-                )}
-                {v.distTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className={`text-caption rounded-full px-1.5 py-0.5 font-medium ${
-                      tag === 'latest'
-                        ? 'bg-success/15 text-success'
-                        : tag === 'beta'
-                          ? 'bg-warning/15 text-warning'
-                          : 'bg-surface-hover text-foreground-subtle'
-                    }`}
-                  >
-                    {tag}
-                  </span>
-                ))}
-                {isDeprecatedVersion(v) && (
-                  <span className="text-caption text-danger line-through">
-                    {t('common.deprecated')}
-                  </span>
-                )}
-                <span className="text-caption text-foreground-subtle shrink-0">
-                  {formatLocaleDate(v.publishedAt)}
-                </span>
-              </>
-            )
-            // Selection mode: the whole row is the selection affordance —
-            // the caller's Update button performs the install.
-            if (onSelect) {
-              return (
-                <Button
-                  variant="unstyled"
-                  key={v.version}
-                  type="button"
-                  aria-label={t('addons.versionPicker.select', 'Select {{version}}', {
-                    version: v.version,
-                  })}
-                  onClick={() => onSelect(v.version)}
-                  className={`w-full flex items-center gap-2 px-3 py-2 text-caption ${isSelected ? 'bg-primary/5' : 'hover:bg-surface-hover'} transition-colors`}
-                >
-                  {rowBody}
-                  {isSelected ? (
-                    <Check className="h-3 w-3 text-primary shrink-0" />
-                  ) : (
-                    <span className="w-3 shrink-0" />
-                  )}
-                </Button>
-              )
-            }
-            return (
-              <div
-                key={v.version}
-                className={`flex items-center gap-2 px-3 py-2 text-caption ${isCurrent ? 'bg-primary/5' : 'hover:bg-surface-hover'} transition-colors`}
-              >
-                {rowBody}
-                <Button
-                  variant="unstyled"
-                  type="button"
-                  onClick={() => onInstall(v.version)}
-                  className="shrink-0 rounded p-0.5 hover:bg-primary/20 text-foreground-subtle hover:text-primary transition-colors"
-                  title={
-                    isCurrent
-                      ? t(
-                          'addons.versionPicker.reInstallFromNpm',
-                          'Re-install {{version}} from npm',
-                          { version: v.version },
-                        )
-                      : t('addons.versionPicker.install', 'Install {{version}}', {
-                          version: v.version,
-                        })
-                  }
-                >
-                  <Download className="h-3 w-3" />
-                </Button>
-              </div>
-            )
-          })}
-        </div>
-      )}
+      {listed.length > 0 && <div className="max-h-64 overflow-auto">{list}</div>}
 
       {!isLoading && !isError && versions && versions.length === 0 && (
         <div className="py-4 text-center text-caption text-foreground-subtle">

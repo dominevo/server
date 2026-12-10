@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The assignment picker's field list uses the shared selector list: same rows and readings, now with search when a device has eight fields or more
 - Date range filter, New export, tape promote and notification simulate use the shared date selector instead of the native date picker
 - The new-export dialog stacks From and To one per row on a phone, so the whole date shows
+- Pickers on the shared selector: Add step opens a popover (a sheet on a phone), and version, address, broker, Apple node, zone, device target and backup lists use the one selector list
 
 ## [0.1.84] - 2026-12-08
 

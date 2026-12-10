@@ -68,6 +68,12 @@ function open(): void {
   )
 }
 
+function listRow(value: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-value="${value}"]`)
+  if (el === null) throw new Error(`no row ${value}`)
+  return el
+}
+
 describe('BackupNowDialog optional extras', () => {
   beforeEach(() => {
     mutate.mockReset()
@@ -82,9 +88,7 @@ describe('BackupNowDialog optional extras', () => {
     expect(screen.getByText('Recorded clips')).toBeTruthy()
     expect(screen.getByText('Model cache')).toBeTruthy()
     expect(screen.queryByText('Scratch')).toBeNull()
-    expect(
-      (screen.getByTestId('backup-now-extra-addons-data/rec/clips') as HTMLInputElement).checked,
-    ).toBe(false)
+    expect(listRow('addons-data/rec/clips').getAttribute('aria-selected')).toBe('false')
   })
 
   it('shows the addon display name and falls back to the id', () => {
@@ -103,8 +107,8 @@ describe('BackupNowDialog optional extras', () => {
   it('sends the ticked ids as dataFolders and totals their sizes', async () => {
     open()
     expect(screen.queryByTestId('backup-now-extras-total')).toBeNull()
-    fireEvent.click(screen.getByTestId('backup-now-extra-addons-data/rec/clips'))
-    fireEvent.click(screen.getByTestId('backup-now-extra-addons-data/models/cache'))
+    fireEvent.click(listRow('addons-data/rec/clips'))
+    fireEvent.click(listRow('addons-data/models/cache'))
     expect(screen.getByTestId('backup-now-extras-total').textContent).toContain('4.0 MB')
     await act(async () => {
       fireEvent.click(screen.getByTestId('backup-now-run'))

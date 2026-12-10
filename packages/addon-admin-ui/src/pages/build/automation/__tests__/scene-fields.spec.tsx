@@ -116,7 +116,7 @@ describe('scene rows build recipe parts the schema accepts', () => {
     expect(screen.queryByRole('checkbox', { name: /Porch light/ })).toBeNull()
     expect(screen.queryByRole('checkbox', { name: /Hall hub/ })).toBeNull()
     fireEvent.click(kitchen)
-    fireEvent.click(screen.getByRole('button', { name: 'Bowl' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Bowl' }))
 
     expect(last).toEqual({
       kind: 'detection',
@@ -126,7 +126,7 @@ describe('scene rows build recipe parts the schema accepts', () => {
     })
 
     // Un-picking the only zone removes the key: absence means the whole scene.
-    fireEvent.click(screen.getByRole('button', { name: 'Bowl' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Bowl' }))
     expect(last).toEqual({
       kind: 'detection',
       subjects: [{ macro: 'animal' }],

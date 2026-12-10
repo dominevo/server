@@ -5280,7 +5280,16 @@
       "noAddressesAvailable": "No addresses available.",
       "autoPreferred": "Auto-preferred",
       "alwaysIncluded": "Always included",
-      "unlikelyUsable": "Unlikely usable"
+      "unlikelyUsable": "Unlikely usable",
+      "label": "Addresses",
+      "kind": {
+        "lan": "LAN",
+        "wifi": "Wi-Fi",
+        "docker": "Docker",
+        "vpn": "VPN",
+        "loopback": "Loopback",
+        "other": "Other"
+      }
     },
     "replTerminal": {
       "thinking": "…thinking",
@@ -6256,7 +6265,8 @@
       "loadFailed": "Failed to load brokers: {{message}}",
       "none": "No broker yet. Create one to continue.",
       "createNew": "Create new…",
-      "noneChoice": "None"
+      "noneChoice": "None",
+      "label": "Broker"
     }
   },
   "integrationHub": {
@@ -13955,7 +13965,8 @@
       "zonesPicked": "Only these zones count.",
       "minCount": "At least",
       "minCountAria": "Minimum parked objects",
-      "minCountUnit": "parked objects"
+      "minCountUnit": "parked objects",
+      "zonesOf": "Zones of {{camera}}"
     },
     "triggerGroup": {
       "device": "Devices",
@@ -15368,5 +15379,16 @@
       "cancel": "Cancel",
       "confirm": "Add {{count}}"
     }
+  },
+  "selector": {
+    "all": "All",
+    "clear": "Clear",
+    "done": "Done",
+    "searchPlaceholder": "Search…",
+    "noMatches": "No matches",
+    "loading": "Loading…",
+    "failed": "Could not load",
+    "retry": "Retry",
+    "noOptions": "Nothing to choose from."
   }
 }

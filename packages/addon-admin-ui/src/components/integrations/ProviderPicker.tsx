@@ -1,3 +1,6 @@
+// selector-gallery: a launcher gallery of cards (icon, description, a footer state) opened to START
+// something, not a list that picks a value. The one-selector guard leaves it alone; its search box
+// is the library `Input` and its groups are the shared `IntegrationSection`, as in every integration list.
 import { Input, useAddonsList, useIntegrationsGetAvailableTypes } from '@dominevo/ui-library'
 import { Loader2, Search, Settings } from 'lucide-react'
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'

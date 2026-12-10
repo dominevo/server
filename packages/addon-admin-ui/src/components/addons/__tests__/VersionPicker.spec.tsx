@@ -3,7 +3,6 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 let mockVersions: Array<{
@@ -13,21 +12,14 @@ let mockVersions: Array<{
   deprecated?: string | boolean
 }> = []
 
-interface MockButtonProps {
-  readonly children: ReactNode
-  readonly onClick?: () => void
-  readonly title?: string
-}
-
-vi.mock('@dominevo/ui-library', () => ({
-  Button: ({ children, onClick, title }: MockButtonProps) => (
-    <button type="button" onClick={onClick} title={title}>
-      {children}
-    </button>
-  ),
-  useAddonsGetVersions: () => ({ data: mockVersions, isLoading: false }),
-  formatLocaleDate: (value: number) => new Date(value).toLocaleDateString('en'),
-}))
+vi.mock('@dominevo/ui-library', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
+  return {
+    ...actual,
+    useAddonsGetVersions: () => ({ data: mockVersions, isLoading: false }),
+    formatLocaleDate: (value: number) => new Date(value).toLocaleDateString('en'),
+  }
+})
 
 import { VersionPicker } from '../VersionPicker'
 
@@ -94,5 +86,25 @@ describe('VersionPicker same-version reinstall', () => {
     fireEvent.click(screen.getByRole('button', { name: /show older versions/i }))
     expect(screen.getByText('1.0.0')).toBeTruthy()
     expect(screen.getByText('deprecated')).toBeTruthy()
+  })
+
+  it('in selection mode a row selects the version and installs nothing', () => {
+    const onInstall = vi.fn()
+    const onSelect = vi.fn()
+    render(
+      <VersionPicker
+        packageName="@dominevo/addon-a"
+        currentVersion="0.9.0"
+        selectedVersion="1.0.0"
+        onSelect={onSelect}
+        onInstall={onInstall}
+        onClose={vi.fn()}
+      />,
+    )
+    const selected = document.querySelector('[data-value="1.0.0"]')
+    expect(selected?.getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(document.querySelector('[data-value="0.9.0"]') as Element)
+    expect(onSelect).toHaveBeenCalledWith('0.9.0')
+    expect(onInstall).not.toHaveBeenCalled()
   })
 })

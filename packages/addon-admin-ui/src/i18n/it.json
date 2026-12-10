@@ -5355,7 +5355,16 @@
       "noAddressesAvailable": "Nessun indirizzo disponibile.",
       "autoPreferred": "Preferito automaticamente",
       "alwaysIncluded": "Sempre incluso",
-      "unlikelyUsable": "Probabilmente inutilizzabile"
+      "unlikelyUsable": "Probabilmente inutilizzabile",
+      "label": "Indirizzi",
+      "kind": {
+        "lan": "LAN",
+        "wifi": "Wi-Fi",
+        "docker": "Docker",
+        "vpn": "VPN",
+        "loopback": "Loopback",
+        "other": "Altro"
+      }
     },
     "replTerminal": {
       "thinking": "…elaborazione",
@@ -6331,7 +6340,8 @@
       "loadFailed": "Impossibile caricare i broker: {{message}}",
       "none": "Nessun broker ancora. Creane uno per continuare.",
       "createNew": "Crea nuovo…",
-      "noneChoice": "Nessuno"
+      "noneChoice": "Nessuno",
+      "label": "Broker"
     }
   },
   "integrationHub": {
@@ -13977,7 +13987,8 @@
       "zonesPicked": "Contano solo queste zone.",
       "minCount": "Almeno",
       "minCountAria": "Oggetti parcheggiati minimi",
-      "minCountUnit": "oggetti parcheggiati"
+      "minCountUnit": "oggetti parcheggiati",
+      "zonesOf": "Zone di {{camera}}"
     },
     "triggerGroup": {
       "device": "Dispositivi",
@@ -15390,5 +15401,16 @@
       "cancel": "Annulla",
       "confirm": "Aggiungi {{count}}"
     }
+  },
+  "selector": {
+    "all": "Tutti",
+    "clear": "Svuota",
+    "done": "Fatto",
+    "searchPlaceholder": "Cerca…",
+    "noMatches": "Nessun risultato",
+    "loading": "Caricamento…",
+    "failed": "Impossibile caricare",
+    "retry": "Riprova",
+    "noOptions": "Niente da scegliere."
   }
 }

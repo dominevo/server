@@ -52,12 +52,18 @@ function Harness(props: { readonly initial: readonly AutomationAction[]; readonl
   )
 }
 
+function kindRow(kind: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-value="${kind}"]`)
+  if (el === null) throw new Error(`no step kind ${kind}`)
+  return el
+}
+
 describe('"+ Step"', () => {
   it('opens the kind picker and creates no step until a kind is chosen', () => {
     render(<Harness initial={[]} />)
-    expect(screen.queryByTestId('step-kind-picker')).toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull()
     fireEvent.click(screen.getByTestId('add-step'))
-    expect(screen.getByTestId('step-kind-picker')).toBeTruthy()
+    expect(screen.getByRole('menu')).toBeTruthy()
     expect(latest).toEqual([])
     expect(screen.queryByTestId('fake-command')).toBeNull()
   })
@@ -77,24 +83,25 @@ describe('"+ Step"', () => {
       'action',
       'notify',
     ]) {
-      expect(screen.getByTestId(`step-kind-option-${kind}`)).toBeTruthy()
+      expect(kindRow(kind)).toBeTruthy()
     }
   })
 
   it('the chosen kind is the step that is created', () => {
     render(<Harness initial={[]} />)
     fireEvent.click(screen.getByTestId('add-step'))
-    fireEvent.click(screen.getByTestId('step-kind-option-wait'))
+    fireEvent.click(kindRow('wait'))
     expect(latest).toEqual([{ kind: 'wait', seconds: 5 }])
     fireEvent.click(screen.getByTestId('add-step'))
-    fireEvent.click(screen.getByTestId('step-kind-option-notify'))
+    fireEvent.click(kindRow('notify'))
     expect(latest[1]).toEqual({ kind: 'notify', targetId: '', body: '' })
   })
 
   it('keeps maxSteps: at the bound the button is disabled and no picker opens', () => {
     render(<Harness initial={[{ kind: 'wait', seconds: 1 }]} max={1} />)
+    expect((screen.getByTestId('add-step') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByTestId('add-step'))
-    expect(screen.queryByTestId('step-kind-picker')).toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 })
 

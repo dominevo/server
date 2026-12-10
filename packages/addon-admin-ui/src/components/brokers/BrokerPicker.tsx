@@ -14,10 +14,13 @@ import {
   Badge,
   Button,
   ErrorBox,
+  SelectorInlineList,
   selectableBrokers,
+  type SelectorOption,
   useBrokerInstances,
   type BrokerInstance,
 } from '@dominevo/ui-library'
+import { useSelectorLabels } from '../../lib/use-selector-labels'
 import { InstanceCreateDialog } from '../instances/InstanceCreateDialog'
 
 const STATE_VARIANT: Record<BrokerInstance['state'], 'success' | 'default' | 'danger'> = {
@@ -50,6 +53,7 @@ export function BrokerPicker({
   disabled = false,
 }: BrokerPickerProps) {
   const { t } = useTranslation()
+  const labels = useSelectorLabels()
   const [creating, setCreating] = useState(false)
   const listQuery = useBrokerInstances({ kind })
   // Only brokers that can carry traffic, plus the one already chosen (kept visible with its state).
@@ -62,6 +66,21 @@ export function BrokerPicker({
   useEffect(() => {
     if (!optional && !disabled && answered && value === null && firstId !== null) onChange(firstId)
   }, [optional, disabled, answered, value, firstId, onChange])
+
+  const noneValue = ''
+  const options: readonly SelectorOption[] = [
+    ...(optional
+      ? [
+          {
+            value: noneValue,
+            label: noneLabel ?? t('brokers.picker.noneChoice'),
+            disabled,
+          },
+        ]
+      : []),
+    ...brokers.map((b) => ({ value: b.id, label: b.name, disabled })),
+  ]
+  const byId = new Map(brokers.map((b) => [b.id, b]))
 
   return (
     <div className="space-y-2">
@@ -82,40 +101,32 @@ export function BrokerPicker({
           {t('brokers.picker.none')}
         </p>
       )}
-      {optional && (
-        <button // ui-check-ok: a selectable card (aria-pressed), not an action button
-          type="button"
-          aria-pressed={value === null}
-          disabled={disabled}
-          onClick={() => onChange(null)}
-          className={`flex w-full items-center rounded-lg border bg-surface p-3 text-left text-xs text-foreground-subtle transition-colors ${
-            value === null
-              ? 'border-primary ring-1 ring-primary'
-              : 'border-border hover:border-foreground-subtle/30'
-          }`}
-        >
-          {noneLabel ?? t('brokers.picker.noneChoice')}
-        </button>
+      {options.length > 0 && (
+        <SelectorInlineList
+          kind="single"
+          label={t('brokers.picker.label', 'Broker')}
+          options={options}
+          value={value ?? (optional ? noneValue : null)}
+          onPick={(id) => onChange(id === noneValue ? null : id)}
+          searchable={false}
+          emptyMessage={t('brokers.picker.none')}
+          labels={labels}
+          renderOption={(option) => {
+            const broker = byId.get(option.value)
+            if (broker === undefined) {
+              return <span className="text-foreground-subtle">{option.label}</span>
+            }
+            return (
+              <span className="flex items-center justify-between gap-3">
+                <span className="truncate font-semibold text-foreground">{broker.name}</span>
+                <Badge variant={STATE_VARIANT[broker.state]} className="text-caption">
+                  {broker.stateLabel ?? broker.state}
+                </Badge>
+              </span>
+            )
+          }}
+        />
       )}
-      {brokers.map((b) => (
-        <button // ui-check-ok: a selectable card (aria-pressed), not an action button
-          key={b.id}
-          type="button"
-          aria-pressed={value === b.id}
-          disabled={disabled}
-          onClick={() => onChange(b.id)}
-          className={`flex w-full items-center justify-between gap-3 rounded-lg border bg-surface p-3 text-left transition-colors ${
-            value === b.id
-              ? 'border-primary ring-1 ring-primary'
-              : 'border-border hover:border-foreground-subtle/30'
-          }`}
-        >
-          <span className="text-xs font-semibold text-foreground">{b.name}</span>
-          <Badge variant={STATE_VARIANT[b.state]} className="text-caption">
-            {b.stateLabel ?? b.state}
-          </Badge>
-        </button>
-      ))}
       <Button variant="outline" size="sm" disabled={disabled} onClick={() => setCreating(true)}>
         <Plus className="h-3.5 w-3.5" /> {t('brokers.picker.createNew')}
       </Button>

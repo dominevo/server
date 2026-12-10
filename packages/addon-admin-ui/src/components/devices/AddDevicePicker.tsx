@@ -7,6 +7,8 @@ import {
   DialogTitle,
   EmptyState,
   ErrorBox,
+  SelectorInlineList,
+  type SelectorOption,
   Skeleton,
   useIntegrationsGetAvailableTypes,
   useIntegrationsList,
@@ -15,6 +17,7 @@ import { Plug } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { useSelectorLabels } from '../../lib/use-selector-labels'
 import { BROWSE_INTEGRATIONS_URL } from '../../lib/addon-kind-filter'
 import {
   addDeviceUrl,
@@ -35,6 +38,7 @@ interface AddDevicePickerProps {
 export function AddDevicePicker({ open, onClose }: AddDevicePickerProps): ReactNode {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const labels = useSelectorLabels()
   const types = useIntegrationsGetAvailableTypes(undefined, { enabled: open })
   const integrations = useIntegrationsList(undefined, { enabled: open })
 
@@ -46,6 +50,24 @@ export function AddDevicePicker({ open, onClose }: AddDevicePickerProps): ReactN
     [types.data, integrations.data],
   )
   const failed = types.isError || integrations.isError
+
+  // One row per way in: an integration with no instance yet sets one up, every
+  // instance of an installed one is where devices are added. The value is the URL.
+  const rows: readonly SelectorOption[] = (targets ?? []).flatMap((target) =>
+    target.instances.length === 0
+      ? [{ value: setupIntegrationUrl(target.addonId), label: target.name }]
+      : target.instances.map((instance) => ({
+          value: addDeviceUrl(target.addonId, instance.id),
+          label: target.name,
+          ...(instance.name !== target.name ? { detail: instance.name } : {}),
+        })),
+  )
+
+  const setupUrls = new Set(
+    (targets ?? []).flatMap((target) =>
+      target.instances.length === 0 ? [setupIntegrationUrl(target.addonId)] : [],
+    ),
+  )
 
   const go = (url: string): void => {
     onClose()
@@ -87,39 +109,28 @@ export function AddDevicePicker({ open, onClose }: AddDevicePickerProps): ReactN
               }
             />
           ) : (
-            <ul className="space-y-1.5">
-              {targets.map((target) =>
-                target.instances.length === 0 ? (
-                  <li key={target.addonId}>
-                    <Button
-                      variant="outline"
-                      className="w-full justify-between"
-                      onClick={() => go(setupIntegrationUrl(target.addonId))}
-                    >
-                      <span className="truncate">{target.name}</span>
-                      <span className="text-foreground-subtle">
-                        {t('devices.addDevice.setUp', 'Set up')}
-                      </span>
-                    </Button>
-                  </li>
-                ) : (
-                  target.instances.map((instance) => (
-                    <li key={instance.id}>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-between"
-                        onClick={() => go(addDeviceUrl(target.addonId, instance.id))}
-                      >
-                        <span className="truncate">{target.name}</span>
-                        {instance.name !== target.name && (
-                          <span className="truncate text-foreground-subtle">{instance.name}</span>
-                        )}
-                      </Button>
-                    </li>
-                  ))
-                ),
+            <SelectorInlineList
+              kind="menu"
+              label={t('devices.addDevice.title', 'Add device')}
+              options={rows}
+              onPick={go}
+              emptyMessage={t('selector.noOptions')}
+              labels={labels}
+              renderOption={(option) => (
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate">{option.label}</span>
+                  {setupUrls.has(option.value) ? (
+                    <span className="text-foreground-subtle">
+                      {t('devices.addDevice.setUp', 'Set up')}
+                    </span>
+                  ) : (
+                    option.detail !== undefined && (
+                      <span className="truncate text-foreground-subtle">{option.detail}</span>
+                    )
+                  )}
+                </span>
               )}
-            </ul>
+            />
           )}
         </DialogBody>
       </DialogContent>

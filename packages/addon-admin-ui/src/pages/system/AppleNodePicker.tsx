@@ -11,10 +11,11 @@
  * rewrites where it runs.
  */
 import type { LlmRuntimeNode } from '@dominevo/types'
-import { Badge, useSystem, ViewSwitch } from '@dominevo/ui-library'
+import { Badge, SelectorInlineList, useSystem, type SelectorOption } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useSelectorLabels } from '../../lib/use-selector-labels'
 import { describeAppleNode, RUNTIME_NODES_KEY } from './ai-page.helpers'
 
 interface AppleNodePickerProps {
@@ -55,23 +56,7 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
         </p>
       )}
       {nodesQuery.isSuccess && nodesQuery.data.length > 0 && (
-        <ViewSwitch<string>
-          appearance="cards"
-          allowSingle
-          ariaLabel={t('ai.appleNode', 'Node running Apple Foundation Models')}
-          value={value ?? undefined}
-          onChange={onChange}
-          options={nodesQuery.data.map((node) => {
-            const view = describeAppleNode(node)
-            return {
-              id: view.nodeId,
-              label: view.nodeId,
-              ...(view.detail !== null ? { description: view.detail } : {}),
-              disabled: !view.selectable && view.nodeId !== value,
-              trailing: <Badge variant={view.tone}>{t(view.labelKey, view.labelDefault)}</Badge>,
-            }
-          })}
-        />
+        <AppleNodeList nodes={nodesQuery.data} value={value} onChange={onChange} />
       )}
       <p className="mt-1.5 text-caption leading-relaxed text-foreground-subtle">
         {t(
@@ -80,5 +65,51 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
         )}
       </p>
     </div>
+  )
+}
+
+interface AppleNodeListProps {
+  readonly nodes: readonly LlmRuntimeNode[]
+  readonly value: string | null
+  readonly onChange: (nodeId: string) => void
+}
+
+function AppleNodeList({ nodes, value, onChange }: AppleNodeListProps) {
+  const { t } = useTranslation()
+  const labels = useSelectorLabels()
+  const views = new Map(nodes.map((node) => [node.nodeId, describeAppleNode(node)]))
+  const options: readonly SelectorOption[] = [...views.values()].map((view) => ({
+    value: view.nodeId,
+    label: view.nodeId,
+    ...(view.detail !== null ? { detail: view.detail } : {}),
+    disabled: !view.selectable && view.nodeId !== value,
+  }))
+  return (
+    <SelectorInlineList
+      kind="single"
+      label={t('ai.appleNode', 'Node running Apple Foundation Models')}
+      options={options}
+      value={value}
+      onPick={onChange}
+      searchable={false}
+      emptyMessage={t('ai.noRuntimes', 'No node advertises the llm-runtime capability.')}
+      labels={labels}
+      renderOption={(option) => {
+        const view = views.get(option.value)
+        return (
+          <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+            <span className="min-w-0">
+              <span className="block truncate text-body text-foreground">{option.label}</span>
+              {option.detail !== undefined && (
+                <span className="block text-caption text-foreground-subtle">{option.detail}</span>
+              )}
+            </span>
+            {view !== undefined && (
+              <Badge variant={view.tone}>{t(view.labelKey, view.labelDefault)}</Badge>
+            )}
+          </span>
+        )
+      }}
+    />
   )
 }

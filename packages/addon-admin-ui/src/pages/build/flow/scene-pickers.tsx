@@ -5,13 +5,15 @@
  */
 
 import {
-  Button,
   DeviceValuePicker,
+  SelectorInlineList,
+  type SelectorOption,
   deviceIdsOf,
   pickedFromDeviceIds,
   useZonesListZones,
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
+import { useSelectorLabels } from '../../../lib/use-selector-labels'
 import type { AutomationDevice } from '../automation/automation-data'
 import { CAMERA_TYPES } from './build-device-filters'
 
@@ -19,10 +21,6 @@ const FIELD_LABEL = 'text-xs text-foreground-subtle'
 
 export function FieldLabel({ children }: { readonly children: string }) {
   return <span className={FIELD_LABEL}>{children}</span>
-}
-
-function toggled(selected: readonly string[], value: string): readonly string[] {
-  return selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]
 }
 
 export interface CameraPickerProps {
@@ -54,26 +52,31 @@ interface CameraZonesProps {
   readonly device: AutomationDevice | undefined
   readonly deviceId: number
   readonly selected: readonly string[]
-  readonly onToggle: (zoneId: string) => void
+  /** The new selection of the whole picker: this camera's zones changed, the others stay. */
+  readonly onChange: (next: readonly string[]) => void
 }
 
-function CameraZones({ device, deviceId, selected, onToggle }: CameraZonesProps) {
+function CameraZones({ device, deviceId, selected, onChange }: CameraZonesProps) {
+  const { t } = useTranslation()
+  const labels = useSelectorLabels()
   const zones = useZonesListZones({ deviceId })
   if (zones.data === undefined || zones.data.length === 0) return null
+  const name = device?.name ?? `#${String(deviceId)}`
+  const options: readonly SelectorOption[] = zones.data.map((z) => ({ value: z.id, label: z.name }))
+  const own = new Set(options.map((o) => o.value))
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className={FIELD_LABEL}>{device?.name ?? `#${String(deviceId)}`}</span>
-      {zones.data.map((z) => (
-        <Button
-          key={z.id}
-          size="sm"
-          variant={selected.includes(z.id) ? 'primary' : 'outline'}
-          aria-pressed={selected.includes(z.id)}
-          onClick={() => onToggle(z.id)}
-        >
-          {z.name}
-        </Button>
-      ))}
+    <div className="space-y-1">
+      <span className={FIELD_LABEL}>{name}</span>
+      <SelectorInlineList
+        kind="multi"
+        label={t('flow.scene.zonesOf', 'Zones of {{camera}}', { camera: name })}
+        options={options}
+        value={selected.filter((id) => own.has(id))}
+        onChange={(next) => onChange([...selected.filter((id) => !own.has(id)), ...next])}
+        searchable={false}
+        emptyMessage={t('selector.noOptions')}
+        labels={labels}
+      />
     </div>
   )
 }
@@ -90,8 +93,7 @@ export interface ZonePickerProps {
 export function ZonePicker({ devices, deviceIds, selected, onChange }: ZonePickerProps) {
   const { t } = useTranslation()
   if (deviceIds.length === 0) return null
-  const toggle = (zoneId: string): void => {
-    const next = toggled(selected, zoneId)
+  const change = (next: readonly string[]): void => {
     onChange(next.length === 0 ? undefined : next)
   }
   return (
@@ -104,7 +106,7 @@ export function ZonePicker({ devices, deviceIds, selected, onChange }: ZonePicke
             device={devices.find((d) => d.id === id)}
             deviceId={id}
             selected={selected}
-            onToggle={toggle}
+            onChange={change}
           />
         ))}
       </div>

@@ -193,7 +193,6 @@ export function AddonDetailDialog({
           {pickerOpen && (
             <div className="pt-2">
               <VersionPicker
-                inline
                 packageName={row.packageName}
                 currentVersion={row.version}
                 {...(installSource !== undefined ? { installSource } : {})}

@@ -31,7 +31,7 @@ import {
   type DeviceListState,
 } from '@dominevo/ui-library'
 import { PARALLEL_STEPS_MAX, STOP_REASON_MAX, WAIT_MAX_SECONDS } from '@dominevo/types'
-import { Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { CommandStep } from '../flow/CommandStep'
 import { toneBorderClass } from '../flow/RunsPanel'
 import { StepResult } from '../flow/TraceResult'
@@ -62,7 +62,6 @@ import { RepeatFields } from './RepeatFields'
 import { StepGuard, StepIf } from './StepGuard'
 import { WaitUntilFields } from './WaitUntilFields'
 import { clampWait } from './wait-until-model'
-import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { type StepChoice, type StepKindOption, StepKindPicker } from './StepKindPicker'
 
@@ -157,7 +156,6 @@ export function ActionList({
   onChange,
 }: ActionListProps) {
   const { t, i18n } = useTranslation()
-  const [picking, setPicking] = useState(false)
   const summaryContext: StepSummaryContext = {
     t,
     locale: vocabLocale(i18n.language),
@@ -193,7 +191,6 @@ export function ActionList({
     return hit === undefined ? [] : [{ value: choice, labelKey: hit.labelKey }]
   })
   const addChosen = (choice: StepChoice): void => {
-    setPicking(false)
     onChange([...actions, newAction(choice)])
   }
   const guardHint = t(
@@ -538,21 +535,12 @@ export function ActionList({
         </div>
       ))}
 
-      <StepKindPicker
-        open={picking}
-        options={pickOptions}
-        onOpenChange={setPicking}
-        onPick={addChosen}
-      />
       <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
+        <StepKindPicker
+          options={pickOptions}
           disabled={maxSteps !== undefined && actions.length >= maxSteps}
-          data-testid="add-step"
-          onClick={() => setPicking(true)}
-        >
-          <Plus className="h-4 w-4" /> {t('automation.actionList.addStep')}
-        </Button>
+          onPick={addChosen}
+        />
         {actions.length > 1 && (
           <span className="text-xs text-foreground-subtle">
             {t(
