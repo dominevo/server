@@ -20,13 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Selector behaviour (filter, toggle, keyboard, the sheet-or-popover rule, accessibility roles) now lives in one shared headless core; no screen changes yet
 - ViewSwitch gains disabled, per-option title/description/trailing, a cards layout and arrow-key navigation; the event option list uses it
 - ViewSwitch gains disabled, per-option title/description/trailing, a cards layout, an activation mode (auto or manual) and arrow, Home and End key navigation; the event option list uses it
-
-
-
-
-
-
-
 - New Selector component: one control for single, multi, menu and date choices that opens a bottom sheet on a phone and a popover on a desktop; popovers anchored to a control now follow the same window-size rule (a phone in landscape gets a sheet).
 - OptionSelect search now matches fuzzily and ignores accents, so it finds more rows than the old plain substring match
 
