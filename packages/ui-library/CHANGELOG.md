@@ -27,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New headless path model (breadcrumb, join, list codec) shared by folder browsers.
 - Added the node-path settings field (PathBrowserView, NodePathSourceProvider): pick one folder or a list of folders on a node, with a plain-text fallback when no browse source is provided.
 
-
 ### Added
 
 - regenerated system hooks for the media-library getPlaybackLinks method
