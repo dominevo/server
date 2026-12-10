@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - regenerated system hooks for the media-library getPlaybackLinks method
 - Generated cap hooks gain brightness.stepBrightness and fan-control.toggleOscillating
 - Pickers (add-many, pick-one, scope): a filter row under the search with Group by Device type / Area / Integration and multi-select Device type, Device role and Area filters with counts, fuzzy search inside the filters, a highlighted Selected button on a phone, and a locked page scroll under open dialogs
+- Disabled rows in every selector list are dimmed, so a disabled picker looks disabled.
 
 
 ## [0.1.49] - 2026-12-08
