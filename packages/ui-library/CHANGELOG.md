@@ -48,6 +48,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Training base models, pipeline multiselect fields and the History points picker now use the shared selector; SelectorInlineList can tick several rows
 - Tooltips no longer inherit uppercase, bold and wide letter-spacing from the label they sit in (the Customize section hints)
 
+### Added
+
+- regenerated system hooks for the media-library getPlaybackLinks method
+- Generated cap hooks gain brightness.stepBrightness and fan-control.toggleOscillating
+- Pickers (add-many, pick-one, scope): a filter row under the search with Group by Device type / Area / Integration and multi-select Device type, Device role and Area filters with counts, fuzzy search inside the filters, a highlighted Selected button on a phone, and a locked page scroll under open dialogs
+- Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
+- Disabled rows in every selector list are dimmed, so a disabled picker looks disabled.
+- Generated hooks cover the notification centre's button mint (planning#1102).
+
+
+
+
 ## [0.1.49] - 2026-12-08
 
 ### Changed

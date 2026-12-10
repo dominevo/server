@@ -22,6 +22,9 @@ import { useTranslation } from 'react-i18next'
 import { formatRelativeTime } from '../../hero/format'
 import { type Activation, activationsOf } from './trigger-history-model'
 
+/** One query per row: a window refocus must not refetch every row, so a read stays fresh this long. */
+const TRACES_STALE_MS = 30_000
+
 export interface TriggerHistoryProps {
   readonly blockId: string
   /** The source device of the row: the runs of the block's other sources are not its history. */
@@ -103,7 +106,7 @@ function HistoryDialog({
 export function TriggerHistory({ blockId, sourceDeviceId }: TriggerHistoryProps): ReactNode {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const traces = useCoreBlocksGetTraces({ blockId }, { retry: false })
+  const traces = useCoreBlocksGetTraces({ blockId }, { retry: false, staleTime: TRACES_STALE_MS })
   if (traces.data === undefined) {
     return traces.error === null || traces.error === undefined ? (
       <Skeleton className="h-3 w-24" />

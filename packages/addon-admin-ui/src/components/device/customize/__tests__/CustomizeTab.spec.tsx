@@ -173,6 +173,8 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   })
   return {
     ...actual,
+    // The linked-trigger rows' activation history asks for traces; none is the answer these specs do not look at.
+    useCoreBlocksGetTraces: () => ({ data: { traces: [], lastError: null }, error: null }),
     useDeviceLabelById: (_id: number, _mode: string, fallback: string) => fallback,
     // The link row's "Source device" picker searches the hub; a stand-in keeps its place in the table.
     CapLinkCell: (props: { readonly testId?: string }) => <span data-testid={props.testId} />,
