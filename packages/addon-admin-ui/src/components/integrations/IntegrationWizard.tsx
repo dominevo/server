@@ -567,7 +567,7 @@ export function IntegrationWizard({
             regardless of how far the form is scrolled. */}
           {isCreating && (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-lg bg-background/85 backdrop-blur-sm px-6 text-center">
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <Loader2 className="h-6 w-6 animate-spin text-primary-text" />
               <p className="text-xs font-medium text-foreground">
                 {t('integrations.creating', {
                   defaultValue: 'Creating integration…',

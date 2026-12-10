@@ -1023,7 +1023,7 @@ export function DeviceStateField({ gateable, value, onChange }: DeviceStateField
               onClick={() => toggleState(state)}
               className={
                 chosen.has(state)
-                  ? 'rounded-md border border-primary bg-primary/10 px-2 py-0.5 text-caption text-primary'
+                  ? 'rounded-md border border-primary bg-primary/10 px-2 py-0.5 text-caption text-primary-text'
                   : 'rounded-md border border-border px-2 py-0.5 text-caption text-foreground-subtle'
               }
             >

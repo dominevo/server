@@ -315,7 +315,7 @@ export function PlateDetailPanel({
                 onClick={() => setMode('frame')}
                 className={`flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 transition-colors ${
                   mode === 'frame'
-                    ? 'bg-primary/12 font-medium text-primary'
+                    ? 'bg-primary/12 font-medium text-primary-text'
                     : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
                 }`}
               >
@@ -327,7 +327,7 @@ export function PlateDetailPanel({
                 onClick={() => setMode('crop')}
                 className={`flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 transition-colors ${
                   mode === 'crop'
-                    ? 'bg-primary/12 font-medium text-primary'
+                    ? 'bg-primary/12 font-medium text-primary-text'
                     : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
                 }`}
               >

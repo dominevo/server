@@ -506,7 +506,7 @@ export function EventsSection({
               onClick={() => setSortMode(s.value)}
               className={`flex items-center gap-1 rounded px-2 py-1 text-caption transition-colors ${
                 sortMode === s.value
-                  ? 'bg-primary/12 text-primary font-medium'
+                  ? 'bg-primary/12 text-primary-text font-medium'
                   : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
               }`}
             >
@@ -573,7 +573,7 @@ export function EventsSection({
           <button // ui-check-ok: sticky live-refresh pill; Button sizes fight the float
             type="button"
             onClick={refreshNow}
-            className="rounded-full border border-primary/40 bg-surface px-3 py-1 text-caption font-medium text-primary shadow-sm hover:bg-primary/10"
+            className="rounded-full border border-primary/40 bg-surface px-3 py-1 text-caption font-medium text-primary-text shadow-sm hover:bg-primary/10"
           >
             {t('detectionIntelligence.eventsSection.newEventsRefresh', 'New events — refresh')}
           </button>

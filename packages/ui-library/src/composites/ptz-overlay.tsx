@@ -548,7 +548,7 @@ export function PTZOverlay({
                             )}
                             className={cn(
                               'flex h-5 w-5 shrink-0 items-center justify-center rounded',
-                              'text-foreground-subtle hover:bg-primary/15 hover:text-primary disabled:opacity-40',
+                              'text-foreground-subtle hover:bg-primary/15 hover:text-primary-text disabled:opacity-40',
                             )}
                           >
                             <Crosshair className="h-3 w-3" />
@@ -620,7 +620,7 @@ export function PTZOverlay({
                           }
                           className={cn(
                             'flex h-7 w-7 shrink-0 items-center justify-center rounded',
-                            'bg-primary/15 text-primary hover:bg-primary/25 disabled:opacity-40',
+                            'bg-primary/15 text-primary-text hover:bg-primary/25 disabled:opacity-40',
                           )}
                         >
                           <Plus className="h-3.5 w-3.5" />

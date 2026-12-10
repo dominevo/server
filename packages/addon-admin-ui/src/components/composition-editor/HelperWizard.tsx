@@ -200,7 +200,10 @@ export function HelperWizard({
             }}
             components={{
               device: (
-                <Link to={devicePath(created.deviceId)} className="text-primary hover:underline" />
+                <Link
+                  to={devicePath(created.deviceId)}
+                  className="text-primary-text hover:underline"
+                />
               ),
             }}
           />

@@ -144,7 +144,7 @@ export function EventBucketStrip({
             <button
               type="button"
               onClick={onLoadMore}
-              className="rounded px-2 py-0.5 text-caption font-medium text-primary hover:underline"
+              className="rounded px-2 py-0.5 text-caption font-medium text-primary-text hover:underline"
             >
               {t('uiLibrary.eventBucketStrip.loadMore', 'Load more')}
             </button>

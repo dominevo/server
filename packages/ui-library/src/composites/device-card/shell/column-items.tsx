@@ -209,7 +209,7 @@ export interface ColumnValueProps {
 }
 
 const VALUE_TONE: Readonly<Record<NonNullable<ColumnValueProps['tone']>, string>> = {
-  primary: 'text-primary',
+  primary: 'text-primary-text',
   muted: 'text-foreground-muted',
   warning: 'text-warning',
 }

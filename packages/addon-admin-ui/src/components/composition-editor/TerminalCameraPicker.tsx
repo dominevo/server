@@ -47,7 +47,7 @@ export function TerminalCameraPicker({
     return (
       <p className="text-caption text-foreground-muted" data-testid="terminal-camera-none">
         {t('helper.terminal.none')}{' '}
-        <Link to={TERMINAL_PAGE} className="text-primary hover:underline">
+        <Link to={TERMINAL_PAGE} className="text-primary-text hover:underline">
           {t('helper.terminal.openPage')}
         </Link>
       </p>

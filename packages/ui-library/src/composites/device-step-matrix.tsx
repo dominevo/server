@@ -240,7 +240,7 @@ function NodeSelectorBar({
               className={cn(
                 'px-2.5 py-1 transition-colors',
                 isSelected
-                  ? 'bg-primary/15 text-primary'
+                  ? 'bg-primary/15 text-primary-text'
                   : 'bg-transparent text-foreground-subtle hover:bg-surface-hover hover:text-foreground',
                 idx > 0 && 'border-l border-border',
               )}

@@ -106,7 +106,7 @@ function ActivityPanel({ isAdmin }: { readonly isAdmin: boolean }): ReactNode {
         {isAdmin && (
           <Link
             to="/system/diagnostics?tab=jobs"
-            className="text-caption text-primary hover:underline"
+            className="text-caption text-primary-text hover:underline"
           >
             {t('activity.viewAll')}
           </Link>

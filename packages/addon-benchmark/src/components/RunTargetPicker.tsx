@@ -262,11 +262,11 @@ export function RunTargetPicker({
         <div className="rounded-md border border-border bg-background p-2 space-y-1 text-[11px] font-mono">
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             <span>
-              {t('runTarget.node')}: <span className="text-primary">{target.nodeId}</span>
+              {t('runTarget.node')}: <span className="text-primary-text">{target.nodeId}</span>
             </span>
             <span>
               {t('runTarget.device')}:{' '}
-              <span className="text-primary">
+              <span className="text-primary-text">
                 {target.liveDeviceKey ?? t('runTarget.notDispatched')}
               </span>
               {target.liveDeviceUnmatched && (

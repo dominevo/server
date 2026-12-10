@@ -19,7 +19,7 @@ import { useMeshStatus } from './use-mesh-status'
 
 const SCOPE_BADGE: Record<string, string> = {
   mesh: 'bg-info/15 text-info',
-  public: 'bg-primary/15 text-primary',
+  public: 'bg-primary/15 text-primary-text',
 }
 
 const PEERS_POLL_INTERVAL_MS = 30_000

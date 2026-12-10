@@ -155,7 +155,7 @@ export function ModelPicker({
                 className={cn(
                   'rounded-full px-3 py-1 text-caption font-medium border transition-colors',
                   id === provider
-                    ? 'border-primary bg-primary/10 text-primary'
+                    ? 'border-primary bg-primary/10 text-primary-text'
                     : 'border-border bg-background text-foreground-subtle hover:text-foreground hover:border-foreground-subtle/40',
                   disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
                 )}

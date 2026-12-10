@@ -64,13 +64,13 @@ export function ClusterStepModel({ step, engineFormat, runnableModelIds }: Clust
             'pipeline.clusterStepModel.oneValueForTheWhole',
             'One value for the whole cluster — this step writes into a shared vector index, where two encoders make similarity scores meaningless.',
           )}
-          className="rounded border border-primary/40 bg-primary/10 px-1 py-px text-caption font-medium uppercase tracking-wide text-primary"
+          className="rounded border border-primary/40 bg-primary/10 px-1 py-px text-caption font-medium uppercase tracking-wide text-primary-text"
         >
           {t('pipeline.clusterStepModel.clusterWide')}
         </span>
         <Link
           to={clusterStepSettingsHref(step.stepId)}
-          className="ml-auto text-caption text-primary hover:underline"
+          className="ml-auto text-caption text-primary-text hover:underline"
         >
           {t('pipeline.clusterStepModel.changeInClusterSettings', 'Change in Cluster → Settings ›')}
         </Link>

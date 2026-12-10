@@ -35,7 +35,7 @@ export function EventsAndTrailsTab({ deviceId }: EventsAndTrailsTabProps) {
               onClick={() => setActiveView(id)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-medium transition-colors ${
                 isActive
-                  ? 'bg-primary/15 text-primary border border-primary/30'
+                  ? 'bg-primary/15 text-primary-text border border-primary/30'
                   : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover border border-transparent'
               }`}
             >

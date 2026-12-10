@@ -26,7 +26,7 @@ interface HeroButtonProps {
  * as CoverCtrlButton (sourced from button.tsx primary variant + stream-panel
  * active patterns):
  *   accent  → bg-primary text-primary-foreground   (transient motion, clearly lit)
- *   filled  → bg-primary/15 text-primary            (stable open/closed, subtler)
+ *   filled  → bg-primary/15 text-primary-text            (stable open/closed, subtler)
  *   neutral → default ghost style
  */
 function HeroButton({ label, busy, variant, onClick, children }: HeroButtonProps): ReactNode {
@@ -43,7 +43,7 @@ function HeroButton({ label, busy, variant, onClick, children }: HeroButtonProps
       className={cn(
         'inline-flex h-10 w-10 items-center justify-center rounded-md text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors',
         variant === 'accent' && 'bg-primary text-primary-foreground hover:bg-primary/90',
-        variant === 'filled' && 'bg-primary/15 text-primary',
+        variant === 'filled' && 'bg-primary/15 text-primary-text',
         busy && 'opacity-40 cursor-not-allowed',
       )}
     >

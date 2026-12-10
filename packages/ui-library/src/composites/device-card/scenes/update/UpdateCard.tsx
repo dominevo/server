@@ -78,7 +78,7 @@ export function UpdateCard({
             className={cn(
               SCENE_ICON_CLASS,
               model.phase === 'installing'
-                ? 'animate-pulse text-primary'
+                ? 'animate-pulse text-primary-text'
                 : pending
                   ? 'text-warning'
                   : 'text-foreground-muted',

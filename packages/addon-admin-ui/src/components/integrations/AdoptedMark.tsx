@@ -29,7 +29,7 @@ export function AdoptedMark({ deviceId, deviceName, onNavigate }: AdoptedMarkPro
         <Link
           to={devicePath(deviceId)}
           onClick={onNavigate}
-          className="truncate text-caption text-primary hover:underline"
+          className="truncate text-caption text-primary-text hover:underline"
         >
           {deviceName ?? t('integrations.addDeviceModal.openDevice', 'Open device')}
         </Link>

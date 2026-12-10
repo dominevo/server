@@ -401,7 +401,7 @@ export function ScopePicker({
                       }
                       className={`inline-flex items-center gap-1 rounded px-1.5 py-1 text-caption cursor-pointer transition-colors ${
                         checked
-                          ? 'bg-primary/15 text-primary font-medium'
+                          ? 'bg-primary/15 text-primary-text font-medium'
                           : 'text-foreground-subtle hover:bg-foreground-subtle/10'
                       } ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
                     >

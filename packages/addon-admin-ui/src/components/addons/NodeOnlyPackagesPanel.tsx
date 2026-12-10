@@ -86,7 +86,7 @@ export function NodeOnlyPackagesPanel({ selectedNode }: { selectedNode: Uninstal
             className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface p-3"
           >
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-text">
                 <Package className="h-4 w-4" aria-hidden />
               </span>
               <p className="min-w-0 flex-1 break-all font-mono text-xs font-semibold text-foreground">

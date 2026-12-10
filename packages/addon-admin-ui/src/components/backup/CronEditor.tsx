@@ -151,7 +151,7 @@ export function CronEditor({
                 className={
                   'rounded border px-2 py-1 text-caption transition-colors disabled:opacity-50 ' +
                   (isActive
-                    ? 'border-primary bg-primary/10 text-primary'
+                    ? 'border-primary bg-primary/10 text-primary-text'
                     : 'border-border bg-background text-foreground-subtle hover:bg-primary/5 hover:text-foreground')
                 }
                 title={
@@ -180,7 +180,7 @@ export function CronEditor({
             className={
               'rounded border px-2 py-1 text-caption transition-colors disabled:opacity-50 ' +
               (isCustomActive
-                ? 'border-primary bg-primary/10 text-primary'
+                ? 'border-primary bg-primary/10 text-primary-text'
                 : 'border-border bg-background text-foreground-subtle hover:bg-primary/5 hover:text-foreground')
             }
           >

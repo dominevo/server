@@ -62,7 +62,7 @@ export function CameraMultiSelect({ cameras, selected, onChange }: CameraMultiSe
         disabled={cameras.length === 0}
         className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors disabled:opacity-40 ${
           count > 0
-            ? 'border-primary/40 bg-primary/8 text-primary'
+            ? 'border-primary/40 bg-primary/8 text-primary-text'
             : 'border-border text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
         }`}
       >
@@ -92,7 +92,9 @@ export function CameraMultiSelect({ cameras, selected, onChange }: CameraMultiSe
                 type="button"
                 onClick={() => toggle(cam.id)}
                 className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors ${
-                  isSel ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-surface-hover'
+                  isSel
+                    ? 'bg-primary/10 text-primary-text'
+                    : 'text-foreground hover:bg-surface-hover'
                 }`}
               >
                 <span

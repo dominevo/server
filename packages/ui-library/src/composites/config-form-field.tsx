@@ -798,7 +798,7 @@ function MultiSelectField({
               className={[
                 'flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs cursor-pointer select-none transition-colors',
                 checked
-                  ? 'border-primary bg-primary/10 text-primary'
+                  ? 'border-primary bg-primary/10 text-primary-text'
                   : 'border-border bg-background text-foreground hover:bg-surface',
                 disabled || field.disabled ? 'opacity-50 cursor-not-allowed' : '',
               ].join(' ')}
@@ -940,7 +940,7 @@ function SliderField({
         translationFn={translationFn}
       >
         <button
-          className="w-full rounded-lg border border-dashed border-border px-3 py-2 text-xs text-foreground-subtle hover:border-primary/40 hover:text-primary transition-colors text-left"
+          className="w-full rounded-lg border border-dashed border-border px-3 py-2 text-xs text-foreground-subtle hover:border-primary/40 hover:text-primary-text transition-colors text-left"
           disabled={isDisabled}
           onClick={() => onChange(field.default ?? field.min)}
         >
@@ -1056,7 +1056,7 @@ function SliderField({
             )}
             {isNullable && (
               <button
-                className="text-caption text-foreground-subtle hover:text-primary transition-colors"
+                className="text-caption text-foreground-subtle hover:text-primary-text transition-colors"
                 title={t('uiLibrary.configFormField.resetTo', 'Reset to {{label}}', {
                   label: nullLabel,
                 })}
@@ -1302,7 +1302,7 @@ export function NodeMultiSelectField({
               disabled={disabled || !n.isOnline}
               className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
                 isOn
-                  ? 'border-primary bg-primary/10 text-primary'
+                  ? 'border-primary bg-primary/10 text-primary-text'
                   : 'border-border bg-surface text-foreground-subtle hover:bg-surface-hover'
               } ${!n.isOnline ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
@@ -1481,7 +1481,7 @@ function ProbeField({
   // input is gone — the button color carries that signal.
   const buttonStateClass =
     probeStatus === 'probing'
-      ? 'border-primary/40 bg-primary/10 text-primary'
+      ? 'border-primary/40 bg-primary/10 text-primary-text'
       : probeStatus === 'ok'
         ? 'border-success/40 bg-success/10 text-success hover:bg-success/15'
         : probeStatus === 'error'
@@ -1695,7 +1695,7 @@ function SubTabsField({
                     className={`text-caption px-1 py-0.5 rounded-full font-medium ${
                       isActive
                         ? 'bg-primary-foreground/20 text-primary-foreground'
-                        : 'bg-primary/10 text-primary'
+                        : 'bg-primary/10 text-primary-text'
                     }`}
                   >
                     {t.badge}
@@ -2828,7 +2828,7 @@ function InlineActionIcon({
     action.variant === 'danger'
       ? 'text-danger hover:bg-danger/10 border-danger/30'
       : action.variant === 'primary'
-        ? 'text-primary hover:bg-primary/10 border-primary/30'
+        ? 'text-primary-text hover:bg-primary/10 border-primary/30'
         : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover border-border'
 
   const handleClick = async () => {

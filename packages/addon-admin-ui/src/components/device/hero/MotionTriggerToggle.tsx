@@ -99,7 +99,7 @@ export function MotionTriggerToggle({
       aria-pressed={isUnknown ? 'mixed' : isOn}
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         isOn
-          ? 'border-primary/50 bg-primary/15 text-primary'
+          ? 'border-primary/50 bg-primary/15 text-primary-text'
           : isUnknown
             ? 'border-dashed border-border bg-surface text-foreground-subtle hover:text-foreground'
             : 'border-border bg-surface text-foreground-subtle hover:text-foreground'

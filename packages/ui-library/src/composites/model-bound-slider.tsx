@@ -132,7 +132,9 @@ export function ModelBoundSlider({
           <span
             data-testid="model-bound-source"
             className={
-              state.source === 'override' ? 'text-primary font-medium' : 'text-foreground-subtle'
+              state.source === 'override'
+                ? 'text-primary-text font-medium'
+                : 'text-foreground-subtle'
             }
           >
             {sourceLabel(state.source, t)}
@@ -201,7 +203,7 @@ export function ResetModelDefaultsButton({
     <button
       type="button"
       disabled={disabled}
-      className="text-caption text-primary hover:underline disabled:opacity-50"
+      className="text-caption text-primary-text hover:underline disabled:opacity-50"
       onClick={() => onReset(clearModelBoundOverrides(settings, keys, model))}
     >
       {t('uiLibrary.modelBoundSlider.resetThresholds', 'Reset thresholds to model defaults')}

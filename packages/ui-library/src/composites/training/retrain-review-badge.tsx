@@ -91,7 +91,7 @@ const LOOKS: Readonly<Record<RetrainReviewBadgeKind, RetrainReviewBadgeLookDef>>
     style: 'outline',
     labelKey: 'uiLibrary.retrainReviewBadge.draft',
     labelFallback: 'Draft',
-    className: 'border-primary text-primary',
+    className: 'border-primary text-primary-text',
   },
 }
 

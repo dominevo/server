@@ -132,7 +132,7 @@ function resolveByScene(scene: HeroSceneId, state: string, on: boolean): SceneVi
 }
 
 export const TONE_CLASS: Readonly<Record<SceneTone, string>> = {
-  primary: 'text-primary',
+  primary: 'text-primary-text',
   info: 'text-info',
   success: 'text-success',
   warning: 'text-warning',

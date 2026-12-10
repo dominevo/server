@@ -188,7 +188,7 @@ export function ProviderPicker({
           }
           footer={
             pendingAddonId === entry.addonId ? (
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
             ) : (
               entry.footer
             )

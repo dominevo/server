@@ -56,7 +56,7 @@ export function dishwasherOperationMeta(
     case 'Run':
       return {
         label: t('uiLibrary.dishwasher.op.run', 'Running'),
-        tone: 'text-primary',
+        tone: 'text-primary-text',
       }
     case 'Pause':
       return {
@@ -86,7 +86,7 @@ export function dishwasherOperationMeta(
     case 'DelayedStart':
       return {
         label: t('uiLibrary.dishwasher.op.delayedStart', 'Delayed start'),
-        tone: 'text-primary',
+        tone: 'text-primary-text',
       }
     case 'Ready':
       return {

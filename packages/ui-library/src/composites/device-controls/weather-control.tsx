@@ -139,17 +139,17 @@ export function weatherTint(condition: string | null): WeatherTint {
     case 'sunny':
       return { glow: 'bg-warning/15', accent: 'text-warning' }
     case 'clear-night':
-      return { glow: 'bg-primary/10', accent: 'text-primary' }
+      return { glow: 'bg-primary/10', accent: 'text-primary-text' }
     case 'partlycloudy':
       return { glow: 'bg-warning/10', accent: 'text-warning' }
     case 'cloudy':
       return { glow: 'bg-transparent', accent: 'text-foreground-subtle' }
     case 'rainy':
     case 'pouring':
-      return { glow: 'bg-primary/15', accent: 'text-primary' }
+      return { glow: 'bg-primary/15', accent: 'text-primary-text' }
     case 'snowy':
     case 'snowy-rainy':
-      return { glow: 'bg-primary/10', accent: 'text-primary' }
+      return { glow: 'bg-primary/10', accent: 'text-primary-text' }
     case 'lightning':
     case 'lightning-rainy':
       return { glow: 'bg-warning/20', accent: 'text-warning' }
@@ -159,7 +159,7 @@ export function weatherTint(condition: string | null): WeatherTint {
     case 'windy-variant':
       return { glow: 'bg-transparent', accent: 'text-foreground-subtle' }
     case 'hail':
-      return { glow: 'bg-primary/10', accent: 'text-primary' }
+      return { glow: 'bg-primary/10', accent: 'text-primary-text' }
     default:
       return { glow: 'bg-transparent', accent: 'text-foreground-subtle' }
   }

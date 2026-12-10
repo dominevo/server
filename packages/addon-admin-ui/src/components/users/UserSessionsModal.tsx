@@ -114,7 +114,7 @@ export function UserSessionsModal({ userId, username, onClose }: UserSessionsMod
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <MonitorSmartphone className="h-4 w-4 text-primary" />
+            <MonitorSmartphone className="h-4 w-4 text-primary-text" />
             <span>
               {t('users.userSessionsModal.activeSessions', 'Active sessions')}
               <span className="mt-0.5 block text-caption font-normal text-foreground-subtle">

@@ -117,7 +117,7 @@ export function CommandRowEditor(props: CommandRowEditorProps): ReactNode {
                     {' · '}
                     <Link
                       to={remoteHref}
-                      className="text-primary hover:underline"
+                      className="text-primary-text hover:underline"
                       data-testid={`command-remote-link-${row.id}`}
                     >
                       {t('commands.openDevicePage')}

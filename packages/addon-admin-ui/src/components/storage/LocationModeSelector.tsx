@@ -152,7 +152,9 @@ export function LocationModeChoices({
               <Icon className="h-3 w-3" />
               {choice.label}
               {selected && (
-                <span className="text-caption uppercase text-primary">{t('common.current')}</span>
+                <span className="text-caption uppercase text-primary-text">
+                  {t('common.current')}
+                </span>
               )}
             </span>
             <span className="text-caption leading-snug text-foreground-subtle">

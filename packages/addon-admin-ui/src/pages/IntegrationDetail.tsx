@@ -739,7 +739,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           >
             <DialogHeader className="mb-0">
               <DialogTitle className="flex items-center gap-2 min-w-0">
-                <ScrollText className="h-4 w-4 text-primary shrink-0" />
+                <ScrollText className="h-4 w-4 text-primary-text shrink-0" />
                 <span className="truncate">{integration.name}</span>
                 <span className="text-caption text-foreground-subtle font-mono truncate font-normal">
                   {integration.addonId}

@@ -39,7 +39,7 @@ const DeviceTabs = ({ active }: { active: string }) => (
             ['package', '11:40:17'],
           ].map(([d, t]) => (
             <div key={t} className="flex items-center justify-between text-xs">
-              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">
+              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary-text">
                 {d}
               </span>
               <span className="font-mono text-foreground-subtle">{t}</span>

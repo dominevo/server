@@ -76,7 +76,7 @@ export function ExternalIdentitiesModal({
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Link2 className="h-4 w-4 text-primary" />
+            <Link2 className="h-4 w-4 text-primary-text" />
             <span>
               {t('users.externalIdentitiesModal.linkedSignInAccounts', 'Linked sign-in accounts')}
               <span className="mt-0.5 block text-caption font-normal text-foreground-subtle">

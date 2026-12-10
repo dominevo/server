@@ -81,7 +81,7 @@ export function GroupedStatusLines({ status, now, name }: GroupedStatusLinesProp
     <>
       <p className="flex items-start gap-1.5">
         <Radio
-          className={`mt-0.5 h-3 w-3 shrink-0 ${windows > 0 ? 'text-primary' : 'text-border'}`}
+          className={`mt-0.5 h-3 w-3 shrink-0 ${windows > 0 ? 'text-primary-text' : 'text-border'}`}
         />
         <span data-testid="nc-grouped-status-headline">
           {windows === 0
@@ -156,7 +156,7 @@ export function NotificationRuleStatus({ ruleId, cameraName }: NotificationRuleS
           {status.unavailable !== undefined || status.warning !== undefined ? (
             <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
           ) : (
-            <Radio className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
+            <Radio className="mt-0.5 h-3 w-3 shrink-0 text-primary-text" />
           )}
           <span>
             <span className="text-foreground">{name(status.deviceId)}</span> —{' '}
@@ -173,7 +173,7 @@ export function NotificationRuleStatus({ ruleId, cameraName }: NotificationRuleS
             <p key={device.deviceId} className="flex items-start gap-1.5">
               <Radio
                 className={`mt-0.5 h-3 w-3 shrink-0 ${
-                  device.rendering !== undefined ? 'text-primary animate-pulse' : 'text-border'
+                  device.rendering !== undefined ? 'text-primary-text animate-pulse' : 'text-border'
                 }`}
               />
               <span>
@@ -184,7 +184,7 @@ export function NotificationRuleStatus({ ruleId, cameraName }: NotificationRuleS
                     {/* The bytes route is authenticated and relative — the
                         browser is already the session that may read it. */}
                     <a
-                      className="text-primary hover:underline"
+                      className="text-primary-text hover:underline"
                       href={`/${device.lastArtifact.downloadPath.replace(/^\//, '')}`}
                       target="_blank"
                       rel="noreferrer"

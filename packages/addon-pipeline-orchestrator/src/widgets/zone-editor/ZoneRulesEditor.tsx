@@ -115,7 +115,7 @@ function PackageOption({ on, label, hint, onToggle }: PackageOptionProps) {
         className={[
           'inline-flex items-center justify-center h-5 w-9 rounded-full border transition-colors flex-shrink-0',
           on
-            ? 'border-primary/50 bg-primary/20 text-primary'
+            ? 'border-primary/50 bg-primary/20 text-primary-text'
             : 'border-border bg-surface text-foreground-subtle',
         ].join(' ')}
       >
@@ -287,7 +287,7 @@ export function ZoneRulesEditor({ dev, deviceId, stage, zones, title }: ZoneRule
                   className={[
                     'inline-flex items-center justify-center h-5 w-9 rounded-full border transition-colors flex-shrink-0',
                     d.enabled
-                      ? 'border-primary/50 bg-primary/20 text-primary'
+                      ? 'border-primary/50 bg-primary/20 text-primary-text'
                       : 'border-border bg-surface text-foreground-subtle',
                   ].join(' ')}
                 >

@@ -405,7 +405,7 @@ export function CoverIllustration({
       role="img"
       aria-label={ariaLabel}
       data-drawing={drawing}
-      className={cn('dc-cover text-primary', className)}
+      className={cn('dc-cover text-primary-text', className)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

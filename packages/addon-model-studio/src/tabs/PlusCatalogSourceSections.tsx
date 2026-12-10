@@ -141,7 +141,7 @@ function PlusCatalogKeyPanel({
                 href={PLUS_DOCS_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="text-primary hover:underline"
+                className="text-primary-text hover:underline"
               />
             ),
           }}

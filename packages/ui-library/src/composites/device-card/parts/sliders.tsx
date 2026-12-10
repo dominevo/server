@@ -102,7 +102,7 @@ export function HorizontalSlider(props: CardSliderProps & HorizontalSliderExtras
       {props.label === undefined ? null : <span className="shrink-0">{props.label}</span>}
       <GatedSlider vertical={false} props={props} draft={draft} />
       {shownLabel === null ? null : (
-        <output className="w-10 shrink-0 text-right font-semibold tabular-nums text-primary">
+        <output className="w-10 shrink-0 text-right font-semibold tabular-nums text-primary-text">
           {shownLabel}
         </output>
       )}
@@ -126,7 +126,7 @@ export function VerticalSlider(props: CardSliderProps): ReactElement {
         <GatedSlider vertical props={props} draft={draft} />
       </div>
       {shownLabel === null ? null : (
-        <output className="max-w-full truncate whitespace-nowrap rounded-md bg-primary/10 px-1.5 text-xs font-semibold tabular-nums text-primary">
+        <output className="max-w-full truncate whitespace-nowrap rounded-md bg-primary/10 px-1.5 text-xs font-semibold tabular-nums text-primary-text">
           {shownLabel}
         </output>
       )}

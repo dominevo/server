@@ -41,7 +41,7 @@ export function CompositionEditorPage(): ReactNode {
       if (deviceId !== null) {
         return page(
           <section className={EDITOR_SHELL_SURFACE}>
-            <Link className="text-primary text-sm" to={customizePath(deviceId)}>
+            <Link className="text-primary-text text-sm" to={customizePath(deviceId)}>
               {t('compositionEditor.openOnDevice')}
             </Link>
           </section>,

@@ -37,10 +37,10 @@ export interface StepModelRowProps {
 }
 
 const SOURCE_TONE: Record<ModelRowSource, string> = {
-  camera: 'border-primary/40 bg-primary/10 text-primary',
+  camera: 'border-primary/40 bg-primary/10 text-primary-text',
   node: 'border-border bg-muted/40 text-foreground',
   default: 'border-border/60 text-foreground-subtle',
-  cluster: 'border-primary/40 bg-primary/5 text-primary',
+  cluster: 'border-primary/40 bg-primary/5 text-primary-text',
 }
 
 export function StepModelRow({

@@ -271,7 +271,7 @@ function FeatureKindPill({ kind }: FeatureKindPillProps): ReactNode {
     <span
       className={cn(
         'text-caption px-1 rounded',
-        kind === 'native' ? 'bg-success/15 text-success' : 'bg-primary/15 text-primary',
+        kind === 'native' ? 'bg-success/15 text-success' : 'bg-primary/15 text-primary-text',
       )}
     >
       {kind}

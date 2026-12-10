@@ -177,7 +177,7 @@ export function MultiSelectDropdown({
         aria-expanded={open}
         className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-caption font-medium transition-colors ${
           count > 0
-            ? 'border-primary/40 bg-primary/15 text-primary'
+            ? 'border-primary/40 bg-primary/15 text-primary-text'
             : 'border-border bg-surface text-foreground-subtle hover:text-foreground hover:bg-surface-hover'
         }`}
       >

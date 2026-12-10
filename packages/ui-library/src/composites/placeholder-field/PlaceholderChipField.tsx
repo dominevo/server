@@ -106,7 +106,7 @@ export function PlaceholderChipField({
               key={chip.id}
               type="button"
               disabled={disabled}
-              className="rounded-md bg-primary/10 px-1.5 py-0.5 text-caption text-primary hover:bg-primary/20 disabled:opacity-50"
+              className="rounded-md bg-primary/10 px-1.5 py-0.5 text-caption text-primary-text hover:bg-primary/20 disabled:opacity-50"
               onClick={() => insert(chip.token)}
               data-testid={`${testId}-chip-${chip.id}`}
             >

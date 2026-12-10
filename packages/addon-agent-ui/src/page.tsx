@@ -130,7 +130,7 @@ function StatusMetricCard({
     tone === 'danger'
       ? 'text-danger'
       : tone === 'primary'
-        ? 'text-primary'
+        ? 'text-primary-text'
         : 'text-foreground-subtle'
   return (
     <Card variant="bordered" className="p-3 sm:p-4">
@@ -387,7 +387,7 @@ function UnlockScreen({
     <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-2 sm:p-4">
       <Card variant="bordered" className="w-full max-w-sm p-6 space-y-4">
         <div className="flex items-center gap-2">
-          <Server className="h-4 w-4 text-primary" />
+          <Server className="h-4 w-4 text-primary-text" />
           <h1 className="text-sm font-semibold">{t('dashboard.locked.title')}</h1>
         </div>
         <p className="text-xs text-foreground-subtle">{t('dashboard.locked.body')}</p>

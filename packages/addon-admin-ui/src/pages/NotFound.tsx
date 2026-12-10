@@ -15,7 +15,7 @@ export function NotFoundPage() {
       title={t('notFound.title', 'Page not found')}
       description={t('notFound.description', 'This address does not match any page.')}
       action={
-        <Link to="/home" className="text-sm text-primary hover:underline">
+        <Link to="/home" className="text-sm text-primary-text hover:underline">
           {t('notFound.goHome', 'Go to Home')}
         </Link>
       }

@@ -396,7 +396,7 @@ export function UsedByItem({ line }: { readonly line: UsedByTableLine }): ReactN
             <span className="truncate text-xs">
               <Link
                 to={buildEditorPath('automations', 'block', line.entry.blockId)}
-                className="text-foreground hover:text-primary hover:underline"
+                className="text-foreground hover:text-primary-text hover:underline"
                 data-testid={`automation-link-${line.entry.blockId}`}
               >
                 {line.entry.ownerName}

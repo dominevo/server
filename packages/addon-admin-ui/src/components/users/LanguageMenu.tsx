@@ -40,7 +40,7 @@ export function LanguageMenu({
         {options.map((option) => (
           <DropdownItem
             key={option.value}
-            className={option.value === current ? 'text-primary font-semibold' : undefined}
+            className={option.value === current ? 'text-primary-text font-semibold' : undefined}
             disabled={own.saving}
             onClick={() => {
               // save-discard: a personal display preference, applied at once

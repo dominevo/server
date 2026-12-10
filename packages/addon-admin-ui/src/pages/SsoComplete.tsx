@@ -120,7 +120,7 @@ export function SsoCompletePage({
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="flex flex-col items-center gap-3 text-sm text-foreground-subtle">
         {completion === null ? (
-          <a className="text-primary underline" href={hubPath('/login')}>
+          <a className="text-primary-text underline" href={hubPath('/login')}>
             {t('ssoComplete.nothingToFinishHereGo', 'Nothing to finish here — go to sign-in')}
           </a>
         ) : result !== null ? (
@@ -140,7 +140,7 @@ export function SsoCompletePage({
               {t('ssoComplete.closeThisWindow', 'Close this window')}
             </Button>
             {!hasOpener && (
-              <a className="text-primary underline" href={hubPath('/login')}>
+              <a className="text-primary-text underline" href={hubPath('/login')}>
                 {t('ssoComplete.backToSignIn', 'Back to sign-in')}
               </a>
             )}

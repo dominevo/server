@@ -265,7 +265,7 @@ function BandRow({ band, onChange, onRemove, sensorContext, showBattery }: BandR
           className={`inline-flex items-center gap-1 rounded px-2 py-0.5 ${
             band.audio === 'muted'
               ? 'bg-surface-hover text-foreground-subtle'
-              : 'bg-primary/10 text-primary'
+              : 'bg-primary/10 text-primary-text'
           }`}
         >
           {band.audio === 'muted' ? (

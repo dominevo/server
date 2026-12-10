@@ -100,7 +100,7 @@ export function GalleryPager({
               type="button"
               className={`${btnBase} ${
                 b.n === currentPage
-                  ? 'bg-primary/12 text-primary font-medium'
+                  ? 'bg-primary/12 text-primary-text font-medium'
                   : 'hover:bg-surface-hover hover:text-foreground'
               }`}
               onClick={() => onPageChange(b.n)}

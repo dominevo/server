@@ -53,7 +53,7 @@ const LINK_OUTCOME_PARAMS = ['linked', 'linkError'] as const
 
 const ACCESS_META: Record<'view' | 'create' | 'delete', { icon: typeof Eye; cls: string }> = {
   view: { icon: Eye, cls: 'bg-foreground-subtle/15 text-foreground-subtle' },
-  create: { icon: Pencil, cls: 'bg-primary/15 text-primary' },
+  create: { icon: Pencil, cls: 'bg-primary/15 text-primary-text' },
   delete: { icon: Trash2, cls: 'bg-danger/15 text-danger' },
 }
 
@@ -149,7 +149,7 @@ function ProfileSection({ user }: ProfileSectionProps): ReactElement {
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-border bg-surface px-4 py-3 flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-base">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary-text font-semibold text-base">
           {user.username.slice(0, 1).toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
@@ -170,7 +170,7 @@ function ProfileSection({ user }: ProfileSectionProps): ReactElement {
       {/* Admin banner — they bypass the scope-gate entirely. */}
       {isAdmin && (
         <div className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-xs text-foreground flex items-start gap-2.5">
-          <Info className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+          <Info className="h-4 w-4 text-primary-text mt-0.5 shrink-0" />
           <div>
             <div className="font-semibold text-foreground">
               {t('systemPage.myAccess.unrestrictedAccess', 'Unrestricted access')}

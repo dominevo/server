@@ -66,7 +66,7 @@ export function SchemaTabBar({
             onClick={() => onChange(t.id)}
             className={`relative shrink-0 px-3 py-1.5 text-xs font-medium rounded-t-md transition-colors -mb-px border-b-2 whitespace-nowrap ${
               isActive
-                ? 'text-primary border-primary bg-primary/5'
+                ? 'text-primary-text border-primary bg-primary/5'
                 : 'text-foreground-subtle border-transparent hover:text-foreground hover:bg-surface-hover'
             }`}
           >

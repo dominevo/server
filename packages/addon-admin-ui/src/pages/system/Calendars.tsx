@@ -438,7 +438,7 @@ function CalendarLegend({
       />
       <Link
         to={integrationHubHref('connectivity', { kindSection: 'calendars' })}
-        className="block text-caption text-primary underline-offset-2 hover:underline"
+        className="block text-caption text-primary-text underline-offset-2 hover:underline"
         data-testid="calendars-manage-sources"
       >
         {t('systemPage.calendars.manageSources', 'Manage sources')}
@@ -591,7 +591,7 @@ function WeekGrid({
             <div
               className={
                 isToday
-                  ? 'mb-2 text-xs font-semibold text-primary'
+                  ? 'mb-2 text-xs font-semibold text-primary-text'
                   : 'mb-2 text-xs font-medium text-foreground-subtle'
               }
             >

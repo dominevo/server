@@ -73,7 +73,7 @@ import {
 const BTN_NEUTRAL =
   'rounded-md border border-border bg-surface px-2 py-1 text-caption font-medium text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors'
 const BTN_PRIMARY =
-  'rounded-md border border-primary/50 bg-primary/15 px-2.5 py-1 text-caption font-medium text-primary hover:bg-primary/25 disabled:opacity-40 transition-colors'
+  'rounded-md border border-primary/50 bg-primary/15 px-2.5 py-1 text-caption font-medium text-primary-text hover:bg-primary/25 disabled:opacity-40 transition-colors'
 const BTN_DANGER =
   'rounded-md border border-danger/50 bg-danger/10 px-2 py-1 text-caption font-medium text-danger hover:bg-danger/20 disabled:opacity-40 transition-colors'
 

@@ -158,25 +158,25 @@ const PHASE_VARIANTS: Record<TaskPhase, PhaseVariant> = {
   },
   fetching: {
     icon: Loader2,
-    cls: 'bg-primary/10 text-primary',
+    cls: 'bg-primary/10 text-primary-text',
     labelKey: 'addons.jobProgress.fetching',
     spin: true,
   },
   staged: {
     icon: Loader2,
-    cls: 'bg-primary/10 text-primary',
+    cls: 'bg-primary/10 text-primary-text',
     labelKey: 'addons.jobProgress.staged',
     spin: true,
   },
   validating: {
     icon: Loader2,
-    cls: 'bg-primary/10 text-primary',
+    cls: 'bg-primary/10 text-primary-text',
     labelKey: 'addons.jobProgress.validating',
     spin: true,
   },
   applying: {
     icon: Loader2,
-    cls: 'bg-primary/10 text-primary',
+    cls: 'bg-primary/10 text-primary-text',
     labelKey: 'addons.jobProgress.applying',
     spin: true,
   },
@@ -188,7 +188,7 @@ const PHASE_VARIANTS: Record<TaskPhase, PhaseVariant> = {
   },
   applied: {
     icon: Loader2,
-    cls: 'bg-primary/10 text-primary',
+    cls: 'bg-primary/10 text-primary-text',
     labelKey: 'addons.jobProgress.finalizing',
     spin: true,
   },

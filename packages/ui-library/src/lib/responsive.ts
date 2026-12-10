@@ -163,7 +163,7 @@ export const BTN_COMPACT =
 
 /** Primary compact button. */
 export const BTN_COMPACT_PRIMARY =
-  'inline-flex items-center justify-center gap-1 rounded border border-primary/40 bg-primary/15 px-1.5 py-0.5 sm:px-2 sm:py-1 text-caption font-medium text-primary hover:bg-primary/25 transition-colors disabled:opacity-40' as const
+  'inline-flex items-center justify-center gap-1 rounded border border-primary/40 bg-primary/15 px-1.5 py-0.5 sm:px-2 sm:py-1 text-caption font-medium text-primary-text hover:bg-primary/25 transition-colors disabled:opacity-40' as const
 
 /** Danger compact button. */
 export const BTN_COMPACT_DANGER =
@@ -185,7 +185,7 @@ export const INPUT_COMPACT =
 export const CHIP_BASE =
   'inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-caption font-medium transition-colors' as const
 
-export const CHIP_ACTIVE = 'border-primary/50 bg-primary/15 text-primary' as const
+export const CHIP_ACTIVE = 'border-primary/50 bg-primary/15 text-primary-text' as const
 
 export const CHIP_INACTIVE =
   'border-border bg-surface text-foreground-subtle hover:bg-surface-hover' as const

@@ -161,7 +161,7 @@ export function ViewSwitch<T extends string>({
                     ? 'border-primary bg-primary/10 text-foreground'
                     : 'border-border bg-surface text-foreground enabled:hover:bg-surface-hover'
                   : active
-                    ? 'bg-primary/10 text-primary'
+                    ? 'bg-primary/10 text-primary-text'
                     : 'text-foreground-subtle enabled:hover:bg-surface-hover enabled:hover:text-foreground',
               inert && 'cursor-not-allowed opacity-60',
             )}

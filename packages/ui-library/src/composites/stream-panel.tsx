@@ -710,7 +710,7 @@ export function StreamPanel({
               data-testid="stream-intercom-toggle"
               data-intercom-shown={intercomShown ? 'true' : 'false'}
               onClick={onIntercomToggle}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${intercomShown ? 'bg-primary/15 text-primary' : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover'}`}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${intercomShown ? 'bg-primary/15 text-primary-text' : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover'}`}
               title={
                 intercomShown
                   ? t('uiLibrary.streamPanel.closeIntercom', 'Close intercom')
@@ -732,7 +732,7 @@ export function StreamPanel({
             const isPrimary = b.tone === 'primary'
             const activeCls = isPrimary
               ? 'bg-primary text-primary-foreground'
-              : 'bg-primary/15 text-primary'
+              : 'bg-primary/15 text-primary-text'
             const idleCls = 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover'
             return (
               <button
@@ -760,7 +760,7 @@ export function StreamPanel({
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
                 showingVideo
                   ? 'bg-danger/10 text-danger hover:bg-danger/20'
-                  : 'bg-primary/10 text-primary hover:bg-primary/20'
+                  : 'bg-primary/10 text-primary-text hover:bg-primary/20'
               }`}
               title={
                 showingVideo

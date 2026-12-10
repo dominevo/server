@@ -303,7 +303,7 @@ export function AccountSignInField({
         <div className="flex flex-col gap-1.5">
           {authorizeUrl !== null && (
             <a
-              className="text-caption text-primary break-all"
+              className="text-caption text-primary-text break-all"
               href={authorizeUrl}
               target="_blank"
               rel="noopener noreferrer"

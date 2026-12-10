@@ -273,7 +273,7 @@ export function SemanticEventSearch({
                   onClick={() => toggleClass(chip.kind)}
                   className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
                     activeChip
-                      ? 'bg-primary/12 text-primary font-medium'
+                      ? 'bg-primary/12 text-primary-text font-medium'
                       : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
                   }`}
                 >
@@ -310,7 +310,7 @@ export function SemanticEventSearch({
                   onClick={() => setStrictness(p.value)}
                   className={`rounded px-2 py-1 text-caption transition-colors ${
                     strictness === p.value
-                      ? 'bg-primary/12 text-primary font-medium'
+                      ? 'bg-primary/12 text-primary-text font-medium'
                       : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
                   }`}
                   title={t(p.titleKey)}

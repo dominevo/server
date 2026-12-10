@@ -36,7 +36,7 @@ export function LightIllustration({
       viewBox="0 0 120 140"
       aria-hidden
       data-on={on}
-      className={cn(on ? 'text-primary' : 'text-foreground-muted', className)}
+      className={cn(on ? 'text-primary-text' : 'text-foreground-muted', className)}
     >
       {on ? (
         <circle

@@ -220,7 +220,7 @@ export function WorkloadCard({
         model.state === 'crashed'
           ? 'text-danger'
           : on === true
-            ? 'text-primary'
+            ? 'text-primary-text'
             : 'text-foreground-muted',
       )}
     />

@@ -106,7 +106,7 @@ export function NodeInfoTab(props: NodeInfoTabProps) {
                 setNewName(props.name)
                 setEditing(true)
               }}
-              className="p-0.5 text-muted-foreground hover:text-primary rounded"
+              className="p-0.5 text-muted-foreground hover:text-primary-text rounded"
               title={t('cluster.nodeInfoTab.rename', 'Rename')}
             >
               <Pencil className="h-3 w-3" />
@@ -119,7 +119,7 @@ export function NodeInfoTab(props: NodeInfoTabProps) {
     [
       'Role',
       props.isHub ? (
-        <span className="text-caption px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
+        <span className="text-caption px-1.5 py-0.5 rounded bg-primary/10 text-primary-text font-medium">
           {t('cluster.nodeInfoTab.hub', 'Hub')}
         </span>
       ) : (
@@ -174,7 +174,7 @@ export function NodeInfoTab(props: NodeInfoTabProps) {
           {props.engines.map((e) => (
             <span
               key={e}
-              className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium"
+              className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-text font-medium"
             >
               {e}
             </span>

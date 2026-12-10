@@ -13,10 +13,10 @@ export interface RobotIllustrationProps {
 }
 
 const BOT_TONE: Readonly<Record<RobotActivity, string>> = {
-  clean: 'text-primary',
-  pause: 'text-primary',
-  ret: 'text-primary',
-  idle: 'text-primary',
+  clean: 'text-primary-text',
+  pause: 'text-primary-text',
+  ret: 'text-primary-text',
+  idle: 'text-primary-text',
   sleep: 'text-foreground-muted',
   charge: 'text-success',
   err: 'text-danger',

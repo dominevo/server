@@ -131,7 +131,7 @@ function ClipSourceLane({
         ))}
       <span
         className={`pointer-events-none absolute inset-y-0 left-0 flex max-w-full items-center gap-1.5 rounded-r bg-surface/80 px-1.5 text-caption leading-none ${
-          selected ? 'text-primary' : 'text-foreground-subtle'
+          selected ? 'text-primary-text' : 'text-foreground-subtle'
         }`}
       >
         <span className="truncate font-semibold uppercase tracking-wider">{option.label}</span>

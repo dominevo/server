@@ -46,7 +46,7 @@ export function coverHighlight(state: CoverState | undefined): CoverButtonHighli
  * Tokens sourced from button.tsx (primary variant) and stream-panel.tsx
  * active-state patterns used across the project.
  *   accent  → bg-primary text-primary-foreground  (transient motion, clearly lit)
- *   filled  → bg-primary/15 text-primary           (stable open/closed, subtler)
+ *   filled  → bg-primary/15 text-primary-text           (stable open/closed, subtler)
  *   neutral → '' (default button colours apply)
  */
 function highlightClass(variant: CoverHighlightVariant): string {
@@ -54,7 +54,7 @@ function highlightClass(variant: CoverHighlightVariant): string {
     case 'accent':
       return 'bg-primary text-primary-foreground'
     case 'filled':
-      return 'bg-primary/15 text-primary'
+      return 'bg-primary/15 text-primary-text'
     case 'neutral':
       return ''
   }

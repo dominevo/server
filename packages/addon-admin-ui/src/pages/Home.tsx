@@ -546,7 +546,7 @@ function HomeSectionCard({ section }: { readonly section: HomeSection }): ReactE
       icon={section.icon}
       actions={
         link === undefined ? undefined : (
-          <Link to={link.to} className="text-xs text-primary hover:underline">
+          <Link to={link.to} className="text-xs text-primary-text hover:underline">
             {t(link.labelKey, link.labelFallback)}
           </Link>
         )

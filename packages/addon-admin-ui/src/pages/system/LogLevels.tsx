@@ -280,7 +280,7 @@ function EffectiveBanner({
         <span className="text-xs text-foreground-subtle">
           {t('logging.levels.effective', 'In force here')}
         </span>
-        <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+        <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary-text">
           {level}
         </span>
         <span className="text-caption text-foreground-subtle">
@@ -327,7 +327,7 @@ function LayerRow({
                 : (layer.nodeId ?? '')}
           </span>
           {inForce && (
-            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-caption font-semibold text-primary">
+            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-caption font-semibold text-primary-text">
               <Check className="h-3 w-3" />
               {t('logging.levels.inForce', 'in force')}
             </span>

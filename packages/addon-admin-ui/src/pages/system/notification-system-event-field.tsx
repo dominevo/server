@@ -71,7 +71,7 @@ import { useFaultTypeOptions } from './useFaultTypeOptions'
 const DEVICE_ALERT_SETTINGS_HREF = '/system/settings'
 /** The notification page's Alarm tab (`AdminTabs` reads `?tab=`). */
 const ALARM_SETTINGS_HREF = '/notifications?tab=alarm'
-const LINK_CLASS = 'text-primary underline-offset-2 hover:underline'
+const LINK_CLASS = 'text-primary-text underline-offset-2 hover:underline'
 
 export interface SystemEventFieldProps {
   /** The one family this rule authors — never `mixed` (D637). */
@@ -193,7 +193,7 @@ export function SystemEventField({
                   onClick={() => onChange(toggleSystemEventOption(value, option, family))}
                   className={
                     selected
-                      ? 'rounded-md border border-primary bg-primary/10 px-2 py-1 text-caption text-primary'
+                      ? 'rounded-md border border-primary bg-primary/10 px-2 py-1 text-caption text-primary-text'
                       : 'rounded-md border border-border px-2 py-1 text-caption text-foreground hover:bg-surface-hover'
                   }
                 >

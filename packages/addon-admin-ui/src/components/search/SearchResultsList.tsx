@@ -131,12 +131,12 @@ export function SearchResultsList({
                     onClick={() => onSelect(item)}
                     className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-label transition-colors ${
                       active
-                        ? 'bg-primary/12 text-primary'
+                        ? 'bg-primary/12 text-primary-text'
                         : 'text-foreground hover:bg-surface-hover'
                     }`}
                   >
                     <ItemIcon
-                      className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-primary' : 'text-foreground-subtle'}`}
+                      className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-primary-text' : 'text-foreground-subtle'}`}
                     />
                     <span className="flex-1 min-w-0">
                       <span className="block truncate font-medium">{item.label}</span>

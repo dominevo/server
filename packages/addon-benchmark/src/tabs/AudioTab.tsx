@@ -408,7 +408,7 @@ export function AudioTab({
                   onClick={() => toggle(o.value)}
                   className={`text-[10px] font-medium px-2.5 py-2 sm:px-2 sm:py-1 rounded-md border transition-colors ${
                     selected
-                      ? 'bg-primary/20 text-primary border-primary/40'
+                      ? 'bg-primary/20 text-primary-text border-primary/40'
                       : 'bg-surface text-foreground-subtle border-border hover:border-primary/30'
                   }`}
                 >
@@ -555,7 +555,7 @@ export function AudioTab({
                     <span className="text-xs font-medium text-foreground">
                       {t('audio.bestMatch')}
                     </span>
-                    <span className="text-sm font-semibold text-primary truncate">
+                    <span className="text-sm font-semibold text-primary-text truncate">
                       {best.macroClass}
                     </span>
                     {originalClass && originalClass !== best.macroClass && (
@@ -638,12 +638,12 @@ export function AudioTab({
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span
-                            className={`truncate ${passed ? 'text-primary font-medium' : 'text-foreground'}`}
+                            className={`truncate ${passed ? 'text-primary-text font-medium' : 'text-foreground'}`}
                           >
                             {l.label}
                           </span>
                           {passed && (
-                            <span className="text-[9px] font-mono text-primary/70 uppercase">
+                            <span className="text-[9px] font-mono text-primary-text/70 uppercase">
                               {t('audio.detected')}
                             </span>
                           )}

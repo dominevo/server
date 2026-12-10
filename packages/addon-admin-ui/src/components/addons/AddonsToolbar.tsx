@@ -125,7 +125,7 @@ export function AddonsToolbar(props: AddonsToolbarProps): ReactElement {
           <span className="text-foreground-subtle">
             {t('admin.system.addons.filteringByCapability', 'Filtering by capability:')}
           </span>
-          <span className="font-mono font-semibold text-primary">{filters.capability}</span>
+          <span className="font-mono font-semibold text-primary-text">{filters.capability}</span>
           <Button
             variant="unstyled"
             type="button"

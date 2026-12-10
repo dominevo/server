@@ -897,7 +897,9 @@ function TreeNode({
     const leaf = formatLeafValue(nodeKey, value)
     return (
       <div className="flex items-start gap-1 px-3 py-0.5" style={indentStyle}>
-        <span className={cn('shrink-0', highlightCls(nodeKey, searchNeedle, 'text-primary/70'))}>
+        <span
+          className={cn('shrink-0', highlightCls(nodeKey, searchNeedle, 'text-primary-text/70'))}
+        >
           {nodeKey}
         </span>
         <span className="text-foreground-subtle">:</span>
@@ -920,7 +922,9 @@ function TreeNode({
         onClick={() => onToggle(path, open)}
       >
         <Chevron open={open} hasChildren={branch.entries.length > 0} />
-        <span className={highlightCls(nodeKey, searchNeedle, 'text-primary/70')}>{nodeKey}</span>
+        <span className={highlightCls(nodeKey, searchNeedle, 'text-primary-text/70')}>
+          {nodeKey}
+        </span>
         <span className="text-foreground-subtle text-caption">{branch.summary}</span>
       </div>
       {open &&
@@ -1060,7 +1064,7 @@ function formatAge(updatedAt: number, t: UiTextFn): string {
 
 function ScopeBadge({ label, value }: { readonly label: string; readonly value: string }) {
   return (
-    <span className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium font-sans">
+    <span className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-text font-medium font-sans">
       {label}: {value}
     </span>
   )

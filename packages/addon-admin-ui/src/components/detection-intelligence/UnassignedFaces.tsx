@@ -160,7 +160,7 @@ function FaceCard({
           }
         >
           {selected ? (
-            <CheckSquare className="h-4 w-4 text-primary" />
+            <CheckSquare className="h-4 w-4 text-primary-text" />
           ) : (
             <Square className="h-4 w-4" />
           )}
@@ -176,7 +176,7 @@ function FaceCard({
         </p>
         <p
           className={`min-h-[0.875rem] truncate text-caption font-medium leading-tight ${
-            face.identityName ? 'text-primary' : 'invisible'
+            face.identityName ? 'text-primary-text' : 'invisible'
           }`}
           title={face.identityName}
         >
@@ -214,7 +214,7 @@ function FaceCard({
               e.stopPropagation()
               onAssign(face.faceId)
             }}
-            className="rounded p-1.5 text-foreground-subtle transition-colors hover:bg-primary/10 hover:text-primary"
+            className="rounded p-1.5 text-foreground-subtle transition-colors hover:bg-primary/10 hover:text-primary-text"
             aria-label={t(
               'detectionIntelligence.unassignedFaces.assignFaceToPerson',
               'Assign face to person',
@@ -434,7 +434,7 @@ export function UnassignedFaces() {
               onClick={() => setFilter(f.value)}
               className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
                 filter === f.value
-                  ? 'bg-primary/12 text-primary font-medium'
+                  ? 'bg-primary/12 text-primary-text font-medium'
                   : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
               }`}
             >
@@ -455,7 +455,7 @@ export function UnassignedFaces() {
           onClick={() => setSimilarOpen(true)}
           className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors ${
             similarOpen
-              ? 'bg-primary/12 text-primary font-medium'
+              ? 'bg-primary/12 text-primary-text font-medium'
               : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
           }`}
         >

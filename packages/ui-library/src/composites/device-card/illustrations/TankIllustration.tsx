@@ -39,7 +39,7 @@ export function TankIllustration({
           <stop
             offset="1"
             stopColor="currentColor"
-            className={off ? 'text-foreground-muted' : 'text-primary'}
+            className={off ? 'text-foreground-muted' : 'text-primary-text'}
           />
         </linearGradient>
         <clipPath id={clip}>

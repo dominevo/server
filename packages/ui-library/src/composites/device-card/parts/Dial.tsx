@@ -74,7 +74,7 @@ export const DIAL_GEOMETRY: {
 export const DIAL_BOX_CLASS: string = '@container relative aspect-square w-full min-w-26 max-w-52'
 
 export const DIAL_TONE_CLASS: Readonly<Record<DialTone, string>> = {
-  primary: 'text-primary',
+  primary: 'text-primary-text',
   info: 'text-info',
   warning: 'text-warning',
   muted: 'text-foreground-muted',

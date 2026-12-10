@@ -20,7 +20,7 @@ export function PoePortIllustration({ on, className }: PoePortIllustrationProps)
       aria-hidden
       data-on={on}
       data-testid="dc-poe-port-art"
-      className={cn('dc-poe', on ? 'text-primary' : 'text-foreground-muted', className)}
+      className={cn('dc-poe', on ? 'text-primary-text' : 'text-foreground-muted', className)}
     >
       <rect
         x={6}

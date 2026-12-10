@@ -110,7 +110,7 @@ export function Pagination({
               className={cn(
                 'inline-flex items-center justify-center h-7 min-w-7 px-1.5 rounded border text-caption font-medium transition-colors',
                 active
-                  ? 'border-primary/40 bg-primary/10 text-primary'
+                  ? 'border-primary/40 bg-primary/10 text-primary-text'
                   : 'border-border bg-surface text-foreground-subtle hover:text-foreground hover:bg-surface-hover',
               )}
             >

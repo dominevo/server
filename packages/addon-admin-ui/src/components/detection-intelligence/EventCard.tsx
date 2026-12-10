@@ -145,7 +145,7 @@ export function EventCard<T extends TrackSubject>({
             }
           >
             {selected ? (
-              <CheckSquare className="h-4 w-4 text-primary" />
+              <CheckSquare className="h-4 w-4 text-primary-text" />
             ) : (
               <Square className="h-4 w-4" />
             )}

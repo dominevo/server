@@ -151,7 +151,7 @@ function PlateCard({
           }
         >
           {selected ? (
-            <CheckSquare className="h-4 w-4 text-primary" />
+            <CheckSquare className="h-4 w-4 text-primary-text" />
           ) : (
             <Square className="h-4 w-4" />
           )}
@@ -183,7 +183,10 @@ function PlateCard({
           {formatFaceTimestamp(plate.timestamp, nowMs)}
         </p>
         {plate.vehicleName && (
-          <p className="truncate text-caption font-medium text-primary" title={plate.vehicleName}>
+          <p
+            className="truncate text-caption font-medium text-primary-text"
+            title={plate.vehicleName}
+          >
             {plate.vehicleName}
           </p>
         )}
@@ -216,7 +219,7 @@ function PlateCard({
               e.stopPropagation()
               onAssign(plate.plateId)
             }}
-            className="rounded p-1.5 text-foreground-subtle transition-colors hover:bg-primary/10 hover:text-primary"
+            className="rounded p-1.5 text-foreground-subtle transition-colors hover:bg-primary/10 hover:text-primary-text"
             aria-label={t(
               'detectionIntelligence.recentPlates.assignPlateToVehicle',
               'Assign plate to vehicle',
@@ -427,7 +430,7 @@ export function RecentPlates() {
               onClick={() => setFilter(f.value)}
               className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
                 filter === f.value
-                  ? 'bg-primary/12 text-primary font-medium'
+                  ? 'bg-primary/12 text-primary-text font-medium'
                   : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
               }`}
             >

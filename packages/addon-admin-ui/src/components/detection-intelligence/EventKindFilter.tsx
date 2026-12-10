@@ -104,7 +104,7 @@ export function EventKindFilter({
         onClick={() => setOpen((v) => !v)}
         className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors ${
           count > 0
-            ? 'bg-primary/12 text-primary font-medium'
+            ? 'bg-primary/12 text-primary-text font-medium'
             : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
         }`}
       >

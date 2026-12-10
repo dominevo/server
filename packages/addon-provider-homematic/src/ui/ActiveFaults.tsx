@@ -73,7 +73,7 @@ export function ActiveFaults(props: {
       render: (row) => (
         <a
           href={deviceDetailPath(row.address, integrationId)}
-          className="text-primary hover:underline"
+          className="text-primary-text hover:underline"
           onClick={(event) => {
             event.preventDefault()
             navigate(deviceDetailPath(row.address, integrationId))

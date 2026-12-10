@@ -35,7 +35,7 @@ export const Hero = () => (
                 key={label as string}
                 className={
                   active
-                    ? 'rounded-md bg-primary/15 px-3 py-2 text-sm font-medium text-primary'
+                    ? 'rounded-md bg-primary/15 px-3 py-2 text-sm font-medium text-primary-text'
                     : 'rounded-md px-3 py-2 text-sm text-foreground-muted hover:bg-surface-hover'
                 }
               >

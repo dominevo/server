@@ -35,7 +35,7 @@ export const Hero = () => (
             {['person', 'car', 'package'].map((c) => (
               <span
                 key={c}
-                className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary"
+                className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary-text"
               >
                 {c}
               </span>

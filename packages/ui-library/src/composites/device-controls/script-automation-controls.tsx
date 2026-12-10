@@ -222,7 +222,7 @@ export function ScriptHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNod
           className={cn(
             'flex h-16 w-16 items-center justify-center rounded-full border-2',
             running
-              ? 'border-primary text-primary animate-pulse'
+              ? 'border-primary text-primary-text animate-pulse'
               : 'border-border text-foreground-subtle',
           )}
         >

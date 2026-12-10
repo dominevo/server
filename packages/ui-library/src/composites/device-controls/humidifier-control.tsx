@@ -57,7 +57,7 @@ export interface HumidifierTint {
 export function humidifierTint(on: boolean, action: string | null): HumidifierTint {
   switch (action) {
     case 'humidifying':
-      return { glow: 'bg-primary/15', accent: 'text-primary', misting: true }
+      return { glow: 'bg-primary/15', accent: 'text-primary-text', misting: true }
     case 'drying':
       return { glow: 'bg-warning/10', accent: 'text-warning', misting: false }
     case 'idle':
@@ -75,7 +75,7 @@ export function humidifierTint(on: boolean, action: string | null): HumidifierTi
     default:
       // No `action` surface — derive from on/off.
       return on
-        ? { glow: 'bg-primary/10', accent: 'text-primary', misting: true }
+        ? { glow: 'bg-primary/10', accent: 'text-primary-text', misting: true }
         : {
             glow: 'bg-transparent',
             accent: 'text-foreground-subtle',

@@ -13,7 +13,7 @@ export function PlugIllustration({ on, className }: PlugIllustrationProps): Reac
       viewBox="0 0 96 96"
       aria-hidden
       data-on={on}
-      className={cn(on ? 'text-primary' : 'text-foreground-muted', className)}
+      className={cn(on ? 'text-primary-text' : 'text-foreground-muted', className)}
     >
       <rect
         x={6}

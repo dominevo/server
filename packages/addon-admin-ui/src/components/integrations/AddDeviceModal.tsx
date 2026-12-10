@@ -105,7 +105,7 @@ export function AddDeviceModal({
   // remounts after the first paint.
   const network = scanPending ? (
     <DialogBody>
-      <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" />
+      <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary-text" />
     </DialogBody>
   ) : kind === 'device-adoption' ? (
     <>
@@ -177,7 +177,7 @@ export function AddDeviceModal({
     if (manual === 'loading') {
       return (
         <DialogBody>
-          <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" />
+          <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary-text" />
         </DialogBody>
       )
     }

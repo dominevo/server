@@ -26,7 +26,7 @@ export interface JobDetailProps {
 }
 
 const STEP_CLASS = {
-  done: 'bg-primary/15 text-primary',
+  done: 'bg-primary/15 text-primary-text',
   current: 'bg-primary text-primary-foreground',
   failed: 'bg-danger text-white',
   todo: 'bg-surface-hover text-foreground-subtle',

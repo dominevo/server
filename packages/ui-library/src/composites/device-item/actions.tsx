@@ -377,7 +377,7 @@ export function OnMotionToggle({ trpc, deviceId, features }: OnMotionToggleProps
       className={cn(
         'inline-flex h-4 w-4 items-center justify-center rounded transition-colors flex-shrink-0',
         on
-          ? 'text-primary bg-primary/10'
+          ? 'text-primary-text bg-primary/10'
           : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover',
         unknown && 'border border-dashed border-border',
         (pending || !available) && 'opacity-50',

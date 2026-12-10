@@ -81,7 +81,7 @@ function FlagSwitch({
         checked ? 'border-primary bg-primary/10' : 'border-border bg-surface hover:bg-surface-hover'
       }`}
     >
-      <span className={checked ? 'text-primary' : 'text-foreground-subtle'}>{icon}</span>
+      <span className={checked ? 'text-primary-text' : 'text-foreground-subtle'}>{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-caption font-medium text-foreground">{label}</span>
         <span className="block text-caption text-foreground-subtle">{hint}</span>

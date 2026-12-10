@@ -420,7 +420,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
                     variant="unstyled"
                     type="button"
                     onClick={handleMarkAllRead}
-                    className="flex items-center gap-1 text-caption text-primary hover:text-primary/80 transition-colors"
+                    className="flex items-center gap-1 text-caption text-primary-text hover:text-primary-text/80 transition-colors"
                   >
                     <CheckCheck className="h-3 w-3" />
                     {t('ui.alertBell.markAllRead', 'Mark all read')}
@@ -450,7 +450,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
                       variant="unstyled"
                       type="button"
                       onClick={() => setShowRead(true)}
-                      className="text-caption text-primary mt-1 hover:underline"
+                      className="text-caption text-primary-text mt-1 hover:underline"
                     >
                       {t('ui.alertBell.showRead', { count: readCount })}
                     </Button>

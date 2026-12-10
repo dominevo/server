@@ -118,7 +118,7 @@ export function EventEmitterHero({ deviceId }: HeroProps): ReactElement {
         data-flashing={String(flashing)}
         className={`flex h-24 w-24 items-center justify-center rounded-full border-2 transition-all ${
           flashing
-            ? 'border-primary bg-primary/20 text-primary shadow-lg shadow-primary/30 scale-105'
+            ? 'border-primary bg-primary/20 text-primary-text shadow-lg shadow-primary/30 scale-105'
             : 'border-border bg-surface text-foreground-subtle'
         }`}
         aria-live="polite"
@@ -131,7 +131,7 @@ export function EventEmitterHero({ deviceId }: HeroProps): ReactElement {
         {described !== null && described.source !== null && (
           <div
             data-testid="event-emitter-source"
-            className="text-xs font-semibold uppercase tracking-wide text-primary"
+            className="text-xs font-semibold uppercase tracking-wide text-primary-text"
           >
             {described.source}
           </div>
@@ -181,7 +181,7 @@ export function EventEmitterHero({ deviceId }: HeroProps): ReactElement {
                   title={entry.description ?? entry.id}
                   className={`rounded-full border px-2 py-0.5 text-caption font-medium ${
                     entry === lastEntry
-                      ? 'border-primary bg-primary/15 text-primary'
+                      ? 'border-primary bg-primary/15 text-primary-text'
                       : 'border-border bg-surface text-foreground-subtle'
                   }`}
                 >

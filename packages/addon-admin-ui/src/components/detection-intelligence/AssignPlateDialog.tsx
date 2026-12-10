@@ -116,7 +116,7 @@ export function AssignPlateDialog({ plateIds, vehicles, onDone }: AssignPlateDia
               onClick={() => setSelectedId(vehicle.id)}
               className={`w-full rounded-md px-3 py-2 text-left text-xs transition-colors ${
                 selectedId === vehicle.id
-                  ? 'bg-primary/12 text-primary'
+                  ? 'bg-primary/12 text-primary-text'
                   : 'hover:bg-surface-hover text-foreground'
               }`}
             >
@@ -154,7 +154,7 @@ export function AssignPlateDialog({ plateIds, vehicles, onDone }: AssignPlateDia
               setSelectedId(null)
               setShowNewVehicle(true)
             }}
-            className="mt-2 w-full rounded-md border border-dashed border-border px-3 py-2 text-left text-xs text-foreground-subtle hover:border-primary hover:text-primary transition-colors"
+            className="mt-2 w-full rounded-md border border-dashed border-border px-3 py-2 text-left text-xs text-foreground-subtle hover:border-primary hover:text-primary-text transition-colors"
           >
             {t('detectionIntelligence.assignPlateDialog.newVehicle', '+ New vehicle…')}
           </Button>

@@ -40,7 +40,7 @@ export function FillBadges({
       {supplies.map((supply) => (
         <span
           key={supply.stepId}
-          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border bg-primary/10 text-primary border-primary/30"
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border bg-primary/10 text-primary-text border-primary/30"
           title={supplyTitle(supply, t)}
         >
           {describeRootSupply(supply)}

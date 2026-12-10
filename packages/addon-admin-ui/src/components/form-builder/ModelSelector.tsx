@@ -241,7 +241,7 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
               href={field.conversionGuideUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1 text-caption text-primary hover:underline shrink-0"
+              className="flex items-center gap-1 text-caption text-primary-text hover:underline shrink-0"
             >
               {t('formBuilder.modelSelector.howToConvertYourModel', 'How to convert your model')}
               <ExternalLink className="h-3 w-3" />

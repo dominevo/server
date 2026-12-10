@@ -96,7 +96,7 @@ function DeviceName(props: {
       ) : (
         <a
           href={path}
-          className="text-primary hover:underline"
+          className="text-primary-text hover:underline"
           onClick={(event) => {
             event.preventDefault()
             event.stopPropagation()

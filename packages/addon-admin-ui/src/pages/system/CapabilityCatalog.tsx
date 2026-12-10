@@ -16,7 +16,7 @@ export function NpmAddonRow({
   const { t } = useTranslation()
   return (
     <div className="flex items-center gap-3 px-3 py-2 hover:bg-surface-hover transition-colors">
-      <div className="w-6 h-6 rounded-md bg-primary/10 flex items-center justify-center text-primary text-caption font-bold shrink-0">
+      <div className="w-6 h-6 rounded-md bg-primary/10 flex items-center justify-center text-primary-text text-caption font-bold shrink-0">
         {addon.name.replace('@dominevo/addon-', '').charAt(0).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">

@@ -135,7 +135,7 @@ function ProcessBlock({
           <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />
         )}
         {isMain ? (
-          <Server className="h-3.5 w-3.5 text-primary shrink-0" />
+          <Server className="h-3.5 w-3.5 text-primary-text shrink-0" />
         ) : (
           <Box className="h-3.5 w-3.5 text-warning shrink-0" />
         )}
@@ -170,7 +170,7 @@ function ProcessBlock({
                     key={lvl}
                     onClick={() => handleSetLogLevel(lvl)}
                     className={`h-auto px-2 py-1 text-caption font-mono ${
-                      lvl === logLevel ? 'text-primary font-semibold' : ''
+                      lvl === logLevel ? 'text-primary-text font-semibold' : ''
                     }`}
                   >
                     {lvl}
@@ -226,7 +226,7 @@ function ProcessBlock({
                     onClick={() => onTogglePanel(svc.addonId, 'logs')}
                     className={`p-0.5 rounded transition-colors ${
                       activePanel?.addonId === svc.addonId && activePanel.type === 'logs'
-                        ? 'bg-primary/10 text-primary'
+                        ? 'bg-primary/10 text-primary-text'
                         : 'hover:bg-muted text-muted-foreground hover:text-foreground'
                     }`}
                     title={t('cluster.forksTab.showLogsFor', 'Show logs for {{addonId}}', {
@@ -240,7 +240,7 @@ function ProcessBlock({
                     onClick={() => onTogglePanel(svc.addonId, 'events')}
                     className={`p-0.5 rounded transition-colors ${
                       activePanel?.addonId === svc.addonId && activePanel.type === 'events'
-                        ? 'bg-primary/10 text-primary'
+                        ? 'bg-primary/10 text-primary-text'
                         : 'hover:bg-muted text-muted-foreground hover:text-foreground'
                     }`}
                     title={t('cluster.forksTab.showEventsFor', 'Show events for {{addonId}}', {

@@ -194,7 +194,7 @@ export function NodeEnginesTab({ nodeId, refreshToken: _refreshToken }: NodeEngi
               return (
                 <span
                   className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-caption font-medium ${
-                    isPool ? 'bg-primary/15 text-primary' : 'bg-success/15 text-success'
+                    isPool ? 'bg-primary/15 text-primary-text' : 'bg-success/15 text-success'
                   }`}
                 >
                   {isPool ? <Layers className="h-3 w-3" /> : <Cpu className="h-3 w-3" />}

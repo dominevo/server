@@ -11,7 +11,7 @@ import { rosterMembers } from '../../lib/addon-roster'
 import { AddonAssetIcon } from '../shared/AddonAssetIcon'
 import type { AddonListItem } from './addon-types'
 
-const ICON_TILE = 'bg-primary/10 text-primary'
+const ICON_TILE = 'bg-primary/10 text-primary-text'
 
 /** The addon's own icon on a tile; a package glyph for a bundle, a puzzle piece for a single addon. */
 export function AddonIconTile({

@@ -199,7 +199,7 @@ export function BackupRunsPanelView({
         </h2>
         {hasActive && (
           <span
-            className="inline-flex items-center gap-1 text-caption font-medium text-primary"
+            className="inline-flex items-center gap-1 text-caption font-medium text-primary-text"
             title={t('backup.backupRunsPanel.aBackupRunIsIn', 'A backup run is in progress')}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
@@ -364,7 +364,7 @@ function StateBadge({ run }: { readonly run: BackupRun }) {
       )
     case 'running':
       return (
-        <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary">
+        <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary-text">
           <Loader2 className="h-3 w-3 animate-spin" />
           {run.phase === 'uploading'
             ? t('backup.backupRunsPanel.uploading', 'Uploading')
@@ -421,7 +421,7 @@ function ProgressCell({ run }: { readonly run: BackupRun }) {
             <span
               className={
                 run.queuePosition === 1
-                  ? 'rounded bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary'
+                  ? 'rounded bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary-text'
                   : 'rounded bg-foreground-subtle/10 px-1.5 py-0.5 text-caption font-medium'
               }
             >
@@ -440,7 +440,7 @@ function ProgressCell({ run }: { readonly run: BackupRun }) {
   if (run.state === 'running' && run.phase === 'building') {
     return (
       <span className="inline-flex items-center gap-1.5 text-foreground">
-        <HardDriveDownload className="h-3 w-3 text-primary" />
+        <HardDriveDownload className="h-3 w-3 text-primary-text" />
         <span className="tabular-nums font-medium animate-pulse">
           {formatBytes(run.stagedBytes)}
         </span>
@@ -454,7 +454,7 @@ function ProgressCell({ run }: { readonly run: BackupRun }) {
     const total = run.archiveSizeBytes
     return (
       <span className="inline-flex items-center gap-1.5 text-foreground">
-        <UploadCloud className="h-3 w-3 text-primary" />
+        <UploadCloud className="h-3 w-3 text-primary-text" />
         <span className="tabular-nums font-medium">
           {formatBytes(run.uploadedBytes)}
           {total !== undefined ? ` / ${formatBytes(total)}` : ''}

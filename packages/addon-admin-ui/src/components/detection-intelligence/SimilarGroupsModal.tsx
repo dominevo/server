@@ -350,7 +350,7 @@ export function SimilarGroupsModal({
         {/* Header — Close is the DialogContent built-in (pr-10 clears its hit area). */}
         <header className="flex shrink-0 flex-col gap-2 border-b border-border py-3 pl-4 pr-10">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <Sparkles className="h-4 w-4 text-primary" />{' '}
+            <Sparkles className="h-4 w-4 text-primary-text" />{' '}
             {t('detectionIntelligence.similarGroupsModal.title')}
           </div>
 

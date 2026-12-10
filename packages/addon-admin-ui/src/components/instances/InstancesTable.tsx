@@ -769,7 +769,7 @@ function ProviderActivity({
                   onClick={() => onSelect(chip.addonId)}
                   className={`rounded px-2 py-0.5 text-caption font-medium transition-colors ${
                     chip.addonId === current.addonId
-                      ? 'bg-primary/10 text-primary'
+                      ? 'bg-primary/10 text-primary-text'
                       : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
                   }`}
                 >

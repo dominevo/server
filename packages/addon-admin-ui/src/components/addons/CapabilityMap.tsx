@@ -108,10 +108,10 @@ function CapabilityCard({ entry, actions }: CapabilityCardProps) {
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-foreground capitalize flex items-center gap-1.5">
           {entry.name}
-          {isPending && <Loader2 className="h-3 w-3 animate-spin text-primary" />}
+          {isPending && <Loader2 className="h-3 w-3 animate-spin text-primary-text" />}
         </span>
         <span
-          className={`rounded-full px-2 py-0.5 text-caption font-medium ${entry.mode === 'singleton' ? 'bg-primary/10 text-primary' : 'bg-info/10 text-info'}`}
+          className={`rounded-full px-2 py-0.5 text-caption font-medium ${entry.mode === 'singleton' ? 'bg-primary/10 text-primary-text' : 'bg-info/10 text-info'}`}
         >
           {entry.mode}
         </span>
@@ -237,7 +237,7 @@ function SingletonBody({ entry, actions, activeProvider, isPending }: SingletonB
                 <div className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle px-1.5">
                   {nv.nodeId}
                   {nv.hasOverride && (
-                    <span className="ml-1.5 rounded-full bg-primary/10 text-primary px-1 py-0.5 normal-case tracking-normal font-medium">
+                    <span className="ml-1.5 rounded-full bg-primary/10 text-primary-text px-1 py-0.5 normal-case tracking-normal font-medium">
                       {t('common.override')}
                     </span>
                   )}

@@ -51,7 +51,7 @@ export function ClusterOwnedSettings({
         </h3>
         <Link
           to={clusterStepSettingsHref(addonId)}
-          className="ml-auto text-caption text-primary hover:underline"
+          className="ml-auto text-caption text-primary-text hover:underline"
         >
           {t(
             'stepInspector.clusterOwnedSettings.editInClusterSettings',

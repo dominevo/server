@@ -80,7 +80,7 @@ const TONE: Readonly<Record<AmbientActivity, string>> = {
   idle: 'text-foreground-muted',
   unknown: 'text-foreground-muted',
   cool: 'text-info',
-  heat: 'text-primary',
+  heat: 'text-primary-text',
   run: 'text-info',
   window: 'text-info',
 }

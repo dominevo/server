@@ -63,7 +63,7 @@ function inlineOf(text: string, keyPrefix: string): ReactNode[] {
             href={href}
             target="_blank"
             rel="noreferrer noopener"
-            className="text-primary underline"
+            className="text-primary-text underline"
           >
             {label}
           </a>

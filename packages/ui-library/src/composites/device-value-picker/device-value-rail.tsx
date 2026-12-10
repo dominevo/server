@@ -155,7 +155,7 @@ export function DeviceValueRail({
             >
               <ChevronRight className={cn('h-3 w-3 shrink-0', isOpen && 'rotate-90')} />
               <span>{view.name}</span>
-              <span className="ml-auto min-w-0 truncate text-caption font-normal text-primary">
+              <span className="ml-auto min-w-0 truncate text-caption font-normal text-primary-text">
                 {facetSummary(selection[view.key], any, labelOf)}
               </span>
             </Button>
@@ -192,7 +192,7 @@ export function DeviceValueRail({
                   <Button
                     variant="unstyled"
                     type="button"
-                    className="px-1.5 py-1 text-left text-caption text-primary hover:underline"
+                    className="px-1.5 py-1 text-left text-caption text-primary-text hover:underline"
                     onClick={() => setShowAll((prev) => new Set([...prev, view.key]))}
                   >
                     {t('uiLibrary.deviceValuePicker.facetMore', '{{count}} more', { count: more })}

@@ -85,7 +85,7 @@ export function LogChannelRow(props: LogChannelRowProps): ReactElement {
             <span className={BADGE}>{t('logging.diagnostics.disarmed', 'disarmed')}</span>
           )}
           {!isDebug && isArmed && armed?.deviceIds != null && (
-            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-caption font-semibold text-primary">
+            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-caption font-semibold text-primary-text">
               <Camera className="h-3 w-3" />
               {armed.deviceIds.join(', ')}
             </span>

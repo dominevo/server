@@ -346,7 +346,7 @@ export function RetrainAssistPanel({
                     key={c}
                     type="button"
                     aria-pressed={on}
-                    className={`rounded-full border px-2 py-0.5 ${on ? 'border-primary text-primary' : 'border-border text-foreground-muted'}`}
+                    className={`rounded-full border px-2 py-0.5 ${on ? 'border-primary text-primary-text' : 'border-border text-foreground-muted'}`}
                     onClick={() => {
                       setClasses((current) =>
                         on ? current.filter((x) => x !== c) : [...current, c],

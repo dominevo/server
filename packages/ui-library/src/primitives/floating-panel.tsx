@@ -143,7 +143,7 @@ export function FloatingPanel({
       >
         <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border shrink-0 bg-surface">
           <div className="flex items-center gap-2 min-w-0">
-            {Icon && <Icon size={12} className="text-primary shrink-0" />}
+            {Icon && <Icon size={12} className="text-primary-text shrink-0" />}
             <span className="text-caption font-medium truncate">{title}</span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -186,7 +186,7 @@ export function FloatingPanel({
       >
         <div className="flex items-center gap-2 min-w-0">
           <GripHorizontal size={12} className="text-foreground-subtle shrink-0" />
-          {Icon && <Icon size={12} className="text-primary shrink-0" />}
+          {Icon && <Icon size={12} className="text-primary-text shrink-0" />}
           <span className="text-caption font-medium truncate">{title}</span>
         </div>
         <div className="flex items-center gap-1 shrink-0">

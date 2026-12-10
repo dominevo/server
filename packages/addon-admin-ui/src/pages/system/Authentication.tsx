@@ -76,9 +76,9 @@ export function AuthenticationPolicyCard(): React.ReactElement {
             i18nKey="system.authentication.totpNote"
             components={{
               access: (
-                <Link to="/system/my-access?tab=sign-in" className="underline text-primary" />
+                <Link to="/system/my-access?tab=sign-in" className="underline text-primary-text" />
               ),
-              users: <Link to="/system/access?tab=users" className="underline text-primary" />,
+              users: <Link to="/system/access?tab=users" className="underline text-primary-text" />,
             }}
           />
         </p>

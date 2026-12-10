@@ -385,7 +385,7 @@ export function CandidateParamsStep({
       )}
     </p>
   ) : (
-    <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" />
+    <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary-text" />
   )
   const body = (
     <>

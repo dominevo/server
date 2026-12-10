@@ -31,7 +31,7 @@ export function HeatPumpIllustration({
       data-speed={spinning ? speedBand(compressorPct) : undefined}
       className={cn(
         'dc-hp',
-        spinning ? (cold ? 'text-info' : 'text-primary') : 'text-foreground-muted',
+        spinning ? (cold ? 'text-info' : 'text-primary-text') : 'text-foreground-muted',
         className,
       )}
     >

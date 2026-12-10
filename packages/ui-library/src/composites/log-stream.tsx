@@ -589,7 +589,7 @@ export function LogStream({
                 className={cn(
                   'px-1.5 py-0.5 capitalize transition-colors',
                   levelFilter === l
-                    ? 'bg-primary/10 text-primary'
+                    ? 'bg-primary/10 text-primary-text'
                     : 'text-foreground-subtle hover:bg-surface-hover',
                   i > 0 && 'border-l border-border',
                 )}
@@ -792,7 +792,7 @@ export function LogStream({
           <button
             type="button"
             onClick={resumeFollow}
-            className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-full border border-primary/40 bg-primary/15 text-primary text-caption font-medium shadow-md backdrop-blur-sm hover:bg-primary/25 transition-colors"
+            className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-full border border-primary/40 bg-primary/15 text-primary-text text-caption font-medium shadow-md backdrop-blur-sm hover:bg-primary/25 transition-colors"
             title={t(
               'uiLibrary.logStream.jumpTitle',
               'Jump to the newest log line and resume following',
@@ -933,7 +933,7 @@ export function LogStream({
                                     .filter(([, v]) => v !== undefined)
                                     .map(([k, v]) => (
                                       <div key={`t-${k}`} className="break-all">
-                                        <span className="text-primary/70">{k}</span>
+                                        <span className="text-primary-text/70">{k}</span>
                                         <span className="text-foreground-subtle">=</span>
                                         <span className="text-foreground">{v}</span>
                                       </div>
@@ -1008,7 +1008,7 @@ function DeviceChip({
   const label = deviceName ? `${deviceName} #${deviceId}` : `#${deviceId}`
   return (
     <span
-      className="inline-block align-middle mr-1 px-1 py-0 rounded bg-primary/10 text-primary text-caption font-medium whitespace-nowrap"
+      className="inline-block align-middle mr-1 px-1 py-0 rounded bg-primary/10 text-primary-text text-caption font-medium whitespace-nowrap"
       title={t('uiLibrary.logStream.deviceTitle', 'device {{id}}', { id: deviceId })}
     >
       {label}
@@ -1083,7 +1083,7 @@ function HistoryEdge({
 
 function ScopeBadge({ label, value }: { readonly label: string; readonly value: string }) {
   return (
-    <span className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+    <span className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-text font-medium">
       {label}: {value}
     </span>
   )

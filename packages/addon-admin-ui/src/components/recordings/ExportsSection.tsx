@@ -67,7 +67,7 @@ const STATE_STYLES: Record<
     labelKey: 'recordings.exportsSection.queued',
   },
   rendering: {
-    cls: 'bg-primary/10 text-primary',
+    cls: 'bg-primary/10 text-primary-text',
     labelKey: 'recordings.exportsSection.rendering',
     spin: true,
   },

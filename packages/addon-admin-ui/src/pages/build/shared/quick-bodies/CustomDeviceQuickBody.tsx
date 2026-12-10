@@ -86,7 +86,7 @@ export function CustomDeviceQuickBody({ row }: CustomDeviceQuickBodyProps): Reac
           <p className="mt-2 text-xs">
             <Link
               to={devicePath(deviceId, { tab: 'history' })}
-              className="text-primary hover:underline"
+              className="text-primary-text hover:underline"
               data-testid="quick-device-history"
             >
               {t('build.quickModal.deviceHistory', 'Device history')}

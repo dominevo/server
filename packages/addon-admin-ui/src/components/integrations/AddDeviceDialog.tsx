@@ -294,7 +294,7 @@ export function AddDeviceForm({ integrationId, addonId, onClose }: AddDeviceForm
       <DialogBody className="space-y-3">
         {isBusy ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <Loader2 className="h-5 w-5 animate-spin text-primary-text" />
           </div>
         ) : hasError ? (
           <div className="flex items-start gap-3 rounded-lg border border-danger/40 bg-danger/10 px-4 py-3">

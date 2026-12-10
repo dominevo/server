@@ -87,7 +87,7 @@ export default function OsdManagerPage(_props: AddonPageProps) {
 
   const camerasBody = loading ? (
     <div className="flex flex-1 items-center justify-center py-16">
-      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <Loader2 className="h-6 w-6 animate-spin text-primary-text" />
     </div>
   ) : loadError ? (
     <ErrorBox message={loadError.message} title={t('page.loadFailed')} />

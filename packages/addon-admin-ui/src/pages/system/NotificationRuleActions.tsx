@@ -78,7 +78,7 @@ function CreateActionLink() {
         'system.notificationRuleActions.createActionHint',
         'Opens the Actions page in a new tab. Reopen the list here afterwards.',
       )}
-      className="inline-flex items-center gap-1 text-caption font-medium text-primary hover:underline"
+      className="inline-flex items-center gap-1 text-caption font-medium text-primary-text hover:underline"
     >
       <ExternalLink className="h-3.5 w-3.5 shrink-0" />
       {t('system.notificationRuleActions.createActionLink', 'Create a new Action')}
@@ -98,7 +98,7 @@ function TriggerAlarmLink() {
         'system.notificationRuleActions.presetAlarmHint',
         "Presses the alarm panel. The panel's entry delay still runs, and a disarm during it cancels the alarm.",
       )}
-      className="inline-flex items-center gap-1 text-caption font-medium text-primary hover:underline"
+      className="inline-flex items-center gap-1 text-caption font-medium text-primary-text hover:underline"
     >
       {t('system.notificationRuleActions.presetAlarm', 'Trigger the alarm')}
     </Link>

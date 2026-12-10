@@ -75,7 +75,7 @@ export function DeviceFields({
       <Button
         variant="ghost"
         size="sm"
-        className="h-auto px-0 text-caption text-primary"
+        className="h-auto px-0 text-caption text-primary-text"
         onClick={onBack}
       >
         ← <DeviceName device={device} form="compact" />

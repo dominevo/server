@@ -65,7 +65,7 @@ export function ZoneList({
               variant="unstyled"
               type="button"
               onClick={() => onStartDraw('polygon')}
-              className="inline-flex items-center justify-center rounded border border-border bg-surface text-foreground-subtle hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors h-8 w-8"
+              className="inline-flex items-center justify-center rounded border border-border bg-surface text-foreground-subtle hover:text-primary-text hover:border-primary/40 hover:bg-primary/5 transition-colors h-8 w-8"
               title={t('zoneList.addPolygon')}
               aria-label={t('zoneList.addPolygon')}
             >
@@ -75,7 +75,7 @@ export function ZoneList({
               variant="unstyled"
               type="button"
               onClick={() => onStartDraw('tripwire')}
-              className="inline-flex items-center justify-center rounded border border-border bg-surface text-foreground-subtle hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors h-8 w-8"
+              className="inline-flex items-center justify-center rounded border border-border bg-surface text-foreground-subtle hover:text-primary-text hover:border-primary/40 hover:bg-primary/5 transition-colors h-8 w-8"
               title={t('zoneList.addTripwire')}
               aria-label={t('zoneList.addTripwire')}
             >

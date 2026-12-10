@@ -67,12 +67,12 @@ export function VersionPicker({
     return (
       <span className="flex items-center gap-2 text-caption">
         <span
-          className={`font-mono flex-1 text-left ${isCurrent ? 'text-primary font-semibold' : isPreRelease ? 'text-warning' : 'text-foreground'}`}
+          className={`font-mono flex-1 text-left ${isCurrent ? 'text-primary-text font-semibold' : isPreRelease ? 'text-warning' : 'text-foreground'}`}
         >
           {v.version}
         </span>
         {isCurrent && (
-          <span className="text-caption rounded-full px-1.5 py-0.5 font-medium bg-primary/10 text-primary">
+          <span className="text-caption rounded-full px-1.5 py-0.5 font-medium bg-primary/10 text-primary-text">
             {t('common.current')}
           </span>
         )}
@@ -104,7 +104,7 @@ export function VersionPicker({
               e.stopPropagation()
               onInstall(v.version)
             }}
-            className="shrink-0 rounded p-0.5 text-foreground-subtle transition-colors hover:bg-primary/20 hover:text-primary"
+            className="shrink-0 rounded p-0.5 text-foreground-subtle transition-colors hover:bg-primary/20 hover:text-primary-text"
             title={
               isCurrent
                 ? t('addons.versionPicker.reInstallFromNpm', 'Re-install {{version}} from npm', {

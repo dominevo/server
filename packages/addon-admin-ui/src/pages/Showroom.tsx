@@ -282,7 +282,7 @@ export function ShowroomPage() {
               {['camera', 'zone', 'alert'].map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary"
+                  className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary-text"
                 >
                   {tag}
                 </span>
@@ -355,7 +355,7 @@ export function ShowroomPage() {
             </p>
           </div>
           <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
-            <h3 className="text-sm font-semibold text-primary mb-1">Accent card</h3>
+            <h3 className="text-sm font-semibold text-primary-text mb-1">Accent card</h3>
             <p className="text-xs text-foreground-subtle">Highlighted with primary color.</p>
           </div>
           <div className="rounded-lg bg-background p-4">

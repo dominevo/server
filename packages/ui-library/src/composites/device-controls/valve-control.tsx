@@ -61,12 +61,12 @@ export function valveStateMeta(
     case 'open':
       return {
         label: t('uiLibrary.valveControl.open', 'Open'),
-        tone: 'text-primary',
+        tone: 'text-primary-text',
       }
     case 'opening':
       return {
         label: t('uiLibrary.valveControl.opening', 'Opening'),
-        tone: 'text-primary',
+        tone: 'text-primary-text',
       }
     case 'closing':
       return {
@@ -115,7 +115,7 @@ function valveHighlightClass(variant: CoverHighlightVariant): string {
     case 'accent':
       return 'bg-primary text-primary-foreground'
     case 'filled':
-      return 'bg-primary/15 text-primary'
+      return 'bg-primary/15 text-primary-text'
     case 'neutral':
       return ''
   }
@@ -226,14 +226,14 @@ export function valveGraphicTint(state: ValveState | undefined): ValveGraphicTin
     case 'open':
       return {
         glow: 'bg-primary/15',
-        accent: 'text-primary',
+        accent: 'text-primary-text',
         flowing: true,
         active: false,
       }
     case 'opening':
       return {
         glow: 'bg-primary/10',
-        accent: 'text-primary',
+        accent: 'text-primary-text',
         flowing: true,
         active: true,
       }

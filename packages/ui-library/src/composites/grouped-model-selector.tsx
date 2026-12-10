@@ -46,7 +46,7 @@ function Chip({
       className={cn(
         'rounded-full px-3 py-1 text-caption font-medium border transition-colors',
         active
-          ? 'border-primary bg-primary/10 text-primary'
+          ? 'border-primary bg-primary/10 text-primary-text'
           : 'border-border bg-background text-foreground-subtle hover:text-foreground hover:border-foreground-subtle/40',
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
       )}
@@ -208,7 +208,7 @@ export function GroupedModelSelector({
                 >
                   <div className="flex items-center gap-1">
                     <span className="text-xs font-semibold text-foreground">{entry.label}</span>
-                    {active && <Check className="h-3 w-3 text-primary" />}
+                    {active && <Check className="h-3 w-3 text-primary-text" />}
                   </div>
                   {quoted !== undefined && quoted.sizeMB > 0 && (
                     <span className="text-caption text-foreground-subtle">

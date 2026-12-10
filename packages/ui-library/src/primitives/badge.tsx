@@ -24,7 +24,7 @@ const badgeVariants = cva(
         warning: 'bg-warning/15 text-warning',
         danger: 'bg-danger/15 text-danger',
         info: 'bg-info/15 text-info',
-        primary: 'bg-primary/15 text-primary',
+        primary: 'bg-primary/15 text-primary-text',
         neutral: 'bg-surface-hover text-foreground-muted',
       },
       styleVariant: {

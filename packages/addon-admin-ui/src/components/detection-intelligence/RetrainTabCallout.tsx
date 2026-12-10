@@ -20,7 +20,7 @@ export function RetrainTabCallout(): JSX.Element {
       data-testid="events-feed-retrain-cta"
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-primary-text" aria-hidden />
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs font-medium text-foreground">
             {t(

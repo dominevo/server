@@ -104,7 +104,7 @@ function NodeCardBody({ node, onOpenHistory }: NodeCardBodyProps): ReactElement 
         </p>
         <Link
           to={`/system/nodes?node=${encodeURIComponent(node.id)}`}
-          className="text-xs text-primary hover:underline"
+          className="text-xs text-primary-text hover:underline"
         >
           {t('home.nodes.openNode', 'Open node')}
         </Link>
@@ -140,7 +140,7 @@ function NodeCardBody({ node, onOpenHistory }: NodeCardBodyProps): ReactElement 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to={`/system/nodes?node=${encodeURIComponent(node.id)}`}
-          className="text-xs text-primary hover:underline"
+          className="text-xs text-primary-text hover:underline"
         >
           {t('home.nodes.openNode', 'Open node')}
         </Link>

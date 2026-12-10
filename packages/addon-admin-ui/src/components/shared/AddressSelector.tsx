@@ -126,7 +126,7 @@ export function AddressSelector(props: AddressSelectorProps) {
             {iface.family}
           </span>
           {iface.preferred && (
-            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-caption font-medium text-primary">
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-caption font-medium text-primary-text">
               {t('shared.addressSelector.autoPreferred', 'Auto-preferred')}
             </span>
           )}

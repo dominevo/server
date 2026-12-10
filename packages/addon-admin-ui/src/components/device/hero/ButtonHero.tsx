@@ -44,7 +44,7 @@ export function ButtonHero({ deviceId }: HeroProps) {
       <div
         className={`flex h-24 w-24 items-center justify-center rounded-full border-2 transition-all ${
           isFreshPress
-            ? 'border-primary bg-primary/20 text-primary shadow-lg shadow-primary/30 animate-pulse'
+            ? 'border-primary bg-primary/20 text-primary-text shadow-lg shadow-primary/30 animate-pulse'
             : 'border-border bg-surface text-foreground-subtle'
         }`}
         aria-live="polite"
@@ -58,7 +58,7 @@ export function ButtonHero({ deviceId }: HeroProps) {
       </div>
       <div className="text-center">
         <div
-          className={`text-sm font-semibold ${isFreshPress ? 'text-primary' : 'text-foreground-subtle'}`}
+          className={`text-sm font-semibold ${isFreshPress ? 'text-primary-text' : 'text-foreground-subtle'}`}
         >
           {hasState
             ? t('hero.buttonHero.lastPress', 'Last press {{value1}}', {

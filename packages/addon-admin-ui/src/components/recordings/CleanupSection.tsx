@@ -194,7 +194,7 @@ function CleanupPanel() {
           <p className="text-xs text-foreground">
             {t('recordings.cleanupSection.phase', 'Phase:')}{' '}
             <span className="font-medium">{job.phase}</span>
-            {running && <Loader2 className="ml-2 inline h-3 w-3 animate-spin text-primary" />}
+            {running && <Loader2 className="ml-2 inline h-3 w-3 animate-spin text-primary-text" />}
           </p>
           {job.detail && <p className="text-caption text-foreground-subtle">{job.detail}</p>}
           <p className="text-caption text-foreground-subtle">{progressLine(job)}</p>

@@ -62,7 +62,7 @@ export function IntercomPanel({ deviceId }: IntercomPanelProps) {
               ? 'border-danger/50 bg-danger/10 text-danger hover:bg-danger/15'
               : inProgress
                 ? 'border-foreground-subtle/30 bg-surface-elevated/40 text-foreground-subtle'
-                : 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:border-primary'
+                : 'border-primary/40 bg-primary/10 text-primary-text hover:bg-primary/20 hover:border-primary'
         } ${inProgress ? 'cursor-wait' : 'cursor-pointer'}`}
       >
         {inProgress ? (

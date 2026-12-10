@@ -662,7 +662,7 @@ function TurnBubble({
       >
         <p className="whitespace-pre-wrap break-words text-xs text-foreground">
           {turn.content}
-          {streaming && <span className="ml-0.5 animate-pulse text-primary">▌</span>}
+          {streaming && <span className="ml-0.5 animate-pulse text-primary-text">▌</span>}
         </p>
         {turn.attachment !== undefined && <AttachmentThumb attachment={turn.attachment} />}
         {turn.attachmentLabel !== undefined && (

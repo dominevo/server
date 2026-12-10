@@ -41,7 +41,7 @@ export function ThemeMenu({ triggerClassName, showLabel = false }: ThemeMenuProp
           <DropdownItem
             key={value}
             aria-checked={value === current}
-            className={value === current ? 'text-primary font-semibold' : undefined}
+            className={value === current ? 'text-primary-text font-semibold' : undefined}
             onClick={() => {
               // save-discard: a per-browser display preference, applied at once
               theme?.setMode(value)

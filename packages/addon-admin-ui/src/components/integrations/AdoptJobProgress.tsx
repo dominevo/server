@@ -83,13 +83,13 @@ export function AdoptJobProgress({
     <div className="border-t border-border px-5 py-3 shrink-0 space-y-2">
       <div className="flex items-center gap-2">
         {running ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-text shrink-0" />
         ) : job.failed > 0 ? (
           <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0" />
         ) : job.state === 'cancelled' ? (
           <XCircle className="h-3.5 w-3.5 text-foreground-subtle shrink-0" />
         ) : (
-          <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />
+          <CheckCircle2 className="h-3.5 w-3.5 text-primary-text shrink-0" />
         )}
         <p className="text-caption text-foreground">{summary}</p>
         {running && (

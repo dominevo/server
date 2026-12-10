@@ -78,7 +78,7 @@ export function InlineRename({ name, modelId, onRename, onError }: InlineRenameP
           type="button"
           onClick={() => void save()}
           disabled={saving || parsed.kind === 'invalid'}
-          className="shrink-0 p-1.5 rounded-md text-primary hover:bg-primary/10 disabled:opacity-50"
+          className="shrink-0 p-1.5 rounded-md text-primary-text hover:bg-primary/10 disabled:opacity-50"
           aria-label={t('inlineRename.saveName')}
         >
           <Check className="h-4 w-4" aria-hidden />

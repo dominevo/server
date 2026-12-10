@@ -231,7 +231,7 @@ function ClassWindow({ snapshot }: { snapshot: AudioMetricsSnapshot }) {
             <span className="font-medium text-foreground truncate">{cls.className}</span>
             <span className="flex items-center gap-2 tabular-nums text-foreground-subtle">
               <span>{t('audioMetrics.hits', { count: cls.hits })}</span>
-              <span className="rounded-full px-1.5 py-0.5 text-[10px] bg-primary/10 text-primary border border-primary/20">
+              <span className="rounded-full px-1.5 py-0.5 text-[10px] bg-primary/10 text-primary-text border border-primary/20">
                 {(cls.peakScore * 100).toFixed(0)}%
               </span>
             </span>

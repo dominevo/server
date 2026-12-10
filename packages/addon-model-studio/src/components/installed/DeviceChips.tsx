@@ -50,7 +50,7 @@ function chipTone(chip: InstalledDeviceChip): string {
   if (chip.fixed === true) return 'border-border bg-surface text-foreground'
   if (!chip.enabled) return 'border-border bg-surface text-foreground-disabled'
   if (chip.loaded === true) return 'border-success/40 bg-success/10 text-success'
-  if (chip.configured) return 'border-primary/50 bg-primary/10 text-primary'
+  if (chip.configured) return 'border-primary/50 bg-primary/10 text-primary-text'
   return 'border-border bg-surface text-foreground-subtle'
 }
 

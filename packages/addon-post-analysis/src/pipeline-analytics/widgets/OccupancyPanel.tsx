@@ -234,7 +234,7 @@ function ClassChips({ byClass }: { byClass: Readonly<Record<string, number>> }) 
       {entries.map(([className, count]) => (
         <span
           key={className}
-          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium bg-primary/10 text-primary border border-primary/20"
+          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium bg-primary/10 text-primary-text border border-primary/20"
         >
           <span>{className}</span>
           <span className="tabular-nums opacity-80">{count}</span>

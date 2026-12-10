@@ -247,7 +247,7 @@ export function DeviceItemHeader({
               e.stopPropagation()
               onNavigateToParent(parent.id)
             }}
-            className="mt-0.5 inline-flex max-w-full items-center gap-1 text-caption text-foreground-subtle hover:text-primary transition-colors"
+            className="mt-0.5 inline-flex max-w-full items-center gap-1 text-caption text-foreground-subtle hover:text-primary-text transition-colors"
             title={t('uiLibrary.deviceItemHeader.openParent', 'Open parent: {{name}} (#{{id}})', {
               name: parentLabel,
               id: parent.id,

@@ -67,7 +67,7 @@ export function NodeList({ selectedNodeId, onSelect, refreshToken: _refreshToken
         onClick={() => onSelect(CLUSTER_NODE_ID)}
         className={`flex items-center gap-3 px-4 py-3 border-b border-border text-left transition-colors ${
           selectedNodeId === CLUSTER_NODE_ID
-            ? 'bg-primary/10 text-primary'
+            ? 'bg-primary/10 text-primary-text'
             : 'text-foreground hover:bg-surface-hover'
         }`}
       >
@@ -105,7 +105,9 @@ export function NodeList({ selectedNodeId, onSelect, refreshToken: _refreshToken
               type="button"
               onClick={() => onSelect(node.id)}
               className={`flex items-center gap-3 w-full px-4 py-3 border-b border-border text-left transition-colors ${
-                isSelected ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-surface-hover'
+                isSelected
+                  ? 'bg-primary/10 text-primary-text'
+                  : 'text-foreground hover:bg-surface-hover'
               }${node.isOnline ? '' : ' opacity-60'}`}
             >
               <Icon className="h-4 w-4 flex-shrink-0" />

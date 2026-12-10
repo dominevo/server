@@ -79,7 +79,7 @@ export interface LayeredSettingsFormProps {
 }
 
 const SOURCE_TONE: Record<StepSettingSource, string> = {
-  camera: 'border-primary/40 bg-primary/10 text-primary',
+  camera: 'border-primary/40 bg-primary/10 text-primary-text',
   node: 'border-border bg-muted/40 text-foreground',
   default: 'border-border/60 text-foreground-subtle',
 }

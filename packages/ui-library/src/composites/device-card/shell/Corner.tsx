@@ -60,7 +60,7 @@ export function Corner({ place, className, children, testId }: CornerProps): Rea
 }
 
 const TONE_TEXT: Readonly<Record<CardTone, string>> = {
-  primary: 'text-primary',
+  primary: 'text-primary-text',
   info: 'text-info',
   warning: 'text-warning',
   success: 'text-success',
@@ -117,7 +117,7 @@ export function StateCorner({ state, onOpenHistory }: StateCornerProps): ReactEl
       className={cn(placed, STATE_FIT, 'hover:bg-surface-hover')}
     >
       {body}
-      <CardIcon glyph="open" className="h-3 w-3 text-primary" />
+      <CardIcon glyph="open" className="h-3 w-3 text-primary-text" />
     </Button>
   )
 }
@@ -141,7 +141,7 @@ export function PowerCorner({ power }: { readonly power: CardPower }): ReactElem
         className={cn(
           placed,
           'font-semibold tabular-nums',
-          drawing ? 'bg-primary/10 text-primary' : 'text-foreground-muted',
+          drawing ? 'bg-primary/10 text-primary-text' : 'text-foreground-muted',
         )}
       >
         <CardIcon glyph="watt" className="h-3 w-3" />
@@ -275,7 +275,7 @@ export function MotionCorner({ on, pending, blocked, onToggle }: MotionCornerPro
         placed,
         'border px-1.5 py-1 transition-colors disabled:pointer-events-none',
         on === true
-          ? 'border-primary bg-primary/10 text-primary'
+          ? 'border-primary bg-primary/10 text-primary-text'
           : on === null
             ? 'border-dashed border-border text-foreground-subtle'
             : 'border-border text-foreground-muted',

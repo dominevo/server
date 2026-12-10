@@ -299,7 +299,7 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
           {node.engines.map((e) => (
             <span
               key={e}
-              className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium"
+              className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-text font-medium"
               title={t(
                 'cluster.nodeInfoTab.installedRuntimesHint',
                 'Inference runtimes installed on this node. Its live inference devices are on Pipeline → Load balancing.',
@@ -386,7 +386,7 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
         {node.engines.map((e) => (
           <span
             key={e}
-            className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium shrink-0"
+            className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-text font-medium shrink-0"
             title={t(
               'cluster.nodeInfoTab.installedRuntimesHint',
               'Inference runtimes installed on this node. Its live inference devices are on Pipeline → Load balancing.',
@@ -469,7 +469,7 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
               // squeezing (`Forks (12)` wrapping to two lines).
               className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-medium border-b-2 transition-colors ${
                 activeTab === tab
-                  ? 'border-primary text-primary'
+                  ? 'border-primary text-primary-text'
                   : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >

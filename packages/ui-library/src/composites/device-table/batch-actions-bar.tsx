@@ -54,7 +54,7 @@ export function DeviceBatchActionsBar(props: DeviceBatchActionsBarProps): ReactN
               <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
             </>
           }
-          triggerClassName="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-primary/40 bg-primary/15 text-caption font-medium text-primary"
+          triggerClassName="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-primary/40 bg-primary/15 text-caption font-medium text-primary-text"
           popupRole="menu"
           wrapperClassName="inline-block"
           align="start"

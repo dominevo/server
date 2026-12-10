@@ -291,7 +291,7 @@ export function TerminalDevices() {
               {row.kind === 'instance' && (
                 <Link
                   to={terminalCameraCreatePath(row.id)}
-                  className="inline-flex items-center gap-1 text-primary hover:underline"
+                  className="inline-flex items-center gap-1 text-primary-text hover:underline"
                 >
                   <Plus className="h-3 w-3" aria-hidden />
                   {t('terminalPage.addCamera', 'Add a camera')}
@@ -304,7 +304,7 @@ export function TerminalDevices() {
         return (
           <Link
             to={devicePath(camera.deviceId)}
-            className="inline-flex items-center gap-1 text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-primary-text hover:underline"
           >
             <Cable className="h-3 w-3" aria-hidden />
             {camera.name}

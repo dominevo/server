@@ -1041,7 +1041,7 @@ export function DeviceDetailPage() {
                 variant="unstyled"
                 type="button"
                 onClick={() => navigate(devicePath(parentDeviceId))}
-                className="text-caption text-foreground-subtle hover:text-primary transition-colors mt-0.5 inline-flex items-center gap-1"
+                className="text-caption text-foreground-subtle hover:text-primary-text transition-colors mt-0.5 inline-flex items-center gap-1"
                 title={t('deviceDetail.openParentDevice', 'Open parent device {{name}}', {
                   name: parentLabel,
                 })}
@@ -1465,7 +1465,7 @@ export function DeviceDetailPage() {
                               title={t(labelKey)}
                               className={`flex items-center gap-1 rounded px-2 py-1 text-caption font-medium transition-colors flex-shrink-0 ${
                                 active
-                                  ? 'bg-primary/15 text-primary'
+                                  ? 'bg-primary/15 text-primary-text'
                                   : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover'
                               }`}
                             >
@@ -1533,7 +1533,7 @@ export function DeviceDetailPage() {
                             onClick={() => handleTabClick(tab.id)}
                             className={`relative flex-shrink-0 px-3 py-2 text-xs font-medium transition-colors ${
                               isActive
-                                ? 'text-primary'
+                                ? 'text-primary-text'
                                 : 'text-foreground-subtle hover:text-foreground'
                             }`}
                           >

@@ -651,7 +651,7 @@ export function RecordingTimeline({
               framePush && recordedMode !== 'live'
                 ? recordedMode === 'error'
                   ? 'bg-danger/15 text-danger'
-                  : 'bg-primary/15 text-primary'
+                  : 'bg-primary/15 text-primary-text'
                 : 'bg-background/40 text-foreground-subtle'
             }`}
           >

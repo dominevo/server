@@ -182,7 +182,7 @@ export function LoadTab({ nodeId, isHub }: LoadTabProps) {
                   onClick={() => toggleKey(s.key)}
                   className={`rounded-full border px-2 py-0.5 text-caption transition-colors ${
                     on
-                      ? 'border-primary bg-primary/10 text-primary'
+                      ? 'border-primary bg-primary/10 text-primary-text'
                       : 'border-border text-foreground-subtle hover:text-foreground'
                   }`}
                 >
@@ -349,7 +349,7 @@ function SortControl({
             }
             className={`rounded border px-1.5 py-0.5 text-caption transition-colors ${
               active
-                ? 'border-primary bg-primary/10 text-primary'
+                ? 'border-primary bg-primary/10 text-primary-text'
                 : 'border-border text-foreground-subtle hover:text-foreground'
             }`}
           >

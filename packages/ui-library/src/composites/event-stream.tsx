@@ -1095,14 +1095,14 @@ export function EventStream({
                     {expanded && (
                       <div className="mt-1 ml-5 text-caption bg-surface rounded px-2 py-1.5 space-y-0.5 font-mono overflow-x-auto">
                         <div>
-                          <span className="text-primary/70">
+                          <span className="text-primary-text/70">
                             {/* i18n-ignore: event field name */}source
                           </span>
                           <span className="text-foreground-subtle">: </span>
                           <span className="text-foreground">{JSON.stringify(event.source)}</span>
                         </div>
                         <div>
-                          <span className="text-primary/70">
+                          <span className="text-primary-text/70">
                             {/* i18n-ignore: event field name */}category
                           </span>
                           <span className="text-foreground-subtle">: </span>
@@ -1110,7 +1110,7 @@ export function EventStream({
                         </div>
                         {Object.entries(event.data).map(([k, v]) => (
                           <div key={k}>
-                            <span className="text-primary/70">{k}</span>
+                            <span className="text-primary-text/70">{k}</span>
                             <span className="text-foreground-subtle">: </span>
                             <span className="text-foreground break-all">
                               {typeof v === 'object' ? JSON.stringify(v) : String(v)}
@@ -1161,7 +1161,7 @@ export function FloatingEventStream({
 
 function ScopeBadge({ label, value }: { readonly label: string; readonly value: string }) {
   return (
-    <span className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+    <span className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-text font-medium">
       {label}: {value}
     </span>
   )

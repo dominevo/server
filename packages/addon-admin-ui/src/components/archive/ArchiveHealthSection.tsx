@@ -74,7 +74,7 @@ export function ArchiveHealthSection({
             {t('archive.health.logs', 'Camera log')}
           </h3>
           <Link
-            className="text-xs text-primary hover:underline"
+            className="text-xs text-primary-text hover:underline"
             to={`/system/diagnostics?tab=logs&deviceId=${String(deviceId)}`}
           >
             {t('archive.health.openLogs', 'Open in Logs')}

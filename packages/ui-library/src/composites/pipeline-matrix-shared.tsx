@@ -404,7 +404,7 @@ export function renderCellContent(t: UiTextFn, state: CellState): ReactNode {
         <span className="font-mono text-foreground truncate">{state.modelId}</span>
         {state.suppliedByRoot !== undefined && (
           <span
-            className="ml-auto shrink-0 truncate rounded bg-primary/10 px-1 text-caption font-semibold uppercase text-primary"
+            className="ml-auto shrink-0 truncate rounded bg-primary/10 px-1 text-caption font-semibold uppercase text-primary-text"
             title={t(
               'uiLibrary.pipelineMatrix.rootModelTitle',
               "Uses the root model {{model}} — this step's own model does not run here",
@@ -416,7 +416,7 @@ export function renderCellContent(t: UiTextFn, state: CellState): ReactNode {
         )}
         {state.clusterWide === true && (
           <span
-            className="ml-auto shrink-0 text-caption font-semibold uppercase text-primary"
+            className="ml-auto shrink-0 text-caption font-semibold uppercase text-primary-text"
             title={t(
               'uiLibrary.pipelineMatrix.clusterTitle',
               'One value for the whole cluster — this step writes into a shared vector index',

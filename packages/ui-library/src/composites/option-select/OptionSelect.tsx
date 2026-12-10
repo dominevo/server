@@ -360,7 +360,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
                 onMouseEnter={() => setHighlight(i)}
                 onClick={() => commitDraft(row.draft)}
               >
-                <Plus className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <Plus className="h-3.5 w-3.5 shrink-0 text-primary-text" />
                 <span className="truncate text-foreground">
                   {t('uiLibrary.optionSelect.use', 'Use “{{value}}”', {
                     value: row.draft,
@@ -436,7 +436,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
       className={[
         `flex w-full items-center gap-2 border-t border-border px-2.5 text-left transition-colors ${rowSize}`,
         footerAddNewIndex === highlight ? 'bg-primary/10' : 'hover:bg-surface-hover',
-        'cursor-pointer text-primary',
+        'cursor-pointer text-primary-text',
       ].join(' ')}
       onMouseEnter={() => setHighlight(footerAddNewIndex)}
       onClick={() => {

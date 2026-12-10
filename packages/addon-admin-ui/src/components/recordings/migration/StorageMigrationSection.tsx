@@ -477,7 +477,9 @@ function StorageMigrationPanel() {
             <p className="mt-1 text-xs text-foreground">
               {t('migration.storageMigrationSection.phase', 'Phase:')}{' '}
               <span className="font-medium">{job.phase}</span>
-              {running && <Loader2 className="ml-2 inline h-3 w-3 animate-spin text-primary" />}
+              {running && (
+                <Loader2 className="ml-2 inline h-3 w-3 animate-spin text-primary-text" />
+              )}
             </p>
             {job.error && <p className="mt-1 text-caption text-danger">{job.error}</p>}
             {job.pausedParticipants.length > 0 && (

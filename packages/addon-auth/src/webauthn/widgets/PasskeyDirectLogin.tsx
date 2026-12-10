@@ -137,9 +137,9 @@ export function PasskeyDirectLogin(props: WidgetProps) {
         className="w-full flex items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground hover:bg-surface-hover disabled:opacity-50 transition-colors"
       >
         {submitting ? (
-          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
         ) : (
-          <Fingerprint className="h-4 w-4 text-primary" />
+          <Fingerprint className="h-4 w-4 text-primary-text" />
         )}
         {t('directLogin.signInWithPasskey')}
       </Button>

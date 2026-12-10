@@ -150,7 +150,7 @@ export function ClipPanel({
           <a
             href={hubPath(data.playbackUrl)}
             download
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-text hover:underline"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             {t('uiLibrary.clipPanel.download', 'Download this clip')}

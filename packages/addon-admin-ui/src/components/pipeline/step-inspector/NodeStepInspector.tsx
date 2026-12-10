@@ -326,7 +326,7 @@ export function NodeStepInspector({ nodeId, nodeName, toolbar }: NodeStepInspect
         </>
       )}{' '}
       ·{' '}
-      <Link to={loadBalancingHref()} className="text-primary hover:underline">
+      <Link to={loadBalancingHref()} className="text-primary-text hover:underline">
         {t('stepInspector.nodeStepInspector.clusterLoadBalancing', 'Cluster → Load balancing ›')}
       </Link>
     </span>
@@ -601,7 +601,10 @@ export function NodeStepInspector({ nodeId, nodeName, toolbar }: NodeStepInspect
                       i18nKey="stepInspector.nodeStepInspector.noAcceleratorEnabled"
                       components={{
                         link: (
-                          <Link to={loadBalancingHref()} className="text-primary hover:underline" />
+                          <Link
+                            to={loadBalancingHref()}
+                            className="text-primary-text hover:underline"
+                          />
                         ),
                       }}
                     />

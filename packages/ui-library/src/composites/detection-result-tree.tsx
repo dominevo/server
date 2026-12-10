@@ -129,13 +129,13 @@ function DetectionNode({
           <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
           <span className="text-sm font-medium text-foreground">{detection.macroClass}</span>
           {detection.kind === 'detail' && (
-            <span className="text-caption font-mono px-1 py-0.5 rounded bg-primary/10 text-primary">
+            <span className="text-caption font-mono px-1 py-0.5 rounded bg-primary/10 text-primary-text">
               {/* i18n-ignore: model-output tag, shown verbatim */}
               detail
             </span>
           )}
           {mask && maskWidth && maskHeight && (
-            <span className="text-caption font-mono px-1 py-0.5 rounded bg-primary/10 text-primary">
+            <span className="text-caption font-mono px-1 py-0.5 rounded bg-primary/10 text-primary-text">
               {/* i18n-ignore: model-output tag, shown verbatim */}
               mask {maskWidth}x{maskHeight}
             </span>
@@ -228,7 +228,7 @@ function ChildrenTree({
               </span>
               <span className="text-foreground-subtle">{(child.score * 100).toFixed(0)}%</span>
               {mask && maskWidth && maskHeight && (
-                <span className="text-caption font-mono px-1 py-0.5 rounded bg-primary/10 text-primary">
+                <span className="text-caption font-mono px-1 py-0.5 rounded bg-primary/10 text-primary-text">
                   {/* i18n-ignore: model-output tag, shown verbatim */}
                   mask {maskWidth}x{maskHeight}
                 </span>

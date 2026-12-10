@@ -50,7 +50,7 @@ function Drum({
         strokeWidth={4}
         className={lit ? 'fill-primary/15 stroke-primary' : 'fill-none stroke-foreground-muted'}
       />
-      <g className={cn('dc-drum', lit ? 'text-primary' : 'text-foreground-muted')}>
+      <g className={cn('dc-drum', lit ? 'text-primary-text' : 'text-foreground-muted')}>
         {kind === 'dryer' ? (
           <>
             {DRYER_HOLES.map((h) => (
@@ -122,7 +122,7 @@ function Racks({
       </g>
       <line x1={14} y1={59} x2={106} y2={59} strokeWidth={2} className="stroke-foreground-muted" />
       <line x1={14} y1={89} x2={106} y2={89} strokeWidth={2} className="stroke-foreground-muted" />
-      <g className={cn('dc-drum', lit ? 'text-primary' : 'text-foreground-muted')}>
+      <g className={cn('dc-drum', lit ? 'text-primary-text' : 'text-foreground-muted')}>
         <line
           x1={36}
           y1={106}

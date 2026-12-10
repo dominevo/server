@@ -100,7 +100,7 @@ export function PowerMeterLine({ deviceId }: CapSettingsComponentProps): JSX.Ele
         <Zap
           className={cn(
             'relative h-3.5 w-3.5',
-            drawing ? 'text-primary' : 'text-foreground-subtle',
+            drawing ? 'text-primary-text' : 'text-foreground-subtle',
           )}
           aria-hidden
         />

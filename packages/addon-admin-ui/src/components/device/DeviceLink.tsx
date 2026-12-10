@@ -19,7 +19,7 @@ export function DeviceLink({ deviceId, children, className }: DeviceLinkProps): 
   return (
     <Link
       to={devicePath(deviceId)}
-      className={className ?? 'text-foreground hover:text-primary hover:underline'}
+      className={className ?? 'text-foreground hover:text-primary-text hover:underline'}
       data-testid={`device-link-${String(deviceId)}`}
     >
       {children}

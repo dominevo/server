@@ -83,7 +83,7 @@ describe('CoverInlineControl', () => {
     const upBtn = screen.getByLabelText('Open')
     // bg-primary/15 is the filled token — subtler active state
     expect(upBtn.className).toContain('bg-primary/15')
-    expect(upBtn.className).toContain('text-primary')
+    expect(upBtn.className).toContain('text-primary-text')
   })
 
   it('down button has bg-primary/15 class (filled) when state is closed', () => {
@@ -95,7 +95,7 @@ describe('CoverInlineControl', () => {
     render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
     const downBtn = screen.getByLabelText('Close')
     expect(downBtn.className).toContain('bg-primary/15')
-    expect(downBtn.className).toContain('text-primary')
+    expect(downBtn.className).toContain('text-primary-text')
   })
 
   it('does not show % when position is null', () => {

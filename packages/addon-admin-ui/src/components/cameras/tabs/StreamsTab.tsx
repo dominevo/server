@@ -346,7 +346,7 @@ export function StreamsTab({ deviceId }: StreamsTabProps) {
                     onClick={() => setActiveStreamTab(stream.id)}
                     className={`flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors ${
                       isActive
-                        ? 'border-primary text-primary'
+                        ? 'border-primary text-primary-text'
                         : 'border-transparent text-foreground-subtle hover:text-foreground hover:border-border'
                     }`}
                   >

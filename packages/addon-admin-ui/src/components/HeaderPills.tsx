@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom'
 export const PILL_BASE =
   'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
 
-export const PILL_CURRENT = 'border-primary bg-primary/10 text-primary font-medium'
+export const PILL_CURRENT = 'border-primary bg-primary/10 text-primary-text font-medium'
 export const PILL_OTHER =
   'border-border bg-surface text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
 

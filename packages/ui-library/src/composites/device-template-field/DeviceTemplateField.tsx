@@ -429,7 +429,7 @@ function FieldActions(props: FieldActionsProps): ReactNode {
             href={DEVICE_TEMPLATE_DOCS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1 block text-primary underline"
+            className="mt-1 block text-primary-text underline"
           >
             {t('uiLibrary.deviceTemplateField.docsLink', 'Template syntax')}
           </a>

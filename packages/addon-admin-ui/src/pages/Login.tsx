@@ -698,7 +698,7 @@ export function LoginPage() {
         ) : (
           <div className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-xl shadow-black/10">
             <div className="flex items-center gap-2 pb-1 border-b border-border">
-              <Smartphone className="h-4 w-4 text-primary" />
+              <Smartphone className="h-4 w-4 text-primary-text" />
               <div className="text-sm font-medium text-foreground">
                 {t('login.twoFactorAuthentication', 'Two-factor authentication')}
               </div>

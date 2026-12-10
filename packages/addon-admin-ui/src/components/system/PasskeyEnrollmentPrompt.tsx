@@ -116,7 +116,7 @@ export function PasskeyEnrollmentPrompt() {
   return (
     <div className="shrink-0 border-b border-primary/20 bg-primary/5">
       <div className="flex items-center gap-2.5 px-3 py-2 text-xs text-foreground">
-        <Fingerprint className="h-4 w-4 text-primary shrink-0" />
+        <Fingerprint className="h-4 w-4 text-primary-text shrink-0" />
         <span className="flex-1 min-w-0">
           {t('passkeyPrompt.message', 'Save a passkey for faster sign-in?')}
         </span>

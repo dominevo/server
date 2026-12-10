@@ -238,7 +238,7 @@ export function AngleRangeArc({
       r={dragging === id ? HANDLE_R + 2 : HANDLE_R}
       strokeWidth={3}
       stroke="currentColor"
-      className="fill-surface text-primary outline-none"
+      className="fill-surface text-primary-text outline-none"
       role="slider"
       tabIndex={disabled ? -1 : 0}
       aria-label={`${ariaLabel}: ${word(id)}`}

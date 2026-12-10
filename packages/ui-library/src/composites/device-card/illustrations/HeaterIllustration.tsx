@@ -13,7 +13,7 @@ export function HeaterIllustration({ on, className }: HeaterIllustrationProps): 
       viewBox="0 0 120 112"
       aria-hidden
       data-on={on}
-      className={cn('dc-heater', on ? 'text-primary' : 'text-foreground-muted', className)}
+      className={cn('dc-heater', on ? 'text-primary-text' : 'text-foreground-muted', className)}
     >
       <rect
         x={12}

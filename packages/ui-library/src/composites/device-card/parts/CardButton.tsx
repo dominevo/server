@@ -17,7 +17,7 @@ export interface CardButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
 const TONE: Readonly<Record<CardButtonTone, string>> = {
   default: 'border-border bg-surface text-foreground hover:bg-surface-hover',
   primary: 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
-  on: 'border-primary bg-primary/10 text-primary',
+  on: 'border-primary bg-primary/10 text-primary-text',
   danger: 'border-danger bg-danger/10 font-semibold text-danger',
 }
 

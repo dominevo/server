@@ -137,7 +137,7 @@ export function ZoneForm({ zone, onSave, onDiscard, onDelete }: ZoneFormProps) {
           variant="unstyled"
           type="button"
           onClick={onSave}
-          className="inline-flex items-center justify-center gap-1 rounded border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition-colors h-7 flex-1 text-[11px] font-medium"
+          className="inline-flex items-center justify-center gap-1 rounded border border-primary/40 bg-primary/10 text-primary-text hover:bg-primary/20 transition-colors h-7 flex-1 text-[11px] font-medium"
           title={t('zoneForm.saveTitle')}
         >
           <Check className="h-3 w-3" />

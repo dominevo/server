@@ -959,7 +959,7 @@ function SaveStatusBadge({
     'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium border'
   if (status === 'saving') {
     return (
-      <span className={`${base} bg-primary/10 text-primary border-primary/30`}>
+      <span className={`${base} bg-primary/10 text-primary-text border-primary/30`}>
         <Loader2 className="h-2.5 w-2.5 animate-spin" />
         {t('ffmpeg.saving')}
       </span>

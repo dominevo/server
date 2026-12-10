@@ -197,7 +197,7 @@ export function ScanNetworkModal({
         <DialogHeader>
           <DialogTitle>
             <span className="flex items-center gap-2">
-              <Radar className="h-4 w-4 text-primary" />
+              <Radar className="h-4 w-4 text-primary-text" />
               {title}
             </span>
           </DialogTitle>
@@ -568,7 +568,7 @@ function NothingFound(): ReactElement {
 function Spinner({ label }: { readonly label: string }): ReactElement {
   return (
     <div className="flex flex-col items-center py-12">
-      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <Loader2 className="h-6 w-6 animate-spin text-primary-text" />
       <p className="mt-3 text-xs text-foreground-subtle">{label}</p>
     </div>
   )

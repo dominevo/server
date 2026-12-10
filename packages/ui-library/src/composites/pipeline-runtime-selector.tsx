@@ -35,7 +35,7 @@ export function PipelineRuntimeSelector({
             disabled={!opt.available}
             className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-all ${
               active
-                ? 'border-primary/40 bg-primary/10 text-primary'
+                ? 'border-primary/40 bg-primary/10 text-primary-text'
                 : opt.available
                   ? 'border-border bg-surface text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
                   : 'border-border/40 bg-surface/40 text-foreground-disabled cursor-not-allowed'

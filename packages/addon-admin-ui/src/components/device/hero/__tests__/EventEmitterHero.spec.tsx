@@ -151,7 +151,7 @@ describe('EventEmitterHero', () => {
     )
     const lit = screen
       .getAllByTestId('event-emitter-chip')
-      .filter((chip) => chip.className.includes('text-primary'))
+      .filter((chip) => chip.className.includes('text-primary-text'))
     expect(lit).toHaveLength(1)
     expect(rows[2]?.contains(lit[0] ?? null)).toBe(true)
   })

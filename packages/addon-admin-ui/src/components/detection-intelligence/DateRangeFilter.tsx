@@ -68,7 +68,7 @@ export function DateRangeFilter({ onChange }: DateRangeFilterProps) {
             onClick={() => pickPreset(p.value)}
             className={`rounded px-2.5 py-1 text-caption transition-colors ${
               selection === p.value
-                ? 'bg-primary/12 text-primary font-medium'
+                ? 'bg-primary/12 text-primary-text font-medium'
                 : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
             }`}
           >

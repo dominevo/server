@@ -63,7 +63,9 @@ export function UserMenu({
           <DropdownItem
             key={option.value}
             aria-checked={option.value === currentLanguage}
-            className={option.value === currentLanguage ? 'text-primary font-semibold' : undefined}
+            className={
+              option.value === currentLanguage ? 'text-primary-text font-semibold' : undefined
+            }
             disabled={own.language === undefined || own.saving}
             onClick={() => {
               // save-discard: a personal display preference, applied at once
@@ -79,7 +81,7 @@ export function UserMenu({
           <DropdownItem
             key={value}
             aria-checked={value === currentTheme}
-            className={value === currentTheme ? 'text-primary font-semibold' : undefined}
+            className={value === currentTheme ? 'text-primary-text font-semibold' : undefined}
             onClick={() => {
               // save-discard: a per-browser display preference, applied at once
               theme?.setMode(value)

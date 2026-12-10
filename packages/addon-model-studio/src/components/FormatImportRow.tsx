@@ -129,7 +129,7 @@ export function FormatImportRow({
           type="button"
           disabled={distributeBusy}
           onClick={onDistributeAll}
-          className="px-3 py-1.5 text-[10px] font-medium rounded-md border border-primary/40 text-primary hover:bg-primary/10 disabled:opacity-50"
+          className="px-3 py-1.5 text-[10px] font-medium rounded-md border border-primary/40 text-primary-text hover:bg-primary/10 disabled:opacity-50"
         >
           {distributeBusy ? t('formatRow.distributing') : t('formatRow.distributeAll')}
         </Button>

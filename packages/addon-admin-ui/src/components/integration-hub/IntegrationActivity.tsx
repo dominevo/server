@@ -54,7 +54,7 @@ export function IntegrationActivity({ addonId, switcher }: IntegrationActivityPr
                 onClick={() => setKind(k)}
                 className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-caption font-medium transition-colors ${
                   kind === k
-                    ? 'bg-primary/10 text-primary'
+                    ? 'bg-primary/10 text-primary-text'
                     : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
                 }`}
               >

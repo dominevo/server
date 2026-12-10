@@ -113,7 +113,7 @@ export function AssignDialog({ faceIds, identities, onDone }: AssignDialogProps)
               onClick={() => setSelectedId(identity.id)}
               className={`w-full rounded-md px-3 py-2 text-left text-xs transition-colors ${
                 selectedId === identity.id
-                  ? 'bg-primary/12 text-primary'
+                  ? 'bg-primary/12 text-primary-text'
                   : 'hover:bg-surface-hover text-foreground'
               }`}
             >
@@ -150,7 +150,7 @@ export function AssignDialog({ faceIds, identities, onDone }: AssignDialogProps)
                 setSelectedId(null)
                 setShowNewPerson(true)
               }}
-              className="w-full rounded-md border border-dashed border-border px-3 py-2 text-left text-xs text-foreground-subtle transition-colors hover:border-primary hover:text-primary"
+              className="w-full rounded-md border border-dashed border-border px-3 py-2 text-left text-xs text-foreground-subtle transition-colors hover:border-primary hover:text-primary-text"
             >
               {t('detectionIntelligence.assignDialog.newPerson', '+ New person…')}
             </Button>

@@ -43,7 +43,7 @@ export function SelectedChip({
       className={
         warning
           ? 'inline-flex items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-caption text-warning max-w-full'
-          : 'inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-caption text-primary max-w-full'
+          : 'inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-caption text-primary-text max-w-full'
       }
     >
       {iconUrl !== undefined ? (

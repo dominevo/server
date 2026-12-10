@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Customize: each linked trigger (Triggered by and Used by) shows its last activation and a dialog with the recent ones: when, source event and outcome
 
+### Fixed
+
+- Accent-coloured text now uses the AA-contrast text token, so links and highlights stay readable in the light theme
+
 ## [0.1.85] - 2026-12-10
 
 ### Changed

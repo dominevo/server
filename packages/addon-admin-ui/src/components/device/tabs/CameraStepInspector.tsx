@@ -238,7 +238,10 @@ export function CameraStepInspector({ deviceId }: CameraStepInspectorProps) {
           i18nKey="device.cameraStepInspector.modelsChosenByAccelerators"
           components={{
             nodes: (
-              <Link to={NODES_PIPELINE_HREF} className="font-medium text-primary hover:underline" />
+              <Link
+                to={NODES_PIPELINE_HREF}
+                className="font-medium text-primary-text hover:underline"
+              />
             ),
           }}
         />

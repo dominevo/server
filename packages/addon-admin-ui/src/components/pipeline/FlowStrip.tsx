@@ -130,7 +130,7 @@ function FlowStepBox({ step, onClick }: FlowStepBoxProps) {
         className={[
           'flex h-7 w-7 flex-none items-center justify-center rounded-md transition-colors',
           bound
-            ? 'bg-primary/10 text-primary group-hover:bg-primary/20'
+            ? 'bg-primary/10 text-primary-text group-hover:bg-primary/20'
             : 'bg-surface-hover text-foreground-subtle',
         ].join(' ')}
         aria-hidden="true"

@@ -80,7 +80,7 @@ export function TotpModal({ userId, username, onClose }: TotpModalProps) {
       <DialogContent width="md" placement="sheet-on-mobile" scroll="body">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Smartphone className="h-4 w-4 text-primary" />
+            <Smartphone className="h-4 w-4 text-primary-text" />
             <span>
               {t('users.totpModal.twoFactorAuthentication', 'Two-factor authentication')}
               <span className="mt-0.5 block text-caption font-normal text-foreground-subtle">

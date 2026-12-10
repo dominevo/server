@@ -163,7 +163,10 @@ function IdentityLinkRow({ link, deviceId }: IdentityLinkRowProps) {
       label={relationLabel[linkRelation(link, deviceId)]}
       value={
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <Link to={devicePath(other.deviceId)} className="text-primary hover:underline truncate">
+          <Link
+            to={devicePath(other.deviceId)}
+            className="text-primary-text hover:underline truncate"
+          >
             {name}
           </Link>
           {proposed && (

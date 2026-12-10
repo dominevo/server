@@ -121,7 +121,7 @@ export function ScriptCard({
             glyph="script"
             className={cn(
               SCENE_ICON_CLASS,
-              model.running ? 'animate-pulse text-primary' : 'text-foreground-muted',
+              model.running ? 'animate-pulse text-primary-text' : 'text-foreground-muted',
             )}
           />
         ),
@@ -165,7 +165,7 @@ export function AutomationCard({
             glyph="automation"
             className={cn(
               SCENE_ICON_CLASS,
-              model.enabled ? 'text-primary' : 'text-foreground-subtle',
+              model.enabled ? 'text-primary-text' : 'text-foreground-subtle',
             )}
           />
         ),
