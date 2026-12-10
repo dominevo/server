@@ -88,7 +88,7 @@ describe('net-files', () => {
     expect(fx.calls).toEqual([])
   })
 
-  it('a share on another port is not judged against the pin of the SSH port', async () => {
+  it('a share on another port needs its own confirmed key, pinned for that port only', async () => {
     const fx = hubFixture()
     const { host } = await browsable(fx)
     const share = await fx.hosts.addShare({
@@ -103,11 +103,106 @@ describe('net-files', () => {
       kind: 'refused',
       reason: 'host-key-unknown',
     })
-    expect(await fx.files.offerFile({ hostId: host.id, shareId: share.id, path: 'a' })).toEqual({
-      kind: 'refused',
-      reason: 'host-key-unknown',
+    expect(fx.calls).toEqual([])
+
+    // Port 2222 presents another key; the operator confirms THAT one for THAT port.
+    fx.presenting.key = keyOf('c')
+    expect(await fx.hosts.checkHostKey({ hostId: host.id, port: 2222 })).toEqual({
+      state: 'unknown',
+      presented: keyOf('c'),
+    })
+    expect(fx.calls.at(-1)).toMatchObject({ op: 'scan', port: 2222 })
+    await fx.hosts.trustHostKey({ hostId: host.id, port: 2222, sha256: keyOf('c').sha256 })
+    await fx.files.list({ hostId: host.id, shareId: share.id, path: '' })
+    expect(fx.calls.at(-1)).toMatchObject({
+      op: 'list',
+      target: { port: 2222, pinnedSha256: keyOf('c').sha256 },
+    })
+    // The SSH port keeps its own pin: two ports, two keys.
+    expect((await fx.hosts.listKnownHosts({})).map((k) => [k.port, k.hostKey.sha256])).toEqual([
+      [22, keyOf('a').sha256],
+      [2222, keyOf('c').sha256],
+    ])
+  })
+
+  it('a move is resolved inside the share on both ends and can never leave it', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    expect(
+      await fx.files.rename({
+        hostId: host.id,
+        shareId: share.id,
+        path: 'docs/a.txt',
+        toPath: '../../etc/passwd',
+      }),
+    ).toEqual({ kind: 'done' })
+    expect(fx.calls).toMatchObject([
+      { op: 'rename', nodeId: 'node-02', path: '/volume1/docs/a.txt', to: '/volume1/etc/passwd' },
+    ])
+  })
+
+  it('never renames, replaces or deletes the share folder itself', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    const at = { hostId: host.id, shareId: share.id }
+    expect(await fx.files.remove({ ...at, path: '' })).toMatchObject({ reason: 'failed' })
+    expect(await fx.files.remove({ ...at, path: 'a/..' })).toMatchObject({ reason: 'failed' })
+    expect(await fx.files.rename({ ...at, path: 'a', toPath: '..' })).toMatchObject({
+      reason: 'failed',
     })
     expect(fx.calls).toEqual([])
+  })
+
+  it('a read-only share refuses every write before anything is resolved or sent', async () => {
+    const fx = hubFixture()
+    const { host } = await browsable(fx)
+    const share = await fx.hosts.addShare({
+      hostId: host.id,
+      share: shareInput({ kind: 'sftp', name: 'archive', readOnly: true }),
+    })
+    if (share === null) throw new Error('share not added')
+    fx.calls.length = 0
+    const at = { hostId: host.id, shareId: share.id }
+    const ticket = {
+      url: 'http://127.0.0.1:1/t',
+      hostNodeId: 'hub',
+      expiresAtMs: 1,
+      declaredBytes: 1,
+    }
+    for (const result of [
+      await fx.files.remove({ ...at, path: 'a' }),
+      await fx.files.rename({ ...at, path: 'a', toPath: 'b' }),
+      await fx.files.upload({ ...at, path: 'a', ticket }),
+    ])
+      expect(result).toMatchObject({ kind: 'refused', reason: 'read-only' })
+    expect(fx.calls).toEqual([])
+    // Reading it still works.
+    expect(await fx.files.list({ ...at, path: '' })).toMatchObject({ kind: 'listed' })
+  })
+
+  it('what a browsing person sees of a host carries no address, sign-in or terminal setting', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    const seen = await fx.files.listBrowsable({})
+    expect(seen).toEqual([
+      {
+        hostId: host.id,
+        label: 'Office NAS',
+        system: 'other',
+        group: null,
+        shares: [
+          {
+            id: share.id,
+            kind: 'sftp',
+            name: 'home',
+            label: null,
+            readOnly: false,
+            browsable: true,
+          },
+        ],
+      },
+    ])
+    expect(JSON.stringify(seen)).not.toContain('nas.example.com')
   })
 
   it('a changed key stops the listing and names what was presented', async () => {

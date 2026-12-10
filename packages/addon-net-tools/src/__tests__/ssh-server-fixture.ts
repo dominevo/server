@@ -17,6 +17,9 @@ export interface SshFixture {
   authAttempts(): number
   /** User names the server was told, in order. */
   usernamesSeen(): readonly string[]
+  /** Every path the server holds now, sorted. */
+  paths(): readonly string[]
+  bytesAt(path: string): Buffer | undefined
   close(): Promise<void>
 }
 
@@ -26,10 +29,11 @@ const { STATUS_CODE } = utils.sftp
 
 /**
  * A real SSH server on loopback with a freshly generated ed25519 host key and a
- * read-only SFTP subsystem over an in-memory tree. Real key exchange, real
+ * SFTP subsystem over an in-memory tree (the fixture's own copy). Real key exchange, real
  * host-key verification, real SFTP packets.
  */
-export async function startSshFixture(tree: readonly FixtureNode[]): Promise<SshFixture> {
+export async function startSshFixture(initial: readonly FixtureNode[]): Promise<SshFixture> {
+  let tree: readonly FixtureNode[] = [...initial]
   const hostKey = utils.generateKeyPairSync('ed25519')
   const username = 'fixture-user'
   const password = randomBytes(18).toString('base64url')
@@ -67,6 +71,7 @@ export async function startSshFixture(tree: readonly FixtureNode[]): Promise<Ssh
         acceptSession().on('sftp', (acceptSftp) => {
           const sftp = acceptSftp()
           const handles = new Map<number, { node: FixtureNode; listed: boolean }>()
+          const writing = new Map<number, { path: string; chunks: Buffer[] }>()
           let nextHandle = 0
           const open = (reqid: number, path: string, wantDir: boolean): void => {
             const node = find(path)
@@ -85,7 +90,41 @@ export async function startSshFixture(tree: readonly FixtureNode[]): Promise<Ssh
             sftp.attrs(reqid, attrsOf(node))
           }
           sftp.on('OPENDIR', (reqid, path) => open(reqid, path, true))
-          sftp.on('OPEN', (reqid, path) => open(reqid, path, false))
+          sftp.on('OPEN', (reqid, path, flags) => {
+            if ((flags & utils.sftp.OPEN_MODE.WRITE) === 0) return open(reqid, path, false)
+            if (find(path) !== undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
+            const id = nextHandle++
+            writing.set(id, { path, chunks: [] })
+            const handle = Buffer.alloc(4)
+            handle.writeUInt32BE(id, 0)
+            sftp.handle(reqid, handle)
+          })
+          sftp.on('WRITE', (reqid, handle, _offset, data) => {
+            const entry = writing.get(handle.readUInt32BE(0))
+            if (entry === undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
+            entry.chunks.push(Buffer.from(data))
+            sftp.status(reqid, STATUS_CODE.OK)
+          })
+          sftp.on('RENAME', (reqid, from, to) => {
+            if (find(from) === undefined) return sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE)
+            tree = tree.map((n) =>
+              n.path === from || n.path.startsWith(`${from}/`)
+                ? { ...n, path: `${to}${n.path.slice(from.length)}` }
+                : n,
+            )
+            sftp.status(reqid, STATUS_CODE.OK)
+          })
+          sftp.on('REMOVE', (reqid, path) => {
+            if (find(path)?.bytes === undefined) return sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE)
+            tree = tree.filter((n) => n.path !== path)
+            sftp.status(reqid, STATUS_CODE.OK)
+          })
+          sftp.on('RMDIR', (reqid, path) => {
+            if (find(path) === undefined) return sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE)
+            if (childrenOf(path).length > 0) return sftp.status(reqid, STATUS_CODE.FAILURE)
+            tree = tree.filter((n) => n.path !== path)
+            sftp.status(reqid, STATUS_CODE.OK)
+          })
           sftp.on('STAT', stat)
           sftp.on('LSTAT', stat)
           sftp.on('FSTAT', (reqid, handle) => {
@@ -113,7 +152,13 @@ export async function startSshFixture(tree: readonly FixtureNode[]): Promise<Ssh
             sftp.data(reqid, bytes.subarray(offset, offset + length))
           })
           sftp.on('CLOSE', (reqid, handle) => {
-            handles.delete(handle.readUInt32BE(0))
+            const id = handle.readUInt32BE(0)
+            const written = writing.get(id)
+            if (written !== undefined) {
+              tree = [...tree, { path: written.path, bytes: Buffer.concat(written.chunks) }]
+              writing.delete(id)
+            }
+            handles.delete(id)
             sftp.status(reqid, STATUS_CODE.OK)
           })
         })
@@ -130,6 +175,8 @@ export async function startSshFixture(tree: readonly FixtureNode[]): Promise<Ssh
     password,
     authAttempts: () => attempts,
     usernamesSeen: () => usernames,
+    paths: () => tree.map((n) => n.path).toSorted(),
+    bytesAt: (path) => find(path)?.bytes,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   }
 }

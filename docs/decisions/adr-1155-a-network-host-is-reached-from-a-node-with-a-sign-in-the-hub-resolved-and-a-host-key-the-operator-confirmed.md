@@ -57,6 +57,17 @@ it was confirmed on: a share on another port is unknown, not changed.
 File bytes leave the reaching node through `ctx.peerBytes` (D613): the cap
 method answers a one-shot ticket, never a byte field.
 
+A browser reaches those bytes through the hub's data plane, never through a
+cap method: `GET /addon/net-tools/download/<hostId>/<shareId>?path=` streams a
+file as an attachment (the browse feature), and `PUT
+/addon/net-tools/upload/<hostId>/<shareId>?path=` writes one (administrators).
+An upload hands the request body to the reaching node as a ticket; the node
+opens the destination first and never overwrites (`exists`). Rename, move and
+delete are administrator cap methods; a move stays inside its share, a
+read-only share refuses every write, and a share's root is never renamed or
+deleted. Browsing and downloading are one feature, `net-tools.browse`, that a
+viewer role may hold; everything else on these caps is administrator only.
+
 ## Consequences
 
 - Agents get no keychain. The operator confirmed this shape (2026-12-10): a
@@ -66,8 +77,13 @@ method answers a one-shot ticket, never a byte field.
   (D857), and the cap's sign-in fields are declared secret so they are scrubbed
   from logs; a node that is compromised sees the sign-ins of the hosts reached
   through it, and only those.
-- A ticket is same-host. Reading a file through a node other than the hub, and
-  delivering it to a browser, needs the data plane and is a later phase.
+- A ticket is same-host, and only the hub's data plane is reachable from a
+  browser. A host whose "reach from" node is not the hub can be listed, renamed
+  and deleted, but its bytes cannot be downloaded or uploaded yet: the route
+  answers `reach-node-bytes-unsupported` rather than relaying through a
+  private channel. Lifting it needs a framework byte path between nodes.
+- The browse feature is attached to the viewer app until Net tools has an app
+  of its own.
 - An operator who replaces a machine must forget its key explicitly. That is
   the point.
 - The connector is internal: nothing outside the hub's own providers may call
@@ -84,5 +100,7 @@ method answers a one-shot ticket, never a byte field.
 `packages/addon-net-tools/src/__tests__/trust.spec.ts` and `reach-ssh.spec.ts`
 run against a real SSH server on loopback and count authentication attempts: a
 changed key must produce zero. `files.spec.ts` asserts that an unpinned host is
-refused with no sign-in resolved. `check-secret-fields-declared` covers the
+refused with no sign-in resolved. `files-data-plane.spec.ts` asserts the cross-node refusal in both directions
+and `reach-writes.spec.ts` that nothing is overwritten.
+`check-secret-fields-declared` covers the
 secret fields. That no code path adds a "continue anyway" is review only.

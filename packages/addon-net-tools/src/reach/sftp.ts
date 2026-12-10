@@ -1,7 +1,8 @@
 import { posix } from 'node:path'
-import type { Readable } from 'node:stream'
+import type { Readable, Writable } from 'node:stream'
 import type {
   NetFileEntry,
+  NetReachDoneResult,
   NetReachListResult,
   NetReachRefusal,
   NetReachSignIn,
@@ -131,6 +132,97 @@ export async function sftpOpenRead(
   return {
     kind: 'stream',
     stream: session.sftp.createReadStream(path),
+    close: () => session.client.end(),
+  }
+}
+
+/** `true` when something exists at `path`; a refusal when the server could not say. */
+function pathExists(sftp: SFTPWrapper, path: string): Promise<boolean | NetReachRefusal> {
+  return new Promise((resolve) => {
+    sftp.lstat(path, (err) => {
+      if (err === undefined || err === null) return resolve(true)
+      const refusal = sftpRefusal(err)
+      resolve(refusal.reason === 'not-found' ? false : refusal)
+    })
+  })
+}
+
+const taken = (path: string): NetReachRefusal => ({
+  kind: 'refused',
+  reason: 'exists',
+  detail: `${posix.basename(path)} already exists`,
+})
+
+/** Rename or move. The destination is checked first: SFTP rename may overwrite on some servers. */
+export async function sftpRename(
+  target: NetReachSshTarget,
+  signIn: NetReachSignIn,
+  from: string,
+  to: string,
+): Promise<NetReachDoneResult> {
+  const session = await openPinnedSftp(target, signIn)
+  if ('kind' in session) return session
+  try {
+    const exists = await pathExists(session.sftp, to)
+    if (exists === true) return taken(to)
+    if (exists !== false) return exists
+    return await new Promise<NetReachDoneResult>((resolve) => {
+      session.sftp.rename(from, to, (err) =>
+        resolve(err !== undefined && err !== null ? sftpRefusal(err) : { kind: 'done' }),
+      )
+    })
+  } finally {
+    session.client.end()
+  }
+}
+
+/** Delete one file or one EMPTY folder; a folder with content is refused by the server. */
+export async function sftpRemove(
+  target: NetReachSshTarget,
+  signIn: NetReachSignIn,
+  path: string,
+): Promise<NetReachDoneResult> {
+  const session = await openPinnedSftp(target, signIn)
+  if ('kind' in session) return session
+  try {
+    return await new Promise<NetReachDoneResult>((resolve) => {
+      session.sftp.lstat(path, (statErr, stats: Stats) => {
+        if (statErr !== undefined && statErr !== null) return resolve(sftpRefusal(statErr))
+        const done = (err: Error | null | undefined): void =>
+          resolve(err !== undefined && err !== null ? sftpRefusal(err) : { kind: 'done' })
+        if (stats.isDirectory()) session.sftp.rmdir(path, done)
+        else session.sftp.unlink(path, done)
+      })
+    })
+  } finally {
+    session.client.end()
+  }
+}
+
+export type SftpWriteOpen =
+  | {
+      readonly kind: 'stream'
+      readonly stream: Writable
+      readonly close: () => void
+    }
+  | NetReachRefusal
+
+/** Open a NEW file for writing (`wx`: the server refuses an existing path). */
+export async function sftpOpenWrite(
+  target: NetReachSshTarget,
+  signIn: NetReachSignIn,
+  path: string,
+): Promise<SftpWriteOpen> {
+  const session = await openPinnedSftp(target, signIn)
+  if ('kind' in session) return session
+  const exists = await pathExists(session.sftp, path)
+  if (exists !== false) {
+    session.client.end()
+    return exists === true ? taken(path) : exists
+  }
+  return {
+    kind: 'stream',
+    stream: session.sftp.createWriteStream(path, { flags: 'wx' }),
     close: () => session.client.end(),
   }
 }

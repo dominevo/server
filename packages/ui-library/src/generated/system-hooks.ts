@@ -2315,11 +2315,20 @@ export const useNavigationGetFeatures: typeof trpc.navigation.getFeatures.useQue
 /** Generated alias around `trpc.navigation.getStatus.useQuery`. */
 export const useNavigationGetStatus: typeof trpc.navigation.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.navigation.getStatus.useQuery)
 
+/** Generated alias around `trpc.netFiles.listBrowsable.useQuery`. */
+export const useNetFilesListBrowsable: typeof trpc.netFiles.listBrowsable.useQuery = /*#__PURE__*/ alias(() => trpc.netFiles.listBrowsable.useQuery)
+
 /** Generated alias around `trpc.netFiles.list.useMutation`. */
 export const useNetFilesList: typeof trpc.netFiles.list.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.list.useMutation)
 
 /** Generated alias around `trpc.netFiles.offerFile.useMutation`. */
 export const useNetFilesOfferFile: typeof trpc.netFiles.offerFile.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.offerFile.useMutation)
+
+/** Generated alias around `trpc.netFiles.rename.useMutation`. */
+export const useNetFilesRename: typeof trpc.netFiles.rename.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.rename.useMutation)
+
+/** Generated alias around `trpc.netFiles.remove.useMutation`. */
+export const useNetFilesRemove: typeof trpc.netFiles.remove.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.remove.useMutation)
 
 /** Generated alias around `trpc.netHosts.listHosts.useQuery`. */
 export const useNetHostsListHosts: typeof trpc.netHosts.listHosts.useQuery = /*#__PURE__*/ alias(() => trpc.netHosts.listHosts.useQuery)

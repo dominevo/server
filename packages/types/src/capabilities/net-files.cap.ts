@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
+import { NetHostSystemSchema, NetShareKindSchema } from './net-hosts.cap.js'
 import { NetFileEntrySchema, NetSshHostKeySchema } from './net-reach.cap.js'
 
 /**
@@ -38,6 +39,8 @@ export const NetFilesRefusalSchema = z.discriminatedUnion('reason', [
       'sign-in-failed',
       'not-found',
       'not-a-file',
+      'exists',
+      'read-only',
       'failed',
     ]),
     detail: z.string(),
@@ -75,17 +78,85 @@ export const NetFilesOfferResultSchema = z.union([
 ])
 export type NetFilesOfferResult = z.infer<typeof NetFilesOfferResultSchema>
 
+const ShareMove = z.object({
+  hostId: z.string().min(1),
+  shareId: z.string().min(1),
+  /** The entry to rename or move, relative to the share's start folder. */
+  path: z.string().min(1),
+  /** Where it goes, relative to the same start folder: a move never leaves the share. */
+  toPath: z.string().min(1),
+})
+
+export const NetFilesDoneResultSchema = z.union([
+  z.object({ kind: z.literal('done') }),
+  NetFilesRefusalSchema,
+])
+export type NetFilesDoneResult = z.infer<typeof NetFilesDoneResultSchema>
+
+/**
+ * What a person who may only browse sees of a host: its name and its shares.
+ * Never the address, the sign-in, the terminal settings or the pinned key.
+ */
+export const NetBrowsableHostSchema = z.object({
+  hostId: z.string().min(1),
+  label: z.string(),
+  system: NetHostSystemSchema,
+  group: z.string().nullable(),
+  shares: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        kind: NetShareKindSchema,
+        name: z.string(),
+        label: z.string().nullable(),
+        readOnly: z.boolean(),
+        /** `false`: the share kind cannot be browsed yet. */
+        browsable: z.boolean(),
+      }),
+    )
+    .readonly(),
+})
+export type NetBrowsableHost = z.infer<typeof NetBrowsableHostSchema>
+
+/** The feature a person needs to browse (D1130); writing is admin only. */
+export const NET_TOOLS_BROWSE_FEATURE = 'net-tools.browse'
+
 export const netFilesCapability = {
   name: 'net-files',
   scope: 'system',
   mode: 'singleton',
+  features: [
+    {
+      id: NET_TOOLS_BROWSE_FEATURE,
+      app: 'viewer',
+      label: { key: 'feature.net-tools.browse', fallback: 'Network files' },
+      description: {
+        key: 'feature.net-tools.browse.description',
+        fallback: 'See the network hosts and browse and download the files on their shares.',
+      },
+      defaultRoles: ['admin', 'viewer'],
+    },
+  ],
   methods: {
+    /** The hosts and shares a person may browse — a reduced view of the registry. */
+    listBrowsable: method(z.object({}), z.array(NetBrowsableHostSchema).readonly(), {
+      kind: 'query',
+      role: { feature: NET_TOOLS_BROWSE_FEATURE },
+    }),
     /** List one folder of a share. A mutation: it opens a connection. */
-    list: method(ShareAddress, NetFilesListResultSchema, { kind: 'mutation' }),
-    /** Offer one file's bytes as a one-shot ticket. Admin-role for now, like `list`: the viewer's read access is a feature that lands with the page. */
+    list: method(ShareAddress, NetFilesListResultSchema, {
+      kind: 'mutation',
+      role: { feature: NET_TOOLS_BROWSE_FEATURE },
+    }),
+    /** Offer one file's bytes as a one-shot ticket (addon to addon; a browser downloads through the data plane). */
     offerFile: method(ShareAddress, NetFilesOfferResultSchema, {
       kind: 'mutation',
+      auth: 'admin',
     }),
+    /** Rename an entry, or move it inside its share. Never overwrites. Admin only. */
+    rename: method(ShareMove, NetFilesDoneResultSchema, { kind: 'mutation', auth: 'admin' }),
+    /** Delete one file or one empty folder. Admin only. */
+    remove: method(ShareAddress, NetFilesDoneResultSchema, { kind: 'mutation', auth: 'admin' }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.CLUSTER },
 } as const satisfies CapabilityDefinition

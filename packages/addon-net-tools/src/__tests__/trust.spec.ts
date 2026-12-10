@@ -139,7 +139,7 @@ describe('SSH host-key trust (trust on first use, with a confirm)', () => {
     const fx = hubFixture()
     const host = await hostOn(fx, 'node-02')
     await fx.hosts.checkHostKey({ hostId: host.id })
-    expect(fx.calls).toEqual([{ op: 'scan', nodeId: 'node-02' }])
+    expect(fx.calls).toEqual([{ op: 'scan', nodeId: 'node-02', port: 22 }])
   })
 
   it('pointing the host at another address drops its pin; a label edit keeps it', async () => {

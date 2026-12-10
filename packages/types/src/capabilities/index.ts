@@ -1179,6 +1179,11 @@ export type {
   IBoardKeySourceProvider,
 } from './board-key-source.cap.js'
 export {
+  NET_TOOLS_BROWSE_FEATURE,
+  type NetBrowsableHost,
+  NetBrowsableHostSchema,
+  type NetFilesDoneResult,
+  NetFilesDoneResultSchema,
   type INetFilesProvider,
   netFilesCapability,
   type NetFilesListResult,
@@ -1222,6 +1227,10 @@ export {
   NetTrustResultSchema,
 } from './net-hosts.cap.js'
 export {
+  type NetReachDoneResult,
+  NetReachDoneResultSchema,
+  type NetReachWrittenResult,
+  NetReachWrittenResultSchema,
   type INetReachProvider,
   type NetFileEntry,
   NetFileEntrySchema,

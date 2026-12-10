@@ -7,7 +7,15 @@ import type {
   PeerBytesHandler,
 } from '@dominevo/types'
 import { probePorts } from './port-probe.js'
-import { sftpList, sftpOpenRead, sftpStatFile } from './sftp.js'
+import { pipeline } from 'node:stream/promises'
+import {
+  sftpList,
+  sftpOpenRead,
+  sftpOpenWrite,
+  sftpRemove,
+  sftpRename,
+  sftpStatFile,
+} from './sftp.js'
 import { scanSshHostKey } from './ssh-connect.js'
 
 export interface ReachProviderDeps {
@@ -126,6 +134,65 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
         name: stat.name,
         size: stat.size,
         ticket: offer.ticket,
+      }
+    },
+    sftpRename: async ({ target, signIn, from, to }) => {
+      const result = await sftpRename(target, signIn, from, to)
+      deps.logger.info('net-reach: sftp rename', {
+        meta: { address: target.address, outcome: result.kind === 'done' ? 'done' : result.reason },
+      })
+      return result
+    },
+    sftpRemove: async ({ target, signIn, path }) => {
+      const result = await sftpRemove(target, signIn, path)
+      deps.logger.info('net-reach: sftp remove', {
+        meta: { address: target.address, outcome: result.kind === 'done' ? 'done' : result.reason },
+      })
+      return result
+    },
+    sftpWriteFromTicket: async ({ target, signIn, path, ticket }) => {
+      if (deps.peerBytes === undefined)
+        return {
+          kind: 'refused',
+          reason: 'failed',
+          detail: 'this node has no peer-bytes transport',
+        }
+      // The destination first: no byte is pulled for a write that cannot happen.
+      const open = await sftpOpenWrite(target, signIn, path)
+      if (open.kind !== 'stream') {
+        deps.logger.warn('net-reach: sftp write refused', {
+          meta: { address: target.address, reason: open.reason },
+        })
+        return open
+      }
+      const body = await deps.peerBytes.open(ticket)
+      if (body.kind !== 'body') {
+        open.stream.destroy()
+        open.close()
+        deps.logger.warn('net-reach: sftp write could not open its source', {
+          meta: { address: target.address, code: body.code },
+        })
+        return { kind: 'refused', reason: 'failed', detail: `source refused: ${body.code}` }
+      }
+      let bytes = 0
+      body.body.stream.on('data', (chunk: Buffer) => {
+        bytes += chunk.length
+      })
+      try {
+        // `pipeline` honours the write stream's backpressure and destroys both ends on error.
+        await pipeline(body.body.stream, open.stream)
+        deps.logger.info('net-reach: sftp write finished', {
+          meta: { address: target.address, outcome: 'complete', bytes },
+        })
+        return { kind: 'written', bytes }
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err)
+        deps.logger.warn('net-reach: sftp write failed part-way', {
+          meta: { address: target.address, bytes, detail },
+        })
+        return { kind: 'refused', reason: 'failed', detail }
+      } finally {
+        open.close()
       }
     },
   }

@@ -68,7 +68,14 @@ export const NetReachRefusalSchema = z.discriminatedUnion('reason', [
   }),
   z.object({
     kind: z.literal('refused'),
-    reason: z.enum(['unreachable', 'sign-in-failed', 'not-found', 'not-a-file', 'failed']),
+    reason: z.enum([
+      'unreachable',
+      'sign-in-failed',
+      'not-found',
+      'not-a-file',
+      'exists',
+      'failed',
+    ]),
     detail: z.string(),
   }),
 ])
@@ -105,6 +112,19 @@ export const NetReachOfferResultSchema = z.union([
   NetReachRefusalSchema,
 ])
 export type NetReachOfferResult = z.infer<typeof NetReachOfferResultSchema>
+
+/** A change that happened, or why it did not. */
+export const NetReachDoneResultSchema = z.union([
+  z.object({ kind: z.literal('done') }),
+  NetReachRefusalSchema,
+])
+export type NetReachDoneResult = z.infer<typeof NetReachDoneResultSchema>
+
+export const NetReachWrittenResultSchema = z.union([
+  z.object({ kind: z.literal('written'), bytes: z.number().int().nonnegative() }),
+  NetReachRefusalSchema,
+])
+export type NetReachWrittenResult = z.infer<typeof NetReachWrittenResultSchema>
 
 export const NetReachScanResultSchema = z.union([
   z.object({ kind: z.literal('presented'), hostKey: NetSshHostKeySchema }),
@@ -157,6 +177,41 @@ export const netReachCapability = {
         path: z.string(),
       }),
       NetReachOfferResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Rename or move one entry. Refused `exists` when the destination is taken: nothing is overwritten. */
+    sftpRename: method(
+      z.object({
+        target: NetReachSshTargetSchema,
+        signIn: NetReachSignInSchema,
+        from: z.string().min(1),
+        to: z.string().min(1),
+      }),
+      NetReachDoneResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Delete one file, or one EMPTY folder. Never recursive. */
+    sftpRemove: method(
+      z.object({
+        target: NetReachSshTargetSchema,
+        signIn: NetReachSignInSchema,
+        path: z.string().min(1),
+      }),
+      NetReachDoneResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * Write a new file from the body behind a peer-bytes ticket minted on THIS
+     * node's host (D613). Refused `exists` when the path is taken.
+     */
+    sftpWriteFromTicket: method(
+      z.object({
+        target: NetReachSshTargetSchema,
+        signIn: NetReachSignInSchema,
+        path: z.string().min(1),
+        ticket: PeerBytesTicketSchema,
+      }),
+      NetReachWrittenResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
   },

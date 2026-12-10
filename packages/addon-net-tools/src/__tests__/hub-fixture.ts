@@ -29,11 +29,13 @@ export const shareInput = (input: NetShareInput) => NetShareInputSchema.parse(in
 
 /** One call the hub made to a node's connector — what was sent, and from where. */
 export interface ReachCall {
-  readonly op: 'probe' | 'scan' | 'list' | 'offer'
+  readonly op: 'probe' | 'scan' | 'list' | 'offer' | 'rename' | 'remove' | 'write'
   readonly nodeId: string
   readonly target?: NetReachSshTarget
   readonly signIn?: NetReachSignIn
   readonly path?: string
+  readonly to?: string
+  readonly port?: number
 }
 
 export function silentLogger(): IScopedLogger {
@@ -63,8 +65,8 @@ export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
         latencyMs: port === 22 || port === 445 ? 3 : null,
       }))
     },
-    scanSshHostKey: async (nodeId): Promise<NetReachScanResult> => {
-      calls.push({ op: 'scan', nodeId })
+    scanSshHostKey: async (nodeId, _address, port): Promise<NetReachScanResult> => {
+      calls.push({ op: 'scan', nodeId, port })
       return { kind: 'presented', hostKey: presenting.key }
     },
     sftpList: async (nodeId, target, signIn, path): Promise<NetReachListResult> => {
@@ -90,6 +92,18 @@ export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
           declaredBytes: 1,
         },
       }
+    },
+    sftpRename: async (nodeId, target, signIn, from, to) => {
+      calls.push({ op: 'rename', nodeId, target, signIn, path: from, to })
+      return { kind: 'done' }
+    },
+    sftpRemove: async (nodeId, target, signIn, path) => {
+      calls.push({ op: 'remove', nodeId, target, signIn, path })
+      return { kind: 'done' }
+    },
+    sftpWriteFromTicket: async (nodeId, target, signIn, path) => {
+      calls.push({ op: 'write', nodeId, target, signIn, path })
+      return { kind: 'written', bytes: 7 }
     },
   }
   const hostsCell = memoryCell<readonly NetHost[]>([])

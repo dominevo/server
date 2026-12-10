@@ -1,11 +1,14 @@
 import {
   type AddonApi,
   type NetPortProbeResult,
+  type NetReachDoneResult,
   type NetReachListResult,
   type NetReachOfferResult,
   type NetReachScanResult,
   type NetReachSignIn,
   type NetReachSshTarget,
+  type NetReachWrittenResult,
+  type PeerBytesTicket,
   nodePin,
 } from '@dominevo/types'
 
@@ -32,6 +35,26 @@ export interface ReachPort {
     signIn: NetReachSignIn,
     path: string,
   ): Promise<NetReachOfferResult>
+  sftpRename(
+    nodeId: string,
+    target: NetReachSshTarget,
+    signIn: NetReachSignIn,
+    from: string,
+    to: string,
+  ): Promise<NetReachDoneResult>
+  sftpRemove(
+    nodeId: string,
+    target: NetReachSshTarget,
+    signIn: NetReachSignIn,
+    path: string,
+  ): Promise<NetReachDoneResult>
+  sftpWriteFromTicket(
+    nodeId: string,
+    target: NetReachSshTarget,
+    signIn: NetReachSignIn,
+    path: string,
+    ticket: PeerBytesTicket,
+  ): Promise<NetReachWrittenResult>
 }
 
 /** The generated client, narrowed — never a hand-written copy of the cap. */
@@ -48,5 +71,11 @@ export function createReachPort(api: NetReachClient): ReachPort {
       api.netReach.sftpList.mutate({ target, signIn, path }, nodePin(nodeId)),
     sftpOfferFile: (nodeId, target, signIn, path) =>
       api.netReach.sftpOfferFile.mutate({ target, signIn, path }, nodePin(nodeId)),
+    sftpRename: (nodeId, target, signIn, from, to) =>
+      api.netReach.sftpRename.mutate({ target, signIn, from, to }, nodePin(nodeId)),
+    sftpRemove: (nodeId, target, signIn, path) =>
+      api.netReach.sftpRemove.mutate({ target, signIn, path }, nodePin(nodeId)),
+    sftpWriteFromTicket: (nodeId, target, signIn, path, ticket) =>
+      api.netReach.sftpWriteFromTicket.mutate({ target, signIn, path, ticket }, nodePin(nodeId)),
   }
 }

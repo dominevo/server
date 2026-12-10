@@ -26,12 +26,15 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
       // A pin belongs to the machine at one address and port. Pointing the
       // host somewhere else is an admin edit that drops it; the next check
       // starts trust-on-first-use again for the new machine.
-      if (
-        before !== null &&
-        after !== null &&
-        (before.address !== after.address || before.terminal.port !== after.terminal.port) &&
-        (await ledger.forget(hostId))
-      )
+      const dropped =
+        before === null || after === null
+          ? false
+          : before.address !== after.address
+            ? await ledger.forgetHost(hostId)
+            : before.terminal.port !== after.terminal.port
+              ? await ledger.forget(hostId, before.terminal.port)
+              : false
+      if (dropped)
         logger.warn('net-hosts: pinned host key dropped, the host address or port changed', {
           meta: { hostId },
         })
@@ -39,7 +42,7 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
     },
     removeHost: async ({ hostId }) => {
       const removed = await registry.remove(hostId)
-      if (removed) await ledger.forget(hostId)
+      if (removed) await ledger.forgetHost(hostId)
       return { removed }
     },
     addShare: ({ hostId, share }) => registry.addShare(hostId, share),
@@ -57,25 +60,28 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
       offers: offersFromProbe(await reach.probePorts(reachNodeId, address, offerPorts())),
     }),
     listKnownHosts: () => ledger.list(),
-    checkHostKey: async ({ hostId }) => {
+    checkHostKey: async ({ hostId, port: asked }) => {
       const host = await registry.get(hostId)
       if (host === null) return { state: 'unreachable', detail: 'unknown host' }
-      const scan = await reach.scanSshHostKey(host.reachNodeId, host.address, host.terminal.port)
+      const port = asked ?? host.terminal.port
+      const scan = await reach.scanSshHostKey(host.reachNodeId, host.address, port)
       if (scan.kind !== 'presented') return { state: 'unreachable', detail: scan.detail }
-      const check = await ledger.judge(host, scan.hostKey)
+      const check = await ledger.judge(host, port, scan.hostKey)
       if (check.state === 'changed')
         logger.error('net-hosts: host key CHANGED, connections to this host are stopped', {
           meta: {
             hostId,
+            port,
             pinned: check.pinned.hostKey.sha256,
             presented: check.presented.sha256,
           },
         })
       return check
     },
-    trustHostKey: async ({ hostId, sha256 }) => {
-      if ((await registry.get(hostId)) === null) return { kind: 'refused', reason: 'unknown-host' }
-      const result = await ledger.trust(hostId, sha256)
+    trustHostKey: async ({ hostId, port, sha256 }) => {
+      const host = await registry.get(hostId)
+      if (host === null) return { kind: 'refused', reason: 'unknown-host' }
+      const result = await ledger.trust(hostId, port ?? host.terminal.port, sha256)
       logger.info('net-hosts: host key trust', {
         meta: {
           hostId,
@@ -84,8 +90,10 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
       })
       return result
     },
-    forgetHostKey: async ({ hostId }) => {
-      const forgotten = await ledger.forget(hostId)
+    forgetHostKey: async ({ hostId, port }) => {
+      const host = await registry.get(hostId)
+      const forgotten =
+        host === null ? false : await ledger.forget(hostId, port ?? host.terminal.port)
       if (forgotten)
         logger.warn('net-hosts: pinned host key forgotten', {
           meta: { hostId },

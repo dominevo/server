@@ -1,9 +1,13 @@
 import type {
   INetFilesProvider,
   IScopedLogger,
+  NetBrowsableHost,
+  NetFilesDoneResult,
   NetFilesRefusal,
   NetReachSignIn,
   NetReachSshTarget,
+  NetReachWrittenResult,
+  PeerBytesTicket,
 } from '@dominevo/types'
 import { type HostRegistry, shareIdentityId } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
@@ -24,7 +28,25 @@ interface SftpRoute {
   readonly reachNodeId: string
   readonly target: NetReachSshTarget
   readonly signIn: NetReachSignIn
+  readonly startPath: string
   readonly path: string
+}
+
+type RouteIntent = 'read' | 'write'
+
+export type NetFilesUploadResult = NetReachWrittenResult | NetFilesRefusal
+
+/** The cap provider plus the one write the cap does not carry: an upload's bytes come by ticket. */
+export interface FilesService extends INetFilesProvider {
+  /** Write a NEW file from a peer-bytes ticket minted on the reach node's host. Admin callers only. */
+  upload(input: {
+    readonly hostId: string
+    readonly shareId: string
+    readonly path: string
+    readonly ticket: PeerBytesTicket
+  }): Promise<NetFilesUploadResult>
+  /** The node a share is reached from, or `null` for an unknown host. */
+  reachNodeOf(hostId: string): Promise<string | null>
 }
 
 const refuse = (
@@ -32,8 +54,10 @@ const refuse = (
   detail: string,
 ): NetFilesRefusal => ({ kind: 'refused', reason, detail })
 
+const BROWSABLE_KINDS: readonly string[] = ['sftp']
+
 /** The `net-files` provider. SFTP only for now; another share kind is refused by name. */
-export function createFilesProvider(deps: FilesProviderDeps): INetFilesProvider {
+export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   const { registry, vault, ledger, reach, logger } = deps
 
   /** Everything a connection needs, or why there will be none. No socket is opened here. */
@@ -41,20 +65,20 @@ export function createFilesProvider(deps: FilesProviderDeps): INetFilesProvider 
     hostId: string,
     shareId: string,
     path: string,
+    intent: RouteIntent,
   ): Promise<SftpRoute | NetFilesRefusal> => {
     const host = await registry.get(hostId)
     if (host === null) return refuse('unknown-host', 'no such host')
     const share = host.shares.find((s) => s.id === shareId)
     if (share === undefined) return refuse('unknown-share', 'no such share on this host')
-    if (share.kind !== 'sftp')
+    if (!BROWSABLE_KINDS.includes(share.kind))
       return refuse('kind-not-supported', `${share.kind} shares cannot be browsed yet`)
-    // The pin comes first: without one nothing is resolved from the keychain.
+    if (intent === 'write' && share.readOnly) return refuse('read-only', 'this share is read only')
     const port = share.port ?? host.terminal.port
-    const pinned = await ledger.pinFor(host.id)
-    // A pin belongs to the (address, port) it was confirmed on. A share on
-    // another port may be another server: no key was confirmed there.
-    if (pinned === null || pinned.port !== port)
-      return { kind: 'refused', reason: 'host-key-unknown' }
+    // The pin comes first: without one nothing is resolved from the keychain.
+    // A pin belongs to the (address, port) it was confirmed on.
+    const pinned = await ledger.pinFor(host.id, port)
+    if (pinned === null) return { kind: 'refused', reason: 'host-key-unknown' }
     const identityId = shareIdentityId(host, share)
     if (identityId === null) return refuse('no-sign-in', 'the host has no sign-in')
     const resolved = await vault.resolve(identityId)
@@ -63,43 +87,105 @@ export function createFilesProvider(deps: FilesProviderDeps): INetFilesProvider 
     return {
       kind: 'route',
       reachNodeId: host.reachNodeId,
-      target: {
-        address: host.address,
-        port,
-        pinnedSha256: pinned.hostKey.sha256,
-      },
+      target: { address: host.address, port, pinnedSha256: pinned.hostKey.sha256 },
       signIn: resolved.signIn,
+      startPath: share.startPath,
       path: resolveSharePath(share.startPath, path),
     }
   }
 
-  const logRefusal = (op: string, hostId: string, refusal: NetFilesRefusal): void => {
-    const log = refusal.reason === 'host-key-changed' ? logger.error : logger.warn
-    log.call(logger, `net-files: ${op} refused`, {
-      meta: { hostId, reason: refusal.reason },
-    })
+  const logOutcome = (
+    op: string,
+    hostId: string,
+    result: { readonly kind: string; readonly reason?: string },
+  ): void => {
+    if (result.kind !== 'refused') {
+      if (op !== 'list') logger.info(`net-files: ${op}`, { meta: { hostId, outcome: result.kind } })
+      return
+    }
+    const log = result.reason === 'host-key-changed' ? logger.error : logger.warn
+    log.call(logger, `net-files: ${op} refused`, { meta: { hostId, reason: result.reason } })
   }
 
+  /** A write that would act on the share's own start folder is refused: it is not an entry. */
+  const isShareRoot = (r: SftpRoute, path: string): boolean =>
+    path === resolveSharePath(r.startPath, '')
+
   return {
+    listBrowsable: async () =>
+      (await registry.list()).map(
+        (host): NetBrowsableHost => ({
+          hostId: host.id,
+          label: host.label,
+          system: host.system,
+          group: host.group,
+          shares: host.shares.map((share) => ({
+            id: share.id,
+            kind: share.kind,
+            name: share.name,
+            label: share.label,
+            readOnly: share.readOnly,
+            browsable: BROWSABLE_KINDS.includes(share.kind),
+          })),
+        }),
+      ),
     list: async ({ hostId, shareId, path }) => {
-      const r = await route(hostId, shareId, path)
+      const r = await route(hostId, shareId, path, 'read')
       const result =
         r.kind === 'route' ? await reach.sftpList(r.reachNodeId, r.target, r.signIn, r.path) : r
-      if (result.kind === 'refused') logRefusal('list', hostId, result)
+      logOutcome('list', hostId, result)
       return result
     },
     offerFile: async ({ hostId, shareId, path }) => {
-      const r = await route(hostId, shareId, path)
+      const r = await route(hostId, shareId, path, 'read')
       if (r.kind !== 'route') {
-        logRefusal('offerFile', hostId, r)
+        logOutcome('offerFile', hostId, r)
         return r
       }
       const result = await reach.sftpOfferFile(r.reachNodeId, r.target, r.signIn, r.path)
-      if (result.kind === 'refused') {
-        logRefusal('offerFile', hostId, result)
-        return result
-      }
-      return { ...result, reachNodeId: r.reachNodeId }
+      logOutcome('offerFile', hostId, result)
+      return result.kind === 'refused' ? result : { ...result, reachNodeId: r.reachNodeId }
     },
+    rename: async ({ hostId, shareId, path, toPath }) => {
+      const r = await route(hostId, shareId, path, 'write')
+      const result: NetFilesDoneResult =
+        r.kind !== 'route'
+          ? r
+          : isShareRoot(r, r.path) || isShareRoot(r, resolveSharePath(r.startPath, toPath))
+            ? refuse('failed', 'the share folder itself cannot be renamed or replaced')
+            : await reach.sftpRename(
+                r.reachNodeId,
+                r.target,
+                r.signIn,
+                r.path,
+                // Resolved against the SAME start folder: a move never leaves the share.
+                resolveSharePath(r.startPath, toPath),
+              )
+      logOutcome('rename', hostId, result)
+      return result
+    },
+    remove: async ({ hostId, shareId, path }) => {
+      const r = await route(hostId, shareId, path, 'write')
+      const result: NetFilesDoneResult =
+        r.kind !== 'route'
+          ? r
+          : isShareRoot(r, r.path)
+            ? refuse('failed', 'the share folder itself cannot be deleted')
+            : await reach.sftpRemove(r.reachNodeId, r.target, r.signIn, r.path)
+      logOutcome('remove', hostId, result)
+      return result
+    },
+    upload: async ({ hostId, shareId, path, ticket }) => {
+      const r = await route(hostId, shareId, path, 'write')
+      const result: NetFilesUploadResult =
+        r.kind !== 'route'
+          ? r
+          : isShareRoot(r, r.path)
+            ? refuse('failed', 'an upload needs a file name')
+            : await reach.sftpWriteFromTicket(r.reachNodeId, r.target, r.signIn, r.path, ticket)
+      logOutcome('upload', hostId, result)
+      return result
+    },
+    reachNodeOf: async (hostId) => (await registry.get(hostId))?.reachNodeId ?? null,
   }
 }

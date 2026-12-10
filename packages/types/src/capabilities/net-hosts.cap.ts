@@ -137,7 +137,7 @@ export const NetIdentityInputSchema = z.object({
 })
 export type NetIdentityInput = z.infer<typeof NetIdentityInputSchema>
 
-/** A pinned SSH host key. One per host; replaced only after an admin forgot it. */
+/** A pinned SSH host key. One per host AND port; replaced only after an admin forgot it. */
 export const NetKnownHostSchema = z.object({
   hostId: z.string().min(1),
   address: z.string().min(1),
@@ -185,6 +185,11 @@ export const NetOfferSchema = z.object({
 export type NetOffer = z.infer<typeof NetOfferSchema>
 
 const HostIdInput = z.object({ hostId: z.string().min(1) })
+/** A host and one of its SSH ports; no port means the host's terminal port. A pin belongs to one port. */
+const HostPortInput = z.object({
+  hostId: z.string().min(1),
+  port: NetPortSchema.optional(),
+})
 
 export const netHostsCapability = {
   name: 'net-hosts',
@@ -253,18 +258,18 @@ export const netHostsCapability = {
       kind: 'query',
     }),
     /** Ask the host for its SSH key, from its reach node, and judge it against the pin. */
-    checkHostKey: method(HostIdInput, NetHostKeyCheckSchema, {
+    checkHostKey: method(HostPortInput, NetHostKeyCheckSchema, {
       kind: 'mutation',
       auth: 'admin',
     }),
     /** Pin the key the last check of this host presented — the operator's confirm. */
     trustHostKey: method(
-      z.object({ hostId: z.string().min(1), sha256: NetSshFingerprintSchema }),
+      HostPortInput.extend({ sha256: NetSshFingerprintSchema }),
       NetTrustResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
     /** Forget the pinned key; the next check pins again. Admin only. */
-    forgetHostKey: method(HostIdInput, z.object({ forgotten: z.boolean() }), {
+    forgetHostKey: method(HostPortInput, z.object({ forgotten: z.boolean() }), {
       kind: 'mutation',
       auth: 'admin',
     }),

@@ -10099,6 +10099,15 @@ export function createCapRouter_netFiles(
   createRemoteProxy?: (capName: string, nodeId: string) => NetFilesProvider | null,
 ) {
   return trpcRouter({
+    listBrowsable: protectedProcedure
+      .input(netFilesCapability.methods.listBrowsable.input.loose())
+      .output(netFilesCapability.methods.listBrowsable.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listBrowsable(methodInput as any)
+      }),
     list: protectedProcedure
       .input(netFilesCapability.methods.list.input.loose())
       .output(netFilesCapability.methods.list.output)
@@ -10108,7 +10117,7 @@ export function createCapRouter_netFiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.list(methodInput as any)
       }),
-    offerFile: protectedProcedure
+    offerFile: adminProcedure
       .input(netFilesCapability.methods.offerFile.input.loose())
       .output(netFilesCapability.methods.offerFile.output)
       .mutation(async ({ input, ctx }) => {
@@ -10116,6 +10125,24 @@ export function createCapRouter_netFiles(
         const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.offerFile(methodInput as any)
+      }),
+    rename: adminProcedure
+      .input(netFilesCapability.methods.rename.input.loose())
+      .output(netFilesCapability.methods.rename.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.rename(methodInput as any)
+      }),
+    remove: adminProcedure
+      .input(netFilesCapability.methods.remove.input.loose())
+      .output(netFilesCapability.methods.remove.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.remove(methodInput as any)
       }),
   })
 }
@@ -10311,6 +10338,33 @@ export function createCapRouter_netReach(
         const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.sftpOfferFile(methodInput as any)
+      }),
+    sftpRename: adminProcedure
+      .input(netReachCapability.methods.sftpRename.input.loose())
+      .output(netReachCapability.methods.sftpRename.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.sftpRename(methodInput as any)
+      }),
+    sftpRemove: adminProcedure
+      .input(netReachCapability.methods.sftpRemove.input.loose())
+      .output(netReachCapability.methods.sftpRemove.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.sftpRemove(methodInput as any)
+      }),
+    sftpWriteFromTicket: adminProcedure
+      .input(netReachCapability.methods.sftpWriteFromTicket.input.loose())
+      .output(netReachCapability.methods.sftpWriteFromTicket.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.sftpWriteFromTicket(methodInput as any)
       }),
   })
 }

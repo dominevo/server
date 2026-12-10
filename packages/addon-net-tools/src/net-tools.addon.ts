@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import {
   BaseAddon,
+  type AddonDataPlaneHandle,
+  NET_TOOLS_BROWSE_FEATURE,
   type NetHost,
   NetHostSchema,
   type NetKnownHost,
@@ -20,6 +22,12 @@ import {
   StoredIdentitySchema,
 } from './hosts/identity-vault.js'
 import { createTrustLedger } from './hosts/trust-ledger.js'
+import {
+  createDownloadHandler,
+  createUploadHandler,
+  DOWNLOAD_PREFIX,
+  UPLOAD_PREFIX,
+} from './hub/files-data-plane.js'
 import { createFilesProvider } from './hub/files-provider.js'
 import { createHostsProvider } from './hub/hosts-provider.js'
 import { createReachProvider } from './reach/reach-provider.js'
@@ -42,6 +50,8 @@ const NO_IDENTITIES: readonly StoredIdentity[] = []
 export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
   /** Identity secrets live in the keychain; the state rows hold markers (D787). */
   protected override readonly secretStatePaths = IDENTITY_SECRET_PATHS
+
+  private planes: readonly AddonDataPlaneHandle[] = []
 
   constructor() {
     super({})
@@ -86,6 +96,37 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
       now: Date.now,
     })
     const reach = createReachPort(ctx.api)
+    const files = createFilesProvider({
+      registry,
+      vault,
+      ledger,
+      reach,
+      logger: logger.child('net-files'),
+    })
+    if (ctx.dataPlane) {
+      const planeDeps = {
+        files,
+        peerBytes: ctx.peerBytes,
+        ownNodeId,
+        logger: logger.child('net-files'),
+      }
+      this.planes = [
+        // Browsing is a feature a viewer may hold; writing is admin only.
+        await ctx.dataPlane.serve({
+          prefix: DOWNLOAD_PREFIX,
+          access: 'authenticated',
+          feature: NET_TOOLS_BROWSE_FEATURE,
+          handler: createDownloadHandler(planeDeps),
+        }),
+        await ctx.dataPlane.serve({
+          prefix: UPLOAD_PREFIX,
+          access: 'admin',
+          handler: createUploadHandler(planeDeps),
+        }),
+      ]
+    } else {
+      logger.warn('net-tools: no data plane available, downloads and uploads are disabled')
+    }
     registrations.push(
       {
         capability: netHostsCapability,
@@ -99,16 +140,23 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
       },
       {
         capability: netFilesCapability,
-        provider: createFilesProvider({
-          registry,
-          vault,
-          ledger,
-          reach,
-          logger: logger.child('net-files'),
-        }),
+        provider: files,
       },
     )
     return registrations
+  }
+
+  protected override async onShutdown(): Promise<void> {
+    for (const plane of this.planes) {
+      try {
+        await plane.dispose()
+      } catch (err) {
+        this.ctx.logger.warn('net-tools: a data plane did not close cleanly', {
+          meta: { detail: err instanceof Error ? err.message : String(err) },
+        })
+      }
+    }
+    this.planes = []
   }
 }
 

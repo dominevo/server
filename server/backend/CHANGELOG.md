@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A system backup whose archive build stops moving bytes for 5 minutes now fails with a named stall error instead of blocking the backup queue; the archive is gzipped in its own stage
 - The system backup reads each installed addon's declared data folders: a never folder is not archived, an optional one only when ticked in Create Backup; a bad declaration fails the addon's load.
 - Added a read-only "what refers to this device" query (deviceManager.getDeviceUse), answered by each addon that holds references to a device
+- Network files: rename, delete and upload routes
 
 ## [0.1.105] - 2026-12-09
 

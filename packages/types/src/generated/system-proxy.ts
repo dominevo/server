@@ -135,7 +135,7 @@ export interface SystemProxy {
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
-  readonly netFiles: Pick<InferProvider<typeof netFilesCapability>, 'list' | 'offerFile'>
+  readonly netFiles: Pick<InferProvider<typeof netFilesCapability>, 'listBrowsable' | 'list' | 'offerFile' | 'rename' | 'remove'>
   readonly netHosts: Pick<InferProvider<typeof netHostsCapability>, 'listHosts' | 'getHost' | 'createHost' | 'updateHost' | 'removeHost' | 'addShare' | 'removeShare' | 'listIdentities' | 'saveIdentity' | 'removeIdentity' | 'checkOffers' | 'listKnownHosts' | 'checkHostKey' | 'trustHostKey' | 'forgetHostKey'>
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
@@ -774,8 +774,11 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   }
 
   const netFilesInterface = {
+    listBrowsable: (input?: unknown) => dispatch('netFiles', 'listBrowsable', 'query', input),
     list: (input?: unknown) => dispatch('netFiles', 'list', 'mutation', input),
     offerFile: (input?: unknown) => dispatch('netFiles', 'offerFile', 'mutation', input),
+    rename: (input?: unknown) => dispatch('netFiles', 'rename', 'mutation', input),
+    remove: (input?: unknown) => dispatch('netFiles', 'remove', 'mutation', input),
   }
 
   const netHostsInterface = {
