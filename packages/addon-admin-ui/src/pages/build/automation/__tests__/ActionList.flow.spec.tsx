@@ -55,7 +55,9 @@ beforeAll(() => {
 /** "+ Step" asks for the kind first: click it, then choose one (a device command by default). */
 function addStep(button: HTMLElement, kind = 'command'): void {
   fireEvent.click(button)
-  fireEvent.click(screen.getByTestId(`step-kind-option-${kind}`))
+  const row = document.querySelector<HTMLElement>(`[data-value="${kind}"]`)
+  if (row === null) throw new Error(`no step kind ${kind}`)
+  fireEvent.click(row)
 }
 
 let latest: readonly AutomationAction[] = []

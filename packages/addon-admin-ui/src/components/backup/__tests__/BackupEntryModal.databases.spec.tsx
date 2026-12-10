@@ -42,6 +42,12 @@ const saveWith = async (): Promise<Record<string, unknown>> => {
   return mutate.mock.calls[0]?.[0] as Record<string, unknown>
 }
 
+function dbRow(value: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-value="${value}"]`)
+  if (el === null) throw new Error(`no row ${value}`)
+  return el
+}
+
 afterEach(cleanup)
 
 describe('BackupEntryModal — what to back up', () => {
@@ -49,9 +55,7 @@ describe('BackupEntryModal — what to back up', () => {
 
   it('a new entry defaults to settings and saves it', async () => {
     open(null)
-    expect(
-      (screen.getByTestId('backup-entry-databases-settings') as HTMLInputElement).checked,
-    ).toBe(true)
+    expect(dbRow('settings').getAttribute('aria-selected')).toBe('true')
     fireEvent.change(screen.getByTestId('backup-entry-name'), { target: { value: 'Nightly' } })
     fireEvent.click(screen.getByText('Local'))
     expect((await saveWith())['databases']).toEqual(['settings'])
@@ -66,10 +70,8 @@ describe('BackupEntryModal — what to back up', () => {
       locationIds: ['backups:default'],
       retentionCount: 7,
     })
-    expect(
-      (screen.getByTestId('backup-entry-databases-settings') as HTMLInputElement).checked,
-    ).toBe(true)
-    fireEvent.click(screen.getByTestId('backup-entry-databases-events'))
+    expect(dbRow('settings').getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(dbRow('events'))
     expect((await saveWith())['databases']).toEqual(['settings', 'events'])
   })
 
@@ -83,7 +85,7 @@ describe('BackupEntryModal — what to back up', () => {
       retentionCount: 4,
       databases: ['events'],
     })
-    fireEvent.click(screen.getByTestId('backup-entry-databases-events'))
+    fireEvent.click(dbRow('events'))
     expect((screen.getByRole('button', { name: /save/i }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

@@ -35,6 +35,8 @@ interface VersionPickerProps {
   selectedVersion?: string
 }
 
+const ignoreRowPick = (): void => {}
+
 export function VersionPicker({
   packageName,
   currentVersion,
@@ -95,21 +97,31 @@ export function VersionPicker({
           {formatLocaleDate(v.publishedAt)}
         </span>
         {onSelect === undefined && (
-          <Download className="h-3 w-3 shrink-0 text-foreground-subtle">
-            <title>
-              {isCurrent
+          <Button
+            variant="unstyled"
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onInstall(v.version)
+            }}
+            className="shrink-0 rounded p-0.5 text-foreground-subtle transition-colors hover:bg-primary/20 hover:text-primary"
+            title={
+              isCurrent
                 ? t('addons.versionPicker.reInstallFromNpm', 'Re-install {{version}} from npm', {
                     version: v.version,
                   })
-                : t('addons.versionPicker.install', 'Install {{version}}', { version: v.version })}
-            </title>
-          </Download>
+                : t('addons.versionPicker.install', 'Install {{version}}', { version: v.version })
+            }
+          >
+            <Download className="h-3 w-3" />
+          </Button>
         )}
       </span>
     )
   }
   // Selection mode (update flow): a row SELECTS the version, the caller's Update
-  // button installs. Otherwise a row IS the install.
+  // button installs. Otherwise a row does nothing: only its install control
+  // installs, so a misclick never changes the installed version.
   const list =
     onSelect !== undefined ? (
       <SelectorInlineList
@@ -125,10 +137,11 @@ export function VersionPicker({
       />
     ) : (
       <SelectorInlineList
-        kind="menu"
+        kind="single"
         label={t('addons.versionPicker.versions', 'Versions')}
         options={options}
-        onPick={onInstall}
+        value={null}
+        onPick={ignoreRowPick}
         searchable={false}
         renderOption={renderVersion}
         emptyMessage={t('addons.versionPicker.noVersionsFound', 'No versions found')}

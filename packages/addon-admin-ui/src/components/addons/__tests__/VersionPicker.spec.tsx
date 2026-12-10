@@ -88,6 +88,25 @@ describe('VersionPicker same-version reinstall', () => {
     expect(screen.getByText('deprecated')).toBeTruthy()
   })
 
+  it('install mode: a click on the row does not install, the install control does', () => {
+    const onInstall = vi.fn()
+    render(
+      <VersionPicker
+        packageName="@dominevo/x"
+        currentVersion="1.0.0"
+        installSource="npm"
+        onInstall={onInstall}
+      />,
+    )
+    const row = document.querySelector('[data-value="1.0.0"]')
+    if (row === null) throw new Error('row missing')
+    fireEvent.click(row)
+    expect(onInstall).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTitle('Re-install 1.0.0 from npm'))
+    expect(onInstall).toHaveBeenCalledTimes(1)
+    expect(onInstall).toHaveBeenCalledWith('1.0.0')
+  })
+
   it('in selection mode a row selects the version and installs nothing', () => {
     const onInstall = vi.fn()
     const onSelect = vi.fn()
