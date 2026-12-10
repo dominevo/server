@@ -43,9 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pickers (add-many, pick-one, scope): a filter row under the search with Group by Device type / Area / Integration and multi-select Device type, Device role and Area filters with counts, fuzzy search inside the filters, a highlighted Selected button on a phone, and a locked page scroll under open dialogs
 - Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
 - Disabled rows in every selector list are dimmed, so a disabled picker looks disabled.
-
-
 - Generated hooks cover the notification centre's button mint (planning#1102).
+
 
 
 

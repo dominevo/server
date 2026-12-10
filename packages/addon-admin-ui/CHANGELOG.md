@@ -33,21 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VersionPicker: a click on a version row no longer installs it; only the install button does
 - Notification rule type picker and the AI test chat camera and track pickers use the shared selector list
 - The model field's list of models now uses the shared selector: same rows, keyboard, search on long lists and an empty message.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 - Automations and Actions: a Send notification step has a Buttons block, where each button gets a text and the device command a tap runs (planning#1102).
+
 
 
 
