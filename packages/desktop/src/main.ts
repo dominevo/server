@@ -900,6 +900,36 @@ function hasViewerBundle(): boolean {
  * The bundled viewer (planning#820): the shell serves the web export itself and
  * the page picks its hub. The pre-bundle window above stays until it is retired.
  */
+/** The body, refused as soon as it is known (header) or seen (stream) to pass `maxBytes`. */
+async function readBounded(response: Response, maxBytes: number): Promise<Uint8Array> {
+  const declared = Number(response.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error(`the response declares ${declared} bytes, the limit is ${maxBytes}`)
+  }
+  const chunks: Uint8Array[] = []
+  let total = 0
+  if (response.body === null) return new Uint8Array()
+  const reader = response.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.length
+    if (total > maxBytes) {
+      await reader.cancel()
+      throw new Error(`the response passed the limit of ${maxBytes} bytes`)
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return bytes
+}
+
+let viewerOta: ViewerOta | null = null
 let viewerOtaHub: string | null = null
 let viewerOtaTimer: NodeJS.Timeout | null = null
 
@@ -912,11 +942,11 @@ function createViewerOta(): ViewerOta {
     packedVersion: readBundleVersion(viewerBundleRoot()),
     supportedContract: DESKTOP_BRIDGE_API,
     fs: nodeViewerOtaFs,
-    fetchBytes: async (url) => {
+    fetchBytes: async (url, maxBytes) => {
       const response = await session
         .fromPartition(VIEWER_PARTITION)
         .fetch(url, { signal: AbortSignal.timeout(30_000) })
-      return { status: response.status, bytes: new Uint8Array(await response.arrayBuffer()) }
+      return { status: response.status, bytes: await readBounded(response, maxBytes) }
     },
     sha256: sha256Hex,
     now: Date.now,
@@ -931,6 +961,7 @@ function createViewerOta(): ViewerOta {
 function ensureViewerApp(): ViewerAppWindow {
   if (viewerApp !== null) return viewerApp
   const ota = createViewerOta()
+  viewerOta = ota
   const checkOta = (): void => {
     if (viewerOtaHub !== null) void ota.check(viewerOtaHub)
   }
@@ -1441,6 +1472,8 @@ function markQuitting(): void {
 }
 
 app.on('before-quit', () => {
+  // A quit is not a failed boot: a bundle on probation must not be blamed for it.
+  viewerOta?.noteShutdown()
   markQuitting()
   viewerWindow?.dispose()
 })
@@ -1450,7 +1483,10 @@ app.on('before-quit', () => {
 // window and cancel the close — the quit aborts, the app lingers windowless
 // and the update never installs. electron-updater emits this event on every
 // platform right before it starts closing windows.
-nativeAutoUpdater.on('before-quit-for-update', markQuitting)
+nativeAutoUpdater.on('before-quit-for-update', () => {
+  viewerOta?.noteShutdown()
+  markQuitting()
+})
 
 app.on('will-quit', async (event) => {
   if (nodeManager.isRunning) {

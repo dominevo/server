@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  assessLaunch,
   confirmProbation,
+  MAX_BLACKLIST,
+  noteCleanShutdown,
   EMPTY_OTA_STATE,
   parseOtaState,
   promotePending,
@@ -57,5 +60,35 @@ describe('viewer OTA state', () => {
       active: null,
       blacklist: ['1.2'],
     })
+  })
+
+  it('does not promote while another bundle is on probation', () => {
+    const onProbation = promotePending(withPending(EMPTY_OTA_STATE, '0.1.71'))
+    const second = withPending(onProbation, '0.1.72')
+    expect(promotePending(second)).toBe(second)
+  })
+
+  it('keeps only the newest blacklisted versions', () => {
+    let s = EMPTY_OTA_STATE
+    for (let i = 1; i <= MAX_BLACKLIST + 5; i += 1) {
+      s = rollBack(promotePending(withPending(s, `0.2.${i}`)))
+    }
+    expect(s.blacklist).toHaveLength(MAX_BLACKLIST)
+    expect(s.blacklist.at(-1)).toBe(`0.2.${MAX_BLACKLIST + 5}`)
+    const big = parseOtaState({ blacklist: Array.from({ length: 50 }, (_, i) => `1.${i}`) })
+    expect(big.blacklist).toHaveLength(MAX_BLACKLIST)
+  })
+
+  it('counts an unproven launch, not a clean quit, and gives up at the second', () => {
+    const applied = promotePending(withPending(EMPTY_OTA_STATE, '0.1.71'))
+    expect(assessLaunch(EMPTY_OTA_STATE).kind).toBe('none')
+    const clean = assessLaunch(noteCleanShutdown(applied))
+    expect(clean).toMatchObject({
+      kind: 'clean-quit',
+      state: { probationLaunches: 0, cleanShutdown: false },
+    })
+    const first = assessLaunch(applied)
+    expect(first).toMatchObject({ kind: 'unproven', state: { probationLaunches: 1 } })
+    if (first.kind === 'unproven') expect(assessLaunch(first.state).kind).toBe('give-up')
   })
 })

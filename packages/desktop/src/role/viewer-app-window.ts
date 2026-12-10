@@ -140,7 +140,7 @@ export class ViewerAppWindow {
         this.deps.log(`[viewer] certificate ${hostname}: ${decision.reason} (${result})`),
       onRejected: (rejection) => this.rejections.record(rejection),
     })
-    ses.protocol.handle(VIEWER_SCHEME, (request) => this.serve(request.url))
+    ses.protocol.handle(VIEWER_SCHEME, (request) => this.serve(request.url, request.destination))
     this.deps.onSession(ses)
     this.registerIpc(ses)
     return ses
@@ -171,8 +171,8 @@ export class ViewerAppWindow {
     this.win = this.createWindow()
   }
 
-  private serve(url: string): Promise<Response> | Response {
-    this.deps.ota.onRequest(url)
+  private serve(url: string, destination: string): Promise<Response> | Response {
+    this.deps.ota.onRequest(url, destination)
     const resolved = resolveViewerAsset(this.deps.ota.activeRoot(), url, diskFs)
     if (resolved.kind === 'refused') {
       this.deps.log(`[viewer] scheme refused a request: ${resolved.reason}`)

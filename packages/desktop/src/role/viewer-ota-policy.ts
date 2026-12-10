@@ -82,6 +82,10 @@ export function parseViewerManifest(raw: unknown): ManifestParse {
     seen.add(file.path)
     parsed.push(file)
   }
+  const total = parsed.reduce((sum, file) => sum + file.size, 0)
+  if (total > MAX_VIEWER_BUNDLE_BYTES) {
+    return { ok: false, reason: `total size ${total} is above the ${MAX_VIEWER_BUNDLE_BYTES} cap` }
+  }
   if (!seen.has('index.html')) return { ok: false, reason: 'no index.html' }
   return { ok: true, manifest: { version, bridgeContract: contract, files: parsed } }
 }
@@ -189,6 +193,11 @@ export function diffManifest(
   return { download, reuse }
 }
 
+/** The biggest export the shell will download; a manifest above it is refused. */
+export const MAX_VIEWER_BUNDLE_BYTES = 256 * 1024 * 1024
+/** The biggest manifest document the shell will buffer. */
+export const MAX_VIEWER_MANIFEST_BYTES = 4 * 1024 * 1024
+
 export const ROLLBACK_AFTER_MS = 20_000
 
 export type RollbackVerdict = 'keep' | 'wait' | 'rollback'
@@ -210,13 +219,16 @@ export function decideRollback(input: RollbackInput): RollbackVerdict {
   return input.nowMs - input.appliedAtMs >= timeout ? 'rollback' : 'wait'
 }
 
-/** A request for a document (the entry or an app route), as opposed to an asset. */
-export function isDocumentRequest(requestUrl: string): boolean {
+/**
+ * Does this request ask for the viewer DOCUMENT (the thing a reload or a launch loads)?
+ * Only `/` and `/index.html` count, and a main-frame navigation the shell can name.
+ * An extensionless fetch (an API-looking path, a prefetch) never does.
+ */
+export function isDocumentRequest(requestUrl: string, destination?: string): boolean {
   try {
     const path = new URL(requestUrl).pathname
     if (path === '/' || path === '/index.html') return true
-    const last = path.split('/').pop() ?? ''
-    return !last.includes('.')
+    return destination === 'document' && !(path.split('/').pop() ?? '').includes('.')
   } catch {
     return false
   }

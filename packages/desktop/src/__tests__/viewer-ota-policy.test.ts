@@ -5,6 +5,7 @@ import {
   decideUpdate,
   diffManifest,
   isDocumentRequest,
+  MAX_VIEWER_BUNDLE_BYTES,
   parseViewerManifest,
   type ViewerManifest,
 } from '../role/viewer-ota-policy'
@@ -65,6 +66,13 @@ describe('parseViewerManifest', () => {
     ['a non-numeric version', { ...good, version: 'latest' }],
     ['a zero contract', { ...good, bridgeContract: 0 }],
     ['no files', { ...good, files: [] }],
+    [
+      'a total size above the cap',
+      {
+        ...good,
+        files: [{ path: 'index.html', size: MAX_VIEWER_BUNDLE_BYTES + 1, sha256: SHA_A }],
+      },
+    ],
   ])('refuses %s', (_name, raw) => {
     expect(parseViewerManifest(raw).ok).toBe(false)
   })
@@ -170,12 +178,14 @@ describe('decideRollback', () => {
 
 describe('isDocumentRequest', () => {
   it.each([
-    ['dominevo-viewer://app/', true],
-    ['dominevo-viewer://app/index.html', true],
-    ['dominevo-viewer://app/camera/12', true],
-    ['dominevo-viewer://app/_expo/static/js/app.js', false],
-    ['dominevo-viewer://app/favicon.ico', false],
-  ])('%s -> %s', (url, expected) => {
-    expect(isDocumentRequest(url)).toBe(expected)
+    ['dominevo-viewer://app/', undefined, true],
+    ['dominevo-viewer://app/index.html', undefined, true],
+    ['dominevo-viewer://app/camera/12', undefined, false],
+    ['dominevo-viewer://app/camera/12', 'empty', false],
+    ['dominevo-viewer://app/camera/12', 'document', true],
+    ['dominevo-viewer://app/_expo/static/js/app.js', 'document', false],
+    ['dominevo-viewer://app/favicon.ico', undefined, false],
+  ])('%s (%s) -> %s', (url, destination, expected) => {
+    expect(isDocumentRequest(url, destination)).toBe(expected)
   })
 })

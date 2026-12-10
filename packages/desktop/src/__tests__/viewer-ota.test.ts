@@ -7,6 +7,7 @@ import {
   type ViewerOtaFs,
   type ViewerOtaPorts,
 } from '../role/viewer-ota'
+import { MAX_VIEWER_MANIFEST_BYTES } from '../role/viewer-ota-policy'
 
 const ROOT = '/data/viewer-ota'
 const PACKED = '/app/viewer-web'
@@ -66,12 +67,13 @@ function manifestBody(bundle: HubBundle): string {
   })
 }
 
-function setup(hub: { bundle: HubBundle | null; corrupt?: string }) {
+function setup(hub: { bundle: HubBundle | null; corrupt?: string; oversize?: string }) {
   const fs = new MemoryFs()
   fs.writeBytes(join(PACKED, 'index.html'), enc.encode('packed-index'))
   fs.writeBytes(join(PACKED, 'app.js'), enc.encode('packed-app'))
   const log: string[] = []
   const requested: string[] = []
+  const limits = new Map<string, number>()
   const timers: Array<() => void> = []
   let now = 1_000
   let rolledBack = 0
@@ -81,8 +83,9 @@ function setup(hub: { bundle: HubBundle | null; corrupt?: string }) {
     packedVersion: '0.1.57',
     supportedContract: 3,
     fs,
-    fetchBytes: (url): Promise<ViewerOtaFetchResult> => {
+    fetchBytes: (url, maxBytes): Promise<ViewerOtaFetchResult> => {
       requested.push(url)
+      limits.set(url.slice(`${HUB}/viewer/desktop/`.length), maxBytes)
       const { bundle } = hub
       if (bundle === null) return Promise.resolve({ status: 404, bytes: new Uint8Array() })
       const path = url.slice(`${HUB}/viewer/desktop/`.length)
@@ -93,7 +96,14 @@ function setup(hub: { bundle: HubBundle | null; corrupt?: string }) {
       const text =
         path === hub.corrupt ? bundle.files[path]?.replace(/.$/, 'X') : bundle.files[path]
       if (text === undefined) return Promise.resolve({ status: 404, bytes: new Uint8Array() })
-      return Promise.resolve({ status: 200, bytes: enc.encode(text) })
+      const body = path === hub.oversize ? `${text}-and-a-lot-more` : text
+      // A real port refuses a body past its limit before buffering it.
+      if (enc.encode(body).length > maxBytes) {
+        return Promise.reject(
+          new Error(`${path}: the response passed the limit of ${maxBytes} bytes`),
+        )
+      }
+      return Promise.resolve({ status: 200, bytes: enc.encode(body) })
     },
     sha256: sha,
     now: () => now,
@@ -109,6 +119,7 @@ function setup(hub: { bundle: HubBundle | null; corrupt?: string }) {
     fs,
     log,
     requested,
+    limits,
     timers,
     ports,
     advance: (ms: number) => {
@@ -171,6 +182,23 @@ describe('ViewerOta: check and download', () => {
   })
 })
 
+describe('ViewerOta: bounded downloads', () => {
+  it('asks the port to stop at the manifest size, per file, and at the manifest cap for the manifest', async () => {
+    const env = setup({ bundle: NEW })
+    await new ViewerOta(env.ports).check(HUB)
+    expect(env.limits.get('extra.js')).toBe(5)
+    expect(env.limits.get('index.html')).toBe(9)
+    expect(env.limits.get('viewer-manifest.json')).toBe(MAX_VIEWER_MANIFEST_BYTES)
+  })
+
+  it('abandons a file whose body outgrows its declared size', async () => {
+    const env = setup({ bundle: NEW, oversize: 'extra.js' })
+    const outcome = await new ViewerOta(env.ports).check(HUB)
+    expect(outcome.kind).toBe('failed')
+    expect(env.log.join('\n')).toMatch(/passed the limit of 5 bytes/)
+  })
+})
+
 describe('ViewerOta: apply and rollback', () => {
   async function withPending() {
     const env = setup({ bundle: NEW })
@@ -185,6 +213,30 @@ describe('ViewerOta: apply and rollback', () => {
     expect(ota.activeRoot()).toBe(PACKED)
     ota.onRequest('dominevo-viewer://app/')
     expect(ota.activeRoot()).toBe(join(ROOT, '0.1.71'))
+  })
+
+  it('does not apply a bundle on an extensionless fetch that is not a document', async () => {
+    const { ota } = await withPending()
+    ota.onRequest('dominevo-viewer://app/api/prefetch')
+    ota.onRequest('dominevo-viewer://app/camera/12', 'empty')
+    expect(ota.activeRoot()).toBe(PACKED)
+    ota.onRequest('dominevo-viewer://app/camera/12', 'document')
+    expect(ota.activeRoot()).toBe(join(ROOT, '0.1.71'))
+  })
+
+  it('does not apply a second pending bundle while the first is unproven', async () => {
+    const hub: { bundle: HubBundle | null } = { bundle: NEW }
+    const env = setup(hub)
+    const ota = new ViewerOta(env.ports)
+    await ota.check(HUB)
+    ota.onRequest('dominevo-viewer://app/')
+    hub.bundle = { ...NEW, version: '0.1.72' }
+    await ota.check(HUB)
+    ota.onRequest('dominevo-viewer://app/')
+    expect(ota.activeRoot()).toBe(join(ROOT, '0.1.71'))
+    ota.reportReady()
+    ota.onRequest('dominevo-viewer://app/')
+    expect(ota.activeRoot()).toBe(join(ROOT, '0.1.72'))
   })
 
   it('keeps a bundle that reaches ready inside the window', async () => {
@@ -226,13 +278,36 @@ describe('ViewerOta: apply and rollback', () => {
     expect(ota.activeRoot()).toBe(join(ROOT, '0.1.71'))
   })
 
-  it('treats a launch that ended on probation as a failed boot', async () => {
+  it('keeps a bundle when the app was quit at 5 s (clean quit, not counted)', async () => {
     const { env, ota } = await withPending()
     ota.onRequest('dominevo-viewer://app/')
-    expect(ota.activeRoot()).toBe(join(ROOT, '0.1.71'))
+    env.advance(5_000)
+    ota.noteShutdown()
     const relaunched = new ViewerOta(env.ports)
-    expect(relaunched.activeRoot()).toBe(PACKED)
-    expect(env.log.join('\n')).toMatch(/ended before it reached ready/)
+    expect(relaunched.activeRoot()).toBe(join(ROOT, '0.1.71'))
+    expect(env.log.join('\n')).toMatch(/clean quit; kept, not counted/)
+  })
+
+  it('does not count clean quits, however many', async () => {
+    const { env, ota } = await withPending()
+    ota.onRequest('dominevo-viewer://app/')
+    ota.noteShutdown()
+    for (let i = 0; i < 3; i += 1) {
+      const launch = new ViewerOta(env.ports)
+      launch.noteShutdown()
+    }
+    expect(new ViewerOta(env.ports).activeRoot()).toBe(join(ROOT, '0.1.71'))
+  })
+
+  it('gives up on the second unproven launch (a crash), not the first', async () => {
+    const { env, ota } = await withPending()
+    ota.onRequest('dominevo-viewer://app/') // run 1 applies it, then dies unnoticed
+    const second = new ViewerOta(env.ports) // run 2 finds it unproven: kept
+    expect(second.activeRoot()).toBe(join(ROOT, '0.1.71'))
+    const third = new ViewerOta(env.ports) // run 3 finds it unproven again: given up
+    expect(third.activeRoot()).toBe(PACKED)
+    expect(env.log.join('\n')).toMatch(/two launches in a row ended before it reached ready/)
+    expect(await third.check(HUB)).toEqual({ kind: 'skipped', reason: 'blacklisted' })
   })
 
   it('keeps the applied bundle across a launch once it was proven', async () => {

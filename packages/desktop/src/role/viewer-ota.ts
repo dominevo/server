@@ -14,6 +14,7 @@
  */
 import { join } from 'node:path'
 import {
+  MAX_VIEWER_MANIFEST_BYTES,
   decideRollback,
   decideUpdate,
   diffManifest,
@@ -22,7 +23,9 @@ import {
   type ViewerManifest,
 } from './viewer-ota-policy'
 import {
+  assessLaunch,
   confirmProbation,
+  noteCleanShutdown,
   parseOtaState,
   promotePending,
   rollBack,
@@ -62,7 +65,8 @@ export interface ViewerOtaPorts {
   /** This shell's `DESKTOP_BRIDGE_API`. */
   readonly supportedContract: number
   readonly fs: ViewerOtaFs
-  readonly fetchBytes: (url: string) => Promise<ViewerOtaFetchResult>
+  /** Must refuse (throw) a body larger than `maxBytes` BEFORE buffering it. */
+  readonly fetchBytes: (url: string, maxBytes: number) => Promise<ViewerOtaFetchResult>
   readonly sha256: (bytes: Uint8Array) => string
   readonly now: () => number
   readonly schedule: (callback: () => void, delayMs: number) => void
@@ -87,15 +91,25 @@ export class ViewerOta {
 
   constructor(private readonly ports: ViewerOtaPorts) {
     this.state = this.loadState()
-    if (this.state.probation !== null) {
-      // The previous run applied a bundle and ended before proving it started.
+    const launch = assessLaunch(this.state)
+    if (launch.kind === 'give-up') {
       const bad = this.state.probation
       this.state = rollBack(this.state)
       this.saveState()
       ports.log(
-        `[viewer-ota] rolled back ${bad}: the last launch ended before it reached ready; ` +
+        `[viewer-ota] rolled back ${bad}: two launches in a row ended before it reached ready; ` +
           `serving ${this.state.active ?? 'the packed copy'}`,
       )
+    } else if (launch.kind === 'clean-quit' || launch.kind === 'unproven') {
+      this.state = launch.state
+      this.saveState()
+      ports.log(
+        launch.kind === 'clean-quit'
+          ? `[viewer-ota] ${this.state.probation} was on probation at a clean quit; kept, not counted`
+          : `[viewer-ota] ${this.state.probation} was unproven at the last launch ` +
+              `(${this.state.probationLaunches} of 1 allowed); kept`,
+      )
+      this.armProbation()
     }
     this.prune()
   }
@@ -110,16 +124,33 @@ export class ViewerOta {
     return this.ports.packedRoot
   }
 
-  /** Call for every request the scheme gets; a document request applies a waiting bundle. */
-  onRequest(requestUrl: string): void {
-    if (this.state.pending === null || !isDocumentRequest(requestUrl)) return
+  /** The shell is quitting cleanly: a bundle still on probation is not blamed for it. */
+  noteShutdown(): void {
+    const next = noteCleanShutdown(this.state)
+    if (next === this.state) return
+    this.state = next
+    this.saveState()
+  }
+
+  private armProbation(): void {
+    this.promotedAtMs = this.ports.now()
+    this.failed = false
+    this.ports.schedule(() => this.evaluateProbation(), 20_000)
+  }
+
+  /**
+   * Call for every request the scheme gets. A request for the viewer DOCUMENT
+   * applies a waiting bundle, unless the bundle served now is still unproven.
+   * `destination` is the fetch destination when the host knows it.
+   */
+  onRequest(requestUrl: string, destination?: string): void {
+    if (this.state.pending === null || this.state.probation !== null) return
+    if (!isDocumentRequest(requestUrl, destination)) return
     const version = this.state.pending
     this.state = promotePending(this.state)
     this.saveState()
-    this.promotedAtMs = this.ports.now()
-    this.failed = false
     this.ports.log(`[viewer-ota] applied ${version} (previous: ${this.state.previous ?? 'packed'})`)
-    this.ports.schedule(() => this.evaluateProbation(), 20_000)
+    this.armProbation()
     this.prune()
   }
 
@@ -177,7 +208,10 @@ export class ViewerOta {
   private async runCheck(hubOrigin: string): Promise<ViewerOtaCheckOutcome> {
     const base = `${hubOrigin}${VIEWER_DESKTOP_PATH}`
     const served = this.state.active ?? this.ports.packedVersion ?? '0'
-    const response = await this.ports.fetchBytes(`${base}/${MANIFEST_FILE}`)
+    const response = await this.ports.fetchBytes(
+      `${base}/${MANIFEST_FILE}`,
+      MAX_VIEWER_MANIFEST_BYTES,
+    )
     if (response.status !== 200) {
       const reason = `the hub answered ${response.status} for the desktop manifest`
       this.ports.log(`[viewer-ota] checked ${hubOrigin}: skipped, ${reason}`)
@@ -239,7 +273,7 @@ export class ViewerOta {
       }
       for (const file of diff.download) {
         const url = `${base}/${file.path.split('/').map(encodeURIComponent).join('/')}`
-        const response = await this.ports.fetchBytes(url)
+        const response = await this.ports.fetchBytes(url, file.size)
         if (response.status !== 200)
           throw new Error(`${file.path}: the hub answered ${response.status}`)
         if (response.bytes.length !== file.size) {
