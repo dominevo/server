@@ -8,7 +8,7 @@ export interface DetailRequest {
 }
 
 /** What a frame-plane miss did to the step's schedule. */
-export type FrameMissOutcome = 'ignored' | 'retrying' | 'abandoned'
+export type FrameMissOutcome = 'ignored' | 'retrying' | 'abandoned' | 'given-up'
 
 /** Default backoff/period when a step's cadence omits `minIntervalMs`. */
 const DEFAULT_MIN_INTERVAL_MS = 1000
@@ -221,7 +221,7 @@ export class DetailScheduler {
     if (state.consecutiveFrameMisses >= MAX_CONSECUTIVE_FRAME_MISSES) {
       state.abandoned = true
       state.retryPending = false
-      return 'abandoned'
+      return state.rearms >= MAX_FRAME_MISS_REARMS ? 'given-up' : 'abandoned'
     }
     // Below the give-up bound: re-arm a retry exactly as a failed attempt would,
     // still bounded by maxPerTrack.

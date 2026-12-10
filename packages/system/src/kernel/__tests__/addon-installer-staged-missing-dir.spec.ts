@@ -60,7 +60,11 @@ describe('AddonInstaller.applyUpdateFromStaged — live install dir missing', ()
   })
 
   it('installs the staged tree when the manifest tracks an addon whose dir is gone', async () => {
-    installer.manifest.upsert(PKG, { version: '1.0.0', source: 'npm' })
+    installer.manifest.upsert(PKG, {
+      version: '1.0.0',
+      source: 'npm',
+      lastBackupDir: '/backups/earlier',
+    })
 
     const result = await installer.applyUpdateFromStaged(PKG, '2.0.0', staged)
 
@@ -69,7 +73,7 @@ describe('AddonInstaller.applyUpdateFromStaged — live install dir missing', ()
       '// v2.0.0\n',
     )
     expect(installer.manifest.get(PKG)?.version).toBe('2.0.0')
-    expect(installer.manifest.get(PKG)?.lastBackupDir).toBeUndefined()
+    expect(installer.manifest.get(PKG)?.lastBackupDir).toBe('/backups/earlier')
   })
 
   it('still refuses an addon the manifest does not track', async () => {

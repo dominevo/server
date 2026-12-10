@@ -1855,7 +1855,8 @@ export class AddonInstaller {
       this.manifest.upsert(packageName, {
         version,
         source: current.source,
-        lastBackupDir: undefined,
+        // Keep the pointer to any earlier backup: nothing was backed up here.
+        lastBackupDir: current.lastBackupDir,
       })
       return { name: packageName, version }
     }

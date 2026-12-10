@@ -1194,13 +1194,19 @@ export class AddonPackageService {
         if (backupDir != null) await this.installer!.clearBackup(name)
         return
       }
-      this.logger.warn('Restart after update did not confirm — backup retained for rollback', {
-        meta: { name, backupDir, errors: result.errors },
-      })
+      this.logger.warn(
+        backupDir != null
+          ? 'Restart after update did not confirm — backup retained for rollback'
+          : 'Restart after update did not confirm — no backup was taken',
+        { meta: { name, backupDir, errors: result.errors } },
+      )
     } catch (err: unknown) {
-      this.logger.warn('Post-update confirmation failed — backup retained for rollback', {
-        meta: { name, backupDir, error: errMsg(err) },
-      })
+      this.logger.warn(
+        backupDir != null
+          ? 'Post-update confirmation failed — backup retained for rollback'
+          : 'Post-update confirmation failed — no backup was taken',
+        { meta: { name, backupDir, error: errMsg(err) } },
+      )
     }
   }
 

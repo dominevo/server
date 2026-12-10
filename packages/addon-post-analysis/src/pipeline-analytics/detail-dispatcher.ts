@@ -610,9 +610,11 @@ export class TrackDetailDispatcher {
    */
   private recordFrameMiss(deviceId: number, dev: DeviceState, req: DetailRequest): void {
     const outcome = dev.scheduler.onFrameMiss(req.trackId, req.stepId, Date.now())
-    if (outcome !== 'abandoned') return
+    if (outcome !== 'abandoned' && outcome !== 'given-up') return
     this.deps.logger.warn(
-      'detail step abandoned after consecutive frame misses — retried when the track is next observed',
+      outcome === 'abandoned'
+        ? 'detail step abandoned after consecutive frame misses — retried when the track is next observed'
+        : 'detail step given up for this track — consecutive frame misses and every re-arm used',
       { tags: { deviceId }, meta: { trackId: req.trackId, stepId: req.stepId } },
     )
   }

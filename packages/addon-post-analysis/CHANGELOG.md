@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accent-coloured text now uses the AA-contrast text token, readable in the light theme
 ### Changed
 
-- A track's face and plate reads are no longer dropped for good after three lost frame leases; the step resumes when the track is next observed, and the give-up is now logged.
+- A track's face and plate reads are no longer dropped after three lost frame leases; the step resumes when the track is next observed, up to 3 times per step per track, and every give-up is now logged.
 
 ## [0.1.34] - 2026-12-10
 

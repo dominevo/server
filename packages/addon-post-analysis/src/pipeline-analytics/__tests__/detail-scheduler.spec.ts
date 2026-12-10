@@ -374,6 +374,7 @@ describe('DetailScheduler', () => {
         lifts += scheduler.onFreshFrame('t1').length
       }
       expect(lifts).toBe(3)
+      expect(scheduler.onFrameMiss('t1', 'face', 1)).toBe('ignored')
       expect(scheduler.tick(100_000)).toHaveLength(0)
     })
 
