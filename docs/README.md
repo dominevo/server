@@ -52,6 +52,7 @@ repo path mentioned must resolve.
 | [architecture/unraid.md](architecture/unraid.md) | you are installing, updating or packaging for Unraid |
 | [architecture/network.md](architecture/network.md) | you are touching hub addresses, the public endpoint, tunnels, mesh or the Network page |
 | [architecture/ui.md](architecture/ui.md) | you need the Admin UI's architecture: mounting, data flow, where a settings schema lands |
+| [architecture/desktop-viewer.md](architecture/desktop-viewer.md) | you are touching the desktop app's viewer role: its product split, its windows, framed apps or its screen updates |
 | [architecture/addon-outside-the-repo.md](architecture/addon-outside-the-repo.md) | you develop an addon in its OWN repo and need the dev tools (`--root`) without linking it here |
 | [addons/](addons/) | you are changing one of the addons whose package notes outgrew its `AGENTS.md` (the `AGENTS.md` links here) |
 | [ui/](ui/README.md) | you are BUILDING UI in either client: components, tokens, page patterns, anti-patterns (the `dominevo-ui` skill applies them) |
