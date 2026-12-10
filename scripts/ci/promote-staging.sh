@@ -7,7 +7,7 @@
 #
 # - main must be an ancestor of <sha>: the push is a fast-forward of the exact
 #   sha that was tested. Never a force.
-# - exception (D1147): when main moved ONLY by bot commits (author
+# - exception (D1148): when main moved ONLY by bot commits (author
 #   actions@github.com, subject `chore: viewer vX.Y.Z (...)` or
 #   `chore: publish packages ... [skip ci]`) that touch no path the tested
 #   commits touch, the tested commits are replayed on main and that result is

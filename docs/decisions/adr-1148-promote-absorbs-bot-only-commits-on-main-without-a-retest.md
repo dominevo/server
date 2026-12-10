@@ -1,5 +1,5 @@
 ---
-id: D1147
+id: D1148
 title: Promote replays a tested sha on a main that moved only by bot commits on disjoint paths, without a retest
 status: accepted
 date: 2026-12-10

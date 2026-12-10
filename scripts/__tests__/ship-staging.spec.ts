@@ -265,7 +265,7 @@ describe('promote-staging.sh against a real remote', () => {
     }
   })
 
-  describe('main moved only by bot commits (D1147)', () => {
+  describe('main moved only by bot commits (D1148)', () => {
     const BOT = 'actions@github.com'
     const VIEWER = 'chore: viewer v0.1.68 (abc1234)'
     const PUBLISH = 'chore: publish packages (patch) [skip ci]'
