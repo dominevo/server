@@ -203,7 +203,7 @@ export function ScopeList<Id extends AddManyId>({
       <SelectionShell
         testId="scope-selector-list"
         search={listing.search}
-        {...(listing.filterControl !== undefined ? { filters: listing.filterControl } : {})}
+        filters={listing.filterControl}
         {...(note !== undefined ? { note } : {})}
         selected={picked}
         onRemove={(id) => onChange(value.filter((x) => x !== id))}

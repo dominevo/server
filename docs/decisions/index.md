@@ -1134,7 +1134,7 @@ that rots.
 | D1154 | [A rule groups system events that arrive within a few seconds into one summary](adr-1154-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 | D1155 | [A button an operator authors on a notification is minted by the notification centre](adr-1155-a-button-an-operator-authors-on-a-notification-is-minted-by-the-notification-centre.md) | ✅ accepted | 2026-12-10 |
 | D1156 | [A network host is reached from a node, with a sign-in the hub resolved and a host key the operator confirmed](adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md) | ✅ accepted | 2026-12-10 |
-| D1157 | [A list picker's filter row is library selectors, always drawn, the same at every width](adr-1157-picker-filter-row.md) | ✅ accepted | 2026-12-10 |
+| D1158 | [A list picker's filter row is library selectors, always drawn, the same at every width](adr-1158-picker-filter-row.md) | ✅ accepted | 2026-12-10 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

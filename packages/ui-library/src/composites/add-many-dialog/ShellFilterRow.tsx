@@ -1,6 +1,6 @@
 /**
  * The row under the search of every list choice (add-many, pick-one, scope),
- * always drawn and the SAME at every width (D1157):
+ * always drawn and the SAME at every width (D1158):
  *
  *   Group by [selector]   [facet] [facet] [facet]   Show [selector]        X
  *
@@ -10,7 +10,7 @@
  * anchored list on a regular window and a bottom sheet on a compact one, so
  * there is no phone variant to keep in step. The controls WRAP, never scroll
  * sideways; the X sits outside the wrapping run and clears the search text and
- * every facet. On a compact window each control is a 44 px touch target and
+ * every facet. Below `sm` (640 px) each control is a 44 px touch target and
  * Group by takes a line of its own.
  */
 import { X } from 'lucide-react'

@@ -164,7 +164,7 @@ export function AddManyDialog<Id extends AddManyId = number>({
             <SelectionShell
               testId={testId ?? 'add-many'}
               search={listing.search}
-              {...(listing.filterControl !== undefined ? { filters: listing.filterControl } : {})}
+              filters={listing.filterControl}
               {...(note !== undefined ? { note } : {})}
               selected={pickedItems}
               onRemove={(id) => setPicked((prev) => prev.filter((x) => x !== id))}

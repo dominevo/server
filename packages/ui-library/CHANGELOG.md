@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ToggleChipRow: a wrap prop lays the chips on several lines instead of one sideways-scrolling row
 - Device pickers: the selected strip no longer has a Collapse / Show all toggle, Group by is one dropdown, the filter row is always shown and wraps instead of scrolling sideways, and one X clears the search and every filter
 - Device pickers: the filter row under the search is the same on phone, tablet and desktop (Group by selector, one filter chip per facet with its count, one X to clear), with touch-sized controls on a phone; the empty selected strip takes one line
+- Device pickers: a selected pill and its remove button are full touch size on a phone, the selected strip ends on a whole row, and a long empty hint wraps instead of being cut
 
 ### Fixed
 

@@ -146,7 +146,7 @@ export function OneItemPicker<Id extends AddManyId = number>({
     <SelectionShell
       testId={testId ?? 'one-item-picker'}
       search={listing.search}
-      {...(listing.filterControl !== undefined ? { filters: listing.filterControl } : {})}
+      filters={listing.filterControl}
       {...(note !== undefined ? { note } : {})}
       selected={picked}
       onRemove={() => onChange(null)}

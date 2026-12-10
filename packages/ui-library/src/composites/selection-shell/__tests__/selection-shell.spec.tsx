@@ -150,22 +150,28 @@ describe('SelectionShell container breakpoints', () => {
     expect(within(strip).getByText('Selected · 1')).toBeTruthy()
   })
 
-  it('narrow, nothing picked: the strip is ONE line, title and hint together, with no empty list under it', () => {
+  it('narrow, nothing picked: the hint follows the title on its line and wraps, with no empty list under it', () => {
     render(<Harness initial={[]} />)
     resizeTo(500)
     const strip = screen.getByTestId('selection-shell-strip')
     expect(within(strip).queryByRole('list')).toBeNull()
     const hint = within(strip).getByText('Nothing picked yet.')
     expect(hint.parentElement).toBe(within(strip).getByRole('heading').parentElement)
-    expect(hint.className).toContain('truncate')
+    expect(hint.className).not.toContain('truncate')
+    expect(hint.parentElement?.className).toContain('flex-wrap')
   })
 
   it('remove buttons are touch targets when compact, dense from sm', () => {
     render(<Harness initial={[0]} />)
     resizeTo(500)
     const remove = screen.getByRole('button', { name: 'Remove Luce salone' })
-    expect(remove.className).toContain('h-8 w-8')
-    expect(remove.className).toContain('sm:h-7')
+    // the pill is 44 px high below `sm` and its remove button fills it, 44 px wide
+    expect(remove.className).toContain('h-full w-11')
+    expect(remove.className).toContain('sm:w-7')
+    expect(remove.closest('li')?.className).toContain('h-11')
+    expect(remove.closest('li')?.className).toContain('sm:h-7')
+    // 96 px = two 44 px rows or three 28 px rows with 4 px gaps: the strip ends on a whole row
+    expect(remove.closest('ul')?.className).toContain('max-h-24')
   })
 
   it('phone: bottom bar toggles a Selected view and brings Confirm', () => {

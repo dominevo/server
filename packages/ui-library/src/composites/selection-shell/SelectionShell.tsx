@@ -84,9 +84,10 @@ function RemoveButton({
   )
 }
 
-// Compact (L1): a 44 px touch target in a row, 32 px inside a pill. From `sm`: the dense 28 px.
+// Below `sm` (L1): a 44 px touch target, in a row and in a pill (it fills the 44 px pill).
+// From `sm`: the dense 28 px.
 const ROW_REMOVE = 'h-11 w-11 sm:h-7 sm:w-7'
-const PILL_REMOVE = 'h-8 w-8 sm:h-7 sm:w-7'
+const PILL_REMOVE = 'h-full w-11 sm:w-7'
 
 function TrayRow({
   item,
@@ -128,7 +129,8 @@ function Pill({
   return (
     <li
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-full border bg-surface pl-2.5 text-xs',
+        // A fixed height, so the strip's bound ends on a whole row: 2 x 44 px, or 3 x 28 px, plus gaps.
+        'inline-flex h-11 max-w-full items-center gap-1 rounded-full border bg-surface pl-2.5 text-xs sm:h-7',
         item.tone === 'warning' ? 'border-warning text-warning' : 'border-border text-foreground',
       )}
     >
@@ -234,13 +236,11 @@ export function SelectionShell({
           data-testid="selection-shell-strip"
           className="flex flex-col gap-1 border-b border-border-subtle px-2 py-1.5"
         >
-          <div className="flex min-h-7 items-center justify-between gap-2">
+          <div className="flex min-h-7 flex-wrap items-baseline justify-between gap-x-2">
             <h2 className="shrink-0 text-xs font-semibold text-foreground">{selectedTitle}</h2>
-            {/* Nothing picked: the hint shares the title's line, so an empty strip costs one line. */}
+            {/* Nothing picked: the hint follows the title on its line; a long hint wraps, never ellipsises. */}
             {count === 0 ? (
-              <p className="min-w-0 flex-1 truncate text-right text-xs text-foreground-muted">
-                {emptyText}
-              </p>
+              <p className="min-w-0 flex-1 text-xs text-foreground-muted">{emptyText}</p>
             ) : (
               clear
             )}
