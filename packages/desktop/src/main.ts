@@ -43,6 +43,7 @@ import {
   Notification,
   type Session,
   safeStorage,
+  session,
   shell,
   Tray,
 } from 'electron'
@@ -90,7 +91,15 @@ import type { ViewerConnectionState } from './role/viewer-connection'
 import { browseHubsMdns } from '@dominevo/hub-discovery'
 import { findHubSuggestions } from './role/hub-suggestions'
 import { ViewerWindowController } from './role/viewer-window'
-import { registerViewerScheme, ViewerAppWindow } from './role/viewer-app-window'
+import {
+  readBundleVersion,
+  registerViewerScheme,
+  VIEWER_PARTITION,
+  ViewerAppWindow,
+} from './role/viewer-app-window'
+import { DESKTOP_BRIDGE_API } from '@dominevo/viewer-bridge'
+import { VIEWER_OTA_CHECK_INTERVAL_MS, ViewerOta } from './role/viewer-ota'
+import { nodeViewerOtaFs, sha256Hex } from './role/viewer-ota-node-fs'
 import {
   EMPTY_TRUSTED_HOSTS,
   migrateViewerHubs,
@@ -891,10 +900,48 @@ function hasViewerBundle(): boolean {
  * The bundled viewer (planning#820): the shell serves the web export itself and
  * the page picks its hub. The pre-bundle window above stays until it is retired.
  */
+let viewerOtaHub: string | null = null
+let viewerOtaTimer: NodeJS.Timeout | null = null
+
+/** The OTA client of the viewer bundle (planning#1109): fetches through the pinned `persist:viewer` session. */
+function createViewerOta(): ViewerOta {
+  const log = (line: string): void => appendShellLog(shellLogPath(), line)
+  return new ViewerOta({
+    root: path.join(app.getPath('userData'), 'viewer-ota'),
+    packedRoot: viewerBundleRoot(),
+    packedVersion: readBundleVersion(viewerBundleRoot()),
+    supportedContract: DESKTOP_BRIDGE_API,
+    fs: nodeViewerOtaFs,
+    fetchBytes: async (url) => {
+      const response = await session
+        .fromPartition(VIEWER_PARTITION)
+        .fetch(url, { signal: AbortSignal.timeout(30_000) })
+      return { status: response.status, bytes: new Uint8Array(await response.arrayBuffer()) }
+    },
+    sha256: sha256Hex,
+    now: Date.now,
+    schedule: (callback, delayMs) => {
+      setTimeout(callback, delayMs).unref()
+    },
+    onRolledBack: () => viewerApp?.reload(),
+    log,
+  })
+}
+
 function ensureViewerApp(): ViewerAppWindow {
   if (viewerApp !== null) return viewerApp
+  const ota = createViewerOta()
+  const checkOta = (): void => {
+    if (viewerOtaHub !== null) void ota.check(viewerOtaHub)
+  }
   viewerApp = new ViewerAppWindow({
-    bundleRoot: viewerBundleRoot(),
+    ota,
+    onHubReady: (origin) => {
+      viewerOtaHub = origin
+      checkOta()
+      viewerOtaTimer ??= setInterval(checkOta, VIEWER_OTA_CHECK_INTERVAL_MS)
+      viewerOtaTimer.unref()
+    },
     preloadPath: path.join(__dirname, 'preload-viewer.js'),
     iconPath: path.join(__dirname, '..', 'assets', 'icon.png'),
     shellVersion: app.getVersion(),

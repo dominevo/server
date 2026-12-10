@@ -39,6 +39,7 @@ import {
 import { renderCertTrustPage } from './viewer-connection'
 import { registerForgetCertificateIpc } from './forget-hub-certificate'
 import { registerViewerUpdateIpc } from './viewer-update-ipc'
+import type { ViewerOta } from './viewer-ota'
 
 export const VIEWER_PARTITION = 'persist:viewer'
 
@@ -60,8 +61,10 @@ export function registerViewerScheme(): void {
 }
 
 export interface ViewerAppDeps {
-  /** Directory holding the staged web export (`viewer-web/`). */
-  readonly bundleRoot: string
+  /** Decides which bundle is served: the OTA copy, else the packed `viewer-web/`. */
+  readonly ota: ViewerOta
+  /** A hub was made reachable by the page (`prepareHub` said ready): time to look for a newer bundle. */
+  readonly onHubReady: (origin: string) => void
   readonly preloadPath: string
   readonly iconPath: string
   readonly shellVersion: string
@@ -149,6 +152,14 @@ export class ViewerAppWindow {
     this.win.webContents.send(VIEWER_IPC.updateStatusChanged, status)
   }
 
+  /** Load the entry again, e.g. after a bundle was rolled back. */
+  reload(): void {
+    if (this.win === null || this.win.isDestroyed()) return
+    this.win.loadURL(VIEWER_ENTRY_URL).catch((err: unknown) => {
+      this.deps.log(`[viewer] reload failed: ${err instanceof Error ? err.message : String(err)}`)
+    })
+  }
+
   show(): void {
     this.start()
     if (this.win !== null && !this.win.isDestroyed()) {
@@ -161,7 +172,8 @@ export class ViewerAppWindow {
   }
 
   private serve(url: string): Promise<Response> | Response {
-    const resolved = resolveViewerAsset(this.deps.bundleRoot, url, diskFs)
+    this.deps.ota.onRequest(url)
+    const resolved = resolveViewerAsset(this.deps.ota.activeRoot(), url, diskFs)
     if (resolved.kind === 'refused') {
       this.deps.log(`[viewer] scheme refused a request: ${resolved.reason}`)
       return new Response('refused', { status: 403 })
@@ -217,6 +229,19 @@ export class ViewerAppWindow {
       if (this.deps.isQuitting() || !this.deps.hasTray()) return
       event.preventDefault()
       win.hide()
+    })
+    // The ready signal of a freshly applied bundle: the document and its scripts
+    // loaded (there is no bridge call that only a started app makes).
+    win.webContents.on('did-finish-load', () => {
+      if (isViewerPageUrl(win.webContents.getURL())) this.deps.ota.reportReady()
+    })
+    win.webContents.on('did-fail-load', (_event, errorCode, description, _url, isMainFrame) => {
+      // -3 is a navigation superseded by another one, not a failure.
+      if (isMainFrame && errorCode !== -3)
+        this.deps.ota.reportFailed(`did-fail-load ${description}`)
+    })
+    win.webContents.on('render-process-gone', (_event, details) => {
+      this.deps.ota.reportFailed(`render-process-gone ${details.reason}`)
     })
     closeViewsWhenViewerResets(win.webContents, () => this.appViews.closeAll())
     win.on('closed', () => {
@@ -286,6 +311,7 @@ export class ViewerAppWindow {
       if (result.status === 'ready') {
         this.preparedOrigins.add(result.origin)
         this.appViews.markPrepared(result.origin)
+        this.deps.onHubReady(result.origin)
       }
       return result
     })
