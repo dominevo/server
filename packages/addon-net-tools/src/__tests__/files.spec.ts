@@ -88,6 +88,28 @@ describe('net-files', () => {
     expect(fx.calls).toEqual([])
   })
 
+  it('a share on another port is not judged against the pin of the SSH port', async () => {
+    const fx = hubFixture()
+    const { host } = await browsable(fx)
+    const share = await fx.hosts.addShare({
+      hostId: host.id,
+      share: shareInput({ kind: 'sftp', name: 'alt', startPath: '/srv', port: 2222 }),
+    })
+    if (share === null) throw new Error('share not added')
+    fx.calls.length = 0
+    // The pin was confirmed for port 22. Port 2222 may be another server: no key
+    // was ever confirmed there, so nothing connects and no secret leaves the hub.
+    expect(await fx.files.list({ hostId: host.id, shareId: share.id, path: '' })).toEqual({
+      kind: 'refused',
+      reason: 'host-key-unknown',
+    })
+    expect(await fx.files.offerFile({ hostId: host.id, shareId: share.id, path: 'a' })).toEqual({
+      kind: 'refused',
+      reason: 'host-key-unknown',
+    })
+    expect(fx.calls).toEqual([])
+  })
+
   it('a changed key stops the listing and names what was presented', async () => {
     const fx = hubFixture()
     const { host, share } = await browsable(fx)
@@ -116,14 +138,13 @@ describe('net-files', () => {
         kind: 'sftp',
         name: 'backup',
         identityId: own.id,
-        port: 2222,
       }),
     })
     if (share === null) throw new Error('share not added')
     await fx.files.list({ hostId: host.id, shareId: share.id, path: '' })
     expect(fx.calls[0]).toMatchObject({
       signIn: { username: 'backup', password: 'fixture-share-secret' },
-      target: { port: 2222 },
+      target: { port: 22 },
       path: '/',
     })
   })

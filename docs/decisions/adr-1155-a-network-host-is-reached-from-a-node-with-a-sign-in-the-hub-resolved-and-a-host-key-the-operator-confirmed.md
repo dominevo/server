@@ -51,12 +51,16 @@ compares it during key exchange — before any credential is offered. A key that
 differs is a hard stop: there is no option to continue, and only an
 administrator forgetting the pin (`forgetHostKey`) allows a new confirmation.
 A host with no pin is refused before the sign-in is even resolved. Changing a
-host's address or SSH port drops its pin.
+host's address or SSH port drops its pin. A pin belongs to the address and port
+it was confirmed on: a share on another port is unknown, not changed.
 
 File bytes leave the reaching node through `ctx.peerBytes` (D613): the cap
 method answers a one-shot ticket, never a byte field.
 
 ## Consequences
+
+- Agents get no keychain. The operator confirmed this shape (2026-12-10): a
+  sign-in exists on a node only for the one connection it was sent for.
 
 - A sign-in crosses the mesh in a call body. The mesh is mutually authenticated
   (D857), and the cap's sign-in fields are declared secret so they are scrubbed
@@ -68,6 +72,12 @@ method answers a one-shot ticket, never a byte field.
   the point.
 - The connector is internal: nothing outside the hub's own providers may call
   it, and every method is admin-tier.
+
+- "Check what it offers" is a port check, not a protocol handshake: an open
+  port offers a share kind, and the first real connection is what proves it.
+- A binary a share kind needs (an SMB client, an NFS mount helper) is resolved
+  through `ensureBinary`, never a private check; a node that lacks the
+  privileges for a mount refuses with its own named reason.
 
 ## Enforcement
 

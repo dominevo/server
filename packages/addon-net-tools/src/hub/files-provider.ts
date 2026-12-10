@@ -49,8 +49,12 @@ export function createFilesProvider(deps: FilesProviderDeps): INetFilesProvider 
     if (share.kind !== 'sftp')
       return refuse('kind-not-supported', `${share.kind} shares cannot be browsed yet`)
     // The pin comes first: without one nothing is resolved from the keychain.
+    const port = share.port ?? host.terminal.port
     const pinned = await ledger.pinFor(host.id)
-    if (pinned === null) return { kind: 'refused', reason: 'host-key-unknown' }
+    // A pin belongs to the (address, port) it was confirmed on. A share on
+    // another port may be another server: no key was confirmed there.
+    if (pinned === null || pinned.port !== port)
+      return { kind: 'refused', reason: 'host-key-unknown' }
     const identityId = shareIdentityId(host, share)
     if (identityId === null) return refuse('no-sign-in', 'the host has no sign-in')
     const resolved = await vault.resolve(identityId)
@@ -61,7 +65,7 @@ export function createFilesProvider(deps: FilesProviderDeps): INetFilesProvider 
       reachNodeId: host.reachNodeId,
       target: {
         address: host.address,
-        port: share.port ?? host.terminal.port,
+        port,
         pinnedSha256: pinned.hostKey.sha256,
       },
       signIn: resolved.signIn,

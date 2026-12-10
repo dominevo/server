@@ -17,7 +17,7 @@ import { NetFileEntrySchema, NetSshHostKeySchema } from './net-reach.cap.js'
 export const NetFilesRefusalSchema = z.discriminatedUnion('reason', [
   z.object({
     kind: z.literal('refused'),
-    /** No key is pinned yet: check the host key and confirm it first. */
+    /** No key is pinned for this address and port: check the host key and confirm it first. */
     reason: z.literal('host-key-unknown'),
   }),
   z.object({
@@ -82,7 +82,7 @@ export const netFilesCapability = {
   methods: {
     /** List one folder of a share. A mutation: it opens a connection. */
     list: method(ShareAddress, NetFilesListResultSchema, { kind: 'mutation' }),
-    /** Offer one file's bytes as a one-shot ticket; reading is open to a viewer. */
+    /** Offer one file's bytes as a one-shot ticket. Admin-role for now, like `list`: the viewer's read access is a feature that lands with the page. */
     offerFile: method(ShareAddress, NetFilesOfferResultSchema, {
       kind: 'mutation',
     }),
