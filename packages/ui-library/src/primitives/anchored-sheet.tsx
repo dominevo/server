@@ -3,6 +3,17 @@ import { BottomSheet } from './bottom-sheet'
 import { Button } from './button'
 import { TopLayerPortal } from './top-layer-portal'
 
+/** The size of one row in a selector-shaped sheet: a 44 px touch target at body size. */
+export const SHEET_ROW_CLASS = 'min-h-11 py-3 text-body'
+
+const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])'
+
+function focusTarget(anchor: Element | null): HTMLElement | null {
+  if (anchor === null || !anchor.isConnected) return null
+  const el = anchor.matches(FOCUSABLE) ? anchor : anchor.querySelector(FOCUSABLE)
+  return el instanceof HTMLElement ? el : null
+}
+
 export interface AnchoredSheetProps {
   /** The control the sheet belongs to: an enclosing modal `<dialog>` hosts the sheet. */
   readonly anchor: RefObject<Element | null>
@@ -45,6 +56,17 @@ export function AnchoredSheet({
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
   }, [onClose])
+  // Closing hands focus back to the control: when focus is still inside the
+  // sheet, or has fallen to <body> with it, the anchor takes it. A focus the
+  // caller already placed elsewhere (Select.choose) is left alone.
+  useEffect(() => {
+    const surface = surfaceRef.current
+    return () => {
+      const active = document.activeElement
+      const lost = active === null || active === document.body || surface?.contains(active)
+      if (lost === true) focusTarget(anchor.current)?.focus()
+    }
+  }, [anchor])
   const hasHeader = title !== undefined || headerAction !== undefined || doneLabel !== undefined
   return (
     <TopLayerPortal

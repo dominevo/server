@@ -19,7 +19,7 @@ import { useSelectorPresentation } from '../hooks/use-selector-presentation'
 import { isSearchable } from '../selector/core/selector-model'
 import type { SelectorOption } from '../selector/core/selector-types'
 import { SelectorList, buildSelectorRows, type SelectorRow } from '../selector/web/SelectorList'
-import { DEFAULT_SELECTOR_LABELS } from '../selector/web/selector-labels'
+import { useSelectorLabels } from '../selector/web/use-selector-labels'
 import { AnchoredSheet } from './anchored-sheet'
 import {
   computeListboxCoords,
@@ -83,6 +83,10 @@ export interface SelectProps extends SelectButtonAttributes {
  * The sheet's rows from the flattened entries: `<optgroup>` runs keep their
  * header, ungrouped runs have none, and a typed query filters every run.
  */
+function sheetRowsFirstEnabled(rows: readonly SelectorRow[]): number {
+  return rows.findIndex((r) => r.kind === 'option' && r.option.disabled !== true)
+}
+
 function buildSheetRows(
   entries: readonly SelectEntry[],
   query: string,
@@ -177,7 +181,6 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
       const [open, setOpen] = useState(false)
       const [highlight, setHighlight] = useState(-1)
       const [query, setQuery] = useState('')
-      const [sheetActive, setSheetActive] = useState(-1)
       const [coords, setCoords] = useState<ListboxCoords | null>(null)
       const triggerRef = useRef<HTMLButtonElement | null>(null)
       const listRef = useRef<HTMLDivElement | null>(null)
@@ -192,13 +195,25 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
         [ref],
       )
 
+      const labels = useSelectorLabels()
       const isDisabled = disabled === true
+      const sheetTitle = props['aria-label'] ?? props.title ?? placeholder
+      const searchable = isSearchable(entries.length, undefined, {})
+      const sheetRows: readonly SelectorRow[] =
+        sheet && open ? buildSheetRows(entries, query, current) : []
 
       const openList = useCallback((): void => {
         if (isDisabled || entries.length === 0) return
-        setHighlight(selectedIndex >= 0 ? selectedIndex : nextEnabled(entries, -1, 1))
+        if (sheet) {
+          // On a sheet `highlight` indexes the sheet's rows (group headers included).
+          const rows = buildSheetRows(entries, '', current)
+          const at = rows.findIndex((r) => r.kind === 'option' && r.option.value === current)
+          setHighlight(at >= 0 ? at : sheetRowsFirstEnabled(rows))
+        } else {
+          setHighlight(selectedIndex >= 0 ? selectedIndex : nextEnabled(entries, -1, 1))
+        }
         setOpen(true)
-      }, [isDisabled, entries, selectedIndex])
+      }, [isDisabled, entries, selectedIndex, sheet, current])
 
       const closeList = useCallback((): void => {
         setOpen(false)
@@ -285,6 +300,31 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
         else choose(idx)
       }
 
+      // A hardware keyboard on a sheet: the trigger keeps focus, so its arrows
+      // drive the same `highlight` the sheet draws and Enter commits that row.
+      const handleSheetKey = (e: KeyboardEvent<HTMLButtonElement>): boolean => {
+        const keyed = sheetRows.map((r) => ({
+          label: r.kind === 'option' ? r.option.label : '',
+          disabled: r.kind === 'header' || r.option.disabled === true,
+        }))
+        const k = e.key
+        if (k === 'ArrowDown' || k === 'ArrowUp') {
+          e.preventDefault()
+          const next = nextEnabled(keyed, highlight, k === 'ArrowDown' ? 1 : -1)
+          if (next >= 0) setHighlight(next)
+          return true
+        }
+        if (k === 'Enter' || k === ' ') {
+          const row = sheetRows[highlight]
+          if (row?.kind !== 'option') return false
+          e.preventDefault()
+          const index = entries.findIndex((en) => en.value === row.option.value)
+          if (index >= 0) choose(index)
+          return true
+        }
+        return false
+      }
+
       const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>): void => {
         onKeyDown?.(e)
         if (e.defaultPrevented || isDisabled) return
@@ -298,6 +338,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
           }
           return
         }
+        if (sheet && handleSheetKey(e)) return
         if (k === 'Escape') {
           e.preventDefault()
           e.stopPropagation()
@@ -372,11 +413,6 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
         )
       })
 
-      const sheetTitle = props['aria-label'] ?? props.title ?? placeholder
-      const searchable = isSearchable(entries.length, undefined, {})
-      const sheetRows: readonly SelectorRow[] =
-        sheet && open ? buildSheetRows(entries, query, current) : []
-
       return (
         <div className={cn(bare ? 'relative min-w-0' : 'relative w-full', wrapperClassName)}>
           <button
@@ -433,13 +469,16 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
                 rows={sheetRows}
                 selected={current === undefined ? [] : [current]}
                 presentation="sheet"
-                labels={DEFAULT_SELECTOR_LABELS}
+                labels={labels}
                 listId={listId}
                 searchable={searchable}
                 query={query}
-                onQueryChange={setQuery}
-                activeIndex={sheetActive}
-                onActiveChange={setSheetActive}
+                onQueryChange={(q) => {
+                  setQuery(q)
+                  setHighlight(sheetRowsFirstEnabled(buildSheetRows(entries, q, current)))
+                }}
+                activeIndex={highlight}
+                onActiveChange={setHighlight}
                 onActivate={(option) => {
                   const index = entries.findIndex((e) => e.value === option.value)
                   if (index >= 0) choose(index)

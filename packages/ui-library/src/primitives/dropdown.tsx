@@ -15,7 +15,7 @@ import {
 import { type LucideIcon } from 'lucide-react'
 import { cn } from '../lib/cn'
 import { useSelectorPresentation } from '../hooks/use-selector-presentation'
-import { AnchoredSheet } from './anchored-sheet'
+import { AnchoredSheet, SHEET_ROW_CLASS } from './anchored-sheet'
 import { TopLayerPortal } from './top-layer-portal'
 import { isScrollInside } from '../lib/listbox-position'
 
@@ -264,7 +264,7 @@ export function DropdownItem({
       className={cn(
         'w-full text-left flex items-center gap-2 leading-snug',
         // A touch target on a compact window, the dense row otherwise.
-        sheet ? 'min-h-11 px-2 py-3 text-body' : 'min-h-7 px-2 py-1 text-xs',
+        sheet ? `${SHEET_ROW_CLASS} px-2` : 'min-h-7 px-2 py-1 text-xs',
         variant === 'danger'
           ? 'text-danger hover:bg-danger/10'
           : 'text-foreground hover:bg-surface-hover',

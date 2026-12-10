@@ -14,9 +14,9 @@ import {
 import { Check, ChevronDown, Plus, Search } from 'lucide-react'
 import { Badge } from '../../primitives/badge'
 import { TopLayerPortal } from '../../primitives/top-layer-portal'
-import { AnchoredSheet } from '../../primitives/anchored-sheet'
+import { AnchoredSheet, SHEET_ROW_CLASS } from '../../primitives/anchored-sheet'
 import { useSelectorPresentation } from '../../hooks/use-selector-presentation'
-import { DEFAULT_SELECTOR_LABELS } from '../../selector/web/selector-labels'
+import { useSelectorLabels } from '../../selector/web/use-selector-labels'
 import {
   computeListboxCoords,
   listboxAnchorStyle,
@@ -127,6 +127,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
   const [highlight, setHighlight] = useState(0)
   const [coords, setCoords] = useState<ListboxCoords | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const selectorLabels = useSelectorLabels()
   const triggerRef = useRef<HTMLElement | null>(null)
   const listboxRef = useRef<HTMLDivElement | null>(null)
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -320,7 +321,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
     }
   }
 
-  const rowSize = sheet ? 'min-h-11 py-3 text-body' : 'py-1.5 text-xs'
+  const rowSize = sheet ? SHEET_ROW_CLASS : 'py-1.5 text-xs'
   const triggerPlaceholder = atMax === true ? `Max ${maxItems} selected` : placeholder
 
   const showEmptyCatalog =
@@ -569,16 +570,17 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
           anchor={triggerRef}
           onClose={() => setOpen(false)}
           title={label ?? placeholder}
-          doneLabel={mode === 'multi' ? DEFAULT_SELECTOR_LABELS.done : undefined}
+          doneLabel={mode === 'multi' ? selectorLabels.done : undefined}
         >
           <div className="flex min-w-0 flex-col gap-1">
             {searchable && (
               <input
                 type="text"
+                ref={inputRef}
                 data-testid="option-select-search"
-                aria-label={DEFAULT_SELECTOR_LABELS.searchPlaceholder}
+                aria-label={selectorLabels.searchPlaceholder}
                 aria-controls={listboxId}
-                placeholder={DEFAULT_SELECTOR_LABELS.searchPlaceholder}
+                placeholder={selectorLabels.searchPlaceholder}
                 value={query}
                 autoComplete="off"
                 onChange={(e) => {

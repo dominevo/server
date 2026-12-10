@@ -20,6 +20,7 @@ import { type ComponentType, type ReactNode, useState, type JSX } from 'react'
 import { MoreVertical } from 'lucide-react'
 import { Popover, PopoverTrigger, PopoverContent } from '../primitives/popover'
 import { cn } from '../lib/cn'
+import { SHEET_ROW_CLASS } from '../primitives/anchored-sheet'
 import { useSelectorPresentation } from '../hooks/use-selector-presentation'
 
 export interface KebabMenuItem {
@@ -112,7 +113,7 @@ export function KebabMenu({
                 }}
                 className={cn(
                   'flex w-full items-start gap-2 rounded-md px-2 text-left',
-                  sheet ? 'min-h-11 py-3 text-body' : 'py-1.5 text-label',
+                  sheet ? SHEET_ROW_CLASS : 'py-1.5 text-label',
                   'transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
                   item.danger
                     ? 'text-foreground hover:bg-danger/10 hover:text-danger'

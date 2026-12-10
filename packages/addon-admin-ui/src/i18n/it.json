@@ -12260,6 +12260,16 @@
     },
     "infoHint": {
       "label": "Maggiori informazioni"
+    },
+    "selector": {
+      "all": "Tutti",
+      "clear": "Cancella",
+      "done": "Fatto",
+      "search": "Cerca…",
+      "noMatches": "Nessun risultato",
+      "loading": "Caricamento…",
+      "failed": "Impossibile caricare",
+      "retry": "Riprova"
     }
   },
   "helpers": {

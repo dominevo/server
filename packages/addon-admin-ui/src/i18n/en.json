@@ -12238,6 +12238,16 @@
     },
     "infoHint": {
       "label": "More information"
+    },
+    "selector": {
+      "all": "All",
+      "clear": "Clear",
+      "done": "Done",
+      "search": "Search…",
+      "noMatches": "No matches",
+      "loading": "Loading…",
+      "failed": "Could not load",
+      "retry": "Retry"
     }
   },
   "helpers": {

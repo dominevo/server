@@ -1,9 +1,9 @@
 import { useUiText } from '../contexts/ui-text'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { TopLayerPortal } from '../primitives/top-layer-portal'
-import { AnchoredSheet } from '../primitives/anchored-sheet'
+import { AnchoredSheet, SHEET_ROW_CLASS } from '../primitives/anchored-sheet'
 import { useSelectorPresentation } from '../hooks/use-selector-presentation'
-import { DEFAULT_SELECTOR_LABELS } from '../selector/web/selector-labels'
+import { useSelectorLabels } from '../selector/web/use-selector-labels'
 import {
   computeListboxCoords,
   listboxAnchorStyle,
@@ -86,6 +86,7 @@ export function MultiSelectDropdown({
   optionActions,
 }: MultiSelectDropdownProps): ReactNode {
   const t = useUiText()
+  const selectorLabels = useSelectorLabels()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
   // A compact window opens the list as a bottom sheet with a Done button.
@@ -123,7 +124,7 @@ export function MultiSelectDropdown({
     onChange(options.filter((o) => next.has(o.id)).map((o) => o.id))
   }
 
-  const rowClass = sheet ? 'min-h-11 py-3 text-body' : 'py-1.5 text-caption'
+  const rowClass = sheet ? SHEET_ROW_CLASS : 'py-1.5 text-caption'
   const listBody = (
     <>
       {count > 0 && (
@@ -191,7 +192,7 @@ export function MultiSelectDropdown({
           anchor={rootRef}
           onClose={() => setOpen(false)}
           title={label}
-          doneLabel={DEFAULT_SELECTOR_LABELS.done}
+          doneLabel={selectorLabels.done}
         >
           <div role="listbox" aria-multiselectable="true" aria-label={label}>
             {listBody}

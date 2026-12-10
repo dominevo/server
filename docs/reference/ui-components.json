@@ -20383,6 +20383,13 @@
       ]
     },
     {
+      "name": "SHEET_ROW_CLASS",
+      "kind": "constant",
+      "area": "primitives",
+      "file": "packages/ui-library/src/primitives/anchored-sheet.tsx",
+      "summary": "The size of one row in a selector-shaped sheet: a 44 px touch target at body size."
+    },
+    {
       "name": "SHELL_NARROW_BELOW_PX",
       "kind": "constant",
       "area": "composites",

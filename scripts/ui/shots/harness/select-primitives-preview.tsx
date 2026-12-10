@@ -2,7 +2,7 @@
  * Fixture page for the primitives that render through the Selector rule
  * (`Select`, `OptionSelect`, `MultiSelectDropdown`, `Dropdown`, `KebabMenu`).
  * Not an admin route: `ui:shots` mounts it for `/select-primitives-preview`.
- * `?scene=form|table|dialog|source|kebab|multi` picks one surface; shoot it
+ * `?scene=form|table|dialog|source|kebab|multi` picks one surface (`&lng=it` for Italian); shoot it
  * with `--step click:[data-testid=scene-trigger]` for the open list (the
  * dialog scene needs `click:[data-testid=open-dialog]` first). Invented data.
  */
@@ -20,6 +20,8 @@ import {
   SettingRow,
   ThemeProvider,
 } from '@dominevo/ui-library'
+import { AdminUiTextProvider } from '@admin/i18n/AdminUiTextProvider'
+import i18n from 'i18next'
 import { Copy, Pencil, Trash2 } from 'lucide-react'
 import { type ReactElement, useState } from 'react'
 
@@ -195,13 +197,19 @@ function Scene({ id }: { id: string }): ReactElement {
 }
 
 export function SelectPrimitivesPreview(): ReactElement {
-  const scene = new URLSearchParams(window.location.search).get('scene') ?? 'form'
+  const params = new URLSearchParams(window.location.search)
+  const scene = params.get('scene') ?? 'form'
+  // `?lng=it` shows the sheet strings in the admin's language.
+  const lng = params.get('lng')
+  if (lng !== null && i18n.language !== lng) void i18n.changeLanguage(lng)
   return (
     <ThemeProvider>
-      <div className="min-h-dvh bg-background p-4 text-foreground">
-        <h1 className="mb-4 text-title font-medium">Select primitives · {scene}</h1>
-        <Scene id={scene} />
-      </div>
+      <AdminUiTextProvider>
+        <div className="min-h-dvh bg-background p-4 text-foreground">
+          <h1 className="mb-4 text-title font-medium">Select primitives · {scene}</h1>
+          <Scene id={scene} />
+        </div>
+      </AdminUiTextProvider>
     </ThemeProvider>
   )
 }

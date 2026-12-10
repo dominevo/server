@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - OptionSelect search now matches fuzzily and ignores accents, so it finds more rows than the old plain substring match
 - Tag suggestions, the compact device batch-actions menu and the icon picker now open through the shared selector surface (a titled sheet on a phone); wireable-field and ffmpeg flag lists use the shared selector list, with search on long lists
 - On a phone, every dropdown, option list, multi-select, action menu and kebab menu now opens as a bottom sheet with touch-sized rows; on a desktop they keep their popover.
+- A phone's selector sheets show Done, Search and No matches in the admin language, return focus to the control on close, and a hardware keyboard sees the row Enter will commit.
 
 ## [0.1.49] - 2026-12-08
 
