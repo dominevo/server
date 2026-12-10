@@ -17,8 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Net tools capability routes (net-hosts, net-files, net-reach)
 - Network files: rename, delete and upload routes
 - The hub serves the desktop viewer's web export at /viewer/desktop/ for the Electron viewer's updates.
-
 - Updating an addon whose install folder had gone missing now installs the new version instead of failing with 'install dir missing'.
+
 
 
 ## [0.1.106] - 2026-12-10
