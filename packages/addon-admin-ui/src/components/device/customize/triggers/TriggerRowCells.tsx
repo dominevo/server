@@ -8,15 +8,12 @@ import { IconButton, useDeviceStateGetCapSlice } from '@dominevo/ui-library'
 import { Pencil, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  EVENT_EMITTER_CAP,
-  firedEvents,
-  firedVocabularyOf,
-} from '../../../../pages/build/automation/fired-model'
+import { EVENT_EMITTER_CAP, firedEvents } from '../../../../pages/build/automation/fired-model'
 import { LinkedNameCell } from '../kinds/LinkedNameCell'
 import { RowActiveSwitch } from '../table/RowActiveSwitch'
 import { formatSeconds } from '../../../../pages/system/notification-digest.helpers'
 import { TriggerHistory } from './TriggerHistory'
+import { linkVocabularyOf } from './link-vocabulary'
 import { canHold, filterSummary } from './linked-triggers-model'
 import { EmptyCollectionCell, SectionAddButton } from '../kinds/EmptyCollectionCell'
 import type { TriggeredByState, TriggerTableLine, TriggerTableRow } from './useTriggeredBy'
@@ -68,37 +65,41 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
 /** How many events a row spells out before it counts the rest. */
 const EVENTS_SHOWN = 2
 
-/** What the device of a link that names no event declares: not yet answered, unreadable, or its events. */
+/** What the device of an event link declares: not yet answered, unreadable, or its events by id. */
 type DeclaredEvents =
   | { readonly kind: 'pending' }
   | { readonly kind: 'unknown' }
-  | { readonly kind: 'known'; readonly ids: readonly string[] }
+  | { readonly kind: 'known'; readonly labels: ReadonlyMap<string, string> }
 
-const NOT_ASKED: DeclaredEvents = { kind: 'known', ids: [] }
+const NOT_ASKED: DeclaredEvents = { kind: 'known', labels: new Map() }
 
-/** The events the device of a link declares; asked only for a link that names none. */
+/** The events the device of a link declares, with the labels the dialog chips show. */
 function useDeclaredEvents(deviceId: number, enabled: boolean): DeclaredEvents {
   const query = useDeviceStateGetCapSlice({ deviceId, capName: EVENT_EMITTER_CAP }, { enabled })
   if (!enabled) return NOT_ASKED
-  const state = firedVocabularyOf({ status: query.status, data: query.data })
+  const state = linkVocabularyOf({ status: query.status, data: query.data })
   return state.kind === 'known'
-    ? { kind: 'known', ids: firedEvents(state.vocabulary, undefined).map((e) => e.id) }
+    ? {
+        kind: 'known',
+        labels: new Map(firedEvents(state.vocabulary, undefined).map((e) => [e.id, e.label])),
+      }
     : state
 }
 
 interface FiredTextProps {
   readonly events: readonly string[]
   readonly parts: readonly string[]
-  /** The link names no event: it fires on every event of its device. */
+  /** The link names no event. */
   readonly unfiltered: boolean
   readonly declared: DeclaredEvents
 }
 
 /**
- * The events and parts of an event link. A link that names no event fires on all of
- * them: the row spells out what the device declares, says "All events" for a device
- * that declares none (it fires events it does not list), and says so while the device
- * has not answered or could not be read. An unanswered read never looks like no events.
+ * The events and parts of an event link, by the labels the device declares (the id for
+ * an event it does not declare, or while it has not answered). A link that names no
+ * event shows what its device declares, "All events" when the device declares none, and
+ * a checking or could-not-be-read marker while the read has no answer: an unanswered
+ * read never looks like no events.
  */
 function FiredText({ events, parts, unfiltered, declared }: FiredTextProps): ReactNode {
   const { t } = useTranslation()
@@ -116,7 +117,8 @@ function FiredText({ events, parts, unfiltered, declared }: FiredTextProps): Rea
       </>
     )
   }
-  const named = unfiltered && declared.kind === 'known' ? declared.ids : events
+  const labels = declared.kind === 'known' ? declared.labels : new Map<string, string>()
+  const named = (unfiltered ? [...labels.keys()] : events).map((id) => labels.get(id) ?? id)
   const shown = named.slice(0, EVENTS_SHOWN).join(', ')
   // A row keeps the first few events and counts the rest; the title has them all.
   const eventText =
@@ -138,7 +140,7 @@ function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
   const { t } = useTranslation()
   const summary = filterSummary(row.filter)
   const unfiltered = row.filter.kind === 'fired' && summary.events.length === 0
-  const declared = useDeclaredEvents(row.deviceId, unfiltered)
+  const declared = useDeclaredEvents(row.deviceId, row.filter.kind === 'fired')
   return (
     <span className="min-w-0 break-words text-xs text-foreground-subtle">
       {row.filter.kind === 'motion' ? (

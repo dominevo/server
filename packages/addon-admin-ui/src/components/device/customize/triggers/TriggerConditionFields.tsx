@@ -11,8 +11,9 @@
  * on, and is saved without a list unless an event chip is changed. Every event on, like
  * every part on, is stored as no list: a list of every part would drop an event that
  * comes from no part, and a list of today's events would drop one declared later. A
- * device that declares no events, or has not answered, offers no chips, and its link is
- * saved with no list.
+ * device that declares no events, or answers that it has no event slice, offers no chips:
+ * a new link to it is saved with no list. While the device has not answered, a new link
+ * cannot be saved, and a stored one is saved with the events it already has.
  */
 import { ToggleChipRow, useDeviceStateGetCapSlice } from '@dominevo/ui-library'
 import { type ReactNode, useEffect } from 'react'
@@ -21,8 +22,8 @@ import {
   EVENT_EMITTER_CAP,
   firedEvents,
   firedSources,
-  firedVocabularyOf,
 } from '../../../../pages/build/automation/fired-model'
+import { linkVocabularyOf } from './link-vocabulary'
 import {
   chipIds,
   chipsOff,
@@ -57,7 +58,7 @@ export function FiredFields({
     deviceId,
     capName: EVENT_EMITTER_CAP,
   })
-  const state = firedVocabularyOf({ status: query.status, data: query.data })
+  const state = linkVocabularyOf({ status: query.status, data: query.data })
   const vocabulary = state.kind === 'known' ? state.vocabulary : []
   const parts = firedSources(vocabulary)
   const events = firedEvents(vocabulary, undefined)

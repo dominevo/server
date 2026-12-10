@@ -982,7 +982,8 @@ describe('Triggered by rows', () => {
           data: { instances: [UNFILTERED] },
         }
         renderTable()
-        expect(screen.getByText('PRESS_SHORT, PRESS_LONG')).toBeTruthy()
+        // The row names the events by the labels the dialog chips show.
+        expect(screen.getByText('Short press, Long press')).toBeTruthy()
         expect(screen.queryByText(/Any event/)).toBeNull()
         openEdit()
         const events = screen.getByRole('group', { name: 'Events' })
@@ -1007,7 +1008,9 @@ describe('Triggered by rows', () => {
           data: { instances: [UNFILTERED] },
         }
         renderTable()
-        expect(screen.getByText('A, B +3 more').getAttribute('title')).toBe('A, B, C, D, E')
+        expect(screen.getByText('Event A, Event B +3 more').getAttribute('title')).toBe(
+          'Event A, Event B, Event C, Event D, Event E',
+        )
       })
 
       const unfilteredTable = (): void => {
@@ -1109,6 +1112,13 @@ describe('Triggered by rows', () => {
         expect(text.getAttribute('aria-pressed')).toBeNull()
       })
 
+      it('its row says "All events" for a device that answers it has no event slice', () => {
+        slice.current = { status: 'success', data: null }
+        unfilteredTable()
+        expect(screen.getByText('All events')).toBeTruthy()
+        expect(screen.queryByRole('alert')).toBeNull()
+      })
+
       it('switching one event off leaves the others, never an empty list', async () => {
         declareEvents()
         instances.current = {
@@ -1148,6 +1158,65 @@ describe('Triggered by rows', () => {
       expect(params?.sources).toEqual([
         { kind: 'device-fired', deviceId: 12, sourceIds: ['1', '2'] },
       ])
+    })
+
+    it('a stored event list is named in the row by the labels the device declares', () => {
+      declareEvents()
+      renderTable()
+      expect(screen.getByText(/^Short press · /)).toBeTruthy()
+      expect(screen.queryByText(/PRESS_SHORT/)).toBeNull()
+    })
+
+    it('a new link to a device that answers it has no event slice is saved with no list', async () => {
+      slice.current = { status: 'success', data: null }
+      instances.current = { status: 'success', data: { instances: [] } }
+      renderTable()
+      openAdd()
+      fireEvent.click(pickRadio(/Pulsante ingresso/))
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.queryByRole('alert')).toBeNull()
+      expect(dialog.queryByTestId('trigger-missing')).toBeNull()
+      await saveDialog()
+      const params = await writtenParams()
+      expect(params?.sources).toEqual([{ kind: 'device-fired', deviceId: 13 }])
+    })
+
+    it('a pick longer than a link stores says so and keeps Save off; every event on is no list', () => {
+      const ids = Array.from({ length: 66 }, (_, i) => `E${i}`)
+      slice.current = {
+        status: 'success',
+        data: {
+          eventTypes: ids,
+          vocabulary: ids.map((id) => ({ id, label: `Event ${id}` })),
+          lastEvent: null,
+          eventCountSinceStart: 0,
+        },
+      }
+      instances.current = {
+        status: 'success',
+        data: {
+          instances: [
+            {
+              ...LIVE,
+              values: linkedTriggerActionValues({
+                targetDeviceId: 5767,
+                action: { actionId: 'switch.toggle' },
+                sources: [{ kind: 'device-fired', deviceId: 12 }],
+              }),
+            },
+          ],
+        },
+      }
+      renderTable()
+      openEdit()
+      const dialog = within(screen.getByRole('dialog'))
+      const save = dialog.getByRole('button', { name: /^Save$/i })
+      fireEvent.click(dialog.getByRole('button', { name: 'Event E0' }))
+      expect(dialog.getByRole('alert').textContent).toContain('at most 64')
+      expect(save).toHaveProperty('disabled', true)
+      fireEvent.click(dialog.getByRole('button', { name: 'Event E0' }))
+      expect(dialog.queryByRole('alert')).toBeNull()
+      expect(save).toHaveProperty('disabled', false)
     })
 
     it('the last part cannot be switched off, and every part on writes no part list', async () => {
