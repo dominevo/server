@@ -4,7 +4,7 @@
 
 # Decisions
 
-1112 architecture decision records. One file per decision, never
+1113 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1126,6 +1126,7 @@ that rots.
 | D1144 | [A linked trigger is limited by one condition tree, not by two fixed gates](adr-1144-a-linked-trigger-is-limited-by-one-condition-tree.md) | ✅ accepted | 2026-12-08 |
 | D1145 | [A Zigbee device's firmware is its accessory child, not a sibling adoption candidate](adr-1145-a-zigbee-devices-firmware-is-its-accessory-child-not-a-sibling-candidate.md) | ✅ accepted | 2026-12-09 |
 | D1146 | [A selector's presentation is decided by window size, in one function](adr-1146-a-selectors-presentation-is-decided-by-window-size-in-one-function.md) | ✅ accepted | 2026-12-09 |
+| D1147 | [Promote replays a tested sha on a main that moved only by bot commits on disjoint paths, without a retest](adr-1147-promote-absorbs-bot-only-commits-on-main-without-a-retest.md) | ✅ accepted | 2026-12-10 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:
