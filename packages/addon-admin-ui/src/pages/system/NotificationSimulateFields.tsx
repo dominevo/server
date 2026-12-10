@@ -17,7 +17,16 @@
 
 import type { EventKindDescriptor, NcTaxonomy } from '@dominevo/types'
 import { pickerForCondition } from '@dominevo/types'
-import { Badge, Button, Input, Select, Switch } from '@dominevo/ui-library'
+import {
+  Badge,
+  Button,
+  Input,
+  Select,
+  Selector,
+  Switch,
+  formatDateTimeInputValue,
+  parseDateTimeInputValue,
+} from '@dominevo/ui-library'
 import type { RuleCameraOption } from './notification-condition-fields'
 import {
   HINT_CLASS,
@@ -413,7 +422,7 @@ function OccupancyFields({ form, cameras, taxonomy, onPatch }: OccupancyFieldsPr
 /** Crossing, bbox, timestamp and provenance — everything a rule can ask for but
  *  most simulations do not need. */
 export function AdvancedSection({ form, cameras, onPatch }: SectionProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const deviceIds = form.deviceId === null ? [] : [form.deviceId]
   return (
     <details className="rounded-md border border-border px-3 py-2">
@@ -516,10 +525,16 @@ export function AdvancedSection({ form, cameras, onPatch }: SectionProps) {
               {t('system.notificationSimulateFields.happenedAt', 'Happened at')}
             </label>
             <div className="flex items-center gap-2">
-              <Input
-                type="datetime-local"
-                value={form.timestampLocal}
-                onChange={(e) => onPatch({ timestampLocal: e.target.value })}
+              <Selector
+                kind="datetime"
+                trigger="field"
+                label={t('system.notificationSimulateFields.happenedAt', 'Happened at')}
+                placeholder={t('system.notificationSimulateFields.now', 'Now')}
+                value={parseDateTimeInputValue(form.timestampLocal)}
+                onChange={(ms) =>
+                  onPatch({ timestampLocal: ms === null ? '' : formatDateTimeInputValue(ms) })
+                }
+                locale={i18n.language}
               />
               {form.timestampLocal === '' ? (
                 <Button

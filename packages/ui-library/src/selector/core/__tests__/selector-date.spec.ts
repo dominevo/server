@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   clampToBounds,
+  formatDateInputValue,
+  formatDateTimeInputValue,
   isDayEnabled,
+  isWithinBounds,
   isMonthEnabled,
   isSameDay,
   monthGrid,
+  parseDateInputValue,
+  parseDateTimeInputValue,
   shiftMonth,
   startOfDay,
   withTime,
@@ -67,5 +72,35 @@ describe('selector date model', () => {
     expect(clampToBounds(50, bounds)).toBe(100)
     expect(clampToBounds(250, bounds)).toBe(200)
     expect(clampToBounds(150, bounds)).toBe(150)
+  })
+})
+
+describe('typed date text', () => {
+  it('formats the shapes a native date and datetime-local input use, on the local clock', () => {
+    expect(formatDateInputValue(day(2026, 0, 5, 23, 59))).toBe('2026-01-05')
+    expect(formatDateTimeInputValue(day(2026, 0, 5, 7, 4))).toBe('2026-01-05T07:04')
+  })
+
+  it('parses what it formats, as local time', () => {
+    expect(parseDateInputValue('2026-12-09')).toBe(day(2026, 11, 9))
+    expect(parseDateTimeInputValue('2026-12-09T14:45')).toBe(day(2026, 11, 9, 14, 45))
+    expect(parseDateTimeInputValue('2026-12-09 14:45')).toBe(day(2026, 11, 9, 14, 45))
+    expect(parseDateTimeInputValue('2026-12-09T14:45:30')).toBe(day(2026, 11, 9, 14, 45))
+  })
+
+  it('refuses text that is not a real date', () => {
+    expect(parseDateInputValue('2026-02-30')).toBeNull()
+    expect(parseDateInputValue('09/12/2026')).toBeNull()
+    expect(parseDateInputValue('')).toBeNull()
+    expect(parseDateTimeInputValue('2026-12-09')).toBeNull()
+    expect(parseDateTimeInputValue('2026-12-09T25:00')).toBeNull()
+  })
+
+  it('isWithinBounds is inclusive on both ends', () => {
+    const b = { minMs: day(2026, 11, 1), maxMs: day(2026, 11, 20) }
+    expect(isWithinBounds(day(2026, 11, 1), b)).toBe(true)
+    expect(isWithinBounds(day(2026, 11, 20), b)).toBe(true)
+    expect(isWithinBounds(day(2026, 10, 30), b)).toBe(false)
+    expect(isWithinBounds(day(2026, 11, 21), b)).toBe(false)
   })
 })

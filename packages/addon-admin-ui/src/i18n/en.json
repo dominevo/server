@@ -12247,7 +12247,15 @@
       "noMatches": "No matches",
       "loading": "Loading…",
       "failed": "Could not load",
-      "retry": "Retry"
+      "retry": "Retry",
+      "allDates": "All dates",
+      "back": "Back",
+      "previous": "Previous",
+      "next": "Next",
+      "hour": "Hour",
+      "minute": "Minute",
+      "typeDate": "Type a date",
+      "typeDateTime": "Type a date and time"
     }
   },
   "helpers": {

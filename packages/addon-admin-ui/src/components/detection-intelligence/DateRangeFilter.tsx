@@ -1,6 +1,6 @@
 /**
  * DateRangeFilter — preset chips (24h / 7d / 30d / All) plus an optional custom
- * from/to native date range. Emits a resolved `DateRange` (epoch-ms window);
+ * from/to date range (the shared `Selector kind="date"`). Emits a resolved `DateRange` (epoch-ms window);
  * the parent filters the fetched faces client-side.
  *
  * Local state owns the visible selection (which preset is lit, the two date
@@ -15,7 +15,7 @@ import {
   dateInputToEndMs,
 } from '../../lib/face-gallery-filters.js'
 import { useTranslation } from 'react-i18next'
-import { Button, Input } from '@dominevo/ui-library'
+import { Button, Selector, formatDateInputValue, parseDateInputValue } from '@dominevo/ui-library'
 
 interface DateRangeFilterProps {
   readonly onChange: (next: DateRange) => void
@@ -35,7 +35,7 @@ const PRESETS: readonly {
 ]
 
 export function DateRangeFilter({ onChange }: DateRangeFilterProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [selection, setSelection] = useState<Selection>('all')
   const [fromStr, setFromStr] = useState('')
   const [toStr, setToStr] = useState('')
@@ -54,8 +54,8 @@ export function DateRangeFilter({ onChange }: DateRangeFilterProps) {
     onChange({ fromMs: dateInputToStartMs(nextFrom), toMs: dateInputToEndMs(nextTo) })
   }
 
-  const dateInputClass =
-    'rounded-md border border-border bg-surface px-2 py-1.5 text-caption text-foreground outline-none focus:border-primary [color-scheme:light] dark:[color-scheme:dark]'
+  const fromMs = parseDateInputValue(fromStr)
+  const toMs = parseDateInputValue(toStr)
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -77,22 +77,28 @@ export function DateRangeFilter({ onChange }: DateRangeFilterProps) {
         ))}
       </div>
       <div className="flex items-center gap-1">
-        <Input
-          type="date"
-          aria-label={t('detectionIntelligence.dateRangeFilter.fromDate', 'From date')}
-          value={fromStr}
-          max={toStr || undefined}
-          onChange={(e) => pickCustom(e.target.value, toStr)}
-          className={`${dateInputClass} ${selection === 'custom' && fromStr ? 'border-primary/50' : ''}`}
+        <Selector
+          kind="date"
+          label={t('detectionIntelligence.dateRangeFilter.fromDate', 'From date')}
+          placeholder={t('detectionIntelligence.dateRangeFilter.fromDate', 'From date')}
+          value={fromMs}
+          onChange={(ms) => pickCustom(ms === null ? '' : formatDateInputValue(ms), toStr)}
+          allowAll
+          {...(toMs !== null ? { maxMs: toMs } : {})}
+          locale={i18n.language}
+          trigger="chip"
         />
         <span className="text-caption text-foreground-subtle">→</span>
-        <Input
-          type="date"
-          aria-label={t('detectionIntelligence.dateRangeFilter.toDate', 'To date')}
-          value={toStr}
-          min={fromStr || undefined}
-          onChange={(e) => pickCustom(fromStr, e.target.value)}
-          className={`${dateInputClass} ${selection === 'custom' && toStr ? 'border-primary/50' : ''}`}
+        <Selector
+          kind="date"
+          label={t('detectionIntelligence.dateRangeFilter.toDate', 'To date')}
+          placeholder={t('detectionIntelligence.dateRangeFilter.toDate', 'To date')}
+          value={toMs}
+          onChange={(ms) => pickCustom(fromStr, ms === null ? '' : formatDateInputValue(ms))}
+          allowAll
+          {...(fromMs !== null ? { minMs: fromMs } : {})}
+          locale={i18n.language}
+          trigger="chip"
         />
       </div>
     </div>

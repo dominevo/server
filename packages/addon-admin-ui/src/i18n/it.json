@@ -12269,7 +12269,15 @@
       "noMatches": "Nessun risultato",
       "loading": "Caricamento…",
       "failed": "Impossibile caricare",
-      "retry": "Riprova"
+      "retry": "Riprova",
+      "allDates": "Tutte le date",
+      "back": "Indietro",
+      "previous": "Precedente",
+      "next": "Successivo",
+      "hour": "Ora",
+      "minute": "Minuto",
+      "typeDate": "Scrivi una data",
+      "typeDateTime": "Scrivi data e ora"
     }
   },
   "helpers": {

@@ -1,12 +1,19 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { type JSX, useMemo, useState } from 'react'
+import { type JSX, type KeyboardEvent, useMemo, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { Button } from '../../primitives/button'
+import { Input } from '../../primitives/input'
 import {
   clampToBounds,
+  formatDateInputValue,
+  formatDateTimeInputValue,
+  isDayEnabled,
   isMonthEnabled,
+  isWithinBounds,
   isSameDay,
   monthGrid,
+  parseDateInputValue,
+  parseDateTimeInputValue,
   shiftMonth,
   startOfDay,
   withTime,
@@ -77,6 +84,49 @@ export function SelectorDate(props: SelectorDateProps): JSX.Element {
   const idle =
     'text-foreground hover:bg-surface-hover disabled:cursor-not-allowed disabled:text-foreground-disabled disabled:hover:bg-transparent'
   const chosen = 'bg-primary text-primary-foreground'
+
+  // Keyboard entry: ISO text (`YYYY-MM-DD`, with `HH:mm` for a datetime), committed on Enter.
+  const [typed, setTyped] = useState(() =>
+    value === null
+      ? ''
+      : kind === 'date'
+        ? formatDateInputValue(value)
+        : formatDateTimeInputValue(value),
+  )
+  const [typedInvalid, setTypedInvalid] = useState(false)
+  const commitTyped = (): void => {
+    const parsed = kind === 'date' ? parseDateInputValue(typed) : parseDateTimeInputValue(typed)
+    const allowed =
+      parsed !== null &&
+      (kind === 'date' ? isDayEnabled(parsed, bounds) : isWithinBounds(parsed, bounds))
+    if (parsed === null || !allowed) {
+      setTypedInvalid(true)
+      return
+    }
+    props.onChange(parsed)
+    props.onDone()
+  }
+  const onTypedKey = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    commitTyped()
+  }
+  const typedEntry = (
+    <Input
+      type="text"
+      inputMode="numeric"
+      data-testid="selector-typed"
+      aria-label={kind === 'date' ? labels.typeDate : labels.typeDateTime}
+      aria-invalid={typedInvalid}
+      placeholder={kind === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm'}
+      value={typed}
+      onChange={(e) => {
+        setTyped(e.target.value)
+        setTypedInvalid(false)
+      }}
+      onKeyDown={onTypedKey}
+    />
+  )
 
   const pickDay = (dayMs: number): void => {
     if (kind === 'date') {
@@ -154,6 +204,7 @@ export function SelectorDate(props: SelectorDateProps): JSX.Element {
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
+      {typedEntry}
       {allDates}
       {view === 'months' ? (
         <>

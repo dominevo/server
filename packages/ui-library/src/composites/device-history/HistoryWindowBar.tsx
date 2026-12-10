@@ -5,7 +5,7 @@
 import { type JSX } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { Checkbox } from '../../primitives/checkbox'
-import { Input } from '../../primitives/input'
+import { Selector } from '../../selector'
 import { ChartWindowToggle } from '../charts/chart-window'
 import type { CustomWindow, HistoryWindowId } from './history-window'
 
@@ -17,18 +17,6 @@ export interface HistoryWindowBarProps {
   /** Omit to hide the compare control. */
   readonly compare?: boolean
   readonly onCompareChange?: (on: boolean) => void
-}
-
-/** `datetime-local` value for an instant, in the browser's zone. */
-function toLocalInput(ms: number): string {
-  const d = new Date(ms)
-  const pad = (n: number): string => String(n).padStart(2, '0')
-  return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-function fromLocalInput(v: string): number | null {
-  const ms = new Date(v).getTime()
-  return Number.isFinite(ms) ? ms : null
 }
 
 export function HistoryWindowBar({
@@ -58,26 +46,28 @@ export function HistoryWindowBar({
       />
       {value === 'custom' && (
         <div className="flex flex-wrap items-center gap-2">
-          <Input
-            type="datetime-local"
-            aria-label={t('uiLibrary.history.from', 'From')}
-            className="h-7 w-auto text-xs"
-            value={toLocalInput(range.from)}
-            onChange={(e) => {
-              const from = fromLocalInput(e.target.value)
-              if (from !== null && from < range.to) onCustomChange({ from, to: range.to })
+          <Selector
+            kind="datetime"
+            trigger="field"
+            label={t('uiLibrary.history.from', 'From')}
+            testId="history-window-from"
+            value={range.from}
+            onChange={(ms) => {
+              if (ms !== null && ms < range.to) onCustomChange({ from: ms, to: range.to })
             }}
+            className="h-7 w-44 text-xs"
           />
           <span className="text-caption text-foreground-subtle">–</span>
-          <Input
-            type="datetime-local"
-            aria-label={t('uiLibrary.history.to', 'To')}
-            className="h-7 w-auto text-xs"
-            value={toLocalInput(range.to)}
-            onChange={(e) => {
-              const to = fromLocalInput(e.target.value)
-              if (to !== null && to > range.from) onCustomChange({ from: range.from, to })
+          <Selector
+            kind="datetime"
+            trigger="field"
+            label={t('uiLibrary.history.to', 'To')}
+            testId="history-window-to"
+            value={range.to}
+            onChange={(ms) => {
+              if (ms !== null && ms > range.from) onCustomChange({ from: range.from, to: ms })
             }}
+            className="h-7 w-44 text-xs"
           />
         </div>
       )}

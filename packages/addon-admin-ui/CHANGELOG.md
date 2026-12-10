@@ -19,15 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device-page buttons that call an addon action (e.g. Homematic button events) now work instead of failing with an unknown-action error
 - Customize: explanatory sentences moved from the layout into info tooltips, and linked devices, cameras and triggers get an Add button on their section once they list entries
 - Load-balancing share source, crop ratio, user role and Apple node choices share one segmented control with arrow-key navigation
-
-
-
-
-
-
-
-
 - The assignment picker's field list uses the shared selector list: same rows and readings, now with search when a device has eight fields or more
+- Date range filter, New export, tape promote and notification simulate use the shared date selector instead of the native date picker
 
 ## [0.1.84] - 2026-12-08
 

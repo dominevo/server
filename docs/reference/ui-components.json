@@ -10502,6 +10502,20 @@
       "summary": "\"2 h 35\" / \"38 min\"."
     },
     {
+      "name": "formatDateInputValue",
+      "kind": "function",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/core/selector-date.ts",
+      "summary": "`YYYY-MM-DD` of the local day of an instant: the shape of a native date input."
+    },
+    {
+      "name": "formatDateTimeInputValue",
+      "kind": "function",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/core/selector-date.ts",
+      "summary": "`YYYY-MM-DDTHH:mm` of an instant on the local clock: the shape of a native datetime-local input."
+    },
+    {
       "name": "formatDeviceName",
       "kind": "function",
       "area": "composites",
@@ -15649,6 +15663,20 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/consumable-level-badge.tsx",
       "summary": "A value read from a slice as a level; anything that is not a member is unknown."
+    },
+    {
+      "name": "parseDateInputValue",
+      "kind": "function",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/core/selector-date.ts",
+      "summary": "The start of the local day typed as `YYYY-MM-DD`, or null when it is not a real date."
+    },
+    {
+      "name": "parseDateTimeInputValue",
+      "kind": "function",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/core/selector-date.ts",
+      "summary": "The instant typed as `YYYY-MM-DDTHH:mm` (a space may replace the T), local clock; null when it is not a real one."
     },
     {
       "name": "parseDeviceValueToken",

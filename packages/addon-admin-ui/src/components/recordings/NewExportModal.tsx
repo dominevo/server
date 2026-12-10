@@ -23,6 +23,9 @@ import {
   Checkbox,
   Input,
   Select,
+  Selector,
+  formatDateTimeInputValue,
+  parseDateTimeInputValue,
 } from '@dominevo/ui-library'
 import { DeviceType } from '@dominevo/types'
 import { Film } from 'lucide-react'
@@ -69,7 +72,7 @@ export function NewExportModal({
   initialDeviceId,
   initialRange,
 }: NewExportModalProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   // Cameras only, filtered server-side, slim, and the query client's fleet window (D274) so
   // this shares one fetch with the other recordings-page sections.
   const devicesQuery = useDeviceManagerListAll({ isCamera: true, projection: 'slim' })
@@ -171,22 +174,26 @@ export function NewExportModal({
               <label className="text-caption uppercase tracking-wide text-foreground-subtle">
                 {t('recordings.newExportModal.from', 'From')}
               </label>
-              <Input
-                type="datetime-local"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                className="w-full rounded border border-border bg-background px-2 py-1.5 text-xs text-foreground"
+              <Selector
+                kind="datetime"
+                trigger="field"
+                label={t('recordings.newExportModal.from', 'From')}
+                value={parseDateTimeInputValue(from)}
+                onChange={(ms) => setFrom(ms === null ? '' : formatDateTimeInputValue(ms))}
+                locale={i18n.language}
               />
             </div>
             <div className="space-y-1">
               <label className="text-caption uppercase tracking-wide text-foreground-subtle">
                 {t('recordings.newExportModal.to', 'To')}
               </label>
-              <Input
-                type="datetime-local"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                className="w-full rounded border border-border bg-background px-2 py-1.5 text-xs text-foreground"
+              <Selector
+                kind="datetime"
+                trigger="field"
+                label={t('recordings.newExportModal.to', 'To')}
+                value={parseDateTimeInputValue(to)}
+                onChange={(ms) => setTo(ms === null ? '' : formatDateTimeInputValue(ms))}
+                locale={i18n.language}
               />
             </div>
           </div>

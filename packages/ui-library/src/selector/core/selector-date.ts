@@ -109,3 +109,53 @@ export function clampToBounds(ms: number, bounds: SelectorDateBounds): number {
   const lo = bounds.minMs !== undefined ? Math.max(ms, bounds.minMs) : ms
   return bounds.maxMs !== undefined ? Math.min(lo, bounds.maxMs) : lo
 }
+
+const pad2 = (n: number): string => String(n).padStart(2, '0')
+
+/** `YYYY-MM-DD` of the local day of an instant: the shape of a native date input. */
+export function formatDateInputValue(ms: number): string {
+  const d = new Date(ms)
+  return `${String(d.getFullYear())}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+}
+
+/** `YYYY-MM-DDTHH:mm` of an instant on the local clock: the shape of a native datetime-local input. */
+export function formatDateTimeInputValue(ms: number): string {
+  const d = new Date(ms)
+  return `${formatDateInputValue(ms)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+
+const TYPED_DATE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/
+const TYPED_DATETIME = /^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})(?::\d{2})?$/
+
+function fromParts(y: number, mo: number, d: number, h: number, mi: number): number | null {
+  const date = new Date(y, mo - 1, d, h, mi)
+  const exact =
+    date.getFullYear() === y &&
+    date.getMonth() === mo - 1 &&
+    date.getDate() === d &&
+    date.getHours() === h &&
+    date.getMinutes() === mi
+  return exact ? date.getTime() : null
+}
+
+/** The start of the local day typed as `YYYY-MM-DD`, or null when it is not a real date. */
+export function parseDateInputValue(text: string): number | null {
+  const m = TYPED_DATE.exec(text.trim())
+  if (m === null) return null
+  return fromParts(Number(m[1]), Number(m[2]), Number(m[3]), 0, 0)
+}
+
+/** The instant typed as `YYYY-MM-DDTHH:mm` (a space may replace the T), local clock; null when it is not a real one. */
+export function parseDateTimeInputValue(text: string): number | null {
+  const m = TYPED_DATETIME.exec(text.trim())
+  if (m === null) return null
+  return fromParts(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5]))
+}
+
+/** Is an instant inside the bounds? */
+export function isWithinBounds(ms: number, bounds: SelectorDateBounds): boolean {
+  return (
+    (bounds.minMs === undefined || ms >= bounds.minMs) &&
+    (bounds.maxMs === undefined || ms <= bounds.maxMs)
+  )
+}

@@ -7,7 +7,14 @@
  * the window, not a currently-armed switch, so a camera switched off after
  * capturing a scenario must still be promotable here.
  */
-import { Button, Input, Select } from '@dominevo/ui-library'
+import {
+  Button,
+  Input,
+  Select,
+  Selector,
+  formatDateTimeInputValue,
+  parseDateTimeInputValue,
+} from '@dominevo/ui-library'
 import { Loader2 } from 'lucide-react'
 import { type JSX, useState } from 'react'
 import {
@@ -34,7 +41,7 @@ export interface PromoteFormProps {
 }
 
 export function PromoteForm({ cameras, call, onPromoted }: PromoteFormProps): JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [camera, setCamera] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -92,20 +99,26 @@ export function PromoteForm({ cameras, call, onPromoted }: PromoteFormProps): JS
           aria-label={t('eventsDebugTapesPromoteForm.camera', 'Camera')}
         />
       </div>
-      <Input
-        type="datetime-local"
-        aria-label={t('eventsDebugTapesPromoteForm.from', 'From')}
-        value={from}
-        onChange={(e) => setFrom(e.target.value)}
-        className="w-48"
-      />
-      <Input
-        type="datetime-local"
-        aria-label={t('eventsDebugTapesPromoteForm.to', 'To')}
-        value={to}
-        onChange={(e) => setTo(e.target.value)}
-        className="w-48"
-      />
+      <div className="w-48">
+        <Selector
+          kind="datetime"
+          trigger="field"
+          label={t('eventsDebugTapesPromoteForm.from', 'From')}
+          value={parseDateTimeInputValue(from)}
+          onChange={(ms) => setFrom(ms === null ? '' : formatDateTimeInputValue(ms))}
+          locale={i18n.language}
+        />
+      </div>
+      <div className="w-48">
+        <Selector
+          kind="datetime"
+          trigger="field"
+          label={t('eventsDebugTapesPromoteForm.to', 'To')}
+          value={parseDateTimeInputValue(to)}
+          onChange={(ms) => setTo(ms === null ? '' : formatDateTimeInputValue(ms))}
+          locale={i18n.language}
+        />
+      </div>
       <Input
         aria-label={t('eventsDebugTapesPromoteForm.scenario', 'Scenario')}
         placeholder="101-door-groups"

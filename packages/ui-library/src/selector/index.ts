@@ -10,6 +10,12 @@ export {
 export type { SelectorCheck, SelectorListProps, SelectorRow } from './web/SelectorList'
 export { SelectorInlineList } from './web/SelectorInlineList'
 export type { SelectorInlineListProps } from './web/SelectorInlineList'
+export {
+  formatDateInputValue,
+  formatDateTimeInputValue,
+  parseDateInputValue,
+  parseDateTimeInputValue,
+} from './core'
 export { SelectorDate } from './web/SelectorDate'
 export type { SelectorDateProps } from './web/SelectorDate'
 export {

@@ -20,6 +20,10 @@ export interface SelectorDateLabels {
   readonly next: string
   readonly hour: string
   readonly minute: string
+  /** Accessible name of the typed-entry field of a date. */
+  readonly typeDate: string
+  /** Accessible name of the typed-entry field of a date and time. */
+  readonly typeDateTime: string
 }
 
 export const DEFAULT_SELECTOR_DATE_LABELS: SelectorDateLabels = {
@@ -29,4 +33,6 @@ export const DEFAULT_SELECTOR_DATE_LABELS: SelectorDateLabels = {
   next: 'Next',
   hour: 'Hour',
   minute: 'Minute',
+  typeDate: 'Type a date',
+  typeDateTime: 'Type a date and time',
 }

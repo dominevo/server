@@ -658,6 +658,10 @@ export {
   SelectorSurface,
   DEFAULT_SELECTOR_DATE_LABELS,
   DEFAULT_SELECTOR_LABELS,
+  formatDateInputValue,
+  formatDateTimeInputValue,
+  parseDateInputValue,
+  parseDateTimeInputValue,
 } from '../selector/index.js'
 export type {
   SelectorDateLabels,

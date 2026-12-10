@@ -18,6 +18,7 @@ import type {
 } from '../core/selector-types'
 import { Button } from '../../primitives/button'
 import { useSelector } from '../core/use-selector'
+import { useUiText } from '../../contexts/ui-text'
 import { SelectorDate } from './SelectorDate'
 import { SelectorList, buildSelectorRows } from './SelectorList'
 import { SelectorSurface } from './SelectorSurface'
@@ -153,10 +154,31 @@ export function Selector(props: SelectorProps): JSX.Element | null {
   const presentation = useSelectorPresentation()
   const controller = useSelector()
   const open = props.open ?? controller.open
-  const labels = useMemo(() => ({ ...DEFAULT_SELECTOR_LABELS, ...props.labels }), [props.labels])
+  const uiText = useUiText()
+  const labels = useMemo(
+    () => ({
+      ...DEFAULT_SELECTOR_LABELS,
+      done: uiText('uiLibrary.selector.done', DEFAULT_SELECTOR_LABELS.done),
+      ...props.labels,
+    }),
+    [props.labels, uiText],
+  )
   const dateLabels = useMemo(
-    () => ({ ...DEFAULT_SELECTOR_DATE_LABELS, ...props.dateLabels }),
-    [props.dateLabels],
+    () => ({
+      allDates: uiText('uiLibrary.selector.allDates', DEFAULT_SELECTOR_DATE_LABELS.allDates),
+      back: uiText('uiLibrary.selector.back', DEFAULT_SELECTOR_DATE_LABELS.back),
+      previous: uiText('uiLibrary.selector.previous', DEFAULT_SELECTOR_DATE_LABELS.previous),
+      next: uiText('uiLibrary.selector.next', DEFAULT_SELECTOR_DATE_LABELS.next),
+      hour: uiText('uiLibrary.selector.hour', DEFAULT_SELECTOR_DATE_LABELS.hour),
+      minute: uiText('uiLibrary.selector.minute', DEFAULT_SELECTOR_DATE_LABELS.minute),
+      typeDate: uiText('uiLibrary.selector.typeDate', DEFAULT_SELECTOR_DATE_LABELS.typeDate),
+      typeDateTime: uiText(
+        'uiLibrary.selector.typeDateTime',
+        DEFAULT_SELECTOR_DATE_LABELS.typeDateTime,
+      ),
+      ...props.dateLabels,
+    }),
+    [props.dateLabels, uiText],
   )
   const listId = useId()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -283,9 +305,7 @@ export function Selector(props: SelectorProps): JSX.Element | null {
             dateStyle: 'medium',
             ...(props.kind === 'datetime' ? { timeStyle: 'short' } : {}),
           }).format(new Date(props.value))
-        : props.allowAll === true
-          ? dateLabels.allDates
-          : (props.placeholder ?? props.label)
+        : (props.placeholder ?? (props.allowAll === true ? dateLabels.allDates : props.label))
   }
   const muted = props.kind === 'single' && props.value === null && trigger === 'field'
 

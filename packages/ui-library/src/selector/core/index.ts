@@ -47,10 +47,15 @@ export type {
 } from './use-selector'
 export {
   clampToBounds,
+  formatDateInputValue,
+  formatDateTimeInputValue,
   isDayEnabled,
   isMonthEnabled,
   isSameDay,
+  isWithinBounds,
   monthGrid,
+  parseDateInputValue,
+  parseDateTimeInputValue,
   shiftMonth,
   startOfDay,
   withTime,

@@ -115,6 +115,7 @@ import { sanitizeInfoHtml } from './sanitize-info-html.js'
 import { TimeWindowInput } from './time-window-input/TimeWindowInput'
 import { TimezoneSelector } from './timezone-selector'
 import { WidgetSlot } from './widget-slot'
+import { Selector, formatDateTimeInputValue, parseDateTimeInputValue } from '../selector'
 
 /** Probe state for a single field — exported for callers that need to track probe lifecycle externally. */
 export interface ProbeState {
@@ -654,7 +655,7 @@ function DateTimeField({
   translationFn?: TranslationFn
 }) {
   // `datetime-local` value is `YYYY-MM-DDTHH:MM` (local wall-clock, no
-  // seconds / zone). We store the raw string the input emits verbatim.
+  // seconds / zone). The Selector emits that same shape.
   return (
     <FieldWrapper
       label={field.label}
@@ -663,13 +664,15 @@ function DateTimeField({
       span={fieldSpan(field)}
       translationFn={translationFn}
     >
-      <input
-        type="datetime-local"
-        className={INPUT_CLASS}
-        value={typeof value === 'string' ? value : ''}
-        placeholder={field.placeholder}
+      <Selector
+        kind="datetime"
+        trigger="field"
+        label={resolveLabel(field.label, translationFn) ?? ''}
+        {...(field.placeholder !== undefined ? { placeholder: field.placeholder } : {})}
+        value={typeof value === 'string' ? parseDateTimeInputValue(value) : null}
+        onChange={(ms) => onChange(ms === null ? '' : formatDateTimeInputValue(ms))}
+        allowAll
         disabled={disabled || field.disabled}
-        onChange={(e) => onChange(e.target.value)}
       />
     </FieldWrapper>
   )

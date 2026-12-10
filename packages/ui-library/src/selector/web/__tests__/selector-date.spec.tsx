@@ -106,3 +106,52 @@ describe('Selector kind="datetime"', () => {
     expect(screen.queryByRole('grid')).toBeNull()
   })
 })
+
+describe('Selector typed entry', () => {
+  beforeEach(() => setWindowSize(DESKTOP.width, DESKTOP.height))
+  const enter = (value: string): void => {
+    const input = screen.getByTestId('selector-typed')
+    fireEvent.change(input, { target: { value } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+  }
+
+  it('a typed date commits on Enter and closes', () => {
+    const onChange = vi.fn()
+    render(<Selector kind="date" label="Date" value={null} onChange={onChange} testId="sel" />)
+    fireEvent.click(screen.getByTestId('sel'))
+    enter('2026-12-15')
+    expect(onChange).toHaveBeenCalledWith(at(2026, 11, 15))
+    expect(screen.queryByRole('grid')).toBeNull()
+  })
+
+  it('a typed datetime commits the exact local instant', () => {
+    const onChange = vi.fn()
+    render(<Selector kind="datetime" label="When" value={null} onChange={onChange} testId="sel" />)
+    fireEvent.click(screen.getByTestId('sel'))
+    enter('2026-12-15 14:45')
+    expect(onChange).toHaveBeenCalledWith(new Date(2026, 11, 15, 14, 45).getTime())
+  })
+
+  it('shows the current value as text and refuses invalid or out-of-bounds text', () => {
+    const onChange = vi.fn()
+    render(
+      <Selector
+        kind="date"
+        label="Date"
+        value={at(2026, 11, 9)}
+        onChange={onChange}
+        minMs={at(2026, 11, 1)}
+        maxMs={at(2026, 11, 20)}
+        testId="sel"
+      />,
+    )
+    fireEvent.click(screen.getByTestId('sel'))
+    const input = screen.getByTestId('selector-typed')
+    expect((input as HTMLInputElement).value).toBe('2026-12-09')
+    enter('2026-02-30')
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    enter('2026-12-25')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('grid')).toBeTruthy()
+  })
+})
