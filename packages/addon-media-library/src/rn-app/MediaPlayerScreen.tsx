@@ -80,13 +80,14 @@ import {
 import { usePlayerGestures } from './use-player-gestures.js'
 import { episodeThumbPath } from './media-watched.js'
 import { MEDIA_SETTINGS, playPath } from './media-routes.js'
-import { authedSource, pageOrigin, videoPlaybackSupported } from './media-urls.js'
+import { authedSource, linksNeedRemint, pageOrigin, playsViaLinks } from './media-urls.js'
 import {
   useItem,
   useMediaLanguage,
   useMediaProgressWriter,
   useMediaUrls,
   useNextEpisode,
+  usePlaybackLinks,
   useProgress,
   useRefreshMedia,
 } from './use-media.js'
@@ -234,12 +235,17 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   }, [])
 
   const detail = item.data ?? null
-  const supported = videoPlaybackSupported({
+  // A page on another origin than the hub plays from signed links: its <video> can send no credential.
+  const viaLinks = playsViaLinks({
     platform: Platform.OS,
     serverUrl: urls.serverUrl,
     pageOrigin: pageOrigin(),
   })
-  const url = urls.resolve(detail?.playPath ?? null)
+  const links = usePlaybackLinks(itemId, viaLinks)
+  const linkData = links.data ?? null
+  // The refusal stands only when the link call itself failed or named no file.
+  const supported = !viaLinks || !(links.isError || (links.isSuccess && linkData === null))
+  const url = urls.resolve(viaLinks ? (linkData?.video ?? null) : (detail?.playPath ?? null))
   const nextEpisode = next.data ?? null
   const chapters = detail?.chapters ?? NO_CHAPTERS
   const intro = detail?.markers.intro ?? null
@@ -456,12 +462,25 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   // The source the player is given: the file, plus the chosen external subtitle carrying its delay.
   const videoSource = useMemo(() => {
     if (playUrl === null) return null
-    const base = authedSource(playUrl, urls.headersFor)
+    // A link carries its own proof: a plain src, no headers.
+    const base = viaLinks ? { uri: playUrl } : authedSource(playUrl, urls.headersFor)
     if (externalSub === null) return base
-    const subUrl = urls.resolve(externalSubtitlePath(externalSub.path, delayMs))
+    const subPath = viaLinks ? (linkData?.subtitles[externalSub.id] ?? null) : externalSub.path
+    if (subPath === null) return base
+    const subUrl = urls.resolve(externalSubtitlePath(subPath, delayMs))
     if (subUrl === null) return base
-    return withExternalTrack(base, externalTextTrack(externalSub, subUrl), urls.headersFor(subUrl))
-  }, [playUrl, urls, externalSub, delayMs])
+    return withExternalTrack(
+      base,
+      externalTextTrack(externalSub, subUrl),
+      viaLinks ? undefined : urls.headersFor(subUrl),
+    )
+  }, [playUrl, urls, externalSub, delayMs, viaLinks, linkData])
+
+  // Links about to expire are replaced before a playback starts on them.
+  useEffect(() => {
+    if (!viaLinks || playUrl !== null || linkData === null || links.isFetching) return
+    if (linksNeedRemint(linkData.expiresAt, Date.now())) void links.refetch()
+  }, [viaLinks, playUrl, linkData, links])
 
   if (
     item.isError ||
@@ -476,6 +495,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
           onRetry={() => {
             setFailed(false)
             void item.refetch()
+            if (viaLinks) void links.refetch()
           }}
         />
         <CloseButton top={insets.top} onPress={close} />
@@ -495,7 +515,9 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
       {ready && playUrl !== null ? (
         <Video
           ref={videoRef}
-          source={videoSource ?? authedSource(playUrl, urls.headersFor)}
+          source={
+            videoSource ?? (viaLinks ? { uri: playUrl } : authedSource(playUrl, urls.headersFor))
+          }
           style={StyleSheet.absoluteFill}
           resizeMode="contain"
           controls={false}
@@ -521,6 +543,8 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
             })
             reloadAt.current = null
             setFailed(true)
+            // An expired link is the likeliest cause on a cross-origin page: mint a fresh one.
+            if (viaLinks) void links.refetch()
             // A failed elected origin falls back to the connected hub at once.
             urls.reportOriginFailure()
             setPlayUrl(null)

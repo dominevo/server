@@ -8679,6 +8679,15 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getItem(methodInput as any)
       }),
+    getPlaybackLinks: protectedProcedure
+      .input(mediaLibraryCapability.methods.getPlaybackLinks.input.loose())
+      .output(mediaLibraryCapability.methods.getPlaybackLinks.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getPlaybackLinks(methodInput as any)
+      }),
     search: protectedProcedure
       .input(mediaLibraryCapability.methods.search.input.loose())
       .output(mediaLibraryCapability.methods.search.output)

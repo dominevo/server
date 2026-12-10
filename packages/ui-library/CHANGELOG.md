@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- regenerated system hooks for the media-library getPlaybackLinks method
+
 ### Changed
 
 - Device-and-value pickers (Customize sources, fill from a device, template insert, automation value) are three numbered columns, device, value, conversion; the list scrolls inside its box and the picked source stays on top with a remove button. Devices that do not support the value are never listed and the show-unsupported link is gone
@@ -20,13 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Selector behaviour (filter, toggle, keyboard, the sheet-or-popover rule, accessibility roles) now lives in one shared headless core; no screen changes yet
 - ViewSwitch gains disabled, per-option title/description/trailing, a cards layout and arrow-key navigation; the event option list uses it
 - ViewSwitch gains disabled, per-option title/description/trailing, a cards layout, an activation mode (auto or manual) and arrow, Home and End key navigation; the event option list uses it
-
-
-
-
-
-
-
 
 ## [0.1.49] - 2026-12-08
 

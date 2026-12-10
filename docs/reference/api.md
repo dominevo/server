@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**231 capabilities · 1682 methods.**
+**231 capabilities · 1683 methods.**
 
 ## Method index
 
@@ -752,6 +752,7 @@
 | `mediaLibrary.listSeasons` | query | protected | media-library |
 | `mediaLibrary.listEpisodes` | query | protected | media-library |
 | `mediaLibrary.getItem` | query | protected | media-library |
+| `mediaLibrary.getPlaybackLinks` | query | protected | media-library |
 | `mediaLibrary.search` | query | protected | media-library |
 | `mediaLibrary.searchElsewhere` | query | protected | media-library |
 | `mediaLibrary.listRecentlyAdded` | query | protected | media-library |
@@ -3692,7 +3693,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:507`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:515`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3706,6 +3707,7 @@
 | listSeasons | `mediaLibrary.listSeasons` | query | protected | `{ seriesId: string }` | `MediaSeasonSchema[]` |
 | listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number; language?: string }` | `MediaEpisodeSummarySchema[]` |
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
+| getPlaybackLinks | `mediaLibrary.getPlaybackLinks` | query | protected | `{ itemId: string }` | `{ video: string; subtitles: Record<string, string>; expiresAt: number } \| null` |
 | search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
 | searchElsewhere | `mediaLibrary.searchElsewhere` | query | protected | `{ query: string; limit?: number; language?: string }` | `StreamingTitleSchema[]` |
 | listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number; language?: string }` | `MediaRecentEntrySchema[]` |

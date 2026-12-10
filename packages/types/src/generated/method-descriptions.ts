@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1670 of 1682 methods.
+ * Coverage: 1671 of 1683 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -736,6 +736,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.followEpisodes": "The whole catalog of one follow (aired or not, specials excluded). Refused with unknown-follow.",
   "mediaLibrary.getItem": "One item with its streams and direct-play path; null when the id is unknown.",
   "mediaLibrary.getItemDetails": "Genres, runtime, rating, crew and cast of one item; null when the id is unknown.",
+  "mediaLibrary.getPlaybackLinks": "Signed, expiring links to the bytes of one item, for a <video> that cannot send a credential (a web page on another origin than the hub, D707). video and every subtitles value are hub-relative URLs that carry their own proof and name exactly this item: they need no Authorization, and expiresAt (epoch ms) is when they stop working. null when the id is unknown, blocked for the caller, or has no file.",
   "mediaLibrary.getProgress": "The caller's progress in one item; null when they have none.",
   "mediaLibrary.getScanStatus": "Where the scan is and what the last one did.",
   "mediaLibrary.listAlbumVideos": "The videos of one album, newest published first, each with the caller's progress.",

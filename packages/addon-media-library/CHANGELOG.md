@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- media library: a cross-origin web viewer (desktop app, hosted viewer) can now play a video and its subtitles from a signed, expiring link
+
 ### Changed
 
 - A system backup no longer carries the trickplay sprites and the image cache; both are rebuilt on demand.
@@ -14,7 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Recently added lists only what can be played: a movie without a file, or a series with no playable episode, no longer ranks first.
 - Follow movies as well as series: a followed movie is wanted once it is released (its digital or physical date, else the theatrical one) and the library holds no file; lists, wanted and the calendar include movies.
 - Import follows from Sonarr/Radarr: preview or run, in the background, follows every monitored series (all seasons, or from the first monitored one) and movie by TMDB id; titles already followed are left as they are.
-
 
 ## [0.1.31] - 2026-12-08
 

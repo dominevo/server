@@ -133,6 +133,19 @@ the handler is the whole gate: it bounds the body (64 KiB), accepts only POST/PU
 The retired private `:9081` listener stays for one release as a receive-only compatibility intake
 feeding the same handler; remove it after 2026-12-15.
 
+## A signed link plane for a header-less player: media-library `link`
+
+The media-library `file` and `subtitle` planes are `viewer` access. A `<video>` on a page whose origin
+is not the hub's (the desktop viewer, the hosted PWA) can send neither a header nor a usable cookie
+([D707](../decisions/adr-0707-a-browser-origin-reads-the-hub-only-from-an-allowlist-and-never-with-the-session-cookie.md)),
+so `mediaLibrary.getPlaybackLinks({ itemId })` mints hub-relative links and a `public` plane
+(`/addon/media-library/link/file/<itemId>` and `/link/subtitle/<itemId>/<sidecarId>`, `?exp&sig`)
+verifies them and delegates to the same two handlers, Range included. The kind and item are inside the
+HMAC; a failure is a bare `403`; the TTL is `max(duration x 1.5 + 30 min, 2 h)` capped at 12 h; the
+secret lives in the keychain. Same pattern as the snapshot link plane
+([D720](../decisions/adr-0720-a-cross-origin-web-viewer-paints-a-snapshot-from-its-signed-link-never-with-a-bearer.md));
+decision [D1147](../decisions/adr-1147-a-cross-origin-video-plays-from-an-addon-signed-expiring-item-scoped-link-never-with-a-bearer.md).
+
 ## Streaming
 
 `packages/addon-pipeline/src/stream-broker/` does RTSP read, pre-buffer, WebRTC and

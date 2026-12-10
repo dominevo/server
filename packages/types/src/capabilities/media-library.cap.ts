@@ -146,6 +146,14 @@ export const MediaChapterSchema = z.object({
 })
 export type MediaChapter = z.infer<typeof MediaChapterSchema>
 
+/** Signed links to one item's bytes; see `getPlaybackLinks`. `subtitles` is keyed by the sidecar id. */
+export const PlaybackLinksSchema = z.object({
+  video: z.string(),
+  subtitles: z.record(z.string(), z.string()),
+  expiresAt: z.number().int().nonnegative(),
+})
+export type PlaybackLinks = z.infer<typeof PlaybackLinksSchema>
+
 export const EXTERNAL_SUBTITLE_FORMATS = ['srt', 'ass', 'ssa', 'vtt'] as const
 
 /**
@@ -559,6 +567,18 @@ export const mediaLibraryCapability = {
     getItem: method(
       z.object({ itemId: z.string().min(1), language: LanguageInputSchema }),
       MediaItemDetailSchema.nullable(),
+      { caller: 'required' },
+    ),
+    /**
+     * Signed, expiring links to the bytes of one item, for a `<video>` that cannot send a credential
+     * (a web page on another origin than the hub, D707). `video` and every `subtitles` value are
+     * hub-relative URLs that carry their own proof and name exactly this item: they need no
+     * `Authorization`, and `expiresAt` (epoch ms) is when they stop working. `null` when the id is
+     * unknown, blocked for the caller, or has no file.
+     */
+    getPlaybackLinks: method(
+      z.object({ itemId: z.string().min(1) }),
+      PlaybackLinksSchema.nullable(),
       { caller: 'required' },
     ),
     /** Series and movies whose title contains the query, case and accents ignored. */

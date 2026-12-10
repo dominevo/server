@@ -738,6 +738,7 @@
   "mediaLibrary.followEpisodes": "admin",
   "mediaLibrary.getItem": "feature:media.library",
   "mediaLibrary.getItemDetails": "feature:media.library",
+  "mediaLibrary.getPlaybackLinks": "feature:media.library",
   "mediaLibrary.getProgress": "feature:media.library",
   "mediaLibrary.getScanStatus": "admin",
   "mediaLibrary.listAlbumVideos": "feature:media.library",
