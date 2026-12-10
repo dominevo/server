@@ -11,6 +11,7 @@ import {
   hostFactsOfSlots,
   unitsOfSlots,
 } from '../available-devices.js'
+import { classifyInferenceHardware } from '../../pipeline/auto-tune/hardware-class.js'
 import { enumerateInferenceDevices, supportedRuntimes } from '../runtime-capabilities.js'
 
 const CPU: ComputeUnit = {
@@ -28,7 +29,11 @@ const INTEL_GPU: ComputeUnit = {
   openable: true,
   evidence: 'probe',
 }
-const INVENTORY: ComputeInventory = { platform: 'linux', arch: 'x64', units: [CPU, INTEL_GPU] }
+const INVENTORY: ComputeInventory = {
+  platform: 'linux',
+  arch: 'x64',
+  units: [CPU, INTEL_GPU],
+}
 const HOST = { platform: 'linux', arch: 'x64' }
 
 describe('slot adapter', () => {
@@ -65,5 +70,33 @@ describe('slot adapter', () => {
     expect(
       hostFactsOfSlots({ inventory: { ...INVENTORY, partial: true } }, HOST).inventory?.partial,
     ).toBe(true)
+  })
+  it('a slot-only NPU and an AMD iGPU become openable units', () => {
+    const units = unitsOfSlots({
+      gpu: { type: 'amd' },
+      npu: { type: 'intel-npu' },
+    })
+    expect(hasUnit(units, 'gpu', 'amd')).toBe(true)
+    expect(hasUnit(units, 'npu', 'intel')).toBe(true)
+  })
+
+  it('a gpu slot of type nvidia is an nvidia unit even without the nvidia slot (intended: presence, not usability)', () => {
+    const units = unitsOfSlots({ gpu: { type: 'nvidia' }, npu: null })
+    expect(hasUnit(units, 'gpu', 'nvidia')).toBe(true)
+  })
+
+  it('the classifier sees a usable nvidia slot and ignores one without CUDA', () => {
+    const base = { gpu: null, npu: null, cpuModel: 'Some Unknown CPU' }
+    const usable = hardwareInfoOfSlots(
+      { ...base, nvidia: { name: 'RTX 2060', usable: true } },
+      HOST,
+    )
+    const idle = hardwareInfoOfSlots({ ...base, nvidia: { name: 'RTX 2060', usable: false } }, HOST)
+    expect(classifyInferenceHardware({ ...usable, cpuModel: base.cpuModel }).hardwareClass).toBe(
+      'nvidia-gpu',
+    )
+    expect(classifyInferenceHardware({ ...idle, cpuModel: base.cpuModel }).hardwareClass).toBe(
+      'unknown',
+    )
   })
 })

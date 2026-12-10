@@ -92,8 +92,7 @@ function gpuList(units: readonly ComputeUnit[]): readonly GpuInfo[] {
   return out
 }
 
-/** The integrated GPU slot: Intel, then AMD, then Apple — an NVIDIA card never takes it. */
-/** The integrated GPU of a unit list, as `{ type, name }`: Intel, then AMD, then Apple. */
+/** The integrated GPU of a unit list, as `{ type, name }`: Intel, then AMD, then Apple; an NVIDIA card never takes it. */
 export function integratedGpuOfUnits(units: readonly ComputeUnit[]): GpuInfo | null {
   const gpus = units.filter((u) => u.kind === 'gpu' && u.openable)
   for (const vendor of OPENABLE_GPU_VENDORS) {

@@ -20,6 +20,41 @@ describe('resolveRuntimePackages', () => {
     expect(r.requirementsFiles).toEqual(['requirements-onnxruntime.txt'])
     expect(r.backendIds).toEqual(['onnx-py'])
   })
+  it('a Coral report that lists no unit at all does not pull the edgetpu requirements', () => {
+    const r = resolveRuntimePackages({
+      ...base,
+      platform: 'linux',
+      gpu: null,
+      npu: null,
+      coral: { type: 'coral-edgetpu', units: [] },
+    })
+    expect(r.requirementsFiles).not.toContain('requirements-edgetpu.txt')
+    expect(r.backendIds).not.toContain('edgetpu')
+  })
+  it('a Coral whose driver is missing still pulls them (presence, not usability)', () => {
+    const r = resolveRuntimePackages({
+      ...base,
+      platform: 'linux',
+      gpu: null,
+      npu: null,
+      coral: {
+        type: 'coral-edgetpu',
+        units: [],
+        unavailable: [{ bus: 'pci', count: 1, reason: 'driver-missing' }],
+      },
+    })
+    expect(r.requirementsFiles).toContain('requirements-edgetpu.txt')
+  })
+  it('a Coral with a usable unit pulls the edgetpu requirements', () => {
+    const r = resolveRuntimePackages({
+      ...base,
+      platform: 'linux',
+      gpu: null,
+      npu: null,
+      coral: { type: 'coral-edgetpu', units: [{ bus: 'usb', count: 1 }] },
+    })
+    expect(r.requirementsFiles).toContain('requirements-edgetpu.txt')
+  })
   it('linux + Intel NPU -> onnx baseline + openvino', () => {
     const r = resolveRuntimePackages({
       ...base,

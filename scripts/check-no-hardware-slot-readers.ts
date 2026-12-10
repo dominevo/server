@@ -11,10 +11,12 @@
  * and the schema that carries them. Everything else asks the units
  * (`unitsOfSlots`, `hasUnit`, `findUnit`, `integratedGpuOfUnits`).
  *
- * Textual, like the other guards: a read is a receiver named `hw`, `hardware`,
- * `hardwareInfo`, `probed` or `slots` (optionally `.value`, optionally `?.`)
- * followed by one of the slot names. A destructure or a renamed receiver is
- * not seen; code review owns that. Specs are not scanned. Comment-only lines
+ * Textual, like the other guards: a read is a receiver named `hardware`,
+ * `hardwareInfo`, `probed`, `slots`, `inference` or a short name
+ * (`h`, `hw`, `hi`), optionally `.value` / `?.`, followed by one of the slot names;
+ * or a destructure of one of those slots from such a receiver or a parameter
+ * typed as a hardware report. A longer, differently named receiver is not seen;
+ * code review owns that. Specs are not scanned. Comment-only lines
  * are skipped.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -23,8 +25,21 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-const SLOT_READ =
-  /\b(?:hw|hardware|hardwareInfo|hwInfo|probed|slots)(?:\.value)?\??\.(?:gpu|gpus|npu|coral|nvidia)\b/
+const SLOTS = '(?:gpu|gpus|npu|coral|nvidia)'
+/** A receiver that holds a hardware report: a long name or a short one (`h`, `hw`, `hi`). */
+const RECEIVER = '(?:hardware|hardwareInfo|hwInfo|probed|slots|inference|h|hw|hi)'
+const REPORT_TYPE = '(?:HardwareInfo|KernelInferenceHardware|ProbedHardware|HardwareSlots)'
+
+const SLOT_READ = new RegExp(
+  [
+    // `hw.gpu`, `h?.nvidia`, `hardware.value.coral`
+    `\\b${RECEIVER}(?:\\.value)?\\??\\.${SLOTS}\\b`,
+    // `const { gpu, npu } = hw`
+    `\\{[^}]*\\b${SLOTS}\\b[^}]*\\}\\s*=\\s*${RECEIVER}\\b`,
+    // `({ gpu }: HardwareInfo)`
+    `\\{[^}]*\\b${SLOTS}\\b[^}]*\\}\\s*:\\s*${REPORT_TYPE}\\b`,
+  ].join('|'),
+)
 
 /** The compat boundary, the producers of the slots, and the schema that carries them. */
 export const ALLOWED = new Set([

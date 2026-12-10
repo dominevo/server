@@ -9,19 +9,9 @@
  * topology `engines`, but nothing ever filled it — every node rendered "—".
  */
 import * as os from 'node:os'
-import { supportedRuntimes, type GpuInfo, type HardwareInfo, type NpuInfo } from '@dominevo/types'
+import { hardwareInfoOfSlots, supportedRuntimes, type HardwareInfo } from '@dominevo/types'
 import { probePlatform } from '../hwaccel/hwaccel-resolver.js'
 import { mapSignalsToInferenceHardware } from './inference-resolver.js'
-
-function asGpuType(type: string): GpuInfo['type'] | null {
-  if (type === 'amd' || type === 'intel' || type === 'apple') return type
-  return null
-}
-
-function asNpuType(type: string): NpuInfo['type'] | null {
-  if (type === 'apple-ane' || type === 'intel-npu' || type === 'amd-xdna') return type
-  return null
-}
 
 function localHardwareInfo(): HardwareInfo | null {
   const platform = os.platform()
@@ -30,20 +20,13 @@ function localHardwareInfo(): HardwareInfo | null {
   const arch: HardwareInfo['arch'] = archRaw === 'arm64' ? 'arm64' : 'x64'
   const signals = probePlatform()
   const inference = mapSignalsToInferenceHardware(signals)
-  const gpuType = inference.gpu ? asGpuType(inference.gpu.type) : null
-  const npuType = inference.npu ? asNpuType(inference.npu.type) : null
   const cpus = os.cpus()
   return {
-    platform,
-    arch,
+    ...hardwareInfoOfSlots(inference, { platform, arch }),
     cpuModel: cpus[0]?.model ?? 'unknown',
     cpuCores: cpus.length,
     totalRAM_MB: Math.round(os.totalmem() / 1024 / 1024),
     availableRAM_MB: Math.round(os.freemem() / 1024 / 1024),
-    gpu: gpuType !== null ? { type: gpuType, name: gpuType } : null,
-    npu: npuType !== null ? { type: npuType } : null,
-    coral: inference.coral ?? null,
-    nvidia: inference.nvidia ?? null,
   }
 }
 

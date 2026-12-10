@@ -19,6 +19,14 @@ describe('summarizeRunnerHardware', () => {
     expect(summarizeRunnerHardware({ gpu: null, npu: null, nvidia: idle }, 8).hasGpu).toBe(false)
   })
 
+  it('an AMD iGPU counts as a GPU', () => {
+    expect(summarizeRunnerHardware({ gpu: { type: 'amd' }, npu: null }, 4).hasGpu).toBe(true)
+  })
+
+  it('a gpu slot of type nvidia without CUDA is not a usable GPU', () => {
+    expect(summarizeRunnerHardware({ gpu: { type: 'nvidia' }, npu: null }, 4).hasGpu).toBe(false)
+  })
+
   it('a CPU-only node reports hasGpu:false', () => {
     expect(summarizeRunnerHardware({ gpu: null, npu: null }, 4).hasGpu).toBe(false)
   })

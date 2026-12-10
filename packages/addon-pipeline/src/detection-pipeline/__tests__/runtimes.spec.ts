@@ -3,6 +3,7 @@ import {
   supportedRuntimes,
   runtimeDevices,
   defaultDeviceFor,
+  hasNvidiaUnit,
   pythonRequirementsFor,
   exclusiveDistributionsFor,
   modelFormatFor,
@@ -98,15 +99,21 @@ describe('defaults / format / requirements', () => {
   it('onnx on an NVIDIA node with the wheelhouse installs onnxruntime-gpu, not the CPU wheel (#605)', () => {
     const nvidiaPresent = true
     expect(
-      pythonRequirementsFor('onnx', { nvidiaPresent, ortWheelhouse: '/opt/dominevo/wheelhouse' }),
+      pythonRequirementsFor('onnx', {
+        nvidiaPresent,
+        ortWheelhouse: '/opt/dominevo/wheelhouse',
+      }),
     ).toEqual(['requirements.txt', 'requirements-onnxruntime-gpu.txt'])
     // no wheelhouse (not an nvidia image) or no card: the CPU wheel
     expect(pythonRequirementsFor('onnx', { nvidiaPresent, ortWheelhouse: null })).toContain(
       'requirements-onnxruntime.txt',
     )
-    expect(pythonRequirementsFor('onnx', { nvidiaPresent: false, ortWheelhouse: '/w' })).toContain(
-      'requirements-onnxruntime.txt',
-    )
+    expect(
+      pythonRequirementsFor('onnx', {
+        nvidiaPresent: false,
+        ortWheelhouse: '/w',
+      }),
+    ).toContain('requirements-onnxruntime.txt')
   })
   it('requirements are base + the runtime-specific file', () => {
     expect(pythonRequirementsFor('openvino')).toEqual([
@@ -176,5 +183,24 @@ describe('exclusiveDistributionsFor — one onnxruntime distribution per node', 
 
   it('an unrelated file has no exclusive distribution', () => {
     expect(exclusiveDistributionsFor('requirements.txt')).toEqual([])
+  })
+})
+
+describe('hasNvidiaUnit', () => {
+  it('is false for no probe and for a node without an NVIDIA card', () => {
+    expect(hasNvidiaUnit(null)).toBe(false)
+    expect(hasNvidiaUnit({ gpu: { type: 'intel' }, npu: null })).toBe(false)
+  })
+  it('is true for the nvidia slot, usable or not (the wheel choice rests on presence)', () => {
+    expect(
+      hasNvidiaUnit({
+        gpu: null,
+        npu: null,
+        nvidia: { name: 'RTX', usable: false },
+      }),
+    ).toBe(true)
+  })
+  it('is true for a gpu slot of type nvidia (intended: presence, not usability)', () => {
+    expect(hasNvidiaUnit({ gpu: { type: 'nvidia' }, npu: null })).toBe(true)
   })
 })

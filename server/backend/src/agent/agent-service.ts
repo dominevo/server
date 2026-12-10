@@ -20,7 +20,7 @@ import type { AgentHealth, IMetricsProvider, IScopedLogger } from '@dominevo/typ
 
 /** What `$agent.status` and `$agent.health` read from the metrics provider. */
 export type StatusMetricsSource = Pick<IMetricsProvider, 'getCached'>
-import { coralUsableUnits } from '@dominevo/types'
+import { hasUnit, integratedGpuOfUnits, npuOfUnits, unitsOfSlots } from '@dominevo/types'
 import type { Context, ServiceBroker, ServiceSchema } from 'moleculer'
 import { Errors } from 'moleculer'
 import { applyDeployedBundle } from './agent-deploy-swap.js'
@@ -65,11 +65,13 @@ async function buildDecodeDetectionSlice(): Promise<{
   const signals = probePlatform()
   const inference = mapSignalsToInferenceHardware(signals)
   const detectionDevices: string[] = []
-  if (inference.gpu !== null) detectionDevices.push(inference.gpu.type)
-  if (inference.npu !== null) detectionDevices.push(inference.npu.type)
-  // Only a Coral with a usable unit detects; a driverless one is reported by the probe.
-  if (inference.coral != null && coralUsableUnits(inference.coral).length > 0)
-    detectionDevices.push(inference.coral.type)
+  const units = unitsOfSlots(inference)
+  const gpu = integratedGpuOfUnits(units)
+  const npu = npuOfUnits(units)
+  if (gpu !== null) detectionDevices.push(gpu.type)
+  if (npu !== null) detectionDevices.push(npu.type)
+  // Only a Coral unit that opens detects; a driverless one is reported by the probe.
+  if (hasUnit(units, 'tpu')) detectionDevices.push('coral-edgetpu')
   return {
     decode,
     detectionDevices,
