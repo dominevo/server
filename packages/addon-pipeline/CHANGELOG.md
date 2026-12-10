@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A system backup no longer carries the node benchmark frames (bench/).
 - The ffmpeg 'Add flag' menu uses the shared selector, grouped as before
 
+
+
 ## [0.1.13] - 2026-12-08
 
 ### Changed

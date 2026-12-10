@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Selector behaviour (filter, toggle, keyboard, the sheet-or-popover rule, accessibility roles) now lives in one shared headless core; no screen changes yet
 - ViewSwitch gains disabled, per-option title/description/trailing, a cards layout and arrow-key navigation; the event option list uses it
 - ViewSwitch gains disabled, per-option title/description/trailing, a cards layout, an activation mode (auto or manual) and arrow, Home and End key navigation; the event option list uses it
+- Added a read-only "what refers to this device" query (deviceManager.getDeviceUse), answered by each addon that holds references to a device
+- Deleting a device now shows what uses it and what the delete will do to each use, and holds the delete back when something blocks it
+- Segmented choices on chart windows, device-card chip rows, the step inspector, the device picker's group-by and the tag colour dialog now share one control, with arrow-key navigation
+- ViewSwitch: a segment strip wider than its container now scrolls inside itself, and takes a fill option to span the full width.
 - New Selector component: one control for single, multi, menu and date choices that opens a bottom sheet on a phone and a popover on a desktop; popovers anchored to a control now follow the same window-size rule (a phone in landscape gets a sheet).
 - OptionSelect search now matches fuzzily and ignores accents, so it finds more rows than the old plain substring match
 - Tag suggestions, the compact device batch-actions menu and the icon picker now open through the shared selector surface (a titled sheet on a phone); wireable-field and ffmpeg flag lists use the shared selector list, with search on long lists
@@ -29,10 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The recording timeline's day picker is the date selector, with typed entry
 - Selector accepts a button trigger and a trigger text; SelectorInlineList takes multi-select
 - Training base models, pipeline multiselect fields and the History points picker now use the shared selector; SelectorInlineList can tick several rows
-- Added a read-only "what refers to this device" query (deviceManager.getDeviceUse), answered by each addon that holds references to a device
-- Deleting a device now shows what uses it and what the delete will do to each use, and holds the delete back when something blocks it
-- Segmented choices on chart windows, device-card chip rows, the step inspector, the device picker's group-by and the tag colour dialog now share one control, with arrow-key navigation
-- ViewSwitch: a segment strip wider than its container now scrolls inside itself, and takes a fill option to span the full width.
+
 
 
 
