@@ -214,3 +214,11 @@ describe('notification-output cap — method surface', () => {
     )
   })
 })
+
+describe('notification-output cap — live attachment', () => {
+  it('accepts a live page attachment by url', () => {
+    expect(
+      AttachmentSchema.safeParse({ mediaType: 'live', url: 'https://hub.test/live/1' }).success,
+    ).toBe(true)
+  })
+})

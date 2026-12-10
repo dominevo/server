@@ -268,7 +268,8 @@ export function emptyForm(caps: TargetKindCaps): TestFormState {
  * the same strings, so the two sides are pinned against each other rather than
  * only documented.
  */
-const SAMPLE_URLS: Record<AttachmentMediaType, string> = {
+/** `live` has no sample: it is a page, not media the notifiers addon serves. */
+const SAMPLE_URLS: Record<Exclude<AttachmentMediaType, 'live'>, string> = {
   image: hubPath('/addon/notifiers/samples/image'),
   video: hubPath('/addon/notifiers/samples/video'),
   gif: hubPath('/addon/notifiers/samples/gif'),
@@ -305,7 +306,7 @@ export const ADVANCED_PRESETS: ReadonlySet<TestPresetId> = new Set<TestPresetId>
 /** A single-media preset: one attachment of `mediaType`, if the kind takes it. */
 function mediaPreset(
   caps: TargetKindCaps,
-  mediaType: AttachmentMediaType,
+  mediaType: Exclude<AttachmentMediaType, 'live'>,
   body: string,
 ): TestFormState {
   const base = emptyForm(caps)

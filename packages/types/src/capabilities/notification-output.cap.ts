@@ -40,8 +40,14 @@ import { type CapabilityDefinition, type InferProvider, method } from './capabil
 /**
  * Zentik-derived typed-media enum — the superset across every kind. Each
  * adapter picks what it supports and the degrade engine filters the rest.
+ *
+ * `live` is not media: its `url` is a watch-only live web page that a phone's
+ * notification extension shows, never bytes. It is NEVER fetched or downloaded
+ * (the degrade engine sets no `needsFetch` for it), it does not count toward a
+ * kind's attachment limit, and only a kind that declares it in `mediaTypes`
+ * (the personal-device push) receives it; every other kind drops it silently.
  */
-export const AttachmentMediaTypeSchema = z.enum(['image', 'video', 'gif', 'audio', 'icon'])
+export const AttachmentMediaTypeSchema = z.enum(['image', 'video', 'gif', 'audio', 'icon', 'live'])
 export type AttachmentMediaType = z.infer<typeof AttachmentMediaTypeSchema>
 
 /**

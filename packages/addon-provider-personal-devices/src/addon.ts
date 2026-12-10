@@ -19,7 +19,7 @@ import { PersonalDevice } from './devices/personal-device.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 import { personalDeviceRegistry } from './personal-device-registry.js'
 import { PersonalDeviceService } from './personal-device-service.js'
-import { PersonalPushService } from './push/personal-push-service.js'
+import { PersonalPushService, testPushResultOf } from './push/personal-push-service.js'
 import { PushHubId, personalDevicePushHubRecordKinds } from './push/push-hub-id.js'
 import { personalDevicePushRecordKinds } from './push/push-record-kinds.js'
 import { PUBLIC_RELAY_BASE_URL } from './push/relay-config.js'
@@ -71,6 +71,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       registerPush: (input) => push.registerPush(input),
       updatePush: (input) => push.updatePush(input),
       unregisterPush: (input) => push.unregisterPush(input),
+      sendTestPush: async (input) =>
+        testPushResultOf(await push.send(input.deviceId, input.notification)),
     }
     return {
       providers: [

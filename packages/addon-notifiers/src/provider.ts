@@ -224,7 +224,12 @@ export function createNotificationOutputRuntime(
     const cap = maxBytes ?? DEFAULT_MAX_ATTACHMENT_BYTES
     const out: PreparedAttachment[] = []
     for (const att of prepared.attachments) {
-      if (att.needsFetch && att.bytes === undefined && att.url !== undefined) {
+      if (
+        att.mediaType !== 'live' &&
+        att.needsFetch &&
+        att.bytes === undefined &&
+        att.url !== undefined
+      ) {
         const fetched = await fetchAttachment(att.url, cap)
         out.push({
           mediaType: att.mediaType,
@@ -281,6 +286,15 @@ export function createNotificationOutputRuntime(
             ...(logger !== undefined ? { logger } : {}),
           })
     const preparedBase = prepareNotification(caps, notification)
+    if (preparedBase.renderedAs.dropped.includes('attachment:live')) {
+      // A skip, not a failure: only the personal-device push carries a live page.
+      logger?.debug('live attachment skipped: channel does not carry a live page', {
+        ...(notification.deviceId !== undefined
+          ? { tags: { deviceId: notification.deviceId } }
+          : {}),
+        meta: { channel: target.kind },
+      })
+    }
     const prepared =
       notification.deviceId === undefined
         ? preparedBase

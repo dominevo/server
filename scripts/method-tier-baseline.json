@@ -882,6 +882,7 @@
   "personalDeviceApp.register": "protected",
   "personalDeviceApp.registerPush": "protected",
   "personalDeviceApp.report": "protected",
+  "personalDeviceApp.sendTestPush": "admin",
   "personalDeviceApp.unregister": "protected",
   "personalDeviceApp.unregisterPush": "protected",
   "personalDeviceApp.updatePush": "protected",

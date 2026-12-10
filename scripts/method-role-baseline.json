@@ -955,6 +955,7 @@
   "personalDeviceApp.register": "baseline",
   "personalDeviceApp.registerPush": "baseline",
   "personalDeviceApp.report": "baseline",
+  "personalDeviceApp.sendTestPush": "baseline",
   "personalDeviceApp.unregister": "baseline",
   "personalDeviceApp.unregisterPush": "baseline",
   "personalDeviceApp.updatePush": "baseline",

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1286 shared schemas.**
+**1288 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -437,7 +437,7 @@ Enum: `"admin" \| "user"`
 
 ### `AttachmentMediaTypeSchema`
 
-Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon"`
+Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon" \| "live"`
 
 ### `AttachmentSchema`
 
@@ -6344,6 +6344,17 @@ Enum: `"wifi" \| "cellular" \| "none"`
 
 - `accepted`: `boolean`
 - `reason?`: `"too-soon"`
+
+### `PersonalDeviceSendTestPushInputSchema`
+
+- `deviceId`: `number`
+- `notification`: `NotificationSchema`
+
+### `PersonalDeviceSendTestPushResultSchema`
+
+- `status`: `"sent" \| "no-registration" \| "push-lost" \| "relay-disabled" \| "rate-limited" \| "refused" \| "not-sendable" \| "failed"`
+- `reason?`: `string`
+- `trimmed?`: `boolean`
 
 ### `PersonalDeviceSummarySchema`
 

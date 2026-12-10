@@ -165,12 +165,20 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
       dropped.push('attachment:maxBytes')
       continue
     }
-    if (attachments.length >= caps.attachments.max) {
+    // A live page is a link, not a picture: it never takes a slot from the media, and it is never fetched.
+    const isLive = att.mediaType === 'live'
+    if (
+      !isLive &&
+      attachments.filter((a) => a.mediaType !== 'live').length >= caps.attachments.max
+    ) {
       dropped.push('attachment:max')
       continue
     }
     const needsFetch =
-      caps.attachments.mode === 'bytes' && att.bytes === undefined && att.url !== undefined
+      !isLive &&
+      caps.attachments.mode === 'bytes' &&
+      att.bytes === undefined &&
+      att.url !== undefined
     attachments.push({
       mediaType: att.mediaType,
       ...(att.url !== undefined ? { url: att.url } : {}),

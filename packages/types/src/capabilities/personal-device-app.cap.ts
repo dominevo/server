@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { NotificationSchema } from './notification-output.cap.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
 /**
@@ -187,6 +188,37 @@ export type PersonalDeviceUnregisterPushResult = z.infer<
   typeof PersonalDeviceUnregisterPushResultSchema
 >
 
+/**
+ * An admin's test push to one phone. The notification is the canonical one, so it may carry
+ * attachments, including a `live` page (`{ mediaType: 'live', url: 'https://…' }`).
+ */
+export const PersonalDeviceSendTestPushInputSchema = z.object({
+  deviceId: z.number().int().positive(),
+  notification: NotificationSchema,
+})
+export type PersonalDeviceSendTestPushInput = z.infer<typeof PersonalDeviceSendTestPushInputSchema>
+
+export const PERSONAL_DEVICE_TEST_PUSH_STATUSES = [
+  'sent',
+  'no-registration',
+  'push-lost',
+  'relay-disabled',
+  'rate-limited',
+  'refused',
+  'not-sendable',
+  'failed',
+] as const
+export const PersonalDeviceSendTestPushResultSchema = z.object({
+  status: z.enum(PERSONAL_DEVICE_TEST_PUSH_STATUSES),
+  /** Why the relay or the hub did not send, when `status` is not `sent`. */
+  reason: z.string().optional(),
+  /** True when the plaintext was shrunk to fit the relay's size limit. */
+  trimmed: z.boolean().optional(),
+})
+export type PersonalDeviceSendTestPushResult = z.infer<
+  typeof PersonalDeviceSendTestPushResultSchema
+>
+
 /** Typed refusals; the call fails with the matching `personal-device.<code>` error. */
 export const PERSONAL_DEVICE_ERROR_CODES = [
   'not-found',
@@ -266,6 +298,17 @@ export const personalDeviceAppCapability = {
       access: 'delete',
       caller: 'required',
     }),
+    /** Admin only: seal and send one test notification to one phone's push registration. */
+    sendTestPush: method(
+      PersonalDeviceSendTestPushInputSchema,
+      PersonalDeviceSendTestPushResultSchema,
+      {
+        role: 'baseline',
+        auth: 'admin',
+        kind: 'mutation',
+        access: 'create',
+      },
+    ),
     /** Remove the device. Its owner or an admin. */
     unregister: method(PersonalDeviceRefSchema, z.object({ removed: z.boolean() }), {
       role: 'baseline',

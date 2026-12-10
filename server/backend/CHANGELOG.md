@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The personal-device-app capability gains the admin sendTestPush method
+
 ### Changed
 
 - Addons running on an agent can read their own instance rows from the hub, so their instance switches no longer stay off after an agent boot.

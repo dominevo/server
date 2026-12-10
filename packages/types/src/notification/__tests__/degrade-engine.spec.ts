@@ -698,3 +698,26 @@ describe('delivery parameters ride on the prepared notification (D938)', () => {
     expect(prepareNotification(caps(), note()).delivery).toBeUndefined()
   })
 })
+
+// ── live attachment: a page, never bytes ────────────────────────────
+describe('live attachment', () => {
+  const live = { mediaType: 'live' as const, url: 'https://hub.test/live/1' }
+  const image = { mediaType: 'image' as const, url: 'https://hub.test/a.jpg' }
+
+  it('is dropped, and reported, by a kind that does not declare it', () => {
+    const out = prepareNotification(caps(), note({ attachments: [live, image] }))
+    expect(out.attachments.map((a) => a.mediaType)).toEqual(['image'])
+    expect(out.renderedAs.dropped).toContain('attachment:live')
+  })
+
+  it('is never fetched even where the kind takes it in bytes mode, and does not push out the image', () => {
+    const out = prepareNotification(
+      caps({ attachments: { mediaTypes: ['image', 'live'], mode: 'bytes', max: 1 } }),
+      note({ attachments: [live, image] }),
+    )
+    expect(out.attachments.map((a) => [a.mediaType, a.needsFetch])).toEqual([
+      ['live', false],
+      ['image', true],
+    ])
+  })
+})

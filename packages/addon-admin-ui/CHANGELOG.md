@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Customize: each linked trigger (Triggered by and Used by) shows its last activation and a dialog with the recent ones: when, source event and outcome
+- The notification test panel knows the live attachment type (it offers no sample for it)
 
 ### Fixed
 

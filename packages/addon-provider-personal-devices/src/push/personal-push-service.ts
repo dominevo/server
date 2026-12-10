@@ -4,6 +4,7 @@ import {
   type PersonalDeviceRef,
   type PersonalDeviceRegisterPushInput,
   type PersonalDevicePushResult,
+  type PersonalDeviceSendTestPushResult,
   type PersonalDeviceUnregisterPushResult,
   type PersonalDeviceUpdatePushInput,
   type IScopedLogger,
@@ -45,6 +46,27 @@ export interface PersonalPushPorts {
   ownerOf(deviceId: number): Promise<string | null>
   emit(change: PushChange): void
   now(): number
+}
+
+/** `PushSendResult` as the admin test method answers it. */
+export function testPushResultOf(result: PushSendResult): PersonalDeviceSendTestPushResult {
+  switch (result.status) {
+    case 'sent':
+      return { status: 'sent', trimmed: result.trimmed }
+    case 'rate-limited':
+      return {
+        status: 'rate-limited',
+        ...(result.retryAfter !== null ? { reason: `retry after ${result.retryAfter}s` } : {}),
+      }
+    case 'push-lost':
+    case 'refused':
+    case 'not-sendable':
+    case 'failed':
+      return { status: result.status, reason: result.reason }
+    case 'no-registration':
+    case 'relay-disabled':
+      return { status: result.status }
+  }
 }
 
 /** What a send to one phone did. Everything but `sent` is a drop, and was logged with its reason. */

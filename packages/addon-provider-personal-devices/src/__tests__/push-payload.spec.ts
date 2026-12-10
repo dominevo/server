@@ -86,6 +86,31 @@ describe('buildRelayPush', () => {
     ])
   })
 
+  it('carries a live page as LIVE:<https url> beside the image, and refuses a non-https page', async () => {
+    const build = async (live: string) =>
+      openEnvelope(
+        (
+          await buildRelayPush({
+            notification: notification({
+              attachments: [
+                { mediaType: 'live', url: live },
+                { mediaType: 'image', url: 'https://hub.test/snap.jpg' },
+              ],
+            }),
+            publicKeyJwk: key.jwk,
+            threadId: 'device-7',
+          })
+        ).payload.e,
+        key.privateKey,
+      ).att
+    expect(await build('https://hub.test/live/1')).toEqual([
+      'LIVE:https://hub.test/live/1',
+      'IMAGE:https://hub.test/snap.jpg',
+    ])
+    expect(await build('http://hub.test/live/1')).toEqual(['IMAGE:https://hub.test/snap.jpg'])
+    expect(await build('not a url')).toEqual(['IMAGE:https://hub.test/snap.jpg'])
+  })
+
   it('keeps the buttons signed links: navigate opens, background posts, unlock asks for the phone unlock', async () => {
     const built = await buildRelayPush({
       notification: notification({

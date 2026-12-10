@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Generated hooks for the personal-device test push
+
 ### Changed
 
 - Tooltips no longer inherit uppercase, bold and wide letter-spacing from the label they sit in (the Customize section hints)

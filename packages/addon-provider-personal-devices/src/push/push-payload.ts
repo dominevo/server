@@ -68,10 +68,20 @@ function actionsOf(notification: CanonicalNotification): PlainAction[] {
   return actions
 }
 
+/** A live page is shown by the phone, so it must be a secure web page. Never fetched here. */
+function isHttpsUrl(url: string): boolean {
+  try {
+    return new URL(url).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function attachmentsOf(notification: CanonicalNotification): string[] {
   const items: string[] = []
   for (const attachment of notification.attachments ?? []) {
     if (attachment.url === undefined) continue
+    if (attachment.mediaType === 'live' && !isHttpsUrl(attachment.url)) continue
     items.push(`${attachment.mediaType.toUpperCase()}:${attachment.url}`)
   }
   return items

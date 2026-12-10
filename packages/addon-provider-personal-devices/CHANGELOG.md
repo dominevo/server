@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The push carries a live page as LIVE:<https url>, and an admin can send a test push to one phone (sendTestPush)
+
 ## [0.1.3] - 2026-12-08
 
 ### Added

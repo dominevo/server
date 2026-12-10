@@ -4,6 +4,7 @@ import {
   MAX_REVOKE_ATTEMPTS,
   PersonalPushService,
   type PushChange,
+  testPushResultOf,
 } from '../push/personal-push-service.js'
 import {
   PersonalDevicePushRelaySchema,
@@ -523,5 +524,23 @@ describe('the removal hook', () => {
       expect.objectContaining({ tags: { deviceId: DEVICE } }),
     )
     expect(await world.store.get(DEVICE)).not.toBeNull()
+  })
+})
+
+describe('testPushResultOf', () => {
+  it('answers the admin test with the status and the reason, nothing else', () => {
+    expect(testPushResultOf({ status: 'sent', trimmed: true })).toEqual({
+      status: 'sent',
+      trimmed: true,
+    })
+    expect(testPushResultOf({ status: 'no-registration' })).toEqual({ status: 'no-registration' })
+    expect(testPushResultOf({ status: 'refused', reason: 'bad key' })).toEqual({
+      status: 'refused',
+      reason: 'bad key',
+    })
+    expect(testPushResultOf({ status: 'rate-limited', retryAfter: 7 })).toEqual({
+      status: 'rate-limited',
+      reason: 'retry after 7s',
+    })
   })
 })

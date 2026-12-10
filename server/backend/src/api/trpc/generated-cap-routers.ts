@@ -11140,6 +11140,15 @@ export function createCapRouter_personalDeviceApp(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.unregisterPush(methodInput as any)
       }),
+    sendTestPush: adminProcedure
+      .input(personalDeviceAppCapability.methods.sendTestPush.input.loose())
+      .output(personalDeviceAppCapability.methods.sendTestPush.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.sendTestPush(methodInput as any)
+      }),
     unregister: protectedProcedure
       .input(personalDeviceAppCapability.methods.unregister.input.loose())
       .output(personalDeviceAppCapability.methods.unregister.output)

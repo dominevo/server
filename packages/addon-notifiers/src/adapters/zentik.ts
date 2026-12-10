@@ -87,7 +87,7 @@ const MAX_ATTACHMENTS = 5
 const MAX_ACTIONS = 4
 
 /** Canonical media type → Zentik `MediaType` enum value. */
-const MEDIA_TYPE: Readonly<Record<AttachmentMediaType, string>> = {
+const MEDIA_TYPE: Readonly<Partial<Record<AttachmentMediaType, string>>> = {
   image: 'IMAGE',
   video: 'VIDEO',
   gif: 'GIF',
@@ -318,8 +318,11 @@ function attachmentsFor(prepared: PreparedNotification): readonly ZentikAttachme
   const out: ZentikAttachment[] = []
   for (const att of prepared.attachments.slice(0, MAX_ATTACHMENTS)) {
     if (att.url === undefined || att.url.length === 0) continue
+    // `live` has no Zentik media type (the engine drops it first, this is the backstop).
+    const mediaType = MEDIA_TYPE[att.mediaType]
+    if (mediaType === undefined) continue
     out.push({
-      mediaType: MEDIA_TYPE[att.mediaType],
+      mediaType,
       url: att.url,
       ...(att.name !== undefined ? { name: att.name } : {}),
       ...(att.mime !== undefined ? { mime: att.mime } : {}),
