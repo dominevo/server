@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Addons running on an agent can read their own instance rows from the hub, so their instance switches no longer stay off after an agent boot.
+
 ## [0.1.106] - 2026-12-10
 
 ### Added

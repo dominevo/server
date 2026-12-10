@@ -70,6 +70,12 @@ function makeRouter() {
     logs: trpcRouter({
       query: protectedProcedure.query(() => ['hub log line']),
     }),
+    // The registry read an addon makes at boot to learn its instance switches.
+    integrations: trpcRouter({
+      listByAddon: protectedProcedure
+        .input(z.object({ addonId: z.string() }))
+        .query(({ input }) => [{ id: 'int_1', addonId: input.addonId }]),
+    }),
     // Who the bridge says is calling.
     capabilities: trpcRouter({
       whoami: protectedProcedure.query(({ ctx }) => ctx.user?.id ?? null),
@@ -254,6 +260,16 @@ describe('$core-caps — remote privilege grant', () => {
   it('allows a remote call on the grant allowlist', async () => {
     const { agent } = await hubAndAgent()
     expect(await agent.call(`${CORE_CAP_SERVICE_NAME}.addons.list`)).toEqual([{ id: 'test-addon' }])
+    expect(warn).not.toHaveBeenCalled()
+  }, 30_000)
+
+  it('lets an agent read its addon instance rows (switch hydration at boot, planning#920)', async () => {
+    const { agent } = await hubAndAgent()
+    expect(
+      await agent.call(`${CORE_CAP_SERVICE_NAME}.integrations.listByAddon`, {
+        addonId: 'filesystem-storage',
+      }),
+    ).toEqual([{ id: 'int_1', addonId: 'filesystem-storage' }])
     expect(warn).not.toHaveBeenCalled()
   }, 30_000)
 

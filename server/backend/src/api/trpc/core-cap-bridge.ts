@@ -91,6 +91,9 @@ export const REMOTE_PRIVILEGE_ALLOWLIST: ReadonlySet<string> = new Set<string>([
   'addons.listCapabilityProviders',
   'nodes.topology',
   'integrations.getByAddonId',
+  // An addon reads its own instance rows at boot to learn its on/off switches (D1066); an
+  // agent-hosted addon does it too, and a refusal leaves every instance of it off.
+  'integrations.listByAddon',
   'addons.list',
   'system.getLoggingSettings',
   'addons.setCapabilityProviderEnabled',
