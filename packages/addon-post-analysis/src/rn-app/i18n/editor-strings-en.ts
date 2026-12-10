@@ -1242,4 +1242,8 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'eventKind.audio-wind': 'Wind / Weather',
   'v2.common.back': 'Back',
   'v2.common.close': 'Close',
+  'v2.nc.snooze.remaining.ended': 'Ended',
+  'v2.nc.snooze.remaining.hours': '{{hours}} h',
+  'v2.nc.snooze.remaining.hoursMinutes': '{{hours}} h {{minutes}} min',
+  'v2.nc.snooze.remaining.minutes': '{{minutes}} min',
 }

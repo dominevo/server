@@ -57,7 +57,7 @@ export function sortSnoozes(snoozes: readonly NcSnooze[], nowMs: number): readon
 }
 
 /** Whole minutes left, floored at 0 — never a negative countdown. */
-export function minutesRemaining(snooze: NcSnooze, nowMs: number): number {
+export function minutesRemaining(snooze: Pick<NcSnooze, 'expiresAt'>, nowMs: number): number {
   return Math.max(0, Math.ceil((snooze.expiresAt - nowMs) / 60_000))
 }
 
@@ -72,7 +72,10 @@ export interface SnoozeRemainingLabel {
  * 95 minutes left reads "1h 35m", one with 4 reads "4m", and one that has
  * closed says so rather than counting down to a negative.
  */
-export function remainingLabel(snooze: NcSnooze, nowMs: number): SnoozeRemainingLabel {
+export function remainingLabel(
+  snooze: Pick<NcSnooze, 'expiresAt'>,
+  nowMs: number,
+): SnoozeRemainingLabel {
   const total = minutesRemaining(snooze, nowMs)
   if (total === 0) return { key: 'ended', params: {} }
   if (total < 60) return { key: 'minutes', params: { minutes: total } }
