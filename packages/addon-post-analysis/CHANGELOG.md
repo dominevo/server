@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification rule editor: a selected camera or device chip shows its name again (the label was drawn in the accent colour on an accent fill).
+
 ### Fixed
 
 - Accent-coloured text now uses the AA-contrast text token, readable in the light theme

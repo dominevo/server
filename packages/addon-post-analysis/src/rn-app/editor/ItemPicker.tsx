@@ -182,7 +182,8 @@ interface ChipProps<Id extends PickerId> {
 function Chip<Id extends PickerId>({ chip, disabled, onRemove }: ChipProps<Id>) {
   const t = useNcT()
   const { colors } = useKitTheme()
-  const tone = chip.removed ? colors.warning : colors.primary
+  // The label sits on a solid fill, so it takes the fill's "on" colour (accent on accent was unreadable).
+  const tone = chip.removed ? colors.warningOn : colors.primaryOn
   return (
     <Pressable
       testID={`picker-chip-${String(chip.id)}`}
