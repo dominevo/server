@@ -5,11 +5,14 @@
  * read answers nothing is offered, so an unanswered device never looks like one
  * with no events.
  *
- * Events are always an explicit list: there is no "All" chip, and a pick with no event
- * is one the dialog refuses to save. A stored link that names no event (`explicit` off)
- * shows every declared event on. Parts narrow only when some are off: every part on is
- * stored as no part list, because a list of every part would drop an event that comes
- * from no part.
+ * There is no "All" chip. Events the operator picks are an explicit list, and a pick with
+ * no event is one the dialog refuses to save. Stored events the operator has not touched
+ * (`explicit` off) are shown as stored: a link that names none shows every declared event
+ * on, and is saved without a list unless an event chip is changed. Every event on, like
+ * every part on, is stored as no list: a list of every part would drop an event that
+ * comes from no part, and a list of today's events would drop one declared later. A
+ * device that declares no events, or has not answered, offers no chips, and its link is
+ * saved with no list.
  */
 import { ToggleChipRow, useDeviceStateGetCapSlice } from '@dominevo/ui-library'
 import { type ReactNode, useEffect } from 'react'
@@ -26,6 +29,7 @@ import {
   eventChipsOff,
   DETECTION_CLASSES,
   type DetectionClass,
+  type FiredAxis,
   type FiredPick,
   pickedOf,
 } from './linked-triggers-model'
@@ -33,8 +37,9 @@ import {
 export interface FiredFieldsProps {
   readonly deviceId: number
   readonly pick: FiredPick
-  readonly onChange: (pick: FiredPick) => void
-  /** The pick is the dialog's own: no event named is none. Off: a stored link, where it is every event. */
+  /** The pick after a chip change, and which chips changed. */
+  readonly onChange: (pick: FiredPick, axis: FiredAxis) => void
+  /** The events are the dialog's own pick: no event named is none. Off: stored events, where none named is every event. */
   readonly explicit?: boolean
   /** The events offered (declared, then stored ones no longer declared); null until the vocabulary is known. */
   readonly onEventsDeclared?: (ids: readonly string[] | null) => void
@@ -73,8 +78,6 @@ export function FiredFields({
     )
   }, [declaredKey, onEventsDeclared])
   const eventsOff = eventChipsOff(eventIds, pick.events, explicit)
-  /** What the event chips show, as the list a change hands back. */
-  const eventsOn = eventIds.filter((id) => !eventsOff.has(id))
   const partLabel = new Map(parts.map((p) => [p.id, p.label]))
   const eventLabel = new Map(events.map((e) => [e.id, e.label]))
   return (
@@ -99,10 +102,7 @@ export function FiredFields({
             wrap
             ariaLabel={t('customize.triggers.events')}
             onChange={(off) =>
-              onChange({
-                ...pick,
-                events: eventIds.filter((id) => !off.has(id)),
-              })
+              onChange({ ...pick, events: eventIds.filter((id) => !off.has(id)) }, 'events')
             }
           />
         </div>
@@ -119,9 +119,10 @@ export function FiredFields({
             wrap
             ariaLabel={t('customize.triggers.parts')}
             onChange={(off) => {
-              // At least one part stays on; the events go back as the list the chips show.
+              // At least one part stays on. The events go back as they are held, not as the
+              // chips show them: a part change never turns "no event list" into a list.
               const next = pickedOf(partIds, off)
-              if (next !== null) onChange({ events: eventsOn, parts: next })
+              if (next !== null) onChange({ events: pick.events, parts: next }, 'parts')
             }}
           />
         </div>

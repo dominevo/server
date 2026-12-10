@@ -68,55 +68,93 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
 /** How many events a row spells out before it counts the rest. */
 const EVENTS_SHOWN = 2
 
-/**
- * The events of a stored link that names none: the ones its device declares, as the
- * dialog's chips show them. Nothing until the device answered.
- */
-function useDeclaredEvents(deviceId: number, enabled: boolean): readonly string[] {
+/** What the device of a link that names no event declares: not yet answered, unreadable, or its events. */
+type DeclaredEvents =
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'unknown' }
+  | { readonly kind: 'known'; readonly ids: readonly string[] }
+
+const NOT_ASKED: DeclaredEvents = { kind: 'known', ids: [] }
+
+/** The events the device of a link declares; asked only for a link that names none. */
+function useDeclaredEvents(deviceId: number, enabled: boolean): DeclaredEvents {
   const query = useDeviceStateGetCapSlice({ deviceId, capName: EVENT_EMITTER_CAP }, { enabled })
-  if (!enabled) return []
+  if (!enabled) return NOT_ASKED
   const state = firedVocabularyOf({ status: query.status, data: query.data })
-  return state.kind === 'known' ? firedEvents(state.vocabulary, undefined).map((e) => e.id) : []
+  return state.kind === 'known'
+    ? { kind: 'known', ids: firedEvents(state.vocabulary, undefined).map((e) => e.id) }
+    : state
+}
+
+interface FiredTextProps {
+  readonly events: readonly string[]
+  readonly parts: readonly string[]
+  /** The link names no event: it fires on every event of its device. */
+  readonly unfiltered: boolean
+  readonly declared: DeclaredEvents
+}
+
+/**
+ * The events and parts of an event link. A link that names no event fires on all of
+ * them: the row spells out what the device declares, says "All events" for a device
+ * that declares none (it fires events it does not list), and says so while the device
+ * has not answered or could not be read. An unanswered read never looks like no events.
+ */
+function FiredText({ events, parts, unfiltered, declared }: FiredTextProps): ReactNode {
+  const { t } = useTranslation()
+  const partsText =
+    parts.length === 0 ? null : t('customize.triggers.partsNamed', { parts: parts.join(', ') })
+  if (unfiltered && declared.kind !== 'known') {
+    return (
+      <>
+        <span role={declared.kind === 'pending' ? 'status' : 'alert'}>
+          {declared.kind === 'pending'
+            ? t('customize.assign.checking')
+            : t('automation.fired.unknown')}
+        </span>
+        {partsText !== null && ` · ${partsText}`}
+      </>
+    )
+  }
+  const named = unfiltered && declared.kind === 'known' ? declared.ids : events
+  const shown = named.slice(0, EVENTS_SHOWN).join(', ')
+  // A row keeps the first few events and counts the rest; the title has them all.
+  const eventText =
+    named.length === 0
+      ? unfiltered
+        ? t('customize.triggers.allEvents')
+        : null
+      : named.length > EVENTS_SHOWN
+        ? t('customize.triggers.eventsMore', { shown, more: named.length - EVENTS_SHOWN })
+        : shown
+  return (
+    <span {...(named.length > EVENTS_SHOWN ? { title: named.join(', ') } : {})}>
+      {[eventText, partsText].filter((text) => text !== null).join(' · ')}
+    </span>
+  )
 }
 
 function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
   const { t } = useTranslation()
   const summary = filterSummary(row.filter)
-  const declared = useDeclaredEvents(
-    row.deviceId,
-    row.filter.kind === 'fired' && summary.events.length === 0,
-  )
-  const events = summary.events.length === 0 ? declared : summary.events
-  const shown = events.slice(0, EVENTS_SHOWN).join(', ')
-  // A link names every event it fires on, so the row keeps the first few and counts the rest.
-  const eventText =
-    events.length > EVENTS_SHOWN
-      ? t('customize.triggers.eventsMore', {
-          shown,
-          more: events.length - EVENTS_SHOWN,
-        })
-      : shown
+  const unfiltered = row.filter.kind === 'fired' && summary.events.length === 0
+  const declared = useDeclaredEvents(row.deviceId, unfiltered)
   return (
-    <span
-      className="min-w-0 break-words text-xs text-foreground-subtle"
-      {...(events.length > EVENTS_SHOWN ? { title: events.join(', ') } : {})}
-    >
-      {row.filter.kind === 'motion'
-        ? t('customize.triggers.motionDetected')
-        : row.filter.kind === 'detection'
-          ? row.filter.classes.map((c) => t(`customize.triggers.classes.${c}`)).join(', ')
-          : summary.custom
-            ? t('customize.triggers.customFilter')
-            : [
-                ...(events.length === 0 ? [] : [eventText]),
-                ...(summary.parts.length === 0
-                  ? []
-                  : [
-                      t('customize.triggers.partsNamed', {
-                        parts: summary.parts.join(', '),
-                      }),
-                    ]),
-              ].join(' · ')}
+    <span className="min-w-0 break-words text-xs text-foreground-subtle">
+      {row.filter.kind === 'motion' ? (
+        t('customize.triggers.motionDetected')
+      ) : row.filter.kind === 'detection' ? (
+        row.filter.classes.map((c) => t(`customize.triggers.classes.${c}`)).join(', ')
+      ) : summary.custom ? (
+        t('customize.triggers.customFilter')
+      ) : (
+        <FiredText
+          events={summary.events}
+          parts={summary.parts}
+          unfiltered={unfiltered}
+          declared={declared}
+        />
+      )}
       {row.condition !== null && (
         <span className="ml-1 text-caption text-foreground-muted">
           {t('customize.triggers.windowSet')}

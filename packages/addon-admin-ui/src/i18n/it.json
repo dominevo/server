@@ -3330,7 +3330,8 @@
         "source": "un dispositivo sorgente",
         "events": "un evento",
         "action": "un'azione",
-        "condition": "una condizione valida"
+        "condition": "una condizione valida",
+        "eventsTooMany": "meno eventi o parti"
       },
       "kind": {
         "emitter": "Evento",
@@ -3341,7 +3342,9 @@
       "kindLabel": "Tipo di attivazione",
       "eventsLoading": "Caricamento degli eventi del dispositivo…",
       "stateKept": "Reagisce al cambio di stato salvato; resta com'è.",
-      "eventsMore": "{{shown}} +{{more}} altri"
+      "eventsMore": "{{shown}} +{{more}} altri",
+      "allEvents": "Tutti gli eventi",
+      "eventsTooMany": "Un collegamento memorizza al massimo {{max}} eventi o parti. Disattivane alcuni, oppure lasciali tutti attivi."
     },
     "usedBy": {
       "section": "Usato da",

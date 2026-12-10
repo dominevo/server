@@ -11,7 +11,8 @@ import {
   chipsOff,
   eventChipsOff,
   eventsNeed,
-  explicitFired,
+  FIRED_LIST_MAX,
+  savedFired,
   canHold,
   dialogMissing,
   withActionHold,
@@ -263,43 +264,57 @@ describe('the event and part chips', () => {
     expect([...eventChipsOff(['a', 'b'], ['a'], true)]).toEqual(['b'])
   })
 
-  it('an untouched stored link naming no event is saved as the events the device declares', () => {
-    const stored = { events: [], parts: ['1'] }
-    expect(explicitFired({ fired: null, stored, declared: ['a', 'b'] })).toEqual({
-      events: ['a', 'b'],
-      parts: ['1'],
-    })
-    // What the operator picked wins; a stored list, an unknown or empty vocabulary and a
-    // filter the dialog does not own are left as they are.
-    const fired = { events: ['a'], parts: [] }
-    expect(explicitFired({ fired, stored, declared: ['a', 'b'] })).toBe(fired)
-    expect(
-      explicitFired({
-        fired: null,
-        stored: { events: ['a'], parts: [] },
-        declared: ['a', 'b'],
-      }),
-    ).toBeNull()
-    expect(explicitFired({ fired: null, stored, declared: null })).toBeNull()
-    expect(explicitFired({ fired: null, stored, declared: [] })).toBeNull()
-    expect(explicitFired({ fired: null, stored: null, declared: ['a'] })).toBeNull()
+  it('events the operator did not touch are saved exactly as stored', () => {
+    // Nothing touched: the stored link is left alone.
+    expect(savedFired({ fired: null, eventsTouched: false, chips: ['a', 'b'] })).toBeNull()
+    // Only a part chip changed on a link that names no event: it still names none.
+    const partsOnly = { events: [], parts: ['1'] }
+    expect(savedFired({ fired: partsOnly, eventsTouched: false, chips: ['a', 'b'] })).toBe(
+      partsOnly,
+    )
   })
 
-  it('an event link needs at least one event, whether it is new or stored', () => {
+  it('touched events are the list picked, and every chip on is no list', () => {
+    const one = { events: ['a'], parts: ['1'] }
+    expect(savedFired({ fired: one, eventsTouched: true, chips: ['a', 'b'] })).toBe(one)
+    expect(
+      savedFired({
+        fired: { events: ['b', 'a'], parts: ['1'] },
+        eventsTouched: true,
+        chips: ['a', 'b'],
+      }),
+    ).toEqual({ events: [], parts: ['1'] })
+    // Unknown chips are never "every chip on".
+    expect(savedFired({ fired: one, eventsTouched: true, chips: null })).toBe(one)
+  })
+
+  it('an event link the operator picked needs at least one event', () => {
     const base = {
       kind: 'emitter' as const,
-      fresh: false,
-      fired: null,
-      declared: ['a', 'b'],
+      explicit: true,
+      pick: { events: [], parts: [] },
+      chips: ['a', 'b'],
     }
-    expect(eventsNeed(base)).toBe('ok')
-    expect(eventsNeed({ ...base, fired: { events: [], parts: [] } })).toBe('missing')
-    expect(eventsNeed({ ...base, fired: { events: ['a'], parts: [] } })).toBe('ok')
-    expect(eventsNeed({ ...base, fresh: true })).toBe('missing')
-    expect(eventsNeed({ ...base, fresh: true, declared: null })).toBe('loading')
+    expect(eventsNeed(base)).toBe('missing')
+    expect(eventsNeed({ ...base, pick: { events: ['a'], parts: [] } })).toBe('ok')
+    expect(eventsNeed({ ...base, chips: null })).toBe('loading')
     // A device that declares no event has nothing to pick: its link is unfiltered.
-    expect(eventsNeed({ ...base, fresh: true, declared: [] })).toBe('ok')
-    expect(eventsNeed({ ...base, kind: 'motion', fresh: true })).toBe('ok')
+    expect(eventsNeed({ ...base, chips: [] })).toBe('ok')
+    expect(eventsNeed({ ...base, kind: 'motion' })).toBe('ok')
+    // Stored events the operator did not touch are saved as they are, none named included.
+    expect(eventsNeed({ ...base, explicit: false })).toBe('ok')
+  })
+
+  it('never lets a list longer than a link stores go out', () => {
+    const many = Array.from({ length: FIRED_LIST_MAX + 2 }, (_, i) => `e${i}`)
+    const base = { kind: 'emitter' as const, explicit: true, chips: many }
+    expect(eventsNeed({ ...base, pick: { events: many.slice(1), parts: [] } })).toBe('tooMany')
+    expect(
+      eventsNeed({ ...base, pick: { events: many.slice(0, FIRED_LIST_MAX), parts: [] } }),
+    ).toBe('ok')
+    // Every chip on is stored as no list, however many there are.
+    expect(eventsNeed({ ...base, pick: { events: many, parts: [] } })).toBe('ok')
+    expect(eventsNeed({ ...base, pick: { events: ['e0'], parts: many.slice(1) } })).toBe('tooMany')
   })
 })
 
@@ -764,6 +779,7 @@ describe('moving a row to another source device', () => {
       expect(dialogMissing({ ...ok, deviceId: null, kind: null })).toEqual(['source'])
       expect(dialogMissing({ ...ok, eventsMissing: true })).toEqual(['events'])
       expect(dialogMissing({ ...ok, eventsLoading: true })).toEqual(['eventsLoading'])
+      expect(dialogMissing({ ...ok, eventsTooMany: true })).toEqual(['eventsTooMany'])
       expect(dialogMissing({ ...ok, action: null })).toEqual(['action'])
       expect(dialogMissing({ ...ok, conditionBroken: true })).toEqual(['condition'])
       expect(dialogMissing({ ...ok, action: null, eventsMissing: true })).toEqual([

@@ -3255,7 +3255,8 @@
         "source": "a source device",
         "events": "an event",
         "action": "an action",
-        "condition": "a valid condition"
+        "condition": "a valid condition",
+        "eventsTooMany": "fewer events or parts"
       },
       "kind": {
         "emitter": "Event",
@@ -3266,7 +3267,9 @@
       "kindLabel": "Kind of trigger",
       "eventsLoading": "Loading the events of this device…",
       "stateKept": "Reacts to the stored state change; it is kept as it is.",
-      "eventsMore": "{{shown}} +{{more}} more"
+      "eventsMore": "{{shown}} +{{more}} more",
+      "allEvents": "All events",
+      "eventsTooMany": "A link stores at most {{max}} events or parts. Switch some off, or leave them all on."
     },
     "usedBy": {
       "section": "Used by",

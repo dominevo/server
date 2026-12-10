@@ -50,7 +50,8 @@ import {
   defaultKindOf,
   dialogMissing,
   eventsNeed,
-  explicitFired,
+  FIRED_LIST_MAX,
+  savedFired,
   type FiredPick,
   replacesFilter,
   type TriggerConditions,
@@ -125,6 +126,7 @@ export function TriggerDialog({
     initial === null ? [] : [initial.deviceId],
   )
   const [fired, setFired] = useState<FiredPick | null>(null)
+  const [eventsTouched, setEventsTouched] = useState(false)
   const [kindPicked, setKindPicked] = useState<TriggerSourceKind | null>(null)
   const [classes, setClasses] = useState<readonly DetectionClass[] | null>(null)
   const [condition, setCondition] = useState<AutomationWhen>(initial?.condition ?? EMPTY_CONDITION)
@@ -159,18 +161,16 @@ export function TriggerDialog({
     classes ?? (sameKind && initial.classes.length > 0 ? initial.classes : DEFAULT_CLASSES)
   const replaces = sameKind && fired === null && replacesFilter(initial.filter)
 
-  // An event link names the events it fires on: with none picked it cannot be saved, new
-  // or stored. A device that declares no events at all has nothing to pick.
+  // The events are the dialog's own pick on a new link, another kind, or once an event
+  // chip changed. Until then a stored link keeps its events exactly as stored: a link
+  // without an event list stays without one, whatever else the dialog changes.
   const fresh = initial === null || !sameKind
-  const need = eventsNeed({ kind, fresh, fired, declared: eventsDeclared })
+  const explicit = fresh || eventsTouched
+  const need = eventsNeed({ kind, explicit, pick: firedShown, chips: eventsDeclared })
   const eventsMissing = need === 'missing'
   const eventsLoading = need === 'loading'
-  // A stored link that names no event is written with the list its chips showed.
-  const firedSaved = explicitFired({
-    fired,
-    stored: sameKind && initial.filter.kind === 'fired' ? initial.pick : null,
-    declared: eventsDeclared,
-  })
+  const eventsTooMany = need === 'tooMany'
+  const firedSaved = savedFired({ fired, eventsTouched, chips: eventsDeclared })
 
   // The action starts from the stored one, or the device's default for this kind of source.
   const action =
@@ -201,6 +201,7 @@ export function TriggerDialog({
     kind,
     eventsMissing,
     eventsLoading,
+    eventsTooMany,
     action,
     conditionBroken,
   })
@@ -210,6 +211,7 @@ export function TriggerDialog({
     setKindPicked(null)
     setEventsDeclared(null)
     setFired(null)
+    setEventsTouched(false)
     setClasses(null)
   }
 
@@ -268,13 +270,21 @@ export function TriggerDialog({
                       key={deviceId}
                       deviceId={deviceId}
                       pick={firedShown}
-                      onChange={setFired}
-                      explicit={fresh || fired !== null}
+                      onChange={(next, axis) => {
+                        setFired(next)
+                        if (axis === 'events') setEventsTouched(true)
+                      }}
+                      explicit={explicit}
                       onEventsDeclared={setEventsDeclared}
                     />
                     {eventsMissing && (
                       <p role="alert" className="text-xs text-danger">
                         {t('customize.triggers.eventsRequired')}
+                      </p>
+                    )}
+                    {eventsTooMany && (
+                      <p role="alert" className="text-xs text-danger">
+                        {t('customize.triggers.eventsTooMany', { max: FIRED_LIST_MAX })}
                       </p>
                     )}
                   </>

@@ -442,50 +442,70 @@ export function eventChipsOff(
   return new Set(ids.filter((id) => !picked.includes(id)))
 }
 
-export interface ExplicitFiredInput {
-  /** What the operator picked in the dialog; null: untouched. */
+/** The most ids one narrowing list of a link may carry: the stored source refuses a longer one. */
+export const FIRED_LIST_MAX = 64
+
+/** Which chips a change in the dialog touched. */
+export type FiredAxis = 'events' | 'parts'
+
+function everyOn(chips: readonly string[] | null, picked: readonly string[]): boolean {
+  return chips !== null && chips.length > 0 && chips.every((id) => picked.includes(id))
+}
+
+export interface SavedFiredInput {
+  /** What the dialog holds; null: nothing was touched. */
   readonly fired: FiredPick | null
-  /** The pick of a stored event link the dialog owns; null for a new link or a filter it does not own. */
-  readonly stored: FiredPick | null
-  /** The events the device declares; null until it answered. */
-  readonly declared: readonly string[] | null
+  /** The operator changed an event chip. Off: the events are the stored ones, as stored. */
+  readonly eventsTouched: boolean
+  /** The event chips offered; null until the device answered. */
+  readonly chips: readonly string[] | null
 }
 
 /**
- * The pick Save hands back. A stored link that names no event is written with the events
- * the device declares, the list its chips showed. Everything else is what the operator
- * picked, or null: left as stored.
+ * The pick Save hands back; null leaves the stored link alone. Events the operator did
+ * not touch go back exactly as stored: a link that names none stays unfiltered, and
+ * keeps firing on an event its device declares later. Touched events with every chip on
+ * are stored as no list too, like the parts.
  */
-export function explicitFired(input: ExplicitFiredInput): FiredPick | null {
-  const { fired, stored, declared } = input
-  if (fired !== null) return fired
-  if (stored === null || stored.events.length > 0) return null
-  if (declared === null || declared.length === 0) return null
-  return { events: declared, parts: stored.parts }
+export function savedFired(input: SavedFiredInput): FiredPick | null {
+  const { fired, eventsTouched, chips } = input
+  if (fired === null || !eventsTouched) return fired
+  return everyOn(chips, fired.events) ? { events: [], parts: fired.parts } : fired
 }
 
-/** Whether an event link has its events: none picked (`missing`), or not yet known (`loading`). */
-export type EventsNeed = 'ok' | 'missing' | 'loading'
+/**
+ * Whether an event link has its events: none picked (`missing`), not yet known
+ * (`loading`), or more than a link can store (`tooMany`).
+ */
+export type EventsNeed = 'ok' | 'missing' | 'loading' | 'tooMany'
 
 export interface EventsNeedInput {
   readonly kind: TriggerSourceKind | null
-  /** A new link, or a stored one moved to this kind: nothing is picked until the operator picks. */
-  readonly fresh: boolean
-  readonly fired: FiredPick | null
-  /** The events the device declares; null until it answered. */
-  readonly declared: readonly string[] | null
+  /** The events are the dialog's own pick: a new link, another kind, or a touched event chip. */
+  readonly explicit: boolean
+  /** The events and parts the dialog shows on. */
+  readonly pick: FiredPick
+  /** The event chips offered; null until the device answered. */
+  readonly chips: readonly string[] | null
 }
 
 /**
- * An event link names the events it fires on, so it is never saved with none. A device
- * that declares no event has nothing to pick: its link is unfiltered.
+ * What stops an event link from being saved. A pick the operator made needs at least one
+ * event, unless the device declares none: that link is unfiltered. A stored link whose
+ * events the operator did not touch is saved as it is. No list goes out longer than the
+ * stored source takes; every chip on is no list, whatever their number.
  */
 export function eventsNeed(input: EventsNeedInput): EventsNeed {
-  if (input.kind !== 'emitter') return 'ok'
-  const none = input.fired === null ? input.fresh : input.fired.events.length === 0
-  if (!none) return 'ok'
-  if (input.declared === null) return 'loading'
-  return input.declared.length === 0 ? 'ok' : 'missing'
+  const { kind, explicit, pick, chips } = input
+  if (kind !== 'emitter') return 'ok'
+  if (pick.parts.length > FIRED_LIST_MAX) return 'tooMany'
+  if (!explicit) return 'ok'
+  if (pick.events.length === 0) {
+    if (chips === null) return 'loading'
+    return chips.length === 0 ? 'ok' : 'missing'
+  }
+  if (everyOn(chips, pick.events)) return 'ok'
+  return pick.events.length > FIRED_LIST_MAX ? 'tooMany' : 'ok'
 }
 
 export interface FilterSummary {
@@ -517,7 +537,13 @@ export function withActionHold(
 }
 
 /** What the link dialog still needs, in the order it shows them. */
-export type DialogMissing = 'source' | 'events' | 'eventsLoading' | 'action' | 'condition'
+export type DialogMissing =
+  | 'source'
+  | 'events'
+  | 'eventsLoading'
+  | 'eventsTooMany'
+  | 'action'
+  | 'condition'
 
 export interface DialogMissingInput {
   readonly deviceId: number | null
@@ -526,6 +552,8 @@ export interface DialogMissingInput {
   readonly eventsMissing: boolean
   /** An event link with none picked whose device has not yet answered which events it declares. */
   readonly eventsLoading: boolean
+  /** An event link whose picked events or parts are more than a link can store. */
+  readonly eventsTooMany?: boolean
   readonly action: TemplateActionValue | null
   readonly conditionBroken: boolean
 }
@@ -535,6 +563,7 @@ export function dialogMissing(input: DialogMissingInput): readonly DialogMissing
     ...(input.deviceId === null || input.kind === null ? (['source'] as const) : []),
     ...(input.eventsMissing ? (['events'] as const) : []),
     ...(input.eventsLoading ? (['eventsLoading'] as const) : []),
+    ...(input.eventsTooMany === true ? (['eventsTooMany'] as const) : []),
     ...(input.action === null ? (['action'] as const) : []),
     ...(input.conditionBroken ? (['condition'] as const) : []),
   ]

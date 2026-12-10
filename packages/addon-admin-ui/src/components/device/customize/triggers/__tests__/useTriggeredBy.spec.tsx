@@ -1010,23 +1010,103 @@ describe('Triggered by rows', () => {
         expect(screen.getByText('A, B +3 more').getAttribute('title')).toBe('A, B, C, D, E')
       })
 
-      it('is written with the explicit list the next time its dialog is saved', async () => {
-        declareEvents()
+      const unfilteredTable = (): void => {
         instances.current = {
           status: 'success',
           data: { instances: [UNFILTERED] },
         }
         renderTable()
+      }
+
+      it('saved untouched is not a change: the stored link keeps no event list', async () => {
+        declareEvents()
+        unfilteredTable()
         openEdit()
         await saveDialog()
+        expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+        expect(update).not.toHaveBeenCalled()
+      })
+
+      it('a change of its condition alone writes no event list', async () => {
+        declareEvents()
+        unfilteredTable()
+        openEdit()
+        fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
+        await saveDialog()
         const params = await writtenParams()
-        expect(params?.sources).toEqual([
-          {
-            kind: 'device-fired',
-            deviceId: 12,
-            eventIds: ['PRESS_SHORT', 'PRESS_LONG'],
+        expect(params?.condition).toEqual(NIGHT_AND_SWITCH)
+        expect(params?.sources).toEqual([{ kind: 'device-fired', deviceId: 12 }])
+      })
+
+      it('a change of its parts alone writes the parts and no event list', async () => {
+        slice.current = {
+          status: 'success',
+          data: {
+            eventTypes: ['PRESS_SHORT'],
+            vocabulary: [
+              { id: 'PRESS_SHORT', label: 'Short press', source: { id: '1', label: 'Top' } },
+              { id: 'PRESS_SHORT', label: 'Short press', source: { id: '2', label: 'Bottom' } },
+            ],
+            lastEvent: null,
+            eventCountSinceStart: 0,
           },
-        ])
+        }
+        unfilteredTable()
+        openEdit()
+        const parts = screen.getByRole('group', { name: 'Parts of the device' })
+        fireEvent.click(within(parts).getByRole('button', { name: 'Bottom' }))
+        // The event chips still show every event on: the part change did not pick events.
+        expect(
+          within(screen.getByRole('group', { name: 'Events' }))
+            .getAllByRole('button')
+            .every((c) => c.getAttribute('aria-pressed') === 'true'),
+        ).toBe(true)
+        await saveDialog()
+        const params = await writtenParams()
+        expect(params?.sources).toEqual([{ kind: 'device-fired', deviceId: 12, sourceIds: ['1'] }])
+      })
+
+      it('an event switched off and on again is every event: still no list', async () => {
+        declareEvents()
+        unfilteredTable()
+        openEdit()
+        fireEvent.click(screen.getByRole('button', { name: 'Long press' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Long press' }))
+        await saveDialog()
+        expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+        expect(update).not.toHaveBeenCalled()
+      })
+
+      it('its row says it is checking until the device answers, never nothing', () => {
+        unfilteredTable()
+        expect(screen.getByText('Checking…').getAttribute('role')).toBe('status')
+        expect(screen.queryByText('All events')).toBeNull()
+      })
+
+      it('its row says the events could not be read when the read failed', () => {
+        slice.current = { status: 'error', data: undefined }
+        unfilteredTable()
+        expect(
+          screen.getByText('What this device can fire could not be read.').getAttribute('role'),
+        ).toBe('alert')
+        expect(screen.queryByText('All events')).toBeNull()
+      })
+
+      it('its row says "All events" for a device that declares no vocabulary', () => {
+        slice.current = {
+          status: 'success',
+          data: {
+            eventTypes: [],
+            vocabulary: [],
+            lastEvent: null,
+            eventCountSinceStart: 0,
+          },
+        }
+        unfilteredTable()
+        const text = screen.getByText('All events')
+        // Plain text of the row, not a chip.
+        expect(text.closest('button')).toBeNull()
+        expect(text.getAttribute('aria-pressed')).toBeNull()
       })
 
       it('switching one event off leaves the others, never an empty list', async () => {
@@ -1056,6 +1136,18 @@ describe('Triggered by rows', () => {
         expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
         expect(update).not.toHaveBeenCalled()
       })
+    })
+
+    it('a stored list with its last missing event switched on is every event: the list is dropped', async () => {
+      declareEvents()
+      renderTable()
+      openEdit()
+      fireEvent.click(screen.getByRole('button', { name: 'Long press' }))
+      await saveDialog()
+      const params = await writtenParams()
+      expect(params?.sources).toEqual([
+        { kind: 'device-fired', deviceId: 12, sourceIds: ['1', '2'] },
+      ])
     })
 
     it('the last part cannot be switched off, and every part on writes no part list', async () => {
