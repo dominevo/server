@@ -17,13 +17,12 @@ import {
   type RuntimeId,
   type DeviceOption,
 } from '@dominevo/types'
-import type {
-  AcceleratorCompute,
-  HardwareInfo,
-  GpuInfo,
-  NpuInfo,
-  CoralInfo,
-  NvidiaInfo,
+import {
+  hardwareInfoOfSlots,
+  hasUnit,
+  hostFactsOfSlots,
+  type HardwareInfo,
+  type HardwareSlots,
 } from '@dominevo/types'
 import type { PoolBatchMode, PoolTuning } from './engine/shared-inference-pool.js'
 
@@ -60,27 +59,12 @@ export interface RuntimePoolProfile extends PoolTuning {
 // directly; the two helpers below bridge the gap without touching call sites.
 // ---------------------------------------------------------------------------
 
-export interface ProbedHardware {
-  readonly npu: { readonly type: string } | null
-  readonly gpu: { readonly type: string } | null
-  /** Every GPU a host with more than one carries (`gpu` is the first); absent ⇒ `gpu` is the only one. */
-  readonly gpus?: readonly { readonly type: string }[]
-  /**
-   * The accelerator facts the probe read. `availableDevices` takes the WebGPU
-   * plugin's opened adapter from them (D1137): without them no WebGPU device.
-   */
-  readonly accelerators?: readonly AcceleratorCompute[]
-  /**
-   * Coral Edge TPU hardware (USB and/or PCIe), WHOLE — its usable `units` are
-   * what the enumerator turns into `edgetpu:<bus>[:N]` devices.
-   */
-  readonly coral?: CoralInfo | null
-  /**
-   * An NVIDIA card, its own slot (never `gpu`, which stays the iGPU): `cuda`
-   * is offered only when it is `usable` (the CUDA execution provider exists).
-   */
-  readonly nvidia?: NvidiaInfo | null
-}
+/**
+ * What a node's probe reported, in the slot shape older nodes still send. It is
+ * never read here: `@dominevo/types` turns it into units (the compat boundary,
+ * D1137) and every question below is asked of the units.
+ */
+export type ProbedHardware = HardwareSlots
 
 export interface RuntimeEnv {
   readonly platform: NodeJS.Platform
@@ -89,93 +73,19 @@ export interface RuntimeEnv {
 }
 
 // ---------------------------------------------------------------------------
-// Adapters: local shapes → HardwareInfo
+// Adapters: local shapes -> HardwareInfo
 //
-// `HardwareInfo` requires cpuModel/cpuCores/RAM fields that the detection
-// pipeline does not track. The shared rules only branch on platform, arch,
-// gpu.type and npu.type, so the stub values below have no behavioural effect.
-//
-// Type narrowing: HardwareInfo['platform'] = 'darwin'|'linux'|'win32' and
-// HardwareInfo['arch'] = 'arm64'|'x64'. NodeJS.Platform is a broader string
-// union (includes 'win32', 'darwin', 'linux', …). We narrow at this boundary
-// by falling back to 'linux' for any unrecognised value (never occurs at
-// runtime: platform-probe produces only the three supported values).
+// `platform` + `arch` are AUTHORITATIVE — they come from the running process
+// (`process.platform`/`arch`), which is deterministic and never wrong. They are
+// kept even when the async probe has not answered yet (`hardware` null → the
+// units are `unprobed`) so the runtime pick is correct AT BOOT without waiting
+// on the probe: a darwin node is ALWAYS coreml-capable. Only the unit-dependent
+// choices (openvino needs an Intel iGPU, cuda needs nvidia) require the probe —
+// and those nodes converge once it answers.
 // ---------------------------------------------------------------------------
 
-const KNOWN_PLATFORMS = ['darwin', 'linux', 'win32'] as const
-type KnownPlatform = (typeof KNOWN_PLATFORMS)[number]
-
-const KNOWN_ARCHES = ['arm64', 'x64'] as const
-type KnownArch = (typeof KNOWN_ARCHES)[number]
-
-const KNOWN_GPU_TYPES = ['nvidia', 'amd', 'intel', 'apple'] as const
-const KNOWN_NPU_TYPES = ['apple-ane', 'intel-npu', 'amd-xdna'] as const
-
-function toKnownPlatform(p: string): KnownPlatform {
-  return KNOWN_PLATFORMS.find((v) => v === p) ?? 'linux'
-}
-
-function toKnownArch(a: string): KnownArch {
-  return KNOWN_ARCHES.find((v) => v === a) ?? 'x64'
-}
-
-function gpuInfoFrom(hw: ProbedHardware): GpuInfo | null {
-  if (!hw.gpu) return null
-  const type = KNOWN_GPU_TYPES.find((v) => v === hw.gpu?.type)
-  if (!type) return null
-  return { type, name: '' }
-}
-
-/** The GPU list a multi-GPU host reports, as `HardwareInfo` carries it (empty when there is one). */
-function gpusFrom(hw: ProbedHardware): Pick<HardwareInfo, 'gpus' | 'accelerators'> {
-  const gpus: GpuInfo[] = []
-  for (const g of hw.gpus ?? []) {
-    const type = KNOWN_GPU_TYPES.find((v) => v === g.type)
-    if (type) gpus.push({ type, name: '' })
-  }
-  return {
-    ...(gpus.length > 1 ? { gpus } : {}),
-    ...(hw.accelerators === undefined ? {} : { accelerators: hw.accelerators }),
-  }
-}
-
-function npuInfoFrom(hw: ProbedHardware): NpuInfo | null {
-  if (!hw.npu) return null
-  const type = KNOWN_NPU_TYPES.find((v) => v === hw.npu?.type)
-  if (!type) return null
-  return { type }
-}
-
-function coralInfoFrom(hw: ProbedHardware): CoralInfo | null {
-  return hw.coral?.type === 'coral-edgetpu' ? hw.coral : null
-}
-
-function nvidiaInfoFrom(hw: ProbedHardware): NvidiaInfo | null {
-  return hw.nvidia?.type === 'nvidia' ? hw.nvidia : null
-}
-
 export function envToHardwareInfo(env: RuntimeEnv): HardwareInfo {
-  // platform + arch are AUTHORITATIVE — they come from the running process
-  // (`process.platform`/`arch`), which is deterministic and never wrong. They
-  // are kept even when the async gpu/npu probe hasn't answered yet (gpu/npu
-  // null) so the runtime pick is correct AT BOOT without waiting on the probe:
-  // a darwin node is ALWAYS coreml-capable regardless of gpu detail. Only the
-  // gpu/npu-dependent choices (openvino needs an Intel iGPU, cuda needs nvidia)
-  // require the probe — and those nodes converge once the probe answers.
-  return {
-    platform: toKnownPlatform(env.platform),
-    arch: toKnownArch(env.arch),
-    cpuModel: '',
-    cpuCores: 0,
-    totalRAM_MB: 0,
-    availableRAM_MB: 0,
-    gpu: env.hardware ? gpuInfoFrom(env.hardware) : null,
-    npu: env.hardware ? npuInfoFrom(env.hardware) : null,
-    coral: env.hardware ? coralInfoFrom(env.hardware) : null,
-    nvidia: env.hardware ? nvidiaInfoFrom(env.hardware) : null,
-    // Probe not answered: the units were never looked at, so nothing is proved absent (D1137).
-    ...(env.hardware ? gpusFrom(env.hardware) : { unprobed: true as const }),
-  }
+  return hardwareInfoOfSlots(env.hardware, env)
 }
 
 /** The host a hardware report belongs to; absent = the running process. */
@@ -186,19 +96,7 @@ export interface HostIdentity {
 
 function probedToHardwareInfo(hw: ProbedHardware | null, host?: HostIdentity): HardwareInfo | null {
   if (!hw) return null
-  return {
-    platform: toKnownPlatform(host?.platform ?? process.platform),
-    arch: toKnownArch(host?.arch ?? process.arch),
-    cpuModel: '',
-    cpuCores: 0,
-    totalRAM_MB: 0,
-    availableRAM_MB: 0,
-    gpu: gpuInfoFrom(hw),
-    npu: npuInfoFrom(hw),
-    coral: coralInfoFrom(hw),
-    nvidia: nvidiaInfoFrom(hw),
-    ...gpusFrom(hw),
-  }
+  return hardwareInfoOfSlots(hw, host ?? { platform: process.platform, arch: process.arch })
 }
 
 // ---------------------------------------------------------------------------
@@ -349,8 +247,8 @@ export function modelFormatFor(id: RuntimeId): 'onnx' | 'openvino' | 'coreml' | 
 
 /** What decides which ONNX Runtime wheel a node installs. */
 export interface RequirementsContext {
-  /** The node's NVIDIA slot — PRESENT whether or not the CUDA EP exists yet. */
-  readonly nvidia: NvidiaInfo | null
+  /** The node has an NVIDIA unit — PRESENT whether or not the CUDA EP exists yet. */
+  readonly nvidiaPresent: boolean
   /**
    * `DOMINEVO_ORT_WHEELHOUSE`: the directory an nvidia image bakes its
    * `onnxruntime-gpu` wheel into; null on every other image.
@@ -367,7 +265,7 @@ export interface RequirementsContext {
  */
 export function pythonRequirementsFor(id: RuntimeId, ctx?: RequirementsContext): readonly string[] {
   const files = RUNTIME_DETAIL[id].pythonRequirements
-  if (id !== 'onnx' || !ctx || ctx.nvidia === null || !ctx.ortWheelhouse) return files
+  if (id !== 'onnx' || !ctx || !ctx.nvidiaPresent || !ctx.ortWheelhouse) return files
   return files.map((f) =>
     f === 'requirements-onnxruntime.txt' ? 'requirements-onnxruntime-gpu.txt' : f,
   )
@@ -409,21 +307,36 @@ export function runtimeLabel(id: RuntimeId): string {
  * the CPU device (int8 IRs on Zen4 VNNI). coremltools covers macOS; NVIDIA
  * stays on ORT CUDA.
  */
-export function shouldInstallOpenvino(env: {
-  readonly platform: string
-  readonly gpu: { readonly type: string } | null
-  readonly npu: { readonly type: string } | null
-}): boolean {
+export function shouldInstallOpenvino(
+  env: ProbedHardware & { readonly platform: string },
+): boolean {
   if (env.platform === 'darwin') return false
-  return env.gpu?.type === 'intel' || env.npu?.type === 'intel-npu' || env.gpu?.type === 'amd'
+  const units = unitsOf(env)
+  return (
+    hasUnit(units, 'gpu', 'intel') || hasUnit(units, 'npu', 'intel') || hasUnit(units, 'gpu', 'amd')
+  )
 }
 
 /**
  * Proactive-install hint for the ONNX WebGPU plugin EP (AMD iGPU on Linux).
  */
-export function shouldInstallWebgpu(env: {
-  readonly platform: string
-  readonly gpu: { readonly type: string } | null
-}): boolean {
-  return env.platform === 'linux' && env.gpu?.type === 'amd'
+export function shouldInstallWebgpu(env: ProbedHardware & { readonly platform: string }): boolean {
+  return env.platform === 'linux' && hasUnit(unitsOf(env), 'gpu', 'amd')
+}
+
+function unitsOf(env: ProbedHardware & { readonly platform: string }) {
+  return (
+    hostFactsOfSlots(env, { platform: env.platform, arch: process.arch }).inventory?.units ?? []
+  )
+}
+
+/** Does the node have an NVIDIA unit, usable or not (the wheel choice rests on presence). */
+export function hasNvidiaUnit(hardware: ProbedHardware | null): boolean {
+  if (hardware === null) return false
+  return hasUnit(
+    hostFactsOfSlots(hardware, { platform: process.platform, arch: process.arch }).inventory
+      ?.units ?? [],
+    'gpu',
+    'nvidia',
+  )
 }

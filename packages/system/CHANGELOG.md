@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - setLocation now resolves an area id or name through the area model instead of answering "room not found"
 - An event-emitter device can opt in to double-press detection from its device page: two presses of one button inside the window arrive as one double press, a single press is delivered after the window
 - An Action's Send notification step sends the buttons written on it (planning#1102).
+- Hardware slots (gpu/npu/coral/nvidia) are read in one compat adapter that turns them into compute units; every other reader asks the units (planning#1002 P5a)
 
 ### Removed
 
@@ -211,12 +212,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon that shares a process with others (waste collections, Home Assistant export, Google export) can again adopt its own integration instance rows; its migration no longer fails and leaves the addon stopped
 - A notifier group test is never skipped as already delivered, and the test panel lists every member's outcome (sent, skipped with the reason, failed with the error)
 - Wireable fields of a device carry its declared fault codes and event vocabulary as enumValues
-
-
-
-
-
-
 
 ## [1.2.537] - 2026-11-01
 

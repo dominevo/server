@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The notification rules list tool now also lists calendar-events, summary and timelapse rules, each tagged with its kind, and names any kind it could not read.
 
 - The API catalogue lists the Net tools capabilities (net-hosts, net-files, net-reach)
+- Hardware slots (gpu/npu/coral/nvidia) are read in one compat adapter that turns them into compute units; every other reader asks the units (planning#1002 P5a)
 
 ## [0.1.22] - 2026-12-10
 

@@ -215,3 +215,14 @@ export {
   mergeAcceleratorFacts,
   parseAcceleratorFactsJson,
 } from './pipeline/auto-tune/accelerator-compute.js'
+// The compat boundary from legacy hardware slots to compute units, and the
+// questions over units (D1137): read inside the runner closure too, so off the
+// schema barrel (D28).
+export {
+  findUnit,
+  hasUnit,
+  hostFactsOfSlots,
+  nvidiaUsable,
+  unitsOfSlots,
+} from './inference/available-devices.js'
+export type { HardwareSlots } from './inference/available-devices.js'

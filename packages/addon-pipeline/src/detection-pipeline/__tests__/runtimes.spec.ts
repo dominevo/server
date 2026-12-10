@@ -96,20 +96,15 @@ describe('defaults / format / requirements', () => {
     expect(modelFormatFor('coreml')).toBe('coreml')
   })
   it('onnx on an NVIDIA node with the wheelhouse installs onnxruntime-gpu, not the CPU wheel (#605)', () => {
-    const nvidia = {
-      type: 'nvidia' as const,
-      name: 'RTX',
-      usable: false as const,
-      reason: 'no-cuda-execution-provider' as const,
-    }
+    const nvidiaPresent = true
     expect(
-      pythonRequirementsFor('onnx', { nvidia, ortWheelhouse: '/opt/dominevo/wheelhouse' }),
+      pythonRequirementsFor('onnx', { nvidiaPresent, ortWheelhouse: '/opt/dominevo/wheelhouse' }),
     ).toEqual(['requirements.txt', 'requirements-onnxruntime-gpu.txt'])
     // no wheelhouse (not an nvidia image) or no card: the CPU wheel
-    expect(pythonRequirementsFor('onnx', { nvidia, ortWheelhouse: null })).toContain(
+    expect(pythonRequirementsFor('onnx', { nvidiaPresent, ortWheelhouse: null })).toContain(
       'requirements-onnxruntime.txt',
     )
-    expect(pythonRequirementsFor('onnx', { nvidia: null, ortWheelhouse: '/w' })).toContain(
+    expect(pythonRequirementsFor('onnx', { nvidiaPresent: false, ortWheelhouse: '/w' })).toContain(
       'requirements-onnxruntime.txt',
     )
   })

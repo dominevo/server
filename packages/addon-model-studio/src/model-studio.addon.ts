@@ -31,7 +31,7 @@ import {
   modelConvertCapability,
 } from '@dominevo/types'
 import { z } from 'zod'
-import { convertModel, type NodeHardware, recommendConvertNode } from './convert-orchestrator.js'
+import { convertModel, nodeHardwareOf, recommendConvertNode } from './convert-orchestrator.js'
 import {
   buildModelConvertProvider,
   type ConvertProgress,
@@ -487,12 +487,10 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
                   // so a pinned call would return the HUB's hardware for every node.
                   const hw = await api.platformProbe.getHardware.query({ nodeId: nId })
                   const caps = await api.platformProbe.getCapabilities.query({ nodeId: nId })
-                  const hardware: NodeHardware = {
-                    platform: hw.platform,
-                    gpu: hw.gpu ?? undefined,
-                    npu: hw.npu ?? undefined,
-                    openvino: caps.scores.some((s) => s.format === 'openvino' && s.available),
-                  }
+                  const hardware = nodeHardwareOf(
+                    hw,
+                    caps.scores.some((s) => s.format === 'openvino' && s.available),
+                  )
                   return hardware
                 },
               })
@@ -518,12 +516,10 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
                   // so a pinned call would return the HUB's hardware for every node.
                   const hw = await api.platformProbe.getHardware.query({ nodeId: nId })
                   const caps = await api.platformProbe.getCapabilities.query({ nodeId: nId })
-                  const hardware: NodeHardware = {
-                    platform: hw.platform,
-                    gpu: hw.gpu ?? undefined,
-                    npu: hw.npu ?? undefined,
-                    openvino: caps.scores.some((s) => s.format === 'openvino' && s.available),
-                  }
+                  const hardware = nodeHardwareOf(
+                    hw,
+                    caps.scores.some((s) => s.format === 'openvino' && s.available),
+                  )
                   return hardware
                 },
               })
@@ -722,12 +718,10 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
       hardwareOf: async (nId: string) => {
         const hw = await api.platformProbe.getHardware.query({ nodeId: nId })
         const caps = await api.platformProbe.getCapabilities.query({ nodeId: nId })
-        const hardware: NodeHardware = {
-          platform: hw.platform,
-          gpu: hw.gpu ?? undefined,
-          npu: hw.npu ?? undefined,
-          openvino: caps.scores.some((s) => s.format === 'openvino' && s.available),
-        }
+        const hardware = nodeHardwareOf(
+          hw,
+          caps.scores.some((s) => s.format === 'openvino' && s.available),
+        )
         return hardware
       },
     }

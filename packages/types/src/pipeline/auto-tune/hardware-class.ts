@@ -12,6 +12,7 @@
  * is why it is the discriminator: "Intel(R) Core(TM) Ultra 7 265K",
  * "Intel(R) N100", "Apple M2", "Apple M3 Pro".
  */
+import { hostFactsOfHardware, nvidiaUsable } from '../../inference/available-devices.js'
 import type { HardwareInfo } from '../../interfaces/platform.js'
 import type { AcceleratorKind, HardwareClassId } from './plan-schemas.js'
 
@@ -52,7 +53,7 @@ function parseAppleChip(cpuModel: string): AppleChip | null {
  * matters less than the column's own error.
  */
 export function classifyInferenceHardware(hw: HardwareInfo): HardwareClassification {
-  return classifyCpuModel(hw.cpuModel, hw.nvidia?.usable === true)
+  return classifyCpuModel(hw.cpuModel, nvidiaUsable(hostFactsOfHardware(hw).installed))
 }
 
 /**

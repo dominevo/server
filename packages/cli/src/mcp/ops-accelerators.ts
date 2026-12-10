@@ -12,6 +12,7 @@ import {
   DETECTOR_PERF,
   acceleratorKindOf,
   classifyInferenceHardware,
+  hardwareInfoOfSlots,
   type AcceleratorKind,
   type HardwareClassId,
   type HardwareInfo,
@@ -54,6 +55,7 @@ const HardwareSchema = z.looseObject({
       type: z.enum(['apple-ane', 'intel-npu', 'amd-xdna']),
     })
     .nullable(),
+  nvidia: z.looseObject({ name: z.string(), usable: z.boolean() }).nullable().optional(),
 })
 
 const InferenceDevicesSchema = z.looseObject({
@@ -168,22 +170,15 @@ async function nodeAccelerators(
   let hardware: HardwareInfo | null = null
   let hardwareClass: HardwareClassId | null = null
   if (hardwareRead.ok) {
-    hardware = {
-      platform: hardwareRead.value.platform,
-      arch: hardwareRead.value.arch,
+    const read: HardwareInfo = {
+      ...hardwareInfoOfSlots(hardwareRead.value, hardwareRead.value),
       cpuModel: hardwareRead.value.cpuModel,
       cpuCores: hardwareRead.value.cpuCores,
       totalRAM_MB: hardwareRead.value.totalRAM_MB,
       availableRAM_MB: hardwareRead.value.availableRAM_MB,
-      gpu: hardwareRead.value.gpu
-        ? {
-            type: hardwareRead.value.gpu.type,
-            name: hardwareRead.value.gpu.name,
-          }
-        : null,
-      npu: hardwareRead.value.npu ? { type: hardwareRead.value.npu.type } : null,
     }
-    hardwareClass = classifyInferenceHardware(hardware).hardwareClass
+    hardware = read
+    hardwareClass = classifyInferenceHardware(read).hardwareClass
   } else {
     unavailable['hardware'] = hardwareRead.reason
   }

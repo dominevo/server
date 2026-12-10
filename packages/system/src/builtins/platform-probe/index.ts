@@ -21,6 +21,8 @@ import {
   errMsg,
   emitReadiness,
   EventCategory,
+  integratedGpuOfUnits,
+  unitsOfSlots,
 } from '@dominevo/types'
 import { PlatformScorer } from './platform-scorer.js'
 import { InferenceConfigResolver } from './inference-config-resolver.js'
@@ -182,7 +184,7 @@ export class PlatformProbeNativeAddon extends BaseAddon {
             cpuModel: caps.hardware.cpuModel,
             arch: caps.hardware.arch,
             totalRAM_MB: caps.hardware.totalRAM_MB,
-            gpu: caps.hardware.gpu?.name ?? 'none',
+            gpu: integratedGpuOfUnits(unitsOfSlots(caps.hardware))?.name ?? 'none',
             bestReason: caps.bestScore.reason,
             bestScore: caps.bestScore.score,
           },

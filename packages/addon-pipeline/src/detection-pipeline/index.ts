@@ -13,7 +13,7 @@ import type {
   ProviderRegistration,
   ScopedSettingsScope,
 } from '@dominevo/types'
-import { resolveModelsDir } from '@dominevo/types/node'
+import { resolveModelsDir, unitsOfSlots } from '@dominevo/types/node'
 import {
   BaseAddon,
   createEvent,
@@ -692,15 +692,11 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
           : await api.platformProbe.getCapabilities.query({ nodeId: node })
       const hw = caps?.hardware
       if (!hw) return null
+      // The slots go to the compat boundary untouched; the probed node's OWN
+      // platform/arch are NOT this process's, `probeHardwareEnv` needs them for
+      // a remote target (F3/CB3).
       return {
-        npu: hw.npu ? { type: hw.npu.type } : null,
-        gpu: hw.gpu ? { type: hw.gpu.type } : null,
-        ...(hw.gpus === undefined ? {} : { gpus: hw.gpus.map((g) => ({ type: g.type })) }),
-        ...(hw.accelerators === undefined ? {} : { accelerators: hw.accelerators }),
-        coral: hw.coral ?? null,
-        nvidia: hw.nvidia ?? null,
-        // The probed node's OWN platform/arch — NOT this process's. Used by
-        // `probeHardwareEnv` when the target is a remote node (F3/CB3).
+        ...hw,
         platform: hw.platform,
         arch: hw.arch,
       }
@@ -950,19 +946,15 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
       // ctx.kernel.hwaccel) — not the platform-probe singleton, so a forked agent
       // child decides its install from its OWN hardware, never the hub's.
       const hw = await this.ctx.kernel?.inferenceEngine?.resolveHardware()
-      const hardware = {
-        platform: process.platform,
-        gpu: hw?.gpu ?? null,
-        npu: hw?.npu ?? null,
-      }
+      const hardware = { ...hw, platform: process.platform }
+      const present = unitsOfSlots(hw ?? null)
+        .filter((u) => u.kind !== 'cpu')
+        .map((u) => u.id)
       if (shouldInstallOpenvino(hardware)) {
         this.ctx.logger.info(
           'OpenVINO-capable hardware detected — proactively installing OpenVINO Python package',
           {
-            meta: {
-              gpu: hardware.gpu?.type ?? null,
-              npu: hardware.npu?.type ?? null,
-            },
+            meta: { units: present },
           },
         )
         const requirementsFile = path.join(this.pythonAddonDir, 'requirements-openvino.txt')
@@ -971,7 +963,7 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
       }
       if (shouldInstallWebgpu(hardware)) {
         this.ctx.logger.info('AMD iGPU detected — proactively installing ONNX WebGPU plugin', {
-          meta: { gpu: hardware.gpu?.type ?? null },
+          meta: { units: present },
         })
         const webgpuReq = path.join(this.pythonAddonDir, 'requirements-webgpu.txt')
         await this.ctx.deps.installPythonRequirements(webgpuReq)

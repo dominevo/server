@@ -1,7 +1,11 @@
 import {
+  integratedGpuOfUnits,
   nodePin,
+  npuOfUnits,
+  unitsOfSlots,
   type ConvertResult,
   type ConvertTarget,
+  type HardwareInfo,
   type ModelConvertInput,
 } from '@dominevo/types'
 
@@ -10,6 +14,19 @@ export interface NodeHardware {
   gpu?: { type: string }
   npu?: { type: string }
   openvino?: boolean
+}
+
+/** A node's convert-relevant hardware, asked of its compute units (D1137). */
+export function nodeHardwareOf(hw: HardwareInfo, openvino: boolean): NodeHardware {
+  const units = unitsOfSlots(hw)
+  const gpu = integratedGpuOfUnits(units)
+  const npu = npuOfUnits(units)
+  return {
+    platform: hw.platform,
+    gpu: gpu ?? undefined,
+    npu: npu ?? undefined,
+    openvino,
+  }
 }
 
 export interface RecommendDeps {

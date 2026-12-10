@@ -14,6 +14,16 @@
  * Read-only. The install rules are the ones `setup_install_guide` serves.
  */
 import type { HubClient } from '@dominevo/develop'
+import {
+  findUnit,
+  hasUnit,
+  hostFactsOfSlots,
+  integratedGpuOfUnits,
+  npuOfUnits,
+  nvidiaUsable,
+  unitsOfSlots,
+  type InstalledComponents,
+} from '@dominevo/types'
 import { z } from 'zod'
 import type { McpContext } from './context.js'
 import {
@@ -64,10 +74,7 @@ const HardwareSchema = z.looseObject({
   gpu: z.looseObject({ type: z.string(), name: z.string() }).nullable(),
   npu: z.looseObject({ type: z.string() }).nullable(),
   /** NVIDIA's own slot (never `gpu`, which is the iGPU); absent on older nodes. */
-  nvidia: z
-    .looseObject({ name: z.string(), usable: z.boolean(), reason: z.string().optional() })
-    .nullable()
-    .optional(),
+  nvidia: z.looseObject({ name: z.string(), usable: z.boolean() }).nullable().optional(),
 })
 
 const InferenceDevicesSchema = z.looseObject({
@@ -107,7 +114,7 @@ const CORAL_OPT_IN: readonly string[] = [
 const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   'intel-igpu': {
     deviceKeys: (k) => k === 'openvino:gpu',
-    probe: (hw) => hw.gpu?.type === 'intel',
+    probe: (hw) => hasUnit(unitsOfSlots(hw), 'gpu', 'intel'),
     image: 'intel',
     steps: [
       'Pass the render node into the container: --device /dev/dri (Compose: devices: ["/dev/dri:/dev/dri"]).',
@@ -117,7 +124,7 @@ const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   },
   'intel-npu': {
     deviceKeys: (k) => k === 'openvino:npu',
-    probe: (hw) => hw.npu?.type === 'intel-npu',
+    probe: (hw) => hasUnit(unitsOfSlots(hw), 'npu', 'intel'),
     image: 'intel',
     steps: [
       'Pass the accelerator node into the container: --device /dev/accel (Compose: devices: ["/dev/accel:/dev/accel"]).',
@@ -127,7 +134,7 @@ const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   },
   'amd-webgpu': {
     deviceKeys: (k) => k === 'onnx:webgpu',
-    probe: (hw) => hw.gpu?.type === 'amd',
+    probe: (hw) => hasUnit(unitsOfSlots(hw), 'gpu', 'amd'),
     image: 'amd',
     steps: [
       'Pass the render node into the container: --device /dev/dri.',
@@ -137,7 +144,7 @@ const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   },
   'amd-vaapi': {
     deviceKeys: () => false,
-    probe: (hw) => hw.gpu?.type === 'amd',
+    probe: (hw) => hasUnit(unitsOfSlots(hw), 'gpu', 'amd'),
     image: 'amd',
     steps: [
       'VAAPI is a hardware DECODE path, not an inference device: this check can only prove the GPU is visible.',
@@ -147,7 +154,7 @@ const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   },
   'amd-npu': {
     deviceKeys: (k) => k.startsWith('vitisai:'),
-    probe: (hw) => hw.npu?.type === 'amd-xdna',
+    probe: (hw) => hasUnit(unitsOfSlots(hw), 'npu', 'amd'),
     image: null,
     steps: [],
     unsupported: {
@@ -180,7 +187,7 @@ const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   },
   'apple-ane': {
     deviceKeys: (k) => k === 'coreml' || k.startsWith('coreml:'),
-    probe: (hw) => hw.npu?.type === 'apple-ane',
+    probe: (hw) => hasUnit(unitsOfSlots(hw), 'npu', 'apple'),
     image: 'apple',
     steps: [
       'The Neural Engine is reachable only from a process running natively on the Mac: run the Dominevo desktop app or agent on macOS, not a container.',
@@ -192,8 +199,7 @@ const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   },
   nvidia: {
     deviceKeys: (k) => /cuda|tensorrt|nvidia/i.test(k),
-    // Its own slot; `gpu.type === 'nvidia'` only from a node that predates it.
-    probe: (hw) => hw.nvidia != null || hw.gpu?.type === 'nvidia',
+    probe: (hw) => hasUnit(unitsOfSlots(hw), 'gpu', 'nvidia'),
     image: 'nvidia',
     steps: [
       ...NVIDIA_CONTAINER_NEEDS,
@@ -244,20 +250,27 @@ export interface AcceleratorDiagnosis {
 const MAX_DEVICES = 30
 
 function probeFact(hw: z.infer<typeof HardwareSchema>): ProbeFact {
+  const units = unitsOfSlots(hw)
+  const gpu = integratedGpuOfUnits(units)
+  const npu = npuOfUnits(units)
+  const nvidia = findUnit(units, 'gpu', 'nvidia')
   return {
     platform: hw.platform,
     arch: hw.arch,
     cpuModel: hw.cpuModel,
-    gpu: hw.gpu ? `${hw.gpu.type}: ${hw.gpu.name}` : null,
-    npu: hw.npu ? hw.npu.type : null,
-    nvidia: hw.nvidia ? nvidiaFact(hw.nvidia) : null,
+    gpu: gpu === null ? null : `${gpu.type}: ${gpu.name}`,
+    npu: npu === null ? null : npu.type,
+    nvidia:
+      nvidia === undefined
+        ? null
+        : nvidiaFact(nvidia.model ?? 'NVIDIA GPU', hostFactsOfSlots(hw, hw).installed),
   }
 }
 
-function nvidiaFact(nvidia: NonNullable<z.infer<typeof HardwareSchema>['nvidia']>): string {
-  return nvidia.usable
-    ? `${nvidia.name}: present, usable`
-    : `${nvidia.name}: present, not usable (${nvidia.reason ?? 'unknown reason'})`
+function nvidiaFact(name: string, installed: InstalledComponents): string {
+  return nvidiaUsable(installed)
+    ? `${name}: present, usable`
+    : `${name}: present, not usable (no-cuda-execution-provider)`
 }
 
 /** The image variant this node's own hardware names, when the probe says enough to pick one. */
@@ -266,12 +279,14 @@ function variantFor(
   hw: z.infer<typeof HardwareSchema> | null,
 ): ImageVariant | null {
   if (hw === null) return null
-  if (expectation.image === 'intel' && hw.gpu?.type === 'intel') {
-    return expectation.deviceKeys('openvino:gpu') ? intelVariantForName(hw.gpu.name) : null
+  const units = unitsOfSlots(hw)
+  const intelGpu = findUnit(units, 'gpu', 'intel')
+  if (expectation.image === 'intel' && intelGpu !== undefined) {
+    return expectation.deviceKeys('openvino:gpu') ? intelVariantForName(intelGpu.model ?? '') : null
   }
   if (expectation.image === 'nvidia') {
-    const name = hw.nvidia?.name ?? (hw.gpu?.type === 'nvidia' ? hw.gpu.name : null)
-    return name === null ? null : nvidiaVariantForName(name)
+    const name = findUnit(units, 'gpu', 'nvidia')?.model
+    return name === undefined ? null : nvidiaVariantForName(name)
   }
   return null
 }

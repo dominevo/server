@@ -8,9 +8,11 @@
  *
  * Pure: no I/O. An inventory is the input, never the machine.
  */
-import type { HardwareInfo } from '../interfaces/platform.js'
+import type { AcceleratorCompute } from '../pipeline/auto-tune/accelerator-compute.js'
+import type { CoralInfo, GpuInfo, HardwareInfo, NvidiaInfo } from '../interfaces/platform.js'
 import {
   coralInfoFromUnits,
+  hardwareInfoFromInventory,
   type ComputeInventory,
   type ComputeUnit,
   type ComputeVendor,
@@ -221,12 +223,59 @@ export function pinnedDevices(
 }
 
 // ---------------------------------------------------------------------------
-// The bridge from the legacy HardwareInfo slots
+// The compat boundary: legacy hardware slots -> units (D1137)
+//
+// A node that predates the inventory reports `gpu` / `gpus` / `npu` / `coral` /
+// `nvidia` slots and no units. This section is the ONE place those slots are
+// read (guard `check-no-hardware-slot-readers`): it turns them into units, and
+// every other reader asks the units. It goes when the oldest node that reports
+// slots is gone.
 // ---------------------------------------------------------------------------
 
 export interface HostFacts {
   readonly inventory: ComputeInventory | null
   readonly installed: InstalledComponents
+}
+
+/** One GPU / NPU slot as a probe report carries it (a wider `type` than `HardwareInfo` knows). */
+export interface SlotDevice {
+  readonly type: string
+  readonly name?: string
+}
+
+/** The NVIDIA slot as a report carries it: present, and whether the CUDA execution provider exists. */
+export interface SlotNvidia {
+  readonly name: string
+  readonly memoryMB?: number
+  readonly usable: boolean
+}
+
+/**
+ * The slot-shaped part of a hardware report: `HardwareInfo`, the kernel's
+ * `KernelInferenceHardware` and the pipeline's `ProbedHardware` all satisfy it.
+ */
+export interface HardwareSlots {
+  readonly cpuModel?: string
+  readonly gpu?: SlotDevice | null
+  /** Every GPU of a multi-GPU host (`gpu` is the first); absent = `gpu` is the only one. */
+  readonly gpus?: readonly SlotDevice[]
+  readonly npu?: SlotDevice | null
+  readonly coral?: CoralInfo | null
+  readonly nvidia?: SlotNvidia | null
+  readonly accelerators?: readonly AcceleratorCompute[]
+  /** Only platform and arch are known: no unit is proved absent. */
+  readonly unprobed?: true
+  /**
+   * The node's own compute inventory, from a probe that has one. When present
+   * the units come from it and every slot above is ignored.
+   */
+  readonly inventory?: ComputeInventory
+}
+
+/** The host a report belongs to. A platform / arch this build does not know is narrowed to a default. */
+export interface SlotHost {
+  readonly platform: string
+  readonly arch: string
 }
 
 /** The accelerator-facts record the WebGPU plugin answered for (`accelerator_facts.py`). */
@@ -242,19 +291,33 @@ function slotVendor(type: string): ComputeVendor {
   return 'unknown'
 }
 
-function npuVendor(type: NonNullable<HardwareInfo['npu']>['type']): ComputeVendor {
+function npuVendor(type: string): ComputeVendor {
   if (type === 'apple-ane') return 'apple'
   if (type === 'intel-npu') return 'intel'
-  return 'amd'
+  if (type === 'amd-xdna') return 'amd'
+  return 'unknown'
 }
 
-function slotUnits(hw: HardwareInfo): readonly ComputeUnit[] {
+const KNOWN_GPU_TYPES = ['nvidia', 'amd', 'intel', 'apple'] as const
+const KNOWN_NPU_TYPES = ['apple-ane', 'intel-npu', 'amd-xdna'] as const
+const KNOWN_PLATFORMS = ['darwin', 'linux', 'win32'] as const
+const KNOWN_ARCHES = ['arm64', 'x64'] as const
+
+function knownPlatform(p: string): HardwareInfo['platform'] {
+  return KNOWN_PLATFORMS.find((v) => v === p) ?? 'linux'
+}
+
+function knownArch(a: string): HardwareInfo['arch'] {
+  return KNOWN_ARCHES.find((v) => v === a) ?? 'x64'
+}
+
+function slotUnits(hw: HardwareSlots): readonly ComputeUnit[] {
   const units: ComputeUnit[] = [
     {
       id: 'cpu',
       kind: 'cpu',
       vendor: 'unknown',
-      model: hw.cpuModel,
+      ...(hw.cpuModel === undefined ? {} : { model: hw.cpuModel }),
       openable: true,
       evidence: 'HardwareInfo',
     },
@@ -267,7 +330,7 @@ function slotUnits(hw: HardwareInfo): readonly ComputeUnit[] {
       id: `gpu:${gpu.type}`,
       kind: 'gpu',
       vendor: slotVendor(gpu.type),
-      model: gpu.name,
+      ...(gpu.name === undefined ? {} : { model: gpu.name }),
       openable: true,
       evidence: 'HardwareInfo.gpu',
     })
@@ -285,14 +348,14 @@ function slotUnits(hw: HardwareInfo): readonly ComputeUnit[] {
       id: `npu:${hw.npu.type}`,
       kind: 'npu',
       vendor: npuVendor(hw.npu.type),
-      model: hw.npu.name,
+      ...(hw.npu.name === undefined ? {} : { model: hw.npu.name }),
       openable: true,
       evidence: 'HardwareInfo.npu',
     })
   return units
 }
 
-function coralUnits(hw: HardwareInfo): readonly ComputeUnit[] {
+function coralUnits(hw: HardwareSlots): readonly ComputeUnit[] {
   if (hw.coral == null) return []
   const units: ComputeUnit[] = coralUsableUnits(hw.coral).map((u) => ({
     id: `tpu:${u.bus}:${u.index}`,
@@ -318,24 +381,133 @@ function coralUnits(hw: HardwareInfo): readonly ComputeUnit[] {
   return units
 }
 
+function nvidiaInfoOf(slot: SlotNvidia): NvidiaInfo {
+  const base = {
+    type: 'nvidia' as const,
+    name: slot.name,
+    ...(slot.memoryMB === undefined ? {} : { memoryMB: slot.memoryMB }),
+  }
+  return slot.usable
+    ? { ...base, usable: true }
+    : { ...base, usable: false, reason: 'no-cuda-execution-provider' }
+}
+
+/** The units a slot-shaped report stands for. Host-agnostic: platform and arch are not units. */
+export function unitsOfSlots(slots: HardwareSlots | null): readonly ComputeUnit[] {
+  if (slots === null) return []
+  if (slots.inventory !== undefined) return slots.inventory.units
+  return [...slotUnits(slots), ...coralUnits(slots)]
+}
+
+function installedOfSlots(slots: HardwareSlots): InstalledComponents {
+  return {
+    onnxExecutionProviders: slots.nvidia?.usable === true ? [ONNX_CUDA_EP] : [],
+    webgpuAdapter: slots.accelerators?.some((a) => a.deviceKey === WEBGPU_DEVICE_KEY) === true,
+  }
+}
+
+/**
+ * The host facts a slot-shaped report on `host` stands for. `null` slots mean
+ * the probe has not answered: the inventory is partial, nothing is proved absent.
+ */
+export function hostFactsOfSlots(slots: HardwareSlots | null, host: SlotHost): HostFacts {
+  const platform = knownPlatform(host.platform)
+  const arch = knownArch(host.arch)
+  if (slots === null) {
+    return { inventory: { platform, arch, units: [], partial: true }, installed: NO_COMPONENTS }
+  }
+  return {
+    inventory: {
+      platform,
+      arch,
+      units: [...unitsOfSlots(slots)],
+      ...(slots.unprobed === true || slots.inventory?.partial === true
+        ? { partial: true as const }
+        : {}),
+    },
+    installed: installedOfSlots(slots),
+  }
+}
+
 /**
  * The inventory a legacy `HardwareInfo` stands for — so the three views, which
  * still take a `HardwareInfo`, read {@link availableDevices} like everything
- * else. `null` (no probe yet) stays "no inventory". Removed with the slots
- * once the consumers hold the inventory itself.
+ * else. `null` (no probe yet) stays "no inventory".
  */
 export function hostFactsOfHardware(hw: HardwareInfo | null): HostFacts {
   if (hw === null) return { inventory: null, installed: NO_COMPONENTS }
-  return {
-    inventory: {
-      platform: hw.platform,
-      arch: hw.arch,
-      units: [...slotUnits(hw), ...coralUnits(hw)],
-      ...(hw.unprobed === true ? { partial: true as const } : {}),
-    },
-    installed: {
-      onnxExecutionProviders: hw.nvidia?.usable === true ? [ONNX_CUDA_EP] : [],
-      webgpuAdapter: hw.accelerators?.some((a) => a.deviceKey === WEBGPU_DEVICE_KEY) === true,
-    },
+  return hostFactsOfSlots(hw, hw)
+}
+
+/**
+ * A `HardwareInfo` for `host` out of a slot-shaped report, for the views that
+ * still take one. Every slot is narrowed to what `HardwareInfo` types; `null`
+ * slots (no answer yet) are `unprobed`, never "looked and found none".
+ */
+export function hardwareInfoOfSlots(slots: HardwareSlots | null, host: SlotHost): HardwareInfo {
+  const base = {
+    platform: knownPlatform(host.platform),
+    arch: knownArch(host.arch),
+    cpuModel: '',
+    cpuCores: 0,
+    totalRAM_MB: 0,
+    availableRAM_MB: 0,
   }
+  if (slots === null) return { ...base, gpu: null, npu: null, unprobed: true }
+  if (slots.inventory !== undefined) {
+    return {
+      ...hardwareInfoFromInventory(slots.inventory, base),
+      platform: base.platform,
+      arch: base.arch,
+      ...(slots.accelerators === undefined ? {} : { accelerators: slots.accelerators }),
+    }
+  }
+  const gpuOf = (g: SlotDevice | null | undefined): GpuInfo | null => {
+    const type = g == null ? undefined : KNOWN_GPU_TYPES.find((v) => v === g.type)
+    return type === undefined ? null : { type, name: '' }
+  }
+  const gpus: GpuInfo[] = []
+  for (const g of slots.gpus ?? []) {
+    const one = gpuOf(g)
+    if (one !== null) gpus.push(one)
+  }
+  const npuType = slots.npu == null ? undefined : KNOWN_NPU_TYPES.find((v) => v === slots.npu?.type)
+  return {
+    ...base,
+    gpu: gpuOf(slots.gpu),
+    npu: npuType === undefined ? null : { type: npuType },
+    coral: slots.coral?.type === 'coral-edgetpu' ? slots.coral : null,
+    nvidia: slots.nvidia == null ? null : nvidiaInfoOf(slots.nvidia),
+    ...(gpus.length > 1 ? { gpus } : {}),
+    ...(slots.accelerators === undefined ? {} : { accelerators: slots.accelerators }),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Questions over units — what every other reader asks
+// ---------------------------------------------------------------------------
+
+/** The first openable unit of `kind` (and `vendor`, when given). */
+export function findUnit(
+  units: readonly ComputeUnit[],
+  kind: ComputeUnit['kind'],
+  vendor?: ComputeVendor,
+): ComputeUnit | undefined {
+  return units.find(
+    (u) => u.kind === kind && u.openable && (vendor === undefined || u.vendor === vendor),
+  )
+}
+
+/** Is there an openable unit of `kind` (and `vendor`, when given). */
+export function hasUnit(
+  units: readonly ComputeUnit[],
+  kind: ComputeUnit['kind'],
+  vendor?: ComputeVendor,
+): boolean {
+  return findUnit(units, kind, vendor) !== undefined
+}
+
+/** Is an NVIDIA card present AND able to run inference (the CUDA execution provider exists). */
+export function nvidiaUsable(installed: InstalledComponents): boolean {
+  return installed.onnxExecutionProviders.includes(ONNX_CUDA_EP)
 }

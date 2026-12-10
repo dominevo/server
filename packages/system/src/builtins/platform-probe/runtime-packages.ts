@@ -1,4 +1,4 @@
-import type { HardwareInfo } from '@dominevo/types'
+import { hasUnit, unitsOfSlots, type HardwareInfo } from '@dominevo/types'
 
 export interface RuntimePackageSet {
   requirementsFiles: string[]
@@ -6,6 +6,7 @@ export interface RuntimePackageSet {
 }
 
 export function resolveRuntimePackages(hardware: HardwareInfo): RuntimePackageSet {
+  const units = unitsOfSlots(hardware)
   const requirementsFiles = ['requirements-onnxruntime.txt']
   const backendIds = ['onnx-py']
 
@@ -17,9 +18,7 @@ export function resolveRuntimePackages(hardware: HardwareInfo): RuntimePackageSe
   // OpenVINO on Intel (GPU/NPU) and on AMD (CPU device only — int8 IRs on Zen4).
   // Wheels exist for Linux and Windows x64; macOS never gets it.
   const wantsOpenvino =
-    hardware.gpu?.type === 'intel' ||
-    hardware.npu?.type === 'intel-npu' ||
-    hardware.gpu?.type === 'amd'
+    hasUnit(units, 'gpu', 'intel') || hasUnit(units, 'npu', 'intel') || hasUnit(units, 'gpu', 'amd')
   if ((hardware.platform === 'linux' || hardware.platform === 'win32') && wantsOpenvino) {
     requirementsFiles.push('requirements-openvino.txt')
     backendIds.push('openvino')
@@ -27,7 +26,7 @@ export function resolveRuntimePackages(hardware: HardwareInfo): RuntimePackageSe
 
   // AMD iGPU via ONNX WebGPU EP — bumps ORT to ≥1.24 and installs the plugin.
   // Linux only: Windows gets its own device key after the NPU spike.
-  if (hardware.platform === 'linux' && hardware.gpu?.type === 'amd') {
+  if (hardware.platform === 'linux' && hasUnit(units, 'gpu', 'amd')) {
     requirementsFiles.push('requirements-webgpu.txt')
     backendIds.push('webgpu')
   }
@@ -38,7 +37,7 @@ export function resolveRuntimePackages(hardware: HardwareInfo): RuntimePackageSe
   // `ctx.deps.installPythonRequirements` reads the line). Installed on Coral
   // PRESENCE, usable or not: a PCIe unit whose driver is still missing finds
   // its interpreter ready once the driver is loaded.
-  if (hardware.coral != null) {
+  if (units.some((u) => u.kind === 'tpu')) {
     requirementsFiles.push('requirements-edgetpu.txt')
     backendIds.push('edgetpu')
   }

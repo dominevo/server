@@ -12,6 +12,7 @@
  * diff and the person applies it.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { integratedGpuOfUnits, unitsOfSlots } from '@dominevo/types'
 import { z } from 'zod'
 import type { McpContext, ToolTextResult } from './context.js'
 import {
@@ -105,7 +106,7 @@ export function networkFindings(input: NetworkDoctorInputs): readonly NetworkFin
       docs: NETWORK_DOCS_URL,
     })
   } else {
-    const gpu = input.hardware.value.gpu
+    const gpu = integratedGpuOfUnits(unitsOfSlots(input.hardware.value))
     const key = gpu === null ? undefined : RENDER_NODE_DEVICE_KEY[gpu.type]
     const offered =
       key !== undefined && input.devices.value.devices.some((d) => d.available && d.key === key)
@@ -174,7 +175,7 @@ export function networkDoctorResult(
     hostNetwork || renderNode
       ? proposeComposeChanges(currentCompose, { hostNetwork, renderNode, logRotation: true })
       : null
-  const gpu = inputs.hardware.ok ? inputs.hardware.value.gpu : null
+  const gpu = inputs.hardware.ok ? integratedGpuOfUnits(unitsOfSlots(inputs.hardware.value)) : null
   const variant = gpu !== null && gpu.type === 'intel' ? intelVariantForName(gpu.name) : null
   const imageHint =
     !renderNode || gpu === null || gpu.type !== 'intel'

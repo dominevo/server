@@ -18,6 +18,7 @@ import {
   DETECTOR_PERF,
   acceleratorKindOf,
   classifyInferenceHardware,
+  hardwareInfoOfSlots,
   type AcceleratorKind,
   type HardwareClassId,
   type HardwareInfo,
@@ -99,6 +100,7 @@ const HardwareSchema = z.looseObject({
     })
     .nullable(),
   npu: z.looseObject({ type: z.enum(['apple-ane', 'intel-npu', 'amd-xdna']) }).nullable(),
+  nvidia: z.looseObject({ name: z.string(), usable: z.boolean() }).nullable().optional(),
 })
 
 const InferenceDevicesSchema = z.looseObject({
@@ -282,16 +284,11 @@ async function readFacts(client: HubClient, args: BenchmarkRunArgs): Promise<Fac
     }
   }
   const hw: HardwareInfo = {
-    platform: hardware.value.platform,
-    arch: hardware.value.arch,
+    ...hardwareInfoOfSlots(hardware.value, hardware.value),
     cpuModel: hardware.value.cpuModel,
     cpuCores: hardware.value.cpuCores,
     totalRAM_MB: hardware.value.totalRAM_MB,
     availableRAM_MB: hardware.value.availableRAM_MB,
-    gpu: hardware.value.gpu
-      ? { type: hardware.value.gpu.type, name: hardware.value.gpu.name }
-      : null,
-    npu: hardware.value.npu ? { type: hardware.value.npu.type } : null,
   }
   return {
     ok: true,

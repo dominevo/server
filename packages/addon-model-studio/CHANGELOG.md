@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Accent-coloured text now uses the AA-contrast text token, readable in the light theme
+### Changed
+
+- Hardware slots (gpu/npu/coral/nvidia) are read in one compat adapter that turns them into compute units; every other reader asks the units (planning#1002 P5a)
 
 ## [0.1.5] - 2026-12-08
 

@@ -93,7 +93,8 @@ function gpuList(units: readonly ComputeUnit[]): readonly GpuInfo[] {
 }
 
 /** The integrated GPU slot: Intel, then AMD, then Apple — an NVIDIA card never takes it. */
-function gpuSlot(units: readonly ComputeUnit[]): GpuInfo | null {
+/** The integrated GPU of a unit list, as `{ type, name }`: Intel, then AMD, then Apple. */
+export function integratedGpuOfUnits(units: readonly ComputeUnit[]): GpuInfo | null {
   const gpus = units.filter((u) => u.kind === 'gpu' && u.openable)
   for (const vendor of OPENABLE_GPU_VENDORS) {
     const hit = gpus.find((u) => u.vendor === vendor)
@@ -115,7 +116,8 @@ function npuInfoOf(unit: ComputeUnit): NpuInfo | null {
   return null
 }
 
-function npuSlot(units: readonly ComputeUnit[]): NpuInfo | null {
+/** The NPU of a unit list, as `{ type, name }`. */
+export function npuOfUnits(units: readonly ComputeUnit[]): NpuInfo | null {
   for (const unit of units) {
     if (unit.kind !== 'npu' || !unit.openable) continue
     const info = npuInfoOf(unit)
@@ -188,9 +190,9 @@ export function hardwareInfoFromInventory(
     cpuCores: memory.cpuCores,
     totalRAM_MB: memory.totalRAM_MB,
     availableRAM_MB: memory.availableRAM_MB,
-    gpu: gpuSlot(inventory.units),
+    gpu: integratedGpuOfUnits(inventory.units),
     ...(gpus.length > 1 ? { gpus } : {}),
-    npu: npuSlot(inventory.units),
+    npu: npuOfUnits(inventory.units),
     coral: coralInfoFromUnits(inventory.units),
     ...(nvidia === null ? {} : { nvidia }),
   }

@@ -23,9 +23,6 @@ import type {
   BackendInfo,
   ConfigUISchema,
   ConfigUISchemaWithValues,
-  AcceleratorCompute,
-  CoralInfo,
-  NvidiaInfo,
   DeviceProxy,
   EffectiveTuning,
   EffectiveTuningInput,
@@ -154,6 +151,7 @@ import {
 import {
   defaultDeviceFor,
   envToHardwareInfo,
+  hasNvidiaUnit,
   modelFormatFor,
   type ProbedHardware,
   exclusiveDistributionsFor,
@@ -511,28 +509,6 @@ function runtimeEnvFromProcess(hardware: ProbedHardware | null): RuntimeEnv {
   return { platform: process.platform, arch: process.arch, hardware }
 }
 
-/** Normalize the loose probe hardware shape into a typed `ProbedHardware`. */
-function toProbedHardware(
-  hw: {
-    npu?: { type: string } | null
-    gpu?: { type: string } | null
-    gpus?: readonly { type: string }[]
-    accelerators?: readonly AcceleratorCompute[]
-    coral?: CoralInfo | null
-    nvidia?: NvidiaInfo | null
-  } | null,
-): ProbedHardware | null {
-  if (!hw) return null
-  return {
-    npu: hw.npu ? { type: hw.npu.type } : null,
-    gpu: hw.gpu ? { type: hw.gpu.type } : null,
-    ...(hw.gpus === undefined ? {} : { gpus: hw.gpus.map((g) => ({ type: g.type })) }),
-    ...(hw.accelerators === undefined ? {} : { accelerators: hw.accelerators }),
-    coral: hw.coral ?? null,
-    nvidia: hw.nvidia ?? null,
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Safe-floor engine — Python ONNX on CPU.
 //
@@ -699,7 +675,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
    * not), null until probed. It decides which ONNX Runtime wheel the provisioner
    * installs, so it is read BEFORE the first provisioning (`setApi`).
    */
-  private probedNvidia: NvidiaInfo | null = null
+  private probedNvidia = false
   private readonly log: IScopedLogger
 
   /** Addon context — ctx.api resolves lazily (direct caller created after boot) */
@@ -1288,8 +1264,8 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       // Resolver unavailable (cold-start race / bare test kernel) — the
       // onnx/cpu floor below still keeps the node alive.
     }
-    const env = runtimeEnvFromProcess(hardware ? toProbedHardware(hardware) : null)
-    this.probedNvidia = env.hardware?.nvidia ?? null
+    const env = runtimeEnvFromProcess(hardware)
+    this.probedNvidia = hasNvidiaUnit(env.hardware)
     // `enumerateInferenceDevices` returns descriptors sorted best-score-first
     // (NPU > iGPU > … > CPU floor), one per PHYSICAL accelerator — the exact set
     // the orchestrator balances over. The top available descriptor is the node
@@ -1345,7 +1321,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     return new EngineProvisioner({
       requirementsFor: (id) =>
         pythonRequirementsFor(id, {
-          nvidia: this.probedNvidia,
+          nvidiaPresent: this.probedNvidia,
           ortWheelhouse: process.env['DOMINEVO_ORT_WHEELHOUSE'] || null,
         }),
       modelFormatFor,
@@ -1388,7 +1364,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
   private async refreshProbedNvidia(): Promise<void> {
     try {
       const hardware = (await this.addonCtx?.kernel?.inferenceEngine?.resolveHardware()) ?? null
-      this.probedNvidia = hardware ? (toProbedHardware(hardware)?.nvidia ?? null) : null
+      this.probedNvidia = hasNvidiaUnit(hardware)
     } catch {
       // Resolver unavailable: the CPU wheel stays the default, as before.
     }
@@ -1658,8 +1634,8 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     if (!engine || !engine.runtime) engine = await this.getSelectedEngine()
     const customByStep = await this.getCustomModels()
     const { hardware } = await this.fetchProbeGatingData()
-    const env = runtimeEnvFromProcess(toProbedHardware(hardware))
-    this.probedNvidia = env.hardware?.nvidia ?? null
+    const env = runtimeEnvFromProcess(hardware)
+    this.probedNvidia = hasNvidiaUnit(env.hardware)
     const enginesWithDevices = this.getAvailableEnginesWithDevices(env)
     // A node can host MULTIPLE inference-device formats concurrently
     // (multi-device): the node's SELECTED engine format PLUS every other format
@@ -1688,7 +1664,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
 
   async getAvailableEngines(): Promise<PipelineEngineChoice[]> {
     const { hardware } = await this.fetchProbeGatingData()
-    const env = runtimeEnvFromProcess(toProbedHardware(hardware))
+    const env = runtimeEnvFromProcess(hardware)
     return this.getAvailableEnginesWithDevices(env).map((e) => ({
       ...e.engine,
     }))
@@ -2062,7 +2038,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     // unavailable (e.g. coreml on Linux, openvino when pip module missing)
     // are omitted so the InferenceCapabilities surface stays honest.
     const { hardware } = await this.fetchProbeGatingData()
-    const env = runtimeEnvFromProcess(toProbedHardware(hardware))
+    const env = runtimeEnvFromProcess(hardware)
     const engines = this.getAvailableEnginesWithDevices(env)
     // Detection engines are Python-only (registry offers `runtime: 'python'`).
     const nodeBackends: BackendInfo[] = []
@@ -4749,7 +4725,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     } catch {
       // Resolver unavailable: the enumeration below still names the CPU floor.
     }
-    const env = runtimeEnvFromProcess(hardware ? toProbedHardware(hardware) : null)
+    const env = runtimeEnvFromProcess(hardware)
     this.defaultDeviceCandidates = enumerateInferenceDevices(envToHardwareInfo(env))
       .filter((d) => d.available)
       .map((d) => d.key)

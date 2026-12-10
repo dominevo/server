@@ -3114,6 +3114,8 @@ export {
   computeUnitSchema,
   coralInfoFromUnits,
   hardwareInfoFromInventory,
+  integratedGpuOfUnits,
+  npuOfUnits,
 } from './inference/compute-inventory.js'
 export type {
   ComputeInventory,
@@ -3359,11 +3361,24 @@ export {
   type UsageEntry,
   type UsageSection,
 } from './composition/used-by.js'
-export { availableDevices, hostFactsOfHardware } from './inference/available-devices.js'
+export {
+  availableDevices,
+  findUnit,
+  hardwareInfoOfSlots,
+  hasUnit,
+  hostFactsOfHardware,
+  hostFactsOfSlots,
+  nvidiaUsable,
+  unitsOfSlots,
+} from './inference/available-devices.js'
 export type {
   AvailableDevice,
   AvailableDevices,
   DispatchDevice,
+  HardwareSlots,
   HostFacts,
   InstalledComponents,
+  SlotDevice,
+  SlotHost,
+  SlotNvidia,
 } from './inference/available-devices.js'

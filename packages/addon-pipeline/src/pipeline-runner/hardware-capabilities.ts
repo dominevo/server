@@ -17,6 +17,21 @@
  */
 import * as os from 'node:os'
 import type { KernelInferenceHardware, RunnerHardwareCapabilities } from '@dominevo/types'
+import { hostFactsOfSlots, nvidiaUsable } from '@dominevo/types/node'
+
+/** A GPU unit that runs inference: any integrated or discrete GPU that opens, an NVIDIA one only with its CUDA EP. */
+function hasUsableGpu(hardware: KernelInferenceHardware | null): boolean {
+  if (hardware === null) return false
+  const { inventory, installed } = hostFactsOfSlots(hardware, {
+    platform: process.platform,
+    arch: process.arch,
+  })
+  const units = inventory?.units ?? []
+  return (
+    units.some((u) => u.kind === 'gpu' && u.openable && u.vendor !== 'nvidia') ||
+    (units.some((u) => u.kind === 'gpu' && u.vendor === 'nvidia') && nvidiaUsable(installed))
+  )
+}
 
 /**
  * Summarise a local hardware probe into the runner's reported capabilities.
@@ -34,7 +49,7 @@ export function summarizeRunnerHardware(
   return {
     // NVIDIA has its own slot and counts only when it can run inference (the
     // CUDA execution provider exists); present-but-unusable is not a GPU here.
-    hasGpu: hardware?.gpu != null || hardware?.nvidia?.usable === true,
+    hasGpu: hasUsableGpu(hardware),
     cpuCores,
     // Deliberately absent. A node runs a pool per accelerator, so there is no
     // single "the inference backend" to report here; `RunnerLocalLoad.devices`
