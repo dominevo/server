@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- regenerated system hooks for the media-library getPlaybackLinks method
+
 ### Changed
 
 - Device-and-value pickers (Customize sources, fill from a device, template insert, automation value) are three numbered columns, device, value, conversion; the list scrolls inside its box and the picked source stays on top with a remove button. Devices that do not support the value are never listed and the show-unsupported link is gone
@@ -40,13 +44,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - Pickers (add-many, pick-one, scope): a filter row under the search with Group by Device type / Area / Integration and multi-select Device type, Device role and Area filters with counts, fuzzy search inside the filters, a highlighted Selected button on a phone, and a locked page scroll under open dialogs
-
-
-
-
-
-
-
 
 
 ## [0.1.49] - 2026-12-08

@@ -205,6 +205,28 @@ export function parseDetail(raw: unknown): MediaItemDetail | null {
   }
 }
 
+export interface MediaPlaybackLinks {
+  readonly video: string
+  /** Hub-relative subtitle link per sidecar id. */
+  readonly subtitles: Readonly<Record<string, string>>
+  readonly expiresAt: number
+}
+
+/** The answer of `getPlaybackLinks`; `null` when the hub named no file or the shape is not links. */
+export function parsePlaybackLinks(raw: unknown): MediaPlaybackLinks | null {
+  if (!isWire(raw)) return null
+  const video = str(raw.video)
+  const expiresAt = num(raw.expiresAt)
+  if (video === null || expiresAt === null) return null
+  const subtitles: Record<string, string> = {}
+  if (isWire(raw.subtitles))
+    for (const [id, link] of Object.entries(raw.subtitles)) {
+      const url = str(link)
+      if (url !== null) subtitles[id] = url
+    }
+  return { video, subtitles, expiresAt }
+}
+
 function parseMarkers(raw: unknown): MediaItemDetail['markers'] {
   if (!isWire(raw)) return { intro: null, credits: null }
   const intro = isWire(raw.intro) ? raw.intro : null

@@ -2024,6 +2024,9 @@ export const useMediaLibraryListEpisodes: typeof trpc.mediaLibrary.listEpisodes.
 /** Generated alias around `trpc.mediaLibrary.getItem.useQuery`. */
 export const useMediaLibraryGetItem: typeof trpc.mediaLibrary.getItem.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getItem.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.getPlaybackLinks.useQuery`. */
+export const useMediaLibraryGetPlaybackLinks: typeof trpc.mediaLibrary.getPlaybackLinks.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getPlaybackLinks.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.search.useQuery`. */
 export const useMediaLibrarySearch: typeof trpc.mediaLibrary.search.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.search.useQuery)
 

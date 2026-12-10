@@ -685,6 +685,7 @@
   "mediaLibrary.followEpisodes": "admin",
   "mediaLibrary.getItem": "protected",
   "mediaLibrary.getItemDetails": "protected",
+  "mediaLibrary.getPlaybackLinks": "protected",
   "mediaLibrary.getProgress": "protected",
   "mediaLibrary.getScanStatus": "admin",
   "mediaLibrary.listAlbumVideos": "protected",
