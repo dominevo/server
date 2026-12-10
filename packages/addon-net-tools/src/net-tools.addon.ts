@@ -5,7 +5,6 @@ import {
   type AddonPageDeclaration,
   addonPagesSourceCapability,
   type IAddonPageProvider,
-  NET_TOOLS_BROWSE_FEATURE,
   type NetHost,
   NetHostSchema,
   type NetKnownHost,
@@ -25,12 +24,7 @@ import {
   StoredIdentitySchema,
 } from './hosts/identity-vault.js'
 import { createTrustLedger } from './hosts/trust-ledger.js'
-import {
-  createDownloadHandler,
-  createUploadHandler,
-  DOWNLOAD_PREFIX,
-  UPLOAD_PREFIX,
-} from './hub/files-data-plane.js'
+import { serveFilePlanes } from './hub/files-data-plane.js'
 import { createFilesProvider } from './hub/files-provider.js'
 import { createHostsProvider } from './hub/hosts-provider.js'
 import { createReachProvider } from './reach/reach-provider.js'
@@ -120,26 +114,12 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
       logger: logger.child('net-files'),
     })
     if (ctx.dataPlane) {
-      const planeDeps = {
+      this.planes = await serveFilePlanes(ctx.dataPlane, {
         files,
         peerBytes: ctx.peerBytes,
         ownNodeId,
         logger: logger.child('net-files'),
-      }
-      this.planes = [
-        // Browsing is a feature a viewer may hold; writing is admin only.
-        await ctx.dataPlane.serve({
-          prefix: DOWNLOAD_PREFIX,
-          access: 'authenticated',
-          feature: NET_TOOLS_BROWSE_FEATURE,
-          handler: createDownloadHandler(planeDeps),
-        }),
-        await ctx.dataPlane.serve({
-          prefix: UPLOAD_PREFIX,
-          access: 'admin',
-          handler: createUploadHandler(planeDeps),
-        }),
-      ]
+      })
     } else {
       logger.warn('net-tools: no data plane available, downloads and uploads are disabled')
     }

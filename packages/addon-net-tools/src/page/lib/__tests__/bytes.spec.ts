@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@dominevo/ui-library', () => ({ hubPath: (path: string) => `/prefix${path}` }))
 
-import { NetBytesError, uploadShareFile } from '../bytes.js'
+import { downloadShareFile, NetBytesError, uploadShareFile } from '../bytes.js'
 
 interface SeenRequest {
   readonly url: string
@@ -60,5 +60,47 @@ describe('the browser byte path', () => {
     stubHub(new Response('<html>bad gateway</html>', { status: 502 }), 'tok')
     const error = await uploadShareFile(ADDRESS, new File(['x'], 'a.txt')).catch((e: unknown) => e)
     expect(error).toMatchObject({ reason: 'http-502', status: 502 })
+  })
+
+  /** Records the anchor the page clicks to hand the download to the browser. */
+  const stubAnchor = (): { href: string; download: string; clicks: number }[] => {
+    const anchors: { href: string; download: string; clicks: number }[] = []
+    vi.stubGlobal('document', {
+      createElement: () => {
+        const anchor = {
+          href: '',
+          download: '',
+          rel: '',
+          clicks: 0,
+          click: () => {
+            anchor.clicks += 1
+          },
+        }
+        anchors.push(anchor)
+        return anchor
+      },
+    })
+    return anchors
+  }
+
+  it('a download is checked first, then left to the browser: the page never reads the bytes', async () => {
+    const seen = stubHub(new Response(null, { status: 204 }), 'tok')
+    const anchors = stubAnchor()
+    await downloadShareFile(ADDRESS, 'a b.txt')
+    const url = '/prefix/addon/net-tools/download/nas%201/files?path=archive%2Fa%20b.txt'
+    expect(seen).toEqual([
+      { url: `${url}&check=1`, method: undefined, authorization: 'Bearer tok' },
+    ])
+    expect(anchors).toEqual([
+      expect.objectContaining({ href: url, download: 'a b.txt', clicks: 1 }),
+    ])
+  })
+
+  it('a refused download shows its reason and starts no navigation', async () => {
+    stubHub(new Response(JSON.stringify({ reason: 'host-key-changed' }), { status: 409 }), 'tok')
+    const anchors = stubAnchor()
+    const error = await downloadShareFile(ADDRESS, 'a.txt').catch((e: unknown) => e)
+    expect(error).toMatchObject({ reason: 'host-key-changed', status: 409 })
+    expect(anchors).toEqual([])
   })
 })

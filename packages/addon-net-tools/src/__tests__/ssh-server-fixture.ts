@@ -95,6 +95,9 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
             if (find(path) !== undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
             const id = nextHandle++
             writing.set(id, { path, chunks: [] })
+            // Like a real server: the file exists from OPEN and grows with every WRITE, so a
+            // write that never reaches CLOSE leaves a partial file behind.
+            tree = [...tree, { path, bytes: Buffer.alloc(0) }]
             const handle = Buffer.alloc(4)
             handle.writeUInt32BE(id, 0)
             sftp.handle(reqid, handle)
@@ -103,6 +106,8 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
             const entry = writing.get(handle.readUInt32BE(0))
             if (entry === undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
             entry.chunks.push(Buffer.from(data))
+            const grown = Buffer.concat(entry.chunks)
+            tree = tree.map((n) => (n.path === entry.path ? { path: n.path, bytes: grown } : n))
             sftp.status(reqid, STATUS_CODE.OK)
           })
           sftp.on('RENAME', (reqid, from, to) => {
@@ -154,10 +159,7 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
           sftp.on('CLOSE', (reqid, handle) => {
             const id = handle.readUInt32BE(0)
             const written = writing.get(id)
-            if (written !== undefined) {
-              tree = [...tree, { path: written.path, bytes: Buffer.concat(written.chunks) }]
-              writing.delete(id)
-            }
+            if (written !== undefined) writing.delete(id)
             handles.delete(id)
             sftp.status(reqid, STATUS_CODE.OK)
           })

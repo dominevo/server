@@ -203,6 +203,11 @@ export type SftpWriteOpen =
   | {
       readonly kind: 'stream'
       readonly stream: Writable
+      /**
+       * Removes the file this open created, on the same session (so before `close`).
+       * Resolves `null` when it is gone, else why it could not be removed.
+       */
+      readonly discard: () => Promise<string | null>
       readonly close: () => void
     }
   | NetReachRefusal
@@ -223,6 +228,10 @@ export async function sftpOpenWrite(
   return {
     kind: 'stream',
     stream: session.sftp.createWriteStream(path, { flags: 'wx' }),
+    discard: () =>
+      new Promise((resolve) => {
+        session.sftp.unlink(path, (err) => resolve(err ? err.message : null))
+      }),
     close: () => session.client.end(),
   }
 }

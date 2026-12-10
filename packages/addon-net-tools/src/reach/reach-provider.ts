@@ -190,6 +190,18 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
         deps.logger.warn('net-reach: sftp write failed part-way', {
           meta: { address: target.address, bytes, detail },
         })
+        // The file was created by this write (`wx`), so what is there is ours and partial:
+        // left behind, every retry would be refused `exists`.
+        open.stream.destroy()
+        const leftover = await open.discard()
+        if (leftover === null)
+          deps.logger.info('net-reach: sftp partial file removed', {
+            meta: { address: target.address, path, bytes },
+          })
+        else
+          deps.logger.warn('net-reach: sftp partial file could not be removed', {
+            meta: { address: target.address, path, bytes, detail: leftover },
+          })
         return { kind: 'refused', reason: 'failed', detail }
       } finally {
         open.close()

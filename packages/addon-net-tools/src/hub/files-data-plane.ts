@@ -2,6 +2,7 @@
  * The browser's byte path for Net tools files (D1155), served by the hub:
  *
  *   GET /download/<hostId>/<shareId>?path=<relative>   → the file, as an attachment
+ *   GET …/download/…?path=<relative>&check=1          → 204 when it WOULD download, else the refusal
  *   PUT /upload/<hostId>/<shareId>?path=<relative>     → writes a NEW file from the body
  *
  * Bytes move reach node → hub → browser (and back) through peer-bytes tickets
@@ -10,7 +11,15 @@
  * different audiences: browsing is a feature, writing is admin only.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { AddonPeerBytes, DataPlaneHandler, IScopedLogger } from '@dominevo/types'
+import {
+  type AddonDataPlane,
+  type AddonDataPlaneHandle,
+  type AddonPeerBytes,
+  type DataPlaneHandler,
+  type IScopedLogger,
+  NET_TOOLS_BROWSE_FEATURE,
+  type PeerBytesHandlerResponse,
+} from '@dominevo/types'
 import type { FilesService } from './files-provider.js'
 
 export const DOWNLOAD_PREFIX = 'download'
@@ -23,12 +32,19 @@ export interface FilesDataPlaneDeps {
   /** The host part of this process's node id: tickets work only on it. */
   readonly ownNodeId: string
   readonly logger: IScopedLogger
+  /** How long an upload may move no byte in either direction before it is torn down. */
+  readonly uploadIdleMs?: number
 }
+
+/** A browser that stopped sending and a host that stopped taking look the same: no progress. */
+export const DEFAULT_UPLOAD_IDLE_MS = 60_000
 
 interface FileAddress {
   readonly hostId: string
   readonly shareId: string
   readonly path: string
+  /** `check=1`: answer whether the file would download, without sending it. */
+  readonly check: boolean
 }
 
 function parseAddress(url: string | undefined): FileAddress | null {
@@ -37,9 +53,15 @@ function parseAddress(url: string | undefined): FileAddress | null {
   const parts = rawPath.split('/').filter((p) => p.length > 0)
   const [hostId, shareId] = parts
   if (parts.length !== 2 || hostId === undefined || shareId === undefined) return null
-  const path = new URLSearchParams(query).get('path')
+  const params = new URLSearchParams(query)
+  const path = params.get('path')
   if (path === null || path.length === 0) return null
-  return { hostId: decodeURIComponent(hostId), shareId: decodeURIComponent(shareId), path }
+  return {
+    hostId: decodeURIComponent(hostId),
+    shareId: decodeURIComponent(shareId),
+    path,
+    check: params.get('check') === '1',
+  }
 }
 
 function answer(res: ServerResponse, status: number, body: Record<string, unknown>): void {
@@ -90,6 +112,14 @@ export function createDownloadHandler(deps: FilesDataPlaneDeps): DataPlaneHandle
     const offer = await deps.files.offerFile(a)
     if (offer.kind !== 'offered')
       return answer(res, statusOf(offer.reason), { reason: offer.reason })
+    // The page asks first, with a request it can read the refusal of, and only then lets
+    // the browser fetch the file itself (a navigation cannot show a JSON refusal). The
+    // ticket of a check is never opened and expires by itself.
+    if (a.check) {
+      res.writeHead(204, { 'cache-control': 'no-store' })
+      res.end()
+      return
+    }
     const opened = await deps.peerBytes.open(offer.ticket)
     if (opened.kind !== 'body') {
       deps.logger.warn('net-files: download could not open its ticket', {
@@ -137,6 +167,7 @@ export function createDownloadHandler(deps: FilesDataPlaneDeps): DataPlaneHandle
 }
 
 export function createUploadHandler(deps: FilesDataPlaneDeps): DataPlaneHandler {
+  const idleMs = deps.uploadIdleMs ?? DEFAULT_UPLOAD_IDLE_MS
   return async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method !== 'PUT') return answer(res, 405, { reason: 'method-not-allowed' })
     const a = parseAddress(req.url)
@@ -145,30 +176,116 @@ export function createUploadHandler(deps: FilesDataPlaneDeps): DataPlaneHandler 
     if (peerBytes === undefined) return answer(res, 503, { reason: 'no-byte-transport' })
     if (!(await onHub(deps, a, res))) return
     const declared = Number(req.headers['content-length'])
+    const declaredBytes = Number.isFinite(declared) ? declared : null
+
+    let settled = false
+    // One teardown for every way an upload stops short. The tunnel to the reach side is
+    // destroyed with an error, so its SFTP write fails, removes the partial file and
+    // releases the session instead of waiting for bytes that will never come.
+    let received = 0
+    let tunnel: PeerBytesHandlerResponse | null = null
+    let stopped: string | null = null
+    let idle: ReturnType<typeof setTimeout> | null = null
+    const disarm = (): void => {
+      if (idle !== null) clearTimeout(idle)
+      idle = null
+    }
+    const stop = (cause: 'browser-aborted' | 'idle-timeout'): void => {
+      if (stopped !== null || settled) return
+      stopped = cause
+      disarm()
+      deps.logger.warn('net-files: upload torn down', {
+        meta: {
+          hostId: a.hostId,
+          shareId: a.shareId,
+          path: a.path,
+          cause,
+          receivedBytes: received,
+          declaredBytes,
+          ...(cause === 'idle-timeout' ? { idleMs } : {}),
+        },
+      })
+      tunnel?.destroy(new Error(`upload ${cause}`))
+      if (cause === 'idle-timeout') req.destroy()
+    }
+    const progress = (): void => {
+      if (stopped !== null) return
+      disarm()
+      idle = setTimeout(() => stop('idle-timeout'), idleMs)
+    }
+    // Measured on Node 24: a browser that goes away emits `aborted`, then `error`
+    // (ECONNRESET), then `close` with `complete` still false. `close` is the one event
+    // every ending shares, and `complete` tells the whole body from a cut one.
+    req.once('close', () => {
+      if (req.complete) disarm()
+      else stop('browser-aborted')
+    })
+    // Set before any await: an abort during the offer must not surface as an unhandled error.
+    req.on('error', () => undefined)
+    progress()
+
     // The request body is the ONE body of this offer; the reach side pulls it.
     const offer = await peerBytes.offer({
       label: UPLOAD_LABEL,
-      ...(Number.isFinite(declared) ? { declaredBytes: declared } : {}),
+      ...(declaredBytes !== null ? { declaredBytes } : {}),
       handler: (_ticketReq, out) => {
+        tunnel = out
+        if (stopped !== null) {
+          out.destroy(new Error(`upload ${stopped}`))
+          return
+        }
         out.writeHead(200, { 'content-type': 'application/octet-stream' })
         req.on('data', (chunk: Buffer) => {
+          received += chunk.length
+          progress()
           if (out.write(chunk)) return
           req.pause()
-          out.once('drain', () => req.resume())
+          out.once('drain', () => {
+            progress()
+            req.resume()
+          })
         })
         req.once('end', () => out.end())
-        req.once('error', (err: Error) => out.destroy(err))
-        out.once('close', () => req.resume())
+        out.once('close', () => {
+          disarm()
+          req.resume()
+        })
       },
     })
     if (offer.kind !== 'ticket') {
+      disarm()
       deps.logger.warn('net-files: upload offer refused', { meta: { code: offer.code } })
       return answer(res, 503, { reason: 'failed', detail: offer.code })
     }
     const result = await deps.files.upload({ ...a, ticket: offer.ticket })
+    settled = true
+    disarm()
     if (result.kind === 'written') return answer(res, 201, { kind: 'written', bytes: result.bytes })
     // A refused upload never read the body: drain it so the browser gets the answer.
     req.resume()
     return answer(res, statusOf(result.reason), { reason: result.reason })
   }
+}
+
+/**
+ * Who may reach each direction, in ONE place: browsing is a feature a viewer may hold,
+ * writing is admin only. The addon registers its planes through this and nothing else.
+ */
+export async function serveFilePlanes(
+  dataPlane: AddonDataPlane,
+  deps: FilesDataPlaneDeps,
+): Promise<readonly AddonDataPlaneHandle[]> {
+  return [
+    await dataPlane.serve({
+      prefix: DOWNLOAD_PREFIX,
+      access: 'authenticated',
+      feature: NET_TOOLS_BROWSE_FEATURE,
+      handler: createDownloadHandler(deps),
+    }),
+    await dataPlane.serve({
+      prefix: UPLOAD_PREFIX,
+      access: 'admin',
+      handler: createUploadHandler(deps),
+    }),
+  ]
 }

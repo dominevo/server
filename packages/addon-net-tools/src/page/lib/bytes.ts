@@ -3,8 +3,8 @@ import { hubPath } from '@dominevo/ui-library'
 /**
  * The browser byte path (D1155): files never travel through a cap method. A
  * download is `GET /addon/net-tools/download/<hostId>/<shareId>?path=`, an
- * upload the matching `PUT` under `/upload/`. Both are bearer-authenticated,
- * so a plain link cannot carry them.
+ * upload the matching `PUT` under `/upload/`. `fetch` calls carry the bearer;
+ * the download itself is a browser navigation, which carries the session cookie.
  */
 const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'
 
@@ -58,16 +58,23 @@ async function refusalOf(response: Response): Promise<NetBytesError> {
   return new NetBytesError(reason, response.status)
 }
 
-/** Fetches the file and hands it to the browser as a save. */
+/**
+ * Asks the plane whether the file would download (a request whose refusal the page can
+ * read), then lets the BROWSER fetch it: the bytes stream to disk and never sit in
+ * this page's memory. The navigation carries no `Authorization` header; it is
+ * authenticated by the session cookie the admin UI keeps beside its token.
+ * A failure after the check (the host drops mid-transfer) is the browser's own
+ * failed download, not a message in the page.
+ */
 export async function downloadShareFile(address: ShareFileAddress, name: string): Promise<void> {
-  const response = await fetch(planeUrl('download', address), { headers: authHeaders() })
-  if (!response.ok) throw await refusalOf(response)
-  const objectUrl = URL.createObjectURL(await response.blob())
+  const url = planeUrl('download', address)
+  const check = await fetch(`${url}&check=1`, { headers: authHeaders() })
+  if (!check.ok) throw await refusalOf(check)
   const anchor = document.createElement('a')
-  anchor.href = objectUrl
+  anchor.href = url
   anchor.download = name
+  anchor.rel = 'noopener'
   anchor.click()
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)
 }
 
 /** Writes `file` at `address.path`. The host never overwrites: an existing name is refused `exists`. */

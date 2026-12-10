@@ -98,6 +98,34 @@ describe('net-reach writes over a real SSH server', () => {
     expect(server.bytesAt('/share/up.bin')?.equals(UPLOAD)).toBe(true)
   })
 
+  it('a source that breaks midway leaves no partial file, so the retry is not refused', async () => {
+    const half = UPLOAD.subarray(0, UPLOAD.length / 2)
+    const broken = await bytes.peerBytes.offer({
+      label: 'spec upload that breaks',
+      declaredBytes: UPLOAD.length,
+      handler: (_req, res) => {
+        res.writeHead(200, { 'content-length': String(UPLOAD.length) })
+        res.write(half)
+        setTimeout(() => res.destroy(), 100)
+      },
+    })
+    if (broken.kind !== 'ticket') throw new Error('no ticket')
+    expect(
+      await provider().sftpWriteFromTicket({
+        ...at(),
+        path: '/share/up.bin',
+        ticket: broken.ticket,
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'failed' })
+    expect(server.paths()).not.toContain('/share/up.bin')
+
+    const ticket = await ticketOf(UPLOAD)
+    expect(
+      await provider().sftpWriteFromTicket({ ...at(), path: '/share/up.bin', ticket }),
+    ).toEqual({ kind: 'written', bytes: UPLOAD.length })
+    expect(server.bytesAt('/share/up.bin')?.equals(UPLOAD)).toBe(true)
+  })
+
   it('an upload onto an existing file is refused before its source is ever opened', async () => {
     const ticket = await ticketOf(UPLOAD)
     expect(
