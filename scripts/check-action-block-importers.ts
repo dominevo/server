@@ -44,6 +44,8 @@ export const IMPORTERS: Readonly<Record<string, string>> = {
     'the command of a template step (its arguments are the shared CommandArgs)',
   'packages/addon-admin-ui/src/components/remote/BindingPanel.tsx':
     'the command a remote key sends',
+  'packages/addon-admin-ui/src/pages/build/automation/NotifyButtons.tsx':
+    'the device command a notification button runs',
 }
 
 /** The block itself: these read each other and the vocabulary freely. */
