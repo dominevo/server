@@ -218,11 +218,7 @@ class BoardSession {
     if (this.stopped) return
     this.fail(cause ?? new EspLinkError('unreachable', 'connection closed'))
     this.deps.logger.warn('esphome: board connection lost', {
-      meta: {
-        brokerId: this.id,
-        reason: cause?.reason ?? 'closed',
-        error: this.error,
-      },
+      meta: { brokerId: this.id, reason: cause?.reason ?? 'closed', error: this.error },
     })
   }
 
@@ -254,10 +250,7 @@ class BoardSession {
       await link.close()
     } catch (err: unknown) {
       this.deps.logger.warn('esphome: closing the board session failed', {
-        meta: {
-          brokerId: this.id,
-          error: scrubSecrets(errMsg(err), this.connection),
-        },
+        meta: { brokerId: this.id, error: scrubSecrets(errMsg(err), this.connection) },
       })
     }
     this.deps.onDisconnected?.(this.id)
@@ -380,11 +373,7 @@ export class EspBrokerRegistry {
       name: session.name,
       kind: ESP_BROKER_KIND,
       status: session.status,
-      info: {
-        ...session.info,
-        host: session.connection.host,
-        port: session.connection.port,
-      },
+      info: { ...session.info, host: session.connection.host, port: session.connection.port },
       lastCheckedAt: session.lastCheckedAt,
       error: session.error,
     }

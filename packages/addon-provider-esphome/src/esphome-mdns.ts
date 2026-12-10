@@ -1,5 +1,6 @@
 import { createSocket } from 'node:dgram'
 import { isIP } from 'node:net'
+import { networkInterfaces } from 'node:os'
 
 /**
  * Resolves a `.local` board name with one multicast-DNS A query (D952 seam: the
@@ -26,8 +27,14 @@ export interface MdnsSocket {
 
 export interface MdnsResolveOptions {
   readonly timeoutMs?: number
-  readonly createSocket?: () => MdnsSocket
+  /** One socket per local address; `undefined` means the system default interface. */
+  readonly createSocket?: (localAddress: string | undefined) => MdnsSocket
+  /** The local IPv4 addresses to ask on; defaults to every non-internal one. */
+  readonly localAddresses?: () => readonly string[]
 }
+
+const MAX_LABEL_BYTES = 63
+const MAX_NAME_BYTES = 255
 
 /** A `.local` name that could not be turned into an address; names the host. */
 export class MdnsResolveError extends Error {
@@ -43,14 +50,24 @@ export function isMdnsHostname(host: string): boolean {
   return isIP(host) === 0 && host.toLowerCase().replace(/\.$/, '').endsWith('.local')
 }
 
-function encodeName(name: string): Buffer {
+function encodeName(hostname: string): Buffer {
   const parts: Buffer[] = []
-  for (const label of name.replace(/\.$/, '').split('.')) {
+  for (const label of hostname.replace(/\.$/, '').split('.')) {
     const bytes = Buffer.from(label, 'utf8')
+    if (bytes.length === 0 || bytes.length > MAX_LABEL_BYTES) {
+      throw new MdnsResolveError(
+        hostname,
+        `a label is empty or longer than ${MAX_LABEL_BYTES} bytes`,
+      )
+    }
     parts.push(Buffer.from([bytes.length]), bytes)
   }
   parts.push(Buffer.from([0]))
-  return Buffer.concat(parts)
+  const encoded = Buffer.concat(parts)
+  if (encoded.length > MAX_NAME_BYTES) {
+    throw new MdnsResolveError(hostname, `the name is longer than ${MAX_NAME_BYTES} bytes`)
+  }
+  return encoded
 }
 
 export function buildAQuery(hostname: string): Buffer {
@@ -96,6 +113,7 @@ export function parseAAnswer(msg: Buffer, hostname: string): string | null {
       const type = msg.readUInt16BE(owner.next)
       const rdLength = msg.readUInt16BE(owner.next + 8)
       const data = owner.next + 10
+      if (data + rdLength > msg.length) return null
       if (type === TYPE_A && rdLength === 4 && owner.name.toLowerCase() === wanted) {
         return `${msg[data]}.${msg[data + 1]}.${msg[data + 2]}.${msg[data + 3]}`
       }
@@ -107,8 +125,9 @@ export function parseAAnswer(msg: Buffer, hostname: string): string | null {
   return null
 }
 
-function realSocket(): MdnsSocket {
-  const socket = createSocket({ type: 'udp4', reuseAddr: true })
+function realSocket(localAddress: string | undefined): MdnsSocket {
+  const socket = createSocket({ type: 'udp4' })
+  let bound = false
   return {
     onMessage: (handler) => {
       socket.on('message', handler)
@@ -117,42 +136,99 @@ function realSocket(): MdnsSocket {
       socket.on('error', handler)
     },
     send: (msg, port, address, cb) => {
-      socket.send(msg, port, address, (err) => cb(err))
+      const transmit = (): void => {
+        socket.send(msg, port, address, (err) => cb(err))
+      }
+      if (bound || localAddress === undefined) {
+        transmit()
+        return
+      }
+      bound = true
+      socket.bind(0, localAddress, () => {
+        try {
+          socket.setMulticastInterface(localAddress)
+        } catch (err: unknown) {
+          cb(err instanceof Error ? err : new Error(String(err)))
+          return
+        }
+        transmit()
+      })
     },
     close: () => {
-      socket.close()
+      try {
+        socket.close()
+      } catch {
+        // already closed
+      }
     },
   }
 }
 
-/** Resolves `hostname` to an IPv4 address, or rejects with {@link MdnsResolveError}. */
+function nonInternalIpv4(): readonly string[] {
+  const addresses: string[] = []
+  for (const infos of Object.values(networkInterfaces())) {
+    for (const info of infos ?? []) {
+      if (info.family === 'IPv4' && !info.internal) addresses.push(info.address)
+    }
+  }
+  return addresses
+}
+
+/**
+ * Resolves `hostname` to an IPv4 address, or rejects with {@link MdnsResolveError}.
+ * The query goes out on every non-internal IPv4 interface; the first valid answer
+ * wins and every socket is closed exactly once.
+ */
 export function resolveMdnsHost(
   hostname: string,
   options: MdnsResolveOptions = {},
 ): Promise<string> {
   const timeoutMs = options.timeoutMs ?? MDNS_RESOLVE_TIMEOUT_MS
-  const socket = (options.createSocket ?? realSocket)()
+  let query: Buffer
+  try {
+    query = buildAQuery(hostname)
+  } catch (err: unknown) {
+    return Promise.reject(err)
+  }
+  const found = (options.localAddresses ?? nonInternalIpv4)()
+  const locals: readonly (string | undefined)[] = found.length > 0 ? found : [undefined]
+  const make = options.createSocket ?? realSocket
+  const sockets = locals.map((local) => make(local))
   return new Promise<string>((resolve, reject) => {
     let settled = false
+    let failed = 0
     const settle = (finish: () => void): void => {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      socket.close()
+      for (const socket of sockets) socket.close()
       finish()
+    }
+    const oneFailed = (detail: string): void => {
+      failed += 1
+      if (failed === sockets.length) settle(() => reject(new MdnsResolveError(hostname, detail)))
     }
     const timer = setTimeout(
       () =>
         settle(() => reject(new MdnsResolveError(hostname, `no answer within ${timeoutMs} ms`))),
       timeoutMs,
     )
-    socket.onMessage((msg) => {
-      const address = parseAAnswer(msg, hostname)
-      if (address !== null) settle(() => resolve(address))
-    })
-    socket.onError((err) => settle(() => reject(new MdnsResolveError(hostname, err.message))))
-    socket.send(buildAQuery(hostname), MDNS_PORT, MDNS_GROUP, (err) => {
-      if (err !== null) settle(() => reject(new MdnsResolveError(hostname, err.message)))
-    })
+    for (const socket of sockets) {
+      let dead = false
+      const fail = (detail: string): void => {
+        if (dead) return
+        dead = true
+        oneFailed(detail)
+      }
+      socket.onMessage((msg) => {
+        if (settled) return
+        const address = parseAAnswer(msg, hostname)
+        if (address !== null) settle(() => resolve(address))
+      })
+      socket.onError((err) => fail(err.message))
+      socket.send(query, MDNS_PORT, MDNS_GROUP, (err) => {
+        if (err !== null) fail(err.message)
+      })
+    }
   })
 }
