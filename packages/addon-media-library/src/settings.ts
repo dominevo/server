@@ -362,8 +362,11 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesPathFrom.description',
         },
         {
-          type: 'text',
+          type: 'node-path',
           key: 'seriesPathTo',
+          node: { kind: 'hub' },
+          list: false,
+          pick: 'directory',
           label: 'Path on this hub',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesPathTo.label',
           description: 'Where the same folder is mounted on this hub.',
@@ -414,8 +417,11 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesPathFrom.description',
         },
         {
-          type: 'text',
+          type: 'node-path',
           key: 'moviesPathTo',
+          node: { kind: 'hub' },
+          list: false,
+          pick: 'directory',
           label: 'Path on this hub',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesPathTo.label',
           description: 'Where the same folder is mounted on this hub.',
@@ -430,8 +436,12 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.title',
       fields: [
         {
-          type: 'textarea',
+          type: 'node-path',
           key: 'folderRoots',
+          node: { kind: 'hub' },
+          list: true,
+          listStorage: 'lines',
+          pick: 'directory',
           label: 'Folders to walk',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.folderRoots.label',
           description:
@@ -440,8 +450,12 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.folderRoots.description',
         },
         {
-          type: 'textarea',
+          type: 'node-path',
           key: 'videoRoots',
+          node: { kind: 'hub' },
+          list: true,
+          listStorage: 'lines',
+          pick: 'directory',
           label: 'Video folders',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.label',
           description:
@@ -719,8 +733,11 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathFrom.description',
         },
         {
-          type: 'text',
+          type: 'node-path',
           key: 'plexPathTo',
+          node: { kind: 'hub' },
+          list: false,
+          pick: 'directory',
           label: 'Path on this hub',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.label',
           description: 'Where the same folder is mounted on this hub.',
