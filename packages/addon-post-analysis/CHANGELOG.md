@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cameras with audio analysis report each recognised sound and each loud peak to automations, so an audio trigger can act on them; a loud peak is reported even during a recognised sound or one not yet confirmed
 - A loud-noise audio trigger no longer misses a bang that follows a quieter sound within 20 s: a level peak clearly louder than the last reported one is reported too.
 
+- The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices
+- The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
 
 ## [0.1.35] - 2026-12-10
 
@@ -25,11 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Accent-coloured text now uses the AA-contrast text token, readable in the light theme
-
-### Changed
-
-- The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices
-- The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
 
 ## [0.1.34] - 2026-12-10
 

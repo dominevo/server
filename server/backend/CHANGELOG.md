@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adoption calls that name only an integration id now resolve its addon, and an empty addonId or integrationId is refused at the input
 - Adoption calls that name only an integration id now resolve its addon, and an empty addonId or integrationId is refused at the input
+- auth.usersWhoSeeDevice answers which users may see a device from their scopes; a one-time migration turns each legacy per-user allowedDevices map into device grants and drops both retired fields
+- auth.usersWhoSeeDevice answers which users may see a device from their scopes; a one-time migration turns each legacy per-user allowedDevices map into device grants and drops both retired fields Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
+
 
 ## [0.1.107] - 2026-12-10
 
@@ -25,11 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Network files: rename, delete and upload routes
 - The hub serves the desktop viewer's web export at /viewer/desktop/ for the Electron viewer's updates.
 - Updating an addon whose install folder had gone missing now installs the new version instead of failing with 'install dir missing'.
-### Changed
-
-- auth.usersWhoSeeDevice answers which users may see a device from their scopes; a one-time migration turns each legacy per-user allowedDevices map into device grants and drops both retired fields
-- auth.usersWhoSeeDevice answers which users may see a device from their scopes; a one-time migration turns each legacy per-user allowedDevices map into device grants and drops both retired fields Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
-
 
 ## [0.1.106] - 2026-12-10
 
