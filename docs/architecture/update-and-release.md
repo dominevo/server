@@ -675,6 +675,22 @@ A PLAIN node restart travels under the same `server-update:` reason prefix
 (`RootUpdateService.restartNode` → `server-update: manual restart`). It is not an
 update, carries no version, and is announced as neither.
 
+## The Electron viewer's screens come from the hub (planning#1109)
+
+The desktop viewer packs a copy of the viewer web export (`viewer-web/`), but only as a fallback: the
+screens it runs are the hub's newest. The hub serves the ROOT export (no base path, the same one the
+shell packs) at `/viewer/desktop/`, public like `/viewer/dominevo`, from the orchestrator's
+`assets/viewer-desktop/` (staged by `viewer-pin.yml`). Its `viewer-manifest.json` is
+`{version, bridgeContract, files:[{path,size,sha256}]}`; `bridgeContract` is the minimum
+`DESKTOP_BRIDGE_API` the bundle needs (missing = 1).
+
+The shell (`role/viewer-ota.ts`) checks when the page connects to a hub and every 30 minutes, over the
+pinned `persist:viewer` session. A newer, compatible, not-blacklisted version is downloaded into
+`<userData>/viewer-ota/<version>/` (changed files only, every sha256 verified, atomic rename) and waits;
+the next DOCUMENT request (a reload or a launch) serves it from the same `dominevo-viewer://app` origin.
+A bundle that does not finish loading within 20 s (or fails to load) is rolled back and its version is
+blacklisted. The last two versions are kept. Every decision is a `[viewer-ota]` line in `shell.log`.
+
 ## Being told an update is STARTING, and the desktop shell's supervisor
 
 `node-updating` is announced before the restart for the closure, and for the

@@ -69,10 +69,12 @@ function loadManifestWriter() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const fromArg = process.argv.indexOf('--from')
   const from = resolve(fromArg > 0 ? process.argv[fromArg + 1] : join(REPO, 'viewer', 'dist'))
-  const to = join(DESKTOP, STAGED_DIR_NAME)
+  // `--to` stages somewhere else: the pin workflow stages the hub's desktop export.
+  const toArg = process.argv.indexOf('--to')
+  const to = toArg > 0 ? resolve(process.argv[toArg + 1]) : join(DESKTOP, STAGED_DIR_NAME)
   const manifest = stageViewerWeb({ from, to, manifestWriter: loadManifestWriter() })
   console.log(
     `staged the viewer web export: ${from} -> ${to}` +
-      (manifest ? ` (v${manifest.version}, bridgeApi ${manifest.bridgeApi})` : ' (no manifest writer)'),
+      (manifest ? ` (v${manifest.version}, bridgeContract ${manifest.bridgeContract})` : ' (no manifest writer)'),
   )
 }

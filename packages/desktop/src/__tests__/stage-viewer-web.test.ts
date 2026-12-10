@@ -31,7 +31,7 @@ describe('stageViewerWeb', () => {
     const writer = Object.assign(
       (args: { root: string; version: string; files: string[] }) => {
         written.push(args)
-        return { version: args.version, bridgeApi: 1, files: {} }
+        return { version: args.version, bridgeContract: 1, files: {} }
       },
       { listFiles: (root: string) => fs.readdirSync(root).sort() },
     )
