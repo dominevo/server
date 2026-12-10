@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub keeps the devices an automation is holding on, so a hold that ran out during a restart is turned off at once.
 - Shared credential usage recorder: login sessions and linked apps keep last use, address, client and count, persisted at most once a minute and on shutdown
 - Egress routes: the local-network addon provides the egress-routes capability (pinned wireproxy, loopback front, leak guard, keychain-backed secrets)
+- Lights and fans without their own relative action get one from the kernel: brightness step (clamped 0 to 100) and oscillation toggle, refused with a logged reason when the state is unknown
 
 ### Changed
 
@@ -208,6 +209,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon that shares a process with others (waste collections, Home Assistant export, Google export) can again adopt its own integration instance rows; its migration no longer fails and leaves the addon stopped
 - A notifier group test is never skipped as already delivered, and the test panel lists every member's outcome (sent, skipped with the reason, failed with the error)
 - Wireable fields of a device carry its declared fault codes and event vocabulary as enumValues
+
 
 
 

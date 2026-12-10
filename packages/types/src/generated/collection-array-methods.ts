@@ -63,16 +63,16 @@ export function isCollectionArrayMethodName(capName: string, method: string): bo
  * Per capability, the methods declared `optionalMethod` — the ones whose
  * ABSENCE on a provider is a fact about that provider, not a bug.
  *
- * Coverage: 15 caps, 60 methods.
+ * Coverage: 15 caps, 61 methods.
  */
 export const PROVIDER_OPTIONAL_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
+  "brightness": ["stepBrightness"],
   "climate-control": ["setFanMode", "setPreset", "setSwingHorizontal", "setSwingVertical", "setTargetHumidity", "setTargetRange"],
   "control": ["first", "last", "next", "previous"],
   "cover": ["setPosition", "setTiltPosition", "stop"],
   "device-export": ["exposeEntity", "listExposedEntities", "listSupportedEntityKinds", "unexposeEntity"],
-  "device-removal-hook": ["describeDeviceUse"],
-  "fan-control": ["setDirection", "setOscillating", "setOscillationAxis", "setPercentage", "setPreset"],
+  "fan-control": ["setDirection", "setOscillating", "setOscillationAxis", "setPercentage", "setPreset", "toggleOscillating"],
   "integration-instances": ["redirectInstance", "testInstance"],
   "lock-control": ["open"],
   "log-destination": ["cancelRead", "describeRead", "read"],

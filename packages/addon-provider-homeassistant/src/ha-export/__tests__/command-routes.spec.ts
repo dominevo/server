@@ -77,6 +77,7 @@ function recordingDevice(calls: RecordedCall[]): CapCommandDevice {
       setPreset: rec(calls, 'fanControl.setPreset'),
       setDirection: rec(calls, 'fanControl.setDirection'),
       setOscillating: rec(calls, 'fanControl.setOscillating'),
+      toggleOscillating: rec(calls, 'fanControl.toggleOscillating'),
       setOscillationAxis: async () => ({ status: 'applied' as const }),
       getStatus: async () => null,
     },
@@ -223,6 +224,9 @@ function recordingDevice(calls: RecordedCall[]): CapCommandDevice {
     brightness: {
       setBrightness: async (input) => {
         calls.push({ method: 'brightness.setBrightness', input })
+      },
+      stepBrightness: async (input) => {
+        calls.push({ method: 'brightness.stepBrightness', input })
       },
       getStatus: async () => null,
     },

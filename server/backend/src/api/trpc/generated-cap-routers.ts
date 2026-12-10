@@ -1897,6 +1897,24 @@ export function createCapRouter_brightness(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setBrightness(methodInput as any)
       }),
+    stepBrightness: protectedProcedure
+      .input(brightnessCapability.methods.stepBrightness.input.loose())
+      .output(brightnessCapability.methods.stepBrightness.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('brightness', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.stepBrightness
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'brightness', method: 'stepBrightness' },
+            'Capability "brightness" provider does not implement "stepBrightness"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
   })
 }
 
@@ -6545,6 +6563,24 @@ export function createCapRouter_fanControl(
             'cap.method-not-implemented',
             { cap: 'fan-control', method: 'setOscillating' },
             'Capability "fan-control" provider does not implement "setOscillating"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
+    toggleOscillating: protectedProcedure
+      .input(fanControlCapability.methods.toggleOscillating.input.loose())
+      .output(fanControlCapability.methods.toggleOscillating.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('fan-control', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.toggleOscillating
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'fan-control', method: 'toggleOscillating' },
+            'Capability "fan-control" provider does not implement "toggleOscillating"',
           )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument

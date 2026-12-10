@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**231 capabilities · 1684 methods.**
+**231 capabilities · 1686 methods.**
 
 ## Method index
 
@@ -156,6 +156,7 @@
 | `boardKeySource.getBoardKey` | query | admin | board-key-source |
 | `brightness.getStatus` | query | protected | brightness (auto) |
 | `brightness.setBrightness` | mutation | protected | brightness |
+| `brightness.stepBrightness` | mutation | protected | brightness |
 | `broker.getStatus` | query | protected | broker |
 | `broker.getBrokerConfig` | query | admin | broker |
 | `broker.publish` | mutation | admin | broker |
@@ -565,6 +566,7 @@
 | `fanControl.setPreset` | mutation | protected | fan-control |
 | `fanControl.setDirection` | mutation | protected | fan-control |
 | `fanControl.setOscillating` | mutation | protected | fan-control |
+| `fanControl.toggleOscillating` | mutation | protected | fan-control |
 | `fanControl.setOscillationAxis` | mutation | protected | fan-control |
 | `fanPresets.getPresets` | query | protected | fan-presets |
 | `fanPresets.setPresets` | mutation | admin | fan-presets |
@@ -2146,7 +2148,7 @@
 
 ### `brightness` → `brightness.*`
 
-- **Source:** `packages/types/src/capabilities/brightness.cap.ts:26`
+- **Source:** `packages/types/src/capabilities/brightness.cap.ts:31`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `light`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `IBrightnessProvider`
@@ -2157,6 +2159,7 @@
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `brightness.getStatus` | query | protected | `{ deviceId: number }` | `BrightnessStatusSchema` |
 | setBrightness | `brightness.setBrightness` | mutation | protected | `{ deviceId: number; level: number }` | `void` |
+| stepBrightness | `brightness.stepBrightness` | mutation | protected | `{ deviceId: number; delta: number }` | `void` |
 
 ### `broker` → `broker.*`
 
@@ -3141,6 +3144,7 @@
 | setPreset | `fanControl.setPreset` | mutation | protected | `{ deviceId: number; preset: string }` | `void` |
 | setDirection | `fanControl.setDirection` | mutation | protected | `{ deviceId: number; direction: FanDirectionSchema }` | `void` |
 | setOscillating | `fanControl.setOscillating` | mutation | protected | `{ deviceId: number; oscillating: boolean }` | `void` |
+| toggleOscillating | `fanControl.toggleOscillating` | mutation | protected | `{ deviceId: number }` | `void` |
 | setOscillationAxis | `fanControl.setOscillationAxis` | mutation | protected | `SetOscillationAxisInputSchema` | `FanOscillationAxisResultSchema` |
 
 ### `fan-presets` → `fanPresets.*`
