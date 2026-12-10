@@ -18,9 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device adoption refuses an empty integrationId or addonId
 - Device adoption refuses an empty integrationId or addonId
 - Hardware slots (gpu/npu/coral/nvidia) are read in one compat adapter that turns them into compute units; every other reader asks the units (planning#1002 P5a)
-
-
 - The rule editor's tab model also names the tab of each field both editors author (NC_RULE_EDITOR_COMMON_FIELD_SECTION)
+
+
+
 
 ## [0.1.65] - 2026-12-10
 

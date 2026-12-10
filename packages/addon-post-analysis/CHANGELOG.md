@@ -7,14 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Notifications app's rule editor now uses the same tabs as the admin rule dialog (Rule, Cameras, Conditions, Notification, Actions, Advanced), with a tab holding a problem marked and Save / Discard shared across them
+- Notification rule editor: the Snooze buttons chips and their hint show durations ("15 min", "2 h") instead of raw keys
+
 ## [0.1.35] - 2026-12-10
 
 ### Changed
 
 - A track's face and plate reads are no longer dropped after three lost frame leases; the step resumes when the track is next observed, up to 3 times per step per track, and every give-up is now logged.
 - Notification rule editor: a selected camera or device chip shows its name again (the label was drawn in the accent colour on an accent fill).
-- The Notifications app's rule editor now uses the same tabs as the admin rule dialog (Rule, Cameras, Conditions, Notification, Actions, Advanced), with a tab holding a problem marked and Save / Discard shared across them
-- Notification rule editor: the Snooze buttons chips and their hint show durations ("15 min", "2 h") instead of raw keys
 
 ### Fixed
 
