@@ -52,13 +52,9 @@ const TRAILING_TAG = new RegExp(
   'i',
 )
 
-function cleanName(raw: string): string {
-  const spaced = raw
-    .replace(/[._]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/[\s-]+$/, '')
-    .trim()
-  let out = spaced
+/** A title without the release tags a file name puts in brackets after it. */
+export function stripReleaseTags(title: string): string {
+  let out = title
   for (
     let next = out.replace(TRAILING_TAG, '');
     next !== out;
@@ -69,12 +65,20 @@ function cleanName(raw: string): string {
   return out.trim()
 }
 
+function cleanName(raw: string): string {
+  return raw
+    .replace(/[._]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/[\s-]+$/, '')
+    .trim()
+}
+
 /** Guess what a file nobody catalogued is, from its name: `Show.S01E02…` is an episode, anything else a movie. */
 export function guessFromFilename(fileName: string, parentDir: string): FolderGuess {
   const base = fileName.replace(/\.[A-Za-z0-9]+$/, '')
   const episode = /^(.*?)[\s._-]*S(\d{1,2})E(\d{1,4})/i.exec(base)
   if (episode?.[2] !== undefined && episode[3] !== undefined) {
-    const named = cleanName(episode[1] ?? '')
+    const named = stripReleaseTags(cleanName(episode[1] ?? ''))
     return {
       kind: 'episode',
       title: named === '' ? cleanName(parentDir) : named,

@@ -40,6 +40,12 @@ describe('series title from a folder that carries a year', () => {
   })
 })
 
+describe('release tags on a movie title', () => {
+  it('leaves a movie title alone: its tag is not stripped', () => {
+    expect(guessFromFilename('X (ITA).mkv', '').title).toBe('X (ITA)')
+  })
+})
+
 describe('four-digit episode numbers', () => {
   it('reads S22E1089 as episode 1089 and leaves S01E01 alone', () => {
     expect(guessFromFilename('X - S22E1089.mkv', '')).toMatchObject({

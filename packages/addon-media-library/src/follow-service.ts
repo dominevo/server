@@ -758,8 +758,9 @@ export class FollowService {
    * `season x episode` of the catalog rows the library holds a file for. A file is matched by the numbering
    * the library stores, which is TMDB's for a normal library. A file whose own number is NOT in the catalog
    * (a season numbered from 1 under a long-running show, one season split in two) is matched by position
-   * instead: its place in its season, or, when the catalog has no such season, its absolute number (episodes before it in the library, by the
-   * longest earlier season, plus its number). A catalog row with no such file is never filed. A
+   * instead: its place in its season, or, for a season beyond the catalog's last that
+   * completes a catalog season the library holds short, its absolute number (the longest earlier season of
+   * the library, summed, plus its number). Season 0 is never translated. A catalog row with no such file is never filed. A
    * multi-episode file (`S01E01E02`, `S01E01-E02`, `S01E01-02`) is stored once, under its first episode,
    * and covers its whole range here.
    */
@@ -786,15 +787,26 @@ export class FollowService {
     }
     const inSeason = (season: number): readonly FollowedEpisodeRow[] =>
       catalog.filter((row) => row.season === season).toSorted((a, b) => a.episode - b.episode)
+    const lastSeason = Math.max(0, ...catalog.map((row) => row.season))
+    // One catalog season is split across library seasons: a season both hold, longer in the catalog.
+    const splits = [...longest].some(
+      ([season, last]) => season >= 1 && last < inSeason(season).length,
+    )
     for (const entry of filed) {
-      if (known.has(episodeKey(entry.season, entry.episode))) continue
+      if (entry.season < 1 || known.has(episodeKey(entry.season, entry.episode))) continue
       const season = inSeason(entry.season)
-      const relative = season[entry.episode - 1]
-      if (relative !== undefined) out.add(episodeKey(relative.season, relative.episode))
-      // The absolute number is only for a season the catalog does not have at all (one season split in two).
-      if (season.length > 0) continue
+      if (season.length > 0) {
+        // A season numbered on from where the show left off (its first episode lies beyond its length)
+        // is read by position; a season that starts low is numbered normally, so a stray file marks nothing.
+        const first = season[0]
+        const relative = season[entry.episode - 1]
+        if (first !== undefined && relative !== undefined && first.episode > season.length)
+          out.add(episodeKey(relative.season, relative.episode))
+        continue
+      }
+      if (entry.season <= lastSeason || !splits) continue
       let before = 0
-      for (const [season, last] of longest) if (season < entry.season) before += last
+      for (const [other, last] of longest) if (other >= 1 && other < entry.season) before += last
       const absolute = byAbsolute.get(before + entry.episode)
       if (absolute !== undefined) out.add(absolute)
     }
