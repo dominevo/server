@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Network files: rename, delete and upload routes
 - The hub serves the desktop viewer's web export at /viewer/desktop/ for the Electron viewer's updates.
 
+
 ## [0.1.106] - 2026-12-10
 
 ### Added

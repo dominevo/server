@@ -37,6 +37,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When the agent crashes, shell.log keeps its last error lines next to the exit code
 - Viewer: the certificate trust page now stays up until you accept it, and accepting the certificate pins it and connects instead of showing 'unreachable'
 
+
+
+
+
+
+
+
 ## [0.1.0] - 2026-10-27
 
 ### Added
