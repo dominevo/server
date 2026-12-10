@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The setup guide (onboarding) now tells the assistant to create the first administrator on a fresh hub instead of using a default password.
+
 ## [0.1.22] - 2026-12-10
 
 ### Changed

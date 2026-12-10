@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 8,
-  "contentHash": "ab4754bbd1fa082c",
+  "revision": 9,
+  "contentHash": "c315c4e2fe1d6012",
   "docsBaseUrl": "https://dominevo.app",
   "steps": [
     {
@@ -102,7 +102,7 @@
       "title": "Sign in and secure the admin account",
       "phase": "install",
       "page": "/docs/get-started#first-login",
-      "summary": "Sign in, replace the first-boot password and add a passkey or two-factor sign-in.",
+      "summary": "Create the administrator on the fresh hub, which becomes the emergency administrator, then add a passkey or two-factor sign-in.",
       "actions": [
         {
           "id": "sign-in",
@@ -112,21 +112,21 @@
             "args": {
               "server": "https://<host-ip>:4443"
             },
-            "next": "The person approves the sign-in in their browser; call setup_login_wait until it answers. A password is never typed into the chat."
+            "next": "On a fresh hub the person first creates the administrator in the browser (page Create the administrator). Then the person approves the sign-in in their browser; call setup_login_wait until it answers. A password is never typed into the chat."
           },
           "manual": {
-            "text": "Sign in as admin with the first-boot password changeme.",
+            "text": "On a fresh hub, open the admin UI and fill in Create the administrator: a username, a password of at least 8 characters, and the same password again. Do it right after installing. Existing hubs skip this and sign in as usual.",
             "page": "/docs/installation/first-run"
           }
         },
         {
           "id": "secure-admin",
-          "title": "Replace the password and add a second factor",
+          "title": "Add a passkey or a second factor",
           "agent": {
             "none": "Passwords and passkeys are never handled by an assistant. Send the person to the page below."
           },
           "manual": {
-            "text": "Change the password, then add a passkey or an authenticator app to the admin account.",
+            "text": "Add a passkey or an authenticator app to your own account, and keep the emergency administrator for recovery. Its password is the one you chose when you created the administrator.",
             "ui": {
               "route": "/system/access",
               "nav": [
