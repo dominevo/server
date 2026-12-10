@@ -1427,6 +1427,12 @@ export const useDoNotDisturbGetStatus: typeof trpc.doNotDisturb.getStatus.useQue
 /** Generated alias around `trpc.doorbell.getStatus.useQuery`. */
 export const useDoorbellGetStatus: typeof trpc.doorbell.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.doorbell.getStatus.useQuery)
 
+/** Generated alias around `trpc.doorbellCall.getOptions.useQuery`. */
+export const useDoorbellCallGetOptions: typeof trpc.doorbellCall.getOptions.useQuery = /*#__PURE__*/ alias(() => trpc.doorbellCall.getOptions.useQuery)
+
+/** Generated alias around `trpc.doorbellCall.setSettings.useMutation`. */
+export const useDoorbellCallSetSettings: typeof trpc.doorbellCall.setSettings.useMutation = /*#__PURE__*/ alias(() => trpc.doorbellCall.setSettings.useMutation)
+
 /** Generated alias around `trpc.egressRoutes.listRoutes.useQuery`. */
 export const useEgressRoutesListRoutes: typeof trpc.egressRoutes.listRoutes.useQuery = /*#__PURE__*/ alias(() => trpc.egressRoutes.listRoutes.useQuery)
 
@@ -2647,6 +2653,12 @@ export const usePersonalDeviceAppUpdatePush: typeof trpc.personalDeviceApp.updat
 
 /** Generated alias around `trpc.personalDeviceApp.unregisterPush.useMutation`. */
 export const usePersonalDeviceAppUnregisterPush: typeof trpc.personalDeviceApp.unregisterPush.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.unregisterPush.useMutation)
+
+/** Generated alias around `trpc.personalDeviceApp.answerCall.useMutation`. */
+export const usePersonalDeviceAppAnswerCall: typeof trpc.personalDeviceApp.answerCall.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.answerCall.useMutation)
+
+/** Generated alias around `trpc.personalDeviceApp.declineCall.useMutation`. */
+export const usePersonalDeviceAppDeclineCall: typeof trpc.personalDeviceApp.declineCall.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.declineCall.useMutation)
 
 /** Generated alias around `trpc.personalDeviceApp.sendTestPush.useMutation`. */
 export const usePersonalDeviceAppSendTestPush: typeof trpc.personalDeviceApp.sendTestPush.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.sendTestPush.useMutation)

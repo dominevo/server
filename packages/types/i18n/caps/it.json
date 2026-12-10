@@ -395,6 +395,7 @@
   "do-not-disturb.state.enabled.label": "Non disturbare",
   "do-not-disturb.state.enabled.whenFalse": "Quando {device} disattiva Non disturbare",
   "do-not-disturb.state.enabled.whenTrue": "Quando {device} attiva Non disturbare",
+  "doorbell-call.noun": "Chiamata dal campanello",
   "doorbell.events.onPressed.label": "Ha suonato",
   "doorbell.events.onPressed.phrase": "Quando qualcuno suona a {device}",
   "doorbell.noun": "Campanello",

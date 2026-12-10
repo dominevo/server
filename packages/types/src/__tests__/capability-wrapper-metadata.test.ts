@@ -27,6 +27,9 @@ const WRAPPER_CAPS: Readonly<Record<string, boolean>> = {
   'device-runs': true,
   'device-transitions': true,
   'timed-run': true,
+  // The call list of a doorbell (D1160): bound wherever `doorbell` is, and an empty list reaches
+  // nobody, so auto-binding does nothing until the operator names someone.
+  'doorbell-call': true,
   // `recording` joined the wrappers on 2026-09-24 (D625) with the same
   // policy and for the same reason as `videoclips`: recorded coverage is a
   // property of every camera, the sources are listed beside each other, and

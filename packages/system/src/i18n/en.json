@@ -551,5 +551,13 @@
   "fields.doublePress_enabled.label": "Detect double press",
   "fields.doublePress_enabled.description": "A single press is then delivered once the window below has passed, and two presses of the same button inside it arrive as one double press.",
   "fields.doublePress_windowMs.label": "Double press window",
-  "doublePressConfig.s_double-press.title": "Double press"
+  "doublePressConfig.s_double-press.title": "Double press",
+  "doorbellCallConfig.s_doorbell-call.title": "Ring on phones",
+  "doorbellCallConfig.s_doorbell-call.description": "Who a press of this doorbell reaches. A call rings the phone like a phone call; a notification is the ordinary one. An empty list reaches nobody.",
+  "fields.doorbellCall_entries.label": "People and phones",
+  "fields.doorbellCall_recipient.label": "Who",
+  "fields.doorbellCall_mode.label": "How",
+  "fields.doorbellCall_mode.options.call": "Call",
+  "fields.doorbellCall_mode.options.notification": "Notification",
+  "fields.doorbellCall_mode.options.both": "Call and notification"
 }

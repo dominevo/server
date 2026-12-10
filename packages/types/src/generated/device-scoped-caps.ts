@@ -5,7 +5,7 @@
  * can answer "may a rule actuate this?" without importing the schema barrel
  * (~144MB RSS per runner, D28).
  *
- * Coverage: 114 device-scoped capabilities.
+ * Coverage: 115 device-scoped capabilities.
  */
 export const DEVICE_SCOPED_CAPS: ReadonlySet<string> = new Set([
   "accessories",
@@ -43,6 +43,7 @@ export const DEVICE_SCOPED_CAPS: ReadonlySet<string> = new Set([
   "dishwasher",
   "do-not-disturb",
   "doorbell",
+  "doorbell-call",
   "energy-system",
   "enum-sensor",
   "error",

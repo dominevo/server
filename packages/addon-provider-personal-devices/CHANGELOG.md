@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Pushes name the key they were sealed for, so a phone with one key per server decrypts each one
+- A doorbell press can ring the phone as a system call: a per-doorbell list of users and devices, each set to Call, Notification or Both; one call per camera, cancelled on the other phones when answered, and a missed-call notification after 30 s.
 
 
 ## [0.1.3] - 2026-12-08

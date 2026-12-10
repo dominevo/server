@@ -290,6 +290,23 @@ export class PersonalPushService {
     }
   }
 
+  /**
+   * The gate of a call the app makes for ITS phone outside the registration (answering or
+   * declining a ring, D1160): the caller owns the device and runs as its installation.
+   */
+  async assertOwnInstallation(
+    deviceId: number,
+    installationId: string,
+    caller: CapCaller,
+  ): Promise<void> {
+    this.assertInstallation(await this.ownedDevice(deviceId, caller), installationId)
+  }
+
+  /** The relay answered that it will never send to this phone again, on another kind of push. */
+  pushLost(deviceId: number, reason: string): Promise<void> {
+    return this.serialised(deviceId, () => this.markLost(deviceId, reason))
+  }
+
   // ── internals ───────────────────────────────────────────────────────
 
   private serialised<T>(deviceId: number, run: () => Promise<T>): Promise<T> {
@@ -360,6 +377,7 @@ export class PersonalPushService {
       publicKeyJwk: input.publicKeyJwk,
       keyFingerprint: input.keyFingerprint,
       apnsToken: input.apnsToken,
+      ...(input.voipToken === undefined ? {} : { voipToken: input.voipToken }),
       state: 'active',
       registeredAt: existing?.body.registeredAt ?? unresolved?.registeredAt ?? now,
       updatedAt: now,
@@ -417,6 +435,8 @@ export class PersonalPushService {
     }
     const partial: Record<string, unknown> = { updatedAt: this.ports.now() }
     if (input.apnsToken !== undefined) partial.apnsToken = input.apnsToken
+    // `null` withdraws the call token: the phone can no longer be rung as a call (D1160).
+    if (input.voipToken !== undefined) partial.voipToken = input.voipToken
     if (input.sendCredential !== undefined) {
       partial.sendCredential = input.sendCredential
       // Only a rotated credential can undo a lost push: a token or a key does not make the relay
@@ -435,6 +455,8 @@ export class PersonalPushService {
       tags: { deviceId },
       meta: {
         token: input.apnsToken !== undefined,
+        callToken:
+          input.voipToken === undefined ? 'kept' : input.voipToken === null ? 'removed' : 'set',
         key: input.publicKeyJwk !== undefined,
         credential: input.sendCredential !== undefined,
       },

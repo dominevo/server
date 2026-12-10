@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 234 caps (114 device, 120 system).
+ * `*.cap.ts` (D1050): 235 caps (115 device, 120 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -7675,6 +7675,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         phrase: { key: 'caps:doorbell.events.onPressed.phrase', en: 'When someone rings {device}' },
         icon: 'bell-ring',
       },
+    },
+  },
+  'doorbell-call': {
+    scope: 'device',
+    noun: { key: 'caps:doorbell-call.noun', en: 'Doorbell call' },
+    notOperatorFacing: {
+      getOptions: 'the form data of the doorbell call list — edited on the device page',
+      setSettings: 'the doorbell call list — edited on the device page',
     },
   },
   'event-emitter': {

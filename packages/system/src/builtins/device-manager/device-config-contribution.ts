@@ -28,6 +28,7 @@ import {
 import type {
   ConfigUISchema,
   DayNightOptions,
+  DoorbellCallOptions,
   DoublePressOptions,
   DayNightStatus,
   ImageSettingsOptions,
@@ -43,6 +44,10 @@ import {
   buildDoublePressConfigSchema,
   parseDoublePressFormPatch,
 } from './double-press-config-schema.js'
+import {
+  buildDoorbellCallConfigSchema,
+  parseDoorbellCallFormPatch,
+} from './doorbell-call-config-schema.js'
 import { buildDayNightConfigSchema, parseDayNightFormPatch } from './day-night-config-schema.js'
 import {
   buildImageSettingsConfigSchema,
@@ -76,6 +81,7 @@ export const DAY_NIGHT_BUILDER_ID = 'day-night' as const
 export const IMAGE_SETTINGS_BUILDER_ID = 'image-settings' as const
 export const RECORDING_ONBOARD_BUILDER_ID = 'recording-onboard' as const
 export const EVENT_DOUBLE_PRESS_BUILDER_ID = 'event-double-press' as const
+export const DOORBELL_CALL_BUILDER_ID = 'doorbell-call' as const
 
 /** Reducer for a profile-based derived-form cap (`stream-params`). */
 interface ProfileFormReducer {
@@ -150,12 +156,19 @@ const EVENT_DOUBLE_PRESS_REDUCER: SettingsFormReducer = {
   parsePatch: (patch) => parseDoublePressFormPatch(patch),
 }
 
+const DOORBELL_CALL_REDUCER: SettingsFormReducer = {
+  kind: 'settings',
+  buildSchema: (options) => buildDoorbellCallConfigSchema(options as DoorbellCallOptions),
+  parsePatch: (patch) => parseDoorbellCallFormPatch(patch),
+}
+
 const BUILDER_REDUCERS: Readonly<Record<string, DerivedFormReducer>> = {
   [STREAM_PARAMS_BUILDER_ID]: STREAM_PARAMS_REDUCER,
   [DAY_NIGHT_BUILDER_ID]: DAY_NIGHT_REDUCER,
   [IMAGE_SETTINGS_BUILDER_ID]: IMAGE_SETTINGS_REDUCER,
   [RECORDING_ONBOARD_BUILDER_ID]: RECORDING_ONBOARD_REDUCER,
   [EVENT_DOUBLE_PRESS_BUILDER_ID]: EVENT_DOUBLE_PRESS_REDUCER,
+  [DOORBELL_CALL_BUILDER_ID]: DOORBELL_CALL_REDUCER,
 }
 
 function resolveReducer(builderId: string): DerivedFormReducer {

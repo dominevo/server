@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Location: the device location dialog and the place editor show the address of the position, the map has a button that goes back to the position, and a device's owning account is named beside its name. The browser position is offered only where a caller asks for it.
 - Address lookup: an address service without a reverse lookup says so, a search.php service is supported, a position that jitters by a few metres is not asked again, and the previous address stays while a new one is looked up. The owner badge sits on the name line of a device row.
 - The condition picker has an icon for the new camera sound trigger
+- Doorbell call list: a doorbell can ring chosen users and phones as a call, a notification or both (the doorbell-call capability and its device form; the phone app registers a call token and answers or declines a ring).
 
 ### Fixed
 

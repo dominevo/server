@@ -7,6 +7,9 @@
  *  - `POST push`  Bearer credential, `{ payload, priority }`: 200 sent, 400 invalid-payload,
  *    401 unknown credential, 403 revoked | hub-blocked | app-not-allowed, 410 gone,
  *    429 rate-limited, 502 failed, 404 the relay feature is off.
+ *  - `POST push` with `pushType: 'voip'` (D1160, NOT in the relay yet): `{ payload: { e, n, f },
+ *    priority: 10, pushType: 'voip', expiration }`, no `aps`. The relay sends it to the CALL
+ *    token of the relay device, as a call push. A relay that does not know the type answers 400.
  *  - `DELETE devices/:id` Bearer credential: 200 revoked, 401 wrong credential, 404 unknown or off.
  */
 
@@ -29,6 +32,22 @@ export interface RelayPayload {
   readonly n?: string
   /** Base64url fingerprint of the public key `e` was sealed for; the phone picks its private key by it. */
   readonly f: string
+}
+
+/** A call push: the sealed ring only. It has no `aps`, the app's process receives it itself. */
+export interface RelayCallPayload {
+  readonly e: string
+  /** The call id: every push of one ring carries the same one. */
+  readonly n: string
+  readonly f: string
+}
+
+export interface RelayCallRequest {
+  readonly baseUrl: string
+  readonly credential: string
+  readonly payload: RelayCallPayload
+  /** Epoch SECONDS after which the push service must stop retrying: a late ring rings for nobody. */
+  readonly expiration: number
 }
 
 export interface RelaySendRequest {
@@ -106,16 +125,37 @@ function retryAfterOf(body: Record<string, unknown>): number | null {
 export class RelayClient {
   constructor(private readonly doFetch: RelayFetch) {}
 
-  async send(request: RelaySendRequest): Promise<RelaySendOutcome> {
+  send(request: RelaySendRequest): Promise<RelaySendOutcome> {
+    return this.post(request.baseUrl, request.credential, {
+      payload: request.payload,
+      priority: request.priority,
+    })
+  }
+
+  /** A call push to the phone's call token: top priority, and an expiry. */
+  sendCall(request: RelayCallRequest): Promise<RelaySendOutcome> {
+    return this.post(request.baseUrl, request.credential, {
+      payload: request.payload,
+      priority: 10,
+      pushType: 'voip',
+      expiration: request.expiration,
+    })
+  }
+
+  private async post(
+    baseUrl: string,
+    credential: string,
+    body: Readonly<Record<string, unknown>>,
+  ): Promise<RelaySendOutcome> {
     let response: { readonly status: number; text(): Promise<string> }
     try {
-      response = await this.doFetch(endpoint(request.baseUrl, '/push'), {
+      response = await this.doFetch(endpoint(baseUrl, '/push'), {
         method: 'POST',
         headers: {
-          authorization: `Bearer ${request.credential}`,
+          authorization: `Bearer ${credential}`,
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ payload: request.payload, priority: request.priority }),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         redirect: 'error',
       })
@@ -128,15 +168,15 @@ export class RelayClient {
     }
     const status = response.status
     if (status >= 200 && status < 300) return { kind: 'sent' }
-    const body = parseJsonObject(await response.text().catch(() => ''))
-    const relayStatus = relayStatusOf(body)
+    const answer = parseJsonObject(await response.text().catch(() => ''))
+    const relayStatus = relayStatusOf(answer)
     switch (status) {
       case 404:
         return { kind: 'relay-disabled' }
       // Only the relay's own explicit body ends a phone's push: a bare 401/403/410 may come from a
       // proxy in front of it, and is a transient failure.
       case 401:
-        return isInvalidCredential(body)
+        return isInvalidCredential(answer)
           ? { kind: 'credential-lost', reason: 'unknown-credential' }
           : { kind: 'failed', status, reason: 'HTTP 401 without the relay body' }
       case 403:
@@ -149,11 +189,15 @@ export class RelayClient {
           ? { kind: 'gone' }
           : { kind: 'failed', status, reason: 'HTTP 410 without the relay body' }
       case 429:
-        return { kind: 'rate-limited', retryAfter: retryAfterOf(body) }
+        return { kind: 'rate-limited', retryAfter: retryAfterOf(answer) }
       case 400:
-        return { kind: 'invalid-payload', problems: problemsOf(body) }
+        return { kind: 'invalid-payload', problems: problemsOf(answer) }
       default:
-        return { kind: 'failed', status, reason: relayStatus ?? `HTTP ${status}` }
+        return {
+          kind: 'failed',
+          status,
+          reason: relayStatus ?? `HTTP ${status}`,
+        }
     }
   }
 

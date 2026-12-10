@@ -44,6 +44,7 @@ import type { deviceTransitionsCapability } from '../capabilities/device-transit
 import type { dishwasherCapability } from '../capabilities/dishwasher.cap.js'
 import type { doNotDisturbCapability } from '../capabilities/do-not-disturb.cap.js'
 import type { doorbellCapability } from '../capabilities/doorbell.cap.js'
+import type { doorbellCallCapability } from '../capabilities/doorbell-call.cap.js'
 import type { energySystemCapability } from '../capabilities/energy-system.cap.js'
 import type { enumSensorCapability } from '../capabilities/enum-sensor.cap.js'
 import type { errorCapability } from '../capabilities/error.cap.js'
@@ -295,6 +296,7 @@ export interface DeviceProxy {
   readonly dishwasher?: InferDeviceProxyCap<typeof dishwasherCapability>
   readonly doNotDisturb?: InferDeviceProxyCap<typeof doNotDisturbCapability>
   readonly doorbell?: InferDeviceProxyCap<typeof doorbellCapability>
+  readonly doorbellCall?: InferDeviceProxyCap<typeof doorbellCallCapability>
   readonly energySystem?: InferDeviceProxyCap<typeof energySystemCapability>
   readonly enumSensor?: InferDeviceProxyCap<typeof enumSensorCapability>
   readonly error?: InferDeviceProxyCap<typeof errorCapability>
@@ -689,6 +691,11 @@ export function createDeviceProxy(
 
   const doorbellInterface = {
     getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('doorbell', 'doorbell', 'getStatus', 'query', input, undefined, options),
+  }
+
+  const doorbellCallInterface = {
+    getOptions: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('doorbell-call', 'doorbellCall', 'getOptions', 'query', input, undefined, options),
+    setSettings: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('doorbell-call', 'doorbellCall', 'setSettings', 'mutation', input, undefined, options),
   }
 
   const energySystemInterface = {
@@ -1651,6 +1658,7 @@ export function createDeviceProxy(
     ...(bound('dishwasher') ? { dishwasher: dishwasherInterface } : {}),
     ...(bound('do-not-disturb') ? { doNotDisturb: doNotDisturbInterface } : {}),
     ...(bound('doorbell') ? { doorbell: doorbellInterface } : {}),
+    ...(bound('doorbell-call') ? { doorbellCall: doorbellCallInterface } : {}),
     ...(bound('energy-system') ? { energySystem: energySystemInterface } : {}),
     ...(bound('enum-sensor') ? { enumSensor: enumSensorInterface } : {}),
     ...(bound('error') ? { error: errorInterface } : {}),

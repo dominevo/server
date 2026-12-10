@@ -568,6 +568,26 @@ export {
   timedRunSeconds,
 } from './timed-run.cap.js'
 export {
+  DOORBELL_CALL_DEFAULT_MODE,
+  DOORBELL_CALL_MAX_ENTRIES,
+  DOORBELL_CALL_MODES,
+  DOORBELL_CALL_RING_MS,
+  type DoorbellCallCandidate,
+  DoorbellCallCandidateSchema,
+  type DoorbellCallEntry,
+  DoorbellCallEntrySchema,
+  type DoorbellCallMode,
+  DoorbellCallModeSchema,
+  type DoorbellCallOptions,
+  DoorbellCallOptionsSchema,
+  type DoorbellCallRecipient,
+  DoorbellCallRecipientSchema,
+  type DoorbellCallSettingsPatch,
+  DoorbellCallSettingsPatchSchema,
+  type IDoorbellCallProvider,
+  doorbellCallCapability,
+} from './doorbell-call.cap.js'
+export {
   type DeviceCaStatus,
   DeviceCaStatusSchema,
   type DeviceCertificateSettings,
@@ -4106,6 +4126,11 @@ export {
   PersonalDeviceReadingsSchema,
   PERSONAL_DEVICE_PUSH_ENVIRONMENTS,
   PERSONAL_DEVICE_PUSH_PLATFORMS,
+  type PersonalDeviceCallReplyInput,
+  PersonalDeviceCallReplyInputSchema,
+  type PersonalDeviceCallReplyResult,
+  PersonalDeviceCallReplyResultSchema,
+  PersonalDeviceCallIdSchema,
   type PersonalDevicePushRelay,
   PersonalDevicePushRelaySchema,
   type PersonalDevicePushRelayInfo,
@@ -4392,6 +4417,7 @@ import type { deviceHistoryCapability } from './device-history.cap.js'
 import type { deviceRunsCapability } from './device-runs.cap.js'
 import type { deviceTransitionsCapability } from './device-transitions.cap.js'
 import type { timedRunCapability } from './timed-run.cap.js'
+import type { doorbellCallCapability } from './doorbell-call.cap.js'
 import type { doNotDisturbCapability } from './do-not-disturb.cap.js'
 import type { keychainCapability } from './keychain.cap.js'
 import type { keychainAdminCapability } from './keychain-admin.cap.js'
@@ -4575,6 +4601,7 @@ type AnyCapability =
   | typeof deviceRunsCapability
   | typeof deviceTransitionsCapability
   | typeof timedRunCapability
+  | typeof doorbellCallCapability
   | typeof doNotDisturbCapability
   | typeof keychainCapability
   | typeof keychainAdminCapability

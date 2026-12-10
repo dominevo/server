@@ -734,3 +734,47 @@ describe('testPushResultOf', () => {
     })
   })
 })
+
+describe('the call token (D1160)', () => {
+  it('is stored with the registration, in the keychain, and never logged', async () => {
+    const world = await setup()
+    await world.service.registerPush({
+      ...registerInput(),
+      voipToken: 'ef'.repeat(32),
+    })
+    expect((await world.store.getResolved(DEVICE))?.body.voipToken).toBe('ef'.repeat(32))
+    expect(logged(world)).not.toContain('ef'.repeat(32))
+    expect(JSON.stringify(world.memory.records)).not.toContain('ef'.repeat(32))
+  })
+
+  it('a registration without one has none', async () => {
+    const world = await setup()
+    await world.service.registerPush(registerInput())
+    expect((await world.store.getResolved(DEVICE))?.body.voipToken).toBeUndefined()
+  })
+
+  it('updatePush sets it, leaves it when absent and withdraws it on null', async () => {
+    const world = await setup()
+    await world.service.registerPush(registerInput())
+    const base = {
+      caller: alice,
+      deviceId: DEVICE,
+      installationId: INSTALLATION,
+    }
+    await world.service.updatePush({ ...base, voipToken: 'aa'.repeat(32) })
+    expect((await world.store.getResolved(DEVICE))?.body.voipToken).toBe('aa'.repeat(32))
+    await world.service.updatePush({ ...base, apnsToken: 'bb'.repeat(32) })
+    expect((await world.store.getResolved(DEVICE))?.body.voipToken).toBe('aa'.repeat(32))
+    await world.service.updatePush({ ...base, voipToken: null })
+    expect((await world.store.getResolved(DEVICE))?.body.voipToken).toBeUndefined()
+  })
+
+  it('assertOwnInstallation refuses a stranger and another installation', async () => {
+    const world = await setup()
+    await expect(world.service.assertOwnInstallation(DEVICE, INSTALLATION, alice)).resolves.toBe(
+      undefined,
+    )
+    await expect(world.service.assertOwnInstallation(DEVICE, INSTALLATION, bob)).rejects.toThrow()
+    await expect(world.service.assertOwnInstallation(DEVICE, 'other', alice)).rejects.toThrow()
+  })
+})

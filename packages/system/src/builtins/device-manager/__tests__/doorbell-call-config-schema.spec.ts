@@ -1,0 +1,78 @@
+import type { DoorbellCallOptions } from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import {
+  buildDoorbellCallConfigSchema,
+  parseDoorbellCallFormPatch,
+} from '../doorbell-call-config-schema.js'
+
+const options: DoorbellCallOptions = {
+  supported: true,
+  candidates: [
+    { recipient: 'user:alice', label: 'alice (every phone)' },
+    { recipient: 'device:31', label: 'Alice phone' },
+  ],
+  entries: [{ recipient: 'device:31', mode: 'both' }],
+}
+
+describe('doorbell-call derived form', () => {
+  it('offers no section for a doorbell with no camera behind it', () => {
+    expect(buildDoorbellCallConfigSchema({ ...options, supported: false })).toBeNull()
+  })
+
+  it('renders the list as rows of a recipient and a mode, with the stored entries as value', () => {
+    const schema = buildDoorbellCallConfigSchema(options)
+    const field = schema?.sections[0]?.fields[0]
+    expect(field).toMatchObject({
+      type: 'editable-array',
+      key: 'doorbellCall_entries',
+      default: [{ id: 'device:31', recipient: 'device:31', mode: 'both' }],
+      defaultItem: { mode: 'call' },
+    })
+    if (field?.type !== 'editable-array') throw new Error('not an editable array')
+    const [recipient, mode] = field.itemFields
+    expect(recipient).toMatchObject({ type: 'select', key: 'recipient' })
+    expect(mode).toMatchObject({ type: 'select', key: 'mode' })
+    if (recipient?.type !== 'select' || mode?.type !== 'select') throw new Error('not selects')
+    expect(recipient.options.map((option) => option.value)).toEqual(['user:alice', 'device:31'])
+    expect(mode.options.map((option) => option.value)).toEqual(['call', 'notification', 'both'])
+  })
+
+  it('keeps a stored entry whose recipient is no longer offered, so a save does not drop it unseen', () => {
+    const schema = buildDoorbellCallConfigSchema({
+      ...options,
+      entries: [{ recipient: 'device:99', mode: 'call' }],
+    })
+    const field = schema?.sections[0]?.fields[0]
+    if (field?.type !== 'editable-array') throw new Error('not an editable array')
+    const recipient = field.itemFields[0]
+    if (recipient?.type !== 'select') throw new Error('not a select')
+    expect(recipient.options.map((option) => option.value)).toContain('device:99')
+  })
+
+  it('parses the rows into entries: a row with no mode is a call, a row with no recipient is left out, a repeated recipient keeps its last row', () => {
+    expect(
+      parseDoorbellCallFormPatch({
+        doorbellCall_entries: [
+          { id: 'x', recipient: 'user:alice' },
+          { recipient: '', mode: 'both' },
+          { recipient: 'device:31', mode: 'notification' },
+          { recipient: 'device:31', mode: 'both' },
+          { recipient: 'device:32', mode: 'shout' },
+        ],
+      }),
+    ).toEqual({
+      entries: [
+        { recipient: 'user:alice', mode: 'call' },
+        { recipient: 'device:31', mode: 'both' },
+        { recipient: 'device:32', mode: 'call' },
+      ],
+    })
+  })
+
+  it('an emptied list is an empty list, and a patch without the field changes nothing', () => {
+    expect(parseDoorbellCallFormPatch({ doorbellCall_entries: [] })).toEqual({
+      entries: [],
+    })
+    expect(parseDoorbellCallFormPatch({ other: 1 })).toEqual({})
+  })
+})

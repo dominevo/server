@@ -7,9 +7,9 @@ export const PushStateSchema = z.enum(PUSH_STATES)
 export type PushState = z.infer<typeof PushStateSchema>
 
 /**
- * One phone's push registration; the record id is the personal device id. The row has TWO
- * keychain-backed secrets (D878): the send credential and the APNs token. The records facade
- * stores each value in the keychain and the row holds a marker. `apnsToken` is kept for
+ * One phone's push registration; the record id is the personal device id. The row has THREE
+ * keychain-backed secrets (D878): the send credential, the APNs token and the call token. The
+ * records facade stores each value in the keychain and the row holds a marker. `apnsToken` is kept for
  * diagnostics only, the relay holds the token it sends to. The relay's address is not in the row:
  * it is the hub's constant.
  */
@@ -25,6 +25,11 @@ export const PushRegistrationBodySchema = z.object({
   /** The key before the last rotation; for the log only, the phone's extension keeps the old private half. */
   previousKeyFingerprint: z.string().optional(),
   apnsToken: z.string().meta({ secret: true }),
+  /**
+   * The phone's CALL token (D1160). The relay holds the one it sends to; here its presence says
+   * the phone can be rung as a system call. Absent: it cannot.
+   */
+  voipToken: z.string().optional().meta({ secret: true }),
   state: PushStateSchema,
   /** Why push was lost; present only while `state` is `lost`. */
   lostReason: z.string().optional(),

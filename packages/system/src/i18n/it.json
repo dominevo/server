@@ -551,5 +551,13 @@
   "fields.doublePress_enabled.label": "Rileva il doppio click",
   "fields.doublePress_enabled.description": "Una pressione singola viene consegnata solo allo scadere della finestra qui sotto; due pressioni dello stesso pulsante al suo interno arrivano come un doppio click.",
   "fields.doublePress_windowMs.label": "Finestra del doppio click",
-  "doublePressConfig.s_double-press.title": "Doppio click"
+  "doublePressConfig.s_double-press.title": "Doppio click",
+  "doorbellCallConfig.s_doorbell-call.title": "Squillo sui telefoni",
+  "doorbellCallConfig.s_doorbell-call.description": "Chi viene raggiunto quando si preme questo campanello. Una chiamata fa squillare il telefono come una telefonata; una notifica è quella consueta. Con la lista vuota non viene raggiunto nessuno.",
+  "fields.doorbellCall_entries.label": "Persone e telefoni",
+  "fields.doorbellCall_recipient.label": "Chi",
+  "fields.doorbellCall_mode.label": "Come",
+  "fields.doorbellCall_mode.options.call": "Chiamata",
+  "fields.doorbellCall_mode.options.notification": "Notifica",
+  "fields.doorbellCall_mode.options.both": "Chiamata e notifica"
 }

@@ -141,3 +141,43 @@ describe('RelayClient.revoke', () => {
     await expect(client.revoke(input)).rejects.toThrow('ETIMEDOUT')
   })
 })
+
+describe('RelayClient.sendCall (D1160)', () => {
+  const CALL = { e: 'blob', n: 'call-1', f: 'fp-1' }
+
+  it('posts a call push: no aps, top priority, the voip type and the expiry', async () => {
+    const { doFetch, client } = clientAnswering(200, { status: 'sent' })
+    expect(
+      await client.sendCall({
+        baseUrl: BASE,
+        credential: CREDENTIAL,
+        payload: CALL,
+        expiration: 1_800_000_035,
+      }),
+    ).toEqual({ kind: 'sent' })
+    const [url, init] = doFetch.mock.calls[0] ?? []
+    expect(url).toBe(`${BASE}/api/v1/relay/push`)
+    expect(init?.headers.authorization).toBe(`Bearer ${CREDENTIAL}`)
+    expect(JSON.parse(init?.body ?? '{}')).toEqual({
+      payload: CALL,
+      priority: 10,
+      pushType: 'voip',
+      expiration: 1_800_000_035,
+    })
+  })
+
+  it('answers a relay that does not take call pushes with its problems', async () => {
+    const { client } = clientAnswering(400, {
+      status: 'invalid-payload',
+      problems: ['aps is required'],
+    })
+    expect(
+      await client.sendCall({
+        baseUrl: BASE,
+        credential: CREDENTIAL,
+        payload: CALL,
+        expiration: 1,
+      }),
+    ).toEqual({ kind: 'invalid-payload', problems: ['aps is required'] })
+  })
+})

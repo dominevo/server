@@ -13,8 +13,13 @@ import {
   EventCategory,
   createEvent,
   deviceRemovalHookCapability,
+  doorbellCallCapability,
   personalDeviceAppCapability,
 } from '@dominevo/types'
+import { CallPushSender } from './call/call-push-sender.js'
+import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
+import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
+import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
 import { PersonalDevice } from './devices/personal-device.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 import { personalDeviceRegistry } from './personal-device-registry.js'
@@ -41,6 +46,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
 
   private service: PersonalDeviceService | null = null
   private push: PersonalPushService | null = null
+  private callLists: DoorbellCallSettingsStore | null = null
 
   constructor() {
     super({})
@@ -58,8 +64,29 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     await records.declare(personalDevicePushHubRecordKinds)
     const service = new PersonalDeviceService(this.buildPorts())
     this.service = service
-    const push = this.buildPush(PushRegistrationStore.of(records), PushHubId.of(records))
+    const pushStore = PushRegistrationStore.of(records)
+    const hubId = PushHubId.of(records)
+    const relay = new RelayClient((url, init) => fetch(url, init))
+    const push = this.buildPush(pushStore, hubId, relay)
     this.push = push
+    const settings = this.ctx.settings
+    if (settings === undefined) {
+      throw new Error('provider-personal-devices needs ctx.settings for the doorbell call lists')
+    }
+    const callLists = new DoorbellCallSettingsStore({
+      settings,
+      logger: this.ctx.logger,
+    })
+    this.callLists = callLists
+    const calls = this.buildCalls(callLists, pushStore, hubId, relay, push)
+    this.ctx.addDisposer(() => calls.dispose())
+    this.ctx.addDisposer(
+      this.ctx.eventBus.subscribe({ category: EventCategory.DoorbellOnPressed }, (event) => {
+        void calls.onPressed(event.data.deviceId)
+      }),
+    )
+    // The press reads the lists from memory (D49); until this lands a press is dropped and logged.
+    void callLists.load()
     const removalHook = buildPersonalDeviceRemovalHook(this.ctx.logger, push)
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
@@ -73,12 +100,34 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       unregisterPush: (input) => push.unregisterPush(input),
       sendTestPush: (input) => push.sendTest(input),
       sendSelfTestPush: (input) => push.sendSelfTest(input),
+      answerCall: async (input) => {
+        await push.assertOwnInstallation(input.deviceId, input.installationId, input.caller)
+        return calls.answer(input.deviceId, input.callId)
+      },
+      declineCall: async (input) => {
+        await push.assertOwnInstallation(input.deviceId, input.installationId, input.caller)
+        return calls.decline(input.deviceId, input.callId)
+      },
     }
+    const doorbellCall = buildDoorbellCallProvider({
+      logger: this.ctx.logger,
+      store: callLists,
+      cameraOf: (deviceId) => this.cameraOf(deviceId),
+      phones: () => this.phones(),
+      users: async () => {
+        const users = await this.ctx.api.userManagement.listUsers.query()
+        return users.map((user) => ({
+          userId: user.id,
+          label: user.displayName ?? user.username,
+        }))
+      },
+    })
     return {
       providers: [
         ...regs,
         { capability: personalDeviceAppCapability, provider: app },
         { capability: deviceRemovalHookCapability, provider: removalHook },
+        { capability: doorbellCallCapability, provider: doorbellCall },
       ],
     }
   }
@@ -93,6 +142,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
     })
+    // A load that failed at boot (the hub was not reachable yet) is repeated here.
+    void this.callLists?.load()
     const push = this.push
     if (push === null) throw new Error('provider-personal-devices: the push service is not built')
     const hook = buildPersonalDeviceRemovalHook(this.ctx.logger, push)
@@ -117,8 +168,80 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     throw new Error('Personal devices are registered by the app, not created by hand')
   }
 
-  private buildPush(store: PushRegistrationStore, hubId: PushHubId): PersonalPushService {
-    const relay = new RelayClient((url, init) => fetch(url, init))
+  private phones(): CallPhone[] {
+    return personalDeviceRegistry.all().map((handle) => {
+      const snapshot = handle.snapshot()
+      return {
+        deviceId: handle.deviceId,
+        userId: snapshot.userId,
+        name: snapshot.name,
+      }
+    })
+  }
+
+  /** The camera behind a doorbell: the device itself, or the camera it is a child of. */
+  private async cameraOf(deviceId: number): Promise<number | null> {
+    const device = await this.ctx.api.deviceManager.getDevice.query({
+      deviceId,
+    })
+    if (device === null) return null
+    if (device.type === DeviceType.Camera) return deviceId
+    if (device.parentDeviceId === null) return null
+    const parent = await this.ctx.api.deviceManager.getDevice.query({
+      deviceId: device.parentDeviceId,
+    })
+    return parent?.type === DeviceType.Camera ? device.parentDeviceId : null
+  }
+
+  private buildCalls(
+    callLists: DoorbellCallSettingsStore,
+    store: PushRegistrationStore,
+    hubId: PushHubId,
+    relay: RelayClient,
+    push: PersonalPushService,
+  ): DoorbellCallService {
+    const sender = new CallPushSender({
+      logger: this.ctx.logger,
+      store,
+      // The relay carries the call push of the phones it has a call token for. `android` has no
+      // entry: the app has no push transport there (D1160), and such a phone is refused by name.
+      transports: {
+        ios: {
+          send: (request) => relay.sendCall({ baseUrl: PUBLIC_RELAY_BASE_URL, ...request }),
+        },
+      },
+      pushLost: (deviceId, reason) => push.pushLost(deviceId, reason),
+    })
+    return new DoorbellCallService({
+      logger: this.ctx.logger,
+      setting: (deviceId) => callLists.read(deviceId),
+      phones: () => this.phones(),
+      hubId: () => hubId.get(),
+      cameraName: async (cameraId) => {
+        const device = await this.ctx.api.deviceManager.getDevice.query({
+          deviceId: cameraId,
+        })
+        return device?.name ?? null
+      },
+      // Nothing on the hub makes a live page for a notification yet: the notification goes
+      // without one, and says so in the log. The producer plugs in here.
+      liveUrl: async () => null,
+      sendCall: (phoneDeviceId, ring) => sender.send(phoneDeviceId, ring),
+      notify: (phoneDeviceId, notification) => push.send(phoneDeviceId, notification),
+      schedule: (ms, run) => {
+        const timer = setTimeout(() => void run(), ms)
+        return () => clearTimeout(timer)
+      },
+      now: () => Date.now(),
+      newCallId: () => randomUUID(),
+    })
+  }
+
+  private buildPush(
+    store: PushRegistrationStore,
+    hubId: PushHubId,
+    relay: RelayClient,
+  ): PersonalPushService {
     return new PersonalPushService({
       logger: this.ctx.logger,
       store,

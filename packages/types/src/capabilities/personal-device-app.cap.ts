@@ -145,6 +145,13 @@ const PushPublicKeySchema = z.object({
   keyFingerprint: z.string().min(8).max(128),
 })
 
+/**
+ * The second token kind of a phone: the one a CALL push goes to. The phone gets it from its
+ * call-push registry and gives it to the relay too; the hub keeps its copy in the keychain and
+ * reads only whether it is there (a phone without one cannot be rung as a call).
+ */
+const VoipTokenSchema = z.string().min(1).max(512)
+
 export const PersonalDeviceRegisterPushInputSchema = PushPublicKeySchema.extend({
   deviceId: z.number().int().positive(),
   installationId: InstallationIdSchema,
@@ -153,6 +160,8 @@ export const PersonalDeviceRegisterPushInputSchema = PushPublicKeySchema.extend(
   environment: z.enum(PERSONAL_DEVICE_PUSH_ENVIRONMENTS),
   /** Kept for diagnostics only; the relay holds the token that is used. */
   apnsToken: z.string().min(1).max(512),
+  /** The phone's CALL token, when its build can ring as a system call (see `voipToken` below). */
+  voipToken: VoipTokenSchema.optional(),
   relay: PersonalDevicePushRelaySchema,
 })
 export type PersonalDeviceRegisterPushInput = z.infer<typeof PersonalDeviceRegisterPushInputSchema>
@@ -161,6 +170,8 @@ export const PersonalDeviceUpdatePushInputSchema = z.object({
   deviceId: z.number().int().positive(),
   installationId: InstallationIdSchema,
   apnsToken: z.string().min(1).max(512).optional(),
+  /** A new call token; `null` withdraws it (the phone can no longer be rung as a call). */
+  voipToken: VoipTokenSchema.nullable().optional(),
   publicKeyJwk: PushPublicKeySchema.shape.publicKeyJwk.optional(),
   keyFingerprint: PushPublicKeySchema.shape.keyFingerprint.optional(),
   /** A rotated send credential (the relay minted a new one). */
@@ -231,6 +242,23 @@ export const PersonalDeviceSendTestPushResultSchema = z.object({
 export type PersonalDeviceSendTestPushResult = z.infer<
   typeof PersonalDeviceSendTestPushResultSchema
 >
+
+/** The id of a ring: it ends up in a route on the phone, so it is a plain token. */
+export const PersonalDeviceCallIdSchema = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/)
+
+/** What a phone says about a ring it received: it answered it, or it declined it. */
+export const PersonalDeviceCallReplyInputSchema = z.object({
+  deviceId: z.number().int().positive(),
+  installationId: InstallationIdSchema,
+  callId: PersonalDeviceCallIdSchema,
+})
+export type PersonalDeviceCallReplyInput = z.infer<typeof PersonalDeviceCallReplyInputSchema>
+
+export const PersonalDeviceCallReplyResultSchema = z.object({
+  /** False when the hub no longer holds that ring (it ended, or was answered elsewhere). */
+  known: z.boolean(),
+})
+export type PersonalDeviceCallReplyResult = z.infer<typeof PersonalDeviceCallReplyResultSchema>
 
 /** Typed refusals; the call fails with the matching `personal-device.<code>` error. */
 export const PERSONAL_DEVICE_ERROR_CODES = [
@@ -310,6 +338,22 @@ export const personalDeviceAppCapability = {
       auth: 'protected',
       kind: 'mutation',
       access: 'delete',
+      caller: 'required',
+    }),
+    /** This phone answered a ring: every other phone ringing for it stops ("answered elsewhere"). */
+    answerCall: method(PersonalDeviceCallReplyInputSchema, PersonalDeviceCallReplyResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
+    /** This phone declined a ring; the ring ends when every phone declined. */
+    declineCall: method(PersonalDeviceCallReplyInputSchema, PersonalDeviceCallReplyResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
       caller: 'required',
     }),
     /** Admin only: seal and send one test notification to one phone's push registration. */

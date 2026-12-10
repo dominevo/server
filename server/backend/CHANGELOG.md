@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The personal-device-app capability gains sendSelfTestPush: any signed-in user sends a test push to a phone they own; too many in a row are refused as personal-device.rate-limited
+- Doorbell call list: a doorbell can ring chosen users and phones as a call, a notification or both (the doorbell-call capability and its device form; the phone app registers a call token and answers or declines a ring).
 
 ## [0.1.107] - 2026-12-10
 

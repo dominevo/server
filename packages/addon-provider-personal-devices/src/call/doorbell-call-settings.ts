@@ -1,0 +1,98 @@
+import { DoorbellCallEntrySchema, type IScopedLogger } from '@dominevo/types'
+import { z } from 'zod'
+
+/** The per-device settings key of a doorbell's call list (D865). Absent IS "reaches nobody". */
+export const DOORBELL_CALL_KEY = 'doorbellCall'
+
+/**
+ * What one doorbell stores. `cameraId` is the camera an answered call opens, resolved when the
+ * list is saved: the press is a one-shot event and never waits on a read to learn it (D49).
+ */
+export const DoorbellCallSettingSchema = z.object({
+  cameraId: z.number().int().positive(),
+  entries: z.array(DoorbellCallEntrySchema),
+})
+export type DoorbellCallSetting = z.infer<typeof DoorbellCallSettingSchema>
+
+/** The slice of `ctx.settings` the list persists through. */
+export interface DoorbellCallSettingsBackend {
+  readDeviceStoreBatch(
+    deviceIds: readonly number[],
+  ): Promise<ReadonlyMap<number, Record<string, unknown>>>
+  listDeviceStoreIds(): Promise<readonly number[]>
+  writeDeviceStore(deviceId: number, patch: Record<string, unknown>): Promise<void>
+}
+
+export interface DoorbellCallSettingsDeps {
+  readonly settings: DoorbellCallSettingsBackend
+  readonly logger: IScopedLogger
+}
+
+/** What the press reads: the list, nothing stored, or a store that has not answered yet. */
+export type DoorbellCallSettingRead =
+  | { readonly kind: 'unknown' }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'set'; readonly setting: DoorbellCallSetting }
+
+/**
+ * The call lists, mirrored in memory. The press reads the mirror only; the mirror is filled at
+ * boot and after every save, and a failed load keeps what is already there.
+ */
+export class DoorbellCallSettingsStore {
+  private readonly byDevice = new Map<number, DoorbellCallSetting>()
+  private loaded = false
+
+  constructor(private readonly deps: DoorbellCallSettingsDeps) {}
+
+  async load(): Promise<void> {
+    try {
+      const ids = await this.deps.settings.listDeviceStoreIds()
+      const blobs = await this.deps.settings.readDeviceStoreBatch(ids)
+      const next = new Map<number, DoorbellCallSetting>()
+      for (const [deviceId, blob] of blobs) {
+        const stored = blob[DOORBELL_CALL_KEY]
+        if (stored === undefined || stored === null) continue
+        const parsed = DoorbellCallSettingSchema.safeParse(stored)
+        if (parsed.success) {
+          next.set(deviceId, parsed.data)
+        } else {
+          this.deps.logger.warn('doorbell call list unreadable: this doorbell reaches nobody', {
+            tags: { deviceId },
+            meta: { error: parsed.error.message },
+          })
+        }
+      }
+      this.byDevice.clear()
+      for (const [deviceId, setting] of next) this.byDevice.set(deviceId, setting)
+      this.loaded = true
+    } catch (err: unknown) {
+      this.deps.logger.warn('doorbell call lists not loaded: keeping the ones in memory', {
+        meta: {
+          error: err instanceof Error ? err.message : String(err),
+          kept: this.byDevice.size,
+        },
+      })
+    }
+  }
+
+  read(deviceId: number): DoorbellCallSettingRead {
+    const setting = this.byDevice.get(deviceId)
+    if (setting !== undefined) return { kind: 'set', setting }
+    return this.loaded ? { kind: 'none' } : { kind: 'unknown' }
+  }
+
+  /** Save the list; the mirror follows only a write that landed. An empty list is removed. */
+  async write(deviceId: number, setting: DoorbellCallSetting): Promise<void> {
+    if (setting.entries.length === 0) {
+      await this.deps.settings.writeDeviceStore(deviceId, {
+        [DOORBELL_CALL_KEY]: undefined,
+      })
+      this.byDevice.delete(deviceId)
+      return
+    }
+    await this.deps.settings.writeDeviceStore(deviceId, {
+      [DOORBELL_CALL_KEY]: setting,
+    })
+    this.byDevice.set(deviceId, setting)
+  }
+}

@@ -54,6 +54,9 @@
           },
           {
             "name": "device-removal-hook"
+          },
+          {
+            "name": "doorbell-call"
           }
         ]
       }
