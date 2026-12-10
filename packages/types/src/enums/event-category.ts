@@ -778,6 +778,16 @@ export enum EventCategory {
    */
   PipelineAnalyticsStationaryChanged = 'pipeline-analytics.stationary-changed',
   /**
+   * Fired by `addon-post-analysis` when a camera HEARS something an automation
+   * may act on: once per persisted audio event (`origin: 'classified'`, with
+   * the macro label and its score) and once per genuine level peak on a frame
+   * with no label (`origin: 'level'` — no row is written for it, level rows
+   * are history). Payload: `AudioFire`
+   * `{ deviceId, timestamp, origin, className, score, dbfs }`. Telemetry (D8):
+   * the automation `audio` trigger subscribes; a dropped fire misses a run.
+   */
+  PipelineAnalyticsAudioFire = 'pipeline-analytics.audio-fire',
+  /**
    * Fired by `addon-post-analysis` when a package-drop is confirmed inside
    * a package zone — a newly-appeared stationary object of a package class
    * that cleared the class / zone / dwell / size gates. Payload:

@@ -19,6 +19,7 @@ export {
 } from '../action-target.js'
 export { DetectionTriggerFilter } from '../detection-trigger.js'
 export { evaluateStationaryTrigger } from '../stationary-trigger.js'
+export { evaluateAudioTrigger } from '../audio-trigger.js'
 export { DeviceFiredWatch } from '../fired-trigger.js'
 export { RunGate } from '../run-gate.js'
 export {

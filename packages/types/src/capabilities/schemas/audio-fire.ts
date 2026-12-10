@@ -1,0 +1,40 @@
+import { z } from 'zod'
+
+/**
+ * One audio fire of a camera: the instant an automation `audio` trigger judges.
+ *
+ * Two producers, one event (`EventCategory.PipelineAnalyticsAudioFire`):
+ * - `classified`: an audio event was PERSISTED (one per episode, or per
+ *   heartbeat with episodes off). It carries the macro label and its score.
+ *   `dbfs` is null when the frame carried no level measurement: unmeasured is
+ *   never a number a loudness threshold could match.
+ * - `level`: the level detector saw a genuine PEAK on a frame that took no
+ *   classification route. No row is written for it (level rows are history),
+ *   so it has no label and no score; the level is what it is about.
+ *
+ * Telemetry (D8): a dropped fire misses a run and corrupts nothing.
+ */
+const ClassifiedAudioFireSchema = z.object({
+  deviceId: z.number(),
+  timestamp: z.number(),
+  origin: z.literal('classified'),
+  className: z.string(),
+  score: z.number(),
+  dbfs: z.number().nullable(),
+})
+
+const LevelAudioFireSchema = z.object({
+  deviceId: z.number(),
+  timestamp: z.number(),
+  origin: z.literal('level'),
+  className: z.null(),
+  score: z.null(),
+  dbfs: z.number(),
+})
+
+export const AudioFireSchema = z.discriminatedUnion('origin', [
+  ClassifiedAudioFireSchema,
+  LevelAudioFireSchema,
+])
+export type AudioFire = z.infer<typeof AudioFireSchema>
+export type AudioFireOrigin = AudioFire['origin']

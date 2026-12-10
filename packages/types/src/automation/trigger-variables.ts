@@ -7,6 +7,7 @@
  * interface the trigger returns: adding a field there without describing it
  * here does not compile.
  */
+import type { AudioVars } from './audio-trigger.js'
 import type { DetectionVars } from './detection-trigger.js'
 import type { DeviceFiredVars } from './fired-trigger.js'
 import type { BecomesVars } from './hold.js'
@@ -38,6 +39,14 @@ const STATIONARY_DESCRIPTIONS: Readonly<Record<keyof StationaryVars, string>> = 
   entryId: 'the stopped object',
 }
 
+const AUDIO_DESCRIPTIONS: Readonly<Record<keyof AudioVars, string>> = {
+  deviceId: 'the camera that heard it',
+  className: 'what it heard, empty when the sound was only loud',
+  score: 'how sure the classifier was, 0 when the sound was only loud',
+  dbfs: 'how loud it was in dBFS, empty when the level was not measured',
+  origin: 'classified (a labelled sound) or level (a loud peak with no label)',
+}
+
 const BECOMES_DESCRIPTIONS: Readonly<Record<keyof BecomesVars, string>> = {
   deviceId: 'the device that changed',
   from: 'the value before the change, empty when it is not known',
@@ -64,6 +73,11 @@ function describe(descriptions: Readonly<Record<string, string>>): readonly Trig
 
 const DETECTION_VARIABLES = describe(DETECTION_DESCRIPTIONS)
 const STATIONARY_VARIABLES = describe(STATIONARY_DESCRIPTIONS)
+const AUDIO_VARIABLES: readonly TriggerVariable[] = describe(AUDIO_DESCRIPTIONS).map((v) =>
+  v.name === 'deviceId' || v.name === 'className' || v.name === 'score'
+    ? { ...v, hintKey: `audio${v.name.charAt(0).toUpperCase()}${v.name.slice(1)}` }
+    : v,
+)
 const FIRED_VARIABLES: readonly TriggerVariable[] = describe(FIRED_DESCRIPTIONS).map((v) =>
   v.name === 'deviceId' ? { ...v, hintKey: 'firedDeviceId' } : v,
 )
@@ -93,6 +107,7 @@ const SHARED_VARIABLES: Readonly<Record<string, TriggerVariable>> = {
 export function triggerLeafVariables(kind: string): readonly TriggerVariable[] {
   if (kind === 'detection') return DETECTION_VARIABLES
   if (kind === 'stationary') return STATIONARY_VARIABLES
+  if (kind === 'audio') return AUDIO_VARIABLES
   if (kind === 'device-becomes') return BECOMES_VARIABLES
   if (kind === 'device-fired') return FIRED_VARIABLES
   if (kind === 'device-fault-raised') return FAULT_VARIABLES

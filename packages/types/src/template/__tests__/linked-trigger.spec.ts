@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  LinkedTriggerParamsSchema,
   linkedTriggerActionParamsOf,
   linkedTriggerActionValues,
   linkedTriggerParamsOf,
@@ -93,6 +94,35 @@ describe('linkedTriggerParamsOf', () => {
       ...params,
       capability: 'switch',
     })
+  })
+
+  it('carries an audio source: labels with a score, a loud threshold, or both', () => {
+    const params = {
+      targetDeviceId: 4,
+      action: 'on' as const,
+      sources: [
+        { kind: 'audio' as const, deviceId: 9, labels: ['scream', 'alarm'], minScore: 0.6 },
+        { kind: 'audio' as const, deviceId: 9, loudDbfs: -20 },
+      ],
+    }
+    expect(linkedTriggerParamsOf(linkedTriggerValues(params))).toEqual({
+      ...params,
+      capability: 'switch',
+    })
+  })
+
+  it('refuses an audio source with nothing to hear: no labels and no loud threshold, or an empty label list', () => {
+    const withSource = (source: Record<string, unknown>) => ({
+      targetDeviceId: 4,
+      action: 'on',
+      sources: [{ kind: 'audio', deviceId: 9, ...source }],
+    })
+    expect(LinkedTriggerParamsSchema.safeParse(withSource({})).success).toBe(false)
+    expect(LinkedTriggerParamsSchema.safeParse(withSource({ labels: [] })).success).toBe(false)
+    expect(LinkedTriggerParamsSchema.safeParse(withSource({ labels: ['silence'] })).success).toBe(
+      false,
+    )
+    expect(LinkedTriggerParamsSchema.safeParse(withSource({ loudDbfs: -20 })).success).toBe(true)
   })
 
   it('a plain trigger writes neither a duration nor a window', () => {

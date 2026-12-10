@@ -33,6 +33,7 @@ import {
   refineTimeWindow,
 } from '../time/time-window.js'
 import { QuantityValueSchema } from '../units/quantity-input.js'
+import { audioTriggerFields, refineAudioTrigger } from './audio-trigger.js'
 import { DetectionSubjectSchema, StationarySubjectSchema } from './detection-subject.js'
 import { FaultCodesSchema } from './device-fault.js'
 import { BecomesOperatorSchema, HOLD_MAX_MS, HoldSpecSchema } from './hold.js'
@@ -222,6 +223,14 @@ const DetectionLeafSchema = z.object({
   minScore: z.number().min(0).max(1).optional(),
 })
 
+/**
+ * A camera hears something: a listed label, a level at or over `loudDbfs`, or
+ * either when both are set. The rule and its reasons are in `audio-trigger.ts`.
+ */
+const AudioLeafSchema = z
+  .object({ kind: z.literal('audio'), ...eventLeafId, ...audioTriggerFields })
+  .superRefine(refineAudioTrigger)
+
 const StationaryLeafSchema = z.object({
   kind: z.literal('stationary'),
   ...eventLeafId,
@@ -349,6 +358,7 @@ export type AutomationEventLeaf =
   | z.infer<typeof IntervalLeafSchema>
   | z.infer<typeof DetectionLeafSchema>
   | z.infer<typeof StationaryLeafSchema>
+  | z.infer<typeof AudioLeafSchema>
 
 export type AutomationStateLeaf =
   | z.infer<typeof DeviceIsLeafSchema>
@@ -364,6 +374,7 @@ export type DeviceBecomesLeaf = Extract<AutomationEventLeaf, { kind: 'device-bec
 export type DeviceFiredLeaf = Extract<AutomationEventLeaf, { kind: 'device-fired' }>
 export type DetectionLeaf = Extract<AutomationEventLeaf, { kind: 'detection' }>
 export type StationaryLeaf = Extract<AutomationEventLeaf, { kind: 'stationary' }>
+export type AudioLeaf = Extract<AutomationEventLeaf, { kind: 'audio' }>
 export type DeviceFaultRaisedLeaf = Extract<AutomationEventLeaf, { kind: 'device-fault-raised' }>
 export type DeviceFaultIsLeaf = Extract<AutomationStateLeaf, { kind: 'device-fault-is' }>
 export type DeviceIsLeaf = Extract<AutomationStateLeaf, { kind: 'device-is' }>
@@ -400,6 +411,7 @@ export const AutomationWhenSchema: z.ZodType<AutomationWhen> = z.lazy(() =>
     IntervalLeafSchema,
     DetectionLeafSchema,
     StationaryLeafSchema,
+    AudioLeafSchema,
     DeviceIsLeafSchema,
     DeviceFaultIsLeafSchema,
     StationaryPresentLeafSchema,
@@ -431,6 +443,7 @@ const EVENT_KINDS: ReadonlySet<string> = new Set([
   'interval',
   'detection',
   'stationary',
+  'audio',
 ])
 
 export function isEventLeaf(node: AutomationWhen): node is AutomationEventLeaf {

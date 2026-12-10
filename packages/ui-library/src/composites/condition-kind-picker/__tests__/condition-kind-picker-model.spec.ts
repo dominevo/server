@@ -18,6 +18,11 @@ const TEXTS: Readonly<Record<AutomationLeafKind, KindTexts>> = {
     description: 'An object parks',
     example: 'a car parks',
   },
+  audio: {
+    label: 'A camera hears a sound',
+    description: 'A camera hears a sound you picked',
+    example: 'glass breaking on the porch',
+  },
   'device-becomes': {
     label: 'Device value becomes',
     description: 'A value changes',
@@ -130,7 +135,7 @@ describe('buildKindPicker', () => {
     ])
     expect(devices?.count).toBe(5)
     const cameras = view.groups[2]
-    expect(cameras?.items.map((i) => i.role)).toEqual(['event', 'event', 'state'])
+    expect(cameras?.items.map((i) => i.role)).toEqual(['event', 'event', 'event', 'state'])
   })
 
   it('finds a kind by a keyword that is in no visible text, and Enter picks it', () => {

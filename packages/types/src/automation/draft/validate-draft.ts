@@ -115,6 +115,13 @@ function leafIssues(site: DraftSite, when: AutomationWhen, root: string): readon
         }
         return
       }
+      if (leaf.kind === 'audio') {
+        const device = deviceOf(site, leaf.deviceId)
+        if (device === undefined || device.type !== CAMERA_TYPE) {
+          issues.push(`${at}: device ${leaf.deviceId} is not a camera`)
+        }
+        return
+      }
       if (leaf.kind === 'device-fault-raised' || leaf.kind === 'device-fault-is') {
         const device = deviceOf(site, leaf.deviceId)
         if (device === undefined) {

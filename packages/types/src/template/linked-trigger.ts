@@ -8,7 +8,8 @@
  * A source is something that HAPPENS: a device that fired (`device-fired`,
  * optionally one part, event, shared kind and payload predicates), a device
  * event of a category, a device field taking a value (`device-becomes`: motion
- * detected), or a camera detecting a class (`detection`). The action is a plain
+ * detected), a camera detecting a class (`detection`), or a camera hearing a
+ * listed sound or a loud one (`audio`). The action is a plain
  * on, off or toggle of one capability of the target, or (the generic form) any
  * vocabulary action the target offers with its typed args. "On" may be held for a
  * time (`onForSeconds`): the engine turns the target on only if it is off and
@@ -19,6 +20,7 @@
  */
 import { z } from 'zod'
 import { EventVocabularyKindSchema } from '../capabilities/event-vocabulary.js'
+import { audioTriggerFields, refineAudioTrigger } from '../automation/audio-trigger.js'
 import { DetectionSubjectSchema } from '../automation/detection-subject.js'
 import type { LooseVocabAction, LooseVocabOpenArg } from '../device/cap-vocabulary/types.js'
 import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
@@ -76,11 +78,21 @@ export const LinkedTriggerDetectionSourceSchema = z.object({
   subjects: z.array(DetectionSubjectSchema).min(1),
 })
 
+/**
+ * A camera hears a listed label, a level at or over `loudDbfs`, or either when
+ * both are set (`audio-trigger.ts`). Offer it only for a camera whose audio
+ * analysis is active: without it nothing ever fires.
+ */
+export const LinkedTriggerAudioSourceSchema = z
+  .object({ kind: z.literal('audio'), ...audioTriggerFields })
+  .superRefine(refineAudioTrigger)
+
 export const LinkedTriggerSourceSchema = z.discriminatedUnion('kind', [
   LinkedTriggerFiredSourceSchema,
   LinkedTriggerEventSourceSchema,
   LinkedTriggerBecomesSourceSchema,
   LinkedTriggerDetectionSourceSchema,
+  LinkedTriggerAudioSourceSchema,
 ])
 export type LinkedTriggerSource = z.infer<typeof LinkedTriggerSourceSchema>
 

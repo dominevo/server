@@ -82,7 +82,7 @@ const linkedTrigger: BuiltinAutomationTemplate = {
         key: 'when',
         label: 'When',
         entry: 'trigger',
-        allow: ['device-fired', 'device-event', 'device-becomes', 'detection'],
+        allow: ['device-fired', 'device-event', 'device-becomes', 'detection', 'audio'],
         maxItems: LINKED_TRIGGER_SOURCES_MAX,
       },
       {

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- Automations and linked triggers can start from what a camera hears: picked sounds (with an optional minimum score), a loudness threshold in dBFS, or either
 
 ## [0.1.65] - 2026-12-10
 

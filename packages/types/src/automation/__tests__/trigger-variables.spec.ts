@@ -9,6 +9,7 @@ import {
   type AutomationWhen,
   DetectionTriggerFilter,
   DeviceFiredWatch,
+  evaluateAudioTrigger,
   evaluateStationaryTrigger,
   triggerVariablesOf,
 } from '../index.js'
@@ -67,6 +68,20 @@ describe('triggerVariablesOf', () => {
     })
     if (decision.kind === 'ignore') throw new Error(decision.why)
     expect([...names(stationary)].sort()).toEqual(Object.keys(decision.vars).sort())
+  })
+
+  it('audio names exactly what an audio decision carries', () => {
+    const audio: AutomationWhen = { kind: 'audio', deviceId: 7, labels: ['scream'] }
+    if (audio.kind !== 'audio') throw new Error('fixture')
+    const decision = evaluateAudioTrigger(audio, {
+      deviceId: 7,
+      origin: 'classified',
+      className: 'scream',
+      score: 0.9,
+      dbfs: -20,
+    })
+    if (decision.kind === 'ignore') throw new Error(decision.why)
+    expect([...names(audio)].sort()).toEqual(Object.keys(decision.vars).sort())
   })
 
   it('a tree offers the intersection; a tree with no event row or a silent one offers none', () => {

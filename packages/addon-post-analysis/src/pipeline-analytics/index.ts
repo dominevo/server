@@ -15,6 +15,7 @@ import type {
   AddRetrainFrameFromRecordingResult,
   AudioEvent,
   AudioEventDraft,
+  AudioFire,
   ClearTrackRelationInput,
   ClearTrackRelationResult,
   ConfigSectionWithValues,
@@ -9111,6 +9112,7 @@ export default class PipelineAnalyticsAddon
     readonly originalClass?: string
     readonly rms: number
     readonly dbfs: number
+    readonly measuredDbfs: number | null
     readonly knobs: AudioEpisodeKnobs
   }): Promise<void> {
     const prior =
@@ -9159,6 +9161,7 @@ export default class PipelineAnalyticsAddon
     readonly originalClass?: string
     readonly rms: number
     readonly dbfs: number
+    readonly measuredDbfs: number | null
   }): Promise<void> {
     // Built WITHOUT an id: the column is a rowid alias and SQLite assigns it,
     // so the id is knowable only from the insert's reply (D474).
@@ -9209,6 +9212,34 @@ export default class PipelineAnalyticsAddon
         timestamp: ev.timestamp,
       },
     })
+    this.emitAudioFire({
+      deviceId: input.deviceId,
+      timestamp: ev.timestamp,
+      origin: 'classified',
+      className: input.className,
+      score: input.score,
+      // The row stores 0 for a frame with no level; a fire says "not measured".
+      dbfs: input.measuredDbfs,
+    })
+  }
+
+  /**
+   * The instant an automation `audio` trigger judges: one per persisted
+   * classified event, one per level peak with no label. Telemetry (D8) — a
+   * dropped fire misses a run and corrupts nothing.
+   */
+  private emitAudioFire(fire: AudioFire): void {
+    this.ctx.eventBus.emit({
+      id: `pa-audio-fire-${fire.deviceId}-${fire.timestamp}`,
+      timestamp: new Date(fire.timestamp),
+      source: {
+        type: 'addon',
+        id: 'pipeline-analytics',
+        addonId: 'pipeline-analytics',
+      },
+      category: EventCategory.PipelineAnalyticsAudioFire,
+      data: fire,
+    })
   }
 
   /**
@@ -9225,6 +9256,7 @@ export default class PipelineAnalyticsAddon
     readonly originalClass?: string
     readonly rms: number
     readonly dbfs: number
+    readonly measuredDbfs: number | null
   }): Promise<void> {
     const last = this.frameState.lastAudioInsertByDevice.get(input.deviceId)
     const sameClass = last?.className === input.className
@@ -9242,6 +9274,7 @@ export default class PipelineAnalyticsAddon
       readonly originalClass?: string
       readonly rms: number
       readonly dbfs: number
+      readonly measuredDbfs: number | null
     },
     ref: AudioEpisodeRef,
   ): Promise<void> {
@@ -9468,6 +9501,7 @@ export default class PipelineAnalyticsAddon
           : {}),
         rms: level?.rms ?? 0,
         dbfs: level?.dbfs ?? 0,
+        measuredDbfs: level?.dbfs ?? null,
       }
       // The knob selects the WRITER, not whether there is one. Off ⇒ the
       // pre-episode heartbeat rule, still persisting + still notifying.
@@ -9493,6 +9527,7 @@ export default class PipelineAnalyticsAddon
         score: 0,
         rms: level?.rms ?? 0,
         dbfs: level?.dbfs ?? 0,
+        measuredDbfs: level?.dbfs ?? null,
         knobs: this.audioEpisodeKnobs(settings),
       })
     }
@@ -9510,13 +9545,18 @@ export default class PipelineAnalyticsAddon
       },
     )
     this.frameState.levelStateByDevice.set(deviceId, res.nextState)
-    if (!res.emit) return
-
-    // Built WITHOUT an id: the column is a rowid alias and SQLite assigns it,
-    // so the id is knowable only from the insert's reply (D474).
-    // The level-path row carries whether the model RAN on its window (D660):
-    // "loud, nothing above the floor" and "loud, nobody listened" are
-    // different rows.
+    // No row for the level path: the level itself is device history (fed above,
+    // before the route split). A genuine PEAK is still an instant an automation
+    // may act on; the detector's heartbeat is a keep-alive, not a sound.
+    if (res.reason !== 'peak' || level === undefined) return
+    this.emitAudioFire({
+      deviceId,
+      timestamp,
+      origin: 'level',
+      className: null,
+      score: null,
+      dbfs: level.dbfs,
+    })
   }
 
   /**

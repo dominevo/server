@@ -205,6 +205,7 @@
   "eventCategory.orchestration.settings-updated": "Orchestration settings updated",
   "eventCategory.osd.virtual-changed": "Virtual OSD changed",
   "eventCategory.personal-device.push-changed": "Personal device push changed",
+  "eventCategory.pipeline-analytics.audio-fire": "Audio heard",
   "eventCategory.pipeline-analytics.detection-event": "Analytics detection",
   "eventCategory.pipeline-analytics.face-gallery-changed": "Face gallery changed",
   "eventCategory.pipeline-analytics.frame-tracked": "Frame tracked",

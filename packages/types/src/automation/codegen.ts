@@ -405,6 +405,33 @@ function emitLeaf(trigger: AutomationEventLeaf, path: string): string {
       ),
     )
   }`
+    case 'audio':
+      return `  // event leaf ${path}: audio — a camera heard a listed label, or a level at or over
+  // the loud threshold. Stateless: the producer emits ONE fire per persisted audio
+  // event and one per level peak, already debounced. A dropped event only misses a fire.
+  {
+    const trigger = ${j(trigger)}
+    disposers.push(
+      ctx.eventBus.subscribe(
+        { category: EventCategory.PipelineAnalyticsAudioFire },
+        (event) => {
+          const decision = evaluateAudioTrigger(trigger, event.data)
+          if (decision.kind === 'ignore') return
+          if (decision.kind === 'reject') {
+            ctx.logger.debug('audio trigger rejected an event', {
+              tags: { deviceId: decision.vars.deviceId },
+              reason: decision.reason,
+            })
+          }
+          void run(
+            { kind: 'audio', leaf: ${at}, at: Date.now(), ${varsPick('audio')} },
+            decision.reason,
+            decision.kind === 'fire',
+          )
+        },
+      ),
+    )
+  }`
   }
 }
 
@@ -728,6 +755,7 @@ import {
   coreBlockIdFromAddonId,
   describeHold,
   evaluateWhenTree,
+  evaluateAudioTrigger,
   evaluateStationaryTrigger,
   eventLeafIdAt,
   isSkippedTrace,

@@ -86,6 +86,7 @@ export const AutomationConditionTraceNodeSchema = z.object({
     'manual',
     'detection',
     'stationary',
+    'audio',
   ]),
   outcome: TraceNodeOutcomeSchema,
   reason: z.string(),

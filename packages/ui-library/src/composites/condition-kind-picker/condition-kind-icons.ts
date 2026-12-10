@@ -5,6 +5,7 @@ import {
   CalendarClock,
   Clock,
   Car,
+  Ear,
   Eye,
   Hand,
   MousePointerClick,
@@ -22,6 +23,7 @@ import {
 export const CONDITION_KIND_ICONS: Readonly<Record<AutomationLeafKind, LucideIcon>> = {
   detection: Eye,
   stationary: ParkingSquare,
+  audio: Ear,
   'device-becomes': Activity,
   'device-event': Bell,
   'device-fired': MousePointerClick,

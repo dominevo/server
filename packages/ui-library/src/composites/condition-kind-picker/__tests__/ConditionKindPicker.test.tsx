@@ -68,7 +68,7 @@ describe('ConditionKindPicker', () => {
   it('shows group headers with their count', () => {
     setup()
     expect(screen.getByText('Cat cameras')).toBeTruthy()
-    expect(screen.getByTestId('kind-group-cameras').textContent).toContain('3')
+    expect(screen.getByTestId('kind-group-cameras').textContent).toContain('4')
   })
 
   it('keeps an event row visible but disabled in a guard, with its reason, and ignores a click', () => {

@@ -4,6 +4,7 @@ import type { AlertEpisodePayload } from '../notification/alert-episode.js'
 import type { JobState } from '../capabilities/job-source.cap.js'
 import type { MotionRegion } from '../capabilities/motion-detection.cap.js'
 import type { DetectionSource } from '../capabilities/pipeline-analytics.cap.js'
+import type { AudioFire } from '../capabilities/schemas/audio-fire.js'
 import type { CamProfile } from '../capabilities/schemas/streaming-shared.js'
 import type { WrapperKind } from '../capabilities/server-management.cap.js'
 import type { CameraPipelineConfig } from '../types/camera-pipeline.js'
@@ -1264,6 +1265,7 @@ export interface EventCatalog {
   'pipeline-analytics.frame-tracked': PipelineAnalyticsFrameTrackedPayload
   'pipeline-analytics.track-lifecycle': PipelineAnalyticsTrackLifecyclePayload
   'pipeline-analytics.stationary-changed': PipelineAnalyticsStationaryChangedPayload
+  'pipeline-analytics.audio-fire': AudioFire
   'pipeline-analytics.face-gallery-changed': PipelineAnalyticsFaceGalleryChangedPayload
   'pipeline-analytics.plate-gallery-changed': PipelineAnalyticsPlateGalleryChangedPayload
   'osd.virtual-changed': OsdVirtualChangedPayload

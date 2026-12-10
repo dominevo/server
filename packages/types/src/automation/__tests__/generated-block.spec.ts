@@ -1003,6 +1003,77 @@ describe('stationary trigger and condition', () => {
     expect(h.traces()[0]?.trigger.reason).toContain('zone')
   })
 
+  it('audio: a listed label fires and hands deviceId, className, score, dbfs, origin to the steps', async () => {
+    const AUDIO = 'pipeline-analytics.audio-fire'
+    const scream = {
+      deviceId: 7,
+      timestamp: 1_000,
+      origin: 'classified',
+      className: 'scream',
+      score: 0.8,
+      dbfs: -30,
+    }
+    const block = await load({
+      when: { kind: 'audio', deviceId: 7, labels: ['scream'], loudDbfs: -20 },
+      actions: [
+        { kind: 'command', target: { kind: 'var', name: 'deviceId' }, actionId: 'button.press' },
+      ],
+    })
+    const h = start(block)
+    await settle()
+    // Another camera is not this trigger's business: no run, no trace.
+    h.emit(AUDIO, { ...scream, deviceId: 8 })
+    await settle()
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(h.traces()).toHaveLength(0)
+    h.emit(AUDIO, scream)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledWith({ deviceId: 7 })
+    expect(h.traces()[0]?.trigger).toMatchObject({ kind: 'audio', outcome: 'pass' })
+    expect(h.traces()[0]?.trigger.vars).toMatchObject({
+      deviceId: 7,
+      className: 'scream',
+      score: 0.8,
+      dbfs: -30,
+      origin: 'classified',
+    })
+  })
+
+  it('audio: a loud unlabelled peak fires; a quiet unlisted label is traced, logged per device, and never fires', async () => {
+    const AUDIO = 'pipeline-analytics.audio-fire'
+    const block = await load({
+      when: { kind: 'audio', deviceId: 7, labels: ['scream'], loudDbfs: -20 },
+      actions: [SIREN],
+    })
+    const h = start(block)
+    await settle()
+    h.emit(AUDIO, {
+      deviceId: 7,
+      timestamp: 1_000,
+      origin: 'classified',
+      className: 'dog',
+      score: 0.9,
+      dbfs: -45,
+    })
+    await settle(5_000)
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(h.traces()[0]).toMatchObject({ outcome: 'skipped-trigger' })
+    expect(h.traces()[0]?.trigger.reason).toContain('dog')
+    expect(h.logs.find((l) => l.msg === 'audio trigger rejected an event')?.meta).toMatchObject({
+      tags: { deviceId: 7 },
+    })
+    h.emit(AUDIO, {
+      deviceId: 7,
+      timestamp: 9_000,
+      origin: 'level',
+      className: null,
+      score: null,
+      dbfs: -8,
+    })
+    await settle(5_000)
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+  })
+
   it('stationary-present reads the zone-analytics slice: runs when parked, skips when not', async () => {
     const recipe: RecipeInput = {
       triggers: [MOTION],

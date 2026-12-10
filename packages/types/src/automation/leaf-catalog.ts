@@ -79,6 +79,16 @@ export const AUTOMATION_LEAF_CATALOG: AutomationLeafCatalog = {
     needsDeviceValue: false,
     seed: () => ({ kind: 'stationary', deviceIds: [], phase: 'appeared' }),
   },
+  audio: {
+    kind: 'audio',
+    category: 'cameras',
+    role: 'event',
+    allowedIn: EVENT_CONTEXTS,
+    i18nKey: 'automation.leafCatalog.audio',
+    keywords: ['camera', 'sound', 'hears', 'noise', 'loud', 'scream', 'alarm', 'glass', 'bark'],
+    needsDeviceValue: false,
+    seed: () => ({ kind: 'audio', deviceId: 0, labels: ['alarm'] }),
+  },
   'device-becomes': {
     kind: 'device-becomes',
     category: 'devices',
@@ -225,6 +235,7 @@ export const AUTOMATION_LEAF_CATALOG: AutomationLeafCatalog = {
 export const AUTOMATION_LEAF_KINDS: readonly AutomationLeafKind[] = [
   'detection',
   'stationary',
+  'audio',
   'device-becomes',
   'device-fired',
   'device-fault-raised',

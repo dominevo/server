@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device pickers: a selected pill and its remove button are full touch size on a phone, the selected strip ends on a whole row, and a long empty hint wraps instead of being cut
 - Location: the device location dialog and the place editor show the address of the position, the map has a button that goes back to the position, and a device's owning account is named beside its name. The browser position is offered only where a caller asks for it.
 - Address lookup: an address service without a reverse lookup says so, a search.php service is supported, a position that jitters by a few metres is not asked again, and the previous address stays while a new one is looked up. The owner badge sits on the name line of a device row.
+- The condition picker has an icon for the new camera sound trigger
 
 ### Fixed
 
