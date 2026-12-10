@@ -2603,7 +2603,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/parts/ButtonGroup.tsx",
-      "summary": "A row of mutually exclusive chips (presets, heat / cool / auto).",
+      "summary": "A row of mutually exclusive chips (presets, heat / cool / auto). A choice is one `ViewSwitch`: one tab stop on the chosen chip, arrow keys move; a strip wider than the card scrolls inside itself. `actuates` picks manu…",
       "props": [
         {
           "name": "options",
@@ -2652,12 +2652,6 @@
           "type": "'choice' | 'actions'",
           "optional": true,
           "doc": "`choice` (default): mutually exclusive chips, one pressed. `actions`: one joined strip of commands, none pressed; `value` is ignored."
-        },
-        {
-          "name": "roving",
-          "type": "boolean",
-          "optional": true,
-          "doc": "The radio pattern for a choice that swaps a view (a tab strip): one tab stop on the chosen chip, Left / Right / Home / End move and choose. "
         },
         {
           "name": "panelId",
@@ -24696,6 +24690,12 @@
           "type": "'compact' | 'touch'",
           "optional": true,
           "doc": "`compact` (default): 28 px segments. `touch`: 36 px tall on a phone and 28 px from `md` up, for a control a thumb must hit (`segments` only)"
+        },
+        {
+          "name": "fill",
+          "type": "boolean",
+          "optional": true,
+          "doc": "`segments`: stretch the strip to its container and share the width between the options."
         },
         {
           "name": "testId",

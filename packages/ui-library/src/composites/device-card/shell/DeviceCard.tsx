@@ -382,7 +382,6 @@ export function DeviceCard({
                     value={views[activeIndex]?.id ?? null}
                     onChange={setSceneId}
                     actuates={false}
-                    roving
                     panelId={panelIdOf}
                     testId="dc-scene-switcher-group"
                   />

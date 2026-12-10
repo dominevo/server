@@ -222,4 +222,20 @@ describe('ViewSwitch', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Colour 3' }))
     expect(onChange).toHaveBeenCalledWith('c')
   })
+  it('fill stretches the strip and shares the width; the default strip scrolls inside itself', () => {
+    const opts = [
+      { id: 'a', label: 'One' },
+      { id: 'b', label: 'Two' },
+    ]
+    const { rerender } = render(
+      <ViewSwitch options={opts} value="a" onChange={() => {}} ariaLabel="Mode" />,
+    )
+    const group = screen.getByRole('radiogroup')
+    expect(group.className).toMatch(/\bmax-w-full\b/)
+    expect(group.className).toMatch(/\boverflow-x-auto\b/)
+    expect(group.className).not.toMatch(/(^| )w-full( |$)/)
+    rerender(<ViewSwitch options={opts} value="a" onChange={() => {}} ariaLabel="Mode" fill />)
+    expect(screen.getByRole('radiogroup').className).toMatch(/(^| )w-full( |$)/)
+    expect(screen.getByRole('radio', { name: 'One' }).className).toMatch(/\bflex-1\b/)
+  })
 })

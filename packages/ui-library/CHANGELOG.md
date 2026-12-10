@@ -24,13 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deleting a device now shows what uses it and what the delete will do to each use, and holds the delete back when something blocks it
 
 - Segmented choices on chart windows, device-card chip rows, the step inspector, the device picker's group-by and the tag colour dialog now share one control, with arrow-key navigation
-
-
-
-
-
-
-
+- ViewSwitch: a segment strip wider than its container now scrolls inside itself, and takes a fill option to span the full width.
 
 ## [0.1.49] - 2026-12-08
 

@@ -28,17 +28,16 @@ export interface ButtonGroupProps {
    * joined strip of commands, none pressed; `value` is ignored.
    */
   readonly mode?: 'choice' | 'actions'
-  /**
-   * The radio pattern for a choice that swaps a view (a tab strip): one tab
-   * stop on the chosen chip, Left / Right / Home / End move and choose. Off by
-   * default: a settings choice keeps every chip tabbable.
-   */
-  readonly roving?: boolean
   /** The id of the panel each chip controls (`aria-controls`), per option id. */
   readonly panelId?: (optionId: string) => string
 }
 
-/** A row of mutually exclusive chips (presets, heat / cool / auto). */
+/**
+ * A row of mutually exclusive chips (presets, heat / cool / auto). A choice is one
+ * `ViewSwitch`: one tab stop on the chosen chip, arrow keys move; a strip wider than the
+ * card scrolls inside itself. `actuates` picks manual activation (arrows move focus, Enter /
+ * Space writes) over auto (arrows choose, for a tab that only changes the view).
+ */
 export function ButtonGroup({
   options,
   value,
@@ -48,7 +47,6 @@ export function ButtonGroup({
   actuates = true,
   testId,
   mode = 'choice',
-  roving = false,
   panelId,
 }: ButtonGroupProps): ReactElement {
   const shell = useCardGating()

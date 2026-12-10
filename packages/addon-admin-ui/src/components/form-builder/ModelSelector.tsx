@@ -163,7 +163,7 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
           options={tabs}
           value={activeTab}
           onChange={setActiveTab}
-          className="flex w-full"
+          fill
         />
       )}
 

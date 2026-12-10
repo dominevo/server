@@ -57,6 +57,8 @@ export interface ViewSwitchProps<T extends string> {
    * for a control a thumb must hit (`segments` only).
    */
   readonly size?: 'compact' | 'touch'
+  /** `segments`: stretch the strip to its container and share the width between the options. */
+  readonly fill?: boolean
   /** Prefix for `data-testid` on the group (`${testId}`) and each option (`${testId}-${id}`). */
   readonly testId?: string
 }
@@ -72,6 +74,7 @@ export function ViewSwitch<T extends string>({
   activation = 'auto',
   appearance = 'segments',
   size = 'compact',
+  fill = false,
   testId,
 }: ViewSwitchProps<T>): JSX.Element | null {
   if (options.length < (allowSingle ? 1 : 2)) return null
@@ -112,7 +115,11 @@ export function ViewSwitch<T extends string>({
           ? 'flex flex-col gap-1.5'
           : swatches
             ? 'flex flex-wrap gap-2'
-            : 'inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-background p-0.5',
+            : cn(
+                // A strip wider than its container scrolls inside itself, never past it.
+                'max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border bg-background p-0.5',
+                fill ? 'flex w-full' : 'inline-flex shrink-0',
+              ),
         className,
       )}
     >
@@ -143,7 +150,8 @@ export function ViewSwitch<T extends string>({
                 : cards
                   ? 'flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors'
                   : cn(
-                      'inline-flex items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium transition-colors',
+                      'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium transition-colors',
+                      fill && 'flex-1 justify-center',
                       size === 'touch' ? 'h-9 md:h-7' : 'h-7',
                     ),
               swatches
