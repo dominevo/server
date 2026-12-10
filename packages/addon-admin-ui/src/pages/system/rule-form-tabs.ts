@@ -4,12 +4,12 @@
  */
 
 import type { NcConditions, NcDelivery, NcDroppedCondition } from '@dominevo/types'
+import type { NcRuleEditorSectionKey } from '@dominevo/types'
 import {
   droppedConditionsForKind,
-  isSystemRuleKind,
   NC_SENSOR_TRANSITION_UNSUPPORTED_REASON,
+  ruleEditorSectionsForKind,
   ruleKindOf,
-  ruleKindSpec,
 } from '@dominevo/types'
 import { conditionSupportedByRule } from './rule-form-parsers'
 import { formScopedConditions, type NcRuleFormState } from './rule-form-state'
@@ -25,13 +25,7 @@ import i18n from '../../i18n/index'
  * everything a simple rule does not need. Ordered by how often a setting is
  * touched — not by how the schema is shaped.
  */
-export type NcRuleTabKey =
-  | 'rule'
-  | 'devices'
-  | 'conditions'
-  | 'notification'
-  | 'actions'
-  | 'advanced'
+export type NcRuleTabKey = NcRuleEditorSectionKey
 
 export interface NcRuleTab {
   readonly key: NcRuleTabKey
@@ -134,33 +128,30 @@ export const NC_RULE_TABS: readonly NcRuleTab[] = [
  * tab is dropped rather than shown and ignored. The conditions tab is renamed
  * because for this trigger it holds exactly one question: which events.
  *
- * The DROP is the reason `NC_RULE_TABS` stays the canonical claim list: the
- * spec still checks every form field is claimed exactly once there, and checks
- * separately that the only field this subset gives up is the one the trigger
- * cannot use.
+ * `NC_RULE_TABS` stays the canonical claim list: the spec checks every form
+ * field is claimed exactly once there, that its keys and order are the shared
+ * `NC_RULE_EDITOR_SECTION_ORDER`, and that the only field this subset gives up
+ * is the one the trigger cannot use.
  */
 export function ruleTabsFor(
   delivery: NcDelivery,
   conditions: NcConditions = {},
 ): readonly NcRuleTab[] {
-  const kind = ruleKindOf({ delivery, conditions })
-  const spec = ruleKindSpec(kind)
-  // A sound or occupancy rule is NAMED on its tab. Neither has a trigger of its
-  // own, so "Conditions" is the only place either feature exists, and a tab
-  // whose label never mentions sound is exactly why an operator with a working
-  // audio engine reported there was no way to create an audio rule.
-  const named = NC_RULE_TABS.map((tab) =>
-    tab.key === 'conditions' ? { ...tab, label: spec.label } : tab,
-  )
-  // A system rule has no device scope — `conditions.devices` is not evaluated
-  // for it and `buildRuleInput` refuses to write it — so the tab is dropped
-  // rather than shown and ignored.
-  if (isSystemRuleKind(kind)) return named.filter((tab) => tab.key !== 'devices')
-  // A kind whose subject owns no frame has no NOTIFICATION tab worth opening:
-  // priority and the template still matter, so the tab stays — only its media
-  // half is replaced by the sentence that says why. (Dropping the whole tab
-  // would take the template with it.)
-  return named
+  // WHICH tabs a kind shows, in what order, and what the conditions tab is
+  // called is `ruleEditorSectionsForKind` in `@dominevo/types` — the call the
+  // phone's editor reads too; only the labels and the field claims are local.
+  // A system rule has no device scope, so that tab is dropped rather than
+  // shown and ignored; a sound or occupancy rule is NAMED on its tab, because
+  // "Conditions" is the only place either feature exists. The Notification tab
+  // always stays: priority and the template matter even for a kind with no
+  // picture.
+  const tabs: NcRuleTab[] = []
+  for (const section of ruleEditorSectionsForKind(ruleKindOf({ delivery, conditions }))) {
+    const tab = NC_RULE_TABS.find((candidate) => candidate.key === section.key)
+    if (tab === undefined) continue
+    tabs.push(section.key === 'conditions' ? { ...tab, label: section.label } : tab)
+  }
+  return tabs
 }
 
 /** What the conditions tab is CALLED for a rule defined by one condition. */

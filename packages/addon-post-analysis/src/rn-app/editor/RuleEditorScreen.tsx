@@ -1,14 +1,14 @@
 /**
- * RuleEditorScreen — the rule editor, as a small stack inside one pushed screen.
+ * RuleEditorScreen — the rule editor: a kind picker (a new rule only), then ONE screen with a tab strip.
  *
- * The viewer's editor is a route per page: a kind picker, a summary that lists the kind's sections, and one
- * page per section. A plugin has no routes, so the same three pages are local state here: `kind-picker`
- * (a new rule only), `home` (the summary) and a section. The draft lives in `useRuleDraft` and a section
- * edits it only through `patch`, so a page change never loses an edit. Nothing is written until Save; Discard
- * (or a confirmed back) drops the draft. The Save / Discard bar is pinned under every page.
+ * The tabs are the admin dialog's (`ruleEditorSectionsForKind` in `@dominevo/types`, via `editorSectionsFor`):
+ * same keys, same order, Conditions renamed by the kind, Devices absent for a system rule. The draft lives in
+ * `useRuleDraft` and a tab edits it only through `patch`, so switching tabs never loses an edit. Nothing is
+ * written until Save; Discard (or a confirmed back) drops the draft. The strip and the Save / Discard bar are
+ * pinned by `PushedFrame`, shared by every tab; a tab holding a blocking problem carries a dot.
  *
- * A READ-ONLY rule (an admin rule for a non-admin, or a `mixed` rule) opens on the summary with no
- * sections and no Save.
+ * A READ-ONLY rule (an admin rule for a non-admin, or a `mixed` rule) shows its sections as plain lines,
+ * with no tabs and no Save.
  */
 import React, { useMemo, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
@@ -20,7 +20,12 @@ import { RADIUS, SPACING, TYPOGRAPHY } from '../nc-tokens.js'
 import { useNcT } from '../use-nc-t.js'
 import { ChevronRight } from '../ui/glyphs.js'
 import { isDraftDirty } from '../form/rule-draft.js'
-import { droppedRuleConditions, dropReasonKey, ruleFormProblems } from '../form/rule-editor.js'
+import {
+  droppedRuleConditions,
+  dropReasonKey,
+  ruleFormProblems,
+  type NcRuleFormState,
+} from '../form/rule-editor.js'
 import { editorSectionsFor } from '../form/rule-editor-sections.js'
 import { kindBlurbKey } from '../form/rule-editor-sections.js'
 import { creatableKinds, kindLabelKey } from '../form/rule-kind-nav.js'
@@ -34,6 +39,8 @@ import { NEW_RULE_ID } from '../form/rule-draft-source.js'
 import { EditorNotice } from './EditorNotice.js'
 import { RuleErrorBanner, SaveBlockedNotice } from './RuleFormFields.js'
 import { RuleDevicesList } from './RuleDevicesList.js'
+import { TabStrip } from '../ui/TabStrip.js'
+import { activeTabOf, tabsWithProblems } from './rule-editor-tabs.js'
 import { useRuleDraft } from './use-rule-draft.js'
 import { useNcConditionCatalog, useNcConditionTaxonomy, useNcTargets } from './editor-data.js'
 import type { RuleSectionProps } from './sections/section-props.js'
@@ -51,8 +58,10 @@ export interface RuleEditorScreenProps {
   readonly onSaved: () => void
 }
 
-type Page = 'home' | NcRuleEditorSectionKey
-
+/**
+ * The body of each tab. `actions` has none: the tab is admin-only and this app is never opened as an
+ * admin editor (`verdictAdmin`), so `editorSectionsFor` never lists it here.
+ */
 const SECTION_COMPONENTS: Readonly<
   Partial<Record<NcRuleEditorSectionKey, React.ComponentType<RuleSectionProps>>>
 > = {
@@ -173,7 +182,8 @@ function EditorPages({
   const catalogQuery = useNcConditionCatalog()
   const taxonomyQuery = useNcConditionTaxonomy()
   const editor = useRuleDraft({ id: ruleId, kind: kindParam })
-  const [page, setPage] = useState<Page>('home')
+  // The tab lives here, above the sections, so switching never touches the draft (`useRuleDraft`).
+  const [tabKey, setTabKey] = useState<NcRuleEditorSectionKey>('rule')
   const { draft, kind, rule } = editor
   const dirty = draft !== undefined && isDraftDirty(draft)
 
@@ -200,10 +210,6 @@ function EditorPages({
     }
     editor.discard()
     onClose()
-  }
-  const back = (): void => {
-    if (page !== 'home') setPage('home')
-    else void leave()
   }
   const save = (): void => {
     editor.save().then(
@@ -255,23 +261,29 @@ function EditorPages({
     </View>
   )
 
-  const current = page === 'home' ? undefined : sections.find((s) => s.key === page)
-  const Body = current === undefined ? undefined : SECTION_COMPONENTS[current.key]
-  const heading =
-    current !== undefined ? t(current.titleKey) : form.name.trim().length > 0 ? form.name : title
+  const activeKey = activeTabOf(sections, tabKey)
+  const Body = SECTION_COMPONENTS[activeKey]
+  const heading = form.name.trim().length > 0 ? form.name : title
 
-  let content: React.JSX.Element
-  if (page !== 'home' && (current === undefined || Body === undefined)) {
-    content = <EditorNotice message={t('v2.nc.rules.editor.unknownSection')} />
-  } else if (
-    page !== 'home' &&
-    Body !== undefined &&
-    NEEDS_CATALOG.has(page) &&
-    catalogQuery.isLoading
-  ) {
-    content = <EditorNotice />
-  } else if (page !== 'home' && Body !== undefined) {
-    content = (
+  const targetContext = targetSaveContext(
+    'not-admin',
+    targetsQuery.data?.map((tgt) => tgt.id),
+    rule?.targets ?? [],
+  )
+  const problems = draft.saveAttempted
+    ? ruleFormProblems(form, { isAdmin: false, targets: targetContext })
+    : []
+  const flaggedTabs = tabsWithProblems(problems)
+  const dropped = droppedRuleConditions(form)
+
+  // The active tab's body. A tab whose body needs the catalog waits for it; the strip stays usable.
+  let tabBody: React.JSX.Element
+  if (Body === undefined) {
+    tabBody = <EditorNotice message={t('v2.nc.rules.editor.unknownSection')} />
+  } else if (NEEDS_CATALOG.has(activeKey) && catalogQuery.isLoading) {
+    tabBody = <EditorNotice />
+  } else {
+    tabBody = (
       <Body
         draft={draft}
         patch={editor.patch}
@@ -283,156 +295,192 @@ function EditorPages({
         setOverrides={editor.setOverrides}
       />
     )
-  } else {
-    const targetContext = targetSaveContext(
-      'not-admin',
-      targetsQuery.data?.map((tgt) => tgt.id),
-      rule?.targets ?? [],
-    )
-    const problems = draft.saveAttempted
-      ? ruleFormProblems(form, { isAdmin: false, targets: targetContext })
-      : []
-    const dropped = droppedRuleConditions(form)
-    content = (
-      <View style={{ gap: SPACING.xl }}>
-        <View
-          style={{
-            alignSelf: 'flex-start',
-            borderRadius: RADIUS.xl,
-            borderWidth: 1,
-            borderColor: colors.border,
-            paddingHorizontal: SPACING.lg,
-            paddingVertical: SPACING.xs,
-          }}
-        >
-          <Text
-            style={{
-              color: colors.foregroundSubtle,
-              fontSize: TYPOGRAPHY.size.sm,
-              fontWeight: '600',
-            }}
-          >
-            {t(kindLabelKey(kind))}
-          </Text>
-        </View>
-        {readOnly ? (
-          <Text style={{ color: colors.foregroundSubtle, fontSize: TYPOGRAPHY.size.md }}>
-            {t('v2.nc.rules.editor.readOnly')}
-          </Text>
-        ) : null}
-        {editor.error !== null ? <RuleErrorBanner message={editor.error} /> : null}
-        {problems.length > 0 ? (
-          <RuleErrorBanner
-            message={[
-              t('v2.nc.rules.editor.problem.title'),
-              ...problems.map((problem) => `• ${t(`v2.nc.rules.editor.problem.${problem}`)}`),
-            ].join('\n')}
-          />
-        ) : null}
-        {/* Said BEFORE the save: each entry is a condition the engine fails CLOSED on this rule's subject. */}
-        {dropped.length > 0 ? (
-          <View
-            style={{
-              backgroundColor: colors.warningFill,
-              borderColor: colors.warning,
-              borderWidth: 1,
-              borderRadius: RADIUS.md,
-              padding: SPACING.lg,
-              gap: SPACING.sm,
-            }}
-          >
-            <Text
-              style={{ color: colors.warning, fontSize: TYPOGRAPHY.size.md, fontWeight: '600' }}
-            >
-              {t('v2.nc.rules.editor.dropTitle')}
-            </Text>
-            <Text style={{ color: colors.foregroundSubtle, fontSize: TYPOGRAPHY.size.sm }}>
-              {t('v2.nc.rules.editor.dropHint')}
-            </Text>
-            {dropped.map((entry) => (
-              <View key={entry.conditionId} style={{ gap: SPACING.xs }}>
-                <Text
-                  style={{
-                    color: colors.foreground,
-                    fontSize: TYPOGRAPHY.size.sm,
-                    fontWeight: '500',
-                  }}
-                >
-                  {t(`v2.nc.rules.editor.condition.${entry.conditionId}`, {
-                    defaultValue: entry.conditionId,
-                  })}
-                </Text>
-                <Text style={{ color: colors.foregroundSubtle, fontSize: TYPOGRAPHY.size.sm }}>
-                  {t(dropReasonKey(kind, entry.conditionId), { defaultValue: entry.reason })}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-        <View
-          style={{
-            borderRadius: RADIUS.lg,
-            borderWidth: 1,
-            borderColor: colors.border,
-            overflow: 'hidden',
-          }}
-        >
-          {sections.map((section, index) => {
-            const line = sectionSummary(section.key, form, summaryContext)
-            return (
-              <React.Fragment key={section.key}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={readOnly}
-                  onPress={() => setPage(section.key)}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: SPACING.md,
-                    padding: SPACING.lg,
-                    borderTopWidth: index === 0 ? 0 : 1,
-                    borderTopColor: colors.border,
-                  }}
-                >
-                  <View style={{ flex: 1, gap: SPACING.xs }}>
-                    <Text
-                      style={{
-                        color: colors.foreground,
-                        fontSize: TYPOGRAPHY.size.lg,
-                        fontWeight: '600',
-                      }}
-                    >
-                      {t(section.titleKey)}
-                    </Text>
-                    <Text
-                      style={{ color: colors.foregroundSubtle, fontSize: TYPOGRAPHY.size.sm }}
-                      numberOfLines={2}
-                    >
-                      {t(line.key, line.params)}
-                    </Text>
-                  </View>
-                  {readOnly ? null : <ChevronRight size={18} color={colors.foregroundSubtle} />}
-                </Pressable>
-                {section.key === 'devices' ? (
-                  <RuleDevicesList scope={form.deviceScope} divided />
-                ) : null}
-              </React.Fragment>
-            )
-          })}
-        </View>
-      </View>
-    )
   }
+
+  const header = readOnly ? undefined : (
+    <TabStrip
+      testID="nc-rule-tabs"
+      value={activeKey}
+      onChange={setTabKey}
+      tabs={sections.map((section) => ({
+        key: section.key,
+        label: t(section.titleKey),
+        flagged: flaggedTabs.has(section.key),
+        flaggedLabel: t('v2.nc.rules.editor.tabHasProblem', { tab: t(section.titleKey) }),
+      }))}
+    />
+  )
+
+  const banners = (
+    <>
+      {editor.error !== null ? <RuleErrorBanner message={editor.error} /> : null}
+      {problems.length > 0 ? (
+        <RuleErrorBanner
+          message={[
+            t('v2.nc.rules.editor.problem.title'),
+            ...problems.map((problem) => `• ${t(`v2.nc.rules.editor.problem.${problem}`)}`),
+          ].join('\n')}
+        />
+      ) : null}
+    </>
+  )
+
+  // Said BEFORE the save: each entry is a condition the engine fails CLOSED on this rule's subject.
+  // On the editable screen it sits on the Conditions tab, where the operator can remove the condition.
+  const droppedNotice =
+    dropped.length > 0 && (readOnly || activeKey === 'conditions') ? (
+      <DroppedConditionsNotice kind={kind} dropped={dropped} />
+    ) : null
+
+  const content = readOnly ? (
+    <View style={{ gap: SPACING.xl }}>
+      <View
+        style={{
+          alignSelf: 'flex-start',
+          borderRadius: RADIUS.xl,
+          borderWidth: 1,
+          borderColor: colors.border,
+          paddingHorizontal: SPACING.lg,
+          paddingVertical: SPACING.xs,
+        }}
+      >
+        <Text
+          style={{
+            color: colors.foregroundSubtle,
+            fontSize: TYPOGRAPHY.size.sm,
+            fontWeight: '600',
+          }}
+        >
+          {t(kindLabelKey(kind))}
+        </Text>
+      </View>
+      <Text style={{ color: colors.foregroundSubtle, fontSize: TYPOGRAPHY.size.md }}>
+        {t('v2.nc.rules.editor.readOnly')}
+      </Text>
+      {banners}
+      {droppedNotice}
+      <ReadOnlySummary sections={sections} form={form} context={summaryContext} />
+    </View>
+  ) : (
+    <View style={{ gap: SPACING.xl }}>
+      {banners}
+      {droppedNotice}
+      {tabBody}
+    </View>
+  )
 
   return (
     <PushedFrame
       title={heading}
       testID="nc-rule-editor"
       onClose={() => void leave()}
-      onBack={page === 'home' ? undefined : back}
-      {...(footer === undefined || (readOnly && page !== 'home') ? {} : { footer })}
+      {...(header === undefined ? {} : { header })}
+      {...(footer === undefined ? {} : { footer })}
     >
       {content}
     </PushedFrame>
+  )
+}
+
+function DroppedConditionsNotice({
+  kind,
+  dropped,
+}: {
+  readonly kind: NcRuleKind
+  readonly dropped: ReturnType<typeof droppedRuleConditions>
+}): React.JSX.Element {
+  const t = useNcT()
+  const { colors } = useKitTheme()
+  return (
+    <View
+      style={{
+        backgroundColor: colors.warningFill,
+        borderColor: colors.warning,
+        borderWidth: 1,
+        borderRadius: RADIUS.md,
+        padding: SPACING.lg,
+        gap: SPACING.sm,
+      }}
+    >
+      <Text style={{ color: colors.warning, fontSize: TYPOGRAPHY.size.md, fontWeight: '600' }}>
+        {t('v2.nc.rules.editor.dropTitle')}
+      </Text>
+      <Text style={{ color: colors.foregroundSubtle, fontSize: TYPOGRAPHY.size.sm }}>
+        {t('v2.nc.rules.editor.dropHint')}
+      </Text>
+      {dropped.map((entry) => (
+        <View key={entry.conditionId} style={{ gap: SPACING.xs }}>
+          <Text
+            style={{ color: colors.foreground, fontSize: TYPOGRAPHY.size.sm, fontWeight: '500' }}
+          >
+            {t(`v2.nc.rules.editor.condition.${entry.conditionId}`, {
+              defaultValue: entry.conditionId,
+            })}
+          </Text>
+          <Text style={{ color: colors.foregroundSubtle, fontSize: TYPOGRAPHY.size.sm }}>
+            {t(dropReasonKey(kind, entry.conditionId), { defaultValue: entry.reason })}
+          </Text>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/** A rule the caller may not edit: its sections as read-only lines, no tabs and no Save. */
+function ReadOnlySummary({
+  sections,
+  form,
+  context,
+}: {
+  readonly sections: ReturnType<typeof editorSectionsFor>
+  readonly form: NcRuleFormState
+  readonly context: SummaryContext
+}): React.JSX.Element {
+  const t = useNcT()
+  const { colors } = useKitTheme()
+  return (
+    <View
+      style={{
+        borderRadius: RADIUS.lg,
+        borderWidth: 1,
+        borderColor: colors.border,
+        overflow: 'hidden',
+      }}
+    >
+      {sections.map((section, index) => {
+        const line = sectionSummary(section.key, form, context)
+        return (
+          <React.Fragment key={section.key}>
+            <View
+              style={{
+                gap: SPACING.xs,
+                padding: SPACING.lg,
+                borderTopWidth: index === 0 ? 0 : 1,
+                borderTopColor: colors.border,
+              }}
+            >
+              <Text
+                style={{
+                  color: colors.foreground,
+                  fontSize: TYPOGRAPHY.size.lg,
+                  fontWeight: '600',
+                }}
+              >
+                {t(section.titleKey)}
+              </Text>
+              <Text
+                style={{ color: colors.foregroundSubtle, fontSize: TYPOGRAPHY.size.sm }}
+                numberOfLines={2}
+              >
+                {t(line.key, line.params)}
+              </Text>
+            </View>
+            {section.key === 'devices' ? (
+              <RuleDevicesList scope={form.deviceScope} divided />
+            ) : null}
+          </React.Fragment>
+        )
+      })}
+    </View>
   )
 }

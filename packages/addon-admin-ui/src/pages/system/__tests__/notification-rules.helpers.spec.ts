@@ -8,6 +8,8 @@ import {
   NC_AUDIO_DB_OFFERED,
   NC_AUDIO_DEFAULTS,
   NC_CONDITION_CATALOG,
+  NC_RULE_EDITOR_COMMON_FIELD_SECTION,
+  NC_RULE_EDITOR_SECTION_ORDER,
   ruleKindSpec,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -486,6 +488,16 @@ describe('the editor tabs', () => {
     const all = Object.keys(emptyRuleForm()).toSorted()
     expect(claimed.toSorted()).toEqual(all)
     expect(new Set(claimed).size).toBe(claimed.length)
+  })
+
+  it('keys and order ARE the shared section order, and the common fields sit on the shared tab', () => {
+    // The phone's editor reads the same model: keys, order, and where the
+    // fields both editors author live.
+    expect(NC_RULE_TABS.map((tab) => tab.key)).toEqual([...NC_RULE_EDITOR_SECTION_ORDER])
+    for (const [field, section] of Object.entries(NC_RULE_EDITOR_COMMON_FIELD_SECTION)) {
+      const owner = NC_RULE_TABS.find((tab) => tab.fields.some((f) => f === field))
+      expect(owner?.key, field).toBe(section)
+    }
   })
 
   it('parses a tab key and ignores an unknown one', () => {

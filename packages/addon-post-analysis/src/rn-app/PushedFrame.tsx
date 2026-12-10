@@ -38,6 +38,7 @@ export function PushedFrame({
   onBack,
   testID,
   footer,
+  header,
   children,
 }: {
   readonly title: string
@@ -48,6 +49,8 @@ export function PushedFrame({
   readonly testID: string
   /** Pinned under the scrolling body, so a Save bar is always reachable. */
   readonly footer?: React.ReactNode
+  /** Pinned between the toolbar and the scrolling body — a tab strip. */
+  readonly header?: React.ReactNode
   readonly children: React.ReactNode
 }): React.JSX.Element {
   const t = useNcT()
@@ -69,6 +72,7 @@ export function PushedFrame({
         onBack={back}
         actions={actions}
       />
+      {header}
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.stack}>
           {chrome === null || chrome.notify.length === 0 ? null : (

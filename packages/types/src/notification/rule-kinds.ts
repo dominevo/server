@@ -929,6 +929,38 @@ export const NC_RULE_EDITOR_SECTION_ORDER: readonly NcRuleEditorSectionKey[] = [
   'advanced',
 ]
 
+/**
+ * The form fields BOTH rule editors (the admin dialog and the phone's) author,
+ * and the tab each lives on. The two forms are different shapes (the phone has
+ * no tags, media is one object there), so each keeps its own full claim map;
+ * what is shared is where the common fields sit, so an operator finds "Cooldown"
+ * on the same tab on both. Each editor's spec asserts its own map agrees.
+ */
+export const NC_RULE_EDITOR_COMMON_FIELD_SECTION: Readonly<Record<string, NcRuleEditorSectionKey>> =
+  {
+    name: 'rule',
+    enabled: 'rule',
+    delivery: 'rule',
+    groupingSec: 'rule',
+    groupWithinSec: 'rule',
+    targetIds: 'rule',
+    targetParams: 'rule',
+    targetUsers: 'rule',
+    deviceScope: 'devices',
+    conditions: 'conditions',
+    classScope: 'conditions',
+    schedule: 'conditions',
+    priority: 'notification',
+    templateTitle: 'notification',
+    templateBody: 'notification',
+    systemEventDelivery: 'notification',
+    actions: 'actions',
+    cooldownSec: 'advanced',
+    snoozeOptions: 'advanced',
+    snoozeAllowGlobal: 'advanced',
+    askVerdict: 'advanced',
+  }
+
 export interface NcRuleEditorSection {
   readonly key: NcRuleEditorSectionKey
   /** English fallback; the viewer maps `key` onto an i18n key. */

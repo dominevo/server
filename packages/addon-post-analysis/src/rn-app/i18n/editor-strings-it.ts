@@ -842,6 +842,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.timezone.hub': "Fuso dell'hub",
   'v2.nc.rules.editor.timezone.invalid':
     'Fuso sconosciuto — non viene salvato finché non è valido.',
+  'v2.nc.rules.editor.tabHasProblem': "{{tab}}: c'è qualcosa da correggere",
   'v2.nc.rules.editor.timezone.label': 'Fuso orario',
   'v2.nc.rules.editor.timezone.pickerLabel': 'Fuso della programmazione',
   'v2.nc.rules.editor.timezone.placeholder': 'es. Europe/Rome',

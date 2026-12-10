@@ -14,12 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize → Triggered by: the event and part chips wrap onto several lines, and "Any event" / "Any part" are gone — a link whose events you pick cannot be saved with none; a link stored without an event list shows every event its device declares on and stays without a list (so it keeps firing on events declared later) unless you change an event chip, and every event on is saved as no list; its row names the declared events, or "All events" for a device that declares none
 - Device pickers: Group by is a dropdown, the filters are always shown with one X to clear them, and the selected items no longer collapse
 - Device pickers (add devices, notification rule scope, source selectors) share one redesigned filter row that works on phone, tablet and desktop
+- The rule dialog's tab list now comes from the model shared with the phone's rule editor (no change to what it shows)
 
 ### Fixed
 
 - Accent-coloured text now uses the AA-contrast text token, so links and highlights stay readable in the light theme
 - Network now warns when no TURN server is configured, since remote live view may fail outside the home network
-
 - Styles for the Net tools addon page are scanned by the admin UI build
 
 

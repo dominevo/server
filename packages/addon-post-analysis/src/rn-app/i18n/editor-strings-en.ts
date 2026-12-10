@@ -824,6 +824,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.timezone.hub': 'Hub time zone',
   'v2.nc.rules.editor.timezone.invalid':
     'Not a known time zone — it is not saved until it is valid.',
+  'v2.nc.rules.editor.tabHasProblem': '{{tab}}: something to fix',
   'v2.nc.rules.editor.timezone.label': 'Time zone',
   'v2.nc.rules.editor.timezone.pickerLabel': 'Schedule time zone',
   'v2.nc.rules.editor.timezone.placeholder': 'e.g. Europe/Rome',
