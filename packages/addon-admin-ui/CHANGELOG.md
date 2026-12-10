@@ -24,6 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The model selector's catalog / custom-path switch and the root detector choice use the shared segmented control
 - Settings forms can browse a node's folders through a shared folder picker; the storage path picker now uses it.
 
+
+
+
+
+
+
+
+
+
+
+
+
 ## [0.1.84] - 2026-12-08
 
 ### Changed

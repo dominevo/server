@@ -15,9 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Follow movies as well as series: a followed movie is wanted once it is released (its digital or physical date, else the theatrical one) and the library holds no file; lists, wanted and the calendar include movies.
 - Import follows from Sonarr/Radarr: preview or run, in the background, follows every monitored series (all seasons, or from the first monitored one) and movie by TMDB id; titles already followed are left as they are.
 - Followed series now link to their library item: series titles ignore language tags in file names (the show folder wins when it carries a year), TMDB is asked again with the ids later providers found, four-digit episode numbers are read, and episodes numbered per season or split across seasons count as on disk. A series whose title loses a language tag or takes its folder title gets a new library id, so its watchlist, pin and hidden-from-user entries must be set again.
-
-
 - The five folder settings (folders to walk, video folders, the three hub paths) now open a folder browser; stored values are unchanged.
+
+
+
 
 ## [0.1.31] - 2026-12-08
 
