@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // @ts-expect-error plain .mjs script, no declaration file
 import { classifyRun, isStageGreen, stagingBranchName } from '../ship-staging.mjs'
 
@@ -69,8 +69,13 @@ interface Repo {
   readonly work: string
 }
 
-function setup(): Repo {
-  const dir = mkdtempSync(join(tmpdir(), 'promote-'))
+// Each git spawn costs ~0.2s on a loaded machine, so the remote and its clone
+// are built ONCE and copied per test with plain fs calls (no spawn). The clone's
+// remote url is rewritten in its config to point at the copied bare repo.
+let template: Repo
+
+beforeAll(() => {
+  const dir = mkdtempSync(join(tmpdir(), 'promote-template-'))
   const bare = join(dir, 'origin.git')
   const work = join(dir, 'work')
   git(dir, 'init', '--bare', '-b', 'main', bare)
@@ -81,6 +86,21 @@ function setup(): Repo {
   git(work, 'add', 'a.txt')
   git(work, 'commit', '-m', 'one')
   git(work, 'push', 'origin', 'HEAD:main')
+  template = { dir, bare, work }
+})
+
+afterAll(() => {
+  rmSync(template.dir, { recursive: true, force: true })
+})
+
+function setup(): Repo {
+  const dir = mkdtempSync(join(tmpdir(), 'promote-'))
+  const bare = join(dir, 'origin.git')
+  const work = join(dir, 'work')
+  cpSync(template.bare, bare, { recursive: true })
+  cpSync(template.work, work, { recursive: true })
+  const config = join(work, '.git', 'config')
+  writeFileSync(config, readFileSync(config, 'utf8').replaceAll(template.bare, bare))
   return { dir, bare, work }
 }
 
@@ -124,10 +144,10 @@ describe('promote-staging.sh against a real remote', () => {
     const { dir, bare, work } = setup()
     try {
       const sha = commitFile(work, 'b.txt')
-      git(work, 'push', 'origin', 'HEAD:refs/heads/staging/x')
       git(work, 'checkout', '-q', '-b', 'other', 'HEAD~1')
       const moved = commitFile(work, 'c.txt')
-      git(work, 'push', 'origin', 'HEAD:main')
+      // one spawn: the tested sha lands on its staging branch, main moves past it
+      git(work, 'push', 'origin', `${sha}:refs/heads/staging/x`, 'HEAD:main')
       const r = run(work, sha, 'staging/x')
       expect(r.code).toBe(1)
       expect(r.out).toContain('main moved')
