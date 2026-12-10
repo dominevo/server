@@ -118,6 +118,27 @@ jobs:
           npm ci
           npm run build:orchestrator
 
+      # The ROOT export (no base path) the Electron viewer runs (planning#1109): the
+      # hub serves it at /viewer/desktop/ and the desktop shell downloads it. It is
+      # a second export, because the orchestrator copy above is built for
+      # /viewer/dominevo and its base path is baked into the bundle. The manifest
+      # ({version, bridgeContract, files}) is written by the viewer's own helper.
+      - name: Stage the desktop (root) export for the orchestrator
+        if: steps.pin.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          (cd viewer && npm run build:web)
+          DEST="$ORCHESTRATOR/assets/viewer-desktop"
+          node packages/desktop/scripts/stage-viewer-web.mjs --from viewer/dist --to "$DEST"
+          # The shell refuses what this does not say: a manifest with no files, or a file with no digest.
+          node -e '
+            const m = JSON.parse(require("fs").readFileSync(process.argv[1] + "/viewer-manifest.json", "utf8"));
+            const bad = !Array.isArray(m.files) || m.files.length === 0 ||
+              m.files.some((f) => typeof f.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(f.sha256));
+            if (bad) { console.error("::error::viewer-manifest.json has no files, or a file without a sha256"); process.exit(1); }
+            console.log("desktop export: " + m.files.length + " files, v" + m.version + ", bridgeContract " + m.bridgeContract);
+          ' "$DEST"
+
       # The native OTA bundles (planning#821): the viewer CI attaches one
       # PRE-SIGNED tarball per platform to the viewer release `ota-<version>`
       # (manifest.json, manifest.sig, assets/<key>). The hub serves them as they
@@ -173,7 +194,7 @@ jobs:
           git config user.name "GitHub Actions"
           git config user.email "actions@github.com"
           CHANGELOG="$ORCHESTRATOR/CHANGELOG.md"
-          git add viewer "$ORCHESTRATOR/assets/viewer"
+          git add viewer "$ORCHESTRATOR/assets/viewer" "$ORCHESTRATOR/assets/viewer-desktop"
           if [ -d "$ORCHESTRATOR/assets/viewer-native" ]; then git add "$ORCHESTRATOR/assets/viewer-native"; fi
           git commit -m "chore: viewer v${VERSION} (${SHORT})"
           # The changelog line is written AFTER each rebase, on the tree being pushed. Written
