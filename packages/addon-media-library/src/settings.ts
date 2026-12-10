@@ -444,8 +444,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           pick: 'directory',
           label: 'Folders to walk',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.folderRoots.label',
-          description:
-            'One absolute path per line. Files the arr apps do not know are added from here.',
+          description: 'Folders on this hub. Files the arr apps do not know are added from here.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.folderRoots.description',
         },
@@ -459,7 +458,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           label: 'Video folders',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.label',
           description:
-            'One absolute path per line. Everything here is a video: a first-level folder is an album, files directly inside are loose videos. No online lookup is made. Moving a folder between Folders and Video folders creates its items again; their watch progress does not carry over.',
+            'Folders on this hub. Everything here is a video: a first-level folder is an album, files directly inside are loose videos. No online lookup is made. Moving a folder between Folders and Video folders creates its items again; their watch progress does not carry over.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.description',
         },
