@@ -93,8 +93,9 @@ export const NetHostInputSchema = z.object({
   /** The host's ONE sign-in: an identity id, never a secret. */
   identityId: z.string().nullable().default(null),
   /**
-   * The integration instance that MANAGES this machine (a server a
-   * `host-management` provider already holds a connection to). Picked by the
+   * The broker instance that MANAGES this machine: an integration instance
+   * of the generic `broker` capability (D1013) whose owner already holds a
+   * connection to the server. Picked by the
    * operator, never linked on its own (D356); `null` = not managed.
    */
   managedIntegrationId: z.string().nullable().default(null),
