@@ -47,6 +47,8 @@ import type { mediaLibraryCapability } from '../capabilities/media-library.cap.j
 import type { meshNetworkCapability } from '../capabilities/mesh-network.cap.js'
 import type { metricsProviderCapability } from '../capabilities/metrics-provider.cap.js'
 import type { mqttBrokerCapability } from '../capabilities/mqtt-broker.cap.js'
+import type { netFilesCapability } from '../capabilities/net-files.cap.js'
+import type { netHostsCapability } from '../capabilities/net-hosts.cap.js'
 import type { networkAccessCapability } from '../capabilities/network-access.cap.js'
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { nodesCapability } from '../capabilities/nodes.cap.js'
@@ -133,6 +135,8 @@ export interface SystemProxy {
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
+  readonly netFiles: Pick<InferProvider<typeof netFilesCapability>, 'list' | 'offerFile'>
+  readonly netHosts: Pick<InferProvider<typeof netHostsCapability>, 'listHosts' | 'getHost' | 'createHost' | 'updateHost' | 'removeHost' | 'addShare' | 'removeShare' | 'listIdentities' | 'saveIdentity' | 'removeIdentity' | 'checkOffers' | 'listKnownHosts' | 'checkHostKey' | 'trustHostKey' | 'forgetHostKey'>
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
@@ -769,6 +773,29 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getStatus: (input?: unknown) => dispatch('mqttBroker', 'getStatus', 'query', input),
   }
 
+  const netFilesInterface = {
+    list: (input?: unknown) => dispatch('netFiles', 'list', 'mutation', input),
+    offerFile: (input?: unknown) => dispatch('netFiles', 'offerFile', 'mutation', input),
+  }
+
+  const netHostsInterface = {
+    listHosts: (input?: unknown) => dispatch('netHosts', 'listHosts', 'query', input),
+    getHost: (input?: unknown) => dispatch('netHosts', 'getHost', 'query', input),
+    createHost: (input?: unknown) => dispatch('netHosts', 'createHost', 'mutation', input),
+    updateHost: (input?: unknown) => dispatch('netHosts', 'updateHost', 'mutation', input),
+    removeHost: (input?: unknown) => dispatch('netHosts', 'removeHost', 'mutation', input),
+    addShare: (input?: unknown) => dispatch('netHosts', 'addShare', 'mutation', input),
+    removeShare: (input?: unknown) => dispatch('netHosts', 'removeShare', 'mutation', input),
+    listIdentities: (input?: unknown) => dispatch('netHosts', 'listIdentities', 'query', input),
+    saveIdentity: (input?: unknown) => dispatch('netHosts', 'saveIdentity', 'mutation', input),
+    removeIdentity: (input?: unknown) => dispatch('netHosts', 'removeIdentity', 'mutation', input),
+    checkOffers: (input?: unknown) => dispatch('netHosts', 'checkOffers', 'mutation', input),
+    listKnownHosts: (input?: unknown) => dispatch('netHosts', 'listKnownHosts', 'query', input),
+    checkHostKey: (input?: unknown) => dispatch('netHosts', 'checkHostKey', 'mutation', input),
+    trustHostKey: (input?: unknown) => dispatch('netHosts', 'trustHostKey', 'mutation', input),
+    forgetHostKey: (input?: unknown) => dispatch('netHosts', 'forgetHostKey', 'mutation', input),
+  }
+
   const networkAccessInterface = {
     start: (input?: unknown) => dispatch('networkAccess', 'start', 'mutation', input),
     stop: (input?: unknown) => dispatch('networkAccess', 'stop', 'mutation', input),
@@ -1315,6 +1342,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     meshNetwork: meshNetworkInterface,
     metricsProvider: metricsProviderInterface,
     mqttBroker: mqttBrokerInterface,
+    netFiles: netFilesInterface,
+    netHosts: netHostsInterface,
     networkAccess: networkAccessInterface,
     networkQuality: networkQualityInterface,
     nodes: nodesInterface,

@@ -1,0 +1,121 @@
+import { type NetHostInput, NetHostInputSchema, NetShareInputSchema } from '@dominevo/types'
+import type {
+  IScopedLogger,
+  NetHost,
+  NetKnownHost,
+  NetReachListResult,
+  NetReachOfferResult,
+  NetReachScanResult,
+  NetReachSignIn,
+  NetReachSshTarget,
+  NetSshHostKey,
+} from '@dominevo/types'
+import { createHostRegistry, type NetShareInput } from '../hosts/host-registry.js'
+import { createIdentityVault, type StoredIdentity } from '../hosts/identity-vault.js'
+import { createTrustLedger } from '../hosts/trust-ledger.js'
+import { createFilesProvider } from '../hub/files-provider.js'
+import { createHostsProvider } from '../hub/hosts-provider.js'
+import type { ReachPort } from '../reach-port.js'
+import { memoryCell } from '../state-cell.js'
+
+export const keyOf = (letter: string): NetSshHostKey => ({
+  keyType: 'ssh-ed25519',
+  sha256: `SHA256:${letter.repeat(43)}`,
+})
+
+/** What an operator's form sends, with the defaults the router would apply. */
+export const hostInput = (input: NetHostInput) => NetHostInputSchema.parse(input)
+export const shareInput = (input: NetShareInput) => NetShareInputSchema.parse(input)
+
+/** One call the hub made to a node's connector — what was sent, and from where. */
+export interface ReachCall {
+  readonly op: 'probe' | 'scan' | 'list' | 'offer'
+  readonly nodeId: string
+  readonly target?: NetReachSshTarget
+  readonly signIn?: NetReachSignIn
+  readonly path?: string
+}
+
+export function silentLogger(): IScopedLogger {
+  const logger: IScopedLogger = {
+    debug: () => {},
+    info: () => {},
+    warn: () => {},
+    error: () => {},
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
+export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
+  let clock = 1_000
+  let ids = 0
+  const calls: ReachCall[] = []
+  /** The key the "server" presents now; swap it to simulate a reinstall or an impostor. */
+  const presenting = { key: keyOf('a') }
+  const reach: ReachPort = {
+    probePorts: async (nodeId, _address, ports) => {
+      calls.push({ op: 'probe', nodeId })
+      return ports.map((port) => ({
+        port,
+        open: port === 22 || port === 445,
+        latencyMs: port === 22 || port === 445 ? 3 : null,
+      }))
+    },
+    scanSshHostKey: async (nodeId): Promise<NetReachScanResult> => {
+      calls.push({ op: 'scan', nodeId })
+      return { kind: 'presented', hostKey: presenting.key }
+    },
+    sftpList: async (nodeId, target, signIn, path): Promise<NetReachListResult> => {
+      calls.push({ op: 'list', nodeId, target, signIn, path })
+      return target.pinnedSha256 === presenting.key.sha256
+        ? { kind: 'listed', path, entries: [] }
+        : {
+            kind: 'refused',
+            reason: 'host-key-changed',
+            presented: presenting.key,
+          }
+    },
+    sftpOfferFile: async (nodeId, target, signIn, path): Promise<NetReachOfferResult> => {
+      calls.push({ op: 'offer', nodeId, target, signIn, path })
+      return {
+        kind: 'offered',
+        name: 'file',
+        size: 1,
+        ticket: {
+          url: 'http://127.0.0.1:1/t',
+          hostNodeId: nodeId,
+          expiresAtMs: 1,
+          declaredBytes: 1,
+        },
+      }
+    },
+  }
+  const hostsCell = memoryCell<readonly NetHost[]>([])
+  const knownHostsCell = memoryCell<readonly NetKnownHost[]>([])
+  const identitiesCell = memoryCell<readonly StoredIdentity[]>(initialIdentities)
+  const newId = (): string => `id-${++ids}`
+  const registry = createHostRegistry({
+    hosts: hostsCell,
+    now: () => clock,
+    newId,
+  })
+  const vault = createIdentityVault({ identities: identitiesCell, newId })
+  const ledger = createTrustLedger({
+    knownHosts: knownHostsCell,
+    now: () => clock,
+  })
+  const deps = { registry, vault, ledger, reach, logger: silentLogger() }
+  return {
+    hosts: createHostsProvider(deps),
+    files: createFilesProvider(deps),
+    calls,
+    presenting,
+    identitiesCell,
+    knownHostsCell,
+    advance: (ms: number): void => {
+      clock += ms
+    },
+  }
+}

@@ -2315,6 +2315,57 @@ export const useNavigationGetFeatures: typeof trpc.navigation.getFeatures.useQue
 /** Generated alias around `trpc.navigation.getStatus.useQuery`. */
 export const useNavigationGetStatus: typeof trpc.navigation.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.navigation.getStatus.useQuery)
 
+/** Generated alias around `trpc.netFiles.list.useMutation`. */
+export const useNetFilesList: typeof trpc.netFiles.list.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.list.useMutation)
+
+/** Generated alias around `trpc.netFiles.offerFile.useMutation`. */
+export const useNetFilesOfferFile: typeof trpc.netFiles.offerFile.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.offerFile.useMutation)
+
+/** Generated alias around `trpc.netHosts.listHosts.useQuery`. */
+export const useNetHostsListHosts: typeof trpc.netHosts.listHosts.useQuery = /*#__PURE__*/ alias(() => trpc.netHosts.listHosts.useQuery)
+
+/** Generated alias around `trpc.netHosts.getHost.useQuery`. */
+export const useNetHostsGetHost: typeof trpc.netHosts.getHost.useQuery = /*#__PURE__*/ alias(() => trpc.netHosts.getHost.useQuery)
+
+/** Generated alias around `trpc.netHosts.createHost.useMutation`. */
+export const useNetHostsCreateHost: typeof trpc.netHosts.createHost.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.createHost.useMutation)
+
+/** Generated alias around `trpc.netHosts.updateHost.useMutation`. */
+export const useNetHostsUpdateHost: typeof trpc.netHosts.updateHost.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.updateHost.useMutation)
+
+/** Generated alias around `trpc.netHosts.removeHost.useMutation`. */
+export const useNetHostsRemoveHost: typeof trpc.netHosts.removeHost.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.removeHost.useMutation)
+
+/** Generated alias around `trpc.netHosts.addShare.useMutation`. */
+export const useNetHostsAddShare: typeof trpc.netHosts.addShare.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.addShare.useMutation)
+
+/** Generated alias around `trpc.netHosts.removeShare.useMutation`. */
+export const useNetHostsRemoveShare: typeof trpc.netHosts.removeShare.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.removeShare.useMutation)
+
+/** Generated alias around `trpc.netHosts.listIdentities.useQuery`. */
+export const useNetHostsListIdentities: typeof trpc.netHosts.listIdentities.useQuery = /*#__PURE__*/ alias(() => trpc.netHosts.listIdentities.useQuery)
+
+/** Generated alias around `trpc.netHosts.saveIdentity.useMutation`. */
+export const useNetHostsSaveIdentity: typeof trpc.netHosts.saveIdentity.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.saveIdentity.useMutation)
+
+/** Generated alias around `trpc.netHosts.removeIdentity.useMutation`. */
+export const useNetHostsRemoveIdentity: typeof trpc.netHosts.removeIdentity.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.removeIdentity.useMutation)
+
+/** Generated alias around `trpc.netHosts.checkOffers.useMutation`. */
+export const useNetHostsCheckOffers: typeof trpc.netHosts.checkOffers.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.checkOffers.useMutation)
+
+/** Generated alias around `trpc.netHosts.listKnownHosts.useQuery`. */
+export const useNetHostsListKnownHosts: typeof trpc.netHosts.listKnownHosts.useQuery = /*#__PURE__*/ alias(() => trpc.netHosts.listKnownHosts.useQuery)
+
+/** Generated alias around `trpc.netHosts.checkHostKey.useMutation`. */
+export const useNetHostsCheckHostKey: typeof trpc.netHosts.checkHostKey.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.checkHostKey.useMutation)
+
+/** Generated alias around `trpc.netHosts.trustHostKey.useMutation`. */
+export const useNetHostsTrustHostKey: typeof trpc.netHosts.trustHostKey.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.trustHostKey.useMutation)
+
+/** Generated alias around `trpc.netHosts.forgetHostKey.useMutation`. */
+export const useNetHostsForgetHostKey: typeof trpc.netHosts.forgetHostKey.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.forgetHostKey.useMutation)
+
 /** Generated alias around `trpc.networkAccess.start.useMutation`. */
 export const useNetworkAccessStart: typeof trpc.networkAccess.start.useMutation = /*#__PURE__*/ alias(() => trpc.networkAccess.start.useMutation)
 

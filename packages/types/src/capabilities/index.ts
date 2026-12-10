@@ -1178,6 +1178,73 @@ export type {
   BoardKeySource,
   IBoardKeySourceProvider,
 } from './board-key-source.cap.js'
+export {
+  type INetFilesProvider,
+  netFilesCapability,
+  type NetFilesListResult,
+  NetFilesListResultSchema,
+  type NetFilesOfferResult,
+  NetFilesOfferResultSchema,
+  type NetFilesRefusal,
+  NetFilesRefusalSchema,
+} from './net-files.cap.js'
+export {
+  type INetHostsProvider,
+  NET_HOST_SYSTEMS,
+  NET_OFFER_SERVICES,
+  NET_SHARE_KINDS,
+  type NetHost,
+  NetHostEnvVarSchema,
+  type NetHostInput,
+  NetHostInputSchema,
+  type NetHostKeyCheck,
+  NetHostKeyCheckSchema,
+  netHostsCapability,
+  NetHostSchema,
+  NetHostSystemSchema,
+  type NetHostTerminal,
+  NetHostTerminalSchema,
+  type NetIdentity,
+  type NetIdentityInput,
+  NetIdentityInputSchema,
+  NetIdentityMethodSchema,
+  NetIdentitySchema,
+  type NetKnownHost,
+  NetKnownHostSchema,
+  type NetOffer,
+  NetOfferSchema,
+  type NetShare,
+  NetShareInputSchema,
+  type NetShareKind,
+  NetShareKindSchema,
+  NetShareSchema,
+  type NetTrustResult,
+  NetTrustResultSchema,
+} from './net-hosts.cap.js'
+export {
+  type INetReachProvider,
+  type NetFileEntry,
+  NetFileEntrySchema,
+  type NetPortProbeResult,
+  NetPortProbeResultSchema,
+  NetPortSchema,
+  netReachCapability,
+  type NetReachListResult,
+  NetReachListResultSchema,
+  type NetReachOfferResult,
+  NetReachOfferResultSchema,
+  type NetReachRefusal,
+  NetReachRefusalSchema,
+  type NetReachScanResult,
+  NetReachScanResultSchema,
+  type NetReachSignIn,
+  NetReachSignInSchema,
+  type NetReachSshTarget,
+  NetReachSshTargetSchema,
+  NetSshFingerprintSchema,
+  type NetSshHostKey,
+  NetSshHostKeySchema,
+} from './net-reach.cap.js'
 export { BoardKeyFailureReasonSchema, boardKeySourceCapability } from './board-key-source.cap.js'
 export type {
   NetworkAccessStatus,
@@ -4386,6 +4453,9 @@ import type { mqttBrokerCapability } from './mqtt-broker.cap.js'
 import type { nativeObjectDetectionCapability } from './native-object-detection.cap.js'
 import type { navigationCapability } from './navigation.cap.js'
 import type { boardKeySourceCapability } from './board-key-source.cap.js'
+import type { netFilesCapability } from './net-files.cap.js'
+import type { netHostsCapability } from './net-hosts.cap.js'
+import type { netReachCapability } from './net-reach.cap.js'
 import type { networkAccessCapability } from './network-access.cap.js'
 import type { networkLinkCapability } from './network-link.cap.js'
 import type { networkQualityCapability } from './network-quality.cap.js'
@@ -4551,6 +4621,9 @@ type AnyCapability =
   | typeof deviceStateCapability
   | typeof authProviderCapability
   | typeof loginMethodCapability
+  | typeof netFilesCapability
+  | typeof netHostsCapability
+  | typeof netReachCapability
   | typeof networkAccessCapability
   | typeof boardKeySourceCapability
   | typeof turnProviderCapability

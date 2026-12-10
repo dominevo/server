@@ -1,0 +1,75 @@
+{
+  "name": "@dominevo/addon-net-tools",
+  "version": "0.1.0",
+  "description": "Hosts on the network: terminal, shares and tools, reached from a chosen node.",
+  "keywords": [
+    "dominevo",
+    "addon",
+    "dominevo-addon",
+    "ssh",
+    "sftp"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dominevo": {
+    "displayName": "Net tools",
+    "addons": [
+      {
+        "id": "net-tools",
+        "category": "system",
+        "name": "Net tools",
+        "description": "Hosts on the network: files on their shares, a terminal and network tools, each reached from the node you choose.",
+        "entry": "./dist/net-tools.addon.js",
+        "instanceMode": "unique",
+        "execution": {
+          "placement": "any-node"
+        },
+        "capabilities": [
+          {
+            "name": "net-hosts"
+          },
+          {
+            "name": "net-files"
+          },
+          {
+            "name": "net-reach"
+          }
+        ]
+      }
+    ]
+  },
+  "files": [
+    "dist",
+    "i18n",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@dominevo/types": "*"
+  },
+  "dependencies": {
+    "ssh2": "^1.16.0"
+  },
+  "devDependencies": {
+    "@dominevo/types": "*",
+    "@types/ssh2": "^1.15.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.11",
+    "vitest": "^3.0.0",
+    "zod": "^4.3.6"
+  }
+}

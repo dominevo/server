@@ -11,7 +11,7 @@
  * Plain data, zero Zod: a forked runner must not import the schema barrel
  * (~144MB RSS per runner — D28).
  *
- * Coverage: 39 caps, 95 methods with defaults.
+ * Coverage: 41 caps, 101 methods with defaults.
  */
 export const CAP_INPUT_DEFAULTS: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
@@ -79,6 +79,19 @@ export const CAP_INPUT_DEFAULTS: Readonly<
   "mqtt-broker": {
     "startEmbeddedBroker": {"port":1883,"allowAnonymous":false},
   },
+  "net-files": {
+    "list": {"path":""},
+    "offerFile": {"path":""},
+  },
+  "net-hosts": {
+    "addShare": {"share":{"__nested__":{"label":null,"startPath":"","port":null,"identityId":null,"readOnly":false}}},
+    "checkOffers": {"reachNodeId":"hub"},
+    "createHost": {"system":"other","group":null,"tags":[],"reachNodeId":"hub","macAddress":null,"identityId":null,"managedIntegrationId":null,"terminal":{"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}},
+    "updateHost": {"host":{"__nested__":{"system":"other","group":null,"tags":[],"reachNodeId":"hub","macAddress":null,"identityId":null,"managedIntegrationId":null,"terminal":{"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}}}},
+  },
+  "net-reach": {
+    "probePorts": {"timeoutMs":1500},
+  },
   "nodes": {
     "getCapUsageGraph": {"windowSeconds":60},
   },
@@ -95,9 +108,6 @@ export const CAP_INPUT_DEFAULTS: Readonly<
     "setSlotBinding": {"binding":{"__nested__":{"enabled":true}}},
     "setVirtualLayer": {"layer":{"__nested__":{"enabled":true}}},
     "upsertTemplate": {"template":{"__nested__":{"text":""}}},
-  },
-  "personal-device-app": {
-    "sendTestPush": {"notification":{"__nested__":{"format":"text","priority":3}}},
   },
   "pipeline-analytics": {
     "getAudioEvents": {"limit":1000},

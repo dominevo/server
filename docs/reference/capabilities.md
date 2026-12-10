@@ -4,7 +4,7 @@
 
 # Capabilities
 
-231 capability definitions in `packages/types/src/capabilities/`.
+234 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -138,7 +138,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (117)
+## System-scoped (120)
 
 Singleton or collection providers, addressed without a device.
 
@@ -212,6 +212,9 @@ Singleton or collection providers, addressed without a device.
 | `model-convert` | 1 | — | — | — | ✓ | `model-studio` |
 | `model-distributor` | 1 | — | — | — | ✓ | — |
 | `mqtt-broker` | 7 | ✓ | — | — | — | `mqtt-broker` |
+| `net-files` | 2 | — | — | — | — | `net-tools` |
+| `net-hosts` | 15 | — | — | — | — | `net-tools` |
+| `net-reach` | 4 | — | — | — | ✓ | `net-tools` |
 | `network-access` | 5 | — | — | — | — | `cloudflare-tunnel` `tailscale-client` `tailscale-ingress` |
 | `network-quality` | 3 | — | — | — | — | — |
 | `node-certificates` | 8 | — | — | — | ✓ | — |

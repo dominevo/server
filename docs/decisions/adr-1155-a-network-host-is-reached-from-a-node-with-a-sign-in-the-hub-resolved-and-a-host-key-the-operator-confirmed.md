@@ -1,0 +1,78 @@
+---
+id: D1155
+title: A network host is reached from a node, with a sign-in the hub resolved and a host key the operator confirmed
+status: accepted
+date: 2026-12-10
+supersedes:
+applies-to:
+  - packages/addon-net-tools/src/**
+  - packages/types/src/capabilities/net-hosts.cap.ts
+  - packages/types/src/capabilities/net-files.cap.ts
+  - packages/types/src/capabilities/net-reach.cap.ts
+---
+
+## Context
+
+Net tools keeps a list of network hosts (a NAS, a router, a server) and reaches
+them over SSH and file protocols. Two things had to be decided before the first
+connection could be written.
+
+**Where the connection opens.** A host is often reachable only from one node:
+an agent on another subnet, or one behind a tunnel. The hub cannot assume it
+can dial the address itself. The registry, on the other hand, must be one list
+for the whole cluster.
+
+**Who holds the sign-in.** The keychain is the hub's. The first shape considered
+was for every node to resolve a keychain reference on its own; it would have
+needed a second keychain, or a keychain read exposed to agents, for one consumer.
+
+**How a host key becomes trusted.** The existing SFTP storage destination does
+not verify the server key at all. Accepting the first key silently ("trust on
+first use" with no question) makes the first connection the one an attacker
+wants, and a prompt with a "connect anyway" button makes a changed key a
+formality.
+
+## Decision
+
+The registry (`net-hosts`), the saved sign-ins and the pinned keys live on the
+hub. Every node registers the internal, node-hosted connector `net-reach`; the
+hub calls it pinned to the host's "reach from" node. The hub resolves the
+sign-in from its keychain and sends it inside that one mesh call; the reaching
+node keeps nothing and logs nothing of it. A sign-in is never inline on a host
+or a share — a host and a share name an identity by id — and never travels
+through an environment variable or an argument list. A sign-in the keychain
+cannot open is refused (`sign-in-unavailable`), never sent as a marker.
+
+An SSH host key is pinned only after the operator confirmed it. `checkHostKey`
+shows the SHA-256 fingerprint the host presented; `trustHostKey` pins exactly
+that fingerprint, only while the presentation is fresh, and never over an
+existing pin. Every later connection carries the pin to the node, which
+compares it during key exchange — before any credential is offered. A key that
+differs is a hard stop: there is no option to continue, and only an
+administrator forgetting the pin (`forgetHostKey`) allows a new confirmation.
+A host with no pin is refused before the sign-in is even resolved. Changing a
+host's address or SSH port drops its pin.
+
+File bytes leave the reaching node through `ctx.peerBytes` (D613): the cap
+method answers a one-shot ticket, never a byte field.
+
+## Consequences
+
+- A sign-in crosses the mesh in a call body. The mesh is mutually authenticated
+  (D857), and the cap's sign-in fields are declared secret so they are scrubbed
+  from logs; a node that is compromised sees the sign-ins of the hosts reached
+  through it, and only those.
+- A ticket is same-host. Reading a file through a node other than the hub, and
+  delivering it to a browser, needs the data plane and is a later phase.
+- An operator who replaces a machine must forget its key explicitly. That is
+  the point.
+- The connector is internal: nothing outside the hub's own providers may call
+  it, and every method is admin-tier.
+
+## Enforcement
+
+`packages/addon-net-tools/src/__tests__/trust.spec.ts` and `reach-ssh.spec.ts`
+run against a real SSH server on loopback and count authentication attempts: a
+changed key must produce zero. `files.spec.ts` asserts that an unpinned host is
+refused with no sign-in resolved. `check-secret-fields-declared` covers the
+secret fields. That no code path adds a "continue anyway" is review only.

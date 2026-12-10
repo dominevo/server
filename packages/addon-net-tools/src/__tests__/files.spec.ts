@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest'
+import { resolveSharePath } from '../hosts/share-path.js'
+import { hostInput, hubFixture, shareInput, keyOf } from './hub-fixture.js'
+
+const KEYCHAIN_MARKER = {
+  $secret: 'secret://net-tools/addon/identities[i1].password',
+  v: 1,
+}
+
+/** A host on `node-02` with a host sign-in, one SFTP share rooted at `/volume1`, and a pinned key. */
+async function browsable(
+  fx: ReturnType<typeof hubFixture>,
+  options: { pin: boolean } = { pin: true },
+) {
+  const identity = await fx.hosts.saveIdentity({
+    label: 'nas-admin',
+    username: 'admin',
+    method: 'password',
+    password: 'fixture-host-secret',
+  })
+  const host = await fx.hosts.createHost(
+    hostInput({
+      label: 'Office NAS',
+      address: 'nas.example.com',
+      reachNodeId: 'node-02',
+      identityId: identity.id,
+    }),
+  )
+  const share = await fx.hosts.addShare({
+    hostId: host.id,
+    share: shareInput({ kind: 'sftp', name: 'home', startPath: '/volume1' }),
+  })
+  if (share === null) throw new Error('share not added')
+  if (options.pin) {
+    await fx.hosts.checkHostKey({ hostId: host.id })
+    await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
+  }
+  fx.calls.length = 0
+  return { host, share }
+}
+
+describe('net-files', () => {
+  it('lists from the host reach node, with the pinned key and the host sign-in', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    const result = await fx.files.list({
+      hostId: host.id,
+      shareId: share.id,
+      path: 'configs',
+    })
+    expect(result).toEqual({
+      kind: 'listed',
+      path: '/volume1/configs',
+      entries: [],
+    })
+    expect(fx.calls).toEqual([
+      {
+        op: 'list',
+        nodeId: 'node-02',
+        target: {
+          address: 'nas.example.com',
+          port: 22,
+          pinnedSha256: keyOf('a').sha256,
+        },
+        signIn: { username: 'admin', password: 'fixture-host-secret' },
+        path: '/volume1/configs',
+      },
+    ])
+  })
+
+  it('without a pinned key nothing is connected and no secret leaves the hub', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx, { pin: false })
+    expect(await fx.files.list({ hostId: host.id, shareId: share.id, path: '' })).toEqual({
+      kind: 'refused',
+      reason: 'host-key-unknown',
+    })
+    expect(
+      await fx.files.offerFile({
+        hostId: host.id,
+        shareId: share.id,
+        path: 'a',
+      }),
+    ).toEqual({
+      kind: 'refused',
+      reason: 'host-key-unknown',
+    })
+    expect(fx.calls).toEqual([])
+  })
+
+  it('a changed key stops the listing and names what was presented', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    fx.presenting.key = keyOf('b')
+    expect(await fx.files.list({ hostId: host.id, shareId: share.id, path: '' })).toEqual({
+      kind: 'refused',
+      reason: 'host-key-changed',
+      presented: keyOf('b'),
+    })
+    // The node was told the OLD pin, so it is the node that hangs up — the hub never re-pins.
+    expect(fx.calls[0]?.target?.pinnedSha256).toBe(keyOf('a').sha256)
+  })
+
+  it('a share with its own identity signs in with it, not with the host one', async () => {
+    const fx = hubFixture()
+    const { host } = await browsable(fx)
+    const own = await fx.hosts.saveIdentity({
+      label: 'backup',
+      username: 'backup',
+      method: 'password',
+      password: 'fixture-share-secret',
+    })
+    const share = await fx.hosts.addShare({
+      hostId: host.id,
+      share: shareInput({
+        kind: 'sftp',
+        name: 'backup',
+        identityId: own.id,
+        port: 2222,
+      }),
+    })
+    if (share === null) throw new Error('share not added')
+    await fx.files.list({ hostId: host.id, shareId: share.id, path: '' })
+    expect(fx.calls[0]).toMatchObject({
+      signIn: { username: 'backup', password: 'fixture-share-secret' },
+      target: { port: 2222 },
+      path: '/',
+    })
+  })
+
+  it('offers a file as a ticket minted on the reach node', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    const offer = await fx.files.offerFile({
+      hostId: host.id,
+      shareId: share.id,
+      path: 'a/b.bin',
+    })
+    expect(offer).toMatchObject({
+      kind: 'offered',
+      reachNodeId: 'node-02',
+      ticket: { hostNodeId: 'node-02' },
+    })
+    expect(fx.calls[0]).toMatchObject({
+      op: 'offer',
+      nodeId: 'node-02',
+      path: '/volume1/a/b.bin',
+    })
+  })
+
+  it('names why a share cannot be browsed', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    const smb = await fx.hosts.addShare({
+      hostId: host.id,
+      share: shareInput({ kind: 'smb', name: 'media' }),
+    })
+    const reasonOf = async (hostId: string, shareId: string) => {
+      const result = await fx.files.list({ hostId, shareId, path: '' })
+      return result.kind === 'refused' ? result.reason : result.kind
+    }
+    expect(await reasonOf('nope', share.id)).toBe('unknown-host')
+    expect(await reasonOf(host.id, 'nope')).toBe('unknown-share')
+    expect(await reasonOf(host.id, smb?.id ?? '')).toBe('kind-not-supported')
+
+    await fx.hosts.updateHost({
+      hostId: host.id,
+      host: hostInput({ ...host, identityId: null }),
+    })
+    expect(await reasonOf(host.id, share.id)).toBe('no-sign-in')
+    expect(fx.calls).toEqual([])
+  })
+
+  it('a sign-in the keychain cannot serve is unavailable, never sent as a marker', async () => {
+    const fx = hubFixture([
+      {
+        id: 'i1',
+        label: 'locked',
+        username: 'admin',
+        method: 'password',
+        password: KEYCHAIN_MARKER,
+      },
+    ])
+    const host = await fx.hosts.createHost(
+      hostInput({
+        label: 'h',
+        address: '192.0.2.14',
+        identityId: 'i1',
+      }),
+    )
+    const share = await fx.hosts.addShare({
+      hostId: host.id,
+      share: shareInput({ kind: 'sftp', name: 'home' }),
+    })
+    await fx.hosts.checkHostKey({ hostId: host.id })
+    await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
+    fx.calls.length = 0
+    expect(
+      await fx.files.list({
+        hostId: host.id,
+        shareId: share?.id ?? '',
+        path: '',
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'sign-in-unavailable' })
+    expect(fx.calls).toEqual([])
+  })
+
+  it('a path can never climb above the share start folder', () => {
+    expect(resolveSharePath('/volume1', '')).toBe('/volume1')
+    expect(resolveSharePath('/volume1/', 'a/../b')).toBe('/volume1/b')
+    expect(resolveSharePath('/volume1', '../../etc/passwd')).toBe('/volume1/etc/passwd')
+    expect(resolveSharePath('', '..')).toBe('/')
+    expect(resolveSharePath('', 'docs/')).toBe('/docs')
+  })
+})
