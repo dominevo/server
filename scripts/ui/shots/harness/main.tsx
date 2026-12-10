@@ -69,6 +69,9 @@ if (window.location.pathname === '/sso-complete') {
 } else if (window.location.pathname.startsWith('/select-primitives-preview')) {
   const { SelectPrimitivesPreview } = await import('./select-primitives-preview')
   createRoot(root).render(<SelectPrimitivesPreview />)
+} else if (window.location.pathname.startsWith('/selector-w7b-preview')) {
+  const { SelectorW7bPreview } = await import('./selector-w7b-preview')
+  createRoot(root).render(<SelectorW7bPreview />)
 } else if (window.location.pathname.startsWith('/command-picker-preview')) {
   const { CommandPickerPreview } = await import('./command-picker-preview')
   createRoot(root).render(<CommandPickerPreview />)
