@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Motion Sources no longer offers 'While the device is working' on a camera that cannot report it (a stored pick stays visible, marked)
-
 ## [0.1.81] - 2026-12-10
 
 ### Changed
