@@ -2662,7 +2662,9 @@
       "hidden_one": "{{count}} campo non è {{kind}} e non si può usare qui",
       "hidden_other": "{{count}} campi non sono {{kind}} e non si possono usare qui",
       "cancel": "Annulla",
-      "searchFields": "Cerca campi…"
+      "searchFields": "Cerca campi…",
+      "noFields": "Questo dispositivo non ha campi selezionabili qui.",
+      "noFieldMatches": "Nessun campo corrisponde"
     },
     "kinds": {
       "number": "un numero",

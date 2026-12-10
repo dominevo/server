@@ -98,7 +98,11 @@ export function DeviceFields({
           const row = pickable.get(value)
           if (row !== undefined) onPick(row)
         }}
-        labels={{ searchPlaceholder: t('customize.picker.searchFields') }}
+        emptyMessage={t('customize.picker.noFields')}
+        labels={{
+          searchPlaceholder: t('customize.picker.searchFields'),
+          noMatches: t('customize.picker.noFieldMatches'),
+        }}
         renderOption={(option) => (
           <span className="flex justify-between gap-2 text-caption">
             <span className="font-mono">{option.label}</span>

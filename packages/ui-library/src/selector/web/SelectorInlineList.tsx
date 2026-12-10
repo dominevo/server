@@ -17,8 +17,10 @@ export interface SelectorInlineListProps {
   readonly onPick: (value: string) => void
   readonly searchable?: boolean | 'auto'
   readonly renderOption?: (option: SelectorOption) => ReactNode
-  readonly emptyMessage?: string
-  readonly labels?: Partial<SelectorLabels>
+  /** Shown when there is nothing to pick. Required: this package has no i18n, the caller localises it. */
+  readonly emptyMessage: string
+  /** `noMatches` is required for the same reason; the rest fall back to the selector defaults. */
+  readonly labels: Partial<SelectorLabels> & Pick<SelectorLabels, 'noMatches'>
 }
 
 /**
@@ -71,7 +73,7 @@ export function SelectorInlineList(props: SelectorInlineListProps): JSX.Element 
       onActiveChange={setActiveIndex}
       onActivate={(option) => props.onPick(option.value)}
       onTab={() => undefined}
-      emptyMessage={props.emptyMessage ?? 'No options available.'}
+      emptyMessage={props.emptyMessage}
       renderOption={props.renderOption}
       ariaLabel={props.label}
     />

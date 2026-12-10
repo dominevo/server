@@ -2587,7 +2587,9 @@
       "hidden_one": "{{count}} field is not {{kind}} and cannot be used here",
       "hidden_other": "{{count}} fields are not {{kind}} and cannot be used here",
       "cancel": "Cancel",
-      "searchFields": "Search fields…"
+      "searchFields": "Search fields…",
+      "noFields": "This device has no fields you can pick here.",
+      "noFieldMatches": "No fields match"
     },
     "kinds": {
       "number": "a number",

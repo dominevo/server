@@ -171,18 +171,12 @@ export function SelectorList(props: SelectorListProps): JSX.Element {
   const compact = presentation === 'sheet'
   const listRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
-  const typed = useRef<{
-    text: string
-    timer: ReturnType<typeof setTimeout> | null
-  }>({
+  const typed = useRef<{ text: string; timer: ReturnType<typeof setTimeout> | null }>({
     text: '',
     timer: null,
   })
   const [scrollTop, setScrollTop] = useState(0)
-  const [measured, setMeasured] = useState({
-    row: FALLBACK_ROW_PX,
-    view: FALLBACK_VIEWPORT_PX,
-  })
+  const [measured, setMeasured] = useState({ row: FALLBACK_ROW_PX, view: FALLBACK_VIEWPORT_PX })
 
   const entries = useMemo(
     () =>

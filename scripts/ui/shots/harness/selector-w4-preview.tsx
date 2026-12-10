@@ -10,6 +10,7 @@ import { bridgeUiText } from '@admin/i18n/ui-text-bridge'
 import {
   ConfirmDialogProvider,
   IconPicker,
+  SelectorInlineList,
   TagInput,
   ThemeProvider,
   trpc,
@@ -29,6 +30,29 @@ const LABELS = {
   noMatches: 'Nothing matches',
 }
 
+const tIt = i18n.getFixedT('it')
+const FIELD_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
+  value: `temp.field${String(i)}`,
+  label: `temp.field${String(i)}`,
+}))
+
+/** The source picker's field list in Italian: nothing to pick, or a search with no hit. */
+function FieldsList({ empty }: { empty: boolean }): ReactElement {
+  return (
+    <SelectorInlineList
+      kind="single"
+      label={tIt('customize.picker.fields')}
+      options={empty ? [] : FIELD_OPTIONS}
+      onPick={() => undefined}
+      emptyMessage={tIt('customize.picker.noFields')}
+      labels={{
+        searchPlaceholder: tIt('customize.picker.searchFields'),
+        noMatches: tIt('customize.picker.noFieldMatches'),
+      }}
+    />
+  )
+}
+
 function Cell({ title, children }: { title: string; children: ReactElement }): ReactElement {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -45,7 +69,13 @@ function useOpen(root: React.RefObject<HTMLDivElement | null>): void {
     const cell = root.current?.querySelector<HTMLElement>(`[data-w4="${wanted ?? ''}"]`)
     if (cell === null || cell === undefined) return
     const timer = window.setTimeout(() => {
-      if (wanted === 'tags') {
+      if (wanted === 'fields-nomatch') {
+        const box = cell.querySelector<HTMLInputElement>('input')
+        if (box === null) return
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        set?.call(box, 'zzz')
+        box.dispatchEvent(new Event('input', { bubbles: true }))
+      } else if (wanted === 'tags') {
         const box = cell.querySelector<HTMLInputElement>('input')
         if (box === null) return
         box.focus()
@@ -92,6 +122,16 @@ export function SelectorW4Preview(): ReactElement {
                   <div data-w4="tags">
                     <Cell title="tag input">
                       <TagInput value={tags} onChange={setTags} label="Tags" />
+                    </Cell>
+                  </div>
+                  <div data-w4="fields-empty">
+                    <Cell title="source picker fields, none pickable (it)">
+                      <FieldsList empty />
+                    </Cell>
+                  </div>
+                  <div data-w4="fields-nomatch">
+                    <Cell title="source picker fields, no search hit (it)">
+                      <FieldsList empty={false} />
                     </Cell>
                   </div>
                   <div data-w4="batch">

@@ -34,4 +34,18 @@ describe('DeviceBatchActionsBar compact menu', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
+
+  it('opens a bottom sheet on a phone-width window', () => {
+    const original = window.innerWidth
+    window.innerWidth = 390
+    try {
+      renderBar(2)
+      const trigger = screen.getByRole('button', { name: /actions · 2/i })
+      fireEvent.click(trigger)
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByRole('dialog')).toBeTruthy()
+    } finally {
+      window.innerWidth = original
+    }
+  })
 })

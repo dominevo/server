@@ -83,4 +83,11 @@ describe('DeviceFields', () => {
     expect(onPick).toHaveBeenCalledTimes(1)
     expect(onPick.mock.calls[0]?.[0]).toMatchObject({ cap: 'temp', path: 'current' })
   })
+
+  it('says so, localised, when the device has no pickable field', () => {
+    rows.length = 0
+    render(<DeviceFields device={DEVICE} targetKind="number" onPick={vi.fn()} onBack={vi.fn()} />)
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+    expect(screen.getByText(/noFields|no fields you can pick/i)).toBeTruthy()
+  })
 })

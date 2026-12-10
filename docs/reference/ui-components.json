@@ -19580,14 +19580,14 @@
         {
           "name": "emptyMessage",
           "type": "string",
-          "optional": true,
-          "doc": ""
+          "optional": false,
+          "doc": "Shown when there is nothing to pick. Required: this package has no i18n, the caller localises it."
         },
         {
           "name": "labels",
-          "type": "Partial<SelectorLabels>",
-          "optional": true,
-          "doc": ""
+          "type": "Partial<SelectorLabels> & Pick<SelectorLabels, 'noMatches'>",
+          "optional": false,
+          "doc": "`noMatches` is required for the same reason; the rest fall back to the selector defaults."
         }
       ]
     },
