@@ -1,5 +1,5 @@
 import { useUiText } from '../../contexts/ui-text'
-import { type ChangeEvent, type JSX } from 'react'
+import { type JSX } from 'react'
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react'
 import {
   ZOOM_LEVELS,
@@ -7,27 +7,16 @@ import {
   zoomWindowAnchoredRight,
   type DayWindow,
 } from './recording-timeline-model'
+import { Selector } from '../../selector'
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Format a Date as "YYYY-MM-DD" for <input type="date">. */
-function formatDateInput(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-/** Parse "YYYY-MM-DD" from <input type="date"> into a local-midnight Date. */
-function parseDateInput(value: string): Date | null {
-  const parts = value.split('-')
-  const y = parts[0] !== undefined ? parseInt(parts[0], 10) : NaN
-  const m = parts[1] !== undefined ? parseInt(parts[1], 10) : NaN
-  const d = parts[2] !== undefined ? parseInt(parts[2], 10) : NaN
-  if (isNaN(y) || isNaN(m) || isNaN(d)) return null
-  return new Date(y, m - 1, d)
+/** Last millisecond of the local calendar day (the latest pickable day). */
+function endOfToday(): number {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - 1
 }
 
 // ---------------------------------------------------------------------------
@@ -68,9 +57,11 @@ export function TimelineControls({
   onViewChange,
 }: TimelineControlsProps): JSX.Element | null {
   const t = useUiText()
-  const handleDateChange = (e: ChangeEvent<HTMLInputElement>): void => {
-    const parsed = parseDateInput(e.target.value)
-    if (parsed !== null) onDayChange(parsed)
+  // The picked day keeps its contract: a local-midnight Date, never later than today.
+  const handleDateChange = (ms: number | null): void => {
+    if (ms === null) return
+    const picked = new Date(ms)
+    onDayChange(new Date(picked.getFullYear(), picked.getMonth(), picked.getDate()))
   }
 
   // Find the closest zoom level index for the current view width.
@@ -131,13 +122,13 @@ export function TimelineControls({
 
   return (
     <div className="flex items-center gap-2">
-      <input
-        type="date"
-        value={formatDateInput(day)}
-        max={formatDateInput(new Date())}
+      <Selector
+        kind="date"
+        trigger="chip"
+        label={t('uiLibrary.timelineControls.day', 'Select recording day')}
+        value={day.getTime()}
         onChange={handleDateChange}
-        className="rounded border border-border bg-background px-2 py-0.5 text-caption text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-        aria-label={t('uiLibrary.timelineControls.day', 'Select recording day')}
+        maxMs={endOfToday()}
       />
 
       <div className="ml-auto flex items-center gap-1">

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Load-balancing share source, crop ratio, user role and Apple node choices share one segmented control with arrow-key navigation
 - The assignment picker's field list uses the shared selector list: same rows and readings, now with search when a device has eight fields or more
 - Date range filter, New export, tape promote and notification simulate use the shared date selector instead of the native date picker
+- The new-export dialog stacks From and To one per row on a phone, so the whole date shows
 
 ## [0.1.84] - 2026-12-08
 
