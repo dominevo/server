@@ -61,7 +61,8 @@ describe('AddonInstaller.applyUpdateFromStaged', () => {
     // New code is in place
     expect(fs.readFileSync(path.join(addonsDir, PKG, 'marker.txt'), 'utf-8')).toBe('NEW')
     // Old version backed up
-    expect(fs.existsSync(res.backupDir)).toBe(true)
+    expect(res.backupDir).toBeDefined()
+    expect(fs.existsSync(res.backupDir ?? '')).toBe(true)
     // Staged directory was consumed (moved, not copied)
     expect(fs.existsSync(staged)).toBe(false)
   })
@@ -88,15 +89,6 @@ describe('AddonInstaller.applyUpdateFromStaged', () => {
     await expect(
       installer.applyUpdateFromStaged('@dominevo/addon-never', '1.0.0', staged),
     ).rejects.toThrow(/not currently tracked/)
-  })
-
-  it('refuses to update when the install dir is gone', async () => {
-    fs.rmSync(path.join(addonsDir, PKG), { recursive: true, force: true })
-    const staged = path.join(stagingDir, PKG)
-    fs.mkdirSync(staged, { recursive: true })
-    await expect(installer.applyUpdateFromStaged(PKG, '1.0.1', staged)).rejects.toThrow(
-      /install dir.*missing/,
-    )
   })
 
   it('restores the backup and rethrows when the swap fails', async () => {

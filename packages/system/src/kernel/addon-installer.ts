@@ -1824,14 +1824,20 @@ export class AddonInstaller {
     packageName: string,
     version: string,
     stagedPath: string,
-  ): Promise<{ name: string; version: string; backupDir: string }> {
+  ): Promise<{ name: string; version: string; backupDir?: string }> {
     const current = this.manifest.get(packageName)
     if (current == null) {
       throw new Error(`Cannot update ${packageName}: not currently tracked in manifest`)
     }
     const addonDir = path.join(this.addonsDir, packageName)
-    if (!fs.existsSync(addonDir)) {
-      throw new Error(`Cannot update ${packageName}: install dir ${addonDir} missing`)
+    const liveDirPresent = fs.existsSync(addonDir)
+    if (!liveDirPresent) {
+      // Nothing live to preserve: the manifest names a dir that is gone. The
+      // staged tree is a complete, validated install, so it is laid down as a
+      // fresh copy — refusing it left the addon impossible to update.
+      this.logger.warn(
+        `${packageName} — live install dir ${addonDir} missing; installing the staged v${version} as a fresh copy`,
+      )
     }
 
     // 1. Complete the staged tree — strip host-provided deps, install the
@@ -1843,6 +1849,17 @@ export class AddonInstaller {
     await this.installNativeDependencies(stagedPath, packageName)
     this.dedupeTreeAgainstClosure(stagedPath, packageName)
 
+    if (!liveDirPresent) {
+      ensureDir(path.dirname(addonDir))
+      this.moveStagedInto(stagedPath, addonDir)
+      this.manifest.upsert(packageName, {
+        version,
+        source: current.source,
+        lastBackupDir: undefined,
+      })
+      return { name: packageName, version }
+    }
+
     // 2. Backup (identical to applyUpdate)
     const ts = new Date().toISOString().replace(/[:.]/g, '-')
     const backupRoot = path.join(this.addonsDir, '.backups', packageName)
@@ -1853,18 +1870,7 @@ export class AddonInstaller {
 
     // 3. Swap: move the completed staged dir into addonDir (no registry npm)
     try {
-      try {
-        fs.renameSync(stagedPath, addonDir)
-      } catch (renameErr: unknown) {
-        const code = (renameErr as NodeJS.ErrnoException).code
-        if (code === 'EXDEV') {
-          // Cross-device move: fall back to recursive copy + remove staged
-          fs.cpSync(stagedPath, addonDir, { recursive: true })
-          fs.rmSync(stagedPath, { recursive: true, force: true })
-        } else {
-          throw renameErr
-        }
-      }
+      this.moveStagedInto(stagedPath, addonDir)
     } catch (swapErr) {
       // Restore the backup so the addon stays online with the old version
       this.logger.error(`${packageName} — staged swap failed, restoring backup`, {
@@ -1899,6 +1905,18 @@ export class AddonInstaller {
     await this.pruneBackups(packageName, backupDir)
 
     return { name: packageName, version, backupDir }
+  }
+
+  /** Move a completed staged tree to `addonDir`; a cross-device move copies then removes. */
+  private moveStagedInto(stagedPath: string, addonDir: string): void {
+    try {
+      fs.renameSync(stagedPath, addonDir)
+    } catch (renameErr: unknown) {
+      const code = (renameErr as NodeJS.ErrnoException).code
+      if (code !== 'EXDEV') throw renameErr
+      fs.cpSync(stagedPath, addonDir, { recursive: true })
+      fs.rmSync(stagedPath, { recursive: true, force: true })
+    }
   }
 
   /**
