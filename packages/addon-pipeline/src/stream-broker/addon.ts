@@ -315,9 +315,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     // Reading the list is what makes the import load-bearing, and it is the
     // operator-visible proof the declarations ran in THIS process.
     this.ctx.logger.info('log channels declared', {
-      meta: {
-        channels: STREAM_BROKER_LOG_CHANNELS.map((c) => c.descriptor.name),
-      },
+      meta: { channels: STREAM_BROKER_LOG_CHANNELS.map((c) => c.descriptor.name) },
     })
     this.logChannels = createLogChannelsProvider(this.ctx.logger.child('log-channels'))
     const logChannelsRegistration: ProviderRegistration = {
@@ -515,10 +513,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       // cameras whose assignment changed and refuses before a load succeeded.
       const next = new Map<number, ProfileAssignment>()
       for (const [deviceId, assignment] of assignments) {
-        next.set(deviceId, {
-          map: { ...assignment.map },
-          auto: assignment.auto,
-        })
+        next.set(deviceId, { map: { ...assignment.map }, auto: assignment.auto })
       }
       profileMap.replace(next).catch((err: unknown) => {
         this.ctx.logger.warn('Failed to persist profile map', {

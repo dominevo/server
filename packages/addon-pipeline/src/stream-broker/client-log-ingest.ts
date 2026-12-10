@@ -26,6 +26,8 @@ export const CLIENT_LOG_LIMITS = {
   maxMessageChars: 4000,
   /** Characters of one entry's `scope`; the rest is cut. */
   maxScopeChars: 64,
+  /** Characters of the batch's `source`; the rest is cut. */
+  maxSourceChars: 64,
   /** Serialized bytes of one entry's `data`; over it the data is replaced by a stub. */
   maxDataBytes: 8 * 1024,
   /** Batches one user may send at once; an empty bucket → 429 `rate-limited`. */
@@ -76,7 +78,8 @@ export const ClientLogContextSchema = z.object({
 const ClientLogBatchSchema = z.union([
   z.array(z.unknown()),
   z.object({
-    source: ClientToken.optional().catch(undefined),
+    /** Free-form, as before: trimmed and cut at `maxSourceChars`. */
+    source: z.string().optional().catch(undefined),
     client: z.unknown().optional(),
     entries: z.array(z.unknown()),
   }),
@@ -251,13 +254,22 @@ export function createClientLogIngest(
   return (req, res) => {
     const user = headerUser(req)
     let settled = false
+    const chunks: Buffer[] = []
+    let size = 0
+    let answered = false
+    let cutAfterAnswer = false
     const answer = (status: number, body: object, headers: Record<string, string> = {}): void => {
       if (settled) return
       settled = true
       res.statusCode = status
       res.setHeader('content-type', 'application/json')
       for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
-      res.end(JSON.stringify(body))
+      res.end(JSON.stringify(body), () => {
+        answered = true
+        // Only once the answer went out: cutting the request earlier takes the
+        // answer with it, and the viewer sees a transport error, not the 413.
+        if (cutAfterAnswer) req.destroy()
+      })
     }
     const refuse = (
       reason: ClientLogRefusalReason,
@@ -269,22 +281,31 @@ export function createClientLogIngest(
       report(reason, status, user, droppedEntries)
       answer(status, { ok: false, reason }, headers)
     }
-
-    const chunks: Buffer[] = []
-    let size = 0
-    // The body is always consumed, never cut: destroying the request also
-    // destroys the answer, and the viewer would see a transport error instead
-    // of the status that tells it what to do.
-    req.on('data', (c: Buffer) => {
-      if (settled) return
+    /** An oversize body is never read to its end: answer, then cut the request. */
+    const refuseOversize = (): void => {
+      cutAfterAnswer = true
+      chunks.length = 0
+      req.removeListener('data', onData)
+      if (answered) req.destroy()
+      else refuse('body-too-large', 413, null)
+    }
+    // Every byte is counted, whatever the answer already was: a request that
+    // was refused early (405, 429) is drained up to the cap, then cut.
+    const onData = (c: Buffer): void => {
       size += c.length
       if (size > CLIENT_LOG_LIMITS.maxBodyBytes) {
-        chunks.length = 0
-        refuse('body-too-large', 413, null)
+        refuseOversize()
         return
       }
-      chunks.push(c)
-    })
+      if (!settled) chunks.push(c)
+    }
+
+    const declared = Number(req.headers['content-length'])
+    if (Number.isFinite(declared) && declared > CLIENT_LOG_LIMITS.maxBodyBytes) {
+      refuseOversize()
+      return
+    }
+    req.on('data', onData)
     req.on('error', () => refuse('invalid-batch', 400, null))
 
     if (req.method !== 'POST') {
@@ -293,9 +314,7 @@ export function createClientLogIngest(
     }
     const verdict = bucket.take(user ?? NO_USER_KEY)
     if (!verdict.allowed) {
-      refuse('rate-limited', 429, null, {
-        'retry-after': String(verdict.retryAfterSeconds),
-      })
+      refuse('rate-limited', 429, null, { 'retry-after': String(verdict.retryAfterSeconds) })
       return
     }
 
@@ -331,7 +350,8 @@ export function createClientLogIngest(
         refuse('no-valid-entries', 400, rejected)
         return
       }
-      const source = (Array.isArray(batch.data) ? undefined : batch.data.source) ?? 'app'
+      const named = Array.isArray(batch.data) ? undefined : batch.data.source
+      const source = named?.trim().slice(0, CLIENT_LOG_LIMITS.maxSourceChars) || 'app'
       const context = ClientLogContextSchema.safeParse(
         Array.isArray(batch.data) ? undefined : batch.data.client,
       )

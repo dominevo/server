@@ -3,7 +3,7 @@
  *
  * The ingest runs in the stream-broker's own process and addons import
  * nothing from the server, so the limiter lives here. Clock-injectable; the
- * key map is bounded (the oldest key is evicted) so it cannot grow with the
+ * key map is bounded (the least recently used key is evicted) so it cannot grow with the
  * number of distinct callers.
  */
 export interface TokenBucketOptions {
@@ -49,7 +49,11 @@ export function createTokenBucket(options: TokenBucketOptions): TokenBucket {
               options.capacity,
               previous.tokens + Math.max(0, at - previous.updatedAt) / options.refillMs,
             )
-      if (previous === undefined && buckets.size >= maxKeys) {
+      // Least recently used first: every take re-inserts its key at the end,
+      // so the key evicted for a newcomer is the one idle the longest — never
+      // the exhausted bucket of a caller that is still sending.
+      buckets.delete(key)
+      if (buckets.size >= maxKeys) {
         const oldest = buckets.keys().next()
         if (oldest.done !== true) buckets.delete(oldest.value)
       }

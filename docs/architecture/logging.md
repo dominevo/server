@@ -157,13 +157,14 @@ The batch the viewer sends:
 
 The ingest is bounded (`CLIENT_LOG_LIMITS` in `client-log-ingest.ts`) and a
 batch it does not take is answered with a status and `{ "ok": false, "reason" }`,
-never cut and never a silent `200`:
+never a silent `200`:
 
 | Status | `reason` | When | What the viewer does |
 | --- | --- | --- | --- |
 | `200` | none (`{ ok: true, ingested, rejected }`) | at least one valid entry; `rejected` counts entries with no valid `level` | nothing |
 | `400` | `invalid-json`, `invalid-batch`, `empty-batch`, `no-valid-entries` | the body is not JSON, not `{ entries: [] }` / a bare array, has no entry, or none with a valid `level` | drop the batch (a retry cannot succeed) |
-| `413` | `body-too-large` | the body is over 512 KiB | split the batch |
+| `413` | `body-too-large` | the body is over 512 KiB: by `content-length` before a byte is read, else when the running count passes the cap | split the batch |
+| `405` | `method-not-allowed` | not a `POST` | nothing |
 | `413` | `too-many-entries` | more than 500 entries | split the batch |
 | `429` | `rate-limited` (+ `retry-after` seconds) | the user spent its budget: a burst of 30 batches, one back every 2 s | keep the batch, retry after the delay |
 | `500` | `ingest-failed` | forwarding to the logger threw | retry later |
@@ -171,11 +172,16 @@ never cut and never a silent `200`:
 Inside an accepted batch an entry is trimmed, not refused: `msg` over 4000
 characters is cut and ends with `…[truncated N chars]`; `scope` is cut at 64
 characters; `data` over 8 KiB serialized is replaced by
-`{ truncated: true, bytes, deviceId? }` (the camera tag survives).
+`{ truncated: true, bytes, deviceId? }` (the camera tag survives). The batch's
+`source` is free-form: trimmed, cut at 64 characters, `app` when absent or empty.
+
+An oversize body is never read to its end: the `413` is sent, then the request
+is cut. A request refused early (`405`, `429`) is drained only up to the cap.
 
 The rate limit is per user (the gate's `x-dominevo-user`; requests attributed
 to no person share one bucket), an in-memory token bucket in the stream-broker
-process (`client-log-rate-limit.ts`). Every refusal, and the rejected entries
+process (`client-log-rate-limit.ts`; the least recently used key is evicted
+at 1000 users). Every refusal, and the rejected entries
 of an accepted batch, are logged as `client-log ingest dropped a viewer batch`
 (`warn`, tags `source=viewer` + `user`, meta `reason`, `status`,
 `droppedEntries`, `suppressed`), at most once per reason and user per minute,
