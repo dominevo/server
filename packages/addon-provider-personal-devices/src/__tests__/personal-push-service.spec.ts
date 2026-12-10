@@ -527,6 +527,37 @@ describe('the removal hook', () => {
   })
 })
 
+describe('sendTest (the admin sendTestPush)', () => {
+  it('answers no-registration for an unknown device and sends nothing', async () => {
+    const world = await setup()
+    const out = await world.service.sendTest({
+      deviceId: 999,
+      notification: { body: 'x', format: 'text', priority: 3 },
+    })
+    expect(out).toEqual({ status: 'no-registration' })
+    expect(world.relay.send).not.toHaveBeenCalled()
+  })
+
+  it('reaches the relay with the live page sealed for a registered device', async () => {
+    const world = await setup()
+    await world.service.registerPush(registerInput())
+    const out = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: {
+        body: 'x',
+        format: 'text',
+        priority: 3,
+        attachments: [{ mediaType: 'live', url: 'https://hub.test/live/1' }],
+      },
+    })
+    expect(out.status).toBe('sent')
+    const payload = world.relay.send.mock.calls[0]?.[0].payload
+    expect(openEnvelope(String(payload?.e), key.privateKey).att).toEqual([
+      'LIVE:https://hub.test/live/1',
+    ])
+  })
+})
+
 describe('testPushResultOf', () => {
   it('answers the admin test with the status and the reason, nothing else', () => {
     expect(testPushResultOf({ status: 'sent', trimmed: true })).toEqual({

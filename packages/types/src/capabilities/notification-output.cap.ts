@@ -42,10 +42,14 @@ import { type CapabilityDefinition, type InferProvider, method } from './capabil
  * adapter picks what it supports and the degrade engine filters the rest.
  *
  * `live` is not media: its `url` is a watch-only live web page that a phone's
- * notification extension shows, never bytes. It is NEVER fetched or downloaded
- * (the degrade engine sets no `needsFetch` for it), it does not count toward a
- * kind's attachment limit, and only a kind that declares it in `mediaTypes`
- * (the personal-device push) receives it; every other kind drops it silently.
+ * notification extension would show, never bytes. The schema accepts it and it
+ * is NEVER fetched or downloaded (the degrade engine sets no `needsFetch` for
+ * it, and it takes no slot from the kind's attachment limit). No notifier kind
+ * declares it in `mediaTypes` today, so every kind drops it (reported as
+ * `attachment:live`, never counted in `attachmentsSent`: that counts only what
+ * a kind delivers). The personal-device push carries it as `LIVE:<https url>`,
+ * reached for now only through the admin `personalDeviceApp.sendTestPush`;
+ * delivering it from a real notification is a later slice.
  */
 export const AttachmentMediaTypeSchema = z.enum(['image', 'video', 'gif', 'audio', 'icon', 'live'])
 export type AttachmentMediaType = z.infer<typeof AttachmentMediaTypeSchema>

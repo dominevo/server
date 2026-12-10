@@ -4,6 +4,7 @@
  */
 import {
   type IScopedLogger,
+  type LogExtras,
   type Notification,
   type TargetKind,
   prepareNotification,
@@ -42,6 +43,20 @@ describe('live attachment, every registered notifier kind', () => {
     })
   }
 })
+
+/** A logger that records only `debug`; every other level and the child factories are inert. */
+function typedLogger(debug: (message: string, extras?: LogExtras) => void): IScopedLogger {
+  const noop = (): void => undefined
+  const logger: IScopedLogger = {
+    debug,
+    info: noop,
+    warn: noop,
+    error: noop,
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
 
 describe('live attachment through the provider', () => {
   const descriptor = (
@@ -122,14 +137,11 @@ describe('live attachment through the provider', () => {
 
   it('a kind that does not declare live: skip, success, image fetched but the live page is not, logged once at debug with the channel', async () => {
     const debug = vi.fn()
-    const logger = {
-      debug,
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-    } as unknown as IScopedLogger
+    const logger = typedLogger(debug)
     const { result, fetchAttachment } = await run(descriptor('plain', ['image']), logger)
     expect(result.success).toBe(true)
+    // A dropped live page is not "sent": only the image counts.
+    expect(result.renderedAs?.attachmentsSent).toBe(1)
     expect(fetchAttachment.mock.calls.map((c) => c[0])).toEqual([IMAGE_URL])
     const liveLogs = debug.mock.calls.filter((c) =>
       String(c[0]).includes('live attachment skipped'),

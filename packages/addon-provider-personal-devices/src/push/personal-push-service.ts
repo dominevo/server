@@ -4,6 +4,7 @@ import {
   type PersonalDeviceRef,
   type PersonalDeviceRegisterPushInput,
   type PersonalDevicePushResult,
+  type PersonalDeviceSendTestPushInput,
   type PersonalDeviceSendTestPushResult,
   type PersonalDeviceUnregisterPushResult,
   type PersonalDeviceUpdatePushInput,
@@ -152,6 +153,13 @@ export class PersonalPushService {
    * Nothing in production calls this yet, on purpose: P2 ships the registration and the relay
    * client; routing a notification rule's output here is a later slice.
    */
+  /** The admin test push: one notification to one phone, answered as the cap's result. */
+  async sendTest(
+    input: PersonalDeviceSendTestPushInput,
+  ): Promise<PersonalDeviceSendTestPushResult> {
+    return testPushResultOf(await this.send(input.deviceId, input.notification))
+  }
+
   async send(deviceId: number, notification: CanonicalNotification): Promise<PushSendResult> {
     const row = await this.ports.store.getResolved(deviceId)
     if (row === null) {

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A notification can carry a live attachment, a watch-only live page that is never downloaded; only the personal-device push delivers it
+- The attachment type `live` (a watch-only live page) is accepted and never downloaded; every notifier kind drops it today, and delivery from real notifications comes later
 
 ## [0.1.65] - 2026-12-10
 

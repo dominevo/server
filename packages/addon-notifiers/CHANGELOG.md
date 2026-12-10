@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A webhook target without an endpoint URL is now reported incomplete (the URL field is required)
-- Every notifier drops a live attachment silently and never fetches it
+- Every notifier kind drops a live attachment silently (debug log) and never fetches it
 
 ## [0.1.8] - 2026-12-07
 

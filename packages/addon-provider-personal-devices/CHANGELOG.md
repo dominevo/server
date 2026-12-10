@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The push carries a live page as LIVE:<https url>, and an admin can send a test push to one phone (sendTestPush)
+- The push can carry a live page as LIVE:<https url>; for now only an admin test push to one phone (sendTestPush) sends it, real notifications do not yet
 
 ## [0.1.3] - 2026-12-08
 

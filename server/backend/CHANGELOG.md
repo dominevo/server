@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The personal-device-app capability gains the admin sendTestPush method
+- The personal-device-app capability gains the admin sendTestPush method (a test push to one phone, which can carry a live page)
 
 ### Changed
 
