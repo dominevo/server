@@ -27,4 +27,17 @@ describe('Tooltip content', () => {
     expect(tip.className).toContain('opacity-100')
     expect(tip.className).not.toContain('hidden')
   })
+
+  it('resets the case, weight and tracking an uppercase section label would hand down (planning#1106)', () => {
+    render(
+      <Tooltip open>
+        <TooltipTrigger>trigger</TooltipTrigger>
+        <TooltipContent>tip</TooltipContent>
+      </Tooltip>,
+    )
+    const classes = screen.getByRole('tooltip').className.split(' ')
+    expect(classes).toEqual(
+      expect.arrayContaining(['normal-case', 'font-normal', 'tracking-normal']),
+    )
+  })
 })

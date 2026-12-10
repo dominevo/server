@@ -96,7 +96,8 @@ export function TooltipContent({
       id={tooltipId}
       role="tooltip"
       className={cn(
-        'absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-foreground text-background text-xs px-2 py-1 rounded-md shadow-md whitespace-nowrap pointer-events-none transition-opacity duration-150',
+        'absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-foreground text-background text-xs normal-case font-normal tracking-normal px-2 py-1 rounded-md shadow-md whitespace-nowrap pointer-events-none transition-opacity duration-150',
+        // `normal-case font-normal tracking-normal` reset what an uppercase section label around the trigger would hand down.
         // `hidden`, not `opacity-0`: an invisible absolute box still counts toward the scrollable
         // overflow of an `overflow-x-auto` ancestor (a table's wrapper grew a scrollbar for the
         // tooltip of its last row button).

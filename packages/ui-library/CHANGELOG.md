@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The recording timeline's day picker is the date selector, with typed entry
 - Selector accepts a button trigger and a trigger text; SelectorInlineList takes multi-select
 - Training base models, pipeline multiselect fields and the History points picker now use the shared selector; SelectorInlineList can tick several rows
+- Tooltips no longer inherit uppercase, bold and wide letter-spacing from the label they sit in (the Customize section hints)
 
 ## [0.1.49] - 2026-12-08
 
