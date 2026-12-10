@@ -57,6 +57,8 @@ interface SelectorBaseProps {
   readonly triggerIcon?: ReactNode
   /** The trigger's text when it is not the label (a `menu` opened by a button: "Add step"). */
   readonly triggerText?: string
+  /** Replaces the trigger text of a multi selector (a count the host words itself). */
+  readonly summary?: string
   readonly testId?: string
   readonly placeholder?: string
   readonly emptyMessage?: string
@@ -302,7 +304,7 @@ export function Selector(props: SelectorProps): JSX.Element | null {
     triggerText = current ?? props.placeholder ?? props.label
     active = current !== undefined && trigger === 'chip'
   } else if (props.kind === 'multi') {
-    triggerText = selectorSummary(props.label, props.value.length)
+    triggerText = props.summary ?? selectorSummary(props.label, props.value.length)
     active = props.value.length > 0
   } else if (props.kind === 'date' || props.kind === 'datetime') {
     active = props.value !== null

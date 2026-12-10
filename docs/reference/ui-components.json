@@ -24553,6 +24553,13 @@
       "summary": "Register a search field: ⌘F / Ctrl+F and ⌘K / Ctrl+K focus and select it. A field that is hidden or disabled declines, so the browser's find still runs. The library's search inputs call this themselves."
     },
     {
+      "name": "useSelectorLabels",
+      "kind": "hook",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/use-selector-labels.ts",
+      "summary": "The selector's own strings, translated by the host's catalogue (`uiLibrary.selector.*`)."
+    },
+    {
       "name": "useStationaryOverlay",
       "kind": "hook",
       "area": "hooks",

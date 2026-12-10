@@ -12,6 +12,8 @@ interface SelectorInlineListBase {
   readonly groups?: readonly SelectorGroup[]
   readonly searchable?: boolean | 'auto'
   readonly renderOption?: (option: SelectorOption) => ReactNode
+  /** An icon is data: the host maps the id. */
+  readonly renderIcon?: (iconId: string) => ReactNode
   /** Shown when there is nothing to pick. Required: this package has no i18n, the caller localises it. */
   readonly emptyMessage: string
   /** `noMatches` is required for the same reason; the rest fall back to the selector defaults. */
@@ -99,6 +101,7 @@ export function SelectorInlineList(props: SelectorInlineListProps): JSX.Element 
       onTab={() => undefined}
       emptyMessage={props.emptyMessage}
       renderOption={props.renderOption}
+      renderIcon={props.renderIcon}
       ariaLabel={props.label}
     />
   )

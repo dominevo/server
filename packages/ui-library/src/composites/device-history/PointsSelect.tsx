@@ -1,15 +1,15 @@
 /**
  * "Points n/m ▾": a compact multi-select of the points a History block
- * draws. Every point starts on. The popover lists one checkbox per point
- * with All / None above it; the state is the OFF set, as everywhere in the
- * History view.
+ * draws. Every point starts on. The selector lists one row per point, with
+ * None in its header and All beside it; the state is the OFF set, as
+ * everywhere in the History view.
  */
-import type { JSX } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { useMemo, type JSX } from 'react'
 import { useUiText } from '../../contexts/ui-text'
+import { useSelectorLabels } from '../../hooks/use-selector-labels'
 import { Button } from '../../primitives/button'
-import { Checkbox } from '../../primitives/checkbox'
-import { Popover, PopoverContent, PopoverTrigger } from '../../primitives/popover'
+import type { SelectorOption } from '../../selector/core/selector-types'
+import { Selector } from '../../selector/web/Selector'
 
 export interface PointOption {
   readonly id: string
@@ -26,59 +26,44 @@ export interface PointsSelectProps {
 
 export function PointsSelect({ points, off, onChange, testId }: PointsSelectProps): JSX.Element {
   const t = useUiText()
-  const on = points.filter((p) => !off.has(p.id)).length
-  const toggle = (id: string): void => {
-    const next = new Set(off)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    onChange(next)
-  }
+  const baseLabels = useSelectorLabels()
+  const labels = useMemo(
+    () => ({ ...baseLabels, clear: t('uiLibrary.history.noPoints', 'None') }),
+    [baseLabels, t],
+  )
+  const options = useMemo(
+    (): readonly SelectorOption[] => points.map((p) => ({ value: p.id, label: p.label })),
+    [points],
+  )
+  const on = points.filter((p) => !off.has(p.id)).map((p) => p.id)
   return (
-    <Popover>
-      <PopoverTrigger
-        data-testid={testId}
-        className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 text-xs text-foreground hover:bg-surface-hover"
-      >
-        {t('uiLibrary.history.pointsCount', 'Points {{on}}/{{total}}', {
-          on,
-          total: points.length,
-        })}
-        <ChevronDown className="h-3 w-3" aria-hidden="true" />
-      </PopoverTrigger>
-      <PopoverContent className="w-64 rounded-md border border-border bg-background-elevated p-2 shadow-lg">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onChange(new Set())}
-            data-testid={testId === undefined ? undefined : `${testId}-all`}
-          >
-            {t('uiLibrary.history.allPoints', 'All')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onChange(new Set(points.map((p) => p.id)))}
-            data-testid={testId === undefined ? undefined : `${testId}-none`}
-          >
-            {t('uiLibrary.history.noPoints', 'None')}
-          </Button>
-        </div>
-        <ul className="flex max-h-64 flex-col overflow-y-auto">
-          {points.map((p) => (
-            <li key={p.id}>
-              <label className="flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 text-xs text-foreground hover:bg-surface-hover">
-                <Checkbox
-                  checked={!off.has(p.id)}
-                  onChange={() => toggle(p.id)}
-                  data-testid={testId === undefined ? undefined : `${testId}-${p.id}`}
-                />
-                <span className="min-w-0 truncate">{p.label}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
+    <Selector
+      kind="multi"
+      emptyMeans="none"
+      trigger="chip"
+      label={t('uiLibrary.history.points', 'Points')}
+      summary={t('uiLibrary.history.pointsCount', 'Points {{on}}/{{total}}', {
+        on: on.length,
+        total: points.length,
+      })}
+      options={options}
+      searchable={false}
+      value={on}
+      onChange={(next) =>
+        onChange(new Set(points.filter((p) => !next.includes(p.id)).map((p) => p.id)))
+      }
+      labels={labels}
+      testId={testId}
+      footer={
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onChange(new Set())}
+          data-testid={testId === undefined ? undefined : `${testId}-all`}
+        >
+          {t('uiLibrary.history.allPoints', 'All')}
+        </Button>
+      }
+    />
   )
 }

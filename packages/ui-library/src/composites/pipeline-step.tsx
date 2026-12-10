@@ -8,10 +8,13 @@
 import { Slider } from '../primitives/slider'
 import { Checkbox } from '../primitives/checkbox'
 import { Select } from '../primitives/select'
-import { useState, type JSX } from 'react'
+import { useMemo, useState, type JSX } from 'react'
 import type { PipelineSlot, PipelineAddonSchema, ConfigField, ConfigOption } from '@dominevo/types'
 import { cn } from '../lib/cn'
 import { useUiText } from '../contexts/ui-text'
+import { useSelectorLabels } from '../hooks/use-selector-labels'
+import type { SelectorOption } from '../selector/core/selector-types'
+import { Selector } from '../selector/web/Selector'
 import { CollapsibleCard } from '../primitives/collapsible-card'
 import { EventKindGlyph } from './event-kind-visuals'
 import { ModelPicker } from './model-picker'
@@ -227,7 +230,7 @@ function ConfigSelect({
 }
 
 // ---------------------------------------------------------------------------
-// ConfigMultiSelect — chip-style toggle for multiselect fields
+// ConfigMultiSelect — the shared Selector, multi, for multiselect fields
 // ---------------------------------------------------------------------------
 
 function ConfigMultiSelect({
@@ -245,11 +248,18 @@ function ConfigMultiSelect({
   disabled?: boolean
   onChange: (selected: string[]) => void
 }) {
-  function toggle(opt: string) {
-    if (disabled) return
-    const next = value.includes(opt) ? value.filter((v) => v !== opt) : [...value, opt]
-    onChange(next)
-  }
+  const t = useUiText()
+  const labels = useSelectorLabels()
+  const selectorOptions = useMemo(
+    (): readonly SelectorOption[] =>
+      options.map((o) => ({
+        value: o.value,
+        label: o.label,
+        ...(o.iconId !== undefined ? { iconId: o.iconId } : {}),
+      })),
+    [options],
+  )
+  const picked = options.filter((o) => value.includes(o.value)).map((o) => o.label)
 
   return (
     <div>
@@ -257,32 +267,21 @@ function ConfigMultiSelect({
         {label}
       </label>
       {description && <p className="text-caption text-foreground-subtle mb-1.5">{description}</p>}
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((o) => {
-          const selected = value.includes(o.value)
-          return (
-            <button
-              key={o.value}
-              type="button"
-              disabled={disabled}
-              onClick={() => toggle(o.value)}
-              className={cn(
-                'inline-flex items-center gap-1 text-caption font-medium px-2 py-1 rounded-md border transition-colors',
-                selected
-                  ? 'bg-primary/20 text-primary border-primary/40'
-                  : 'bg-surface text-foreground-subtle border-border hover:border-primary/30',
-                disabled && 'opacity-50 cursor-not-allowed',
-              )}
-            >
-              {/* The SHARED glyph for the class, when the option names one —
-                  the same icon the timeline, the events tree and the viewer
-                  draw. Options with no `iconId` render as plain text. */}
-              {o.iconId !== undefined && <EventKindGlyph iconId={o.iconId} size={12} />}
-              {o.label}
-            </button>
-          )
-        })}
-      </div>
+      <Selector
+        kind="multi"
+        emptyMeans="none"
+        trigger="field"
+        label={label}
+        options={selectorOptions}
+        value={value}
+        onChange={(next) => onChange([...next])}
+        disabled={disabled}
+        summary={picked.length > 0 ? picked.join(', ') : t('uiLibrary.pipelineStep.none', 'None')}
+        // The SHARED glyph for the class, when the option names one — the same icon the
+        // timeline, the events tree and the viewer draw. Options with no `iconId` are plain text.
+        renderIcon={(iconId) => <EventKindGlyph iconId={iconId} size={12} />}
+        labels={labels}
+      />
     </div>
   )
 }

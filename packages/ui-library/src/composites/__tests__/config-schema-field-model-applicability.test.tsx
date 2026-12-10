@@ -5,7 +5,7 @@
  * labelmap-derived multiselect offers the MODEL's own labels.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ConfigField } from '@dominevo/types'
 import { ConfigSchemaField, type PipelineStepDisplayConfig } from '../pipeline-step'
 
@@ -101,6 +101,7 @@ describe('ConfigSchemaField — per-model applicability', () => {
         onChange={() => {}}
       />,
     )
+    fireEvent.click(screen.getByText('None'))
     expect(screen.getByText('wolf')).toBeTruthy()
     expect(screen.getByText('boar')).toBeTruthy()
     expect(screen.queryByText('cat')).toBeNull()
@@ -116,6 +117,7 @@ describe('ConfigSchemaField — per-model applicability', () => {
         onChange={() => {}}
       />,
     )
+    fireEvent.click(screen.getByText('None'))
     expect(screen.getByText('cat')).toBeTruthy()
     expect(screen.queryByText('wolf')).toBeNull()
   })

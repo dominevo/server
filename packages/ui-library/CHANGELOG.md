@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Selector date and datetime accept a typed date (YYYY-MM-DD, with HH:mm for a datetime) as well as the calendar; config-form datetime fields and the history custom window use it instead of the native picker
 - The recording timeline's day picker is the date selector, with typed entry
 - Selector accepts a button trigger and a trigger text; SelectorInlineList takes multi-select
+- Training base models, pipeline multiselect fields and the History points picker now use the shared selector; SelectorInlineList can tick several rows
 
 ## [0.1.49] - 2026-12-08
 

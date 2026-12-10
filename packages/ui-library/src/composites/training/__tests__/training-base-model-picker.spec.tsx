@@ -123,6 +123,12 @@ describe('defaultSelectClusterRoots', () => {
   })
 })
 
+function row(modelId: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-value="${modelId}"]`)
+  if (el === null) throw new Error(`no row for ${modelId}`)
+  return el
+}
+
 describe('TrainingBaseModelPicker', () => {
   it('renders every placement as node · device, and the empty copy', () => {
     render(
@@ -134,14 +140,14 @@ describe('TrainingBaseModelPicker', () => {
       />,
     )
 
-    const medium640 = screen.getByTestId('training-base-model-yolov9m-640')
+    const medium640 = row('yolov9m-640')
     expect(within(medium640).getByText('hub · NPU')).toBeTruthy()
     expect(within(medium640).getByText('garage · NPU')).toBeTruthy()
 
-    const medium320 = screen.getByTestId('training-base-model-yolov9m-320')
+    const medium320 = row('yolov9m-320')
     expect(within(medium320).getByText('hub · iGPU')).toBeTruthy()
 
-    const tiny = screen.getByTestId('training-base-model-yolov9t-320')
+    const tiny = row('yolov9t-320')
     expect(within(tiny).getByText('Not in use on any node')).toBeTruthy()
   })
 
@@ -176,7 +182,7 @@ describe('TrainingBaseModelPicker', () => {
     expect(onChange).toHaveBeenCalledWith([])
   })
 
-  it('toggles one model via its checkbox', () => {
+  it('toggles one model via its row', () => {
     const onChange = vi.fn()
     render(
       <TrainingBaseModelPicker
@@ -187,10 +193,10 @@ describe('TrainingBaseModelPicker', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'YOLOv9 Medium @640' }))
+    fireEvent.click(screen.getByRole('option', { name: /YOLOv9 Medium @640/ }))
     expect(onChange).toHaveBeenCalledWith([])
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'YOLOv9 Tiny @320' }))
+    fireEvent.click(screen.getByRole('option', { name: /YOLOv9 Tiny @320/ }))
     expect(onChange).toHaveBeenCalledWith(['yolov9m-640', 'yolov9t-320'])
   })
 
@@ -209,7 +215,7 @@ describe('TrainingBaseModelPicker', () => {
     expect(screen.getByRole('button', { name: 'Select cluster root' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Select all roots' })).toBeNull()
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'YOLOv9 Tiny @320' }))
+    fireEvent.click(screen.getByRole('option', { name: /YOLOv9 Tiny @320/ }))
     expect(onChange).toHaveBeenCalledWith(['yolov9t-320'])
 
     fireEvent.click(screen.getByRole('button', { name: 'Select cluster root' }))

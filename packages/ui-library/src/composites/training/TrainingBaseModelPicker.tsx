@@ -9,12 +9,14 @@
  * a recommended root when present).
  */
 import { useUiText } from '../../contexts/ui-text'
-import type { JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 
 import { cn } from '../../lib/cn'
 import { TEXT_HINT } from '../../lib/responsive'
+import { useSelectorLabels } from '../../hooks/use-selector-labels'
 import { Button } from '../../primitives/button'
-import { Checkbox } from '../../primitives/checkbox'
+import type { SelectorOption } from '../../selector/core/selector-types'
+import { SelectorInlineList } from '../../selector/web/SelectorInlineList'
 import {
   defaultSelectClusterRoots,
   type TrainingBaseModelPlacement,
@@ -42,8 +44,6 @@ export interface TrainingBaseModelPickerProps {
    */
   readonly multiple?: boolean
 }
-
-const EMPTY_PLACEMENTS = 'Not in use on any node'
 
 function placementLine(placement: TrainingBaseModelPlacement): string {
   return `${placement.nodeId} · ${placement.label}`
@@ -92,7 +92,16 @@ export function TrainingBaseModelPicker({
   multiple = true,
 }: TrainingBaseModelPickerProps): JSX.Element {
   const t = useUiText()
-  const selected = new Set(value)
+  const labels = useSelectorLabels()
+  const rows = useMemo(
+    (): ReadonlyMap<string, TrainingBaseModelRow> => new Map(models.map((m) => [m.modelId, m])),
+    [models],
+  )
+  const options = useMemo(
+    (): readonly SelectorOption[] =>
+      models.map((m) => ({ value: m.modelId, label: m.label, disabled })),
+    [models, disabled],
+  )
 
   return (
     <div className="space-y-2" data-testid="training-base-model-picker">
@@ -134,43 +143,50 @@ export function TrainingBaseModelPicker({
           {t('uiLibrary.trainingBaseModelPicker.clear', 'Clear')}
         </Button>
       </div>
-      <ul className="divide-y divide-border-subtle rounded-md border border-border bg-surface">
-        {models.map((model) => {
-          const checked = selected.has(model.modelId)
-          const label = model.recommended ? `${model.label} (recommended)` : model.label
+      <SelectorInlineList
+        {...(multiple
+          ? {
+              kind: 'multi' as const,
+              value,
+              onChange: (next: readonly string[]) => onChange(next),
+            }
+          : {
+              kind: 'single' as const,
+              value: value[0] ?? null,
+              onPick: (id: string) => onChange(toggleModel(value, id, !value.includes(id), false)),
+            })}
+        label={t('uiLibrary.trainingBaseModelPicker.models', 'Base models')}
+        options={options}
+        searchable={false}
+        emptyMessage={t('uiLibrary.trainingBaseModelPicker.none', 'No trainable base models')}
+        labels={labels}
+        renderOption={(option) => {
+          const model = rows.get(option.value)
+          if (model === undefined) return option.label
           return (
-            <li
-              key={model.modelId}
-              className="px-2 py-2 sm:px-3"
-              data-testid={`training-base-model-${model.modelId}`}
-            >
-              <label className="flex min-w-0 cursor-pointer items-start gap-2">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={checked}
-                  disabled={disabled}
-                  aria-label={model.label}
-                  onChange={(event) =>
-                    onChange(toggleModel(value, model.modelId, event.target.checked, multiple))
-                  }
-                />
-                <span className="min-w-0 flex-1 space-y-1">
-                  <span className="block text-sm text-foreground">{label}</span>
-                  {model.placements.length === 0 ? (
-                    <span className={cn(TEXT_HINT, 'block')}>{EMPTY_PLACEMENTS}</span>
-                  ) : (
-                    <span className={cn(TEXT_HINT, 'flex flex-wrap gap-x-2 gap-y-0.5')}>
-                      {model.placements.map((p) => (
-                        <span key={`${p.nodeId}:${p.deviceKey}`}>{placementLine(p)}</span>
-                      ))}
-                    </span>
-                  )}
+            <span className="min-w-0 space-y-1">
+              <span className="block text-sm text-foreground">
+                {model.recommended
+                  ? t('uiLibrary.trainingBaseModelPicker.recommended', '{{label}} (recommended)', {
+                      label: model.label,
+                    })
+                  : model.label}
+              </span>
+              {model.placements.length === 0 ? (
+                <span className={cn(TEXT_HINT, 'block')}>
+                  {t('uiLibrary.trainingBaseModelPicker.notInUse', 'Not in use on any node')}
                 </span>
-              </label>
-            </li>
+              ) : (
+                <span className={cn(TEXT_HINT, 'flex flex-wrap gap-x-2 gap-y-0.5')}>
+                  {model.placements.map((p) => (
+                    <span key={`${p.nodeId}:${p.deviceKey}`}>{placementLine(p)}</span>
+                  ))}
+                </span>
+              )}
+            </span>
           )
-        })}
-      </ul>
+        }}
+      />
     </div>
   )
 }
