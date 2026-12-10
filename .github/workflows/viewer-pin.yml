@@ -18,6 +18,11 @@ on:
         description: "Viewer tag to pin (ota-1.2.3 or beta-1.2.3)"
         required: true
         type: string
+      allow_downgrade:
+        description: "Pin a version OLDER than the current pin (an operator rollback)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -63,6 +68,27 @@ jobs:
             echo "::error::tag $TAG is $SHA but the dispatch announced $PAYLOAD_SHA"; exit 1
           fi
           CURRENT=$(git -C viewer rev-parse HEAD)
+          # Never move the pin backwards on its own: a late dispatch (a native
+          # beta tag whose CI finished after a newer OTA) once pinned 0.1.69 over
+          # 0.1.71. Only an explicit operator rollback may go back.
+          CURRENT_VERSION=$(git -C viewer show "${CURRENT}:package.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).version))')
+          ALLOW_DOWNGRADE="${{ github.event.inputs.allow_downgrade || 'false' }}"
+          if [ "$VERSION" != "$CURRENT_VERSION" ] \
+            && [ "$(printf '%s\n%s\n' "$VERSION" "$CURRENT_VERSION" | sort -V | tail -n1)" = "$CURRENT_VERSION" ]; then
+            if [ "$ALLOW_DOWNGRADE" = "true" ]; then
+              echo "::warning::rolling the pin back from $CURRENT_VERSION to $VERSION (allow_downgrade)"
+            else
+              echo "::notice::$TAG ($VERSION) is older than the current pin ($CURRENT_VERSION) - refusing to move the pin back"
+              echo "changed=false" >> "$GITHUB_OUTPUT"
+              {
+                echo "tag=$TAG"
+                echo "version=$VERSION"
+                echo "sha=$SHA"
+                echo "short=${SHA:0:7}"
+              } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           {
             echo "tag=$TAG"
             echo "version=$VERSION"
