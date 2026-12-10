@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification rules and device mutes now report which devices they refer to, and what a device delete would do to them
 - The notification centre mints the action buttons of a notification sent by an automation, on the same single-use link as its own buttons (planning#1102).
 
+
+
 ## [0.1.33] - 2026-12-08
 
 ### Changed

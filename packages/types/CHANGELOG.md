@@ -30,9 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
 - Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
 - The Motion Sources option for a device that reports it is working now reads "While the device is working"
-
-
 - A Send notification step of an automation or an Action can carry up to three buttons, each running one device command on a tap (planning#1102).
+
+
+
 
 ## [0.1.64] - 2026-12-08
 

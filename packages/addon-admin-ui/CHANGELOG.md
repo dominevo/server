@@ -49,6 +49,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Automations and Actions: a Send notification step has a Buttons block, where each button gets a text and the device command a tap runs (planning#1102).
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ## [0.1.84] - 2026-12-08
 
 ### Changed

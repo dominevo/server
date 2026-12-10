@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The setup check no longer assumes a camera count: with none given it sizes the base load and says no cameras yet
 - The API catalogue lists the notification centre's button mint (planning#1102).
 
+
+
+
+
+
 ## [0.1.21] - 2026-12-08
 
 ### Changed
