@@ -83,6 +83,8 @@ export interface DeviceItemHeaderProps {
    * `compact`: a child shown on its own names the container.
    */
   readonly nameForm?: DeviceNameForm
+  /** A small node on the NAME line, after the name (the owner badge): it adds no line. */
+  readonly nameTrailing?: ReactNode
   /** A last secondary line under the name (the table row's tag chips, D1054). */
   readonly below?: ReactNode
   /** Below `md` the name is shown in FULL and may wrap; from `md` up it is one
@@ -108,6 +110,7 @@ export function DeviceItemHeader({
   onNavigateToParent,
   stacked = false,
   nameForm = 'compact',
+  nameTrailing,
   below,
   fullNameBelowMd = false,
   nameLink,
@@ -195,7 +198,13 @@ export function DeviceItemHeader({
 
       <div className="flex-1 min-w-0">
         <div
-          className={cn('min-w-0', stacked ? 'flex flex-col gap-1' : 'flex items-center gap-1.5')}
+          className={cn(
+            'min-w-0',
+            stacked ? 'flex flex-col gap-1' : 'flex items-center gap-1.5',
+            // A phone row shows the name in full: the trailing node drops under it
+            // only when the two do not fit on one line, and never squeezes the name.
+            nameTrailing !== undefined && fullNameBelowMd && 'max-md:flex-wrap max-md:gap-y-0.5',
+          )}
         >
           {flags.showIntegrationIcon && integrationIcon && (
             <span className="flex-shrink-0">{integrationIcon}</span>
@@ -217,6 +226,7 @@ export function DeviceItemHeader({
               {nameNode}
             </a>
           )}
+          {nameTrailing !== undefined && <span className="flex-shrink-0">{nameTrailing}</span>}
         </div>
 
         {(flags.showId || flags.showStableId) && (

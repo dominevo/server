@@ -10,6 +10,7 @@
 import {
   Button,
   CopyButton,
+  deviceOwnerLabel,
   FormField,
   Input,
   ItemFormDialog,
@@ -30,6 +31,7 @@ const QR_SIZE_PX = 208
 export interface PairUser {
   readonly id: string
   readonly username: string
+  readonly displayName?: string | null
 }
 
 export interface PairDeviceDialogProps {
@@ -53,7 +55,9 @@ export function PairDeviceDialog({
   const effectiveUser = userId !== '' ? userId : (users[0]?.id ?? '')
   const issued = start.data
   const issuedFor = start.variables
-  const issuedUser = users.find((u) => u.id === issuedFor?.userId)?.username ?? null
+  const issuedOwner = users.find((u) => u.id === issuedFor?.userId)
+  // The same account label the owner badge shows on the device afterwards.
+  const issuedUser = issuedOwner === undefined ? null : deviceOwnerLabel(issuedOwner)
 
   const close = (): void => {
     start.reset()

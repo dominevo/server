@@ -144,7 +144,7 @@ describe('<DeviceFleetTable> rows', () => {
     expect(onNavigate).toHaveBeenCalledExactlyOnceWith(1)
   })
 
-  it('names the owning account under a device that has one, and nothing under the others', () => {
+  it('names the owning account on the name line of a device that has one, and nothing on the others', () => {
     renderTable({
       devices: [
         dev(1, { name: 'iPhone', ownerUserId: 'u-anna' }),
@@ -156,9 +156,10 @@ describe('<DeviceFleetTable> rows', () => {
     expect(tags).toHaveLength(1)
     expect(tags[0]?.textContent).toBe('anna')
     const row = tags[0]?.closest('tr')
-    expect(
-      row === null || row === undefined ? null : within(row).getByRole('link').textContent,
-    ).toBe('iPhone')
+    const nameLink = row === null || row === undefined ? null : within(row).getByRole('link')
+    expect(nameLink?.textContent).toBe('iPhone')
+    // On the NAME line, so an owned row is no taller than any other.
+    expect(tags[0]?.parentElement?.parentElement).toBe(nameLink?.parentElement)
   })
 
   it('with a quick-detail provider a desktop row click opens it by id, and the name still navigates', () => {

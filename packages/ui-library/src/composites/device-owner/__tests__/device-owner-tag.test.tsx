@@ -7,11 +7,15 @@ interface User {
   displayName: string | null
 }
 let users: readonly User[] | undefined
-const listUsers = vi.fn((_input: undefined, _options: { enabled: boolean }) => ({ data: users }))
+interface ListOptions {
+  enabled: boolean
+  staleTime?: number
+  retry?: boolean
+}
+const listUsers = vi.fn((_input: undefined, _options: ListOptions) => ({ data: users }))
 
 vi.mock('../../../generated/system-hooks', () => ({
-  useUserManagementListUsers: (input: undefined, options: { enabled: boolean }) =>
-    listUsers(input, options),
+  useUserManagementListUsers: (input: undefined, options: ListOptions) => listUsers(input, options),
 }))
 
 import { DeviceOwnerTag, deviceOwnerLabel } from '../DeviceOwnerTag'
@@ -41,6 +45,13 @@ describe('DeviceOwnerTag', () => {
     render(<DeviceOwnerTag ownerUserId={owner} />)
     expect(screen.queryByTestId('device-owner-tag')).toBeNull()
     expect(listUsers.mock.calls.every(([, options]) => options.enabled === false)).toBe(true)
+  })
+
+  it('reads the user list from a shared five-minute cache and never retries a refusal', () => {
+    render(<DeviceOwnerTag ownerUserId="u1" />)
+    const options = listUsers.mock.calls[0]?.[1]
+    expect(options?.staleTime).toBe(5 * 60_000)
+    expect(options?.retry).toBe(false)
   })
 
   it('draws nothing while the user list has not answered or is refused', () => {

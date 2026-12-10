@@ -2,8 +2,8 @@
  * The address of a position, in words. It asks the configured geocoder for the address of the
  * coordinates it is given (a device's last reported fix, a place's centre) and says, apart, that
  * it is still asking, the address, that the geocoder knows none, or that the lookup failed. It
- * never asks the browser where it is. Without a position, or without a geocoder that can answer,
- * it draws nothing.
+ * never asks the browser where it is. Without a position or without a geocoder it draws nothing;
+ * a geocoder it cannot ask for an address gets one line saying so.
  *
  * Leaflet-free on purpose: a dialog shows it without loading the map chunk.
  */
@@ -15,6 +15,8 @@ export interface GeoAddressLabels {
   resolving: string
   none: string
   failed: string
+  /** The configured address service has no reverse lookup. */
+  unsupported: string
   /** Names the geocoder's host. */
   privacy: (host: string) => string
 }
@@ -33,6 +35,10 @@ function defaultLabels(t: UiTextFn): GeoAddressLabels {
     resolving: t('uiLibrary.geoAddress.resolving', 'Looking up the address…'),
     none: t('uiLibrary.geoAddress.none', 'No address is known for this position.'),
     failed: t('uiLibrary.geoAddress.failed', 'The address could not be looked up.'),
+    unsupported: t(
+      'uiLibrary.geoAddress.unsupported',
+      'The configured address service cannot look up the address of a position.',
+    ),
     privacy: (host) =>
       t('uiLibrary.geoAddress.privacy', 'This position is sent to {{host}} to find its address.', {
         host,
@@ -52,6 +58,8 @@ function AddressLine(props: {
       return <p className="text-sm text-foreground">{address.address}</p>
     case 'none':
       return <p className="text-sm text-foreground-muted">{labels.none}</p>
+    case 'unsupported':
+      return <p className="text-sm text-foreground-muted">{labels.unsupported}</p>
     case 'failed':
       return (
         <p role="alert" className="text-sm text-warning">

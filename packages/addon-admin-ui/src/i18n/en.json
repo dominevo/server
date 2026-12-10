@@ -12362,7 +12362,8 @@
       "resolving": "Looking up the address…",
       "none": "No address is known for this position.",
       "failed": "The address could not be looked up.",
-      "privacy": "This position is sent to {{host}} to find its address."
+      "privacy": "This position is sent to {{host}} to find its address.",
+      "unsupported": "The configured address service cannot look up the address of a position."
     },
     "deviceOwner": {
       "title": "Account: {{name}}"

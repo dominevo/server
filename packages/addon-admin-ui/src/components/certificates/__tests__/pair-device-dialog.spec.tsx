@@ -47,6 +47,7 @@ import { PairDeviceDialog } from '../PairDeviceDialog'
 const USERS = [
   { id: 'u1', username: 'anna' },
   { id: 'u2', username: 'marco' },
+  { id: 'u3', username: 'gr', displayName: 'Giulia R.' },
 ]
 
 function renderDialog(variables: StartInput | undefined): void {
@@ -68,6 +69,11 @@ describe('PairDeviceDialog', () => {
   it('names the device and the account on the code step', () => {
     renderDialog({ userId: 'u2', deviceName: 'iPhone' })
     expect(screen.getByTestId('pair-issued-for').textContent).toBe('iPhone · account marco')
+  })
+
+  it('names the account as the owner badge does: the display name when it has one', () => {
+    renderDialog({ userId: 'u3', deviceName: 'iPad' })
+    expect(screen.getByTestId('pair-issued-for').textContent).toBe('iPad · account Giulia R.')
   })
 
   it('names only the device when the account is not in the user list', () => {

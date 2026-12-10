@@ -65,10 +65,11 @@ export default defineFixtures({
         ? { ...device, ownerUserId: 'usr_ann' }
         : device
     },
-    // The same owner on the list row, so the Devices table names the account under the name.
+    // The same owner on the list rows: a name that wraps on a phone (1501) and one that does not
+    // (1504), so the Devices table shows the account beside both.
     'deviceManager.listAll': Array.isArray(sensorDevices)
       ? sensorDevices.map((d: unknown) =>
-          d !== null && typeof d === 'object' && 'id' in d && d.id === 1501
+          d !== null && typeof d === 'object' && 'id' in d && (d.id === 1501 || d.id === 1504)
             ? { ...d, ownerUserId: 'usr_ann' }
             : d,
         )

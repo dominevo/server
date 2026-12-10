@@ -12,6 +12,12 @@ import { useUiText } from '../../contexts/ui-text'
 import { useUserManagementListUsers } from '../../generated/system-hooks'
 import { Badge } from '../../primitives/badge'
 
+/**
+ * Every owner badge on a page reads one cached user list: accounts change rarely, so a row never
+ * refetches it. A refused read (a non-admin) is not retried.
+ */
+export const OWNER_USERS_STALE_MS: number = 5 * 60_000
+
 /** The slice of a user the owner label reads. */
 export interface DeviceOwnerUser {
   readonly id: string
@@ -28,7 +34,11 @@ export function deviceOwnerLabel(user: DeviceOwnerUser): string {
 /** The owning account's name, or null while it is not known (no owner, unanswered, refused). */
 export function useDeviceOwnerName(ownerUserId: string | null | undefined): string | null {
   const owned = typeof ownerUserId === 'string' && ownerUserId !== ''
-  const users = useUserManagementListUsers(undefined, { enabled: owned })
+  const users = useUserManagementListUsers(undefined, {
+    enabled: owned,
+    staleTime: OWNER_USERS_STALE_MS,
+    retry: false,
+  })
   if (!owned || users.data === undefined) return null
   const owner = users.data.find((u) => u.id === ownerUserId)
   return owner === undefined ? null : deviceOwnerLabel(owner)

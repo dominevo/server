@@ -37,8 +37,8 @@ describe('reverseGeocodeUrl', () => {
   it('asks the search endpoint’s reverse sibling for the point, as JSON', () => {
     const url = new URL(reverseGeocodeUrl(GEOCODER, POINT) ?? '')
     expect(`${url.origin}${url.pathname}`).toBe('https://geo.test/reverse')
-    expect(url.searchParams.get('lat')).toBe('45.46420')
-    expect(url.searchParams.get('lon')).toBe('9.19000')
+    expect(url.searchParams.get('lat')).toBe('45.4642')
+    expect(url.searchParams.get('lon')).toBe('9.1900')
     expect(url.searchParams.get('format')).toBe('json')
   })
 
@@ -48,12 +48,26 @@ describe('reverseGeocodeUrl', () => {
     expect(url.searchParams.get('key')).toBe('abc')
   })
 
+  it('keeps the extension of a search script', () => {
+    const url = new URL(reverseGeocodeUrl('https://geo.test/nominatim/search.php', POINT) ?? '')
+    expect(url.pathname).toBe('/nominatim/reverse.php')
+    expect(reverseGeocodeHost('https://geo.test/nominatim/search.php')).toBe('geo.test')
+  })
+
+  it('asks the same address for two fixes a few metres apart', () => {
+    const first = reverseGeocodeUrl(GEOCODER, { latitude: 45.46421, longitude: 9.19003 })
+    const second = reverseGeocodeUrl(GEOCODER, { latitude: 45.46424, longitude: 9.18996 })
+    expect(first).not.toBeNull()
+    expect(second).toBe(first)
+  })
+
   it.each([
     null,
     undefined,
     '',
     'not a url',
     'https://geo.test/geocode',
+    'https://geo.test/api',
   ])('offers no lookup for the geocoder %j', (geocoder) => {
     expect(reverseGeocodeUrl(geocoder, POINT)).toBeNull()
     expect(reverseGeocodeHost(geocoder)).toBeNull()
@@ -112,7 +126,7 @@ describe('GeoAddress', () => {
 
   it.each([
     ['no geocoder', null, POINT.latitude],
-    ['a geocoder with no reverse endpoint', 'https://geo.test/geocode', POINT.latitude],
+    ['a blank geocoder', '  ', POINT.latitude],
     ['no position', GEOCODER, null],
   ])('draws nothing and asks nothing with %s', async (_name, geocoder, latitude) => {
     const fetchMock = vi.fn()
@@ -123,9 +137,58 @@ describe('GeoAddress', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it.each([
+    'https://geo.test/api',
+    'https://geo.test/geocode',
+    'not a url',
+  ])('says the address service %j has no reverse lookup, and asks nothing', async (geocoder) => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    render(<GeoAddress geocoderUrl={geocoder} {...POINT} />)
+    await settle(REVERSE_MIN_SPACING_MS)
+    expect(screen.getByTestId('geo-address').getAttribute('data-state')).toBe('unsupported')
+    expect(
+      screen.getByText('The configured address service cannot look up the address of a position.'),
+    ).toBeTruthy()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('two addresses on one page share the queue: the second waits its turn', async () => {
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(answer({ display_name: url.includes('46.0000') ? 'Second' : 'First' })),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <>
+        <GeoAddress geocoderUrl={GEOCODER} {...POINT} />
+        <GeoAddress geocoderUrl={GEOCODER} latitude={46} longitude={9.19} />
+      </>,
+    )
+    await settle(REVERSE_MIN_SPACING_MS - 100)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('First')).toBeTruthy()
+    await settle(100)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Second')).toBeTruthy()
+  })
+
+  it('two addresses of one point share one request', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(answer({ display_name: 'Via Roma 1, Milano' })))
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <>
+        <GeoAddress geocoderUrl={GEOCODER} {...POINT} />
+        <GeoAddress geocoderUrl={GEOCODER} {...POINT} />
+      </>,
+    )
+    await settle(REVERSE_MIN_SPACING_MS * 2)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(screen.getAllByText('Via Roma 1, Milano')).toHaveLength(2)
+  })
+
   it('asks once per point and spaces a second point a second apart', async () => {
     const fetchMock = vi.fn((url: string) =>
-      Promise.resolve(answer({ display_name: url.includes('46.00000') ? 'Second' : 'First' })),
+      Promise.resolve(answer({ display_name: url.includes('46.0000') ? 'Second' : 'First' })),
     )
     vi.stubGlobal('fetch', fetchMock)
     const view = render(<GeoAddress geocoderUrl={GEOCODER} {...POINT} />)
@@ -137,7 +200,9 @@ describe('GeoAddress', () => {
     view.rerender(<GeoAddress geocoderUrl={GEOCODER} latitude={46} longitude={9.19} />)
     await settle(REVERSE_MIN_SPACING_MS - 200)
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('geo-address').getAttribute('data-state')).toBe('pending')
+    // The previous address stays up while the new point is asked: no "Looking up" flash.
+    expect(screen.getByText('First')).toBeTruthy()
+    expect(screen.queryByText('Looking up the address…')).toBeNull()
     await settle(200)
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(screen.getByText('Second')).toBeTruthy()
@@ -158,6 +223,6 @@ describe('GeoAddress', () => {
     view.rerender(<GeoAddress geocoderUrl={GEOCODER} latitude={47} longitude={9} />)
     await settle(REVERSE_MIN_SPACING_MS)
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[1]?.[0]).toContain('lat=47.00000')
+    expect(fetchMock.mock.calls[1]?.[0]).toContain('lat=47.0000')
   })
 })

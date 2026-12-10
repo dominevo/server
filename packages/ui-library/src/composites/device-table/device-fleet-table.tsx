@@ -208,12 +208,8 @@ function FleetNameCell({ device, cell, tree, accessory }: FleetNameCellProps): J
           href: devicePath(device.id),
           onNavigate: cell.onNavigatePath,
         }}
-        below={
-          <>
-            <DeviceOwnerTag ownerUserId={device.ownerUserId} className="mt-1" />
-            <TagChipList tags={device.tags} entries={tagEntries} className="mt-1" />
-          </>
-        }
+        nameTrailing={<DeviceOwnerTag ownerUserId={device.ownerUserId} />}
+        below={<TagChipList tags={device.tags} entries={tagEntries} className="mt-1" />}
       />
     </div>
   )

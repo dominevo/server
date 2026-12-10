@@ -721,7 +721,7 @@
       "need": "The address of a position (a device's fix, a place)",
       "admin": "`GeoAddress` (`geocoderUrl` from `places.getMapSettings`, `latitude`, `longitude`)",
       "viewer": "—",
-      "notes": "Asks the configured address service's reverse lookup and names the host it sends the position to. \"No address here\" and \"the lookup failed\" are different lines. On a map: `GeoPointPicker`; its `locate` prop (the browser's own position) is only for creating something new, never for an existing device or place"
+      "notes": "Asks the configured address service's reverse lookup and names the host it sends the position to. \"No address here\", \"the lookup failed\" and \"this address service has no reverse lookup\" (a URL that is not `…/search` or `…/search.<ext>`) are different lines. Lookups are one page-wide queue, a second apart, keyed at about 11 m, and the previous address stays up while a moved point is asked. On a map: `GeoPointPicker`; its `locate` prop (the browser's own position) is only for creating something new, never for an existing device or place"
     },
     {
       "need": "Pick the device and value that feed a Customize extension, or the members of a group helper",
@@ -24711,7 +24711,7 @@
       "kind": "hook",
       "area": "composites",
       "file": "packages/ui-library/src/composites/geo-point-picker/reverse-geocode.ts",
-      "summary": "The address of `point`. One request per distinct point, spaced apart; a point that changes before its turn is never asked."
+      "summary": "The address of `point`. While a moved point is being asked, the address of the previous point stays: a phone that reports a new fix does not flash \"looking up\"."
     },
     {
       "name": "useRoleDisplayDefaults",

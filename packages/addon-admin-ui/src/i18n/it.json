@@ -12384,7 +12384,8 @@
       "resolving": "Ricerca dell'indirizzo…",
       "none": "Nessun indirizzo noto per questa posizione.",
       "failed": "Non è stato possibile trovare l'indirizzo.",
-      "privacy": "Questa posizione viene inviata a {{host}} per trovarne l'indirizzo."
+      "privacy": "Questa posizione viene inviata a {{host}} per trovarne l'indirizzo.",
+      "unsupported": "Il servizio indirizzi configurato non può trovare l'indirizzo di una posizione."
     },
     "deviceOwner": {
       "title": "Account: {{name}}"
