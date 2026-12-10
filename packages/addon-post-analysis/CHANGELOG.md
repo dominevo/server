@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Accent-coloured text now uses the AA-contrast text token, readable in the light theme
+
 ### Changed
 
 - The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices
