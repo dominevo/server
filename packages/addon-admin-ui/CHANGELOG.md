@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The notification test panel knows the live attachment type (it offers no sample for it)
 - Customize → Triggered by: the event and part chips wrap onto several lines, and "Any event" / "Any part" are gone — a link whose events you pick cannot be saved with none; a link stored without an event list shows every event its device declares on and stays without a list (so it keeps firing on events declared later) unless you change an event chip, and every event on is saved as no list; its row names the declared events, or "All events" for a device that declares none
 - Device pickers: Group by is a dropdown, the filters are always shown with one X to clear them, and the selected items no longer collapse
+- Device pickers (add devices, notification rule scope, source selectors) share one redesigned filter row that works on phone, tablet and desktop
 
 ### Fixed
 

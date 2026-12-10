@@ -150,6 +150,24 @@ describe('SelectionShell container breakpoints', () => {
     expect(within(strip).getByText('Selected · 1')).toBeTruthy()
   })
 
+  it('narrow, nothing picked: the strip is ONE line, title and hint together, with no empty list under it', () => {
+    render(<Harness initial={[]} />)
+    resizeTo(500)
+    const strip = screen.getByTestId('selection-shell-strip')
+    expect(within(strip).queryByRole('list')).toBeNull()
+    const hint = within(strip).getByText('Nothing picked yet.')
+    expect(hint.parentElement).toBe(within(strip).getByRole('heading').parentElement)
+    expect(hint.className).toContain('truncate')
+  })
+
+  it('remove buttons are touch targets when compact, dense from sm', () => {
+    render(<Harness initial={[0]} />)
+    resizeTo(500)
+    const remove = screen.getByRole('button', { name: 'Remove Luce salone' })
+    expect(remove.className).toContain('h-8 w-8')
+    expect(remove.className).toContain('sm:h-7')
+  })
+
   it('phone: bottom bar toggles a Selected view and brings Confirm', () => {
     coarse = true
     render(<Harness initial={[3]} />)

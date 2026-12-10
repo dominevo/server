@@ -161,15 +161,7 @@ export function useShellListing<Id extends AddManyId>({
       onGroupBy={setGroupBy}
       facets={facetChoices}
       selection={selection}
-      onToggleFacetValue={(facet, value) =>
-        setSelection((prev) => ({
-          ...prev,
-          [facet]: prev[facet].includes(value)
-            ? prev[facet].filter((v) => v !== value)
-            : [...prev[facet], value],
-        }))
-      }
-      onClearFacet={(facet) => setSelection((prev) => ({ ...prev, [facet]: [] }))}
+      onFacetChange={(facet, values) => setSelection((prev) => ({ ...prev, [facet]: values }))}
       shows={filters}
       activeShowId={activeFilter?.id}
       onShow={(id) => onFilterChange?.(id)}

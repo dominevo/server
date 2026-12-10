@@ -171,7 +171,7 @@ describe('ScopeSelector — Group by selector and facet chips (one filter row, a
     render(<Harness initial={[]} items={RICH} />)
     fireEvent.click(screen.getByTestId('shell-facet-type'))
     fireEvent.click(
-      within(screen.getByRole('list', { name: 'Device type' })).getByRole('checkbox', {
+      within(screen.getByRole('listbox', { name: 'Device type' })).getByRole('option', {
         name: /light/,
       }),
     )

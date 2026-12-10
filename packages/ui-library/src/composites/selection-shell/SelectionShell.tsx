@@ -63,9 +63,11 @@ export interface SelectionShellProps {
 function RemoveButton({
   item,
   onRemove,
+  className,
 }: {
   readonly item: SelectionShellItem
   readonly onRemove: (id: string | number) => void
+  readonly className: string
 }): ReactNode {
   const t = useUiText()
   return (
@@ -76,10 +78,15 @@ function RemoveButton({
       aria-label={t('uiLibrary.selectionShell.remove', 'Remove {{label}}', {
         label: item.label,
       })}
+      className={className}
       onClick={() => onRemove(item.id)}
     />
   )
 }
+
+// Compact (L1): a 44 px touch target in a row, 32 px inside a pill. From `sm`: the dense 28 px.
+const ROW_REMOVE = 'h-11 w-11 sm:h-7 sm:w-7'
+const PILL_REMOVE = 'h-8 w-8 sm:h-7 sm:w-7'
 
 function TrayRow({
   item,
@@ -103,7 +110,7 @@ function TrayRow({
           <span className="truncate text-xs text-foreground-muted">{item.detail}</span>
         )}
       </span>
-      <RemoveButton item={item} onRemove={onRemove} />
+      <RemoveButton item={item} onRemove={onRemove} className={ROW_REMOVE} />
       {item.trailing !== undefined && (
         <div className="order-last w-full min-w-0">{item.trailing}</div>
       )}
@@ -126,7 +133,7 @@ function Pill({
       )}
     >
       <span className="truncate">{item.label}</span>
-      <RemoveButton item={item} onRemove={onRemove} />
+      <RemoveButton item={item} onRemove={onRemove} className={PILL_REMOVE} />
     </li>
   )
 }
@@ -167,11 +174,8 @@ export function SelectionShell({
       </Button>
     ) : null
 
-  const empty = (
-    <p className="px-2 py-4 text-xs text-foreground-muted">
-      {emptyHint ?? t('uiLibrary.selectionShell.empty', 'Nothing picked yet.')}
-    </p>
-  )
+  const emptyText = emptyHint ?? t('uiLibrary.selectionShell.empty', 'Nothing picked yet.')
+  const empty = <p className="px-2 py-4 text-xs text-foreground-muted">{emptyText}</p>
   const trayBody = (
     <>
       {trayHint !== undefined && (
@@ -230,13 +234,18 @@ export function SelectionShell({
           data-testid="selection-shell-strip"
           className="flex flex-col gap-1 border-b border-border-subtle px-2 py-1.5"
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold text-foreground">{selectedTitle}</h2>
-            {clear}
+          <div className="flex min-h-7 items-center justify-between gap-2">
+            <h2 className="shrink-0 text-xs font-semibold text-foreground">{selectedTitle}</h2>
+            {/* Nothing picked: the hint shares the title's line, so an empty strip costs one line. */}
+            {count === 0 ? (
+              <p className="min-w-0 flex-1 truncate text-right text-xs text-foreground-muted">
+                {emptyText}
+              </p>
+            ) : (
+              clear
+            )}
           </div>
-          {count === 0 ? (
-            empty
-          ) : (
+          {count > 0 && (
             <ul
               className={cn(
                 'overflow-y-auto overscroll-contain',
@@ -302,14 +311,14 @@ export function SelectionShell({
         >
           <Button
             variant={trayView ? 'primary' : 'outline'}
-            className="flex-1"
+            className="min-h-11 flex-1"
             aria-pressed={trayView}
             onClick={() => setTrayView((open) => !open)}
           >
             {selectedTitle}
           </Button>
           {onConfirm !== undefined && (
-            <Button className="flex-1" disabled={confirmDisabled} onClick={onConfirm}>
+            <Button className="min-h-11 flex-1" disabled={confirmDisabled} onClick={onConfirm}>
               {confirmLabel ?? t('uiLibrary.selectionShell.confirm', 'Confirm')}
             </Button>
           )}

@@ -614,3 +614,26 @@ describe('Selector states', () => {
     expect(screen.getByRole('button', { name: 'Add new…' })).toBeTruthy()
   })
 })
+
+describe('Selector trigger sizing', () => {
+  it('merges triggerClassName onto the trigger itself, keeping the chip look', () => {
+    setWindowSize(DESKTOP.width, DESKTOP.height)
+    render(
+      <Selector
+        kind="multi"
+        emptyMeans="all"
+        trigger="chip"
+        label="Camera"
+        testId="sel"
+        triggerClassName="h-11 sm:h-8"
+        options={CAMERAS}
+        value={[]}
+        onChange={vi.fn()}
+      />,
+    )
+    const trigger = screen.getByTestId('sel')
+    expect(trigger.className).toContain('h-11')
+    expect(trigger.className).toContain('sm:h-8')
+    expect(trigger.className).toContain('rounded-full')
+  })
+})

@@ -12281,7 +12281,6 @@
       "groupType": "Tipo di dispositivo",
       "groupIntegration": "Integrazione",
       "filterRole": "Ruolo del dispositivo",
-      "clearFacet": "Azzera",
       "clearAll": "Azzera filtri"
     },
     "recordedCommand": {

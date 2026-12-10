@@ -222,6 +222,7 @@ const ROWS: readonly AddManyItem<number>[] = [
   },
 ]
 
+const facetList = (name: string): HTMLElement => screen.getByRole('listbox', { name })
 const headings = (): string[] =>
   screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent ?? '')
 const names = (): string[] =>
@@ -272,11 +273,7 @@ describe('AddManyDialog filter row', () => {
     fireEvent.change(search, { target: { value: 'lmp' } })
     expect(clear().disabled).toBe(false)
     fireEvent.click(screen.getByTestId('shell-facet-type'))
-    fireEvent.click(
-      within(screen.getByRole('list', { name: 'Device type' })).getByRole('checkbox', {
-        name: /Light/,
-      }),
-    )
+    fireEvent.click(within(facetList('Device type')).getByRole('option', { name: /Light/ }))
     selectOption(screen.getByRole('combobox', { name: 'Group by' }), 'area')
     fireEvent.click(clear())
     expect(search.value).toBe('')
@@ -290,25 +287,26 @@ describe('AddManyDialog filter row', () => {
   it('lists only the values present, with counts, and several ticked values widen the list', () => {
     open({ items: ROWS })
     fireEvent.click(screen.getByTestId('shell-facet-type'))
-    const list = screen.getByRole('list', { name: 'Device type' })
+    const list = facetList('Device type')
     expect(
       within(list)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
+        .getAllByRole('option')
+        .map((option) => option.textContent),
     ).toEqual(['Light2', 'Sensor1', 'Siren1'])
-    fireEvent.click(within(list).getByRole('checkbox', { name: /Light/ }))
+    fireEvent.click(within(list).getByRole('option', { name: /Light/ }))
     expect(names()).toHaveLength(2)
-    fireEvent.click(within(list).getByRole('checkbox', { name: /Siren/ }))
+    // a multi-choice facet stays open for further ticks
+    fireEvent.click(within(facetList('Device type')).getByRole('option', { name: /Siren/ }))
     expect(names()).toHaveLength(3)
-    expect(screen.getByTestId('shell-facet-type').textContent).toContain('2')
+    // the chip states its own count
+    expect(screen.getByTestId('shell-facet-type').textContent).toBe('Device type · 2')
   })
 
   it('role filter narrows to the ticked roles', () => {
     open({ items: ROWS })
     fireEvent.click(screen.getByTestId('shell-facet-role'))
     // Roles are offered only where an item has one: 3 of the 4 do.
-    const list = screen.getByRole('list', { name: 'Device role' })
-    fireEvent.click(within(list).getByRole('checkbox', { name: /PIR sensor/ }))
+    fireEvent.click(within(facetList('Device role')).getByRole('option', { name: /PIR sensor/ }))
     expect(names()).toHaveLength(1)
     expect(screen.getByRole('checkbox', { name: /Hall motion/ })).toBeTruthy()
   })
@@ -325,11 +323,7 @@ describe('AddManyDialog filter row', () => {
     expect(names()).toHaveLength(2)
     // The type filter Sensor leaves no lamp for the same search.
     fireEvent.click(screen.getByTestId('shell-facet-type'))
-    fireEvent.click(
-      within(screen.getByRole('list', { name: 'Device type' })).getByRole('checkbox', {
-        name: /Sensor/,
-      }),
-    )
+    fireEvent.click(within(facetList('Device type')).getByRole('option', { name: /Sensor/ }))
     expect(screen.getByTestId('add-many-no-match')).toBeTruthy()
   })
 
@@ -371,8 +365,9 @@ describe('AddManyDialog filter row', () => {
         onClose={vi.fn()}
       />,
     )
-    expect(screen.getByRole('button', { name: 'Motion', pressed: true })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    const show = screen.getByRole('combobox', { name: 'Show' })
+    expect(show.textContent).toBe('Motion')
+    selectOption(show, 'all')
     expect(onFilterChange).toHaveBeenCalledWith('all')
   })
 })
@@ -400,9 +395,7 @@ describe('scroll containment', () => {
     open({ items: ROWS })
     expect(screen.getByTestId('selection-shell-list').className).toContain('overscroll-contain')
     fireEvent.click(screen.getByTestId('shell-facet-type'))
-    expect(screen.getByRole('list', { name: 'Device type' }).parentElement?.className).toContain(
-      'overscroll-contain',
-    )
+    expect(facetList('Device type').closest('.overscroll-contain')).not.toBeNull()
   })
 })
 
@@ -432,59 +425,28 @@ describe('AddManyDialog empty states', () => {
   })
 })
 
-describe('AddManyDialog filter row on a phone', () => {
-  beforeEach(() => {
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: (query: string) => ({
-        matches: query.includes('max-width: 639px') || query.includes('max-width: 767px'),
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }),
-    })
-  })
-
-  it('shows compact triggers in a grid, no inline Group by segments', () => {
+describe('AddManyDialog filter row at every width', () => {
+  it('is one wrapping row of library selectors with touch-sized controls, never a sideways scroller', () => {
     open({ items: ROWS })
     const row = screen.getByTestId('shell-filter-row')
-    expect(row.getAttribute('data-layout')).toBe('phone')
-    expect(row.className).not.toContain('overflow-x-auto')
-    expect(screen.queryByRole('button', { name: 'None', pressed: false })).toBeNull()
-    expect(screen.getByTestId('shell-group-by').textContent).toContain('Device type')
-    // caption and value are two truncating lines, so a long value ellipsises the same in every theme
-    expect(screen.getByTestId('shell-group-by-value').className).toContain('truncate')
-    expect(screen.getByTestId('shell-group-by-value').textContent).toBe('Device type')
-    expect(screen.getByTestId('shell-facet-type')).toBeTruthy()
-    expect(screen.getByTestId('shell-facet-role')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeTruthy()
+    expect(row.className).not.toContain('overflow-x')
+    expect(row.firstElementChild?.className).toContain('flex-wrap')
+    // L1-first: a 44 px target when compact, dense from `sm`
+    for (const id of ['shell-group-by', 'shell-facet-type', 'shell-facet-role']) {
+      expect(screen.getByTestId(id).className).toContain('h-11')
+      expect(screen.getByTestId(id).className).toContain('sm:h-8')
+    }
+    expect(screen.getByTestId('shell-clear-filters').className).toContain('h-11 w-11')
+    // the X is outside the wrapping run, so it never drops to a line of its own
+    expect(screen.getByTestId('shell-clear-filters').parentElement).toBe(row)
   })
 
-  it('regroups from the Group by sheet', () => {
+  it('a facet chip is active only while it narrows', () => {
     open({ items: ROWS })
-    fireEvent.click(screen.getByTestId('shell-group-by'))
-    const list = screen.getByRole('list', { name: 'Group by' })
-    fireEvent.click(within(list).getByRole('button', { name: 'Area' }))
-    expect(headings()).toEqual(['Cellar · 1', 'Hall · 2', 'Porch · 1'])
-    // a single-choice pick closes the sheet
-    expect(screen.queryByRole('list', { name: 'Group by' })).toBeNull()
-  })
-
-  it('opens the choice as a bottom sheet dialog', () => {
-    open({ items: ROWS })
-    fireEvent.click(screen.getByTestId('shell-group-by'))
-    const list = screen.getByRole('list', { name: 'Group by' })
-    expect(list.closest('[role="dialog"]')).not.toBeNull()
-  })
-
-  it('filters from a facet sheet with a count on its trigger', () => {
-    open({ items: ROWS })
+    expect(screen.getByTestId('shell-facet-type').textContent).toBe('Device type')
     fireEvent.click(screen.getByTestId('shell-facet-type'))
-    const list = screen.getByRole('list', { name: 'Device type' })
-    fireEvent.click(within(list).getAllByRole('checkbox')[0]!)
-    expect(screen.getByTestId('shell-facet-type').textContent).toContain('1')
+    fireEvent.click(within(facetList('Device type')).getAllByRole('option')[0]!)
+    expect(screen.getByTestId('shell-facet-type').textContent).toBe('Device type · 1')
     expect(names().length).toBeLessThan(4)
-    // a multi-choice facet sheet stays open for further ticks
-    expect(screen.getByRole('list', { name: 'Device type' })).toBeTruthy()
   })
 })

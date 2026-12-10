@@ -64,6 +64,8 @@ interface SelectorBaseProps {
   /** BCP 47 tag for month and weekday names; default the browser's. */
   readonly locale?: string
   readonly className?: string
+  /** Classes merged onto the trigger itself (a touch-target height: `h-11 sm:h-8`). Never a colour. */
+  readonly triggerClassName?: string
 }
 
 export type SelectorProps =
@@ -422,7 +424,7 @@ export function Selector(props: SelectorProps): JSX.Element | null {
         onOpenChange={setOpen}
         presentation={presentation}
         trigger={triggerNode}
-        triggerClassName={triggerClass(trigger, active, undefined)}
+        triggerClassName={triggerClass(trigger, active, props.triggerClassName)}
         triggerTestId={props.testId}
         triggerRole={roles.triggerRole === 'combobox' ? 'combobox' : undefined}
         popupRole={roles.popupRole}

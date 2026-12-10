@@ -12259,7 +12259,6 @@
       "groupType": "Device type",
       "groupIntegration": "Integration",
       "filterRole": "Device role",
-      "clearFacet": "Clear",
       "clearAll": "Clear filters"
     },
     "recordedCommand": {
