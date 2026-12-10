@@ -202,21 +202,37 @@ describe('matterReadAttribute (planning#1080)', () => {
     expect(h.read).not.toHaveBeenCalled()
   })
 
-  it('never dials a node already known offline, and logs the refusal for its device', async () => {
+  it('dials a node the last reconcile called offline: a battery node has no session', async () => {
     const h = harness({ nodeOf: () => ({ ...LOCK, online: false }) })
     const out = await buildMatterAttributeReadHandlers(h.deps).matterReadAttribute(ASK)
-    expect(out).toMatchObject({ ok: false, reason: 'node-offline' })
-    expect(h.read).not.toHaveBeenCalled()
+    expect(out).toMatchObject({ ok: true, value: 5 })
+    expect(h.read).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads a node whose presence is not known yet', async () => {
+    const h = harness({ nodeOf: () => ({ ...LOCK, online: null }) })
+    const out = await buildMatterAttributeReadHandlers(h.deps).matterReadAttribute(ASK)
+    expect(out).toMatchObject({ ok: true, value: 5 })
+  })
+
+  it('names a node the read could not reach, from the cause the library wrapped', async () => {
+    const unreachable = new Error('Peer unreachable')
+    unreachable.name = 'PeerUnreachableError'
+    const h = harness({
+      read: async () => {
+        throw new Error('Operation aborted', { cause: unreachable })
+      },
+    })
+    const out = await buildMatterAttributeReadHandlers(h.deps).matterReadAttribute(ASK)
+    expect(out).toMatchObject({
+      ok: false,
+      reason: 'node-offline',
+      message: expect.stringContaining('PeerUnreachableError: Peer unreachable'),
+    })
     expect(h.logs.at(-1)).toMatchObject({
       level: 'warn',
       context: { tags: { deviceId: 12 }, meta: { reason: 'node-offline' } },
     })
-  })
-
-  it('still reads a node whose presence is not known yet', async () => {
-    const h = harness({ nodeOf: () => ({ ...LOCK, online: null }) })
-    const out = await buildMatterAttributeReadHandlers(h.deps).matterReadAttribute(ASK)
-    expect(out).toMatchObject({ ok: true, value: 5 })
   })
 
   it('names an endpoint the node does not have, with the ones it has', async () => {

@@ -730,6 +730,3 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     return this.registry
   }
 }
-
-/** The catalog the addon registers, under the entry module's conventional name. */
-export { matterActions as customActions } from './matter-attribute-read.js'

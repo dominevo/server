@@ -4,7 +4,8 @@
  *
  * The read reuses the controller's cluster read (`readAttributes`, one `(endpoint, cluster)`
  * wildcard) and picks the attribute out of the answer, so an attribute the cluster does not carry
- * is told apart from a value that is empty. Every way the read cannot answer is a typed
+ * is told apart from a value that is empty. The node is dialled on every call, whatever presence
+ * the last reconcile recorded: a battery node with no session is what this is for. Every way the read cannot answer is a typed
  * `ok: false` with its reason; nothing here turns a failure into an empty value.
  */
 
@@ -12,7 +13,6 @@ import { z } from 'zod'
 import {
   customAction,
   defineCustomActions,
-  errMsg,
   meshPageActions,
   type AddonInitResult,
   type IScopedLogger,
@@ -23,6 +23,7 @@ import type {
   MatterNodeSnapshot,
   MatterReadRequest,
 } from './matter-controller.js'
+import { describeErrorChain } from './matter-error-chain.js'
 import { toTransportSafe } from './matter-safe-value.js'
 
 const MatterIdSchema = z.number().int().nonnegative()
@@ -134,6 +135,26 @@ function toDiagnosticValue(value: unknown): unknown {
   return out
 }
 
+/** The matter.js errors that mean the peer did not answer, wherever they sit in the cause chain. */
+const UNREACHABLE_ERROR_NAMES: ReadonlySet<string> = new Set([
+  'PeerUnreachableError',
+  'TransientPeerCommunicationError',
+  'NoResponseTimeoutError',
+  'RetransmissionLimitReachedError',
+])
+
+const MAX_CAUSE_DEPTH = 5
+
+/** Whether a failed read failed because the node could not be reached. */
+function isUnreachable(err: unknown): boolean {
+  let current: unknown = err
+  for (let depth = 0; current instanceof Error && depth <= MAX_CAUSE_DEPTH; depth += 1) {
+    if (UNREACHABLE_ERROR_NAMES.has(current.name)) return true
+    current = current.cause
+  }
+  return false
+}
+
 function ascending(ids: readonly number[]): number[] {
   return [...new Set(ids)].sort((a, b) => a - b)
 }
@@ -177,9 +198,6 @@ export function buildMatterAttributeReadHandlers(
     if (node === null) {
       return refuse('node-not-commissioned', `node ${nodeId} is not commissioned on ${networkId}`)
     }
-    if (node.online === false) {
-      return refuse('node-offline', `node ${nodeId} is offline`)
-    }
     const endpoint = node.endpoints.find((e) => e.endpointId === endpointId)
     if (endpoint === undefined) {
       return refuse(
@@ -200,7 +218,10 @@ export function buildMatterAttributeReadHandlers(
     try {
       reports = await deps.read(networkId, nodeId, [{ endpointId, clusterId }])
     } catch (err: unknown) {
-      return refuse('read-failed', `the read of node ${nodeId} failed: ${errMsg(err)}`)
+      const cause = describeErrorChain(err)
+      return isUnreachable(err)
+        ? refuse('node-offline', `node ${nodeId} could not be reached: ${cause}`)
+        : refuse('read-failed', `the read of node ${nodeId} failed: ${cause}`)
     }
     const inCluster = reports.filter(
       (r) => r.endpointId === endpointId && r.clusterId === clusterId,
