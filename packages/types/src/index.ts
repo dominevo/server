@@ -2376,6 +2376,7 @@ export {
   type NcKindVisibilitySubject,
   type NcRuleEditorSection,
   type NcRuleEditorSectionKey,
+  type NcRuleEditorCommonField,
   type NcRuleKind,
   type NcRuleKindSpec,
   type NcRuleOwningSectionKey,

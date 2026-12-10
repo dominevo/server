@@ -17,10 +17,14 @@ import {
   NC_RULE_EDITOR_SECTION_ORDER,
   ruleEditorSectionsForKind,
 } from '@dominevo/types/client'
-import type { NcRuleEditorSectionKey, NcRuleKind } from '@dominevo/types'
-import { emptyRuleForm } from '../../form/rule-editor.js'
+import type { NcRuleEditorCommonField, NcRuleEditorSectionKey, NcRuleKind } from '@dominevo/types'
+import { emptyRuleForm, type RuleFormProblem } from '../../form/rule-editor.js'
 import { NC_SUMMARY_FORM_PROBLEMS } from '../../form/system-event-delivery.js'
-import { NC_VIEWER_SECTION_FIELDS, editorSectionsFor } from '../../form/rule-editor-sections.js'
+import {
+  NC_VIEWER_SECTION_FIELDS,
+  editorSectionsFor,
+  type NcRuleFormField,
+} from '../../form/rule-editor-sections.js'
 import { RULE_PROBLEM_TAB, activeTabOf, tabsWithProblems } from '../rule-editor-tabs.js'
 
 const KINDS: readonly NcRuleKind[] = [
@@ -32,6 +36,29 @@ const KINDS: readonly NcRuleKind[] = [
   'system',
   'alarm',
   'mixed',
+]
+
+/** Type-level pin: a shared field name this form no longer has stops compiling here. */
+type CommonFieldsMissingFromForm = Exclude<NcRuleEditorCommonField, NcRuleFormField>
+const everyCommonFieldIsAFormField: [CommonFieldsMissingFromForm] extends [never] ? true : never =
+  true
+
+/** The form field whose control FIXES each blocking problem — stated here, independently of the map. */
+const PROBLEM_FIXED_BY: readonly (readonly [RuleFormProblem, NcRuleFormField])[] = [
+  ['name', 'name'],
+  ['targets', 'targetIds'],
+  ['groupingSec', 'groupingSec'],
+  ['groupedConfirm', 'confirm'],
+  ['actions', 'actions'],
+  ['addonEventKinds', 'conditions'],
+  ['summaryFamily', 'systemEventDelivery'],
+  ['summaryNoSendTime', 'systemEventDelivery'],
+  ['summaryDegenerateWindow', 'systemEventDelivery'],
+  ['noMode', 'systemEventDelivery'],
+  ['noInstantKind', 'systemEventDelivery'],
+  ['summaryActions', 'actions'],
+  // A non-admin cannot remove an admin's actions: the summary choice is the control they have.
+  ['summaryActionsByAdmin', 'systemEventDelivery'],
 ]
 
 const EDITOR_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -100,6 +127,7 @@ describe('every field of the form belongs to a tab', () => {
   })
 
   it('puts the fields both editors author on the tab the admin dialog puts them on', () => {
+    expect(everyCommonFieldIsAFormField).toBe(true)
     for (const [field, section] of Object.entries(NC_RULE_EDITOR_COMMON_FIELD_SECTION)) {
       const owner = NC_RULE_EDITOR_SECTION_ORDER.find((key) =>
         NC_VIEWER_SECTION_FIELDS[key].some((claimed) => claimed === field),
@@ -110,12 +138,30 @@ describe('every field of the form belongs to a tab', () => {
 })
 
 describe('a tab holding a blocking problem is marked', () => {
-  it('maps every problem the form can raise to a real tab', () => {
-    for (const [problem, key] of Object.entries(RULE_PROBLEM_TAB)) {
-      expect(NC_RULE_EDITOR_SECTION_ORDER, problem).toContain(key)
+  it('marks the tab that OWNS the field which fixes each problem, and a tab the user has', () => {
+    // The owner comes from the field-claim map, never from RULE_PROBLEM_TAB itself.
+    const ownerOf = (field: NcRuleFormField): NcRuleEditorSectionKey => {
+      const owner = NC_RULE_EDITOR_SECTION_ORDER.find((key) =>
+        NC_VIEWER_SECTION_FIELDS[key].some((claimed) => claimed === field),
+      )
+      if (owner === undefined) throw new Error(`no tab claims ${field}`)
+      return owner
     }
     for (const problem of NC_SUMMARY_FORM_PROBLEMS) {
       expect(RULE_PROBLEM_TAB[problem], problem).toBeDefined()
+    }
+    expect(PROBLEM_FIXED_BY.map(([problem]) => problem).toSorted()).toEqual(
+      Object.keys(RULE_PROBLEM_TAB).toSorted(),
+    )
+    for (const [problem, field] of PROBLEM_FIXED_BY) {
+      const tab = RULE_PROBLEM_TAB[problem]
+      expect(tab, `${problem} is fixed by ${field}`).toBe(ownerOf(field))
+      // Visible to whoever can raise it: an admin-only problem needs the admin's tabs.
+      const isAdmin = problem === 'actions' || problem === 'summaryActions'
+      for (const kind of KINDS) {
+        const keys = editorSectionsFor(kind, isAdmin).map((section) => section.key)
+        expect(keys, `${problem} on ${kind}`).toContain(tab)
+      }
     }
   })
 
@@ -126,6 +172,36 @@ describe('a tab holding a blocking problem is marked', () => {
       'conditions',
     ])
     expect(tabsWithProblems([]).size).toBe(0)
+  })
+})
+
+/**
+ * Source-level pins: this package's specs run without a React Native renderer, so "switching tabs keeps
+ * the draft" and "one shared footer" are pinned on where the state and the bar are declared, not on a render.
+ */
+describe('the draft and the footer sit above the tabs', () => {
+  const screen = readFileSync(join(EDITOR_DIR, 'RuleEditorScreen.tsx'), 'utf8')
+  const sectionSources = readdirSync(SECTIONS_DIR)
+    .filter((file) => file.endsWith('Section.tsx'))
+    .map((file) => [file, readFileSync(join(SECTIONS_DIR, file), 'utf8')] as const)
+
+  it('no tab body owns the draft — it is handed down, so a tab switch cannot reset it', () => {
+    expect(screen.match(/useRuleDraft\(/g)?.length).toBe(1)
+    for (const [file, source] of sectionSources) {
+      expect(source, file).not.toMatch(/useRuleDraft/)
+    }
+  })
+
+  it('the tab choice is plain state beside the draft, not part of it', () => {
+    expect(screen).toMatch(/useState<NcRuleEditorSectionKey>\('rule'\)/)
+  })
+
+  it('Save / Discard is declared once and passed to the one frame; no tab draws its own', () => {
+    expect(screen.match(/const footer = /g)?.length).toBe(1)
+    expect(screen.match(/footer === undefined \? \{\} : \{ footer \}/g)?.length).toBe(1)
+    for (const [file, source] of sectionSources) {
+      expect(source, file).not.toMatch(/app\.discard|editor\.save|rules\.editor\.save/)
+    }
   })
 })
 

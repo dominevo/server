@@ -902,10 +902,9 @@ export function defaultDeliveryForSection(section: NcRuleSectionKey): NcDelivery
  * rule meant scrolling past everything a simple rule does not need. Ordered by
  * how often a setting is touched — not by how the schema is shaped.
  *
- * The admin renders them as dialog TABS and the viewer as one scroll of
- * headings (a phone scrolls; dialog tabs are a desktop idiom), and the viewer
- * renders a SUBSET — but the ORDER is shared, because two surfaces that put the
- * same five things in two different orders are two features to learn.
+ * The admin renders them as dialog TABS and the native app as the same tabs
+ * under a pinned strip, each showing only the SUBSET a kind uses — but the ORDER is shared, because
+ * two surfaces that put the same five things in two different orders are two features to learn.
  *
  * The `fields` claim map stays per-surface: each editor's form state is its own
  * type, and each side's spec asserts every field of ITS form is claimed exactly
@@ -934,32 +933,58 @@ export const NC_RULE_EDITOR_SECTION_ORDER: readonly NcRuleEditorSectionKey[] = [
  * and the tab each lives on. The two forms are different shapes (the phone has
  * no tags, media is one object there), so each keeps its own full claim map;
  * what is shared is where the common fields sit, so an operator finds "Cooldown"
- * on the same tab on both. Each editor's spec asserts its own map agrees.
+ * on the same tab on both. Each editor's spec asserts its own map agrees, and
+ * that every name here is still a field of ITS form (a type-level check), so a
+ * renamed field fails the typecheck rather than silently leaving the map.
  */
-export const NC_RULE_EDITOR_COMMON_FIELD_SECTION: Readonly<Record<string, NcRuleEditorSectionKey>> =
-  {
-    name: 'rule',
-    enabled: 'rule',
-    delivery: 'rule',
-    groupingSec: 'rule',
-    groupWithinSec: 'rule',
-    targetIds: 'rule',
-    targetParams: 'rule',
-    targetUsers: 'rule',
-    deviceScope: 'devices',
-    conditions: 'conditions',
-    classScope: 'conditions',
-    schedule: 'conditions',
-    priority: 'notification',
-    templateTitle: 'notification',
-    templateBody: 'notification',
-    systemEventDelivery: 'notification',
-    actions: 'actions',
-    cooldownSec: 'advanced',
-    snoozeOptions: 'advanced',
-    snoozeAllowGlobal: 'advanced',
-    askVerdict: 'advanced',
-  }
+export type NcRuleEditorCommonField =
+  | 'name'
+  | 'enabled'
+  | 'delivery'
+  | 'groupingSec'
+  | 'groupWithinSec'
+  | 'targetIds'
+  | 'targetParams'
+  | 'targetUsers'
+  | 'deviceScope'
+  | 'conditions'
+  | 'classScope'
+  | 'schedule'
+  | 'priority'
+  | 'templateTitle'
+  | 'templateBody'
+  | 'systemEventDelivery'
+  | 'actions'
+  | 'cooldownSec'
+  | 'snoozeOptions'
+  | 'snoozeAllowGlobal'
+  | 'askVerdict'
+
+export const NC_RULE_EDITOR_COMMON_FIELD_SECTION: Readonly<
+  Record<NcRuleEditorCommonField, NcRuleEditorSectionKey>
+> = {
+  name: 'rule',
+  enabled: 'rule',
+  delivery: 'rule',
+  groupingSec: 'rule',
+  groupWithinSec: 'rule',
+  targetIds: 'rule',
+  targetParams: 'rule',
+  targetUsers: 'rule',
+  deviceScope: 'devices',
+  conditions: 'conditions',
+  classScope: 'conditions',
+  schedule: 'conditions',
+  priority: 'notification',
+  templateTitle: 'notification',
+  templateBody: 'notification',
+  systemEventDelivery: 'notification',
+  actions: 'actions',
+  cooldownSec: 'advanced',
+  snoozeOptions: 'advanced',
+  snoozeAllowGlobal: 'advanced',
+  askVerdict: 'advanced',
+}
 
 export interface NcRuleEditorSection {
   readonly key: NcRuleEditorSectionKey

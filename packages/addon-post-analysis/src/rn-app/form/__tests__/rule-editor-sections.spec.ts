@@ -4,7 +4,7 @@
  * Asserted here: the list IS the shared `ruleEditorSectionsForKind` (so the
  * admin tabs and the phone's rows cannot drift), Actions is admin-only, every
  * form field belongs to exactly one section, and the Devices / Conditions
- * sub-screens split the condition catalog without overlap.
+ * tabs split the condition catalog without overlap.
  */
 import { describe, expect, it } from 'vitest'
 import { ruleEditorSectionsForKind } from '@dominevo/types/client'
@@ -101,7 +101,7 @@ describe('section headings', () => {
   })
 })
 
-describe('the Devices and Conditions sub-screens split the catalog', () => {
+describe('the Devices and Conditions tabs split the catalog', () => {
   const ALL = ['immediate', 'device-event', 'system-event']
   const CATALOG = [
     { id: 'devices', appliesTo: ALL },

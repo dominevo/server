@@ -1,12 +1,12 @@
 /**
- * rule-editor-sections — which sections the summary screen lists for a rule.
+ * rule-editor-sections — which tabs the rule editor shows for a rule.
  *
  * The ORDER and the SET come from `ruleEditorSectionsForKind` in
  * `@dominevo/types`, the same call the admin's tabs are checked against — the
  * viewer never re-lists them. The viewer decides only three things: the i18n
  * keys, which form fields each section edits (the claim map, checked
  * exhaustive in the spec so a new field cannot live nowhere), and which
- * catalog descriptors the Devices / Conditions sub-screens show. Actions is
+ * catalog descriptors the Devices / Conditions tabs show. Actions is
  * dropped for a non-admin because the hub refuses the field from one.
  */
 import { conditionVisibleForKind, ruleEditorSectionsForKind } from '@dominevo/types/client'
@@ -14,7 +14,7 @@ import type { NcKindVisibilitySubject, NcRuleEditorSectionKey, NcRuleKind } from
 import type { NcRuleFormState } from './rule-editor.js'
 import { isKindLockedOut } from './rule-kind-nav.js'
 
-/** A form field the summary screen routes to one section's sub-screen. */
+/** A form field the editor routes to one tab. */
 export type NcRuleFormField = keyof NcRuleFormState
 
 export interface NcViewerEditorSection {
@@ -28,7 +28,7 @@ export interface NcViewerEditorSection {
  *
  * `devices` claims `deviceScope` (D641): the device scope is ONE field over
  * `devices` / `devicesExclude`, held on the form rather than in `conditions`;
- * the Conditions sub-screen hides both descriptors ({@link conditionsForSection}).
+ * the Conditions tab hides both descriptors ({@link conditionsForSection}).
  * The class scope (`classScope`) is drawn among the conditions, where the
  * `classes` descriptor sits.
  * `actions` and `targetUsers` are admin-only; the Actions section is dropped
@@ -96,7 +96,7 @@ export function editorSectionsFor(
     }))
 }
 
-/** The descriptors the Devices sub-screen draws, as one scope field. */
+/** The descriptors the Devices tab draws, as one scope field. */
 const DEVICE_SCOPE_IDS: ReadonlySet<string> = new Set(['devices', 'devicesExclude'])
 
 /**
@@ -107,11 +107,11 @@ const DEVICE_SCOPE_IDS: ReadonlySet<string> = new Set(['devices', 'devicesExclud
  */
 export const NC_ADVANCED_CONDITION_IDS: ReadonlySet<string> = new Set(['source', 'crossing'])
 
-/** The two sub-screens that edit `conditions`. */
+/** The two tabs that edit `conditions`. */
 export type NcConditionSubScreen = Extract<NcRuleEditorSectionKey, 'devices' | 'conditions'>
 
 /**
- * The catalog descriptors a sub-screen renders.
+ * The catalog descriptors a tab renders.
  *
  * Devices edits the device scope — `devices` AND `devicesExclude`, drawn as
  * ONE field (D641); Conditions shows everything else this kind and trigger

@@ -20,13 +20,18 @@ export const RULE_PROBLEM_TAB: Readonly<Record<RuleFormProblem, NcRuleEditorSect
   groupedConfirm: 'advanced',
   actions: 'actions',
   addonEventKinds: 'conditions',
-  summaryFamily: 'conditions',
-  summaryNoSendTime: 'conditions',
-  summaryDegenerateWindow: 'conditions',
+  // The summary problems are fixed by `SystemEventDeliveryField`, drawn on the Notification tab
+  // (the form field `systemEventDelivery`).
+  summaryFamily: 'notification',
+  summaryNoSendTime: 'notification',
+  summaryDegenerateWindow: 'notification',
+  noMode: 'notification',
+  noInstantKind: 'notification',
+  // Admin-wired actions are removed on the Actions tab — which only an admin has.
   summaryActions: 'actions',
-  summaryActionsByAdmin: 'actions',
-  noMode: 'conditions',
-  noInstantKind: 'conditions',
+  // A non-admin cannot remove an admin's actions (and has no Actions tab); the closest control is
+  // the summary choice they would have to move away from.
+  summaryActionsByAdmin: 'notification',
 }
 
 /** The tabs that hold at least one of these problems. */

@@ -531,19 +531,19 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
     'the grouping window is a whole number of seconds between 5 and 60 (Rule)',
   'v2.nc.rules.editor.problem.name': 'the rule needs a name (Rule)',
   'v2.nc.rules.editor.problem.noInstantKind':
-    'none of the selected events ever clears — choose "when it starts" or "on a schedule" (Conditions)',
+    'none of the selected events ever clears — choose "when it starts" or "on a schedule" (Notification)',
   'v2.nc.rules.editor.problem.noMode':
-    'choose when the rule speaks: when it starts, when it clears, or on a schedule (Conditions)',
+    'choose when the rule speaks: when it starts, when it clears, or on a schedule (Notification)',
   'v2.nc.rules.editor.problem.summaryActions':
     'a summary never matches an event, so its actions would never run — remove them (Actions)',
   'v2.nc.rules.editor.problem.summaryActionsByAdmin':
     'this rule has actions an administrator added; a summary never runs them, so an administrator must remove them before it can be a summary',
   'v2.nc.rules.editor.problem.summaryDegenerateWindow':
-    'a send time has no day, or its window starts and ends on the same minute — it would never be sent (Conditions)',
+    'a send time has no day, or its window starts and ends on the same minute — it would never be sent (Notification)',
   'v2.nc.rules.editor.problem.summaryFamily':
-    'only device and system rules can be a scheduled summary — the alarm stays instant (Conditions)',
+    'only device and system rules can be a scheduled summary — the alarm stays instant (Notification)',
   'v2.nc.rules.editor.problem.summaryNoSendTime':
-    'a summary needs at least one send time (Conditions)',
+    'a summary needs at least one send time (Notification)',
   'v2.nc.rules.editor.problem.targets': 'pick at least one target (Rule)',
   'v2.nc.rules.editor.problem.title': 'Not saved yet:',
   'v2.nc.rules.editor.profile.auto': 'Automatic',

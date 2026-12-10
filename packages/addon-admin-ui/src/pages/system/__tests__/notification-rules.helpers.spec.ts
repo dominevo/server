@@ -1,7 +1,13 @@
 /**
  * Unit tests for the pure Notification Rules form helpers (slices D1 + D2).
  */
-import type { NcConditionDescriptor, NcDelivery, NcRule, NcSystemEventKind } from '@dominevo/types'
+import type {
+  NcConditionDescriptor,
+  NcDelivery,
+  NcRule,
+  NcRuleEditorCommonField,
+  NcSystemEventKind,
+} from '@dominevo/types'
 import {
   audioIsFailClosed,
   NC_ALARM_SYSTEM_EVENT_KINDS,
@@ -458,6 +464,11 @@ describe('buildRuleInput', () => {
   })
 })
 
+/** Type-level pin: a shared field name this form no longer has stops compiling here. */
+type CommonFieldsMissingFromForm = Exclude<NcRuleEditorCommonField, keyof NcRuleFormState>
+const everyCommonFieldIsAFormField: [CommonFieldsMissingFromForm] extends [never] ? true : never =
+  true
+
 describe('the editor tabs', () => {
   it('opens on the common case', () => {
     expect(DEFAULT_NC_RULE_TAB).toBe('rule')
@@ -493,6 +504,7 @@ describe('the editor tabs', () => {
   it('keys and order ARE the shared section order, and the common fields sit on the shared tab', () => {
     // The phone's editor reads the same model: keys, order, and where the
     // fields both editors author live.
+    expect(everyCommonFieldIsAFormField).toBe(true)
     expect(NC_RULE_TABS.map((tab) => tab.key)).toEqual([...NC_RULE_EDITOR_SECTION_ORDER])
     for (const [field, section] of Object.entries(NC_RULE_EDITOR_COMMON_FIELD_SECTION)) {
       const owner = NC_RULE_TABS.find((tab) => tab.fields.some((f) => f === field))

@@ -538,19 +538,19 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
     'la finestra di raggruppamento è un numero intero di secondi tra 5 e 60 (Regola)',
   'v2.nc.rules.editor.problem.name': 'la regola ha bisogno di un nome (Regola)',
   'v2.nc.rules.editor.problem.noInstantKind':
-    'nessuno degli eventi scelti rientra mai — scegli "quando inizia" oppure "a un orario" (Condizioni)',
+    'nessuno degli eventi scelti rientra mai — scegli "quando inizia" oppure "a un orario" (Notifica)',
   'v2.nc.rules.editor.problem.noMode':
-    'scegli quando la regola parla: quando inizia, quando rientra, oppure a un orario (Condizioni)',
+    'scegli quando la regola parla: quando inizia, quando rientra, oppure a un orario (Notifica)',
   'v2.nc.rules.editor.problem.summaryActions':
     'un riepilogo non corrisponde mai a un evento, quindi le sue azioni non verrebbero mai eseguite — rimuovile (Azioni)',
   'v2.nc.rules.editor.problem.summaryActionsByAdmin':
     'questa regola ha azioni aggiunte da un amministratore; un riepilogo non le esegue mai, quindi un amministratore deve rimuoverle prima che possa diventare un riepilogo',
   'v2.nc.rules.editor.problem.summaryDegenerateWindow':
-    'un orario di invio non ha giorni, oppure la sua finestra inizia e finisce nello stesso minuto — non verrebbe mai inviato (Condizioni)',
+    'un orario di invio non ha giorni, oppure la sua finestra inizia e finisce nello stesso minuto — non verrebbe mai inviato (Notifica)',
   'v2.nc.rules.editor.problem.summaryFamily':
-    'solo le regole dispositivi e sistema possono essere un riepilogo pianificato — l’allarme resta immediato (Condizioni)',
+    'solo le regole dispositivi e sistema possono essere un riepilogo pianificato — l’allarme resta immediato (Notifica)',
   'v2.nc.rules.editor.problem.summaryNoSendTime':
-    'un riepilogo richiede almeno un orario di invio (Condizioni)',
+    'un riepilogo richiede almeno un orario di invio (Notifica)',
   'v2.nc.rules.editor.problem.targets': 'scegli almeno una destinazione (Regola)',
   'v2.nc.rules.editor.problem.title': 'Non ancora salvata:',
   'v2.nc.rules.editor.profile.auto': 'Automatica',
