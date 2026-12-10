@@ -92,6 +92,17 @@ describe('stepSummary', () => {
     ).toBe('Notify: Door open')
     expect(
       stepSummary(
+        {
+          kind: 'notify',
+          targetId: 'n',
+          body: 'Fault',
+          buttons: [{ label: 'Restart', deviceId: 5, actionId: 'workload.restart' }],
+        },
+        ctx,
+      ),
+    ).toBe('Notify: Fault, with 1 button')
+    expect(
+      stepSummary(
         { kind: 'repeat', loop: { by: 'count', count: 3 }, steps: [{ kind: 'wait', seconds: 1 }] },
         ctx,
       ),

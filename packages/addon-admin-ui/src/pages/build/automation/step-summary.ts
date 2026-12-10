@@ -167,9 +167,14 @@ function bodyOf(action: AutomationAction, ctx: StepSummaryContext): string {
     case 'stop':
       return t('automation.stepSummary.stop', 'Stop: {{reason}}', { reason: clip(action.reason) })
     case 'notify':
-      return t('automation.stepSummary.notify', 'Notify: {{text}}', {
-        text: clip(action.title ?? action.body),
-      })
+      return action.buttons === undefined || action.buttons.length === 0
+        ? t('automation.stepSummary.notify', 'Notify: {{text}}', {
+            text: clip(action.title ?? action.body),
+          })
+        : t('automation.stepSummary.notifyButtons', 'Notify: {{text}}, with {{count}} buttons', {
+            text: clip(action.title ?? action.body),
+            count: action.buttons.length,
+          })
     case 'probe':
       return t('automation.stepSummary.probe', 'Check {{host}}:{{port}}', {
         host: action.host,

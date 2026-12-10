@@ -7382,7 +7382,13 @@
       "targetOff": "{{name}} (off)",
       "title": "Title (optional)",
       "body": "Message",
-      "hint": "Use {{vars.name}} to put a value of the run in the text."
+      "hint": "Use {{vars.name}} to put a value of the run in the text.",
+      "buttons": "Buttons (optional)",
+      "buttonsHint": "A tap on a button runs its command on the device. Up to {{max}}; a target that shows no buttons sends the notification without them.",
+      "buttonLabel": "Button text",
+      "addButton": "Add button",
+      "removeButton": "Remove button {{label}}",
+      "buttonNeedsValue": "That command needs a value, which a button cannot carry. Pick one that runs as it is."
     },
     "fault": {
       "device": "Device",
@@ -7446,7 +7452,9 @@
       "repeatEach": "Repeat for {{count}} devices",
       "repeatWhile": "Repeat while {{what}}",
       "repeatUntil": "Repeat until {{what}}",
-      "if": "If {{what}}"
+      "if": "If {{what}}",
+      "notifyButtons_one": "Notify: {{text}}, with {{count}} button",
+      "notifyButtons_other": "Notify: {{text}}, with {{count}} buttons"
     }
   },
   "accessDenied": {

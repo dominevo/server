@@ -7457,7 +7457,13 @@
       "targetOff": "{{name}} (spento)",
       "title": "Titolo (facoltativo)",
       "body": "Messaggio",
-      "hint": "Usa {{vars.nome}} per inserire un valore dell esecuzione nel testo."
+      "hint": "Usa {{vars.nome}} per inserire un valore dell esecuzione nel testo.",
+      "buttons": "Pulsanti (facoltativi)",
+      "buttonsHint": "Un tocco sul pulsante esegue il comando sul dispositivo. Fino a {{max}}; una destinazione che non mostra pulsanti invia la notifica senza.",
+      "buttonLabel": "Testo del pulsante",
+      "addButton": "Aggiungi pulsante",
+      "removeButton": "Rimuovi il pulsante {{label}}",
+      "buttonNeedsValue": "Quel comando richiede un valore, che un pulsante non può portare. Scegline uno che si esegue così com'è."
     },
     "fault": {
       "device": "Dispositivo",
@@ -7521,7 +7527,9 @@
       "repeatEach": "Ripeti per {{count}} dispositivi",
       "repeatWhile": "Ripeti finché {{what}}",
       "repeatUntil": "Ripeti fino a quando {{what}}",
-      "if": "Se {{what}}"
+      "if": "Se {{what}}",
+      "notifyButtons_one": "Notifica: {{text}}, con {{count}} pulsante",
+      "notifyButtons_other": "Notifica: {{text}}, con {{count}} pulsanti"
     }
   },
   "accessDenied": {

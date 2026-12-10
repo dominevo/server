@@ -458,6 +458,8 @@ export function ActionList({
             <NotifyFields
               index={index}
               step={action}
+              devices={devices}
+              variables={variables}
               onChange={(next) => onChange(replaceAt(actions, index, next))}
             />
           )}

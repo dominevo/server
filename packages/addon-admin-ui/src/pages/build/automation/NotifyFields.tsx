@@ -1,18 +1,25 @@
 /**
  * THEN → "Send notification": pick one of the notification targets (the same
  * ones the notification centre sends to) and write the title and message.
- * Both may carry `{{vars.x}}` slots, filled from the run's variables.
+ * Both may carry `{{vars.x}}` slots, filled from the run's variables. Under
+ * them, the buttons the notification carries (`NotifyButtons`).
  */
 
-import type { AutomationNotifyStep } from '@dominevo/types'
+import type { AutomationNotifyButton, AutomationNotifyStep } from '@dominevo/types'
 import { Input, Select, Skeleton, Textarea } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 import { useNotificationTargets } from '../../system/use-notification-targets'
+import type { ScopeVariable } from '../flow/ArgField'
+import type { AutomationDevice } from './automation-data'
 import { PickerLabel } from './FieldPicker'
+import { NotifyButtons } from './NotifyButtons'
 
 export interface NotifyFieldsProps {
   readonly index: number
   readonly step: AutomationNotifyStep
+  /** What a button may act on, and the variables of the run (the command modal reads both). */
+  readonly devices: readonly AutomationDevice[]
+  readonly variables: readonly ScopeVariable[]
   readonly onChange: (next: AutomationNotifyStep) => void
 }
 
@@ -22,7 +29,16 @@ function withTitle(step: AutomationNotifyStep, title: string): AutomationNotifyS
   return title === '' ? rest : { ...rest, title }
 }
 
-export function NotifyFields({ index, step, onChange }: NotifyFieldsProps) {
+/** The step with `buttons` set, or without the key when there are none. */
+function withButtons(
+  step: AutomationNotifyStep,
+  buttons: readonly AutomationNotifyButton[] | undefined,
+): AutomationNotifyStep {
+  const { buttons: _old, ...rest } = step
+  return buttons === undefined ? rest : { ...rest, buttons: [...buttons] }
+}
+
+export function NotifyFields({ index, step, devices, variables, onChange }: NotifyFieldsProps) {
   const { t } = useTranslation()
   const targets = useNotificationTargets()
   // an unanswered read is not "no targets" (D315)
@@ -85,6 +101,13 @@ export function NotifyFields({ index, step, onChange }: NotifyFieldsProps) {
           {t('automation.notify.hint', 'Use {{vars.name}} to put a value of the run in the text.')}
         </span>
       </label>
+      <NotifyButtons
+        index={index}
+        buttons={step.buttons}
+        devices={devices}
+        variables={variables}
+        onChange={(buttons) => onChange(withButtons(step, buttons))}
+      />
     </div>
   )
 }
