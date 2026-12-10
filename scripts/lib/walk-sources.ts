@@ -63,7 +63,7 @@ export interface WalkOptions {
 }
 
 /**
- * Tracked paths that are build output, not source. The viewer's web bundle is
+ * Tracked paths that are build output, not source. The viewer's web bundle (and its desktop export, `viewer-desktop`) is
  * built in the `viewer` submodule's repository (with its own CI) and
  * committed here so the orchestrator can serve it. It inlines every enum
  * member it imports from `@dominevo/types`, so a source guard naming an
@@ -74,8 +74,8 @@ export interface WalkOptions {
 export const TRACKED_BUILD_OUTPUT: readonly RegExp[] = [
   // EXACT bundle locations, not the viewer directory: a hand-written file that
   // lands beside the bundle is source, and must still be judged (D695 review).
-  /^packages\/addon-pipeline-orchestrator\/assets\/viewer\/_expo\/static\/js\/web\/[^/]+\.js$/,
-  /^packages\/addon-pipeline-orchestrator\/assets\/viewer\/embed\/assets\/[^/]+\.js$/,
+  /^packages\/addon-pipeline-orchestrator\/assets\/viewer(?:-desktop)?\/_expo\/static\/js\/web\/[^/]+\.js$/,
+  /^packages\/addon-pipeline-orchestrator\/assets\/viewer(?:-desktop)?\/embed\/assets\/[^/]+\.js$/,
 ]
 
 const DEFAULT_EXTENSIONS: readonly string[] = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs']
