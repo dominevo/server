@@ -27,6 +27,8 @@ export interface RelayPayload {
   readonly aps: Readonly<Record<string, unknown>>
   readonly e: string
   readonly n?: string
+  /** Base64url fingerprint of the public key `e` was sealed for; the phone picks its private key by it. */
+  readonly f: string
 }
 
 export interface RelaySendRequest {

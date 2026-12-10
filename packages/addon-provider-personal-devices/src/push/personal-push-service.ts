@@ -180,6 +180,7 @@ export class PersonalPushService {
       built = await buildRelayPush({
         notification,
         publicKeyJwk: row.body.publicKeyJwk,
+        keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,
       })
     } catch (err: unknown) {

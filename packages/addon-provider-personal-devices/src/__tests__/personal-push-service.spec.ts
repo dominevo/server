@@ -219,6 +219,8 @@ describe('updatePush', () => {
     expect(sent?.credential).toBe(NEW_CREDENTIAL)
     expect(openEnvelope(sent?.payload.e ?? '', next.privateKey)).toEqual({ bdy: 'hi' })
     expect(() => openEnvelope(sent?.payload.e ?? '', key.privateKey)).toThrow()
+    // f follows the key that seals, never the previous one.
+    expect(sent?.payload.f).toBe('fingerprint-2')
   })
 
   it('keeps a lost registration lost for a token or key update, and reactivates it on a rotated credential only', async () => {
@@ -317,6 +319,7 @@ describe('send', () => {
       bdy: 'Motion',
     })
     expect(JSON.stringify(request?.payload)).not.toContain('Motion')
+    expect(request?.payload.f).toBe('fingerprint-1')
   })
 
   it('drops with a reason and a deviceId tag when the phone has no registration', async () => {

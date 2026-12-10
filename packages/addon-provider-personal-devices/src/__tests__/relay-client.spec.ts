@@ -3,7 +3,7 @@ import { RelayClient, type RelayFetch } from '../push/relay-client.js'
 
 const BASE = 'https://relay.example.com'
 const CREDENTIAL = `rdc_${'a'.repeat(43)}`
-const PAYLOAD = { aps: { 'mutable-content': 1 }, e: 'blob', n: 'n-1' }
+const PAYLOAD = { aps: { 'mutable-content': 1 }, e: 'blob', n: 'n-1', f: 'fp-1' }
 
 function reply(status: number, body: unknown = {}): ReturnType<RelayFetch> {
   return Promise.resolve({ status, text: async () => JSON.stringify(body) })

@@ -151,6 +151,8 @@ export class PayloadTooLargeError extends Error {
 export async function buildRelayPush(input: {
   readonly notification: CanonicalNotification
   readonly publicKeyJwk: string
+  /** Fingerprint of THAT key (never a previous one); written to `f`. */
+  readonly keyFingerprint: string
   readonly threadId: string
   readonly notificationId?: string
 }): Promise<BuiltRelayPush> {
@@ -166,7 +168,7 @@ export async function buildRelayPush(input: {
   const steps = shrinkingPlaintexts(notification)
   for (const [index, plain] of steps.entries()) {
     const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
-    const payload: RelayPayload = { aps, e, n }
+    const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
     if (Buffer.byteLength(JSON.stringify(payload), 'utf8') <= RELAY_PAYLOAD_BUDGET_BYTES) {
       return { payload, priority: notification.priority <= 2 ? 5 : 10, trimmed: index > 0 }
     }

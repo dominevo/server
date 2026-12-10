@@ -9,7 +9,7 @@ import {
 } from '../push/push-payload.js'
 import { openEnvelope, phoneKey } from './push-test-support.js'
 
-const ROOT_KEYS = ['aps', 'e', 'a', 'n']
+const ROOT_KEYS = ['aps', 'e', 'a', 'n', 'f']
 const APS_KEYS = ['alert', 'sound', 'thread-id', 'interruption-level', 'badge', 'mutable-content']
 
 /** The relay's own shape rules (its payload validator), restated so a drift fails here. */
@@ -18,7 +18,7 @@ function relayProblems(payload: Record<string, unknown>): string[] {
   if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 4096) problems.push('too big')
   for (const key of Object.keys(payload)) if (!ROOT_KEYS.includes(key)) problems.push(`root ${key}`)
   if (typeof payload.e !== 'string' || payload.e === '') problems.push('e')
-  for (const key of ['a', 'n']) {
+  for (const key of ['a', 'n', 'f']) {
     if (key in payload && typeof payload[key] !== 'string') problems.push(`${key} not a string`)
   }
   const aps = payload.aps
@@ -45,10 +45,32 @@ function notification(extra: Partial<CanonicalNotification> = {}): CanonicalNoti
 describe('buildRelayPush', () => {
   const key = phoneKey()
 
+  it('names the key fingerprint it sealed for in the top-level f, within the budget', async () => {
+    const built = await buildRelayPush({
+      notification: notification({ title: 'Cancello' }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-named',
+      threadId: 'device-7',
+    })
+    expect(built.payload.f).toBe('fp-named')
+    expect(relayProblems({ ...built.payload })).toEqual([])
+    const long = await buildRelayPush({
+      notification: notification({ body: 'x'.repeat(5000) }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-named',
+      threadId: 'device-7',
+    })
+    expect(long.payload.f).toBe('fp-named')
+    expect(Buffer.byteLength(JSON.stringify(long.payload), 'utf8')).toBeLessThanOrEqual(
+      RELAY_PAYLOAD_BUDGET_BYTES,
+    )
+  })
+
   it('builds a payload the relay accepts, with a neutral alert and the text only inside e', async () => {
     const built = await buildRelayPush({
       notification: notification({ title: 'Cancello', tag: 'gate', sound: 'ping.caf' }),
       publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
       threadId: 'device-7',
     })
     expect(relayProblems({ ...built.payload })).toEqual([])
@@ -73,6 +95,7 @@ describe('buildRelayPush', () => {
       const built = await buildRelayPush({
         notification: notification({ priority }),
         publicKeyJwk: key.jwk,
+        keyFingerprint: 'fp-test',
         threadId: 'device-7',
       })
       levels.set(priority, `${String(built.payload.aps['interruption-level'])}/${built.priority}`)
@@ -98,6 +121,7 @@ describe('buildRelayPush', () => {
               ],
             }),
             publicKeyJwk: key.jwk,
+            keyFingerprint: 'fp-test',
             threadId: 'device-7',
           })
         ).payload.e,
@@ -134,6 +158,7 @@ describe('buildRelayPush', () => {
         ],
       }),
       publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
       threadId: 'device-7',
     })
     const plain = openEnvelope(built.payload.e, key.privateKey)
@@ -168,6 +193,7 @@ describe('buildRelayPush', () => {
     const built = await buildRelayPush({
       notification: notification({ attachments }),
       publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
       threadId: 'device-7',
     })
     expect(built.trimmed).toBe(true)
@@ -182,6 +208,7 @@ describe('buildRelayPush', () => {
     const built = await buildRelayPush({
       notification: notification({ body: 'b'.repeat(20_000) }),
       publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
       threadId: 'device-7',
     })
     expect(relayProblems({ ...built.payload })).toEqual([])
@@ -195,6 +222,7 @@ describe('buildRelayPush', () => {
       buildRelayPush({
         notification: notification({ title: 't'.repeat(20_000) }),
         publicKeyJwk: key.jwk,
+        keyFingerprint: 'fp-test',
         threadId: 'device-7',
       }),
     ).rejects.toBeInstanceOf(PayloadTooLargeError)
@@ -205,6 +233,7 @@ describe('buildRelayPush', () => {
       buildRelayPush({
         notification: notification(),
         publicKeyJwk: '{"kty":"oct"}',
+        keyFingerprint: 'fp-test',
         threadId: 'd',
       }),
     ).rejects.toBeInstanceOf(EnvelopeKeyError)
