@@ -141,6 +141,13 @@ export interface SelectorListProps {
   readonly renderOption?: ((option: SelectorOption) => ReactNode) | undefined
   readonly renderIcon?: ((iconId: string) => ReactNode) | undefined
   readonly ariaLabel: string
+  /**
+   * A text field outside the list keeps the keyboard focus (a combobox, as in
+   * the tag input): the list takes no focus and handles no keys, the host
+   * drives `activeIndex` and points `aria-activedescendant` at
+   * `${listId}-${index}`.
+   */
+  readonly hostFocus?: boolean
 }
 
 function CheckBox({ check }: { readonly check: SelectorCheck }): JSX.Element {
@@ -164,12 +171,18 @@ export function SelectorList(props: SelectorListProps): JSX.Element {
   const compact = presentation === 'sheet'
   const listRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
-  const typed = useRef<{ text: string; timer: ReturnType<typeof setTimeout> | null }>({
+  const typed = useRef<{
+    text: string
+    timer: ReturnType<typeof setTimeout> | null
+  }>({
     text: '',
     timer: null,
   })
   const [scrollTop, setScrollTop] = useState(0)
-  const [measured, setMeasured] = useState({ row: FALLBACK_ROW_PX, view: FALLBACK_VIEWPORT_PX })
+  const [measured, setMeasured] = useState({
+    row: FALLBACK_ROW_PX,
+    view: FALLBACK_VIEWPORT_PX,
+  })
 
   const entries = useMemo(
     () =>
@@ -184,17 +197,19 @@ export function SelectorList(props: SelectorListProps): JSX.Element {
 
   // Focus: the search box when there is one and the window is regular; otherwise the list.
   // A phone keeps the keyboard down until the operator asks for it.
+  const hostFocus = props.hostFocus === true
   useEffect(() => {
+    if (hostFocus) return
     if (searchable && !compact) searchRef.current?.focus()
     else if (!searchable) listRef.current?.focus()
-  }, [searchable, compact])
+  }, [searchable, compact, hostFocus])
 
   // Start on the ticked row, so the arrow keys continue from where the value is.
   const firstSelected = rows.findIndex(
     (r) => r.kind === 'option' && props.selected.includes(r.option.value),
   )
   useEffect(() => {
-    if (kind === 'single') onActiveChange(firstSelected)
+    if (kind === 'single' && !hostFocus) onActiveChange(firstSelected)
     // Only when the list mounts: the active row is the operator's after that.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -452,8 +467,8 @@ export function SelectorList(props: SelectorListProps): JSX.Element {
           aria-label={props.ariaLabel}
           aria-multiselectable={roles.multiselectable ? true : undefined}
           aria-activedescendant={searchable ? undefined : activeId}
-          tabIndex={searchable ? -1 : 0}
-          onKeyDown={searchable ? undefined : onKeyDown}
+          tabIndex={searchable || hostFocus ? -1 : 0}
+          onKeyDown={searchable || hostFocus ? undefined : onKeyDown}
           onScroll={windowed ? (e) => setScrollTop(e.currentTarget.scrollTop) : undefined}
           className={cn(scrollClass, 'focus-visible:outline-none')}
         >

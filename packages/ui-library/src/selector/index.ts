@@ -8,6 +8,8 @@ export {
   buildSelectorRows,
 } from './web/SelectorList'
 export type { SelectorCheck, SelectorListProps, SelectorRow } from './web/SelectorList'
+export { SelectorInlineList } from './web/SelectorInlineList'
+export type { SelectorInlineListProps } from './web/SelectorInlineList'
 export { SelectorDate } from './web/SelectorDate'
 export type { SelectorDateProps } from './web/SelectorDate'
 export {

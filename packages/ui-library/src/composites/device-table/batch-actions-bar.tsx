@@ -10,7 +10,9 @@
  * Renders nothing while the selection is empty (delegated to the toolbar).
  */
 import { useUiText } from '../../contexts/ui-text'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useSelectorPresentation } from '../../hooks/use-selector-presentation'
+import { SelectorSurface } from '../../selector/web/SelectorSurface'
+import { useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { DeviceBatchToolbar } from './batch-toolbar'
 
@@ -25,27 +27,8 @@ export interface DeviceBatchActionsBarProps {
 export function DeviceBatchActionsBar(props: DeviceBatchActionsBarProps): ReactNode {
   const t = useUiText()
   const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement | null>(null)
+  const presentation = useSelectorPresentation()
   const count = props.selectedIds.size
-
-  useEffect(() => {
-    if (!open) return
-    const onOutside = (e: MouseEvent | TouchEvent): void => {
-      const target = e.target instanceof Node ? e.target : null
-      if (target && rootRef.current && !rootRef.current.contains(target)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onOutside)
-    document.addEventListener('touchstart', onOutside)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onOutside)
-      document.removeEventListener('touchstart', onOutside)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
 
   if (count === 0) return null
 
@@ -57,27 +40,27 @@ export function DeviceBatchActionsBar(props: DeviceBatchActionsBarProps): ReactN
       </div>
 
       {/* L1 — compact menu. Hidden at sm+. */}
-      <div ref={rootRef} data-testid="batch-actions-compact" className="relative sm:hidden">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-primary/40 bg-primary/15 text-caption font-medium text-primary"
+      <div data-testid="batch-actions-compact" className="sm:hidden">
+        <SelectorSurface
+          label={t('uiLibrary.deviceBatchActionsBar.actions', 'Actions · {{count}}', { count })}
+          open={open}
+          onOpenChange={setOpen}
+          presentation={presentation}
+          trigger={
+            <>
+              <span>
+                {t('uiLibrary.deviceBatchActionsBar.actions', 'Actions · {{count}}', { count })}
+              </span>
+              <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </>
+          }
+          triggerClassName="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-primary/40 bg-primary/15 text-caption font-medium text-primary"
+          popupRole="menu"
+          wrapperClassName="inline-block"
+          align="start"
         >
-          <span>
-            {t('uiLibrary.deviceBatchActionsBar.actions', 'Actions · {{count}}', { count })}
-          </span>
-          <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </button>
-        {open && (
-          <div
-            role="menu"
-            className="absolute left-0 top-full mt-1 z-30 rounded-lg border border-border bg-surface shadow-md"
-          >
-            <DeviceBatchToolbar {...props} />
-          </div>
-        )}
+          <DeviceBatchToolbar {...props} />
+        </SelectorSurface>
       </div>
     </>
   )

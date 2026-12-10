@@ -52,6 +52,8 @@ interface SelectorBaseProps {
   /** An icon is data: the host maps the id. */
   readonly renderIcon?: (iconId: string) => ReactNode
   readonly footer?: ReactNode
+  /** A glyph before the trigger's text (chip, field and row triggers). */
+  readonly triggerIcon?: ReactNode
   readonly testId?: string
   readonly placeholder?: string
   readonly emptyMessage?: string
@@ -292,6 +294,7 @@ export function Selector(props: SelectorProps): JSX.Element | null {
       <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
     ) : trigger === 'none' ? null : (
       <>
+        {props.triggerIcon}
         <span className={cn('min-w-0 flex-1 truncate', muted && 'text-foreground-muted')}>
           {triggerText}
         </span>

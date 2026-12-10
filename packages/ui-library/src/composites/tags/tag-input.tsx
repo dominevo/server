@@ -12,9 +12,13 @@ import { sameTag, TAG_NAME_MAX_LENGTH, TAGS_PER_RECORD_MAX } from '@dominevo/typ
 import { Palette, Plus } from 'lucide-react'
 import { type JSX, type KeyboardEvent, useId, useMemo, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
+import { useSelectorPresentation } from '../../hooks/use-selector-presentation'
 import { cn } from '../../lib/cn'
 import { IconButton } from '../../primitives/icon-button'
 import { Input } from '../../primitives/input'
+import { DEFAULT_SELECTOR_LABELS } from '../../selector/web/selector-labels'
+import { SelectorList, buildSelectorRows } from '../../selector/web/SelectorList'
+import type { SelectorOption } from '../../selector/core/selector-types'
 import { TagChip } from './tag-chip'
 import { addTag, suggestTags } from './tag-model'
 import { TagStyleDialog } from './tag-style-dialog'
@@ -27,6 +31,10 @@ export interface TagInputProps {
   readonly label?: string
   readonly disabled?: boolean
   readonly className?: string
+}
+
+function rowKey(row: SuggestionRow): string {
+  return `${row.isNew ? 'new' : 'known'}:${row.name}`
 }
 
 interface SuggestionRow {
@@ -65,6 +73,28 @@ export function TagInput({
       value.some((v) => sameTag(v, typed))
     return typedIsKnown ? suggestions : [{ name: typed, isNew: true }, ...suggestions]
   }, [registry.entries, draft, value])
+
+  const presentation = useSelectorPresentation()
+  // A suggestion and the "add what I typed" row can share a name: the row's key is its value.
+  const rowByValue = useMemo(() => new Map(rows.map((r) => [rowKey(r), r])), [rows])
+  const listRows = useMemo(
+    () =>
+      buildSelectorRows({
+        options: rows.map(
+          (r): SelectorOption => ({
+            value: rowKey(r),
+            label: r.name,
+          }),
+        ),
+        groups: undefined,
+        query: '',
+        selected: [],
+        pinned: [],
+        serverFiltered: true,
+        pinSelected: false,
+      }),
+    [rows],
+  )
 
   const add = (name: string): void => {
     onChange(addTag(value, name))
@@ -127,6 +157,7 @@ export function TagInput({
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}
+          aria-activedescendant={showList ? `${listId}-${String(active)}` : undefined}
           aria-autocomplete="list"
           aria-label={label ?? uiText('uiLibrary.tags.label', 'Tags')}
           value={draft}
@@ -146,51 +177,57 @@ export function TagInput({
         />
       )}
       {showList && (
-        <ul
-          id={listId}
-          role="listbox"
-          className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-md"
-        >
-          {rows.map((row, index) => (
-            <li
-              key={`${row.isNew ? 'new' : 'known'}:${row.name}`}
-              role="option"
-              aria-selected={index === active}
-              className={cn(
-                'flex items-center gap-2 px-2 py-1',
-                index === active && 'bg-surface-hover',
-              )}
-              // Keep the input focused: a mousedown would blur it and close the list first.
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(index)}
-            >
-              <button // ui-check-ok: a listbox option row (role=option holds it), not a push button
-                type="button"
-                onClick={() => add(row.name)}
-                className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs"
-              >
-                {row.isNew && <Plus className="h-3 w-3 flex-shrink-0 text-foreground-subtle" />}
-                {row.isNew && (
-                  <span className="text-foreground-muted">
-                    {uiText('uiLibrary.tags.create', 'Add')}
-                  </span>
-                )}
-                <TagChip name={row.name} entries={registry.entries} />
-              </button>
-              {canStyle && (
-                <IconButton
-                  variant="ghost"
-                  icon={Palette}
-                  className="h-6 w-6"
-                  onClick={() => setStyling(row.name)}
-                  aria-label={uiText('uiLibrary.tags.styleNamed', 'Colour and icon of {{name}}', {
-                    name: row.name,
-                  })}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="absolute left-0 right-0 z-20 mt-1 rounded-md border border-border bg-surface p-1 shadow-md">
+          <SelectorList
+            kind="single"
+            hostFocus
+            rows={listRows}
+            selected={[]}
+            presentation={presentation}
+            labels={DEFAULT_SELECTOR_LABELS}
+            listId={listId}
+            searchable={false}
+            query=""
+            onQueryChange={() => undefined}
+            activeIndex={active}
+            onActiveChange={setActive}
+            onActivate={(option) => add(rowByValue.get(option.value)?.name ?? option.label)}
+            onTab={() => undefined}
+            emptyMessage=""
+            ariaLabel={label ?? uiText('uiLibrary.tags.label', 'Tags')}
+            renderOption={(option) => {
+              const row = rowByValue.get(option.value)
+              if (row === undefined) return option.label
+              return (
+                <span className="flex items-center gap-1.5">
+                  {row.isNew && <Plus className="h-3 w-3 flex-shrink-0 text-foreground-subtle" />}
+                  {row.isNew && (
+                    <span className="text-foreground-muted">
+                      {uiText('uiLibrary.tags.create', 'Add')}
+                    </span>
+                  )}
+                  <TagChip name={row.name} entries={registry.entries} />
+                  {canStyle && (
+                    <IconButton
+                      variant="ghost"
+                      icon={Palette}
+                      className="ml-auto h-6 w-6"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setStyling(row.name)
+                      }}
+                      aria-label={uiText(
+                        'uiLibrary.tags.styleNamed',
+                        'Colour and icon of {{name}}',
+                        { name: row.name },
+                      )}
+                    />
+                  )}
+                </span>
+              )
+            }}
+          />
+        </div>
       )}
       <TagStyleDialog
         name={styling}

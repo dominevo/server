@@ -652,7 +652,9 @@ export {
 export {
   Selector,
   SelectorDate,
+  SelectorInlineList,
   SelectorList,
+  buildSelectorRows,
   SelectorSurface,
   DEFAULT_SELECTOR_DATE_LABELS,
   DEFAULT_SELECTOR_LABELS,
@@ -660,7 +662,12 @@ export {
 export type {
   SelectorDateLabels,
   SelectorDateProps,
+  SelectorGroup,
+  SelectorInlineListProps,
+  SelectorLabels,
   SelectorListProps,
+  SelectorOption,
+  SelectorRow,
   SelectorProps,
   SelectorSurfaceProps,
   SelectorTrigger,

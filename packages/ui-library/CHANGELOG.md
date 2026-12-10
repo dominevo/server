@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ViewSwitch gains disabled, per-option title/description/trailing, a cards layout, an activation mode (auto or manual) and arrow, Home and End key navigation; the event option list uses it
 - New Selector component: one control for single, multi, menu and date choices that opens a bottom sheet on a phone and a popover on a desktop; popovers anchored to a control now follow the same window-size rule (a phone in landscape gets a sheet).
 - OptionSelect search now matches fuzzily and ignores accents, so it finds more rows than the old plain substring match
+- Tag suggestions, the compact device batch-actions menu and the icon picker now open through the shared selector surface (a titled sheet on a phone); wireable-field and ffmpeg flag lists use the shared selector list, with search on long lists
 
 ## [0.1.49] - 2026-12-08
 

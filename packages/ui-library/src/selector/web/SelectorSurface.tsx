@@ -22,6 +22,8 @@ export interface SelectorSurfaceProps {
   readonly triggerRole?: SelectorWebRole | undefined
   readonly popupRole: SelectorWebRole
   readonly triggerLabel?: string | undefined
+  /** Tooltip of the trigger (an icon-only trigger names itself here). */
+  readonly triggerTitle?: string | undefined
   readonly disabled?: boolean | undefined
   /** Classes of the wrapper around the trigger (`block w-full` to stretch it). */
   readonly wrapperClassName: string
@@ -50,6 +52,7 @@ export function SelectorSurface(props: SelectorSurfaceProps): JSX.Element {
         {...(props.triggerRole !== undefined ? { role: props.triggerRole } : {})}
         aria-haspopup={popupKind(props.popupRole)}
         {...(props.triggerLabel !== undefined ? { 'aria-label': props.triggerLabel } : {})}
+        {...(props.triggerTitle !== undefined ? { title: props.triggerTitle } : {})}
         className={props.triggerClassName}
       >
         {props.trigger}
