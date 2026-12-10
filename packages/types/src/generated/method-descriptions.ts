@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1696 of 1717 methods.
+ * Coverage: 1697 of 1718 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -971,6 +971,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "personalDeviceApp.register": "Register the caller's device for this installation. Idempotent per (installation, user).",
   "personalDeviceApp.registerPush": "Store the phone's push relay registration and its public key. Owner, same installation.",
   "personalDeviceApp.report": "Send what the device knows now. The caller must own the device and run its installation.",
+  "personalDeviceApp.sendTestPush": "Admin only: seal and send one test notification to one phone's push registration.",
   "personalDeviceApp.unregister": "Remove the device. Its owner or an admin.",
   "personalDeviceApp.unregisterPush": "Stop pushing to this phone: revoke its relay device and forget the credential.",
   "personalDeviceApp.updatePush": "A new APNs token, public key or send credential of an existing push registration.",

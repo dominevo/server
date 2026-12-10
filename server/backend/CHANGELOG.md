@@ -14,9 +14,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Addons running on an agent can read their own instance rows from the hub, so their instance switches no longer stay off after an agent boot.
-
-### Changed
-
 - Net tools capability routes (net-hosts, net-files, net-reach)
 - Network files: rename, delete and upload routes
 

@@ -11,7 +11,7 @@
  * Plain data, zero Zod: a forked runner must not import the schema barrel
  * (~144MB RSS per runner — D28).
  *
- * Coverage: 41 caps, 102 methods with defaults.
+ * Coverage: 42 caps, 103 methods with defaults.
  */
 export const CAP_INPUT_DEFAULTS: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
@@ -109,6 +109,9 @@ export const CAP_INPUT_DEFAULTS: Readonly<
     "setSlotBinding": {"binding":{"__nested__":{"enabled":true}}},
     "setVirtualLayer": {"layer":{"__nested__":{"enabled":true}}},
     "upsertTemplate": {"template":{"__nested__":{"text":""}}},
+  },
+  "personal-device-app": {
+    "sendTestPush": {"notification":{"__nested__":{"format":"text","priority":3}}},
   },
   "pipeline-analytics": {
     "getAudioEvents": {"limit":1000},
