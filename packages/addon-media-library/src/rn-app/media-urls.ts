@@ -6,8 +6,7 @@
  * joins a hub-relative path to that origin.
  *
  * A `<video>` element cannot carry headers, so a web viewer pointed at ANOTHER
- * origin has no credential a video can send: the player says so instead of a
- * silent 401 (`videoPlaybackSupported`).
+ * origin plays from a signed, expiring, item-scoped link instead (`playsViaLinks`).
  */
 export interface MediaUrls {
   /** False while the media origin is still being elected: build the PLAY url only once true. */
@@ -66,15 +65,27 @@ export interface VideoSupportInput {
   readonly pageOrigin: string | null
 }
 
-/** False for a web page that is not on the hub's origin: its `<video>` has no way to authenticate. */
-export function videoPlaybackSupported(input: VideoSupportInput): boolean {
-  if (input.platform !== 'web') return true
-  if (input.serverUrl === null || input.pageOrigin === null) return true
+/**
+ * True for a web page that is not on the hub's origin: its `<video>` can send neither a header nor a
+ * cookie the hub accepts (D707), so it plays from signed links (`getPlaybackLinks`, D1147) instead.
+ * Same-origin web (the session cookie authenticates) and native keep the authenticated path.
+ */
+export function playsViaLinks(input: VideoSupportInput): boolean {
+  if (input.platform !== 'web') return false
+  if (input.serverUrl === null || input.pageOrigin === null) return false
   try {
-    return new URL(input.serverUrl).origin === input.pageOrigin
+    return new URL(input.serverUrl).origin !== input.pageOrigin
   } catch {
-    return false
+    return true
   }
+}
+
+/** Minted links are replaced before a new playback starts when less than this is left on them. */
+export const LINK_REMINT_MARGIN_MS = 10 * 60_000
+
+/** True when `expiresAt` (epoch ms) is too close to start a playback on. */
+export function linksNeedRemint(expiresAt: number, nowMs: number): boolean {
+  return expiresAt - nowMs < LINK_REMINT_MARGIN_MS
 }
 
 /** The origin of the page the app runs in (the web build); `null` on a phone. */

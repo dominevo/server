@@ -205,7 +205,9 @@ export class FollowService {
     if (follow === undefined) return false
     const tmdb = await this.deps.tmdb()
     if (tmdb === null) {
-      this.deps.logger.warn('catalog refresh skipped: TMDB is not configured', { tags })
+      this.deps.logger.warn('catalog refresh skipped: TMDB is not configured', {
+        tags,
+      })
       return false
     }
     if (isMovie(follow)) return this.refreshMovieNow(follow, tmdb)
@@ -215,7 +217,9 @@ export class FollowService {
     } catch (error) {
       this.deps.logger.warn('catalog refresh failed: the previous catalog is kept', {
         tags,
-        meta: { error: error instanceof Error ? error.message : String(error) },
+        meta: {
+          error: error instanceof Error ? error.message : String(error),
+        },
       })
       return false
     }
@@ -267,7 +271,9 @@ export class FollowService {
     } catch (error) {
       this.deps.logger.warn('movie refresh failed: the held release date is kept', {
         tags,
-        meta: { error: error instanceof Error ? error.message : String(error) },
+        meta: {
+          error: error instanceof Error ? error.message : String(error),
+        },
       })
       return false
     }
@@ -371,20 +377,30 @@ export class FollowService {
 
   private async removeNow(id: string): Promise<boolean> {
     const removed = await this.deps.db.deleteWhere(FOLLOWED, { where: { id } })
-    await this.deps.db.deleteWhere(FOLLOWED_EPISODES, { where: { followId: id } })
+    await this.deps.db.deleteWhere(FOLLOWED_EPISODES, {
+      where: { followId: id },
+    })
     return removed > 0
   }
 
-  private async resolveTarget(
-    input: FollowInput,
-  ): Promise<{ id: string; tmdbId: number; title: string; year: number | null }> {
+  private async resolveTarget(input: FollowInput): Promise<{
+    id: string
+    tmdbId: number
+    title: string
+    year: number | null
+  }> {
     if (input.seriesId !== undefined) {
       const series = await this.seriesItem(input.seriesId)
       if (series === undefined)
         throw new FollowError('not-a-series', `${input.seriesId} is not a series in the library`)
       if (series.tmdbId === null)
         throw new FollowError('no-tmdb-id', `${series.title} has no TMDB id: match it first`)
-      return { id: series.id, tmdbId: series.tmdbId, title: series.title, year: series.year }
+      return {
+        id: series.id,
+        tmdbId: series.tmdbId,
+        title: series.title,
+        year: series.year,
+      }
     }
     if (input.tvdbId !== undefined) {
       const tmdb = await this.deps.tmdb()
@@ -404,18 +420,30 @@ export class FollowService {
     return this.targetOfTmdb(input.tmdbId)
   }
 
-  private async targetOfTmdb(
-    tmdbId: number,
-  ): Promise<{ id: string; tmdbId: number; title: string; year: number | null }> {
+  private async targetOfTmdb(tmdbId: number): Promise<{
+    id: string
+    tmdbId: number
+    title: string
+    year: number | null
+  }> {
     const onDisk = await this.seriesByTmdb(tmdbId)
     if (onDisk !== undefined)
       return { id: onDisk.id, tmdbId, title: onDisk.title, year: onDisk.year }
     const tmdb = await this.deps.tmdb()
     if (tmdb === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
-    const match = await tmdb.lookup?.('series', { tmdbId, tvdbId: null, imdbId: null })
+    const match = await tmdb.lookup?.('series', {
+      tmdbId,
+      tvdbId: null,
+      imdbId: null,
+    })
     if (match === null || match === undefined)
       throw new FollowError('tmdb-not-found', `TMDB knows no series ${tmdbId}`)
-    return { id: `${TMDB_KEY_PREFIX}${tmdbId}`, tmdbId, title: match.title, year: match.year }
+    return {
+      id: `${TMDB_KEY_PREFIX}${tmdbId}`,
+      tmdbId,
+      title: match.title,
+      year: match.year,
+    }
   }
 
   // ── reads ────────────────────────────────────────────────────────────
@@ -454,8 +482,8 @@ export class FollowService {
       })
     }
     for (const follow of await this.seriesRows()) {
-      const onDisk = await this.filedEpisodes(await this.libraryOf(follow))
       const catalog = await this.catalogRows(follow.id)
+      const onDisk = await this.filedEpisodes(await this.libraryOf(follow), catalog)
       const absolutes = absoluteNumbers(catalog)
       for (const row of catalog) {
         if (!isWantedSeason(row, follow) || row.airDate === null || row.airDate > today) continue
@@ -480,8 +508,8 @@ export class FollowService {
   /** The whole catalog of one follow (aired or not), with absolute numbers and whether a file is on disk. */
   async followEpisodes(followId: string): Promise<FollowEpisode[]> {
     const follow = await this.seriesFollow(followId)
-    const onDisk = await this.filedEpisodes(await this.libraryOf(follow))
     const catalog = await this.catalogRows(follow.id)
+    const onDisk = await this.filedEpisodes(await this.libraryOf(follow), catalog)
     const absolutes = absoluteNumbers(catalog)
     return catalog
       .filter((row) => row.season >= 1)
@@ -549,7 +577,11 @@ export class FollowService {
         [...counts].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] ?? []
       const first = here[0]
       if (folder !== undefined && first !== undefined)
-        return { path: folder, seriesFolder: seriesDirOf(first.path), existing: true }
+        return {
+          path: folder,
+          seriesFolder: seriesDirOf(first.path),
+          existing: true,
+        }
     }
     const others = files.toSorted((a, b) => a.season - b.season || a.path.localeCompare(b.path))
     const sibling = others.find((file) => seasonOfFolder(basename(dirname(file.path))) !== null)
@@ -597,8 +629,8 @@ export class FollowService {
     const out: FollowedSeries[] = []
     for (const follow of rows) {
       const library = await this.libraryOf(follow)
-      const onDisk = await this.filedEpisodes(library)
       const catalog = await this.catalogRows(follow.id)
+      const onDisk = await this.filedEpisodes(library, catalog)
       const wanted = catalog.filter((row) => isWantedSeason(row, follow))
       const next = wanted
         .flatMap((row) => (row.airDate !== null && row.airDate > today ? [row.airDate] : []))
@@ -711,25 +743,83 @@ export class FollowService {
     if (series === undefined) return []
     return (await this.itemRows({ parentId: series.id })).flatMap((row) =>
       row.kind === 'episode' && row.seasonNumber !== null && row.episodeNumber !== null
-        ? [{ season: row.seasonNumber, episode: row.episodeNumber, filePath: row.filePath }]
+        ? [
+            {
+              season: row.seasonNumber,
+              episode: row.episodeNumber,
+              filePath: row.filePath,
+            },
+          ]
         : [],
     )
   }
 
   /**
-   * `season x episode` of the episodes the library holds a file for. Matching is by the numbering the
-   * library stores, which is TMDB's for a normal library: one numbered differently (absolute anime
-   * numbering, split seasons) shows its episodes as wanted. A multi-episode file (`S01E01E02`,
-   * `S01E01-E02`, `S01E01-02`) is stored once, under its first episode, and covers its whole range here.
+   * `season x episode` of the catalog rows the library holds a file for. A file is matched by the numbering
+   * the library stores, which is TMDB's for a normal library. A file whose own number is NOT in the catalog
+   * (a season numbered from 1 under a long-running show, one season split in two) is matched by position
+   * instead: its place in its season, or, for a season beyond the catalog's last that
+   * completes a catalog season the library holds short, its absolute number (the longest earlier season of
+   * the library, summed, plus its number). Season 0 is never translated. A catalog row with no such file is never filed. A
+   * multi-episode file (`S01E01E02`, `S01E01-E02`, `S01E01-02`) is stored once, under its first episode,
+   * and covers its whole range here.
    */
-  private async filedEpisodes(series: ItemRow | undefined): Promise<ReadonlySet<string>> {
+  private async filedEpisodes(
+    series: ItemRow | undefined,
+    catalog: readonly FollowedEpisodeRow[],
+  ): Promise<ReadonlySet<string>> {
     const out = new Set<string>()
-    for (const entry of await this.libraryEpisodes(series)) {
-      if (entry.filePath === null) continue
+    const filed = (await this.libraryEpisodes(series)).filter((entry) => entry.filePath !== null)
+    const known = new Set(catalog.map((row) => episodeKey(row.season, row.episode)))
+    const longest = new Map<number, number>()
+    for (const entry of filed) {
+      longest.set(entry.season, Math.max(longest.get(entry.season) ?? 0, entry.episode))
       out.add(episodeKey(entry.season, entry.episode))
-      const range = episodeRangeOf(basename(entry.filePath))
+      const range = episodeRangeOf(basename(entry.filePath ?? ''))
       if (range[0] === entry.episode)
         for (const episode of range) out.add(episodeKey(entry.season, episode))
+    }
+    const absolutes = absoluteNumbers(catalog)
+    const byAbsolute = new Map<number, string>()
+    for (const row of catalog) {
+      const absolute = absolutes.get(episodeKey(row.season, row.episode))
+      if (absolute !== undefined) byAbsolute.set(absolute, episodeKey(row.season, row.episode))
+    }
+    const inSeason = (season: number): readonly FollowedEpisodeRow[] =>
+      catalog.filter((row) => row.season === season).toSorted((a, b) => a.episode - b.episode)
+    const lastSeason = Math.max(0, ...catalog.map((row) => row.season))
+    // One catalog season is split across library seasons: a season both hold, longer in the catalog.
+    const splits = [...longest].some(
+      ([season, last]) => season >= 1 && last < inSeason(season).length,
+    )
+    for (const entry of filed) {
+      if (entry.season < 1 || known.has(episodeKey(entry.season, entry.episode))) continue
+      const season = inSeason(entry.season)
+      if (season.length > 0) {
+        // A season numbered on from where the show left off (its first episode lies beyond its length)
+        // is read by position; a season that starts low is numbered normally, so a stray file marks nothing.
+        const first = season[0]
+        const relative = season[entry.episode - 1]
+        if (first !== undefined && relative !== undefined && first.episode > season.length)
+          out.add(episodeKey(relative.season, relative.episode))
+        continue
+      }
+      if (entry.season <= lastSeason || !splits) continue
+      let before = 0
+      for (const [other, last] of longest) if (other >= 1 && other < entry.season) before += last
+      const target = byAbsolute.get(before + entry.episode)
+      if (target === undefined) continue
+      // Only a row of the catalog season the library holds short, past the episodes it holds of it.
+      const [targetSeason, targetEpisode] = target.split('x').map(Number)
+      const held = targetSeason === undefined ? undefined : longest.get(targetSeason)
+      if (
+        targetSeason !== undefined &&
+        targetEpisode !== undefined &&
+        held !== undefined &&
+        held < inSeason(targetSeason).length &&
+        targetEpisode > held
+      )
+        out.add(target)
     }
     return out
   }
@@ -764,7 +854,10 @@ function isMovie(row: FollowedRow): boolean {
 }
 
 /** The day and the title an entry sorts by: a movie's release date, an episode's air date. */
-function sortKeyOf(entry: Wanted | FollowCalendarItem): { date: string; title: string } {
+function sortKeyOf(entry: Wanted | FollowCalendarItem): {
+  date: string
+  title: string
+} {
   return entry.kind === 'movie'
     ? { date: entry.releaseDate, title: entry.title }
     : { date: entry.airDate, title: entry.seriesTitle }

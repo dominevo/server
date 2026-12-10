@@ -133,47 +133,53 @@ describe('ScopeSelector', () => {
   })
 })
 
-describe('ScopeSelector — Group by and Filters (one button, as in AddManyDialog)', () => {
+describe('ScopeSelector — Group by chips and facet chips (one filter row, as in AddManyDialog)', () => {
   const RICH: readonly AddManyItem<number>[] = [
     { id: 1, name: 'Lamp', group: 'Hall', location: 'Upstairs', type: 'light' },
     { id: 2, name: 'Blind', group: 'Kitchen', location: 'Ground', type: 'cover' },
     { id: 3, name: 'Hall sensor', group: 'Hall', location: 'Upstairs', type: 'sensor' },
   ]
-  const openMenu = (): void => {
-    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
+  const headings = (): string[] =>
+    screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent ?? '')
+  const groupBy = (name: string): void => {
+    fireEvent.click(screen.getByRole('button', { name, pressed: false }))
   }
 
-  it('offers Group by Area / Location / None, then Type and Area, behind ONE button', () => {
+  it('offers Group by Device type (default) / Area / Location / None, and one chip per facet, in ONE row', () => {
     render(<Harness initial={[]} items={RICH} />)
-    expect(screen.getAllByRole('button', { name: /Filters/ })).toHaveLength(1)
-    openMenu()
+    expect(screen.getAllByTestId('shell-filter-row')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Device type', pressed: true })).toBeDefined()
     for (const name of ['Area', 'Location', 'None']) {
-      expect(screen.getAllByRole('menuitem', { name })).not.toHaveLength(0)
+      expect(screen.getByRole('button', { name, pressed: false })).toBeDefined()
     }
-    expect(screen.getByRole('menuitem', { name: 'light' })).toBeDefined()
-    expect(screen.getByRole('menuitem', { name: 'Kitchen' })).toBeDefined()
+    expect(screen.getByTestId('shell-facet-type')).toBeDefined()
+    expect(screen.getByTestId('shell-facet-area')).toBeDefined()
   })
 
-  it('regroups by location and flattens to no headers', () => {
+  it('regroups by area and location, and flattens to no headers', () => {
     render(<Harness initial={[]} items={RICH} />)
-    expect(screen.getByRole('heading', { name: /Hall/ })).toBeDefined()
-    openMenu()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Location' }))
-    expect(screen.getByRole('heading', { name: /Upstairs/ })).toBeDefined()
-    openMenu()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'None' }))
-    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0)
+    expect(headings().join(' ')).not.toMatch(/Hall/)
+    groupBy('Area')
+    expect(headings().join(' ')).toMatch(/Hall/)
+    groupBy('Location')
+    expect(headings().join(' ')).toMatch(/Upstairs/)
+    groupBy('None')
+    expect(headings()).toHaveLength(0)
   })
 
-  it('Type narrows the list', () => {
+  it('a ticked Device type narrows the list', () => {
     render(<Harness initial={[]} items={RICH} />)
-    openMenu()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'light' }))
+    fireEvent.click(screen.getByTestId('shell-facet-type'))
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Device type' })).getByRole('checkbox', {
+        name: /light/,
+      }),
+    )
     expect(screen.queryByText('Blind')).toBeNull()
     expect(screen.getByText('Lamp')).toBeDefined()
   })
 
-  it('names the grouping after what it groups by when it is not an area', () => {
+  it('names the grouping after what the list groups by when it is not an area', () => {
     render(
       <ScopeSelector<number>
         options={OPTIONS}
@@ -192,9 +198,8 @@ describe('ScopeSelector — Group by and Filters (one button, as in AddManyDialo
       />,
     )
     expect(screen.getByTestId('zone-picker')).toBeDefined()
-    openMenu()
-    expect(screen.getAllByRole('menuitem', { name: 'Camera' }).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('menuitem', { name: 'Area' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Camera', pressed: true })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Area' })).toBeNull()
   })
 
   it('draws a row second line when the item has a detail', () => {

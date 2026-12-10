@@ -20,14 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mesh node diagnostics carry unreadReason, saying why a node has no figures
 - A linked trigger can send the commanded device any vocabulary action it offers, with its args (a button press, a fan oscillating, a brightness level); only switch.on can be held on for a time
 - Added a read-only "what refers to this device" query (deviceManager.getDeviceUse), answered by each addon that holds references to a device
+- Settings forms can declare a node-path field: a folder on a node's disk, picked by browsing it.
+- event-emitter gains the double-press opt-in (getOptions and setSettings, shown as a device setting)
+- Device runtime state accepts a write filter per cap, used to keep a held press out of the event-emitter slice
 
+### Added
 
-
-
-
-
-
-
+- media-library: new getPlaybackLinks method mints signed, expiring links to an item's video and subtitles for players that cannot send a credential
+- Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
 
 ## [0.1.64] - 2026-12-08
 

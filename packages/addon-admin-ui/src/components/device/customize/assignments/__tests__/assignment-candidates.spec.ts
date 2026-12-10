@@ -95,6 +95,8 @@ describe('sourceCandidates', () => {
       detail: 'Home Assistant · Porch',
       meta: 'motion',
       caps: ['motion'],
+      deviceType: 'sensor',
+      integration: 'Home Assistant',
       value: { deviceId: 3299, cap: 'motion', path: 'detected' },
     })
     expect(out[0]?.value).toEqual({ deviceId: 3301, cap: 'contact', path: 'entryOpen' })

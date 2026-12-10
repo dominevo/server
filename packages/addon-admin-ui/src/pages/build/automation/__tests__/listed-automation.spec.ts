@@ -8,7 +8,7 @@ import {
   builtinAutomationTemplate,
   generateAutomationBlock,
   LINKED_TRIGGER_TEMPLATE_ID,
-  linkedTriggerValues,
+  linkedTriggerActionValues,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { expandInstance } from '../../templates/template-values'
@@ -20,9 +20,9 @@ function linkedTriggerCode(): string {
   const block = expandInstance(
     LINKED_TRIGGER_TEMPLATE_ID,
     template.payload,
-    linkedTriggerValues({
+    linkedTriggerActionValues({
       targetDeviceId: 5767,
-      action: 'toggle',
+      action: { actionId: 'switch.toggle' },
       sources: [{ kind: 'device-fired', deviceId: 12, eventIds: ['PRESS_SHORT'] }],
     }),
     'Button → light',

@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { z } from 'zod'
 import {
   addressRoleSourceCapability,
   type ConfigUISchema,
@@ -24,6 +25,9 @@ import { settingsStoreDb } from './db-adapter.js'
 import { resolveServable } from './servable.js'
 import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
 import { createFilePlaneHandler } from './file-plane.js'
+import { createLinkPlaneHandler } from './playback-link-plane.js'
+import { LINK_PLANE_PREFIX } from './playback-link.js'
+import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
 import { createSubtitlePlaneHandler } from './subtitle-plane.js'
 import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
 import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
@@ -96,6 +100,9 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private trickplayService: TrickplayService | null = null
   private markerService: MarkerService | null = null
   private followService: FollowService | null = null
+
+  /** The per-install playback-link signing secret is a credential kept in the keychain (D1147). */
+  protected override readonly secretStatePaths = [LINK_SECRET_KEY]
 
   constructor() {
     super({})
@@ -416,22 +423,39 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       }
     }
 
+    const linkSecretState = this.state<string>(LINK_SECRET_KEY, z.string(), '')
+    const linkSecret = createLinkSecret(linkSecretState, (message) => logger.warn(message))
+    const fileHandler = createFilePlaneHandler({
+      lookup: async (itemId) => (await store.playableFile(itemId))?.path ?? null,
+      roots,
+      logger,
+      onStream: () => gate.notePlayback(),
+    })
+    const subtitleHandler = createSubtitlePlaneHandler({
+      sidecars: (itemId) => store.subtitleSidecars(itemId),
+      roots: async () => [...(await roots()), subtitleStore.dir],
+      logger,
+    })
     await ctx.dataPlane?.serve({
       prefix: FILE_PLANE_PREFIX,
       access: 'viewer',
-      handler: createFilePlaneHandler({
-        lookup: async (itemId) => (await store.playableFile(itemId))?.path ?? null,
-        roots,
-        logger,
-        onStream: () => gate.notePlayback(),
-      }),
+      handler: fileHandler,
     })
     await ctx.dataPlane?.serve({
       prefix: SUBTITLE_PLANE_PREFIX,
       access: 'viewer',
-      handler: createSubtitlePlaneHandler({
-        sidecars: (itemId) => store.subtitleSidecars(itemId),
-        roots: async () => [...(await roots()), subtitleStore.dir],
+      handler: subtitleHandler,
+    })
+    // PUBLIC on purpose: the HMAC in the link is the authority, so a `<video>` that cannot send a
+    // credential (cross-origin web, D707) can still play. It delegates to the two handlers above (D1147).
+    await ctx.dataPlane?.serve({
+      prefix: LINK_PLANE_PREFIX,
+      access: 'public',
+      handler: createLinkPlaneHandler({
+        secret: linkSecret,
+        now: () => Date.now(),
+        file: fileHandler,
+        subtitle: subtitleHandler,
         logger,
       }),
     })
@@ -492,7 +516,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         {
           capability: mediaLibraryCapability,
           provider: withPlaybackSignal(
-            createMediaLibraryProvider(store, scans, streaming, subtitles, follows),
+            createMediaLibraryProvider(store, scans, streaming, subtitles, follows, {
+              secret: linkSecret,
+              now: () => Date.now(),
+            }),
             () => gate.notePlayback(),
           ),
         },

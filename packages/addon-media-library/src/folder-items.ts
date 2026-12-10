@@ -1,5 +1,5 @@
 import { basename, dirname, relative, sep } from 'node:path'
-import { foldTitle, guessFromFilename, hashKey, itemId } from './naming.js'
+import { foldTitle, guessFromFilename, hashKey, itemId, stripReleaseTags } from './naming.js'
 import { type NewItem, newItem } from './new-item.js'
 import { type LocalReader, seasonOfFolder } from './sidecars.js'
 
@@ -150,9 +150,12 @@ export async function folderItems(
     const seriesDir = key.startsWith('name:') ? null : key
     const folderName = seriesDir === null || seriesDir === root ? null : basename(seriesDir)
     const folderGuess = folderName === null ? null : guessFromFilename(folderName, '')
+    const folderTitle =
+      folderGuess !== null && folderGuess.title !== '' ? stripReleaseTags(folderGuess.title) : null
     const title =
+      (folderGuess !== null && folderGuess.year !== null ? folderTitle : null) ??
       commonTitle(members.map((entry) => entry.namedTitle)) ??
-      (folderGuess !== null && folderGuess.title !== '' ? folderGuess.title : null) ??
+      folderTitle ??
       (basename(root) === '' ? 'Unknown' : basename(root))
     const seriesId = itemId(FOLDER, 's', hashKey(foldTitle(title)))
     out.push(

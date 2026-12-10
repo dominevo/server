@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import {
+  method,
+  optionalMethod,
+  type CapabilityDefinition,
+  type InferProvider,
+} from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 /**
@@ -78,6 +83,51 @@ export const brightnessCapability = {
                 offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
               },
             ],
+          },
+        ],
+      },
+    ),
+    // The kernel installs this at native-cap registration for a provider that
+    // does not write one (D1149): read the `level` slice, clamp, call
+    // `setBrightness`. An unknown level refuses. No effect: the outcome
+    // depends on a state the action does not name.
+    /** Move the level by a signed number of percentage points, clamped to 0..100. */
+    stepBrightness: optionalMethod(
+      z.object({
+        deviceId: z.number().int().nonnegative(),
+        delta: z.number().min(-100).max(100),
+      }),
+      z.void(),
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        actions: [
+          {
+            id: 'brightness.step',
+            label: 'Change brightness by',
+            phrase: 'Change the brightness of {device} by {delta}',
+            icon: 'sun-medium',
+            openArgs: [
+              {
+                key: 'delta',
+                label: 'Change (percentage points)',
+                offer: { kind: 'number', min: -100, max: 100, step: 5, unit: '%' },
+              },
+            ],
+          },
+          {
+            id: 'brightness.up',
+            label: 'Brighter',
+            phrase: 'Make {device} brighter',
+            icon: 'sun',
+            args: { delta: 10 },
+          },
+          {
+            id: 'brightness.down',
+            label: 'Dimmer',
+            phrase: 'Make {device} dimmer',
+            icon: 'sun-dim',
+            args: { delta: -10 },
           },
         ],
       },

@@ -14,8 +14,8 @@ import {
   coreBlockComposition,
   type DeviceInfo,
   LINKED_TRIGGER_TEMPLATE_ID,
-  type LinkedTriggerParams,
-  linkedTriggerValues,
+  type LinkedTriggerActionParams,
+  linkedTriggerActionValues,
   type TemplateInstance,
 } from '@dominevo/types'
 import {
@@ -350,7 +350,7 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
 /** The recipe of a linked trigger for these params: the code an update writes. */
 function triggerCode(
   instance: TemplateInstance,
-  params: LinkedTriggerParams,
+  params: LinkedTriggerActionParams,
   templateMissing: string,
 ): string | undefined {
   const template = builtinAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID)
@@ -358,7 +358,7 @@ function triggerCode(
   const block = expandInstance(
     LINKED_TRIGGER_TEMPLATE_ID,
     template.payload,
-    linkedTriggerValues(params),
+    linkedTriggerActionValues(params),
     instance.name,
     instance.enabled,
   )

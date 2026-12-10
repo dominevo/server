@@ -8,22 +8,16 @@
  * row removes that device from it.
  */
 import {
-  findVocabAction,
   type DetectionSubject,
-  LINKED_TRIGGER_ACTIONS,
-  type LinkedTriggerAction,
-  type LinkedTriggerParams,
+  type LinkedTriggerActionParams,
   type LinkedTriggerSource,
-  linkedTriggerParamsOf,
-  linkedTriggerValues,
+  linkedTriggerActionParamsOf,
+  linkedTriggerActionValues,
   onForActionOf,
   type AutomationWhen,
+  type TemplateActionValue,
   type TemplateInstance,
 } from '@dominevo/types'
-
-/** What the action column offers: the template's actions, plus "on" held for a time. */
-export const ON_FOR_CHOICE = 'on-for'
-export type TriggerActionChoice = LinkedTriggerAction | typeof ON_FOR_CHOICE
 
 /** The time a new "on for" starts with. */
 export const DEFAULT_ON_FOR_SECONDS = 300
@@ -35,6 +29,7 @@ export type DetectionClass = (typeof DETECTION_CLASSES)[number]
 /** What kind of source a picked device is, from what it can report. */
 export type TriggerSourceKind = 'emitter' | 'motion' | 'camera'
 export const MOTION_CAP = 'motion'
+const EVENT_EMITTER_CAP = 'event-emitter'
 const MOTION_FIELD = 'detected'
 
 /** What a row fires on. Empty `events` / `parts` mean any. */
@@ -50,16 +45,16 @@ export type TriggerFilter =
   /** A camera detecting one of these classes. */
   | { readonly kind: 'detection'; readonly classes: readonly DetectionClass[] }
   /** Narrowed in a way one event-and-part pick cannot say; shown, never rewritten from here. */
-  | { readonly kind: 'custom' }
+  | { readonly kind: 'custom'; readonly of?: TriggerSourceKind }
 
 export interface TriggerRow {
   readonly key: string
   readonly blockId: string
   /** The device whose event commands this one. */
   readonly deviceId: number
-  readonly action: LinkedTriggerAction
-  readonly capability: string
-  /** With `on`: held on for this long, then turned off. Null: a plain action. */
+  /** The vocabulary action the target is sent, with the args it opens. */
+  readonly action: TemplateActionValue
+  /** With `switch.on`: held on for this long, then turned off. Null: a plain action. */
   readonly onForSeconds: number | null
   /** The condition tree that limits when the trigger runs; null: always. It belongs to the whole automation. */
   readonly condition: AutomationWhen | null
@@ -86,7 +81,7 @@ export interface FiredPick {
 
 export type RowRemoval =
   | { readonly kind: 'delete' }
-  | { readonly kind: 'update'; readonly params: LinkedTriggerParams }
+  | { readonly kind: 'update'; readonly params: LinkedTriggerActionParams }
 
 function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((v) => b.includes(v))
@@ -112,14 +107,14 @@ function stateFilterOf(sources: readonly LinkedTriggerSource[]): TriggerFilter |
   if (only.kind === 'device-becomes') {
     const motion =
       only.cap === MOTION_CAP && only.fieldPath === MOTION_FIELD && only.becomes === true
-    return motion ? { kind: 'motion' } : { kind: 'custom' }
+    return motion ? { kind: 'motion' } : { kind: 'custom', of: 'motion' }
   }
   if (only.kind === 'detection') {
     const classes = only.subjects.map(classOf)
     const plain = classes.flatMap((c) => (c === null ? [] : [c]))
     return plain.length === classes.length
       ? { kind: 'detection', classes: plain }
-      : { kind: 'custom' }
+      : { kind: 'custom', of: 'camera' }
   }
   return null
 }
@@ -156,7 +151,7 @@ function anyOf(lists: readonly (readonly string[])[]): readonly string[] {
  * the one pick the dialog can say.
  */
 export function editPickOf(instance: TemplateInstance | undefined, deviceId: number): FiredPick {
-  const params = instance === undefined ? null : linkedTriggerParamsOf(instance.values)
+  const params = instance === undefined ? null : linkedTriggerActionParamsOf(instance.values)
   if (params === null) return { events: [], parts: [] }
   const fired = params.sources.flatMap((s) =>
     s.kind === 'device-fired' && s.deviceId === deviceId ? [s] : [],
@@ -170,7 +165,8 @@ export function editPickOf(instance: TemplateInstance | undefined, deviceId: num
 /** What kind of source a stored row has, read from its filter. */
 export function rowSourceKindOf(filter: TriggerFilter): TriggerSourceKind {
   if (filter.kind === 'motion') return 'motion'
-  return filter.kind === 'detection' ? 'camera' : 'emitter'
+  if (filter.kind === 'detection') return 'camera'
+  return filter.kind === 'custom' && filter.of !== undefined ? filter.of : 'emitter'
 }
 
 /** Whether saving the filter dialog drops something the dialog cannot show. */
@@ -182,7 +178,7 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
   const rows: TriggerRow[] = []
   const unreadable: UnreadableTrigger[] = []
   for (const instance of instances) {
-    const params = linkedTriggerParamsOf(instance.values)
+    const params = linkedTriggerActionParamsOf(instance.values)
     if (params === null) {
       unreadable.push({ blockId: instance.blockId, name: instance.name })
       continue
@@ -194,7 +190,6 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
         blockId: instance.blockId,
         deviceId,
         action: params.action,
-        capability: params.capability,
         onForSeconds: params.onForSeconds ?? null,
         condition: params.condition ?? null,
         enabled: instance.enabled,
@@ -206,45 +201,17 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
   return { rows, unreadable }
 }
 
-/** What the action column shows for a row. */
-export function actionChoiceOf(
-  row: Pick<TriggerRow, 'action' | 'onForSeconds'>,
-): TriggerActionChoice {
-  return row.action === 'on' && row.onForSeconds !== null ? ON_FOR_CHOICE : row.action
-}
-
-/** The instance with another action; null when its values cannot be read. A plain action drops the time. */
-export function withRowAction(
-  instance: TemplateInstance,
-  choice: TriggerActionChoice,
-): LinkedTriggerParams | null {
-  const params = linkedTriggerParamsOf(instance.values)
-  if (params === null) return null
-  const { onForSeconds, ...plain } = params
-  return choice === ON_FOR_CHOICE
-    ? {
-        ...plain,
-        action: 'on',
-        onForSeconds: onForSeconds ?? DEFAULT_ON_FOR_SECONDS,
-      }
-    : { ...plain, action: choice }
-}
-
-/** The instance held on for another time. */
-export function withRowOnFor(
-  instance: TemplateInstance,
-  seconds: number,
-): LinkedTriggerParams | null {
-  const params = linkedTriggerParamsOf(instance.values)
-  return params === null ? null : { ...params, action: 'on', onForSeconds: seconds }
+/** Whether the action can be held on for a time. */
+export function canHold(actionId: string): boolean {
+  return onForActionOf(actionId) !== null
 }
 
 /** The instance limited by a condition tree, or with the limit removed (undefined). */
 export function withCondition(
   instance: TemplateInstance,
   condition: AutomationWhen | undefined,
-): LinkedTriggerParams | null {
-  const params = linkedTriggerParamsOf(instance.values)
+): LinkedTriggerActionParams | null {
+  const params = linkedTriggerActionParamsOf(instance.values)
   if (params === null) return null
   const { condition: _dropped, ...rest } = params
   return condition === undefined ? rest : { ...rest, condition }
@@ -255,8 +222,8 @@ export function withRowClasses(
   instance: TemplateInstance,
   deviceId: number,
   classes: readonly DetectionClass[],
-): LinkedTriggerParams | null {
-  const params = linkedTriggerParamsOf(instance.values)
+): LinkedTriggerActionParams | null {
+  const params = linkedTriggerActionParamsOf(instance.values)
   if (params === null || classes.length === 0) return null
   const sources = params.sources.map(
     (source): LinkedTriggerSource =>
@@ -284,8 +251,8 @@ export function withRowFilter(
   instance: TemplateInstance,
   deviceId: number,
   pick: FiredPick,
-): LinkedTriggerParams | null {
-  const params = linkedTriggerParamsOf(instance.values)
+): LinkedTriggerActionParams | null {
+  const params = linkedTriggerActionParamsOf(instance.values)
   if (params === null) return null
   const source: LinkedTriggerSource = {
     kind: 'device-fired',
@@ -312,10 +279,10 @@ export function withRowSource(
   to: number,
   fromKind: TriggerSourceKind,
   toKind: TriggerSourceKind,
-): LinkedTriggerParams | null {
-  const params = linkedTriggerParamsOf(instance.values)
+): LinkedTriggerActionParams | null {
+  const params = linkedTriggerActionParamsOf(instance.values)
   if (params === null) return null
-  if (from === to) return params
+  if (from === to && fromKind === toKind) return params
   if (fromKind === toKind) {
     const sources = params.sources.map((source): LinkedTriggerSource => {
       if (source.kind === 'detection') {
@@ -327,7 +294,7 @@ export function withRowSource(
     })
     return { ...params, sources }
   }
-  const fresh = newTriggerParams(params.targetDeviceId, to, params.capability, toKind)
+  const fresh = newTriggerParams(params.targetDeviceId, to, params.action, toKind)
   const [source] = fresh?.sources ?? []
   if (source === undefined) return null
   const at = params.sources.findIndex((s) => sourceDeviceIds(s).includes(from))
@@ -351,12 +318,12 @@ export function withConditions(
   instance: TemplateInstance,
   deviceId: number,
   conditions: TriggerConditions,
-): LinkedTriggerParams | null {
-  const asInstance = (params: LinkedTriggerParams): TemplateInstance => ({
+): LinkedTriggerActionParams | null {
+  const asInstance = (params: LinkedTriggerActionParams): TemplateInstance => ({
     ...instance,
-    values: linkedTriggerValues(params),
+    values: linkedTriggerActionValues(params),
   })
-  let params: LinkedTriggerParams | null = linkedTriggerParamsOf(instance.values)
+  let params: LinkedTriggerActionParams | null = linkedTriggerActionParamsOf(instance.values)
   if (params !== null && conditions.fired !== null) {
     params = withRowFilter(asInstance(params), deviceId, conditions.fired)
   }
@@ -368,7 +335,7 @@ export function withConditions(
 
 /** Removing a row: the instance without that device, or its deletion when nothing is left. */
 export function withoutRow(instance: TemplateInstance, deviceId: number): RowRemoval {
-  const params = linkedTriggerParamsOf(instance.values)
+  const params = linkedTriggerActionParamsOf(instance.values)
   if (params === null) return { kind: 'delete' }
   const sources = sourcesWithout(params.sources, deviceId)
   return sources.length === 0
@@ -376,64 +343,49 @@ export function withoutRow(instance: TemplateInstance, deviceId: number): RowRem
     : { kind: 'update', params: { ...params, sources } }
 }
 
-/** The action column's choices: the plain actions, and "on for" when the capability's on can be held. */
-export function offeredChoices(capability: string): readonly TriggerActionChoice[] {
-  const plain = offeredActions(capability)
-  return plain.includes('on') && onForActionOf(`${capability}.on`) !== null
-    ? [...plain, ON_FOR_CHOICE]
-    : plain
-}
-
-/** What a picked device is as a source: a camera detects, a motion sensor reports, the rest fire events. */
-export function sourceKindOf(
-  type: string | null,
-  caps: readonly string[],
-): TriggerSourceKind | null {
-  if (type === 'camera') return 'camera'
-  if (caps.includes(MOTION_CAP)) return 'motion'
-  return caps.length > 0 ? 'emitter' : null
-}
-
-/** The actions the capability's vocabulary declares, in the template's order. */
-export function offeredActions(capability: string): readonly LinkedTriggerAction[] {
-  return LINKED_TRIGGER_ACTIONS.filter(
-    (action) => findVocabAction(`${capability}.${action}`) !== undefined,
-  )
-}
-
-/** Capabilities a linked trigger can command, most specific first. */
-const COMMAND_CAPS: readonly string[] = ['switch']
-
-export const LINKED_TRIGGER_COMMAND_CAPS = COMMAND_CAPS
-
-/** The capability a trigger commands on a device carrying `caps`; null when none can be. */
-export function commandCapOf(caps: readonly string[]): string | null {
-  return COMMAND_CAPS.find((cap) => caps.includes(cap)) ?? null
+/** The kind a new link starts on: a camera that reports motion starts there, any other device on its first. */
+export function defaultKindOf(kinds: readonly TriggerSourceKind[]): TriggerSourceKind | null {
+  return kinds.includes('camera') && kinds.includes('motion') ? 'motion' : (kinds[0] ?? null)
 }
 
 /**
- * A new row. A button toggles on any of its events. A motion sensor or a camera
- * holds the device on for a time (when its on can be held): what follows
+ * Every kind of source a picked device is, in the order the dialog offers them (event,
+ * state, detection): a camera detects, a motion sensor reports a state, a device with the
+ * event-emitter cap fires events, and one device can be several (a doorbell camera, a PIR
+ * with a tamper event). A device with only other caps still fires events.
+ */
+export function sourceKindsOf(
+  type: string | null,
+  caps: readonly string[],
+): readonly TriggerSourceKind[] {
+  const camera = type === 'camera'
+  const state = caps.includes(MOTION_CAP)
+  const emits = caps.includes(EVENT_EMITTER_CAP) || (!camera && !state && caps.length > 0)
+  return [
+    ...(emits ? (['emitter'] as const) : []),
+    ...(state ? (['motion'] as const) : []),
+    ...(camera ? (['camera'] as const) : []),
+  ]
+}
+
+/**
+ * A new row. A button sends the target's default action on any of its events.
+ * A motion sensor or a camera holds a switch on for a time: what follows
  * motion is light for a while, not a light left on.
  */
 export function newTriggerParams(
   targetDeviceId: number,
   sourceDeviceId: number,
-  capability: string,
+  action: TemplateActionValue,
   sourceKind: TriggerSourceKind = 'emitter',
-): LinkedTriggerParams | null {
-  const offered = offeredActions(capability)
+): LinkedTriggerActionParams | null {
   if (sourceKind === 'emitter') {
-    const action = offered.includes('toggle') ? 'toggle' : offered[0]
-    if (action === undefined) return null
     return {
       targetDeviceId,
       action,
-      capability,
       sources: [{ kind: 'device-fired', deviceId: sourceDeviceId }],
     }
   }
-  if (!offered.includes('on')) return null
   const source: LinkedTriggerSource =
     sourceKind === 'motion'
       ? {
@@ -450,11 +402,8 @@ export function newTriggerParams(
         }
   return {
     targetDeviceId,
-    action: 'on',
-    capability,
-    ...(offeredChoices(capability).includes(ON_FOR_CHOICE)
-      ? { onForSeconds: DEFAULT_ON_FOR_SECONDS }
-      : {}),
+    action,
+    ...(canHold(action.actionId) ? { onForSeconds: DEFAULT_ON_FOR_SECONDS } : {}),
     sources: [source],
   }
 }
@@ -493,4 +442,40 @@ export function filterSummary(filter: TriggerFilter): FilterSummary {
   }
   if (filter.kind === 'category') return { events: filter.categories, parts: [], custom: false }
   return { events: filter.events, parts: filter.parts, custom: false }
+}
+
+/** The parameters with another action and hold: a hold stays only on an action that can be held. */
+export function withActionHold(
+  params: LinkedTriggerActionParams,
+  action: TemplateActionValue,
+  holdSeconds: number | null,
+): LinkedTriggerActionParams {
+  const { onForSeconds: _dropped, ...plain } = params
+  return canHold(action.actionId) && holdSeconds !== null
+    ? { ...plain, action, onForSeconds: holdSeconds }
+    : { ...plain, action }
+}
+
+/** What the link dialog still needs, in the order it shows them. */
+export type DialogMissing = 'source' | 'events' | 'eventsLoading' | 'action' | 'condition'
+
+export interface DialogMissingInput {
+  readonly deviceId: number | null
+  readonly kind: TriggerSourceKind | null
+  /** A new event link with the device's events known and none picked. */
+  readonly eventsMissing: boolean
+  /** A new event link whose device has not yet answered which events it declares. */
+  readonly eventsLoading: boolean
+  readonly action: TemplateActionValue | null
+  readonly conditionBroken: boolean
+}
+
+export function dialogMissing(input: DialogMissingInput): readonly DialogMissing[] {
+  return [
+    ...(input.deviceId === null || input.kind === null ? (['source'] as const) : []),
+    ...(input.eventsMissing ? (['events'] as const) : []),
+    ...(input.eventsLoading ? (['eventsLoading'] as const) : []),
+    ...(input.action === null ? (['action'] as const) : []),
+    ...(input.conditionBroken ? (['condition'] as const) : []),
+  ]
 }

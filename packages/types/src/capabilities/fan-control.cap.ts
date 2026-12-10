@@ -424,6 +424,27 @@ export const fanControlCapability = {
         ],
       },
     ),
+    // The kernel installs this at native-cap registration for a provider that
+    // does not write one (D1149): read the `oscillating` slice, call
+    // `setOscillating` with the opposite. An unknown state refuses.
+    /** Flip oscillation to the opposite of its current state. */
+    toggleOscillating: optionalMethod(
+      z.object({ deviceId: z.number().int().nonnegative() }),
+      z.void(),
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        actions: [
+          {
+            id: 'fan.oscillateToggle',
+            label: 'Toggle oscillation',
+            phrase: 'Toggle the oscillation of {device}',
+            icon: 'move-horizontal',
+            sideEffects: [{ field: 'oscillating', negate: true }],
+          },
+        ],
+      },
+    ),
     /**
      * Sets one oscillation axis: its switch, fixed angle and/or sweep bounds.
      * Fields left out are untouched. A field linked in Customize is forwarded

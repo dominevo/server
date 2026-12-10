@@ -22,12 +22,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Triggered by section of a device's Customize tab picks any action the device offers, not only on, off and toggle; holding a switch on for a time is a checkbox on switch.on
 - The device page's Delete shows what uses the device before you confirm
 - The model selector's catalog / custom-path switch and the root detector choice use the shared segmented control
+- Settings forms can browse a node's folders through a shared folder picker; the storage path picker now uses it.
+- Customize: a Triggered by link is edited in one dialog with a Source and an Action section; the table row shows only a summary, the switch, edit and delete.
+- Customize: a camera used as a Triggered by source can also trigger on Motion, and a new camera link starts on Motion.
+- Customize device selector: group and filter candidates by device type, role and integration
 - The assignment picker's field list uses the shared selector list: same rows and readings, now with search when a device has eight fields or more
 - Date range filter, New export, tape promote and notification simulate use the shared date selector instead of the native date picker
 - The new-export dialog stacks From and To one per row on a phone, so the whole date shows
 - Pickers on the shared selector: Add step opens a popover (a sheet on a phone), and version, address, broker, Apple node, zone, device target and backup lists use the one selector list
 - VersionPicker: a click on a version row no longer installs it; only the install button does
 - Notification rule type picker and the AI test chat camera and track pickers use the shared selector list
+
+
 
 
 

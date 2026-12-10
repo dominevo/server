@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1684 method paths across 231 capabilities.
+ * Coverage: 1689 method paths across 231 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -167,6 +167,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'boardKeySource.listSources': { capName: "board-key-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'brightness.getStatus': { capName: "brightness", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'brightness.setBrightness': { capName: "brightness", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'brightness.stepBrightness': { capName: "brightness", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'broker.getBrokerConfig': { capName: "broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'broker.getState': { capName: "broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'broker.getStatus': { capName: "broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -552,7 +553,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'error.acknowledgeFault': { capName: "error", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'error.getStatus': { capName: "error", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'error.listFaultTypes': { capName: "error", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'eventEmitter.getOptions': { capName: "event-emitter", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'eventEmitter.getStatus': { capName: "event-emitter", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'eventEmitter.setSettings': { capName: "event-emitter", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'faceGallery.assignFace': { capName: "face-gallery", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "analytics.faces" } as const,
   'faceGallery.assignFaces': { capName: "face-gallery", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "analytics.faces" } as const,
   'faceGallery.auditIdentitySamples': { capName: "face-gallery", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "analytics.faces" } as const,
@@ -577,6 +580,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'fanControl.setOscillationAxis': { capName: "fan-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'fanControl.setPercentage': { capName: "fan-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'fanControl.setPreset': { capName: "fan-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'fanControl.toggleOscillating': { capName: "fan-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'fanPresets.applyPreset': { capName: "fan-presets", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'fanPresets.capturePreset': { capName: "fan-presets", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'fanPresets.getPresets': { capName: "fan-presets", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -765,6 +769,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.followEpisodes': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.getItem': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.getItemDetails': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
+  'mediaLibrary.getPlaybackLinks': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.getProgress': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.getScanStatus': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.listAlbumVideos': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,

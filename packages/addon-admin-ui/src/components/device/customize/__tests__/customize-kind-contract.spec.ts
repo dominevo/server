@@ -11,7 +11,7 @@ import {
   type CompositionSourceRef,
   type RemoteConfig,
   LINKED_TRIGGER_TEMPLATE_ID,
-  linkedTriggerValues,
+  linkedTriggerActionValues,
   type TemplateInstance,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -152,10 +152,9 @@ const TRIGGER: TemplateInstance = {
   enabled: true,
   updatedAt: 5,
   templateId: LINKED_TRIGGER_TEMPLATE_ID,
-  values: linkedTriggerValues({
+  values: linkedTriggerActionValues({
     targetDeviceId: 3,
-    action: 'toggle',
-    capability: 'switch',
+    action: { actionId: 'switch.toggle' },
     sources: [
       { kind: 'device-fired', deviceId: SOURCE_ID },
       { kind: 'device-fired', deviceId: 8 },
@@ -255,7 +254,7 @@ describe('Used by: triggered-by', () => {
     expect(plan.params.sources).toHaveLength(1)
     const only: TemplateInstance = {
       ...TRIGGER,
-      values: linkedTriggerValues({
+      values: linkedTriggerActionValues({
         ...plan.params,
         sources: [{ kind: 'device-fired', deviceId: SOURCE_ID }],
       }),

@@ -1,11 +1,17 @@
 /**
- * The one dialog "Triggered by" opens, to add a trigger and to edit one: the source
- * device through the library's `OneItemPicker`, then the conditions of that source (its
- * events and parts, or a camera's classes) and when the trigger may run (the
- * automation editor's own condition tree). It owns a local draft and hands
- * the result to the section on Save; it writes nothing.
+ * The one dialog "Triggered by" opens, to add a link and to edit one, in two sections.
+ * Source: the device through the library's `OneItemPicker`, the conditions of that
+ * source (its events and parts, or a camera's classes) and when the link may run (the
+ * automation editor's own condition tree). Action: what the device of the page does,
+ * one of its own actions with its args, held on for a time only for `switch.on`. It owns
+ * a local draft and hands the result to the section on Save; it writes nothing.
  */
-import type { AutomationWhen } from '@dominevo/types'
+import type {
+  ActionTarget,
+  AutomationCommandStep,
+  AutomationWhen,
+  TemplateActionValue,
+} from '@dominevo/types'
 import {
   Button,
   Dialog,
@@ -14,12 +20,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Switch,
   OneItemPicker,
   InfoHint,
+  ViewSwitch,
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAutomationDevices } from '../../../../pages/build/automation/automation-data'
+import { ActionEditor } from '../../../../pages/build/templates/TemplateActionPicker'
+import {
+  type AutomationDevice,
+  useAutomationDevices,
+} from '../../../../pages/build/automation/automation-data'
 import {
   ConditionEditor,
   EMPTY_CONDITION,
@@ -29,9 +41,14 @@ import {
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
 import { useCandidateListing } from '../source-selector/use-candidate-listing'
+import { OnForField } from './OnForField'
 import { ClassFields, FiredFields } from './TriggerConditionFields'
 import {
+  canHold,
+  DEFAULT_ON_FOR_SECONDS,
   type DetectionClass,
+  defaultKindOf,
+  dialogMissing,
   type FiredPick,
   replacesFilter,
   type TriggerConditions,
@@ -48,6 +65,9 @@ export interface TriggerDialogInitial {
   readonly classes: readonly DetectionClass[]
   /** The stored condition tree, as the editor shows it; null: always active. */
   readonly condition: AutomationWhen | null
+  /** The stored action of the page's device, and its hold; null: plain. */
+  readonly action: TemplateActionValue
+  readonly onForSeconds: number | null
 }
 
 /**
@@ -57,13 +77,23 @@ export interface TriggerDialogInitial {
 export interface TriggerDialogResult extends TriggerConditions {
   readonly deviceId: number
   readonly kind: TriggerSourceKind
+  readonly action: TemplateActionValue
+  /** Held on for this long; null: not held. Only ever set on an action that can be held. */
+  readonly onForSeconds: number | null
 }
 
 export interface TriggerDialogProps {
   readonly title: string
   /** The devices that may be the source; on an edit it includes the current one. */
   readonly candidates: Known<readonly AssignmentCandidate[]>
-  readonly kindOf: (deviceId: number) => TriggerSourceKind | null
+  /** Every kind of source the device is; empty while unanswered. */
+  readonly kindsOf: (deviceId: number) => readonly TriggerSourceKind[]
+  /** The device of the page, as the action picker's target list. */
+  readonly targetDevices: readonly AutomationDevice[]
+  /** The action a new link starts with for a source kind; null when the device offers none. */
+  readonly defaultActionFor: (kind: TriggerSourceKind) => TemplateActionValue | null
+  /** The most the device may be held on for. */
+  readonly maxOnForSeconds: number
   /** Null: a new trigger. */
   readonly initial: TriggerDialogInitial | null
   readonly busy: boolean
@@ -72,12 +102,17 @@ export interface TriggerDialogProps {
 }
 
 const NO_PICK: FiredPick = { events: [], parts: [] }
+/** The order the kinds are offered in. */
+const KIND_ORDER: readonly TriggerSourceKind[] = ['emitter', 'motion', 'camera']
 const DEFAULT_CLASSES: readonly DetectionClass[] = ['person']
 
 export function TriggerDialog({
   title,
   candidates,
-  kindOf,
+  kindsOf,
+  targetDevices,
+  defaultActionFor,
+  maxOnForSeconds,
   initial,
   busy,
   onSave,
@@ -88,8 +123,13 @@ export function TriggerDialog({
     initial === null ? [] : [initial.deviceId],
   )
   const [fired, setFired] = useState<FiredPick | null>(null)
+  const [kindPicked, setKindPicked] = useState<TriggerSourceKind | null>(null)
   const [classes, setClasses] = useState<readonly DetectionClass[] | null>(null)
   const [condition, setCondition] = useState<AutomationWhen>(initial?.condition ?? EMPTY_CONDITION)
+  const [actionPicked, setActionPicked] = useState<TemplateActionValue | null | undefined>(
+    undefined,
+  )
+  const [holdPicked, setHoldPicked] = useState<number | null | undefined>(undefined)
   const devices = useAutomationDevices()
   const [eventsDeclared, setEventsDeclared] = useState<number | null>(null)
   const conditionBroken = guardProblem(condition) !== null
@@ -97,12 +137,19 @@ export function TriggerDialog({
   const listing = useCandidateListing(true, candidates, [], null)
   // The row's own source keeps its stored kind: the live lookup can be unanswered
   // (offline, removed, caps pending) and must not hide what is already stored.
-  const kind =
+  const ownRow = initial !== null && deviceId === initial.deviceId
+  const kinds: readonly TriggerSourceKind[] =
     deviceId === null
-      ? null
-      : initial !== null && deviceId === initial.deviceId
+      ? []
+      : ownRow
+        ? KIND_ORDER.filter((k) => k === initial.kind || kindsOf(deviceId).includes(k))
+        : kindsOf(deviceId)
+  const kind =
+    kindPicked !== null && kinds.includes(kindPicked)
+      ? kindPicked
+      : ownRow
         ? initial.kind
-        : kindOf(deviceId)
+        : defaultKindOf(kinds)
   // A condition the stored source cannot carry over to another kind starts from "any".
   const sameKind = initial !== null && kind === initial.kind
   const firedShown = fired ?? (sameKind ? initial.pick : NO_PICK)
@@ -113,92 +160,216 @@ export function TriggerDialog({
   // A new link names the events it fires on: with none picked it cannot be saved. A device
   // that declares no events at all has nothing to pick, so its link is on any.
   const noEventPicked =
-    initial === null && kind === 'emitter' && firedShown.events.length === 0 && eventsDeclared !== 0
+    (initial === null || !sameKind) &&
+    kind === 'emitter' &&
+    firedShown.events.length === 0 &&
+    eventsDeclared !== 0
   const eventsMissing = noEventPicked && eventsDeclared !== null
+  const eventsLoading = noEventPicked && eventsDeclared === null
+
+  // The action starts from the stored one, or the device's default for this kind of source.
+  const action =
+    actionPicked !== undefined
+      ? actionPicked
+      : initial !== null
+        ? initial.action
+        : kind === null
+          ? null
+          : defaultActionFor(kind)
+  const holdable = action !== null && canHold(action.actionId)
+  const hold =
+    holdPicked !== undefined
+      ? holdPicked
+      : initial !== null
+        ? initial.onForSeconds
+        : kind !== null && kind !== 'emitter'
+          ? DEFAULT_ON_FOR_SECONDS
+          : null
+  const target: ActionTarget = { kind: 'devices', ids: targetDevices.map((d) => d.id) }
+  const pickedStep: AutomationCommandStep | undefined =
+    action === null ? undefined : { kind: 'command', target, ...action }
+  const missing = dialogMissing({
+    deviceId,
+    kind,
+    eventsMissing,
+    eventsLoading,
+    action,
+    conditionBroken,
+  })
 
   const pick = (ids: readonly number[]): void => {
     setPicked(ids)
+    setKindPicked(null)
+    setEventsDeclared(null)
     setFired(null)
     setClasses(null)
   }
 
   return (
     <Dialog open onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent width="lg" placement="sheet-on-mobile" scroll="body" aria-label={title}>
+      <DialogContent width="xl" placement="sheet-on-mobile" scroll="body" aria-label={title}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <DialogBody className="flex flex-col gap-3 p-2 sm:p-4">
-          <OneItemPicker<number>
-            items={listing.items}
-            listState={listing.listState}
-            value={deviceId}
-            onChange={(id) => pick(id === null ? [] : [id])}
-            {...(listing.failedMessage !== undefined
-              ? { failedMessage: listing.failedMessage }
-              : {})}
-            emptyMessage={t('customize.assign.none')}
-            testId="customize-device-picker"
-          />
-          {deviceId !== null && (
-            <div className="flex flex-col gap-3" data-testid="trigger-conditions">
-              {kind === 'emitter' && (
-                <>
-                  {replaces && (
-                    <p className="text-xs text-foreground-subtle">
-                      {t('customize.triggers.replacesNote')}
-                    </p>
-                  )}
-                  <FiredFields
-                    key={deviceId}
-                    deviceId={deviceId}
-                    pick={firedShown}
-                    onChange={setFired}
-                    fresh={initial === null}
-                    onEventsDeclared={setEventsDeclared}
+        <DialogBody className="grid grid-cols-1 gap-4 p-2 sm:p-4 lg:grid-cols-2">
+          <section
+            className="flex min-w-0 flex-col gap-3"
+            aria-labelledby="trigger-source-title"
+            data-testid="trigger-source"
+          >
+            <h3 id="trigger-source-title" className="text-sm font-medium text-foreground">
+              {t('customize.triggers.sourceSection')}
+            </h3>
+            <OneItemPicker<number>
+              items={listing.items}
+              listState={listing.listState}
+              value={deviceId}
+              onChange={(id) => pick(id === null ? [] : [id])}
+              {...(listing.failedMessage !== undefined
+                ? { failedMessage: listing.failedMessage }
+                : {})}
+              emptyMessage={t('customize.assign.none')}
+              testId="customize-device-picker"
+            />
+            {deviceId !== null && (
+              <div className="flex flex-col gap-3" data-testid="trigger-conditions">
+                {kind !== null && (
+                  <ViewSwitch<TriggerSourceKind>
+                    options={kinds.map((id) => ({
+                      id,
+                      label: t(
+                        id === 'motion' && kinds.includes('camera')
+                          ? 'customize.triggers.kind.cameraMotion'
+                          : `customize.triggers.kind.${id}`,
+                      ),
+                    }))}
+                    value={kind}
+                    onChange={setKindPicked}
+                    ariaLabel={t('customize.triggers.kindLabel')}
+                    testId="trigger-kind"
                   />
-                  {eventsMissing && (
-                    <p role="alert" className="text-xs text-danger">
-                      {t('customize.triggers.eventsRequired')}
-                    </p>
-                  )}
-                </>
-              )}
-              {kind === 'camera' && <ClassFields classes={classesShown} onChange={setClasses} />}
-              {kind === 'motion' && (
-                <p className="text-xs text-foreground-subtle">
-                  {t('customize.triggers.motionDetected')}
+                )}
+                {kind === 'emitter' && (
+                  <>
+                    {replaces && (
+                      <p className="text-xs text-foreground-subtle">
+                        {t('customize.triggers.replacesNote')}
+                      </p>
+                    )}
+                    <FiredFields
+                      key={deviceId}
+                      deviceId={deviceId}
+                      pick={firedShown}
+                      onChange={setFired}
+                      fresh={initial === null || !sameKind}
+                      onEventsDeclared={setEventsDeclared}
+                    />
+                    {eventsMissing && (
+                      <p role="alert" className="text-xs text-danger">
+                        {t('customize.triggers.eventsRequired')}
+                      </p>
+                    )}
+                  </>
+                )}
+                {kind === 'camera' && <ClassFields classes={classesShown} onChange={setClasses} />}
+                {kind === 'motion' && (
+                  <p className="text-xs text-foreground-subtle">
+                    {sameKind && initial.filter.kind === 'custom'
+                      ? t('customize.triggers.stateKept')
+                      : t('customize.triggers.motionDetected')}
+                  </p>
+                )}
+                <p className="text-xs font-medium text-foreground">
+                  {t('customize.triggers.conditionLabel')}
                 </p>
-              )}
-              <p className="text-xs font-medium text-foreground">
-                {t('customize.triggers.conditionLabel')}
-              </p>
-              <fieldset disabled={busy} className="contents" data-testid="trigger-condition">
-                <ConditionEditor value={condition} devices={devices} onChange={setCondition} />
-              </fieldset>
-              <div className="flex justify-end">
-                <InfoHint align="end">{t('customize.triggers.windowShared')}</InfoHint>
+                <fieldset disabled={busy} className="contents" data-testid="trigger-condition">
+                  <ConditionEditor value={condition} devices={devices} onChange={setCondition} />
+                </fieldset>
+                <div className="flex justify-end">
+                  <InfoHint align="end">{t('customize.triggers.windowShared')}</InfoHint>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </section>
+          <section
+            className="flex min-w-0 flex-col gap-3"
+            aria-labelledby="trigger-action-title"
+            data-testid="trigger-action"
+          >
+            <h3 id="trigger-action-title" className="text-sm font-medium text-foreground">
+              {t('customize.triggers.actionSection')}
+            </h3>
+            <p className="text-xs text-foreground-subtle">{t('customize.triggers.actionIntro')}</p>
+            <ActionEditor
+              target={target}
+              value={pickedStep}
+              devices={targetDevices}
+              disabled={busy}
+              testId="trigger-action-select"
+              onChange={(next) => {
+                if (next === undefined) {
+                  setActionPicked(null)
+                  return
+                }
+                const { actionId, args, argUnits } = next
+                setActionPicked({
+                  actionId,
+                  ...(args === undefined ? {} : { args }),
+                  ...(argUnits === undefined ? {} : { argUnits }),
+                })
+              }}
+            />
+            {holdable && (
+              <label className="flex items-center gap-2 text-xs text-foreground-muted">
+                <Switch
+                  aria-label={t('customize.triggers.holdOff')}
+                  checked={hold !== null}
+                  disabled={busy}
+                  data-testid="trigger-hold"
+                  onCheckedChange={(next) => setHoldPicked(next ? DEFAULT_ON_FOR_SECONDS : null)}
+                />
+                {t('customize.triggers.holdOff')}
+              </label>
+            )}
+            {holdable && hold !== null && (
+              <OnForField
+                seconds={hold}
+                label={t('customize.triggers.holdOff')}
+                hint={t('customize.triggers.onForHint')}
+                disabled={busy}
+                testId="trigger-on-for"
+                maxSeconds={maxOnForSeconds}
+                onChange={setHoldPicked}
+              />
+            )}
+          </section>
         </DialogBody>
         <DialogFooter>
+          {missing.length > 0 && (
+            <p className="mr-auto text-xs text-foreground-subtle" data-testid="trigger-missing">
+              {missing.includes('eventsLoading')
+                ? t('customize.triggers.eventsLoading')
+                : t('customize.triggers.missing', {
+                    what: missing.map((m) => t(`customize.triggers.missingWhat.${m}`)).join(', '),
+                  })}
+            </p>
+          )}
           <Button variant="ghost" type="button" onClick={onClose}>
             {t('common.cancel')}
           </Button>
           <Button
             type="button"
-            disabled={
-              busy || deviceId === null || kind === null || noEventPicked || conditionBroken
-            }
+            disabled={busy || noEventPicked || missing.length > 0}
             onClick={() => {
-              if (deviceId === null || kind === null) return
+              if (deviceId === null || kind === null || action === null) return
               onSave({
                 deviceId,
                 kind,
                 fired,
                 classes,
                 condition: isEmptyCondition(condition) ? undefined : condition,
+                action,
+                onForSeconds: holdable ? hold : null,
               })
             }}
           >

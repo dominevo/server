@@ -228,6 +228,7 @@ export {
   dehydrateConfigField,
   dehydrateSchema,
   hydrateSchema,
+  isConfigNodePathField,
   resolveHydratedFieldValue,
   WELL_KNOWN_TAB_MAP,
   WELL_KNOWN_TABS,
@@ -1613,6 +1614,7 @@ export type {
   IDeviceRuntimeState,
   RuntimeStateWriteFailed,
   RuntimeStateWriter,
+  RuntimeWriteFilter,
 } from './device/device-runtime-state.js'
 export { DeviceRuntimeState } from './device/device-runtime-state.js'
 export {

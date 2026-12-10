@@ -21,6 +21,7 @@ import {
   parseDetail,
   parseItemDetails,
   parsePage,
+  parsePlaybackLinks,
   parseProgress,
   parseSeasons,
   parseStreamingList,
@@ -31,6 +32,7 @@ import {
   type MediaItemDetails,
   type MediaItemPage,
   type MediaItemSummary,
+  type MediaPlaybackLinks,
   type MediaRecentEntry,
   type MediaProgress,
   type MediaSeason,
@@ -69,6 +71,7 @@ export const MEDIA_METHODS = [
   'search',
   'searchElsewhere',
   'getItem',
+  'getPlaybackLinks',
   'listSeasons',
   'listEpisodes',
   'getProgress',
@@ -246,6 +249,25 @@ export function useItem(itemId: string | null): UseQueryResult<MediaItemDetail |
     enabled: connected && itemId !== null,
     queryFn: async () =>
       parseDetail(await read(client(), 'getItem', withMediaLanguage({ itemId }, language))),
+  })
+}
+
+/**
+ * Signed links to one item's bytes, for a `<video>` that cannot send a credential. Never served from
+ * cache: a link the cache kept could be a dead one, and minting is one cheap call (`null` = no file).
+ */
+export function usePlaybackLinks(
+  itemId: string,
+  enabled: boolean,
+): UseQueryResult<MediaPlaybackLinks | null> {
+  const { client, connected } = useClientRef()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'playback-links', itemId],
+    enabled: connected && enabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: 1,
+    queryFn: async () => parsePlaybackLinks(await read(client(), 'getPlaybackLinks', { itemId })),
   })
 }
 

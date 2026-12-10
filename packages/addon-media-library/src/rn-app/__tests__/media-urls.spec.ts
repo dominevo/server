@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { absoluteMediaPath, buildMediaUrls, videoPlaybackSupported } from '../media-urls.js'
+import {
+  absoluteMediaPath,
+  buildMediaUrls,
+  linksNeedRemint,
+  LINK_REMINT_MARGIN_MS,
+  playsViaLinks,
+} from '../media-urls.js'
+import { parsePlaybackLinks } from '../media-model.js'
 
 const HUB = 'https://hub.example:4443'
 
@@ -29,20 +36,39 @@ describe('buildMediaUrls', () => {
   })
 })
 
-describe('videoPlaybackSupported', () => {
-  it('native always plays', () => {
-    expect(videoPlaybackSupported({ platform: 'ios', serverUrl: HUB, pageOrigin: null })).toBe(true)
+describe('playsViaLinks', () => {
+  it('native keeps the authenticated path', () => {
+    expect(playsViaLinks({ platform: 'ios', serverUrl: HUB, pageOrigin: null })).toBe(false)
   })
-  it('same-origin web plays (the session cookie authenticates the video)', () => {
-    expect(videoPlaybackSupported({ platform: 'web', serverUrl: HUB, pageOrigin: HUB })).toBe(true)
+  it('same-origin web keeps the authenticated path (the session cookie authenticates the video)', () => {
+    expect(playsViaLinks({ platform: 'web', serverUrl: HUB, pageOrigin: HUB })).toBe(false)
   })
-  it('cross-origin web cannot authenticate a <video>, so it is refused explicitly', () => {
+  it('cross-origin web plays from signed links: its <video> can send no credential', () => {
     expect(
-      videoPlaybackSupported({
-        platform: 'web',
-        serverUrl: HUB,
-        pageOrigin: 'https://other.example',
-      }),
+      playsViaLinks({ platform: 'web', serverUrl: HUB, pageOrigin: 'dominevo-viewer://app' }),
+    ).toBe(true)
+    expect(
+      playsViaLinks({ platform: 'web', serverUrl: HUB, pageOrigin: 'https://other.example' }),
+    ).toBe(true)
+  })
+  it('an unknown hub or page origin is not guessed to be cross-origin', () => {
+    expect(
+      playsViaLinks({ platform: 'web', serverUrl: null, pageOrigin: 'https://x.example' }),
     ).toBe(false)
+    expect(playsViaLinks({ platform: 'web', serverUrl: HUB, pageOrigin: null })).toBe(false)
+  })
+})
+
+describe('link re-mint and parsing', () => {
+  it('asks for fresh links when the margin is not left', () => {
+    expect(linksNeedRemint(1_000_000 + LINK_REMINT_MARGIN_MS + 1, 1_000_000)).toBe(false)
+    expect(linksNeedRemint(1_000_000 + LINK_REMINT_MARGIN_MS - 1, 1_000_000)).toBe(true)
+  })
+  it('reads the hub answer, and refuses a shape that is not links', () => {
+    expect(
+      parsePlaybackLinks({ video: '/v?x', subtitles: { en: '/s?x', bad: 3 }, expiresAt: 5 }),
+    ).toEqual({ video: '/v?x', subtitles: { en: '/s?x' }, expiresAt: 5 })
+    expect(parsePlaybackLinks(null)).toBeNull()
+    expect(parsePlaybackLinks({ subtitles: {}, expiresAt: 5 })).toBeNull()
   })
 })

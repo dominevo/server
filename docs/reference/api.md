@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**231 capabilities · 1684 methods.**
+**231 capabilities · 1689 methods.**
 
 ## Method index
 
@@ -156,6 +156,7 @@
 | `boardKeySource.getBoardKey` | query | admin | board-key-source |
 | `brightness.getStatus` | query | protected | brightness (auto) |
 | `brightness.setBrightness` | mutation | protected | brightness |
+| `brightness.stepBrightness` | mutation | protected | brightness |
 | `broker.getStatus` | query | protected | broker |
 | `broker.getBrokerConfig` | query | admin | broker |
 | `broker.publish` | mutation | admin | broker |
@@ -542,6 +543,8 @@
 | `error.listFaultTypes` | query | protected | error |
 | `error.acknowledgeFault` | mutation | admin | error |
 | `eventEmitter.getStatus` | query | protected | event-emitter (auto) |
+| `eventEmitter.getOptions` | query | protected | event-emitter |
+| `eventEmitter.setSettings` | mutation | admin | event-emitter |
 | `faceGallery.listIdentities` | query | protected | face-gallery |
 | `faceGallery.createIdentity` | mutation | admin | face-gallery |
 | `faceGallery.renameIdentity` | mutation | admin | face-gallery |
@@ -565,6 +568,7 @@
 | `fanControl.setPreset` | mutation | protected | fan-control |
 | `fanControl.setDirection` | mutation | protected | fan-control |
 | `fanControl.setOscillating` | mutation | protected | fan-control |
+| `fanControl.toggleOscillating` | mutation | protected | fan-control |
 | `fanControl.setOscillationAxis` | mutation | protected | fan-control |
 | `fanPresets.getPresets` | query | protected | fan-presets |
 | `fanPresets.setPresets` | mutation | admin | fan-presets |
@@ -754,6 +758,7 @@
 | `mediaLibrary.listSeasons` | query | protected | media-library |
 | `mediaLibrary.listEpisodes` | query | protected | media-library |
 | `mediaLibrary.getItem` | query | protected | media-library |
+| `mediaLibrary.getPlaybackLinks` | query | protected | media-library |
 | `mediaLibrary.search` | query | protected | media-library |
 | `mediaLibrary.searchElsewhere` | query | protected | media-library |
 | `mediaLibrary.listRecentlyAdded` | query | protected | media-library |
@@ -2146,7 +2151,7 @@
 
 ### `brightness` → `brightness.*`
 
-- **Source:** `packages/types/src/capabilities/brightness.cap.ts:26`
+- **Source:** `packages/types/src/capabilities/brightness.cap.ts:31`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `light`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `IBrightnessProvider`
@@ -2157,6 +2162,7 @@
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `brightness.getStatus` | query | protected | `{ deviceId: number }` | `BrightnessStatusSchema` |
 | setBrightness | `brightness.setBrightness` | mutation | protected | `{ deviceId: number; level: number }` | `void` |
+| stepBrightness | `brightness.stepBrightness` | mutation | protected | `{ deviceId: number; delta: number }` | `void` |
 
 ### `broker` → `broker.*`
 
@@ -3077,9 +3083,9 @@
 
 ### `event-emitter` → `eventEmitter.*`
 
-- **Source:** `packages/types/src/capabilities/event-emitter.cap.ts:45`
+- **Source:** `packages/types/src/capabilities/event-emitter.cap.ts:78`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `event-emitter`
-- **Archetypes:** status(push) · runtimeState
+- **Archetypes:** status(push) · runtimeState · deviceConfig(derived-form)
 - **Provider interface:** `IEventEmitterProvider`
 - **runtimeState:** `EventEmitterStatusSchema`
 - **Events:** `onEvent` → `EventFireSchema`
@@ -3087,6 +3093,8 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `eventEmitter.getStatus` | query | protected | `{ deviceId: number }` | `EventEmitterStatusSchema` |
+| getOptions | `eventEmitter.getOptions` | query | protected | `{ deviceId: number }` | `DoublePressOptionsSchema` |
+| setSettings | `eventEmitter.setSettings` | mutation | admin | `{ deviceId: number; settings: DoublePressSettingsPatchSchema }` | `void` |
 
 ### `face-gallery` → `faceGallery.*`
 
@@ -3141,6 +3149,7 @@
 | setPreset | `fanControl.setPreset` | mutation | protected | `{ deviceId: number; preset: string }` | `void` |
 | setDirection | `fanControl.setDirection` | mutation | protected | `{ deviceId: number; direction: FanDirectionSchema }` | `void` |
 | setOscillating | `fanControl.setOscillating` | mutation | protected | `{ deviceId: number; oscillating: boolean }` | `void` |
+| toggleOscillating | `fanControl.toggleOscillating` | mutation | protected | `{ deviceId: number }` | `void` |
 | setOscillationAxis | `fanControl.setOscillationAxis` | mutation | protected | `SetOscillationAxisInputSchema` | `FanOscillationAxisResultSchema` |
 
 ### `fan-presets` → `fanPresets.*`
@@ -3696,7 +3705,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:507`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:515`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3710,6 +3719,7 @@
 | listSeasons | `mediaLibrary.listSeasons` | query | protected | `{ seriesId: string }` | `MediaSeasonSchema[]` |
 | listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number; language?: string }` | `MediaEpisodeSummarySchema[]` |
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
+| getPlaybackLinks | `mediaLibrary.getPlaybackLinks` | query | protected | `{ itemId: string }` | `{ video: string; subtitles: Record<string, string>; expiresAt: number } \| null` |
 | search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
 | searchElsewhere | `mediaLibrary.searchElsewhere` | query | protected | `{ query: string; limit?: number; language?: string }` | `StreamingTitleSchema[]` |
 | listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number; language?: string }` | `MediaRecentEntrySchema[]` |

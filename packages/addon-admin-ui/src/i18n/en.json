@@ -3215,14 +3215,7 @@
       "parts": "Parts of the device",
       "partsNamed": "parts {{parts}}",
       "customFilter": "Custom filter",
-      "actionFor": "Action when {{name}} fires",
       "activeFor": "Trigger from {{name}} active",
-      "actions": {
-        "on": "Turn on",
-        "off": "Turn off",
-        "toggle": "Toggle",
-        "on-for": "On for"
-      },
       "removeWhat": "the trigger from {{name}}",
       "flagged": "The stored trigger no longer fits; it keeps running as it was.",
       "unreadable": "These triggers cannot be shown here: {{names}}",
@@ -3230,7 +3223,6 @@
       "notCommandable": "This device has nothing a trigger can switch.",
       "templateMissing": "Linked triggers are not available on this hub.",
       "blockName": "{{source}} → {{target}}",
-      "onForFor": "How long it stays on when {{name}} fires",
       "onForHint": "Turned on only if it is off, and off again when the time is up. A new event restarts the time.",
       "motionDetected": "Motion detected",
       "classes": {
@@ -3249,7 +3241,28 @@
       "addTitle": "Add a trigger",
       "notRead": "This trigger changed since the list was loaded. Reload and apply your edit again.",
       "eventsRequired": "Pick at least one event this link fires on.",
-      "conditionLabel": "Only while this holds"
+      "conditionLabel": "Only while this holds",
+      "holdOff": "Turn off again after",
+      "sourceSection": "Source",
+      "actionSection": "Action",
+      "actionIntro": "What this device does when the source fires.",
+      "heldFor": "off again after {{time}}",
+      "missing": "Still needed: {{what}}",
+      "missingWhat": {
+        "source": "a source device",
+        "events": "an event",
+        "action": "an action",
+        "condition": "a valid condition"
+      },
+      "kind": {
+        "emitter": "Event",
+        "motion": "State",
+        "camera": "Detection",
+        "cameraMotion": "Motion"
+      },
+      "kindLabel": "Kind of trigger",
+      "eventsLoading": "Loading the events of this device…",
+      "stateKept": "Reacts to the stored state change; it is kept as it is."
     },
     "usedBy": {
       "section": "Used by",
@@ -3684,9 +3697,6 @@
       "closeLocationStateChoices": "Close location state choices"
     },
     "pathBrowser": {
-      "newFolder": "new folder",
-      "create": "Create",
-      "free": "{{free}} free / {{total}}",
       "label": "Folder on the node"
     }
   },
@@ -12203,7 +12213,7 @@
       "alreadyIn": "Already added",
       "loading": "Loading…",
       "failed": "The hub did not return the list. Try again.",
-      "search": "Search by name, area or type",
+      "search": "Search by name, area, integration, type or role",
       "searchLabel": "Search",
       "emptyTray": "Nothing picked yet. Tick items in the list: they stay here while you scroll.",
       "cancel": "Cancel",
@@ -12218,7 +12228,11 @@
       "area": "Area",
       "any": "All",
       "show": "Show",
-      "noMatch": "No match for the search and filters."
+      "noMatch": "No match for the search and filters.",
+      "groupType": "Device type",
+      "groupIntegration": "Integration",
+      "filterRole": "Device role",
+      "clearFacet": "Clear"
     },
     "recordedCommand": {
       "noPlayer": "There is no live player on this page to play the recording on.",
@@ -12292,6 +12306,27 @@
         "rewritten": "Kept, without this device",
         "dropped": "Left as it is — only the link to this device is forgotten"
       }
+    },
+    "pathBrowser": {
+      "browseFailed": "browse failed",
+      "notBrowsable": "This node can't be browsed remotely. Enter the path manually.",
+      "unavailable": "browse unavailable",
+      "createFailed": "create failed",
+      "placeholder": "/absolute/path",
+      "breadcrumb": "Current folder",
+      "free": "{{free}} free / {{total}}",
+      "newFolder": "new folder",
+      "create": "Create"
+    },
+    "nodePath": {
+      "remove": "Remove {{path}}",
+      "none": "No folder chosen",
+      "add": "Add folder…",
+      "browse": "Browse…",
+      "title": "Choose a folder",
+      "cancel": "Cancel",
+      "select": "Select",
+      "linesHint": "One absolute path per line"
     }
   },
   "helpers": {

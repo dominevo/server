@@ -19,12 +19,47 @@ export interface AddManyItem<Id extends AddManyId = number> {
   readonly groupPath?: readonly string[]
   /** The location (room, site): the "Location" grouping. */
   readonly location?: string
-  /** The kind of item: the Type filter. */
+  /** The kind of item (a device type): the "Device type" grouping and filter. */
   readonly type?: string
+  /** The device's role (siren, floodlight …): the "Device role" filter. */
+  readonly role?: string
+  /** The integration the item comes from: the "Integration" grouping. */
+  readonly integration?: string
 }
 
-/** How the list is grouped: by area, by location, or one flat run. */
-export type AddManyGroupBy = 'area' | 'location' | 'none'
+/** How the list is grouped: by device type, area, integration, location, or one flat run. */
+export type AddManyGroupBy = 'type' | 'area' | 'integration' | 'location' | 'none'
+
+/** The facets the list can be narrowed by; each takes several values. */
+export type AddManyFacet = 'type' | 'role' | 'area'
+
+/** The values ticked per facet; an empty list narrows nothing. */
+export type AddManyFacetSelection = Readonly<Record<AddManyFacet, readonly string[]>>
+
+export const NO_FACET_SELECTION: AddManyFacetSelection = { type: [], role: [], area: [] }
+
+/** The value an item has for a facet. */
+export function facetValueOf(
+  item: AddManyItem<AddManyId>,
+  facet: AddManyFacet,
+): string | undefined {
+  return facet === 'type' ? item.type : facet === 'role' ? item.role : item.group
+}
+
+/** Each value present among `items` for `facet`, with how many items carry it; sorted by name. */
+export function facetCounts<Id extends AddManyId>(
+  items: readonly AddManyItem<Id>[],
+  facet: AddManyFacet,
+): readonly { readonly value: string; readonly count: number }[] {
+  const counts = new Map<string, number>()
+  for (const item of items) {
+    const value = facetValueOf(item, facet)
+    if (value !== undefined && value !== '') counts.set(value, (counts.get(value) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => a.value.localeCompare(b.value))
+}
 
 /** The ids of `groupIds` that may be ticked or unticked: locked ones are never touched. */
 export function setGroupPicked<Id extends AddManyId>(
@@ -61,11 +96,38 @@ export interface AddManyGroup<Id extends AddManyId> {
   readonly items: readonly AddManyItem<Id>[]
 }
 
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/** `needle` appears in `word` in order, starting at its first letter ("lmp" in "lamp"). */
+function isFuzzyPrefixSubsequence(needle: string, word: string): boolean {
+  if (needle.length < 3 || needle[0] !== word[0]) return false
+  let at = 0
+  for (const ch of word) {
+    if (ch === needle[at]) at += 1
+    if (at === needle.length) return true
+  }
+  return false
+}
+
+/**
+ * Fuzzy search over name, detail, area, integration, type, role and location:
+ * every word typed must match somewhere, as a piece of a field or, from three
+ * letters, as its letters in order within one word.
+ */
 export function matchesSearch(item: AddManyItem<AddManyId>, query: string): boolean {
-  const tokens = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const tokens = fold(query).split(/\s+/).filter(Boolean)
   if (tokens.length === 0) return true
-  const hay = `${item.name} ${item.detail ?? ''} ${item.group ?? ''}`.toLowerCase()
-  return tokens.every((token) => hay.includes(token))
+  const hay = fold(
+    [item.name, item.detail, item.group, item.integration, item.type, item.role, item.location]
+      .filter((part): part is string => part !== undefined && part !== '')
+      .join(' '),
+  )
+  const words = hay.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  return tokens.every(
+    (token) => hay.includes(token) || words.some((word) => isFuzzyPrefixSubsequence(token, word)),
+  )
 }
 
 export interface AddManyListingInput<Id extends AddManyId> {
@@ -75,9 +137,8 @@ export interface AddManyListingInput<Id extends AddManyId> {
   readonly suggestedTitle: string
   readonly ungroupedTitle: string
   readonly groupBy?: AddManyGroupBy
-  /** Narrow to one type / one area before grouping; null or absent: all. */
-  readonly typeFilter?: string | null
-  readonly areaFilter?: string | null
+  /** Narrow to the ticked types / roles / areas before grouping; absent or empty: all. */
+  readonly facets?: AddManyFacetSelection
 }
 
 /**
@@ -87,12 +148,16 @@ export interface AddManyListingInput<Id extends AddManyId> {
 export function buildListing<Id extends AddManyId>(
   input: AddManyListingInput<Id>,
 ): readonly AddManyGroup<Id>[] {
-  const visible = input.items.filter(
-    (item) =>
-      matchesSearch(item, input.query) &&
-      (input.typeFilter == null || item.type === input.typeFilter) &&
-      (input.areaFilter == null || item.group === input.areaFilter),
-  )
+  const facets = input.facets ?? NO_FACET_SELECTION
+  const inFacets = (item: AddManyItem<Id>): boolean =>
+    (['type', 'role', 'area'] as const).every((facet) => {
+      const ticked = facets[facet]
+      if (ticked.length === 0) return true
+      const value = facetValueOf(item, facet)
+      return value !== undefined && ticked.includes(value)
+    })
+  // The search runs INSIDE the ticked filters: it only ever looks at what they let through.
+  const visible = input.items.filter((item) => inFacets(item) && matchesSearch(item, input.query))
   const groupBy = input.groupBy ?? 'area'
   const suggestedSet = new Set<Id>(input.suggestedIds)
   const suggested = visible.filter((item) => suggestedSet.has(item.id))
@@ -116,10 +181,12 @@ export function buildListing<Id extends AddManyId>(
       groupBy === 'none'
         ? []
         : groupBy === 'location'
-          ? item.location === undefined
-            ? null
-            : [item.location]
-          : (item.groupPath ?? (item.group === undefined ? null : [item.group]))
+          ? single(item.location)
+          : groupBy === 'type'
+            ? single(item.type)
+            : groupBy === 'integration'
+              ? single(item.integration)
+              : (item.groupPath ?? single(item.group))
     const key = path === null ? NO_GROUP_KEY : path.join(PATH_SEPARATOR)
     const bucket = byGroup.get(key)
     if (bucket === undefined) byGroup.set(key, { path: path ?? [], items: [item] })
@@ -149,6 +216,10 @@ export function buildListing<Id extends AddManyId>(
     groups.push({ key, title, items: bucket.items })
   }
   return groups
+}
+
+function single(value: string | undefined): readonly string[] | null {
+  return value === undefined || value === '' ? null : [value]
 }
 
 const NO_GROUP_KEY = '\u0000none'

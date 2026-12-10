@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 678 methods carry a device reference, of which
+ * Coverage: 682 methods carry a device reference, of which
  * 224 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -62,6 +62,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'binary.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'brightness.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'brightness.setBrightness': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'brightness.stepBrightness': [{ name: "deviceId", form: "single", optional: false }] as const,
   'button.press': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraCredentials.getCredentials': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraCredentials.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -242,7 +243,9 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'error.acknowledgeFault': [{ name: "deviceId", form: "single", optional: false }] as const,
   'error.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'error.listFaultTypes': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'eventEmitter.getOptions': [{ name: "deviceId", form: "single", optional: false }] as const,
   'eventEmitter.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'eventEmitter.setSettings': [{ name: "deviceId", form: "single", optional: false }] as const,
   'faceGallery.getFaceByTrack': [{ name: "deviceId", form: "single", optional: false }] as const,
   'faceGallery.listRecentFaces': [{ name: "deviceId", form: "single", optional: true }, { name: "deviceIds", form: "array", optional: true }] as const,
   'fanControl.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -251,6 +254,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'fanControl.setOscillationAxis': [{ name: "deviceId", form: "single", optional: false }] as const,
   'fanControl.setPercentage': [{ name: "deviceId", form: "single", optional: false }] as const,
   'fanControl.setPreset': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'fanControl.toggleOscillating': [{ name: "deviceId", form: "single", optional: false }] as const,
   'fanPresets.applyPreset': [{ name: "deviceId", form: "single", optional: false }] as const,
   'fanPresets.capturePreset': [{ name: "deviceId", form: "single", optional: false }] as const,
   'fanPresets.getPresets': [{ name: "deviceId", form: "single", optional: false }] as const,

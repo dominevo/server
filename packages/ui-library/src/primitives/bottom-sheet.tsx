@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '../lib/cn'
+import { lockBodyScroll } from '../lib/body-scroll-lock'
 
 export interface BottomSheetProps {
   open: boolean
@@ -56,10 +57,10 @@ export function BottomSheet({
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', handleKeyDown)
-    document.body.style.overflow = 'hidden'
+    const unlock = lockBodyScroll()
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
-      document.body.style.overflow = ''
+      unlock()
     }
   }, [open, onClose])
 
@@ -126,7 +127,7 @@ export function BottomSheet({
         )}
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto px-4 pb-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
       </div>
     </>
   )

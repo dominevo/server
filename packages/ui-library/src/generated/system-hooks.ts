@@ -413,6 +413,9 @@ export const useBoardKeySourceGetBoardKey: typeof trpc.boardKeySource.getBoardKe
 /** Generated alias around `trpc.brightness.setBrightness.useMutation`. */
 export const useBrightnessSetBrightness: typeof trpc.brightness.setBrightness.useMutation = /*#__PURE__*/ alias(() => trpc.brightness.setBrightness.useMutation)
 
+/** Generated alias around `trpc.brightness.stepBrightness.useMutation`. */
+export const useBrightnessStepBrightness: typeof trpc.brightness.stepBrightness.useMutation = /*#__PURE__*/ alias(() => trpc.brightness.stepBrightness.useMutation)
+
 /** Generated alias around `trpc.brightness.getStatus.useQuery`. */
 export const useBrightnessGetStatus: typeof trpc.brightness.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.brightness.getStatus.useQuery)
 
@@ -1472,6 +1475,12 @@ export const useErrorAcknowledgeFault: typeof trpc.error.acknowledgeFault.useMut
 /** Generated alias around `trpc.error.getStatus.useQuery`. */
 export const useErrorGetStatus: typeof trpc.error.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.error.getStatus.useQuery)
 
+/** Generated alias around `trpc.eventEmitter.getOptions.useQuery`. */
+export const useEventEmitterGetOptions: typeof trpc.eventEmitter.getOptions.useQuery = /*#__PURE__*/ alias(() => trpc.eventEmitter.getOptions.useQuery)
+
+/** Generated alias around `trpc.eventEmitter.setSettings.useMutation`. */
+export const useEventEmitterSetSettings: typeof trpc.eventEmitter.setSettings.useMutation = /*#__PURE__*/ alias(() => trpc.eventEmitter.setSettings.useMutation)
+
 /** Generated alias around `trpc.eventEmitter.getStatus.useQuery`. */
 export const useEventEmitterGetStatus: typeof trpc.eventEmitter.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.eventEmitter.getStatus.useQuery)
 
@@ -1537,6 +1546,9 @@ export const useFanControlSetDirection: typeof trpc.fanControl.setDirection.useM
 
 /** Generated alias around `trpc.fanControl.setOscillating.useMutation`. */
 export const useFanControlSetOscillating: typeof trpc.fanControl.setOscillating.useMutation = /*#__PURE__*/ alias(() => trpc.fanControl.setOscillating.useMutation)
+
+/** Generated alias around `trpc.fanControl.toggleOscillating.useMutation`. */
+export const useFanControlToggleOscillating: typeof trpc.fanControl.toggleOscillating.useMutation = /*#__PURE__*/ alias(() => trpc.fanControl.toggleOscillating.useMutation)
 
 /** Generated alias around `trpc.fanControl.setOscillationAxis.useMutation`. */
 export const useFanControlSetOscillationAxis: typeof trpc.fanControl.setOscillationAxis.useMutation = /*#__PURE__*/ alias(() => trpc.fanControl.setOscillationAxis.useMutation)
@@ -2011,6 +2023,9 @@ export const useMediaLibraryListEpisodes: typeof trpc.mediaLibrary.listEpisodes.
 
 /** Generated alias around `trpc.mediaLibrary.getItem.useQuery`. */
 export const useMediaLibraryGetItem: typeof trpc.mediaLibrary.getItem.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getItem.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.getPlaybackLinks.useQuery`. */
+export const useMediaLibraryGetPlaybackLinks: typeof trpc.mediaLibrary.getPlaybackLinks.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getPlaybackLinks.useQuery)
 
 /** Generated alias around `trpc.mediaLibrary.search.useQuery`. */
 export const useMediaLibrarySearch: typeof trpc.mediaLibrary.search.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.search.useQuery)

@@ -136,6 +136,21 @@ const get = (name: string): ((i: unknown) => unknown) => {
   return typeof h === 'function' ? (i: unknown) => Reflect.apply(h, undefined, [i]) : () => h
 }
 
+/** The target is also dimmable and oscillates, so its action picker lists more than on / off / toggle. */
+function bindingsOf(i: { deviceId?: number }): unknown {
+  const answer = get('deviceManager.getBindings')(i)
+  if (i.deviceId !== 910 || typeof answer !== 'object' || answer === null) return answer
+  const entries = 'entries' in answer && Array.isArray(answer.entries) ? answer.entries : []
+  const entry = (capName: string) => ({
+    capName,
+    kind: 'native',
+    providerAddonId: 'composer',
+    providerNodeId: 'hub',
+    nativeAddonId: 'composer',
+  })
+  return { ...answer, entries: [...entries, entry('brightness'), entry('fan-control')] }
+}
+
 const listed = base['deviceManager.listAll']
 const devices: readonly unknown[] = Array.isArray(listed) ? listed : []
 
@@ -150,10 +165,20 @@ export default defineFixtures({
     'deviceManager.listDeviceIdsByCaps': (i: { capNames?: readonly string[] }) => {
       const cap = i.capNames?.[0] ?? ''
       if (cap === 'switch') return [910, 911, 410]
-      if (cap === 'event-emitter') return [420, 421]
-      if (cap === 'motion') return [422]
+      // the garden camera is a doorbell: it detects AND fires a button event
+      if (cap === 'event-emitter') return [420, 421, 423]
+      if (cap === 'motion') return [422, 423]
       return get('deviceManager.listDeviceIdsByCaps')(i)
     },
+    // The action picker of a row asks which caps the commanded device binds (one batch read).
+    'deviceManager.getBindings': bindingsOf,
+    'deviceManager.getBindingsBatch': (i: { deviceIds: readonly number[] }) =>
+      i.deviceIds.map((deviceId) => {
+        const answer: unknown = bindingsOf({ deviceId })
+        const entries =
+          typeof answer === 'object' && answer !== null && 'entries' in answer ? answer.entries : []
+        return { deviceId, entries }
+      }),
     'tags.list': [],
     'heroLayout.getHeroModel': null,
     'coreBlocks.list': { blocks: [] },

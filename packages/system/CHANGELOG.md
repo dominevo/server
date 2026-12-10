@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub keeps the devices an automation is holding on, so a hold that ran out during a restart is turned off at once.
 - Shared credential usage recorder: login sessions and linked apps keep last use, address, client and count, persisted at most once a minute and on shutdown
 - Egress routes: the local-network addon provides the egress-routes capability (pinned wireproxy, loopback front, leak guard, keychain-backed secrets)
+- Lights and fans without their own relative action get one from the kernel: brightness step (clamped 0 to 100) and oscillation toggle, refused with a logged reason when the state is unknown
 
 ### Changed
 
@@ -178,6 +179,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a repeated 'update available' for the same package, node and version now stays one alert card instead of stacking
 - A discovered device saved before its device type was retired (ESPHome boards seen as 'hub') is no longer offered for adoption with that type, which failed the adopt; it is offered again, correctly typed, as soon as the device is seen on the network.
 - setLocation now resolves an area id or name through the area model instead of answering "room not found"
+- An event-emitter device can opt in to double-press detection from its device page: two presses of one button inside the window arrive as one double press, a single press is delivered after the window
 
 ### Removed
 
@@ -208,6 +210,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon that shares a process with others (waste collections, Home Assistant export, Google export) can again adopt its own integration instance rows; its migration no longer fails and leaves the addon stopped
 - A notifier group test is never skipped as already delivered, and the test panel lists every member's outcome (sent, skipped with the reason, failed with the error)
 - Wireable fields of a device carry its declared fault codes and event vocabulary as enumValues
+
 
 
 

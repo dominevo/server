@@ -3290,14 +3290,7 @@
       "parts": "Parti del dispositivo",
       "partsNamed": "parti {{parts}}",
       "customFilter": "Filtro personalizzato",
-      "actionFor": "Azione quando {{name}} scatta",
       "activeFor": "Trigger da {{name}} attivo",
-      "actions": {
-        "on": "Accendi",
-        "off": "Spegni",
-        "toggle": "Inverti",
-        "on-for": "Accendi per"
-      },
       "removeWhat": "il trigger da {{name}}",
       "flagged": "Il trigger salvato non è più valido; continua a funzionare com'era.",
       "unreadable": "Questi trigger non possono essere mostrati qui: {{names}}",
@@ -3305,7 +3298,6 @@
       "notCommandable": "Questo dispositivo non ha nulla che un trigger possa comandare.",
       "templateMissing": "I trigger collegati non sono disponibili su questo hub.",
       "blockName": "{{source}} → {{target}}",
-      "onForFor": "Per quanto resta acceso quando {{name}} scatta",
       "onForHint": "Acceso solo se è spento, e spento di nuovo allo scadere del tempo. Un nuovo evento fa ripartire il tempo.",
       "motionDetected": "Movimento rilevato",
       "classes": {
@@ -3324,7 +3316,28 @@
       "addTitle": "Aggiungi un comando",
       "notRead": "Questo trigger e cambiato dopo il caricamento dell'elenco. Ricarica e ripeti la modifica.",
       "eventsRequired": "Scegli almeno un evento che attiva questo collegamento.",
-      "conditionLabel": "Solo mentre vale questo"
+      "conditionLabel": "Solo mentre vale questo",
+      "holdOff": "Spegni dopo",
+      "sourceSection": "Sorgente",
+      "actionSection": "Azione",
+      "actionIntro": "Cosa fa questo dispositivo quando la sorgente scatta.",
+      "heldFor": "poi si spegne dopo {{time}}",
+      "missing": "Manca ancora: {{what}}",
+      "missingWhat": {
+        "source": "un dispositivo sorgente",
+        "events": "un evento",
+        "action": "un'azione",
+        "condition": "una condizione valida"
+      },
+      "kind": {
+        "emitter": "Evento",
+        "motion": "Stato",
+        "camera": "Rilevamento",
+        "cameraMotion": "Movimento"
+      },
+      "kindLabel": "Tipo di attivazione",
+      "eventsLoading": "Caricamento degli eventi del dispositivo…",
+      "stateKept": "Reagisce al cambio di stato salvato; resta com'è."
     },
     "usedBy": {
       "section": "Usato da",
@@ -3759,9 +3772,6 @@
       "closeLocationStateChoices": "Chiudi le scelte dello stato della posizione"
     },
     "pathBrowser": {
-      "newFolder": "nuova cartella",
-      "create": "Crea",
-      "free": "{{free}} liberi / {{total}}",
       "label": "Cartella sul nodo"
     }
   },
@@ -12225,7 +12235,7 @@
       "alreadyIn": "Già aggiunto",
       "loading": "Caricamento…",
       "failed": "L'hub non ha restituito l'elenco. Riprova.",
-      "search": "Cerca per nome, area o tipo",
+      "search": "Cerca per nome, area, integrazione, tipo o ruolo",
       "searchLabel": "Cerca",
       "emptyTray": "Nessuna scelta per ora. Spunta gli elementi nella lista: restano qui mentre scorri.",
       "cancel": "Annulla",
@@ -12240,7 +12250,11 @@
       "area": "Area",
       "any": "Tutti",
       "show": "Mostra",
-      "noMatch": "Nessun risultato per la ricerca e i filtri."
+      "noMatch": "Nessun risultato per la ricerca e i filtri.",
+      "groupType": "Tipo di dispositivo",
+      "groupIntegration": "Integrazione",
+      "filterRole": "Ruolo del dispositivo",
+      "clearFacet": "Azzera"
     },
     "recordedCommand": {
       "noPlayer": "In questa pagina non c’è un player live su cui riprodurre la registrazione.",
@@ -12314,6 +12328,27 @@
         "rewritten": "Mantenuti, senza questo dispositivo",
         "dropped": "Lasciati com'erano — viene dimenticato solo il collegamento a questo dispositivo"
       }
+    },
+    "pathBrowser": {
+      "browseFailed": "esplorazione non riuscita",
+      "notBrowsable": "Questo nodo non puo essere esplorato da remoto. Inserisci il percorso a mano.",
+      "unavailable": "esplorazione non disponibile",
+      "createFailed": "creazione non riuscita",
+      "placeholder": "/percorso/assoluto",
+      "breadcrumb": "Cartella corrente",
+      "free": "{{free}} liberi / {{total}}",
+      "newFolder": "nuova cartella",
+      "create": "Crea"
+    },
+    "nodePath": {
+      "remove": "Rimuovi {{path}}",
+      "none": "Nessuna cartella scelta",
+      "add": "Aggiungi cartella…",
+      "browse": "Sfoglia…",
+      "title": "Scegli una cartella",
+      "cancel": "Annulla",
+      "select": "Seleziona",
+      "linesHint": "Un percorso assoluto per riga"
     }
   },
   "helpers": {

@@ -32,7 +32,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `automation-control` | 4 | ✓ | ✓ | none | — | — |
 | `battery` | 1 | ✓ | ✓ | 5 series | — | — |
 | `binary` | 1 | ✓ | ✓ | 1 series | — | — |
-| `brightness` | 2 | ✓ | ✓ | 1 series | — | — |
+| `brightness` | 3 | ✓ | ✓ | 1 series | — | — |
 | `button` | 1 | — | — | — | — | — |
 | `camera-credentials` | 2 | ✓ | — | — | — | — |
 | `camera-grid-layout` | 5 | — | — | — | — | `camera-grid` |
@@ -61,8 +61,8 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `energy-system` | 1 | ✓ | ✓ | 16 series | — | — |
 | `enum-sensor` | 1 | ✓ | ✓ | 1 series | — | — |
 | `error` | 3 | ✓ | ✓ | none | — | `provider-dreame` |
-| `event-emitter` | 1 | ✓ | ✓ | none | — | — |
-| `fan-control` | 6 | ✓ | ✓ | 2 series | — | — |
+| `event-emitter` | 3 | ✓ | ✓ | none | — | — |
+| `fan-control` | 7 | ✓ | ✓ | 2 series | — | — |
 | `feature-probe` | 1 | ✓ | ✓ | none | — | — |
 | `flood` | 1 | ✓ | ✓ | 1 series | — | — |
 | `gas` | 1 | ✓ | ✓ | 1 series | — | — |
@@ -205,7 +205,7 @@ Singleton or collection providers, addressed without a device.
 | `log-channels` | 2 | — | — | — | ✓ | `stream-broker` `provider-reolink` |
 | `log-destination` | 4 | — | — | — | ✓ | `winston-logging` `console-logging` `loki-logging` `hub-forwarder` |
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |
-| `media-library` | 31 | — | — | — | — | `media-library` |
+| `media-library` | 32 | — | — | — | — | `media-library` |
 | `mesh-network` | 6 | — | — | — | — | `tailscale-client` |
 | `metrics-provider` | 11 | — | — | — | — | `metrics-native` |
 | `migrations` | 13 | — | — | — | ✓ | `sqlite-settings` |

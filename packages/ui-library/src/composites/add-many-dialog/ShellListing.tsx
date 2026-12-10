@@ -6,24 +6,24 @@
  * The caller hands over COMPATIBLE items only (D1138). Nothing here can ask for
  * an item that cannot be used.
  */
-import { Check, Filter, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
-import { cn } from '../../lib/cn'
-import { TEXT_SECTION_LABEL } from '../../lib/responsive'
 import { Button } from '../../primitives/button'
-import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from '../../primitives/dropdown'
 import { Input } from '../../primitives/input'
 import { SelectionShellGroup, SelectionShellRow } from '../selection-shell/SelectionShell'
 import {
+  type AddManyFacetSelection,
   type AddManyGroup,
   type AddManyGroupBy,
   type AddManyId,
   type AddManyItem,
   buildListing,
-  distinctValues,
+  facetCounts,
+  NO_FACET_SELECTION,
   setGroupPicked,
 } from './add-many-model'
+import { type FacetChoice, ShellFilterRow } from './ShellFilterRow'
 
 export interface AddManyFilter {
   readonly id: string
@@ -69,29 +69,38 @@ export function useShellListing<Id extends AddManyId>({
 }: ShellListingInput<Id>): ShellListing<Id> {
   const t = useUiText()
   const [query, setQuery] = useState('')
-  const [groupBy, setGroupBy] = useState<AddManyGroupBy>('area')
-  const [typeFilter, setTypeFilter] = useState<string | null>(null)
-  const [areaFilter, setAreaFilter] = useState<string | null>(null)
+  const [groupBy, setGroupBy] = useState<AddManyGroupBy | null>(null)
+  const [selection, setSelection] = useState<AddManyFacetSelection>(NO_FACET_SELECTION)
 
   useEffect(() => {
     if (!active) {
       setQuery('')
-      setGroupBy('area')
-      setTypeFilter(null)
-      setAreaFilter(null)
+      setGroupBy(null)
+      setSelection(NO_FACET_SELECTION)
     }
   }, [active])
 
-  const types = useMemo(() => distinctValues(items, (item) => item.type), [items])
-  const areas = useMemo(() => distinctValues(items, (item) => item.group), [items])
-  const hasLocations = useMemo(() => items.some((item) => item.location !== undefined), [items])
-  // Group by is offered only where there is more than one way to group.
+  const typeCounts = useMemo(() => facetCounts(items, 'type'), [items])
+  const roleCounts = useMemo(() => facetCounts(items, 'role'), [items])
+  const areaCounts = useMemo(() => facetCounts(items, 'area'), [items])
+  const has = (pick: (item: AddManyItem<Id>) => string | undefined): boolean =>
+    items.some((item) => pick(item) !== undefined && pick(item) !== '')
+  // A grouping is offered only where the items carry the field, and one way to group is no choice.
   const groupModes: readonly AddManyGroupBy[] = [
-    ...(areas.length > 0 ? (['area'] as const) : []),
-    ...(hasLocations ? (['location'] as const) : []),
+    ...(has((item) => item.type) ? (['type'] as const) : []),
+    ...(areaCounts.length > 0 ? (['area'] as const) : []),
+    ...(has((item) => item.integration) ? (['integration'] as const) : []),
+    ...(has((item) => item.location) ? (['location'] as const) : []),
     'none',
   ]
-  const effectiveGroupBy = groupModes.includes(groupBy) ? groupBy : (groupModes[0] ?? 'none')
+  // Device type leads; a list that names its own group (Camera, Category) keeps that one first.
+  const preferred: AddManyGroupBy = areaLabel !== undefined ? 'area' : 'type'
+  const effectiveGroupBy =
+    groupBy !== null && groupModes.includes(groupBy)
+      ? groupBy
+      : groupModes.includes(preferred)
+        ? preferred
+        : (groupModes[0] ?? 'none')
   const locked = useMemo(() => new Set<Id>(lockedIds), [lockedIds])
   const groups = useMemo(
     () =>
@@ -102,100 +111,59 @@ export function useShellListing<Id extends AddManyId>({
         suggestedTitle: suggestions?.heading ?? '',
         ungroupedTitle: t('uiLibrary.addMany.ungrouped', 'Other'),
         groupBy: effectiveGroupBy,
-        typeFilter,
-        areaFilter,
+        facets: selection,
       }),
-    [items, query, suggestions, locked, t, effectiveGroupBy, typeFilter, areaFilter],
+    [items, query, suggestions, locked, t, effectiveGroupBy, selection],
   )
 
+  const groupModeLabel = (mode: AddManyGroupBy): string => {
+    switch (mode) {
+      case 'type':
+        return t('uiLibrary.addMany.groupType', 'Device type')
+      case 'area':
+        return areaLabel ?? t('uiLibrary.addMany.groupArea', 'Area')
+      case 'integration':
+        return t('uiLibrary.addMany.groupIntegration', 'Integration')
+      case 'location':
+        return t('uiLibrary.addMany.groupLocation', 'Location')
+      case 'none':
+        return t('uiLibrary.addMany.groupNone', 'None')
+    }
+  }
+  const allFacets: readonly FacetChoice[] = [
+    { facet: 'type', title: t('uiLibrary.addMany.groupType', 'Device type'), options: typeCounts },
+    { facet: 'role', title: t('uiLibrary.addMany.filterRole', 'Device role'), options: roleCounts },
+    {
+      facet: 'area',
+      title: areaLabel ?? t('uiLibrary.addMany.area', 'Area'),
+      options: areaCounts,
+    },
+  ]
+  // A facet with one value narrows nothing: it is not drawn.
+  const facetChoices = allFacets.filter((choice) => choice.options.length > 1)
   const activeFilter = filters.find((f) => f.id === filterId) ?? filters[0]
-  const groupModeLabel = (mode: AddManyGroupBy): string =>
-    mode === 'area'
-      ? (areaLabel ?? t('uiLibrary.addMany.groupArea', 'Area'))
-      : mode === 'location'
-        ? t('uiLibrary.addMany.groupLocation', 'Location')
-        : t('uiLibrary.addMany.groupNone', 'None')
-  const anyLabel = t('uiLibrary.addMany.any', 'All')
-  const showGroupBy = groupModes.length > 1
-  const showType = types.length > 1
-  const showArea = areas.length > 1
-  const showFilters = filters.length > 1
-  const filterCount = (typeFilter === null ? 0 : 1) + (areaFilter === null ? 0 : 1)
-  const sectionLabel = (text: string): ReactNode => (
-    <div role="presentation" className={cn(TEXT_SECTION_LABEL, 'px-2 pb-0.5 pt-2')}>
-      {text}
-    </div>
-  )
   const filterControl =
-    showGroupBy || showType || showArea || showFilters ? (
-      <Dropdown>
-        <DropdownTrigger
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs text-foreground"
-          aria-label={t('uiLibrary.addMany.filters', 'Filters')}
-        >
-          <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-          {t('uiLibrary.addMany.filters', 'Filters')}
-          {filterCount > 0 && ` · ${filterCount}`}
-        </DropdownTrigger>
-        <DropdownContent>
-          {showGroupBy && (
-            <>
-              {sectionLabel(t('uiLibrary.addMany.groupBy', 'Group by'))}
-              {groupModes.map((mode) => (
-                <DropdownItem
-                  key={mode}
-                  icon={mode === effectiveGroupBy ? Check : undefined}
-                  onClick={() => setGroupBy(mode)}
-                >
-                  {groupModeLabel(mode)}
-                </DropdownItem>
-              ))}
-            </>
-          )}
-          {showType && (
-            <>
-              {sectionLabel(t('uiLibrary.addMany.type', 'Type'))}
-              {[null, ...types].map((value) => (
-                <DropdownItem
-                  key={value ?? '\u0000any'}
-                  icon={value === typeFilter ? Check : undefined}
-                  onClick={() => setTypeFilter(value)}
-                >
-                  {value ?? anyLabel}
-                </DropdownItem>
-              ))}
-            </>
-          )}
-          {showArea && (
-            <>
-              {sectionLabel(areaLabel ?? t('uiLibrary.addMany.area', 'Area'))}
-              {[null, ...areas].map((value) => (
-                <DropdownItem
-                  key={value ?? '\u0000any'}
-                  icon={value === areaFilter ? Check : undefined}
-                  onClick={() => setAreaFilter(value)}
-                >
-                  {value ?? anyLabel}
-                </DropdownItem>
-              ))}
-            </>
-          )}
-          {showFilters && (
-            <>
-              {sectionLabel(t('uiLibrary.addMany.show', 'Show'))}
-              {filters.map((f) => (
-                <DropdownItem
-                  key={f.id}
-                  icon={f.id === activeFilter?.id ? Check : undefined}
-                  onClick={() => onFilterChange?.(f.id)}
-                >
-                  {f.label}
-                </DropdownItem>
-              ))}
-            </>
-          )}
-        </DropdownContent>
-      </Dropdown>
+    groupModes.length > 1 || facetChoices.length > 0 || filters.length > 1 ? (
+      <ShellFilterRow
+        groupModes={groupModes}
+        groupBy={effectiveGroupBy}
+        groupModeLabel={groupModeLabel}
+        onGroupBy={setGroupBy}
+        facets={facetChoices}
+        selection={selection}
+        onToggleFacetValue={(facet, value) =>
+          setSelection((prev) => ({
+            ...prev,
+            [facet]: prev[facet].includes(value)
+              ? prev[facet].filter((v) => v !== value)
+              : [...prev[facet], value],
+          }))
+        }
+        onClearFacet={(facet) => setSelection((prev) => ({ ...prev, [facet]: [] }))}
+        shows={filters}
+        activeShowId={activeFilter?.id}
+        onShow={(id) => onFilterChange?.(id)}
+      />
     ) : undefined
 
   const search = (
@@ -208,7 +176,8 @@ export function useShellListing<Id extends AddManyId>({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={
-          searchPlaceholder ?? t('uiLibrary.addMany.search', 'Search by name, area or type')
+          searchPlaceholder ??
+          t('uiLibrary.addMany.search', 'Search by name, area, integration, type or role')
         }
         aria-label={t('uiLibrary.addMany.searchLabel', 'Search')}
         className="pl-7"

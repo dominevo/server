@@ -1897,6 +1897,24 @@ export function createCapRouter_brightness(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setBrightness(methodInput as any)
       }),
+    stepBrightness: protectedProcedure
+      .input(brightnessCapability.methods.stepBrightness.input.loose())
+      .output(brightnessCapability.methods.stepBrightness.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('brightness', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.stepBrightness
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'brightness', method: 'stepBrightness' },
+            'Capability "brightness" provider does not implement "stepBrightness"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
   })
 }
 
@@ -6279,6 +6297,42 @@ export function createCapRouter_eventEmitter(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getStatus(methodInput as any)
       }),
+    getOptions: protectedProcedure
+      .input(eventEmitterCapability.methods.getOptions.input.loose())
+      .output(eventEmitterCapability.methods.getOptions.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('event-emitter', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.getOptions
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'event-emitter', method: 'getOptions' },
+            'Capability "event-emitter" provider does not implement "getOptions"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
+    setSettings: adminProcedure
+      .input(eventEmitterCapability.methods.setSettings.input.loose())
+      .output(eventEmitterCapability.methods.setSettings.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('event-emitter', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.setSettings
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'event-emitter', method: 'setSettings' },
+            'Capability "event-emitter" provider does not implement "setSettings"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
   })
 }
 
@@ -6545,6 +6599,24 @@ export function createCapRouter_fanControl(
             'cap.method-not-implemented',
             { cap: 'fan-control', method: 'setOscillating' },
             'Capability "fan-control" provider does not implement "setOscillating"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
+    toggleOscillating: protectedProcedure
+      .input(fanControlCapability.methods.toggleOscillating.input.loose())
+      .output(fanControlCapability.methods.toggleOscillating.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('fan-control', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.toggleOscillating
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'fan-control', method: 'toggleOscillating' },
+            'Capability "fan-control" provider does not implement "toggleOscillating"',
           )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
@@ -8706,6 +8778,15 @@ export function createCapRouter_mediaLibrary(
         const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getItem(methodInput as any)
+      }),
+    getPlaybackLinks: protectedProcedure
+      .input(mediaLibraryCapability.methods.getPlaybackLinks.input.loose())
+      .output(mediaLibraryCapability.methods.getPlaybackLinks.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getPlaybackLinks(methodInput as any)
       }),
     search: protectedProcedure
       .input(mediaLibraryCapability.methods.search.input.loose())

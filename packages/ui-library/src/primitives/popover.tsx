@@ -276,7 +276,7 @@ export function PopoverContent({
       // ui-check-ok: fixed portal anchor from trigger getBoundingClientRect (same as DropdownContent)
       style={style}
       className={cn(
-        'z-50 overflow-y-auto bg-background-elevated border border-border rounded-lg shadow-lg p-3',
+        'z-50 overflow-y-auto overscroll-contain bg-background-elevated border border-border rounded-lg shadow-lg p-3',
         className,
       )}
       {...props}

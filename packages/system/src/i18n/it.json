@@ -546,5 +546,9 @@
   "personal-device.installation-in-use": "Questa installazione risulta già come un altro dispositivo",
   "personal-device.push-not-registered": "Questo dispositivo non ha una registrazione push",
   "personal-device.push-key-invalid": "La chiave pubblica push non è una chiave RSA valida",
-  "personal-device.push-relay-invalid": "L'indirizzo del relay push non è accettabile"
+  "personal-device.push-relay-invalid": "L'indirizzo del relay push non è accettabile",
+  "fields.doublePress_enabled.label": "Rileva il doppio click",
+  "fields.doublePress_enabled.description": "Una pressione singola viene consegnata solo allo scadere della finestra qui sotto; due pressioni dello stesso pulsante al suo interno arrivano come un doppio click.",
+  "fields.doublePress_windowMs.label": "Finestra del doppio click",
+  "doublePressConfig.s_double-press.title": "Doppio click"
 }

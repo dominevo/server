@@ -521,6 +521,7 @@ export function createDeviceProxy(
 
   const brightnessInterface = {
     setBrightness: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('brightness', 'brightness', 'setBrightness', 'mutation', input, undefined, options),
+    stepBrightness: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('brightness', 'brightness', 'stepBrightness', 'mutation', input, undefined, options),
     getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('brightness', 'brightness', 'getStatus', 'query', input, undefined, options),
   }
 
@@ -705,6 +706,8 @@ export function createDeviceProxy(
   }
 
   const eventEmitterInterface = {
+    getOptions: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('event-emitter', 'eventEmitter', 'getOptions', 'query', input, undefined, options),
+    setSettings: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('event-emitter', 'eventEmitter', 'setSettings', 'mutation', input, undefined, options),
     getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('event-emitter', 'eventEmitter', 'getStatus', 'query', input, undefined, options),
   }
 
@@ -713,6 +716,7 @@ export function createDeviceProxy(
     setPreset: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('fan-control', 'fanControl', 'setPreset', 'mutation', input, undefined, options),
     setDirection: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('fan-control', 'fanControl', 'setDirection', 'mutation', input, undefined, options),
     setOscillating: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('fan-control', 'fanControl', 'setOscillating', 'mutation', input, undefined, options),
+    toggleOscillating: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('fan-control', 'fanControl', 'toggleOscillating', 'mutation', input, undefined, options),
     setOscillationAxis: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('fan-control', 'fanControl', 'setOscillationAxis', 'mutation', input, undefined, options),
     getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('fan-control', 'fanControl', 'getStatus', 'query', input, undefined, options),
   }

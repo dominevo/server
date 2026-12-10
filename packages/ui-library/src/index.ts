@@ -3,6 +3,7 @@ export { DEVICE_TEMPLATE_DOCS_URL } from './composites/device-template-field/ind
 export { uiLibraryVersion } from './ui-library-version'
 export * from './hotkeys'
 export * from './contexts/custom-field-renderers'
+export * from './contexts/node-path-source'
 export * from './contexts/instance-picker-slot'
 export { InstancePlainSelect } from './composites/config-instance-select-field'
 export type { InstancePlainSelectProps } from './composites/config-instance-select-field'
@@ -149,3 +150,10 @@ export const PrivacyMaskSettings: LazyExoticComponent<ComponentType<CapSettingsC
     })),
   )
 // Select spec helpers live on the '@dominevo/ui-library/testing' subpath only: they import `act`, which the host's shared react does not provide.
+export type {
+  PathCrumb,
+  PathEntry,
+  PathListing,
+  PathListStorage,
+  PathSource,
+} from './headless/path-browser-model'

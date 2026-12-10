@@ -217,7 +217,11 @@ describe('followed series', () => {
       episodeRow('folder:s:new', 1, 1, `${TV_ROOT}/Remote 500 (2021)/Season 01/a.mkv`),
     ])
     const [now] = await followedSeries()
-    expect(now).toMatchObject({ id: 'tmdb:500', libraryItemId: 'folder:s:new', missingCount: 1 })
+    expect(now).toMatchObject({
+      id: 'tmdb:500',
+      libraryItemId: 'folder:s:new',
+      missingCount: 1,
+    })
     expect((await wantedEpisodes()).map((entry) => `${entry.season}x${entry.episode}`)).toEqual([
       '1x2',
     ])
@@ -227,13 +231,21 @@ describe('followed series', () => {
     world.tmdbEpisodes.set(1399, [ep(1, 1, day(-9)), ep(2, 1, day(-8))])
     await service.follow({ tmdbId: 1399 })
     const again = await service.follow({ tmdbId: 1399, fromSeason: 2 })
-    expect(again).toMatchObject({ id: 'tmdb:1399', fromSeason: 2, createdAt: NOW })
+    expect(again).toMatchObject({
+      id: 'tmdb:1399',
+      fromSeason: 2,
+      createdAt: NOW,
+    })
     expect(await real.db.count(FOLLOWED)).toBe(1)
     await library([seriesRow(SERIES, 'Alpha', 1399, 2011)])
     const moved = await service.follow({ seriesId: SERIES })
     expect(moved).toMatchObject({ id: SERIES, fromSeason: 2 })
     expect(await real.db.count(FOLLOWED)).toBe(1)
-    expect(await real.db.count(FOLLOWED_EPISODES, { where: { followId: 'tmdb:1399' } })).toBe(0)
+    expect(
+      await real.db.count(FOLLOWED_EPISODES, {
+        where: { followId: 'tmdb:1399' },
+      }),
+    ).toBe(0)
     expect(await real.db.count(FOLLOWED_EPISODES, { where: { followId: SERIES } })).toBe(2)
   })
 
@@ -341,6 +353,94 @@ describe('followed series', () => {
       hasFile: false,
     })
     await expect(service.followEpisodes('nope')).rejects.toThrow(/unknown-follow/)
+  })
+
+  it('hasFile follows a long-running show whose library numbers each season from 1', async () => {
+    const files = Array.from({ length: 70 }, (_unused, index) =>
+      episodeRow(SERIES, 22, index + 1, `${TV_ROOT}/X/Season 22/X - S22E${index + 1}.mkv`),
+    )
+    await library([seriesRow(SERIES, 'X', 1399, 2011), ...files])
+    world.tmdbEpisodes.set(
+      1399,
+      Array.from({ length: 67 }, (_unused, index) => ep(22, 1089 + index, day(-60))),
+    )
+    await service.follow({ seriesId: SERIES })
+    const rows = await service.followEpisodes(SERIES)
+    expect(rows.find((row) => row.episode === 1089)?.hasFile).toBe(true)
+    expect(rows.find((row) => row.episode === 1155)?.hasFile).toBe(true)
+  })
+
+  it('hasFile ignores a season-0 special and a stray file of a season the show does not have', async () => {
+    const catalog = Array.from({ length: 4 }, (_unused, season) =>
+      [1, 2, 3].map((episode) => ep(season + 1, episode, day(-60))),
+    ).flat()
+    world.tmdbEpisodes.set(1399, catalog)
+    await library([
+      seriesRow(SERIES, 'X', 1399, 2011),
+      episodeRow(SERIES, 0, 1, `${TV_ROOT}/X/Specials/X - S00E01.mkv`),
+      episodeRow(SERIES, 5, 3, `${TV_ROOT}/X/Season 05/X - S05E03.mkv`),
+    ])
+    await service.follow({ seriesId: SERIES })
+    const rows = await service.followEpisodes(SERIES)
+    expect(rows.filter((row) => row.hasFile)).toEqual([])
+  })
+
+  it('hasFile marks nothing for a stray season file next to a partly downloaded season', async () => {
+    world.tmdbEpisodes.set(
+      1399,
+      Array.from({ length: 4 }, (_unused, season) =>
+        [1, 2, 3].map((episode) => ep(season + 1, episode, day(-60))),
+      ).flat(),
+    )
+    await library([
+      seriesRow(SERIES, 'X', 1399, 2011),
+      episodeRow(SERIES, 1, 1, `${TV_ROOT}/X/Season 01/X - S01E01.mkv`),
+      episodeRow(SERIES, 5, 3, `${TV_ROOT}/X/Season 05/X - S05E03.mkv`),
+    ])
+    await service.follow({ seriesId: SERIES })
+    const rows = await service.followEpisodes(SERIES)
+    expect(rows.filter((row) => row.hasFile).map((row) => [row.season, row.episode])).toEqual([
+      [1, 1],
+    ])
+  })
+
+  it('hasFile does not read a normally numbered season by position', async () => {
+    world.tmdbEpisodes.set(
+      1399,
+      Array.from({ length: 10 }, (_unused, index) => ep(1, index + 3, day(-60))),
+    )
+    await library([
+      seriesRow(SERIES, 'X', 1399, 2011),
+      episodeRow(SERIES, 1, 1, `${TV_ROOT}/X/Season 01/X - S01E01.mkv`),
+    ])
+    await service.follow({ seriesId: SERIES })
+    const rows = await service.followEpisodes(SERIES)
+    expect(rows.filter((row) => row.hasFile)).toEqual([])
+  })
+
+  it('hasFile reads a split season through the absolute number, and a row with no file stays false', async () => {
+    const files = [
+      ...Array.from({ length: 28 }, (_unused, index) =>
+        episodeRow(SERIES, 1, index + 1, `${TV_ROOT}/X/Season 01/X - S01E${index + 1}.mkv`),
+      ),
+      ...Array.from({ length: 10 }, (_unused, index) =>
+        episodeRow(SERIES, 2, index + 1, `${TV_ROOT}/X/Season 02/X - S02E${index + 1}.mkv`),
+      ),
+    ]
+    await library([seriesRow(SERIES, 'X', 1399, 2011), ...files])
+    world.tmdbEpisodes.set(
+      1399,
+      Array.from({ length: 40 }, (_unused, index) => ep(1, index + 1, day(-60))),
+    )
+    await service.follow({ seriesId: SERIES })
+    const rows = await service.followEpisodes(SERIES)
+    const filed = (episode: number): boolean | undefined =>
+      rows.find((row) => row.episode === episode)?.hasFile
+    expect(filed(28)).toBe(true)
+    expect(filed(29)).toBe(true)
+    expect(filed(38)).toBe(true)
+    expect(filed(39)).toBe(false)
+    expect(filed(40)).toBe(false)
   })
 
   it('a multi-episode file covers its whole range, and a tag that is not a range covers one', async () => {

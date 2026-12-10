@@ -9986,6 +9986,13 @@
       ]
     },
     {
+      "name": "facetCounts",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
+      "summary": "Each value present among `items` for `facet`, with how many items carry it; sorted by name."
+    },
+    {
       "name": "FALLBACK_SCOPE",
       "kind": "constant",
       "area": "hotkeys",
@@ -14052,7 +14059,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
-      "summary": "The list `AddManyDialog` draws: search, the suggested run first, the rest grouped. Pure, so the dialog and its spec agree on what is listed."
+      "summary": "Fuzzy search over name, detail, area, integration, type, role and location: every word typed must match somewhere, as a piece of a field or, from three letters, as its letters in order within one word."
     },
     {
       "name": "MAX_STRAGGLER_REPORTS",
@@ -14887,6 +14894,13 @@
       "summary": "Nice [min, max] for a series that need NOT start at zero (a temperature, a dBFS level): the data range padded by a tenth and rounded outward to a readable step. A flat series gets a ±1 window so it is not a degenerate…"
     },
     {
+      "name": "NO_FACET_SELECTION",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
+      "summary": "The list `AddManyDialog` draws: search, the suggested run first, the rest grouped. Pure, so the dialog and its spec agree on what is listed."
+    },
+    {
       "name": "nodeColorClass",
       "kind": "function",
       "area": "composites",
@@ -14899,6 +14913,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/config-form-field.tsx",
       "summary": ""
+    },
+    {
+      "name": "NodePathSourceProvider",
+      "kind": "component",
+      "area": "contexts",
+      "file": "packages/ui-library/src/contexts/node-path-source.tsx",
+      "summary": "Where a `node-path` field browses. The library draws the field; a host that can reach a node's disk (the admin UI, over `filesystem-browse`) supplies the {@link PathSource} for a node. A host that supplies none gets t…"
     },
     {
       "name": "NodePicker",
@@ -15812,6 +15833,39 @@
           "type": "boolean",
           "optional": true,
           "doc": "Multi-line entry (a PEM key): a textarea masked by the browser."
+        }
+      ]
+    },
+    {
+      "name": "PathBrowserView",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/path-browser-view.tsx",
+      "summary": "Navigates a {@link PathSource} — drill in, jump to a suggested root, create a folder, type a path — and reports the chosen absolute path. It knows no transport: the node's disk, a file-manager target or a fixture all …",
+      "props": [
+        {
+          "name": "source",
+          "type": "PathSource",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onChange",
+          "type": "(path: string) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "allowCreate",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Offer \"new folder\" (when the source can). Default true."
         }
       ]
     },
@@ -19373,7 +19427,7 @@
           "name": "filters",
           "type": "ReactNode",
           "optional": true,
-          "doc": "The one \"Filters\" control."
+          "doc": "The filter row, drawn under the search."
         },
         {
           "name": "note",
@@ -24425,6 +24479,13 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-navigation.ts",
       "summary": "useNavigation — drive a `navigation` robot camera from the UI."
+    },
+    {
+      "name": "useNodePathSourceFor",
+      "kind": "hook",
+      "area": "contexts",
+      "file": "packages/ui-library/src/contexts/node-path-source.tsx",
+      "summary": "The source for a node, or null when the host supplies none."
     },
     {
       "name": "useOptionalSystem",

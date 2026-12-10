@@ -4,6 +4,14 @@ import type { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 import type { SubtitleService } from './online-subtitles.js'
 import type { FollowService } from './follow-service.js'
+import { HUB_PLANE_BASE } from './library-store.js'
+import { buildPlaybackLinks } from './playback-link.js'
+
+/** How the provider mints a playback link: the signing secret (or `null`, deferred) and the clock. */
+export interface PlaybackLinkSigner {
+  readonly secret: () => Promise<string | null>
+  readonly now: () => number
+}
 
 /** The `media-library` capability over the store. A caller reads and writes only their own progress. */
 export function createMediaLibraryProvider(
@@ -12,6 +20,7 @@ export function createMediaLibraryProvider(
   streaming: StreamingSearch,
   subtitles: SubtitleService,
   follows: FollowService,
+  signer: PlaybackLinkSigner,
 ): IMediaLibraryProvider {
   return {
     listSeries: ({ limit, offset, language, caller }) =>
@@ -26,6 +35,21 @@ export function createMediaLibraryProvider(
     listEpisodes: ({ seriesId, seasonNumber, language, caller }) =>
       store.listEpisodes(caller.userId, seriesId, seasonNumber, language),
     getItem: ({ itemId, language, caller }) => store.getItem(caller.userId, itemId, language),
+    getPlaybackLinks: async ({ itemId, caller }) => {
+      const source = await store.playbackLinkSource(caller.userId, itemId)
+      if (source === null) return null
+      const secret = await signer.secret()
+      if (secret === null)
+        throw new Error('playback links are unavailable: the signing secret is not ready')
+      return buildPlaybackLinks({
+        planeBase: HUB_PLANE_BASE,
+        itemId,
+        sidecarIds: source.sidecarIds,
+        durationMs: source.durationMs,
+        secret,
+        nowMs: signer.now(),
+      })
+    },
     search: ({ query, limit, language, caller }) =>
       store.search(caller.userId, query, limit, language),
     searchElsewhere: ({ query, limit, language }) => streaming.search(query, limit, language),

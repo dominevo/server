@@ -362,8 +362,11 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesPathFrom.description',
         },
         {
-          type: 'text',
+          type: 'node-path',
           key: 'seriesPathTo',
+          node: { kind: 'hub' },
+          list: false,
+          pick: 'directory',
           label: 'Path on this hub',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesPathTo.label',
           description: 'Where the same folder is mounted on this hub.',
@@ -414,8 +417,11 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesPathFrom.description',
         },
         {
-          type: 'text',
+          type: 'node-path',
           key: 'moviesPathTo',
+          node: { kind: 'hub' },
+          list: false,
+          pick: 'directory',
           label: 'Path on this hub',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesPathTo.label',
           description: 'Where the same folder is mounted on this hub.',
@@ -430,22 +436,29 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.title',
       fields: [
         {
-          type: 'textarea',
+          type: 'node-path',
           key: 'folderRoots',
+          node: { kind: 'hub' },
+          list: true,
+          listStorage: 'lines',
+          pick: 'directory',
           label: 'Folders to walk',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.folderRoots.label',
-          description:
-            'One absolute path per line. Files the arr apps do not know are added from here.',
+          description: 'Folders on this hub. Files the arr apps do not know are added from here.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.folderRoots.description',
         },
         {
-          type: 'textarea',
+          type: 'node-path',
           key: 'videoRoots',
+          node: { kind: 'hub' },
+          list: true,
+          listStorage: 'lines',
+          pick: 'directory',
           label: 'Video folders',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.label',
           description:
-            'One absolute path per line. Everything here is a video: a first-level folder is an album, files directly inside are loose videos. No online lookup is made. Moving a folder between Folders and Video folders creates its items again; their watch progress does not carry over.',
+            'Folders on this hub. Everything here is a video: a first-level folder is an album, files directly inside are loose videos. No online lookup is made. Moving a folder between Folders and Video folders creates its items again; their watch progress does not carry over.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.description',
         },
@@ -719,8 +732,11 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathFrom.description',
         },
         {
-          type: 'text',
+          type: 'node-path',
           key: 'plexPathTo',
+          node: { kind: 'hub' },
+          list: false,
+          pick: 'directory',
           label: 'Path on this hub',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.label',
           description: 'Where the same folder is mounted on this hub.',

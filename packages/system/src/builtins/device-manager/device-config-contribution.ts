@@ -28,6 +28,7 @@ import {
 import type {
   ConfigUISchema,
   DayNightOptions,
+  DoublePressOptions,
   DayNightStatus,
   ImageSettingsOptions,
   ImageSettingsStatus,
@@ -38,6 +39,10 @@ import type {
   StreamProfile,
   StreamProfilePatch,
 } from '@dominevo/types'
+import {
+  buildDoublePressConfigSchema,
+  parseDoublePressFormPatch,
+} from './double-press-config-schema.js'
 import { buildDayNightConfigSchema, parseDayNightFormPatch } from './day-night-config-schema.js'
 import {
   buildImageSettingsConfigSchema,
@@ -70,6 +75,7 @@ export const STREAM_PARAMS_BUILDER_ID = 'stream-params' as const
 export const DAY_NIGHT_BUILDER_ID = 'day-night' as const
 export const IMAGE_SETTINGS_BUILDER_ID = 'image-settings' as const
 export const RECORDING_ONBOARD_BUILDER_ID = 'recording-onboard' as const
+export const EVENT_DOUBLE_PRESS_BUILDER_ID = 'event-double-press' as const
 
 /** Reducer for a profile-based derived-form cap (`stream-params`). */
 interface ProfileFormReducer {
@@ -138,11 +144,18 @@ const RECORDING_ONBOARD_REDUCER: SettingsFormReducer = {
   parsePatch: (patch) => parseRecordingOnboardFormPatch(patch),
 }
 
+const EVENT_DOUBLE_PRESS_REDUCER: SettingsFormReducer = {
+  kind: 'settings',
+  buildSchema: (options) => buildDoublePressConfigSchema(options as DoublePressOptions),
+  parsePatch: (patch) => parseDoublePressFormPatch(patch),
+}
+
 const BUILDER_REDUCERS: Readonly<Record<string, DerivedFormReducer>> = {
   [STREAM_PARAMS_BUILDER_ID]: STREAM_PARAMS_REDUCER,
   [DAY_NIGHT_BUILDER_ID]: DAY_NIGHT_REDUCER,
   [IMAGE_SETTINGS_BUILDER_ID]: IMAGE_SETTINGS_REDUCER,
   [RECORDING_ONBOARD_BUILDER_ID]: RECORDING_ONBOARD_REDUCER,
+  [EVENT_DOUBLE_PRESS_BUILDER_ID]: EVENT_DOUBLE_PRESS_REDUCER,
 }
 
 function resolveReducer(builderId: string): DerivedFormReducer {

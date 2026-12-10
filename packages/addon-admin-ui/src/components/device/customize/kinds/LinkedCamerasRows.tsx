@@ -32,6 +32,7 @@ import {
   type AssignmentCandidate,
   type CandidateDevice,
   candidateDetail,
+  candidateFacts,
 } from '../assignments/assignment-candidates'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
 import { useDraftSection } from '../customize-draft'
@@ -164,6 +165,7 @@ export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
               name: c.name,
               detail: candidateDetail(c.integration, c.location),
               meta: deviceTypeMetaOf(c.type, uiText).label,
+              ...candidateFacts(c),
               caps: [],
               value: null,
             })),

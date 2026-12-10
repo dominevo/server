@@ -72,7 +72,7 @@ export const FILE_PLANE_PREFIX = 'file'
 export const IMG_PLANE_PREFIX = 'img'
 export const SUBTITLE_PLANE_PREFIX = 'subtitle'
 export const TRICKPLAY_PLANE_PREFIX = 'trickplay'
-const HUB_PLANE_BASE = '/addon/media-library'
+export const HUB_PLANE_BASE = '/addon/media-library'
 
 export const DEFAULT_PAGE_SIZE = 100
 const SEARCH_DEFAULT_LIMIT = 50
@@ -623,6 +623,27 @@ export class LibraryStore {
               row.id,
               file === undefined ? null : fileFingerprintOf(file),
             ),
+    }
+  }
+
+  /**
+   * What a signed playback link needs about `itemId` for `userId`: the duration (sets the TTL) and the
+   * sidecar ids. `null` when the item is unknown, blocked for them, or has no file.
+   */
+  async playbackLinkSource(
+    userId: string,
+    itemId: string,
+  ): Promise<{
+    readonly durationMs: number | null
+    readonly sidecarIds: readonly string[]
+  } | null> {
+    const row = await this.visibleItem(userId, itemId)
+    if (row === undefined) return null
+    const catalogued = await this.playableFile(row.id)
+    if (catalogued === null) return null
+    return {
+      durationMs: catalogued.row.probeOk ? catalogued.row.durationMs : null,
+      sidecarIds: (await this.subtitleSidecars(row.id)).map((sidecar) => sidecar.id),
     }
   }
 

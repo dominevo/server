@@ -20,6 +20,16 @@ import { z } from 'zod'
  * layer debounces writes; explicit `flush()` awaits in-flight saves
  * (used by the shutdown hook).
  */
+/**
+ * What a cap's owner may do to a slice write before it is validated and
+ * committed: `next` is the composed slice the driver wrote, `current` the one
+ * in memory. The returned object is what is committed and sent to the hub.
+ */
+export type RuntimeWriteFilter = (
+  next: Record<string, unknown>,
+  current: Readonly<Record<string, unknown>> | undefined,
+) => Record<string, unknown>
+
 export interface IDeviceRuntimeState {
   /**
    * Read the slice for `capName`. Three overloads, picked by
@@ -93,6 +103,13 @@ export interface IDeviceRuntimeState {
    * the moment the cap shows up.
    */
   installCapSchema(capName: string, schema: z.ZodObject<z.core.$ZodLooseShape>): void
+
+  /**
+   * Put `filter` between a driver's write of `capName` and its commit. One
+   * filter per cap; a second install replaces the first. The kernel uses it
+   * to keep a slice field in step with what it has RELEASED (D1150).
+   */
+  installWriteFilter?(capName: string, filter: RuntimeWriteFilter): void
 }
 
 export type Snapshot = Readonly<Record<string, Readonly<Record<string, unknown>>>>
@@ -136,6 +153,7 @@ export class DeviceRuntimeState implements IDeviceRuntimeState {
   private slices: Map<string, Record<string, unknown>>
   /** Per-cap registered schema (set by `installCapSchema`). */
   private readonly schemas = new Map<string, z.ZodObject<z.core.$ZodLooseShape>>()
+  private readonly writeFilters = new Map<string, RuntimeWriteFilter>()
   private readonly listeners = new Set<(changed: ReadonlyArray<string>, snap: Snapshot) => void>()
   private readonly capListeners = new Map<
     string,
@@ -199,6 +217,10 @@ export class DeviceRuntimeState implements IDeviceRuntimeState {
     }
   }
 
+  installWriteFilter(capName: string, filter: RuntimeWriteFilter): void {
+    this.writeFilters.set(capName, filter)
+  }
+
   getCapState<T extends Record<string, unknown> = Record<string, unknown>>(
     capName: string,
   ): Readonly<T> | undefined {
@@ -238,7 +260,9 @@ export class DeviceRuntimeState implements IDeviceRuntimeState {
       )
     }
     const current = this.slices.get(capName) ?? {}
-    const next = merge ? { ...current, ...value } : { ...value }
+    const composed = merge ? { ...current, ...value } : { ...value }
+    const filter = this.writeFilters.get(capName)
+    const next = filter ? filter(composed, this.slices.get(capName)) : composed
     const parsed = schema.parse(next) as Record<string, unknown>
     // Equality check before commit — back-to-back identical writes
     // (e.g. battery push every minute with the same level)

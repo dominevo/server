@@ -1,14 +1,15 @@
 /**
  * `storage/path-browser` — the folder of a node-local storage location, picked by browsing the
- * node's own disk (`PathBrowser`). It applies only while the draft provider is node-local, which
+ * node's own disk (`PathBrowserView` over the node's `nodePathSource`). It applies only while the draft provider is node-local, which
  * the form schema says: the Node field exists, and on create it is shown for that provider alone.
  * The path lives under the provider's own key (`basePath`; `<provider>.basePath` on create).
  */
-import type { ReactElement } from 'react'
+import { PathBrowserView, useSystem } from '@dominevo/ui-library'
+import { type ReactElement, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfigUISchema } from '../../types/config-ui'
 import type { KindWidgetProps } from '../instances/kind-widgets'
-import { PathBrowser } from './PathBrowser'
+import { nodePathSource } from './node-path-source'
 
 export const STORAGE_PATH_WIDGET_ID = 'storage/path-browser'
 
@@ -51,16 +52,19 @@ export function StoragePathWidget({
   onValuesChange,
 }: KindWidgetProps): ReactElement | null {
   const { t } = useTranslation()
+  const client = useSystem().trpcClient
   const key = pathKeyOf(schema, values)
-  if (key === null) return null
   const node = textOf(values, NODE_KEY)
+  const nodeId = node === '' ? HUB_NODE : node
+  const source = useMemo(() => nodePathSource(client, nodeId), [client, nodeId])
+  if (key === null) return null
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium text-foreground-muted">
         {t('storage.pathBrowser.label', 'Folder on the node')}
       </p>
-      <PathBrowser
-        nodeId={node === '' ? HUB_NODE : node}
+      <PathBrowserView
+        source={source}
         value={textOf(values, key)}
         onChange={(path) => onValuesChange({ ...values, [key]: path })}
       />

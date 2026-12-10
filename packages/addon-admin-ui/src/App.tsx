@@ -25,6 +25,7 @@ import { ModelSelector } from './components/form-builder/ModelSelector'
 import { KeychainRevealHost } from './components/system/KeychainRevealHost'
 import { ReconnectOverlay } from './components/system/ReconnectOverlay'
 import { AddonIconsProvider } from './contexts/addon-icons-context'
+import { AdminNodePathSources } from './components/storage/AdminNodePathSources'
 import { AuthProvider, useAuth } from './contexts/auth-context'
 import { AdminUiTextProvider } from './i18n/AdminUiTextProvider'
 import { useBootGate } from './hooks/useBootGate'
@@ -345,263 +346,265 @@ export function App() {
             <AppShell>
               <ConfirmDialogProvider>
                 <KeychainRevealHost>
-                  <CustomFieldRenderersProvider renderers={CUSTOM_FIELD_RENDERERS}>
-                    <InstancePickerSlotProvider picker={InstancePicker}>
-                      <BrowserRouter basename={routerBasename()}>
-                        {/* Inside BrowserRouter so the modal's <Link> has a
+                  <AdminNodePathSources>
+                    <CustomFieldRenderersProvider renderers={CUSTOM_FIELD_RENDERERS}>
+                      <InstancePickerSlotProvider picker={InstancePicker}>
+                        <BrowserRouter basename={routerBasename()}>
+                          {/* Inside BrowserRouter so the modal's <Link> has a
                       basename (mounting the host in AppShell crashed
                       with "basename is null"). Every DeviceItem below
                       draws the glyph from this context. */}
-                        <DeviceQuickDetailHost>
-                          <Suspense fallback={<PageSuspenseFallback />}>
-                            <Routes>
-                              <Route path="/login" element={<LoginPage />} />
-                              <Route
-                                path="/change-password"
-                                element={
-                                  <ProtectedRoute>
-                                    <ChangePasswordPage />
-                                  </ProtectedRoute>
-                                }
-                              />
-                              <Route
-                                path="/approve"
-                                element={
-                                  <ProtectedRoute>
-                                    <ApprovePage />
-                                  </ProtectedRoute>
-                                }
-                              />
-                              <Route path="/showroom" element={<ShowroomPage />} />
-                              {/* Login-bypassing, chrome-less live player for the native
+                          <DeviceQuickDetailHost>
+                            <Suspense fallback={<PageSuspenseFallback />}>
+                              <Routes>
+                                <Route path="/login" element={<LoginPage />} />
+                                <Route
+                                  path="/change-password"
+                                  element={
+                                    <ProtectedRoute>
+                                      <ChangePasswordPage />
+                                    </ProtectedRoute>
+                                  }
+                                />
+                                <Route
+                                  path="/approve"
+                                  element={
+                                    <ProtectedRoute>
+                                      <ApprovePage />
+                                    </ProtectedRoute>
+                                  }
+                                />
+                                <Route path="/showroom" element={<ShowroomPage />} />
+                                {/* Login-bypassing, chrome-less live player for the native
                         iOS WKWebView. Auth comes from a JWT injected into
                         window.__DOMINEVO_EMBED__ before load — NO auth gate,
                         so it must stay OUTSIDE ProtectedRoute/AppLayout. */}
-                              <Route path="/embed/player" element={<EmbedPlayerPage />} />
-                              {/* One device's card with no chrome, for a viewer WebView.
+                                <Route path="/embed/player" element={<EmbedPlayerPage />} />
+                                {/* One device's card with no chrome, for a viewer WebView.
                         Signed in through the existing session — ProtectedRoute,
                         no token in the URL — but outside AppLayout. */}
-                              <Route
-                                path="/embed/device/:deviceId"
-                                element={
-                                  <ProtectedRoute>
-                                    <EmbedDevicePage />
-                                  </ProtectedRoute>
-                                }
-                              />
-                              {/* An app opened from the viewer shell: the addon page alone,
+                                <Route
+                                  path="/embed/device/:deviceId"
+                                  element={
+                                    <ProtectedRoute>
+                                      <EmbedDevicePage />
+                                    </ProtectedRoute>
+                                  }
+                                />
+                                {/* An app opened from the viewer shell: the addon page alone,
                         no sidebar and no top bar. Same admin guard as `/addon/:pagePath`. */}
-                              {bareAppRoutes}
-                              <Route
-                                element={
-                                  <ProtectedRoute>
-                                    <AddonIconsProvider>
-                                      <AppLayout />
-                                    </AddonIconsProvider>
-                                  </ProtectedRoute>
-                                }
-                              >
-                                {HOME_ROUTES}
-                                {/* Mounted inside AppLayout so the sidebar stays
+                                {bareAppRoutes}
+                                <Route
+                                  element={
+                                    <ProtectedRoute>
+                                      <AddonIconsProvider>
+                                        <AppLayout />
+                                      </AddonIconsProvider>
+                                    </ProtectedRoute>
+                                  }
+                                >
+                                  {HOME_ROUTES}
+                                  {/* Mounted inside AppLayout so the sidebar stays
                           visible — operators landing here from a denied
                           deep-link can still reach pages they DO have
                           access to without a fresh login. */}
-                                <Route path="/access-denied" element={<AccessDeniedPage />} />
-                                <Route path="/devices" element={<DevicesPage />} />
-                                <Route path="/integrations" element={<IntegrationsPage />} />
-                                <Route
-                                  path="/integrations/:addonId"
-                                  element={<IntegrationDetailPage />}
-                                />
-                                <Route
-                                  path="/detection"
-                                  element={
-                                    <PageRequiresCapability path="/detection">
-                                      <PipelinePage />
-                                    </PageRequiresCapability>
-                                  }
-                                />
-                                {/* The hub-served viewer, framed same-origin. `/live`, not
+                                  <Route path="/access-denied" element={<AccessDeniedPage />} />
+                                  <Route path="/devices" element={<DevicesPage />} />
+                                  <Route path="/integrations" element={<IntegrationsPage />} />
+                                  <Route
+                                    path="/integrations/:addonId"
+                                    element={<IntegrationDetailPage />}
+                                  />
+                                  <Route
+                                    path="/detection"
+                                    element={
+                                      <PageRequiresCapability path="/detection">
+                                        <PipelinePage />
+                                      </PageRequiresCapability>
+                                    }
+                                  />
+                                  {/* The hub-served viewer, framed same-origin. `/live`, not
                           `/viewer`: that path is the hub's own redirect into the
                           viewer app and is excluded from the SPA fallback. */}
-                                <Route path="/live" element={<ViewerPage />} />
-                                <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
-                                <Route
-                                  path="/system/addons"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <AddonsPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/system/ai"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <AiProfilesPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/system/diagnostics"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <DiagnosticsPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/system/settings"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <SystemPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/system/nodes"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <ClusterPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/notifications"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <NotificationsPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/history"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <HistoryPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/calendars"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <CalendarsPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                {/* Combined pages */}
-                                <Route
-                                  path="/system/access"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <IdentityPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                {/* "My access" — every authenticated user can see their own
+                                  <Route path="/live" element={<ViewerPage />} />
+                                  <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
+                                  <Route
+                                    path="/system/addons"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <AddonsPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/system/ai"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <AiProfilesPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/system/diagnostics"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <DiagnosticsPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/system/settings"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <SystemPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/system/nodes"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <ClusterPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/notifications"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <NotificationsPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/history"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <HistoryPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/calendars"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <CalendarsPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  {/* Combined pages */}
+                                  <Route
+                                    path="/system/access"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <IdentityPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  {/* "My access" — every authenticated user can see their own
                           scope grants (no admin gate). Useful for non-admin users to
                           troubleshoot 403s and verify what an admin granted them. */}
-                                <Route path="/system/my-access" element={<MyAccessPage />} />
-                                <Route
-                                  path="/system/network"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <NetworkPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/training/providers"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <TrainingProvidersPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/system/storage"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <DataPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
+                                  <Route path="/system/my-access" element={<MyAccessPage />} />
+                                  <Route
+                                    path="/system/network"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <NetworkPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/training/providers"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <TrainingProvidersPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/system/storage"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <DataPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
 
-                                <Route
-                                  path="/library"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <LibraryPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/recordings"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <ArchivePage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/automations"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <BuildPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path={NEW_COMPOSITION_PATH}
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <CompositionEditorPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path={COMPOSITION_EDITOR_ROUTE}
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <CompositionEditorPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/system/areas"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <AreasPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path={PLACES_PAGE_PATH}
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <PlacesPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/addon/:pagePath" // hub-path-ok: router pattern, not a URL
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <AddonPageLoader />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                {/* An address nothing declares is not found, never silently redirected. */}
-                                <Route path="*" element={<NotFoundPage />} />
-                              </Route>
-                            </Routes>
-                          </Suspense>
-                        </DeviceQuickDetailHost>
-                      </BrowserRouter>
-                      <ToastContainer />
-                    </InstancePickerSlotProvider>
-                  </CustomFieldRenderersProvider>
+                                  <Route
+                                    path="/library"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <LibraryPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/recordings"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <ArchivePage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/automations"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <BuildPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path={NEW_COMPOSITION_PATH}
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <CompositionEditorPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path={COMPOSITION_EDITOR_ROUTE}
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <CompositionEditorPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/system/areas"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <AreasPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path={PLACES_PAGE_PATH}
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <PlacesPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/addon/:pagePath" // hub-path-ok: router pattern, not a URL
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <AddonPageLoader />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  {/* An address nothing declares is not found, never silently redirected. */}
+                                  <Route path="*" element={<NotFoundPage />} />
+                                </Route>
+                              </Routes>
+                            </Suspense>
+                          </DeviceQuickDetailHost>
+                        </BrowserRouter>
+                        <ToastContainer />
+                      </InstancePickerSlotProvider>
+                    </CustomFieldRenderersProvider>
+                  </AdminNodePathSources>
                 </KeychainRevealHost>
               </ConfirmDialogProvider>
             </AppShell>
