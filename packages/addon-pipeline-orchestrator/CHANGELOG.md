@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.82] - 2026-12-10
+
 ### Changed
 
 - The "While the device is working" motion source is offered only on cameras whose device reports activity (robot vacuums), with a clearer description
