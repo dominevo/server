@@ -59,7 +59,11 @@ method answers a one-shot ticket, never a byte field.
 
 A browser reaches those bytes through the hub's data plane, never through a
 cap method: `GET /addon/net-tools/download/<hostId>/<shareId>?path=` streams a
-file as an attachment (the browse feature), and `PUT
+file as an attachment (the browse feature; the page first asks the same URL
+with `check=1` and its bearer, which authorizes and looks without minting an
+offer, then lets the browser stream the file with the session cookie — same
+gates on both requests, and a failure after the check shows only in the
+browser's download UI), and `PUT
 /addon/net-tools/upload/<hostId>/<shareId>?path=` writes one (administrators).
 An upload hands the request body to the reaching node as a ticket; the node
 opens the destination first and never overwrites (`exists`). Rename, move and

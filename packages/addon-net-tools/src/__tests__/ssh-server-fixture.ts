@@ -20,6 +20,8 @@ export interface SshFixture {
   /** Every path the server holds now, sorted. */
   paths(): readonly string[]
   bytesAt(path: string): Buffer | undefined
+  /** Another writer wins the race: `bytes` appear at the path of the NEXT write open, just before it. */
+  raceNextWriteOpen(bytes: Buffer): void
   close(): Promise<void>
 }
 
@@ -38,6 +40,7 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
   const username = 'fixture-user'
   const password = randomBytes(18).toString('base64url')
   let attempts = 0
+  let racing: Buffer | null = null
   const usernames: string[] = []
 
   const find = (path: string): FixtureNode | undefined => tree.find((n) => n.path === path)
@@ -92,6 +95,10 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
           sftp.on('OPENDIR', (reqid, path) => open(reqid, path, true))
           sftp.on('OPEN', (reqid, path, flags) => {
             if ((flags & utils.sftp.OPEN_MODE.WRITE) === 0) return open(reqid, path, false)
+            if (racing !== null) {
+              tree = [...tree, { path, bytes: racing }]
+              racing = null
+            }
             if (find(path) !== undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
             const id = nextHandle++
             writing.set(id, { path, chunks: [] })
@@ -179,6 +186,9 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
     usernamesSeen: () => usernames,
     paths: () => tree.map((n) => n.path).toSorted(),
     bytesAt: (path) => find(path)?.bytes,
+    raceNextWriteOpen: (bytes) => {
+      racing = bytes
+    },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   }
 }

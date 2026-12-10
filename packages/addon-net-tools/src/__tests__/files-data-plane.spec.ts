@@ -36,6 +36,10 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
     list: unused,
     rename: unused,
     remove: unused,
+    checkFile: async ({ path }) => {
+      seen.push(`check:${path}`)
+      return offerAnswer === null || offerAnswer.kind !== 'refused' ? { kind: 'file' } : offerAnswer
+    },
     reachNodeOf: async (hostId) => (hostId === 'h1' ? reachNodeId : null),
     offerFile: async ({ path }) => {
       seen.push(`offer:${path}`)
@@ -247,11 +251,15 @@ describe('net-files browser byte path', () => {
     await closed
   })
 
-  it('a download check answers whether the file would download, without sending or opening it', async () => {
+  it('a download check answers whether the file would download and mints no offer, however often it is asked', async () => {
     const { url, fake } = await mount('download')
-    const ok = await fetch(`${url}/h1/s1?path=a.bin&check=1`)
-    expect(ok.status).toBe(204)
+    for (let i = 0; i < 70; i += 1) {
+      const ok = await fetch(`${url}/h1/s1?path=a.bin&check=1`)
+      expect(ok.status).toBe(204)
+    }
+    expect(bytes.offered()).toBe(0)
     expect(bytes.opened()).toBe(0)
+    expect(fake.seen.filter((call) => call.startsWith('offer:'))).toEqual([])
     fake.refuseOffer({ kind: 'refused', reason: 'not-found', detail: 'gone' })
     const refused = await fetch(`${url}/h1/s1?path=a.bin&check=1`)
     expect(refused.status).toBe(404)

@@ -126,6 +126,16 @@ describe('net-reach writes over a real SSH server', () => {
     expect(server.bytesAt('/share/up.bin')?.equals(UPLOAD)).toBe(true)
   })
 
+  it('a write that loses the race for its name fails and leaves the winner file untouched', async () => {
+    const winner = Buffer.from('written by someone else')
+    server.raceNextWriteOpen(winner)
+    const ticket = await ticketOf(UPLOAD)
+    expect(
+      await provider().sftpWriteFromTicket({ ...at(), path: '/share/up.bin', ticket }),
+    ).toMatchObject({ kind: 'refused' })
+    expect(server.bytesAt('/share/up.bin')?.equals(winner)).toBe(true)
+  })
+
   it('an upload onto an existing file is refused before its source is ever opened', async () => {
     const ticket = await ticketOf(UPLOAD)
     expect(

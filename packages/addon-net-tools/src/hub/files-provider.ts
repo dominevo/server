@@ -1,3 +1,4 @@
+import { posix } from 'node:path'
 import type {
   INetFilesProvider,
   IScopedLogger,
@@ -36,6 +37,8 @@ type RouteIntent = 'read' | 'write'
 
 export type NetFilesUploadResult = NetReachWrittenResult | NetFilesRefusal
 
+export type NetFilesCheckResult = { readonly kind: 'file' } | NetFilesRefusal
+
 /** The cap provider plus the one write the cap does not carry: an upload's bytes come by ticket. */
 export interface FilesService extends INetFilesProvider {
   /** Write a NEW file from a peer-bytes ticket minted on the reach node's host. Admin callers only. */
@@ -45,6 +48,15 @@ export interface FilesService extends INetFilesProvider {
     readonly path: string
     readonly ticket: PeerBytesTicket
   }): Promise<NetFilesUploadResult>
+  /**
+   * Whether `path` would download: the same route (key, sign-in, share) as an offer and a
+   * look at the folder that holds it. Mints NO peer-bytes offer, so asking is free.
+   */
+  checkFile(input: {
+    readonly hostId: string
+    readonly shareId: string
+    readonly path: string
+  }): Promise<NetFilesCheckResult>
   /** The node a share is reached from, or `null` for an unknown host. */
   reachNodeOf(hostId: string): Promise<string | null>
 }
@@ -145,6 +157,28 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       const result = await reach.sftpOfferFile(r.reachNodeId, r.target, r.signIn, r.path)
       logOutcome('offerFile', hostId, result)
       return result.kind === 'refused' ? result : { ...result, reachNodeId: r.reachNodeId }
+    },
+    checkFile: async ({ hostId, shareId, path }) => {
+      const r = await route(hostId, shareId, path, 'read')
+      if (r.kind !== 'route') {
+        logOutcome('checkFile', hostId, r)
+        return r
+      }
+      const listed = await reach.sftpList(r.reachNodeId, r.target, r.signIn, posix.dirname(r.path))
+      const entry =
+        listed.kind === 'listed'
+          ? listed.entries.find((candidate) => candidate.name === posix.basename(r.path))
+          : undefined
+      const result: NetFilesCheckResult =
+        listed.kind !== 'listed'
+          ? listed
+          : entry === undefined
+            ? refuse('not-found', 'no such file')
+            : entry.kind !== 'file'
+              ? refuse('not-a-file', 'only a file can be downloaded')
+              : { kind: 'file' }
+      logOutcome('checkFile', hostId, result)
+      return result
     },
     rename: async ({ hostId, shareId, path, toPath }) => {
       const r = await route(hostId, shareId, path, 'write')

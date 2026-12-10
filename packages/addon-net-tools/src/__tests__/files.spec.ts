@@ -264,6 +264,24 @@ describe('net-files', () => {
     })
   })
 
+  it('a download check looks at the folder through the same route and never mints an offer', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    const at = (path: string) => ({ hostId: host.id, shareId: share.id, path })
+    fx.listing.entries = [
+      { name: 'b.bin', kind: 'file', size: 3, modifiedAt: null },
+      { name: 'sub', kind: 'folder', size: null, modifiedAt: null },
+    ]
+    expect(await fx.files.checkFile(at('a/b.bin'))).toEqual({ kind: 'file' })
+    expect(await fx.files.checkFile(at('a/sub'))).toMatchObject({ reason: 'not-a-file' })
+    expect(await fx.files.checkFile(at('a/gone.bin'))).toMatchObject({ reason: 'not-found' })
+    expect(fx.calls.map(({ op, path }) => ({ op, path }))).toEqual([
+      { op: 'list', path: '/volume1/a' },
+      { op: 'list', path: '/volume1/a' },
+      { op: 'list', path: '/volume1/a' },
+    ])
+  })
+
   it('names why a share cannot be browsed', async () => {
     const fx = hubFixture()
     const { host, share } = await browsable(fx)

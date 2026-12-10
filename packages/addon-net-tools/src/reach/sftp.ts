@@ -199,15 +199,22 @@ export async function sftpRemove(
   }
 }
 
+/** What became of the file a write opened: gone, never ours to remove, or still there. */
+export type SftpDiscardResult =
+  | { readonly kind: 'removed' }
+  | { readonly kind: 'not-created' }
+  | { readonly kind: 'failed'; readonly detail: string }
+
 export type SftpWriteOpen =
   | {
       readonly kind: 'stream'
       readonly stream: Writable
       /**
-       * Removes the file this open created, on the same session (so before `close`).
-       * Resolves `null` when it is gone, else why it could not be removed.
+       * Removes the file THIS write created, on the same session (so before `close`).
+       * A write whose `wx` open never succeeded created nothing: the path then belongs
+       * to whoever won the race, and is left alone (`not-created`).
        */
-      readonly discard: () => Promise<string | null>
+      readonly discard: () => Promise<SftpDiscardResult>
       readonly close: () => void
     }
   | NetReachRefusal
@@ -225,12 +232,34 @@ export async function sftpOpenWrite(
     session.client.end()
     return exists === true ? taken(path) : exists
   }
+  const stream = session.sftp.createWriteStream(path, { flags: 'wx' })
+  // The `wx` open is the real test of the name: the look above can lose a race. Waiting for
+  // it means a stream is handed out only once its file exists, and a lost race is a refusal
+  // here instead of a write that fails later with nothing to say about whose file is there.
+  let created = false
+  const failure = await new Promise<Error | null>((resolve) => {
+    stream.once('open', () => {
+      created = true
+      resolve(null)
+    })
+    stream.once('error', resolve)
+  })
+  if (failure !== null) {
+    session.client.end()
+    return sftpRefusal(failure)
+  }
   return {
     kind: 'stream',
-    stream: session.sftp.createWriteStream(path, { flags: 'wx' }),
+    stream,
     discard: () =>
       new Promise((resolve) => {
-        session.sftp.unlink(path, (err) => resolve(err ? err.message : null))
+        if (!created) {
+          resolve({ kind: 'not-created' })
+          return
+        }
+        session.sftp.unlink(path, (err) =>
+          resolve(err ? { kind: 'failed', detail: err.message } : { kind: 'removed' }),
+        )
       }),
     close: () => session.client.end(),
   }

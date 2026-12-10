@@ -1,5 +1,6 @@
 import { type NetHostInput, NetHostInputSchema, NetShareInputSchema } from '@dominevo/types'
 import type {
+  NetFileEntry,
   IScopedLogger,
   NetHost,
   NetKnownHost,
@@ -54,6 +55,8 @@ export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
   let clock = 1_000
   let ids = 0
   const calls: ReachCall[] = []
+  /** What every folder holds, as the reach side lists it. */
+  const listing: { entries: readonly NetFileEntry[] } = { entries: [] }
   /** The key the "server" presents now; swap it to simulate a reinstall or an impostor. */
   const presenting = { key: keyOf('a') }
   const reach: ReachPort = {
@@ -72,7 +75,7 @@ export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
     sftpList: async (nodeId, target, signIn, path): Promise<NetReachListResult> => {
       calls.push({ op: 'list', nodeId, target, signIn, path })
       return target.pinnedSha256 === presenting.key.sha256
-        ? { kind: 'listed', path, entries: [] }
+        ? { kind: 'listed', path, entries: listing.entries }
         : {
             kind: 'refused',
             reason: 'host-key-changed',
@@ -125,6 +128,7 @@ export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
     hosts: createHostsProvider(deps),
     files: createFilesProvider(deps),
     calls,
+    listing,
     presenting,
     identitiesCell,
     knownHostsCell,

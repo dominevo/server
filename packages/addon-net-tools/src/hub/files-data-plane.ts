@@ -109,17 +109,21 @@ export function createDownloadHandler(deps: FilesDataPlaneDeps): DataPlaneHandle
     if (a === null) return answer(res, 400, { reason: 'bad-request' })
     if (deps.peerBytes === undefined) return answer(res, 503, { reason: 'no-byte-transport' })
     if (!(await onHub(deps, a, res))) return
-    const offer = await deps.files.offerFile(a)
-    if (offer.kind !== 'offered')
-      return answer(res, statusOf(offer.reason), { reason: offer.reason })
     // The page asks first, with a request it can read the refusal of, and only then lets
-    // the browser fetch the file itself (a navigation cannot show a JSON refusal). The
-    // ticket of a check is never opened and expires by itself.
+    // the browser fetch the file itself (a navigation cannot show a JSON refusal). A check
+    // authorizes and looks, and mints NO offer: offers are capped per process, and a
+    // caller who may only browse must not be able to use them up.
     if (a.check) {
+      const checked = await deps.files.checkFile(a)
+      if (checked.kind !== 'file')
+        return answer(res, statusOf(checked.reason), { reason: checked.reason })
       res.writeHead(204, { 'cache-control': 'no-store' })
       res.end()
       return
     }
+    const offer = await deps.files.offerFile(a)
+    if (offer.kind !== 'offered')
+      return answer(res, statusOf(offer.reason), { reason: offer.reason })
     const opened = await deps.peerBytes.open(offer.ticket)
     if (opened.kind !== 'body') {
       deps.logger.warn('net-files: download could not open its ticket', {
