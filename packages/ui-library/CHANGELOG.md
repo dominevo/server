@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - useModalUrlSlot and useModalUrlOpenState: several dialogs on one page share the dlg/sub URL params, with a useState-shaped open flag.
 - New InfoHint (info icon with a tooltip); the selector note and the cap-link hint now sit in a tooltip instead of taking layout
 - Selector behaviour (filter, toggle, keyboard, the sheet-or-popover rule, accessibility roles) now lives in one shared headless core; no screen changes yet
+- ViewSwitch gains disabled, per-option title/description/trailing, a cards layout and arrow-key navigation; the event option list uses it
 - ViewSwitch gains disabled, per-option title/description/trailing, a cards layout, an activation mode (auto or manual) and arrow, Home and End key navigation; the event option list uses it
 - Added a read-only "what refers to this device" query (deviceManager.getDeviceUse), answered by each addon that holds references to a device
 - Deleting a device now shows what uses it and what the delete will do to each use, and holds the delete back when something blocks it
@@ -40,8 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - regenerated system hooks for the media-library getPlaybackLinks method
 - Generated cap hooks gain brightness.stepBrightness and fan-control.toggleOscillating
 - Pickers (add-many, pick-one, scope): a filter row under the search with Group by Device type / Area / Integration and multi-select Device type, Device role and Area filters with counts, fuzzy search inside the filters, a highlighted Selected button on a phone, and a locked page scroll under open dialogs
-- Disabled rows in every selector list are dimmed, so a disabled picker looks disabled.
 - Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
+- Disabled rows in every selector list are dimmed, so a disabled picker looks disabled.
+
 
 
 ## [0.1.49] - 2026-12-08
