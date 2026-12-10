@@ -22,6 +22,7 @@ describe('SegmentedChoice', () => {
         options={[
           { value: 'a', label: 'A' },
           { value: 'b', label: 'B', disabled: true, reason: 'Not on this camera' },
+          { value: 'c', label: 'C' },
         ]}
       />,
     )
@@ -30,15 +31,16 @@ describe('SegmentedChoice', () => {
     expect(b.getAttribute('title')).toBe('Not on this camera')
     fireEvent.click(b)
     expect(onChange).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('radio', { name: 'A' }))
-    expect(onChange).toHaveBeenCalledWith('a')
+    expect(screen.getByRole('radio', { name: 'A' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(screen.getByRole('radio', { name: 'C' }))
+    expect(onChange).toHaveBeenCalledWith('c')
   })
 })
 
 describe('GateControl', () => {
   it('is a labelled radio group; Auto inherits, On/Off pin', () => {
     const onSet = vi.fn<(next: boolean | null) => void>()
-    render(
+    const { rerender } = render(
       <GateControl
         gate={{ kind: 'gate', effectiveOn: true, defaultOn: true, explicit: false }}
         onSet={onSet}
@@ -49,9 +51,43 @@ describe('GateControl', () => {
     expect(auto.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(within(group).getByRole('radio', { name: 'Off' }))
     expect(onSet).toHaveBeenLastCalledWith(false)
-    fireEvent.click(auto)
+    rerender(
+      <GateControl
+        gate={{ kind: 'gate', effectiveOn: false, defaultOn: true, explicit: true }}
+        onSet={onSet}
+      />,
+    )
+    expect(screen.getByRole('radio', { name: 'Off' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(screen.getByRole('radio', { name: /auto/i }))
     expect(onSet).toHaveBeenLastCalledWith(null)
     expect(screen.getByText(/default: on/i)).toBeTruthy()
+  })
+
+  it('an arrow key moves focus only: a gate is written by a click, never by navigation', () => {
+    const onSet = vi.fn<(next: boolean | null) => void>()
+    render(
+      <GateControl
+        gate={{ kind: 'gate', effectiveOn: true, defaultOn: true, explicit: false }}
+        onSet={onSet}
+      />,
+    )
+    screen.getByRole('radio', { name: /auto/i }).focus()
+    fireEvent.keyDown(screen.getByRole('radio', { name: /auto/i }), { key: 'ArrowRight' })
+    expect(onSet).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'On' }))
+  })
+
+  it('a busy gate is inert', () => {
+    const onSet = vi.fn<(next: boolean | null) => void>()
+    render(
+      <GateControl
+        gate={{ kind: 'gate', effectiveOn: true, defaultOn: true, explicit: false }}
+        busy
+        onSet={onSet}
+      />,
+    )
+    fireEvent.click(screen.getByRole('radio', { name: 'Off' }))
+    expect(onSet).not.toHaveBeenCalled()
   })
 
   it('segments are at least 36 px tall on a phone (no 26 px targets)', () => {

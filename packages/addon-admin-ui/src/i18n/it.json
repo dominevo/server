@@ -5388,7 +5388,8 @@
       "noPredefinedModelsAvailableUse": "Nessun modello predefinito disponibile. Usa la scheda Percorso personalizzato per indicare il percorso o l'URL di un file di modello.",
       "enterPathLikeDataModels": "Inserisci un percorso come /data/models/custom.onnx o https://...",
       "acceptedFormats": "Formati accettati:",
-      "howToConvertYourModel": "Come convertire il tuo modello"
+      "howToConvertYourModel": "Come convertire il tuo modello",
+      "source": "Origine del modello"
     },
     "searchableMultiSelectField": {
       "searchToAdd": "Cerca per aggiungere…"

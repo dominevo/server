@@ -26,6 +26,7 @@ import { Search } from 'lucide-react'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { defaultUiText, useUiText, type UiTextFn } from '../../contexts/ui-text'
 import { deviceTypeLabel } from '../device-meta'
+import { ViewSwitch } from '../view-switch'
 import { INPUT_SHELL } from './SelectedChip.js'
 import {
   PICKER_GROUP_BY_MODES,
@@ -120,33 +121,19 @@ function GroupByControl({ grouping }: GroupByControlProps) {
   const t = useUiText()
   return (
     <div className="mb-1.5">
-      <div
-        role="radiogroup"
-        aria-label={t('uiLibrary.deviceFilterBar.groupBy', 'Group by')}
-        className="flex flex-wrap items-center gap-1 text-caption text-foreground-subtle"
-      >
+      <div className="flex flex-wrap items-center gap-1 text-caption text-foreground-subtle">
         <span className="mr-1 font-semibold uppercase tracking-wide">
           {t('uiLibrary.deviceFilterBar.groupBy', 'Group by')}
         </span>
-        {PICKER_GROUP_BY_MODES.map((mode) => {
-          const active = mode === grouping.groupBy
-          return (
-            <button // ui-check-ok: radio chip of a group-by switch, not an action button
-              key={mode}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => grouping.onGroupByChange(mode)}
-              className={
-                active
-                  ? 'rounded-md border border-primary bg-primary/10 px-1.5 py-0.5 text-caption text-primary'
-                  : 'rounded-md border border-border px-1.5 py-0.5 text-caption text-foreground-subtle hover:bg-surface-hover'
-              }
-            >
-              {groupByLabel(mode, t)}
-            </button>
-          )
-        })}
+        <ViewSwitch
+          ariaLabel={t('uiLibrary.deviceFilterBar.groupBy', 'Group by')}
+          value={grouping.groupBy}
+          onChange={grouping.onGroupByChange}
+          options={PICKER_GROUP_BY_MODES.map((mode) => ({
+            id: mode,
+            label: groupByLabel(mode, t),
+          }))}
+        />
       </div>
       {grouping.fallback !== null && (
         <p className="mt-0.5 text-caption text-foreground-subtle" data-testid="picker-areas-note">

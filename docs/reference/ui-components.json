@@ -19047,7 +19047,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/step-inspector/segmented-choice.tsx",
-      "summary": "SegmentedChoice — a small, labelled single-choice group (a radiogroup of buttons): which layer the inspector's settings edit (\"All accelerators\" / \"Only hub · NPU\"). 36 px tall on a phone, 28 px from `md` up.",
+      "summary": "SegmentedChoice — a small, labelled single-choice group (a `ViewSwitch`): which layer the inspector's settings edit (\"All accelerators\" / \"Only hub · NPU\"). 36 px tall on a phone, 28 px from `md` up (`size=\"touch\"`).",
       "props": [
         {
           "name": "label",
@@ -19072,6 +19072,12 @@
           "type": "(next: T) => void",
           "optional": false,
           "doc": ""
+        },
+        {
+          "name": "activation",
+          "type": "'auto' | 'manual'",
+          "optional": true,
+          "doc": "`manual` when a pick has a cost (a write): arrows move focus, Enter / Space picks."
         }
       ]
     },
@@ -24681,9 +24687,15 @@
         },
         {
           "name": "appearance",
-          "type": "'segments' | 'cards'",
+          "type": "'segments' | 'cards' | 'swatches'",
           "optional": true,
           "doc": "`segments` (default): one compact inline strip. `cards`: a column of full-width rows carrying `description` / `trailing`; pass a `className`"
+        },
+        {
+          "name": "size",
+          "type": "'compact' | 'touch'",
+          "optional": true,
+          "doc": "`compact` (default): 28 px segments. `touch`: 36 px tall on a phone and 28 px from `md` up, for a control a thumb must hit (`segments` only)"
         },
         {
           "name": "testId",

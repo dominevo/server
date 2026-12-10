@@ -1,8 +1,9 @@
-import { type KeyboardEvent, type ReactElement, useRef } from 'react'
+import { type ReactElement } from 'react'
 import { cn } from '../../../lib/cn'
 import { Button } from '../../../primitives/button'
 import type { CardGlyph } from '../icons'
 import { useCardGating } from '../shell/gating'
+import { ViewSwitch } from '../../view-switch'
 import { CardIcon } from './CardIcon'
 
 export interface ButtonGroupOption {
@@ -50,7 +51,6 @@ export function ButtonGroup({
   roving = false,
   panelId,
 }: ButtonGroupProps): ReactElement {
-  const groupRef = useRef<HTMLDivElement>(null)
   const shell = useCardGating()
   const gating = actuates ? shell : { blocked: false, reason: null }
   const off = disabled === true || gating.blocked
@@ -82,58 +82,25 @@ export function ButtonGroup({
       </div>
     )
   }
-  const current = options.findIndex((o) => o.id === value)
-  const tabStop = current >= 0 ? current : 0
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    if (!roving || off || options.length === 0) return
-    const from = current >= 0 ? current : 0
-    const to =
-      e.key === 'ArrowRight' || e.key === 'ArrowDown'
-        ? (from + 1) % options.length
-        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
-          ? (from - 1 + options.length) % options.length
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? options.length - 1
-              : -1
-    const next = options[to]
-    if (next === undefined) return
-    e.preventDefault()
-    onChange(next.id)
-    groupRef.current?.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus()
-  }
   return (
     <div
-      ref={groupRef}
-      role="radiogroup"
-      aria-label={ariaLabel}
-      onKeyDown={onKeyDown}
-      data-testid={testId}
-      className={cn('flex flex-wrap justify-center gap-1.5', gating.blocked && 'dc-gated')}
+      className={cn('flex justify-center', gating.blocked && 'dc-gated')}
+      title={gating.blocked ? (gating.reason ?? undefined) : undefined}
     >
-      {options.map((o, i) => (
-        <Button
-          key={o.id}
-          type="button"
-          variant="unstyled"
-          role="radio"
-          aria-checked={o.id === value}
-          {...(roving ? { tabIndex: i === tabStop ? 0 : -1 } : {})}
-          {...(panelId === undefined ? {} : { 'aria-controls': panelId(o.id) })}
-          disabled={off}
-          title={gating.blocked ? (gating.reason ?? undefined) : undefined}
-          onClick={() => onChange(o.id)}
-          className={cn(
-            'rounded-md px-2.5 py-1 text-xs transition-colors disabled:pointer-events-none disabled:opacity-45',
-            o.id === value
-              ? 'bg-primary/10 font-semibold text-primary'
-              : 'bg-surface-hover text-foreground-muted hover:text-foreground',
-          )}
-        >
-          {o.label}
-        </Button>
-      ))}
+      <ViewSwitch
+        ariaLabel={ariaLabel}
+        value={value ?? undefined}
+        onChange={onChange}
+        disabled={off}
+        allowSingle
+        testId={testId}
+        activation={actuates ? 'manual' : 'auto'}
+        options={options.map((o) => ({
+          id: o.id,
+          label: o.label,
+          controls: panelId?.(o.id),
+        }))}
+      />
     </div>
   )
 }

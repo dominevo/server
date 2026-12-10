@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device page's Delete shows what uses the device before you confirm
 
 
+- The model selector's catalog / custom-path switch and the root detector choice use the shared segmented control
 
 
 

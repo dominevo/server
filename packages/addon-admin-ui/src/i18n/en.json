@@ -5313,7 +5313,8 @@
       "noPredefinedModelsAvailableUse": "No predefined models available. Use the Custom Path tab to specify a model file path or URL.",
       "enterPathLikeDataModels": "Enter path like /data/models/custom.onnx or https://...",
       "acceptedFormats": "Accepted formats:",
-      "howToConvertYourModel": "How to convert your model"
+      "howToConvertYourModel": "How to convert your model",
+      "source": "Model source"
     },
     "searchableMultiSelectField": {
       "searchToAdd": "Search to add…"

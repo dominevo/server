@@ -4,7 +4,7 @@
  * with one option is not rendered.
  */
 import { type JSX } from 'react'
-import { cn } from '../../lib/cn'
+import { ViewSwitch } from '../view-switch'
 
 export interface ChartWindowOption<TId extends string> {
   readonly id: TId
@@ -27,36 +27,13 @@ export function ChartWindowToggle<TId extends string>({
   ariaLabel,
   className,
 }: ChartWindowToggleProps<TId>): JSX.Element | null {
-  if (options.length < 2) return null
   return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className={cn(
-        'inline-flex items-center gap-0.5 border border-border rounded-md p-0.5 bg-background',
-        className,
-      )}
-    >
-      {options.map(({ id, label }) => {
-        const active = value === id
-        return (
-          <button // ui-check-ok: the library's segmented window toggle; Button sizes fight the 10px segment
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(id)}
-            className={cn(
-              'px-2 py-0.5 rounded text-caption font-medium transition-colors',
-              active
-                ? 'bg-primary/10 text-primary'
-                : 'text-foreground-subtle hover:text-foreground',
-            )}
-          >
-            {label}
-          </button>
-        )
-      })}
-    </div>
+    <ViewSwitch
+      ariaLabel={ariaLabel}
+      value={value}
+      onChange={onChange}
+      options={options}
+      className={className}
+    />
   )
 }

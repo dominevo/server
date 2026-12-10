@@ -164,4 +164,62 @@ describe('ViewSwitch', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'C' }))
     expect(onChange).toHaveBeenCalledWith('c')
   })
+
+  it('option testId and controls override the defaults', () => {
+    render(
+      <ViewSwitch
+        ariaLabel="G"
+        value="a"
+        testId="g"
+        onChange={() => undefined}
+        options={[
+          { id: 'a', label: 'A', testId: 'custom-a', controls: 'panel-a' },
+          { id: 'b', label: 'B' },
+        ]}
+      />,
+    )
+    const a = screen.getByRole('radio', { name: 'A' })
+    expect(screen.getByTestId('custom-a')).toBe(a)
+    expect(a.getAttribute('aria-controls')).toBe('panel-a')
+    expect(screen.getByTestId('g-b')).toBe(screen.getByRole('radio', { name: 'B' }))
+  })
+
+  it('size touch is 36 px on a phone, 28 px from md up; compact stays 28 px', () => {
+    const { rerender } = render(
+      <ViewSwitch
+        ariaLabel="G"
+        value="a"
+        size="touch"
+        onChange={() => undefined}
+        options={three}
+      />,
+    )
+    expect(screen.getByRole('radio', { name: 'A' }).className).toMatch(/\bh-9\b.*\bmd:h-7\b/)
+    rerender(<ViewSwitch ariaLabel="G" value="a" onChange={() => undefined} options={three} />)
+    expect(screen.getByRole('radio', { name: 'A' }).className).not.toMatch(/\bh-9\b/)
+  })
+
+  it('swatches name each dot by its label and mark the picked one', () => {
+    const onChange = vi.fn<(id: Id) => void>()
+    render(
+      <ViewSwitch
+        ariaLabel="Colour"
+        appearance="swatches"
+        value="b"
+        onChange={onChange}
+        options={[
+          { id: 'a', label: 'Colour 1', swatchClassName: 'bg-primary' },
+          { id: 'b', label: 'Colour 2', swatchClassName: 'bg-danger' },
+          { id: 'c', label: 'Colour 3', swatchClassName: 'bg-success' },
+        ]}
+      />,
+    )
+    const picked = screen.getByRole('radio', { name: 'Colour 2' })
+    expect(picked.getAttribute('aria-checked')).toBe('true')
+    expect(picked.className).toMatch(/\bbg-danger\b/)
+    expect(picked.querySelector('svg')).not.toBeNull()
+    expect(screen.getByRole('radio', { name: 'Colour 1' }).querySelector('svg')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Colour 3' }))
+    expect(onChange).toHaveBeenCalledWith('c')
+  })
 })
