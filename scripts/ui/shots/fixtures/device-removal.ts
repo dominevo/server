@@ -54,6 +54,45 @@ export default defineFixtures({
     ],
     'deviceManager.listAll': [lamp(1, 'Hall lamp'), lamp(2, 'Kitchen lamp'), lamp(3, 'Porch lamp')],
     'deviceManager.discoveryProviders': { providers: [] },
+    // The delete confirm's "what happens" list: one reference per effect, one
+    // provider that could not be read (reported as unchecked, never as unused).
+    'deviceManager.getDeviceUse': {
+      references: [
+        {
+          kind: 'automation',
+          owner: 'automation-engine',
+          refId: 'a1',
+          label: 'Evening lights',
+          effect: 'deleted-with-device',
+        },
+        {
+          kind: 'notification-rule',
+          owner: 'notification-center',
+          refId: 'r1',
+          label: 'Hall alerts',
+          effect: 'rewritten',
+        },
+        {
+          kind: 'device-link',
+          owner: 'home-bridge',
+          refId: 'l1',
+          label: 'Hall lamp ↔ Hall switch',
+          effect: 'dropped',
+        },
+      ],
+      providers: [
+        { addonId: 'automation-engine', read: 'ok', error: null },
+        { addonId: 'notification-center', read: 'ok', error: null },
+        { addonId: 'home-bridge', read: 'ok', error: null },
+        { addonId: 'media-export', read: 'failed', error: 'timed out' },
+      ],
+    },
+    'addons.list': [
+      { manifest: { id: 'automation-engine', name: 'Automations' } },
+      { manifest: { id: 'notification-center', name: 'Notifications' } },
+      { manifest: { id: 'home-bridge', name: 'Home Bridge' } },
+      { manifest: { id: 'media-export', name: 'Media export' } },
+    ],
     'mut:deviceManager.remove': { __hang: true },
   },
 })

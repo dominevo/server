@@ -1,10 +1,9 @@
 /**
- * SegmentedChoice — a small, labelled single-choice group (a radiogroup of
- * buttons): which layer the inspector's settings edit ("All accelerators" /
- * "Only hub · NPU"). 36 px tall on a phone, 28 px from `md` up.
+ * SegmentedChoice — a small, labelled single-choice group (a `ViewSwitch`): which layer the inspector's settings edit ("All accelerators" /
+ * "Only hub · NPU"). 36 px tall on a phone, 28 px from `md` up (`size="touch"`).
  */
-import { cn } from '../../lib/cn'
 import { type JSX } from 'react'
+import { ViewSwitch } from '../view-switch'
 
 export interface SegmentedChoiceOption<T extends string> {
   readonly value: T
@@ -20,6 +19,8 @@ export interface SegmentedChoiceProps<T extends string> {
   readonly options: readonly SegmentedChoiceOption<T>[]
   readonly value: T
   readonly onChange: (next: T) => void
+  /** `manual` when a pick has a cost (a write): arrows move focus, Enter / Space picks. */
+  readonly activation?: 'auto' | 'manual'
 }
 
 export function SegmentedChoice<T extends string>({
@@ -27,31 +28,23 @@ export function SegmentedChoice<T extends string>({
   options,
   value,
   onChange,
-}: SegmentedChoiceProps<T>): JSX.Element {
+  activation,
+}: SegmentedChoiceProps<T>): JSX.Element | null {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-1">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          data-testid={option.testId}
-          aria-checked={value === option.value}
-          disabled={option.disabled === true}
-          title={option.disabled === true ? option.reason : undefined}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            'h-9 rounded-md border px-2.5 text-caption font-medium transition-colors md:h-7',
-            value === option.value
-              ? 'border-primary/50 bg-primary/15 text-primary-text'
-              : 'border-border text-foreground-subtle hover:bg-surface-hover hover:text-foreground',
-            option.disabled === true &&
-              'cursor-not-allowed opacity-50 hover:bg-transparent hover:text-foreground-subtle',
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <ViewSwitch<T>
+      ariaLabel={label}
+      value={value}
+      onChange={onChange}
+      size="touch"
+      activation={activation}
+      allowSingle
+      options={options.map((option) => ({
+        id: option.value,
+        label: option.label,
+        disabled: option.disabled,
+        title: option.disabled === true ? option.reason : undefined,
+        testId: option.testId,
+      }))}
+    />
   )
 }

@@ -120,6 +120,7 @@ import {
   type SettingsScopeAccess,
   settingsScopes,
 } from './device-removal-hooks.js'
+import { getDeviceUse } from './device-use.js'
 import { DeviceTombstoneStore } from './device-tombstone-store.js'
 import { DiscoveryProposalService } from './discovery-proposal-service.js'
 import { DiscoveryProposalStore } from './discovery-proposal-store.js'
@@ -1139,6 +1140,8 @@ export class DeviceManagerAddon extends BaseAddon {
       registerDevice: (input) => metaActions.registerDevice(pctx, input),
       removeDevice: (input) => metaActions.removeDevice(pctx, input),
       listDeletedSince: ({ sinceMs }) => tombstones.listSince(sinceMs),
+      getDeviceUse: ({ deviceId }) =>
+        getDeviceUse({ api: this.ctx.api, logger: this.ctx.logger }, deviceId),
       cleanupDeletedDevicesData: (input) =>
         cleanupDeletedDevicesData(
           {

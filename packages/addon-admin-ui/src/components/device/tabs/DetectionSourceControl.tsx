@@ -49,6 +49,7 @@ export function DetectionSourceControl({
         <SegmentedChoice<CameraDetectionSource>
           label={t('device.detectionSourceControl.rootDetector', 'Root detector')}
           value={source}
+          activation="manual"
           onChange={(next) => {
             if (!saving && next !== source) onPick(next)
           }}

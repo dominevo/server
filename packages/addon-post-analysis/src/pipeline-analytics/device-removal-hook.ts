@@ -13,7 +13,9 @@
 import type {
   DeviceDataEntry,
   DeviceRemovedInput,
+  DeviceReference,
   DeviceRemovedResult,
+  DeviceUseResult,
   EventPruneCounts,
   IDeviceRemovalHookProvider,
   IScopedLogger,
@@ -41,6 +43,11 @@ export interface AnalyticsRemovalDeps {
   readonly removeNotificationRows: (deviceId: number) => Promise<Record<string, number>>
   /** The notification centre's per-device rows, per store. */
   readonly listNotificationData: () => Promise<readonly DeviceDataEntry[]>
+  /**
+   * What the notification centre's rules and mutes hold for the device, with
+   * what its own prune would do. Throws when the centre cannot answer.
+   */
+  readonly describeNotificationUse: (deviceId: number) => Promise<readonly DeviceReference[]>
 }
 
 export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceRemovalHookProvider {
@@ -70,6 +77,21 @@ export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceR
         })
       }
       return { counts }
+    },
+    describeDeviceUse: async ({ deviceId }): Promise<DeviceUseResult> => {
+      try {
+        return {
+          read: 'ok',
+          error: null,
+          references: [...(await deps.describeNotificationUse(deviceId))],
+        }
+      } catch (err: unknown) {
+        return {
+          read: 'failed',
+          error: err instanceof Error ? err.message : String(err),
+          references: [],
+        }
+      }
     },
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> => {
       const out: DeviceDataEntry[] = []

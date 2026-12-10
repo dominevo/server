@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Info, ExternalLink, Check, Cpu } from 'lucide-react'
 import { buildModelVariantGroups } from '@dominevo/types'
-import { GroupedModelSelector, Button, Input } from '@dominevo/ui-library'
+import { GroupedModelSelector, Button, Input, ViewSwitch } from '@dominevo/ui-library'
 import type { ConfigModelSelectorField, ModelCatalogEntry } from '../../types/config-ui'
 import { useTranslation } from 'react-i18next'
 
@@ -14,37 +14,6 @@ type TabId = 'catalog' | 'custom'
 // ---------------------------------------------------------------------------
 // Sub-components
 // ---------------------------------------------------------------------------
-
-function SegmentedControl({
-  tabs,
-  active,
-  onChange,
-}: {
-  tabs: { id: TabId; label: string }[]
-  active: TabId
-  onChange: (id: TabId) => void
-}) {
-  return (
-    <div className="flex rounded-lg border border-border bg-surface p-0.5 gap-0.5">
-      {tabs.map((tab) => (
-        <Button
-          variant="unstyled"
-          key={tab.id}
-          type="button"
-          onClick={() => onChange(tab.id)}
-          className={[
-            'flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-            active === tab.id
-              ? 'bg-primary/12 text-primary'
-              : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover',
-          ].join(' ')}
-        >
-          {tab.label}
-        </Button>
-      ))}
-    </div>
-  )
-}
 
 function formatSize(entry: ModelCatalogEntry): string {
   const formats = entry.formats
@@ -189,7 +158,13 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
   return (
     <div className="space-y-3">
       {tabs.length > 1 && (
-        <SegmentedControl tabs={tabs} active={activeTab} onChange={setActiveTab} />
+        <ViewSwitch
+          ariaLabel={t('formBuilder.modelSelector.source', 'Model source')}
+          options={tabs}
+          value={activeTab}
+          onChange={setActiveTab}
+          fill
+        />
       )}
 
       {/* Catalog tab — grouped variant selector when the catalog declares

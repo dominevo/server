@@ -9,6 +9,8 @@
  */
 import type {
   DeviceDataEntry,
+  DeviceReference,
+  DeviceUseResult,
   DeviceRemovedInput,
   DeviceRemovedResult,
   IDeviceRemovalHookProvider,
@@ -25,6 +27,9 @@ export interface HapRemovalDeps {
   /** Take the device out of a bridge: detach it (and wipe its pairing) when it runs, drop it from the record when not. */
   readonly forgetDevice: (bridgeId: string, deviceId: number) => Promise<void>
 }
+
+/** The addon that owns the HomeKit exposure. */
+const HAP_OWNER = 'export-hap'
 
 export function createHapRemovalHook(deps: HapRemovalDeps): IDeviceRemovalHookProvider {
   return {
@@ -45,6 +50,40 @@ export function createHapRemovalHook(deps: HapRemovalDeps): IDeviceRemovalHookPr
         }
       }
       return { counts: { 'pairing-stores': stores, 'paired-controllers': paired } }
+    },
+    describeDeviceUse: async ({ deviceId }): Promise<DeviceUseResult> => {
+      const references: DeviceReference[] = []
+      try {
+        for (const [bridgeId, body] of await deps.exposures()) {
+          for (const exposed of body.devices) {
+            if (Number.parseInt(exposed.deviceId, 10) !== deviceId) continue
+            references.push({
+              kind: 'export',
+              owner: HAP_OWNER,
+              refId: `${bridgeId}:${exposed.deviceId}`,
+              label: `HomeKit bridge ${body.name}: ${exposed.displayName}`,
+              effect: 'deleted-with-device',
+            })
+          }
+          for (const kept of body.keptPairings ?? []) {
+            if (Number.parseInt(kept.deviceId, 10) !== deviceId) continue
+            references.push({
+              kind: 'export',
+              owner: HAP_OWNER,
+              refId: `${bridgeId}:${kept.deviceId}:pairing`,
+              label: `HomeKit bridge ${body.name}: pairing kept after unexpose`,
+              effect: 'deleted-with-device',
+            })
+          }
+        }
+      } catch (err: unknown) {
+        return {
+          read: 'failed',
+          error: err instanceof Error ? err.message : String(err),
+          references: [],
+        }
+      }
+      return { read: 'ok', error: null, references }
     },
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> => {
       const entries: DeviceDataEntry[] = []

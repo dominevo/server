@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- HomeKit exposures now report which devices they refer to, ahead of a device delete
+
 ## [0.1.8] - 2026-12-04
 
 ### Removed

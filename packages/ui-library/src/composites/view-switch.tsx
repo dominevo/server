@@ -5,7 +5,7 @@
  * rendered. It remembers nothing: the page stores the choice.
  */
 import { type JSX, type KeyboardEvent, type ReactNode } from 'react'
-import { type LucideIcon } from 'lucide-react'
+import { Check, type LucideIcon } from 'lucide-react'
 import { cn } from '../lib/cn'
 
 export interface ViewSwitchOption<T extends string> {
@@ -20,6 +20,12 @@ export interface ViewSwitchOption<T extends string> {
   readonly description?: string
   /** Content pinned to the end of the row, e.g. a status badge (`appearance="cards"`). */
   readonly trailing?: ReactNode
+  /** `data-testid` of this option; replaces the `${testId}-${id}` default. */
+  readonly testId?: string
+  /** The id of the panel this option controls (`aria-controls`), for a strip that swaps a view. */
+  readonly controls?: string
+  /** `appearance="swatches"`: the class that paints the round swatch (a theme-token background). */
+  readonly swatchClassName?: string
 }
 
 export interface ViewSwitchProps<T extends string> {
@@ -42,8 +48,17 @@ export interface ViewSwitchProps<T extends string> {
   /**
    * `segments` (default): one compact inline strip. `cards`: a column of full-width
    * rows carrying `description` / `trailing`; pass a `className` to lay them in a grid.
+   * `swatches`: round colour dots painted by each option's `swatchClassName`; the label
+   * names the dot for assistive tech and is not drawn.
    */
-  readonly appearance?: 'segments' | 'cards'
+  readonly appearance?: 'segments' | 'cards' | 'swatches'
+  /**
+   * `compact` (default): 28 px segments. `touch`: 36 px tall on a phone and 28 px from `md` up,
+   * for a control a thumb must hit (`segments` only).
+   */
+  readonly size?: 'compact' | 'touch'
+  /** `segments`: stretch the strip to its container and share the width between the options. */
+  readonly fill?: boolean
   /** Prefix for `data-testid` on the group (`${testId}`) and each option (`${testId}-${id}`). */
   readonly testId?: string
 }
@@ -58,10 +73,13 @@ export function ViewSwitch<T extends string>({
   allowSingle = false,
   activation = 'auto',
   appearance = 'segments',
+  size = 'compact',
+  fill = false,
   testId,
 }: ViewSwitchProps<T>): JSX.Element | null {
   if (options.length < (allowSingle ? 1 : 2)) return null
   const cards = appearance === 'cards'
+  const swatches = appearance === 'swatches'
   const enabled = options.filter((o) => !disabled && o.disabled !== true)
   const tabStop = enabled.find((o) => o.id === value) ?? enabled[0]
 
@@ -95,7 +113,13 @@ export function ViewSwitch<T extends string>({
       className={cn(
         cards
           ? 'flex flex-col gap-1.5'
-          : 'inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-background p-0.5',
+          : swatches
+            ? 'flex flex-wrap gap-2'
+            : cn(
+                // A strip wider than its container scrolls inside itself, never past it.
+                'max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border bg-background p-0.5',
+                fill ? 'flex w-full' : 'inline-flex shrink-0',
+              ),
         className,
       )}
     >
@@ -112,25 +136,41 @@ export function ViewSwitch<T extends string>({
             disabled={inert}
             title={option.title}
             tabIndex={tabStop?.id === option.id ? 0 : -1}
-            data-testid={testId === undefined ? undefined : `${testId}-${option.id}`}
+            aria-label={swatches ? option.label : undefined}
+            aria-controls={option.controls}
+            data-testid={
+              option.testId ?? (testId === undefined ? undefined : `${testId}-${option.id}`)
+            }
             onClick={() => {
               if (!active) onChange(option.id)
             }}
             className={cn(
-              cards
-                ? 'flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors'
-                : 'inline-flex h-7 items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium transition-colors',
-              cards
-                ? active
-                  ? 'border-primary bg-primary/10 text-foreground'
-                  : 'border-border bg-surface text-foreground enabled:hover:bg-surface-hover'
-                : active
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-foreground-subtle enabled:hover:bg-surface-hover enabled:hover:text-foreground',
+              swatches
+                ? 'flex h-7 w-7 items-center justify-center rounded-full ring-offset-2 ring-offset-background'
+                : cards
+                  ? 'flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors'
+                  : cn(
+                      'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium transition-colors',
+                      fill && 'flex-1 justify-center',
+                      size === 'touch' ? 'h-9 md:h-7' : 'h-7',
+                    ),
+              swatches
+                ? cn(option.swatchClassName, active && 'ring-2 ring-foreground')
+                : cards
+                  ? active
+                    ? 'border-primary bg-primary/10 text-foreground'
+                    : 'border-border bg-surface text-foreground enabled:hover:bg-surface-hover'
+                  : active
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-foreground-subtle enabled:hover:bg-surface-hover enabled:hover:text-foreground',
               inert && 'cursor-not-allowed opacity-60',
             )}
           >
-            {cards ? (
+            {swatches ? (
+              active ? (
+                <Check className="h-3.5 w-3.5 text-background" aria-hidden />
+              ) : null
+            ) : cards ? (
               <>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{option.label}</span>

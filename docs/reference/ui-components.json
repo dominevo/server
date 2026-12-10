@@ -2673,7 +2673,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/parts/ButtonGroup.tsx",
-      "summary": "A row of mutually exclusive chips (presets, heat / cool / auto).",
+      "summary": "A row of mutually exclusive chips (presets, heat / cool / auto). A choice is one `ViewSwitch`: one tab stop on the chosen chip, arrow keys move; a strip wider than the card scrolls inside itself. `actuates` picks manu…",
       "props": [
         {
           "name": "options",
@@ -2722,12 +2722,6 @@
           "type": "'choice' | 'actions'",
           "optional": true,
           "doc": "`choice` (default): mutually exclusive chips, one pressed. `actions`: one joined strip of commands, none pressed; `value` is ignored."
-        },
-        {
-          "name": "roving",
-          "type": "boolean",
-          "optional": true,
-          "doc": "The radio pattern for a choice that swaps a view (a tab strip): one tab stop on the chosen chip, Left / Right / Home / End move and choose. "
         },
         {
           "name": "panelId",
@@ -8083,6 +8077,27 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-meta.ts",
       "summary": "Runtime-string-safe lookup: device data crosses process / network boundaries as plain strings, so an unrecognised value falls back to the `Generic` meta instead of throwing."
+    },
+    {
+      "name": "DeviceUseSummary",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-use-summary.tsx",
+      "summary": "DeviceUseSummary — \"What happens when you delete this device\", shown inside the delete confirmation. It asks `deviceManager.getDeviceUse` and lists what refers to the device, grouped by what the delete will do to it.",
+      "props": [
+        {
+          "name": "deviceId",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "gate",
+          "type": "ConfirmGate",
+          "optional": false,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "DeviceValueField",
@@ -19137,7 +19152,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/step-inspector/segmented-choice.tsx",
-      "summary": "SegmentedChoice — a small, labelled single-choice group (a radiogroup of buttons): which layer the inspector's settings edit (\"All accelerators\" / \"Only hub · NPU\"). 36 px tall on a phone, 28 px from `md` up.",
+      "summary": "SegmentedChoice — a small, labelled single-choice group (a `ViewSwitch`): which layer the inspector's settings edit (\"All accelerators\" / \"Only hub · NPU\"). 36 px tall on a phone, 28 px from `md` up (`size=\"touch\"`).",
       "props": [
         {
           "name": "label",
@@ -19162,6 +19177,12 @@
           "type": "(next: T) => void",
           "optional": false,
           "doc": ""
+        },
+        {
+          "name": "activation",
+          "type": "'auto' | 'manual'",
+          "optional": true,
+          "doc": "`manual` when a pick has a cost (a write): arrows move focus, Enter / Space picks."
         }
       ]
     },
@@ -25115,9 +25136,21 @@
         },
         {
           "name": "appearance",
-          "type": "'segments' | 'cards'",
+          "type": "'segments' | 'cards' | 'swatches'",
           "optional": true,
           "doc": "`segments` (default): one compact inline strip. `cards`: a column of full-width rows carrying `description` / `trailing`; pass a `className`"
+        },
+        {
+          "name": "size",
+          "type": "'compact' | 'touch'",
+          "optional": true,
+          "doc": "`compact` (default): 28 px segments. `touch`: 36 px tall on a phone and 28 px from `md` up, for a control a thumb must hit (`segments` only)"
+        },
+        {
+          "name": "fill",
+          "type": "boolean",
+          "optional": true,
+          "doc": "`segments`: stretch the strip to its container and share the width between the options."
         },
         {
           "name": "testId",

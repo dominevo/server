@@ -61,10 +61,26 @@ a value (motion) and a camera's detection by class, with an optional time
 window. "No detection source" above no longer holds. The trigger still
 commands and never claims the target's state.
 
+Amended 2026-12-09 (planning#1084): the action is ANY vocabulary action the
+target offers, with its typed args (`switch.toggle`, `button.press`,
+`fan.oscillateOn`, `brightness.set` with a level), stored as the template's
+`action` value (`{ actionId, args?, argUnits? }`) and run by the same
+`command` step. "On for a time" is only for `switch.on`, the one action with a
+way back (`onForActionOf`). Stored values did not change: the old shapes were
+already plain action ids, so no migration and no template version bump. The
+types carry both forms: `LinkedTriggerParamsSchema` stays the plain on / off /
+toggle form (a generic action reads as unreadable to it, never rewritten), and
+`LinkedTriggerActionParamsSchema` is the generic one. The Triggered-by editor
+that offers the commanded device's own vocabulary follows in planning#1091.
+Rejected: keeping the `on | off | toggle` enum and adding a cap field
+per kind of device, because every new cap would need a new enum member in the
+types, the template and the row.
+
 ## Enforcement
 
 Specs: the template expands and runs through the generated block for each
-action, a non-matching press does nothing, and the list read returns an
+action (a switch command, `button.press`, `fan.oscillateOn`; args and the
+`switch.on`-only hold in `linked-trigger.spec.ts`), a non-matching press does nothing, and the list read returns an
 instance for its target and never for a source (`generated-block.spec.ts`,
 `list-template-instances.spec.ts`). `check-no-device-links` keeps the third
 home closed. The single surface is held by `listed-automation.spec.ts`,

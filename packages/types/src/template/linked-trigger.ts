@@ -9,7 +9,8 @@
  * optionally one part, event, shared kind and payload predicates), a device
  * event of a category, a device field taking a value (`device-becomes`: motion
  * detected), or a camera detecting a class (`detection`). The action is a plain
- * on, off or toggle of one capability of the target. "On" may be held for a
+ * on, off or toggle of one capability of the target, or (the generic form) any
+ * vocabulary action the target offers with its typed args. "On" may be held for a
  * time (`onForSeconds`): the engine turns the target on only if it is off and
  * off again when the time is up, each new event restarting the time
  * (`automation/on-for.ts`). An optional condition tree (time, device states, any mix) limits when it runs. A
@@ -19,8 +20,12 @@
 import { z } from 'zod'
 import { EventVocabularyKindSchema } from '../capabilities/event-vocabulary.js'
 import { DetectionSubjectSchema } from '../automation/detection-subject.js'
+import type { LooseVocabAction, LooseVocabOpenArg } from '../device/cap-vocabulary/types.js'
+import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
+import { unitDimension, unitsForDimension, unitsForQuantity } from '../units/index.js'
 import { ON_FOR_MAX_SECONDS, onForActionOf } from '../automation/on-for.js'
 import {
+  TemplateActionValueSchema,
   TemplateConditionValueSchema,
   TemplateDeviceStateValueSchema,
   TemplateTimeWindowValueSchema,
@@ -155,6 +160,164 @@ export function linkedTriggerParamsOf(
     targetDeviceId: values[LINKED_TRIGGER_TARGET_INPUT],
     capability: action.data.actionId.slice(0, dot),
     action: action.data.actionId.slice(dot + 1),
+    sources: values['when'],
+    ...(values[LINKED_TRIGGER_ON_FOR_INPUT] === undefined
+      ? {}
+      : { onForSeconds: values[LINKED_TRIGGER_ON_FOR_INPUT] }),
+    ...(values[LINKED_TRIGGER_CONDITION_INPUT] === undefined
+      ? {}
+      : { condition: values[LINKED_TRIGGER_CONDITION_INPUT] }),
+  })
+  return parsed.success ? parsed.data : null
+}
+
+/** The units a number arg may be picked in: its own, those of its dimension, those of its quantity. */
+function unitsOfArg(arg: LooseVocabOpenArg): readonly string[] {
+  if (arg.offer.kind !== 'number') return []
+  const own = arg.offer.unit
+  const dimension = own === undefined ? undefined : unitDimension(own)
+  return [
+    ...(own === undefined ? [] : [own]),
+    ...(dimension === undefined ? [] : unitsForDimension(dimension)),
+    ...(arg.offer.quantity === undefined ? [] : unitsForQuantity(arg.offer.quantity)),
+  ]
+}
+
+/** Why `argUnits` name an arg or a unit the action does not declare, or null when they fit. */
+function argUnitsProblem(
+  action: LooseVocabAction,
+  argUnits: Readonly<Record<string, string>> | undefined,
+): string | null {
+  for (const [key, unit] of Object.entries(argUnits ?? {})) {
+    const arg = (action.openArgs ?? []).find((o) => o.key === key)
+    if (arg === undefined) return `"${action.id}" takes no "${key}"`
+    if (!unitsOfArg(arg).includes(unit)) return `"${key}" is not picked in "${unit}"`
+  }
+  return null
+}
+
+/** Why `args` do not fit what the action's vocabulary entry opens, or null when they fit. */
+function actionArgsProblem(
+  action: LooseVocabAction,
+  args: Readonly<Record<string, unknown>> | undefined,
+): string | null {
+  const open = action.openArgs ?? []
+  const given = args ?? {}
+  const unknown = Object.keys(given).find((key) => !open.some((o) => o.key === key))
+  if (unknown !== undefined) return `"${action.id}" takes no "${unknown}"`
+  for (const arg of open) {
+    const value = given[arg.key]
+    if (value === undefined) {
+      if (arg.optional !== true) return `"${arg.key}" is required`
+      continue
+    }
+    const offer = arg.offer
+    const fits =
+      offer.kind === 'enum'
+        ? offer.values.some((v) => v.value === value)
+        : offer.kind === 'number'
+          ? typeof value === 'number' &&
+            Number.isFinite(value) &&
+            (offer.min === undefined || value >= offer.min) &&
+            (offer.max === undefined || value <= offer.max)
+          : offer.kind === 'boolean'
+            ? typeof value === 'boolean'
+            : offer.kind === 'text'
+              ? typeof value === 'string'
+              : typeof value === 'string' || typeof value === 'number'
+    if (!fits) return `"${arg.key}" does not fit what ${action.id} offers`
+  }
+  return null
+}
+
+/**
+ * The generic form (planning#1084): the action is any vocabulary action the
+ * target offers, with its typed args. `LinkedTriggerParamsSchema` stays the
+ * plain on / off / toggle form earlier releases wrote.
+ */
+export const LinkedTriggerActionParamsSchema = z
+  .object({
+    targetDeviceId: deviceId,
+    /** Any vocabulary action the target offers, with its open args (`switch.toggle`, `fan.oscillateOn`). */
+    action: TemplateActionValueSchema,
+    /** With `switch.on`: on only if it is off, and off again after this long. */
+    onForSeconds: z.number().int().min(1).max(ON_FOR_MAX_SECONDS).optional(),
+    /** Only while this condition tree holds; absent is always active. */
+    condition: TemplateConditionValueSchema.optional(),
+    sources: z.array(LinkedTriggerSourceSchema).min(1).max(LINKED_TRIGGER_SOURCES_MAX),
+  })
+  .superRefine((params, ctx) => {
+    const found = findVocabAction(params.action.actionId)
+    if (found === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `"${params.action.actionId}" is not a vocabulary action`,
+        path: ['action', 'actionId'],
+      })
+      return
+    }
+    const problem = actionArgsProblem(found.action, params.action.args)
+    if (problem !== null)
+      ctx.addIssue({
+        code: 'custom',
+        message: problem,
+        path: ['action', 'args'],
+      })
+    const unitProblem = argUnitsProblem(found.action, params.action.argUnits)
+    if (unitProblem !== null)
+      ctx.addIssue({
+        code: 'custom',
+        message: unitProblem,
+        path: ['action', 'argUnits'],
+      })
+    if (params.onForSeconds !== undefined && onForActionOf(params.action.actionId) === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'only "switch.on" can be held for a time',
+        path: ['onForSeconds'],
+      })
+    }
+  })
+/**
+ * The recursive condition schema takes `unknown` in, so `z.input` would type
+ * `condition` as unknown: it is named as the tree it is.
+ */
+export type LinkedTriggerActionParams = Omit<
+  z.input<typeof LinkedTriggerActionParamsSchema>,
+  'condition'
+> & {
+  readonly condition?: AutomationWhen
+}
+
+/** The template input values for the parameters; the template judges them again. */
+export function linkedTriggerActionValues(params: LinkedTriggerActionParams): TemplateInputValues {
+  const parsed = LinkedTriggerActionParamsSchema.parse(params)
+  return {
+    [LINKED_TRIGGER_TARGET_INPUT]: parsed.targetDeviceId,
+    action: parsed.action,
+    when: parsed.sources.map((source) => ({ ...source })),
+    ...(parsed.onForSeconds === undefined
+      ? {}
+      : { [LINKED_TRIGGER_ON_FOR_INPUT]: parsed.onForSeconds }),
+    ...(parsed.condition === undefined
+      ? {}
+      : { [LINKED_TRIGGER_CONDITION_INPUT]: parsed.condition }),
+  }
+}
+
+/**
+ * The parameters stored values describe, or null when they are not a linked
+ * trigger this release can read (an action this release's vocabulary does not
+ * have, args that do not fit it, a source kind it does not know). The
+ * Customize tab shows such an instance as unreadable; it never rewrites what
+ * it could not read.
+ */
+export function linkedTriggerActionParamsOf(
+  values: TemplateInputValues,
+): z.output<typeof LinkedTriggerActionParamsSchema> | null {
+  const parsed = LinkedTriggerActionParamsSchema.safeParse({
+    targetDeviceId: values[LINKED_TRIGGER_TARGET_INPUT],
+    action: values['action'],
     sources: values['when'],
     ...(values[LINKED_TRIGGER_ON_FOR_INPUT] === undefined
       ? {}

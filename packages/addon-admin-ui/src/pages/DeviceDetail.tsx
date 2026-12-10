@@ -45,6 +45,7 @@ import {
   useDeviceManagerGetDevice,
   useDeviceManagerGetDeviceAggregate,
   useDeviceManagerRemove,
+  DeviceUseSummary,
   useDeviceNetworkLink,
   useDeviceSeriesList,
   useDeviceState,
@@ -1292,6 +1293,7 @@ export function DeviceDetailPage() {
                         ),
                         confirmLabel: t('common.delete', 'Delete'),
                         variant: 'danger',
+                        renderBody: (gate) => <DeviceUseSummary deviceId={deviceId} gate={gate} />,
                         action: () => deleteMutation.mutateAsync({ deviceId }),
                       })
                     },

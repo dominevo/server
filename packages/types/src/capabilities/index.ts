@@ -741,6 +741,8 @@ export {
 } from './device-extension.cap.js'
 export type {
   CleanupDeletedDevicesResult,
+  DeviceUse,
+  DeviceUseProvider,
   DeviceInfo,
   DeviceManagerApplyInitialMetaInput,
   DeviceTombstone,
@@ -854,14 +856,20 @@ export {
 } from './node-removal-hook.cap.js'
 export type {
   DeviceDataEntry,
+  DeviceReference,
   DeviceRemovedInput,
   DeviceRemovedResult,
+  DeviceUseResult,
   IDeviceRemovalHookProvider,
 } from './device-removal-hook.cap.js'
 export {
+  DEVICE_REFERENCE_EFFECTS,
+  DEVICE_REFERENCE_KINDS,
   DeviceDataEntrySchema,
+  DeviceReferenceSchema,
   DeviceRemovedInputSchema,
   DeviceRemovedResultSchema,
+  DeviceUseResultSchema,
   deviceRemovalHookCapability,
 } from './device-removal-hook.cap.js'
 export type {

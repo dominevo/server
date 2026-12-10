@@ -21,6 +21,11 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadIconGlyphs } from '../icon-glyphs'
 import { IconPicker, type IconPickerLabels } from '../icon-picker'
 
+// The per-icon index module is ~1,700 ESM files that Node cannot load natively, so the
+// optimizer bundles it (60 s cold). The package barrel exports the very same glyphs and loads
+// natively, so the lazy table is served from it: real glyphs, none of the bundling.
+vi.mock('lucide-react/dist/esm/icons/index.js', async () => await import('lucide-react'))
+
 const LABELS: IconPickerLabels = {
   trigger: 'Change the icon',
   panel: 'Icon',

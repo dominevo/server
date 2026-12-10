@@ -10,7 +10,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const MIDNIGHT = new Date().setHours(0, 0, 0, 0)
+// The timeline window ends at "now", and a drag target sits 15 min past the
+// window start, which the availability clamp snaps back to the window start
+// when "now" is under 15 min past local midnight: pin the clock to midday.
+const NOW = new Date(2026, 11, 10, 12, 0, 0, 0).getTime()
+const MIDNIGHT = new Date(NOW).setHours(0, 0, 0, 0)
 
 vi.mock('../../../generated/system-hooks', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -105,6 +109,7 @@ const commands = (): { t: string; epoch?: number }[] =>
   sent.map((raw) => JSON.parse(raw) as { t: string; epoch?: number })
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   sent.length = 0
   frameCb = null
   channel.readyState = 'open'
@@ -116,7 +121,10 @@ beforeEach(() => {
     </RecordedPlaybackProvider>,
   )
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 describe('RecordingTimeline playhead', () => {
   it('follows recorded playback that did not start from the timeline', () => {

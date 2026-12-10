@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**231 capabilities · 1682 methods.**
+**231 capabilities · 1684 methods.**
 
 ## Method index
 
@@ -407,6 +407,7 @@
 | `deviceManager.remove` | mutation | admin | device-manager |
 | `deviceManager.listDeletedSince` | query | admin | device-manager |
 | `deviceManager.cleanupDeletedDevicesData` | mutation | admin | device-manager |
+| `deviceManager.getDeviceUse` | query | admin | device-manager |
 | `deviceManager.removeByIntegration` | mutation | admin | device-manager |
 | `deviceManager.getStreamProfileMap` | query | protected | device-manager |
 | `deviceManager.setStreamProfileMap` | mutation | admin | device-manager |
@@ -478,6 +479,7 @@
 | `deviceProvider.testCreationField` | mutation | admin | device-provider |
 | `deviceRemovalHook.onDeviceRemoved` | mutation | admin | device-removal-hook |
 | `deviceRemovalHook.listDeviceData` | query | admin | device-removal-hook |
+| `deviceRemovalHook.describeDeviceUse` | query | admin | device-removal-hook |
 | `deviceRuns.listRuns` | query | protected | device-runs |
 | `deviceRuns.getRun` | query | protected | device-runs |
 | `deviceRuns.getCurrentRun` | query | protected | device-runs |
@@ -2674,7 +2676,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:607`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:625`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -2758,6 +2760,7 @@
 | remove | `deviceManager.remove` | mutation | admin | `{ deviceId: number }` | `{ success: true }` |
 | listDeletedSince | `deviceManager.listDeletedSince` | query | admin | `{ sinceMs: number }` | `DeviceTombstoneSchema[]` |
 | cleanupDeletedDevicesData | `deviceManager.cleanupDeletedDevicesData` | mutation | admin | `{ confirm: boolean }` | `CleanupDeletedDevicesResultSchema` |
+| getDeviceUse | `deviceManager.getDeviceUse` | query | admin | `{ deviceId: number }` | `{ references: DeviceReferenceSchema[]; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[] }` |
 | removeByIntegration | `deviceManager.removeByIntegration` | mutation | admin | `{ integrationId: string }` | `{ removed: number }` |
 | getStreamProfileMap | `deviceManager.getStreamProfileMap` | query | protected | `{ deviceId: number }` | `Record<string, string \| null>` |
 | setStreamProfileMap | `deviceManager.setStreamProfileMap` | mutation | admin | `{ deviceId: number; profileMap: Record<string, string \| null> }` | `{ success: true }` |
@@ -2850,7 +2853,7 @@
 
 ### `device-removal-hook` → `deviceRemovalHook.*`
 
-- **Source:** `packages/types/src/capabilities/device-removal-hook.cap.ts:79`
+- **Source:** `packages/types/src/capabilities/device-removal-hook.cap.ts:131`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `IDeviceRemovalHookProvider`
@@ -2859,6 +2862,7 @@
 |---|---|---|---|---|---|
 | onDeviceRemoved | `deviceRemovalHook.onDeviceRemoved` | mutation | admin | `DeviceRemovedInputSchema` | `DeviceRemovedResultSchema` |
 | listDeviceData | `deviceRemovalHook.listDeviceData` | query | admin | `void` | `DeviceDataEntrySchema[]` |
+| describeDeviceUse | `deviceRemovalHook.describeDeviceUse` | query | admin | `{ deviceId: number }` | `DeviceUseResultSchema` |
 
 ### `device-runs` → `deviceRuns.*`
 

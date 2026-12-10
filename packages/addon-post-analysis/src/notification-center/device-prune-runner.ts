@@ -42,8 +42,15 @@
  * never plan against the same snapshot and write twice.
  */
 
-import type { IScopedLogger, LogTags, NcAlarmSettings, NcAlarmSettingsPatch } from '@dominevo/types'
+import type {
+  DeviceReference,
+  IScopedLogger,
+  LogTags,
+  NcAlarmSettings,
+  NcAlarmSettingsPatch,
+} from '@dominevo/types'
 import type { NcDeviceDirectory } from './device-directory.js'
+import { describeNcDeviceUse } from './device-use.js'
 import type { NcDeviceMuteStore } from './device-mute-store.js'
 import {
   isEmptyPlan,
@@ -157,6 +164,44 @@ export class NcDeletedSubjectPruner {
   private readonly unprunableSaid = new Set<string>()
 
   constructor(private readonly deps: NcDeletedSubjectPrunerDeps) {}
+
+  /**
+   * What the centre's rules, timelapse and summary rules, mutes and alarm-panel
+   * lists would do for `deviceId`, from the same planner the prune runs but over
+   * the UNFILTERED rows (a row the prune skips as unwritable still names a
+   * device). Throws, naming the store, when one has not been read yet or skipped
+   * malformed rows: an unread store is unknown, never "unused". The alarm
+   * panel is reported only when this node serves it (`alarm()` non-null); on
+   * another node its lists are a documented gap, not an error.
+   */
+  describeDeviceUse(deviceId: number, owner: string): readonly DeviceReference[] {
+    const d = this.deps
+    const unread = [
+      ['notification rules', d.rules.isLoaded()],
+      ['timelapse rules', d.timelapse.isLoaded()],
+      ['summary rules', d.summary.isLoaded()],
+      ['device mutes', d.mutes.isLoaded()],
+    ]
+      .filter(([, loaded]) => loaded === false)
+      .map(([name]) => String(name))
+    if (unread.length > 0) {
+      throw new Error(`${unread.join(', ')} not loaded on this node`)
+    }
+    // A row the load could not parse may still name the device: one `dropped`
+    // reference per such row, never silence.
+    const hidden: DeviceReference[] = [
+      ...(d.rules.skippedRows() ?? []).map((r) => r.ruleId),
+      ...(d.timelapse.skippedRows() ?? []),
+      ...(d.summary.skippedRows() ?? []),
+    ].map((refId) => ({
+      kind: 'notification-rule' as const,
+      owner,
+      refId,
+      label: `${refId} (unreadable stored row: may name this device)`,
+      effect: 'dropped' as const,
+    }))
+    return [...describeNcDeviceUse(this.snapshot(false), deviceId, owner), ...hidden]
+  }
 
   /** `nc.listPrunes` — every recorded prune, newest first. */
   listPrunes(): readonly NcPruneRecord[] {
@@ -388,13 +433,17 @@ export class NcDeletedSubjectPruner {
     return (key) => this.deps.ledger.hasKept(key)
   }
 
-  private snapshot(): NcPruneSnapshot {
+  private snapshot(onlyWritable = true): NcPruneSnapshot {
+    const rows = <TRow extends { readonly id: string; readonly updatedAt: number }>(
+      kind: NcPruneKind,
+      all: readonly TRow[],
+    ): readonly TRow[] => (onlyWritable ? this.writable(kind, all) : all)
     const panel = this.deps.alarm()
     const settings = panel?.settings()
     return {
-      rules: this.writable('rule', this.deps.rules.list()),
-      timelapse: this.writable('timelapse', this.deps.timelapse.list()),
-      summary: this.writable('summary', this.deps.summary.list()),
+      rules: rows('rule', this.deps.rules.list()),
+      timelapse: rows('timelapse', this.deps.timelapse.list()),
+      summary: rows('summary', this.deps.summary.list()),
       alarm:
         panel !== null && settings !== undefined
           ? {

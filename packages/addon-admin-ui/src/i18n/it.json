@@ -5403,7 +5403,8 @@
       "noPredefinedModelsAvailableUse": "Nessun modello predefinito disponibile. Usa la scheda Percorso personalizzato per indicare il percorso o l'URL di un file di modello.",
       "enterPathLikeDataModels": "Inserisci un percorso come /data/models/custom.onnx o https://...",
       "acceptedFormats": "Formati accettati:",
-      "howToConvertYourModel": "Come convertire il tuo modello"
+      "howToConvertYourModel": "Come convertire il tuo modello",
+      "source": "Origine del modello"
     },
     "searchableMultiSelectField": {
       "searchToAdd": "Cerca per aggiungere…"
@@ -12298,6 +12299,21 @@
       "typeDate": "Scrivi una data",
       "typeDateTime": "Scrivi data e ora",
       "noOptions": "Niente da scegliere."
+    },
+    "deviceUse": {
+      "title": "Cosa succede se elimini questo dispositivo",
+      "checking": "Controllo cosa usa questo dispositivo…",
+      "blocked": "Rimuovi prima ciò che blocca l'eliminazione",
+      "unknown": "Non è stato possibile controllare cosa usa questo dispositivo, quindi non lo sappiamo. Puoi comunque eliminarlo.",
+      "none": "Nient'altro usa questo dispositivo.",
+      "partial": "L'elenco qui sopra potrebbe essere incompleto",
+      "couldNotCheck": "Impossibile controllare {{addon}}",
+      "effect": {
+        "blocksDelete": "Bloccano l'eliminazione — rimuovili o modificali prima",
+        "deleted": "Eliminati insieme al dispositivo",
+        "rewritten": "Mantenuti, senza questo dispositivo",
+        "dropped": "Lasciati com'erano — viene dimenticato solo il collegamento a questo dispositivo"
+      }
     }
   },
   "helpers": {

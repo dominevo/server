@@ -301,6 +301,7 @@ export { ConfirmActionButton, ConfirmActionDialog } from './confirm-action-butto
 export type { PageAction, PageActionConfirm, PageActionsProps } from './page-actions'
 export { PageActions } from './page-actions'
 export * from './confirm-dialog'
+export { DeviceUseSummary, type DeviceUseSummaryProps } from './device-use-summary'
 export { ConfirmDialogProvider, useConfirm } from './confirm-dialog'
 export type { CopyButtonProps } from './copy-button'
 export { CopyButton } from './copy-button'

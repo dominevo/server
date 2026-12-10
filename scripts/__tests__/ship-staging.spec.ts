@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // @ts-expect-error plain .mjs script, no declaration file
 import { classifyRun, isStageGreen, stagingBranchName } from '../ship-staging.mjs'
 
@@ -69,27 +69,126 @@ interface Repo {
   readonly work: string
 }
 
+// Each git spawn costs ~0.2s on a loaded machine, so the remote and its clone
+// are built ONCE and copied per test with plain fs calls (no spawn). The clone's
+// remote url is rewritten in its config to point at the copied bare repo.
+let template: Repo
+
+// Hermetic, cheap git: no user/system config, no hooks, no background gc or
+// fsmonitor daemon, a fixed default branch and identity. Inherited by every
+// git the promote script spawns too.
+const GIT_ENV: Readonly<Record<string, string>> = {
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_CONFIG_COUNT: '4',
+  GIT_CONFIG_KEY_0: 'core.hooksPath',
+  GIT_CONFIG_VALUE_0: '/dev/null',
+  GIT_CONFIG_KEY_1: 'core.fsmonitor',
+  GIT_CONFIG_VALUE_1: 'false',
+  GIT_CONFIG_KEY_2: 'gc.auto',
+  GIT_CONFIG_VALUE_2: '0',
+  GIT_CONFIG_KEY_3: 'init.defaultBranch',
+  GIT_CONFIG_VALUE_3: 'main',
+  GIT_AUTHOR_NAME: 't',
+  GIT_AUTHOR_EMAIL: 't@example.com',
+  GIT_COMMITTER_NAME: 't',
+  GIT_COMMITTER_EMAIL: 't@example.com',
+}
+Object.assign(process.env, GIT_ENV)
+
+// Three spawns in all: `init --bare`, one `fast-import` that writes the first
+// commit, and `reset` to give the copied-in worktree its index. The worktree's
+// .git is the bare repo plus a non-bare config with an origin remote.
+beforeAll(() => {
+  const dir = mkdtempSync(join(tmpdir(), 'promote-template-'))
+  const bare = join(dir, 'origin.git')
+  const work = join(dir, 'work')
+  git(dir, 'init', '-q', '--bare', '-b', 'main', bare)
+  execFileSync('git', ['fast-import', '--quiet'], {
+    cwd: bare,
+    input: [
+      'commit refs/heads/main',
+      'committer t <t@example.com> 1700000000 +0000',
+      'data 3',
+      'one',
+      'M 100644 inline a.txt',
+      'data 1',
+      '1',
+      '',
+    ].join('\n'),
+    stdio: ['pipe', 'ignore', 'pipe'],
+  })
+  cpSync(bare, join(work, '.git'), { recursive: true })
+  writeFileSync(join(work, 'a.txt'), '1')
+  writeFileSync(
+    join(work, '.git', 'config'),
+    [
+      '[core]',
+      '\trepositoryformatversion = 0',
+      '\tfilemode = true',
+      '\tbare = false',
+      '[remote "origin"]',
+      `\turl = ${bare}`,
+      '\tfetch = +refs/heads/*:refs/remotes/origin/*',
+      '[branch "main"]',
+      '\tremote = origin',
+      '\tmerge = refs/heads/main',
+      '',
+    ].join('\n'),
+  )
+  git(work, 'reset', '-q')
+  template = { dir, bare, work }
+})
+
+afterAll(() => {
+  rmSync(template.dir, { recursive: true, force: true })
+})
+
 function setup(): Repo {
   const dir = mkdtempSync(join(tmpdir(), 'promote-'))
   const bare = join(dir, 'origin.git')
   const work = join(dir, 'work')
-  git(dir, 'init', '--bare', '-b', 'main', bare)
-  git(dir, 'clone', bare, work)
-  git(work, 'config', 'user.email', 't@example.com')
-  git(work, 'config', 'user.name', 't')
-  writeFileSync(join(work, 'a.txt'), '1')
-  git(work, 'add', 'a.txt')
-  git(work, 'commit', '-m', 'one')
-  git(work, 'push', 'origin', 'HEAD:main')
+  cpSync(template.bare, bare, { recursive: true })
+  cpSync(template.work, work, { recursive: true })
+  const config = join(work, '.git', 'config')
+  writeFileSync(config, readFileSync(config, 'utf8').replaceAll(template.bare, bare))
   return { dir, bare, work }
 }
 
-function commitFile(work: string, file: string): string {
-  mkdirSync(join(work, file, '..'), { recursive: true })
-  writeFileSync(join(work, file), file)
-  git(work, 'add', file)
-  git(work, 'commit', '-m', file)
-  return git(work, 'rev-parse', 'HEAD')
+interface NewCommit {
+  readonly ref: string
+  readonly file: string
+}
+
+// One `fast-import` writes any number of commits, each a child of the template's
+// main with one added file, and the export-marks file hands back their shas: a
+// commit costs no spawn of its own.
+function commitsOnMain(work: string, commits: readonly NewCommit[]): string[] {
+  const marks = join(work, '.git', 'marks')
+  const stream = commits.flatMap((c, i) => [
+    `commit ${c.ref}`,
+    `mark :${i + 1}`,
+    'committer t <t@example.com> 1700000100 +0000',
+    `data ${Buffer.byteLength(c.file)}`,
+    c.file,
+    'from refs/heads/main',
+    `M 100644 inline ${c.file}`,
+    `data ${Buffer.byteLength(c.file)}`,
+    c.file,
+    '',
+  ])
+  execFileSync('git', ['fast-import', '--quiet', `--export-marks=${marks}`], {
+    cwd: work,
+    input: stream.join('\n'),
+    stdio: ['pipe', 'ignore', 'pipe'],
+  })
+  const shaOf = new Map(
+    readFileSync(marks, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => line.split(' ') as [string, string]),
+  )
+  return commits.map((_, i) => shaOf.get(`:${i + 1}`) ?? '')
 }
 
 function run(work: string, sha: string, branch: string): { code: number; out: string } {
@@ -110,8 +209,8 @@ describe('promote-staging.sh against a real remote', () => {
   it('fast-forwards main to the tested sha and deletes the staging branch', () => {
     const { dir, bare, work } = setup()
     try {
-      const sha = commitFile(work, 'b.txt')
-      git(work, 'push', 'origin', 'HEAD:refs/heads/staging/x')
+      const [sha] = commitsOnMain(work, [{ ref: 'refs/heads/tested', file: 'b.txt' }])
+      git(work, 'push', 'origin', 'tested:refs/heads/staging/x')
       expect(run(work, sha, 'staging/x').code).toBe(0)
       expect(git(bare, 'rev-parse', 'main')).toBe(sha)
       expect(git(bare, 'branch', '--list', 'staging/x')).toBe('')
@@ -123,11 +222,12 @@ describe('promote-staging.sh against a real remote', () => {
   it('refuses when main moved, and leaves main and the branch alone', () => {
     const { dir, bare, work } = setup()
     try {
-      const sha = commitFile(work, 'b.txt')
-      git(work, 'push', 'origin', 'HEAD:refs/heads/staging/x')
-      git(work, 'checkout', '-q', '-b', 'other', 'HEAD~1')
-      const moved = commitFile(work, 'c.txt')
-      git(work, 'push', 'origin', 'HEAD:main')
+      const [sha, moved] = commitsOnMain(work, [
+        { ref: 'refs/heads/tested', file: 'b.txt' },
+        { ref: 'refs/heads/moved', file: 'c.txt' },
+      ])
+      // one spawn: the tested sha lands on its staging branch, main moves past it
+      git(work, 'push', 'origin', 'tested:refs/heads/staging/x', 'moved:refs/heads/main')
       const r = run(work, sha, 'staging/x')
       expect(r.code).toBe(1)
       expect(r.out).toContain('main moved')
@@ -141,7 +241,9 @@ describe('promote-staging.sh against a real remote', () => {
   it('refuses a change to workflow files, which the workflow token cannot push', () => {
     const { dir, bare, work } = setup()
     try {
-      const sha = commitFile(work, '.github/workflows/x.yml')
+      const [sha] = commitsOnMain(work, [
+        { ref: 'refs/heads/tested', file: '.github/workflows/x.yml' },
+      ])
       const r = run(work, sha, 'staging/x')
       expect(r.code).toBe(1)
       expect(r.out).toContain('.github/workflows')

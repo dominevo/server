@@ -10,6 +10,7 @@
 import { cn } from '../../lib/cn'
 import { useUiText } from '../../contexts/ui-text'
 import { type JSX } from 'react'
+import { ViewSwitch } from '../view-switch'
 
 /** The per-camera gate of a step. */
 export type StepGate =
@@ -22,6 +23,13 @@ export type StepGate =
   | { readonly kind: 'zone-driven' }
 
 type GateChoice = 'auto' | 'on' | 'off'
+
+/** What each segment writes: `null` = back to the catalog default. */
+const GATE_VALUE: Readonly<Record<GateChoice, boolean | null>> = {
+  auto: null,
+  on: true,
+  off: false,
+}
 
 export interface GateControlProps {
   readonly gate: StepGate
@@ -51,56 +59,33 @@ export function GateControl({ gate, busy = false, onSet }: GateControlProps): JS
     )
   }
   const active = activeChoice(gate)
-  const segment = (choice: GateChoice, label: string, value: boolean | null, on: string) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={active === choice}
-      disabled={busy}
-      onClick={() => onSet(value)}
-      className={cn(
-        'h-9 min-w-12 px-3 text-xs font-medium transition-colors md:h-8',
-        active === choice ? on : 'text-foreground-subtle hover:bg-muted/60',
-        busy && 'cursor-not-allowed opacity-50',
-      )}
-    >
-      {label}
-    </button>
-  )
+  const defaultState = gate.defaultOn
+    ? t('uiLibrary.gateControl.on', 'on')
+    : t('uiLibrary.gateControl.off', 'off')
   return (
     <div className="flex items-center gap-2">
-      <div
-        role="radiogroup"
-        aria-label={t('uiLibrary.gateControl.runsOnCamera', 'Runs on this camera')}
+      <span
         title={t('uiLibrary.gateControl.catalogDefault', 'Catalog default: {{state}}', {
-          state: gate.defaultOn
-            ? t('uiLibrary.gateControl.on', 'on')
-            : t('uiLibrary.gateControl.off', 'off'),
+          state: defaultState,
         })}
-        className="inline-flex overflow-hidden rounded-md border border-border"
       >
-        {segment(
-          'auto',
-          t('uiLibrary.gateControl.autoLabel', 'Auto'),
-          null,
-          'bg-primary/15 text-primary',
-        )}
-        <span className="w-px self-stretch bg-border" aria-hidden />
-        {segment('on', t('uiLibrary.gateControl.onLabel', 'On'), true, 'bg-emerald-500 text-white')}
-        <span className="w-px self-stretch bg-border" aria-hidden />
-        {segment(
-          'off',
-          t('uiLibrary.gateControl.offLabel', 'Off'),
-          false,
-          'bg-foreground-subtle/70 text-white',
-        )}
-      </div>
+        {/* save-discard: a per-camera gate is written at once by design (not part of the inspector's draft) */}
+        <ViewSwitch<GateChoice>
+          ariaLabel={t('uiLibrary.gateControl.runsOnCamera', 'Runs on this camera')}
+          value={active}
+          onChange={(choice) => onSet(GATE_VALUE[choice])}
+          disabled={busy}
+          size="touch"
+          activation="manual"
+          options={[
+            { id: 'auto', label: t('uiLibrary.gateControl.autoLabel', 'Auto') },
+            { id: 'on', label: t('uiLibrary.gateControl.onLabel', 'On') },
+            { id: 'off', label: t('uiLibrary.gateControl.offLabel', 'Off') },
+          ]}
+        />
+      </span>
       <span className="hidden text-caption text-foreground-subtle @3xl/inspector:inline">
-        {t('uiLibrary.gateControl.defaultState', 'default: {{state}}', {
-          state: gate.defaultOn
-            ? t('uiLibrary.gateControl.on', 'on')
-            : t('uiLibrary.gateControl.off', 'off'),
-        })}
+        {t('uiLibrary.gateControl.defaultState', 'default: {{state}}', { state: defaultState })}
       </span>
     </div>
   )

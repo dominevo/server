@@ -74,7 +74,7 @@ import { Button } from '../primitives/button'
 import { BottomSheet } from '../primitives/bottom-sheet'
 import { Fragment, type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type RowOperationState, useRowOperations } from '../hooks/use-row-operations'
-import { useConfirmIfAvailable } from './confirm-dialog'
+import { type ConfirmOptions, useConfirmIfAvailable } from './confirm-dialog'
 import { useIsPhone } from '../hooks/use-is-mobile'
 import { DataTablePager } from './data-table-pager'
 import {
@@ -101,6 +101,8 @@ export interface RowDestructiveSpec {
   readonly title: string
   readonly message: string
   readonly confirmLabel?: string
+  /** Live content under the message; may block the confirm (see `ConfirmOptions.renderBody`). */
+  readonly renderBody?: ConfirmOptions['renderBody']
   /** Must resolve only once the work is really done; a throw is a failure. */
   readonly run: () => Promise<unknown>
 }
@@ -398,6 +400,7 @@ export function DataTable<T>({
         title: spec.title,
         message: spec.message,
         confirmLabel: spec.confirmLabel,
+        renderBody: spec.renderBody,
         variant: 'danger',
       })
       if (!accepted) return false

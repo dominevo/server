@@ -52,6 +52,7 @@ import { DeviceSearchInputSchema, DeviceSearchResultSchema } from './device-sear
 import { AdoptionJobSchema } from '../interfaces/adoption-job.js'
 import { SettingsSchemaWithValuesSchema } from './addon-settings.cap.js'
 import { type CapabilityDefinition, method } from './capability-definition.js'
+import { DeviceReferenceSchema } from './device-removal-hook.cap.js'
 import type { ExtensionSlotDescriptor } from '../device-extension/slot-descriptor.js'
 import {
   AdoptInputSchema as AdoptionAdoptInputSchema,
@@ -540,6 +541,23 @@ export const CleanupDeletedDevicesResultSchema = z.object({
 })
 
 export type CleanupDeletedDevicesResult = z.infer<typeof CleanupDeletedDevicesResultSchema>
+
+/** How one `device-removal-hook` implementer answered "what refers to this device". */
+export const DeviceUseProviderSchema = z.object({
+  addonId: z.string(),
+  /** `failed` and `not-implemented` are never an empty list: the references are unknown. */
+  read: z.enum(['ok', 'failed', 'not-implemented']),
+  error: z.string().nullable(),
+})
+
+export type DeviceUseProvider = z.infer<typeof DeviceUseProviderSchema>
+
+export const DeviceUseSchema = z.object({
+  references: z.array(DeviceReferenceSchema),
+  providers: z.array(DeviceUseProviderSchema),
+})
+
+export type DeviceUse = z.infer<typeof DeviceUseSchema>
 
 export const DeviceRemovePayloadSchema = z.object({
   deviceId: z.number(),
@@ -1642,6 +1660,17 @@ export const deviceManagerCapability = {
       CleanupDeletedDevicesResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
+
+    /**
+     * What refers to a device, before it is deleted: every `device-removal-hook`
+     * implementer is asked concurrently (bounded by a timeout) and each reports
+     * its references with what its own removal would do to them. A provider that
+     * throws or times out is `failed`, one without the method `not-implemented` —
+     * never absent, never an empty list. Reads only.
+     */
+    getDeviceUse: method(z.object({ deviceId: z.number().int().positive() }), DeviceUseSchema, {
+      auth: 'admin',
+    }),
 
     /** Cascade-delete every top-level device whose `integrationId` matches.
      *  Children cascade automatically via the per-parent remove path.

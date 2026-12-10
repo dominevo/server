@@ -56,6 +56,7 @@ export interface NcDeviceMuteStoreDeps {
  */
 export class NcDeviceMuteStore {
   private readonly muted = new Set<number>()
+  private loaded = false
   private readonly settings: NcDeviceMuteSettings
   private readonly logger: IScopedLogger
   private readonly now: () => number
@@ -82,11 +83,17 @@ export class NcDeviceMuteStore {
       }
       this.muted.clear()
       for (const id of next) this.muted.add(id)
+      this.loaded = true
     } catch (err) {
       this.logger.warn('device-mute load failed — keeping the mutes already in memory', {
         meta: { error: String(err), muted: this.muted.size },
       })
     }
+  }
+
+  /** True once a read has SUCCEEDED — an unread set is unknown, never "nobody is muted". */
+  isLoaded(): boolean {
+    return this.loaded
   }
 
   /** Hot-path read, called once per evaluated subject. */

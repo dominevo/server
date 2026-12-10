@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1682 method paths across 231 capabilities.
+ * Coverage: 1684 method paths across 231 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -386,6 +386,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.getDeviceSettingsAggregate': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceStatusAggregate': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceStatusAggregateBatch': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'deviceManager.getDeviceUse': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getLinkedDevices': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceManager.getLinkedDevicesBatch': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceManager.getRoleDisplayDefaults': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
@@ -487,6 +488,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceProvider.supportsDiscovery': { capName: "device-provider", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceProvider.supportsManualCreation': { capName: "device-provider", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceProvider.testCreationField': { capName: "device-provider", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceRemovalHook.describeDeviceUse': { capName: "device-removal-hook", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceRemovalHook.listDeviceData': { capName: "device-removal-hook", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceRemovalHook.onDeviceRemoved': { capName: "device-removal-hook", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceRuns.getCurrentRun': { capName: "device-runs", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,

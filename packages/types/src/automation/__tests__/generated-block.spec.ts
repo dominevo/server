@@ -16,8 +16,8 @@ import { builtinAutomationTemplate } from '../../template/builtin-automation-tem
 import { expandAutomationTemplate } from '../../template/automation-template.js'
 import {
   LINKED_TRIGGER_TEMPLATE_ID,
-  type LinkedTriggerParams,
-  linkedTriggerValues,
+  type LinkedTriggerActionParams,
+  linkedTriggerActionValues,
 } from '../../template/linked-trigger.js'
 import type { TimeSpec, WeekdayKey } from '../../time/time-spec.js'
 import { DeviceType } from '../../device/device-type.js'
@@ -288,6 +288,7 @@ function start(block: BlockFn, options: Options = {}): Harness {
       button: { press: { mutate } },
       switch: { setState: switchCall('setState'), toggle: switchCall('toggle') },
       cover: { open: { mutate } },
+      fanControl: { setOscillating: { mutate } },
     },
   }
   const stop = block(ctx)
@@ -2819,16 +2820,16 @@ describe('linked trigger template (D1086)', () => {
     },
   }
   /** The block the template expands to for these parameters, run for real. */
-  const run = async (params: LinkedTriggerParams) => {
+  const run = async (params: LinkedTriggerActionParams) => {
     const payload = builtinAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID)?.payload
     if (payload === undefined) throw new Error('linked-trigger is not a shipped built-in')
-    const out = expandAutomationTemplate(payload, linkedTriggerValues(params))
+    const out = expandAutomationTemplate(payload, linkedTriggerActionValues(params))
     if (!out.ok) throw new Error(JSON.stringify(out.problems))
     return start(await load(out.recipe), { slices })
   }
-  const buttonOne: LinkedTriggerParams = {
+  const buttonOne: LinkedTriggerActionParams = {
     targetDeviceId: TARGET,
-    action: 'toggle',
+    action: { actionId: 'switch.toggle' },
     sources: [
       {
         kind: 'device-fired',
@@ -2850,15 +2851,32 @@ describe('linked trigger template (D1086)', () => {
   })
 
   it.each([
-    ['on', { method: 'setState', input: { deviceId: TARGET, on: true } }],
-    ['off', { method: 'setState', input: { deviceId: TARGET, on: false } }],
-    ['toggle', { method: 'toggle', input: { deviceId: TARGET } }],
-  ] as const)('the %s action sends exactly that command', async (action, call) => {
-    const h = await run({ ...buttonOne, action })
+    ['switch.on', { method: 'setState', input: { deviceId: TARGET, on: true } }],
+    ['switch.off', { method: 'setState', input: { deviceId: TARGET, on: false } }],
+    ['switch.toggle', { method: 'toggle', input: { deviceId: TARGET } }],
+  ] as const)('the %s action sends exactly that command', async (actionId, call) => {
+    const h = await run({ ...buttonOne, action: { actionId } })
     await settle()
     h.emit(FIRED, press(), BUTTON)
     await settle()
     expect(h.switchCalls).toEqual([call])
+  })
+
+  it('button.press runs a vocabulary action that is no switch command', async () => {
+    const h = await run({ ...buttonOne, action: { actionId: 'button.press' } })
+    await settle()
+    h.emit(FIRED, press(), BUTTON)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledWith({ deviceId: TARGET })
+    expect(h.switchCalls).toEqual([])
+  })
+
+  it('fan.oscillateOn sends the baked arg of its vocabulary entry', async () => {
+    const h = await run({ ...buttonOne, action: { actionId: 'fan.oscillateOn' } })
+    await settle()
+    h.emit(FIRED, press(), BUTTON)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledWith({ deviceId: TARGET, oscillating: true })
   })
 
   it('a press the sources do not name does nothing: other part, other payload, other device', async () => {
@@ -2875,7 +2893,7 @@ describe('linked trigger template (D1086)', () => {
   it('a device-event source runs the command on an event of its category', async () => {
     const h = await run({
       targetDeviceId: TARGET,
-      action: 'on',
+      action: { actionId: 'switch.on' },
       sources: [
         {
           kind: 'device-event',

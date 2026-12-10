@@ -84,6 +84,8 @@ function applyAiPatch(merged: NcSummaryRule, ai: NcSummaryAi | null | undefined)
 
 export class NcSummaryStore {
   private readonly byId = new Map<string, NcSummaryRule>()
+  private loaded = false
+  private skippedIds: readonly string[] = []
   private readonly kind: RecordKindHandle<SummaryRuleBody>
   private readonly logger: IScopedLogger
   private readonly now: () => number
@@ -119,19 +121,23 @@ export class NcSummaryStore {
     try {
       const { records } = await this.kind.query({ limit: 10_000 })
       const next = new Map<string, NcSummaryRule>()
-      let skipped = 0
+      const skippedIds: string[] = []
       for (const row of records) {
         const parsed = NcSummaryRuleSchema.safeParse({ ...row.data, id: row.id })
         if (!parsed.success) {
-          skipped += 1
+          skippedIds.push(row.id)
           continue
         }
         next.set(row.id, parsed.data)
       }
       this.byId.clear()
       for (const [id, rule] of next) this.byId.set(id, rule)
-      if (skipped > 0) {
-        this.logger.warn('summary rule rows skipped as malformed', { meta: { skipped } })
+      this.skippedIds = skippedIds
+      this.loaded = true
+      if (skippedIds.length > 0) {
+        this.logger.warn('summary rule rows skipped as malformed', {
+          meta: { skipped: skippedIds.length },
+        })
       }
     } catch (err) {
       this.logger.warn('summary rules load failed — keeping rules already in memory', {
@@ -139,6 +145,16 @@ export class NcSummaryStore {
       })
     }
     this.logger.debug('summary rules loaded', { meta: { rules: this.byId.size } })
+  }
+
+  /** True once a read has SUCCEEDED — an unread mirror is unknown, never empty. */
+  isLoaded(): boolean {
+    return this.loaded
+  }
+
+  /** Ids of the stored rows the last successful load could not parse; `null` until one succeeded. */
+  skippedRows(): readonly string[] | null {
+    return this.loaded ? this.skippedIds : null
   }
 
   /** Every rule, newest-first. */

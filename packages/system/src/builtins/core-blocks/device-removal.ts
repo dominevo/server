@@ -31,8 +31,11 @@ import {
   type AutomationRecipe,
   type CoreBlock,
   COMPOSER_ADDON_ID,
+  CORE_BLOCKS_ADDON_ID,
   type RecordKindHandle,
   type DeviceDataEntry,
+  type DeviceReference,
+  type DeviceUseResult,
   type DeviceRemovedInput,
   type DeviceRemovedResult,
   type IDeviceRemovalHookProvider,
@@ -133,7 +136,7 @@ export interface CoreBlocksRemovalDeps {
   readonly units?: UnitResolver
 }
 
-interface LinkedRefs {
+export interface LinkedRefs {
   readonly block: CoreBlock
   readonly recipe: AutomationRecipe
   readonly targetId: unknown
@@ -167,6 +170,33 @@ function linkedTriggers(blocks: readonly CoreBlock[]): readonly LinkedRefs[] {
       },
     ]
   })
+}
+
+/** What deleting `deviceId` does to one linked trigger — the one classification the removal and the "what uses it" read share. */
+export type TriggerFate =
+  | { readonly kind: 'untouched' }
+  | { readonly kind: 'hand-edited' }
+  | { readonly kind: 'unreadable' }
+  | { readonly kind: 'delete'; readonly reason: 'target-deleted' | 'last-source-deleted' }
+  | { readonly kind: 'rewrite'; readonly kept: readonly LinkedTriggerSource[] }
+
+export function triggerFate(ref: LinkedRefs, deviceId: number): TriggerFate {
+  const targetGone = ref.targetId === deviceId
+  const kept =
+    ref.sources === null
+      ? null
+      : ref.sources.flatMap((s) => {
+          const left = withoutDevice(s, deviceId)
+          return left === null ? [] : [left]
+        })
+  const referencesSource =
+    ref.sources !== null && ref.sources.some((s) => sourceDeviceIds(s).includes(deviceId))
+  if (!targetGone && !referencesSource) return { kind: 'untouched' }
+  if (!isGeneratedCode(ref.block.code, ref.recipe)) return { kind: 'hand-edited' }
+  if (targetGone) return { kind: 'delete', reason: 'target-deleted' }
+  if (kept !== null && kept.length === 0) return { kind: 'delete', reason: 'last-source-deleted' }
+  if (kept === null) return { kind: 'unreadable' }
+  return { kind: 'rewrite', kept }
 }
 
 function errorText(error: unknown): string {
@@ -249,37 +279,25 @@ export function createCoreBlocksRemovalHook(
 
       for (const ref of linkedTriggers(deps.blocks())) {
         const blockId = ref.block.id
-        const targetGone = ref.targetId === deviceId
-        const kept =
-          ref.sources === null
-            ? null
-            : ref.sources.flatMap((s) => {
-                const left = withoutDevice(s, deviceId)
-                return left === null ? [] : [left]
-              })
-        const referencesSource =
-          ref.sources !== null && ref.sources.some((s) => sourceDeviceIds(s).includes(deviceId))
-        if (!targetGone && !referencesSource) continue
-        if (!isGeneratedCode(ref.block.code, ref.recipe)) {
+        const fate = triggerFate(ref, deviceId)
+        if (fate.kind === 'untouched') continue
+        if (fate.kind === 'hand-edited') {
           deps.logger.warn(
             'core-blocks: a trigger still names a deleted device and was left as it is (hand-edited)',
             { tags: { deviceId }, meta: { blockId } },
           )
           continue
         }
-        if (targetGone || (kept !== null && kept.length === 0)) {
+        if (fate.kind === 'delete') {
           await deps.removeBlock(blockId, ref.block)
           automationsDeleted += 1
           deps.logger.info('core-blocks: deleted a trigger with nothing left to act on', {
             tags: { deviceId },
-            meta: {
-              blockId,
-              reason: targetGone ? 'target-deleted' : 'last-source-deleted',
-            },
+            meta: { blockId, reason: fate.reason },
           })
           continue
         }
-        if (kept === null) {
+        if (fate.kind === 'unreadable') {
           deps.logger.warn(
             'core-blocks: a trigger still lists a deleted device and was left as it is (unreadable)',
             { tags: { deviceId }, meta: { blockId } },
@@ -287,11 +305,11 @@ export function createCoreBlocksRemovalHook(
           continue
         }
         try {
-          await rewrite(ref, kept)
+          await rewrite(ref, fate.kept)
           automationsUnlinked += 1
           deps.logger.info('core-blocks: unlinked a deleted device from a trigger', {
             tags: { deviceId },
-            meta: { blockId, remainingSources: kept.length },
+            meta: { blockId, remainingSources: fate.kept.length },
           })
         } catch (error: unknown) {
           deps.logger.warn('core-blocks: a trigger could not be unlinked from a deleted device', {
@@ -311,6 +329,52 @@ export function createCoreBlocksRemovalHook(
           'automations-unlinked': automationsUnlinked,
         },
       }
+    },
+    describeDeviceUse: async ({ deviceId }): Promise<DeviceUseResult> => {
+      const references: DeviceReference[] = []
+      try {
+        const ownedId = await deps.composed.blockOf(deviceId)
+        if (ownedId !== null) {
+          const owned = deps.blocks().find((b) => b.id === ownedId)
+          references.push({
+            kind: 'composition',
+            owner: CORE_BLOCKS_ADDON_ID,
+            refId: ownedId,
+            label: owned?.name ?? ownedId,
+            effect: 'deleted-with-device',
+          })
+        }
+        for (const ref of linkedTriggers(deps.blocks())) {
+          const fate = triggerFate(ref, deviceId)
+          if (fate.kind === 'untouched' && ref.sources === null) {
+            // Unreadable params: whether it names the device is unknown, never "no".
+            references.push({
+              kind: 'automation',
+              owner: CORE_BLOCKS_ADDON_ID,
+              refId: ref.block.id,
+              label: `${ref.block.name} (unreadable trigger params: may name this device)`,
+              effect: 'dropped',
+            })
+            continue
+          }
+          if (fate.kind === 'untouched') continue
+          references.push({
+            kind: 'automation',
+            owner: CORE_BLOCKS_ADDON_ID,
+            refId: ref.block.id,
+            label: ref.block.name,
+            effect:
+              fate.kind === 'delete'
+                ? 'deleted-with-device'
+                : fate.kind === 'rewrite'
+                  ? 'rewritten'
+                  : 'dropped',
+          })
+        }
+      } catch (error: unknown) {
+        return { read: 'failed', error: errorText(error), references: [] }
+      }
+      return { read: 'ok', error: null, references }
     },
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> => {
       const counts = new Map<number, number>()

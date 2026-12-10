@@ -109,6 +109,8 @@ export class TimelapseStore {
    */
   private readonly synthesisedCreatedAt = new Map<string, number>()
   private readonly byId = new Map<string, TimelapseRule>()
+  private loaded = false
+  private skippedIds: readonly string[] = []
   private readonly kind: RecordKindHandle<TimelapseRuleBody>
   private readonly logger: IScopedLogger
   private readonly now: () => number
@@ -145,13 +147,13 @@ export class TimelapseStore {
     try {
       const { records } = await this.kind.query({ limit: 10_000 })
       const next = new Map<string, TimelapseRule>()
-      let skipped = 0
+      const skippedIds: string[] = []
       let synthesised = 0
       for (const row of records) {
         const body = withCreatedAt(row.id, row.data, this.synthesisedCreatedAt, this.now)
         const parsed = TimelapseRuleSchema.safeParse({ ...body, id: row.id })
         if (!parsed.success) {
-          skipped += 1
+          skippedIds.push(row.id)
           continue
         }
         next.set(row.id, parsed.data)
@@ -159,8 +161,12 @@ export class TimelapseStore {
       }
       this.byId.clear()
       for (const [id, rule] of next) this.byId.set(id, rule)
-      if (skipped > 0) {
-        this.logger.warn('timelapse rule rows skipped as malformed', { meta: { skipped } })
+      this.skippedIds = skippedIds
+      this.loaded = true
+      if (skippedIds.length > 0) {
+        this.logger.warn('timelapse rule rows skipped as malformed', {
+          meta: { skipped: skippedIds.length },
+        })
       }
       this.logger.debug('timelapse rules loaded', {
         meta: {
@@ -173,6 +179,16 @@ export class TimelapseStore {
         meta: { error: String(err), rules: this.byId.size },
       })
     }
+  }
+
+  /** True once a read has SUCCEEDED — an unread mirror is unknown, never empty. */
+  isLoaded(): boolean {
+    return this.loaded
+  }
+
+  /** Ids of the stored rows the last successful load could not parse; `null` until one succeeded. */
+  skippedRows(): readonly string[] | null {
+    return this.loaded ? this.skippedIds : null
   }
 
   /** Every rule, newest-first (admin path). */

@@ -242,4 +242,98 @@ describe('core-blocks device-removal-hook', () => {
     await store.forget(32)
     expect(await store.blockOf(32)).toBeNull()
   })
+
+  describe('describeDeviceUse', () => {
+    const use = async (w: RemovalWorld, deviceId = 32) => {
+      const describe = w.hook.describeDeviceUse
+      if (describe === undefined) throw new Error('describeDeviceUse is not provided')
+      return describe({ deviceId })
+    }
+
+    it('names the owned composition, a trigger that dies, one that is rewritten and ignores the rest', async () => {
+      const w = world([
+        block('comp-1', 'Composition', 'export default () => {}'),
+        trigger('t-dies', 32, [motion(8)]),
+        trigger('t-rewrite', 5, [motion(32), motion(8)]),
+        trigger('t-other', 5, [motion(8)]),
+      ])
+      await w.composed.learn(COMPOSED_ROW)
+      const result = await use(w)
+      expect(result.read).toBe('ok')
+      expect(result.references.map((r) => [r.kind, r.refId, r.effect, r.owner]).sort()).toEqual(
+        [
+          ['automation', 't-dies', 'deleted-with-device', 'core-blocks'],
+          ['automation', 't-rewrite', 'rewritten', 'core-blocks'],
+          ['composition', 'comp-1', 'deleted-with-device', 'core-blocks'],
+        ].sort(),
+      )
+    })
+
+    it('a hand-edited trigger is dropped (left as it is), and the read changes nothing', async () => {
+      const edited = trigger('t-hand', 32, [motion(8)])
+      const w = world([{ ...edited, code: `${edited.code}\n// hand edit` }])
+      const result = await use(w)
+      expect(result.references).toEqual([
+        expect.objectContaining({ refId: 't-hand', effect: 'dropped' }),
+      ])
+      expect(w.removed).toEqual([])
+      expect(w.saved.size).toBe(0)
+    })
+
+    it('a trigger whose params are unreadable is reported as a possible reference, never as nothing', async () => {
+      const payload = builtinAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID)?.payload
+      if (payload === undefined) throw new Error('setup: no linked-trigger built-in')
+      const made = instantiateAutomationTemplate(
+        LINKED_TRIGGER_TEMPLATE_ID,
+        payload,
+        linkedTriggerValues({ targetDeviceId: 5, action: 'on', sources: [motion(8)] }),
+      )
+      if (!made.ok || made.recipe.template === undefined) throw new Error('setup: no expansion')
+      const template = {
+        ...made.recipe.template,
+        values: { ...made.recipe.template.values, when: 'not a source list' },
+      }
+      const code = generateAutomationBlock({
+        name: 'broken',
+        recipe: { ...made.recipe, template },
+      })
+      const read = readRecipeLiteral(code)
+      if (read.status !== 'recipe') throw new Error('setup: no recipe')
+      expect(linkedTriggerParamsOf(read.recipe.template?.values ?? {})).toBeNull()
+      const w = world([block('t-bad', 'broken', code)])
+      const result = await use(w)
+      expect(result.read).toBe('ok')
+      expect(result.references).toEqual([
+        expect.objectContaining({
+          refId: 't-bad',
+          effect: 'dropped',
+          label: expect.stringContaining('unreadable trigger params'),
+        }),
+      ])
+    })
+
+    it('a device nothing refers to answers ok with no references', async () => {
+      const w = world([trigger('t1', 5, [motion(8)])])
+      expect(await use(w)).toEqual({ read: 'ok', error: null, references: [] })
+    })
+
+    it('an unreadable composition mapping answers failed, never an empty ok', async () => {
+      const w = world([])
+      const hook = createCoreBlocksRemovalHook({
+        blocks: () => [],
+        composed: {
+          ...w.composed,
+          blockOf: async () => {
+            throw new Error('records unreadable')
+          },
+        },
+        removeBlock: async () => {},
+        retireClaims: async () => {},
+        saveCode: async () => {},
+        logger: w.log.logger,
+      })
+      const result = await hook.describeDeviceUse?.({ deviceId: 32 })
+      expect(result).toEqual({ read: 'failed', error: 'records unreadable', references: [] })
+    })
+  })
 })

@@ -11,10 +11,9 @@ import {
   type TagColorId,
   type TagEntry,
 } from '@dominevo/types'
-import { Check, Tag as TagGlyph } from 'lucide-react'
-import { type JSX, useEffect, useId, useState } from 'react'
+import { Tag as TagGlyph } from 'lucide-react'
+import { type JSX, useEffect, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
-import { cn } from '../../lib/cn'
 import { Button } from '../../primitives/button'
 import {
   Dialog,
@@ -25,6 +24,7 @@ import {
   DialogTitle,
 } from '../../primitives/dialog'
 import { ErrorBox } from '../error-box'
+import { ViewSwitch } from '../view-switch'
 import { IconPicker } from '../icon-picker'
 import { TAG_SWATCH_CLASS, TagChip } from './tag-chip'
 import { tagStyleFor } from './tag-model'
@@ -53,7 +53,6 @@ export function TagStyleDialog({
   const [icon, setIcon] = useState<IconKey>(initial?.icon ?? DEFAULT_TAG_ICON)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const colourLabelId = useId()
 
   // Re-seed whenever a different tag opens the dialog.
   useEffect(() => {
@@ -103,32 +102,20 @@ export function TagStyleDialog({
               <TagChip name={name} look={{ name, color, icon, styled: true }} />
             </div>
             <div className="space-y-1.5">
-              <span className="text-xs font-medium" id={colourLabelId}>
+              <span className="text-xs font-medium">
                 {uiText('uiLibrary.tags.colour', 'Colour')}
               </span>
-              <div
-                role="radiogroup"
-                aria-labelledby={colourLabelId}
-                className="flex flex-wrap gap-2"
-              >
-                {TAG_COLOR_IDS.map((id, index) => (
-                  <button // ui-check-ok: a colour swatch radio (role=radio), not a push button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={color === id}
-                    aria-label={uiText('uiLibrary.tags.colourN', 'Colour {{n}}', { n: index + 1 })}
-                    onClick={() => setColor(id)}
-                    className={cn(
-                      'flex h-7 w-7 items-center justify-center rounded-full ring-offset-2 ring-offset-background',
-                      TAG_SWATCH_CLASS[id],
-                      color === id && 'ring-2 ring-foreground',
-                    )}
-                  >
-                    {color === id && <Check className="h-3.5 w-3.5 text-background" />}
-                  </button>
-                ))}
-              </div>
+              <ViewSwitch
+                ariaLabel={uiText('uiLibrary.tags.colour', 'Colour')}
+                appearance="swatches"
+                value={color}
+                onChange={setColor}
+                options={TAG_COLOR_IDS.map((id, index) => ({
+                  id,
+                  label: uiText('uiLibrary.tags.colourN', 'Colour {{n}}', { n: index + 1 }),
+                  swatchClassName: TAG_SWATCH_CLASS[id],
+                }))}
+              />
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium">{uiText('uiLibrary.tags.icon', 'Icon')}</span>

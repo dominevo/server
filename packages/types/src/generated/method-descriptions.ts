@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1670 of 1682 methods.
+ * Coverage: 1672 of 1684 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -368,6 +368,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.getDeviceSettingsAggregate": "The combined settings form of a device, gathered from every capability that contributes to it.",
   "deviceManager.getDeviceStatusAggregate": "Aggregate status snapshot across every cap registered for a device. Returns a flat map { capName: status | null } where status is whatever capDef.status.schema validates to — or null when no provider for that cap is registered on the device, or the provider returned null, or the returned value failed validation.",
   "deviceManager.getDeviceStatusAggregateBatch": "The same aggregate, for a LIST of devices in one round-trip.",
+  "deviceManager.getDeviceUse": "What refers to a device, before it is deleted: every device-removal-hook implementer is asked concurrently (bounded by a timeout) and each reports its references with what its own removal would do to them. A provider that throws or times out is failed, one without the method not-implemented — never absent, never an empty list. Reads only.",
   "deviceManager.getLinkedDevices": "Resolve the devices LINKED to a camera — the single policy authority both consumers call (viewer devices panel + pipeline-analytics event kinds/ingest). Device-tree children are ALWAYS included, plus the operator's persisted pick list (mode is always manual since D356: same-location devices are suggested by the picker, never linked on their own). Excludes the camera itself; deduped. The list is written by the linked-devices extension slot over _linkedDeviceIds (see the module docblock).",
   "deviceManager.getLinkedDevicesBatch": "getLinkedDevices for MANY cameras, in one call.",
   "deviceManager.getRoleDisplayDefaults": "Read the operator-authored per-role display defaults (unit/precision/ icon), keyed by DeviceRole string. Empty record when none set.",
@@ -469,6 +470,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceProvider.supportsDiscovery": "Whether the provider can discover devices on the network.",
   "deviceProvider.supportsManualCreation": "Whether devices can be created by hand through this provider.",
   "deviceProvider.testCreationField": "Test a single field in the creation form before the device has been persisted. Typical use: probing an RTSP URL entered by the user. Providers that don't support field probing return { success: true, message: 'Field test not supported' }.",
+  "deviceRemovalHook.describeDeviceUse": "What this addon holds that refers to the device, and what its onDeviceRemoved would do to each. Reads only; optional — an addon that does not answer is reported not-implemented by the caller.",
   "deviceRemovalHook.listDeviceData": "Which devices this addon holds data for, per store. Reads only.",
   "deviceRemovalHook.onDeviceRemoved": "Delete everything this addon keeps for the deleted device. Idempotent.",
   "deviceRuns.getCurrentRun": "The run open right now, or null (answered: there is none).",

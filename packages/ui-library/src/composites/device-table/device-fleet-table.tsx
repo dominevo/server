@@ -33,6 +33,7 @@ import { Button } from '../../primitives/button'
 import { IconAction } from '../icon-action'
 import { DETACHED_ROW_API, type DataColumn, type DataTableRowApi } from '../data-table'
 import { useDeviceLabel } from '../device-name'
+import { DeviceUseSummary } from '../device-use-summary'
 import { DeviceItemActions } from '../device-item/actions'
 import { groupChildrenByLayout } from '../device-item/child-layout'
 import { ContainerChildrenProvider } from '../device-item/container-children-context'
@@ -288,6 +289,7 @@ function useFleetDelete({ device, table, onDelete }: FleetDeleteProps): () => vo
         { label: name },
       ),
       confirmLabel: t('uiLibrary.deviceDeleteAction.confirm', 'Delete'),
+      renderBody: (gate) => <DeviceUseSummary deviceId={device.id} gate={gate} />,
       run: async () => {
         await onDelete(device)
       },

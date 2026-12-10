@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  linkedTriggerActionParamsOf,
+  linkedTriggerActionValues,
   linkedTriggerParamsOf,
   linkedTriggerValues,
   migrateLinkedTriggerValues,
@@ -225,5 +227,105 @@ describe('migrateLinkedTriggerValues (D1144)', () => {
       status: 'unreadable',
       values,
     })
+  })
+})
+
+describe('the generic action form (planning#1084)', () => {
+  const sources = [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }]
+
+  it('carries any vocabulary action with its typed args and reads it back', () => {
+    const params = {
+      targetDeviceId: 1,
+      action: { actionId: 'brightness.set', args: { level: 40 } },
+      sources,
+    }
+    const values = linkedTriggerActionValues(params)
+    expect(values['action']).toEqual({
+      actionId: 'brightness.set',
+      args: { level: 40 },
+    })
+    expect(linkedTriggerActionParamsOf(values)).toEqual(params)
+  })
+
+  it('reads the plain action id an earlier release stored', () => {
+    const values = linkedTriggerActionValues({
+      targetDeviceId: 1,
+      action: { actionId: 'switch.toggle' },
+      sources,
+    })
+    expect(linkedTriggerActionParamsOf(values)?.action).toEqual({
+      actionId: 'switch.toggle',
+    })
+    expect(linkedTriggerParamsOf(values)?.action).toBe('toggle')
+  })
+
+  it('a generic action the plain form cannot name is unreadable to it, never rewritten', () => {
+    const values = linkedTriggerActionValues({
+      targetDeviceId: 1,
+      action: { actionId: 'brightness.set', args: { level: 40 } },
+      sources,
+    })
+    expect(linkedTriggerParamsOf(values)).toBeNull()
+  })
+
+  it('refuses an argUnits entry for an arg the action lacks or a unit it does not declare', () => {
+    const action = { actionId: 'brightness.set', args: { level: 40 } }
+    expect(() =>
+      linkedTriggerActionValues({
+        targetDeviceId: 1,
+        sources,
+        action: { ...action, argUnits: { nope: '%' } },
+      }),
+    ).toThrow(/takes no .*nope/)
+    expect(() =>
+      linkedTriggerActionValues({
+        targetDeviceId: 1,
+        sources,
+        action: { ...action, argUnits: { level: 'furlong' } },
+      }),
+    ).toThrow(/is not picked in .*furlong/)
+  })
+
+  it('refuses an action the vocabulary lacks and args that do not fit it', () => {
+    const base = { targetDeviceId: 1, sources }
+    expect(() => linkedTriggerActionValues({ ...base, action: { actionId: 'nope.go' } })).toThrow(
+      /not a vocabulary action/,
+    )
+    expect(() =>
+      linkedTriggerActionValues({
+        ...base,
+        action: { actionId: 'brightness.set', args: { level: 400 } },
+      }),
+    ).toThrow(/does not fit/)
+    expect(() =>
+      linkedTriggerActionValues({
+        ...base,
+        action: { actionId: 'brightness.set' },
+      }),
+    ).toThrow(/required/)
+    expect(() =>
+      linkedTriggerActionValues({
+        ...base,
+        action: { actionId: 'switch.toggle', args: { level: 1 } },
+      }),
+    ).toThrow(/takes no/)
+  })
+
+  it('holds for a time only with switch.on', () => {
+    const base = { targetDeviceId: 1, sources, onForSeconds: 30 }
+    expect(
+      linkedTriggerActionParamsOf(
+        linkedTriggerActionValues({
+          ...base,
+          action: { actionId: 'switch.on' },
+        }),
+      )?.onForSeconds,
+    ).toBe(30)
+    expect(() =>
+      linkedTriggerActionValues({
+        ...base,
+        action: { actionId: 'switch.toggle' },
+      }),
+    ).toThrow(/can be held for a time/)
   })
 })
