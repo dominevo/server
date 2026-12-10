@@ -9,6 +9,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { selectOption, selectOptionLabels } from '../../../testing/select-option'
 import type { AddManyItem } from '../../add-many-dialog/add-many-model'
 import { ScopeSelector } from '../ScopeSelector'
 
@@ -133,7 +134,7 @@ describe('ScopeSelector', () => {
   })
 })
 
-describe('ScopeSelector — Group by chips and facet chips (one filter row, as in AddManyDialog)', () => {
+describe('ScopeSelector — Group by selector and facet chips (one filter row, as in AddManyDialog)', () => {
   const RICH: readonly AddManyItem<number>[] = [
     { id: 1, name: 'Lamp', group: 'Hall', location: 'Upstairs', type: 'light' },
     { id: 2, name: 'Blind', group: 'Kitchen', location: 'Ground', type: 'cover' },
@@ -141,17 +142,16 @@ describe('ScopeSelector — Group by chips and facet chips (one filter row, as i
   ]
   const headings = (): string[] =>
     screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent ?? '')
-  const groupBy = (name: string): void => {
-    fireEvent.click(screen.getByRole('button', { name, pressed: false }))
+  const groupBySelect = (): HTMLElement => screen.getByRole('combobox', { name: 'Group by' })
+  const groupBy = (mode: string): void => {
+    selectOption(groupBySelect(), mode)
   }
 
-  it('offers Group by Device type (default) / Area / Location / None, and one chip per facet, in ONE row', () => {
+  it('offers Group by Device type (default) / Area / Location / None in one selector, and one chip per facet, in ONE row', () => {
     render(<Harness initial={[]} items={RICH} />)
     expect(screen.getAllByTestId('shell-filter-row')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Device type', pressed: true })).toBeDefined()
-    for (const name of ['Area', 'Location', 'None']) {
-      expect(screen.getByRole('button', { name, pressed: false })).toBeDefined()
-    }
+    expect(groupBySelect().textContent).toBe('Device type')
+    expect(selectOptionLabels(groupBySelect())).toEqual(['Device type', 'Area', 'Location', 'None'])
     expect(screen.getByTestId('shell-facet-type')).toBeDefined()
     expect(screen.getByTestId('shell-facet-area')).toBeDefined()
   })
@@ -159,11 +159,11 @@ describe('ScopeSelector — Group by chips and facet chips (one filter row, as i
   it('regroups by area and location, and flattens to no headers', () => {
     render(<Harness initial={[]} items={RICH} />)
     expect(headings().join(' ')).not.toMatch(/Hall/)
-    groupBy('Area')
+    groupBy('area')
     expect(headings().join(' ')).toMatch(/Hall/)
-    groupBy('Location')
+    groupBy('location')
     expect(headings().join(' ')).toMatch(/Upstairs/)
-    groupBy('None')
+    groupBy('none')
     expect(headings()).toHaveLength(0)
   })
 
@@ -198,8 +198,8 @@ describe('ScopeSelector — Group by chips and facet chips (one filter row, as i
       />,
     )
     expect(screen.getByTestId('zone-picker')).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Camera', pressed: true })).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'Area' })).toBeNull()
+    expect(groupBySelect().textContent).toBe('Camera')
+    expect(selectOptionLabels(groupBySelect())).not.toContain('Area')
   })
 
   it('draws a row second line when the item has a detail', () => {

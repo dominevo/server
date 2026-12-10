@@ -1,5 +1,5 @@
 /**
- * The search, the one Filters button and the grouped rows that sit inside a
+ * The search, the filter row and the grouped rows that sit inside a
  * {@link SelectionShell}: shared by the add-many dialog and the scope selector,
  * so both draw the same list with the same Group by / Type / Area controls.
  *
@@ -51,7 +51,7 @@ export interface ShellListingInput<Id extends AddManyId> {
 
 export interface ShellListing<Id extends AddManyId> {
   readonly search: ReactNode
-  readonly filterControl: ReactNode | undefined
+  readonly filterControl: ReactNode
   readonly groups: readonly AddManyGroup<Id>[]
   readonly locked: ReadonlySet<Id>
 }
@@ -131,8 +131,16 @@ export function useShellListing<Id extends AddManyId>({
     }
   }
   const allFacets: readonly FacetChoice[] = [
-    { facet: 'type', title: t('uiLibrary.addMany.groupType', 'Device type'), options: typeCounts },
-    { facet: 'role', title: t('uiLibrary.addMany.filterRole', 'Device role'), options: roleCounts },
+    {
+      facet: 'type',
+      title: t('uiLibrary.addMany.groupType', 'Device type'),
+      options: typeCounts,
+    },
+    {
+      facet: 'role',
+      title: t('uiLibrary.addMany.filterRole', 'Device role'),
+      options: roleCounts,
+    },
     {
       facet: 'area',
       title: areaLabel ?? t('uiLibrary.addMany.area', 'Area'),
@@ -142,29 +150,36 @@ export function useShellListing<Id extends AddManyId>({
   // A facet with one value narrows nothing: it is not drawn.
   const facetChoices = allFacets.filter((choice) => choice.options.length > 1)
   const activeFilter = filters.find((f) => f.id === filterId) ?? filters[0]
-  const filterControl =
-    groupModes.length > 1 || facetChoices.length > 0 || filters.length > 1 ? (
-      <ShellFilterRow
-        groupModes={groupModes}
-        groupBy={effectiveGroupBy}
-        groupModeLabel={groupModeLabel}
-        onGroupBy={setGroupBy}
-        facets={facetChoices}
-        selection={selection}
-        onToggleFacetValue={(facet, value) =>
-          setSelection((prev) => ({
-            ...prev,
-            [facet]: prev[facet].includes(value)
-              ? prev[facet].filter((v) => v !== value)
-              : [...prev[facet], value],
-          }))
-        }
-        onClearFacet={(facet) => setSelection((prev) => ({ ...prev, [facet]: [] }))}
-        shows={filters}
-        activeShowId={activeFilter?.id}
-        onShow={(id) => onFilterChange?.(id)}
-      />
-    ) : undefined
+  const canClear =
+    query !== '' || selection.type.length + selection.role.length + selection.area.length > 0
+  // The row is always drawn: Group by and the X keep their place even with nothing to choose.
+  const filterControl = (
+    <ShellFilterRow
+      groupModes={groupModes}
+      groupBy={effectiveGroupBy}
+      groupModeLabel={groupModeLabel}
+      onGroupBy={setGroupBy}
+      facets={facetChoices}
+      selection={selection}
+      onToggleFacetValue={(facet, value) =>
+        setSelection((prev) => ({
+          ...prev,
+          [facet]: prev[facet].includes(value)
+            ? prev[facet].filter((v) => v !== value)
+            : [...prev[facet], value],
+        }))
+      }
+      onClearFacet={(facet) => setSelection((prev) => ({ ...prev, [facet]: [] }))}
+      shows={filters}
+      activeShowId={activeFilter?.id}
+      onShow={(id) => onFilterChange?.(id)}
+      canClear={canClear}
+      onClearAll={() => {
+        setQuery('')
+        setSelection(NO_FACET_SELECTION)
+      }}
+    />
+  )
 
   const search = (
     <div className="relative">
@@ -267,7 +282,9 @@ export function ShellGroups<Id extends AddManyId>({
             key={item.id}
             label={item.name}
             {...(isLocked
-              ? { detail: lockedNote ?? t('uiLibrary.addMany.alreadyIn', 'Already added') }
+              ? {
+                  detail: lockedNote ?? t('uiLibrary.addMany.alreadyIn', 'Already added'),
+                }
               : item.detail !== undefined
                 ? { detail: item.detail }
                 : {})}

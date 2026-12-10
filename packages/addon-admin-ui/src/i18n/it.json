@@ -12248,8 +12248,6 @@
       "remove": "Rimuovi {{label}}",
       "clear": "Svuota",
       "empty": "Nessuna scelta per ora.",
-      "showAll": "Mostra tutti",
-      "collapse": "Riduci",
       "confirm": "Conferma"
     },
     "columnsShell": {
@@ -12283,7 +12281,8 @@
       "groupType": "Tipo di dispositivo",
       "groupIntegration": "Integrazione",
       "filterRole": "Ruolo del dispositivo",
-      "clearFacet": "Azzera"
+      "clearFacet": "Azzera",
+      "clearAll": "Azzera filtri"
     },
     "recordedCommand": {
       "noPlayer": "In questa pagina non c’è un player live su cui riprodurre la registrazione.",

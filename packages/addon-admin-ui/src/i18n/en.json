@@ -12226,8 +12226,6 @@
       "remove": "Remove {{label}}",
       "clear": "Clear",
       "empty": "Nothing picked yet.",
-      "showAll": "Show all",
-      "collapse": "Collapse",
       "confirm": "Confirm"
     },
     "columnsShell": {
@@ -12261,7 +12259,8 @@
       "groupType": "Device type",
       "groupIntegration": "Integration",
       "filterRole": "Device role",
-      "clearFacet": "Clear"
+      "clearFacet": "Clear",
+      "clearAll": "Clear filters"
     },
     "recordedCommand": {
       "noPlayer": "There is no live player on this page to play the recording on.",

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { selectOption, selectOptionValues } from '../../../testing/select-option'
 import { AddManyDialog } from '../AddManyDialog'
 import { type AddManyItem, buildListing } from '../add-many-model'
 
@@ -172,7 +173,7 @@ const RICH: readonly AddManyItem<number>[] = [
 describe('AddManyDialog group All / None', () => {
   it('ticks a group, leaving locked items and other groups alone', () => {
     const onConfirm = open({ items: RICH, lockedIds: [2] })
-    fireEvent.click(screen.getByRole('button', { name: 'Area', pressed: false }))
+    selectOption(screen.getByRole('combobox', { name: 'Group by' }), 'area')
     fireEvent.click(screen.getByRole('button', { name: 'Select all in Hall' }))
     expect(isOn(screen.getByRole('checkbox', { name: /Lamp/ }))).toBe(true)
     expect(isOn(screen.getByRole('checkbox', { name: /Blind/ }))).toBe(false)
@@ -184,7 +185,7 @@ describe('AddManyDialog group All / None', () => {
 
   it('None clears only that group', () => {
     open({ items: RICH })
-    fireEvent.click(screen.getByRole('button', { name: 'Area', pressed: false }))
+    selectOption(screen.getByRole('combobox', { name: 'Group by' }), 'area')
     fireEvent.click(screen.getByRole('checkbox', { name: /Blind/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Select all in Hall' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection in Hall' }))
@@ -233,19 +234,57 @@ describe('AddManyDialog filter row', () => {
     open({ items: ROWS })
     expect(screen.getAllByTestId('shell-filter-row')).toHaveLength(1)
     expect(headings()).toEqual(['Light · 2', 'Siren · 1', 'Sensor · 1'].sort())
-    expect(screen.getByRole('button', { name: 'Device type', pressed: true })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Group by' }).textContent).toBe('Device type')
+  })
+
+  it('Group by is ONE selector, never a run of chips, and the row never scrolls sideways', () => {
+    open({ items: ROWS })
+    const groupBy = screen.getByRole('combobox', { name: 'Group by' })
+    expect(selectOptionValues(groupBy)).toEqual(['type', 'area', 'integration', 'none'])
+    expect(screen.queryByRole('button', { name: 'Integration' })).toBeNull()
+    const row = screen.getByTestId('shell-filter-row')
+    expect(row.outerHTML).not.toContain('overflow-x-auto')
+    // The controls wrap; the X sits outside the wrapping run, so it never drops to a line of its own.
+    const wrapping = row.querySelector('.flex-wrap')
+    expect(wrapping).not.toBeNull()
+    expect(wrapping?.contains(screen.getByRole('button', { name: 'Clear filters' }))).toBe(false)
   })
 
   it('regroups by Area, by Integration, and flat', () => {
     open({ items: ROWS })
-    fireEvent.click(screen.getByRole('button', { name: 'Area', pressed: false }))
+    const groupBy = (): HTMLElement => screen.getByRole('combobox', { name: 'Group by' })
+    selectOption(groupBy(), 'area')
     expect(headings()).toEqual(['Cellar · 1', 'Hall · 2', 'Porch · 1'])
-    expect(screen.getByRole('button', { name: 'Area', pressed: true })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Integration' }))
+    expect(groupBy().textContent).toBe('Area')
+    selectOption(groupBy(), 'integration')
     expect(headings()).toEqual(['Hue · 2', 'Zigbee · 2'])
-    fireEvent.click(screen.getByRole('button', { name: 'None' }))
+    selectOption(groupBy(), 'none')
     expect(headings()).toEqual([])
     expect(names()).toHaveLength(4)
+  })
+
+  it('one X clears the search text and every facet, and is disabled with nothing to clear', () => {
+    open({ items: ROWS })
+    const clear = (): HTMLButtonElement =>
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Clear filters' })
+    expect(clear().disabled).toBe(true)
+    const search = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' })
+    fireEvent.change(search, { target: { value: 'lmp' } })
+    expect(clear().disabled).toBe(false)
+    fireEvent.click(screen.getByTestId('shell-facet-type'))
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Device type' })).getByRole('checkbox', {
+        name: /Light/,
+      }),
+    )
+    selectOption(screen.getByRole('combobox', { name: 'Group by' }), 'area')
+    fireEvent.click(clear())
+    expect(search.value).toBe('')
+    expect(names()).toHaveLength(4)
+    expect(screen.getByTestId('shell-facet-type').textContent).not.toContain('·')
+    expect(clear().disabled).toBe(true)
+    // Group by is a view, not a filter: the X leaves it alone.
+    expect(screen.getByRole('combobox', { name: 'Group by' }).textContent).toBe('Area')
   })
 
   it('lists only the values present, with counts, and several ticked values widen the list', () => {
@@ -302,9 +341,15 @@ describe('AddManyDialog filter row', () => {
     expect(headings()).toEqual(['Siren · 1'])
   })
 
-  it('draws no row when there is nothing to choose', () => {
+  it('draws the row even with nothing to choose: Group by and the X keep their place, disabled', () => {
     open({ items: [{ id: 1, name: 'Lamp' }] })
-    expect(screen.queryByTestId('shell-filter-row')).toBeNull()
+    expect(screen.getAllByTestId('shell-filter-row')).toHaveLength(1)
+    expect(screen.getByRole<HTMLButtonElement>('combobox', { name: 'Group by' }).disabled).toBe(
+      true,
+    )
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Clear filters' }).disabled).toBe(
+      true,
+    )
   })
 
   it("keeps the owner's own narrowing (Show) working", () => {
@@ -354,7 +399,6 @@ describe('scroll containment', () => {
   it('keeps wheel scrolling inside the list, the filter list and the dialog body', () => {
     open({ items: ROWS })
     expect(screen.getByTestId('selection-shell-list').className).toContain('overscroll-contain')
-    expect(screen.getByTestId('shell-filter-row').className).toContain('overscroll-x-contain')
     fireEvent.click(screen.getByTestId('shell-facet-type'))
     expect(screen.getByRole('list', { name: 'Device type' }).parentElement?.className).toContain(
       'overscroll-contain',
@@ -413,6 +457,7 @@ describe('AddManyDialog filter row on a phone', () => {
     expect(screen.getByTestId('shell-group-by-value').textContent).toBe('Device type')
     expect(screen.getByTestId('shell-facet-type')).toBeTruthy()
     expect(screen.getByTestId('shell-facet-role')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeTruthy()
   })
 
   it('regroups from the Group by sheet', () => {

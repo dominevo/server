@@ -136,16 +136,16 @@ describe('SelectionShell container breakpoints', () => {
     expect(screen.queryByTestId('selection-shell-strip')).toBeNull()
   })
 
-  it('narrow container: a pill strip above the list, pills removable and collapsible', () => {
+  it('narrow container: a pill strip above the list, every pick shown, removable, with no collapse control', () => {
     render(<Harness initial={[0, 1]} />)
     resizeTo(500)
     expect(screen.getByTestId('selection-shell').getAttribute('data-layout')).toBe('narrow')
     const strip = screen.getByTestId('selection-shell-strip')
     expect(screen.queryByTestId('selection-shell-tray')).toBeNull()
     expect(within(strip).getByText('Selected · 2')).toBeTruthy()
-    const toggle = within(strip).getByRole('button', { name: /Show all/ })
-    fireEvent.click(toggle)
-    expect(within(strip).getByRole('button', { name: /Collapse/ })).toBeTruthy()
+    expect(within(strip).queryByRole('button', { name: /Show all|Collapse/ })).toBeNull()
+    expect(within(strip).queryByRole('button', { expanded: false })).toBeNull()
+    expect(within(strip).getByRole('button', { name: 'Remove Luce salone' })).toBeTruthy()
     fireEvent.click(within(strip).getByRole('button', { name: 'Remove Luce cucina' }))
     expect(within(strip).getByText('Selected · 1')).toBeTruthy()
   })
@@ -214,15 +214,13 @@ describe('SelectionShell per-item control', () => {
     expect(within(screen.getByTestId('selection-shell-tray')).getByLabelText('Field')).toBeTruthy()
   })
 
-  it('narrow: pills have no room for it, so Show all opens full rows that carry it', () => {
+  it('narrow: pills have no room for it, so the strip draws full rows that carry it', () => {
     render(
       <SelectionShell layout="narrow" search={<input />} selected={picked} onRemove={() => {}}>
         <div />
       </SelectionShell>,
     )
     const strip = screen.getByTestId('selection-shell-strip')
-    expect(within(strip).queryByLabelText('Field')).toBeNull()
-    fireEvent.click(within(strip).getByRole('button', { name: /Show all/ }))
     expect(within(strip).getByLabelText('Field')).toBeTruthy()
   })
 })

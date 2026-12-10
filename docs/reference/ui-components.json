@@ -19415,7 +19415,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/selection-shell/SelectionShell.tsx",
-      "summary": "The shell every list choice sits in: a search field and one filter button on top, a list that scrolls INSIDE a bounded height, and the picked items always in view, each with a remove control (D1138).",
+      "summary": "The shell every list choice sits in: a search field and the filter row on top, a list that scrolls INSIDE a bounded height, and the picked items always in view, each with a remove control (D1138).",
       "props": [
         {
           "name": "search",

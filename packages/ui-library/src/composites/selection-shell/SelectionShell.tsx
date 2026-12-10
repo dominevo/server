@@ -1,14 +1,14 @@
 /**
- * The shell every list choice sits in: a search field and one filter button on
+ * The shell every list choice sits in: a search field and the filter row on
  * top, a list that scrolls INSIDE a bounded height, and the picked items
  * always in view, each with a remove control (D1138).
  *
  * The layout follows the container's width: a column on the right when wide,
- * a strip of pills above the list when narrow, a bottom bar with a separate
- * Selected view on a phone. The shell holds no selection of its own; the
+ * a strip of pills above the list when narrow (every pick, wrapping, with no
+ * collapse), a bottom bar with a separate Selected view on a phone. The shell holds no selection of its own; the
  * caller owns the draft and passes the picked items.
  */
-import { ChevronDown, ChevronUp, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
@@ -153,8 +153,7 @@ export function SelectionShell({
   const t = useUiText()
   const rootRef = useRef<HTMLDivElement>(null)
   const layout = useContainerLayout(rootRef, forcedLayout)
-  const [expanded, setExpanded] = useState(false)
-  // A pill has no room for a per-item control: expanded, such items open as full rows.
+  // A pill has no room for a per-item control: such items are full rows in the strip too.
   const hasTrailing = selected.some((item) => item.trailing !== undefined)
   const [trayView, setTrayView] = useState(false)
   const count = selected.length
@@ -233,40 +232,19 @@ export function SelectionShell({
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold text-foreground">{selectedTitle}</h2>
-            <div className="flex items-center gap-1">
-              {clear}
-              {count > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded((open) => !open)}
-                >
-                  {expanded
-                    ? t('uiLibrary.selectionShell.collapse', 'Collapse')
-                    : t('uiLibrary.selectionShell.showAll', 'Show all')}
-                  {expanded ? (
-                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                </Button>
-              )}
-            </div>
+            {clear}
           </div>
           {count === 0 ? (
             empty
           ) : (
             <ul
               className={cn(
-                expanded && hasTrailing ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-1',
-                expanded
-                  ? 'max-h-48 overflow-y-auto overscroll-contain'
-                  : 'max-h-7 overflow-hidden',
+                'overflow-y-auto overscroll-contain',
+                hasTrailing ? 'flex max-h-48 flex-col gap-1.5' : 'flex max-h-24 flex-wrap gap-1',
               )}
             >
               {selected.map((item) =>
-                expanded && hasTrailing ? (
+                hasTrailing ? (
                   <TrayRow key={item.id} item={item} onRemove={onRemove} />
                 ) : (
                   <Pill key={item.id} item={item} onRemove={onRemove} />

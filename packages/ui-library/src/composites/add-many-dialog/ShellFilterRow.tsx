@@ -1,17 +1,19 @@
 /**
- * The row under the search of every list choice (add-many, pick-one, scope):
- * Group by, one chip per facet (Device type, Device role, Area), and the owner's
- * own narrowing ("Show"). Wide: one inline row of segments and chips. Phone:
- * no inline segments (too little room): every control is one compact trigger in
- * a two-column grid that opens the library's popover, which is a bottom sheet
- * on a phone, with a single-choice or a multi-choice list.
+ * The row under the search of every list choice (add-many, pick-one, scope),
+ * always drawn: Group by (one selector), one chip per facet (Device type,
+ * Device role, Area), the owner's own narrowing ("Show") and one X that clears
+ * the search text and every facet. Wide: one row that WRAPS, never a sideways
+ * scroll. Phone: every control is one compact trigger in a two-column grid that
+ * opens the library's popover, which is a bottom sheet on a phone.
  */
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
 import { Button } from '../../primitives/button'
 import { Checkbox } from '../../primitives/checkbox'
+import { IconButton } from '../../primitives/icon-button'
+import { Select } from '../../primitives/select'
 import { useIsPhone } from '../../hooks/use-is-mobile'
 import { Popover, PopoverContent, PopoverTrigger } from '../../primitives/popover'
 import type { AddManyFacet, AddManyFacetSelection, AddManyGroupBy } from './add-many-model'
@@ -38,6 +40,33 @@ export interface ShellFilterRowProps {
   readonly shows: readonly { readonly id: string; readonly label: string }[]
   readonly activeShowId: string | undefined
   readonly onShow: (id: string) => void
+  /** True while the search has text or a facet is ticked. */
+  readonly canClear: boolean
+  /** Empties the search text and every facet. Group by and Show are not filters the X resets. */
+  readonly onClearAll: () => void
+}
+
+function ClearAll({
+  canClear,
+  onClearAll,
+  className,
+}: {
+  readonly canClear: boolean
+  readonly onClearAll: () => void
+  readonly className?: string
+}): ReactNode {
+  const t = useUiText()
+  return (
+    <IconButton
+      variant="ghost"
+      icon={X}
+      data-testid="shell-clear-filters"
+      aria-label={t('uiLibrary.addMany.clearAll', 'Clear filters')}
+      disabled={!canClear}
+      className={className}
+      onClick={onClearAll}
+    />
+  )
 }
 
 const CHIP = 'shrink-0 rounded-full'
@@ -218,7 +247,7 @@ function PhoneFilterRow(props: ShellFilterRowProps): ReactNode {
       data-layout="phone"
       className="grid min-w-0 grid-cols-2 gap-2"
     >
-      {groupModes.length > 1 && (
+      {
         <PhoneChoice
           title={groupTitle}
           valueText={groupModeLabel(groupBy)}
@@ -241,7 +270,7 @@ function PhoneFilterRow(props: ShellFilterRowProps): ReactNode {
             />
           )}
         </PhoneChoice>
-      )}
+      }
       {facets.map((choice) => {
         const ticked = selection[choice.facet]
         return (
@@ -283,6 +312,11 @@ function PhoneFilterRow(props: ShellFilterRowProps): ReactNode {
           )}
         </PhoneChoice>
       )}
+      <ClearAll
+        canClear={props.canClear}
+        onClearAll={props.onClearAll}
+        className="h-11 w-11 justify-self-end"
+      />
     </div>
   )
 }
@@ -299,6 +333,8 @@ export function ShellFilterRow({
   shows,
   activeShowId,
   onShow,
+  canClear,
+  onClearAll,
 }: ShellFilterRowProps): ReactNode {
   const t = useUiText()
   const phone = useIsPhone()
@@ -316,57 +352,65 @@ export function ShellFilterRow({
         shows={shows}
         activeShowId={activeShowId}
         onShow={onShow}
+        canClear={canClear}
+        onClearAll={onClearAll}
       />
     )
   }
+  const groupTitle = t('uiLibrary.addMany.groupBy', 'Group by')
   return (
     <div
       role="toolbar"
       aria-label={t('uiLibrary.addMany.filters', 'Filters')}
       data-testid="shell-filter-row"
-      className="flex min-w-0 items-center gap-3 overflow-x-auto overscroll-x-contain pb-0.5"
+      className="flex min-w-0 items-start gap-2"
     >
-      {groupModes.length > 1 && (
-        <Segments label={t('uiLibrary.addMany.groupBy', 'Group by')}>
-          {groupModes.map((mode) => (
-            <Button
-              key={mode}
-              size="sm"
-              variant={mode === groupBy ? 'primary' : 'outline'}
-              aria-pressed={mode === groupBy}
-              className={CHIP}
-              onClick={() => onGroupBy(mode)}
-            >
-              {groupModeLabel(mode)}
-            </Button>
-          ))}
-        </Segments>
-      )}
-      {facets.map((choice) => (
-        <FacetChip
-          key={choice.facet}
-          choice={choice}
-          ticked={selection[choice.facet]}
-          onToggle={(value) => onToggleFacetValue(choice.facet, value)}
-          onClear={() => onClearFacet(choice.facet)}
-        />
-      ))}
-      {shows.length > 1 && (
-        <Segments label={t('uiLibrary.addMany.show', 'Show')}>
-          {shows.map((show) => (
-            <Button
-              key={show.id}
-              size="sm"
-              variant={show.id === activeShowId ? 'primary' : 'outline'}
-              aria-pressed={show.id === activeShowId}
-              className={CHIP}
-              onClick={() => onShow(show.id)}
-            >
-              {show.label}
-            </Button>
-          ))}
-        </Segments>
-      )}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+        <label className="flex shrink-0 items-center gap-1.5 text-xs text-foreground-muted">
+          {groupTitle}
+          <Select
+            data-testid="shell-group-by"
+            aria-label={groupTitle}
+            wrapperClassName="relative w-40"
+            value={groupBy}
+            disabled={groupModes.length < 2}
+            options={groupModes.map((mode) => ({
+              value: mode,
+              label: groupModeLabel(mode),
+            }))}
+            onChange={(e) => {
+              const mode = groupModes.find((m) => m === e.target.value)
+              if (mode) onGroupBy(mode)
+            }}
+          />
+        </label>
+        {facets.map((choice) => (
+          <FacetChip
+            key={choice.facet}
+            choice={choice}
+            ticked={selection[choice.facet]}
+            onToggle={(value) => onToggleFacetValue(choice.facet, value)}
+            onClear={() => onClearFacet(choice.facet)}
+          />
+        ))}
+        {shows.length > 1 && (
+          <Segments label={t('uiLibrary.addMany.show', 'Show')}>
+            {shows.map((show) => (
+              <Button
+                key={show.id}
+                size="sm"
+                variant={show.id === activeShowId ? 'primary' : 'outline'}
+                aria-pressed={show.id === activeShowId}
+                className={CHIP}
+                onClick={() => onShow(show.id)}
+              >
+                {show.label}
+              </Button>
+            ))}
+          </Segments>
+        )}
+      </div>
+      <ClearAll canClear={canClear} onClearAll={onClearAll} className="shrink-0" />
     </div>
   )
 }
