@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Accent-coloured text now uses the AA-contrast text token, readable in the light theme
+
 ## [0.1.86] - 2026-12-10
 
 ### Changed
@@ -30,9 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.70.
-### Fixed
-
-- Accent-coloured text now uses the AA-contrast text token, readable in the light theme
 
 ## [0.1.82] - 2026-12-10
 
