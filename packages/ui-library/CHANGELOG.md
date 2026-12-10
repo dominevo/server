@@ -24,17 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deleting a device now shows what uses it and what the delete will do to each use, and holds the delete back when something blocks it
 - Segmented choices on chart windows, device-card chip rows, the step inspector, the device picker's group-by and the tag colour dialog now share one control, with arrow-key navigation
 - ViewSwitch: a segment strip wider than its container now scrolls inside itself, and takes a fill option to span the full width.
-
-
-
-
-
-
-
-
-
 - New Selector component: one control for single, multi, menu and date choices that opens a bottom sheet on a phone and a popover on a desktop; popovers anchored to a control now follow the same window-size rule (a phone in landscape gets a sheet).
 - OptionSelect search now matches fuzzily and ignores accents, so it finds more rows than the old plain substring match
+
 
 
 
