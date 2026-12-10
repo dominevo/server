@@ -15,21 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Capabilities for Net tools: net-hosts, net-files and the node-hosted net-reach connector
 - Network files: rename, delete and upload methods, and a read-only browse feature a viewer role can hold
-
-## [0.1.65] - 2026-12-10
-
-### Added
-
-- media-library: new getPlaybackLinks method mints signed, expiring links to an item's video and subtitles for players that cannot send a credential
-- Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
-- Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
-- The Motion Sources option for a device that reports it is working now reads "While the device is working"
-- A Send notification step of an automation or an Action can carry up to three buttons, each running one device command on a tap (planning#1102).
-
-### Changed
-
 - Device adoption refuses an empty integrationId or addonId
 - Device adoption refuses an empty integrationId or addonId
+
 
 ## [0.1.65] - 2026-12-10
 

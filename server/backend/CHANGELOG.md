@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Adoption calls that name only an integration id now resolve its addon, and an empty addonId or integrationId is refused at the input
+- Adoption calls that name only an integration id now resolve its addon, and an empty addonId or integrationId is refused at the input
+
 ## [0.1.107] - 2026-12-10
 
 ### Added
@@ -20,20 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Network files: rename, delete and upload routes
 - The hub serves the desktop viewer's web export at /viewer/desktop/ for the Electron viewer's updates.
 - Updating an addon whose install folder had gone missing now installs the new version instead of failing with 'install dir missing'.
-
-## [0.1.106] - 2026-12-10
-
-### Added
-
-- media-library: getPlaybackLinks cap method (signed playback links) mounted on the hub API
-- The API serves the notification centre's button mint used by automation notifications (planning#1102).
-
-### Changed
-
-- Addons running on an agent can read their own instance rows from the hub, so their instance switches no longer stay off after an agent boot.
-- Adoption calls that name only an integration id now resolve its addon, and an empty addonId or integrationId is refused at the input
-- Adoption calls that name only an integration id now resolve its addon, and an empty addonId or integrationId is refused at the input
-
 
 ## [0.1.106] - 2026-12-10
 
