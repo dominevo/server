@@ -9560,10 +9560,12 @@ export default class PipelineAnalyticsAddon
 
   /**
    * Feed one frame to the per-device level detector and answer the measured
-   * level when the frame is a genuine PEAK, else null. The detector's own
-   * cooldown is the rate bound: at most one peak per camera per
-   * `levelMaxWaitSec`. Its heartbeat is a keep-alive, not a sound, and an
-   * unmeasured frame is never a peak.
+   * level when the frame is a genuine PEAK, else null. The detector's
+   * cooldown is the rate bound: one peak per camera per `levelMaxWaitSec`,
+   * plus any frame that climbs `levelDeviationDb` over the peak already
+   * reported. Its heartbeat is a keep-alive, not a sound. An unmeasured frame
+   * is never a peak and never enters the rolling window: as a number it would
+   * drag the mean down and make the next audible frame a peak.
    */
   private observeAudioLevelPeak(
     deviceId: number,
@@ -9571,10 +9573,11 @@ export default class PipelineAnalyticsAddon
     measuredDbfs: number | null,
     settings: AudioDetectionSettings,
   ): number | null {
+    if (measuredDbfs === null) return null
     const st = this.frameState.levelStateByDevice.get(deviceId) ?? emptyLevelState()
     const res = observeLevel(
       st,
-      { timestampMs: timestamp, dbfs: measuredDbfs ?? -Infinity },
+      { timestampMs: timestamp, dbfs: measuredDbfs },
       {
         windowMs: settings.levelWindowSec * 1000,
         deviationDb: settings.levelDeviationDb,

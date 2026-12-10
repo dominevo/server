@@ -780,9 +780,10 @@ export enum EventCategory {
   /**
    * Fired by `addon-post-analysis` when a camera HEARS something an automation
    * may act on: once per persisted audio event (`origin: 'classified'`, with
-   * the macro label and its score) and once per genuine level peak on a frame
-   * with no label (`origin: 'level'` — no row is written for it, level rows
-   * are history). Payload: `AudioHeard`
+   * the macro label and its score) and once per genuine level peak on any
+   * measured frame that did not just announce itself as classified
+   * (`origin: 'level'` — no label, no score, and no row: level rows are
+   * history). Payload: `AudioHeard`
    * `{ deviceId, timestamp, origin, className, score, dbfs }`. Telemetry (D8):
    * the automation `audio` trigger subscribes; a dropped fire misses a run.
    */

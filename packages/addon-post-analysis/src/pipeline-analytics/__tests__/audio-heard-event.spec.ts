@@ -233,7 +233,7 @@ describe('audio heard: a level peak on a frame the classification route took', (
     expect(fires).toMatchObject([{ origin: 'classified', className: 'dog', dbfs: -10 }])
   })
 
-  it('at most one level event per camera per levelMaxWaitSec', async () => {
+  it('inside levelMaxWaitSec a second peak is held back unless it climbs levelDeviationDb over the reported one', async () => {
     booted = await bootAnalytics(DEVICE_ID, noNative, {})
     const fires = collectFires(booted.bus.bus)
 
@@ -243,11 +243,61 @@ describe('audio heard: a level peak on a frame the classification route took', (
     await flush()
     emitAudio(booted.bus.bus, { timestamp: 13_000, dbfs: -40 })
     await flush()
-    // A second peak inside the 20 s cooldown: held back.
+    // A second peak inside the 20 s cooldown, 5 dB over the reported one: held back.
     emitAudio(booted.bus.bus, { timestamp: 15_000, dbfs: -5, className: 'dog' })
     await flush()
 
     expect(fires).toHaveLength(1)
+  })
+
+  it('a door, then a bang three seconds later: both are level events', async () => {
+    booted = await bootAnalytics(DEVICE_ID, noNative, {})
+    const fires = collectFires(booted.bus.bus)
+
+    emitAudio(booted.bus.bus, { timestamp: 10_000, dbfs: -50 })
+    await flush()
+    emitAudio(booted.bus.bus, { timestamp: 11_000, dbfs: -38 })
+    await flush()
+    emitAudio(booted.bus.bus, { timestamp: 14_000, dbfs: -5 })
+    await flush()
+
+    expect(fires).toMatchObject([
+      { origin: 'level', dbfs: -38 },
+      { origin: 'level', dbfs: -5 },
+    ])
+  })
+
+  it('a shout rising from -38 to -5 within 160 ms reports its top, not only its onset', async () => {
+    booted = await bootAnalytics(DEVICE_ID, noNative, {})
+    const fires = collectFires(booted.bus.bus)
+
+    emitAudio(booted.bus.bus, { timestamp: 10_000, dbfs: -50 })
+    await flush()
+    const rise = [-38, -30, -22, -14, -8, -5]
+    for (const [i, dbfs] of rise.entries()) {
+      emitAudio(booted.bus.bus, { timestamp: 11_000 + i * 32, dbfs })
+      await flush()
+    }
+
+    expect(fires).toMatchObject([
+      { origin: 'level', dbfs: -38 },
+      { origin: 'level', dbfs: -22 },
+      { origin: 'level', dbfs: -8 },
+    ])
+  })
+
+  it('an unmeasured frame never enters the rolling window: the next quiet frame is not a peak', async () => {
+    booted = await bootAnalytics(DEVICE_ID, noNative, {})
+    const fires = collectFires(booted.bus.bus)
+
+    emitAudio(booted.bus.bus, { timestamp: 10_000, dbfs: -50 })
+    await flush()
+    emitAudio(booted.bus.bus, { timestamp: 10_500 })
+    await flush()
+    emitAudio(booted.bus.bus, { timestamp: 11_000, dbfs: -48 })
+    await flush()
+
+    expect(fires).toEqual([])
   })
 
   it('a failed insert announces no classified event; its peak is still a level event', async () => {

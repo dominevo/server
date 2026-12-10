@@ -3,11 +3,14 @@
 // for the analytics "level" audio events. No I/O. The caller keeps one
 // LevelState per device and feeds it each audio frame's dBFS.
 //
-// Policy ("both"): within each maxWait window emit at most one level event —
-// the first significant peak (dbfs >= rollingMean + deviationDb) respecting a
-// cooldown == maxWait since the last peak, OR a heartbeat sample once maxWait
-// elapses since the last emission with audible audio. Frames below the silence
-// floor never emit.
+// Policy ("both"): a significant peak (dbfs >= rollingMean + deviationDb)
+// emits, then a cooldown == maxWait holds further peaks back — EXCEPT a frame
+// louder than the last REPORTED peak by at least deviationDb, which emits and
+// restarts the cooldown. Without that, a quiet peak spends the window and the
+// bang three seconds later is never reported. The rate stays bounded: dBFS
+// tops out at 0, so only a few frames per window can climb that far. A
+// heartbeat sample emits once maxWait elapses since the last emission with
+// audible audio. Frames below the silence floor never emit.
 // ---------------------------------------------------------------------------
 
 export interface LevelConfig {
@@ -29,6 +32,8 @@ export interface LevelState {
   readonly lastEmitMs: number | null
   /** Timestamp of the last emitted peak event, or null. */
   readonly lastPeakMs: number | null
+  /** Level of the last emitted peak, or null. What a louder frame must climb over inside the cooldown. */
+  readonly lastPeakDbfs: number | null
 }
 
 export type LevelReason = 'peak' | 'heartbeat'
@@ -42,7 +47,7 @@ export interface LevelResult {
 }
 
 export function emptyLevelState(): LevelState {
-  return { samples: [], lastEmitMs: null, lastPeakMs: null }
+  return { samples: [], lastEmitMs: null, lastPeakMs: null, lastPeakDbfs: null }
 }
 
 export function observeLevel(
@@ -66,6 +71,7 @@ export function observeLevel(
         samples: windowSamples,
         lastEmitMs: state.lastEmitMs,
         lastPeakMs: state.lastPeakMs,
+        lastPeakDbfs: state.lastPeakDbfs,
       },
     }
   }
@@ -85,8 +91,15 @@ export function observeLevel(
     state.lastEmitMs === null ? Number.POSITIVE_INFINITY : sample.timestampMs - state.lastEmitMs
   const heartbeatCooldownOk = sinceLastEmit >= cfg.maxWaitMs
 
+  // Inside the cooldown, only a frame clearly louder than the peak already
+  // reported is a new one.
+  const climbsOverLastPeak =
+    !peakCooldownOk &&
+    state.lastPeakDbfs !== null &&
+    sample.dbfs >= state.lastPeakDbfs + cfg.deviationDb
+
   let reason: LevelReason | null = null
-  if (isPeak && peakCooldownOk) reason = 'peak'
+  if ((isPeak && peakCooldownOk) || climbsOverLastPeak) reason = 'peak'
   else if (!isPeak && heartbeatCooldownOk) reason = 'heartbeat'
 
   const emit = reason !== null
@@ -97,6 +110,11 @@ export function observeLevel(
     emit,
     reason,
     mean,
-    nextState: { samples: windowSamples, lastEmitMs: nextLastEmitMs, lastPeakMs: nextLastPeakMs },
+    nextState: {
+      samples: windowSamples,
+      lastEmitMs: nextLastEmitMs,
+      lastPeakMs: nextLastPeakMs,
+      lastPeakDbfs: reason === 'peak' ? sample.dbfs : state.lastPeakDbfs,
+    },
   }
 }

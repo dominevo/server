@@ -4278,7 +4278,8 @@ export const pipelineAnalyticsCapability = {
     },
     /**
      * A camera heard something an automation may act on: one per persisted
-     * audio event, one per level peak with no label (`AudioHeardSchema`).
+     * audio event, and one per level peak on a frame that did not just
+     * announce itself as classified (`AudioHeardSchema`).
      */
     onAudioHeard: {
       data: AudioHeardSchema,

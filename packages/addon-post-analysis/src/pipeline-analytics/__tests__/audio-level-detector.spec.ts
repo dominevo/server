@@ -26,6 +26,34 @@ describe('observeLevel', () => {
     expect(r.reason).toBe('peak')
   })
 
+  it('a bang after a quiet peak, inside the cooldown, is a new peak', () => {
+    let st = emptyLevelState()
+    for (let t = 0; t < 9; t++)
+      st = observeLevel(st, { timestampMs: t * 1000, dbfs: -50 }, CFG).nextState
+    const door = observeLevel(st, { timestampMs: 9000, dbfs: -38 }, CFG)
+    expect(door.reason).toBe('peak')
+    const bang = observeLevel(door.nextState, { timestampMs: 12_000, dbfs: -5 }, CFG)
+    expect(bang.reason).toBe('peak')
+    // The cooldown restarts from the bang, and the bar is now the bang.
+    const after = observeLevel(bang.nextState, { timestampMs: 13_000, dbfs: -3 }, CFG)
+    expect(after.emit).toBe(false)
+  })
+
+  it('a shout that keeps rising reports its onset and its top, not every frame', () => {
+    let st = emptyLevelState()
+    for (let t = 0; t < 9; t++)
+      st = observeLevel(st, { timestampMs: t * 1000, dbfs: -50 }, CFG).nextState
+    const reported: number[] = []
+    const rise = [-38, -34, -30, -27, -20, -5]
+    rise.forEach((dbfs, i) => {
+      const r = observeLevel(st, { timestampMs: 9000 + i * 32, dbfs }, CFG)
+      if (r.reason === 'peak') reported.push(dbfs)
+      st = r.nextState
+    })
+    // -38 (onset), -27 (10 dB over -38), -5 (10 dB over -27).
+    expect(reported).toEqual([-38, -27, -5])
+  })
+
   it('suppresses a second peak inside the cooldown window', () => {
     let st = emptyLevelState()
     for (let t = 0; t < 9; t++)

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A track's face and plate reads are no longer dropped after three lost frame leases; the step resumes when the track is next observed, up to 3 times per step per track, and every give-up is now logged.
 - Cameras with audio analysis report each recognised sound and each loud peak to automations, so an audio trigger can act on them; a loud peak is reported even during a recognised sound or one not yet confirmed
+- A loud-noise audio trigger no longer misses a bang that follows a quieter sound within 20 s: a level peak clearly louder than the last reported one is reported too.
 
 ### Fixed
 

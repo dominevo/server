@@ -41,8 +41,13 @@ no score). EVERY analysed frame reaches the level detector, whichever route its
 classification takes: a loud window held for corroboration, and a loud frame
 held inside an open episode, are peaks like an unlabelled one. A frame that
 already announced itself as `classified` carries its level and is not announced
-a second time. The detector's cooldown bounds peaks to one per camera per
-`levelMaxWaitSec`, and its heartbeat is not a fire. No level row is written:
+a second time. The detector's cooldown holds further peaks back for
+`levelMaxWaitSec`, except a frame louder than the last REPORTED peak by
+`levelDeviationDb`, which is reported and restarts the cooldown: otherwise a
+door at -38 dBFS spends the window and the bang at -5 three seconds later, or
+the top of a rising shout, is never judged. dBFS tops out at 0, so only a few
+frames per window can climb that far. An unmeasured frame is skipped and never
+enters the rolling window. The heartbeat is not a fire. No level row is written:
 level rows stay history. `onDetectionEvent` is unchanged.
 
 The event is named for what happened (`audio-heard`, `onAudioHeard`), not
