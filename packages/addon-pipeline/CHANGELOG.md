@@ -7,13 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Viewer log ingest is bounded: at most 500 entries and 512 KiB per batch (413), 30 batches per user in a burst then one every 2 s (429), malformed batches answer 400 with a reason, long messages and oversized data are trimmed, and every dropped batch is logged
-
 ### Fixed
 
 - Accent-coloured text now uses the AA-contrast text token, readable in the light theme
+
+### Changed
+
+- Viewer log ingest is bounded: at most 500 entries and 512 KiB per batch (413), 30 batches per user in a burst then one every 2 s (429), malformed batches answer 400 with a reason, long messages and oversized data are trimmed, and every dropped batch is logged
 
 ## [0.1.14] - 2026-12-10
 
