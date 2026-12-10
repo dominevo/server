@@ -34,6 +34,7 @@ const ADMIN_TOOL_FILES: ReadonlySet<string> = new Set([
   'packages/addon-ai/src/addon.ts', // the test-chat plane
   'packages/develop/src/scaffold/app-page.ts', // scaffold template for an addon's own app page
   'packages/addon-provider-homeassistant/src/ha-export/ha-export.addon.ts', // POST /command, a machine webhook
+  'packages/addon-net-tools/src/hub/files-data-plane.ts', // SFTP download, gated by the net-tools browse feature (planning#921)
 ])
 
 /** Files that serve client-fetched planes, and the `viewer` declarations they must keep. */
