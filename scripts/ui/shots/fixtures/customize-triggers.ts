@@ -60,8 +60,18 @@ const INSTANCES = [
       target: 910,
       action: { actionId: 'switch.off' },
       when: [
-        { kind: 'device-fired', deviceId: 421, sourceIds: ['3'], eventIds: ['PRESS_SHORT'] },
-        { kind: 'device-fired', deviceId: 421, sourceIds: ['3'], eventIds: ['PRESS_LONG'] },
+        {
+          kind: 'device-fired',
+          deviceId: 421,
+          sourceIds: ['3'],
+          eventIds: ['PRESS_SHORT'],
+        },
+        {
+          kind: 'device-fired',
+          deviceId: 421,
+          sourceIds: ['3'],
+          eventIds: ['PRESS_LONG'],
+        },
       ],
     },
   },
@@ -131,6 +141,55 @@ const INSTANCES = [
   },
 ]
 
+const NOW = Date.now()
+const MIN = 60_000
+
+function run(
+  id: string,
+  deviceId: number,
+  ago: number,
+  eventType: string,
+  sourceId: string,
+  failure?: string,
+) {
+  const at = NOW - ago * MIN
+  return {
+    runId: id,
+    startedAt: at,
+    endedAt: at + 400,
+    lastAt: at + 400,
+    outcome: failure === undefined ? 'ran' : 'failed',
+    repeat: 1,
+    conditions: [],
+    trigger: {
+      kind: 'device-fired',
+      outcome: 'pass',
+      reason: `${eventType} from ${sourceId}`,
+      vars: { deviceId, eventType, sourceId },
+    },
+    steps:
+      failure === undefined
+        ? [{ path: 'actions.0', kind: 'cap', outcome: 'ok', message: '' }]
+        : [
+            {
+              path: 'actions.0',
+              kind: 'cap',
+              outcome: 'error',
+              message: failure,
+            },
+          ],
+  }
+}
+
+const TRACES: Readonly<Record<string, readonly unknown[]>> = {
+  'blk-trigger-wall': [
+    run('w1', 420, 190, 'PRESS_SHORT', 'channel 2'),
+    run('w2', 420, 95, 'PRESS_SHORT', 'channel 2', 'Heater is not reachable'),
+    run('w3', 420, 12, 'PRESS_LONG', 'channel 2'),
+  ],
+  'blk-trigger-remote': [run('r1', 421, 40, 'PRESS_SHORT', '3')],
+}
+
 const get = (name: string): ((i: unknown) => unknown) => {
   const h = base[name]
   return typeof h === 'function' ? (i: unknown) => Reflect.apply(h, undefined, [i]) : () => h
@@ -148,7 +207,10 @@ function bindingsOf(i: { deviceId?: number }): unknown {
     providerNodeId: 'hub',
     nativeAddonId: 'composer',
   })
-  return { ...answer, entries: [...entries, entry('brightness'), entry('fan-control')] }
+  return {
+    ...answer,
+    entries: [...entries, entry('brightness'), entry('fan-control')],
+  }
 }
 
 const listed = base['deviceManager.listAll']
@@ -182,12 +244,20 @@ export default defineFixtures({
     'tags.list': [],
     'heroLayout.getHeroModel': null,
     'coreBlocks.list': { blocks: [] },
+    'coreBlocks.getTraces': (i: { blockId?: string }) => ({
+      traces: TRACES[i.blockId ?? ''] ?? [],
+      lastError: null,
+    }),
     'deviceManager.listAreas': [],
     'deviceManager.listBindableCapsForDeviceType': [],
     'userManagement.listUsers': [],
     'deviceHistory.listSeries': [],
     'deviceManager.getLinkedDevicesBatch': (i: { deviceIds: readonly number[] }) =>
-      i.deviceIds.map((deviceId) => ({ deviceId, mode: 'manual', devices: [] })),
+      i.deviceIds.map((deviceId) => ({
+        deviceId,
+        mode: 'manual',
+        devices: [],
+      })),
     // The camera in the fleet makes the page ask for its link slots.
     'deviceExtension.listSlots': [],
     'coreBlocks.listTemplateInstances': (i: { deviceId?: number }) => ({

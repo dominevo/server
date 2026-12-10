@@ -40,6 +40,7 @@ import { useCapIndex } from '../assignments/use-cap-index'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
 import { useDraftSection } from '../customize-draft'
 import { useConfirmRemove } from '../use-confirm-remove'
+import { TriggerHistory } from '../triggers/TriggerHistory'
 import { LinkedNameCell } from './LinkedNameCell'
 import { automationEntries, type AutomationRole } from './used-by-automation'
 import {
@@ -412,7 +413,14 @@ export function UsedByItem({ line }: { readonly line: UsedByTableLine }): ReactN
           name={line.entry.ownerName}
           deviceId={line.entry.ownerDeviceId ?? 0}
           detail={t(`customize.usedBy.kind.${line.entry.kind}`)}
-        />
+        >
+          {line.entry.kind === 'triggered-by' && line.entry.sourceDeviceId !== undefined && (
+            <TriggerHistory
+              blockId={line.entry.blockId}
+              sourceDeviceId={line.entry.sourceDeviceId}
+            />
+          )}
+        </LinkedNameCell>
       )
   }
 }

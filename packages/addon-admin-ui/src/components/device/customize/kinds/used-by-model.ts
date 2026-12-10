@@ -46,6 +46,8 @@ export interface UsedByEntry {
   readonly detail: string
   /** The device whose own configuration holds the usage (a remote); absent for a block. */
   readonly ownerDeviceId?: number
+  /** A linked trigger's source device: the device whose activations the row's history shows. */
+  readonly sourceDeviceId?: number
 }
 
 export function compositionUsageKey(usage: CompositionUsage): string {
@@ -101,6 +103,7 @@ export function triggerEntries(
         blockId: row.blockId,
         ownerName: params === null ? row.blockId : nameOf(params.targetDeviceId),
         detail: row.action.actionId,
+        sourceDeviceId: row.deviceId,
         ...(params === null ? {} : { ownerDeviceId: params.targetDeviceId }),
       }
     })

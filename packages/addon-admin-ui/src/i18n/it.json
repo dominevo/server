@@ -3384,6 +3384,18 @@
     },
     "composition": {
       "section": "Tabella di personalizzazione"
+    },
+    "triggerHistory": {
+      "title": "Cronologia attivazioni",
+      "when": "Quando",
+      "event": "Evento",
+      "outcome": "Esito",
+      "ok": "OK",
+      "failed": "Fallita",
+      "noEvent": "Nessun evento registrato",
+      "never": "Mai attivato",
+      "unknown": "Cronologia non leggibile",
+      "last": "Ultima: {{when}}"
     }
   },
   "compositionEditor": {

@@ -3309,6 +3309,18 @@
     },
     "composition": {
       "section": "Customize table"
+    },
+    "triggerHistory": {
+      "title": "Activation history",
+      "when": "When",
+      "event": "Event",
+      "outcome": "Outcome",
+      "ok": "OK",
+      "failed": "Failed",
+      "noEvent": "No event recorded",
+      "never": "Never fired",
+      "unknown": "History could not be read",
+      "last": "Last: {{when}}"
     }
   },
   "compositionEditor": {

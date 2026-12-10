@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { LinkedNameCell } from '../kinds/LinkedNameCell'
 import { RowActiveSwitch } from '../table/RowActiveSwitch'
 import { formatSeconds } from '../../../../pages/system/notification-digest.helpers'
+import { TriggerHistory } from './TriggerHistory'
 import { canHold, filterSummary } from './linked-triggers-model'
 import { EmptyCollectionCell, SectionAddButton } from '../kinds/EmptyCollectionCell'
 import type { TriggeredByState, TriggerTableLine, TriggerTableRow } from './useTriggeredBy'
@@ -53,6 +54,7 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
               {t('customize.triggers.flagged')}
             </span>
           )}
+          <TriggerHistory blockId={line.row.blockId} sourceDeviceId={line.row.deviceId} />
         </LinkedNameCell>
       )
   }
