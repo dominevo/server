@@ -1,5 +1,5 @@
 ---
-id: DNNN
+id: D1154
 title: A rule groups system events that arrive within a few seconds into one summary
 status: proposed
 date: 2026-11-12

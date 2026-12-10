@@ -105,7 +105,7 @@ const COLD_START: HeatPumpStatus = {
 }
 
 /**
- * A heat pump on a hydronic HomeCom gateway (D1026). The slice and every limit
+ * A heat pump on a hydronic HomeCom gateway (D1152). The slice and every limit
  * come from the gateway reading the integration poll already holds; a write is
  * checked against those limits first and the reading is refreshed after it.
  */

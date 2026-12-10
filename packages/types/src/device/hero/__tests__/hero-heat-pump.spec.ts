@@ -111,7 +111,7 @@ const pickerOf = (row: HeroRow): Extract<HeroControl, { kind: 'picker' }> => {
   return control
 }
 
-describe('heat pump hero (D1026)', () => {
+describe('heat pump hero (D1152)', () => {
   it('draws the compressor scene and every circuit as a row with its own label and icon', () => {
     const model = build(SLICE)
     expect(model.scene.id).toBe('heat-pump')
@@ -187,7 +187,7 @@ describe('heat pump hero (D1026)', () => {
     expect(pickerOf(rows[0] as HeroRow).options).toEqual(['off', 'auto', 'on'])
   })
 
-  it('draws holiday as off / programme, never a value outside what the gateway allowed (D1026)', () => {
+  it('draws holiday as off / programme, never a value outside what the gateway allowed (D1152)', () => {
     const holiday = (value: string) => {
       const row = rowsOf(
         build({
@@ -253,7 +253,7 @@ describe('heat pump hero (D1026)', () => {
   })
 })
 
-describe('heat pump status cap (D1026)', () => {
+describe('heat pump status cap (D1152)', () => {
   it('parses the fixture and keeps a missing reading null', () => {
     expect(HeatPumpStatusSchema.parse(SLICE).power.thermalW).toBe(9200)
     const parsed = HeatPumpStatusSchema.parse({

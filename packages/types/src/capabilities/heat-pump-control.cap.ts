@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 /**
- * Heat pump settable surface (D1026): one typed method per parameter, never a
+ * Heat pump settable surface (D1152): one typed method per parameter, never a
  * generic `set(key, value)`. The values a mode takes and the limits of a number
  * are the ones `heat-pump-status` carries (`allowed`, `min`, `max`, `step`),
  * read from the gateway; a provider refuses a value outside them. The state is

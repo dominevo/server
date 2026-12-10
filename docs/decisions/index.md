@@ -1003,8 +1003,6 @@ that rots.
 | D1023 | [A device hero is one pure model with a look per type and role, filled by capabilities and served read-only](adr-1023-a-device-hero-is-one-model-with-a-look-per-type-and-role.md) | 💭 proposed | 2026-11-08 |
 | D1024 | [A restored cap may persist only the fields it names](adr-1024-a-restored-cap-may-persist-only-the-fields-it-names.md) | ✅ accepted | 2026-11-08 |
 | D1025 | [A device template in a consumer's text is resolved at run time by the one hub renderer, inside the caller's scope](adr-1025-a-device-template-is-resolved-at-run-time-by-the-one-hub-renderer-for-the-caller-scope.md) | ✅ accepted | 2026-11-09 |
-| D1025 | [A SingleKey ID sign-in runs in the operator's own browser with a written guide, never through the hub proxy](adr-1025-a-singlekey-id-sign-in-runs-in-the-operators-own-browser-with-a-written-guide-never-through-the-hub-proxy.md) | ✅ accepted | 2026-11-09 |
-| D1026 | [A heat pump is one device type with one status cap that carries its circuits as a keyed array](adr-1026-a-heat-pump-is-one-device-type-with-a-keyed-circuits-status-cap.md) | ✅ accepted | 2026-11-09 |
 | D1026 | [An action step may carry one `if` and one else list, read on the condition mirror when the step is reached](adr-1026-an-action-step-may-carry-one-if-and-one-else-read-on-the-condition-mirror.md) | ✅ accepted | 2026-11-09 |
 | D1027 | [A device row draws its timed run from the hero slot](adr-1027-a-device-row-draws-its-timed-run-from-the-hero-slot.md) | ✅ accepted | 2026-11-09 |
 | D1028 | [A notification rule and a notification button only run existing Actions](adr-1028-a-notification-rule-only-runs-existing-actions.md) | ✅ accepted | 2026-11-09 |
@@ -1131,7 +1129,9 @@ that rots.
 | D1149 | [A relative action is one kernel default per cap, over the owner's slice and its absolute setter](adr-1149-relative-actions-in-the-kernel.md) | ✅ accepted | 2026-12-09 |
 | D1150 | [A double press is synthesised at the source, opted into per device as a device setting](adr-1150-double-press-is-synthesised-at-the-source-and-opted-into-per-device.md) | ✅ accepted | 2026-12-09 |
 | D1151 | [A node path in a settings form is one field type, browsed through a source the host provides](adr-1151-a-node-path-in-a-settings-form-is-one-field-type.md) | ✅ accepted | 2026-12-10 |
-| DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
+| D1152 | [A heat pump is one device type with one status cap that carries its circuits as a keyed array](adr-1152-a-heat-pump-is-one-device-type-with-a-keyed-circuits-status-cap.md) | ✅ accepted | 2026-11-09 |
+| D1153 | [A SingleKey ID sign-in runs in the operator's own browser with a written guide, never through the hub proxy](adr-1153-a-singlekey-id-sign-in-runs-in-the-operators-own-browser-with-a-written-guide-never-through-the-hub-proxy.md) | ✅ accepted | 2026-11-09 |
+| D1154 | [A rule groups system events that arrive within a few seconds into one summary](adr-1154-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

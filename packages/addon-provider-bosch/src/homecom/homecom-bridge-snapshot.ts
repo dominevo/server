@@ -23,7 +23,7 @@ import { heatingCircuitName, HYDRONIC_MODES } from './homecom-pointt.js'
 /**
  * The climate and water-heater view of a heat-pump gateway (k40, k30, icom), built from the
  * bridge reading, and the climate writes it accepts. The heat-pump view rides along when
- * the gateway has one (D1026).
+ * the gateway has one (D1152).
  */
 
 function numberValue(s: HomeComBridgeSetting | null): number | null {

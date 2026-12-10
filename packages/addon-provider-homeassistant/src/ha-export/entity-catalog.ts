@@ -2523,13 +2523,13 @@ export const CAPS_NOT_EXPORTED: readonly UnexportedCap[] = [
     cap: 'heat-pump-status',
     reason:
       'A keyed list of circuits plus system readings: one entity per circuit and per ' +
-      'reading needs a keyed-array mapping the export does not have yet (D1026).',
+      'reading needs a keyed-array mapping the export does not have yet (D1152).',
   },
   {
     cap: 'heat-pump-control',
     reason:
       'Typed setters keyed by circuit and mode; they need the same per-circuit entity ' +
-      'mapping as the status, which the export does not have yet (D1026).',
+      'mapping as the status, which the export does not have yet (D1152).',
   },
   {
     cap: 'energy-system',

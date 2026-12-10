@@ -2,7 +2,7 @@
  * `heat-pump-status` → the heat-pump card. Pure: the connected card reads the
  * slice, these turn it into words and selectors. Every selector exists only
  * where the gateway named values to choose from, so a write never leaves
- * `allowed` (the same rules the device page's hero followed, D1026).
+ * `allowed` (the same rules the device page's hero followed, D1152).
  */
 import type { HeatPumpCircuit, HeatPumpOptionSetting, HeatPumpStatus } from '@dominevo/types'
 import type { UiTextFn } from '../../../contexts/ui-text'
@@ -123,7 +123,7 @@ export function heatPumpCircuitView(
 /**
  * A mode whose values are `off` and one other is a toggle. Holiday is off /
  * programme: "on" keeps the programme that is set, else the first allowed one
- * (the full hm1..hm8 pick stays out of the card, D1026).
+ * (the full hm1..hm8 pick stays out of the card, D1152).
  */
 function toggleOn(setting: HeatPumpOptionSetting, holiday: boolean): string | null {
   if (!setting.allowed.includes('off')) return null
