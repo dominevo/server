@@ -1378,6 +1378,57 @@
       "summary": "How fast the stack moves: in standby the air and the water slow down, the rest holds still."
     },
     {
+      "name": "AnchoredSheet",
+      "kind": "component",
+      "area": "primitives",
+      "file": "packages/ui-library/src/primitives/anchored-sheet.tsx",
+      "summary": "The bottom sheet every selector-shaped overlay opens on a compact window (`useSelectorPresentation() === 'sheet'`): in the top layer of the trigger's dialog, a scrim, the title row, Escape that closes ONLY the sheet (…",
+      "props": [
+        {
+          "name": "anchor",
+          "type": "RefObject<Element | null>",
+          "optional": false,
+          "doc": "The control the sheet belongs to: an enclosing modal `<dialog>` hosts the sheet."
+        },
+        {
+          "name": "onClose",
+          "type": "() => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "title",
+          "type": "string | undefined",
+          "optional": true,
+          "doc": "Visible title (the field's label) and accessible name of the sheet."
+        },
+        {
+          "name": "ariaLabel",
+          "type": "string | undefined",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "headerAction",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "A header action next to the title (All / Clear)."
+        },
+        {
+          "name": "doneLabel",
+          "type": "string | undefined",
+          "optional": true,
+          "doc": "The primary button that closes a live multi selection; omit for a single choice."
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "anchorFromPosition",
       "kind": "function",
       "area": "playback",
@@ -16574,6 +16625,12 @@
           "type": "number",
           "optional": true,
           "doc": "Pixel offset between trigger and content. Default: 4."
+        },
+        {
+          "name": "sheetTitle",
+          "type": "string",
+          "optional": true,
+          "doc": "Compact windows only: the title row of the bottom sheet the content opens in."
         }
       ]
     },

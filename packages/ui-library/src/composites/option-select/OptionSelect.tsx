@@ -14,6 +14,9 @@ import {
 import { Check, ChevronDown, Plus, Search } from 'lucide-react'
 import { Badge } from '../../primitives/badge'
 import { TopLayerPortal } from '../../primitives/top-layer-portal'
+import { AnchoredSheet } from '../../primitives/anchored-sheet'
+import { useSelectorPresentation } from '../../hooks/use-selector-presentation'
+import { DEFAULT_SELECTOR_LABELS } from '../../selector/web/selector-labels'
 import {
   computeListboxCoords,
   listboxAnchorStyle,
@@ -116,6 +119,9 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
   const maxItems = mode === 'multi' ? props.maxItems : undefined
   const atMax = mode === 'multi' && maxItems !== undefined && selectedValues.length >= maxItems
 
+  // One rule for every overlay: a compact window opens the choices as a bottom sheet, and the
+  // field is a plain button there (typing happens in the sheet, with the keyboard still down).
+  const sheet = useSelectorPresentation() === 'sheet'
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
@@ -173,7 +179,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
   // Portal listbox: re-anchor on open / viewport change so the panel never
   // expands the form layout (dialogs with sticky footers).
   useLayoutEffect(() => {
-    if (!open || isDisabled) {
+    if (!open || isDisabled || sheet) {
       setCoords(null)
       return
     }
@@ -190,10 +196,10 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', onScroll, true)
     }
-  }, [open, isDisabled, selectedValues.length, query, dropdownRows.length])
+  }, [open, isDisabled, sheet, selectedValues.length, query, dropdownRows.length])
 
   useEffect(() => {
-    if (!open) return
+    if (!open || sheet) return
     const onPointer = (e: MouseEvent): void => {
       const target = e.target as Node
       if (listboxRef.current?.contains(target)) return
@@ -204,7 +210,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
     return () => {
       document.removeEventListener('mousedown', onPointer)
     }
-  }, [open])
+  }, [open, sheet])
 
   const commitDraft = (draft: string): void => {
     const trimmed = draft.trim()
@@ -314,6 +320,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
     }
   }
 
+  const rowSize = sheet ? 'min-h-11 py-3 text-body' : 'py-1.5 text-xs'
   const triggerPlaceholder = atMax === true ? `Max ${maxItems} selected` : placeholder
 
   const showEmptyCatalog =
@@ -345,7 +352,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
                 role="option"
                 aria-selected={false}
                 className={[
-                  'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs transition-colors',
+                  `flex w-full items-center gap-2 px-2.5 text-left transition-colors ${rowSize}`,
                   i === highlight ? 'bg-primary/10' : 'hover:bg-surface-hover',
                   'cursor-pointer',
                 ].join(' ')}
@@ -393,7 +400,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
                     : undefined
                 }
                 className={[
-                  'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs transition-colors',
+                  `flex w-full items-center gap-2 px-2.5 text-left transition-colors ${rowSize}`,
                   i === highlight ? 'bg-primary/10' : 'hover:bg-surface-hover',
                   optionDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer',
                 ].join(' ')}
@@ -422,6 +429,31 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
   }
 
   const footerAddNewIndex = dropdownRows.length
+  const addNewFooter = showAddNewFooter ? (
+    <button
+      type="button"
+      className={[
+        `flex w-full items-center gap-2 border-t border-border px-2.5 text-left transition-colors ${rowSize}`,
+        footerAddNewIndex === highlight ? 'bg-primary/10' : 'hover:bg-surface-hover',
+        'cursor-pointer text-primary',
+      ].join(' ')}
+      onMouseEnter={() => setHighlight(footerAddNewIndex)}
+      onClick={() => {
+        const draft = draftFromQuery(query)
+        if (draft !== null) {
+          onCreateRequest?.(draft)
+          setQuery('')
+          setOpen(false)
+          return
+        }
+        inputRef.current?.focus()
+      }}
+    >
+      <Plus className="h-3.5 w-3.5 shrink-0" />
+      {createLabel}
+    </button>
+  ) : null
+
   const fieldShowsChoice =
     mode === 'single' && props.singleDisplay === 'field' && selectedOptions.length > 0
 
@@ -460,7 +492,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
         </div>
       )}
 
-      {searchable ? (
+      {searchable && !sheet ? (
         <div
           ref={(el) => {
             triggerRef.current = el
@@ -532,7 +564,46 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
         </button>
       )}
 
-      {open && !isDisabled && coords !== null && typeof document !== 'undefined' && (
+      {open && !isDisabled && sheet && typeof document !== 'undefined' && (
+        <AnchoredSheet
+          anchor={triggerRef}
+          onClose={() => setOpen(false)}
+          title={label ?? placeholder}
+          doneLabel={mode === 'multi' ? DEFAULT_SELECTOR_LABELS.done : undefined}
+        >
+          <div className="flex min-w-0 flex-col gap-1">
+            {searchable && (
+              <input
+                type="text"
+                data-testid="option-select-search"
+                aria-label={DEFAULT_SELECTOR_LABELS.searchPlaceholder}
+                aria-controls={listboxId}
+                placeholder={DEFAULT_SELECTOR_LABELS.searchPlaceholder}
+                value={query}
+                autoComplete="off"
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setHighlight(0)
+                }}
+                onKeyDown={handleKeyDown}
+                className="w-full rounded-md border border-border-subtle bg-surface px-2 py-2 text-title text-foreground placeholder:text-foreground-subtle focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+              />
+            )}
+            <div
+              id={listboxId}
+              role="listbox"
+              aria-label={label ?? placeholder}
+              aria-multiselectable={mode === 'multi' ? true : undefined}
+              className="max-h-[50dvh] overflow-y-auto overscroll-contain"
+            >
+              {dropdownBody}
+              {addNewFooter}
+            </div>
+          </div>
+        </AnchoredSheet>
+      )}
+
+      {open && !isDisabled && !sheet && coords !== null && typeof document !== 'undefined' && (
         <TopLayerPortal
           anchor={triggerRef}
           surfaceRef={listboxRef}
@@ -555,30 +626,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
           }}
         >
           {dropdownBody}
-          {showAddNewFooter && (
-            <button
-              type="button"
-              className={[
-                'flex w-full items-center gap-2 border-t border-border px-2.5 py-1.5 text-left text-xs transition-colors',
-                footerAddNewIndex === highlight ? 'bg-primary/10' : 'hover:bg-surface-hover',
-                'cursor-pointer text-primary',
-              ].join(' ')}
-              onMouseEnter={() => setHighlight(footerAddNewIndex)}
-              onClick={() => {
-                const draft = draftFromQuery(query)
-                if (draft !== null) {
-                  onCreateRequest?.(draft)
-                  setQuery('')
-                  setOpen(false)
-                  return
-                }
-                inputRef.current?.focus()
-              }}
-            >
-              <Plus className="h-3.5 w-3.5 shrink-0" />
-              {createLabel}
-            </button>
-          )}
+          {addNewFooter}
         </TopLayerPortal>
       )}
 

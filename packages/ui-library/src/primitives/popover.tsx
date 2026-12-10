@@ -16,7 +16,7 @@ import {
 } from 'react'
 import { cn } from '../lib/cn'
 import { useSelectorPresentation } from '../hooks/use-selector-presentation'
-import { BottomSheet } from './bottom-sheet'
+import { AnchoredSheet } from './anchored-sheet'
 import { TopLayerPortal } from './top-layer-portal'
 import { isScrollInside } from '../lib/listbox-position'
 
@@ -150,6 +150,8 @@ interface PopoverContentProps extends HTMLAttributes<HTMLDivElement> {
   align?: 'start' | 'end'
   /** Pixel offset between trigger and content. Default: 4. */
   offset?: number
+  /** Compact windows only: the title row of the bottom sheet the content opens in. */
+  sheetTitle?: string
 }
 
 export function PopoverContent({
@@ -157,13 +159,13 @@ export function PopoverContent({
   children,
   align = 'start',
   offset = 4,
+  sheetTitle,
   ...props
 }: PopoverContentProps): JSX.Element | null {
   const { open, setOpen, contentId, triggerId, triggerRef } = usePopoverContext()
   // One rule for every overlay anchored to a control: by window size, in the selector core.
   const isMobile = useSelectorPresentation() === 'sheet'
   const ref = useRef<HTMLDivElement>(null)
-  const sheetRef = useRef<HTMLDivElement>(null)
   const [coords, setCoords] = useState<PopoverContentCoords | null>(null)
   const [placement, setPlacement] = useState<PopoverPlacement | null>(null)
 
@@ -242,15 +244,14 @@ export function PopoverContent({
 
   if (isMobile) {
     return (
-      <TopLayerPortal
+      <AnchoredSheet
         anchor={triggerRef}
-        surfaceRef={sheetRef}
-        className="pointer-events-none fixed inset-0 h-dvh w-dvw max-w-none overflow-visible border-0 bg-transparent p-0 [&>*]:pointer-events-auto"
+        onClose={() => setOpen(false)}
+        title={sheetTitle}
+        ariaLabel={props['aria-label']}
       >
-        <BottomSheet open={open} onClose={() => setOpen(false)} ariaLabel={props['aria-label']}>
-          {children}
-        </BottomSheet>
-      </TopLayerPortal>
+        {children}
+      </AnchoredSheet>
     )
   }
 

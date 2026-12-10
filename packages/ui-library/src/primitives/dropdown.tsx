@@ -14,6 +14,8 @@ import {
 } from 'react'
 import { type LucideIcon } from 'lucide-react'
 import { cn } from '../lib/cn'
+import { useSelectorPresentation } from '../hooks/use-selector-presentation'
+import { AnchoredSheet } from './anchored-sheet'
 import { TopLayerPortal } from './top-layer-portal'
 import { isScrollInside } from '../lib/listbox-position'
 
@@ -116,6 +118,8 @@ export function DropdownContent({
   ...props
 }: DropdownContentProps): JSX.Element | null {
   const { open, setOpen, contentId, triggerId, triggerRef } = useDropdownContext()
+  // One rule for every overlay anchored to a control: a compact window opens a bottom sheet.
+  const sheet = useSelectorPresentation() === 'sheet'
   const ref = useRef<HTMLDivElement>(null)
   const [coords, setCoords] = useState<{
     top: number
@@ -127,7 +131,7 @@ export function DropdownContent({
   // Compute absolute position from the trigger's bounding rect so the menu
   // renders in a portal (document.body) and escapes any ancestor overflow/clip.
   useLayoutEffect(() => {
-    if (!open) {
+    if (!open || sheet) {
       setCoords(null)
       return
     }
@@ -153,10 +157,10 @@ export function DropdownContent({
       window.removeEventListener('resize', compute)
       window.removeEventListener('scroll', onScroll, true)
     }
-  }, [open, align, offset, triggerRef])
+  }, [open, sheet, align, offset, triggerRef])
 
   useEffect(() => {
-    if (!open) return
+    if (!open || sheet) return
     const handler = (e: MouseEvent) => {
       const el = ref.current
       const trigger = triggerRef.current
@@ -176,7 +180,28 @@ export function DropdownContent({
       document.removeEventListener('mousedown', handler)
       document.removeEventListener('keydown', escHandler)
     }
-  }, [open, setOpen, triggerRef])
+  }, [open, sheet, setOpen, triggerRef])
+
+  if (open && sheet && typeof document !== 'undefined') {
+    const trigger = triggerRef.current
+    return (
+      <AnchoredSheet
+        anchor={triggerRef}
+        onClose={() => setOpen(false)}
+        title={trigger?.getAttribute('aria-label') ?? trigger?.getAttribute('title') ?? undefined}
+      >
+        <div
+          id={contentId}
+          role="menu"
+          aria-labelledby={triggerId}
+          className={className}
+          {...props}
+        >
+          {children}
+        </div>
+      </AnchoredSheet>
+    )
+  }
 
   if (!open || !coords || typeof document === 'undefined') return null
 
@@ -222,6 +247,7 @@ export function DropdownItem({
   ...props
 }: DropdownItemProps): JSX.Element | null {
   const { setOpen } = useDropdownContext()
+  const sheet = useSelectorPresentation() === 'sheet'
 
   const handleClick = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -236,7 +262,9 @@ export function DropdownItem({
       type="button"
       role="menuitem"
       className={cn(
-        'min-h-7 py-1 text-xs leading-snug px-2 w-full text-left flex items-center gap-2',
+        'w-full text-left flex items-center gap-2 leading-snug',
+        // A touch target on a compact window, the dense row otherwise.
+        sheet ? 'min-h-11 px-2 py-3 text-body' : 'min-h-7 px-2 py-1 text-xs',
         variant === 'danger'
           ? 'text-danger hover:bg-danger/10'
           : 'text-foreground hover:bg-surface-hover',

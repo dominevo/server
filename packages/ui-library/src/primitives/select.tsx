@@ -15,6 +15,12 @@ import {
 } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '../lib/cn'
+import { useSelectorPresentation } from '../hooks/use-selector-presentation'
+import { isSearchable } from '../selector/core/selector-model'
+import type { SelectorOption } from '../selector/core/selector-types'
+import { SelectorList, buildSelectorRows, type SelectorRow } from '../selector/web/SelectorList'
+import { DEFAULT_SELECTOR_LABELS } from '../selector/web/selector-labels'
+import { AnchoredSheet } from './anchored-sheet'
 import {
   computeListboxCoords,
   isScrollInside,
@@ -73,6 +79,43 @@ export interface SelectProps extends SelectButtonAttributes {
   bare?: boolean
 }
 
+/**
+ * The sheet's rows from the flattened entries: `<optgroup>` runs keep their
+ * header, ungrouped runs have none, and a typed query filters every run.
+ */
+function buildSheetRows(
+  entries: readonly SelectEntry[],
+  query: string,
+  current: string | undefined,
+): readonly SelectorRow[] {
+  const runs: { group: string | null; options: SelectorOption[] }[] = []
+  for (const entry of entries) {
+    const last = runs[runs.length - 1]
+    const option: SelectorOption = {
+      value: entry.value,
+      label: entry.label,
+      ...(entry.disabled ? { disabled: true } : {}),
+    }
+    if (last !== undefined && last.group === entry.group) last.options.push(option)
+    else runs.push({ group: entry.group, options: [option] })
+  }
+  const selected = current === undefined ? [] : [current]
+  return runs.flatMap((run, i) =>
+    buildSelectorRows({
+      options: run.group === null ? run.options : undefined,
+      groups:
+        run.group === null
+          ? undefined
+          : [{ id: `g${String(i)}`, title: run.group, options: run.options }],
+      query,
+      selected,
+      pinned: [],
+      serverFiltered: false,
+      pinSelected: false,
+    }),
+  )
+}
+
 const LISTBOX_MIN_WIDTH_PX = 160
 const TYPE_AHEAD_RESET_MS = 700
 
@@ -129,8 +172,12 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
       const selectedIndex = entries.findIndex((e) => e.value === current)
       const selected = selectedIndex >= 0 ? entries[selectedIndex] : undefined
 
+      // One rule for every overlay: a compact window opens the list as a bottom sheet.
+      const sheet = useSelectorPresentation() === 'sheet'
       const [open, setOpen] = useState(false)
       const [highlight, setHighlight] = useState(-1)
+      const [query, setQuery] = useState('')
+      const [sheetActive, setSheetActive] = useState(-1)
       const [coords, setCoords] = useState<ListboxCoords | null>(null)
       const triggerRef = useRef<HTMLButtonElement | null>(null)
       const listRef = useRef<HTMLDivElement | null>(null)
@@ -155,12 +202,13 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
 
       const closeList = useCallback((): void => {
         setOpen(false)
+        setQuery('')
       }, [])
 
       const choose = (index: number): void => {
         const entry = entries[index]
         if (entry === undefined || entry.disabled) return
-        setOpen(false)
+        closeList()
         triggerRef.current?.focus()
         if (entry.value === current) return
         if (!controlled) setInner(entry.value)
@@ -177,7 +225,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
       }
 
       useLayoutEffect(() => {
-        if (!open) {
+        if (!open || sheet) {
           setCoords(null)
           return
         }
@@ -197,10 +245,10 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
           window.removeEventListener('resize', update)
           window.removeEventListener('scroll', onScroll, true)
         }
-      }, [open])
+      }, [open, sheet])
 
       useEffect(() => {
-        if (!open) return
+        if (!open || sheet) return
         const onPointer = (e: MouseEvent): void => {
           const t = e.target
           if (!(t instanceof Node)) return
@@ -209,12 +257,12 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
         }
         document.addEventListener('mousedown', onPointer)
         return () => document.removeEventListener('mousedown', onPointer)
-      }, [open, closeList])
+      }, [open, sheet, closeList])
 
       // A disabled-while-open select closes; keep the highlighted row visible.
       useEffect(() => {
-        if (isDisabled) setOpen(false)
-      }, [isDisabled])
+        if (isDisabled) closeList()
+      }, [isDisabled, closeList])
       // Keyed on whether the list is PLACED, not on its coordinates: a
       // re-anchor (an ancestor scrolled) must not drag the operator's own
       // scroll position back to the highlighted row.
@@ -279,7 +327,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
 
       const label = selected?.label ?? placeholder ?? ''
       const showMuted = selected === undefined || selected.value === ''
-      const activeId = open && highlight >= 0 ? `${listId}-${highlight}` : undefined
+      const activeId = open && !sheet && highlight >= 0 ? `${listId}-${highlight}` : undefined
 
       const rows: ReactNode[] = []
       let lastGroup: string | null = null
@@ -323,6 +371,11 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
           </div>,
         )
       })
+
+      const sheetTitle = props['aria-label'] ?? props.title ?? placeholder
+      const searchable = isSearchable(entries.length, undefined, {})
+      const sheetRows: readonly SelectorRow[] =
+        sheet && open ? buildSheetRows(entries, query, current) : []
 
       return (
         <div className={cn(bare ? 'relative min-w-0' : 'relative w-full', wrapperClassName)}>
@@ -373,7 +426,31 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
               <ChevronDown className="h-3.5 w-3.5" />
             </div>
           )}
-          {open && coords !== null && typeof document !== 'undefined' && (
+          {open && sheet && typeof document !== 'undefined' && (
+            <AnchoredSheet anchor={triggerRef} onClose={closeList} title={sheetTitle}>
+              <SelectorList
+                kind="single"
+                rows={sheetRows}
+                selected={current === undefined ? [] : [current]}
+                presentation="sheet"
+                labels={DEFAULT_SELECTOR_LABELS}
+                listId={listId}
+                searchable={searchable}
+                query={query}
+                onQueryChange={setQuery}
+                activeIndex={sheetActive}
+                onActiveChange={setSheetActive}
+                onActivate={(option) => {
+                  const index = entries.findIndex((e) => e.value === option.value)
+                  if (index >= 0) choose(index)
+                }}
+                onTab={closeList}
+                emptyMessage=""
+                ariaLabel={sheetTitle ?? ''}
+              />
+            </AnchoredSheet>
+          )}
+          {open && !sheet && coords !== null && typeof document !== 'undefined' && (
             <TopLayerPortal
               anchor={triggerRef}
               surfaceRef={listRef}

@@ -1,6 +1,9 @@
 import { useUiText } from '../contexts/ui-text'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { TopLayerPortal } from '../primitives/top-layer-portal'
+import { AnchoredSheet } from '../primitives/anchored-sheet'
+import { useSelectorPresentation } from '../hooks/use-selector-presentation'
+import { DEFAULT_SELECTOR_LABELS } from '../selector/web/selector-labels'
 import {
   computeListboxCoords,
   listboxAnchorStyle,
@@ -45,7 +48,10 @@ const LIST_MIN_WIDTH_PX = 180
 export function useFloatingListbox(
   open: boolean,
   triggerRef: RefObject<HTMLElement | null>,
-): { readonly listRef: RefObject<HTMLDivElement | null>; readonly coords: ListboxCoords | null } {
+): {
+  readonly listRef: RefObject<HTMLDivElement | null>
+  readonly coords: ListboxCoords | null
+} {
   const listRef = useRef<HTMLDivElement | null>(null)
   const [coords, setCoords] = useState<ListboxCoords | null>(null)
   useLayoutEffect(() => {
@@ -82,10 +88,12 @@ export function MultiSelectDropdown({
   const t = useUiText()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
-  const { listRef, coords } = useFloatingListbox(open, rootRef)
+  // A compact window opens the list as a bottom sheet with a Done button.
+  const sheet = useSelectorPresentation() === 'sheet'
+  const { listRef, coords } = useFloatingListbox(open && !sheet, rootRef)
 
   useEffect(() => {
-    if (!open) return
+    if (!open || sheet) return
     const onOutside = (e: MouseEvent | TouchEvent): void => {
       const target = e.target instanceof Node ? e.target : null
       if (!target) return
@@ -103,7 +111,7 @@ export function MultiSelectDropdown({
       document.removeEventListener('touchstart', onOutside)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, sheet])
 
   const selectedSet = new Set(selected)
   const count = selected.length
@@ -114,6 +122,50 @@ export function MultiSelectDropdown({
     // Preserve the source order of `options` so the value stays stable.
     onChange(options.filter((o) => next.has(o.id)).map((o) => o.id))
   }
+
+  const rowClass = sheet ? 'min-h-11 py-3 text-body' : 'py-1.5 text-caption'
+  const listBody = (
+    <>
+      {count > 0 && (
+        <button
+          type="button"
+          onClick={() => onChange([])}
+          className={`flex w-full items-center px-3 text-left text-foreground-subtle ${rowClass} hover:bg-surface-hover hover:text-foreground`}
+        >
+          {t('uiLibrary.multiSelect.clear', 'Clear selection')}
+        </button>
+      )}
+      {options.map((o) => {
+        const active = selectedSet.has(o.id)
+        const Icon = o.icon
+        const toggleButton = (
+          <button
+            key={o.id}
+            type="button"
+            role="option"
+            aria-selected={active}
+            onClick={() => toggle(o.id)}
+            className={`flex w-full min-w-0 items-center gap-2 px-3 text-left text-foreground ${rowClass} hover:bg-surface-hover`}
+          >
+            <span
+              className={`flex h-3.5 w-3.5 items-center justify-center rounded border shrink-0 ${active ? 'border-primary bg-primary' : 'border-border'}`}
+            >
+              {active && <Check className="h-2.5 w-2.5 text-primary-foreground" />}
+            </span>
+            {Icon && <Icon className="h-3.5 w-3.5 shrink-0 text-foreground-subtle" />}
+            {renderOption ? renderOption(o) : <span className="truncate">{o.label}</span>}
+          </button>
+        )
+        if (optionActions === undefined) return toggleButton
+        return (
+          <div key={o.id} className="flex items-center pr-1">
+            {toggleButton}
+            <span className="flex shrink-0 items-center">{optionActions(o)}</span>
+          </div>
+        )
+      })}
+    </>
+  )
 
   return (
     <div ref={rootRef} className="relative">
@@ -134,7 +186,19 @@ export function MultiSelectDropdown({
         </span>
         <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && coords !== null && typeof document !== 'undefined' && (
+      {open && sheet && typeof document !== 'undefined' && (
+        <AnchoredSheet
+          anchor={rootRef}
+          onClose={() => setOpen(false)}
+          title={label}
+          doneLabel={DEFAULT_SELECTOR_LABELS.done}
+        >
+          <div role="listbox" aria-multiselectable="true" aria-label={label}>
+            {listBody}
+          </div>
+        </AnchoredSheet>
+      )}
+      {open && !sheet && coords !== null && typeof document !== 'undefined' && (
         <TopLayerPortal
           anchor={rootRef}
           surfaceRef={listRef}
@@ -148,44 +212,7 @@ export function MultiSelectDropdown({
           }}
           className="z-50 overflow-y-auto rounded-lg border border-border bg-surface shadow-xl py-1"
         >
-          {count > 0 && (
-            <button
-              type="button"
-              onClick={() => onChange([])}
-              className="flex w-full items-center px-3 py-1.5 text-left text-caption text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
-            >
-              {t('uiLibrary.multiSelect.clear', 'Clear selection')}
-            </button>
-          )}
-          {options.map((o) => {
-            const active = selectedSet.has(o.id)
-            const Icon = o.icon
-            const toggleButton = (
-              <button
-                key={o.id}
-                type="button"
-                role="option"
-                aria-selected={active}
-                onClick={() => toggle(o.id)}
-                className="flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-caption text-foreground hover:bg-surface-hover"
-              >
-                <span
-                  className={`flex h-3.5 w-3.5 items-center justify-center rounded border shrink-0 ${active ? 'border-primary bg-primary' : 'border-border'}`}
-                >
-                  {active && <Check className="h-2.5 w-2.5 text-primary-foreground" />}
-                </span>
-                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 text-foreground-subtle" />}
-                {renderOption ? renderOption(o) : <span className="truncate">{o.label}</span>}
-              </button>
-            )
-            if (optionActions === undefined) return toggleButton
-            return (
-              <div key={o.id} className="flex items-center pr-1">
-                {toggleButton}
-                <span className="flex shrink-0 items-center">{optionActions(o)}</span>
-              </div>
-            )
-          })}
+          {listBody}
         </TopLayerPortal>
       )}
     </div>
