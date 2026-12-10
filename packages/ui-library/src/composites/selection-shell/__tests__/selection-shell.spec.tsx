@@ -169,6 +169,24 @@ describe('SelectionShell container breakpoints', () => {
     ).toBeTruthy()
   })
 
+  it('phone: the Selected button shows its active state while the view is open', () => {
+    coarse = true
+    render(<Harness initial={[3]} />)
+    resizeTo(390)
+    const bar = screen.getByTestId('selection-shell-bar')
+    const toggle = within(bar).getByRole('button', { name: 'Selected · 1' })
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    const idleClass = toggle.className
+    fireEvent.click(toggle)
+    const active = within(screen.getByTestId('selection-shell-bar')).getByRole('button', {
+      name: 'Selected · 1',
+    })
+    expect(active.getAttribute('aria-pressed')).toBe('true')
+    // A pressed state is drawn, not only announced: it takes the primary fill.
+    expect(active.className).not.toBe(idleClass)
+    expect(active.className).toContain('bg-primary-fill')
+  })
+
   it('an explicit layout skips the measurement', () => {
     const onRemove = vi.fn()
     render(

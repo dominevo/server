@@ -25,6 +25,12 @@ export interface AssignmentCandidate {
   readonly detail: string | null
   /** The third column: the cap the value is read from, or a type label. */
   readonly meta: string | null
+  /** The device's `DeviceType`: the picker's "Device type" grouping and filter. */
+  readonly deviceType?: string
+  /** The device's `DeviceRole`: the picker's "Device role" filter. */
+  readonly role?: string
+  /** The integration's display name: the picker's "Integration" grouping. */
+  readonly integration?: string
   /** The compatible caps it carries (filter chips test these). */
   readonly caps: readonly string[]
   readonly value: LiveValueTarget | null
@@ -81,6 +87,19 @@ export function primarySourceCap(caps: readonly string[], preferred: string | nu
   return SOURCE_CAPS.find((cap) => caps.includes(cap)) ?? null
 }
 
+/** What the picker groups and filters a device by: its type, role and integration. */
+export function candidateFacts(
+  device: Pick<CandidateDevice, 'type' | 'role' | 'integration'>,
+): Pick<AssignmentCandidate, 'deviceType' | 'role' | 'integration'> {
+  return {
+    deviceType: device.type,
+    ...(device.role != null && device.role !== '' ? { role: device.role } : {}),
+    ...(device.integration != null && device.integration !== ''
+      ? { integration: device.integration }
+      : {}),
+  }
+}
+
 export function candidateDetail(
   integration: string | null,
   location: string | null,
@@ -111,6 +130,7 @@ export function sourceCandidates(input: SourceCandidatesInput): readonly Assignm
           name: device.name,
           detail: candidateDetail(device.integration, device.location),
           meta: cap,
+          ...candidateFacts(device),
           caps,
           value: field === undefined ? null : { deviceId: device.id, cap, path: field },
         },

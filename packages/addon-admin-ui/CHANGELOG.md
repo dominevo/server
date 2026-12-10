@@ -35,6 +35,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- Customize device selector: group and filter candidates by device type, role and integration
+
+
+
+
+
+
+
+
+
+
 
 ## [0.1.84] - 2026-12-08
 

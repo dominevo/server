@@ -9902,6 +9902,13 @@
       ]
     },
     {
+      "name": "facetCounts",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
+      "summary": "Each value present among `items` for `facet`, with how many items carry it; sorted by name."
+    },
+    {
       "name": "FALLBACK_SCOPE",
       "kind": "constant",
       "area": "hotkeys",
@@ -13954,7 +13961,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
-      "summary": "The list `AddManyDialog` draws: search, the suggested run first, the rest grouped. Pure, so the dialog and its spec agree on what is listed."
+      "summary": "Fuzzy search over name, detail, area, integration, type, role and location: every word typed must match somewhere, as a piece of a field or, from three letters, as its letters in order within one word."
     },
     {
       "name": "MAX_STRAGGLER_REPORTS",
@@ -14787,6 +14794,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/charts/chart-scale.ts",
       "summary": "Nice [min, max] for a series that need NOT start at zero (a temperature, a dBFS level): the data range padded by a tenth and rounded outward to a readable step. A flat series gets a ±1 window so it is not a degenerate…"
+    },
+    {
+      "name": "NO_FACET_SELECTION",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
+      "summary": "The list `AddManyDialog` draws: search, the suggested run first, the rest grouped. Pure, so the dialog and its spec agree on what is listed."
     },
     {
       "name": "nodeColorClass",
@@ -19262,7 +19276,7 @@
           "name": "filters",
           "type": "ReactNode",
           "optional": true,
-          "doc": "The one \"Filters\" control."
+          "doc": "The filter row, drawn under the search."
         },
         {
           "name": "note",

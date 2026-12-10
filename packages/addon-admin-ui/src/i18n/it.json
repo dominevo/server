@@ -12216,7 +12216,7 @@
       "alreadyIn": "Già aggiunto",
       "loading": "Caricamento…",
       "failed": "L'hub non ha restituito l'elenco. Riprova.",
-      "search": "Cerca per nome, area o tipo",
+      "search": "Cerca per nome, area, integrazione, tipo o ruolo",
       "searchLabel": "Cerca",
       "emptyTray": "Nessuna scelta per ora. Spunta gli elementi nella lista: restano qui mentre scorri.",
       "cancel": "Annulla",
@@ -12231,7 +12231,11 @@
       "area": "Area",
       "any": "Tutti",
       "show": "Mostra",
-      "noMatch": "Nessun risultato per la ricerca e i filtri."
+      "noMatch": "Nessun risultato per la ricerca e i filtri.",
+      "groupType": "Tipo di dispositivo",
+      "groupIntegration": "Integrazione",
+      "filterRole": "Ruolo del dispositivo",
+      "clearFacet": "Azzera"
     },
     "recordedCommand": {
       "noPlayer": "In questa pagina non c’è un player live su cui riprodurre la registrazione.",

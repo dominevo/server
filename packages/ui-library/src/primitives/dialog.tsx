@@ -21,6 +21,7 @@ import { cn } from '../lib/cn'
 import { IconButton } from './icon-button'
 import { HotkeyScope } from '../hotkeys/hotkey-provider'
 import { focusDialogSearch } from './dialog-search-focus'
+import { lockBodyScroll } from '../lib/body-scroll-lock'
 
 interface DialogContextValue {
   open: boolean
@@ -278,6 +279,9 @@ export const DialogContent: ForwardRefExoticComponent<
       }
       if (!open && el.open) el.close()
     }, [open, dialogRef])
+
+    // A modal dialog does not stop the page under it from scrolling: lock it while open.
+    useEffect(() => (open ? lockBodyScroll() : undefined), [open])
 
     // Backdrop / outside clicks must NOT dismiss. An accidental click on the
     // dimmed chrome used to close long editors (rules, targets) and the URL

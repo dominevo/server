@@ -172,6 +172,7 @@ const RICH: readonly AddManyItem<number>[] = [
 describe('AddManyDialog group All / None', () => {
   it('ticks a group, leaving locked items and other groups alone', () => {
     const onConfirm = open({ items: RICH, lockedIds: [2] })
+    fireEvent.click(screen.getByRole('button', { name: 'Area', pressed: false }))
     fireEvent.click(screen.getByRole('button', { name: 'Select all in Hall' }))
     expect(isOn(screen.getByRole('checkbox', { name: /Lamp/ }))).toBe(true)
     expect(isOn(screen.getByRole('checkbox', { name: /Blind/ }))).toBe(false)
@@ -183,6 +184,7 @@ describe('AddManyDialog group All / None', () => {
 
   it('None clears only that group', () => {
     open({ items: RICH })
+    fireEvent.click(screen.getByRole('button', { name: 'Area', pressed: false }))
     fireEvent.click(screen.getByRole('checkbox', { name: /Blind/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Select all in Hall' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection in Hall' }))
@@ -191,46 +193,172 @@ describe('AddManyDialog group All / None', () => {
   })
 })
 
-describe('AddManyDialog Filters button', () => {
-  const openMenu = (): void => {
-    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
-  }
+const ROWS: readonly AddManyItem<number>[] = [
+  {
+    id: 1,
+    name: 'Porch lamp',
+    group: 'Porch',
+    type: 'Light',
+    role: 'Floodlight',
+    integration: 'Hue',
+  },
+  { id: 2, name: 'Hall lamp', group: 'Hall', type: 'Light', integration: 'Hue' },
+  {
+    id: 3,
+    name: 'Hall motion',
+    group: 'Hall',
+    type: 'Sensor',
+    role: 'PIR sensor',
+    integration: 'Zigbee',
+  },
+  {
+    id: 4,
+    name: 'Cellar siren',
+    group: 'Cellar',
+    type: 'Siren',
+    role: 'Siren',
+    integration: 'Zigbee',
+  },
+]
 
-  it('is one button, and Type narrows the list', () => {
-    open({ items: RICH })
-    expect(screen.getAllByRole('button', { name: /Filters/ })).toHaveLength(1)
-    openMenu()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'light' }))
-    expect(screen.queryByRole('checkbox', { name: /Sensor/ })).toBeNull()
-    expect(screen.getByRole('checkbox', { name: /Lamp/ })).toBeTruthy()
+const headings = (): string[] =>
+  screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent ?? '')
+const names = (): string[] =>
+  within(screen.getByTestId('selection-shell-list'))
+    .queryAllByRole('checkbox')
+    .map((c) => c.closest('label')?.textContent ?? '')
+
+describe('AddManyDialog filter row', () => {
+  it('is one row under the search, grouped by Device type by default', () => {
+    open({ items: ROWS })
+    expect(screen.getAllByTestId('shell-filter-row')).toHaveLength(1)
+    expect(headings()).toEqual(['Light · 2', 'Siren · 1', 'Sensor · 1'].sort())
+    expect(screen.getByRole('button', { name: 'Device type', pressed: true })).toBeTruthy()
   })
 
-  it('Area narrows the list', () => {
-    open({ items: RICH })
-    openMenu()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Kitchen' }))
-    expect(screen.queryByRole('checkbox', { name: /Lamp/ })).toBeNull()
-    expect(screen.getByRole('checkbox', { name: /Blind/ })).toBeTruthy()
+  it('regroups by Area, by Integration, and flat', () => {
+    open({ items: ROWS })
+    fireEvent.click(screen.getByRole('button', { name: 'Area', pressed: false }))
+    expect(headings()).toEqual(['Cellar · 1', 'Hall · 2', 'Porch · 1'])
+    expect(screen.getByRole('button', { name: 'Area', pressed: true })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Integration' }))
+    expect(headings()).toEqual(['Hue · 2', 'Zigbee · 2'])
+    fireEvent.click(screen.getByRole('button', { name: 'None' }))
+    expect(headings()).toEqual([])
+    expect(names()).toHaveLength(4)
   })
 
-  it('draws no Filters button when there is nothing to choose', () => {
+  it('lists only the values present, with counts, and several ticked values widen the list', () => {
+    open({ items: ROWS })
+    fireEvent.click(screen.getByTestId('shell-facet-type'))
+    const list = screen.getByRole('list', { name: 'Device type' })
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Light2', 'Sensor1', 'Siren1'])
+    fireEvent.click(within(list).getByRole('checkbox', { name: /Light/ }))
+    expect(names()).toHaveLength(2)
+    fireEvent.click(within(list).getByRole('checkbox', { name: /Siren/ }))
+    expect(names()).toHaveLength(3)
+    expect(screen.getByTestId('shell-facet-type').textContent).toContain('2')
+  })
+
+  it('role filter narrows to the ticked roles', () => {
+    open({ items: ROWS })
+    fireEvent.click(screen.getByTestId('shell-facet-role'))
+    // Roles are offered only where an item has one: 3 of the 4 do.
+    const list = screen.getByRole('list', { name: 'Device role' })
+    fireEvent.click(within(list).getByRole('checkbox', { name: /PIR sensor/ }))
+    expect(names()).toHaveLength(1)
+    expect(screen.getByRole('checkbox', { name: /Hall motion/ })).toBeTruthy()
+  })
+
+  it('searches fuzzily over area, integration, type and role, INSIDE the active filters', () => {
+    open({ items: ROWS })
+    const search = screen.getByRole('textbox', { name: 'Search' })
+    fireEvent.change(search, { target: { value: 'zigbee' } })
+    expect(names()).toHaveLength(2)
+    fireEvent.change(search, { target: { value: 'flood' } })
+    expect(names()).toHaveLength(1)
+    // Letters in order: "pr lmp" is not a prefix, "plmp" is not either; "lmp" is in "lamp".
+    fireEvent.change(search, { target: { value: 'lmp' } })
+    expect(names()).toHaveLength(2)
+    // The type filter Sensor leaves no lamp for the same search.
+    fireEvent.click(screen.getByTestId('shell-facet-type'))
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Device type' })).getByRole('checkbox', {
+        name: /Sensor/,
+      }),
+    )
+    expect(screen.getByTestId('add-many-no-match')).toBeTruthy()
+  })
+
+  it('hides a group the search leaves empty', () => {
+    open({ items: ROWS })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), {
+      target: { value: 'siren' },
+    })
+    expect(headings()).toEqual(['Siren · 1'])
+  })
+
+  it('draws no row when there is nothing to choose', () => {
     open({ items: [{ id: 1, name: 'Lamp' }] })
-    expect(screen.queryByRole('button', { name: /Filters/ })).toBeNull()
+    expect(screen.queryByTestId('shell-filter-row')).toBeNull()
+  })
+
+  it("keeps the owner's own narrowing (Show) working", () => {
+    const onFilterChange = vi.fn()
+    render(
+      <AddManyDialog<number>
+        open
+        title="Add"
+        items={ROWS}
+        listState="answered"
+        filters={[
+          { id: 'motion', label: 'Motion' },
+          { id: 'all', label: 'All' },
+        ]}
+        filterId="motion"
+        onFilterChange={onFilterChange}
+        confirmLabel={(n) => `Add ${String(n)}`}
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Motion', pressed: true })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(onFilterChange).toHaveBeenCalledWith('all')
   })
 })
 
-describe('AddManyDialog Group by', () => {
-  it('regroups by location and flattens to no headers', () => {
-    open({ items: RICH })
-    expect(screen.getByRole('heading', { name: /Hall/ })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Location' }))
-    expect(screen.getByRole('heading', { name: /Upstairs/ })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: /Hall/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'None' }))
-    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0)
-    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+describe('scroll containment', () => {
+  it('locks the page scroll while a dialog is open and restores it on close', () => {
+    document.body.style.overflow = ''
+    const { unmount } = render(
+      <AddManyDialog<number>
+        open
+        title="Add"
+        items={ROWS}
+        listState="answered"
+        confirmLabel={(n) => `Add ${String(n)}`}
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(document.body.style.overflow).toBe('hidden')
+    unmount()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('keeps wheel scrolling inside the list, the filter list and the dialog body', () => {
+    open({ items: ROWS })
+    expect(screen.getByTestId('selection-shell-list').className).toContain('overscroll-contain')
+    expect(screen.getByTestId('shell-filter-row').className).toContain('overscroll-x-contain')
+    fireEvent.click(screen.getByTestId('shell-facet-type'))
+    expect(screen.getByRole('list', { name: 'Device type' }).parentElement?.className).toContain(
+      'overscroll-contain',
+    )
   })
 })
 
@@ -257,5 +385,61 @@ describe('AddManyDialog empty states', () => {
       />,
     )
     expect(screen.getByText('Everything is already linked.')).toBeTruthy()
+  })
+})
+
+describe('AddManyDialog filter row on a phone', () => {
+  beforeEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: query.includes('max-width: 639px') || query.includes('max-width: 767px'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    })
+  })
+
+  it('shows compact triggers in a grid, no inline Group by segments', () => {
+    open({ items: ROWS })
+    const row = screen.getByTestId('shell-filter-row')
+    expect(row.getAttribute('data-layout')).toBe('phone')
+    expect(row.className).not.toContain('overflow-x-auto')
+    expect(screen.queryByRole('button', { name: 'None', pressed: false })).toBeNull()
+    expect(screen.getByTestId('shell-group-by').textContent).toContain('Device type')
+    // caption and value are two truncating lines, so a long value ellipsises the same in every theme
+    expect(screen.getByTestId('shell-group-by-value').className).toContain('truncate')
+    expect(screen.getByTestId('shell-group-by-value').textContent).toBe('Device type')
+    expect(screen.getByTestId('shell-facet-type')).toBeTruthy()
+    expect(screen.getByTestId('shell-facet-role')).toBeTruthy()
+  })
+
+  it('regroups from the Group by sheet', () => {
+    open({ items: ROWS })
+    fireEvent.click(screen.getByTestId('shell-group-by'))
+    const list = screen.getByRole('list', { name: 'Group by' })
+    fireEvent.click(within(list).getByRole('button', { name: 'Area' }))
+    expect(headings()).toEqual(['Cellar · 1', 'Hall · 2', 'Porch · 1'])
+    // a single-choice pick closes the sheet
+    expect(screen.queryByRole('list', { name: 'Group by' })).toBeNull()
+  })
+
+  it('opens the choice as a bottom sheet dialog', () => {
+    open({ items: ROWS })
+    fireEvent.click(screen.getByTestId('shell-group-by'))
+    const list = screen.getByRole('list', { name: 'Group by' })
+    expect(list.closest('[role="dialog"]')).not.toBeNull()
+  })
+
+  it('filters from a facet sheet with a count on its trigger', () => {
+    open({ items: ROWS })
+    fireEvent.click(screen.getByTestId('shell-facet-type'))
+    const list = screen.getByRole('list', { name: 'Device type' })
+    fireEvent.click(within(list).getAllByRole('checkbox')[0]!)
+    expect(screen.getByTestId('shell-facet-type').textContent).toContain('1')
+    expect(names().length).toBeLessThan(4)
+    // a multi-choice facet sheet stays open for further ticks
+    expect(screen.getByRole('list', { name: 'Device type' })).toBeTruthy()
   })
 })

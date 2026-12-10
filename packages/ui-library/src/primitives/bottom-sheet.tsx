@@ -1,6 +1,15 @@
-import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useRef, useState, type JSX } from 'react'
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  type JSX,
+} from 'react'
 import { X } from 'lucide-react'
 import { cn } from '../lib/cn'
+import { lockBodyScroll } from '../lib/body-scroll-lock'
 
 export interface BottomSheetProps {
   open: boolean
@@ -45,10 +54,10 @@ export function BottomSheet({
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', handleKeyDown)
-    document.body.style.overflow = 'hidden'
+    const unlock = lockBodyScroll()
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
-      document.body.style.overflow = ''
+      unlock()
     }
   }, [open, onClose])
 
@@ -71,7 +80,9 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         // ui-check-ok: the sheet follows the dragged handle; a transform is geometry, not a token
-        style={dragY > 0 ? ({ transform: `translateY(${dragY}px)` } satisfies CSSProperties) : undefined}
+        style={
+          dragY > 0 ? ({ transform: `translateY(${dragY}px)` } satisfies CSSProperties) : undefined
+        }
         className={cn(
           // `bottom-0` is the VIEWPORT bottom, which under `viewport-fit=cover`
           // sits behind the iOS home indicator. The sheet must stay flush with
@@ -112,7 +123,7 @@ export function BottomSheet({
         )}
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto px-4 pb-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
       </div>
     </>
   )

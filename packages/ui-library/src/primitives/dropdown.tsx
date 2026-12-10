@@ -194,9 +194,10 @@ export function DropdownContent({
       id={contentId}
       role="menu"
       aria-labelledby={triggerId}
+      // ui-check-ok: fixed portal anchor from trigger getBoundingClientRect (computed geometry)
       style={style}
       className={cn(
-        'z-50 bg-background-elevated border border-border rounded-md shadow-lg py-1 min-w-[160px] max-w-[calc(100vw-1rem)]',
+        'z-50 bg-background-elevated border border-border rounded-md shadow-lg py-1 min-w-[160px] max-w-[calc(100vw-1rem)] max-h-[min(24rem,70dvh)] overflow-y-auto overscroll-contain',
         className,
       )}
       {...props}
