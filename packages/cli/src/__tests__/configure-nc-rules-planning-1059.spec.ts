@@ -191,6 +191,59 @@ describe('the rules list tool', () => {
   })
 })
 
+describe('the rules list covers every rule kind (planning#1020)', () => {
+  const custom = (byAction: { readonly [action: string]: unknown }) => (input: unknown) => {
+    const action = (input as { action: string }).action
+    if (!(action in byAction)) throw new Error(`no fake action ${action}`)
+    const answer = byAction[action]
+    if (answer instanceof Error) throw answer
+    return answer
+  }
+  const answers = {
+    'notificationRules.listRules': {
+      rules: [{ id: 'e1', name: 'Door', enabled: true, delivery: 'immediate', targets: [] }],
+    },
+    'addons.custom': custom({
+      'nc.listCalendarEventsRules': {
+        rules: [{ id: 'c1', name: 'Waste', enabled: true, targets: [{ targetId: 't' }] }],
+        canAuthor: true,
+      },
+      'nc.listSummaryRules': { rules: [{ id: 's1', name: 'Daily', enabled: false }] },
+      'nc.listTimelapseRules': { rules: [{ id: 't1', name: 'Garden', enabled: true }] },
+    }),
+  }
+
+  it('lists calendar, summary and timelapse rules next to the event rules, tagged by kind', async () => {
+    const { ctx } = fakeHub(answers)
+    const out = await listRules(await clientOf(ctx))
+    if (out.status !== 'ok') throw new Error(JSON.stringify(out))
+    expect(out.rules.map((r) => [r.id, r.kind])).toEqual([
+      ['e1', 'event'],
+      ['c1', 'calendar-events'],
+      ['s1', 'summary'],
+      ['t1', 'timelapse'],
+    ])
+    expect(out.rules.find((r) => r.id === 'c1')?.targets).toBe(1)
+    expect(out.rules.find((r) => r.id === 's1')?.enabled).toBe(false)
+    expect(out.unreadKinds).toEqual([])
+  })
+
+  it('names a kind it could not read instead of dropping it silently', async () => {
+    const { ctx } = fakeHub({
+      ...answers,
+      'addons.custom': custom({
+        'nc.listCalendarEventsRules': new Error('boom'),
+        'nc.listSummaryRules': { rules: [] },
+        'nc.listTimelapseRules': { rules: [] },
+      }),
+    })
+    const out = await listRules(await clientOf(ctx))
+    if (out.status !== 'ok') throw new Error(JSON.stringify(out))
+    expect(out.rules.map((r) => r.id)).toEqual(['e1'])
+    expect(out.unreadKinds).toEqual(['calendar-events'])
+  })
+})
+
 describe('the REGISTERED rules list tool', () => {
   it('answers through the server registration', async () => {
     const { ctx } = fakeHub({

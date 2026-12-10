@@ -810,9 +810,13 @@ export async function saveRule(
 
 export const LIST_RULES_TOOL = 'configure_notification_rules_list'
 
+/** The stores a notification rule lives in: detection/system rules, and the three scheduled producers. */
+export type RuleKind = 'event' | 'summary' | 'timelapse' | 'calendar-events'
+
 export interface RuleSummary {
   readonly id: string | null
   readonly name: string | null
+  readonly kind: RuleKind
   readonly enabled: boolean
   readonly delivery: string
   readonly conditions: { readonly [key: string]: unknown }
@@ -821,28 +825,90 @@ export interface RuleSummary {
 }
 
 export type RuleListResult =
-  | { readonly status: 'ok'; readonly rules: readonly RuleSummary[] }
+  | {
+      readonly status: 'ok'
+      readonly rules: readonly RuleSummary[]
+      /** Kinds whose list could not be read: their rules are absent from `rules`, not zero. */
+      readonly unreadKinds: readonly RuleKind[]
+    }
   | Unavailable
 
-/** Read-only: the rules that exist, in operator words. */
+const NC_ADDON_ID = 'pipeline-analytics'
+
+/** The notification-center action that lists each scheduled producer's rules (their own stores). */
+const PRODUCER_LIST_ACTIONS: readonly {
+  readonly kind: Exclude<RuleKind, 'event'>
+  readonly action: string
+}[] = [
+  { kind: 'calendar-events', action: 'nc.listCalendarEventsRules' },
+  { kind: 'summary', action: 'nc.listSummaryRules' },
+  { kind: 'timelapse', action: 'nc.listTimelapseRules' },
+]
+
+const ProducerRuleListSchema = z.looseObject({
+  rules: z.array(
+    z.looseObject({
+      id: z.string().optional(),
+      name: z.string().optional(),
+      enabled: z.boolean().optional(),
+      targets: z.array(z.unknown()).optional(),
+    }),
+  ),
+})
+
+/** One producer's rules, or `null` when the hub did not answer (never an empty list in its place). */
+async function readProducerRules(
+  client: HubClient,
+  kind: Exclude<RuleKind, 'event'>,
+  action: string,
+): Promise<readonly RuleSummary[] | null> {
+  try {
+    const raw = await client.call('POST', 'addons.custom', {
+      addonId: NC_ADDON_ID,
+      action,
+      input: {},
+    })
+    const parsed = ProducerRuleListSchema.safeParse(raw)
+    if (!parsed.success) return null
+    return parsed.data.rules.map((r) => ({
+      id: r.id ?? null,
+      name: r.name ?? null,
+      kind,
+      enabled: r.enabled !== false,
+      delivery: kind,
+      conditions: {},
+      schedule: 'scheduled digest',
+      targets: r.targets?.length ?? 0,
+    }))
+  } catch {
+    return null
+  }
+}
+
+/** Read-only: the rules that exist, of every kind, in operator words. */
 export async function listRules(client: HubClient): Promise<RuleListResult> {
   const read = await readQuery(client, 'notificationRules.listRules', {}, RuleListSchema)
   if (!read.ok) return { status: 'unavailable', reason: read.reason }
-  return {
-    status: 'ok',
-    rules: read.value.rules.map((r) => {
-      const schedule = NcScheduleSchema.safeParse(r.schedule)
-      return {
-        id: r.id ?? null,
-        name: r.name ?? null,
-        enabled: r.enabled !== false,
-        delivery: r.delivery,
-        conditions: r.conditions ?? {},
-        schedule: describeSchedule(schedule.success ? schedule.data : undefined),
-        targets: r.targets?.length ?? 0,
-      }
-    }),
+  const rules: RuleSummary[] = read.value.rules.map((r) => {
+    const schedule = NcScheduleSchema.safeParse(r.schedule)
+    return {
+      id: r.id ?? null,
+      name: r.name ?? null,
+      kind: 'event',
+      enabled: r.enabled !== false,
+      delivery: r.delivery,
+      conditions: r.conditions ?? {},
+      schedule: describeSchedule(schedule.success ? schedule.data : undefined),
+      targets: r.targets?.length ?? 0,
+    }
+  })
+  const unreadKinds: RuleKind[] = []
+  for (const { kind, action } of PRODUCER_LIST_ACTIONS) {
+    const producer = await readProducerRules(client, kind, action)
+    if (producer === null) unreadKinds.push(kind)
+    else rules.push(...producer)
   }
+  return { status: 'ok', rules, unreadKinds }
 }
 
 const GATE_HOW =
@@ -858,7 +924,7 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     LIST_RULES_TOOL,
-    'List the notification rules that exist: name, id, enabled, delivery, conditions, schedule in words, number of targets. Read-only.',
+    'List the notification rules that exist, of every kind (event, summary, timelapse, calendar-events): name, id, kind, enabled, delivery, conditions, schedule in words, number of targets; `unreadKinds` names a kind the hub did not answer for. Read-only.',
     {},
     async (): Promise<ToolTextResult> =>
       text(await withHub(ctx, ({ client }) => listRules(client))),
