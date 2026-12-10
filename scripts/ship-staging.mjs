@@ -157,7 +157,14 @@ function main() {
     process.exit(1);
   }
   must("git", ["fetch", "origin", "main", "--quiet"], "git fetch");
-  const rebase = sh("git", ["rebase", "origin/main"], { stdio: "inherit" });
+  // A branch that already contains origin/main is not rebased: a batch of
+  // merged branches (a train) would otherwise be linearised commit by commit,
+  // replaying every conflict its merges already resolved (D1148).
+  const onMain =
+    sh("git", ["merge-base", "--is-ancestor", "origin/main", "HEAD"]).status === 0;
+  const rebase = onMain
+    ? { status: 0 }
+    : sh("git", ["rebase", "origin/main"], { stdio: "inherit" });
   if (rebase.status !== 0) {
     sh("git", ["rebase", "--abort"]);
     console.error(

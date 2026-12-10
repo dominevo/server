@@ -32,6 +32,13 @@ exactly as before.
 waits (bounded at 45 minutes, then fails) while any `ci.yml` run on a
 `staging/*` branch is not completed, so the pin rarely lands under a green run.
 
+Several ready branches may ship together as a train: one branch that merges
+each of them on top of origin/main. `ship-staging.mjs` does not rebase a branch
+that already contains origin/main, so the train's merges are kept as resolved.
+The absorb path above replays commits with a rebase; a train whose replay
+conflicts is refused like any other conflict, and is merged with main and
+shipped again.
+
 ## Why it is safe, and the limit
 
 The bot commits only move version fields, the viewer submodule pointer, the
