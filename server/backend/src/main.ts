@@ -109,6 +109,11 @@ import {
   spaAssetCacheControl,
   spaShellCacheControl,
 } from './api/static/spa-static'
+import {
+  desktopViewerRoot,
+  resolveDesktopViewerFile,
+  VIEWER_DESKTOP_MOUNT,
+} from './api/static/viewer-desktop-static'
 import { buildCoreCapService, setRemotePrivilegeLogSink } from './api/trpc/core-cap-bridge'
 import type { RemoteUpdateGrantDeps } from './api/trpc/remote-addon-update-grant'
 import { getHttpRequestCensus } from './api/trpc/http-request-census.singleton'
@@ -1905,6 +1910,24 @@ async function bootstrap() {
       return reply.send(fs.createReadStream(outcome.absPath))
     },
   )
+  // The root export of the viewer for the desktop shell (planning#1109): PUBLIC,
+  // like the bundle beside it, and registered before `/viewer/*` which would
+  // answer the SPA shell. The shell fetches `viewer-manifest.json` and then the
+  // files it lists; nothing here falls back to a document.
+  fastify.get(`${VIEWER_DESKTOP_MOUNT}/*`, async (request, reply) => {
+    const served = await viewerUi.get()
+    if (!served) return reply.status(503).send({ error: 'Viewer UI is starting' })
+    const pathOnly = request.url.split('?')[0] ?? request.url
+    const rel = pathOnly.slice(VIEWER_DESKTOP_MOUNT.length + 1)
+    const file = resolveDesktopViewerFile(desktopViewerRoot(served.staticDir), rel)
+    if (file.kind === 'not-found') {
+      viewerOtaLogger.debug(`desktop viewer 404: ${file.reason} (${rel})`)
+      return reply.callNotFound()
+    }
+    reply.header('cache-control', file.cacheControl)
+    reply.type(file.contentType)
+    return sendMaybePrecompressed(reply, file.abs, request.headers['accept-encoding'])
+  })
   fastify.get('/viewer/*', async (request, reply) => {
     const served = await viewerUi.get()
     if (!served) {
