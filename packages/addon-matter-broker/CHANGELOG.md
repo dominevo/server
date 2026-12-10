@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Matter node's diagnostics now say why they are empty (battery node not read, offline, or the last read error)
 - An administrator can read one attribute of a commissioned Matter node (endpoint, cluster, attribute) straight off the device; a read that cannot answer says why (node offline, unknown cluster or attribute).
 
+
+
 ## [0.1.14] - 2026-12-06
 
 ### Changed
