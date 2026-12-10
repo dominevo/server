@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Accent-coloured text now uses the AA-contrast text token, readable in the light theme
+### Changed
+
+- The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices
+- The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
 
 ## [0.1.34] - 2026-12-10
 
@@ -39,13 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification for an addon event with a subject (e.g. one series) now offers both snooze windows: silence this subject, or the whole rule
 - Notification rules and device mutes now report which devices they refer to, and what a device delete would do to them
 - The notification centre mints the action buttons of a notification sent by an automation, on the same single-use link as its own buttons (planning#1102).
-
-
-- The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices
-- The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
-
-
-
 
 ## [0.1.33] - 2026-12-08
 
