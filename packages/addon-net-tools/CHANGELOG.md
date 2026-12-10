@@ -14,3 +14,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Network files can be renamed, moved inside a share, deleted, downloaded and uploaded; a host key is confirmed per port
+- Net tools page in the admin UI: hosts, add host with a port check, host key confirm and changed-key stop, SFTP files (browse, download, upload, rename, move, delete), vault of known hosts and sign-ins

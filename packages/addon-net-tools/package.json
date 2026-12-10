@@ -42,6 +42,20 @@
           },
           {
             "name": "net-reach"
+          },
+          {
+            "name": "addon-pages-source"
+          }
+        ],
+        "pages": [
+          {
+            "id": "net-tools",
+            "label": "Net tools",
+            "icon": "network",
+            "path": "/addon/net-tools",
+            "remoteName": "addon_net_tools_page",
+            "bundle": "remoteEntry.js",
+            "section": "connections"
           }
         ]
       }
@@ -54,19 +68,30 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.page.config.ts",
+    "build:server": "vite build",
+    "build:page": "vite build -c vite.page.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@dominevo/types": "*"
+    "@dominevo/types": "*",
+    "react": ">=18",
+    "react-dom": ">=18"
   },
   "dependencies": {
     "ssh2": "^1.16.0"
   },
   "devDependencies": {
     "@dominevo/types": "*",
+    "@dominevo/ui-library": "*",
+    "@module-federation/runtime": "^2.4.0",
+    "@module-federation/vite": "^1.16.9",
     "@types/ssh2": "^1.15.0",
+    "@vitejs/plugin-react": "^6.0.2",
+    "lucide-react": "^0.576.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "typescript": "~6.0.3",
     "vite": "^8.0.11",
     "vitest": "^3.0.0",

@@ -4,6 +4,7 @@ export const SCANNED_ADDON_PAGE_PACKAGES: readonly string[] = [
   'addon-benchmark',
   'addon-matter-broker',
   'addon-model-studio',
+  'addon-net-tools',
   'addon-osd-manager',
   'addon-provider-homematic',
   'addon-provider-zigbee-z2m',

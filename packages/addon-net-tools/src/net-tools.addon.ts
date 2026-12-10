@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto'
 import {
   BaseAddon,
   type AddonDataPlaneHandle,
+  type AddonPageDeclaration,
+  addonPagesSourceCapability,
+  type IAddonPageProvider,
   NET_TOOLS_BROWSE_FEATURE,
   type NetHost,
   NetHostSchema,
@@ -37,6 +40,19 @@ type NetToolsConfig = Readonly<Record<string, never>>
 
 const HOSTS_STATE_KEY = 'hosts'
 const KNOWN_HOSTS_STATE_KEY = 'knownHosts'
+
+/** The admin page (Module Federation remote); mirrors `dominevo.addons[].pages` in package.json. */
+const NET_TOOLS_PAGES: readonly AddonPageDeclaration[] = [
+  {
+    id: 'net-tools',
+    label: 'Net tools',
+    icon: 'network',
+    path: '/addon/net-tools',
+    remoteName: 'addon_net_tools_page',
+    bundle: 'remoteEntry.js',
+    section: 'connections',
+  },
+]
 
 const NO_HOSTS: readonly NetHost[] = []
 const NO_KNOWN_HOSTS: readonly NetKnownHost[] = []
@@ -127,6 +143,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
     } else {
       logger.warn('net-tools: no data plane available, downloads and uploads are disabled')
     }
+    const pagesProvider: IAddonPageProvider = { id: 'net-tools', listPages: () => NET_TOOLS_PAGES }
     registrations.push(
       {
         capability: netHostsCapability,
@@ -142,6 +159,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
         capability: netFilesCapability,
         provider: files,
       },
+      { capability: addonPagesSourceCapability, provider: pagesProvider },
     )
     return registrations
   }

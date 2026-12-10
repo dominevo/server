@@ -22,6 +22,7 @@
 @source "../../addon-benchmark/src";
 @source "../../addon-matter-broker/src";
 @source "../../addon-model-studio/src";
+@source "../../addon-net-tools/src";
 @source "../../addon-osd-manager/src";
 @source "../../addon-provider-homematic/src";
 @source "../../addon-provider-zigbee-z2m/src";

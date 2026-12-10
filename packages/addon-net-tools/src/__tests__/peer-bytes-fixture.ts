@@ -64,7 +64,19 @@ export async function loopbackPeerBytes(hostNodeId = 'hub'): Promise<LoopbackPee
           detail: `status ${response.status}`,
           status: response.status,
         }
-      const stream = Readable.fromWeb(response.body)
+      // Pumped by hand: `Readable.fromWeb` wants Node's stream type, and the
+      // page's DOM lib types `response.body` as the browser's.
+      const reader = response.body.getReader()
+      const stream = new Readable({
+        read() {
+          reader
+            .read()
+            .then(({ done, value }) => stream.push(done ? null : Buffer.from(value)))
+            .catch((error: unknown) =>
+              stream.destroy(error instanceof Error ? error : new Error(String(error))),
+            )
+        },
+      })
       return {
         kind: 'body',
         body: {

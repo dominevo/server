@@ -147,7 +147,7 @@ Singleton or collection providers, addressed without a device.
 | `action-source` | 3 | — | — | — | — | `core-blocks` |
 | `actions` | 11 | — | — | — | — | `core-blocks` |
 | `addon-pages` | 1 | — | — | — | — | `addon-pages-aggregator` |
-| `addon-pages-source` | 1 | — | — | — | ✓ | `benchmark` `matter-broker` `model-studio` `osd-manager` `provider-homematic` `provider-zigbee-z2m` `training` |
+| `addon-pages-source` | 1 | — | — | — | ✓ | `benchmark` `matter-broker` `model-studio` `net-tools` `osd-manager` `provider-homematic` `provider-zigbee-z2m` `training` |
 | `addon-routes` | 2 | — | — | — | ✓ | `auth-oidc` `export-alexa` `export-google` `google-services` `import-alexa` `notifiers` `provider-homeassistant` `homeassistant-export` |
 | `addon-settings` | 9 | — | — | — | — | — |
 | `addon-widgets` | 1 | — | — | — | — | `addon-widgets-aggregator` |
