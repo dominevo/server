@@ -4,7 +4,7 @@
 
 # Decisions
 
-1118 architecture decision records. One file per decision, never
+1119 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1133,6 +1133,7 @@ that rots.
 | D1153 | [A SingleKey ID sign-in runs in the operator's own browser with a written guide, never through the hub proxy](adr-1153-a-singlekey-id-sign-in-runs-in-the-operators-own-browser-with-a-written-guide-never-through-the-hub-proxy.md) | ✅ accepted | 2026-11-09 |
 | D1154 | [A rule groups system events that arrive within a few seconds into one summary](adr-1154-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 | D1155 | [A button an operator authors on a notification is minted by the notification centre](adr-1155-a-button-an-operator-authors-on-a-notification-is-minted-by-the-notification-centre.md) | ✅ accepted | 2026-12-10 |
+| D1156 | [A network host is reached from a node, with a sign-in the hub resolved and a host key the operator confirmed](adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md) | ✅ accepted | 2026-12-10 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

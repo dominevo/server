@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The setup guide (onboarding) now tells the assistant to create the first administrator on a fresh hub instead of using a default password.
 - The notification rules list tool now also lists calendar-events, summary and timelapse rules, each tagged with its kind, and names any kind it could not read.
 
+- The API catalogue lists the Net tools capabilities (net-hosts, net-files, net-reach)
 
 ## [0.1.22] - 2026-12-10
 

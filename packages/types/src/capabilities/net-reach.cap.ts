@@ -4,7 +4,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
 /**
- * `net-reach` — the node-side connector of Net tools (D1155). Registered on
+ * `net-reach` — the node-side connector of Net tools (D1156). Registered on
  * EVERY node where the addon runs; the hub registry (`net-hosts`, `net-files`)
  * reaches one node's connector with `nodePin(host.reachNodeId)`, so every
  * connection ORIGINATES on the node the operator chose for that host.

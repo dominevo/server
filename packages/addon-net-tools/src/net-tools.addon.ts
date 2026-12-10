@@ -53,7 +53,7 @@ const NO_KNOWN_HOSTS: readonly NetKnownHost[] = []
 const NO_IDENTITIES: readonly StoredIdentity[] = []
 
 /**
- * Net tools (planning#966, D1155). Runs on every node: each registers the
+ * Net tools (planning#966, D1156). Runs on every node: each registers the
  * `net-reach` connector, and the hub alone also keeps the registry (`net-hosts`)
  * and serves browsing (`net-files`). An agent stores nothing.
  */

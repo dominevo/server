@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1679 of 1691 methods.
+ * Coverage: 1696 of 1717 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -854,6 +854,24 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "navigation.setLightMode": "Set the fill-light mode (auto vs manual). manual optionally carries the initial level. The auto/manual + level control is a CAMERA-service action that generally needs an active camera stream/monitor session — the UI shows the manual level slider ONLY when mode === 'manual'.",
   "navigation.setLightOn": "Turn the on-camera fill light on / off (the OpenFullLight control — works anytime, no active stream required).",
   "navigation.stop": "Halt all motion immediately (zero drive vector).",
+  "netFiles.list": "List one folder of a share. A mutation: it opens a connection.",
+  "netFiles.listBrowsable": "The hosts and shares a person may browse — a reduced view of the registry.",
+  "netFiles.offerFile": "Offer one file's bytes as a one-shot ticket (addon to addon; a browser downloads through the data plane).",
+  "netFiles.remove": "Delete one file or one empty folder. Admin only.",
+  "netFiles.rename": "Rename an entry, or move it inside its share. Never overwrites. Admin only.",
+  "netHosts.checkHostKey": "Ask the host for its SSH key, from its reach node, and judge it against the pin.",
+  "netHosts.checkOffers": "\"Check what it offers\": the chosen node probes the well-known service ports.",
+  "netHosts.forgetHostKey": "Forget the pinned key; the next check pins again. Admin only.",
+  "netHosts.removeHost": "Removes the host, its shares and its pinned key.",
+  "netHosts.removeIdentity": "Refused while a host or a share still references the identity.",
+  "netHosts.trustHostKey": "Pin the key the last check of this host presented — the operator's confirm.",
+  "netReach.probePorts": "TCP-connect each port from THIS node. Sends no payload.",
+  "netReach.scanSshHostKey": "Read the SSH host key a server presents, then hang up before any sign-in.",
+  "netReach.sftpList": "List one folder over SFTP, only if the server presents the pinned key.",
+  "netReach.sftpOfferFile": "Offer one file's bytes over SFTP as a one-shot peer-bytes ticket (D613).",
+  "netReach.sftpRemove": "Delete one file, or one EMPTY folder. Never recursive.",
+  "netReach.sftpRename": "Rename or move one entry. Refused exists when the destination is taken: nothing is overwritten.",
+  "netReach.sftpWriteFromTicket": "Write a new file from the body behind a peer-bytes ticket minted on THIS node's host (D613). Refused exists when the path is taken.",
   "networkAccess.getEndpoint": "The current public endpoint; null when not running.",
   "networkAccess.getStatus": "The status of the network access.",
   "networkAccess.listEndpoints": "Enumerate every active ingress entry. Providers that expose only a single endpoint may omit this method; callers fall back to getEndpoint() in that case.",
@@ -953,7 +971,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "personalDeviceApp.register": "Register the caller's device for this installation. Idempotent per (installation, user).",
   "personalDeviceApp.registerPush": "Store the phone's push relay registration and its public key. Owner, same installation.",
   "personalDeviceApp.report": "Send what the device knows now. The caller must own the device and run its installation.",
-  "personalDeviceApp.sendTestPush": "Admin only: seal and send one test notification to one phone's push registration.",
   "personalDeviceApp.unregister": "Remove the device. Its owner or an admin.",
   "personalDeviceApp.unregisterPush": "Stop pushing to this phone: revoke its relay device and forget the credential.",
   "personalDeviceApp.updatePush": "A new APNs token, public key or send credential of an existing push registration.",

@@ -62,7 +62,7 @@ function byFolderThenName(a: NetFileEntry, b: NetFileEntry): number {
 }
 
 /**
- * The files of one share (D1155). Listing, rename, move and delete are cap
+ * The files of one share (D1156). Listing, rename, move and delete are cap
  * methods; download and upload go through the hub's data plane. An unconfirmed
  * key is asked for here; a changed one stops everything.
  */

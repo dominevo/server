@@ -1,7 +1,7 @@
 import { hubPath } from '@dominevo/ui-library'
 
 /**
- * The browser byte path (D1155): files never travel through a cap method. A
+ * The browser byte path (D1156): files never travel through a cap method. A
  * download is `GET /addon/net-tools/download/<hostId>/<shareId>?path=`, an
  * upload the matching `PUT` under `/upload/`. `fetch` calls carry the bearer;
  * the download itself is a browser navigation, which carries the session cookie.

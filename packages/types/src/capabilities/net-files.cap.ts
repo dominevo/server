@@ -6,7 +6,7 @@ import { NetHostSystemSchema, NetShareKindSchema } from './net-hosts.cap.js'
 import { NetFileEntrySchema, NetSshHostKeySchema } from './net-reach.cap.js'
 
 /**
- * `net-files` — browsing a share of a Net tools host (planning#966, D1155).
+ * `net-files` — browsing a share of a Net tools host (planning#966, D1156).
  *
  * The hub resolves the host, the share, the sign-in (from its keychain) and the
  * pinned host key, then asks the host's reach node to do the work. A file's

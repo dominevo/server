@@ -9,7 +9,7 @@ import {
 } from './net-reach.cap.js'
 
 /**
- * `net-hosts` — the host registry of Net tools (planning#966, D1155).
+ * `net-hosts` — the host registry of Net tools (planning#966, D1156).
  *
  * The HOST is the centre: a machine with an address, the node that reaches it,
  * ONE sign-in (a reference to an identity kept in the hub keychain) and its

@@ -36,7 +36,7 @@ export interface TrustLedger {
 }
 
 /**
- * SSH host keys: trust on first use WITH a confirm, then pinned (D1155).
+ * SSH host keys: trust on first use WITH a confirm, then pinned (D1156).
  *
  * - A key is pinned only through `trust`, and only the one this ledger itself
  *   saw the host present — a fingerprint typed from anywhere else is refused.

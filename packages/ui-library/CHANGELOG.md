@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Tooltips no longer inherit uppercase, bold and wide letter-spacing from the label they sit in (the Customize section hints)
+- Generated hooks for the Net tools capabilities
+- Generated hooks for the network files rename, delete and browse methods
 
 ### Fixed
 

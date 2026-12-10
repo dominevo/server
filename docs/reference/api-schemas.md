@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1288 shared schemas.**
+**1317 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -437,7 +437,7 @@ Enum: `"admin" \| "user"`
 
 ### `AttachmentMediaTypeSchema`
 
-Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon" \| "live"`
+Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon"`
 
 ### `AttachmentSchema`
 
@@ -5815,6 +5815,224 @@ Enum: `"shared" \| "per-class"`
 - `ids`: `string[]`
 - `match?`: `"any" \| "all"`
 
+### `NetBrowsableHostSchema`
+
+- `hostId`: `string`
+- `label`: `string`
+- `system`: `NetHostSystemSchema`
+- `group`: `string \| null`
+- `shares`: `({ id: string; kind: NetShareKindSchema; name: string; label: string \| null; readOnly: boolean; browsable: boolean })[]`
+
+### `NetFileEntrySchema`
+
+- `name`: `string`
+- `kind`: `"folder" \| "file" \| "link" \| "other"`
+- `size`: `number \| null`
+- `modifiedAt`: `number \| null`
+
+### `NetFilesDoneResultSchema`
+
+- `{ kind: "done" }`
+- `NetFilesRefusalSchema`
+
+### `NetFilesListResultSchema`
+
+- `{ kind: "listed"; path: string; entries: NetFileEntrySchema[] }`
+- `NetFilesRefusalSchema`
+
+### `NetFilesOfferResultSchema`
+
+- `{ kind: "offered"; name: string; size: number; reachNodeId: string; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } }`
+- `NetFilesRefusalSchema`
+
+### `NetFilesRefusalSchema`
+
+- `{ kind: "refused"; reason: "host-key-unknown" }`
+- `{ kind: "refused"; reason: "host-key-changed"; presented: NetSshHostKeySchema }`
+- `{ kind: "refused"; reason: "unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable" \| "kind-not-supported" \| "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "read-only" \| "failed"; detail: string }`
+
+### `NetHostEnvVarSchema`
+
+- `name`: `string`
+- `value`: `string`
+
+### `NetHostInputSchema`
+
+- `label`: `string`
+- `address`: `string`
+- `system?`: `NetHostSystemSchema = "other"`
+- `group?`: `string \| null = null`
+- `tags?`: `string[] = []`
+- `reachNodeId?`: `string = "hub"`
+- `macAddress?`: `string \| null = null`
+- `identityId?`: `string \| null = null`
+- `managedIntegrationId?`: `string \| null = null`
+- `terminal?`: `NetHostTerminalSchema = {"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}`
+
+### `NetHostKeyCheckSchema`
+
+- `{ state: "pinned"; pinned: NetKnownHostSchema }`
+- `{ state: "unknown"; presented: NetSshHostKeySchema }`
+- `{ state: "changed"; pinned: NetKnownHostSchema; presented: NetSshHostKeySchema }`
+- `{ state: "unreachable"; detail: string }`
+
+### `NetHostSchema`
+
+- `label`: `string`
+- `address`: `string`
+- `system?`: `NetHostSystemSchema = "other"`
+- `group?`: `string \| null = null`
+- `tags?`: `string[] = []`
+- `reachNodeId?`: `string = "hub"`
+- `macAddress?`: `string \| null = null`
+- `identityId?`: `string \| null = null`
+- `managedIntegrationId?`: `string \| null = null`
+- `terminal?`: `NetHostTerminalSchema = {"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}`
+- `id`: `string`
+- `shares`: `NetShareSchema[]`
+- `createdAt`: `number`
+- `updatedAt`: `number`
+
+### `NetHostSystemSchema`
+
+Enum: `"linux" \| "nas" \| "windows" \| "mac" \| "network" \| "web" \| "printer" \| "other"`
+
+### `NetHostTerminalSchema`
+
+- `ssh?`: `boolean = true`
+- `mosh?`: `boolean = false`
+- `telnet?`: `boolean = false`
+- `port?`: `number = 22`
+- `backspaceAsCtrlH?`: `boolean = false`
+- `startupSnippet?`: `string \| null = null`
+- `agentForwarding?`: `boolean = false`
+- `jumpHostId?`: `string \| null = null`
+- `proxy?`: `string \| null = null`
+- `env?`: `NetHostEnvVarSchema[] = []`
+- `charset?`: `string = "utf-8"`
+- `theme?`: `string = "app-default"`
+
+### `NetIdentityInputSchema`
+
+- `id?`: `string`
+- `label`: `string`
+- `username`: `string`
+- `method`: `NetIdentityMethodSchema`
+- `password?`: `string`
+- `privateKey?`: `string`
+- `passphrase?`: `string`
+
+### `NetIdentityMethodSchema`
+
+Enum: `"password" \| "key"`
+
+### `NetIdentitySchema`
+
+- `id`: `string`
+- `label`: `string`
+- `username`: `string`
+- `method`: `NetIdentityMethodSchema`
+- `hasPassword`: `boolean`
+- `hasPrivateKey`: `boolean`
+- `hasPassphrase`: `boolean`
+
+### `NetKnownHostSchema`
+
+- `hostId`: `string`
+- `address`: `string`
+- `port`: `number`
+- `hostKey`: `NetSshHostKeySchema`
+- `pinnedAt`: `number`
+
+### `NetOfferSchema`
+
+- `service`: `"ssh" \| "smb" \| "sftp" \| "nfs" \| "webdav" \| "ftp"`
+- `probe`: `NetPortProbeResultSchema`
+
+### `NetPortProbeResultSchema`
+
+- `port`: `number`
+- `open`: `boolean`
+- `latencyMs`: `number \| null`
+
+### `NetReachDoneResultSchema`
+
+- `{ kind: "done" }`
+- `NetReachRefusalSchema`
+
+### `NetReachListResultSchema`
+
+- `{ kind: "listed"; path: string; entries: NetFileEntrySchema[] }`
+- `NetReachRefusalSchema`
+
+### `NetReachOfferResultSchema`
+
+- `{ kind: "offered"; name: string; size: number; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } }`
+- `NetReachRefusalSchema`
+
+### `NetReachRefusalSchema`
+
+- `{ kind: "refused"; reason: "host-key-changed"; presented: NetSshHostKeySchema }`
+- `{ kind: "refused"; reason: "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "failed"; detail: string }`
+
+### `NetReachScanResultSchema`
+
+- `{ kind: "presented"; hostKey: NetSshHostKeySchema }`
+- `{ kind: "refused"; reason: "unreachable" \| "failed"; detail: string }`
+
+### `NetReachSignInSchema`
+
+- `username`: `string`
+- `password?`: `string`
+- `privateKey?`: `string`
+- `passphrase?`: `string`
+
+### `NetReachSshTargetSchema`
+
+- `address`: `string`
+- `port`: `number`
+- `pinnedSha256`: `string`
+
+### `NetReachWrittenResultSchema`
+
+- `{ kind: "written"; bytes: number }`
+- `NetReachRefusalSchema`
+
+### `NetShareInputSchema`
+
+- `kind`: `NetShareKindSchema`
+- `name`: `string`
+- `label?`: `string \| null = null`
+- `startPath?`: `string = ""`
+- `port?`: `number \| null = null`
+- `identityId?`: `string \| null = null`
+- `readOnly?`: `boolean = false`
+
+### `NetShareKindSchema`
+
+Enum: `"smb" \| "sftp" \| "webdav" \| "nfs" \| "ftp" \| "ftps"`
+
+### `NetShareSchema`
+
+- `kind`: `NetShareKindSchema`
+- `name`: `string`
+- `label?`: `string \| null = null`
+- `startPath?`: `string = ""`
+- `port?`: `number \| null = null`
+- `identityId?`: `string \| null = null`
+- `readOnly?`: `boolean = false`
+- `id`: `string`
+
+### `NetSshHostKeySchema`
+
+- `keyType`: `string`
+- `sha256`: `string`
+
+### `NetTrustResultSchema`
+
+- `{ kind: "pinned"; pinned: NetKnownHostSchema }`
+- `{ kind: "refused"; reason: "not-presented" \| "already-pinned" \| "unknown-host" }`
+
 ### `NetworkAccessStatusSchema`
 
 - `connected`: `boolean`
@@ -6344,17 +6562,6 @@ Enum: `"wifi" \| "cellular" \| "none"`
 
 - `accepted`: `boolean`
 - `reason?`: `"too-soon"`
-
-### `PersonalDeviceSendTestPushInputSchema`
-
-- `deviceId`: `number`
-- `notification`: `NotificationSchema`
-
-### `PersonalDeviceSendTestPushResultSchema`
-
-- `status`: `"sent" \| "no-registration" \| "push-lost" \| "relay-disabled" \| "rate-limited" \| "refused" \| "not-sendable" \| "failed"`
-- `reason?`: `string`
-- `trimmed?`: `boolean`
 
 ### `PersonalDeviceSummarySchema`
 

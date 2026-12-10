@@ -1,5 +1,5 @@
 ---
-id: D1155
+id: D1156
 title: A network host is reached from a node, with a sign-in the hub resolved and a host key the operator confirmed
 status: accepted
 date: 2026-12-10

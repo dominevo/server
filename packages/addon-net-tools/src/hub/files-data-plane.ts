@@ -1,5 +1,5 @@
 /**
- * The browser's byte path for Net tools files (D1155), served by the hub:
+ * The browser's byte path for Net tools files (D1156), served by the hub:
  *
  *   GET /download/<hostId>/<shareId>?path=<relative>   → the file, as an attachment
  *   GET …/download/…?path=<relative>&check=1          → 204 when it WOULD download, else the refusal

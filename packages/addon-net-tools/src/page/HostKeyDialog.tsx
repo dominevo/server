@@ -30,7 +30,7 @@ export interface HostKeyDialogProps {
 }
 
 /**
- * The one place a host key is confirmed (D1155). An unknown key is shown whole
+ * The one place a host key is confirmed (D1156). An unknown key is shown whole
  * and pinned only on the operator's word. A CHANGED key is a hard stop: both
  * fingerprints, no way to continue — only forgetting the pin in the vault.
  */
