@@ -116,6 +116,10 @@ function leafIssues(site: DraftSite, when: AutomationWhen, root: string): readon
         return
       }
       if (leaf.kind === 'audio') {
+        if (leaf.deviceId === undefined) {
+          issues.push(`${at}: no camera is picked`)
+          return
+        }
         const device = deviceOf(site, leaf.deviceId)
         if (device === undefined || device.type !== CAMERA_TYPE) {
           issues.push(`${at}: device ${leaf.deviceId} is not a camera`)

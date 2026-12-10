@@ -228,8 +228,24 @@ const DetectionLeafSchema = z.object({
  * either when both are set. The rule and its reasons are in `audio-trigger.ts`.
  */
 const AudioLeafSchema = z
-  .object({ kind: z.literal('audio'), ...eventLeafId, ...audioTriggerFields })
-  .superRefine(refineAudioTrigger)
+  .object({
+    kind: z.literal('audio'),
+    ...eventLeafId,
+    ...audioTriggerFields,
+    // Optional so a row the editor just added holds NO camera rather than a made-up id;
+    // the refinement below refuses it, so a stored leaf always names one.
+    deviceId: audioTriggerFields.deviceId.optional(),
+  })
+  .superRefine((leaf, ctx) => {
+    if (leaf.deviceId === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'pick the camera that listens',
+        path: ['deviceId'],
+      })
+    }
+    refineAudioTrigger(leaf, ctx)
+  })
 
 const StationaryLeafSchema = z.object({
   kind: z.literal('stationary'),

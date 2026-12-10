@@ -45,6 +45,13 @@ describe('AUTOMATION_LEAF_CATALOG', () => {
     }
   })
 
+  it('seeds an audio leaf with NO camera: it cannot be saved until one is picked', () => {
+    const leaf = seedLeaf('audio')
+    expect(leaf.kind === 'audio' ? leaf.deviceId : 0).toBeUndefined()
+    expect(AutomationWhenSchema.safeParse(leaf).success).toBe(false)
+    expect(AutomationWhenSchema.safeParse({ ...leaf, deviceId: 7 }).success).toBe(true)
+  })
+
   it('seeds that need no operator choice already parse', () => {
     for (const kind of ['manual', 'schedule', 'interval'] as const) {
       expect(AutomationWhenSchema.safeParse(seedLeaf(kind)).success).toBe(true)

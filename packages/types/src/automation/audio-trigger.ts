@@ -162,8 +162,17 @@ function loudMiss(trigger: AudioTriggerConditions, vars: AudioVars): string | nu
   return null
 }
 
+/**
+ * A source as the decision reads it. The camera is optional because a `when` leaf
+ * the editor has not finished holds none; such a leaf is never stored, and here it
+ * simply matches no event.
+ */
+export interface AudioTriggerInput extends AudioTriggerConditions {
+  readonly deviceId?: number | undefined
+}
+
 export function evaluateAudioTrigger(
-  trigger: AudioTriggerSpec,
+  trigger: AudioTriggerInput,
   event: AudioHeardInput,
 ): AudioDecision {
   const vars = varsOf(event)

@@ -25,6 +25,8 @@ import {
   defaultKindOf,
   rowSourceKindOf,
   withRowClasses,
+  withRowAudio,
+  withConditions,
   withRowFilter,
   withRowSource,
   withoutRow,
@@ -514,6 +516,89 @@ describe('on for a time, motion and cameras', () => {
     // a doorbell camera detects and has a button; a PIR reports motion and a tamper event
     expect(sourceKindsOf('camera', ['event-emitter'])).toEqual(['emitter', 'camera'])
     expect(sourceKindsOf('sensor', ['motion', 'event-emitter'])).toEqual(['emitter', 'motion'])
+  })
+})
+
+describe('a camera as a sound source', () => {
+  const AUDIO = { kind: 'audio' as const, deviceId: 9, labels: ['alarm', 'scream'], minScore: 0.6 }
+  const heard = instance(
+    'blk-audio',
+    linkedTriggerActionValues({
+      targetDeviceId: 5767,
+      action: { actionId: 'switch.on' },
+      onForSeconds: 300,
+      sources: [AUDIO],
+    }),
+  )
+
+  it('is offered only while audio analysis is bound on that camera', () => {
+    expect(sourceKindsOf('camera', ['audio-analysis'])).toEqual(['camera', 'audio'])
+    expect(sourceKindsOf('camera', [])).toEqual(['camera'])
+    expect(sourceKindsOf('camera', ['motion'])).toEqual(['motion', 'camera'])
+    // the cap alone makes nothing a sound source, nor an event source
+    expect(sourceKindsOf('sensor', ['audio-analysis'])).toEqual([])
+  })
+
+  it('reads a stored audio source as a sound row with what it matches', () => {
+    const [row] = triggerRows([heard]).rows
+    expect(row?.deviceId).toBe(9)
+    expect(row?.filter).toEqual({
+      kind: 'audio',
+      match: { labels: ['alarm', 'scream'], minScore: 0.6, loudDbfs: null },
+    })
+    expect(row === undefined ? null : rowSourceKindOf(row.filter)).toBe('audio')
+  })
+
+  it('a new sound link listens for an alarm and holds a switch on, like the other camera kinds', () => {
+    const fresh = newTriggerParams(5767, 9, { actionId: 'switch.on' }, 'audio')
+    expect(fresh?.sources).toEqual([{ kind: 'audio', deviceId: 9, labels: ['alarm'] }])
+    expect(fresh?.onForSeconds).toBe(300)
+  })
+
+  it('stores what the dialog changed, with no key for what is not asked', () => {
+    const loudOnly = withConditions(heard, 9, {
+      fired: null,
+      classes: null,
+      audio: { labels: [], minScore: 0.6, loudDbfs: -25 },
+      condition: undefined,
+    })
+    expect(loudOnly?.sources).toEqual([{ kind: 'audio', deviceId: 9, loudDbfs: -25 }])
+    const untouched = withConditions(heard, 9, {
+      fired: null,
+      classes: null,
+      audio: null,
+      condition: undefined,
+    })
+    expect(untouched?.sources).toEqual([AUDIO])
+  })
+
+  it('refuses a sound link that asks for nothing, and the dialog names it', () => {
+    expect(withRowAudio(heard, 9, { labels: [], minScore: null, loudDbfs: null })).toBeNull()
+    expect(
+      dialogMissing({
+        deviceId: 9,
+        kind: 'audio',
+        eventsMissing: false,
+        eventsLoading: false,
+        audioEmpty: true,
+        action: { actionId: 'switch.on' },
+        conditionBroken: false,
+      }),
+    ).toEqual(['audio'])
+  })
+
+  it('moving a detection row to sound starts from the default sound source, in place', () => {
+    const detects = instance(
+      'blk-cam',
+      linkedTriggerActionValues({
+        targetDeviceId: 5767,
+        action: { actionId: 'switch.on' },
+        sources: [{ kind: 'detection', deviceIds: [9], subjects: [{ macro: 'person' }] }],
+      }),
+    )
+    expect(withRowSource(detects, 9, 9, 'camera', 'audio')?.sources).toEqual([
+      { kind: 'audio', deviceId: 9, labels: ['alarm'] },
+    ])
   })
 })
 

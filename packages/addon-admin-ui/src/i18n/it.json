@@ -3331,20 +3331,23 @@
         "events": "un evento",
         "action": "un'azione",
         "condition": "una condizione valida",
-        "eventsTooMany": "meno eventi o parti"
+        "eventsTooMany": "meno eventi o parti",
+        "audio": "un suono o un rumore forte"
       },
       "kind": {
         "emitter": "Evento",
         "motion": "Stato",
         "camera": "Rilevamento",
-        "cameraMotion": "Movimento"
+        "cameraMotion": "Movimento",
+        "audio": "Suono"
       },
       "kindLabel": "Tipo di attivazione",
       "eventsLoading": "Caricamento degli eventi del dispositivo…",
       "stateKept": "Reagisce al cambio di stato salvato; resta com'è.",
       "eventsMore": "{{shown}} +{{more}} altri",
       "allEvents": "Tutti gli eventi",
-      "eventsTooMany": "Un collegamento memorizza al massimo {{max}} eventi o parti. Disattivane alcuni, oppure lasciali tutti attivi."
+      "eventsTooMany": "Un collegamento memorizza al massimo {{max}} eventi o parti. Disattivane alcuni, oppure lasciali tutti attivi.",
+      "audioLoud": "rumore forte da {{value}} dBFS"
     },
     "usedBy": {
       "section": "Usato da",
@@ -7386,6 +7389,11 @@
         "label": "Un dispositivo ha un guasto",
         "description": "Vero finché uno dei guasti scelti è attivo su un dispositivo, controllando tutti i suoi guasti, non solo il principale.",
         "example": "Il gateway è irraggiungibile in questo momento"
+      },
+      "audio": {
+        "label": "Una telecamera sente un suono",
+        "description": "Parte quando una telecamera sente uno dei suoni scelti, oppure un rumore forte.",
+        "example": "La telecamera del portico sente un vetro rotto o un allarme"
       }
     },
     "leafPicker": {
@@ -14040,7 +14048,12 @@
       "sourceId": "la parte del dispositivo che ha segnalato (un pulsante), vuoto se non ne indica",
       "eventKind": "il tipo di pressione (press, long-press …), vuoto se il dispositivo non ne dichiara",
       "faultDeviceId": "il dispositivo che ha segnalato il guasto",
-      "faultCode": "il codice del guasto segnalato, vuoto se non ne ha uno"
+      "faultCode": "il codice del guasto segnalato, vuoto se non ne ha uno",
+      "audioDeviceId": "La telecamera che l'ha sentito",
+      "audioClassName": "Il suono sentito; vuoto se era solo forte",
+      "audioScore": "Quanto è certo il suono, da 0 a 1; vuoto se era solo forte",
+      "dbfs": "Il livello misurato in dBFS; vuoto se non è stato misurato",
+      "origin": "Perché è scattato: un suono riconosciuto (classified) o un rumore forte (level)"
     },
     "class": {
       "animal": "Animale",
@@ -14114,6 +14127,18 @@
     "trace": {
       "deviceFailure": "dispositivo {{id}}: {{message}}",
       "failed": "non riuscito"
+    },
+    "audio": {
+      "camera": "Telecamera in ascolto",
+      "cameraMissing": "Scegli la telecamera in ascolto: senza, questa riga non può essere salvata.",
+      "cameraHint": "Sono proposte solo le telecamere con l'analisi audio attiva.",
+      "labels": "Suoni",
+      "loud": "Rumore forte",
+      "loudAlso": "Oppure un rumore forte",
+      "loudAt": "Da {{value}} dBFS in su",
+      "loudAria": "Livello del rumore forte in dBFS",
+      "loudHint": "0 dBFS è il massimo che un microfono può riportare; più è basso, più è negativo. Vale qualsiasi suono così forte, riconosciuto o no.",
+      "empty": "Scegli almeno un suono, oppure attiva il rumore forte: senza nessuno dei due non c'è nulla da ascoltare."
     }
   },
   "remote": {

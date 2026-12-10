@@ -3256,20 +3256,23 @@
         "events": "an event",
         "action": "an action",
         "condition": "a valid condition",
-        "eventsTooMany": "fewer events or parts"
+        "eventsTooMany": "fewer events or parts",
+        "audio": "a sound or a loud noise"
       },
       "kind": {
         "emitter": "Event",
         "motion": "State",
         "camera": "Detection",
-        "cameraMotion": "Motion"
+        "cameraMotion": "Motion",
+        "audio": "Sound"
       },
       "kindLabel": "Kind of trigger",
       "eventsLoading": "Loading the events of this device…",
       "stateKept": "Reacts to the stored state change; it is kept as it is.",
       "eventsMore": "{{shown}} +{{more}} more",
       "allEvents": "All events",
-      "eventsTooMany": "A link stores at most {{max}} events or parts. Switch some off, or leave them all on."
+      "eventsTooMany": "A link stores at most {{max}} events or parts. Switch some off, or leave them all on.",
+      "audioLoud": "loud noise from {{value}} dBFS"
     },
     "usedBy": {
       "section": "Used by",
@@ -7311,6 +7314,11 @@
         "label": "A device has a fault",
         "description": "True while one of the faults you pick is active on a device, checking all of its faults, not just the main one.",
         "example": "The gateway is unreachable right now"
+      },
+      "audio": {
+        "label": "A camera hears a sound",
+        "description": "Starts when a camera hears one of the sounds you pick, or a loud noise.",
+        "example": "The porch camera hears glass breaking or an alarm"
       }
     },
     "leafPicker": {
@@ -14018,7 +14026,12 @@
       "sourceId": "the part of the device that fired (a button), empty when it names none",
       "eventKind": "the kind of press (press, long-press …), empty when the device declares none",
       "faultDeviceId": "the device that raised the fault",
-      "faultCode": "the code of the fault that was raised, empty when it names none"
+      "faultCode": "the code of the fault that was raised, empty when it names none",
+      "audioDeviceId": "The camera that heard it",
+      "audioClassName": "The sound heard; empty when it was only loud",
+      "audioScore": "How sure the sound is, 0 to 1; empty when it was only loud",
+      "dbfs": "The measured level in dBFS; empty when it was not measured",
+      "origin": "Why it fired: a recognised sound (classified) or a loud noise (level)"
     },
     "class": {
       "animal": "Animal",
@@ -14092,6 +14105,18 @@
     "trace": {
       "deviceFailure": "device {{id}}: {{message}}",
       "failed": "failed"
+    },
+    "audio": {
+      "camera": "Camera that listens",
+      "cameraMissing": "Pick the camera that listens: this row cannot be saved without one.",
+      "cameraHint": "Only cameras with audio analysis switched on are offered.",
+      "labels": "Sounds",
+      "loud": "Loud noise",
+      "loudAlso": "Or a loud noise",
+      "loudAt": "At or over {{value}} dBFS",
+      "loudAria": "Loud noise level in dBFS",
+      "loudHint": "0 dBFS is the loudest a microphone can report; quieter is more negative. Any sound this loud counts, recognised or not.",
+      "empty": "Pick at least one sound, or switch on loud noise: with neither there is nothing to listen for."
     }
   },
   "remote": {

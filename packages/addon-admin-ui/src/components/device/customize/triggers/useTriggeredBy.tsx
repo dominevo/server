@@ -36,6 +36,7 @@ import {
 } from '@dominevo/ui-library'
 import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AUDIO_ANALYSIS_CAP } from '../../../../pages/build/automation/audio-match-model'
 import { EVENT_EMITTER_CAP } from '../../../../pages/build/automation/fired-model'
 import { expandInstance } from '../../../../pages/build/templates/template-values'
 import {
@@ -152,8 +153,12 @@ function triggerDialogValue(state: TriggerDialogState): string {
   return state.kind === 'add' ? TRIGGER_ADD_VALUE : `${TRIGGER_EDIT_PREFIX}${state.row.key}`
 }
 
-/** What a source device may carry: events it fires, or motion it reports. A camera needs neither. */
-const SOURCE_CAPS: readonly string[] = [EVENT_EMITTER_CAP, MOTION_CAP]
+/**
+ * What a source device may carry: events it fires, motion it reports, or audio analysis
+ * active on a camera (which is what lets it be a "sound" source). A camera needs none
+ * of them to be a detection source.
+ */
+const SOURCE_CAPS: readonly string[] = [EVENT_EMITTER_CAP, MOTION_CAP, AUDIO_ANALYSIS_CAP]
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)

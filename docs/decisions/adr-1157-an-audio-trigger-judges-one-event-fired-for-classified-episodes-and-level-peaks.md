@@ -73,7 +73,15 @@ is never "any sound".
 - `silence` is not an offerable label (`AUDIO_TRIGGER_LABELS`): the classified
   route never persists it.
 - Nothing fires for a camera whose audio analysis is off. The source must be
-  offered only where it is on; the server does not check it.
+  offered only where it is on; the server does not check it. The admin UI
+  reads "on" from the device binding (`audio-analysis` is a wrapper: switched
+  off leaves no binding): the automation row's picker asks `deviceManager.search`
+  for cameras with that cap, and the Customize dialog offers the Sound kind from
+  the same answered cap index it uses for events. An unanswered index offers
+  nothing new and never drops a stored audio source.
+- An automation row starts with no camera. `deviceId` is optional on the leaf
+  and its absence is a schema issue, so an unfinished row cannot be saved and
+  no id is ever seeded; a source with no camera matches no event.
 - With both set, a loud threshold also fires on a loud sound of an unlisted
   label. That is the price of not hiding the unlabelled bang.
 
@@ -84,4 +92,6 @@ rule and the refused shapes), `generated-block.spec.ts` (the subscription),
 and `packages/addon-post-analysis/src/pipeline-analytics/__tests__/audio-heard-event.spec.ts`
 (one fire per persisted event, a peak fires on an unlabelled, a held and an
 uncorroborated frame, one event per frame, a heartbeat does not fire, no row).
+Admin UI: `packages/addon-admin-ui/src/pages/build/automation/__tests__/audio-match-model.spec.ts`,
+`AudioFields.spec.tsx` and `components/device/customize/triggers/__tests__/linked-triggers-model.spec.ts`.
 No guard.

@@ -4,10 +4,13 @@
  * its "off again after" time (source column), and the active switch with edit and
  * remove (actions). The row is a summary: the dialog edits it, and nothing here writes.
  */
+import { eventKindLabel, type VocabLocale } from '@dominevo/types'
 import { IconButton, useDeviceStateGetCapSlice } from '@dominevo/ui-library'
 import { Pencil, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { AudioMatch } from '../../../../pages/build/automation/audio-match-model'
+import { vocabLocale } from '../../../../pages/build/flow/command-vocab'
 import { EVENT_EMITTER_CAP, firedEvents } from '../../../../pages/build/automation/fired-model'
 import { LinkedNameCell } from '../kinds/LinkedNameCell'
 import { RowActiveSwitch } from '../table/RowActiveSwitch'
@@ -136,17 +139,30 @@ function FiredText({ events, parts, unfiltered, declared }: FiredTextProps): Rea
   )
 }
 
+/** The labels an audio source names, as the operator reads them; empty when it names none. */
+function audioLabelNames(match: AudioMatch, locale: VocabLocale): readonly string[] {
+  return match.labels.map((id) => eventKindLabel(`audio-${id}`, locale))
+}
+
 function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const summary = filterSummary(row.filter)
   const unfiltered = row.filter.kind === 'fired' && summary.events.length === 0
   const declared = useDeclaredEvents(row.deviceId, row.filter.kind === 'fired')
   return (
-    <span className="min-w-0 break-words text-xs text-foreground-subtle">
+    // The value column keeps one line on a phone; a summary this long wraps inside a floor instead of widening the table.
+    <span className="min-w-0 break-words text-xs text-foreground-subtle max-sm:inline-block max-sm:min-w-40 max-sm:whitespace-normal">
       {row.filter.kind === 'motion' ? (
         t('customize.triggers.motionDetected')
       ) : row.filter.kind === 'detection' ? (
         row.filter.classes.map((c) => t(`customize.triggers.classes.${c}`)).join(', ')
+      ) : row.filter.kind === 'audio' ? (
+        [
+          ...audioLabelNames(row.filter.match, vocabLocale(i18n.language)),
+          ...(row.filter.match.loudDbfs === null
+            ? []
+            : [t('customize.triggers.audioLoud', { value: row.filter.match.loudDbfs })]),
+        ].join(', ')
       ) : summary.custom ? (
         t('customize.triggers.customFilter')
       ) : (

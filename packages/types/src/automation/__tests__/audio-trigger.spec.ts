@@ -160,4 +160,19 @@ describe('the audio source shape', () => {
     expect(AutomationWhenSchema.safeParse({ kind: 'audio', ...labels }).success).toBe(true)
     expect(AutomationWhenSchema.safeParse({ kind: 'audio', deviceId: 7 }).success).toBe(false)
   })
+
+  it('a source with no camera matches no event, whatever it hears', () => {
+    const decision = evaluateAudioTrigger(
+      { labels: ['alarm'], loudDbfs: -90 },
+      { deviceId: 7, origin: 'classified', className: 'alarm', score: 0.9, dbfs: -5 },
+    )
+    expect(decision.kind).toBe('ignore')
+  })
+
+  it('a leaf with no camera is refused, and says the camera is what is missing', () => {
+    const parsed = AutomationWhenSchema.safeParse({ kind: 'audio', labels: ['alarm'] })
+    expect(parsed.success).toBe(false)
+    const paths = parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join('.'))
+    expect(paths).toContain('deviceId')
+  })
 })

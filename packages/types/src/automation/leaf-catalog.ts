@@ -87,7 +87,8 @@ export const AUTOMATION_LEAF_CATALOG: AutomationLeafCatalog = {
     i18nKey: 'automation.leafCatalog.audio',
     keywords: ['camera', 'sound', 'hears', 'noise', 'loud', 'scream', 'alarm', 'glass', 'bark'],
     needsDeviceValue: false,
-    seed: () => ({ kind: 'audio', deviceId: 0, labels: ['alarm'] }),
+    // No camera: an id the operator did not pick would save, and listen to nothing.
+    seed: () => ({ kind: 'audio', labels: ['alarm'] }),
   },
   'device-becomes': {
     kind: 'device-becomes',

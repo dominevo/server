@@ -1,7 +1,7 @@
 /**
  * The one dialog "Triggered by" opens, to add a link and to edit one, in two sections.
  * Source: the device through the library's `OneItemPicker`, the conditions of that
- * source (its events and parts, or a camera's classes) and when the link may run (the
+ * source (its events and parts, a camera's classes, or what a camera hears) and when the link may run (the
  * automation editor's own condition tree). Action: what the device of the page does,
  * one of its own actions with its args, held on for a time only for `switch.on`. It owns
  * a local draft and hands the result to the section on Save; it writes nothing.
@@ -38,6 +38,12 @@ import {
   guardProblem,
   isEmptyCondition,
 } from '../../../../pages/build/automation/ConditionEditor'
+import { AudioMatchFields } from '../../../../pages/build/automation/AudioMatchFields'
+import {
+  type AudioMatch,
+  audioMatchProblem,
+  DEFAULT_AUDIO_MATCH,
+} from '../../../../pages/build/automation/audio-match-model'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
 import { useCandidateListing } from '../source-selector/use-candidate-listing'
@@ -106,7 +112,7 @@ export interface TriggerDialogProps {
 
 const NO_PICK: FiredPick = { events: [], parts: [] }
 /** The order the kinds are offered in. */
-const KIND_ORDER: readonly TriggerSourceKind[] = ['emitter', 'motion', 'camera']
+const KIND_ORDER: readonly TriggerSourceKind[] = ['emitter', 'motion', 'camera', 'audio']
 const DEFAULT_CLASSES: readonly DetectionClass[] = ['person']
 
 export function TriggerDialog({
@@ -129,6 +135,7 @@ export function TriggerDialog({
   const [eventsTouched, setEventsTouched] = useState(false)
   const [kindPicked, setKindPicked] = useState<TriggerSourceKind | null>(null)
   const [classes, setClasses] = useState<readonly DetectionClass[] | null>(null)
+  const [audio, setAudio] = useState<AudioMatch | null>(null)
   const [condition, setCondition] = useState<AutomationWhen>(initial?.condition ?? EMPTY_CONDITION)
   const [actionPicked, setActionPicked] = useState<TemplateActionValue | null | undefined>(
     undefined,
@@ -159,6 +166,10 @@ export function TriggerDialog({
   const firedShown = fired ?? (sameKind ? initial.pick : NO_PICK)
   const classesShown =
     classes ?? (sameKind && initial.classes.length > 0 ? initial.classes : DEFAULT_CLASSES)
+  const audioShown =
+    audio ??
+    (sameKind && initial.filter.kind === 'audio' ? initial.filter.match : DEFAULT_AUDIO_MATCH)
+  const audioEmpty = kind === 'audio' && audioMatchProblem(audioShown) !== null
   const replaces = sameKind && fired === null && replacesFilter(initial.filter)
 
   // The events are the dialog's own pick on a new link, another kind, or once an event
@@ -202,6 +213,7 @@ export function TriggerDialog({
     eventsMissing,
     eventsLoading,
     eventsTooMany,
+    audioEmpty,
     action,
     conditionBroken,
   })
@@ -213,6 +225,7 @@ export function TriggerDialog({
     setFired(null)
     setEventsTouched(false)
     setClasses(null)
+    setAudio(null)
   }
 
   return (
@@ -290,6 +303,9 @@ export function TriggerDialog({
                   </>
                 )}
                 {kind === 'camera' && <ClassFields classes={classesShown} onChange={setClasses} />}
+                {kind === 'audio' && (
+                  <AudioMatchFields match={audioShown} disabled={busy} onChange={setAudio} />
+                )}
                 {kind === 'motion' && (
                   <p className="text-xs text-foreground-subtle">
                     {sameKind && initial.filter.kind === 'custom'
@@ -385,6 +401,7 @@ export function TriggerDialog({
                 kind,
                 fired: firedSaved,
                 classes,
+                audio,
                 condition: isEmptyCondition(condition) ? undefined : condition,
                 action,
                 onForSeconds: holdable ? hold : null,

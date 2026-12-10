@@ -48,6 +48,7 @@ function leafDeviceIds(leaf: AutomationLeaf): readonly number[] {
     case 'stationary':
       return leaf.deviceIds
     case 'device-event':
+    case 'audio':
       return leaf.deviceId === undefined ? [] : [leaf.deviceId]
     case 'device-becomes':
     case 'device-fired':

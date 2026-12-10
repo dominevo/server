@@ -18,6 +18,14 @@ import {
   type TemplateActionValue,
   type TemplateInstance,
 } from '@dominevo/types'
+import {
+  AUDIO_ANALYSIS_CAP,
+  type AudioMatch,
+  audioMatchOf,
+  audioMatchProblem,
+  audioMatchStored,
+  DEFAULT_AUDIO_MATCH,
+} from '../../../../pages/build/automation/audio-match-model'
 
 /** The time a new "on for" starts with. */
 export const DEFAULT_ON_FOR_SECONDS = 300
@@ -27,7 +35,7 @@ export const DETECTION_CLASSES = ['person', 'vehicle', 'animal', 'package'] as c
 export type DetectionClass = (typeof DETECTION_CLASSES)[number]
 
 /** What kind of source a picked device is, from what it can report. */
-export type TriggerSourceKind = 'emitter' | 'motion' | 'camera'
+export type TriggerSourceKind = 'emitter' | 'motion' | 'camera' | 'audio'
 export const MOTION_CAP = 'motion'
 const EVENT_EMITTER_CAP = 'event-emitter'
 const MOTION_FIELD = 'detected'
@@ -44,6 +52,8 @@ export type TriggerFilter =
   | { readonly kind: 'motion' }
   /** A camera detecting one of these classes. */
   | { readonly kind: 'detection'; readonly classes: readonly DetectionClass[] }
+  /** A camera hearing one of the labels, or a loud noise. */
+  | { readonly kind: 'audio'; readonly match: AudioMatch }
   /** Narrowed in a way one event-and-part pick cannot say; shown, never rewritten from here. */
   | { readonly kind: 'custom'; readonly of?: TriggerSourceKind }
 
@@ -109,6 +119,7 @@ function stateFilterOf(sources: readonly LinkedTriggerSource[]): TriggerFilter |
       only.cap === MOTION_CAP && only.fieldPath === MOTION_FIELD && only.becomes === true
     return motion ? { kind: 'motion' } : { kind: 'custom', of: 'motion' }
   }
+  if (only.kind === 'audio') return { kind: 'audio', match: audioMatchOf(only) }
   if (only.kind === 'detection') {
     const classes = only.subjects.map(classOf)
     const plain = classes.flatMap((c) => (c === null ? [] : [c]))
@@ -166,6 +177,7 @@ export function editPickOf(instance: TemplateInstance | undefined, deviceId: num
 export function rowSourceKindOf(filter: TriggerFilter): TriggerSourceKind {
   if (filter.kind === 'motion') return 'motion'
   if (filter.kind === 'detection') return 'camera'
+  if (filter.kind === 'audio') return 'audio'
   return filter.kind === 'custom' && filter.of !== undefined ? filter.of : 'emitter'
 }
 
@@ -232,6 +244,34 @@ export function withRowClasses(
         : source,
   )
   return { ...params, sources }
+}
+
+/** The instance with one camera's audio source matching this. Null when it asks for nothing. */
+export function withRowAudio(
+  instance: TemplateInstance,
+  deviceId: number,
+  match: AudioMatch,
+): LinkedTriggerActionParams | null {
+  const params = linkedTriggerActionParamsOf(instance.values)
+  if (params === null || audioMatchProblem(match) !== null) return null
+  const sources = params.sources.map(
+    (source): LinkedTriggerSource =>
+      source.kind === 'audio' && source.deviceId === deviceId
+        ? audioSourceOf(deviceId, match)
+        : source,
+  )
+  return { ...params, sources }
+}
+
+function audioSourceOf(deviceId: number, match: AudioMatch): LinkedTriggerSource {
+  const stored = audioMatchStored(match)
+  return {
+    kind: 'audio',
+    deviceId,
+    ...(stored.labels === undefined ? {} : { labels: [...stored.labels] }),
+    ...(stored.minScore === undefined ? {} : { minScore: stored.minScore }),
+    ...(stored.loudDbfs === undefined ? {} : { loudDbfs: stored.loudDbfs }),
+  }
 }
 
 /** The sources without one device: a camera source keeps its other cameras. */
@@ -309,6 +349,8 @@ export function withRowSource(
 export interface TriggerConditions {
   readonly fired: FiredPick | null
   readonly classes: readonly DetectionClass[] | null
+  /** What an audio source matches; absent or null: left as stored. */
+  readonly audio?: AudioMatch | null
   /** The condition tree the dialog ended with; undefined: no limit. Always applied. */
   readonly condition: AutomationWhen | undefined
 }
@@ -330,6 +372,9 @@ export function withConditions(
   if (params !== null && conditions.classes !== null) {
     params = withRowClasses(asInstance(params), deviceId, conditions.classes)
   }
+  if (params !== null && conditions.audio !== undefined && conditions.audio !== null) {
+    params = withRowAudio(asInstance(params), deviceId, conditions.audio)
+  }
   return params === null ? null : withCondition(asInstance(params), conditions.condition)
 }
 
@@ -350,9 +395,11 @@ export function defaultKindOf(kinds: readonly TriggerSourceKind[]): TriggerSourc
 
 /**
  * Every kind of source a picked device is, in the order the dialog offers them (event,
- * state, detection): a camera detects, a motion sensor reports a state, a device with the
- * event-emitter cap fires events, and one device can be several (a doorbell camera, a PIR
- * with a tamper event). A device with only other caps still fires events.
+ * state, detection, sound): a camera detects, a motion sensor reports a state, a device
+ * with the event-emitter cap fires events, and one device can be several (a doorbell
+ * camera, a PIR with a tamper event). A device with only other caps still fires events.
+ * A camera HEARS only while audio analysis is bound and active on it: `caps` is the
+ * binding index's answer, and a camera whose analysis is switched off has no such binding.
  */
 export function sourceKindsOf(
   type: string | null,
@@ -360,11 +407,14 @@ export function sourceKindsOf(
 ): readonly TriggerSourceKind[] {
   const camera = type === 'camera'
   const state = caps.includes(MOTION_CAP)
-  const emits = caps.includes(EVENT_EMITTER_CAP) || (!camera && !state && caps.length > 0)
+  const hears = camera && caps.includes(AUDIO_ANALYSIS_CAP)
+  const others = caps.some((cap) => cap !== AUDIO_ANALYSIS_CAP)
+  const emits = caps.includes(EVENT_EMITTER_CAP) || (!camera && !state && others)
   return [
     ...(emits ? (['emitter'] as const) : []),
     ...(state ? (['motion'] as const) : []),
     ...(camera ? (['camera'] as const) : []),
+    ...(hears ? (['audio'] as const) : []),
   ]
 }
 
@@ -395,11 +445,13 @@ export function newTriggerParams(
           fieldPath: MOTION_FIELD,
           becomes: true,
         }
-      : {
-          kind: 'detection',
-          deviceIds: [sourceDeviceId],
-          subjects: [{ macro: 'person' }],
-        }
+      : sourceKind === 'audio'
+        ? audioSourceOf(sourceDeviceId, DEFAULT_AUDIO_MATCH)
+        : {
+            kind: 'detection',
+            deviceIds: [sourceDeviceId],
+            subjects: [{ macro: 'person' }],
+          }
   return {
     targetDeviceId,
     action,
@@ -517,7 +569,12 @@ export interface FilterSummary {
 }
 
 export function filterSummary(filter: TriggerFilter): FilterSummary {
-  if (filter.kind === 'custom' || filter.kind === 'motion' || filter.kind === 'detection') {
+  if (
+    filter.kind === 'custom' ||
+    filter.kind === 'motion' ||
+    filter.kind === 'detection' ||
+    filter.kind === 'audio'
+  ) {
     return { events: [], parts: [], custom: filter.kind === 'custom' }
   }
   if (filter.kind === 'category') return { events: filter.categories, parts: [], custom: false }
@@ -542,6 +599,7 @@ export type DialogMissing =
   | 'events'
   | 'eventsLoading'
   | 'eventsTooMany'
+  | 'audio'
   | 'action'
   | 'condition'
 
@@ -554,6 +612,8 @@ export interface DialogMissingInput {
   readonly eventsLoading: boolean
   /** An event link whose picked events or parts are more than a link can store. */
   readonly eventsTooMany?: boolean
+  /** A sound link that asks for neither a label nor a loud noise. */
+  readonly audioEmpty?: boolean
   readonly action: TemplateActionValue | null
   readonly conditionBroken: boolean
 }
@@ -564,6 +624,7 @@ export function dialogMissing(input: DialogMissingInput): readonly DialogMissing
     ...(input.eventsMissing ? (['events'] as const) : []),
     ...(input.eventsLoading ? (['eventsLoading'] as const) : []),
     ...(input.eventsTooMany === true ? (['eventsTooMany'] as const) : []),
+    ...(input.audioEmpty === true ? (['audio'] as const) : []),
     ...(input.action === null ? (['action'] as const) : []),
     ...(input.conditionBroken ? (['condition'] as const) : []),
   ]

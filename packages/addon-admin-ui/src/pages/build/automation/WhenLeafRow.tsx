@@ -15,6 +15,7 @@ import { Badge, Button } from '@dominevo/ui-library'
 import { Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AudioFields } from './AudioFields'
 import type { AutomationDevice } from './automation-data'
 import { DeviceIsFields } from './DeviceIsFields'
 import { DeviceBecomesFields, DeviceEventFields, ManualFields, ScheduleFields } from './EventFields'
@@ -159,6 +160,8 @@ function LeafFields({ leaf, devices, onChange }: LeafFieldsProps) {
       return <DetectionFields leaf={leaf} devices={devices} onChange={onChange} />
     case 'stationary':
       return <StationaryFields leaf={leaf} devices={devices} onChange={onChange} />
+    case 'audio':
+      return <AudioFields leaf={leaf} onChange={onChange} />
     case 'device-is':
       return <DeviceIsFields leaf={leaf} devices={devices} onChange={onChange} />
     case 'stationary-present':
