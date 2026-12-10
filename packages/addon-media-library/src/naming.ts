@@ -45,18 +45,34 @@ export interface FolderGuess {
   readonly episodeNumber: number | null
 }
 
+/** Release tags a file name puts in brackets after the title: a language or a source note, never part of the name. */
+const RELEASE_TAGS = ['ITA', 'ENG', 'SUB ITA', 'SUB ENG', 'SUB', 'MULTI', 'DUAL', 'DUB']
+const TRAILING_TAG = new RegExp(
+  `\\s*[([](?:${RELEASE_TAGS.map((tag) => tag.replace(' ', '[\\s._-]?')).join('|')})[)\\]]\\s*$`,
+  'i',
+)
+
 function cleanName(raw: string): string {
-  return raw
+  const spaced = raw
     .replace(/[._]+/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/[\s-]+$/, '')
     .trim()
+  let out = spaced
+  for (
+    let next = out.replace(TRAILING_TAG, '');
+    next !== out;
+    next = out.replace(TRAILING_TAG, '')
+  ) {
+    out = next
+  }
+  return out.trim()
 }
 
 /** Guess what a file nobody catalogued is, from its name: `Show.S01E02…` is an episode, anything else a movie. */
 export function guessFromFilename(fileName: string, parentDir: string): FolderGuess {
   const base = fileName.replace(/\.[A-Za-z0-9]+$/, '')
-  const episode = /^(.*?)[\s._-]*S(\d{1,2})E(\d{1,3})/i.exec(base)
+  const episode = /^(.*?)[\s._-]*S(\d{1,2})E(\d{1,4})/i.exec(base)
   if (episode?.[2] !== undefined && episode[3] !== undefined) {
     const named = cleanName(episode[1] ?? '')
     return {
@@ -87,8 +103,8 @@ export const MAX_EPISODE_SPAN = 10
  * {@link MAX_EPISODE_SPAN} range is not a range, so only the first is answered. `[]` when there is no marker.
  */
 export function episodeRangeOf(fileName: string): readonly number[] {
-  const match = /S\d{1,2}E(\d{1,3})(?:-?E(\d{1,3})|-(\d{1,3}))(?!\d)/i.exec(fileName)
-  const single = /S\d{1,2}E(\d{1,3})/i.exec(fileName)
+  const match = /S\d{1,2}E(\d{1,4})(?:-?E(\d{1,4})|-(\d{1,4}))(?!\d)/i.exec(fileName)
+  const single = /S\d{1,2}E(\d{1,4})/i.exec(fileName)
   const first = Number(match?.[1] ?? single?.[1])
   if (single === null || Number.isNaN(first)) return []
   const last = Number(match?.[2] ?? match?.[3] ?? first)
