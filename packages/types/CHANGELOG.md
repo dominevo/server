@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- media-library: new getPlaybackLinks method mints signed, expiring links to an item's video and subtitles for players that cannot send a credential
-
 ### Changed
 
 - Notification rule templates now offer the climate window-open event to the viewer (viewer 0.1.58 understands it).
@@ -29,9 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-
-### Added
-
+- media-library: new getPlaybackLinks method mints signed, expiring links to an item's video and subtitles for players that cannot send a credential
 - Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
 
 ## [0.1.64] - 2026-12-08
