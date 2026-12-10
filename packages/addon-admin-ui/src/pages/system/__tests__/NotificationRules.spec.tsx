@@ -275,8 +275,11 @@ function openRuleRow(name: string): void {
 async function openNewRuleTypeFromAll(type: string): Promise<void> {
   await waitFor(() => expect(screen.getByTestId('rules-new-menu')).toBeTruthy())
   fireEvent.click(screen.getByTestId('rules-new-menu'))
-  await waitFor(() => expect(screen.getByTestId(`rules-new-${type}`)).toBeTruthy())
-  fireEvent.click(screen.getByTestId(`rules-new-${type}`))
+  const rowSelector = `[data-row="option"][data-value="${type}"]`
+  await waitFor(() => expect(document.querySelector(rowSelector)).not.toBeNull())
+  const row = document.querySelector(rowSelector)
+  if (row === null) throw new Error(`no rule type row ${type}`)
+  fireEvent.click(row)
 }
 
 /** There is no generic "Rule" in the menu: an event rule starts as a Detection. */

@@ -63,11 +63,16 @@ import {
   SectionCard,
   SegmentedChoice,
   Select,
+  type SelectorOption,
+  SelectorInlineList,
   STACK_GAP,
-  useDeviceLabel,
+  useDeviceNameIndex,
+  useDeviceNameNouns,
+  resolveDeviceLabel,
   useDeviceManagerListAll,
   useDeviceSnapshotImage,
   useInstancesOfCap,
+  useSelectorLabels,
   useSystem,
 } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
@@ -715,6 +720,7 @@ interface CameraPickerProps {
 
 function CameraPicker({ onPick }: CameraPickerProps) {
   const { t } = useTranslation()
+  const labels = useSelectorLabels()
   // `isCamera` + `slim` server-side: 30 rows instead of 1 019, without the
   // `config`/`metadata` blobs this picker never reads. Through the GENERATED
   // hook, not the raw client: the private key `['deviceManager','listAll',
@@ -722,7 +728,28 @@ function CameraPicker({ onPick }: CameraPickerProps) {
   // prefix) nor the `[['deviceManager']]` invalidations, and this exact input
   // is already warm from the detection-intelligence and recordings sections.
   const camerasQuery = useDeviceManagerListAll({ isCamera: true, projection: 'slim' })
-  const cameras = (camerasQuery.data ?? []).filter((d) => !d.disabled)
+  const cameras = useMemo(
+    () => (camerasQuery.data ?? []).filter((d) => !d.disabled),
+    [camerasQuery.data],
+  )
+  const nameIndex = useDeviceNameIndex()
+  const nameNouns = useDeviceNameNouns()
+  const cameraLabels = useMemo(
+    () => cameras.map((d) => resolveDeviceLabel(d, 'compact', nameIndex, nameNouns)),
+    [cameras, nameIndex, nameNouns],
+  )
+  const byValue = useMemo(
+    () =>
+      new Map(
+        cameras.map((d, i) => [String(d.id), { device: d, label: cameraLabels[i] ?? d.name }]),
+      ),
+    [cameras, cameraLabels],
+  )
+  const options = useMemo(
+    (): readonly SelectorOption[] =>
+      cameras.map((d, i) => ({ value: String(d.id), label: cameraLabels[i] ?? d.name })),
+    [cameras, cameraLabels],
+  )
 
   if (camerasQuery.isLoading) {
     return <Loader2 className="h-4 w-4 animate-spin text-foreground-subtle" />
@@ -733,40 +760,41 @@ function CameraPicker({ onPick }: CameraPickerProps) {
     )
   }
   return (
-    <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-4">
-      {cameras.map((device) => (
-        <CameraTile key={device.id} device={device} onPick={onPick} />
-      ))}
-    </div>
+    <SelectorInlineList
+      kind="menu"
+      label={t('ai.cameraPickerLabel')}
+      options={options}
+      emptyMessage={t('ai.noCameras', 'No camera found.')}
+      labels={labels}
+      renderOption={(option) => {
+        const entry = byValue.get(option.value)
+        return entry === undefined ? (
+          option.label
+        ) : (
+          <CameraRow device={entry.device} label={entry.label} />
+        )
+      }}
+      onPick={(value) => {
+        const entry = byValue.get(value)
+        if (entry !== undefined) onPick(entry.device, entry.label)
+      }}
+    />
   )
 }
 
-function CameraTile({
-  device,
-  onPick,
-}: {
-  readonly device: DeviceInfo
-  readonly onPick: (device: DeviceInfo, label: string) => void
-}) {
+function CameraRow({ device, label }: { readonly device: DeviceInfo; readonly label: string }) {
   const { t } = useTranslation()
-  const label = useDeviceLabel(device, 'compact')
   const { src } = useDeviceSnapshotImage(device.id, { width: PICKER_THUMB_W })
   return (
-    <button // ui-check-ok: camera tile in the picker grid; Button chrome fights the card
-      type="button"
-      onClick={() => onPick(device, label)}
-      className="overflow-hidden rounded-md border border-border bg-surface text-left transition-colors hover:border-primary/50"
-    >
-      <span className="block aspect-video w-full bg-background-elevated">
+    <span className="flex items-center gap-2">
+      <span className="block aspect-video w-16 shrink-0 overflow-hidden rounded-sm bg-background-elevated">
         {src !== null && (
           <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />
         )}
       </span>
-      <span className="flex items-center gap-1 px-2 py-1">
-        {!device.online && <Badge variant="warning">{t('common.off')}</Badge>}
-        <span className="truncate text-caption text-foreground">{label}</span>
-      </span>
-    </button>
+      {!device.online && <Badge variant="warning">{t('common.off')}</Badge>}
+      <span className="min-w-0 flex-1 truncate text-caption text-foreground">{label}</span>
+    </span>
   )
 }
 
@@ -776,6 +804,7 @@ interface TrackPickerProps {
 
 function TrackPicker({ onPick }: TrackPickerProps) {
   const { t } = useTranslation()
+  const labels = useSelectorLabels()
   const system = useSystem()
 
   // Same hook, same input, same cache entry as `CameraPicker` above.
@@ -812,27 +841,44 @@ function TrackPicker({ onPick }: TrackPickerProps) {
       </p>
     )
   }
+  const trackLabel = (track: Track): string => track.label ?? track.className
+  const cameraName = (track: Track): string =>
+    nameById.get(track.deviceId) ?? String(track.deviceId)
+  const byValue = new Map(tracks.map((track) => [track.trackId, track]))
+  const options = tracks.map(
+    (track): SelectorOption => ({
+      value: track.trackId,
+      label: trackLabel(track),
+      detail: cameraName(track),
+      iconId: 'track',
+    }),
+  )
   return (
-    <div className="max-h-56 divide-y divide-border overflow-y-auto rounded-md border border-border">
-      {tracks.map((track) => (
-        <button // ui-check-ok: full-row track list hit target; Button chrome fights the row
-          key={track.trackId}
-          type="button"
-          onClick={() => onPick(track, nameById.get(track.deviceId) ?? String(track.deviceId))}
-          className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-caption hover:bg-surface-hover"
-        >
-          <Box className="h-3.5 w-3.5 shrink-0 text-foreground-subtle" />
-          <span className="min-w-0 flex-1 truncate text-foreground">
-            {track.label ?? track.className}
+    <SelectorInlineList
+      kind="menu"
+      label={t('ai.trackPickerLabel')}
+      options={options}
+      emptyMessage={t('ai.noTracks', 'No track in the last 6 hours.')}
+      labels={labels}
+      renderIcon={() => <Box className="h-3.5 w-3.5 shrink-0 text-foreground-subtle" />}
+      renderOption={(option) => {
+        const track = byValue.get(option.value)
+        return (
+          <span className="flex items-center gap-2 text-caption">
+            <span className="min-w-0 flex-1 truncate text-foreground">{option.label}</span>
+            <span className="shrink-0 text-foreground-subtle">{option.detail}</span>
+            {track !== undefined && (
+              <span className="shrink-0 text-foreground-subtle">
+                {formatLocaleTime(track.lastSeen)}
+              </span>
+            )}
           </span>
-          <span className="shrink-0 text-foreground-subtle">
-            {nameById.get(track.deviceId) ?? track.deviceId}
-          </span>
-          <span className="shrink-0 text-foreground-subtle">
-            {formatLocaleTime(track.lastSeen)}
-          </span>
-        </button>
-      ))}
-    </div>
+        )
+      }}
+      onPick={(value) => {
+        const track = byValue.get(value)
+        if (track !== undefined) onPick(track, cameraName(track))
+      }}
+    />
   )
 }

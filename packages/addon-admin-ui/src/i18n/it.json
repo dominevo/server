@@ -582,7 +582,8 @@
       "offerAlertAction": "Offri l’azione dell’avviso",
       "offerAlertActionAria": "offri l’azione dell’avviso",
       "offerAlertActionHint": "La notifica porta il pulsante dell’avviso stesso, ad esempio accedere di nuovo.",
-      "editRule": "Modifica regola"
+      "editRule": "Modifica regola",
+      "noRuleTypes": "Nessun tipo di regola disponibile"
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simula un evento",
@@ -2398,7 +2399,9 @@
     "pickProvider": "Scegli un provider",
     "pickModel": "Scegli un modello o scrivine l'id",
     "sourceCatalog": "Elenco modelli integrato (il provider non è stato interrogato).",
-    "sourceLive": "Modelli elencati dal provider."
+    "sourceLive": "Modelli elencati dal provider.",
+    "cameraPickerLabel": "Telecamere",
+    "trackPickerLabel": "Tracce recenti"
   },
   "logging": {
     "levels": {
@@ -8575,7 +8578,11 @@
     "trainingBaseModelPicker": {
       "selectAll": "Seleziona tutte le radici",
       "selectRoot": "Seleziona la radice del cluster",
-      "clear": "Cancella"
+      "clear": "Cancella",
+      "models": "Modelli di base",
+      "none": "Nessun modello di base addestrabile",
+      "recommended": "{{label}} (consigliato)",
+      "notInUse": "Non in uso su nessun nodo"
     },
     "deviceStepMatrix": {
       "node": "Nodo",
@@ -10133,7 +10140,8 @@
     "pipelineStep": {
       "model": "Modello",
       "default": "predefinito",
-      "noEffect": "Nessun effetto con il modello selezionato: {{reason}}"
+      "noEffect": "Nessun effetto con il modello selezionato: {{reason}}",
+      "none": "Nessuno"
     },
     "rootModelSource": {
       "notProduced": "Non prodotte da questo modello: {{classes}}.",
@@ -10770,7 +10778,8 @@
         "noUnit": "Valori",
         "title": "Tutti i punti su un unico asse temporale",
         "bands": "Acceso / spento"
-      }
+      },
+      "points": "Punti"
     },
     "consumableLevel": {
       "ok": "OK",

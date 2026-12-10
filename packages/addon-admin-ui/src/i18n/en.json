@@ -582,7 +582,8 @@
       "offerAlertAction": "Offer the alert’s action",
       "offerAlertActionAria": "offer the alert’s action",
       "offerAlertActionHint": "The notification carries the alert’s own button, such as signing in again.",
-      "editRule": "Edit rule"
+      "editRule": "Edit rule",
+      "noRuleTypes": "No rule types available"
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simulate an event",
@@ -2323,7 +2324,9 @@
     "pickProvider": "Choose a provider",
     "pickModel": "Choose a model or type its id",
     "sourceCatalog": "Built-in model list (the provider was not asked).",
-    "sourceLive": "Models listed by the provider."
+    "sourceLive": "Models listed by the provider.",
+    "cameraPickerLabel": "Cameras",
+    "trackPickerLabel": "Recent tracks"
   },
   "logging": {
     "levels": {
@@ -8553,7 +8556,11 @@
     "trainingBaseModelPicker": {
       "selectAll": "Select all roots",
       "selectRoot": "Select cluster root",
-      "clear": "Clear"
+      "clear": "Clear",
+      "models": "Base models",
+      "none": "No trainable base models",
+      "recommended": "{{label}} (recommended)",
+      "notInUse": "Not in use on any node"
     },
     "deviceStepMatrix": {
       "node": "Node",
@@ -10111,7 +10118,8 @@
     "pipelineStep": {
       "model": "Model",
       "default": "default",
-      "noEffect": "No effect with the selected model — {{reason}}"
+      "noEffect": "No effect with the selected model — {{reason}}",
+      "none": "None"
     },
     "rootModelSource": {
       "notProduced": "Not produced by this model: {{classes}}.",
@@ -10748,7 +10756,8 @@
         "noUnit": "Values",
         "title": "All points on one time axis",
         "bands": "On / off"
-      }
+      },
+      "points": "Points"
     },
     "consumableLevel": {
       "ok": "OK",

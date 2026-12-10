@@ -5,7 +5,8 @@
  * device (D646) and went with it.
  */
 
-import { Button } from '@dominevo/ui-library'
+import { Selector, type SelectorOption } from '@dominevo/ui-library'
+import { useMemo } from 'react'
 import { useT } from '../i18n/index.js'
 
 export interface DeviceOption {
@@ -52,6 +53,9 @@ interface SingleDeviceSelectorProps {
   readonly liveKey?: string | undefined
 }
 
+/** The "no deviceKey" entry; a real key never has this shape. */
+const NODE_DEFAULT = '\u0000node-default'
+
 export function SingleDeviceSelector({
   value,
   onChange,
@@ -60,50 +64,58 @@ export function SingleDeviceSelector({
   liveKey,
 }: SingleDeviceSelectorProps) {
   const { t } = useT()
+  const options = useMemo(
+    (): readonly SelectorOption[] => [
+      {
+        value: NODE_DEFAULT,
+        label: t('common.nodeDefault'),
+        detail: t('device.nodeDefaultTitle'),
+      },
+      ...devices.map(
+        (d): SelectorOption => ({
+          value: d.key,
+          label: d.label,
+          detail: d.key,
+          disabled: !d.available,
+        }),
+      ),
+    ],
+    [devices, t],
+  )
   return (
     <div className="space-y-1">
       <span className="block text-xs font-medium text-foreground-subtle">{t('device.label')}</span>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="unstyled"
-          type="button"
-          disabled={disabled}
-          onClick={() => onChange(null)}
-          title={t('device.nodeDefaultTitle')}
-          className={`px-3 py-1.5 text-xs rounded-md border transition-colors ${
-            value === null
-              ? 'bg-primary text-primary-foreground border-primary'
-              : 'bg-surface text-foreground border-border hover:border-primary/50'
-          } ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
-        >
-          {t('common.nodeDefault')}
-        </Button>
-        {devices.map((d) => (
-          <Button
-            variant="unstyled"
-            key={d.key}
-            type="button"
-            disabled={disabled || !d.available}
-            onClick={() => onChange(d.key)}
-            title={d.key}
-            className={`px-3 py-1.5 text-xs rounded-md border transition-colors ${
-              value === d.key
-                ? 'bg-primary text-primary-foreground border-primary'
-                : 'bg-surface text-foreground border-border hover:border-primary/50'
-            } ${d.available && !disabled ? '' : 'opacity-40 cursor-not-allowed'}`}
-          >
+      <Selector
+        kind="single"
+        label={t('device.label')}
+        options={options}
+        value={value ?? NODE_DEFAULT}
+        onChange={(next) => onChange(next === NODE_DEFAULT ? null : next)}
+        disabled={disabled}
+        emptyMessage={t('device.noAccelerators')}
+        labels={{
+          searchPlaceholder: t('selector.searchPlaceholder'),
+          noMatches: t('selector.noMatches'),
+        }}
+        renderOption={(option) => (
+          <span className="block">
             <span className="flex items-center gap-1.5">
-              {d.key === liveKey && (
+              {option.value === liveKey && (
                 <span
                   className="h-1.5 w-1.5 rounded-full bg-success"
                   title={t('device.liveForCamera')}
                 />
               )}
-              {d.label}
+              <span className="truncate">{option.label}</span>
             </span>
-          </Button>
-        ))}
-      </div>
+            {option.detail !== undefined && (
+              <span className="block truncate text-label text-foreground-muted">
+                {option.detail}
+              </span>
+            )}
+          </span>
+        )}
+      />
       {devices.length === 0 && (
         <span className="text-xs text-foreground-subtle">{t('device.noAccelerators')}</span>
       )}

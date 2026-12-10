@@ -3,6 +3,9 @@ import {
   DurationInput,
   formatLocaleDateTime,
   resolveParentNames,
+  SelectorInlineList,
+  type SelectorOption,
+  useSelectorLabels,
 } from '@dominevo/ui-library'
 /**
  * Notification RULES management page (slice D1 — list + CRUD shell).
@@ -784,6 +787,7 @@ function RuleTypePicker({
   readonly onCancel: () => void
 }) {
   const { t } = useTranslation()
+  const labels = useSelectorLabels()
   return (
     <ItemFormDialog
       open
@@ -791,22 +795,19 @@ function RuleTypePicker({
       title={t('system.notificationRules.chooseARuleType', 'Choose a rule type')}
       width="lg"
     >
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {CREATE_RULE_TYPE_OPTIONS.map((opt) => (
-          // ui-check-ok: type tile — label+hint grid, not a toolbar Button
-          <button
-            key={opt.type}
-            type="button"
-            data-testid={`rules-new-${opt.type}`}
-            title={opt.hint}
-            onClick={() => onPick(opt.type)}
-            className="flex flex-col items-start gap-1 rounded-lg border border-border bg-surface px-3 py-3 text-left text-xs hover:border-primary/50 hover:bg-surface-hover transition-colors"
-          >
-            <span className="font-medium text-foreground">{opt.label}</span>
-            <span className="text-caption font-normal text-foreground-subtle">{opt.hint}</span>
-          </button>
-        ))}
-      </div>
+      <SelectorInlineList
+        kind="menu"
+        label={t('system.notificationRules.chooseARuleType', 'Choose a rule type')}
+        options={CREATE_RULE_TYPE_OPTIONS.map(
+          (opt): SelectorOption => ({ value: opt.type, label: opt.label, detail: opt.hint }),
+        )}
+        emptyMessage={t('system.notificationRules.noRuleTypes')}
+        labels={labels}
+        onPick={(value) => {
+          const picked = CREATE_RULE_TYPE_OPTIONS.find((opt) => opt.type === value)
+          if (picked !== undefined) onPick(picked.type)
+        }}
+      />
     </ItemFormDialog>
   )
 }
