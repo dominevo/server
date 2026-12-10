@@ -162,3 +162,10 @@ Later phases add (none exists yet):
   accelerator specs outside an injected fixture, and a guard refusing per-vendor
   `if` branches on `gpu.type` / `npu.type` outside the inventory detectors and
   the table (baseline for the migrating consumers).
+
+P5a (slots): `scripts/check-no-hardware-slot-readers.ts` refuses a read of the
+`gpu` / `gpus` / `npu` / `coral` / `nvidia` slots of a hardware report outside the
+compat boundary (`available-devices.ts`: `unitsOfSlots`, `hostFactsOfSlots`,
+`hardwareInfoOfSlots`), the producers and the cap schema. The slots stay on the
+wire for nodes that predate the inventory; they are removed from the schema once
+the oldest such node is gone. The `os.platform()` spec guard above is still open.
