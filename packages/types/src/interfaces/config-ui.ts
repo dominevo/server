@@ -214,6 +214,7 @@ export type ConfigField =
   | ConfigButtonField
   | ConfigNodeSelectField
   | ConfigNodeMultiSelectField
+  | ConfigNodePathField
   | ConfigDeviceSelectField
   | ConfigDeviceMultiSelectField
   | ConfigNotificationTargetSelectField
@@ -696,6 +697,42 @@ export interface ConfigNodeSelectField extends ConfigFieldBase {
    * yet known, or not checkable, stays selectable.
    */
   requiresCapability?: string
+}
+
+/** Which node's disk a {@link ConfigNodePathField} browses. */
+export type ConfigNodePathNode =
+  | { readonly kind: 'hub' }
+  | { readonly kind: 'fixed'; readonly nodeId: string }
+  /** Another field of the same form holds the node id (a `node-select`). */
+  | { readonly kind: 'field'; readonly key: string }
+
+/**
+ * A folder on a node's disk, picked by browsing it. The value stays a plain string
+ * (`list: false`), a `string[]` (`listStorage: 'array'`) or newline-separated text
+ * (`list: true, listStorage: 'lines'`), so an addon reads it exactly as it read the text
+ * field it replaces. The server checks nothing beyond what the addon does at use time.
+ *
+ * `list` and `listStorage` are not `multiple` and `storage`: those are the array-widget object and
+ * the keychain marker of `ConfigFieldBase`, and the hydrate / form / secret paths read them.
+ */
+export interface ConfigNodePathField extends ConfigFieldBase {
+  type: 'node-path'
+  /** Which node's disk is browsed. */
+  node: ConfigNodePathNode
+  /** One path (`false`) or a list of paths (`true`). */
+  list: boolean
+  /** How a list is STORED. Default `array`; `lines` keeps one path per line in a string. */
+  listStorage?: 'array' | 'lines'
+  /** v1 picks folders only; `file` is reserved. */
+  pick: 'directory'
+  /** Offer "new folder" in the browser. */
+  allowCreate?: boolean
+}
+
+export function isConfigNodePathField(field: {
+  readonly type: string
+}): field is ConfigNodePathField {
+  return field.type === 'node-path'
 }
 
 /** Select multiple cluster nodes from the live topology. */
@@ -1447,6 +1484,7 @@ export type ConfigFieldWithValue =
   | ConfigButtonField // buttons are actions, not values
   | (ConfigNodeSelectField & { readonly value: unknown })
   | (ConfigNodeMultiSelectField & { readonly value: unknown })
+  | (ConfigNodePathField & { readonly value: unknown })
   | (ConfigDeviceSelectField & { readonly value: unknown })
   | (ConfigDeviceMultiSelectField & { readonly value: unknown })
   | (ConfigNotificationTargetSelectField & { readonly value: unknown })

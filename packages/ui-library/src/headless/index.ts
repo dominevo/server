@@ -39,3 +39,20 @@ export { paginateRows } from '../composites/data-table-pagination'
 export type { DataTablePage } from '../composites/data-table-pagination'
 export { nextTableSort, sortRowsByColumn } from '../composites/table-sort'
 export * from '../selector/core'
+export type {
+  PathCrumb,
+  PathEntry,
+  PathListing,
+  PathListStorage,
+  PathSource,
+} from './path-browser-model'
+export {
+  appendPath,
+  decodePathList,
+  encodePathList,
+  joinPath,
+  parentPath,
+  pathBreadcrumb,
+  removePathAt,
+  visiblePathRows,
+} from './path-browser-model'
