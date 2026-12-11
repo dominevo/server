@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize: the provider rows are folded behind an Advanced toggle, a capability link's Edit disappears when no device could be picked, and every one-device pick (capability link, command row, preset slot, trigger source) is the universal source selector
 - Customize tab: every collection section (linked actions, devices, cameras, triggers) carries one Add on its header line, an empty section shows only None, and the providers section starts collapsed
 
+
 ## [0.1.86] - 2026-12-11
 
 ### Added
