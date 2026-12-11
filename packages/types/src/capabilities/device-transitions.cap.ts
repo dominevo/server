@@ -15,14 +15,18 @@ import {
  * device-transitions - what was asked of a device and what it reported back
  * (D1022, D1084).
  *
- * Two sources, one time-ordered page. A STORED row is a command: the user,
+ * Three sources, one time-ordered page. A STORED row is a command: the user,
  * token, addon, action or scheduler that asked, the arguments, and whether the
  * call returned (`ok`) or threw (`failed`). The hub kernel (device-manager)
  * writes it by batch through `record` when the call completes; device-history
  * owns the ledger, its retention and its removal hook. A DERIVED row (actor
  * `device`) is a change of an audited field read back from the device-history
  * raw series at read time and never stored: a field without a history block has
- * none. Reads answer from disk: an answered empty page is "no transitions".
+ * none. A FIRE row (actor `device`, cap `event-emitter`, D1159) is an event the
+ * device fired itself - a button press - read from the fire ledger device-history
+ * writes; it carries `fire` (the event, the burst's last fire and its count) and
+ * no `from` / `to`. Reads answer from disk: an answered empty page is "no
+ * transitions".
  *
  * `null` is "unknown", never `0` (D393): a `from` that was not recorded, a
  * count not taken.
@@ -68,10 +72,11 @@ export const deviceTransitionsCapability = {
   deviceTypes: DEVICE_TRANSITIONS_DEVICE_TYPES,
   methods: {
     /**
-     * Commands and derived device changes, newest first. `limit` is bounded; page with `cursor`
-     * (stable across both sources). At most ONE of `capName`, `actorKind`, `outcome` per call;
-     * `outcome` (`ok` | `failed`) and every actor kind but `device` select commands only,
-     * `actorKind: 'device'` selects derived changes only.
+     * Commands, derived device changes and fired events, newest first. `limit` is bounded; page
+     * with `cursor` (stable across the three sources). At most ONE of `capName`, `actorKind`,
+     * `outcome` per call; `outcome` (`ok` | `failed`) and every actor kind but `device` select
+     * commands only, `actorKind: 'device'` selects derived changes and fired events, and
+     * `capName: 'event-emitter'` selects fired events.
      */
     listTransitions: method(
       z.object({

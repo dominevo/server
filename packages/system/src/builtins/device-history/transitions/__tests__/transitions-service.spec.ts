@@ -32,6 +32,8 @@ function transition(over: Partial<DeviceTransition> & { id: string }): DeviceTra
   }
 }
 
+let receiveClock = T0
+
 async function makeRig(changes: readonly FieldChange[] = []) {
   const world = makeRecordsWorld()
   await world.provider.init()
@@ -46,6 +48,7 @@ async function makeRig(changes: readonly FieldChange[] = []) {
     records,
     logger: recordingLogger(logs),
     schedule: () => () => undefined,
+    now: () => receiveClock,
   })
   await fires.open()
   const service = new TransitionsService({
@@ -343,13 +346,17 @@ describe('retention and removal', () => {
 })
 
 describe('event fires (D1159)', () => {
-  const press = (eventType: string, timestamp: number, seq: number, deviceId = 1) => ({
-    deviceId,
-    eventType,
-    data: null,
-    timestamp,
-    seq,
-  })
+  // A press is received when its stamp says: the ledger decides a burst on the receive clock.
+  const press = (eventType: string, timestamp: number, seq: number, deviceId = 1) => {
+    receiveClock = timestamp
+    return {
+      deviceId,
+      eventType,
+      data: null,
+      timestamp,
+      seq,
+    }
+  }
 
   it('reads a fire as a device row of the event-emitter cap, with its burst', async () => {
     const { service, fires } = await makeRig()

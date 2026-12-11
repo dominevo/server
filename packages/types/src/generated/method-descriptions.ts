@@ -492,7 +492,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceTransitions.getStatus": "The status of the device transitions tracker.",
   "deviceTransitions.getTransition": "Fetch one stored command by id; null when absent (a derived change has no stored row).",
   "deviceTransitions.listRecentTransitions": "The fleet page of stored commands, newest first (derived device changes are per device only). At most ONE of actorKind, outcome per call.",
-  "deviceTransitions.listTransitions": "Commands and derived device changes, newest first. limit is bounded; page with cursor (stable across both sources). At most ONE of capName, actorKind, outcome per call; outcome (ok | failed) and every actor kind but device select commands only, actorKind: 'device' selects derived changes only.",
+  "deviceTransitions.listTransitions": "Commands, derived device changes and fired events, newest first. limit is bounded; page with cursor (stable across the three sources). At most ONE of capName, actorKind, outcome per call; outcome (ok | failed) and every actor kind but device select commands only, actorKind: 'device' selects derived changes and fired events, and capName: 'event-emitter' selects fired events.",
   "deviceTransitions.record": "Kernel write: device-manager delivers a batch. Refused for any other caller.",
   "dishwasher.getOptions": "What this appliance can do, from its own description — the UI is derived from it.",
   "dishwasher.getStatus": "The device's current status as reported by this capability; null when unknown.",

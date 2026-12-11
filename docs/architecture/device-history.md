@@ -460,12 +460,17 @@ one time-ordered list:
   (events DB, class `ledger`, `deviceRemoval: 'delete'`), written by
   `device-history/transitions/event-fires-ledger.ts` from
   `EventCategory.EventEmitted`. The cap has no history series: an enum series is
-  change-only and two `single` presses would be one point. Consecutive fires of
+  change-only and two `single` presses would be one point. Fires of
   the same event of the same part of a device are ONE row (`at` the first fire,
-  `lastAt`, `count`) while each fire comes less than 1 s after the previous one
-  (`FIRE_BURST_WINDOW_MS`) and the row is under 60 s long (`FIRE_BURST_MAX_MS`). The rule runs on write, from
-  in-memory state. A burst is written when it opens and at most once per 2 s
-  while it grows (`FIRE_FLUSH_MS`); a device opens at most 60 rows per minute
+  `lastAt`, `count`) while each fire arrives less than 1 s after the previous one
+  (`FIRE_BURST_WINDOW_MS`) and the row has been open for less than 60 s
+  (`FIRE_BURST_MAX_MS`). Both are measured on the hub's clock at receive, never on
+  the payload stamp (a device clock can step back); the stamp only names `at` and
+  `lastAt`, and a fire stamped before the row's last one opens a new row. The rule
+  runs on write, from in-memory state, one open burst per event of a part. A burst
+  is written when it opens and at most once per 2 s while it grows
+  (`FIRE_FLUSH_MS`), and a failed write is retried by the next flush, 3 times at
+  most; a device opens at most 60 rows per minute
   (`FIRE_ROWS_PER_MINUTE_MAX`), and fires past it are refused, counted and logged
   with `tags: { deviceId }`. `listTransitions` answers a fire as a device row:
   cap `event-emitter`, field `event`, `to` the event, and `fire`

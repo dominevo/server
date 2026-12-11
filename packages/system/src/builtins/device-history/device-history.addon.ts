@@ -391,7 +391,13 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     // ledger. The bus may drop one (D8) - then that press is missing from history, no more.
     this.unsubscribeFires = this.ctx.eventBus.subscribe(
       { category: EventCategory.EventEmitted },
-      (event) => fires.handleEvent(event.data),
+      (event) =>
+        fires.handleEvent(
+          event.data,
+          event.source.type === 'device' && typeof event.source.id === 'number'
+            ? event.source.id
+            : undefined,
+        ),
     )
     this.ctx.addDisposer(async () => this.stopRuntime())
     this.runtime = runtime

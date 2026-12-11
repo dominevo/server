@@ -21,7 +21,8 @@ const _deviceEventFiresRecordKinds = defineRecordKinds({
       'a device fires an event (a button press): one row when a burst of the same event opens, rewritten at most once per flush interval while the burst grows',
     device: 'required',
     at: 'required',
-    indexes: [{ name: 'device_event_at', fields: ['deviceId', 'eventType', 'at'] }],
+    // Read by the admin clean-up listing: a count grouped by device needs a declared index.
+    indexes: [{ name: 'device', fields: ['deviceId'] }],
     retention: {
       owner: 'device-history',
       reason:

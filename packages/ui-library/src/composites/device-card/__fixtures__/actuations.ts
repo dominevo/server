@@ -53,10 +53,20 @@ function blockCommand(id: string, ago: number): DeviceTransition {
   }
 }
 
+/** An event the device fired itself (D1159): one press, or a burst with its count. */
+function fired(id: string, ago: number, eventType: string, count: number): DeviceTransition {
+  return {
+    ...transition(id, ago, 'event-emitter', 'event', null, eventType, 'device', { kind: 'device' }),
+    fire: { eventType, lastAt: FROZEN - ago + (count - 1) * 150, count },
+  }
+}
+
 const FIRST_PAGE: readonly DeviceTransition[] = [
   blockCommand('fx-cmd-3', 3_000),
   blockCommand('fx-cmd-2', 4_000),
   blockCommand('fx-cmd-1', 5_000),
+  fired('fx-press', 6 * MINUTE, 'single', 1),
+  fired('fx-knob', 7 * MINUTE, 'rotate_left', 12),
   transition('fx-fail', 10 * MINUTE, 'climate-control', 'target', 22, 30, 'failed', user),
   transition('fx-target', 2 * HOUR, 'climate-control', 'target', 28, 22, 'ok', user),
   transition('fx-mode', 5 * HOUR, 'climate-control', 'mode', 'auto', 'heat', 'ok', user),
