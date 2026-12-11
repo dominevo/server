@@ -96,6 +96,10 @@ export type SensorTransitionKey = keyof typeof SENSOR_TRANSITION_KEYS
 export const isSensorTransitionKey: ConditionKeyGuard<SensorTransitionKey> =
   keyGuard(SENSOR_TRANSITION_KEYS)
 
+const SENSOR_DWELL_KEYS = { sensorDwell: true } as const
+export type SensorDwellKey = keyof typeof SENSOR_DWELL_KEYS
+export const isSensorDwellKey: ConditionKeyGuard<SensorDwellKey> = keyGuard(SENSOR_DWELL_KEYS)
+
 const PLATE_MATCHER_KEYS = { plates: true } as const
 export type PlateMatcherKey = keyof typeof PLATE_MATCHER_KEYS
 export const isPlateMatcherKey: ConditionKeyGuard<PlateMatcherKey> = keyGuard(PLATE_MATCHER_KEYS)

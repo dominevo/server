@@ -55,7 +55,9 @@ export function conditionApplies(descriptor: NcConditionDescriptor, delivery: Nc
  * would save "entered or left" as "entering" and the operator would never see
  * the exits they asked for. This map is why emptiness needs the key.
  */
-const UNRESTRICTED_VALUE_BY_KEY: Readonly<Record<string, string>> = { source: 'any' }
+const UNRESTRICTED_VALUE_BY_KEY: Readonly<Record<string, string>> = {
+  source: 'any',
+}
 
 /**
  * Is an authored condition value effectively unset (→ omit from the wire)?
@@ -106,7 +108,7 @@ export function isConditionValueEmpty(key: string, value: unknown): boolean {
  * your own list", never "there is nothing here".
  */
 const LOCAL_CONDITION_DESCRIPTORS: readonly NcConditionDescriptor[] = NC_CONDITION_CATALOG.filter(
-  (d) => d.id === 'audio',
+  (d) => d.id === 'audio' || d.id === 'sensorDwell',
 )
 
 /**

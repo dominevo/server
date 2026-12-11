@@ -64,6 +64,7 @@ import {
   eventKindLabel,
   NC_SENSOR_TRANSITION_NEVER_FIRES_WARNING,
   pickerForCondition,
+  ruleBelongsToAlarm,
   ruleKindOf,
   sensorTransitionMeaning,
   sensorTransitionNeverFires,
@@ -95,6 +96,7 @@ import {
   isPackagePhaseKey,
   isPlateMatcherKey,
   isSceneKey,
+  isSensorDwellKey,
   isSensorTransitionKey,
   isSourceSelectKey,
   isStringListKey,
@@ -128,6 +130,7 @@ import {
   NC_SOURCE_OPTIONS,
   parseSensorTransition,
 } from './notification-rules.helpers'
+import { SensorDwellField } from './notification-sensor-dwell-field'
 import { ScheduleField } from './notification-schedule-field'
 import { IdentityScopeField, LabelScopeField, ZoneScopeField } from './notification-scope-fields'
 import { MixedSystemEventNote, SystemEventField } from './notification-system-event-field'
@@ -234,6 +237,8 @@ export function RuleConditionsEditor({
     } else {
       next[key] = value
     }
+    // The dwell replaces "Notify when" (planning#1145): choosing one clears the other.
+    if (key === 'sensorDwell' && value !== undefined) delete next.sensorTransition
     onConditionsChange(next)
   }
 
@@ -246,9 +251,19 @@ export function RuleConditionsEditor({
     () =>
       catalog.filter(
         (d) =>
-          conditionVisibleForKind(d, delivery, kind) && conditionSupportedByRule(d.id, conditions),
+          conditionVisibleForKind(d, delivery, kind) &&
+          conditionSupportedByRule(d.id, conditions) &&
+          // An alarm rule is judged on the alarm, not on a hold (planning#1145).
+          !(
+            d.id === 'sensorDwell' &&
+            ruleBelongsToAlarm({
+              conditions,
+              ...(actions !== undefined ? { actions } : {}),
+              ...(actionStepsOf !== undefined ? { actionStepsOf } : {}),
+            })
+          ),
       ),
-    [catalog, delivery, kind, conditions],
+    [catalog, delivery, kind, conditions, actions, actionStepsOf],
   )
   // Where each is drawn (D690): everything visible, one Advanced section, the
   // include/exclude pairs as one field each — `notification-condition-layout.ts`.
@@ -409,6 +424,8 @@ function conditionLabel(descriptor: NcConditionDescriptor, t: TFunction): string
   if (descriptor.id === 'labelEquals') return t('notificationRules.labels.labels', 'Labels')
   if (descriptor.id === 'crossing') return t('notificationRules.labels.crossing', 'Zone crossing')
   if (descriptor.id === 'source') return t('notificationRules.labels.source', 'Detection source')
+  if (descriptor.id === 'sensorDwell')
+    return t('notificationRules.labels.sensorDwell', 'Stays in a state too long')
   return descriptor.label
 }
 
@@ -433,6 +450,7 @@ function conditionHint(descriptor: NcConditionDescriptor, t: TFunction): string 
 }
 
 const OWN_HINT_IDS: ReadonlySet<string> = new Set([
+  'sensorDwell',
   ...CLASS_SCOPE_IDS,
   ...ZONE_SCOPE_IDS,
   ...IDENTITY_SCOPE_IDS,
@@ -688,6 +706,17 @@ function ConditionWidget({
             </p>
           )}
         </>
+      )
+    }
+    case 'sensorDwell': {
+      if (!isSensorDwellKey(descriptor.id)) break
+      const key = descriptor.id
+      return (
+        <SensorDwellField
+          value={conditions[key]}
+          kinds={conditions.sensorKinds ?? []}
+          onChange={(v) => onFieldChange(key, v)}
+        />
       )
     }
     case 'plateMatcher': {

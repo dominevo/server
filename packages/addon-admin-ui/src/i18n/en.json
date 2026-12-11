@@ -1629,6 +1629,21 @@
       "deleteTitle": "Delete this energy summary?",
       "deleteMessage": "This will permanently delete \"{{name}}\". This action cannot be undone.",
       "delete": "delete {{name}}"
+    },
+    "notificationSensorDwell": {
+      "off": "— not set —",
+      "raised": "Stays raised (open, wet, unlocked, on…)",
+      "cleared": "Stays cleared (closed, dry, locked, off…)",
+      "stateLabel": "Which state",
+      "longerThan": "for longer than",
+      "afterLabel": "Time before the first alert",
+      "repeat": "Say it again while it lasts",
+      "every": "every",
+      "everyLabel": "Time between repeats",
+      "atMost": "at most",
+      "times": "times",
+      "notifyOnEnd": "Tell me when it ends",
+      "meaning": "{{kind}}: raised = {{raised}} · cleared = {{cleared}}"
     }
   },
   "common": {
@@ -3479,7 +3494,8 @@
       "labels": "Labels",
       "crossing": "Zone crossing",
       "source": "Detection source",
-      "add": "Add a label…"
+      "add": "Add a label…",
+      "sensorDwell": "Stays in a state too long"
     },
     "crossing": {
       "enter": "Entering",

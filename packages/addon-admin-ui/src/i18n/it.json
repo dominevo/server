@@ -1629,6 +1629,21 @@
       "deleteTitle": "Eliminare questo riepilogo energia?",
       "deleteMessage": "Questo eliminerà definitivamente \"{{name}}\". L'azione non può essere annullata.",
       "delete": "elimina {{name}}"
+    },
+    "notificationSensorDwell": {
+      "off": "— non impostato —",
+      "raised": "Resta attivo (aperto, bagnato, sbloccato, acceso…)",
+      "cleared": "Resta a riposo (chiuso, asciutto, bloccato, spento…)",
+      "stateLabel": "Quale stato",
+      "longerThan": "per più di",
+      "afterLabel": "Tempo prima del primo avviso",
+      "repeat": "Ripeti finché dura",
+      "every": "ogni",
+      "everyLabel": "Tempo tra le ripetizioni",
+      "atMost": "al massimo",
+      "times": "volte",
+      "notifyOnEnd": "Avvisami quando finisce",
+      "meaning": "{{kind}}: attivo = {{raised}} · a riposo = {{cleared}}"
     }
   },
   "common": {
@@ -3554,7 +3569,8 @@
       "labels": "Etichette",
       "crossing": "Attraversamento zona",
       "source": "Sorgente del rilevamento",
-      "add": "Aggiungi un'etichetta…"
+      "add": "Aggiungi un'etichetta…",
+      "sensorDwell": "Resta troppo a lungo in uno stato"
     },
     "crossing": {
       "enter": "In entrata",

@@ -156,6 +156,20 @@ export default defineFixtures({
           conditions: { sensorKinds: ['doorbell'] },
           media: { image: 'clean' },
         }),
+        rule('rule-garage', 'Garage door open too long', {
+          delivery: 'device-event',
+          conditions: {
+            sensorKinds: ['contact'],
+            sensorDwell: {
+              state: 'raised',
+              afterSec: 600,
+              repeatEverySec: 900,
+              maxRepeats: 3,
+              notifyOnEnd: true,
+            },
+          },
+          media: { image: 'clean' },
+        }),
         rule('rule-flood', 'Water leak', {
           delivery: 'device-event',
           conditions: { sensorKinds: ['flood', 'appliance-cycle'] },
@@ -199,6 +213,16 @@ export default defineFixtures({
           appliesTo: ['device-event'],
           phase: 'P2',
           description: 'Fire on one edge of a boolean sensor.',
+        },
+        {
+          id: 'sensorDwell',
+          group: 'device',
+          label: 'Stays in a state',
+          valueType: 'sensorDwell',
+          operator: 'in',
+          appliesTo: ['device-event'],
+          phase: 'P2',
+          description: 'Fire when a sensor has stayed raised or cleared for a set time.',
         },
       ],
     },

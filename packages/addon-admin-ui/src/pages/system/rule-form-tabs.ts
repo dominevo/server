@@ -180,14 +180,48 @@ export function droppedConditions(form: NcRuleFormState): readonly NcDroppedCond
   const unsupported =
     kind === 'sensor' &&
     form.conditions.sensorTransition !== undefined &&
+    form.conditions.sensorDwell === undefined &&
     !conditionSupportedByRule('sensorTransition', form.conditions)
-  return unsupported
-    ? [
-        ...byKind,
-        { conditionId: 'sensorTransition', reason: NC_SENSOR_TRANSITION_UNSUPPORTED_REASON },
-      ]
-    : byKind
+  // planning#1145: a dwell over a kind with no level, or beside "Notify when".
+  const dwellUnsupported =
+    kind === 'sensor' &&
+    form.conditions.sensorDwell !== undefined &&
+    !conditionSupportedByRule('sensorDwell', form.conditions)
+  const dwellExclusive =
+    form.conditions.sensorDwell !== undefined && form.conditions.sensorTransition !== undefined
+  return [
+    ...byKind,
+    ...(unsupported
+      ? [
+          {
+            conditionId: 'sensorTransition',
+            reason: NC_SENSOR_TRANSITION_UNSUPPORTED_REASON,
+          },
+        ]
+      : []),
+    ...(dwellUnsupported
+      ? [
+          {
+            conditionId: 'sensorDwell',
+            reason: NC_SENSOR_DWELL_UNSUPPORTED_REASON,
+          },
+        ]
+      : []),
+    ...(dwellExclusive && !dwellUnsupported
+      ? [
+          {
+            conditionId: 'sensorTransition',
+            reason: NC_SENSOR_DWELL_EXCLUSIVE_REASON,
+          },
+        ]
+      : []),
+  ]
 }
+
+const NC_SENSOR_DWELL_UNSUPPORTED_REASON =
+  'A sensor kind without an open / closed level (a doorbell, say) has nothing to stay in, so “stays in a state” could never fire.'
+const NC_SENSOR_DWELL_EXCLUSIVE_REASON =
+  '“Stays in a state” fires on the hold, not on the change, so it replaces “Notify when”.'
 
 /** The tab a dialog opens on — the common case, always. */
 export const DEFAULT_NC_RULE_TAB: NcRuleTabKey = 'rule'
