@@ -50,8 +50,22 @@ import { type CapabilityDefinition, type InferProvider, method } from './capabil
  * a kind delivers). The personal-device push carries it as `LIVE:<https url>`,
  * reached for now only through the admin `personalDeviceApp.sendTestPush`;
  * delivering it from a real notification is a later slice.
+ *
+ * `live-grant` (planning#971) is the real notification's live view: its `url`
+ * is a one-shot EXCHANGE link, not a page. The phone's extension POSTs it and
+ * gets a short-lived watch-only token and the page to load. For the degrade
+ * engine it behaves exactly as `live` does: never fetched, no attachment slot,
+ * dropped as `attachment:live-grant` by every kind that does not declare it.
  */
-export const AttachmentMediaTypeSchema = z.enum(['image', 'video', 'gif', 'audio', 'icon', 'live'])
+export const AttachmentMediaTypeSchema = z.enum([
+  'image',
+  'video',
+  'gif',
+  'audio',
+  'icon',
+  'live',
+  'live-grant',
+])
 export type AttachmentMediaType = z.infer<typeof AttachmentMediaTypeSchema>
 
 /**

@@ -270,3 +270,26 @@ export class CredentialTokenService implements VerifierTokenRows {
     return deleted
   }
 }
+
+/** How often dead token rows are swept: live-view tokens are minted per exchange, not per operator action. */
+export const TOKEN_REAP_INTERVAL_MS = 86_400_000
+
+/**
+ * Reap once a day. Returns the stop function. The timer never keeps the process
+ * alive, and a failed sweep is logged and retried at the next tick: the
+ * verifier refuses a dead row anyway, so this is housekeeping, never a gate.
+ */
+export function startDailyReap(
+  service: Pick<CredentialTokenService, 'reap'>,
+  logger: IScopedLogger | null,
+): () => void {
+  const timer = setInterval(() => {
+    service.reap().catch((error: unknown) => {
+      logger?.warn('Token reap failed', {
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+    })
+  }, TOKEN_REAP_INTERVAL_MS)
+  timer.unref()
+  return () => clearInterval(timer)
+}

@@ -87,6 +87,7 @@ import { createAddonWsUpgradeHandler } from './api/data-plane/addon-ws-upgrade.j
 import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
+import { createLiveViewLinkProvider } from './auth/live-view-link.js'
 import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
@@ -770,6 +771,17 @@ async function bootstrap() {
     loggingService.createLogger('tokens'),
   )
   addonRegistry.setCredentialTokenService(credentialTokenService)
+  // Hub-internal `live-view-link` provider (planning#971): the system-side mint of the
+  // watch-only token a notification's live view exchanges its one-shot grant for.
+  capabilityRegistry.registerProvider(
+    'live-view-link',
+    '$hub',
+    createLiveViewLinkProvider({
+      tokens: credentialTokenService,
+      liveUser: liveUserCheck(capabilityRegistry),
+      logger: loggingService.createLogger('live-view'),
+    }),
+  )
   // Every surface that verifies a bearer reads the same stores (D892).
   bindHubCredentialStores({ tokenRows: credentialTokenService })
   // The token rows' last-use stamps (address, client, count) are written by the

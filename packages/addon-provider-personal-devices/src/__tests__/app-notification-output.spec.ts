@@ -35,14 +35,14 @@ function setup(result: PushSendResult = { status: 'sent', trimmed: false }) {
 }
 
 describe('dominevo-app notification output', () => {
-  it('declares one kind whose attachments are the image only (slice A)', async () => {
+  it('declares one kind whose attachments are the image and the live grant', async () => {
     const { provider } = setup()
     const kinds = await provider.listTargetKinds({})
     expect(kinds).toHaveLength(1)
     expect(kinds[0]).toMatchObject({
       kind: DOMINEVO_APP_KIND,
       addonId: 'provider-personal-devices',
-      caps: { attachments: { mediaTypes: ['image'], mode: 'url' } },
+      caps: { attachments: { mediaTypes: ['image', 'live-grant'], mode: 'url' } },
     })
   })
 

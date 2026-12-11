@@ -119,7 +119,7 @@ import { createFilteredIntegrationRegistry } from './integration-visibility.js'
 import type { ClusterNodeHistoryStore } from '../agent/cluster-node-history-store.js'
 import type { NodeTombstoneStore } from '../agent/node-removal-hooks.js'
 import { coreAuthRecordKinds } from '../auth/record-kinds.js'
-import type { CredentialTokenService } from '../auth/credential-token.service.js'
+import { startDailyReap, type CredentialTokenService } from '../auth/credential-token.service.js'
 import { materializeRoutePath } from './materialize-route-path.js'
 import { resolveBuiltinsDir } from './package-dir-utils'
 import { LEGACY_SYSTEM_PACKAGE_NAME } from '../../legacy-package-names'
@@ -641,6 +641,7 @@ export class AddonRegistryService {
   private nodeTombstoneStore: NodeTombstoneStore | null = null
   private clusterAgentRecords: RecordsAccess | null = null
   private credentialTokenService: CredentialTokenService | null = null
+  private stopTokenReap: (() => void) | null = null
 
   // Device architecture — in-memory registry of live IDevice instances.
   // Persistence is owned by the `device-manager` capability addon.
@@ -1952,6 +1953,9 @@ export class AddonRegistryService {
           meta: { error: error instanceof Error ? error.message : String(error) },
         })
       })
+      // …and daily after, because live-view tokens are minted per exchange.
+      this.stopTokenReap?.()
+      this.stopTokenReap = startDailyReap(credentialTokens, this.logger)
     }
   }
 

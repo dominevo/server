@@ -34,6 +34,7 @@ import {
   type MediaFileBytes,
   NC_CLIP_POST_ROLL_DEFAULT_SEC,
   NC_CLIP_PRE_ROLL_DEFAULT_SEC,
+  type NcLiveOmittedReason,
   type NotificationAction,
   type NotificationField,
   resolveDeliveryParams,
@@ -41,6 +42,7 @@ import {
   vocabTextFor,
 } from '@dominevo/types'
 import { frameworkCatalogLookup, installedCatalogLookup } from '@dominevo/types/node'
+import type { MintLiveViewGrantResult } from './live-view-grant.js'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcVerdictSourceMedia } from './action-token.js'
 import { deliverableNotification } from './deliverable-fields.js'
@@ -249,6 +251,8 @@ export interface NcTargetRef {
    * the kind catalog did not answer: UNKNOWN, so nothing is dropped.
    */
   readonly fields?: readonly NotificationField[]
+  /** The KIND declares the `live-grant` attachment (`caps.attachments.mediaTypes`). Absent = no. */
+  readonly liveGrant?: boolean
 }
 
 /**
@@ -261,6 +265,15 @@ export interface NcTargetRef {
  * a second body-composition path that only the AI uses — is two recipes for one
  * sentence, and this file has enough of those.
  */
+/** What the live-grant minter is told about one delivery. */
+export interface NcLiveGrantRequest {
+  readonly deviceId: number
+  /** The target's owner: whose view the grant opens. */
+  readonly userId: string
+  readonly notificationId: string
+  readonly targetId: string
+}
+
 export interface NcBuiltNotification {
   readonly notification: NcNotificationInput
   readonly artifactIds: readonly string[]
@@ -273,6 +286,8 @@ export interface NcBuiltNotification {
    * these — never the composite, never a second read. `null` on every other row.
    */
   readonly grouped: NcGroupedTileSet | null
+  /** The rule asked for a live view and this delivery went without it: why (planning#971). */
+  readonly liveOmitted?: NcLiveOmittedReason
   /** The SAME notification with the model's sentence placed in its body. `''`
    *  reproduces the body byte-for-byte. */
   readonly withAiText: (aiText: string) => NcNotificationInput
@@ -354,7 +369,8 @@ export interface NcNotificationInput {
  * timelapse row carries (URL only, bytes never held).
  */
 export interface NcNotificationAttachment {
-  readonly mediaType: 'image' | 'gif' | 'video'
+  /** `live-grant` is an exchange LINK (`url` only), never bytes: see `AttachmentMediaTypeSchema`. */
+  readonly mediaType: 'image' | 'gif' | 'video' | 'live-grant'
   /**
    * OPTIONAL, because an attachment may be a link the centre never held the
    * bytes of. The wire `AttachmentSchema` has always allowed url-only —
@@ -425,7 +441,7 @@ export interface NcFootageResult {
  * How an attachment is NAMED on the delivered line — the operator's words, not
  * the wire's: 'still' is what a phone shows as the picture.
  */
-export type NcAttachmentKindLabel = 'still' | 'gif' | 'video'
+export type NcAttachmentKindLabel = 'still' | 'gif' | 'video' | 'live'
 
 /** What a recorded cut contributes to the notification: a gif derived from
  *  the cut and/or the cut itself (D682, D686). */
@@ -675,6 +691,11 @@ export interface NcDispatcherDeps {
    * no buttons.
    */
   readonly buildActions?: (input: NcMintButtonsInput) => Promise<readonly NotificationAction[]>
+  /**
+   * Mint ONE live-view exchange grant for one delivery (planning#971), at SEND. Absent = the
+   * wiring cannot make one, and a rule that asks for a live view records `no-public-endpoint`.
+   */
+  readonly buildLiveGrant?: (input: NcLiveGrantRequest) => Promise<MintLiveViewGrantResult>
   /** `notification-output.send`, routed by `addonId`. */
   readonly send: (
     input: NcSendInput,
@@ -1382,6 +1403,7 @@ export class NcDispatcher {
           ? { renderedTitle: notification.title }
           : {}),
         ...(notification.body.length > 0 ? { renderedBody: notification.body } : {}),
+        ...(built.liveOmitted !== undefined ? { liveOmitted: built.liveOmitted } : {}),
       }
     } catch (err) {
       return { ok: false, error: String(err), permanent: false }
@@ -2130,6 +2152,52 @@ export class NcDispatcher {
     }
   }
 
+  /**
+   * The live-view attachment of ONE delivery, or the reason it has none.
+   *
+   * Minted here, per target, at SEND — never at enqueue: a row drained late would otherwise carry
+   * a grant already past its window. The conditions are the kind's (`liveGrant`), an owner (the
+   * grant opens THEIR view) and an https public endpoint; each miss is a named reason, logged
+   * with the device, and never costs the notification.
+   */
+  private async liveGrantAttachment(
+    entry: NcOutboxEntry,
+    target: NcTargetRef,
+  ): Promise<{
+    readonly attachments: readonly NcNotificationAttachment[]
+    readonly omitted?: NcLiveOmittedReason
+  }> {
+    if (entry.payload.mediaLive !== true) return { attachments: [] }
+    const omit = (reason: NcLiveOmittedReason, error?: string) => {
+      this.deps.logger.info('notification goes without its live view', {
+        tags: { deviceId: entry.deviceId },
+        meta: {
+          ruleId: entry.ruleId,
+          targetId: target.id,
+          reason,
+          ...(error !== undefined ? { error } : {}),
+        },
+      })
+      return { attachments: [], omitted: reason }
+    }
+    if (target.liveGrant !== true) return omit('kind-not-supported')
+    if (target.ownerUserId === undefined) return omit('no-owner')
+    const mint = this.deps.buildLiveGrant
+    if (mint === undefined) return omit('no-public-endpoint')
+    try {
+      const grant = await mint({
+        deviceId: entry.deviceId,
+        userId: target.ownerUserId,
+        notificationId: entry.id,
+        targetId: target.id,
+      })
+      if (!grant.ok) return omit(grant.reason)
+      return { attachments: [{ mediaType: 'live-grant', url: grant.url }] }
+    } catch (err) {
+      return omit('mint-failed', String(err))
+    }
+  }
+
   private async mintActions(
     entry: NcOutboxEntry,
     target: NcTargetRef,
@@ -2439,9 +2507,12 @@ export class NcDispatcher {
     this.warnCycleSummaryDropped(entry)
     const resolved = await this.resolveAttachments(entry)
     const resolvedMedia = await this.withArtifactUrls(entry, resolved.attachments)
+    const live = await this.liveGrantAttachment(entry, target)
+    // The live entry follows the media: a phone's extension shows the FIRST media entry.
     const attachments: readonly NcNotificationAttachment[] = [
       ...resolvedMedia.attachments,
       ...frozenArtifactAttachments(entry),
+      ...live.attachments,
     ]
     const params = pickParams(entry.payload.params)
     const delivery = resolveDeliveryParams(target.deliveryParams, entry.payload.params)
@@ -2549,6 +2620,7 @@ export class NcDispatcher {
       artifactIds: resolvedMedia.artifactIds,
       deviceName,
       grouped: resolved.grouped,
+      ...(live.omitted !== undefined ? { liveOmitted: live.omitted } : {}),
       // Immutable: a new notification, never a mutated one. The AI pass runs
       // after this returns and must not be able to edit a value the confirm
       // gate has already judged.
@@ -4518,7 +4590,9 @@ function shippedFrames(notification: NcNotificationInput): readonly NcRuleAiFram
 function attachedKinds(
   attachments: ReadonlyArray<NcNotificationAttachment> | undefined,
 ): readonly NcAttachmentKindLabel[] {
-  return (attachments ?? []).map((a) => (a.mediaType === 'image' ? 'still' : a.mediaType))
+  return (attachments ?? []).map((a) =>
+    a.mediaType === 'image' ? 'still' : a.mediaType === 'live-grant' ? 'live' : a.mediaType,
+  )
 }
 
 /**
@@ -4536,6 +4610,7 @@ function droppedKinds(
   if (entry.payload.media !== 'none') wanted.push('still')
   if (entry.payload.mediaGif === true) wanted.push('gif')
   if (entry.payload.mediaClip === true) wanted.push('video')
+  if (entry.payload.mediaLive === true) wanted.push('live')
   return wanted.filter((kind) => !shipped.includes(kind))
 }
 

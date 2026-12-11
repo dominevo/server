@@ -21,6 +21,7 @@ import {
   readDisplayPalette,
 } from '../../shared/display-palette-painter.js'
 import { pickArtifactBaseUrl } from '../../notification-center/artifact-url.js'
+import { mintLiveViewGrant } from '../../notification-center/live-view-grant.js'
 import type {
   NcEventMediaRequest,
   NcSendInput,
@@ -831,6 +832,17 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         // Per-delivery tap-through buttons. The center owns the grants; the
         // dispatcher only knows it has some strings to attach.
         buildActions: (input) => this.notificationCenter?.mintButtons(input) ?? Promise.resolve([]),
+        // The live-view exchange grant of one delivery, minted at send (planning#971). The same
+        // registry and signer as the buttons: one plane, one secret, one public address.
+        buildLiveGrant: async (input) => {
+          const center = this.notificationCenter
+          if (center === null) return { ok: false, reason: 'no-public-endpoint' }
+          return mintLiveViewGrant({
+            registry: center.actionTokenRegistry,
+            mintUrl: (urlInput) => this.ncActionMintUrl?.(urlInput) ?? Promise.resolve(null),
+            ...input,
+          })
+        },
       },
       listObjectEventsSince: (since, limit) => stores.eventStore.queryObjectSince({ since, limit }),
       listRecentTracks: async (since, limit) => {

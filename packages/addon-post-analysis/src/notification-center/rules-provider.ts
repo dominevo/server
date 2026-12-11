@@ -175,6 +175,7 @@ export function outboxEntryToHistory(texts: NcTextCatalog, entry: NcOutboxEntry)
     ...(entry.payload.renderedTitle !== undefined ? { title: entry.payload.renderedTitle } : {}),
     ...(entry.payload.renderedBody !== undefined ? { body: entry.payload.renderedBody } : {}),
     ...(entry.payload.groupedInto !== undefined ? { groupedInto: entry.payload.groupedInto } : {}),
+    ...(entry.payload.liveOmitted !== undefined ? { liveOmitted: entry.payload.liveOmitted } : {}),
   }
 }
 /**

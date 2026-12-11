@@ -318,6 +318,28 @@ export interface NcVerdictSubject {
 }
 
 /**
+ * A live view, exchanged ONCE for a watch-only page and token (planning#971).
+ *
+ * Unlike every grant above it is not RUN: the phone's notification extension
+ * POSTs its exchange URL and the plane answers with a page to load and a
+ * ten-minute token (`live-view-link.mint`). The grant freezes WHICH camera and
+ * for WHOM — `userId` is the target's owner, never the tapper — so a forwarded
+ * link can only ever show the recipient's own view of that one camera.
+ * Its id starts with {@link LIVE_VIEW_GRANT_ID_PREFIX} (inside the signature)
+ * so the plane answers JSON for it even when the record is gone.
+ */
+export interface NcLiveViewGrant extends NcActionGrantBase {
+  readonly kind: 'live-view'
+  /** The notification this grant was minted for. Audit only. */
+  readonly notificationId: string
+  /** Whose view this is: the owner of the target the notification went to. */
+  readonly userId: string
+}
+
+/** Every live-view grant id starts with this; the id is signed, so it is trusted. */
+export const LIVE_VIEW_GRANT_ID_PREFIX = 'live-'
+
+/**
  * What one button is allowed to do, fixed at mint time.
  *
  * A DISCRIMINATED UNION rather than an optional-field bag: the plane switches
@@ -336,6 +358,7 @@ export type NcActionGrant =
   | NcDeviceFaultAckGrant
   | NcDeviceCommandGrant
   | NcDetectionVerdictGrant
+  | NcLiveViewGrant
 
 /** Why a claim did not produce a grant. Each is a DIFFERENT thing to tell a
  *  human standing in front of the page, which is the point of separating them. */
@@ -413,6 +436,13 @@ const SNOOZE_ACTION_TTL_MS = 60 * 60_000
 const VERDICT_ACTION_TTL_MS = 24 * 60 * 60_000
 
 /**
+ * How long a live-view grant stays exchangeable: thirty minutes from delivery.
+ * The exchange spends it; the token it yields lives ten minutes
+ * (`LIVE_VIEW_TOKEN_TTL_SEC`), so a forwarded link buys one short view.
+ */
+export const LIVE_VIEW_GRANT_TTL_MS = 30 * 60_000
+
+/**
  * How long a DISARM button stays live: five minutes.
  *
  * The shortest TTL in this file, and deliberately shorter than the arm one.
@@ -435,6 +465,7 @@ export type NcActionTtlSubject =
   | { readonly kind: 'device-fault-ack' }
   | { readonly kind: 'device-command' }
   | { readonly kind: 'detection-verdict' }
+  | { readonly kind: 'live-view' }
 
 /**
  * The TTL a button of this kind gets.
@@ -492,6 +523,8 @@ export function actionTtlMs(subject: NcActionTtlSubject): number {
     // the notification, which is routinely hours after it arrived.
     case 'detection-verdict':
       return VERDICT_ACTION_TTL_MS
+    case 'live-view':
+      return LIVE_VIEW_GRANT_TTL_MS
   }
 }
 

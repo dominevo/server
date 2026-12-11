@@ -135,6 +135,49 @@ describe('buildRelayPush', () => {
     expect(await build('not a url')).toEqual(['IMAGE:https://hub.test/snap.jpg'])
   })
 
+  it('carries a live grant as LIVE_GRANT:<https url> after the image, and refuses a non-https one', async () => {
+    const build = async (grant: string, extra: Partial<CanonicalNotification> = {}) =>
+      openEnvelope(
+        (
+          await buildRelayPush({
+            notification: notification({
+              attachments: [
+                { mediaType: 'image', url: 'https://hub.test/snap.jpg' },
+                { mediaType: 'live-grant', url: grant },
+              ],
+              ...extra,
+            }),
+            publicKeyJwk: key.jwk,
+            keyFingerprint: 'fp-test',
+            threadId: 'device-7',
+          })
+        ).payload.e,
+        key.privateKey,
+      ).att
+    expect(await build('https://hub.test/addon/x/nc-action/live-1?exp=1&sig=a')).toEqual([
+      'IMAGE:https://hub.test/snap.jpg',
+      'LIVE_GRANT:https://hub.test/addon/x/nc-action/live-1?exp=1&sig=a',
+    ])
+    expect(await build('http://hub.test/g')).toEqual(['IMAGE:https://hub.test/snap.jpg'])
+  })
+
+  it('under payload pressure drops the images but keeps the live entry', async () => {
+    const grant = 'https://hub.test/addon/x/nc-action/live-1?exp=1&sig=a'
+    const built = await buildRelayPush({
+      notification: notification({
+        attachments: [
+          { mediaType: 'image', url: `https://hub.test/${'i'.repeat(2400)}.jpg` },
+          { mediaType: 'live-grant', url: grant },
+        ],
+      }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    expect(built.trimmed).toBe(true)
+    expect(openEnvelope(built.payload.e, key.privateKey).att).toEqual([`LIVE_GRANT:${grant}`])
+  })
+
   it('keeps the buttons signed links: navigate opens, background posts, unlock asks for the phone unlock', async () => {
     const built = await buildRelayPush({
       notification: notification({

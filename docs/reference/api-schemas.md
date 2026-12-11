@@ -441,7 +441,7 @@ Enum: `"admin" \| "user"`
 
 ### `AttachmentMediaTypeSchema`
 
-Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon" \| "live"`
+Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon" \| "live" \| "live-grant"`
 
 ### `AttachmentSchema`
 
@@ -4035,6 +4035,20 @@ Enum: `"manual"`
 - `deviceId`: `number`
 - `viewers`: `number`
 
+### `LiveViewMintInputSchema`
+
+- `cameraDeviceId`: `number`
+- `subjectUserId`: `string`
+
+### `LiveViewMintRefusalSchema`
+
+Enum: `"no-access" \| "mint-failed"`
+
+### `LiveViewMintResultSchema`
+
+- `{ status: "ok"; shareToken: string; expiresAt: number }`
+- `{ status: "refused"; reason: LiveViewMintRefusalSchema }`
+
 ### `LlmDefaultSchema`
 
 - `selector`: `LlmDefaultSelectorSchema`
@@ -5436,6 +5450,7 @@ Enum: `"unknown-action" \| "action-needs-values" \| "no-actuator" \| "no-public-
 - `body?`: `string`
 - `artifactIds?`: `string[]`
 - `groupedInto?`: `string`
+- `liveOmitted?`: `NcLiveOmittedReasonSchema`
 
 ### `NcHistoryFilterSchema`
 
@@ -5471,6 +5486,10 @@ Array of `string`
 
 Enum: `"mosaic" \| "each"`
 
+### `NcLiveOmittedReasonSchema`
+
+Enum: `"kind-not-supported" \| "no-owner" \| "no-public-endpoint" \| "not-https" \| "mint-failed"`
+
 ### `NcMediaFrameSchema`
 
 Enum: `"cropped" \| "full" \| "boxed"`
@@ -5489,6 +5508,7 @@ Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
 - `zoneCrop?`: `boolean`
 - `gif?`: `boolean`
 - `clip?`: `boolean`
+- `live?`: `boolean`
 - `clipPreRollSec?`: `number`
 - `clipPostRollSec?`: `number`
 - `clipSpeed?`: `number`

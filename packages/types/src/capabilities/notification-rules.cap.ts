@@ -1353,6 +1353,16 @@ export type NcLinkedCameraMode = z.infer<typeof NcLinkedCameraModeSchema>
 export const NC_CLIP_PRE_ROLL_DEFAULT_SEC = 4
 export const NC_CLIP_POST_ROLL_DEFAULT_SEC = 6
 
+/** Why a notification that asked for a live view went without one. Closed. */
+export const NcLiveOmittedReasonSchema = z.enum([
+  'kind-not-supported',
+  'no-owner',
+  'no-public-endpoint',
+  'not-https',
+  'mint-failed',
+])
+export type NcLiveOmittedReason = z.infer<typeof NcLiveOmittedReasonSchema>
+
 export const NcMediaPolicySchema = z.object({
   /**
    * The picture — see {@link NcMediaImageSchema}. Absent on a rule nobody has
@@ -1397,6 +1407,14 @@ export const NcMediaPolicySchema = z.object({
    * the degrade engine, which drops the video and keeps the still.
    */
   clip: z.boolean().optional(),
+  /**
+   * Also give the recipient a LIVE view of the camera (planning#971): a one-shot
+   * exchange link a notification extension turns into a watch-only page. Sent
+   * only to a target kind that declares `live-grant`, with an owner, over an
+   * https public endpoint; otherwise the notification goes without it and the
+   * attempt records why (`liveOmitted`).
+   */
+  live: z.boolean().optional(),
   /**
    * Seconds of footage BEFORE / AFTER the event instant. Absent =
    * {@link NC_CLIP_PRE_ROLL_DEFAULT_SEC} / {@link NC_CLIP_POST_ROLL_DEFAULT_SEC}
@@ -2856,6 +2874,8 @@ export const NcHistoryEntrySchema = z.object({
    * that one notification. Absent on a row that was sent as itself.
    */
   groupedInto: z.string().min(1).optional(),
+  /** The rule asked for a live view and this delivery went without it: why. */
+  liveOmitted: NcLiveOmittedReasonSchema.optional(),
 })
 export type NcHistoryEntry = z.infer<typeof NcHistoryEntrySchema>
 

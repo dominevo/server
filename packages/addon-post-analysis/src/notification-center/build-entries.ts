@@ -47,6 +47,7 @@ export type NcMediaPolicyFields = Pick<
   | 'mediaProfile'
   | 'mediaGif'
   | 'mediaClip'
+  | 'mediaLive'
   | 'mediaClipPreRollSec'
   | 'mediaClipSpeed'
   | 'mediaClipPostRollSec'
@@ -89,6 +90,7 @@ export function mediaPolicyFields(
     ...(media.profile !== undefined ? { mediaProfile: media.profile } : {}),
     ...(media.gif === true ? { mediaGif: true } : {}),
     ...(media.clip === true ? { mediaClip: true } : {}),
+    ...(media.live === true ? { mediaLive: true } : {}),
     ...(media.clipPreRollSec !== undefined ? { mediaClipPreRollSec: media.clipPreRollSec } : {}),
     ...(media.clipSpeed !== undefined ? { mediaClipSpeed: media.clipSpeed } : {}),
     ...(media.clipPostRollSec !== undefined ? { mediaClipPostRollSec: media.clipPostRollSec } : {}),

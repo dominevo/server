@@ -23,8 +23,10 @@
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { IScopedLogger } from '@dominevo/types'
+import type { IScopedLogger, LiveViewMintInput, LiveViewMintResult } from '@dominevo/types'
+import { buildLiveEmbedUrl } from './live-view-grant.js'
 import {
+  LIVE_VIEW_GRANT_ID_PREFIX,
   type NcActionClaimFailure,
   type NcActionGrant,
   type NcDetectionVerdictGrant,
@@ -36,6 +38,16 @@ import {
 /** Run what the grant authorises. Throwing means it failed. */
 export type NcRunActionRunner = (grant: NcActionGrant) => Promise<void>
 
+/** What the live-view exchange needs from the hub. Absent = the exchange answers 503. */
+export interface NcLiveViewPorts {
+  /** The camera as it is NOW; checked before the grant is spent. */
+  readonly camera: (deviceId: number) => Promise<'ok' | 'camera-gone' | 'camera-disabled'>
+  /** The `publicEndpoint` base, or null when the hub has no public address now. */
+  readonly publicBase: () => Promise<string | null>
+  /** `live-view-link.mint`. */
+  readonly mint: (input: LiveViewMintInput) => Promise<LiveViewMintResult>
+}
+
 export interface NcActionPlaneDeps {
   readonly registry: NcActionTokenRegistry
   readonly secret: string
@@ -43,6 +55,7 @@ export interface NcActionPlaneDeps {
   readonly run: NcRunActionRunner
   /** A device's name when it is known; the confirm page falls back to the id. */
   readonly deviceName?: (deviceId: number) => string | undefined
+  readonly liveView?: NcLiveViewPorts
   readonly now?: () => number
 }
 
@@ -86,6 +99,8 @@ function describeGrant(grant: NcActionGrant): string {
       return `Fault ${grant.faultCode} confirmed on the device`
     case 'device-command':
       return `Command ${grant.vocabActionId} sent to the device`
+    case 'live-view':
+      return 'Live view opened'
     case 'detection-verdict':
       if (grant.verdict === 'wrong-label')
         return 'Marked label wrong, class right — kept for retraining'
@@ -153,6 +168,8 @@ function grantMeta(grant: NcActionGrant): Readonly<Record<string, unknown>> {
       return { ...common, faultCode: grant.faultCode }
     case 'device-command':
       return { ...common, vocabActionId: grant.vocabActionId }
+    case 'live-view':
+      return { ...common, userId: grant.userId, notificationId: grant.notificationId }
     case 'detection-verdict':
       return {
         ...common,
@@ -235,6 +252,13 @@ export class NcActionPlane {
         meta: { id },
       })
       this.reply(res, background, 404, 'Not found', 'This link is not valid.')
+      return
+    }
+
+    // A live-view grant is exchanged for JSON, never run (planning#971). Its id is signed, so
+    // the prefix is trusted: an unknown, spent or expired one still answers in the contract's terms.
+    if (id.startsWith(LIVE_VIEW_GRANT_ID_PREFIX)) {
+      await this.exchangeLiveView(id, posted, res)
       return
     }
 
@@ -338,6 +362,109 @@ export class NcActionPlane {
         'The action failed and this button is now spent. Open Dominevo.',
       )
     }
+  }
+
+  /**
+   * Order: method (a GET never claims), peek, preconditions (camera, address), claim, mint.
+   * A refusal before the claim leaves the grant usable; one after it has spent it.
+   */
+  private async exchangeLiveView(id: string, posted: boolean, res: ServerResponse): Promise<void> {
+    const json = (status: number, body: Readonly<Record<string, unknown>>): void =>
+      this.sendBody(res, status, 'application/json; charset=utf-8', JSON.stringify(body))
+    if (!posted) {
+      json(405, { error: 'method-not-allowed' })
+      return
+    }
+    const ports = this.deps.liveView
+    const peeked = this.deps.registry.peek(id)
+    if (!peeked.ok) {
+      this.deps.logger.info('live view exchange not claimable', {
+        meta: { id, reason: peeked.reason },
+      })
+      json(410, { error: peeked.reason })
+      return
+    }
+    const grant = peeked.grant
+    if (grant.kind !== 'live-view') {
+      json(410, { error: 'unknown' })
+      return
+    }
+    const tags = { deviceId: grant.deviceId }
+    if (ports === undefined) {
+      this.deps.logger.warn('live view exchange refused — not wired', { tags, meta: { id } })
+      json(503, { error: 'no-public-endpoint' })
+      return
+    }
+    // Neither read may throw the exchange away: a failed read is unknown, not "gone" (D315), and
+    // nothing is claimed yet, so the phone may try again.
+    let camera: Awaited<ReturnType<NcLiveViewPorts['camera']>>
+    let base: string | null
+    try {
+      camera = await ports.camera(grant.deviceId)
+      base = await ports.publicBase()
+    } catch (err) {
+      this.deps.logger.warn('live view exchange refused — a precondition could not be read', {
+        tags,
+        meta: { id, error: err instanceof Error ? err.message : String(err) },
+      })
+      json(503, { error: 'unavailable' })
+      return
+    }
+    if (camera !== 'ok') {
+      this.deps.logger.info('live view exchange refused — the camera is not available', {
+        tags,
+        meta: { id, reason: camera },
+      })
+      json(409, { error: camera })
+      return
+    }
+    if (base === null) {
+      this.deps.logger.warn('live view exchange refused — no public endpoint', {
+        tags,
+        meta: { id },
+      })
+      json(503, { error: 'no-public-endpoint' })
+      return
+    }
+    // From here the grant is spent: a mint that fails does not hand it back.
+    const claim = this.deps.registry.claim(id)
+    if (!claim.ok) {
+      json(410, { error: claim.reason })
+      return
+    }
+    let minted: LiveViewMintResult
+    try {
+      minted = await ports.mint({ cameraDeviceId: grant.deviceId, subjectUserId: grant.userId })
+    } catch (err) {
+      this.deps.logger.warn('live view token could not be minted after the grant was spent', {
+        tags,
+        meta: { id, error: err instanceof Error ? err.message : String(err) },
+      })
+      json(503, { error: 'mint-failed' })
+      return
+    }
+    if (minted.status === 'refused') {
+      this.deps.logger.info('live view exchange refused by the mint', {
+        tags,
+        meta: { id, reason: minted.reason },
+      })
+      json(minted.reason === 'no-access' ? 403 : 503, { error: minted.reason })
+      return
+    }
+    this.deps.logger.info('live view exchanged', {
+      tags,
+      meta: {
+        id,
+        userId: grant.userId,
+        notificationId: grant.notificationId,
+        expiresAt: minted.expiresAt,
+      },
+    })
+    json(200, {
+      embedUrl: buildLiveEmbedUrl(base, grant.deviceId),
+      shareToken: minted.shareToken,
+      expiresAt: minted.expiresAt,
+    })
   }
 
   /** One outcome, in the shape the caller can use: a page for a tap, a line

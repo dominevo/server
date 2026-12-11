@@ -721,3 +721,29 @@ describe('live attachment', () => {
     ])
   })
 })
+
+// ── live-grant attachment: an exchange link, never bytes (planning#971) ─────
+describe('live-grant attachment', () => {
+  const grant = {
+    mediaType: 'live-grant' as const,
+    url: 'https://hub.test/addon/x/nc-action/live-1?exp=1&sig=a',
+  }
+  const image = { mediaType: 'image' as const, url: 'https://hub.test/a.jpg' }
+
+  it('is dropped as attachment:live-grant by a kind that does not declare it, keeping the image', () => {
+    const out = prepareNotification(caps(), note({ attachments: [grant, image] }))
+    expect(out.attachments.map((a) => a.mediaType)).toEqual(['image'])
+    expect(out.renderedAs.dropped).toContain('attachment:live-grant')
+  })
+
+  it('is never fetched where declared, and takes no slot from the image', () => {
+    const out = prepareNotification(
+      caps({ attachments: { mediaTypes: ['image', 'live-grant'], mode: 'bytes', max: 1 } }),
+      note({ attachments: [grant, image] }),
+    )
+    expect(out.attachments.map((a) => [a.mediaType, a.needsFetch])).toEqual([
+      ['live-grant', false],
+      ['image', true],
+    ])
+  })
+})

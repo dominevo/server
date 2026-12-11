@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { NotificationSchema } from '@dominevo/types'
+import type { AttachmentMediaType, NotificationSchema } from '@dominevo/types'
 import type { z } from 'zod'
 import { encryptWithPublicKey } from './envelope-encryptor.js'
 import type { RelayPayload } from './relay-client.js'
@@ -77,12 +77,23 @@ function isHttpsUrl(url: string): boolean {
   }
 }
 
+/** The `att` prefix of each media type. `live-grant` is written `LIVE_GRANT`, the phone's name for it. */
+function attPrefix(mediaType: AttachmentMediaType): string {
+  return mediaType.toUpperCase().replace('-', '_')
+}
+
+/** The live entries: a page or an exchange link the phone opens, never media it downloads. */
+function isLiveEntry(item: string): boolean {
+  return item.startsWith('LIVE:') || item.startsWith('LIVE_GRANT:')
+}
+
 function attachmentsOf(notification: CanonicalNotification): string[] {
   const items: string[] = []
   for (const attachment of notification.attachments ?? []) {
     if (attachment.url === undefined) continue
-    if (attachment.mediaType === 'live' && !isHttpsUrl(attachment.url)) continue
-    items.push(`${attachment.mediaType.toUpperCase()}:${attachment.url}`)
+    const live = attachment.mediaType === 'live' || attachment.mediaType === 'live-grant'
+    if (live && !isHttpsUrl(attachment.url)) continue
+    items.push(`${attPrefix(attachment.mediaType)}:${attachment.url}`)
   }
   return items
 }
@@ -94,8 +105,9 @@ function interruptionLevelOf(priority: number): 'passive' | 'active' | 'time-sen
 }
 
 /**
- * The plaintext in shrinking steps: the full one first, then without the attachments, then
- * without every action but the first, then without actions, then with a cut body. The hub never
+ * The plaintext in shrinking steps: the full one first, then with only the live entries (the
+ * images, gif and video go first), then without any attachment, then without every action but
+ * the first, then without actions, then with a cut body. The hub never
  * falls back to sending the text in the clear.
  */
 function shrinkingPlaintexts(notification: CanonicalNotification): PlainPayload[] {
@@ -121,6 +133,7 @@ function shrinkingPlaintexts(notification: CanonicalNotification): PlainPayload[
   const body = notification.body
   return [
     make({ body, att, act, tap: true }),
+    make({ body, att: att.filter(isLiveEntry), act, tap: true }),
     make({ body, att: [], act, tap: true }),
     make({ body, att: [], act: act.slice(0, 1), tap: true }),
     make({ body, att: [], act: [], tap: true }),

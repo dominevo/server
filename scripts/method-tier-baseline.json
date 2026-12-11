@@ -614,6 +614,7 @@
   "lawnMowerControl.dock": "protected",
   "lawnMowerControl.pause": "protected",
   "lawnMowerControl.startMowing": "protected",
+  "liveViewLink.mint": "admin",
   "llm.cancel": "protected",
   "llm.deleteModel": "admin",
   "llm.deleteProvider": "admin",

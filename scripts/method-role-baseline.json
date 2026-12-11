@@ -670,6 +670,7 @@
   "lawnMowerControl.getStatus": "device",
   "lawnMowerControl.pause": "device",
   "lawnMowerControl.startMowing": "device",
+  "liveViewLink.mint": "admin",
   "llm.cancel": "admin",
   "llm.deleteModel": "admin",
   "llm.deleteProvider": "admin",

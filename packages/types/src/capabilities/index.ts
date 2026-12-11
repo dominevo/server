@@ -1450,6 +1450,8 @@ export {
   type NcDeviceStateCondition,
   NcDeviceStateConditionSchema,
   type NcHistoryEntry,
+  type NcLiveOmittedReason,
+  NcLiveOmittedReasonSchema,
   NcHistoryEntrySchema,
   type NcHistoryFilter,
   NcHistoryFilterSchema,
@@ -2153,6 +2155,18 @@ export {
 } from './snapshot.cap.js'
 export type { ISsoBridgeProvider } from './sso-bridge.cap.js'
 export { SsoBridgeClaimsSchema, ssoBridgeCapability } from './sso-bridge.cap.js'
+export type {
+  ILiveViewLinkProvider,
+  LiveViewMintInput,
+  LiveViewMintRefusal,
+  LiveViewMintResult,
+} from './live-view-link.cap.js'
+export {
+  LiveViewMintInputSchema,
+  LiveViewMintRefusalSchema,
+  LiveViewMintResultSchema,
+  liveViewLinkCapability,
+} from './live-view-link.cap.js'
 // ── Infrastructure ───────────────────────────────────────────────────
 export {
   type IStorageCapProvider,
@@ -4583,6 +4597,7 @@ import type { smokeCapability } from './smoke.cap.js'
 import type { smtpProviderCapability } from './smtp-provider.cap.js'
 import type { snapshotCapability } from './snapshot.cap.js'
 import type { ssoBridgeCapability } from './sso-bridge.cap.js'
+import type { liveViewLinkCapability } from './live-view-link.cap.js'
 import type { storageCapability } from './storage.cap.js'
 import type { storageEvictableCapability } from './storage-evictable.cap.js'
 import type { storageMigrationCapability } from './storage-migration.cap.js'
@@ -4659,6 +4674,7 @@ type AnyCapability =
   | typeof adminUiCapability
   | typeof viewerUiCapability
   | typeof ssoBridgeCapability
+  | typeof liveViewLinkCapability
   | typeof userPasskeysCapability
   | typeof smtpProviderCapability
   | typeof mqttBrokerCapability

@@ -20,9 +20,9 @@ export function deviceIdOfAppTarget(targetId: string): number | null {
 }
 
 /**
- * The kind descriptor. Slice A carries the image only, and no `live` entry: the phone's
- * extension downloads the FIRST media entry and shows it; anything else would only spend the
- * push budget. `max: 1` keeps it to that one.
+ * The kind descriptor. The image first (the phone's extension downloads the FIRST media entry
+ * and shows it; `max: 1` keeps it to that one), then `live-grant`: an exchange link the
+ * extension posts for a watch-only page (planning#971). It takes no media slot.
  */
 export function dominevoAppTargetKind(addonId: string): TargetKind {
   return {
@@ -33,7 +33,7 @@ export function dominevoAppTargetKind(addonId: string): TargetKind {
     configSchema: { sections: [] },
     supportsDiscovery: false,
     caps: {
-      attachments: { mediaTypes: ['image'], mode: 'url', max: 1 },
+      attachments: { mediaTypes: ['image', 'live-grant'], mode: 'url', max: 1 },
       actions: 3,
       actionIcons: false,
       levels: [],

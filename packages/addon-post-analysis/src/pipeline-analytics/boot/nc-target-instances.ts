@@ -53,6 +53,9 @@ export async function readNcTargets(
       ...(typeof owner === 'string' && owner.length > 0 ? { ownerUserId: owner } : {}),
       ...(declared !== undefined ? { bodyMaxLen: declared.caps.bodyMaxLen } : {}),
       ...(declared !== undefined ? { maxActions: declared.caps.actions } : {}),
+      ...(declared?.caps.attachments.mediaTypes.includes('live-grant') === true
+        ? { liveGrant: true as const }
+        : {}),
       // #483: what this target delivers, from its kind's ONE declaration.
       ...(declared !== undefined ? { fields: deliverableFields(declared.caps) } : {}),
       ...(deliveryParams !== undefined && deliveryParams.length > 0 ? { deliveryParams } : {}),

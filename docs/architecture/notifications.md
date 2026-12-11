@@ -5097,3 +5097,12 @@ pump, battery charged/discharged and the current state of charge.
   `nc.deleteDeviceReportRule`; creating a rule or changing its device is admin-only, and
   the device must bind `energy-system` (one `getBindings` read at save time; a failed
   read refuses as "could not verify", never accepts).
+## Live view from a notification (D1163)
+
+A rule with `media.live` attaches a `live-grant` attachment to each target whose kind
+declares it (the Dominevo app). It is never fetched and takes no media slot; the push
+carries `LIVE_GRANT:<url>` (https only). The url is a one-shot grant minted at send
+(`mintLiveViewGrant`, id prefixed `live-`). The phone POSTs it to the nc-action plane
+and gets `{embedUrl, shareToken, expiresAt}` (single-camera `share-view` token, no talk,
+600 s, minted by the internal `live-view-link` cap). When nothing is attached the history
+entry says why (`liveOmitted`).

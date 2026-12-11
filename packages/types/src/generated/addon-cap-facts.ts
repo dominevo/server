@@ -135,6 +135,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "keychain",
   "keychain-admin",
   "lawn-mower-control",
+  "live-view-link",
   "llm",
   "llm-runtime",
   "load-contribution",

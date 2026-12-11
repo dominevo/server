@@ -287,6 +287,9 @@ export async function runGrantedAction(
       return host.applyGrantedDeviceCommand(grant)
     case 'detection-verdict':
       return host.applyGrantedDetectionVerdict(grant)
+    case 'live-view':
+      // Exchanged by the plane's own branch, never run: reaching here is a wiring bug.
+      throw new Error('a live-view grant is exchanged, not run')
   }
 }
 

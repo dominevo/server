@@ -166,10 +166,11 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
       continue
     }
     // A live page is a link, not a picture: it never takes a slot from the media, and it is never fetched.
-    const isLive = att.mediaType === 'live'
+    const isLive = att.mediaType === 'live' || att.mediaType === 'live-grant'
     if (
       !isLive &&
-      attachments.filter((a) => a.mediaType !== 'live').length >= caps.attachments.max
+      attachments.filter((a) => a.mediaType !== 'live' && a.mediaType !== 'live-grant').length >=
+        caps.attachments.max
     ) {
       dropped.push('attachment:max')
       continue

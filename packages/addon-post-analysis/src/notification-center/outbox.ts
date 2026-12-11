@@ -34,6 +34,7 @@ import {
   type AlertEpisodeAction,
   type IScopedLogger,
   type NcConfirmExpect,
+  type NcLiveOmittedReason,
   type NcMediaImage,
   type NcSystemEventKind,
   RECORD_QUERY_MAX,
@@ -401,6 +402,10 @@ export interface NcOutboxPayload {
   readonly mediaGif?: boolean
   /** Rule asked for an MP4 clip too (best-effort, like the gif). */
   readonly mediaClip?: boolean
+  /** Rule asked for a live view (planning#971): the grant is minted at SEND, never frozen here. */
+  readonly mediaLive?: boolean
+  /** Why the last send went without the live view the rule asked for. */
+  readonly liveOmitted?: NcLiveOmittedReason
   /** Stream profile to cut footage from. Absent = the cheapest assigned. */
   readonly mediaProfile?: string
   readonly mediaClipPreRollSec?: number
@@ -811,6 +816,7 @@ export type NcDeliverResult =
    */
   | {
       readonly ok: true
+      readonly liveOmitted?: NcLiveOmittedReason
       readonly confirm?: NcOutboxConfirmVerdict
       readonly artifactIds?: readonly string[]
       readonly renderedTitle?: string
@@ -1906,6 +1912,7 @@ export class NcOutbox {
           : {}),
         ...(result.renderedTitle !== undefined ? { renderedTitle: result.renderedTitle } : {}),
         ...(result.renderedBody !== undefined ? { renderedBody: result.renderedBody } : {}),
+        ...(result.liveOmitted !== undefined ? { liveOmitted: result.liveOmitted } : {}),
       }
       const sent: NcOutboxEntry = {
         ...entry,
