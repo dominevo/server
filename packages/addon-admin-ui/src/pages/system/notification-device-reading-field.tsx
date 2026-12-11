@@ -65,12 +65,8 @@ export function withReadingOperator(
 }
 
 /** A different field: the number and the picked unit belonged to the old one's quantity. */
-function withReadingField(
-  condition: NcDeviceReadingCondition | undefined,
-  next: FieldSelection,
-): NcDeviceReadingCondition {
-  const { unit: _unit, ...rest } = condition ?? READING_DEFAULT
-  return { ...rest, ...next }
+export function withReadingField(next: FieldSelection): NcDeviceReadingCondition {
+  return { ...READING_DEFAULT, ...next }
 }
 
 interface DeviceReadingFieldProps {
@@ -130,7 +126,7 @@ export function DeviceReadingField({ value, onChange }: DeviceReadingFieldProps)
         <FieldPicker
           value={selection}
           devices={devices}
-          onChange={(next) => onChange(withReadingField(value, next))}
+          onChange={(next) => onChange(withReadingField(next))}
         />
         {value !== undefined && (
           <label className="min-w-[8rem]">
@@ -222,12 +218,6 @@ export function DeviceReadingField({ value, onChange }: DeviceReadingFieldProps)
       )}
       {value !== undefined && (
         <>
-          <p className="text-caption text-foreground-subtle">
-            {t(
-              'system.notificationDeviceReading.silentWhile',
-              'The rule is silent while the comparison does not hold — including when the device is offline or its value is stale.',
-            )}
-          </p>
           <Button
             variant="ghost"
             size="sm"

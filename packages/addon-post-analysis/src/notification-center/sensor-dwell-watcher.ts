@@ -209,8 +209,9 @@ export class SensorDwellWatcher {
       }
     | undefined {
     const episode = this.open.get(key)
-    if (episode === undefined || episode.firedCount === 0 || gate === null) return undefined
-    if (gate) {
+    if (episode === undefined || episode.firedCount === 0) return undefined
+    // An unreadable read restarts the dry clock: it counts only time actually observed dry.
+    if (gate === null || gate) {
       if (episode.gateFalseSince === 0) return undefined
       const cleared = { ...episode, gateFalseSince: 0 }
       this.open.set(key, cleared)

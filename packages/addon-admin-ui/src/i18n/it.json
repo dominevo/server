@@ -1655,7 +1655,6 @@
       "noUnit": "Questo campo non ha unità: il numero è confrontato così com'è riportato.",
       "notNumeric": "Questo campo non è un numero, quindi la condizione non può mai essere soddisfatta. Scegli un campo numerico.",
       "rangeInverted": "L'inizio è sopra la fine, quindi nessun valore rientra in questo intervallo.",
-      "silentWhile": "La regola resta in silenzio finché il confronto non è vero — anche quando il dispositivo è offline o il valore è obsoleto.",
       "clear": "Rimuovi questa condizione"
     }
   },

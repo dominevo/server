@@ -692,7 +692,28 @@ describe('NcSensorDwellWatch — gates (deviceState word, deviceReading number)'
     expect(h.emitted).toHaveLength(1)
   })
 
-  it('an unreadable gate neither starts nor clears the dry clock', async () => {
+  it('an unreadable read restarts the dry clock: false, null, false 31 min later does not reopen', async () => {
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    h.gate = false
+    h.clock += 30 * SEC
+    await watch.tick()
+    h.gate = null
+    h.clock += 10 * 60_000
+    await watch.tick()
+    expect(watch.episodes()).toMatchObject([{ gateFalseSince: 0 }])
+    h.gate = false
+    h.clock += 21 * 60_000
+    await watch.tick()
+    expect(watch.episodes()).toMatchObject([{ gateEpoch: 0, firedCount: 1 }])
+    h.clock += DRY
+    await watch.tick()
+    expect(watch.episodes()).toMatchObject([{ gateEpoch: 1, firedCount: 0 }])
+  })
+
+  it('an unreadable gate never starts the dry clock, and a later false read only starts it', async () => {
     const watch = h.boot()
     await watch.hydrate()
     h.clock = T0 + 60 * SEC
@@ -704,16 +725,15 @@ describe('NcSensorDwellWatch — gates (deviceState word, deviceReading number)'
     h.gate = false
     h.clock += 30 * SEC
     await watch.tick()
-    const startedAt = h.clock
-    expect(watch.episodes()).toMatchObject([{ gateFalseSince: startedAt }])
+    expect(watch.episodes()).toMatchObject([{ gateFalseSince: h.clock }])
     h.gate = null
     h.clock += DRY - 60 * SEC
     await watch.tick()
-    expect(watch.episodes()).toMatchObject([{ gateFalseSince: startedAt, gateEpoch: 0 }])
+    expect(watch.episodes()).toMatchObject([{ gateFalseSince: 0, gateEpoch: 0 }])
     h.gate = false
     h.clock += 120 * SEC
     await watch.tick()
-    expect(watch.episodes()).toMatchObject([{ gateEpoch: 1, firedCount: 0 }])
+    expect(watch.episodes()).toMatchObject([{ gateEpoch: 0, firedCount: 1 }])
   })
 
   it('an unreadable gate after a notice does NOT reopen the window (an offline station is not dry)', async () => {

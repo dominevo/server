@@ -48,8 +48,16 @@ describe('readingGateOf (planning#1145)', () => {
     expect(readingGateOf(rain(), slices(1.5, NOW - NC_READING_STALE_MS), NOW)).toBe(true)
   })
 
-  it('is null for a slice that carries no lastFetchedAt at all (D393)', () => {
-    expect(readingGateOf(rain(), { 'weather-station': { rainRate: 3 } }, NOW)).toBeNull()
+  it('judges the value of a slice whose cap carries no lastFetchedAt key at all', () => {
+    expect(readingGateOf(rain(), { 'weather-station': { rainRate: 3 } }, NOW)).toBe(true)
+    expect(readingGateOf(rain(), { 'weather-station': { rainRate: 0.1 } }, NOW)).toBe(false)
+  })
+
+  it('is null when lastFetchedAt is present but not a positive finite number (D393)', () => {
+    for (const stamp of [0, null, Number.NaN, 'now'])
+      expect(
+        readingGateOf(rain(), { 'weather-station': { rainRate: 3, lastFetchedAt: stamp } }, NOW),
+      ).toBeNull()
   })
 
   it('judges every operator', () => {

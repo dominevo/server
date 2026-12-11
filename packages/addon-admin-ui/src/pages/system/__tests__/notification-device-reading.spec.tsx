@@ -10,6 +10,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { withReadingField } from '../notification-device-reading-field'
+
 const WIRE = {
   caps: [
     {
@@ -193,6 +195,19 @@ function NcRuleFixture(conditions: NcConditions): NcRule {
     priority: 3,
   } as unknown as NcRule
 }
+
+describe('withReadingField', () => {
+  it('a different field starts from the default comparison, not the old number and unit', () => {
+    const next = withReadingField({ deviceId: 9, cap: 'weather', fieldPath: 'lightningCount' })
+    expect(next).toStrictEqual({
+      deviceId: 9,
+      cap: 'weather',
+      fieldPath: 'lightningCount',
+      operator: 'gt',
+      value: 0,
+    })
+  })
+})
 
 describe('simulate tester — device reading', () => {
   it('names the gate and says an unreadable value is not a false one', () => {

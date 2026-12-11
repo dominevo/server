@@ -30,8 +30,9 @@ where `operator` is `gt`, `gte`, `lt`, `lte`, `between` or `outside`, and
 `value` is a number, or `[low, high]` for the range operators. It reuses the
 automation comparators (`BecomesOperatorSchema`, `compareValues`) and the
 `DeviceIsLeaf` address shape. `readingGateOf` returns `boolean | null`. It is
-`null` when the field is missing, `null` or non-numeric, when the slice has no
-`lastFetchedAt`, or when `lastFetchedAt` is older than 15 minutes. It is never
+`null` when the field is missing, `null` or non-numeric, when `lastFetchedAt` is present but
+not a positive number (Ecowitt writes 0 before any sensor updated) or older than 15 minutes.
+A slice with no `lastFetchedAt` key at all is judged on its value: that cap does not stamp. It is never
 coerced to `0` (D393), and the engine fails closed.
 
 On a sensor-dwell rule, a `false` or `null` gate leaves the episode inert: it is
@@ -39,8 +40,7 @@ neither ended nor reset, and the tick retries. `fire()` reads the gate fresh
 before `markFired`, so a failed read never spends the notice. A new shower while
 the window is still open re-notifies; that is an operator decision. The
 `gateEpoch` advances only after the gate has read `false` continuously for
-`DWELL_GATE_DRY_MS` (30 minutes). A `null` read neither starts nor resets that
-dry clock. The dedup ref is `dwell:<sensor>:<since>:<epoch>:<n|end>`, and the end
+`DWELL_GATE_DRY_MS` (30 minutes). An unreadable read restarts the dry clock. The dedup ref is `dwell:<sensor>:<since>:<epoch>:<n|end>`, and the end
 notice keys on a per-window `notified` fact that survives a reopen.
 
 Example: a weather-station `rainRate > 0 mm/h` gates a "window open while it

@@ -362,6 +362,7 @@ export class NcSensorDwellWatch {
     now: number,
   ): Promise<void> {
     this.cancelTimer(episode)
+    this.gateSkipLogged.delete(dwellEpisodeKey(episode.ruleId, episode.sensorId))
     this.deps.logger.info('sensor dwell ended', {
       tags: { deviceId: episode.sensorId },
       meta: {

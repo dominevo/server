@@ -5135,8 +5135,9 @@ A sensor-dwell rule may carry a `deviceReading` condition next to `deviceState`:
 `{ deviceId, cap, fieldPath, operator, value, unit? }`, with `gt`, `gte`, `lt`,
 `lte`, `between` or `outside`. It reuses the automation comparators and the
 `DeviceIsLeaf` address. `readingGateOf` returns `true`, `false` or `null`.
-`null` means the field is missing, `null` or non-numeric, the slice has no
-`lastFetchedAt`, or it is older than 15 minutes. It is never coerced to `0`.
+`null` means the field is missing, `null` or non-numeric, or `lastFetchedAt` is present but
+not a positive number (0, null, NaN) or older than 15 minutes. A slice with no
+`lastFetchedAt` key at all is judged on its value: that cap does not stamp. It is never coerced to `0`.
 
 - A `false` or `null` gate leaves the episode inert. It is neither ended nor
   reset, and the tick retries.
@@ -5144,8 +5145,7 @@ A sensor-dwell rule may carry a `deviceReading` condition next to `deviceState`:
   the only notice.
 - A new shower while the window is still open re-notifies (operator decision).
 - `gateEpoch` advances only after the gate has read `false` continuously for
-  `DWELL_GATE_DRY_MS` (30 minutes). A `null` read neither starts nor resets
-  that clock.
+  `DWELL_GATE_DRY_MS` (30 minutes). An unreadable read restarts the dry clock.
 - The dedup ref becomes `dwell:<sensor>:<since>:<epoch>:<n|end>`. The end notice
   keys on a per-window `notified` fact, which survives a reopen.
 

@@ -47,8 +47,13 @@ export function readingGateOf(
   const slice = Object.entries(slices).find(([cap]) => cap === condition.cap)?.[1]
   if (!isRecord(slice)) return null
   const fetchedAt = slice['lastFetchedAt']
-  // A slice that does not say when it was read is not evidence either (D393).
-  if (typeof fetchedAt !== 'number' || now - fetchedAt > NC_READING_STALE_MS) return null
+  // A cap that never stamps `lastFetchedAt` has no freshness to judge: the value stands. A
+  // stamp that is present but not a real time (0 = never read, null, NaN) or too old is no
+  // evidence (D393).
+  if (Object.keys(slice).includes('lastFetchedAt')) {
+    if (typeof fetchedAt !== 'number' || !Number.isFinite(fetchedAt) || fetchedAt <= 0) return null
+    if (now - fetchedAt > NC_READING_STALE_MS) return null
+  }
   const actual = fieldAt(slice, condition.fieldPath)
   if (typeof actual !== 'number' || !Number.isFinite(actual)) return null
   return compareValues(actual, condition.operator, condition.value)
