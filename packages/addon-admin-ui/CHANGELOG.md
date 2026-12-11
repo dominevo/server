@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.87] - 2026-12-11
+
 ### Changed
 
 - The API explorer lists the IR code library methods with the remote ones

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.38] - 2026-12-11
+
 ### Added
 
 - The notification centre makes the media of a test push: a snapshot, and a gif or video cut from the camera's clip ring, as links
@@ -15,7 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A second media test for the same user while one is still running is refused as busy instead of cutting the clip ring twice
 - Motion history chart polls the slim motion list, and a motion episode that already holds its full hour of per-second timeline stops rewriting it every minute
-
 
 ## [0.1.37] - 2026-12-11
 

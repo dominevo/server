@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-unraid",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Unraid device-provider addon for Dominevo — an adoption creates the server as its workload Host (WebGUI link, identifiers, array, disk and notification entities), and one workload device per Docker container and VM",
   "keywords": [
     "dominevo",
@@ -66,7 +66,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.69"
+      "server": ">=0.1.110"
     }
   },
   "files": [
