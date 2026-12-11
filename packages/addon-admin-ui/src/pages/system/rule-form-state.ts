@@ -112,6 +112,8 @@ export interface NcRuleFormState {
   readonly mediaGif: boolean
   /** Also attach an MP4 clip of the same cut. */
   readonly mediaClip: boolean
+  /** `media.live`: a one-shot live-view link for the app (D1165). Absent = off. */
+  readonly mediaLive: boolean
   /** Stream profile for the gif/clip; undefined = the cheapest assigned. */
   readonly mediaProfile: NcMediaPolicy['profile']
   /** Playback rate of the gif/clip; undefined = the 2x default. */
@@ -417,6 +419,7 @@ export function emptyRuleForm(
     mediaShowSubjectPath: false,
     mediaGif: false,
     mediaClip: false,
+    mediaLive: false,
     mediaProfile: undefined,
     mediaClipSpeed: undefined,
     mediaLinkedCameras: undefined,
@@ -469,6 +472,7 @@ export function ruleToForm(rule: NcRule): NcRuleFormState {
     mediaShowSubjectPath: rule.media.showSubjectPath === true,
     mediaGif: rule.media.gif === true,
     mediaClip: rule.media.clip === true,
+    mediaLive: rule.media.live === true,
     mediaProfile: rule.media.profile,
     mediaClipSpeed: rule.media.clipSpeed,
     mediaLinkedCameras: rule.media.linkedCameras,

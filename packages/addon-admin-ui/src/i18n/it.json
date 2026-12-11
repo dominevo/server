@@ -585,7 +585,10 @@
       "offerAlertActionAria": "offri l’azione dell’avviso",
       "offerAlertActionHint": "La notifica porta il pulsante dell’avviso stesso, ad esempio accedere di nuovo.",
       "editRule": "Modifica regola",
-      "noRuleTypes": "Nessun tipo di regola disponibile"
+      "noRuleTypes": "Nessun tipo di regola disponibile",
+      "liveViewLink": "Link alla visione live",
+      "liveViewLinkHelp": "L'app apre una visione live della telecamera di 10 minuti. Lo ricevono solo i target che la supportano.",
+      "liveViewLinkUnsupported": "Nessuno dei target selezionati supporta il link alla visione live."
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simula un evento",

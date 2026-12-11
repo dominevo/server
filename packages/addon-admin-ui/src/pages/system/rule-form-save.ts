@@ -340,6 +340,8 @@ export function buildRuleInput(
             : {}),
           ...(form.mediaGif ? { gif: true } : {}),
           ...(form.mediaClip ? { clip: true } : {}),
+          // D1165: a live-view link needs a camera subject, which `carriesMedia` is.
+          ...(form.mediaLive ? { live: true } : {}),
           ...(form.mediaProfile !== undefined ? { profile: form.mediaProfile } : {}),
           ...(form.mediaClipSpeed !== undefined ? { clipSpeed: form.mediaClipSpeed } : {}),
           // Sensor rules only (ADR 0632): only a sensor has linked cameras

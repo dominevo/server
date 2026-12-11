@@ -87,6 +87,7 @@ export const NC_RULE_TABS: readonly NcRuleTab[] = [
       'mediaShowSubjectPath',
       'mediaGif',
       'mediaClip',
+      'mediaLive',
       'mediaProfile',
       'mediaClipSpeed',
       'mediaLinkedCameras',

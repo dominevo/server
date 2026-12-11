@@ -197,3 +197,23 @@ export function targetsFromOptions(
     config: {},
   }))
 }
+
+/**
+ * Whether at least one selected target's kind declares the `live-grant` media
+ * type (the app that can open a live view). `undefined` kinds are unknown, not
+ * unsupported, so they count as supporting: only a fully described selection
+ * with none of them says "not supported".
+ */
+export function selectionSupportsLiveGrant(
+  targetIds: readonly string[],
+  targets: readonly Target[],
+  kinds: readonly DeliveryKindRef[],
+): boolean {
+  if (targetIds.length === 0) return true
+  return targetIds.some((id) => {
+    const target = targets.find((t) => t.id === id)
+    if (target === undefined) return true
+    const caps = kinds.find((k) => k.kind === target.kind && k.addonId === target.addonId)?.caps
+    return caps === undefined || caps.attachments.mediaTypes.includes('live-grant')
+  })
+}

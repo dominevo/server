@@ -85,6 +85,15 @@ function sampleRule(overrides: Partial<NcRule> = {}): NcRule {
   }
 }
 
+describe('"Live view link" round-trips (D1165)', () => {
+  it('keeps media.live through an edit and saves nothing when absent', () => {
+    const on = sampleRule({ media: { attach: 'keyFrame', live: true } })
+    expect(buildRuleInput(ruleToForm(on)).media.live).toBe(true)
+    const off = sampleRule()
+    expect(buildRuleInput(ruleToForm(off)).media).not.toHaveProperty('live')
+  })
+})
+
 describe('deliveryLabel', () => {
   it('maps each trigger to prose', () => {
     expect(deliveryLabel('immediate')).toBe('Immediate')

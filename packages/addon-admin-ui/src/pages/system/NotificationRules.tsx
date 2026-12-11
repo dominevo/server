@@ -182,7 +182,11 @@ import {
 } from './notification-rules-area'
 import { SystemFamilySelect } from './notification-system-event-field'
 import type { RuleDeviceOption } from './rule-device-filter'
-import { fieldSupportForSelection, targetFieldsOf } from './rule-form-target-settings'
+import {
+  fieldSupportForSelection,
+  selectionSupportsLiveGrant,
+  targetFieldsOf,
+} from './rule-form-target-settings'
 import { ruleScopeList } from './rule-scope-model'
 import { columnsForArea, minWidthForArea } from './unified-rules-columns'
 import {
@@ -1852,6 +1856,35 @@ function RuleFormDialog({
                       'system.notificationRules.attachAnMp4ClipAround',
                       'Attach an MP4 clip around the event',
                     )}
+                  </label>
+                  <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
+                    <Checkbox
+                      checked={form.mediaLive}
+                      onChange={(e) => patch({ mediaLive: e.target.checked })}
+                      className="accent-primary mt-0.5"
+                      data-testid="rule-media-live"
+                    />
+                    <span>
+                      {t('system.notificationRules.liveViewLink', 'Live view link')}
+                      <span className="block text-caption text-foreground-subtle">
+                        {t(
+                          'system.notificationRules.liveViewLinkHelp',
+                          'The app opens a 10-minute live view of the camera. Only targets that support it receive it.',
+                        )}
+                      </span>
+                      {form.mediaLive &&
+                        !selectionSupportsLiveGrant(form.targetIds, targets, kinds) && (
+                          <span
+                            className="block text-caption text-warning"
+                            data-testid="rule-media-live-unsupported"
+                          >
+                            {t(
+                              'system.notificationRules.liveViewLinkUnsupported',
+                              'None of the selected targets supports a live view link.',
+                            )}
+                          </span>
+                        )}
+                    </span>
                   </label>
                 </div>
                 {(form.mediaGif || form.mediaClip) && (

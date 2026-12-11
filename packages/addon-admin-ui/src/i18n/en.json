@@ -585,7 +585,10 @@
       "offerAlertActionAria": "offer the alert’s action",
       "offerAlertActionHint": "The notification carries the alert’s own button, such as signing in again.",
       "editRule": "Edit rule",
-      "noRuleTypes": "No rule types available"
+      "noRuleTypes": "No rule types available",
+      "liveViewLink": "Live view link",
+      "liveViewLinkHelp": "The app opens a 10-minute live view of the camera. Only targets that support it receive it.",
+      "liveViewLinkUnsupported": "None of the selected targets supports a live view link."
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simulate an event",
