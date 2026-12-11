@@ -24,7 +24,9 @@ import {
   sensorLevelOf,
 } from '@dominevo/types'
 import type { NcIncomingEvent } from './event-intake.js'
-import type { NcRuleSubject } from './rule-engine.js'
+import type { NcLinkedStills } from './linked-stills.js'
+import type { NcLinkedStillsRequest } from './live-intake.js'
+import { type NcRuleSubject, subjectFromSensorEvent } from './rule-engine.js'
 import type { SensorDwellStore } from './sensor-dwell-store.js'
 import {
   type DwellDue,
@@ -52,6 +54,15 @@ export interface SensorDwellWatchDeps {
   readonly emit: (event: NcIncomingEvent) => Promise<boolean>
   /** Non-camera device ids, for the boot scan of rules that name no device. */
   readonly sensorCandidates?: () => readonly number[]
+  /**
+   * The cameras that link a sensor, primary first, unfiltered (the live edge's own
+   * source). `[]` is both "none" and "not answered": the notice is then text-only.
+   */
+  readonly linkedCamerasOf?: (sensorId: number, kind: string) => Promise<readonly number[]>
+  /** The linked cameras a notification may show — not muted (D62). Default: all. */
+  readonly unmutedCameras?: (cameraIds: readonly number[]) => readonly number[]
+  /** Start the live capture of the linked cameras (D1070); the shelf owners, or none. */
+  readonly beginLinkedStills?: (request: NcLinkedStillsRequest) => NcLinkedStills | undefined
   /** A cancellable one-shot timer; defaults to an unref'd `setTimeout`. */
   readonly schedule?: (run: () => void, delayMs: number) => () => void
 }
@@ -62,6 +73,8 @@ const MAX_TIMER_MS = 24 * 3_600_000
 const RETRY_MS = 30_000
 /** Concurrent slice reads of the boot scan. */
 const BOOT_SCAN_CONCURRENCY = 4
+/** A rule naming no device re-scans the non-camera devices every this many ticks. */
+const SCAN_EVERY_TICKS = 10
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -112,6 +125,7 @@ export class NcSensorDwellWatch {
   private chain: Promise<void> = Promise.resolve()
   private disposed = false
   private inertLogged = false
+  private ticks = 0
 
   constructor(private readonly deps: SensorDwellWatchDeps) {
     this.schedule = deps.schedule ?? defaultSchedule
@@ -145,8 +159,10 @@ export class NcSensorDwellWatch {
 
   /** The 30 s reload tick: reconcile the episodes against the slices, then sweep deadlines. */
   tick(): Promise<void> {
+    this.ticks += 1
+    const scan = this.ticks % SCAN_EVERY_TICKS === 0
     return this.run(async () => {
-      await this.reconcile('read', false)
+      await this.reconcile('read', scan)
       await this.sweep()
     })
   }
@@ -358,7 +374,15 @@ export class NcSensorDwellWatch {
 
   private async dropUnwatched(watched: readonly WatchedRule[]): Promise<void> {
     const specs = new Map(watched.map((entry) => [entry.spec.ruleId, entry.spec]))
-    for (const episode of this.watcher.dropUnwatched(specs)) {
+    const dropped = [...this.watcher.dropUnwatched(specs)]
+    for (const episode of this.watcher.episodes()) {
+      const entry = watched.find((item) => item.spec.ruleId === episode.ruleId)
+      // A rule edited off this sensor (devices, devicesExclude, sensorKinds) no longer covers it.
+      if (entry === undefined || this.covers(entry, episode.sensorId, episode.kind)) continue
+      const gone = this.watcher.drop(episode.ruleId, episode.sensorId)
+      if (gone !== undefined) dropped.push(gone)
+    }
+    for (const episode of dropped) {
       this.cancelTimer(episode)
       this.deps.logger.info('sensor dwell dropped: its rule no longer watches it', {
         tags: { deviceId: episode.sensorId },
@@ -411,11 +435,12 @@ export class NcSensorDwellWatch {
       return
     }
     const now = this.deps.now()
-    await this.emitNotice(episode, due.phase, entry.spec.state, due.n, due.deadlineMs, now)
+    // The count is durable BEFORE the notice leaves: a crash between the two loses at most
+    // this one notice (said by the next boot's ledger), never sends it twice.
     const fired = this.watcher.markFired(dwellEpisodeKey(episode.ruleId, episode.sensorId), now)
-    if (fired === undefined) return
-    await this.persist(fired)
-    this.arm(fired)
+    if (fired !== undefined) await this.persist(fired)
+    await this.emitNotice(episode, due.phase, entry.spec.state, due.n, due.deadlineMs, now)
+    if (fired !== undefined) this.arm(fired)
   }
 
   private async readFresh(sensorId: number): Promise<SensorSlices | null> {
@@ -437,29 +462,27 @@ export class NcSensorDwellWatch {
     const tags = { deviceId: episode.sensorId }
     const tail = phase === 'end' ? 'end' : String(n)
     const recordId = `dwell:${String(episode.sensorId)}:${String(episode.since)}:${tail}`
+    const sensorDwell = {
+      phase,
+      state,
+      n,
+      sinceMs: episode.since,
+      heldMs: Math.max(0, now - episode.since),
+    }
     const subject: NcRuleSubject = {
-      kind: 'device-event',
-      recordId,
-      deviceId: episode.sensorId,
-      timestamp,
-      classNames: [],
-      zones: [],
-      source: 'sensor',
-      sensorKind: episode.kind,
-      linkedCameraIds: [],
-      sensorDwell: {
-        phase,
-        state,
-        n,
-        sinceMs: episode.since,
-        heldMs: Math.max(0, now - episode.since),
-      },
+      ...(await this.sensorSubject(episode, recordId, timestamp, state, phase)),
+      sensorDwell,
     }
     const event: NcIncomingEvent = {
       subject,
       kind: 'device-event',
       origin: 'sensor',
-      controls: { onlyRuleId: episode.ruleId },
+      // A repeat is paced by its own `repeatEverySec`: the rule cooldown (which the first
+      // notice of the episode already set) must not swallow it.
+      controls: {
+        onlyRuleId: episode.ruleId,
+        ...(phase === 'repeat' ? { bypassCooldown: true } : {}),
+      },
       log: () => ({ tags, meta: { recordId, ruleId: episode.ruleId, phase } }),
     }
     try {
@@ -475,6 +498,66 @@ export class NcSensorDwellWatch {
         tags,
         meta: { ruleId: episode.ruleId, phase, recordId, error: String(err) },
       })
+    }
+  }
+
+  /**
+   * The subject's sensor half. A sensor linked to cameras is the LINKED SET the live edge
+   * evaluates (D632): the primary camera is the device, every camera not muted rides along,
+   * and the live capture starts now (D1070). No linked camera, or an unanswered link read,
+   * is the unowned sensor: itself, text-only.
+   */
+  private async sensorSubject(
+    episode: DwellEpisode,
+    recordId: string,
+    timestamp: number,
+    state: DwellRuleSpec['state'],
+    phase: 'first' | 'repeat' | 'end',
+  ): Promise<NcRuleSubject> {
+    const sensorEvent = {
+      id: recordId,
+      deviceId: episode.sensorId,
+      sourceDeviceId: episode.sensorId,
+      kind: episode.kind,
+      value: null,
+      timestamp,
+    }
+    const all = await this.linkedCameras(episode)
+    const shown = this.deps.unmutedCameras?.(all) ?? all
+    if (shown.length === 0) {
+      return { ...subjectFromSensorEvent(sensorEvent), linkedCameraIds: [] }
+    }
+    const raised = (state === 'raised') !== (phase === 'end')
+    const linkedStills = this.deps.beginLinkedStills?.({
+      sensorId: episode.sensorId,
+      sensorKind: episode.kind,
+      cameraIds: all,
+      rowCameraIds: [],
+      atMs: this.deps.now(),
+      sensorRaised: raised,
+      dwellRuleId: episode.ruleId,
+    })
+    return subjectFromSensorEvent(
+      { ...sensorEvent, deviceId: shown[0] ?? episode.sensorId },
+      undefined,
+      {
+        linkedCameraIds: shown,
+        rowCameraIds: [],
+        mutedRowCameraIds: [],
+        ...(linkedStills !== undefined ? { linkedStills } : {}),
+      },
+    )
+  }
+
+  private async linkedCameras(episode: DwellEpisode): Promise<readonly number[]> {
+    try {
+      return (await this.deps.linkedCamerasOf?.(episode.sensorId, episode.kind)) ?? []
+    } catch (err: unknown) {
+      this.deps.logger.warn('sensor dwell linked cameras unreadable: the notice is text-only', {
+        tags: { deviceId: episode.sensorId },
+        meta: { ruleId: episode.ruleId, error: String(err) },
+      })
+      return []
     }
   }
 

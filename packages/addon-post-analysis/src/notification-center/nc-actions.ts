@@ -110,6 +110,7 @@ import {
   guardPatchSystemEventDelivery,
   guardRuleSystemEventDelivery,
 } from './rule-summary-guard.js'
+import type { ActionStepsOf } from './snooze-exempt.js'
 import { guardPatchSensorDwell, guardRuleSensorDwell } from './sensor-dwell-guard.js'
 import { guardPatchSensorTransition, guardRuleSensorTransition } from './sensor-transition-guard.js'
 import { guardPatchDetectionAudio, guardRuleDetectionAudio } from './detection-audio-guard.js'
@@ -1001,6 +1002,8 @@ export type NcActionHandlers = {
 }
 
 export interface NcActionDeps {
+  /** Resolves an Action id to its steps (alarm membership at save). */
+  readonly actionStepsOf?: ActionStepsOf
   readonly ruleStore: NcRuleStore
   /** The AI sections of those rules — see `rule-ai.ts` for why they are a side
    *  table and not fields on `NcRule`. */
@@ -1716,7 +1719,11 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       assertRuleHasAddressee(parsed.targets, parsed.targetUsers)
       guardRuleFamily(parsed, { logger: deps.logger, by: c.userId })
       guardRuleSensorTransition(parsed, { logger: deps.logger, by: c.userId })
-      guardRuleSensorDwell(parsed, { logger: deps.logger, by: c.userId })
+      guardRuleSensorDwell(parsed, {
+        logger: deps.logger,
+        by: c.userId,
+        ...(deps.actionStepsOf !== undefined ? { actionStepsOf: deps.actionStepsOf } : {}),
+      })
       guardRuleDetectionAudio(parsed, { logger: deps.logger, by: c.userId })
       guardRulePackageDelivery(parsed, { logger: deps.logger, by: c.userId })
       guardRuleGrouping(parsed, { logger: deps.logger, by: c.userId })
@@ -1761,6 +1768,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         logger: deps.logger,
         by: c.userId,
         ruleId: input.ruleId,
+        ...(deps.actionStepsOf !== undefined ? { actionStepsOf: deps.actionStepsOf } : {}),
       })
       guardPatchDetectionAudio(existing, patch, {
         logger: deps.logger,

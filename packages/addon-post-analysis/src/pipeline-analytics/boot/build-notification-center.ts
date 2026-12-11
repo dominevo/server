@@ -13,6 +13,7 @@ import {
   instanceSourceOverApi,
   kebabToCamel,
   readDeviceStateFrom,
+  sensorLevelCapOf,
   viewerLinkBaseOf,
 } from '@dominevo/types'
 import { ruleFireOriginOf } from '../../notification-center/rule-fire-origin.js'
@@ -51,6 +52,7 @@ import { FACE_SETTLE_HOLD_MS } from '../pipeline/tracker-v2/constants.js'
 import { retrainRefusalReason } from '../pipeline/track-flags.js'
 import { copyVerdictFrame } from './verdict-frame-copy.js'
 import { addVerdictFrameFromRecording } from './verdict-recording-frame.js'
+import { resolveLinkedMediaCameras } from '../services/event-kinds.js'
 import { recognitionOutlook } from '../recognition-outlook.js'
 import { buildLinkedSnapshotReads } from '../runtime/linked-snapshot-reads.js'
 import { resolveMediaOwnerId } from '../track-alias-resolution.js'
@@ -607,6 +609,12 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // contract (absent = the read failed) lives with `readAlarmOpenings`.
       // planning#1145: the sensor dwell reads a device's slices — the whole cap→slice map, or
       // `null` when the read failed (a failed read changes nothing, D393).
+      linkedCamerasOf: async (deviceId, sensorKind) => {
+        const cache = this.deps.linkedCamerasCache()
+        const capName = sensorLevelCapOf(sensorKind)
+        if (cache === null || capName === undefined) return []
+        return resolveLinkedMediaCameras(cache, { deviceId, capName })
+      },
       readSensorSlices: async (deviceId) => {
         try {
           return await api.deviceManager.loadRuntimeState.query({ deviceId })

@@ -5,7 +5,7 @@
  * save routes (the cap provider and the rule bridge).
  */
 import { makeNcRecords } from './support/nc-test-deps.js'
-import { NcRuleInputSchema } from '@dominevo/types'
+import { type ActionStep, NcRuleInputSchema } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   makeLogRecorder,
@@ -19,6 +19,12 @@ import {
   NcSensorDwellRefusal,
 } from '../sensor-dwell-guard.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
+
+/** An Action whose one step pulls the alarm panel's trigger. */
+const alarmSteps = (actionId: string): readonly ActionStep[] | undefined =>
+  actionId === 'arm-away'
+    ? [{ kind: 'command', target: { kind: 'devices', ids: [1] }, actionId: 'alarm.trigger' }]
+    : undefined
 
 const dwell = { state: 'raised' as const, afterSec: 600 }
 const okRule = {
@@ -111,6 +117,30 @@ describe('guardRuleSensorDwell / guardPatchSensorDwell', () => {
     expect(rec.entries.find((e) => e.level === 'warn')?.extras?.meta).toMatchObject({
       ruleId: 'r1',
     })
+  })
+
+  it('judges the MERGED actions: a patch ADDING an alarm action to a dwell rule is refused', () => {
+    const rec = makeLogRecorder()
+    expect(() =>
+      guardPatchSensorDwell(
+        okRule,
+        { actions: { onTrigger: ['arm-away'] } },
+        { logger: rec.logger, by: 'alice', ruleId: 'r1', actionStepsOf: alarmSteps },
+      ),
+    ).toThrow(/alarm/)
+    expect(rec.entries.find((e) => e.level === 'warn')?.extras?.meta).toMatchObject({
+      problem: 'alarm',
+    })
+  })
+
+  it('a patch that replaces the alarm actions of a stored rule is judged on the new ones', () => {
+    const rec = makeLogRecorder()
+    guardPatchSensorDwell(
+      { ...okRule, actions: { onTrigger: ['arm-away'] } },
+      { actions: {} },
+      { logger: rec.logger, by: 'alice', ruleId: 'r1' },
+    )
+    expect(rec.entries).toHaveLength(0)
   })
 
   it('a patch that changes neither delivery nor conditions is not judged', () => {

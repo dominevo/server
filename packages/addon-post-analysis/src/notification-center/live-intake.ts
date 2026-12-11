@@ -75,6 +75,12 @@ export interface NcLinkedStillsRequest {
    * lets an unknown edge through, so the gate stays coarse the safe way.
    */
   readonly sensorRaised?: boolean
+  /**
+   * A sensor DWELL notice (planning#1145): only this rule wants the picture, and the
+   * edge gate is skipped — a dwell rule never fires on a live edge, so the ordinary
+   * gate would refuse it.
+   */
+  readonly dwellRuleId?: string
 }
 /** One sensor state change, evaluated ONCE at the sensor level (ADR 0632). */
 export interface NcSensorEventInput {
@@ -329,7 +335,7 @@ export function beginLinkedStills(
   host: LiveIntakeHost,
   request: NcLinkedStillsRequest,
 ): NcLinkedStills | undefined {
-  const { sensorId, sensorKind, cameraIds, atMs, rowCameraIds, sensorRaised } = request
+  const { sensorId, sensorKind, cameraIds, atMs, rowCameraIds, sensorRaised, dwellRuleId } = request
   const shelf = host.linkedStills
   // One linked camera is enough for a still (link-alone media); zero is not.
   // Multi-camera mosaic is a mode of the shelf, not a gate on photographing.
@@ -349,7 +355,9 @@ export function beginLinkedStills(
     // whatever it stored (operator ruling 2026-10-01).
     if (ruleShipsNoStill(rule)) return false
     // Kind AND edge: a raise-only flood rule wants no mosaic of back-to-dry.
-    if (!deviceEventRuleMayFireOnKind(rule, sensorKind, sensorRaised)) return false
+    if (dwellRuleId !== undefined) {
+      if (rule.id !== dwellRuleId) return false
+    } else if (!deviceEventRuleMayFireOnKind(rule, sensorKind, sensorRaised)) return false
     // The evaluation's own exclusion (D641), on the set it will judge: a rule
     // that excludes the sensor, or every row camera, can never use a mosaic.
     const excluded = rule.conditions.devicesExclude

@@ -32,6 +32,7 @@ import {
   guardPatchSystemEventDelivery,
   guardRuleSystemEventDelivery,
 } from './rule-summary-guard.js'
+import type { ActionStepsOf } from './snooze-exempt.js'
 import { guardPatchSensorDwell, guardRuleSensorDwell } from './sensor-dwell-guard.js'
 import { guardPatchSensorTransition, guardRuleSensorTransition } from './sensor-transition-guard.js'
 import { NcSnoozeStore } from './snooze-store.js'
@@ -193,6 +194,8 @@ export interface RulesProviderHost {
   readonly actionRunner: NcRuleActionRunner | null
   /** Re-read the Actions list: a rule that names an Action just made must see its steps. */
   refreshActions(): Promise<void>
+  /** Resolves an Action id to its steps (alarm membership at save). */
+  readonly actionStepsOf?: ActionStepsOf
   alarmConfig(): Promise<NcAlarmConfig>
   alarmSensors(input: NcAlarmSensorsInput): Promise<NcAlarmSensors>
   cancelSnooze(snoozeId: string, caller: NcSnoozeCaller): Promise<void>
@@ -297,7 +300,11 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       guardRuleFamily(rule, { logger: host.logger, by: caller.userId })
       // D640: a sensor edge belongs to a device-event rule (shared with nc.createRule).
       guardRuleSensorTransition(rule, { logger: host.logger, by: caller.userId })
-      guardRuleSensorDwell(rule, { logger: host.logger, by: caller.userId })
+      guardRuleSensorDwell(rule, {
+        logger: host.logger,
+        by: caller.userId,
+        ...(host.actionStepsOf !== undefined ? { actionStepsOf: host.actionStepsOf } : {}),
+      })
       // D690: a detection rule names no sound (shared with nc.createRule).
       guardRuleDetectionAudio(rule, { logger: host.logger, by: caller.userId })
       guardRulePackageDelivery(rule, { logger: host.logger, by: caller.userId })
@@ -346,6 +353,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
         logger: host.logger,
         by: caller.userId,
         ruleId,
+        ...(host.actionStepsOf !== undefined ? { actionStepsOf: host.actionStepsOf } : {}),
       })
       guardPatchDetectionAudio(existing, patch, {
         logger: host.logger,

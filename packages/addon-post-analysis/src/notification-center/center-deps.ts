@@ -264,6 +264,12 @@ export interface NotificationCenterDeps {
    * `null` = the read FAILED (D393) — never "no slices". Absent = no dwell rule
    * can ever fire on this node (it is inert and says so once).
    */
+  /**
+   * The cameras that link a sensor, primary first, unfiltered — the live sensor edge's own
+   * source — so a dwell notice carries the same live picture (D1070). `[]` = none or not
+   * answered: the notice is text-only.
+   */
+  readonly linkedCamerasOf?: (sensorId: number, sensorKind: string) => Promise<readonly number[]>
   readonly readSensorSlices?: (
     deviceId: number,
   ) => Promise<Readonly<Record<string, unknown>> | null>

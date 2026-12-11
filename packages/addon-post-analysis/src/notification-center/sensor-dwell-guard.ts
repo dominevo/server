@@ -49,8 +49,14 @@ export class NcSensorDwellRefusal extends Error {
   }
 }
 
+export type NcSensorDwellContext = NcRuleFamilyGuardContext & {
+  readonly actionStepsOf?: NcAlarmMembershipSubject['actionStepsOf']
+}
+
 export interface NcSensorDwellSubject extends NcRuleFamilySubject {
   readonly actions?: NcAlarmMembershipSubject['actions']
+  /** Resolves an Action id to its steps; without it an Action cannot prove alarm membership. */
+  readonly actionStepsOf?: NcAlarmMembershipSubject['actionStepsOf']
 }
 
 function problemOf(rule: NcSensorDwellSubject): NcSensorDwellProblem | null {
@@ -59,7 +65,14 @@ function problemOf(rule: NcSensorDwellSubject): NcSensorDwellProblem | null {
   if (rule.delivery !== SENSOR_DWELL_DELIVERY) return 'delivery'
   if (conditions.sensorTransition !== undefined) return 'sensorTransition'
   if (!sensorDwellOffered(conditions.sensorKinds)) return 'level'
-  if (ruleBelongsToAlarm({ conditions, actions: rule.actions })) return 'alarm'
+  if (
+    ruleBelongsToAlarm({
+      conditions,
+      actions: rule.actions,
+      ...(rule.actionStepsOf !== undefined ? { actionStepsOf: rule.actionStepsOf } : {}),
+    })
+  )
+    return 'alarm'
   return null
 }
 
@@ -93,21 +106,39 @@ function warnRefusal(
 }
 
 /** The create path of both routes. */
-export function guardRuleSensorDwell(
-  rule: NcSensorDwellSubject,
-  ctx: NcRuleFamilyGuardContext,
-): void {
-  logRefusal(() => assertSensorDwell(rule), ctx)
+export function guardRuleSensorDwell(rule: NcSensorDwellSubject, ctx: NcSensorDwellContext): void {
+  logRefusal(
+    () =>
+      assertSensorDwell(
+        ctx.actionStepsOf !== undefined ? { ...rule, actionStepsOf: ctx.actionStepsOf } : rule,
+      ),
+    ctx,
+  )
 }
 
-/** The update path: the MERGED rule is judged, only when delivery or conditions change. */
+/** What an update may carry for the dwell judgement: the three fields the merged rule is made of. */
+export type NcSensorDwellPatch = NcRuleFamilyPatch & {
+  readonly actions?: NcAlarmMembershipSubject['actions']
+}
+
+/**
+ * The update path: the MERGED rule is judged — delivery, conditions AND actions
+ * (a patch adding an alarm action to a dwell rule is the same refusal as a
+ * create). A patch that changes none of the three is not judged.
+ */
 export function guardPatchSensorDwell(
   existing: NcSensorDwellSubject | null,
-  patch: NcRuleFamilyPatch,
-  ctx: NcRuleFamilyGuardContext,
+  patch: NcSensorDwellPatch,
+  ctx: NcSensorDwellContext,
 ): void {
   if (existing === null) return
   const merged = mergedFamilySubject(existing, patch)
-  if (merged === null) return
-  logRefusal(() => assertSensorDwell({ ...merged, actions: existing.actions }), ctx)
+  if (merged === null && patch.actions === undefined) return
+  const subject: NcSensorDwellSubject = {
+    delivery: merged?.delivery ?? existing.delivery,
+    conditions: merged?.conditions ?? existing.conditions,
+    actions: patch.actions ?? existing.actions,
+    ...(ctx.actionStepsOf !== undefined ? { actionStepsOf: ctx.actionStepsOf } : {}),
+  }
+  logRefusal(() => assertSensorDwell(subject), ctx)
 }

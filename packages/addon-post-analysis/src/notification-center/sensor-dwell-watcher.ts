@@ -174,6 +174,14 @@ export class SensorDwellWatcher {
     return dropped
   }
 
+  /** Drop one episode (its rule no longer covers the sensor); returns it for the store. */
+  drop(ruleId: string, sensorId: number): DwellEpisode | undefined {
+    const key = dwellEpisodeKey(ruleId, sensorId)
+    const episode = this.open.get(key)
+    this.open.delete(key)
+    return episode
+  }
+
   evictDevice(sensorId: number): readonly DwellEpisode[] {
     const dropped: DwellEpisode[] = []
     for (const [key, episode] of this.open) {

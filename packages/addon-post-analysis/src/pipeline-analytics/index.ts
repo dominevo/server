@@ -3743,6 +3743,7 @@ export default class PipelineAnalyticsAddon
     return makeNcActionHandlers({
       ruleStore: center.ruleStore,
       ruleAiStore: center.ruleAiStore,
+      actionStepsOf: center.actionStepsOf,
       // The picker's options for a rule's AI section. NARROWED here rather
       // than in the action, because this is the only layer that holds the raw
       // profile: a text-only profile would be REFUSED by the provider on a
@@ -4342,6 +4343,7 @@ export default class PipelineAnalyticsAddon
       trackAliasStore: () => this.trackAliasStore,
       cutNotificationRecordedClip: (req) => this.cutNotificationRecordedClip(req),
       deviceAlertSettingsMirror: () => this.deviceAlertSettingsMirror,
+      linkedCamerasCache: () => this.linkedCamerasCache,
       detectionCoverage: () => this.detectionCoverage,
       deviceZones: () => this.deviceZones,
       ncArtifactPlane: () => this.ncArtifactPlane,

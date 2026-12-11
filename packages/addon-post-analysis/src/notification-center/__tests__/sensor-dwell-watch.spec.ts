@@ -2,6 +2,7 @@ import { type NcRule, NcRuleInputSchema } from '@dominevo/types'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeLogRecorder } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcIncomingEvent } from '../event-intake.js'
+import type { NcLinkedStillsRequest } from '../live-intake.js'
 import { NcSensorDwellWatch, type SensorSlices } from '../sensor-dwell-watch.js'
 import { SensorDwellStore } from '../sensor-dwell-store.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
@@ -39,6 +40,10 @@ interface Harness {
   slices: Map<number, SensorSlices | null>
   emitted: NcIncomingEvent[]
   matched: boolean
+  linked: Map<number, number[]>
+  muted: Set<number>
+  candidates: number[]
+  stillsAsked: NcLinkedStillsRequest[]
   timers: Array<{ at: number; run: () => void; live: boolean }>
   boot(): NcSensorDwellWatch
 }
@@ -54,6 +59,10 @@ function harness(): Harness {
     slices: new Map(),
     emitted: [],
     matched: true,
+    linked: new Map(),
+    muted: new Set(),
+    candidates: [],
+    stillsAsked: [],
     timers: [],
     boot() {
       return new NcSensorDwellWatch({
@@ -62,6 +71,13 @@ function harness(): Harness {
         store: new SensorDwellStore({ records: world.records, logger: log.logger }),
         rules: () => h.rules,
         readSlices: async (id) => h.slices.get(id) ?? null,
+        sensorCandidates: () => h.candidates,
+        linkedCamerasOf: async (id) => h.linked.get(id) ?? [],
+        unmutedCameras: (ids) => ids.filter((id) => !h.muted.has(id)),
+        beginLinkedStills: (request) => {
+          h.stillsAsked.push(request)
+          return undefined
+        },
         emit: async (event) => {
           h.emitted.push(event)
           return h.matched
@@ -387,5 +403,115 @@ describe('NcSensorDwellWatch', () => {
     const lines = h.log.entries.filter((e) => e.message.startsWith('sensor dwell'))
     expect(lines.length).toBeGreaterThan(1)
     for (const line of lines) expect(line.extras?.tags).toMatchObject({ deviceId: DOOR })
+  })
+})
+
+describe('NcSensorDwellWatch — review fixes', () => {
+  let h: Harness
+  beforeEach(() => {
+    h = harness()
+  })
+
+  it('a notice for a sensor linked to a camera carries the camera and asks for its live picture (D1070)', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60 })]
+    h.slices.set(DOOR, openSlice(T0))
+    h.linked.set(DOOR, [7, 8])
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+    expect(h.emitted[0]?.subject).toMatchObject({
+      deviceId: 7,
+      sourceDeviceId: DOOR,
+      linkedSensorId: DOOR,
+      linkedCameraIds: [7, 8],
+      sensorDwell: { phase: 'first' },
+    })
+    expect(h.stillsAsked).toMatchObject([
+      { sensorId: DOOR, sensorKind: 'contact', cameraIds: [7, 8], dwellRuleId: 'r1' },
+    ])
+  })
+
+  it('a muted linked camera is left out; a sensor linked to nothing stays text-only', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60, repeatEverySec: 60 })]
+    h.slices.set(DOOR, openSlice(T0))
+    h.linked.set(DOOR, [7, 8])
+    h.muted.add(7)
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    expect(h.emitted[0]?.subject.linkedCameraIds).toEqual([8])
+    h.linked.set(DOOR, [])
+    h.clock = T0 + 120 * SEC
+    await watch.tick()
+    expect(h.emitted[1]?.subject).toMatchObject({ deviceId: DOOR, linkedCameraIds: [] })
+    expect(h.emitted[1]?.subject.linkedSensorId).toBeUndefined()
+  })
+
+  it('persists the fired count BEFORE the notice goes out (a crash between them re-sends nothing)', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const seen: number[] = []
+    const reader = new SensorDwellStore({ records: h.world.records, logger: h.log.logger })
+    const watch = h.boot()
+    await watch.hydrate()
+    const inner = watch as unknown as { deps: { emit: (e: NcIncomingEvent) => Promise<boolean> } }
+    const realEmit = inner.deps.emit
+    inner.deps.emit = async (event) => {
+      seen.push((await reader.load())[0]?.firedCount ?? -1)
+      return realEmit(event)
+    }
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    expect(seen).toEqual([1])
+  })
+
+  it('drops an episode whose rule no longer covers the sensor (devices edited)', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    expect(watch.episodes()).toHaveLength(1)
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 }, { devices: [99] })]
+    h.clock = T0 + 30 * SEC
+    await watch.tick()
+    expect(watch.episodes()).toEqual([])
+    expect(
+      await new SensorDwellStore({ records: h.world.records, logger: h.log.logger }).load(),
+    ).toEqual([])
+    h.clock = T0 + 700 * SEC
+    await watch.tick()
+    expect(h.emitted).toEqual([])
+  })
+
+  it('a rule naming no device finds a sensor whose edge was lost, on the throttled tick scan', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 }, { devices: [] })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate() // the directory is not warm yet: no candidates
+    h.candidates = [DOOR]
+    for (let tick = 1; tick <= 9; tick += 1) {
+      h.clock = T0 + tick * 30 * SEC
+      await watch.tick()
+    }
+    expect(watch.episodes()).toEqual([])
+    h.clock = T0 + 10 * 30 * SEC
+    await watch.tick()
+    expect(watch.episodes()).toHaveLength(1)
+    expect(watch.episodes()[0]?.since).toBe(T0)
+  })
+
+  it('a repeat is not swallowed by the rule cooldown; the first notice still is subject to it', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60, repeatEverySec: 60 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    for (const at of [60, 120]) {
+      h.clock = T0 + at * SEC
+      await watch.tick()
+    }
+    expect(h.emitted.map((e) => e.controls?.bypassCooldown)).toEqual([undefined, true])
   })
 })

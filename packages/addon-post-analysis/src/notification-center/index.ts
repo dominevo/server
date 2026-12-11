@@ -1086,6 +1086,9 @@ export class NotificationCenter implements NcEventConsumer {
       sensorCandidates: () =>
         this.deviceDirectory.isWarm() ? this.deviceDirectory.nonCameraIds() : [],
       ...(deps.readSensorSlices !== undefined ? { readSlices: deps.readSensorSlices } : {}),
+      ...(deps.linkedCamerasOf !== undefined ? { linkedCamerasOf: deps.linkedCamerasOf } : {}),
+      unmutedCameras: (cameraIds) => this.unmutedCameras(cameraIds),
+      beginLinkedStills: (request) => this.beginLinkedStills(request),
     })
     this.groupStore = new NcGroupStore({
       ...durableStore,
@@ -2628,6 +2631,7 @@ export class NotificationCenter implements NcEventConsumer {
         return self.actionRunner
       },
       refreshActions: () => self.actionCatalog.load(),
+      actionStepsOf: self.actionStepsOf,
       alarmConfig: () => self.alarmConfig(),
       alarmSensors: (input) => self.alarmSensors(input),
       cancelSnooze: (snoozeId, caller) => self.cancelSnooze(snoozeId, caller),
@@ -3533,7 +3537,8 @@ export class NotificationCenter implements NcEventConsumer {
     return runDeviceIdForRuleActions(rule)
   }
 
-  private actionStepsOf: ActionStepsOf = (actionId) => this.actionCatalog.stepsOf(actionId)
+  /** Resolves an Action's steps; the save guards use it to judge alarm membership. */
+  readonly actionStepsOf: ActionStepsOf = (actionId) => this.actionCatalog.stepsOf(actionId)
 
   private runRuleActions(
     rule: NcRule,

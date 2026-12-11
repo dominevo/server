@@ -584,6 +584,24 @@ export async function reconcileAlertEpisodes(host: SystemEventsHost): Promise<vo
   }
 }
 export async function reloadRules(host: SystemEventsHost): Promise<void> {
+  try {
+    await reloadRulesPass(host)
+  } catch (err: unknown) {
+    // One step of the tick failing is no reason for the rest not to run, and the caller is a
+    // timer: a throw would be an unhandled rejection with no device on it.
+    host.logger.warn('rule reload tick failed', { meta: { error: String(err) } })
+  }
+  // The sensor dwells ride the same tick (planning#1145): reconcile against the slices and
+  // sweep the deadlines. Independent of the steps above — a step that threw must not make a
+  // dwell notice wait for the next healthy tick.
+  if (host.evaluationActive) {
+    host.sensorDwell.tick().catch((err: unknown) => {
+      host.logger.warn('sensor dwell tick failed', { meta: { error: String(err) } })
+    })
+  }
+}
+
+async function reloadRulesPass(host: SystemEventsHost): Promise<void> {
   await host.rules.load()
   host.noteInertGroupedRules()
   // The reminder sweep rides the rule-reload tick rather than a timer of its
@@ -637,8 +655,6 @@ export async function reloadRules(host: SystemEventsHost): Promise<void> {
   // offline, and one that was renamed must say its new name. Bounded
   // staleness, never wrongness (D8 reconcile-over-events).
   await host.deviceDirectory.refresh()
-  // The sensor dwells ride the same tick (planning#1145): reconcile against the slices, sweep deadlines.
-  void host.sensorDwell.tick()
   // …and the addon event kinds the registry declares: the intake keeps an addon
   // event only while its kind is declared, and a failed read keeps the last answer (D49).
   await host.addonEventKinds.refresh()

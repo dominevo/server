@@ -22,6 +22,7 @@ import type { DeviceAlertSettings } from '../device-alert-settings.js'
 import { DeviceZoneResolver } from '../device-zone-resolver.js'
 import { FaceRecognizer } from '../face-recognizer.js'
 import { FrameState } from '../frame/frame-state.js'
+import type { LinkedCamerasCache } from '../services/event-kinds.js'
 import { DetectionCoverageCache } from '../runtime/detection-coverage-cache.js'
 import { SceneMonitorProvider } from '../scene/scene-monitor-provider.js'
 import { TrackAliasStore } from '../store/track-alias-store.js'
@@ -42,6 +43,7 @@ export interface BuildNotificationCenterDeps {
     req: NcRecordedClipRequest,
   ) => Promise<NcRecordedClipResult>
   readonly deviceAlertSettingsMirror: () => DeviceAlertSettings
+  readonly linkedCamerasCache: () => LinkedCamerasCache | null
   readonly detectionCoverage: () => DetectionCoverageCache | null
   readonly deviceZones: () => DeviceZoneResolver
   readonly ncArtifactPlane: () => NcArtifactPlane | null
