@@ -1141,7 +1141,6 @@ that rots.
 | D1161 | [An analyzer motion episode keeps its per-second region timeline in a column of its own row](adr-1161-an-analyzer-motion-episode-keeps-its-per-second-region-timeline-in-a-column-of-its-own-row.md) | ✅ accepted | 2026-12-11 |
 | D1162 | [A registered phone is a derived notification target, and the addon that holds its credential sends](adr-1162-a-registered-phone-is-a-derived-notification-target-and-its-owner-sends.md) | 💭 proposed | 2026-12-11 |
 | D1164 | [A scheduled device report reads the recorded history, and shares the card's energy derivation](adr-1164-a-scheduled-device-report-reads-the-recorded-history-and-shares-the-card-s-energy-derivation.md) | 💭 proposed | 2026-12-11 |
-| D1163 | [A live view reaches a phone through a one-shot exchange grant, never a standing viewer token](adr-1163-live-view-one-shot-exchange-grant.md) | ✅ accepted | 2026-12-11 |
 | D1165 | [A live view reaches a phone through a one-shot exchange grant, never a standing viewer token](adr-1165-live-view-one-shot-exchange-grant.md) | ✅ accepted | 2026-12-11 |
 
 Conventions, and why the numbering looks the way it does:
