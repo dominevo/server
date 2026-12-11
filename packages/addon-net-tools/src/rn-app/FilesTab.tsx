@@ -1,0 +1,393 @@
+/**
+ * FilesTab — browse a share: pick a share, walk its folders, and (on the web build) download and upload.
+ * Rename / move and delete are the admin's, on a share that is not read-only; every delete asks first. A
+ * refusal names its cause; an unconfirmed or changed host key leads an admin to the trust screen.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
+import {
+  DataList,
+  DataListRow,
+  SelectRow,
+  useAuthHeaders,
+  useConfirm,
+  useHostBack,
+  useHubUrl,
+  useNotice,
+  type KitColumn,
+} from '@dominevo/viewer-kit'
+import { useDataTable } from '@dominevo/ui-library/headless'
+import { HostKeyScreen } from './HostKeyScreen.js'
+import { ActionButton, ReadWarning, SectionRoot } from './NetUi.js'
+import { PromptScreen } from './PromptScreen.js'
+import { useNetActions, type NetData } from './net-api.js'
+import {
+  errorText,
+  fileCapabilities,
+  formatSize,
+  formatWhen,
+  isEntryName,
+  joinPath,
+  listingState,
+  needsHostKey,
+  parentOf,
+  pathSegments,
+  refusalKey,
+  renameTarget,
+  shareChoices,
+  shareKey,
+  type FileRow,
+  type ListingState,
+  type ShareChoice,
+} from './net-model.js'
+import type { NetBrowsableHostRow, NetHostRow } from './net-schemas.js'
+import { buildFileTable, plainColumn, type FileTableLabels } from './net-tables.js'
+import { SPACING } from './net-tokens.js'
+import { downloadShareFile, pickFile, uploadShareFile } from './net-transfer.js'
+import { useNetLanguage, useNetT } from './use-net-t.js'
+
+type Pushed =
+  | { readonly kind: 'rename'; readonly row: FileRow }
+  | { readonly kind: 'key'; readonly host: NetHostRow }
+
+type Listing =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'failed'; readonly message: string }
+  | ListingState
+
+const IS_WEB = Platform.OS === 'web'
+
+export function FilesTab({
+  browsable,
+  admin,
+  hosts,
+  onHostKeyChanged,
+}: {
+  readonly browsable: NetData<readonly NetBrowsableHostRow[]>
+  readonly admin: boolean
+  /** The admin's host list, to open the trust screen from a host-key refusal. */
+  readonly hosts: readonly NetHostRow[]
+  readonly onHostKeyChanged: () => void
+}): React.JSX.Element {
+  const t = useNetT()
+  const language = useNetLanguage()
+  const actions = useNetActions()
+  const confirm = useConfirm()
+  const notice = useNotice()
+  const hubUrl = useHubUrl()
+  const headers = useAuthHeaders()
+  const choices = useMemo(() => shareChoices(browsable.data ?? []), [browsable.data])
+  const [selected, setSelected] = useState<string | null>(null)
+  const [dir, setDir] = useState('')
+  const [listing, setListing] = useState<Listing>({ kind: 'loading' })
+  const [pushed, setPushed] = useState<Pushed | null>(null)
+  const [nonce, setNonce] = useState(0)
+
+  const share: ShareChoice | undefined = choices.find((c) => shareKey(c) === selected) ?? choices[0]
+  const shareId = share === undefined ? null : shareKey(share)
+  const caps = fileCapabilities({ admin, readOnly: share?.readOnly ?? true, web: IS_WEB })
+  const reload = useCallback((): void => setNonce((n) => n + 1), [])
+
+  // A different share starts at its root.
+  useEffect(() => setDir(''), [shareId])
+
+  useEffect(() => {
+    if (share === undefined) return
+    let live = true
+    setListing({ kind: 'loading' })
+    actions.listFolder(share.hostId, share.shareId, dir).then(
+      (result) => {
+        if (live) setListing(listingState(result))
+      },
+      (err: unknown) => {
+        if (live) setListing({ kind: 'failed', message: errorText(err) })
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [actions, share?.hostId, share?.shareId, dir, nonce, browsable.data])
+
+  // Back goes up a folder before it leaves the app; a pushed screen answers Back itself.
+  useHostBack(() => {
+    if (pushed !== null || dir === '') return false
+    setDir(parentOf(dir))
+    return true
+  })
+
+  const rows = listing.kind === 'listed' ? listing.rows : []
+  const labels = useMemo(
+    (): FileTableLabels => ({
+      name: t('net.file.name'),
+      size: t('net.file.size'),
+      modified: t('net.file.modified'),
+      sizeText: (row) => (row.isFolder ? null : formatSize(row.size)),
+      whenText: (row) => formatWhen(row.modifiedAt, language),
+    }),
+    [t, language],
+  )
+  const definition = useMemo(() => buildFileTable(labels), [labels])
+  const table = useDataTable(definition, rows)
+  const sortColumns = useMemo(
+    () =>
+      definition.columns
+        .filter((c) => c.sortable === true)
+        .map((c) => ({ id: c.id, label: c.label })),
+    [definition],
+  )
+  const columns: readonly KitColumn<FileRow>[] = [
+    plainColumn(definition, 'name', labels.name, 'primary', 'flex'),
+    plainColumn(definition, 'size', labels.size, 'detail', 100),
+    plainColumn(definition, 'modified', labels.modified, 'detail', 170),
+  ]
+
+  const address = (name: string) =>
+    share === undefined
+      ? null
+      : { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, name) }
+
+  const download = (row: FileRow): void => {
+    const target = address(row.name)
+    if (target === null) return
+    downloadShareFile({ hubUrl, headers }, target, row.name).catch((err: unknown) =>
+      notice({ title: t('net.file.downloadFailed'), message: errorText(err) }),
+    )
+  }
+
+  const upload = (): void => {
+    pickFile().then(
+      async (file) => {
+        if (file === null || share === undefined) return
+        if (!isEntryName(file.name)) {
+          notice({ title: t('net.file.uploadFailed'), message: t('net.file.badName') })
+          return
+        }
+        try {
+          await uploadShareFile(
+            { hubUrl, headers },
+            { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, file.name) },
+            file,
+          )
+          reload()
+        } catch (err: unknown) {
+          notice({ title: t('net.file.uploadFailed'), message: errorText(err) })
+        }
+      },
+      (err: unknown) => notice({ title: t('net.file.uploadFailed'), message: errorText(err) }),
+    )
+  }
+
+  const remove = async (row: FileRow): Promise<void> => {
+    const target = address(row.name)
+    if (target === null || share === undefined) return
+    const ok = await confirm({
+      title: t('net.file.removeTitle', { name: row.name }),
+      message: row.isFolder ? t('net.file.removeFolderMessage') : t('net.file.removeMessage'),
+      confirmLabel: t('net.remove'),
+      destructive: true,
+    })
+    if (!ok) return
+    try {
+      const done = await actions.removeEntry(share.hostId, share.shareId, target.path)
+      if (done.kind === 'refused') {
+        notice({ title: t('net.removeFailed'), message: t(refusalKey(done.reason)) })
+        return
+      }
+      reload()
+    } catch (err: unknown) {
+      notice({ title: t('net.removeFailed'), message: errorText(err) })
+    }
+  }
+
+  if (pushed !== null && pushed.kind === 'key') {
+    return (
+      <HostKeyScreen
+        host={pushed.host}
+        onClose={() => setPushed(null)}
+        onChanged={() => {
+          onHostKeyChanged()
+          reload()
+        }}
+      />
+    )
+  }
+  if (pushed !== null && pushed.kind === 'rename' && share !== undefined) {
+    const row = pushed.row
+    return (
+      <PromptScreen
+        onClose={() => setPushed(null)}
+        request={{
+          title: t('net.file.renameTitle', { name: row.name }),
+          label: t('net.file.renameLabel'),
+          initial: row.name,
+          hint: t('net.file.renameHint'),
+          confirmLabel: t('net.file.rename'),
+          validate: (value) =>
+            renameTarget(dir, row.name, value) === null ? t('net.file.badName') : null,
+          onSubmit: async (value) => {
+            const to = renameTarget(dir, row.name, value)
+            if (to === null) throw new Error(t('net.file.badName'))
+            const done = await actions.renameEntry(
+              share.hostId,
+              share.shareId,
+              joinPath(dir, row.name),
+              to,
+            )
+            if (done.kind === 'refused') throw new Error(t(refusalKey(done.reason)))
+            reload()
+          },
+        }}
+      />
+    )
+  }
+
+  const loadingShares = browsable.data === undefined && browsable.error === null
+  const subtitle = share === undefined ? undefined : `${share.hostLabel} · ${share.shareLabel}`
+  const crumbs = pathSegments(dir)
+  const actionsBar =
+    caps.canUpload && share !== undefined
+      ? [{ id: 'upload', icon: 'plus', label: t('net.file.upload'), onPress: upload }]
+      : []
+
+  if (browsable.error !== null) {
+    return (
+      <SectionRoot title={t('net.sections.files')}>
+        <ReadWarning
+          title={t('net.file.noAccess')}
+          message={browsable.error}
+          onRetry={browsable.reload}
+        />
+      </SectionRoot>
+    )
+  }
+  if (!loadingShares && share === undefined) {
+    return (
+      <SectionRoot title={t('net.sections.files')}>
+        <ReadWarning
+          title={t('net.file.noShares')}
+          message={t('net.file.noSharesHint')}
+          tone="warning"
+        />
+      </SectionRoot>
+    )
+  }
+
+  const refusal = listing.kind === 'refused' ? listing : null
+  const refusedHost =
+    refusal !== null && admin && needsHostKey(refusal.reason) && share !== undefined
+      ? hosts.find((h) => h.id === share.hostId)
+      : undefined
+
+  return (
+    <SectionRoot
+      title={t('net.sections.files')}
+      {...(subtitle === undefined ? {} : { subtitle })}
+      actions={actionsBar}
+      scroll={false}
+    >
+      <View style={styles.fill}>
+        {choices.length > 1 ? (
+          <SelectRow
+            label={t('net.file.share')}
+            value={shareId ?? ''}
+            options={choices.map((c) => ({
+              value: shareKey(c),
+              label: c.shareLabel,
+              detail: c.hostLabel,
+            }))}
+            onChange={setSelected}
+          />
+        ) : null}
+        {crumbs.length > 0 ? (
+          <View style={styles.crumbs}>
+            <ActionButton label={t('net.file.up')} onPress={() => setDir(parentOf(dir))} />
+          </View>
+        ) : null}
+        {refusal !== null ? (
+          <View style={styles.crumbs}>
+            <ReadWarning
+              title={t(refusalKey(refusal.reason))}
+              message={refusal.detail}
+              onRetry={reload}
+              tone="danger"
+            />
+            {refusedHost === undefined ? null : (
+              <ActionButton
+                label={t('net.key.check')}
+                tone="primary"
+                onPress={() => setPushed({ kind: 'key', host: refusedHost })}
+              />
+            )}
+          </View>
+        ) : (
+          <DataList
+            table={table}
+            sortColumns={sortColumns}
+            columns={columns}
+            keyExtractor={(row: FileRow) => row.key}
+            searchPlaceholder={t('net.file.search')}
+            emptyText={t('net.file.noMatch')}
+            state={
+              loadingShares || listing.kind === 'loading'
+                ? 'loading'
+                : listing.kind === 'failed'
+                  ? 'error'
+                  : 'ready'
+            }
+            error={{ message: listing.kind === 'failed' ? listing.message : '', onRetry: reload }}
+            empty={{ icon: 'archive', title: t('net.file.empty') }}
+            onRowPress={(row: FileRow) => {
+              if (row.isFolder) setDir(joinPath(dir, row.name))
+              else if (caps.canDownload) download(row)
+            }}
+            renderRow={(row: FileRow, fold) => (
+              <DataListRow
+                title={row.name}
+                subtitle={fold.detail}
+                thumbnail={{ glyph: row.isFolder ? 'archive' : 'scroll-text' }}
+                onPress={() => {
+                  if (row.isFolder) setDir(joinPath(dir, row.name))
+                  else if (caps.canDownload) download(row)
+                }}
+                menu={[
+                  ...(caps.canDownload && !row.isFolder
+                    ? [
+                        {
+                          id: 'download',
+                          label: t('net.file.download'),
+                          icon: 'download',
+                          onPress: () => download(row),
+                        },
+                      ]
+                    : []),
+                  ...(caps.canWrite
+                    ? [
+                        {
+                          id: 'rename',
+                          label: t('net.file.rename'),
+                          icon: 'pencil',
+                          onPress: () => setPushed({ kind: 'rename', row }),
+                        },
+                        {
+                          id: 'remove',
+                          label: t('net.remove'),
+                          icon: 'trash',
+                          destructive: true,
+                          onPress: () => void remove(row),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
+          />
+        )}
+      </View>
+    </SectionRoot>
+  )
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  crumbs: { padding: SPACING.md, gap: SPACING.sm },
+})

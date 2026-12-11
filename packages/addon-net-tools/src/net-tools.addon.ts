@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import {
   BaseAddon,
   type AddonDataPlaneHandle,
   type AddonPageDeclaration,
   addonPagesSourceCapability,
+  appSourceCapability,
   type IAddonPageProvider,
+  type IAppSourceProvider,
   type NetHost,
   NetHostSchema,
   type NetKnownHost,
@@ -15,6 +18,8 @@ import {
   type ProviderRegistration,
 } from '@dominevo/types'
 import { z } from 'zod'
+import { buildApp } from './app-source.js'
+import { readPluginVersion } from './rn-app/plugin-version.js'
 import { createHostRegistry } from './hosts/host-registry.js'
 import {
   createIdentityVault,
@@ -140,8 +145,16 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
         provider: files,
       },
       { capability: addonPagesSourceCapability, provider: pagesProvider },
+      { capability: appSourceCapability, provider: this.buildAppsProvider() },
     )
     return registrations
+  }
+
+  /** The Net tools app in the shell drawer: declared only when the plugin bundle is built. */
+  private buildAppsProvider(): IAppSourceProvider {
+    return {
+      listApps: async () => buildApp(readPluginVersion(join(__dirname, '..'))),
+    }
   }
 
   protected override async onShutdown(): Promise<void> {

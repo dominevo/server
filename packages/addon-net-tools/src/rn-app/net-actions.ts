@@ -1,0 +1,94 @@
+/**
+ * net-actions — the writers of the app, bound to one cap client. Pure over the client (no host module is
+ * imported at run time), so a spec drives them with a fake. Every answer is parsed by `net-schemas`; each
+ * action is one explicit call the screen makes from a press, never from a change handler.
+ */
+import type { CapClient } from '@dominevo/viewer-kit'
+import { z } from 'zod'
+import {
+  DoneResultSchema,
+  ForgetResultSchema,
+  HostKeyCheckSchema,
+  HostOrNullSchema,
+  HostSchema,
+  IdentitySchema,
+  ListResultSchema,
+  OffersResultSchema,
+  RemoveIdentityResultSchema,
+  RemovedSchema,
+  TrustResultSchema,
+  type NetDoneResult,
+  type NetHostKeyCheckRow,
+  type NetHostRow,
+  type NetIdentityRow,
+  type NetListResult,
+  type NetOffersResult,
+  type NetRemoveIdentityResult,
+  type NetTrustResultRow,
+} from './net-schemas.js'
+
+/** The writers, bound to one client. Each is one explicit action; none runs from a change handler. */
+export interface NetActions {
+  readonly createHost: (body: Readonly<Record<string, unknown>>) => Promise<NetHostRow>
+  readonly updateHost: (body: Readonly<Record<string, unknown>>) => Promise<NetHostRow | null>
+  readonly removeHost: (hostId: string) => Promise<boolean>
+  readonly addShare: (hostId: string, name: string) => Promise<void>
+  readonly removeShare: (hostId: string, shareId: string) => Promise<boolean>
+  readonly saveIdentity: (body: Readonly<Record<string, unknown>>) => Promise<NetIdentityRow>
+  readonly removeIdentity: (identityId: string) => Promise<NetRemoveIdentityResult>
+  readonly checkOffers: (address: string, reachNodeId: string) => Promise<NetOffersResult>
+  readonly checkHostKey: (hostId: string, port: number) => Promise<NetHostKeyCheckRow>
+  readonly trustHostKey: (
+    hostId: string,
+    port: number,
+    sha256: string,
+  ) => Promise<NetTrustResultRow>
+  readonly forgetHostKey: (hostId: string, port: number) => Promise<boolean>
+  readonly listFolder: (hostId: string, shareId: string, path: string) => Promise<NetListResult>
+  readonly renameEntry: (
+    hostId: string,
+    shareId: string,
+    path: string,
+    toPath: string,
+  ) => Promise<NetDoneResult>
+  readonly removeEntry: (hostId: string, shareId: string, path: string) => Promise<NetDoneResult>
+}
+
+export function makeNetActions(client: CapClient): NetActions {
+  const hosts = <S extends z.ZodType>(
+    method: string,
+    input: Readonly<Record<string, unknown>>,
+    schema: S,
+  ) => client.mutate('netHosts', method, input).then((raw): z.infer<S> => schema.parse(raw))
+  const files = <S extends z.ZodType>(
+    method: string,
+    input: Readonly<Record<string, unknown>>,
+    schema: S,
+  ) => client.mutate('netFiles', method, input).then((raw): z.infer<S> => schema.parse(raw))
+  return {
+    createHost: (body) => hosts('createHost', body, HostSchema),
+    updateHost: (body) => hosts('updateHost', body, HostOrNullSchema),
+    removeHost: (hostId) => hosts('removeHost', { hostId }, RemovedSchema).then((r) => r.removed),
+    addShare: async (hostId, name) => {
+      await hosts('addShare', { hostId, share: { kind: 'sftp', name } }, z.unknown())
+    },
+    removeShare: (hostId, shareId) =>
+      hosts('removeShare', { hostId, shareId }, RemovedSchema).then((r) => r.removed),
+    saveIdentity: (body) => hosts('saveIdentity', body, IdentitySchema),
+    removeIdentity: (identityId) =>
+      hosts('removeIdentity', { identityId }, RemoveIdentityResultSchema),
+    checkOffers: (address, reachNodeId) =>
+      hosts('checkOffers', { address, reachNodeId }, OffersResultSchema),
+    checkHostKey: (hostId, port) => hosts('checkHostKey', { hostId, port }, HostKeyCheckSchema),
+    trustHostKey: (hostId, port, sha256) =>
+      hosts('trustHostKey', { hostId, port, sha256 }, TrustResultSchema),
+    forgetHostKey: (hostId, port) =>
+      hosts('forgetHostKey', { hostId, port }, ForgetResultSchema).then((r) => r.forgotten),
+    listFolder: (hostId, shareId, path) =>
+      files('list', { hostId, shareId, path }, ListResultSchema),
+    renameEntry: (hostId, shareId, path, toPath) =>
+      files('rename', { hostId, shareId, path, toPath }, DoneResultSchema),
+    removeEntry: (hostId, shareId, path) =>
+      files('remove', { hostId, shareId, path }, DoneResultSchema),
+  }
+}

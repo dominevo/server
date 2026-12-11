@@ -68,7 +68,7 @@ this column exists to stop.
 | `model-studio` | `@dominevo/addon-model-studio` | system | own runner | `any-node` | `ml` | — | `addon-pages-source` `custom-model-registry` `model-convert` `node-removal-hook` |
 | `motion-wasm` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `motion-detection` |
 | `mqtt-broker` | `@dominevo/addon-mqtt-broker` | messaging | own runner | `hub-only` | — | — | `broker` `integration-instances` `mqtt-broker` |
-| `net-tools` | `@dominevo/addon-net-tools` | system | own runner | `any-node` | — | unique | `addon-pages-source` `net-files` `net-hosts` `net-reach` |
+| `net-tools` | `@dominevo/addon-net-tools` | system | own runner | `any-node` | — | unique | `addon-pages-source` `app-source` `net-files` `net-hosts` `net-reach` |
 | `notifiers` | `@dominevo/addon-notifiers` | messaging | own runner | `hub-only` | `notifiers` | — | `addon-routes` `integration-instances` `notification-output` |
 | `osd-manager` | `@dominevo/addon-osd-manager` | system | own runner | `hub-only` | `integrations` | unique | `addon-pages-source` `osd-manager` |
 | `pipeline-analytics` | `@dominevo/addon-post-analysis` | analytics | own runner | `any-node` | — | — | `addon-widgets-source` `ai-actions` `app-source` `audio-metrics` `device-removal-hook` `face-gallery` `failure-contribution` `integration-instances` `notification-rules` `pipeline-analytics` `plate-gallery` `scene-monitor` `storage-occupancy` `zone-analytics` |

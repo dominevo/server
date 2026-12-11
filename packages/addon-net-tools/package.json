@@ -45,6 +45,9 @@
           },
           {
             "name": "addon-pages-source"
+          },
+          {
+            "name": "app-source"
           }
         ],
         "pages": [
@@ -68,13 +71,14 @@
     }
   },
   "files": [
+    "assets",
     "dist",
     "i18n",
     "README.md",
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "vite build && vite build -c vite.page.config.ts",
+    "build": "vite build && vite build -c vite.page.config.ts && tsx ../../scripts/build-rn-plugin.ts src/rn-app/index.tsx dist/rn-app",
     "build:server": "vite build",
     "build:page": "vite build -c vite.page.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.spec.json",

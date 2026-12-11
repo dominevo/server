@@ -1,0 +1,247 @@
+/**
+ * net-schemas — what the hub's `net-hosts`, `net-files` and `nodes` caps answer, parsed on arrival.
+ *
+ * The plugin cannot bundle the bare `@dominevo/types` entry (it is the whole types package), and the slim
+ * client entry carries no Net schemas, so the shapes this app reads are restated here as Zod schemas. The
+ * server's own types stay the contract: `net-schemas-conformance` below fails the build when a restated
+ * shape stops being assignable to the server's. A malformed answer is an error, never a silent empty.
+ */
+import type {
+  NetBrowsableHost,
+  NetFileEntry,
+  NetFilesListResult,
+  NetHost,
+  NetHostKeyCheck,
+  NetIdentity,
+  NetKnownHost,
+  NetOffer,
+  NetTrustResult,
+} from '@dominevo/types'
+import { z } from 'zod'
+
+export const NET_HOST_SYSTEMS = [
+  'linux',
+  'nas',
+  'windows',
+  'mac',
+  'network',
+  'web',
+  'printer',
+  'other',
+] as const
+export type NetHostSystem = (typeof NET_HOST_SYSTEMS)[number]
+
+const PortSchema = z.number().int().min(1).max(65535)
+const ShareKindSchema = z.enum(['smb', 'sftp', 'webdav', 'nfs', 'ftp', 'ftps'])
+
+export const HostKeySchema = z.object({ keyType: z.string(), sha256: z.string() })
+export type HostKey = z.infer<typeof HostKeySchema>
+
+const ShareSchema = z.object({
+  id: z.string(),
+  kind: ShareKindSchema,
+  name: z.string(),
+  label: z.string().nullable(),
+  startPath: z.string(),
+  port: PortSchema.nullable(),
+  identityId: z.string().nullable(),
+  readOnly: z.boolean(),
+})
+export type NetShareRow = z.infer<typeof ShareSchema>
+
+/** Loose: a terminal setting a newer hub adds survives an edit, which sends the whole object back. */
+const TerminalSchema = z.looseObject({
+  ssh: z.boolean(),
+  mosh: z.boolean(),
+  telnet: z.boolean(),
+  port: PortSchema,
+  backspaceAsCtrlH: z.boolean(),
+  startupSnippet: z.string().nullable(),
+  agentForwarding: z.boolean(),
+  jumpHostId: z.string().nullable(),
+  proxy: z.string().nullable(),
+  env: z.array(z.object({ name: z.string(), value: z.string() })).readonly(),
+  charset: z.string(),
+  theme: z.string(),
+})
+export type NetTerminalRow = z.infer<typeof TerminalSchema>
+
+export const HostSchema = z.looseObject({
+  id: z.string(),
+  label: z.string(),
+  address: z.string(),
+  system: z.enum(NET_HOST_SYSTEMS),
+  group: z.string().nullable(),
+  tags: z.array(z.string()).readonly(),
+  reachNodeId: z.string(),
+  macAddress: z.string().nullable(),
+  identityId: z.string().nullable(),
+  managedIntegrationId: z.string().nullable(),
+  terminal: TerminalSchema,
+  shares: z.array(ShareSchema).readonly(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type NetHostRow = z.infer<typeof HostSchema>
+export const HostListSchema = z.array(HostSchema).readonly()
+/** `getHost`-shaped answers: the host, or `null` when it is gone. */
+export const HostOrNullSchema = HostSchema.nullable()
+
+export const IdentitySchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  username: z.string(),
+  method: z.enum(['password', 'key']),
+  hasPassword: z.boolean(),
+  hasPrivateKey: z.boolean(),
+  hasPassphrase: z.boolean(),
+})
+export type NetIdentityRow = z.infer<typeof IdentitySchema>
+export const IdentityListSchema = z.array(IdentitySchema).readonly()
+
+export const KnownHostSchema = z.object({
+  hostId: z.string(),
+  address: z.string(),
+  port: PortSchema,
+  hostKey: HostKeySchema,
+  pinnedAt: z.number(),
+})
+export type NetKnownHostRow = z.infer<typeof KnownHostSchema>
+export const KnownHostListSchema = z.array(KnownHostSchema).readonly()
+
+export const HostKeyCheckSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('pinned'), pinned: KnownHostSchema }),
+  z.object({ state: z.literal('unknown'), presented: HostKeySchema }),
+  z.object({ state: z.literal('changed'), pinned: KnownHostSchema, presented: HostKeySchema }),
+  z.object({ state: z.literal('unreachable'), detail: z.string() }),
+])
+export type NetHostKeyCheckRow = z.infer<typeof HostKeyCheckSchema>
+
+export const TrustResultSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('pinned'), pinned: KnownHostSchema }),
+  z.object({
+    kind: z.literal('refused'),
+    reason: z.enum(['not-presented', 'already-pinned', 'unknown-host']),
+  }),
+])
+export type NetTrustResultRow = z.infer<typeof TrustResultSchema>
+
+export const ForgetResultSchema = z.object({ forgotten: z.boolean() })
+export const RemovedSchema = z.object({ removed: z.boolean() })
+
+export const RemoveIdentityResultSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('removed') }),
+  z.object({ kind: z.literal('not-found') }),
+  z.object({ kind: z.literal('in-use'), hostIds: z.array(z.string()).readonly() }),
+])
+export type NetRemoveIdentityResult = z.infer<typeof RemoveIdentityResultSchema>
+
+export const OffersResultSchema = z.object({
+  offers: z
+    .array(
+      z.object({
+        service: z.enum(['ssh', 'smb', 'sftp', 'nfs', 'webdav', 'ftp']),
+        probe: z.object({
+          port: PortSchema,
+          open: z.boolean(),
+          latencyMs: z.number().nullable(),
+        }),
+      }),
+    )
+    .readonly(),
+})
+export type NetOffersResult = z.infer<typeof OffersResultSchema>
+
+export const FileEntrySchema = z.object({
+  name: z.string(),
+  kind: z.enum(['folder', 'file', 'link', 'other']),
+  size: z.number().nullable(),
+  modifiedAt: z.number().nullable(),
+})
+export type NetFileEntryRow = z.infer<typeof FileEntrySchema>
+
+/** A refusal names its cause; `presented` rides `host-key-changed`, `detail` the rest. */
+const RefusalSchema = z.object({
+  kind: z.literal('refused'),
+  reason: z.string(),
+  detail: z.string().optional(),
+  presented: HostKeySchema.optional(),
+})
+export type NetRefusal = z.infer<typeof RefusalSchema>
+
+export const ListResultSchema = z.union([
+  z.object({
+    kind: z.literal('listed'),
+    path: z.string(),
+    entries: z.array(FileEntrySchema).readonly(),
+  }),
+  RefusalSchema,
+])
+export type NetListResult = z.infer<typeof ListResultSchema>
+
+export const DoneResultSchema = z.union([z.object({ kind: z.literal('done') }), RefusalSchema])
+export type NetDoneResult = z.infer<typeof DoneResultSchema>
+
+const BrowsableShareSchema = z.object({
+  id: z.string(),
+  kind: ShareKindSchema,
+  name: z.string(),
+  label: z.string().nullable(),
+  readOnly: z.boolean(),
+  browsable: z.boolean(),
+})
+export const BrowsableHostSchema = z.object({
+  hostId: z.string(),
+  label: z.string(),
+  system: z.enum(NET_HOST_SYSTEMS),
+  group: z.string().nullable(),
+  shares: z.array(BrowsableShareSchema).readonly(),
+})
+export type NetBrowsableHostRow = z.infer<typeof BrowsableHostSchema>
+export const BrowsableListSchema = z.array(BrowsableHostSchema).readonly()
+
+export const NodeDirectorySchema = z.object({
+  nodes: z
+    .array(
+      z.object({ id: z.string(), name: z.string(), isHub: z.boolean(), isOnline: z.boolean() }),
+    )
+    .readonly(),
+  complete: z.boolean(),
+})
+export type NetNodeDirectory = z.infer<typeof NodeDirectorySchema>
+
+/** The session as `auth.me` answers it; the role comes from the hub, never from a local flag. */
+export const MeSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  isAdmin: z.boolean().optional(),
+})
+export type NetMe = z.infer<typeof MeSchema>
+
+// ── conformance: each restated shape must still be what the server's own type accepts ──────────────
+// A row read here is handed back to the hub (an edit sends a whole host), so it must be assignable to
+// the server's type. A field the server drops or renames stops compiling here instead of at runtime.
+export interface NetSchemaConformance {
+  readonly host: (row: NetHostRow) => NetHost
+  readonly share: (row: NetShareRow) => NetHost['shares'][number]
+  readonly identity: (row: NetIdentityRow) => NetIdentity
+  readonly knownHost: (row: NetKnownHostRow) => NetKnownHost
+  readonly hostKeyCheck: (row: NetHostKeyCheckRow) => NetHostKeyCheck
+  readonly trust: (row: NetTrustResultRow) => NetTrustResult
+  readonly offer: (row: NetOffersResult['offers'][number]) => NetOffer
+  readonly entry: (row: NetFileEntryRow) => NetFileEntry
+  readonly listed: (row: Extract<NetListResult, { kind: 'listed' }>) => NetFilesListResult
+  readonly browsable: (row: NetBrowsableHostRow) => NetBrowsableHost
+}
+export const NET_SCHEMA_CONFORMANCE: NetSchemaConformance = {
+  host: (row) => row,
+  share: (row) => row,
+  identity: (row) => row,
+  knownHost: (row) => row,
+  hostKeyCheck: (row) => row,
+  trust: (row) => row,
+  offer: (row) => row,
+  entry: (row) => row,
+  listed: (row) => row,
+  browsable: (row) => row,
+}

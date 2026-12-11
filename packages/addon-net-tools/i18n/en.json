@@ -1,4 +1,5 @@
 {
   "manifest.net-tools.name": "Net tools",
-  "manifest.net-tools.description": "Hosts on the network: files on their shares, a terminal and network tools, each reached from the node you choose."
+  "manifest.net-tools.description": "Hosts on the network: files on their shares, a terminal and network tools, each reached from the node you choose.",
+  "apps.netTools": "Net tools"
 }
