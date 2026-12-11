@@ -403,6 +403,7 @@ describe('NotificationRules page', () => {
       'nc.listSummaryRules': { rules: [] },
       'nc.listTimelapseRules': { rules: [] },
       'nc.listCalendarEventsRules': { rules: [] },
+      'nc.listDeviceReportRules': { rules: [] },
     }
     renderPage()
     await waitFor(() => expect(screen.getByText(/No rules yet/i)).toBeTruthy())
@@ -1886,11 +1887,28 @@ const CALENDAR_ROW = {
   priority: 3,
 }
 
+const DEVICE_REPORT_ROW = {
+  id: 'dr_1',
+  name: 'House energy',
+  enabled: true,
+  schedule: {
+    timezone: 'Europe/Rome',
+    windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 480, endMinute: 481 }],
+  },
+  deviceId: 42,
+  cap: 'energy-system',
+  preset: 'energy-summary',
+  windowHours: 24,
+  targets: [{ targetId: 't1' }],
+  priority: 3,
+}
+
 function answerProducers(): void {
   mockBridgeAnswers = {
     'nc.listSummaryRules': { rules: [SUMMARY_ROW] },
     'nc.listTimelapseRules': { rules: [] },
     'nc.listCalendarEventsRules': { rules: [CALENDAR_ROW] },
+    'nc.listDeviceReportRules': { rules: [DEVICE_REPORT_ROW] },
   }
 }
 
@@ -1906,10 +1924,12 @@ describe('the unified Rules table', () => {
     await waitFor(() => expect(screen.getByText('Front door')).toBeTruthy())
     await waitFor(() => expect(screen.getByText('Overnight sweep')).toBeTruthy())
     expect(screen.getByText('Week ahead')).toBeTruthy()
+    expect(screen.getByText('House energy')).toBeTruthy()
 
     expect(screen.getByTestId('rule-type-r1').textContent).toBe('Detection')
     expect(screen.getByTestId('rule-type-sum_1').textContent).toBe('Summary')
     expect(screen.getByTestId('rule-type-cal_1').textContent).toBe('Calendar events')
+    expect(screen.getByTestId('rule-type-dr_1').textContent).toBe('Energy summary')
     // Name · Type · When — one header row for every family.
     expect(screen.getByRole('columnheader', { name: 'Type' })).toBeTruthy()
     expect(screen.getByRole('columnheader', { name: 'When' })).toBeTruthy()
@@ -1921,11 +1941,12 @@ describe('the unified Rules table', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('Overnight sweep')).toBeTruthy())
 
-    // 1 event + 1 summary + 1 calendar-events rule.
-    expect(screen.getByRole('tab', { name: /All rules/ }).textContent).toContain('3')
+    // 1 event + 1 summary + 1 calendar-events + 1 energy summary.
+    expect(screen.getByRole('tab', { name: /All rules/ }).textContent).toContain('4')
     expect(screen.getByRole('tab', { name: /Summaries/ }).textContent).toContain('1')
     expect(screen.getByRole('tab', { name: /Timelapses/ }).textContent).toContain('0')
     expect(screen.getByRole('tab', { name: /Calendar events/ }).textContent).toContain('1')
+    expect(screen.getByRole('tab', { name: /Energy summary/ }).textContent).toContain('1')
   })
 
   it('a producer tab keeps only its own rows, under its own columns', async () => {
@@ -1950,6 +1971,33 @@ describe('the unified Rules table', () => {
     expect(screen.getByRole('tab', { name: /All rules/ }).getAttribute('aria-selected')).toBe(
       'true',
     )
+  })
+
+  it('New rule → Energy summary opens its editor in place, staying on All', async () => {
+    answerProducers()
+    renderPage()
+    await openNewRuleTypeFromAll('device-report')
+
+    await waitFor(() => expect(screen.getByTestId('device-report-name')).toBeTruthy())
+    expect(screen.getByRole('tab', { name: /All rules/ }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+  })
+
+  it('an unreadable energy-summary list names that kind and is never "no rules"', async () => {
+    answerProducers()
+    mockBridgeAnswers = {
+      ...mockBridgeAnswers,
+      'nc.listDeviceReportRules': { kind: 'none', reason: 'down' },
+    }
+    mockRules = [rule()]
+    renderPage()
+
+    await waitFor(() =>
+      expect(screen.getByText('Energy summaries are not available on this hub')).toBeTruthy(),
+    )
+    expect(screen.queryByText('House energy')).toBeNull()
+    expect(screen.getByText('Front door')).toBeTruthy()
   })
 
   it('New rule → Summary opens the summary editor in place, staying on All', async () => {

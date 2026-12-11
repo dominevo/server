@@ -4,7 +4,7 @@
  * `rowsForArea` (see `unified-rules-model`) decides WHICH rows a strip tab
  * shows; this module decides how they are drawn. Every family keeps its own
  * column builder — the event rules' `ruleColumns` / `systemRuleColumns`, and the
- * Summaries / Timelapses / Calendar-events builders exported from their
+ * Summaries / Timelapses / Calendar-events / Energy-summary builders exported from their
  * producer files — and each is lifted onto `UnifiedRuleRow` by narrowing the
  * row to the family's own view. A cell is therefore the SAME control wherever
  * it appears: a second copy is how two tables start behaving differently.
@@ -22,6 +22,11 @@ import {
   calendarEventsColumns,
   type CalendarEventsColumnsDeps,
 } from './NotificationCalendarEventsPage'
+import {
+  deviceReportColumns,
+  type DeviceReportColumnsDeps,
+} from './notification-device-report-columns'
+import type { DeviceReportRuleView } from './notification-device-report.helpers'
 import { ruleColumns, type RuleColumnsDeps, systemRuleColumns } from './NotificationRuleColumns'
 import { summaryColumns, type SummaryColumnsDeps } from './NotificationSummaries'
 import { timelapseColumns, type TimelapseColumnsDeps } from './NotificationTimelapses'
@@ -38,6 +43,7 @@ export interface UnifiedColumnsDeps {
   readonly summary: SummaryColumnsDeps
   readonly timelapse: TimelapseColumnsDeps
   readonly calendar: CalendarEventsColumnsDeps
+  readonly deviceReport: DeviceReportColumnsDeps
 }
 
 /**
@@ -59,6 +65,9 @@ function timelapseOf(row: UnifiedRuleRow): TimelapseRuleView | null {
 }
 function calendarOf(row: UnifiedRuleRow): CalendarEventsRuleView | null {
   return row.family === 'calendar-events' ? row.rule : null
+}
+function deviceReportOf(row: UnifiedRuleRow): DeviceReportRuleView | null {
+  return row.family === 'device-report' ? row.rule : null
 }
 
 /**
@@ -107,6 +116,7 @@ function sharedColumn(
   const summary = columnOf(summaryColumns(deps.summary), key)
   const timelapse = columnOf(timelapseColumns(deps.timelapse), key)
   const calendar = columnOf(calendarEventsColumns(deps.calendar), key)
+  const deviceReport = columnOf(deviceReportColumns(deps.deviceReport), key)
   return {
     key,
     header,
@@ -124,6 +134,8 @@ function sharedColumn(
           return timelapse?.render(row.rule, index, api) ?? null
         case 'calendar-events':
           return calendar?.render(row.rule, index, api) ?? null
+        case 'device-report':
+          return deviceReport?.render(row.rule, index, api) ?? null
       }
     },
   }
@@ -139,6 +151,8 @@ function producerWhenLabel(row: UnifiedRuleRow): string | null {
     case 'timelapse':
       return timelapseScheduleLabel(row.rule.schedule)
     case 'calendar-events':
+      return calendarScheduleLabel(row.rule.schedule)
+    case 'device-report':
       return calendarScheduleLabel(row.rule.schedule)
   }
 }
@@ -199,6 +213,9 @@ export function columnsForArea(
   if (area === 'summaries') return liftAll(summaryColumns(deps.summary), summaryOf)
   if (area === 'timelapses') return liftAll(timelapseColumns(deps.timelapse), timelapseOf)
   if (area === 'calendar-events') return liftAll(calendarEventsColumns(deps.calendar), calendarOf)
+  if (area === 'device-reports') {
+    return liftAll(deviceReportColumns(deps.deviceReport), deviceReportOf)
+  }
   if (isRuleSectionArea(area) && isSystemSectionKey(area)) {
     return liftAll(systemRuleColumns(deps.event), eventOf)
   }

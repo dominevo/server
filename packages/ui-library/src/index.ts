@@ -75,12 +75,14 @@ export {
   capabilityPresenceOnNode,
   capabilityProviderNodes,
   classifyCapability,
+  classifyDeviceNativePresence,
   useCapabilityNodePresence,
   useCapabilityPresence,
   type CapabilityNodePresence,
   type CapabilityPresence,
   type CapabilityProviderNodes,
   type CapabilityRegistryAnswer,
+  type DeviceSearchAnswer,
 } from './hooks/use-capability-presence'
 export { useDeviceAdminLink } from './composites/device-item/use-device-admin-link'
 

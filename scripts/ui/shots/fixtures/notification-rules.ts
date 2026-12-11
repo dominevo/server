@@ -82,6 +82,18 @@ const CALENDAR = {
   tags: ['Garden'],
 }
 
+const DEVICE_REPORT = {
+  ...PRODUCER_BASE,
+  id: 'dr-energy',
+  name: 'House energy',
+  schedule: SCHEDULE,
+  deviceId: 9001,
+  cap: 'energy-system',
+  preset: 'energy-summary',
+  windowHours: 24,
+  tags: ['Energy'],
+}
+
 export default defineFixtures({
   area: 'notification-rules',
   description: 'Rule editor media section: a zone detection rule and a doorbell rule',
@@ -210,6 +222,7 @@ export default defineFixtures({
       if (action === 'nc.listSummaryRules') return { rules: [SUMMARY], canAuthor: true }
       if (action === 'nc.listTimelapseRules') return { rules: [TIMELAPSE] }
       if (action === 'nc.listCalendarEventsRules') return { rules: [CALENDAR], canAuthor: true }
+      if (action === 'nc.listDeviceReportRules') return { rules: [DEVICE_REPORT], canAuthor: true }
       return { ok: true }
     },
     ...tagHandlers,

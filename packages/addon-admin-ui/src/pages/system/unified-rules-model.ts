@@ -1,6 +1,6 @@
 /**
  * One list of every Rules producer — event NcRules plus scheduled Summaries,
- * Timelapses and Calendar-events — so All and the strip tabs share one table.
+ * Timelapses, Calendar-events and Energy summaries — so All and the strip tabs share one table.
  */
 
 import type { NcRule } from '@dominevo/types'
@@ -10,10 +10,11 @@ import { isProducerAreaKey, isRuleSectionArea } from './notification-rules-area'
 import type { SummaryRuleView } from './notification-summaries.helpers'
 import type { TimelapseRuleView } from './notification-timelapse.helpers'
 import type { CalendarEventsRuleView } from './notification-calendar-events.helpers'
+import type { DeviceReportRuleView } from './notification-device-report.helpers'
 import { ruleMatchesSection } from './notification-rules.helpers'
 import i18n from '../../i18n/index'
 
-export type UnifiedProducerKind = 'summary' | 'timelapse' | 'calendar-events'
+export type UnifiedProducerKind = 'summary' | 'timelapse' | 'calendar-events' | 'device-report'
 
 /** Discriminator shown in the Type column and used by create/open routing. */
 export type UnifiedRuleKind = NcRuleKind | UnifiedProducerKind
@@ -51,6 +52,14 @@ export type UnifiedRuleRow =
       readonly enabled: boolean
       readonly rule: CalendarEventsRuleView
     }
+  | {
+      readonly family: 'device-report'
+      readonly kind: 'device-report'
+      readonly id: string
+      readonly name: string
+      readonly enabled: boolean
+      readonly rule: DeviceReportRuleView
+    }
 
 /**
  * Where a row keeps its tags and searchable text for `TaggedDataTable` (D1054).
@@ -65,6 +74,7 @@ export interface UnifiedRuleBags {
   readonly summaries: readonly SummaryRuleView[]
   readonly timelapses: readonly TimelapseRuleView[]
   readonly calendarEvents: readonly CalendarEventsRuleView[]
+  readonly deviceReports: readonly DeviceReportRuleView[]
 }
 
 export function unifiedKindLabel(kind: UnifiedRuleKind): string {
@@ -91,6 +101,8 @@ export function unifiedKindLabel(kind: UnifiedRuleKind): string {
       return i18n.t('helpers.unifiedRulesModel.kind_timelapse')
     case 'calendar-events':
       return i18n.t('helpers.unifiedRulesModel.kind_calendar_events')
+    case 'device-report':
+      return i18n.t('helpers.unifiedRulesModel.kind_device_report')
   }
 }
 
@@ -138,6 +150,17 @@ function calendarRow(rule: CalendarEventsRuleView): UnifiedRuleRow {
   }
 }
 
+function deviceReportRow(rule: DeviceReportRuleView): UnifiedRuleRow {
+  return {
+    family: 'device-report',
+    kind: 'device-report',
+    id: rule.id,
+    name: rule.name,
+    enabled: rule.enabled,
+    rule,
+  }
+}
+
 /** Every bag as unified rows, unsorted. */
 export function unifyRuleBags(bags: UnifiedRuleBags): readonly UnifiedRuleRow[] {
   return [
@@ -145,6 +168,7 @@ export function unifyRuleBags(bags: UnifiedRuleBags): readonly UnifiedRuleRow[] 
     ...bags.summaries.map(summaryRow),
     ...bags.timelapses.map(timelapseRow),
     ...bags.calendarEvents.map(calendarRow),
+    ...bags.deviceReports.map(deviceReportRow),
   ]
 }
 
@@ -153,7 +177,8 @@ function matchesArea(row: UnifiedRuleRow, area: RulesAreaKey): boolean {
   if (isProducerAreaKey(area)) {
     if (area === 'summaries') return row.family === 'summary'
     if (area === 'timelapses') return row.family === 'timelapse'
-    return row.family === 'calendar-events'
+    if (area === 'calendar-events') return row.family === 'calendar-events'
+    return row.family === 'device-report'
   }
   if (isRuleSectionArea(area) && row.family === 'event') {
     return ruleMatchesSection(row.rule, area)

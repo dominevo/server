@@ -49,6 +49,7 @@ function producerCreateType(area: RulesAreaKey): CreateRuleType | null {
   if (area === 'summaries') return 'summary'
   if (area === 'timelapses') return 'timelapse'
   if (area === 'calendar-events') return 'calendar-events'
+  if (area === 'device-reports') return 'device-report'
   return null
 }
 
@@ -83,7 +84,9 @@ function rulesHeaderActions(
             ? 'summary-new'
             : area === 'timelapses'
               ? 'timelapse-new'
-              : 'calendar-events-new'
+              : area === 'calendar-events'
+                ? 'calendar-events-new'
+                : 'device-report-new'
         }
       >
         <Plus className="h-3.5 w-3.5" />

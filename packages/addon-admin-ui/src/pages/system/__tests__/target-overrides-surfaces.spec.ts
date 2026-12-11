@@ -35,6 +35,12 @@ describe('field lists per kind', () => {
     expect(surfaceShows('timelapse', 'actions')).toBe(false)
   })
 
+  it('an energy summary is text only: no picture, no buttons', () => {
+    expect(surfaceShows('device-report', 'attachments')).toBe(false)
+    expect(surfaceShows('device-report', 'actions')).toBe(false)
+    expect(surfaceShows('device-report', 'body')).toBe(true)
+  })
+
   it('a calendar digest is text only: no picture, no buttons', () => {
     expect(surfaceShows('calendar-events', 'attachments')).toBe(false)
     expect(surfaceShows('calendar-events', 'actions')).toBe(false)
@@ -46,6 +52,7 @@ describe('field lists per kind', () => {
   it('names every kind explicitly', () => {
     expect(Object.keys(TARGET_SETTINGS_SURFACES).toSorted()).toEqual([
       'calendar-events',
+      'device-report',
       'rule',
       'summary',
       'timelapse',

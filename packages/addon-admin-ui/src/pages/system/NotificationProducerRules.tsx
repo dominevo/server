@@ -18,6 +18,17 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
 import type { DeviceFleetView } from './device-fleet-view'
 import { NotificationCalendarEventsEditor } from './NotificationCalendarEventsEditor'
+import { NotificationDeviceReportEditor } from './NotificationDeviceReportEditor'
+import type { DeviceReportColumnsDeps } from './notification-device-report-columns'
+import {
+  DEVICE_REPORT_QUERY_KEY,
+  type DeviceReportRuleView,
+  isEditableDeviceReportRule,
+  NC_DELETE_DEVICE_REPORT_RULE_ACTION,
+  NC_LIST_DEVICE_REPORT_RULES_ACTION,
+  NC_UPSERT_DEVICE_REPORT_RULE_ACTION,
+  parseDeviceReportRules,
+} from './notification-device-report.helpers'
 import type { CalendarEventsColumnsDeps } from './NotificationCalendarEventsPage'
 import { NotificationSummaryEditor } from './NotificationSummaryEditor'
 import { NotificationTimelapseEditor } from './NotificationTimelapseEditor'
@@ -66,7 +77,7 @@ import { useTranslation } from 'react-i18next'
 /** What a producer row hands back to the host when it is opened. */
 export type ProducerRuleRow = Extract<
   UnifiedRuleRow,
-  { readonly family: 'summary' | 'timelapse' | 'calendar-events' }
+  { readonly family: 'summary' | 'timelapse' | 'calendar-events' | 'device-report' }
 >
 
 type EditorState =
@@ -74,6 +85,7 @@ type EditorState =
   | { readonly mode: 'summary'; readonly rule: SummaryEditableRule | null }
   | { readonly mode: 'timelapse'; readonly rule: TimelapseRuleView | null }
   | { readonly mode: 'calendar-events'; readonly rule: CalendarEventsRuleView | null }
+  | { readonly mode: 'device-report'; readonly rule: DeviceReportRuleView | null }
 
 interface TimelapseTestRequest {
   readonly rule: TimelapseRuleView
@@ -94,12 +106,14 @@ export interface ProducerColumnDeps {
   readonly summary: SummaryColumnsDeps
   readonly timelapse: TimelapseColumnsDeps
   readonly calendar: CalendarEventsColumnsDeps
+  readonly deviceReport: DeviceReportColumnsDeps
 }
 
 export interface ProducerRulesHost {
   readonly summaries: readonly SummaryRuleView[]
   readonly timelapses: readonly TimelapseRuleView[]
   readonly calendarEvents: readonly CalendarEventsRuleView[]
+  readonly deviceReports: readonly DeviceReportRuleView[]
   /** True while any producer list has not answered its first read. */
   readonly loading: boolean
   readonly columnDeps: ProducerColumnDeps
@@ -133,11 +147,20 @@ const UNAVAILABLE_COPY: Readonly<
     titleKey: 'system.notificationProducerRules.calendarEventsUnavailableTitle',
     messageKey: 'system.notificationProducerRules.calendarEventsUnavailableMessage',
   },
+  'device-report': {
+    titleKey: 'system.notificationProducerRules.deviceReportUnavailableTitle',
+    messageKey: 'system.notificationProducerRules.deviceReportUnavailableMessage',
+  },
 }
 
 const UNREADABLE_MESSAGE_KEY = 'system.notificationProducerRules.unreadableMessage'
 
-const PRODUCER_KINDS: readonly UnifiedProducerKind[] = ['summary', 'timelapse', 'calendar-events']
+const PRODUCER_KINDS: readonly UnifiedProducerKind[] = [
+  'summary',
+  'timelapse',
+  'calendar-events',
+  'device-report',
+]
 
 /**
  * The producer kinds an area lists. The All area lists every kind, so each one
@@ -149,6 +172,7 @@ function producerKindsOfArea(area: RulesAreaKey): readonly UnifiedProducerKind[]
   if (area === 'summaries') return ['summary']
   if (area === 'timelapses') return ['timelapse']
   if (area === 'calendar-events') return ['calendar-events']
+  if (area === 'device-reports') return ['device-report']
   return []
 }
 
@@ -201,9 +225,22 @@ export function useProducerRulesHost({
     },
   })
 
+  const deviceReportQuery = useQuery({
+    queryKey: DEVICE_REPORT_QUERY_KEY,
+    queryFn: async (): Promise<readonly DeviceReportRuleView[] | null> => {
+      const raw = await system.trpcClient.addons.custom.mutate({
+        addonId: NC_ADDON_ID,
+        action: NC_LIST_DEVICE_REPORT_RULES_ACTION,
+        input: {},
+      })
+      return parseDeviceReportRules(raw)
+    },
+  })
+
   const summaries = summariesQuery.data ?? []
   const timelapses = timelapsesQuery.data ?? []
   const calendarEvents = calendarQuery.data ?? []
+  const deviceReports = deviceReportQuery.data ?? []
 
   // ── Mutations ──────────────────────────────────────────────────────
   const toggleSummary = useMutation({
@@ -296,6 +333,25 @@ export function useProducerRulesHost({
     onSuccess: () => void calendarQuery.refetch(),
   })
 
+  const toggleDeviceReport = useMutation({
+    mutationFn: (vars: { readonly ruleId: string; readonly enabled: boolean }) =>
+      system.trpcClient.addons.custom.mutate({
+        addonId: NC_ADDON_ID,
+        action: NC_UPSERT_DEVICE_REPORT_RULE_ACTION,
+        input: { ruleId: vars.ruleId, patch: { enabled: vars.enabled } },
+      }),
+    onSuccess: () => void deviceReportQuery.refetch(),
+  })
+  const deleteDeviceReport = useMutation({
+    mutationFn: (ruleId: string) =>
+      system.trpcClient.addons.custom.mutate({
+        addonId: NC_ADDON_ID,
+        action: NC_DELETE_DEVICE_REPORT_RULE_ACTION,
+        input: { ruleId },
+      }),
+    onSuccess: () => void deviceReportQuery.refetch(),
+  })
+
   // ── Derived vocabulary ─────────────────────────────────────────────
   const digestCameras = cameras.toSorted((a, b) => a.name.localeCompare(b.name))
   const targetOptions: readonly DigestTargetOption[] = targets.map((t) => ({
@@ -343,6 +399,16 @@ export function useProducerRulesHost({
       },
       onConfirmDelete: (rule) => deleteCalendar.mutate(rule.id),
     },
+    deviceReport: {
+      nowMs,
+      targetNameById,
+      deletePending: deleteDeviceReport.isPending,
+      onToggle: (rule, enabled) => toggleDeviceReport.mutate({ ruleId: rule.id, enabled }),
+      onOpen: (rule) => {
+        if (isEditableDeviceReportRule(rule)) setEditor({ mode: 'device-report', rule })
+      },
+      onConfirmDelete: (rule) => deleteDeviceReport.mutate(rule.id),
+    },
   }
 
   const open = (row: ProducerRuleRow): void => {
@@ -356,19 +422,29 @@ export function useProducerRulesHost({
       case 'calendar-events':
         columnDeps.calendar.onOpen(row.rule)
         return
+      case 'device-report':
+        columnDeps.deviceReport.onOpen(row.rule)
+        return
     }
   }
 
   const create = (kind: UnifiedProducerKind): void => {
     if (kind === 'summary') setEditor({ mode: 'summary', rule: null })
     else if (kind === 'timelapse') setEditor({ mode: 'timelapse', rule: null })
-    else setEditor({ mode: 'calendar-events', rule: null })
+    else if (kind === 'calendar-events') setEditor({ mode: 'calendar-events', rule: null })
+    else setEditor({ mode: 'device-report', rule: null })
   }
 
   // ── Notices ────────────────────────────────────────────────────────
   const unavailableOf = (kind: UnifiedProducerKind): { readonly unreadable: boolean } | null => {
     const query =
-      kind === 'summary' ? summariesQuery : kind === 'timelapse' ? timelapsesQuery : calendarQuery
+      kind === 'summary'
+        ? summariesQuery
+        : kind === 'timelapse'
+          ? timelapsesQuery
+          : kind === 'calendar-events'
+            ? calendarQuery
+            : deviceReportQuery
     if (query.isLoading) return null
     if (query.isError) return { unreadable: false }
     if (query.data === null) return { unreadable: true }
@@ -378,7 +454,8 @@ export function useProducerRulesHost({
   const refetchOf = (kind: UnifiedProducerKind): void => {
     if (kind === 'summary') void summariesQuery.refetch()
     else if (kind === 'timelapse') void timelapsesQuery.refetch()
-    else void calendarQuery.refetch()
+    else if (kind === 'calendar-events') void calendarQuery.refetch()
+    else void deviceReportQuery.refetch()
   }
 
   const listFailed = (area: RulesAreaKey): boolean =>
@@ -424,6 +501,15 @@ export function useProducerRulesHost({
               'Could not delete the rule',
             )}
             message={String(deleteCalendar.error)}
+          />
+        )}
+        {deleteDeviceReport.isError && (
+          <ErrorBox
+            title={t(
+              'system.notificationProducerRules.couldNotDeleteTheRule',
+              'Could not delete the rule',
+            )}
+            message={String(deleteDeviceReport.error)}
           />
         )}
         {testSummary.isError && (
@@ -497,6 +583,17 @@ export function useProducerRulesHost({
           }}
         />
       )}
+      {editor.mode === 'device-report' && (
+        <NotificationDeviceReportEditor
+          rule={editor.rule}
+          targets={targetOptions}
+          onCancel={closeEditor}
+          onSaved={() => {
+            closeEditor()
+            void deviceReportQuery.refetch()
+          }}
+        />
+      )}
 
       <DigestTestConfirm
         open={summaryTestRule !== null}
@@ -562,7 +659,12 @@ export function useProducerRulesHost({
     summaries,
     timelapses,
     calendarEvents,
-    loading: summariesQuery.isLoading || timelapsesQuery.isLoading || calendarQuery.isLoading,
+    deviceReports,
+    loading:
+      summariesQuery.isLoading ||
+      timelapsesQuery.isLoading ||
+      calendarQuery.isLoading ||
+      deviceReportQuery.isLoading,
     columnDeps,
     open,
     create,

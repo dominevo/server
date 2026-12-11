@@ -4,6 +4,12 @@
 import { describe, expect, it } from 'vitest'
 import type { NcRule } from '@dominevo/types'
 import { parseCalendarEventsRules } from '../notification-calendar-events.helpers'
+import {
+  buildDeviceReportCreateInput,
+  buildDeviceReportPatch,
+  deviceReportRuleToForm,
+  parseDeviceReportRules,
+} from '../notification-device-report.helpers'
 import { parseSummaryRules } from '../notification-summaries.helpers'
 import { parseTimelapseRules } from '../notification-timelapse.helpers'
 import {
@@ -97,6 +103,26 @@ const calendarEvents = parseCalendarEventsRules({
   ],
 })
 
+const deviceReports = parseDeviceReportRules({
+  rules: [
+    {
+      id: 'd1',
+      name: 'House energy',
+      enabled: true,
+      schedule: {
+        timezone: 'Europe/Rome',
+        windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 480, endMinute: 481 }],
+      },
+      deviceId: 42,
+      cap: 'energy-system',
+      preset: 'energy-summary',
+      windowHours: 24,
+      targets: [{ targetId: 't1' }],
+      priority: 3,
+    },
+  ],
+})
+
 const BAGS: UnifiedRuleBags = {
   events: [
     sampleEvent({ id: 'e1', name: 'Zebra sensor', delivery: 'device-event', conditions: {} }),
@@ -105,6 +131,7 @@ const BAGS: UnifiedRuleBags = {
   summaries: summaries ?? [],
   timelapses: timelapses ?? [],
   calendarEvents: calendarEvents ?? [],
+  deviceReports: deviceReports ?? [],
 }
 
 describe('unifyRuleBags / rowsForArea', () => {
@@ -112,28 +139,59 @@ describe('unifyRuleBags / rowsForArea', () => {
     expect(summaries).not.toBeNull()
     expect(timelapses).not.toBeNull()
     expect(calendarEvents).not.toBeNull()
+    expect(deviceReports).not.toBeNull()
   })
 
   it('All concatenates every family and sorts by name', () => {
     const rows = rowsForArea('all', BAGS)
     expect(rows.map((r) => r.name)).toEqual([
       'Alpha detect',
+      'House energy',
       'Morning digest',
       'Night video',
       'Week ahead',
       'Zebra sensor',
     ])
-    expect(countForArea('all', BAGS)).toBe(5)
+    expect(countForArea('all', BAGS)).toBe(6)
   })
 
   it('producer tabs keep only their family', () => {
     expect(rowsForArea('summaries', BAGS).map((r) => r.kind)).toEqual(['summary'])
     expect(rowsForArea('timelapses', BAGS).map((r) => r.kind)).toEqual(['timelapse'])
     expect(rowsForArea('calendar-events', BAGS).map((r) => r.kind)).toEqual(['calendar-events'])
+    expect(rowsForArea('device-reports', BAGS).map((r) => r.kind)).toEqual(['device-report'])
   })
 
   it('unifyRuleBags is unsorted — rowsForArea owns R1 sort', () => {
     const raw = unifyRuleBags(BAGS)
     expect(raw[0]?.name).toBe('Zebra sensor')
+  })
+})
+
+describe('device-report wire', () => {
+  const rule = deviceReports?.[0]
+
+  it('a create names the fixed cap and preset and the picked device', () => {
+    if (rule === undefined) throw new Error('fixture')
+    const input = buildDeviceReportCreateInput(deviceReportRuleToForm(rule))
+    expect(input).toMatchObject({
+      deviceId: 42,
+      cap: 'energy-system',
+      preset: 'energy-summary',
+      windowHours: 24,
+    })
+  })
+
+  it('a patch never carries cap or preset, and clears a removed template', () => {
+    if (rule === undefined) throw new Error('fixture')
+    const existing = { ...rule, template: { title: 'Old' } }
+    const patch = buildDeviceReportPatch(deviceReportRuleToForm(rule), existing)
+    expect(patch).not.toHaveProperty('cap')
+    expect(patch).not.toHaveProperty('preset')
+    expect(patch['template']).toBeNull()
+  })
+
+  it('an unreadable list is null, never an empty answer', () => {
+    expect(parseDeviceReportRules({ rules: [{ id: 'x' }] })).toBeNull()
   })
 })

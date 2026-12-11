@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generated hook for the notification centre's test media (no visible change)
 - Broker pickers also offer an instance whose kind is reached as a broker through another function (an Unraid server): choosing a broker of kind unraid now lists the servers
 - The energy card imports its counter and balance derivation from @dominevo/types
+- classifyDeviceNativePresence and DeviceSearchAnswer are exported for pages that ask whether a device-native capability exists
 
 ## [0.1.51] - 2026-12-11
 

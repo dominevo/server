@@ -390,7 +390,9 @@
       "droppedStationary_one": "{{count}} oggetto parcheggiato escluso.",
       "droppedStationary_other": "{{count}} oggetti parcheggiati esclusi.",
       "timelapseProduced": "Generati {{videos}}, {{sent}}.",
-      "timelapseProducedCoverage": "Generati {{videos}} — il {{percent}}% della finestra aveva filmati, {{sent}}."
+      "timelapseProducedCoverage": "Generati {{videos}} — il {{percent}}% della finestra aveva filmati, {{sent}}.",
+      "deviceReportUnavailableTitle": "I riepiloghi energia non sono disponibili su questo hub",
+      "deviceReportUnavailableMessage": "Questo hub non è ancora stato aggiornato per i riepiloghi energia. Distribuisci addon-post-analysis e ricarica: le regole non vengono toccate."
     },
     "notificationRuleActions": {
       "buttonsOnTheNotification": "Pulsanti sulla notifica",
@@ -1590,6 +1592,40 @@
       "title": "Nessun server TURN configurato",
       "message": "La visione live da remoto può non partire fuori dalla rete di casa (dati mobili, rete d'ufficio). Aggiungi un server TURN per permettere queste connessioni.",
       "configure": "Configura TURN"
+    },
+    "notificationDeviceReportEditor": {
+      "required": "Servono un nome, un dispositivo energia, almeno una destinazione e una pianificazione",
+      "newEnergySummary": "Nuovo riepilogo energia",
+      "basics": "Generale",
+      "name": "Nome",
+      "device": "Dispositivo energia",
+      "noEnergyDevice": "Nessun dispositivo con un sistema energetico è ancora registrato. Aggiungi prima un'integrazione di inverter o batteria.",
+      "windowHours": "Finestra (ore)",
+      "windowHint": "Quanto indietro arriva ogni riepilogo dall'ora di invio. 24 è un giorno, 168 una settimana.",
+      "priority": "Priorità",
+      "enabled": "Attivo",
+      "schedule": "Pianificazione",
+      "oneSendTimePerRow": "Un orario di invio per riga. Il riepilogo parte a quel minuto.",
+      "targets": "Destinazioni",
+      "template": "Modello",
+      "templateIntro": "Facoltativo. Lascia vuoto per il riepilogo predefinito. Variabili:",
+      "templateVars": "{{ruleVar}}, {{deviceVar}}, {{producedVar}}, {{importedVar}}, {{exportedVar}}, {{socVar}}, {{summaryVar}}.",
+      "title": "Titolo",
+      "body": "Testo"
+    },
+    "notificationDeviceReportColumns": {
+      "rule": "Regola",
+      "readOnly": "sola lettura",
+      "when": "Quando",
+      "device": "Dispositivo",
+      "window": "Finestra",
+      "targets": "Destinazioni",
+      "lastRun": "Ultima esecuzione",
+      "on": "Attivo",
+      "toggle": "attiva/disattiva {{name}}",
+      "deleteTitle": "Eliminare questo riepilogo energia?",
+      "deleteMessage": "Questo eliminerà definitivamente \"{{name}}\". L'azione non può essere annullata.",
+      "delete": "elimina {{name}}"
     }
   },
   "common": {
@@ -12563,7 +12599,13 @@
       "opt_timelapse_label": "Timelapse",
       "opt_timelapse_hint": "Un breve video per telecamera dalle registrazioni.",
       "opt_calendarEvents_label": "Eventi del calendario",
-      "opt_calendarEvents_hint": "Prossimi eventi del calendario per i successivi N giorni, all'orario pianificato."
+      "opt_calendarEvents_hint": "Prossimi eventi del calendario per i successivi N giorni, all'orario pianificato.",
+      "devRepLabel": "Riepilogo energia",
+      "devRepBlurb": "All'orario pianificato, invia l'energia prodotta, usata, importata ed esportata da un dispositivo nelle ultime N ore.",
+      "devRepNew": "Nuovo riepilogo energia",
+      "devRepEmpty": "Nessun riepilogo energia. Usa \"Nuovo riepilogo energia\" (o scegli Riepilogo energia sotto Nuova regola) per crearne uno.",
+      "opt_deviceReport_label": "Riepilogo energia",
+      "opt_deviceReport_hint": "Energia prodotta, usata e scambiata da un dispositivo nelle ultime N ore, all'orario pianificato."
     },
     "notificationSimulateHelpers": {
       "objectLabel": "Rilevazione oggetto",
@@ -12675,7 +12717,8 @@
       "kind_mixed": "Da ricreare",
       "kind_summary": "Riepilogo",
       "kind_timelapse": "Timelapse",
-      "kind_calendar_events": "Eventi del calendario"
+      "kind_calendar_events": "Eventi del calendario",
+      "kind_device_report": "Riepilogo energia"
     },
     "recipeParts": {
       "op_eq": "è",
@@ -13323,6 +13366,15 @@
       "reasoningLow": "Basso",
       "reasoningMedium": "Medio",
       "reasoningHigh": "Alto"
+    },
+    "notificationDeviceReport": {
+      "tab_basics": "Generale",
+      "tab_schedule": "Pianificazione",
+      "tab_targets": "Destinazioni",
+      "tab_template": "Modello",
+      "defaultName": "Riepilogo energia giornaliero",
+      "window_one": "ultima {{count}} ora",
+      "window_other": "ultime {{count}} ore"
     }
   },
   "history": {

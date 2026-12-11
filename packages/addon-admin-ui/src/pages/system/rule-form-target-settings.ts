@@ -129,7 +129,12 @@ export function targetChoicesOf(
  * `deliverable-fields.ts` at send), not from what the notifier could do: an
  * override the kind never produces would be a control that does nothing.
  */
-export type TargetSettingsSurface = 'rule' | 'summary' | 'timelapse' | 'calendar-events'
+export type TargetSettingsSurface =
+  | 'rule'
+  | 'summary'
+  | 'timelapse'
+  | 'calendar-events'
+  | 'device-report'
 
 export interface TargetSettingsSurfaceSpec {
   /** The message fields a panel for this kind shows (the schedule is always shown). */
@@ -158,6 +163,8 @@ export const TARGET_SETTINGS_SURFACES: Readonly<
   },
   // Text only.
   'calendar-events': { fields: ['title', 'body', 'priority'], attachmentKinds: [] },
+  // Text only.
+  'device-report': { fields: ['title', 'body', 'priority'], attachmentKinds: [] },
 }
 
 export function surfaceShows(surface: TargetSettingsSurface, field: NotificationField): boolean {

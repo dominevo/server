@@ -390,7 +390,9 @@
       "droppedStationary_one": "{{count}} parked object left out.",
       "droppedStationary_other": "{{count}} parked objects left out.",
       "timelapseProduced": "Produced {{videos}}, {{sent}}.",
-      "timelapseProducedCoverage": "Produced {{videos}} — {{percent}}% of the window had footage, {{sent}}."
+      "timelapseProducedCoverage": "Produced {{videos}} — {{percent}}% of the window had footage, {{sent}}.",
+      "deviceReportUnavailableTitle": "Energy summaries are not available on this hub",
+      "deviceReportUnavailableMessage": "This hub has not been updated to serve energy summaries yet. Deploy addon-post-analysis and reload — the rules themselves are untouched."
     },
     "notificationRuleActions": {
       "buttonsOnTheNotification": "Buttons on the notification",
@@ -1590,6 +1592,40 @@
       "title": "No TURN server configured",
       "message": "Remote live view may fail outside your home network (mobile data, an office network). Add a TURN server so those connections can start.",
       "configure": "Configure TURN"
+    },
+    "notificationDeviceReportEditor": {
+      "required": "Name, an energy device, at least one target and a schedule are required",
+      "newEnergySummary": "New energy summary",
+      "basics": "Basics",
+      "name": "Name",
+      "device": "Energy device",
+      "noEnergyDevice": "No device with an energy system is registered yet. Add an inverter or battery integration first.",
+      "windowHours": "Window (hours)",
+      "windowHint": "How far back each report reaches from the send time. 24 is a day, 168 a week.",
+      "priority": "Priority",
+      "enabled": "Enabled",
+      "schedule": "Schedule",
+      "oneSendTimePerRow": "One send time per row. The report is sent at that minute.",
+      "targets": "Targets",
+      "template": "Template",
+      "templateIntro": "Optional. Leave blank for the default summary. Variables:",
+      "templateVars": "{{ruleVar}}, {{deviceVar}}, {{producedVar}}, {{importedVar}}, {{exportedVar}}, {{socVar}}, {{summaryVar}}.",
+      "title": "Title",
+      "body": "Body"
+    },
+    "notificationDeviceReportColumns": {
+      "rule": "Rule",
+      "readOnly": "read-only",
+      "when": "When",
+      "device": "Device",
+      "window": "Window",
+      "targets": "Targets",
+      "lastRun": "Last run",
+      "on": "On",
+      "toggle": "toggle {{name}}",
+      "deleteTitle": "Delete this energy summary?",
+      "deleteMessage": "This will permanently delete \"{{name}}\". This action cannot be undone.",
+      "delete": "delete {{name}}"
     }
   },
   "common": {
@@ -12541,7 +12577,13 @@
       "opt_timelapse_label": "Timelapse",
       "opt_timelapse_hint": "One short video per camera from recorded footage.",
       "opt_calendarEvents_label": "Calendar events",
-      "opt_calendarEvents_hint": "Upcoming calendar events for the next N days, at schedule time."
+      "opt_calendarEvents_hint": "Upcoming calendar events for the next N days, at schedule time.",
+      "devRepLabel": "Energy summary",
+      "devRepBlurb": "At schedule time, send the energy produced, used, imported and exported by a device over the last N hours.",
+      "devRepNew": "New energy summary",
+      "devRepEmpty": "No energy summaries yet. Use \"New energy summary\" (or pick Energy summary under New rule) to author one.",
+      "opt_deviceReport_label": "Energy summary",
+      "opt_deviceReport_hint": "Energy produced, used and exchanged by one device over the last N hours, at schedule time."
     },
     "notificationSimulateHelpers": {
       "objectLabel": "Object detection",
@@ -12653,7 +12695,8 @@
       "kind_mixed": "To recreate",
       "kind_summary": "Summary",
       "kind_timelapse": "Timelapse",
-      "kind_calendar_events": "Calendar events"
+      "kind_calendar_events": "Calendar events",
+      "kind_device_report": "Energy summary"
     },
     "recipeParts": {
       "op_eq": "is",
@@ -13301,6 +13344,15 @@
       "reasoningLow": "Low",
       "reasoningMedium": "Medium",
       "reasoningHigh": "High"
+    },
+    "notificationDeviceReport": {
+      "tab_basics": "Basics",
+      "tab_schedule": "Schedule",
+      "tab_targets": "Targets",
+      "tab_template": "Template",
+      "defaultName": "Daily energy summary",
+      "window_one": "last {{count}} hour",
+      "window_other": "last {{count}} hours"
     }
   },
   "history": {

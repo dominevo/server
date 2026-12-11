@@ -19,17 +19,19 @@ describe('parseRulesArea', () => {
     expect(parseRulesArea('summaries')).toBe('summaries')
     expect(parseRulesArea('timelapses')).toBe('timelapses')
     expect(parseRulesArea('calendar-events')).toBe('calendar-events')
+    expect(parseRulesArea('device-reports')).toBe('device-reports')
     expect(parseRulesArea('nope')).toBeUndefined()
   })
 })
 
 describe('visibleRulesAreas', () => {
-  it('always appends Summaries, Timelapses and Calendar events after the rule sections', () => {
+  it('always appends Summaries, Timelapses, Calendar events and Energy summary after the rule sections', () => {
     const areas = visibleRulesAreas(new Map())
     const keys = areas.map((a) => a.key)
-    expect(keys.at(-3)).toBe('summaries')
-    expect(keys.at(-2)).toBe('timelapses')
-    expect(keys.at(-1)).toBe('calendar-events')
+    expect(keys.at(-4)).toBe('summaries')
+    expect(keys.at(-3)).toBe('timelapses')
+    expect(keys.at(-2)).toBe('calendar-events')
+    expect(keys.at(-1)).toBe('device-reports')
     expect(keys[0]).toBe('all')
   })
 })
@@ -47,6 +49,7 @@ describe('create type menu', () => {
       'summary',
       'timelapse',
       'calendar-events',
+      'device-report',
     ])
   })
 })
@@ -55,10 +58,12 @@ describe('area predicates', () => {
   it('separates producer areas from event-rule sections', () => {
     expect(isProducerAreaKey('summaries')).toBe(true)
     expect(isProducerAreaKey('calendar-events')).toBe(true)
+    expect(isProducerAreaKey('device-reports')).toBe(true)
     expect(isProducerAreaKey('detection')).toBe(false)
     expect(isRuleSectionArea('detection')).toBe(true)
     expect(isRuleSectionArea('timelapses')).toBe(false)
     expect(isRuleSectionArea('calendar-events')).toBe(false)
+    expect(isRuleSectionArea('device-reports')).toBe(false)
   })
 })
 

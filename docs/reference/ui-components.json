@@ -3571,6 +3571,13 @@
       "summary": "Split a parent's children into adopted, parts, the primary, and accessories."
     },
     {
+      "name": "classifyDeviceNativePresence",
+      "kind": "function",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/use-capability-presence.ts",
+      "summary": "Presence of a DEVICE-NATIVE capability, from a device search that requires it."
+    },
+    {
       "name": "classifySessionVerdict",
       "kind": "function",
       "area": "composites",

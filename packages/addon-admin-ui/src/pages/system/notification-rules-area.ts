@@ -1,6 +1,6 @@
 /**
  * The Rules tab's AREA strip — detection/system rule sections plus the
- * scheduled producers (Summaries, Timelapses, Calendar events).
+ * scheduled producers (Summaries, Timelapses, Calendar events, Energy summary).
  *
  * Summaries and Timelapses used to be sibling top-level NC tabs with their own
  * chrome. Operators asked for one Rules surface: the same strip, the same
@@ -15,7 +15,7 @@ import type { NcRuleSection, NcRuleSectionKey } from './rule-form-parsers'
 import { NC_RULE_SECTIONS } from './rule-form-parsers'
 import i18n from '../../i18n/index'
 
-export type RulesProducerAreaKey = 'summaries' | 'timelapses' | 'calendar-events'
+export type RulesProducerAreaKey = 'summaries' | 'timelapses' | 'calendar-events' | 'device-reports'
 
 /** Every selectable entry on the Rules strip. */
 export type RulesAreaKey = NcRuleSectionKey | RulesProducerAreaKey
@@ -32,6 +32,10 @@ export type CreateRuleType =
   | 'summary'
   | 'timelapse'
   | 'calendar-events'
+  | 'device-report'
+
+/** The create-menu choices that open a scheduled producer's editor. */
+export type ProducerCreateType = 'summary' | 'timelapse' | 'calendar-events' | 'device-report'
 
 export interface RulesProducerArea {
   readonly key: RulesProducerAreaKey
@@ -85,6 +89,21 @@ export const RULES_PRODUCER_AREAS: readonly RulesProducerArea[] = [
     },
     get emptyHint() {
       return i18n.t('helpers.notificationRulesArea.calEmpty')
+    },
+  },
+  {
+    key: 'device-reports',
+    get label() {
+      return i18n.t('helpers.notificationRulesArea.devRepLabel')
+    },
+    get blurb() {
+      return i18n.t('helpers.notificationRulesArea.devRepBlurb')
+    },
+    get newLabel() {
+      return i18n.t('helpers.notificationRulesArea.devRepNew')
+    },
+    get emptyHint() {
+      return i18n.t('helpers.notificationRulesArea.devRepEmpty')
     },
   },
 ]
@@ -185,10 +204,24 @@ export const CREATE_RULE_TYPE_OPTIONS: readonly {
       return i18n.t('helpers.notificationRulesArea.opt_calendarEvents_hint')
     },
   },
+  {
+    type: 'device-report',
+    get label() {
+      return i18n.t('helpers.notificationRulesArea.opt_deviceReport_label')
+    },
+    get hint() {
+      return i18n.t('helpers.notificationRulesArea.opt_deviceReport_hint')
+    },
+  },
 ]
 
 export function isProducerAreaKey(key: string): key is RulesProducerAreaKey {
-  return key === 'summaries' || key === 'timelapses' || key === 'calendar-events'
+  return (
+    key === 'summaries' ||
+    key === 'timelapses' ||
+    key === 'calendar-events' ||
+    key === 'device-reports'
+  )
 }
 
 export function parseRulesArea(value: string | null | undefined): RulesAreaKey | undefined {
@@ -221,6 +254,11 @@ export function isRuleSectionArea(area: RulesAreaKey): area is NcRuleSectionKey 
 
 export function isEventCreateType(
   type: CreateRuleType,
-): type is Exclude<CreateRuleType, 'summary' | 'timelapse' | 'calendar-events'> {
-  return type !== 'summary' && type !== 'timelapse' && type !== 'calendar-events'
+): type is Exclude<CreateRuleType, ProducerCreateType> {
+  return (
+    type !== 'summary' &&
+    type !== 'timelapse' &&
+    type !== 'calendar-events' &&
+    type !== 'device-report'
+  )
 }
