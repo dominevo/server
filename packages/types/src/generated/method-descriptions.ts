@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1709 of 1731 methods.
+ * Coverage: 1713 of 1735 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1417,6 +1417,10 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "siren.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "siren.stop": "Silence the siren now.",
   "siren.trigger": "Sound the siren for durationSeconds OR plays — never both. With neither the camera default applies. A count on a siren that declares no plays is refused. Answers the state at the moment of the trigger (activeUntil included).",
+  "siteModes.getModes": "The season and holiday now, what decided each, and when the next date boundary falls.",
+  "siteModes.getSettings": "How each mode is configured (source, schedule, any override).",
+  "siteModes.setOverride": "Set (or clear with null) a manual value over a SCHEDULED mode. It holds until the next schedule boundary. A mode whose source is manual refuses it: set its value instead.",
+  "siteModes.setSettings": "Change how the modes are decided.",
   "smoke.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "smtpProvider.getStatus": "The status of one SMTP relay.",
   "smtpProvider.sendEmail": "Send an email through this relay.",

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1731 method paths across 237 capabilities.
+ * Coverage: 1735 method paths across 238 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1454,6 +1454,10 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'siren.getStatus': { capName: "siren", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'siren.stop': { capName: "siren", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'siren.trigger': { capName: "siren", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'siteModes.getModes': { capName: "site-modes", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'siteModes.getSettings': { capName: "site-modes", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'siteModes.setOverride': { capName: "site-modes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'siteModes.setSettings': { capName: "site-modes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'smoke.getStatus': { capName: "smoke", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'smtpProvider.getStatus': { capName: "smtp-provider", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'smtpProvider.sendEmail': { capName: "smtp-provider", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1952,6 +1956,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "settings-store",
   "sharing",
   "siren",
+  "site-modes",
   "smoke",
   "smtp-provider",
   "snapshot",
@@ -2220,6 +2225,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "server-management",
   "settings-store",
   "sharing",
+  "site-modes",
   "smtp-provider",
   "sso-bridge",
   "storage",
