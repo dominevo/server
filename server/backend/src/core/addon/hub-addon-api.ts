@@ -77,8 +77,17 @@ export function createHubApi(options: {
       ...(options.logger !== undefined ? { logger: options.logger } : {}),
     })
   }
+  // The hub's own anonymous client (REPL, boot reads) holds no session either: it is guarded
+  // the same way, named `hub` (planning#1148).
+  const guardLogger = options.logger
   const client: unknown = createTRPCClient({
-    links: [localProviderLink(resolver), ...options.links],
+    links: [
+      ...(guardLogger === undefined
+        ? []
+        : [callerRequiredLink({ addonId: 'hub', logger: () => guardLogger })]),
+      localProviderLink(resolver),
+      ...options.links,
+    ],
   })
   return client as AddonApi
 }
@@ -99,7 +108,12 @@ export function createHubAddonApi(options: HubAddonApiOptions): AddonApi {
       // before the co-located provider runs (planning#1148).
       ...(guardLogger === undefined
         ? []
-        : [callerRequiredLink({ addonId: options.callerAddonId, logger: () => guardLogger })]),
+        : [
+            callerRequiredLink({
+              addonId: options.callerAddonId,
+              logger: () => guardLogger,
+            }),
+          ]),
       commandObserverLink({
         callerAddonId: options.callerAddonId,
         sink: options.commandSink ?? ((obs) => getCommandObserverRegistry().observe(obs)),

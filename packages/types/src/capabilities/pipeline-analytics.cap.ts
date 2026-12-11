@@ -4193,7 +4193,7 @@ export const pipelineAnalyticsCapability = {
     searchObjectEvents: method(
       SearchObjectEventsInput,
       z.array(ScoredObjectEventSchema).readonly(),
-      { caller: 'required' },
+      { caller: 'required', systemCaller: true },
     ),
     // `z.object({})`, not `z.void()`: these two are also reachable through the
     // `addons.custom` bridge, whose envelope always carries an `input` field.

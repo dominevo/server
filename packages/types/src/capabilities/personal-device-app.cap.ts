@@ -387,6 +387,7 @@ export const personalDeviceAppCapability = {
       auth: 'protected',
       kind: 'query',
       caller: 'required',
+      systemCaller: true,
     }),
     /** Store the phone's push relay registration and its public key. Owner, same installation. */
     registerPush: method(PersonalDeviceRegisterPushInputSchema, PersonalDevicePushResultSchema, {

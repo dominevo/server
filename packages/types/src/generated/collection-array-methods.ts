@@ -106,21 +106,20 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 14 caps, 74 methods.
+ * Coverage: 13 caps, 67 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
-  "apps": ["getNavBadges", "listApps"],
+  "apps": ["listApps"],
   "calendars": ["getPreferences", "setCalendarPreference"],
   "core-blocks": ["create", "createComposition", "update"],
   "device-credentials": ["deleteDeviceCredential", "revokeDeviceCredential", "startEnrollment"],
   "device-manager": ["adoptionStartJob"],
   "jobs": ["cancel", "collect", "dismiss", "get", "getSummary", "list"],
   "keychain-admin": ["acknowledgeReset", "deleteOrphans", "downloadRecoveryKey", "importSecret", "purgeRetiredKeys", "resetKeychain", "reveal", "rotateMasterKey", "setSystemSecret"],
-  "media-library": ["fetchSubtitle", "getItem", "getItemDetails", "getPlaybackLinks", "getProgress", "listAlbumVideos", "listContinue", "listEpisodes", "listMovies", "listRecentlyAdded", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "search", "searchElsewhere", "searchSubtitles", "setProgress", "setWatchlisted", "subtitleQuota"],
+  "media-library": ["getItem", "getItemDetails", "getPlaybackLinks", "getProgress", "listAlbumVideos", "listContinue", "listEpisodes", "listMovies", "listRecentlyAdded", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "search", "setProgress", "setWatchlisted"],
   "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listSnoozes", "updateRule"],
-  "personal-device-app": ["adopt", "answerCall", "declineCall", "getPushRelayInfo", "listMine", "register", "registerPush", "report", "sendSelfTestPush", "unregister", "unregisterPush", "updatePush"],
-  "pipeline-analytics": ["searchObjectEvents"],
+  "personal-device-app": ["adopt", "answerCall", "declineCall", "listMine", "register", "registerPush", "report", "sendSelfTestPush", "unregister", "unregisterPush", "updatePush"],
   "sharing": ["grant", "listGrants", "listSharedWithMe", "revoke"],
   "storage-admin": ["dropOrphanedKind", "unsetStaleSettingsKey"],
   "user-management": ["renameUser", "setUserDisabled", "transferBreakGlass"],

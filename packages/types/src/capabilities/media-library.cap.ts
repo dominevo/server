@@ -612,7 +612,7 @@ export const mediaLibraryCapability = {
         language: LanguageInputSchema,
       }),
       z.array(StreamingTitleSchema).readonly(),
-      { caller: 'required' },
+      { caller: 'required', systemCaller: true },
     ),
     /** The series and movies added most recently. */
     listRecentlyAdded: method(
@@ -690,7 +690,7 @@ export const mediaLibraryCapability = {
         language: z.string().min(2).max(12),
       }),
       z.array(SubtitleSearchResultSchema).readonly(),
-      { caller: 'required' },
+      { caller: 'required', systemCaller: true },
     ),
     /**
      * Download one search result and keep it as a sidecar of the item: the answer is the new track,
@@ -704,11 +704,12 @@ export const mediaLibraryCapability = {
         language: z.string().min(2).max(12).optional(),
       }),
       ExternalSubtitleSchema,
-      { kind: 'mutation', caller: 'required' },
+      { kind: 'mutation', caller: 'required', systemCaller: true },
     ),
     /** The online subtitle allowance left, from the last download answer; unknown fields are `null`. */
     subtitleQuota: method(z.object({}), SubtitleQuotaSchema, {
       caller: 'required',
+      systemCaller: true,
     }),
     /** Start a scan of every source now; answers at once, the scan runs in the background. */
     rescan: method(z.object({}), z.object({ started: z.boolean() }), {

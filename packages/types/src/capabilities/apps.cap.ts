@@ -35,6 +35,7 @@ export const appsCapability = {
     getNavBadges: method(z.object({ appId: z.string() }), z.record(z.string(), AppNavBadgeSchema), {
       auth: 'protected',
       caller: 'required',
+      systemCaller: true,
       role: 'baseline',
     }),
   },
