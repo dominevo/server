@@ -7,11 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-11
+
 ### Changed
 
 - The API catalogue lists the new ir-library methods (browse IR code libraries)
 - API catalogue lists the notification centre's test media method and the test push media fields
-
 
 ## [0.1.23] - 2026-12-11
 

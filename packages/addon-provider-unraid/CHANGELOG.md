@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-11
+
 ### Changed
 
 - Each Unraid server is now also a broker instance (kind unraid): other integrations can read its host, array, container, VM, UPS and notification state, start, stop and pause its containers and VMs, and follow their changes. Array start/stop and parity checks are not offered there
