@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.34] - 2026-12-11
+
 ### Changed
 
 - Fix: a Radarr movie in a collection folder no longer renames every movie in it; movie pins are keyed on the file
