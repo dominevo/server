@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the site-modes capability (season and holiday, manual or by schedule) and a modes clause on time windows and notification schedules
 - An addon calling a method that needs a signed-in user (for example a media-library read) is now refused with a clear message naming the method and the addon, instead of crashing inside the provider.
 
+
+
+
 ## [0.1.110] - 2026-12-11
 
 ### Added
