@@ -1,51 +1,31 @@
 /**
- * HeatingTab — the CCU's thermostats and heating groups. A group can be created, have its name and
- * members changed, or be deleted; every write asks first. A CCU that cannot list groups says why.
+ * HeatingPanel — the heating a screen shows: the heating groups (edit, delete) and the thermostats, in the
+ * same blocks wherever it is drawn (inside a room, or for the heating no room holds). The group form is a
+ * sheet; its write asks first (`useHeatingActions`).
  */
-import React, { useMemo, useState } from 'react'
+import React, { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { SelectRow } from '@dominevo/viewer-kit'
 import {
   HEATING_GROUP_TYPES,
-  HeatingGroupSchema,
-  HeatingOverviewSchema,
-  OkResultSchema,
-  type HeatingOverview,
   type HeatingGroup,
+  type HeatingOverview,
+  type Thermostat,
 } from '../ccu/ccu-schemas.js'
 import { candidateRefusal, candidatesForEditor, refusalText } from '../ccu/heating-refusal.js'
-import type { CcuTrpc } from '../ui/ccu-client.js'
-import { useCcuData } from '../ui/use-ccu-data.js'
-import { useCcuWrite } from './ccu-api.js'
 import { toggleIn } from './ccu-model.js'
-import {
-  ActionButton,
-  Block,
-  BlockSkeleton,
-  CardRow,
-  Muted,
-  Pill,
-  Primary,
-  ReadWarning,
-} from './CcuUi.js'
+import { ActionButton, Block, CardRow, Muted, Pill, Primary, ReadWarning } from './CcuUi.js'
 import { CheckList, TextField } from './FormUi.js'
+import type { GroupDraft, GroupType } from './heating-actions.js'
 import { SheetFrame } from './SheetFrame.js'
 import { SPACING } from './ccu-tokens.js'
 import { useCcuT } from './use-ccu-t.js'
-
-type GroupType = (typeof HEATING_GROUP_TYPES)[number]
-
-interface GroupDraft {
-  readonly name: string
-  readonly type: GroupType
-  readonly members: readonly string[]
-}
 
 function temperature(value: number | null): string {
   return value === null ? '—' : `${value} °C`
 }
 
-function GroupSheet({
+export function GroupSheet({
   group,
   overview,
   onClose,
@@ -131,95 +111,34 @@ function GroupSheet({
   )
 }
 
-export function HeatingTab({
-  trpc,
-  integrationId,
+export function HeatingPanel({
+  groups,
+  groupsError,
+  thermostats,
+  onEdit,
+  onDelete,
 }: {
-  readonly trpc: CcuTrpc
-  readonly integrationId: string
+  /** Why the CCU could not list its groups; `null` when it could. */
+  readonly groupsError: string | null
+  readonly groups: readonly HeatingGroup[]
+  readonly thermostats: readonly Thermostat[]
+  readonly onEdit: (group: HeatingGroup) => void
+  readonly onDelete: (group: HeatingGroup) => void
 }): React.JSX.Element {
   const t = useCcuT()
-  const input = useMemo(() => ({ integrationId }), [integrationId])
-  const overview = useCcuData(trpc, 'listHeatingGroups', input, HeatingOverviewSchema)
-  const write = useCcuWrite(trpc)
-  const [form, setForm] = useState<{ readonly group: HeatingGroup | null } | null>(null)
-
-  const save = async (group: HeatingGroup | null, draft: GroupDraft): Promise<void> => {
-    const done =
-      group === null
-        ? await write({
-            action: 'createHeatingGroup',
-            input: { integrationId, name: draft.name, type: draft.type, members: draft.members },
-            schema: HeatingGroupSchema,
-            title: t('heating.createTitle'),
-            message: t('heating.createMessage', {
-              name: draft.name.trim(),
-              count: draft.members.length,
-            }),
-            confirmLabel: t('heating.createConfirm'),
-          })
-        : await write({
-            action: 'updateHeatingGroup',
-            input: { integrationId, id: group.id, name: draft.name, members: draft.members },
-            schema: HeatingGroupSchema,
-            title: t('heating.updateTitle'),
-            message: t('heating.updateMessage', { name: group.name, count: draft.members.length }),
-            confirmLabel: t('heating.updateConfirm'),
-          })
-    if (done !== null) {
-      setForm(null)
-      overview.reload()
-    }
-  }
-
-  const remove = async (group: HeatingGroup): Promise<void> => {
-    const done = await write({
-      action: 'deleteHeatingGroup',
-      input: { integrationId, id: group.id },
-      schema: OkResultSchema,
-      title: t('heating.deleteTitle'),
-      message: t('heating.deleteMessage', { name: group.name }),
-      confirmLabel: t('heating.deleteConfirm'),
-      destructive: true,
-    })
-    if (done !== null) overview.reload()
-  }
-
-  if (overview.error !== null) {
-    return (
-      <ReadWarning
-        title={t('heating.loadFailed')}
-        message={overview.error}
-        onRetry={overview.reload}
-      />
-    )
-  }
-  const data = overview.data
-  if (data === undefined) return <BlockSkeleton />
   return (
     <View style={styles.stack}>
-      <Block
-        title={t('heating.groupsTitle')}
-        action={
-          data.groupsError === null ? (
-            <ActionButton
-              label={t('heating.newGroup')}
-              icon="plus"
-              onPress={() => setForm({ group: null })}
-            />
-          ) : undefined
-        }
-      >
-        {data.groupsError !== null ? (
+      <Block title={t('heating.groupsTitle')}>
+        {groupsError !== null ? (
           <CardRow first>
-            <ReadWarning title={t('heating.groupsUnavailable')} message={data.groupsError} />
+            <ReadWarning title={t('heating.groupsUnavailable')} message={groupsError} />
           </CardRow>
-        ) : data.groups.length === 0 ? (
+        ) : groups.length === 0 ? (
           <CardRow first>
             <Muted text={t('heating.noGroups')} />
           </CardRow>
         ) : (
-          data.groups.map((group, index) => (
+          groups.map((group, index) => (
             <CardRow key={group.id} first={index === 0}>
               <Primary text={group.name} />
               <Muted text={group.typeLabel ?? group.type} />
@@ -228,12 +147,12 @@ export function HeatingTab({
                 <ActionButton
                   label={t('heating.edit')}
                   tone="neutral"
-                  onPress={() => setForm({ group })}
+                  onPress={() => onEdit(group)}
                 />
                 <ActionButton
                   label={t('heating.delete')}
                   tone="danger"
-                  onPress={() => void remove(group)}
+                  onPress={() => onDelete(group)}
                 />
               </View>
             </CardRow>
@@ -241,12 +160,12 @@ export function HeatingTab({
         )}
       </Block>
       <Block title={t('heating.thermostatsTitle')}>
-        {data.thermostats.length === 0 ? (
+        {thermostats.length === 0 ? (
           <CardRow first>
             <Muted text={t('heating.noThermostats')} />
           </CardRow>
         ) : (
-          data.thermostats.map((thermostat, index) => (
+          thermostats.map((thermostat, index) => (
             <CardRow key={thermostat.channel} first={index === 0}>
               <Primary text={thermostat.name ?? thermostat.device} />
               <Muted
@@ -263,14 +182,6 @@ export function HeatingTab({
           ))
         )}
       </Block>
-      {form === null ? null : (
-        <GroupSheet
-          group={form.group}
-          overview={data}
-          onClose={() => setForm(null)}
-          onSave={(draft) => save(form.group, draft)}
-        />
-      )}
     </View>
   )
 }

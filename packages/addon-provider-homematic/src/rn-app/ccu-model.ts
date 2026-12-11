@@ -1,5 +1,5 @@
 /**
- * ccu-model — the app's pure decisions: which CCU is shown, the tabs, the device search and health
+ * ccu-model — the app's pure decisions: which CCU is shown, the device search and health
  * filter, the pairing window length. No React, no host module: specced on its own.
  */
 import type {
@@ -10,31 +10,6 @@ import type {
   ProgramKey,
 } from '../ccu/ccu-schemas.js'
 import { deviceIssue, type DeviceIssue } from '../ui/ccu-health.js'
-
-export type CcuTabId =
-  | 'overview'
-  | 'devices'
-  | 'programs'
-  | 'links'
-  | 'heating'
-  | 'rooms'
-  | 'pairing'
-
-export interface CcuTab {
-  readonly id: CcuTabId
-  /** A key of the catalog (the page's `page.tab*` where it has one). */
-  readonly labelKey: string
-}
-
-export const CCU_TABS: readonly CcuTab[] = [
-  { id: 'overview', labelKey: 'page.tabOverview' },
-  { id: 'devices', labelKey: 'page.tabDevices' },
-  { id: 'programs', labelKey: 'page.tabPrograms' },
-  { id: 'links', labelKey: 'page.tabLinks' },
-  { id: 'heating', labelKey: 'page.tabHeating' },
-  { id: 'rooms', labelKey: 'rooms.title' },
-  { id: 'pairing', labelKey: 'page.tabPairing' },
-]
 
 /**
  * The CCU the app shows: the one picked, else the first connected one, else the first. `undefined`

@@ -10,6 +10,7 @@ declare module 'react-native' {
   type Size = number | string
 
   export interface ViewStyle {
+    readonly display?: 'flex' | 'none'
     readonly flex?: number
     readonly flexDirection?: 'row' | 'column'
     readonly flexWrap?: 'wrap' | 'nowrap'

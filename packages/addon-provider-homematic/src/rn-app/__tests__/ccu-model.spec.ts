@@ -8,7 +8,6 @@ import {
   type CcuProgram,
 } from '../../ccu/ccu-schemas.js'
 import {
-  CCU_TABS,
   deviceAddressOf,
   deviceChoices,
   filterDevices,
@@ -162,20 +161,6 @@ describe('key program devices', () => {
     expect(choices.map((choice) => [choice.address, choice.label, choice.keys.length])).toEqual([
       ['A', 'Hall', 2],
       ['B', 'B', 1],
-    ])
-  })
-})
-
-describe('the tab list', () => {
-  it('offers every section of the admin page', () => {
-    expect(CCU_TABS.map((tab) => tab.id)).toEqual([
-      expect.any(String),
-      expect.any(String),
-      expect.any(String),
-      'links',
-      'heating',
-      'rooms',
-      'pairing',
     ])
   })
 })

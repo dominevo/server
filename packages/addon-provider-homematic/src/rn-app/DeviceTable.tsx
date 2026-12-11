@@ -2,7 +2,7 @@
  * CcuDeviceTable — the CCU's devices as the viewer's `DataList`: search, filter chips (health, room,
  * device type, radio), a sort sheet, and a thumbnail (the device type's picture the addon caches from
  * the CCU, a glyph until it is on disk). The health of a device is the status dot; the signal is the
- * reading. An app build without `DataList` keeps the plain list (`HAS_DATA_LIST`).
+ * reading.
  */
 import React, { useMemo } from 'react'
 import { DataList, DataListRow, type DataListStatusTone } from '@dominevo/viewer-kit'
@@ -20,9 +20,6 @@ import {
 import { Pill } from './CcuUi.js'
 import { useThumbnail } from './use-thumbnail.js'
 import { useCcuT } from './use-ccu-t.js'
-
-/** False on an app build older than the `DataList` kit export: the tab keeps the plain list. */
-export const HAS_DATA_LIST = typeof DataList === 'function' && typeof DataListRow === 'function'
 
 export const ISSUE_LABEL = {
   unreach: 'devices.unreach',
@@ -43,9 +40,18 @@ const ISSUE_TONE: Readonly<Record<DeviceIssue, DataListStatusTone>> = {
 export interface DeviceTableProps {
   readonly rows: readonly CcuDeviceRow[]
   readonly onOpen: (address: string) => void
+  readonly state: 'loading' | 'error' | 'ready'
+  readonly error: string | null
+  readonly onRetry: () => void
 }
 
-export function CcuDeviceTable({ rows, onOpen }: DeviceTableProps): React.JSX.Element {
+export function CcuDeviceTable({
+  rows,
+  onOpen,
+  state,
+  error,
+  onRetry,
+}: DeviceTableProps): React.JSX.Element {
   const t = useCcuT()
   const thumbnailFor = useThumbnail()
   const labels = useMemo<DeviceTableLabels>(
@@ -83,6 +89,8 @@ export function CcuDeviceTable({ rows, onOpen }: DeviceTableProps): React.JSX.El
       searchPlaceholder={t('app.table.search')}
       optionLabel={optionLabel}
       emptyText={t('devices.none')}
+      state={state}
+      error={{ message: error ?? '', onRetry }}
       renderRow={(row: CcuDeviceRow) => {
         const issue = deviceIssue(row)
         return (

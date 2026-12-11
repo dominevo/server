@@ -17,7 +17,7 @@ describe('homematic app-source', () => {
       id: HOMEMATIC_APP_ID,
       adminOnly: true,
       reach: { kind: 'hub' },
-      entry: { kind: 'rn-plugin', hostApi: 2, version: '1.2.3+abc' },
+      entry: { kind: 'rn-plugin', hostApi: 4, version: '1.2.3+abc' },
     })
     expect(app?.icon.kind).toBe('image')
     if (app?.icon.kind !== 'image') return

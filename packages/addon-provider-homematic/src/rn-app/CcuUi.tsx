@@ -1,12 +1,12 @@
 /**
- * CcuUi — the small pieces the CCU screens share: button, status pill, filter chip, tab bar, search
+ * CcuUi — the small pieces the CCU screens share: button, status pill, search
  * field, "label, value" fact, a titled block and the warning line a failed read shows. Drawn from the
  * kit's theme tokens, like the viewer's own rows.
  */
 import React from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Icon, SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
-import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './ccu-tokens.js'
+import { RADIUS, SPACING, TYPOGRAPHY } from './ccu-tokens.js'
 import { useCcuT } from './use-ccu-t.js'
 
 export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
@@ -82,88 +82,6 @@ export function Pill({
       <Text style={[styles.pillText, { color: ink }]} numberOfLines={1}>
         {label}
       </Text>
-    </View>
-  )
-}
-
-export function Chip({
-  label,
-  selected,
-  onPress,
-}: {
-  readonly label: string
-  readonly selected: boolean
-  readonly onPress: () => void
-}): React.JSX.Element {
-  const { colors } = useKitTheme()
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      style={[
-        styles.chip,
-        {
-          backgroundColor: selected ? colors.primary : colors.surface,
-          borderColor: selected ? colors.primary : colors.border,
-        },
-      ]}
-    >
-      <Text
-        style={[
-          styles.chipText,
-          { color: selected ? colors.primaryForeground : colors.foreground },
-        ]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  )
-}
-
-export interface TabBarProps<T extends string> {
-  readonly tabs: readonly { readonly id: T; readonly label: string }[]
-  readonly active: T
-  readonly onChange: (id: T) => void
-}
-
-export function TabBar<T extends string>({
-  tabs,
-  active,
-  onChange,
-}: TabBarProps<T>): React.JSX.Element {
-  const { colors } = useKitTheme()
-  return (
-    <View style={[styles.tabBar, { borderBottomColor: colors.border }]}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.tabs}
-      >
-        {tabs.map((tab) => {
-          const selected = tab.id === active
-          return (
-            <Pressable
-              key={tab.id}
-              onPress={() => onChange(tab.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              style={[styles.tab, { borderBottomColor: selected ? colors.primary : 'transparent' }]}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  { color: selected ? colors.foreground : colors.foregroundMuted },
-                ]}
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          )
-        })}
-      </ScrollView>
     </View>
   )
 }
@@ -334,18 +252,6 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   pillText: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.medium },
-  chip: {
-    minHeight: 32,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: RADIUS.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: 'center',
-  },
-  chipText: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
-  tabBar: { borderBottomWidth: StyleSheet.hairlineWidth },
-  tabs: { paddingHorizontal: SCREEN_GUTTER, gap: SPACING.xl },
-  tab: { paddingVertical: SPACING.lg, borderBottomWidth: 2 },
-  tabText: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   search: {
     minHeight: 40,
     flexDirection: 'row',

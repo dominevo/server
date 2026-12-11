@@ -1,6 +1,7 @@
 /**
- * PairingTab — the learn-mode windows of the CCU's radio interfaces (open with a length and, on
- * BidCos, a mode; close early) and the devices to set up: those in the CCU inbox plus any that appeared since the tab opened.
+ * PairingScreen — the "Add device" screen the Devices toolbar's `+` pushes: the learn-mode windows of the
+ * CCU's radio interfaces (open with a length and, on BidCos, a mode; close early) and the devices to set
+ * up: those in the CCU inbox plus any that appeared since the screen opened.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, TextInput, View } from 'react-native'
@@ -18,6 +19,7 @@ import { useCcuData } from '../ui/use-ccu-data.js'
 import { useCcuWrite } from './ccu-api.js'
 import { PAIRING_DEFAULT_SECONDS, foundDevices, parsePairingSeconds } from './ccu-model.js'
 import { FoundDeviceCard } from './FoundDeviceCard.js'
+import { PushedFrame } from './CcuScreens.js'
 import { ActionButton, Block, BlockSkeleton, CardRow, Muted, Pill, ReadWarning } from './CcuUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './ccu-tokens.js'
 import { useCcuT } from './use-ccu-t.js'
@@ -101,7 +103,7 @@ function InterfaceBlock({ iface, busy, onStart, onStop }: InterfaceBlockProps): 
   )
 }
 
-export function PairingTab({
+function PairingBody({
   trpc,
   integrationId,
 }: {
@@ -250,3 +252,25 @@ const styles = StyleSheet.create({
     fontSize: TYPOGRAPHY.size.md,
   },
 })
+
+export function PairingScreen({
+  trpc,
+  integrationId,
+  onBack,
+}: {
+  readonly trpc: CcuTrpc
+  readonly integrationId: string
+  readonly onBack: () => void
+}): React.JSX.Element {
+  const t = useCcuT()
+  return (
+    <PushedFrame
+      title={t('app.pairing.title')}
+      subtitle={t('app.pairing.subtitle')}
+      onBack={onBack}
+      testID="ccu-pairing-screen"
+    >
+      <PairingBody trpc={trpc} integrationId={integrationId} />
+    </PushedFrame>
+  )
+}

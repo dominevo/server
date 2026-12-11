@@ -16,8 +16,7 @@ import type { CcuTrpc } from '../ui/ccu-client.js'
 import { useCcuWriteSequence } from './ccu-api.js'
 import { confirmInboxInput, foundSaveAction, pairingRenameInput } from './ccu-model.js'
 import { glyphOf } from './ccu-table.js'
-import { ActionButton, Muted, Primary } from './CcuUi.js'
-import { HAS_DATA_LIST } from './DeviceTable.js'
+import { ActionButton } from './CcuUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './ccu-tokens.js'
 import { useThumbnail } from './use-thumbnail.js'
 import { useCcuT } from './use-ccu-t.js'
@@ -106,18 +105,11 @@ export function FoundDeviceCard({
 
   return (
     <View style={styles.card}>
-      {HAS_DATA_LIST ? (
-        <DataListRow
-          title={device.name ?? device.address}
-          subtitle={`${device.address} · ${device.type}`}
-          thumbnail={thumbnailFor(device.imageRef, glyphOf(device.type))}
-        />
-      ) : (
-        <>
-          <Primary text={device.name ?? device.address} />
-          <Muted text={`${device.address} · ${device.type}`} />
-        </>
-      )}
+      <DataListRow
+        title={device.name ?? device.address}
+        subtitle={`${device.address} · ${device.type}`}
+        thumbnail={thumbnailFor(device.imageRef, glyphOf(device.type))}
+      />
       <TextInput
         style={[
           styles.input,
