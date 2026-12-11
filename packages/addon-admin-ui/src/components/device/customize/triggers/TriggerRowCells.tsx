@@ -18,7 +18,7 @@ import { formatSeconds } from '../../../../pages/system/notification-digest.help
 import { TriggerHistory } from './TriggerHistory'
 import { linkVocabularyOf } from './link-vocabulary'
 import { canHold, filterSummary } from './linked-triggers-model'
-import { EmptyCollectionCell, SectionAddButton } from '../kinds/EmptyCollectionCell'
+import { EmptyCollectionCell } from '../kinds/EmptyCollectionCell'
 import type { TriggeredByState, TriggerTableLine, TriggerTableRow } from './useTriggeredBy'
 
 function Muted({ children }: { readonly children: ReactNode }): ReactNode {
@@ -238,10 +238,6 @@ export function TriggerButtons({
   readonly state: TriggeredByState
 }): ReactNode {
   const { t } = useTranslation()
-  if (line.kind === 'triggerSection') {
-    if (!state.canAdd || state.busy) return null
-    return <SectionAddButton onAdd={state.openAdd} testId="trigger-section-add" />
-  }
   if (line.kind !== 'triggerEntry') return null
   const { row } = line
   const who = row.name ?? row.deviceId

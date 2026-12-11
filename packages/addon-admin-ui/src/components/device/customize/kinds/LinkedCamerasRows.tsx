@@ -39,7 +39,7 @@ import { useDraftSection } from '../customize-draft'
 import type { Known } from '../known'
 import { SourceSelectorDevicesDialog } from '../source-selector/SourceSelectorDevicesDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
-import { EmptyCollectionCell, SectionAddButton } from './EmptyCollectionCell'
+import { EmptyCollectionCell } from './EmptyCollectionCell'
 import { LinkedNameCell } from './LinkedNameCell'
 import {
   type LinkedSlotRead,
@@ -94,7 +94,8 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
+/** `enabled` false: the device gets no linked-cameras section, so nothing is read for it. */
+export function useLinkedCameras(device: DeviceInfo, enabled = true): LinkedCamerasState {
   const { t } = useTranslation()
   const uiText = useUiText()
   const queryClient = useQueryClient()
@@ -102,7 +103,7 @@ export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
   const setSlot = useDeviceExtensionSetSlot()
   const [picking, setPicking] = useModalUrlOpenState('sub', 'linked-cameras')
   const [busy, setBusy] = useState(false)
-  const fleet = useCandidateDevices(true)
+  const fleet = useCandidateDevices(enabled)
   const cameras: readonly CandidateDevice[] =
     fleet.kind === 'known'
       ? fleet.value.filter((d) => slotRelationOf('linked-devices', d.type) === 'host')
@@ -110,7 +111,7 @@ export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
   // ONE read for every camera's resolved linked set: which of them link this device.
   const linkage = useDeviceManagerGetLinkedDevicesBatch(
     { deviceIds: cameras.map((c) => c.id) },
-    { enabled: fleet.kind === 'known' && cameras.length > 0 },
+    { enabled: enabled && fleet.kind === 'known' && cameras.length > 0 },
   )
 
   // The edits held until the tab's Save: cameras to link and cameras to unlink.
@@ -441,10 +442,6 @@ export function LinkedCameraButtons({
   readonly line: LinkedCameraTableLine
   readonly state: LinkedCamerasState
 }): ReactNode {
-  if (line.kind === 'cameraSection') {
-    if (!state.canAdd || state.busy) return null
-    return <SectionAddButton onAdd={state.openPicker} testId="linked-camera-section-add" />
-  }
   if (line.kind !== 'cameraEntry') return null
   return <CameraUnlink camera={line.camera} state={state} />
 }

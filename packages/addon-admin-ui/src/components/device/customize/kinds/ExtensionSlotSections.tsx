@@ -13,7 +13,7 @@ import { hostsLinkedDevices, type LinkedDevicesState, useLinkedDevices } from '.
 export interface ExtensionSlotRows {
   /** Does a device of this type host the slot? */
   readonly hosts: (deviceType: string) => boolean
-  readonly useRows: (device: DeviceInfo) => LinkedDevicesState
+  readonly useRows: (device: DeviceInfo, enabled: boolean) => LinkedDevicesState
 }
 
 export const EXTENSION_SLOT_ROWS: Readonly<Record<ExtensionSlotId, ExtensionSlotRows>> = {

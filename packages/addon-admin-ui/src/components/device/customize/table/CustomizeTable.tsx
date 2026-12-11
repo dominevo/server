@@ -61,7 +61,6 @@ import {
   type LinkedCameraTableLine,
   useLinkedCameras,
 } from '../kinds/LinkedCamerasRows'
-import { EXTENSION_SLOT_ROWS } from '../kinds/ExtensionSlotSections'
 import {
   isProviderLine,
   ProviderItem,
@@ -78,6 +77,7 @@ import {
 import {
   isLinkedDeviceLine,
   LinkedDeviceButtons,
+  LinkedDeviceSuggestion,
   LinkedDeviceItem,
   LinkedDeviceSource,
   type LinkedDevicesState,
@@ -109,6 +109,19 @@ import {
   CapLinkValueCell,
 } from './CapLinkRow'
 import { entryFilterConfig, entryRowsOf, withoutFilteredEntries } from './entry-filter'
+import { SectionHeaderActions } from './SectionHeaderActions'
+import {
+  type CollectionId,
+  collectionOf,
+  collectionOfHeader,
+  shownLines,
+} from './collection-sections'
+import {
+  type CollectionStates,
+  type SectionAdd,
+  sectionAddOf,
+  useCollections,
+} from './use-collections'
 import { ConfigSourceCell, ConfigValueCell } from './ConfigRowCells'
 import { capLinkOfferedOn, type OfferedCapLink, storedCapLink } from './cap-link-edit'
 import {
@@ -364,75 +377,19 @@ function buildLines(
   ]
 }
 
-/** The rows of the kinds that are not catalog rows: each is a hook, so a device class calls a fixed set. */
-interface TableKinds {
-  readonly actions: LinkedActionsState | null
-  readonly devices: LinkedDevicesState | null
-  readonly cameras: LinkedCamerasState | null
-  readonly triggers: TriggeredByState
-  readonly providers: ProvidersState
-}
-
 export function CustomizeTable(props: CustomizeTableProps): ReactNode {
-  // The device the linked-devices slot is hosted on also owns the linked actions and the triggers.
-  if (EXTENSION_SLOT_ROWS['linked-devices'].hosts(props.device.type))
-    return <CameraCustomizeTable {...props} />
-  if (hasLinkedCameras(props.device.type)) return <GuestCustomizeTable {...props} />
-  return <PlainCustomizeTable {...props} />
-}
-
-/** A device a camera can link: the cameras that link it are lines of this table. */
-function GuestCustomizeTable(props: CustomizeTableProps): ReactNode {
-  const cameras = useLinkedCameras(props.device)
-  const triggers = useTriggeredBy(props.device)
-  const providers = useProviders(props.device)
-  return (
-    <CustomizeTableBody
-      {...props}
-      kinds={{ actions: null, devices: null, cameras, triggers, providers }}
-    />
-  )
-}
-
-/** A camera: its linked actions, the devices it links (the slot it hosts) and its triggers. */
-function CameraCustomizeTable(props: CustomizeTableProps): ReactNode {
-  const actions = useLinkedActions(props.device)
-  const devices = EXTENSION_SLOT_ROWS['linked-devices'].useRows(props.device)
-  const triggers = useTriggeredBy(props.device)
-  const providers = useProviders(props.device)
-  return (
-    <CustomizeTableBody
-      {...props}
-      kinds={{ actions, devices, cameras: null, triggers, providers }}
-    />
-  )
-}
-
-function PlainCustomizeTable(props: CustomizeTableProps): ReactNode {
-  const triggers = useTriggeredBy(props.device)
-  const providers = useProviders(props.device)
-  return (
-    <CustomizeTableBody
-      {...props}
-      kinds={{
-        actions: null,
-        devices: null,
-        cameras: null,
-        triggers,
-        providers,
-      }}
-    />
-  )
+  // Which sections a device gets is the registry's (`collection-sections.ts`), not a variant here.
+  const collections = useCollections(props.device)
+  return <CustomizeTableBody {...props} collections={collections} />
 }
 
 interface CustomizeTableBodyProps extends CustomizeTableProps {
-  readonly kinds: TableKinds
+  readonly collections: CollectionStates
 }
 
 function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
   const { device, handle, facts } = props
-  const { actions, devices, cameras, triggers, providers } = props.kinds
-  const usedBy = useUsedBy(device)
+  const { actions, devices, cameras, triggers, providers, usedBy } = props.collections
   const { t, i18n } = useTranslation()
   // One open dialog of the table, URL-owned (`?dlg=<key>`): Back closes it.
   const dialogModal = useModalUrlFlag('dlg')
@@ -483,18 +440,59 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
     })
   const split = splitRows(planRows(specs, facts, isLinked))
   const linkLines = offeredLinks([...split.active, ...split.addable], device.type)
-  const actionLines = actions === null ? [] : linkedActionTableLines(actions)
-  const allCameraLines = cameras === null ? [] : cameras.lines
-  const allDeviceLines = devices === null ? [] : devices.lines
-  const providerLines = foldProviderLines(
-    providerTableLines(providers),
-    advancedOpen.has(PROVIDERS_ADVANCED),
+  // ONE show rule for every collection section (`collection-sections.ts`).
+  const addOf = (id: CollectionId): SectionAdd | null => sectionAddOf(id, props.collections)
+  const actionLines =
+    actions === null
+      ? []
+      : shownLines<LinkedActionTableLine>(
+          collectionOf('actions'),
+          linkedActionTableLines(actions),
+          addOf('actions') !== null,
+          { header: { kind: 'actionSection' }, empty: { kind: 'actionEmpty' } },
+        )
+  const allCameraLines =
+    cameras === null
+      ? []
+      : shownLines<LinkedCameraTableLine>(
+          collectionOf('cameras'),
+          cameras.lines,
+          addOf('cameras') !== null,
+          { header: { kind: 'cameraSection' }, empty: { kind: 'cameraEmpty' } },
+        )
+  const allDeviceLines =
+    devices === null
+      ? []
+      : shownLines<LinkedDeviceTableLine>(
+          collectionOf('devices'),
+          devices.lines,
+          addOf('devices') !== null,
+          { header: { kind: 'deviceSection', hints: [] }, empty: { kind: 'deviceEmpty' } },
+        )
+  const allTriggerLines = shownLines<TriggerTableLine>(
+    collectionOf('triggers'),
+    triggers.lines,
+    addOf('triggers') !== null,
+    { header: { kind: 'triggerSection' }, empty: { kind: 'triggerEmpty' } },
   )
+  const shownProviders = shownLines<ProviderTableLine>(
+    collectionOf('providers'),
+    providerTableLines(providers),
+    false,
+    { header: { kind: 'providerSection' }, empty: null },
+  )
+  const providerLines = collectionOf('providers').advanced
+    ? foldProviderLines(shownProviders, advancedOpen.has(PROVIDERS_ADVANCED))
+    : shownProviders
+  const usedByLines = shownLines<UsedByTableLine>(collectionOf('usedBy'), usedBy.lines, false, {
+    header: { kind: 'usedBySection' },
+    empty: null,
+  })
   const uiText = useUiText()
   const allEntries = entryRowsOf<TableLine>([
     ...allDeviceLines,
     ...allCameraLines,
-    ...triggers.lines,
+    ...allTriggerLines,
   ])
   const entryFilter = useDataTableFilter(
     allEntries,
@@ -502,17 +500,16 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
   )
   const cameraLines = withoutFilteredEntries(allCameraLines, entryFilter.rows)
   const deviceLines = withoutFilteredEntries(allDeviceLines, entryFilter.rows)
-  const triggerLines = withoutFilteredEntries(triggers.lines, entryFilter.rows)
+  const triggerLines = withoutFilteredEntries(allTriggerLines, entryFilter.rows)
   if (
     specs.length === 0 &&
     groups.length === 0 &&
     actionLines.length === 0 &&
     cameraLines.length === 0 &&
     deviceLines.length === 0 &&
-    triggers.lines.length === 0 &&
-    usedBy.lines.length === 0 &&
+    allTriggerLines.length === 0 &&
+    usedByLines.length === 0 &&
     providerLines.length === 0 &&
-    cameras?.canAdd !== true &&
     linkLines.length === 0
   )
     return null
@@ -537,7 +534,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
     deviceLines,
     cameraLines,
     triggerLines,
-    usedBy.lines,
+    usedByLines,
     providerLines,
   )
   const openField = groups
@@ -712,6 +709,20 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
       align: 'right',
       width: 'w-px',
       render: (line) => {
+        const collection = collectionOfHeader(line.kind)
+        if (collection !== null) {
+          return (
+            <SectionHeaderActions
+              collection={collection}
+              add={addOf(collection.id)}
+              extra={
+                collection.id === 'devices' && devices !== null ? (
+                  <LinkedDeviceSuggestion state={devices} />
+                ) : undefined
+              }
+            />
+          )
+        }
         if (isLinkedActionLine(line)) {
           return actions === null ? null : <LinkedActionButtons line={line} state={actions} />
         }

@@ -962,6 +962,15 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   `deviceManager.setWrapperActive`, the authority; a collection source is never
   a row. In the registry it is the `provider` kind, whose pieces and its
   stamp say why they are not needed.
+- **The collection sections of the Customize table share ONE registry
+  (planning#1132).** `table/collection-sections.ts` holds a descriptor per kind
+  (linked actions, devices, cameras, triggers, providers, used by): `appliesTo`
+  decides which device types get it, `advanced` collapses it behind the table's
+  advanced toggle (providers). `shownLines` is the one show rule (listed when it
+  has entries or can add), `SectionHeaderActions` is the one Add on the header
+  line, and an empty body is only "None". `useCollections` calls every kind's
+  hook for every device, with `enabled` false where `appliesTo` says no. A new
+  collection kind is a descriptor, not a table variant.
 - No explanation paragraph and no decision id reaches the operator in this
   namespace: `customize-i18n.spec.ts` guards en/it parity and the second.
 - The preview is `evaluateCompositionField`, the composer's own function; `rose` /

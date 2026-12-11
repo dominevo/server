@@ -55,6 +55,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
 })
 
 import { ConfirmDialogProvider, type DataColumn, DataTable } from '@dominevo/ui-library'
+import { collectionOf } from '../../table/collection-sections'
+import { SectionHeaderActions } from '../../table/SectionHeaderActions'
+import { actionsAddOf } from '../../table/use-collections'
 import {
   LinkedActionButtons,
   LinkedActionItem,
@@ -94,7 +97,12 @@ function Rows(): ReactElement {
       key: 'actions',
       header: 'Actions',
       notSortableReason: 'actions',
-      render: (line) => <LinkedActionButtons line={line} state={state} />,
+      render: (line) =>
+        line.kind === 'actionSection' ? (
+          <SectionHeaderActions collection={collectionOf('actions')} add={actionsAddOf(state)} />
+        ) : (
+          <LinkedActionButtons line={line} state={state} />
+        ),
     },
   ]
   return (

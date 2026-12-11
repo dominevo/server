@@ -35,7 +35,7 @@ import { useDraftSection } from '../customize-draft'
 import type { Known } from '../known'
 import { SourceSelectorDevicesDialog } from '../source-selector/SourceSelectorDevicesDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
-import { EmptyCollectionCell, SectionAddButton } from './EmptyCollectionCell'
+import { EmptyCollectionCell } from './EmptyCollectionCell'
 import { LinkedNameCell } from './LinkedNameCell'
 import {
   type LinkedRow,
@@ -103,7 +103,8 @@ function errorMessage(error: { readonly message: string } | null | undefined): s
   return error === null || error === undefined ? null : error.message
 }
 
-export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
+/** `enabled` false: the device hosts no slot, so nothing is read for it. */
+export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevicesState {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const confirmRemove = useConfirmRemove()
@@ -111,7 +112,7 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
   const [busy, setBusy] = useState(false)
   // The edited list, held until the tab's Save (planning#675); null = what the server holds.
   const [draft, setDraft] = useState<LinkedSlotValue | null>(null)
-  const slots = useDeviceExtensionListSlots({ deviceId: device.id }, { enabled: true })
+  const slots = useDeviceExtensionListSlots({ deviceId: device.id }, { enabled })
   const read = linkedSlotOf({
     status: slots.status,
     data: slots.data,
@@ -383,6 +384,23 @@ export function LinkedDeviceSource({
   )
 }
 
+/** The room suggestion beside the section's Add: the devices of the room not linked yet. */
+export function LinkedDeviceSuggestion({
+  state,
+}: {
+  readonly state: LinkedDevicesState
+}): ReactNode {
+  const { t } = useTranslation()
+  const suggestion = state.suggestion
+  if (suggestion === null || suggestion.count === 0) return null
+  return (
+    <Button variant="ghost" size="sm" onClick={state.openPicker}>
+      <Sparkles className="h-3.5 w-3.5" aria-hidden />
+      {t('customize.suggest.hint', { count: suggestion.count, location: suggestion.location })}
+    </Button>
+  )
+}
+
 export function LinkedDeviceButtons({
   line,
   state,
@@ -391,24 +409,6 @@ export function LinkedDeviceButtons({
   readonly state: LinkedDevicesState
 }): ReactNode {
   const { t } = useTranslation()
-  if (line.kind === 'deviceSection') {
-    const suggestion = state.suggestion
-    if (!state.canAdd) return null
-    return (
-      <span className="flex items-center justify-end gap-1">
-        {suggestion !== null && suggestion.count > 0 && (
-          <Button variant="ghost" size="sm" onClick={state.openPicker}>
-            <Sparkles className="h-3.5 w-3.5" aria-hidden />
-            {t('customize.suggest.hint', {
-              count: suggestion.count,
-              location: suggestion.location,
-            })}
-          </Button>
-        )}
-        <SectionAddButton onAdd={state.openPicker} testId="linked-device-section-add" />
-      </span>
-    )
-  }
   if (line.kind !== 'deviceEntry') return null
   const { row } = line
   if (row.implied || row.orphan) return null

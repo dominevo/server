@@ -18,7 +18,6 @@ import { Play, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDraftSection } from '../customize-draft'
-import { SectionAddButton } from './EmptyCollectionCell'
 import { SourceSelectorActionsDialog } from '../source-selector/SourceSelectorActionsDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
 
@@ -73,11 +72,12 @@ export function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id))
 }
 
-export function useLinkedActions(device: DeviceInfo): LinkedActionsState {
+/** `enabled` false: the device gets no linked-actions section, so nothing is read for it. */
+export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActionsState {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const actions = useActionsList({})
-  const links = useActionsGetLinks({ deviceId: device.id })
+  const actions = useActionsList({}, { enabled })
+  const links = useActionsGetLinks({ deviceId: device.id }, { enabled })
   const [picking, setPicking] = useState(false)
   const refresh = (): void => void queryClient.invalidateQueries({ queryKey: [['actions']] })
   const save = useActionsSetLinks({ onSuccess: refresh })
@@ -220,15 +220,6 @@ export function LinkedActionButtons({
   readonly state: LinkedActionsState
 }): ReactNode {
   const { t } = useTranslation()
-  if (line.kind === 'actionSection' && state.ready && state.available.length > 0) {
-    return (
-      <SectionAddButton
-        onAdd={state.openPicker}
-        disabled={state.saving}
-        testId="linked-action-section-add"
-      />
-    )
-  }
   if (line.kind !== 'actionEntry') return null
   const { entry } = line
   return (
