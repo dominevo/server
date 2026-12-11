@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Settings gains a Season and holiday card (manual or scheduled, with a hold-until-next-change override), and the time window and notification schedule editors a season / holiday row
 
+
 ## [0.1.87] - 2026-12-11
 
 ### Changed
