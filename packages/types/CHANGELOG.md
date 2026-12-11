@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The energy balance and counter-total derivation moved to @dominevo/types so the device card and scheduled reports share it
 - New internal live-view-link capability and a live-grant notification attachment type
 
+- A notification schedule window accepts endMinute 1440 (the end of the day), so a window can cover the whole day
 
 ## [0.1.67] - 2026-12-11
 

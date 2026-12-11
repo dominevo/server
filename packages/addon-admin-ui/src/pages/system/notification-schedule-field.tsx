@@ -77,11 +77,11 @@ function newWindow(): NcScheduleWindow {
   return { days: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080 }
 }
 
-/** Every day, midnight to the last minute: the window a clause-only schedule is stored over. */
+/** Every day, midnight to the end of the day: the window a clause-only schedule is stored over. */
 const ALL_DAY_WINDOW: NcScheduleWindow = {
   days: [0, 1, 2, 3, 4, 5, 6],
   startMinute: 0,
-  endMinute: 1439,
+  endMinute: 1440,
 }
 
 function newSendTime(defaultMinute: number): NcSummarySendTime {

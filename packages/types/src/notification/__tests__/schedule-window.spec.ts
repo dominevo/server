@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NcSchedule } from '../../capabilities/notification-rules.cap.js'
+import { NcScheduleWindowSchema } from '../../capabilities/notification-rules.cap.js'
 import { isScheduleActive } from '../schedule.js'
 
 const BERLIN = 'Europe/Berlin'
@@ -43,6 +44,15 @@ describe('isScheduleActive: pinned semantics', () => {
     const s = sched([{ days: [1], startMinute: 0, endMinute: 1439 }])
     expect(isScheduleActive(s, berlin(23, 58, 59))).toBe(true)
     expect(isScheduleActive(s, berlin(23, 59))).toBe(false)
+  })
+
+  it('endMinute 1440 is the end of the day: the whole day is expressible (planning#1137)', () => {
+    const window = { days: [1], startMinute: 0, endMinute: 1440 }
+    expect(NcScheduleWindowSchema.safeParse(window).success).toBe(true)
+    const s = sched([window])
+    expect(isScheduleActive(s, berlin(0, 0))).toBe(true)
+    expect(isScheduleActive(s, berlin(23, 59))).toBe(true)
+    expect(isScheduleActive(s, Date.UTC(2026, 5, 16, 0, 30))).toBe(false) // Tue 02:30 Berlin
   })
 
   it('midnight wrap spills into the day AFTER a listed day, not the listed day morning', () => {

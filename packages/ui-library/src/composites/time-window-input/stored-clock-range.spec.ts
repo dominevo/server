@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NcScheduleWindow, TimeWindow } from '@dominevo/types'
+import { TimeWindowSchema, type NcScheduleWindow, type TimeWindow } from '@dominevo/types'
 import {
   bandOfTimeWindow,
   ncWindowOfTimeWindow,
@@ -24,6 +24,11 @@ const NC_CASES: readonly { name: string; w: NcScheduleWindow }[] = [
     w: { days: [2], startMinute: 600, endMinute: 600 },
   },
   { name: 'midnight start', w: { days: [1], startMinute: 0, endMinute: 1 } },
+  {
+    name: 'the whole day (end of day is 1440)',
+    w: { days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440 },
+  },
+  { name: 'from 10:00 to the end of the day', w: { days: [1], startMinute: 600, endMinute: 1440 } },
 ]
 
 const BAND_CASES: readonly { name: string; b: StoredBandRange }[] = [
@@ -100,6 +105,19 @@ describe('notification schedule window <-> TimeWindow', () => {
       expect(ncWindowOfTimeWindow(timeWindowOfNcWindow(w))).toEqual(w)
     })
   }
+
+  it('the whole day is a window the input can hold: the end of day reads as 00:00, never 24:00', () => {
+    const held = timeWindowOfNcWindow({ days: [1], startMinute: 0, endMinute: 1440 })
+    expect(TimeWindowSchema.safeParse(held).success).toBe(true)
+    expect(held.between?.to).toEqual({ kind: 'clock', hh: 0, mm: 0 })
+  })
+
+  it('an end typed as 00:00 is stored as the end of the day, so 00:00 to 00:00 is the whole day', () => {
+    const typed: TimeWindow = {
+      between: { from: { kind: 'clock', hh: 0, mm: 0 }, to: { kind: 'clock', hh: 0, mm: 0 } },
+    }
+    expect(ncWindowOfTimeWindow(typed)?.endMinute).toBe(1440)
+  })
 
   it('reads Sunday as 0 and a clock window as two clock ends', () => {
     expect(timeWindowOfNcWindow({ days: [0, 1], startMinute: 1320, endMinute: 360 })).toEqual({

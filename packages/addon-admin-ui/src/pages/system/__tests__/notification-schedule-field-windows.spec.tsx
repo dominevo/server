@@ -115,7 +115,7 @@ describe('ScheduleField windows', () => {
       render(<ScheduleField value={undefined} onChange={onChange} allowSunTimes />)
       pick('Holiday', 'Holiday')
       expect(onChange).toHaveBeenCalledWith({
-        windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1439 }],
+        windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440 }],
         modes: { holiday: true },
       })
     })

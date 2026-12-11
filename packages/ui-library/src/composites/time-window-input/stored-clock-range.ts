@@ -25,6 +25,7 @@ export interface StoredBandRange {
 }
 
 const MINUTES_PER_HOUR = 60
+const MINUTES_PER_DAY = 1440
 /** Display order, Monday first: what an absent day list is stored as. */
 const EVERY_DAY: readonly number[] = [1, 2, 3, 4, 5, 6, 0]
 const HHMM = /^(\d{2}):(\d{2})$/
@@ -50,8 +51,14 @@ function daysOfWindow(window: TimeWindow, everyDay: readonly number[]): readonly
   return window.days.map(indexOfKey)
 }
 
+/** A stored minute as a clock end; 1440 (the end of the day) reads as 00:00, the only way a clock end holds it. */
 function clockOfMinute(minute: number): TimeSpec {
-  return { kind: 'clock', hh: Math.floor(minute / MINUTES_PER_HOUR), mm: minute % MINUTES_PER_HOUR }
+  const wrapped = minute % MINUTES_PER_DAY
+  return {
+    kind: 'clock',
+    hh: Math.floor(wrapped / MINUTES_PER_HOUR),
+    mm: wrapped % MINUTES_PER_HOUR,
+  }
 }
 
 function clockEnds(window: TimeWindow): { from: number; to: number } | null {
@@ -87,7 +94,6 @@ export function timeWindowOfNcWindow(
 
 /** Where a sun end sits on the clock when the window had no minute for it yet. */
 const SUN_FALLBACK_MINUTE = { sunrise: 360, dawn: 330, sunset: 1200, dusk: 1230 } as const
-const MINUTES_PER_DAY = 1440
 
 function fallbackMinute(end: TimeSpec, kept: number | undefined): number | null {
   if (end.kind === 'clock') return end.hh * MINUTES_PER_HOUR + end.mm
@@ -120,7 +126,8 @@ export function ncWindowOfTimeWindow(
     return {
       days: [...days],
       startMinute: ends.from,
-      endMinute: ends.to,
+      // 00:00 as an END is the end of the day (the schedule reads equal ends as empty, so 00:00-00:00 would be nothing).
+      endMinute: ends.to === 0 ? MINUTES_PER_DAY : ends.to,
       ...(carried !== undefined ? { between: carried } : {}),
     }
   }

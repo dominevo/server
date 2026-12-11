@@ -586,12 +586,12 @@ export const NC_SNOOZE_MAX_MINUTES = 1440
  */
 export const NC_DEFAULT_SNOOZE_MINUTES: readonly number[] = [10, 30, 60]
 
-/** One weekly activation window. `startMinute > endMinute` crosses midnight. */
+/** One weekly activation window. `startMinute > endMinute` crosses midnight; `endMinute` 1440 is the end of the day. */
 export const NcScheduleWindowSchema = z.object({
   /** Days of week the window STARTS on (0 = Sunday … 6 = Saturday). */
   days: z.array(z.number().int().min(0).max(6)).min(1),
   startMinute: z.number().int().min(0).max(1439),
-  endMinute: z.number().int().min(0).max(1439),
+  endMinute: z.number().int().min(0).max(1440),
   /**
    * Sun-aware range (e.g. sunset to sunrise+30). When present and the caller knows the
    * site location it decides; `startMinute`/`endMinute` stay as the clock fallback (site
