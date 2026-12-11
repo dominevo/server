@@ -17,16 +17,19 @@ const thermostat = (device: string): Thermostat => ({
   mode: 'auto',
   activity: 'idle',
 })
-const group = (id: number, ...members: string[]): HeatingGroup =>
-  ({
-    id,
-    name: `g${id}`,
-    type: 'HEATING',
-    typeLabel: null,
-    deviceAddress: null,
-    forbidSingleOperation: false,
-    members: members.map((address) => ({ address })),
-  }) as unknown as HeatingGroup
+const group = (id: number, ...members: string[]): HeatingGroup => ({
+  id,
+  name: `g${id}`,
+  type: 'HEATING',
+  typeLabel: null,
+  deviceAddress: null,
+  forbidSingleOperation: false,
+  members: members.map((address) => ({
+    address,
+    type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
+    deviceName: null,
+  })),
+})
 
 describe('heating per room', () => {
   const rooms = [room('r1', 'T1:1'), room('r2', 'T2:1', 'T3:1')]
