@@ -265,6 +265,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.condition.classesExclude': 'Excluded classes',
   'v2.nc.rules.editor.condition.crossing': 'Zone crossing',
   'v2.nc.rules.editor.condition.customZones': 'Custom zones',
+  'v2.nc.rules.editor.condition.deviceReading': 'Device reading',
   'v2.nc.rules.editor.condition.deviceState': 'Device state',
   'v2.nc.rules.editor.condition.devices': 'Cameras',
   'v2.nc.rules.editor.condition.devicesExclude': 'Excluded devices',
@@ -347,6 +348,10 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.delivery.systemEvent': 'System event',
   'v2.nc.rules.editor.delivery.trackEnd': 'Track end',
   'v2.nc.rules.editor.deviceRemoved': 'Device #{{id}} — removed',
+  'v2.nc.rules.editor.deviceReadingNone':
+    "Not set — this rule is never gated on another device's number.",
+  'v2.nc.rules.editor.deviceReadingSet':
+    'Only while device {{deviceId}} {{field}} {{comparison}}. Change it from the admin UI — this app cannot list every device.',
   'v2.nc.rules.editor.deviceStateNone': 'Not set — this rule is never gated on another device.',
   'v2.nc.rules.editor.deviceStateSet':
     'Only while device {{deviceId}} is: {{states}}. Change it from the admin UI — this app cannot list every device.',

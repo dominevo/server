@@ -133,6 +133,10 @@ const DEVICE_STATE_KEYS = { deviceState: true } as const
 export type DeviceStateKey = keyof typeof DEVICE_STATE_KEYS
 export const isDeviceStateKey: ConditionKeyGuard<DeviceStateKey> = keyGuard(DEVICE_STATE_KEYS)
 
+const DEVICE_READING_KEYS = { deviceReading: true } as const
+export type DeviceReadingKey = keyof typeof DEVICE_READING_KEYS
+export const isDeviceReadingKey: ConditionKeyGuard<DeviceReadingKey> = keyGuard(DEVICE_READING_KEYS)
+
 const SCENE_KEYS = { scene: true } as const
 export type SceneKey = keyof typeof SCENE_KEYS
 export const isSceneKey: ConditionKeyGuard<SceneKey> = keyGuard(SCENE_KEYS)

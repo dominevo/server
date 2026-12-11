@@ -1644,6 +1644,19 @@
       "times": "volte",
       "notifyOnEnd": "Avvisami quando finisce",
       "meaning": "{{kind}}: attivo = {{raised}} · a riposo = {{cleared}}"
+    },
+    "notificationDeviceReading": {
+      "between": "è compreso tra",
+      "outside": "è fuori da",
+      "comparison": "Confronto",
+      "value": "Valore",
+      "low": "Da",
+      "high": "A",
+      "noUnit": "Questo campo non ha unità: il numero è confrontato così com'è riportato.",
+      "notNumeric": "Questo campo non è un numero, quindi la condizione non può mai essere soddisfatta. Scegli un campo numerico.",
+      "rangeInverted": "L'inizio è sopra la fine, quindi nessun valore rientra in questo intervallo.",
+      "silentWhile": "La regola resta in silenzio finché il confronto non è vero — anche quando il dispositivo è offline o il valore è obsoleto.",
+      "clear": "Rimuovi questa condizione"
     }
   },
   "common": {
@@ -12693,7 +12706,8 @@
       "ruleNoun_other": "regole candidate",
       "notifNoun_one": "notifica",
       "notifNoun_other": "notifiche",
-      "matchedSummary": "Corrispondenza per {{matched}} su {{candidates}} $t(helpers.notificationSimulateHelpers.ruleNoun, {\"count\": {{candidates}}}): {{enqueued}} $t(helpers.notificationSimulateHelpers.notifNoun, {\"count\": {{enqueued}}}) in coda."
+      "matchedSummary": "Corrispondenza per {{matched}} su {{candidates}} $t(helpers.notificationSimulateHelpers.ruleNoun, {\"count\": {{candidates}}}): {{enqueued}} $t(helpers.notificationSimulateHelpers.notifNoun, {\"count\": {{enqueued}}}) in coda.",
+      "caveatReading": "Questa regola dipende da {{field}} {{comparison}} del dispositivo #{{deviceId}}. La condizione legge il valore REALE adesso. Un dispositivo offline o un valore obsoleto è NON LEGGIBILE — non è lo stesso che confronto falso — e la simulazione si blocca esattamente come in produzione."
     },
     "eventsDebugTapes": {
       "actionFailed": "Azione non riuscita.",

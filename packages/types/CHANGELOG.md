@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New internal live-view-link capability and a live-grant notification attachment type
 - A notification schedule window accepts endMinute 1440 (the end of the day), so a window can cover the whole day
 - Notification rules can carry a numeric device gate (deviceReading), for example only while the rain rate is above a floor; an unreadable or stale reading never passes
+- Notification rules gain a deviceReading condition catalog entry: fire only while another device's number compares true
 
 ## [0.1.67] - 2026-12-11
 

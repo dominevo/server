@@ -27,6 +27,7 @@ import {
   NcConfirmExpectSchema,
   NcConfirmSchema,
   NcDeliverySchema,
+  NcDeviceReadingConditionSchema,
   NcDeviceStateConditionSchema,
   NcHookActionIdsSchema,
   NcLinkedCameraModeSchema,
@@ -101,6 +102,7 @@ export {
   NcConfirmExpectSchema,
   NcConfirmSchema,
   NcDeliverySchema,
+  NcDeviceReadingConditionSchema,
   NcDeviceStateConditionSchema,
   NcHookActionIdsSchema,
   NcLinkedCameraModeSchema,
@@ -240,6 +242,12 @@ export type NcZoneCondition = z.infer<typeof NcZoneConditionSchema>
  * media policy.
  */
 export type NcDeviceStateCondition = z.infer<typeof NcDeviceStateConditionSchema>
+
+/**
+ * Gate on ANOTHER device's NUMBER — "only while it rains". Read-only on the phone,
+ * and it round-trips because the shared `NcConditionsSchema` carries it.
+ */
+export type NcDeviceReadingCondition = z.infer<typeof NcDeviceReadingConditionSchema>
 
 /**
  * Gate on a SCENE's state — "only while the bin is still out".

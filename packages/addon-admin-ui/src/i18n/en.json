@@ -1644,6 +1644,19 @@
       "times": "times",
       "notifyOnEnd": "Tell me when it ends",
       "meaning": "{{kind}}: raised = {{raised}} · cleared = {{cleared}}"
+    },
+    "notificationDeviceReading": {
+      "between": "is between",
+      "outside": "is outside",
+      "comparison": "Comparison",
+      "value": "Value",
+      "low": "From",
+      "high": "To",
+      "noUnit": "This field has no unit: the number is compared as it is reported.",
+      "notNumeric": "This field is not a number, so the gate can never pass. Pick a numeric field.",
+      "rangeInverted": "The start is above the end, so no value falls in this range.",
+      "silentWhile": "The rule is silent while the comparison does not hold — including when the device is offline or its value is stale.",
+      "clear": "Remove this condition"
     }
   },
   "common": {
@@ -12671,7 +12684,8 @@
       "ruleNoun_other": "rules",
       "notifNoun_one": "notification",
       "notifNoun_other": "notifications",
-      "matchedSummary": "{{matched}} of {{candidates}} candidate $t(helpers.notificationSimulateHelpers.ruleNoun, {\"count\": {{candidates}}}) matched — {{enqueued}} $t(helpers.notificationSimulateHelpers.notifNoun, {\"count\": {{enqueued}}}) enqueued."
+      "matchedSummary": "{{matched}} of {{candidates}} candidate $t(helpers.notificationSimulateHelpers.ruleNoun, {\"count\": {{candidates}}}) matched — {{enqueued}} $t(helpers.notificationSimulateHelpers.notifNoun, {\"count\": {{enqueued}}}) enqueued.",
+      "caveatReading": "This rule is gated on device #{{deviceId}}'s {{field}} {{comparison}}. The gate reads the REAL value now. An offline device or a stale value is UNREADABLE — not the same as the comparison being false — and the simulation fails closed exactly as production would."
     },
     "eventsDebugTapes": {
       "actionFailed": "The action failed.",

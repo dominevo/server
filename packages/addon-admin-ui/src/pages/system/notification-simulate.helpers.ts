@@ -24,7 +24,12 @@
  * something this build cannot read", never as a silently wrong render.
  */
 
-import type { NcDelivery, NcOccupancyCondition, NcRule } from '@dominevo/types'
+import type {
+  NcDelivery,
+  NcDeviceReadingCondition,
+  NcOccupancyCondition,
+  NcRule,
+} from '@dominevo/types'
 import i18n from '../../i18n/index'
 
 // ── Trigger vocabulary ──────────────────────────────────────────────
@@ -562,6 +567,24 @@ export interface NcSimulateCaveat {
  * reads as a known limit rather than a broken rule. Silence here would send the
  * operator hunting a bug in a rule that is fine.
  */
+const READING_SYMBOL: Readonly<Record<NcDeviceReadingCondition['operator'], string>> = {
+  gt: '>',
+  gte: '≥',
+  lt: '<',
+  lte: '≤',
+  between: 'in',
+  outside: 'outside',
+}
+
+/** "> 0 mm/h", "in [10, 20] °C" — the gate's comparison as the tester words it. */
+export function readingComparisonText(gate: NcDeviceReadingCondition): string {
+  const unit = gate.unit === undefined ? '' : ` ${gate.unit}`
+  const operand = Array.isArray(gate.value)
+    ? `[${gate.value[0]}, ${gate.value[1]}]`
+    : `${gate.value}`
+  return `${READING_SYMBOL[gate.operator]} ${operand}${unit}`
+}
+
 export function simulateCaveats(rule: NcRule): readonly NcSimulateCaveat[] {
   const out: NcSimulateCaveat[] = []
   if (rule.conditions.deviceState !== undefined) {
@@ -569,6 +592,19 @@ export function simulateCaveats(rule: NcRule): readonly NcSimulateCaveat[] {
       conditionId: 'deviceState',
       note: i18n.t('helpers.notificationSimulateHelpers.caveatDevice', {
         deviceId: rule.conditions.deviceState.deviceId,
+      }),
+    })
+  }
+  if (rule.conditions.deviceReading !== undefined) {
+    out.push({
+      conditionId: 'deviceReading',
+      // The gate answers true / false / UNREADABLE; the note says an unreadable
+      // gate is not a false one.
+      note: i18n.t('helpers.notificationSimulateHelpers.caveatReading', {
+        deviceId: rule.conditions.deviceReading.deviceId,
+        field: rule.conditions.deviceReading.fieldPath,
+        comparison: readingComparisonText(rule.conditions.deviceReading),
+        interpolation: { escapeValue: false },
       }),
     })
   }

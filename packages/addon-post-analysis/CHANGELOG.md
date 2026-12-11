@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A sensor dwell notice shows the live picture of the cameras linked to the sensor, and its repeats are no longer held back by the rule cooldown
 - Notification rules can gate on a device number (for example only while the rain rate is above a floor); an unreadable or stale reading never fires the rule
 - A sensor-dwell rule gated on a device number or state waits for the gate instead of spending its notice, and a new shower in a still-open window notifies again
+- The viewer's notification rule editor shows a device reading gate as a read-only summary
 
 ## [0.1.38] - 2026-12-11
 

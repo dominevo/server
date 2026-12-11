@@ -87,6 +87,7 @@ import type {
   NcConditions,
   NcPlateMatcher,
   NcScheduleWindow,
+  NcDeviceReadingCondition,
   NcDeviceStateCondition,
   NcSceneCondition,
   NcSchedule,
@@ -193,6 +194,8 @@ export function ConditionField({
       )
     case 'deviceState':
       return <DeviceStateSummary value={conditions.deviceState} />
+    case 'deviceReading':
+      return <DeviceReadingSummary value={conditions.deviceReading} />
     case 'scene':
       return <SceneGateSummary value={conditions.scene} />
     case 'systemEvent':
@@ -925,6 +928,43 @@ function DeviceStateSummary({ value }: { readonly value: NcDeviceStateCondition 
         // The stored words are the wire vocabulary; the operator reads the
         // shared dictionary's labels (R7), the same the admin UI shows.
         states: value.states.map((state) => stateLabelFor(state, language)).join(', '),
+      })}
+    />
+  )
+}
+
+const READING_SYMBOL: Readonly<Record<NcDeviceReadingCondition['operator'], string>> = {
+  gt: '>',
+  gte: '≥',
+  lt: '<',
+  lte: '≤',
+  between: 'in',
+  outside: 'outside',
+}
+
+/** "> 0 mm/h" — the comparison as one line, in symbols (no words to translate). */
+function readingComparison(value: NcDeviceReadingCondition): string {
+  const unit = value.unit === undefined ? '' : ` ${value.unit}`
+  const operand = Array.isArray(value.value)
+    ? `[${value.value[0]}, ${value.value[1]}]`
+    : String(value.value)
+  return `${READING_SYMBOL[value.operator]} ${operand}${unit}`
+}
+
+/**
+ * The `deviceReading` gate, READ-ONLY — the `DeviceStateSummary` precedent, for
+ * the same reason: the app has no device list or field catalogue, so it SHOWS
+ * what the rule holds and the value round-trips untouched.
+ */
+function DeviceReadingSummary({ value }: { readonly value: NcDeviceReadingCondition | undefined }) {
+  const t = useNcT()
+  if (value === undefined) return <Hint text={t('v2.nc.rules.editor.deviceReadingNone')} />
+  return (
+    <Hint
+      text={t('v2.nc.rules.editor.deviceReadingSet', {
+        deviceId: value.deviceId,
+        field: value.fieldPath,
+        comparison: readingComparison(value),
       })}
     />
   )

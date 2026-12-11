@@ -89,6 +89,7 @@ import {
   isAudioKey,
   isCrossingSelectKey,
   isDeviceIdListKey,
+  isDeviceReadingKey,
   isDeviceStateKey,
   isNumber01Key,
   isNumberKey,
@@ -130,6 +131,7 @@ import {
   NC_SOURCE_OPTIONS,
   parseSensorTransition,
 } from './notification-rules.helpers'
+import { DeviceReadingField } from './notification-device-reading-field'
 import { SensorDwellField } from './notification-sensor-dwell-field'
 import { ScheduleField } from './notification-schedule-field'
 import { IdentityScopeField, LabelScopeField, ZoneScopeField } from './notification-scope-fields'
@@ -635,6 +637,11 @@ function ConditionWidget({
           onChange={(v) => onFieldChange('deviceState', v)}
         />
       )
+    }
+    case 'deviceReading': {
+      if (!isDeviceReadingKey(descriptor.id)) break
+      const key = descriptor.id
+      return <DeviceReadingField value={conditions[key]} onChange={(v) => onFieldChange(key, v)} />
     }
     case 'scene': {
       if (!isSceneKey(descriptor.id)) break

@@ -268,6 +268,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.condition.classesExclude': 'Classi escluse',
   'v2.nc.rules.editor.condition.crossing': 'Attraversamento zona',
   'v2.nc.rules.editor.condition.customZones': 'Zone personalizzate',
+  'v2.nc.rules.editor.condition.deviceReading': 'Misura del dispositivo',
   'v2.nc.rules.editor.condition.deviceState': 'Stato del dispositivo',
   'v2.nc.rules.editor.condition.devices': 'Telecamere',
   'v2.nc.rules.editor.condition.devicesExclude': 'Dispositivi esclusi',
@@ -351,6 +352,10 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.delivery.systemEvent': 'Evento di sistema',
   'v2.nc.rules.editor.delivery.trackEnd': 'Fine traccia',
   'v2.nc.rules.editor.deviceRemoved': 'Dispositivo #{{id}} — rimosso',
+  'v2.nc.rules.editor.deviceReadingNone':
+    'Non impostato — questa regola non dipende dal valore di nessun altro dispositivo.',
+  'v2.nc.rules.editor.deviceReadingSet':
+    "Solo mentre il dispositivo {{deviceId}} {{field}} {{comparison}}. Si modifica dall'admin — questa app non può elencare tutti i dispositivi.",
   'v2.nc.rules.editor.deviceStateNone':
     'Non impostato — questa regola non dipende da nessun altro dispositivo.',
   'v2.nc.rules.editor.deviceStateSet':

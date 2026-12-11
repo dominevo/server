@@ -2370,6 +2370,8 @@ export const NcConditionDescriptorSchema = z.object({
     'audio',
     /** Device picker + multi-select over THAT device's state vocabulary. */
     'deviceState',
+    /** Device → numeric field → comparison → value in the field's unit (planning#1145). */
+    'deviceReading',
     /** Scene picker (live state beside each) + required state + which boolean. */
     'scene',
     /** System-event kind picker with optional device/node/package filters. */
@@ -2724,6 +2726,17 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
     phase: 'P2',
     description:
       'Only fire while another device is in one of the chosen states — the alarm armed, a switch on, a contact closed. A state that cannot be read does NOT fire.',
+  },
+  {
+    id: 'deviceReading',
+    group: 'scope',
+    label: 'Device reading',
+    valueType: 'deviceReading',
+    operator: 'in',
+    appliesTo: ['immediate', 'track-end', 'device-event', 'package-event'],
+    phase: 'P2',
+    description:
+      "Only fire while another device's number compares true — the rain rate above a floor, a temperature outside a band. A reading that cannot be read, or is stale, does NOT fire.",
   },
   {
     id: 'scene',

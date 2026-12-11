@@ -30,6 +30,26 @@ function rule(id: string, name: string, extra: Record<string, unknown>): Record<
   }
 }
 
+// The weather station the "only while it rains" gate reads (planning#1145).
+const STATION = {
+  id: 9100,
+  stableId: 'weather-station-9100',
+  addonId: 'provider-ecowitt',
+  type: 'weather-station',
+  name: 'Garden weather station',
+  location: 'Garden',
+  disabled: false,
+  parentDeviceId: null,
+  role: null,
+  online: true,
+  probed: true,
+  features: [],
+  isCamera: false,
+  config: {},
+  secretConfigPaths: [],
+  metadata: { manufacturer: 'Example', model: 'weather-1' },
+}
+
 const SCHEDULE = {
   windows: [{ days: [1, 2, 3, 4, 5], startMinute: 0, endMinute: 420 }],
   timezone: 'Europe/Rome',
@@ -108,6 +128,19 @@ export default defineFixtures({
       hiddenIncompatible: 0,
     },
     'deviceManager.listDeviceIdsByCaps': [],
+    'deviceManager.listAll': [STATION],
+    'deviceManager.getWireableFields': {
+      caps: [
+        {
+          cap: 'weather',
+          fields: [
+            { path: 'rainRate', kind: 'number', quantity: 'precipitation-rate' },
+            { path: 'temperature', kind: 'number', quantity: 'temperature' },
+            { path: 'condition', kind: 'string' },
+          ],
+        },
+      ],
+    },
     'userManagement.listUsers': [],
     'notificationRules.listRules': {
       rules: [
@@ -191,6 +224,21 @@ export default defineFixtures({
           },
           media: { image: 'clean' },
         }),
+        rule('rule-rain', 'Person in the garden while it rains', {
+          delivery: 'immediate',
+          conditions: {
+            classes: ['person'],
+            deviceReading: {
+              deviceId: 9100,
+              cap: 'weather',
+              fieldPath: 'rainRate',
+              operator: 'between',
+              value: [0.2, 8],
+              unit: 'mm/h',
+            },
+          },
+          media: { image: 'clean' },
+        }),
         rule('rule-flood', 'Water leak', {
           delivery: 'device-event',
           conditions: { sensorKinds: ['flood', 'appliance-cycle'] },
@@ -234,6 +282,17 @@ export default defineFixtures({
           appliesTo: ['device-event'],
           phase: 'P2',
           description: 'Fire on one edge of a boolean sensor.',
+        },
+        {
+          id: 'deviceReading',
+          group: 'scope',
+          label: 'Device reading',
+          valueType: 'deviceReading',
+          operator: 'in',
+          appliesTo: ['immediate', 'track-end', 'device-event', 'package-event'],
+          phase: 'P2',
+          description:
+            "Only fire while another device's number compares true. A reading that cannot be read, or is stale, does NOT fire.",
         },
         {
           id: 'sensorDwell',
