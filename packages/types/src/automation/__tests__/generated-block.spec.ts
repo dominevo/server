@@ -291,6 +291,13 @@ function start(block: BlockFn, options: Options = {}): Harness {
       daylightPhase: {
         getPhase: { query: async () => ({ phase: options.daylight ?? null }) },
       },
+      siteModes: {
+        getModes: {
+          query: async () => ({
+            modes: { season: 'winter', holiday: false, nextChangeAtMs: null },
+          }),
+        },
+      },
       system: {
         getSiteLocation: {
           query: async () =>
