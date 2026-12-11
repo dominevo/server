@@ -623,7 +623,12 @@ export class AddonRegistryService {
       ),
       brokerTransportLink(this.moleculer.broker),
     ]
-    return createHubApi({ registry: this.capabilityRegistry, callerAddonId, links })
+    return createHubApi({
+      registry: this.capabilityRegistry,
+      callerAddonId,
+      links,
+      logger: this.logger,
+    })
   }
 
   // Common settings resolver (3-level: defaults → global → per-device).

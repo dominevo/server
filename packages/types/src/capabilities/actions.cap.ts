@@ -75,7 +75,13 @@ export const actionsCapability = {
         deviceId: z.number().int().nonnegative().optional(),
       }),
       z.object({ action: ActionEntrySchema.nullable() }),
-      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'query',
+        caller: 'required',
+        systemCaller: true,
+      },
     ),
     /**
      * Start an action. `wait` holds the call until the run ended (an automation
@@ -98,6 +104,7 @@ export const actionsCapability = {
         auth: 'protected',
         kind: 'mutation',
         caller: 'required',
+        systemCaller: true,
         timeoutMs: ACTION_RUN_TIMEOUT_MS,
       },
     ),

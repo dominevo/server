@@ -76,6 +76,31 @@ async function main(): Promise<void> {
     .map((r) => `  ${quote(r.cap)}: [${r.methods.map(quote).join(', ')}],`)
     .join('\n')
 
+  // A method declared `caller: 'required'`: its provider reads `input.caller.userId` and is
+  // only ever handed one by the hub tRPC router. The call an ADDON makes never carries one,
+  // so the addon's link chain refuses it by name (planning#1148).
+  const callerRows: Array<{ cap: string; methods: string[] }> = []
+  for (const def of ALL_CAPABILITY_DEFINITIONS) {
+    const expanded = expandCapMethods(def)
+    const methodNames = Object.keys(expanded)
+      .filter((m) => {
+        const schema: unknown = expanded[m]
+        return (
+          typeof schema === 'object' &&
+          schema !== null &&
+          (schema as { caller?: unknown }).caller === 'required' &&
+          (schema as { systemCaller?: unknown }).systemCaller !== true
+        )
+      })
+      .sort()
+    if (methodNames.length > 0) callerRows.push({ cap: def.name, methods: methodNames })
+  }
+  callerRows.sort((a, b) => a.cap.localeCompare(b.cap))
+  const totalCaller = callerRows.reduce((n, r) => n + r.methods.length, 0)
+  const callerEntries = callerRows
+    .map((r) => `  ${quote(r.cap)}: [${r.methods.map(quote).join(', ')}],`)
+    .join('\n')
+
   const totalMethods = rows.reduce((n, r) => n + r.methods.length, 0)
   const entries = rows
     .map((r) => `  ${quote(r.cap)}: [${r.methods.map(quote).join(', ')}],`)
@@ -133,6 +158,23 @@ ${optionalEntries}
  */
 export function isProviderOptionalMethodName(capName: string, method: string): boolean {
   const methods = PROVIDER_OPTIONAL_METHODS[capName]
+  return methods !== undefined && methods.includes(method)
+}
+
+/**
+ * Per capability, the methods declared \`caller: 'required'\` — the ones whose provider reads
+ * the authenticated caller the hub tRPC router injects.
+ *
+ * Coverage: ${callerRows.length} caps, ${totalCaller} methods.
+ */
+export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
+  Object.freeze({
+${callerEntries}
+} as const)
+
+/** True when \`method\` on cap \`capName\` is declared \`caller: 'required'\`. */
+export function isCallerRequiredMethodName(capName: string, method: string): boolean {
+  const methods = CALLER_REQUIRED_METHODS[capName]
   return methods !== undefined && methods.includes(method)
 }
 `

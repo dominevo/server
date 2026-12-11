@@ -161,6 +161,7 @@ export { CAP_INPUT_DEFAULTS, withCapInputDefaults } from './generated/cap-input-
 export {
   COLLECTION_ARRAY_METHODS,
   PROVIDER_OPTIONAL_METHODS,
+  isCallerRequiredMethodName,
   isCollectionArrayMethodName,
   isProviderOptionalMethodName,
 } from './generated/collection-array-methods.js'

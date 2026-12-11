@@ -410,6 +410,11 @@ export {
   brokerCallForCap,
 } from './moleculer/trpc-links.js'
 export type { LocalProviderResolver, BrokerCapCallOpts } from './moleculer/trpc-links.js'
+export {
+  callerRequiredLink,
+  CallerRequiredError,
+  type CallerRequiredLogger,
+} from './moleculer/caller-required-link.js'
 export { createProcessService } from './moleculer/process-service.js'
 export type { ProcessInfo } from './moleculer/process-service.js'
 export { AddonRefusedError, findAddonRefusal } from './addon-refused-error.js'

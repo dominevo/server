@@ -596,7 +596,7 @@ export const coreBlocksCapability = {
         block: CompositionBlockInputSchema.partial(),
       }),
       z.object({ block: CoreBlockSchema }),
-      { kind: 'mutation', auth: 'admin', caller: 'required' },
+      { kind: 'mutation', auth: 'admin', caller: 'required', systemCaller: true },
     ),
     /** One composition and the composer's state for it, or `not-loaded` (D315). */
     getComposition: method(z.object({ blockId: z.string() }), CompositionGetReadSchema, {

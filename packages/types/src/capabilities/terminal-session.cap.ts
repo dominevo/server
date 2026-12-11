@@ -136,7 +136,7 @@ export const terminalSessionCapability = {
         environment: z.array(z.string().max(4096)).max(64).optional(),
       }),
       TerminalSessionInfoSchema,
-      { kind: 'mutation', auth: 'admin', caller: 'required' },
+      { kind: 'mutation', auth: 'admin', caller: 'required', systemCaller: true },
     ),
     /** Resize a live session's pty (reflows the running program). */
     resize: method(
@@ -166,7 +166,13 @@ export const terminalSessionCapability = {
         waitForOutput: z.boolean().optional(),
       }),
       TerminalOutputBatchSchema,
-      { kind: 'mutation', auth: 'admin', caller: 'required', timeoutMs: 15_000 },
+      {
+        kind: 'mutation',
+        auth: 'admin',
+        caller: 'required',
+        systemCaller: true,
+        timeoutMs: 15_000,
+      },
     ),
     /** Write terminal input through the node-routable capability plane. */
     writeInput: method(
@@ -182,6 +188,7 @@ export const terminalSessionCapability = {
       kind: 'mutation',
       auth: 'admin',
       caller: 'required',
+      systemCaller: true,
     }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.CLUSTER },

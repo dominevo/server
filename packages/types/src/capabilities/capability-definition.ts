@@ -205,6 +205,14 @@ export interface CapabilityMethodSchema<
    */
   readonly caller?: CapabilityMethodCaller
   /**
+   * A `caller: 'required'` method whose provider serves a call that carries NO caller as
+   * the system's own (`caller?.userId ?? 'system'`). Without this flag an addon's call
+   * (`ctx.api`, which holds no session) to a `required` method is refused by name before it
+   * reaches the provider (planning#1148); with it, the call goes through with no caller.
+   * Only declare it when the provider really handles the absence.
+   */
+  readonly systemCaller?: true
+  /**
    * The operator-facing actions this method offers (D1050): what a step, a
    * remote button or the MCP can make a device do through it. Codegen
    * projects them into the cap vocabulary (`generated/cap-vocabulary.ts`).
@@ -1664,6 +1672,14 @@ export interface CapabilityMethodOptions<
    */
   readonly caller?: CapabilityMethodCaller
   /**
+   * A `caller: 'required'` method whose provider serves a call that carries NO caller as
+   * the system's own (`caller?.userId ?? 'system'`). Without this flag an addon's call
+   * (`ctx.api`, which holds no session) to a `required` method is refused by name before it
+   * reaches the provider (planning#1148); with it, the call goes through with no caller.
+   * Only declare it when the provider really handles the absence.
+   */
+  readonly systemCaller?: true
+  /**
    * The operator-facing actions this method offers (D1050), typed against
    * its input: fixed `args` and `openArgs` keys are the input's own keys.
    */
@@ -1732,6 +1748,7 @@ export function method<
     ...(options?.internal === true ? { internal: true } : {}),
     ...(options?.role !== undefined ? { role: options.role } : {}),
     ...(options?.caller !== undefined ? { caller: options.caller } : {}),
+    ...(options?.systemCaller === true ? { systemCaller: true as const } : {}),
     ...(options?.actions !== undefined ? { actions: options.actions } : {}),
     ...(options?.notOperatorFacing !== undefined
       ? { notOperatorFacing: options.notOperatorFacing }

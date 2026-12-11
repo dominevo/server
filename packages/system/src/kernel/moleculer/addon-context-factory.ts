@@ -48,6 +48,7 @@ import {
   type CapUsageObservation,
   type CapUsageObserverOptions,
 } from './trpc-links.js'
+import { callerRequiredLink } from './caller-required-link.js'
 import type { CapCallInput } from '../transport/index.js'
 import type { LocalChildClient } from '../transport/local-child-client.js'
 import { getCapUsageRegistry } from './cap-usage-registry.js'
@@ -475,7 +476,12 @@ async function buildAddonContext(
   //             `ipcParentLink`, where the parent's `onUnownedCall`
   //             (resolver-first + broker-fallback for `$core-caps` /
   //             `$stream-probe` / core services) routes them (F0).
-  const links: Array<TRPCLink<AnyRouter>> = [localProviderLink(workerResolver, observerOpts)]
+  // The caller guard is first: an addon holds no session, so a `caller: 'required'` method is
+  // refused by name before any transport or provider (planning#1148).
+  const links: Array<TRPCLink<AnyRouter>> = [
+    callerRequiredLink({ addonId, logger: () => scopedLogger }),
+    localProviderLink(workerResolver, observerOpts),
+  ]
   if (runtime.mode === 'uds') {
     const udsClient = runtime.client
     // The addon this context belongs to rides every call out: a grouped runner is stamped
