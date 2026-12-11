@@ -334,6 +334,7 @@ jobs:
             scripts/check-mem-heartbeat-has-a-destination.ts \
             scripts/check-no-heap-dump-command.ts \
             scripts/check-no-retired-fanout-heap-env.ts \
+            scripts/check-no-hardware-slot-readers.ts \
             scripts/check-recorder-index-residency.ts \
             scripts/check-seal-authority.ts \
             scripts/check-scope-preset-promises.ts \

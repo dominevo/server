@@ -26297,7 +26297,15 @@
       "kind": "component",
       "area": "viewer",
       "file": "viewer/src/components/ui/confirm.tsx",
-      "summary": "The app's confirmation / notice surface — one call shape, two renderings."
+      "summary": "Mounted ONCE, at the app root: owns the queue, makes the hooks available and hosts the dialog for everything not inside a modal window of its own. A second provider further down would be a second queue — do not nest it.",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "optional": false,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "ConnectingIndicator",
@@ -26683,6 +26691,36 @@
       ]
     },
     {
+      "name": "DialogHost",
+      "kind": "component",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/DialogHost.tsx",
+      "summary": "The dialog, hosted in the window it is rendered in. Renders nothing outside a `ConfirmProvider`: with no queue there is nothing to draw and nobody who could have asked (the hooks throw there).",
+      "props": [
+        {
+          "name": "root",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Only `ConfirmProvider` sets it: the app-root host, below every window."
+        }
+      ]
+    },
+    {
+      "name": "DialogWindow",
+      "kind": "component",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/DialogHost.tsx",
+      "summary": "The content of a modal window — `SheetModal`'s, and a raw `<Modal>`'s: hosts the dialog here AND tells the windows inside that they are one level deeper, so theirs outrank this one whatever order they mount in. A wind…",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "DisplayMenu",
       "kind": "component",
       "area": "viewer",
@@ -26938,6 +26976,57 @@
           "type": "'button' | 'tab'",
           "optional": true,
           "doc": "`tab` for a chip that SWITCHES the list under it rather than narrowing a facet (the Notification Center's rule-kind strip): announced as a t"
+        }
+      ]
+    },
+    {
+      "name": "FolderSheet",
+      "kind": "component",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/FolderSheet.tsx",
+      "summary": "FolderSheet — choose a folder on a node (planning#1111): a sheet with the current folder as a tappable breadcrumb, its sub-folders as rows (\"..\": up, a row: enter) and one \"Choose this folder\" action. A \"Type a path\" …",
+      "props": [
+        {
+          "name": "visible",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onClose",
+          "type": "() => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "source",
+          "type": "PathSource",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "optional": false,
+          "doc": "The folder the sheet opens on; empty opens at the top."
+        },
+        {
+          "name": "onChoose",
+          "type": "(path: string) => void",
+          "optional": false,
+          "doc": "The chosen folder's absolute path. The sheet does not close itself."
+        },
+        {
+          "name": "unavailableErrorName",
+          "type": "string",
+          "optional": true,
+          "doc": "Another message for a source that cannot be browsed at all (its error's `name`)."
+        },
+        {
+          "name": "testID",
+          "type": "string",
+          "optional": true,
+          "doc": ""
         }
       ]
     },
@@ -27316,6 +27405,12 @@
           "doc": ""
         },
         {
+          "name": "narrowedElsewhere",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The page narrows by something this bar does not draw (a search box of its own): Reset shows."
+        },
+        {
           "name": "actions",
           "type": "readonly LibraryActionDef[]",
           "optional": true,
@@ -27361,7 +27456,7 @@
           "name": "onReset",
           "type": "() => void",
           "optional": false,
-          "doc": "Clear every facet. The bar clears its own typed searches."
+          "doc": "Clear every facet."
         },
         {
           "name": "testID",
@@ -27840,6 +27935,12 @@
           "doc": "Primary label on the left."
         },
         {
+          "name": "description",
+          "type": "string",
+          "optional": true,
+          "doc": "Optional secondary description below the label (subtle), as on `ToggleRow`."
+        },
+        {
           "name": "value",
           "type": "string",
           "optional": true,
@@ -27874,6 +27975,24 @@
           "type": "boolean",
           "optional": true,
           "doc": "Hide the bottom hairline (e.g. for the last row in a card)."
+        },
+        {
+          "name": "leading",
+          "type": "React.ReactNode",
+          "optional": true,
+          "doc": "Custom leading content (a status dot); replaces `icon`."
+        },
+        {
+          "name": "selected",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The row is the one open beside a list (master-detail): drawn on the hover surface."
+        },
+        {
+          "name": "testID",
+          "type": "string",
+          "optional": true,
+          "doc": ""
         }
       ]
     },
@@ -28630,7 +28749,14 @@
       "kind": "hook",
       "area": "viewer",
       "file": "viewer/src/components/ui/confirm.tsx",
-      "summary": "Throws without a provider, on purpose. A silent fallback would recreate the defect this module exists to remove: a confirmation that answers nothing and a write that never runs."
+      "summary": "The app's confirmation / notice / prompt surface — one call shape, one themed dialog, on iOS, Android and the web."
+    },
+    {
+      "name": "useDialogBlocker",
+      "kind": "hook",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/DialogHost.tsx",
+      "summary": "For a modal window that hosts no dialog and closes with its choice (a menu): while it is open the platform can refuse the dialog's presentation, so its closing is the moment to ask again rather than the next retry tic…"
     },
     {
       "name": "useGlassPressAnimation",
@@ -28672,14 +28798,14 @@
       "kind": "hook",
       "area": "viewer",
       "file": "viewer/src/components/ui/confirm.tsx",
-      "summary": "The app's confirmation / notice surface — one call shape, two renderings."
+      "summary": "The app's confirmation / notice / prompt surface — one call shape, one themed dialog, on iOS, Android and the web."
     },
     {
       "name": "usePrompt",
       "kind": "hook",
       "area": "viewer",
       "file": "viewer/src/components/ui/confirm.tsx",
-      "summary": "The app's confirmation / notice surface — one call shape, two renderings."
+      "summary": "The app's confirmation / notice / prompt surface — one call shape, one themed dialog, on iOS, Android and the web."
     }
   ]
 }
