@@ -1,6 +1,6 @@
 /**
- * An EMPTY collection section (linked devices, linked cameras, triggers) carries an Add button that
- * runs the opener the "+ Add customization" menu entry runs; one that cannot take one shows none.
+ * Every collection section (linked devices, linked cameras, triggers) carries ONE Add, the
+ * `SectionAddButton` on its header line, empty or not; the empty body is only "None".
  */
 import { type DeviceInfo, DeviceType } from '@dominevo/types'
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -82,52 +82,40 @@ function triggersState(over: Partial<TriggeredByState>): TriggeredByState {
 }
 
 describe('an empty collection section', () => {
-  it('a linked-devices section adds through the opener it was given', () => {
-    const onAdd = vi.fn()
-    render(<LinkedDeviceItem line={{ kind: 'deviceEmpty', onAdd }} />)
-    fireEvent.click(screen.getByTestId('linked-device-add'))
-    expect(onAdd).toHaveBeenCalledTimes(1)
-  })
-  it('a linked-cameras section adds through the opener it was given', () => {
-    const onAdd = vi.fn()
-    render(<LinkedCameraItem line={{ kind: 'cameraEmpty', onAdd }} />)
-    fireEvent.click(screen.getByTestId('linked-camera-add'))
-    expect(onAdd).toHaveBeenCalledTimes(1)
-  })
-  it('a triggers section adds through the opener it was given', () => {
-    const onAdd = vi.fn()
-    render(<TriggerItem line={{ kind: 'triggerEmpty', onAdd }} />)
-    fireEvent.click(screen.getByTestId('trigger-add'))
-    expect(onAdd).toHaveBeenCalledTimes(1)
-  })
-  it('shows no button when the collection cannot take one now', () => {
-    render(<LinkedDeviceItem line={{ kind: 'deviceEmpty' }} />)
-    expect(screen.queryByTestId('linked-device-add')).toBeNull()
+  it('shows only "None" in the body, never a button', () => {
+    const { unmount } = render(<LinkedDeviceItem line={{ kind: 'deviceEmpty' }} />)
     expect(screen.getByText('None')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+    unmount()
+    const cameras = render(<LinkedCameraItem line={{ kind: 'cameraEmpty' }} />)
+    expect(screen.getByText('None')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+    cameras.unmount()
+    render(<TriggerItem line={{ kind: 'triggerEmpty' }} />)
+    expect(screen.getByText('None')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })
 
-describe('a section that already lists entries', () => {
-  it('carries its own Add on the section line', () => {
+describe('the section header Add, empty or not', () => {
+  it('a linked-cameras section adds through the section Add, also while empty', () => {
     const openPicker = vi.fn()
-    render(
-      <LinkedCameraButtons line={{ kind: 'cameraSection' }} state={camerasState({ openPicker })} />,
+    const line = { kind: 'cameraSection' } as const
+    const { unmount } = render(
+      <LinkedCameraButtons line={line} state={camerasState({ openPicker })} />,
     )
     fireEvent.click(screen.getByTestId('linked-camera-section-add'))
     expect(openPicker).toHaveBeenCalledTimes(1)
-  })
-  it('shows no section Add while the empty-state button is there', () => {
+    unmount()
     render(
       <LinkedCameraButtons
-        line={{ kind: 'cameraSection' }}
-        state={camerasState({
-          lines: [{ kind: 'cameraSection' }, { kind: 'cameraEmpty', onAdd: vi.fn() }],
-        })}
+        line={line}
+        state={camerasState({ lines: [line, { kind: 'cameraEmpty' }] })}
       />,
     )
-    expect(screen.queryByTestId('linked-camera-section-add')).toBeNull()
+    expect(screen.getByTestId('linked-camera-section-add')).toBeTruthy()
   })
-  it('a linked-devices section adds through the section Add, and shows none while empty or busy', () => {
+  it('a linked-devices section adds through the section Add, also while empty', () => {
     const openPicker = vi.fn()
     const line = { kind: 'deviceSection', hints: [] } as const
     const { unmount } = render(
@@ -139,12 +127,12 @@ describe('a section that already lists entries', () => {
     render(
       <LinkedDeviceButtons
         line={line}
-        state={devicesState({ lines: [line, { kind: 'deviceEmpty', onAdd: vi.fn() }] })}
+        state={devicesState({ lines: [line, { kind: 'deviceEmpty' }] })}
       />,
     )
-    expect(screen.queryByTestId('linked-device-section-add')).toBeNull()
+    expect(screen.getByTestId('linked-device-section-add')).toBeTruthy()
   })
-  it('a triggers section adds through the section Add, and shows none while empty', () => {
+  it('a triggers section adds through the section Add, also while empty', () => {
     const openAdd = vi.fn()
     const line = { kind: 'triggerSection' } as const
     const { unmount } = render(<TriggerButtons line={line} state={triggersState({ openAdd })} />)
@@ -154,8 +142,14 @@ describe('a section that already lists entries', () => {
     render(
       <TriggerButtons
         line={line}
-        state={triggersState({ lines: [line, { kind: 'triggerEmpty', onAdd: vi.fn() }] })}
+        state={triggersState({ lines: [line, { kind: 'triggerEmpty' }] })}
       />,
+    )
+    expect(screen.getByTestId('trigger-section-add')).toBeTruthy()
+  })
+  it('shows none when the collection cannot take one now', () => {
+    render(
+      <TriggerButtons line={{ kind: 'triggerSection' }} state={triggersState({ canAdd: false })} />,
     )
     expect(screen.queryByTestId('trigger-section-add')).toBeNull()
   })

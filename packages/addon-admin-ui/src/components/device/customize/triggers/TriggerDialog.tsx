@@ -1,6 +1,6 @@
 /**
  * The one dialog "Triggered by" opens, to add a link and to edit one, in two sections.
- * Source: the device through the library's `OneItemPicker`, the conditions of that
+ * Source: the device through `SourceSelector kind="device"`, the conditions of that
  * source (its events and parts, a camera's classes, or what a camera hears) and when the link may run (the
  * automation editor's own condition tree). Action: what the device of the page does,
  * one of its own actions with its args, held on for a time only for `switch.on`. It owns
@@ -21,7 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
   Switch,
-  OneItemPicker,
   InfoHint,
   ViewSwitch,
 } from '@dominevo/ui-library'
@@ -46,7 +45,7 @@ import {
 } from '../../../../pages/build/automation/audio-match-model'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
-import { useCandidateListing } from '../source-selector/use-candidate-listing'
+import { SourceSelector } from '../source-selector/SourceSelector'
 import { OnForField } from './OnForField'
 import { ClassFields, FiredFields } from './TriggerConditionFields'
 import {
@@ -145,7 +144,6 @@ export function TriggerDialog({
   const [eventsDeclared, setEventsDeclared] = useState<readonly string[] | null>(null)
   const conditionBroken = guardProblem(condition) !== null
   const deviceId = picked[0] ?? null
-  const listing = useCandidateListing(true, candidates, [], null)
   // The row's own source keeps its stored kind: the live lookup can be unanswered
   // (offline, removed, caps pending) and must not hide what is already stored.
   const ownRow = initial !== null && deviceId === initial.deviceId
@@ -243,16 +241,12 @@ export function TriggerDialog({
             <h3 id="trigger-source-title" className="text-sm font-medium text-foreground">
               {t('customize.triggers.sourceSection')}
             </h3>
-            <OneItemPicker<number>
-              items={listing.items}
-              listState={listing.listState}
+            <SourceSelector
+              kind="device"
+              enabled
+              candidates={candidates}
               value={deviceId}
               onChange={(id) => pick(id === null ? [] : [id])}
-              {...(listing.failedMessage !== undefined
-                ? { failedMessage: listing.failedMessage }
-                : {})}
-              emptyMessage={t('customize.assign.none')}
-              testId="customize-device-picker"
             />
             {deviceId !== null && (
               <div className="flex flex-col gap-3" data-testid="trigger-conditions">

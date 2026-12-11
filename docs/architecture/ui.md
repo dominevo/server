@@ -876,9 +876,11 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   span, doorbell pulse) binds the device's declared on/off
   (`SOURCE_CAP_ACTIVE_FIELD`: binary/switch `on`, motion `detected`, …) and
   shows that field read-only with its current value — never reachability,
-  never another capability's internal flag — then the behaviour parameters. Assignment linked-devices may still use
-  `SourceSelectorDevicesDialog` or `AssignmentFieldPicker` (device then field
-  via `sourceFor`). The notification smart picker (D636) stays a selection
+  never another capability's internal flag — then the behaviour parameters. Choosing ONE
+  device with no value step (a command row, a preset slot, a whole-capability link, a
+  trigger source) is `SourceSelector kind="device"` (`SourceSelectorDeviceDialog` for the
+  dialog form); adding MANY linked devices stays the add-many
+  `SourceSelectorDevicesDialog`. The notification smart picker (D636) stays a selection
   editor only — no live value or field step. Candidate reads stay bounded: one
   slim `listAll` and one `listDeviceIdsByCaps` per source cap, never
   `getBindings` per candidate (D648).

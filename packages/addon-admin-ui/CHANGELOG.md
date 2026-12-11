@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - System > Connectivity: no visible change. The rows of a section are built in one place, and a provider that serves the section only through instances managed elsewhere (an account that also sends mail) keeps its row
 - A remote's key can take its code from the IR code library: search a source, pick a file, test and use a command, and the remote remembers the file. Bind all fills the keys that have no code yet, adds the file's other commands as new buttons and lists each command it could not send with the reason.
 - The trigger activation history dialog refreshes while open and its outcome cells no longer stretch or scroll sideways
+- Customize: the provider rows are folded behind an Advanced toggle, a capability link's Edit disappears when no device could be picked, and every one-device pick (capability link, command row, preset slot, trigger source) is the universal source selector
 
 ## [0.1.86] - 2026-12-11
 

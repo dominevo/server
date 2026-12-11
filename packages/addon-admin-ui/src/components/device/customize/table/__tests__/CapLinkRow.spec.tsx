@@ -12,6 +12,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
 
 const confirm = vi.hoisted(() => vi.fn(async (_options: unknown) => true))
+/** The device ids that bind the source cap, as the cap index answers them. */
+const indexed = vi.hoisted(() => ({ ids: [77] as number[] }))
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
@@ -36,28 +38,26 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useIntegrationsList: () => ({ data: undefined }),
     trpc: {
       ...actual.trpc,
-      useQueries: () => [{ status: 'success', data: [77], error: null }],
+      useQueries: () => [{ status: 'success', data: indexed.ids, error: null }],
     },
   }
 })
 
 // The picker reads the fleet and is covered by its own spec; here a pick is a click.
-vi.mock('../../source-selector/SourceSelectorDevicesDialog', () => ({
-  SourceSelectorDevicesDialog: (props: {
+vi.mock('../../source-selector/SourceSelectorDeviceDialog', () => ({
+  SourceSelectorDeviceDialog: (props: {
     readonly open: boolean
-    readonly selection: string
     readonly candidates: {
       readonly kind: string
-      readonly value?: readonly { readonly name: string }[]
+      readonly value?: readonly unknown[]
     }
-    readonly onConfirm: (picked: readonly unknown[]) => void
+    readonly onConfirm: (picked: unknown) => void
   }) =>
     props.open ? (
       <button
         type="button"
-        data-selection={props.selection}
         onClick={() =>
-          props.onConfirm(props.candidates.kind === 'known' ? (props.candidates.value ?? []) : [])
+          props.onConfirm(props.candidates.kind === 'known' ? props.candidates.value?.[0] : null)
         }
       >
         pick-first
@@ -108,7 +108,10 @@ function wrap(node: React.ReactNode): React.ReactNode {
   )
 }
 
-beforeEach(() => confirm.mockClear())
+beforeEach(() => {
+  confirm.mockClear()
+  indexed.ids = [77]
+})
 
 describe('a capability link row', () => {
   it('shows the linked device by name, and "Not linked" when nothing is stored', () => {
@@ -120,6 +123,37 @@ describe('a capability link row', () => {
     view.unmount()
     render(wrap(<CapLinkSourceCell device={{ id: 5 }} handle={handleOf(null)} offered={OFFERED} />))
     expect(screen.getByText('Not linked')).toBeTruthy()
+  })
+
+  it('offers Edit only while a device could be picked: an answer of no device hides it', () => {
+    const view = render(
+      wrap(
+        <CapLinkActionsCell
+          device={{ id: 5 }}
+          handle={handleOf(null)}
+          offered={OFFERED}
+          title="Source device"
+          onEdit={vi.fn()}
+          onError={vi.fn()}
+        />,
+      ),
+    )
+    expect(screen.getByTestId('cap-link-power-meter-meter-device-edit')).toBeTruthy()
+    view.unmount()
+    indexed.ids = []
+    render(
+      wrap(
+        <CapLinkActionsCell
+          device={{ id: 5 }}
+          handle={handleOf(null)}
+          offered={OFFERED}
+          title="Source device"
+          onEdit={vi.fn()}
+          onError={vi.fn()}
+        />,
+      ),
+    )
+    expect(screen.queryByTestId('cap-link-power-meter-meter-device-edit')).toBeNull()
   })
 
   it('the Switch turns the link off in the draft and keeps its source', () => {
@@ -176,8 +210,7 @@ describe('a capability link row', () => {
       ),
     )
     const pick = await screen.findByRole('button', { name: 'pick-first' })
-    // One device: the cap's source, never a list.
-    expect(pick.getAttribute('data-selection')).toBe('single')
+    // One device: the cap's source, never a list (the single-device dialog, not add-many).
     fireEvent.click(pick)
     await waitFor(() => expect(handle.save).toHaveBeenCalledTimes(1))
     expect(handle.save.mock.calls[0]?.[0]?.features).toEqual([

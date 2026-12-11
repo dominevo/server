@@ -9,7 +9,7 @@ import { compositionSourceKey, type CompositionSourceRef } from '@dominevo/types
 import { Button, Input } from '@dominevo/ui-library'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SourceSelectorDevicesDialog } from '../device/customize/source-selector/SourceSelectorDevicesDialog'
+import { SourceSelectorDeviceDialog } from '../device/customize/source-selector/SourceSelectorDeviceDialog'
 import { useCandidateDevices } from '../device/customize/assignments/use-source-candidates'
 import { vocabularyCapTitle } from '../device/customize/vocabulary-field-label'
 import { deviceCandidates, entitySuggestions } from './command-sources'
@@ -182,18 +182,16 @@ export function PresetWizard({ preset, saving, onSave, onBack }: PresetWizardPro
           {t('preset.back')}
         </Button>
       </div>
-      <SourceSelectorDevicesDialog
+      <SourceSelectorDeviceDialog
         open={picking !== null}
         title={picking === null ? '' : t('preset.pickTitle', { slot: t(picking.labelKey) })}
-        selection="single"
         candidates={candidates}
         room={room}
         confirmLabel={() => t('preset.pickConfirm')}
-        onConfirm={(picked) => {
-          const chosen = picked[0]
+        onConfirm={(chosen) => {
           const slot = picking
           setPicking(null)
-          if (chosen !== undefined && slot !== null) setPick(slot.key, chosen.ref)
+          if (slot !== null) setPick(slot.key, chosen.ref)
         }}
         onClose={() => setPicking(null)}
       />

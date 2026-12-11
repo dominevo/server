@@ -93,7 +93,7 @@ export type TriggerNoticeTone = 'warning' | 'danger'
 export type TriggerTableLine =
   | { readonly kind: 'triggerSection' }
   | { readonly kind: 'triggerPending' }
-  | { readonly kind: 'triggerEmpty'; readonly onAdd?: () => void }
+  | { readonly kind: 'triggerEmpty' }
   | { readonly kind: 'triggerNotice'; readonly message: string; readonly tone: TriggerNoticeTone }
   | { readonly kind: 'triggerEntry'; readonly row: TriggerTableRow }
 
@@ -534,14 +534,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
       : [
           ...notices,
           ...(rows.length === 0
-            ? [
-                {
-                  kind: 'triggerEmpty' as const,
-                  ...(visible && commandable && !busy
-                    ? { onAdd: () => setDialogState({ kind: 'add' }) }
-                    : {}),
-                },
-              ]
+            ? [{ kind: 'triggerEmpty' as const }]
             : rows.map((row) => ({ kind: 'triggerEntry' as const, row }))),
         ]
   const lines: readonly TriggerTableLine[] = visible ? [{ kind: 'triggerSection' }, ...body] : []

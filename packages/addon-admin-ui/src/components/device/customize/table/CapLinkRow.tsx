@@ -12,7 +12,7 @@ import { Pencil, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { currentComposition } from '../customization-read'
-import { SourceSelectorDevicesDialog } from '../source-selector/SourceSelectorDevicesDialog'
+import { SourceSelectorDeviceDialog } from '../source-selector/SourceSelectorDeviceDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
 import type { CustomizationHandle } from '../use-customization'
 import {
@@ -98,17 +98,21 @@ export function CapLinkActionsCell(props: CapLinkActionsProps): ReactNode {
     props.onError(outcome.kind === 'refused' ? outcome.reason : null)
   }
   const disabled = !facts.answered || props.handle.saving
+  // A question that ANSWERED with no device has nothing to pick; an unanswered one stays (disabled).
+  const nothingToPick = facts.candidates.kind === 'known' && facts.candidates.value.length === 0
   return (
     <span className="flex items-center justify-end gap-1">
-      <IconButton
-        variant="ghost"
-        size="sm"
-        icon={Pencil}
-        aria-label={t('customize.table.editWhat', { title: props.title })}
-        data-testid={`${testIdOf(props.offered)}-edit`}
-        disabled={disabled || facts.candidates.kind !== 'known'}
-        onClick={props.onEdit}
-      />
+      {!nothingToPick && (
+        <IconButton
+          variant="ghost"
+          size="sm"
+          icon={Pencil}
+          aria-label={t('customize.table.editWhat', { title: props.title })}
+          data-testid={`${testIdOf(props.offered)}-edit`}
+          disabled={disabled || facts.candidates.kind !== 'known'}
+          onClick={props.onEdit}
+        />
+      )}
       {stored !== null && current !== null && (
         <RowActiveSwitch
           title={props.title}
@@ -145,29 +149,26 @@ export interface CapLinkDialogProps extends CapLinkCellProps {
   readonly onError: (reason: string | null) => void
 }
 
-/** The device step of the `SourceSelector`: one pick sets or replaces the link. */
+/** `SourceSelector kind="device"`: one pick sets or replaces the link. */
 export function CapLinkDialog(props: CapLinkDialogProps): ReactNode {
   const { t } = useTranslation()
   const facts = useCapLinkRow(props.device, props.handle, props.offered)
   return (
-    <SourceSelectorDevicesDialog
+    <SourceSelectorDeviceDialog
       open={props.open}
       title={t('customize.table.capLink.pickTitle')}
-      selection="single"
       candidates={facts.candidates}
       currentId={facts.source?.deviceId ?? null}
       confirmLabel={() => t('customize.table.capLink.pick')}
-      onConfirm={(picked) => {
-        const first = picked[0]
+      onConfirm={(chosen) => {
         props.onClose()
-        if (first === undefined) return
         void props.handle
           .save(
             withCapLink(
               currentComposition(props.handle.state),
               props.handle.target,
               props.offered,
-              first.ref,
+              chosen.ref,
             ),
           )
           .then((outcome) => props.onError(outcome.kind === 'refused' ? outcome.reason : null))

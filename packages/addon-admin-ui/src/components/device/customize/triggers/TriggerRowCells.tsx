@@ -41,7 +41,7 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
         </span>
       )
     case 'triggerEmpty':
-      return <EmptyCollectionCell onAdd={line.onAdd} testId="trigger-add" />
+      return <EmptyCollectionCell />
     case 'triggerNotice':
       return (
         <span
@@ -239,8 +239,7 @@ export function TriggerButtons({
 }): ReactNode {
   const { t } = useTranslation()
   if (line.kind === 'triggerSection') {
-    const empty = state.lines.some((l) => l.kind === 'triggerEmpty')
-    if (!state.canAdd || empty || state.busy) return null
+    if (!state.canAdd || state.busy) return null
     return <SectionAddButton onAdd={state.openAdd} testId="trigger-section-add" />
   }
   if (line.kind !== 'triggerEntry') return null

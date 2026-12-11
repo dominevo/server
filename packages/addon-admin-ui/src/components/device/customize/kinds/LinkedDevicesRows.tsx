@@ -63,7 +63,7 @@ export type LinkedDeviceHint = 'controls' | 'tracked'
 export type LinkedDeviceTableLine =
   | { readonly kind: 'deviceSection'; readonly hints: readonly LinkedDeviceHint[] }
   | { readonly kind: 'devicePending' }
-  | { readonly kind: 'deviceEmpty'; readonly onAdd?: () => void }
+  | { readonly kind: 'deviceEmpty' }
   | { readonly kind: 'deviceNotice'; readonly message: string }
   | { readonly kind: 'deviceEntry'; readonly row: LinkedDeviceTableRow }
 
@@ -242,14 +242,7 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
                   ]
                 : []),
               ...(rows.length === 0
-                ? [
-                    {
-                      kind: 'deviceEmpty' as const,
-                      ...(read.kind === 'present' && !busy
-                        ? { onAdd: () => setPicking(true) }
-                        : {}),
-                    },
-                  ]
+                ? [{ kind: 'deviceEmpty' as const }]
                 : rows.map((row) => ({ kind: 'deviceEntry' as const, row }))),
             ]
 
@@ -281,7 +274,6 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
       <SourceSelectorDevicesDialog
         open={picking}
         title={t('customize.linked.pickTitle')}
-        selection="multi"
         candidates={candidates}
         room={room}
         confirmLabel={(count) => t('customize.assign.addCount', { count })}
@@ -329,7 +321,7 @@ export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLin
         </span>
       )
     case 'deviceEmpty':
-      return <EmptyCollectionCell onAdd={line.onAdd} testId="linked-device-add" />
+      return <EmptyCollectionCell />
     case 'deviceNotice':
       return (
         <span role="alert" className="text-xs text-warning break-words">
@@ -402,7 +394,6 @@ export function LinkedDeviceButtons({
   if (line.kind === 'deviceSection') {
     const suggestion = state.suggestion
     if (!state.canAdd) return null
-    const empty = state.lines.some((l) => l.kind === 'deviceEmpty')
     return (
       <span className="flex items-center justify-end gap-1">
         {suggestion !== null && suggestion.count > 0 && (
@@ -414,7 +405,7 @@ export function LinkedDeviceButtons({
             })}
           </Button>
         )}
-        {!empty && <SectionAddButton onAdd={state.openPicker} testId="linked-device-section-add" />}
+        <SectionAddButton onAdd={state.openPicker} testId="linked-device-section-add" />
       </span>
     )
   }

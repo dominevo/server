@@ -52,7 +52,7 @@ import {
 export type LinkedCameraTableLine =
   | { readonly kind: 'cameraSection' }
   | { readonly kind: 'cameraPending' }
-  | { readonly kind: 'cameraEmpty'; readonly onAdd: () => void }
+  | { readonly kind: 'cameraEmpty' }
   | { readonly kind: 'cameraError'; readonly message: string }
   | { readonly kind: 'cameraEntry'; readonly camera: CandidateDevice }
 
@@ -291,7 +291,7 @@ export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
   const lines: readonly LinkedCameraTableLine[] =
     entries.length === 0 && problem === null
       ? canAdd
-        ? [{ kind: 'cameraSection' }, { kind: 'cameraEmpty', onAdd: () => setPicking(true) }]
+        ? [{ kind: 'cameraSection' }, { kind: 'cameraEmpty' }]
         : []
       : [{ kind: 'cameraSection' }, ...entries, ...(problem === null ? [] : [problem])]
 
@@ -311,7 +311,6 @@ export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
       <SourceSelectorDevicesDialog
         open={picking}
         title={t('customize.linked.pickCameraTitle')}
-        selection="multi"
         candidates={candidates}
         confirmLabel={(count) => t('customize.assign.addCount', { count })}
         onConfirm={(picked) => {
@@ -355,7 +354,7 @@ export function LinkedCameraItem({ line }: { readonly line: LinkedCameraTableLin
         </span>
       )
     case 'cameraEmpty':
-      return <EmptyCollectionCell onAdd={line.onAdd} testId="linked-camera-add" />
+      return <EmptyCollectionCell />
     case 'cameraError':
       return (
         <span role="alert" className="text-xs text-danger break-words">
@@ -443,8 +442,7 @@ export function LinkedCameraButtons({
   readonly state: LinkedCamerasState
 }): ReactNode {
   if (line.kind === 'cameraSection') {
-    const empty = state.lines.some((l) => l.kind === 'cameraEmpty')
-    if (!state.canAdd || empty || state.busy) return null
+    if (!state.canAdd || state.busy) return null
     return <SectionAddButton onAdd={state.openPicker} testId="linked-camera-section-add" />
   }
   if (line.kind !== 'cameraEntry') return null

@@ -129,7 +129,6 @@ describe('the device picker', () => {
         <SourceSelectorDevicesDialog
           open
           title="Add a motion sensor"
-          selection="multi"
           candidates={{ kind: 'known', value: [PIR, CONTACT, KITCHEN] }}
           room={room}
           confirmLabel={(n) => `Add ${n}`}

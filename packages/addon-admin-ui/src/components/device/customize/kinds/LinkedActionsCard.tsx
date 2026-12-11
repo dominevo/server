@@ -6,7 +6,6 @@
 import type { ActionEntry, DeviceInfo } from '@dominevo/types'
 import {
   Badge,
-  Button,
   IconButton,
   useActionsGetLinks,
   useActionsList,
@@ -19,6 +18,7 @@ import { Play, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDraftSection } from '../customize-draft'
+import { SectionAddButton } from './EmptyCollectionCell'
 import { SourceSelectorActionsDialog } from '../source-selector/SourceSelectorActionsDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
 
@@ -222,9 +222,11 @@ export function LinkedActionButtons({
   const { t } = useTranslation()
   if (line.kind === 'actionSection' && state.ready && state.available.length > 0) {
     return (
-      <Button variant="outline" size="sm" disabled={state.saving} onClick={state.openPicker}>
-        {t('customize.linkedActions.add')}
-      </Button>
+      <SectionAddButton
+        onAdd={state.openPicker}
+        disabled={state.saving}
+        testId="linked-action-section-add"
+      />
     )
   }
   if (line.kind !== 'actionEntry') return null

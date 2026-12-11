@@ -192,14 +192,14 @@ describe('Linked cameras rows on a device a camera can link', () => {
     expect(screen.queryByText('Camera porch')).toBeNull()
   })
 
-  it('a batch that answered with no camera linking shows no camera rows, only the empty section with its Add and the picker', () => {
+  it('a batch that answered with no camera linking shows no camera rows, only the empty section and the picker', () => {
     batch.current = batchOf({})
     render(wrap(<Harness device={GATE} />))
     // The two lines are the section header and the empty-section cell, never a camera.
     expect(screen.queryAllByTestId('line')).toHaveLength(2)
     expect(screen.queryByText('Camera porch')).toBeNull()
     expect(screen.queryByRole('link')).toBeNull()
-    expect(screen.getByTestId('linked-camera-add')).toBeTruthy()
+    expect(screen.getByText('None')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'open picker' })).toBeTruthy()
   })
 

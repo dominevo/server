@@ -724,8 +724,8 @@
       "notes": "Asks the configured address service's reverse lookup and names the host it sends the position to. \"No address here\", \"the lookup failed\" and \"this address service has no reverse lookup\" (a URL that is not `…/search` or `…/search.<ext>`) are different lines. Lookups are one page-wide queue, a second apart, keyed at about 11 m, and the previous address stays up while a moved point is asked. On a map: `GeoPointPicker`; its `locate` prop (the browser's own position) is only for creating something new, never for an existing device or place"
     },
     {
-      "need": "Pick the device and value that feed a Customize extension, or the members of a group helper",
-      "admin": "`SourceSelector` (`components/device/customize/source-selector/SourceSelector.tsx`)",
+      "need": "Pick the device and value that feed a Customize extension, or the members of a group helper, or ONE device with no value (a command row, a preset slot, a whole-capability link, a trigger source)",
+      "admin": "`SourceSelector` (`components/device/customize/source-selector/SourceSelector.tsx`); `kind: 'device'` for the device-only pick (`SourceSelectorDeviceDialog` is its draft-then-confirm dialog)",
       "viewer": "—",
       "notes": "Wraps `DeviceValueField`. `kind: 'members'` is the multi-select a group helper asks for (`SourcePickRequest`: one device type, the catalog fields, direct matches only). Behaviour params for an extension still come from the customize catalog (D944)"
     },
@@ -3083,69 +3083,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/connected/cap-card-kinds.ts",
       "summary": "The cap-named card of a device: the kind when it binds the cap, null when it is one of these types but lacks the cap, undefined when the type is not one of these (the caller keeps resolving)."
-    },
-    {
-      "name": "CapLinkCell",
-      "kind": "component",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/cap-link-cell.tsx",
-      "summary": "The cell that shows and edits ONE whole-capability link (D1076): the device a cap — or a slot of it — is served from. One picker over the devices that bind the source cap, a state badge when the stored link no longer …",
-      "props": [
-        {
-          "name": "deviceId",
-          "type": "number",
-          "optional": false,
-          "doc": "The device the link is declared on (its room is suggested first)."
-        },
-        {
-          "name": "sourceCap",
-          "type": "string",
-          "optional": false,
-          "doc": "The capability the source device must bind."
-        },
-        {
-          "name": "sourceDeviceId",
-          "type": "number | null",
-          "optional": false,
-          "doc": "The linked source device; null when none is stored or it is gone."
-        },
-        {
-          "name": "state",
-          "type": "CapLinkCellState",
-          "optional": false,
-          "doc": ""
-        },
-        {
-          "name": "onChange",
-          "type": "(sourceDeviceId: number | null) => void",
-          "optional": false,
-          "doc": "Pick (a device id) or clear (null)."
-        },
-        {
-          "name": "disabled",
-          "type": "boolean",
-          "optional": true,
-          "doc": "The customization is not read yet, or a save is running."
-        },
-        {
-          "name": "error",
-          "type": "string | null",
-          "optional": true,
-          "doc": "The refusal the last change got; shown, never swallowed."
-        },
-        {
-          "name": "hint",
-          "type": "string",
-          "optional": true,
-          "doc": "One line under the picker; absent = the default sentence."
-        },
-        {
-          "name": "testId",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        }
-      ]
     },
     {
       "name": "capZoneToCanvas",

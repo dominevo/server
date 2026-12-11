@@ -5,12 +5,15 @@
  */
 import {
   type CapLinkView,
+  type CapLinkState,
   type Composition,
   type CompositionCapLinkFeature,
   type CompositionSourceRef,
   type CustomizeCapLink,
 } from '@dominevo/types'
-import type { CapLinkCellState } from '@dominevo/ui-library'
+
+/** A link that is not stored yet reads `unlinked`. */
+export type CapLinkCellState = CapLinkState | 'unlinked'
 
 export interface OfferedCapLink {
   readonly cap: string

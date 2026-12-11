@@ -41,8 +41,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const pending = { status: 'pending', data: undefined, error: null }
   return {
     ...actual,
-    // The link row's "Source device" picker searches the hub; a stand-in keeps its place in the table.
-    CapLinkCell: (props: { readonly testId?: string }) => <span data-testid={props.testId} />,
     DeviceValuePicker: (props: { readonly testId?: string }) => <span data-testid={props.testId} />,
     useCoreBlocksGetCapLinks: () => ({ status: 'pending', data: undefined, error: null }),
     useCoreBlocksGetComposition: () => compositionRead.current,

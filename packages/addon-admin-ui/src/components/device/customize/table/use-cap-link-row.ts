@@ -5,7 +5,7 @@
  * once per cell; react-query serves the same answer to all of them.
  */
 import { DeviceType, type DeviceInfo } from '@dominevo/types'
-import { type CapLinkCellState, useCoreBlocksGetCapLinks } from '@dominevo/ui-library'
+import { useCoreBlocksGetCapLinks } from '@dominevo/ui-library'
 import { useMemo } from 'react'
 import type { AssignmentCandidate, CandidateDevice } from '../assignments/assignment-candidates'
 import { candidateDetail, candidateFacts } from '../assignments/assignment-candidates'
@@ -14,7 +14,12 @@ import { useCandidateDevices } from '../assignments/use-source-candidates'
 import { currentComposition } from '../customization-read'
 import type { Known } from '../known'
 import type { CustomizationHandle } from '../use-customization'
-import { capLinkCellState, type OfferedCapLink, storedCapLink } from './cap-link-edit'
+import {
+  type CapLinkCellState,
+  capLinkCellState,
+  type OfferedCapLink,
+  storedCapLink,
+} from './cap-link-edit'
 
 /** Devices that bind `cap`, minus the host and containers, named for the picker. */
 export function capLinkCandidates(

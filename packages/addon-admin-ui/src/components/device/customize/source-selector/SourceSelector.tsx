@@ -42,6 +42,7 @@ type DeviceSnapshot = Readonly<Record<string, Readonly<Record<string, unknown>>>
 import { ModeLine } from '../event/event-mode-line'
 import { vocabularyCapTitle, vocabularyFieldLabel } from '../vocabulary-field-label'
 import { EventCategorySource, type SourceSelectorEventCategoryProps } from './event-category-source'
+import { SourceSelectorDevice, type SourceSelectorDeviceProps } from './SourceSelectorDevice'
 import { SourceSelectorMembers, type SourceSelectorMembersProps } from './SourceSelectorMembers'
 import {
   type EventPickedRow,
@@ -151,10 +152,11 @@ export type SourceSelectorProps =
   | SourceSelectorFormulaProps
   | SourceSelectorEventProps
   | SourceSelectorMembersProps
+  | SourceSelectorDeviceProps
 
 type SingleSelectorProps = Exclude<
   SourceSelectorProps,
-  SourceSelectorMembersProps | SourceSelectorEventCategoryProps
+  SourceSelectorMembersProps | SourceSelectorEventCategoryProps | SourceSelectorDeviceProps
 >
 
 function toCandidates(
@@ -194,6 +196,7 @@ function conversionKey(name: 'threshold' | 'scale' | 'invert' | 'enum-map'): str
 
 export function SourceSelector(props: SourceSelectorProps): ReactNode {
   if (props.kind === 'members') return <SourceSelectorMembers {...props} />
+  if (props.kind === 'device') return <SourceSelectorDevice {...props} />
   if (props.kind === 'event' && props.shape === 'category')
     return <EventCategorySource {...props} />
   return <SourceSelectorSingle {...props} />

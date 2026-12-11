@@ -21,7 +21,7 @@ import type {
   AssignmentCandidate,
   CandidateDevice,
 } from '../device/customize/assignments/assignment-candidates'
-import { SourceSelectorDevicesDialog } from '../device/customize/source-selector/SourceSelectorDevicesDialog'
+import { SourceSelectorDeviceDialog } from '../device/customize/source-selector/SourceSelectorDeviceDialog'
 import type { RoomSuggestions } from '../device/customize/assignments/room-suggestions'
 import type { Known } from '../device/customize/known'
 import type { CustomizationSaveOutcome } from '../device/customize/use-customization'
@@ -300,18 +300,15 @@ function RowEditor({
           {t('commands.cancel')}
         </Button>
       </div>
-      <SourceSelectorDevicesDialog
+      <SourceSelectorDeviceDialog
         open={picking}
         title={t('commands.pickTitle', { method: row.method })}
-        selection="single"
         candidates={candidates}
         room={room}
         confirmLabel={() => t('commands.pickConfirm')}
-        onConfirm={(picked) => {
-          const chosen = picked[0]
+        onConfirm={(chosen) => {
           setPicking(false)
-          if (chosen !== undefined)
-            onDraft({ source: chosen.ref, cap: '', method: '', args: undefined })
+          onDraft({ source: chosen.ref, cap: '', method: '', args: undefined })
         }}
         onClose={() => setPicking(false)}
       />

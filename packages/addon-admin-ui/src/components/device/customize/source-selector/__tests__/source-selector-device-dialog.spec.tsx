@@ -9,7 +9,7 @@ import '../../../../../i18n'
 import type { AssignmentCandidate } from '../../assignments/assignment-candidates'
 import { installDialogPolyfill } from '../../assignments/__tests__/dialog-polyfill'
 import type { Known } from '../../known'
-import { SourceSelectorDevicesDialog } from '../SourceSelectorDevicesDialog'
+import { SourceSelectorDeviceDialog } from '../SourceSelectorDeviceDialog'
 
 beforeAll(installDialogPolyfill)
 
@@ -32,10 +32,9 @@ const CANDIDATES: Known<readonly AssignmentCandidate[]> = {
 
 function dialog(currentId: number | null, open = true): React.ReactElement {
   return (
-    <SourceSelectorDevicesDialog
+    <SourceSelectorDeviceDialog
       open={open}
       title="Pick a device"
-      selection="single"
       candidates={CANDIDATES}
       currentId={currentId}
       confirmLabel={() => 'Use this device'}
@@ -52,7 +51,7 @@ function checkedRadios(): string[] {
     .map((radio) => radio.getAttribute('aria-label') ?? radio.closest('label')?.textContent ?? '')
 }
 
-describe('SourceSelectorDevicesDialog single — Change preselects the stored device', () => {
+describe('SourceSelectorDeviceDialog — Change preselects the stored device', () => {
   it('shows the stored device checked and in the tray, Confirm enabled, and follows a new currentId', () => {
     const { rerender } = render(dialog(11))
     const washer = screen.getByRole('radio', { name: /Washer plug/ })
