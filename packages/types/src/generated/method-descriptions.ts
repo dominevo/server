@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1698 of 1719 methods.
+ * Coverage: 1702 of 1723 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -515,6 +515,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "doNotDisturb.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "doNotDisturb.setEnabled": "Turn Do Not Disturb on or off for the device.",
   "doorbell.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "doorbellCall.getOptions": "Who this doorbell reaches, and who it may reach.",
+  "doorbellCall.setSettings": "Replace the list of who this doorbell reaches.",
   "egressRoutes.acquire": "Ask for the local proxy of a route. Call it pinned to YOUR node: the route must run there (wrong-node otherwise: there is no relay). The caller addon is stamped by the transport.",
   "egressRoutes.getRuntime": "The runtime of one route on THIS node; null when the route is not run here.",
   "egressRoutes.importRoute": "Idempotent by externalKey: a second call with the same key changes nothing and answers the same id. Addon callers only (the transport stamp), used by a consumer's migration.",
@@ -966,6 +968,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "permissions.getRoleOverrides": "The viewer role's stored overrides.",
   "permissions.setRoleOverrides": "Replace the viewer role's overrides; a feature absent from the map is at its default.",
   "personalDeviceApp.adopt": "Take over one of the caller's own devices from a new installation (after a reinstall).",
+  "personalDeviceApp.answerCall": "This phone answered a ring: every other phone ringing for it stops (\"answered elsewhere\").",
+  "personalDeviceApp.declineCall": "This phone declined a ring; the ring ends when every phone declined.",
   "personalDeviceApp.getPushRelayInfo": "The relay address and the hub's anonymous id, which the phone needs to register at the relay.",
   "personalDeviceApp.listMine": "The caller's own registered devices.",
   "personalDeviceApp.register": "Register the caller's device for this installation. Idempotent per (installation, user).",

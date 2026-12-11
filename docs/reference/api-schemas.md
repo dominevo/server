@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1321 shared schemas.**
+**1328 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2341,6 +2341,31 @@ Enum: `"idle" \| "running" \| "paused" \| "finished" \| "error" \| "unavailable"
 
 - `enabled`: `boolean \| null`
 - `lastChangedAt`: `number`
+
+### `DoorbellCallCandidateSchema`
+
+- `recipient`: `string`
+- `label`: `string`
+- `canBeCalled?`: `boolean`
+
+### `DoorbellCallEntrySchema`
+
+- `recipient`: `string`
+- `mode`: `DoorbellCallModeSchema`
+
+### `DoorbellCallModeSchema`
+
+Enum: `"call" \| "notification" \| "both"`
+
+### `DoorbellCallOptionsSchema`
+
+- `supported`: `boolean`
+- `candidates`: `DoorbellCallCandidateSchema[]`
+- `entries`: `DoorbellCallEntrySchema[]`
+
+### `DoorbellCallSettingsPatchSchema`
+
+- `entries?`: `DoorbellCallEntrySchema[]`
 
 ### `DoorbellPressEventSchema`
 
@@ -6487,6 +6512,16 @@ Enum: `"foreground" \| "background"`
 - `level`: `number`
 - `charging`: `boolean`
 
+### `PersonalDeviceCallReplyInputSchema`
+
+- `deviceId`: `number`
+- `installationId`: `string`
+- `callId`: `string`
+
+### `PersonalDeviceCallReplyResultSchema`
+
+- `known`: `boolean`
+
 ### `PersonalDeviceKindSchema`
 
 Enum: `"phone" \| "tablet" \| "e-reader" \| "watch" \| "other"`
@@ -6554,6 +6589,7 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `appId`: `string`
 - `environment`: `"production"`
 - `apnsToken`: `string`
+- `voipToken?`: `string`
 - `relay`: `PersonalDevicePushRelaySchema`
 
 ### `PersonalDeviceReportInputSchema`
@@ -6607,6 +6643,7 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `deviceId`: `number`
 - `installationId`: `string`
 - `apnsToken?`: `string`
+- `voipToken?`: `string \| null`
 - `publicKeyJwk?`: `string`
 - `keyFingerprint?`: `string`
 - `sendCredential?`: `string`

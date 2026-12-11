@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 685 methods carry a device reference, of which
- * 227 are on SYSTEM-scope caps.
+ * Coverage: 689 methods carry a device reference, of which
+ * 229 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -238,6 +238,8 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'doNotDisturb.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'doNotDisturb.setEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'doorbell.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'doorbellCall.getOptions': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'doorbellCall.setSettings': [{ name: "deviceId", form: "single", optional: false }] as const,
   'energySystem.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'enumSensor.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'error.acknowledgeFault': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -389,6 +391,8 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'osdManager.setSlotCameraEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'osdManager.setVirtualLayer': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.adopt': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.answerCall': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.declineCall': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.registerPush': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.report': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.sendSelfTestPush': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -844,6 +848,8 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "osdManager.setSlotCameraEnabled",
   "osdManager.setVirtualLayer",
   "personalDeviceApp.adopt",
+  "personalDeviceApp.answerCall",
+  "personalDeviceApp.declineCall",
   "personalDeviceApp.registerPush",
   "personalDeviceApp.report",
   "personalDeviceApp.sendSelfTestPush",

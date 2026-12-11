@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1719 method paths across 234 capabilities.
+ * Coverage: 1723 method paths across 235 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -533,6 +533,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'doNotDisturb.getStatus': { capName: "do-not-disturb", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'doNotDisturb.setEnabled': { capName: "do-not-disturb", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'doorbell.getStatus': { capName: "doorbell", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'doorbellCall.getOptions': { capName: "doorbell-call", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'doorbellCall.setSettings': { capName: "doorbell-call", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'egressRoutes.acquire': { capName: "egress-routes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'egressRoutes.deleteRoute': { capName: "egress-routes", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'egressRoutes.getRuntime': { capName: "egress-routes", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -1002,6 +1004,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'permissions.getRoleOverrides': { capName: "permissions", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'permissions.setRoleOverrides': { capName: "permissions", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'personalDeviceApp.adopt': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.answerCall': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.declineCall': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.getPushRelayInfo': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'personalDeviceApp.listMine': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'personalDeviceApp.register': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
@@ -1823,6 +1827,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "display-palette",
   "do-not-disturb",
   "doorbell",
+  "doorbell-call",
   "egress-routes",
   "embedding-encoder",
   "energy-system",
@@ -2020,6 +2025,7 @@ export const DEVICE_CAP_NAMES: readonly string[] = [
   "dishwasher",
   "do-not-disturb",
   "doorbell",
+  "doorbell-call",
   "energy-system",
   "enum-sensor",
   "error",

@@ -4,7 +4,7 @@
 
 # Capabilities
 
-234 capability definitions in `packages/types/src/capabilities/`.
+235 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -17,7 +17,7 @@ has no `runtimeState`.
 installed addon declares it — either it is server-provided, or the cap is
 registered at runtime only (`registerNativeCap` from a `BaseDevice`).
 
-## Device-scoped (114)
+## Device-scoped (115)
 
 Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`.
 
@@ -58,6 +58,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `dishwasher` | 15 | ✓ | ✓ | 8 series | — | `bosch-home-connect` |
 | `do-not-disturb` | 2 | ✓ | ✓ | 1 series | — | — |
 | `doorbell` | 1 | ✓ | ✓ | none | — | — |
+| `doorbell-call` | 2 | — | — | — | — | `provider-personal-devices` |
 | `energy-system` | 1 | ✓ | ✓ | 16 series | — | — |
 | `enum-sensor` | 1 | ✓ | ✓ | 1 series | — | — |
 | `error` | 3 | ✓ | ✓ | none | — | `provider-dreame` |
@@ -225,7 +226,7 @@ Singleton or collection providers, addressed without a device.
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |
 | `permissions` | 3 | — | — | — | — | `local-auth` |
-| `personal-device-app` | 11 | — | — | — | — | `provider-personal-devices` |
+| `personal-device-app` | 13 | — | — | — | — | `provider-personal-devices` |
 | `pipeline-executor` | 30 | — | — | — | — | `detection-pipeline` |
 | `pipeline-orchestrator` | 73 | — | — | — | — | `pipeline-orchestrator` |
 | `pipeline-runner` | 18 | — | — | — | — | `pipeline-runner` |

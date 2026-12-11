@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**234 capabilities · 1719 methods.**
+**235 capabilities · 1723 methods.**
 
 ## Method index
 
@@ -522,6 +522,8 @@
 | `doNotDisturb.getStatus` | query | protected | do-not-disturb (auto) |
 | `doNotDisturb.setEnabled` | mutation | protected | do-not-disturb |
 | `doorbell.getStatus` | query | protected | doorbell (auto) |
+| `doorbellCall.getOptions` | query | admin | doorbell-call |
+| `doorbellCall.setSettings` | mutation | admin | doorbell-call |
 | `egressRoutes.listRoutes` | query | admin | egress-routes |
 | `egressRoutes.upsertRoute` | mutation | admin | egress-routes |
 | `egressRoutes.deleteRoute` | mutation | admin | egress-routes |
@@ -998,6 +1000,8 @@
 | `personalDeviceApp.registerPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.updatePush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregisterPush` | mutation | protected | personal-device-app |
+| `personalDeviceApp.answerCall` | mutation | protected | personal-device-app |
+| `personalDeviceApp.declineCall` | mutation | protected | personal-device-app |
 | `personalDeviceApp.sendTestPush` | mutation | admin | personal-device-app |
 | `personalDeviceApp.sendSelfTestPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregister` | mutation | protected | personal-device-app |
@@ -3038,6 +3042,18 @@
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `doorbell.getStatus` | query | protected | `{ deviceId: number }` | `DoorbellStatusSchema` |
 
+### `doorbell-call` → `doorbellCall.*`
+
+- **Source:** `packages/types/src/capabilities/doorbell-call.cap.ts:68`
+- **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped`
+- **Archetypes:** deviceConfig(derived-form) · wrapper(defaultActive)
+- **Provider interface:** `IDoorbellCallProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getOptions | `doorbellCall.getOptions` | query | admin | `{ deviceId: number }` | `DoorbellCallOptionsSchema` |
+| setSettings | `doorbellCall.setSettings` | mutation | admin | `{ deviceId: number; settings: DoorbellCallSettingsPatchSchema }` | `void` |
+
 ### `egress-routes` → `egressRoutes.*`
 
 - **Source:** `packages/types/src/capabilities/egress-routes.cap.ts:177`
@@ -4312,7 +4328,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:248`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:276`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4327,6 +4343,8 @@
 | registerPush | `personalDeviceApp.registerPush` | mutation | protected | `PersonalDeviceRegisterPushInputSchema` | `PersonalDevicePushResultSchema` |
 | updatePush | `personalDeviceApp.updatePush` | mutation | protected | `PersonalDeviceUpdatePushInputSchema` | `PersonalDevicePushResultSchema` |
 | unregisterPush | `personalDeviceApp.unregisterPush` | mutation | protected | `PersonalDeviceRefSchema` | `PersonalDeviceUnregisterPushResultSchema` |
+| answerCall | `personalDeviceApp.answerCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
+| declineCall | `personalDeviceApp.declineCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
 | sendTestPush | `personalDeviceApp.sendTestPush` | mutation | admin | `PersonalDeviceSendTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | sendSelfTestPush | `personalDeviceApp.sendSelfTestPush` | mutation | protected | `PersonalDeviceSendSelfTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | unregister | `personalDeviceApp.unregister` | mutation | protected | `PersonalDeviceRefSchema` | `{ removed: boolean }` |
