@@ -38,10 +38,14 @@ jobs:
     # ~17 min typecheck + ~guards/codegen ≈ 33 min cold. Warm: ≈ 12 min.
     timeout-minutes: 60
     steps:
+      # The viewer submodule: check-viewer-kit-parity compares the package with the host's
+      # kit and FAILS without it in CI. Same checkout as viewer-pin.yml.
       - name: Checkout code
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          submodules: true
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       # Same Nx cache as ci.yml: both directories, then align the database
       # file onto this machine's id. See scripts/ci/align-nx-db.sh.

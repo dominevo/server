@@ -25,6 +25,8 @@ Do not declare `declare module '@dominevo/viewer-kit'` in the addon: the copies 
 `hostApi` at or below it; a change that is not backwards compatible raises it. The host's own list of
 exports is the viewer's `src/plugins/viewer-kit.ts`, documented in the viewer repository's plugin host API page;
 `scripts/check-viewer-kit-parity.ts` in the server repository fails when this package and the host
-disagree on a value export or on the number.
+disagree on a value export NAME or on the number. It does not compare signatures: that is a
+follow-up, where the viewer types its kit object with `satisfies` against this published package so a
+signature drift fails at compile time in the viewer repository.
 
 The package is peer-typed against `react` and `react-native`; it imports no other module.

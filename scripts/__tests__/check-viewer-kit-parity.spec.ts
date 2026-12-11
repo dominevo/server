@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   hostApiOfPackage,
+  hostRequired,
   hostApiOfRegistry,
   hostValueExports,
   packageFindings,
@@ -139,4 +140,30 @@ describe('check-viewer-kit-parity on the real files', () => {
       ).toEqual([])
     },
   )
+})
+
+describe('check-viewer-kit-parity host requirement', () => {
+  it('requires the host in CI or with --require-host, not in a plain local run', () => {
+    expect(hostRequired({ CI: 'true' }, [])).toBe(true)
+    expect(hostRequired({}, ['--require-host'])).toBe(true)
+    expect(hostRequired({}, [])).toBe(false)
+    expect(hostRequired({ CI: 'false' }, [])).toBe(false)
+  })
+})
+
+describe('the package keeps the contract spellings plugins rely on', () => {
+  const dts = readFileSync(
+    path.resolve(import.meta.dirname, '..', '..', 'packages/viewer-kit/index.d.ts'),
+    'utf8',
+  )
+
+  it('spells the theme, query options, empty state and auth headers as the host does', () => {
+    expect(dts).toMatch(/readonly mode: ThemeMode/)
+    expect(dts).toMatch(/type ThemeMode = 'dark' \| 'light'/)
+    expect(dts).toMatch(/readonly foreground: string/)
+    expect(dts).toMatch(/readonly staleTimeMs\?: number/)
+    expect(dts).toMatch(/readonly body\?: string/)
+    expect(dts).toMatch(/useAuthHeaders\(\): \(url: string\)/)
+    expect(dts).not.toMatch(/isDark|readonly text: string/)
+  })
 })

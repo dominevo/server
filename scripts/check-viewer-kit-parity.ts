@@ -24,13 +24,19 @@
  * It is a static parse of both files, never a type import of the viewer (that
  * would drag the React Native dependency tree into the guard).
  *
+ * ## What it does NOT check
+ *
+ * Only export NAMES and the `HOST_API` number. A changed signature, prop or
+ * type of an existing export passes. That is checked at compile time by the
+ * follow-up: the viewer types its kit object with `satisfies` against the
+ * published package, so a signature drift fails in the viewer repository.
+ *
  * ## Without the submodule
  *
- * CI does not check the `viewer` submodule out. The host comparison is then
- * SKIPPED, and the guard says so; what still runs is the package's own shape
- * (a `HOST_API` type, no `HOST_API` value, no duplicate export). Run it with
- * the submodule initialised (`git submodule update --init viewer`) before
- * touching the package or the host kit.
+ * A missing host is a hard FAIL when `CI` is set or `--require-host` is passed
+ * (checks.yml checks the `viewer` submodule out for it). A local run without
+ * the flag SKIPS the host comparison and says so; the package's own shape
+ * (a `HOST_API` type, no `HOST_API` value, no duplicate export) still runs.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -197,6 +203,16 @@ export function parityFindings(input: {
   return findings
 }
 
+/** A missing host fails when the run must have one (CI, or `--require-host`). */
+export function hostRequired(
+  env: Readonly<Record<string, string | undefined>>,
+  argv: readonly string[],
+): boolean {
+  return (
+    argv.includes('--require-host') || (env.CI !== undefined && env.CI !== '' && env.CI !== 'false')
+  )
+}
+
 function main(): void {
   const dts = readFileSync(PACKAGE_DTS, 'utf8')
   const hostPresent = existsSync(HOST_KIT) && existsSync(HOST_REGISTRY)
@@ -210,6 +226,12 @@ function main(): void {
   if (findings.length > 0) {
     console.error('check-viewer-kit-parity: packages/viewer-kit and the viewer host disagree:')
     for (const f of findings) console.error(`  [${f.kind}] ${f.detail}`)
+    process.exit(1)
+  }
+  if (!hostPresent && hostRequired(process.env, process.argv)) {
+    console.error(
+      'check-viewer-kit-parity: the viewer host is required here (CI or --require-host) but viewer/src/plugins is missing: check the submodule out',
+    )
     process.exit(1)
   }
   if (!hostPresent) {
