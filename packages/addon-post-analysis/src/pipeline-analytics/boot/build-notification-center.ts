@@ -27,7 +27,10 @@ import type {
   NcTargetRef,
   NcUnreadableHolder,
 } from '../../notification-center/dispatcher.js'
-import { DEVICE_REPORT_MAX_POINTS } from '../../notification-center/device-report/device-report-read.js'
+import {
+  DEVICE_REPORT_MAX_POINTS,
+  type DeviceReportQueryInput,
+} from '../../notification-center/device-report/device-report-read.js'
 import { NotificationCenter } from '../../notification-center/index.js'
 import {
   deviceLocationLabel,
@@ -874,13 +877,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         ? {
             deviceReports: {
               listSeries: (deviceId: number) => api.deviceHistory.listSeries.query({ deviceId }),
-              query: (input: {
-                readonly deviceId: number
-                readonly key: string
-                readonly from: number
-                readonly to: number
-                readonly resolution: '5m' | '1h'
-              }) =>
+              query: (input: DeviceReportQueryInput) =>
                 api.deviceHistory.query.query({
                   deviceId: input.deviceId,
                   key: input.key,

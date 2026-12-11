@@ -3809,6 +3809,7 @@ export default class PipelineAnalyticsAddon
       },
       deviceReports: {
         store: center.deviceReportStore,
+        readDeviceBindings: (deviceId) => api.deviceManager.getBindings.query({ deviceId }),
       },
       // The Texts tab's whole server side. It writes the hub's centralized
       // settings store, so wiring it on every node that builds a centre is

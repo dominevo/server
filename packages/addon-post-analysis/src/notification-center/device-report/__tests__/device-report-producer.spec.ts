@@ -2,13 +2,31 @@
  * The device-report producer: the closed-window gate, idempotence, the three
  * states of a failed read (D393) and the silent all-null report (D391).
  */
-import { describe, expect, it, vi } from 'vitest'
+import type { IScopedLogger } from '@dominevo/types'
+import { describe, expect, it, type Mock, vi } from 'vitest'
 import type { NcOutbox } from '../../outbox.js'
 import { NcTextCatalog } from '../../text-catalog.js'
 import { NcDeviceReportProducer } from '../device-report-producer.js'
 import type { NcDeviceReportRule } from '../device-report-rule.js'
-import type { NcDeviceReportStore } from '../device-report-store.js'
 import { counterResult, fakeHistory, type FakeHistory } from './history-fake.js'
+
+/** A logger whose four levels are spies; `child` / `withTags` answer itself. */
+function recordingLogger(): IScopedLogger & {
+  readonly info: Mock
+  readonly warn: Mock
+  readonly debug: Mock
+  readonly error: Mock
+} {
+  const logger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    debug: vi.fn(),
+    error: vi.fn(),
+    child: (): IScopedLogger => logger,
+    withTags: (): IScopedLogger => logger,
+  }
+  return logger
+}
 
 type EnqueueBatch = Parameters<NcOutbox['enqueue']>[0]
 
@@ -40,20 +58,17 @@ function rule(over: Partial<NcDeviceReportRule> = {}): NcDeviceReportRule {
 function harness(opts: { rule?: NcDeviceReportRule; history?: FakeHistory; now?: number } = {}) {
   const enqueue = vi.fn(async (_batch: EnqueueBatch) => 1)
   const markGenerated = vi.fn(async () => rule({ generatedAt: WINDOW_END }))
-  const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() }
+  const logger = recordingLogger()
   const history =
     opts.history ??
     fakeHistory({ 'solar.energyKwh': counterResult([1, 2]), 'grid.exportKwh': counterResult([1]) })
   const producer = new NcDeviceReportProducer({
-    store: {
-      listEnabled: () => [opts.rule ?? rule()],
-      markGenerated,
-    } as unknown as NcDeviceReportStore,
-    outbox: { enqueue } as unknown as NcOutbox,
+    store: { listEnabled: () => [opts.rule ?? rule()], markGenerated },
+    outbox: { enqueue },
     history,
     texts: new NcTextCatalog({ language: 'en' }),
     deviceName: () => 'Hybrid inverter',
-    logger: logger as never,
+    logger,
     now: () => opts.now ?? NOW,
   })
   return { producer, enqueue, markGenerated, logger, history }

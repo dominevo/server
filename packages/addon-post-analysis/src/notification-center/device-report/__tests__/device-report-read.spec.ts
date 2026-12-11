@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deviceReportWindow, readEnergyReport } from '../device-report-read.js'
-import { counterResult, fakeHistory, gaugeResult } from './history-fake.js'
+import { counterResult, fakeHistory, gaugeResult, type StoredCounter } from './history-fake.js'
 
 const END = Date.UTC(2026, 11, 10, 8, 3, 41)
 const window24 = deviceReportWindow(END, 24)
@@ -126,7 +126,7 @@ describe('readEnergyReport', () => {
     expect(history.queries[0]).toMatchObject({
       deviceId: 7,
       resolution: '1h',
-      to: Date.UTC(2026, 11, 10, 8, 0, 0),
+      to: Date.UTC(2026, 11, 10, 8, 0, 0) - 1,
     })
   })
 
@@ -134,5 +134,45 @@ describe('readEnergyReport', () => {
     const history = fakeHistory(full)
     history.listFails = true
     await expect(readEnergyReport(history, 7, window24)).rejects.toThrow('list down')
+  })
+})
+
+/** One delta of 1 per bucket from one bucket before `from` to one after `to`. */
+function everyBucket(fromMs: number, toMs: number, widthMs: number): StoredCounter {
+  const buckets: { t: number; delta: number }[] = []
+  for (let t = fromMs - widthMs; t <= toMs + widthMs; t += widthMs) buckets.push({ t, delta: 1 })
+  return { kind: 'stored', buckets }
+}
+
+describe('the read window covers whole buckets only (planning#1138)', () => {
+  const HOUR = 3_600_000
+  // 08:23:41 is not on the hour: a 5-minute floor alone would leave it mid-bucket on the 1h tier.
+  const UNALIGNED_END = Date.UTC(2026, 11, 10, 8, 23, 41)
+
+  it('72 h on the 1h tier: from up, to down to the hour, exactly 72 buckets', async () => {
+    const w = deviceReportWindow(UNALIGNED_END, 72)
+    expect(w.toMs).toBe(Date.UTC(2026, 11, 10, 8, 0, 0))
+    expect(w.fromMs).toBe(w.toMs - 72 * HOUR)
+    const history = fakeHistory({ 'solar.energyKwh': everyBucket(w.fromMs, w.toMs, HOUR) })
+    const r = await readEnergyReport(history, 7, w)
+    expect(r.producedKwh).toEqual({ kind: 'value', value: 72 })
+    // The store reads `to` inclusive: the bucket starting at the window end is not asked for.
+    expect(history.queries[0]?.to).toBe(w.toMs - 1)
+    expect(history.queries[0]?.from).toBe(w.fromMs)
+  })
+
+  it('24 h on the 5m tier: the bucket starting at the window end is not counted', async () => {
+    const w = deviceReportWindow(UNALIGNED_END, 24)
+    expect(w.toMs).toBe(Date.UTC(2026, 11, 10, 8, 20, 0))
+    const history = fakeHistory({ 'solar.energyKwh': everyBucket(w.fromMs, w.toMs, 300_000) })
+    const r = await readEnergyReport(history, 7, w)
+    expect(r.producedKwh).toEqual({ kind: 'value', value: 288 })
+    expect(history.queries[0]?.to).toBe(w.toMs - 1)
+  })
+
+  it('a window end already on the grid is unchanged on the 5m tier', () => {
+    const on = Date.UTC(2026, 11, 10, 8, 0, 0)
+    expect(deviceReportWindow(on, 24).toMs).toBe(on)
+    expect(deviceReportWindow(on, 24).fromMs).toBe(on - 24 * HOUR)
   })
 })

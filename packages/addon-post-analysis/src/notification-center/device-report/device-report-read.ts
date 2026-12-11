@@ -34,21 +34,32 @@ export const DEVICE_REPORT_MAX_POINTS = 5000
 
 export type DeviceReportResolution = '5m' | '1h'
 
-/** The window a report reads: its end floored to five minutes, never an `auto` resolution. */
+/**
+ * The window a report reads, on the grid of the tier that answers it. The store
+ * reads from `bucketStartOf(tier, from)` to `to` INCLUSIVE, so a window is only
+ * the buckets it says when `fromMs` is on the grid (rounded UP) and `toMs` is on
+ * the grid (rounded DOWN) and the read asks for `toMs - 1`. `fromMs` / `toMs` are
+ * the window actually used: the body and the log state them, never the schedule's.
+ */
 export interface DeviceReportWindow {
   readonly fromMs: number
+  /** Exclusive: the bucket that STARTS at `toMs` is outside the window. */
   readonly toMs: number
   readonly resolution: DeviceReportResolution
 }
 
-/** The closed schedule window's end, floored to the 5-minute bucket grid, and N hours back. */
+const TIER_WIDTH_MS: Readonly<Record<DeviceReportResolution, number>> = {
+  '5m': FIVE_MINUTES_MS,
+  '1h': HOUR_MS,
+}
+
+/** The closed schedule window's end and N hours back, aligned inward to whole buckets of the answering tier. */
 export function deviceReportWindow(windowEndMs: number, windowHours: number): DeviceReportWindow {
-  const toMs = Math.floor(windowEndMs / FIVE_MINUTES_MS) * FIVE_MINUTES_MS
-  return {
-    fromMs: toMs - windowHours * HOUR_MS,
-    toMs,
-    resolution: windowHours <= DEVICE_REPORT_FINE_RESOLUTION_MAX_HOURS ? '5m' : '1h',
-  }
+  const resolution: DeviceReportResolution =
+    windowHours <= DEVICE_REPORT_FINE_RESOLUTION_MAX_HOURS ? '5m' : '1h'
+  const width = TIER_WIDTH_MS[resolution]
+  const toMs = Math.floor(windowEndMs / width) * width
+  return { fromMs: Math.ceil((toMs - windowHours * HOUR_MS) / width) * width, toMs, resolution }
 }
 
 /** The series of a device, as the report needs to find them. */
@@ -60,13 +71,16 @@ export interface DeviceReportSeriesInfo {
 /** What the producer reads: `device-history` through `ctx.api`, hub-only. */
 export interface DeviceReportHistoryPort {
   listSeries(deviceId: number): Promise<readonly DeviceReportSeriesInfo[]>
-  query(input: {
-    readonly deviceId: number
-    readonly key: string
-    readonly from: number
-    readonly to: number
-    readonly resolution: DeviceReportResolution
-  }): Promise<DeviceHistoryQueryResult>
+  query(input: DeviceReportQueryInput): Promise<DeviceHistoryQueryResult>
+}
+
+/** One series read: `to` is INCLUSIVE, as the store reads it. */
+export interface DeviceReportQueryInput {
+  readonly deviceId: number
+  readonly key: string
+  readonly from: number
+  readonly to: number
+  readonly resolution: DeviceReportResolution
 }
 
 export type ReportLine =
@@ -167,7 +181,8 @@ export async function readEnergyReport(
         deviceId,
         key: keyOf(field),
         from: window.fromMs,
-        to: window.toMs,
+        // Inclusive in the store: the bucket starting at `toMs` is after the window.
+        to: window.toMs - 1,
         resolution: window.resolution,
       })
       // A truncated answer sums part of the window; a different tier is not the one asked for.

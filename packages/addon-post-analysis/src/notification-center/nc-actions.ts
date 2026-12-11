@@ -146,7 +146,9 @@ import {
   NcDeviceReportRulePatchSchema,
   NcDeviceReportRuleSchema,
 } from './device-report/device-report-rule.js'
+import { assertDeviceBindsEnergySystem } from './device-report/device-report-device-guard.js'
 import type { NcDeviceReportStore } from './device-report/device-report-store.js'
+import type { NcReadDeviceBindings } from './alerts/battery-cap-census.js'
 import {
   type NcTestEventInput,
   NcTestEventInputSchema,
@@ -1190,6 +1192,8 @@ export interface NcCalendarEventsActionDeps {
 
 export interface NcDeviceReportActionDeps {
   readonly store: NcDeviceReportStore
+  /** One device's bindings (`deviceManager.getBindings`): the save-time `energy-system` check. */
+  readonly readDeviceBindings: NcReadDeviceBindings
 }
 
 export interface NcSnoozeActionDeps {
@@ -2417,6 +2421,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         }
         assertMayPickDevice(c)
         const parsed = NcDeviceReportRuleInputSchema.parse(input.rule)
+        await assertDeviceBindsEnergySystem(dr.readDeviceBindings, parsed.deviceId)
         assertAdminOnlyFields({ tags: parsed.tags }, [], c)
         await assertTargetsOwned(
           parsed.targets.map((t) => t.targetId),
@@ -2434,6 +2439,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       const patch = NcDeviceReportRulePatchSchema.parse(input.patch)
       if (patch.deviceId !== undefined && patch.deviceId !== existing.deviceId) {
         assertMayPickDevice(c)
+        await assertDeviceBindsEnergySystem(dr.readDeviceBindings, patch.deviceId)
       }
       assertAdminOnlyFields({ tags: patch.tags }, [], c, { tags: existing.tags })
       if (patch.targets !== undefined) {

@@ -27,9 +27,12 @@ import type { NcDeviceReportStore } from './device-report-store.js'
 /** How far back a closed schedule window may still be owed. */
 const DEVICE_REPORT_LOOKBACK_MS = 36 * 60 * 60 * 1000
 
+/** What the producer needs of the rule store: the enabled rules and the delivered-window stamp. */
+export type DeviceReportRuleSource = Pick<NcDeviceReportStore, 'listEnabled' | 'markGenerated'>
+
 export interface NcDeviceReportProducerDeps {
-  readonly store: NcDeviceReportStore
-  readonly outbox: NcOutbox
+  readonly store: DeviceReportRuleSource
+  readonly outbox: Pick<NcOutbox, 'enqueue'>
   readonly history: DeviceReportHistoryPort
   readonly texts: NcTextCatalog
   /** The device's display name, or null when the directory does not know it. */

@@ -5081,7 +5081,10 @@ pump, battery charged/discharged and the current state of charge.
   cloned from calendar-events. Hub-only: the `deviceReports` port is
   `device-history` through `ctx.api`.
 - Totals and the house balance are `@dominevo/types` `energy-balance.ts`, the
-  card's own derivation. Tier: 5 m up to 48 h, else 1 h; window end floored to 5 min.
+  card's own derivation. Tier: 5 m up to 48 h, else 1 h. The store reads from
+  `bucketStartOf(tier, from)` to `to` INCLUSIVE, so the window is aligned inward to whole
+  buckets of that tier (`from` up, `to` down) and the read asks for `to - 1`; the body
+  states the window actually read.
 - A series the device does not record is left out; one that failed, was
   truncated or lies beyond retention is "n/d" (D393). A failed listing keeps the
   window owed. No number at all means nothing is sent and the reason is logged.
@@ -5091,4 +5094,6 @@ pump, battery charged/discharged and the current state of charge.
   {exported} {imported} {house} {heatPump} {charged} {discharged} {soc} {stored}
   {capacity} {selfConsumption} {summary}`. Defaults: `texts/{en,it}.json`.
 - Actions: `nc.listDeviceReportRules`, `nc.upsertDeviceReportRule`,
-  `nc.deleteDeviceReportRule`; creating a rule or changing its device is admin-only.
+  `nc.deleteDeviceReportRule`; creating a rule or changing its device is admin-only, and
+  the device must bind `energy-system` (one `getBindings` read at save time; a failed
+  read refuses as "could not verify", never accepts).

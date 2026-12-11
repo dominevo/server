@@ -70,7 +70,39 @@ export function gaugeResult(
   }
 }
 
-export type SeriesScript = Readonly<Record<string, DeviceHistoryQueryResult | 'throw'>>
+/**
+ * A counter as the real store holds it: one delta per bucket START. A read answers
+ * the buckets whose start lies in `[bucketStartOf(tier, from), to]`, `to` INCLUSIVE
+ * (`history-query.ts` `readRollups(tier, id, lower, input.to)`), so a caller that
+ * hands the store an unaligned `from` or an exclusive-looking `to` over-reads.
+ */
+export interface StoredCounter {
+  readonly kind: 'stored'
+  readonly buckets: readonly { readonly t: number; readonly delta: number }[]
+}
+
+const TIER_MS = { '5m': 300_000, '1h': 3_600_000 } as const
+
+export type SeriesScript = Readonly<
+  Record<string, DeviceHistoryQueryResult | StoredCounter | 'throw'>
+>
+
+function isStored(hit: DeviceHistoryQueryResult | StoredCounter): hit is StoredCounter {
+  return 'kind' in hit
+}
+
+function storedRead(stored: StoredCounter, input: FakeQueryInput): DeviceHistoryQueryResult {
+  const width = TIER_MS[input.resolution]
+  const lower = Math.floor(input.from / width) * width
+  const points = stored.buckets
+    .filter((b) => b.t >= lower && b.t <= input.to)
+    .map((b) => point(b.t, { delta: b.delta }))
+  return {
+    resolution: input.resolution,
+    truncated: false,
+    series: [{ scope: '', before: null, derivedFrom: null, points }],
+  }
+}
 
 export interface FakeHistory extends DeviceReportHistoryPort {
   readonly queries: FakeQueryInput[]
@@ -91,7 +123,7 @@ export function fakeHistory(script: SeriesScript): FakeHistory {
       queries.push(input)
       const hit = script[input.key.replace('cap:energy-system.', '')]
       if (hit === undefined || hit === 'throw') throw new Error('read down')
-      return hit
+      return isStored(hit) ? storedRead(hit, input) : hit
     },
   }
   return history

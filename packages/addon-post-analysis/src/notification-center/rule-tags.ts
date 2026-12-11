@@ -1,6 +1,6 @@
 /**
  * How every notification rule kind STORES its tags (D1054): event rules,
- * summaries, timelapses and calendar-events rules share this one rule.
+ * summaries, timelapses, calendar-events and device-report rules share this one rule.
  *
  * Tags are normalised (trimmed, de-duplicated case-insensitively, capped) and
  * an empty list drops the key, so `[]` from an editor clears them and a rule
