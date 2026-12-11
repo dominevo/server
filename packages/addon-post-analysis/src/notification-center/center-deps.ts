@@ -249,6 +249,20 @@ export interface NotificationCenterDeps {
    */
   readonly readDeviceStates?: (ids: readonly number[]) => Promise<ReadonlyMap<number, string>>
   /**
+   * The cameras that link a sensor, primary first, unfiltered — the live sensor edge's own
+   * source — so a dwell notice carries the same live picture (D1070). `[]` = none or not
+   * answered: the notice is text-only.
+   */
+  readonly linkedCamerasOf?: (sensorId: number, sensorKind: string) => Promise<readonly number[]>
+  /**
+   * A device's runtime slices by cap name, for the sensor DWELL (planning#1145).
+   * `null` = the read FAILED (D393) — never "no slices". Absent = no dwell rule
+   * can ever fire on this node (it is inert and says so once).
+   */
+  readonly readSensorSlices?: (
+    deviceId: number,
+  ) => Promise<Readonly<Record<string, unknown>> | null>
+  /**
    * Whether each of the given devices is an OPENING, and if so whether it is
    * open — D630's table (`alarm-openings.ts`), read from the raw runtime
    * slices. Four outcomes per id, and none of them is a guess (D49):
@@ -259,20 +273,6 @@ export interface NotificationCenterDeps {
    *  - `reading` — open or secure, with the state word.
    * `unknown` and absent never block and are never treated as secure.
    */
-  /**
-   * A device's runtime slices by cap name, for the sensor DWELL (planning#1145).
-   * `null` = the read FAILED (D393) — never "no slices". Absent = no dwell rule
-   * can ever fire on this node (it is inert and says so once).
-   */
-  /**
-   * The cameras that link a sensor, primary first, unfiltered — the live sensor edge's own
-   * source — so a dwell notice carries the same live picture (D1070). `[]` = none or not
-   * answered: the notice is text-only.
-   */
-  readonly linkedCamerasOf?: (sensorId: number, sensorKind: string) => Promise<readonly number[]>
-  readonly readSensorSlices?: (
-    deviceId: number,
-  ) => Promise<Readonly<Record<string, unknown>> | null>
   readonly readDeviceOpenings?: (
     ids: readonly number[],
   ) => Promise<ReadonlyMap<number, NcAlarmOpening>>

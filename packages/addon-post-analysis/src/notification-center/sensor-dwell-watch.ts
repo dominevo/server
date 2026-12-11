@@ -399,7 +399,15 @@ export class NcSensorDwellWatch {
     const specs = new Map(watched.map((entry) => [entry.spec.ruleId, entry.spec]))
     for (const due of this.watcher.due(specs, this.deps.now())) {
       const entry = watched.find((item) => item.spec.ruleId === due.episode.ruleId)
-      if (entry !== undefined) await this.fire(entry, due)
+      if (entry === undefined) continue
+      try {
+        await this.fire(entry, due)
+      } catch (err: unknown) {
+        this.deps.logger.warn('sensor dwell fire failed', {
+          tags: { deviceId: due.episode.sensorId },
+          meta: { ruleId: due.episode.ruleId, error: String(err) },
+        })
+      }
     }
     for (const episode of this.watcher.episodes()) {
       if (!this.timers.has(dwellEpisodeKey(episode.ruleId, episode.sensorId))) this.arm(episode)

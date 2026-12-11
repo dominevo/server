@@ -468,6 +468,24 @@ describe('NcSensorDwellWatch — review fixes', () => {
     expect(seen).toEqual([1])
   })
 
+  it('a throw while firing one episode is logged with that sensor deviceId and does not stop the pass', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    const inner = watch as unknown as { watcher: { markFired: () => never } }
+    inner.watcher.markFired = () => {
+      throw new Error('boom')
+    }
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    const failed = h.log.entries.filter(
+      (e) => e.level === 'warn' && e.message.includes('fire failed'),
+    )
+    expect(failed).toHaveLength(1)
+    expect(failed[0]?.extras?.tags).toEqual({ deviceId: DOOR })
+  })
+
   it('drops an episode whose rule no longer covers the sensor (devices edited)', async () => {
     h.rules = [makeRule({ state: 'raised', afterSec: 600 })]
     h.slices.set(DOOR, openSlice(T0))

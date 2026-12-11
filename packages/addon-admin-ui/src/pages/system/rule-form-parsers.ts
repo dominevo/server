@@ -685,10 +685,7 @@ export function parseClipProfile(value: string): NcMediaPolicy['profile'] | unde
 }
 
 /** Detection-source choices (`sourceSelect` valueType). `any` = unrestricted. */
-export const NC_SOURCE_OPTIONS: readonly {
-  readonly value: string
-  readonly label: string
-}[] = [
+export const NC_SOURCE_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
   {
     value: 'any',
     get label() {
@@ -836,10 +833,7 @@ export function parseCrossing(value: string): NcCrossing | undefined {
 }
 
 /** Canonical priority ordinals 1..5 with operator-facing labels. */
-export const NC_PRIORITY_OPTIONS: readonly {
-  readonly value: number
-  readonly label: string
-}[] = [
+export const NC_PRIORITY_OPTIONS: readonly { readonly value: number; readonly label: string }[] = [
   {
     value: 1,
     get label() {
@@ -882,19 +876,9 @@ export const NC_PRIORITY_OPTIONS: readonly {
  * list", never "no choices".
  */
 export function descriptorOptions<T extends { readonly value: string; readonly label: string }>(
-  descriptor: {
-    readonly options?: readonly {
-      value: string
-      label: string
-      hint?: string
-    }[]
-  },
+  descriptor: { readonly options?: readonly { value: string; label: string; hint?: string }[] },
   fallback: readonly T[],
-): readonly {
-  readonly value: string
-  readonly label: string
-  readonly hint?: string
-}[] {
+): readonly { readonly value: string; readonly label: string; readonly hint?: string }[] {
   return descriptor.options && descriptor.options.length > 0 ? descriptor.options : fallback
 }
 

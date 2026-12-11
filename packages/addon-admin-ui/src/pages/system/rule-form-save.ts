@@ -55,9 +55,7 @@ export function conditionApplies(descriptor: NcConditionDescriptor, delivery: Nc
  * would save "entered or left" as "entering" and the operator would never see
  * the exits they asked for. This map is why emptiness needs the key.
  */
-const UNRESTRICTED_VALUE_BY_KEY: Readonly<Record<string, string>> = {
-  source: 'any',
-}
+const UNRESTRICTED_VALUE_BY_KEY: Readonly<Record<string, string>> = { source: 'any' }
 
 /**
  * Is an authored condition value effectively unset (→ omit from the wire)?
