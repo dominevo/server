@@ -52,6 +52,7 @@ export default defineFixtures({
       {
         id: 'flipper-irdb',
         label: 'Flipper-IRDB',
+        format: 'flipper',
         addonId: 'core-blocks',
         status: 'ok',
         categories: ['TVs', 'ACs', 'Audio'],
@@ -59,6 +60,7 @@ export default defineFixtures({
       {
         id: 'smartir',
         label: 'SmartIR',
+        format: 'smartir',
         addonId: 'core-blocks',
         status: 'ok',
         categories: [],
@@ -66,6 +68,7 @@ export default defineFixtures({
       {
         id: 'community',
         label: 'IRDB community',
+        format: 'smartir',
         addonId: 'ir-community',
         status: 'failed',
         categories: [],
@@ -109,7 +112,10 @@ export default defineFixtures({
       fileId: FILE_ID,
       name: 'Samsung_BN59-01388.ir',
       commands: COMMANDS,
-      skipped: [],
+      skipped: [
+        { name: 'Input_hdmi3', reason: 'unsupported protocol' },
+        { name: 'Source', reason: 'no timings in the file' },
+      ],
     },
   },
 })
