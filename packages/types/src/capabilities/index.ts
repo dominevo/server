@@ -2639,6 +2639,22 @@ export {
   type IRemoteLayoutComponentsProvider,
   remoteLayoutComponentsCapability,
 } from './remote-layout-components.cap.js'
+export {
+  type IIrLibraryProvider,
+  irLibraryCapability,
+  IrLibraryCommandSchema,
+  type IrLibraryCommandOut,
+  type IrLibraryEntry,
+  IrLibraryEntrySchema,
+  type IrLibraryError,
+  IrLibraryErrorSchema,
+  type IrLibraryFileCoverage,
+  IrLibraryFileCoverageSchema,
+  type IrLibraryFileSummary,
+  IrLibraryFileSummarySchema,
+  type IrLibrarySource,
+  IrLibrarySourceSchema,
+} from './ir-library.cap.js'
 // HA-targeted actuator caps (Phase C4 — fire-only button)
 export { buttonCapability, type IButtonProvider } from './button.cap.js'
 export {
@@ -4385,6 +4401,7 @@ import type { climateWindowCapability } from './climate-window.cap.js'
 import type { templateCapability } from './template.cap.js'
 import type { tagsCapability } from './tags.cap.js'
 import type { remoteLayoutComponentsCapability } from './remote-layout-components.cap.js'
+import type { irLibraryCapability } from './ir-library.cap.js'
 import type { calendarSourceCapability } from './calendar-source.cap.js'
 import type { retentionSourceCapability } from './retention-source.cap.js'
 import type { addressRoleSourceCapability } from './address-role-source.cap.js'
@@ -4800,6 +4817,7 @@ type AnyCapability =
   | typeof templateCapability
   | typeof tagsCapability
   | typeof remoteLayoutComponentsCapability
+  | typeof irLibraryCapability
   | typeof cameraCredentialsCapability
   | typeof deviceStatusCapability
   | typeof doorbellCapability

@@ -128,6 +128,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "integration-instances",
   "integrations",
   "intercom",
+  "ir-library",
   "ir-transmitter",
   "job-source",
   "jobs",

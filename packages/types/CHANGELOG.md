@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Added the ir-library capability and the irLibraryFile setting of a remote
+
 ## [0.1.66] - 2026-12-11
 
 ### Added

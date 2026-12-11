@@ -275,6 +275,7 @@ describe('Used by: config-extension (a remote naming the source)', () => {
   const REMOTE: RemoteConfig = {
     layoutTemplateId: null,
     defaultTransmitterId: SOURCE_ID,
+    irLibraryFile: null,
     bindings: {
       power: press(SOURCE_ID),
       mute: press(SOURCE_ID),

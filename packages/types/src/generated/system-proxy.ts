@@ -39,6 +39,7 @@ import type { fanPresetsCapability } from '../capabilities/fan-presets.cap.js'
 import type { heroLayoutCapability } from '../capabilities/hero-layout.cap.js'
 import type { integrationInstancesCapability } from '../capabilities/integration-instances.cap.js'
 import type { integrationsCapability } from '../capabilities/integrations.cap.js'
+import type { irLibraryCapability } from '../capabilities/ir-library.cap.js'
 import type { jobsCapability } from '../capabilities/jobs.cap.js'
 import type { keychainAdminCapability } from '../capabilities/keychain-admin.cap.js'
 import type { llmCapability } from '../capabilities/llm.cap.js'
@@ -127,6 +128,7 @@ export interface SystemProxy {
   readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getLayout'>
   readonly integrationInstances: Pick<InferProvider<typeof integrationInstancesCapability>, 'describe' | 'instanceFormSchema' | 'listInstances' | 'getInstance' | 'createInstance' | 'redirectInstance' | 'updateInstance' | 'setInstanceEnabled' | 'deleteInstance' | 'testInstance'>
   readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'adoptInstanceRows' | 'update' | 'delete' | 'getAvailableTypes'>
+  readonly irLibrary: Pick<InferProvider<typeof irLibraryCapability>, 'describe' | 'browse' | 'search' | 'readFile' | 'coverage'>
   readonly jobs: Pick<InferProvider<typeof jobsCapability>, 'register' | 'update' | 'list' | 'get' | 'getSummary' | 'cancel' | 'dismiss' | 'collect'>
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
   readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
@@ -622,6 +624,14 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     update: (input?: unknown) => dispatch('integrations', 'update', 'mutation', input),
     delete: (input?: unknown) => dispatch('integrations', 'delete', 'mutation', input),
     getAvailableTypes: (input?: unknown) => dispatch('integrations', 'getAvailableTypes', 'query', input),
+  }
+
+  const irLibraryInterface = {
+    describe: (input?: unknown) => dispatch('irLibrary', 'describe', 'query', input),
+    browse: (input?: unknown) => dispatch('irLibrary', 'browse', 'query', input),
+    search: (input?: unknown) => dispatch('irLibrary', 'search', 'query', input),
+    readFile: (input?: unknown) => dispatch('irLibrary', 'readFile', 'query', input),
+    coverage: (input?: unknown) => dispatch('irLibrary', 'coverage', 'query', input),
   }
 
   const jobsInterface = {
@@ -1340,6 +1350,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     heroLayout: heroLayoutInterface,
     integrationInstances: integrationInstancesInterface,
     integrations: integrationsInterface,
+    irLibrary: irLibraryInterface,
     jobs: jobsInterface,
     keychainAdmin: keychainAdminInterface,
     llm: llmInterface,

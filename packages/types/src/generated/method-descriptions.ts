@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1702 of 1723 methods.
+ * Coverage: 1707 of 1728 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -633,6 +633,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "intercom.startSession": "Open a server-side WebRTC audio-only session. Returns an SDP offer with a single sendonly audio m-line the client answers (client → server direction). The server wakes battery cams transparently before opening the upstream talk channel.",
   "intercom.startTalkSession": "Open a raw-PCM talk session (no WebRTC SDP plumbing). Used by non-WebRTC consumers (HomeKit export, Alexa raw audio, test harnesses) that already have decoded PCM frames and just need a direct path onto the camera's talk channel. Mutually exclusive with startSession (an active WebRTC session must be stopped before a raw-PCM session can be opened on the same device, and vice versa).",
   "intercom.stopSession": "Close explicitly. Server also auto-closes on 30s idle.",
+  "irLibrary.browse": "Folders first, then files, of one folder of a source.",
+  "irLibrary.coverage": "Per file, which of the given role names it can serve (the import's own name → role matching).",
+  "irLibrary.describe": "The sources this provider offers.",
+  "irLibrary.readFile": "One file's commands, in the payload types the remote bindings use.",
+  "irLibrary.search": "Files of a source whose name or path contains the query.",
   "irTransmitter.getInfo": "What the infrared transmitter supports.",
   "irTransmitter.learn": "Listen for an infrared code from a remote and return it.",
   "irTransmitter.send": "Transmit an infrared code, given as timings or a native code.",

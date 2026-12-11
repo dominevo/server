@@ -25,6 +25,11 @@ const KNOWN_KEY_ROLES: Readonly<Record<string, string>> = {
   mute: 'mute',
 }
 
+/** The role a SmartIR command key fills, or undefined when SmartIR does not name one. */
+export function smartIrRole(name: string): string | undefined {
+  return KNOWN_KEY_ROLES[name]
+}
+
 /** The transmitter that sends a draft's codes unless a command names its own. */
 export interface SmartIrTarget {
   readonly transmitterDeviceId: number
@@ -147,7 +152,7 @@ export function smartIrDraft(
       continue
     }
     if (command.name === 'on' || command.name === 'off') continue
-    const role = options.roleOf?.(command.name) ?? KNOWN_KEY_ROLES[command.name]
+    const role = options.roleOf?.(command.name) ?? smartIrRole(command.name)
     if (role === undefined) {
       addCustom(command, '')
     } else if (bindings[role] !== undefined) {

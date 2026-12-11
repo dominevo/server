@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**235 capabilities · 1723 methods.**
+**236 capabilities · 1728 methods.**
 
 ## Method index
 
@@ -641,6 +641,11 @@
 | `intercom.startTalkSession` | mutation | protected | intercom |
 | `intercom.pushTalkAudio` | mutation | protected | intercom |
 | `intercom.endTalkSession` | mutation | protected | intercom |
+| `irLibrary.describe` | query | admin | ir-library |
+| `irLibrary.browse` | query | admin | ir-library |
+| `irLibrary.search` | query | admin | ir-library |
+| `irLibrary.readFile` | query | admin | ir-library |
+| `irLibrary.coverage` | query | admin | ir-library |
 | `irTransmitter.send` | mutation | protected | ir-transmitter |
 | `irTransmitter.learn` | mutation | protected | ir-transmitter |
 | `irTransmitter.getInfo` | query | protected | ir-transmitter |
@@ -3472,6 +3477,21 @@
 | pushTalkAudio | `intercom.pushTalkAudio` | mutation | protected | `{ deviceId: number; audioBase64: string; codec?: "opus" \| "s16le" \| "g711ulaw" \| "g711alaw"; sampleRate?: number; channels?: number; sequenceNumber: number }` | `{ accepted: boolean }` |
 | endTalkSession | `intercom.endTalkSession` | mutation | protected | `{ deviceId: number }` | `void` |
 
+### `ir-library` → `irLibrary.*`
+
+- **Source:** `packages/types/src/capabilities/ir-library.cap.ts:75`
+- **Meta:** scope: `system` · mode: `collection` · mount: `collection`
+- **Archetypes:** —
+- **Provider interface:** `IIrLibraryProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| describe | `irLibrary.describe` | query | admin | `{}` | `IrLibrarySourceSchema[]` |
+| browse | `irLibrary.browse` | query | admin | `{ sourceId: string; path: string }` | `{ status: "ok"; entries: IrLibraryEntrySchema[] } \| { status: "failed"; error: IrLibraryErrorSchema }` |
+| search | `irLibrary.search` | query | admin | `{ sourceId: string; query: string; category?: string }` | `{ status: "ok"; files: IrLibraryFileSummarySchema[]; truncated: boolean } \| { status: "failed"; error: IrLibraryErrorSchema }` |
+| readFile | `irLibrary.readFile` | query | admin | `{ sourceId: string; fileId: string }` | `{ status: "ok"; fileId: string; name: string; commands: IrLibraryCommandSchema[]; skipped: ({ name: string; reason: string })[] } \| { status: "failed"; error: IrLibraryErrorSchema }` |
+| coverage | `irLibrary.coverage` | query | admin | `{ sourceId: string; fileIds: string[]; roleNames: string[] }` | `{ status: "ok"; files: IrLibraryFileCoverageSchema[] } \| { status: "failed"; error: IrLibraryErrorSchema }` |
+
 ### `ir-transmitter` → `irTransmitter.*`
 
 - **Source:** `packages/types/src/capabilities/ir-transmitter.cap.ts:139`
@@ -4981,8 +5001,8 @@
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| getConfig | `remote.getConfig` | query | admin | `{ deviceId: number }` | `{ layoutTemplateId: string \| null; defaultTransmitterId?: number \| null = null; bindings: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> } }>; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; kind: "digits"; number: string } \| { id: string; name: string; kind: "sequence"; steps: string[] } \| { id: string; name: string; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: { carrierHz?: number; dutyCyclePercent?: number; repeat?: number; repeatDelayMs?: number } } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] }` |
-| setConfig | `remote.setConfig` | mutation | admin | `{ deviceId: number; config: { layoutTemplateId: string \| null; defaultTransmitterId?: number \| null = null; bindings: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> } }>; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; kind: "digits"; number: string } \| { id: string; name: string; kind: "sequence"; steps: string[] } \| { id: string; name: string; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: {…} } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] } }` | `RemoteSetConfigResultSchema` |
+| getConfig | `remote.getConfig` | query | admin | `{ deviceId: number }` | `{ layoutTemplateId: string \| null; defaultTransmitterId?: number \| null = null; irLibraryFile?: { sourceId: string; fileId: string } \| null = null; bindings: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> } }>; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; kind: "digits"; number: string } \| { id: string; name: string; kind: "sequence"; steps: string[] } \| { id: string; name: string; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: { carrierHz?: number; dutyCyclePercent?: number; repeat?: number; repeatDelayMs?: number } } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] }` |
+| setConfig | `remote.setConfig` | mutation | admin | `{ deviceId: number; config: { layoutTemplateId: string \| null; defaultTransmitterId?: number \| null = null; irLibraryFile?: { sourceId: string; fileId: string } \| null = null; bindings: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> } }>; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; kind: "digits"; number: string } \| { id: string; name: string; kind: "sequence"; steps: string[] } \| { id: string; name: string; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: {…} } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] } }` | `RemoteSetConfigResultSchema` |
 | listCommands | `remote.listCommands` | query | protected | `{ deviceId: number }` | `RemoteCommandListSchema` |
 | getLayout | `remote.getLayout` | query | protected | `{ deviceId: number }` | `{ columns: number; rows: number; buttons: ({ id: string; row: number; col: number; rowSpan: number; colSpan: number; icon?: string; label?: string; role: string; shape?: "rect" \| "rounded" \| "round" \| "pill"; tone?: "neutral" \| "accent" \| "danger" \| "red" \| "green" \| "yellow" \| "blue"; showLegend?: boolean; groupId?: string })[]; groups?: ({ id: string; componentId: string; frame: "none" \| "panel" \| "divider" \| "dpad" \| "rocker-v" \| "rocker-h" \| "keypad"; row: number; col: number; rowSpan: number; colSpan: number; title?: string; size?: "compact" \| "normal"; hideTitle?: boolean })[] } \| null` |
 | sendCommand | `remote.sendCommand` | mutation | protected | `{ deviceId: number; role: string; repeat?: number = 1 }` | `RemoteSendResultSchema` |

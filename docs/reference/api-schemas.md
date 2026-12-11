@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1328 shared schemas.**
+**1334 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3679,6 +3679,44 @@ Enum: `"devices" \| "services"`
 - `native`: `{ format: "tuya"; code: string } \| null`
 - `timings`: `number[]`
 - `carrierHz`: `number \| null`
+
+### `IrLibraryCommandSchema`
+
+- `name`: `string`
+- `group`: `"command" \| "source"`
+- `code`: `{ kind: "raw"; timings: number[]; settings?: { carrierHz?: number; dutyCyclePercent?: number; repeat?: number; repeatDelayMs?: number } } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string }`
+
+### `IrLibraryEntrySchema`
+
+- `kind`: `"dir" \| "file"`
+- `path`: `string`
+- `name`: `string`
+
+### `IrLibraryErrorSchema`
+
+- `{ reason: "rate-limited"; message: string; retryAt: number \| null }`
+- `{ reason: "unreachable"; message: string }`
+- `{ reason: "not-found"; message: string }`
+
+### `IrLibraryFileCoverageSchema`
+
+- `fileId`: `string`
+- `served`: `string[]`
+- `missing`: `string[]`
+
+### `IrLibraryFileSummarySchema`
+
+- `fileId`: `string`
+- `name`: `string`
+- `path`: `string`
+- `protocol?`: `string`
+- `commandCount?`: `number`
+
+### `IrLibrarySourceSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `categories`: `string[]`
 
 ### `IrMediumSchema`
 

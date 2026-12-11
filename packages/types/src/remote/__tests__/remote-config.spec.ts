@@ -90,6 +90,19 @@ describe('RemoteConfigSchema', () => {
     ).toBe(false)
   })
 
+  it('keeps the library file in use through a parse, and reads an old config as none', () => {
+    const inUse = { sourceId: 'invented-library', fileId: 'Gadgets/Acme/Box.ir' }
+    const parsed = RemoteConfigSchema.safeParse({ ...EMPTY_REMOTE_CONFIG, irLibraryFile: inUse })
+    expect(parsed.success && parsed.data.irLibraryFile).toEqual(inUse)
+    const { irLibraryFile: _omitted, ...old } = EMPTY_REMOTE_CONFIG
+    const reread = RemoteConfigSchema.safeParse(old)
+    expect(reread.success && reread.data.irLibraryFile).toBeNull()
+    expect(
+      RemoteConfigSchema.safeParse({ ...EMPTY_REMOTE_CONFIG, irLibraryFile: { sourceId: '' } })
+        .success,
+    ).toBe(false)
+  })
+
   it('a binding carries no repeat count: the caller supplies it', () => {
     const parsed = RemoteConfigSchema.safeParse({
       ...EMPTY_REMOTE_CONFIG,

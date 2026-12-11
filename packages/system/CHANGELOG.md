@@ -188,6 +188,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Doorbell call list: the form names the people and phones that cannot be rung as a call yet
 - A signed-in user who is not an administrator can read the hub's public endpoint (localNetwork.getRoleEndpoints with roleId publicEndpoint); the internal, app-connection and notification-tap roles stay unreadable there.
 - The TV remote now logs every key it sends and why a key was refused.
+- Core-blocks provides the ir-library capability (Flipper-IRDB and SmartIR)
 
 ### Removed
 

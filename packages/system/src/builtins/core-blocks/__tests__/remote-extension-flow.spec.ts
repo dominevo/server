@@ -129,6 +129,7 @@ async function world(bound: Partial<RemoteConfig>): Promise<World> {
     config: {
       layoutTemplateId: templateId,
       defaultTransmitterId: BOARD,
+      irLibraryFile: null,
       bindings: {},
       customButtons: [],
       sources: [],

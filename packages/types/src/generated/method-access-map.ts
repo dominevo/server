@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1723 method paths across 235 capabilities.
+ * Coverage: 1728 method paths across 236 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -652,6 +652,11 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'intercom.startSession': { capName: "intercom", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'intercom.startTalkSession': { capName: "intercom", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'intercom.stopSession': { capName: "intercom", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'irLibrary.browse': { capName: "ir-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'irLibrary.coverage': { capName: "ir-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'irLibrary.describe': { capName: "ir-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'irLibrary.readFile': { capName: "ir-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'irLibrary.search': { capName: "ir-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'irTransmitter.getInfo': { capName: "ir-transmitter", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'irTransmitter.learn': { capName: "ir-transmitter", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'irTransmitter.send': { capName: "ir-transmitter", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
@@ -1856,6 +1861,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "integration-instances",
   "integrations",
   "intercom",
+  "ir-library",
   "ir-transmitter",
   "job-source",
   "jobs",
@@ -2159,6 +2165,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "hero-layout",
   "integration-instances",
   "integrations",
+  "ir-library",
   "job-source",
   "jobs",
   "keychain",

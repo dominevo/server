@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 235 caps (115 device, 120 system).
+ * `*.cap.ts` (D1050): 236 caps (115 device, 121 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -7899,6 +7899,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   'integrations': {
     scope: 'system',
     notOperatorFacing: 'addon administration — installed and configured from the Addons page',
+  },
+  'ir-library': {
+    scope: 'system',
+    notOperatorFacing: 'a read-only code database the remote editor browses; never actuated',
   },
   'job-source': {
     scope: 'system',

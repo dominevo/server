@@ -8,7 +8,7 @@
  * barrel (`ALL_CAPABILITY_DEFINITIONS`), which would cost ~144MB RSS per
  * forked runner. See docs/decisions/adr-0028.md.
  *
- * Coverage: 35 collection caps, 56 array methods.
+ * Coverage: 36 collection caps, 57 array methods.
  */
 export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -29,6 +29,7 @@ export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]
   "device-removal-hook": ["listDeviceData"],
   "failure-contribution": ["list"],
   "integration-instances": ["listInstances"],
+  "ir-library": ["describe"],
   "job-source": ["getJobs"],
   "llm": ["getDefaults", "getUsage", "listModelCatalog", "listNodeModels", "listProviderCatalog", "listProviders", "listRuntimeNodes"],
   "load-contribution": ["list"],

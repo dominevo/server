@@ -598,6 +598,9 @@
             "name": "remote-layout-components"
           },
           {
+            "name": "ir-library"
+          },
+          {
             "name": "power-source"
           },
           {

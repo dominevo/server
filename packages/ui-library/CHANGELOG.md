@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks for the ir-library capability
+
 ## [0.1.51] - 2026-12-11
 
 ### Added

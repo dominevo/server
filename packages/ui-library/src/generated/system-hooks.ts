@@ -1760,6 +1760,21 @@ export const useIntercomEndTalkSession: typeof trpc.intercom.endTalkSession.useM
 /** Generated alias around `trpc.intercom.getStatus.useQuery`. */
 export const useIntercomGetStatus: typeof trpc.intercom.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.intercom.getStatus.useQuery)
 
+/** Generated alias around `trpc.irLibrary.describe.useQuery`. */
+export const useIrLibraryDescribe: typeof trpc.irLibrary.describe.useQuery = /*#__PURE__*/ alias(() => trpc.irLibrary.describe.useQuery)
+
+/** Generated alias around `trpc.irLibrary.browse.useQuery`. */
+export const useIrLibraryBrowse: typeof trpc.irLibrary.browse.useQuery = /*#__PURE__*/ alias(() => trpc.irLibrary.browse.useQuery)
+
+/** Generated alias around `trpc.irLibrary.search.useQuery`. */
+export const useIrLibrarySearch: typeof trpc.irLibrary.search.useQuery = /*#__PURE__*/ alias(() => trpc.irLibrary.search.useQuery)
+
+/** Generated alias around `trpc.irLibrary.readFile.useQuery`. */
+export const useIrLibraryReadFile: typeof trpc.irLibrary.readFile.useQuery = /*#__PURE__*/ alias(() => trpc.irLibrary.readFile.useQuery)
+
+/** Generated alias around `trpc.irLibrary.coverage.useQuery`. */
+export const useIrLibraryCoverage: typeof trpc.irLibrary.coverage.useQuery = /*#__PURE__*/ alias(() => trpc.irLibrary.coverage.useQuery)
+
 /** Generated alias around `trpc.irTransmitter.send.useMutation`. */
 export const useIrTransmitterSend: typeof trpc.irTransmitter.send.useMutation = /*#__PURE__*/ alias(() => trpc.irTransmitter.send.useMutation)
 

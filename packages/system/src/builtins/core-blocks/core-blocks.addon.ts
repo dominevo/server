@@ -52,6 +52,7 @@ import {
   fanPresetsCapability,
   climateWindowCapability,
   actionSourceCapability,
+  irLibraryCapability,
   remoteLayoutComponentsCapability,
   tagsCapability,
   templateCapability,
@@ -78,6 +79,7 @@ import {
   type SchedulersRuntime,
 } from './scheduler/scheduler-wiring.js'
 import { actionOwner, automationOwner, schedulerOwner } from './runs-ledger.js'
+import { IrLibraryService } from './ir-library/ir-library-service.js'
 import { RemoteComponentsService } from './remote-components-service.js'
 import { CapLinksService } from './cap-links.js'
 import { createCoreBlocksRemovalHook, recordsComposedDevices } from './device-removal.js'
@@ -328,6 +330,10 @@ export class CoreBlocksAddon extends BaseAddon {
       {
         capability: remoteLayoutComponentsCapability,
         provider: new RemoteComponentsService(),
+      },
+      {
+        capability: irLibraryCapability,
+        provider: new IrLibraryService({ logger: this.ctx.logger.child('ir-library') }),
       },
       { capability: heroLayoutCapability, provider: this.buildHeroLayout() },
       ...this.remoteRegistrations(),

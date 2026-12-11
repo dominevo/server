@@ -52,6 +52,12 @@ export const RemoteCustomButtonSchema = z.object({
 })
 export type RemoteCustomButton = z.infer<typeof RemoteCustomButtonSchema>
 
+export const IrLibraryFileRefSchema = z.object({
+  sourceId: z.string().min(1),
+  fileId: z.string().min(1),
+})
+export type IrLibraryFileRef = z.infer<typeof IrLibraryFileRefSchema>
+
 export const MAX_REMOTE_BINDINGS = 200
 export const MAX_REMOTE_CUSTOM_BUTTONS = 100
 
@@ -127,6 +133,12 @@ export const RemoteConfigSchema = z
      * names its own device, so one command may override it.
      */
     defaultTransmitterId: z.number().int().nonnegative().nullable().default(null),
+    /**
+     * The code-library file this remote's bindings were taken from ("file in
+     * use"), so the UI can suggest commands for other keys from the same file.
+     * `sourceId` is an `ir-library` source id, `fileId` that source's file id.
+     */
+    irLibraryFile: IrLibraryFileRefSchema.nullable().default(null),
     /** Keyed by role. A role with no entry falls back to the native cap. */
     bindings: z.record(z.string(), RemoteBindingSchema),
     customButtons: z.array(RemoteCustomButtonSchema).max(MAX_REMOTE_CUSTOM_BUTTONS),
@@ -249,6 +261,7 @@ function finishRead(
 export const EMPTY_REMOTE_CONFIG: RemoteConfig = {
   layoutTemplateId: null,
   defaultTransmitterId: null,
+  irLibraryFile: null,
   bindings: {},
   customButtons: [],
   sources: [],
