@@ -4,7 +4,7 @@
 
 # Decisions
 
-1126 architecture decision records. One file per decision, never
+1127 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.

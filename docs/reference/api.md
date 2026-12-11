@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**236 capabilities · 1730 methods.**
+**237 capabilities · 1731 methods.**
 
 ## Method index
 
@@ -684,6 +684,7 @@
 | `lawnMowerControl.startMowing` | mutation | protected | lawn-mower-control |
 | `lawnMowerControl.pause` | mutation | protected | lawn-mower-control |
 | `lawnMowerControl.dock` | mutation | protected | lawn-mower-control |
+| `liveViewLink.mint` | mutation | admin | live-view-link |
 | `llm.generate` | mutation | protected | llm |
 | `llm.generateVision` | mutation | protected | llm |
 | `llm.cancel` | mutation | protected | llm |
@@ -3594,6 +3595,17 @@
 | pause | `lawnMowerControl.pause` | mutation | protected | `{ deviceId: number }` | `void` |
 | dock | `lawnMowerControl.dock` | mutation | protected | `{ deviceId: number }` | `void` |
 
+### `live-view-link` → `liveViewLink.*`
+
+- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:44`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** internal
+- **Provider interface:** `ILiveViewLinkProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| mint | `liveViewLink.mint` | mutation | admin | `LiveViewMintInputSchema` | `LiveViewMintResultSchema` |
+
 ### `llm` → `llm.*`
 
 - **Source:** `packages/types/src/capabilities/llm.cap.ts:430`
@@ -4207,7 +4219,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:504`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:518`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -4222,7 +4234,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3624`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3644`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
