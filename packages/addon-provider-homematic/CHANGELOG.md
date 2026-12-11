@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-11
+
 ### Changed
 
 - The CCU device list now reports whether it was read (ok, failed with a reason, or not-read when the CCU is not connected) instead of an empty list

@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-media-library",
-  "version": "0.1.31",
+  "version": "0.1.32",
   "description": "The self-hosted media library: a catalogue built from the arr apps and plain folders, probed files, per-user progress, direct play with Range and a native /media app in the viewer.",
   "keywords": [
     "dominevo",
@@ -36,8 +36,16 @@
       {
         "id": "media-library",
         "dataFolders": [
-          { "path": "trickplay", "policy": "never", "label": "Trickplay sprites (rebuilt on demand)" },
-          { "path": "img-cache", "policy": "never", "label": "Resized image cache (rebuilt on demand)" }
+          {
+            "path": "trickplay",
+            "policy": "never",
+            "label": "Trickplay sprites (rebuilt on demand)"
+          },
+          {
+            "path": "img-cache",
+            "policy": "never",
+            "label": "Resized image cache (rebuilt on demand)"
+          }
         ],
         "category": "system",
         "name": "Media Library",
@@ -62,7 +70,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.103"
+      "server": ">=0.1.109"
     }
   },
   "files": [

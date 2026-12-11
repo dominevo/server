@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.32] - 2026-12-11
+
 ### Added
 
 - media library: a cross-origin web viewer (desktop app, hosted viewer) can now play a video and its subtitles from a signed, expiring link

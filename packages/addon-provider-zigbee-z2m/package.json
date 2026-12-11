@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-zigbee-z2m",
-  "version": "0.1.23",
+  "version": "0.1.24",
   "description": "Connects to an existing Zigbee2MQTT server and exposes its devices.",
   "keywords": [
     "dominevo",
@@ -68,9 +68,9 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.102",
+      "server": ">=0.1.109",
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.82"
+        "@dominevo/addon-admin-ui": ">=0.1.86"
       }
     }
   },

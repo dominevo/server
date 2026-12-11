@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-11
+
 ### Changed
 
 - Net tools is now a native app in the viewer drawer: hosts, files, and keys (admin) on the Shell sections, with host-key trust, sign-ins, and browse/rename/delete; downloads and uploads on the web build.
