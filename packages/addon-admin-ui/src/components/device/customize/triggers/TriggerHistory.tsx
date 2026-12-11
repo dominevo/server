@@ -25,6 +25,9 @@ import { type Activation, activationsOf } from './trigger-history-model'
 /** One query per row: a window refocus must not refetch every row, so a read stays fresh this long. */
 const TRACES_STALE_MS = 30_000
 
+/** While the dialog is open the runs are re-read this often, so a new activation appears without a reload. */
+const OPEN_REFRESH_MS = 5_000
+
 export interface TriggerHistoryProps {
   readonly blockId: string
   /** The source device of the row: the runs of the block's other sources are not its history. */
@@ -59,8 +62,11 @@ function HistoryDialog({
     {
       key: 'event',
       mobile: 'detail',
+      nowrap: false,
       header: t('customize.triggerHistory.event'),
-      render: (row) => row.event ?? t('customize.triggerHistory.noEvent'),
+      render: (row) => (
+        <span className="break-words">{row.event ?? t('customize.triggerHistory.noEvent')}</span>
+      ),
       sortValue: (row) => row.event,
     },
     {
@@ -69,10 +75,15 @@ function HistoryDialog({
       header: t('customize.triggerHistory.outcome'),
       nowrap: false,
       render: (row) => (
-        <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex min-w-0 flex-col items-start gap-1">
           <OutcomeBadge outcome={row.outcome} />
           {row.message !== null && (
-            <span className="break-words text-xs text-foreground-muted">{row.message}</span>
+            <span
+              className="line-clamp-2 break-words text-xs text-foreground-muted"
+              title={row.message}
+            >
+              {row.message}
+            </span>
           )}
         </span>
       ),
@@ -106,7 +117,11 @@ function HistoryDialog({
 export function TriggerHistory({ blockId, sourceDeviceId }: TriggerHistoryProps): ReactNode {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const traces = useCoreBlocksGetTraces({ blockId }, { retry: false, staleTime: TRACES_STALE_MS })
+  // No block-run event exists on the bus, so the open dialog polls; a closed row stays on staleTime.
+  const traces = useCoreBlocksGetTraces(
+    { blockId },
+    { retry: false, staleTime: TRACES_STALE_MS, refetchInterval: open ? OPEN_REFRESH_MS : false },
+  )
   if (traces.data === undefined) {
     return traces.error === null || traces.error === undefined ? (
       <Skeleton className="h-3 w-24" />
