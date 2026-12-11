@@ -3072,7 +3072,6 @@
     },
     "linkedActions": {
       "title": "Linked actions",
-      "add": "Add",
       "loading": "Checking linked actions.",
       "none": "None linked.",
       "run": "Run {{name}}",

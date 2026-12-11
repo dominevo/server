@@ -3147,7 +3147,6 @@
     },
     "linkedActions": {
       "title": "Azioni collegate",
-      "add": "Aggiungi",
       "loading": "Controllo delle azioni collegate.",
       "none": "Nessuna collegata.",
       "run": "Esegui {{name}}",

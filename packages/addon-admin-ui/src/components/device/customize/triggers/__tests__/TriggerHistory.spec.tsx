@@ -87,4 +87,12 @@ describe('TriggerHistory', () => {
     render(<TriggerHistory blockId="b" sourceDeviceId={7} />)
     expect(query.options).toMatchObject({ staleTime: 30_000 })
   })
+
+  it('polls every 5 s while the dialog is open and not at all while it is closed', () => {
+    answer({ data: { traces: [ran('a', 7, Date.now() - 60_000)], lastError: null }, error: null })
+    render(<TriggerHistory blockId="b" sourceDeviceId={7} />)
+    expect((query.options as { refetchInterval: unknown }).refetchInterval).toBe(false)
+    fireEvent.click(screen.getByTestId('trigger-history-open'))
+    expect((query.options as { refetchInterval: unknown }).refetchInterval).toBe(5000)
+  })
 })
