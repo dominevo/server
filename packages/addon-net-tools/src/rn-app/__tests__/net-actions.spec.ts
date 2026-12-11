@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CapClient } from '@dominevo/viewer-kit'
+import type { KitCapClient } from '@dominevo/viewer-kit'
 import { makeNetActions } from '../net-actions.js'
 import { hostFixture } from './net-fixtures.js'
 
@@ -11,11 +11,11 @@ interface Call {
 }
 
 function fakeClient(answer: (cap: string, method: string) => unknown): {
-  client: CapClient
+  client: KitCapClient
   calls: Call[]
 } {
   const calls: Call[] = []
-  const client: CapClient = {
+  const client: KitCapClient = {
     query: async (cap, method, input) => {
       calls.push({ kind: 'query', cap, method, input })
       return answer(cap, method)

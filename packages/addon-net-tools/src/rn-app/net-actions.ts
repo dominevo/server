@@ -3,7 +3,7 @@
  * imported at run time), so a spec drives them with a fake. Every answer is parsed by `net-schemas`; each
  * action is one explicit call the screen makes from a press, never from a change handler.
  */
-import type { CapClient } from '@dominevo/viewer-kit'
+import type { KitCapClient } from '@dominevo/viewer-kit'
 import { z } from 'zod'
 import {
   DoneResultSchema,
@@ -26,6 +26,9 @@ import {
   type NetRemoveIdentityResult,
   type NetTrustResultRow,
 } from './net-schemas.js'
+
+/** The two caps the writers call; the kit takes any cap name, the app narrows it here. */
+type NetWriteCap = 'netHosts' | 'netFiles'
 
 /** The writers, bound to one client. Each is one explicit action; none runs from a change handler. */
 export interface NetActions {
@@ -54,17 +57,13 @@ export interface NetActions {
   readonly removeEntry: (hostId: string, shareId: string, path: string) => Promise<NetDoneResult>
 }
 
-export function makeNetActions(client: CapClient): NetActions {
-  const hosts = <S extends z.ZodType>(
-    method: string,
-    input: Readonly<Record<string, unknown>>,
-    schema: S,
-  ) => client.mutate('netHosts', method, input).then((raw): z.infer<S> => schema.parse(raw))
-  const files = <S extends z.ZodType>(
-    method: string,
-    input: Readonly<Record<string, unknown>>,
-    schema: S,
-  ) => client.mutate('netFiles', method, input).then((raw): z.infer<S> => schema.parse(raw))
+export function makeNetActions(client: KitCapClient): NetActions {
+  const call =
+    (cap: NetWriteCap) =>
+    <S extends z.ZodType>(method: string, input: Readonly<Record<string, unknown>>, schema: S) =>
+      client.mutate(cap, method, input).then((raw): z.infer<S> => schema.parse(raw))
+  const hosts = call('netHosts')
+  const files = call('netFiles')
   return {
     createHost: (body) => hosts('createHost', body, HostSchema),
     updateHost: (body) => hosts('updateHost', body, HostOrNullSchema),

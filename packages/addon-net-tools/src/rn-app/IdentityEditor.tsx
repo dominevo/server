@@ -1,6 +1,6 @@
 /**
  * IdentityEditor — one sign-in (an identity of the hub's keychain), a pushed screen with Save / Discard.
- * A secret already stored is never shown: a field left empty keeps it, a typed value replaces it.
+ * A secret already stored is never shown, and a typed private key is hidden once accepted: a field left empty keeps it, a typed value replaces it.
  */
 import React, { useState } from 'react'
 import { Section, SelectRow } from '@dominevo/viewer-kit'
@@ -32,6 +32,8 @@ export function IdentityEditor({
   const initial = identity === null ? NEW_IDENTITY_DRAFT : identityDraftOf(identity)
   const [draft, setDraft] = useState<IdentityDraft>(initial)
   const [busy, setBusy] = useState(false)
+  /** Once the key is entered its text is hidden; only "key set" shows. */
+  const [keyHidden, setKeyHidden] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const patch = (change: Partial<IdentityDraft>): void => setDraft((d) => ({ ...d, ...change }))
   const valid = isIdentityValid(draft, identity)
@@ -101,13 +103,31 @@ export function IdentityEditor({
         />
       ) : (
         <>
-          <Field
-            label={t('net.identity.privateKey')}
-            value={draft.privateKey}
-            multiline
-            onChangeText={(privateKey) => patch({ privateKey })}
-            {...(keeps && identity.hasPrivateKey ? { hint: t('net.identity.keepSecret') } : {})}
-          />
+          {keyHidden && draft.privateKey !== '' ? (
+            <>
+              <Muted text={t('net.identity.keySet')} />
+              <ActionButton
+                label={t('net.identity.keyReplace')}
+                onPress={() => {
+                  patch({ privateKey: '' })
+                  setKeyHidden(false)
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <Field
+                label={t('net.identity.privateKey')}
+                value={draft.privateKey}
+                multiline
+                onChangeText={(privateKey) => patch({ privateKey })}
+                {...(keeps && identity.hasPrivateKey ? { hint: t('net.identity.keepSecret') } : {})}
+              />
+              {draft.privateKey === '' ? null : (
+                <ActionButton label={t('net.identity.keyUse')} onPress={() => setKeyHidden(true)} />
+              )}
+            </>
+          )}
           <Field
             label={t('net.identity.passphrase')}
             value={draft.passphrase}
