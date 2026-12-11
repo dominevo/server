@@ -148,6 +148,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'net-hosts',
   'net-files',
   'net-reach',
+  // #1130: the IR code library (Flipper-IRDB, SmartIR) for the remote editor.
+  'ir-library',
 ]
 
 /**
