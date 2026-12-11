@@ -4,7 +4,7 @@
 
 # Decisions
 
-1130 architecture decision records. One file per decision, never
+1131 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1143,6 +1143,7 @@ that rots.
 | D1163 | [Season and holiday are site modes, judged by date at read time, and a consumer opts in per time condition](adr-1163-season-and-holiday-are-site-modes-judged-by-date-and-opted-into-per-consumer.md) | ✅ accepted | 2026-12-11 |
 | D1164 | [A scheduled device report reads the recorded history, and shares the card's energy derivation](adr-1164-a-scheduled-device-report-reads-the-recorded-history-and-shares-the-card-s-energy-derivation.md) | 💭 proposed | 2026-12-11 |
 | D1165 | [A live view reaches a phone through a one-shot exchange grant, never a standing viewer token](adr-1165-live-view-one-shot-exchange-grant.md) | ✅ accepted | 2026-12-11 |
+| D1166 | [A staged sha may be rebased onto a main that moved, without a retest, when the affected project sets are disjoint](adr-1166-a-staged-sha-may-be-rebased-onto-a-moved-main-when-the-affected-sets-are-disjoint.md) | ✅ accepted | 2026-12-11 |
 | D1167 | [A sensor that stays in a state is one NC dwell episode — persisted start, deadline from the slice, reconciled, never an automation hold](adr-1167-a-sensor-that-stays-in-a-state-is-one-nc-dwell-episode.md) | 💭 proposed | 2026-12-11 |
 | D1168 | [A caller-required method reached without a caller is refused by name before any transport; systemCaller marks the ones that serve the system](adr-1168-a-caller-required-method-reached-without-a-caller-is-refused-by-name.md) | ✅ accepted | 2026-12-11 |
 

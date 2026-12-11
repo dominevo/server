@@ -102,7 +102,9 @@ const GIT_ENV: Readonly<Record<string, string>> = {
   GIT_COMMITTER_NAME: 't',
   GIT_COMMITTER_EMAIL: 't@example.com',
 }
-Object.assign(process.env, GIT_ENV)
+// The smart promote (D1166) asks nx which projects a side affects; these specs
+// run in a temp repo with no nx, so that question simply fails and it refuses.
+Object.assign(process.env, GIT_ENV, { PROMOTE_AFFECTED_CMD: 'false' })
 
 // Three spawns in all: `init --bare`, one `fast-import` that writes the first
 // commit, and `reset` to give the copied-in worktree its index. The worktree's

@@ -1430,7 +1430,17 @@ release or the version bump is pushed).
 shards, with the base at the merge-base with `origin/main`. A final `promote`
 job (`scripts/ci/promote-staging.sh`, `contents: write`) fast-forwards main to
 the tested sha when every shard is green and main is still its ancestor, then
-deletes the branch; otherwise it fails with "main moved". A push by
+deletes the branch. When main moved, bot-only commits are replayed (D1148), and
+anything else is a smart promote (D1166): the staged commits are rebased onto
+main and pushed (fast-forward, never a force, at most 3 attempts) only if the
+nx-affected project sets of the two sides are disjoint, neither touches a root
+input (`package.json`, lockfile, `tsconfig*`, `nx.json`, `.github/**`,
+`scripts/ci/**`, generated files, `*.cap.ts`, `docs/reference/**`) and the
+rebase is clean; the log names both sets and the files checked. That sha is a
+rebased combination no run tested, accepted because the sets are disjoint, and
+its CI does not re-run. Otherwise it fails with "main moved" and the reason. A
+ui-library test shard is three jobs (`tests (ui-library-1|2|3)`), like admin-ui.
+A push by
 `GITHUB_TOKEN` starts no run on main (the sha was tested), and the token cannot
 push `.github/workflows/**`. The local side is `npm run ship`
 (`scripts/ship-staging.mjs`) over `npm run verify:stage`.

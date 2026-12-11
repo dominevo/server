@@ -546,8 +546,16 @@ jobs:
 
   # PROMOTE (D1108). A staging branch that passed every shard becomes main.
   # The sha that was TESTED is the sha that lands: `git push <sha>:main` is a
-  # fast-forward or it fails, never a force and never a rebase. When main moved
-  # meanwhile the run says so and the author rebases and pushes again.
+  # fast-forward or it fails, never a force. When main moved meanwhile:
+  #   - only by bot commits on other paths: replayed on main (D1148);
+  #   - by anything else: SMART PROMOTE (D1166), the tested commits are rebased
+  #     onto main and pushed only when the nx-affected project sets of the two
+  #     sides are disjoint, neither side touches a root/global input and the
+  #     rebase is clean. That sha is a combination nobody tested, accepted
+  #     because the sets are disjoint; the log names both sets and every file.
+  #   - otherwise the run fails with "main moved" and the reason.
+  # Deciding needs the nx project graph, so the install steps run only when
+  # main moved.
   #
   # A push made with GITHUB_TOKEN does not start another workflow run, so main's
   # own CI does not re-run on the promoted sha - intended, it was just tested
@@ -558,7 +566,7 @@ jobs:
     needs: tests
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/staging/') && needs.tests.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
@@ -566,5 +574,42 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Fast-forward main to the tested sha
+      - name: Has main moved since the tested sha?
+        id: moved
+        run: |
+          git fetch origin main --quiet
+          if git merge-base --is-ancestor origin/main "$GITHUB_SHA"; then
+            echo "moved=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Setup Node.js (smart promote)
+        if: steps.moved.outputs.moved == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Restore node_modules (smart promote)
+        if: steps.moved.outputs.moved == 'true'
+        id: node-modules
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            e2e/node_modules
+            packages/*/node_modules
+            server/*/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json', 'patches/**') }}
+      - name: Install dependencies (smart promote)
+        if: steps.moved.outputs.moved == 'true' && steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Bootstrap the Nx plugin (smart promote)
+        if: steps.moved.outputs.moved == 'true'
+        run: npm run build -w packages/nx-plugin
+        env:
+          NODE_OPTIONS: "--max-old-space-size=2048"
+          NX_DAEMON: "false"
+      - name: Promote the tested sha to main (fast-forward, or smart promote)
+        env:
+          NX_DAEMON: "false"
         run: scripts/ci/promote-staging.sh "$GITHUB_SHA" "$GITHUB_REF_NAME"
