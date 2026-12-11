@@ -1514,6 +1514,8 @@ export {
   NcScheduleSchema,
   type NcScheduleWindow,
   NcScheduleWindowSchema,
+  type NcSensorDwell,
+  NcSensorDwellSchema,
   type NcSensorTransition,
   NcSensorTransitionSchema,
   NC_SNOOZE_PAYLOAD_KEY_MAX,

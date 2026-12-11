@@ -32,6 +32,7 @@ import {
   guardPatchSystemEventDelivery,
   guardRuleSystemEventDelivery,
 } from './rule-summary-guard.js'
+import { guardPatchSensorDwell, guardRuleSensorDwell } from './sensor-dwell-guard.js'
 import { guardPatchSensorTransition, guardRuleSensorTransition } from './sensor-transition-guard.js'
 import { NcSnoozeStore } from './snooze-store.js'
 import { NcStateSummaryService } from './state-summary/state-summary-service.js'
@@ -296,6 +297,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       guardRuleFamily(rule, { logger: host.logger, by: caller.userId })
       // D640: a sensor edge belongs to a device-event rule (shared with nc.createRule).
       guardRuleSensorTransition(rule, { logger: host.logger, by: caller.userId })
+      guardRuleSensorDwell(rule, { logger: host.logger, by: caller.userId })
       // D690: a detection rule names no sound (shared with nc.createRule).
       guardRuleDetectionAudio(rule, { logger: host.logger, by: caller.userId })
       guardRulePackageDelivery(rule, { logger: host.logger, by: caller.userId })
@@ -336,6 +338,11 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       // ...and for the D637 family invariant, judged on the MERGED rule.
       guardPatchFamily(existing, patch, { logger: host.logger, by: caller.userId, ruleId })
       guardPatchSensorTransition(existing, patch, {
+        logger: host.logger,
+        by: caller.userId,
+        ruleId,
+      })
+      guardPatchSensorDwell(existing, patch, {
         logger: host.logger,
         by: caller.userId,
         ruleId,

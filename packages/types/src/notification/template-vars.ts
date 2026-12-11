@@ -566,6 +566,39 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     fields: [...RULE_TEXT],
     kinds: ['sensor'],
   },
+  {
+    name: 'heldFor',
+    label: 'How long a sensor stayed in its state',
+    description:
+      'How long a sensor has been in the state a "stays in a state" rule watches, e.g. "10 minutes" or "1 h 12 min"; empty on any other row.',
+    example: '10 minuti',
+    group: 'sensor',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['sensor'],
+  },
+  {
+    name: 'since',
+    label: 'Since when a sensor has been in its state',
+    description:
+      'The clock time the sensor entered the state a "stays in a state" rule watches; empty on any other row.',
+    example: '14:05',
+    group: 'sensor',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['sensor'],
+  },
+  {
+    name: 'repeat',
+    label: 'Which repeat of a stays-in-a-state alert',
+    description:
+      'The number of the repeat reminder (1 for the first repeat); empty on the first alert, on the closing follow-up and on any other row.',
+    example: '2',
+    group: 'sensor',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['sensor'],
+  },
   // ── AI ─────────────────────────────────────────────────────────────────
   {
     name: 'ai',

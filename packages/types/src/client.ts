@@ -192,6 +192,8 @@ export {
   searchIcons,
   sensorTransitionNeverFires,
   sensorTransitionOffered,
+  sensorDwellOffered,
+  sensorLevelOf,
   stepActuatesAlarmPanel,
   stepPullsAlarmTrigger,
   stateLabel,

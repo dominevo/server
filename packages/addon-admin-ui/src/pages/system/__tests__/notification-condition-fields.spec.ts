@@ -77,7 +77,8 @@ describe('condition key guards', () => {
     // A descriptor whose id nothing narrows falls through to the "not editable
     // here" note. `schedule` is rule-level (no NcConditions key), `customZones`
     // is not drawn (R9) and the zone pair is ONE scope field (D690) — everything
-    // else is a binding this editor owes the operator.
+    // else is a binding this editor owes the operator. `sensorDwell` (planning#1145)
+    // is authored by its own editor, a later slice: until it lands the key is listed here.
     const bindable = (d: NcConditionDescriptor): boolean =>
       isDeviceIdListKey(d.id) ||
       isDeviceIdExcludeListKey(d.id) ||
@@ -95,7 +96,7 @@ describe('condition key guards', () => {
       isSystemEventKey(d.id) ||
       isSensorTransitionKey(d.id)
     const unbound = NC_CONDITION_CATALOG.filter((d) => !bindable(d)).map((d) => d.id)
-    expect(unbound).toEqual(['zones', 'zonesExclude', 'customZones', 'schedule'])
+    expect(unbound).toEqual(['zones', 'zonesExclude', 'sensorDwell', 'customZones', 'schedule'])
   })
 })
 

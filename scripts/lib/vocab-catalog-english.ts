@@ -20,7 +20,10 @@ import { VOCAB_TEMPLATES } from '../../packages/types/src/device/cap-vocabulary/
 import { EVENT_KIND_LABELS } from '../../packages/types/src/i18n/event-kind-labels.ts'
 import type { Phrase } from '../../packages/types/src/i18n/phrase.ts'
 import { PROVIDER_LABELS } from '../../packages/types/src/i18n/provider-labels.ts'
-import { NC_SENSOR_TRANSITION_MEANINGS } from '../../packages/types/src/notification/sensor-transition-meanings.ts'
+import {
+  NC_SENSOR_DWELL_MEANINGS,
+  NC_SENSOR_TRANSITION_MEANINGS,
+} from '../../packages/types/src/notification/sensor-transition-meanings.ts'
 import { BUILTIN_REMOTE_COMPONENT_NAMES } from '../../packages/types/src/remote/remote-builtin-components.ts'
 import { REMOTE_ROLE_VOCABULARY } from '../../packages/types/src/remote/remote-role-vocabulary.ts'
 import { STATE_LABELS } from '../../packages/types/src/i18n/state-labels.ts'
@@ -43,6 +46,12 @@ export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
     Object.entries(NC_SENSOR_TRANSITION_MEANINGS).flatMap(([kind, meaning]) => [
       [`${kind}.starts`, meaning.starts],
       [`${kind}.finishes`, meaning.finishes],
+    ]),
+  ),
+  Object.fromEntries(
+    Object.entries(NC_SENSOR_DWELL_MEANINGS).flatMap(([kind, meaning]) => [
+      [`${kind}.raised`, meaning.raised],
+      [`${kind}.cleared`, meaning.cleared],
     ]),
   ),
   DEVICE_TEMPLATE_CATALOGUE_TEXT,

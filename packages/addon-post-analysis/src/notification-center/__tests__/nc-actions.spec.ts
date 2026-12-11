@@ -1009,6 +1009,60 @@ describe('nc rule actions — a sensor edge belongs to a device-event rule (D640
   })
 })
 
+describe('nc rule actions — a sensor dwell belongs to a device-event rule over level kinds (planning#1145)', () => {
+  let ctx: Ctx
+  beforeEach(async () => {
+    ctx = await makeCtx()
+  })
+  const dwell = { state: 'raised' as const, afterSec: 600 }
+
+  it('accepts nc.createRule for a contact left open', async () => {
+    const res = await ctx.handlers['nc.createRule'](
+      {
+        rule: input({
+          delivery: 'device-event',
+          conditions: { sensorKinds: ['contact'], sensorDwell: dwell },
+        }),
+      },
+      ADMIN,
+    )
+    expect(res.rule.conditions.sensorDwell?.afterSec).toBe(600)
+  })
+
+  it('refuses nc.createRule that pairs it with sensorTransition, and stores nothing', async () => {
+    await expect(
+      ctx.handlers['nc.createRule'](
+        {
+          rule: input({
+            delivery: 'device-event',
+            conditions: {
+              sensorKinds: ['contact'],
+              sensorDwell: dwell,
+              sensorTransition: 'raised',
+            },
+          }),
+        },
+        ADMIN,
+      ),
+    ).rejects.toThrow(/sensorDwell/)
+    expect(ctx.store.list()).toHaveLength(0)
+  })
+
+  it('refuses nc.updateRule that moves a dwell rule off device-event', async () => {
+    await ctx.store.create(
+      input({
+        delivery: 'device-event',
+        conditions: { sensorKinds: ['contact'], sensorDwell: dwell },
+      }),
+      'admin1',
+    )
+    await expect(
+      ctx.handlers['nc.updateRule']({ ruleId: 'r1', patch: { delivery: 'track-end' } }, ADMIN),
+    ).rejects.toThrow(/sensorDwell/)
+    expect(ctx.store.get('r1')?.delivery).toBe('device-event')
+  })
+})
+
 describe('nc rule actions — a device exclusion belongs where `devices` does (D641)', () => {
   let ctx: Ctx
   beforeEach(async () => {

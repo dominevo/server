@@ -830,6 +830,29 @@ export type NcCrossing = z.infer<typeof NcCrossingSchema>
 export const NcSensorTransitionSchema = z.enum(['raised', 'cleared'])
 export type NcSensorTransition = z.infer<typeof NcSensorTransitionSchema>
 
+/**
+ * "A sensor that STAYS in a state" (planning#1145) — the open-too-long alert.
+ * A device-event rule carrying it fires ONLY on the dwell, never on a plain
+ * edge, and is exclusive with {@link NcSensorTransitionSchema} (the hub refuses
+ * both on one rule).
+ *  - `state`           — which level is held: `raised` (open, wet, unlocked…)
+ *                        or `cleared` (closed, dry, locked…).
+ *  - `afterSec`        — how long it must have been held before the first fire.
+ *  - `repeatEverySec`  — say it again at this interval while it is still held.
+ *                        Absent = once (the default).
+ *  - `maxRepeats`      — stop repeating after this many repeats.
+ *  - `notifyOnEnd`     — one follow-up when the held state ends, but only if
+ *                        at least one dwell notification went out.
+ */
+export const NcSensorDwellSchema = z.object({
+  state: NcSensorTransitionSchema,
+  afterSec: z.number().int().min(1).max(86_400),
+  repeatEverySec: z.number().int().min(60).optional(),
+  maxRepeats: z.number().int().min(1).optional(),
+  notifyOnEnd: z.boolean().optional(),
+})
+export type NcSensorDwell = z.infer<typeof NcSensorDwellSchema>
+
 /** Admin-zone membership condition (zone IDs as stamped by the ZoneEngine). */
 export const NcZoneConditionSchema = z.object({
   ids: z.array(z.string().min(1)).min(1),
@@ -1151,6 +1174,11 @@ export const NcConditionsSchema = z.object({
    * (`sensorTransitionOffered`), and the hub refuses it on any other delivery.
    */
   sensorTransition: NcSensorTransitionSchema.optional(),
+  /**
+   * DEVICE-EVENT only (planning#1145). Fire when a sensor has STAYED in one
+   * state for {@link NcSensorDwellSchema} — not on the edge. See the schema.
+   */
+  sensorDwell: NcSensorDwellSchema.optional(),
   /**
    * PACKAGE-EVENT only. Which package phase fires the rule — `delivered`
    * (a parked parcel appeared), `picked-up` (it departed), or `both`. Fails
@@ -2278,6 +2306,8 @@ export const NcConditionDescriptorSchema = z.object({
     'crossingSelect',
     /** Single choice over a boolean sensor's edge (absent/raised/cleared) — D640. */
     'sensorTransition',
+    /** Sensor-dwell editor (state + after + optional repeat / end follow-up) — planning#1145. */
+    'sensorDwell',
     /** Personal-rule polygon draw (MaskPolygonShape[]). */
     'polygonDraw',
     /** Occupancy-edge editor (zone/class + op + count + sustain). */
@@ -2706,6 +2736,17 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
     phase: 'P2',
     description:
       'Fire on one edge of a boolean sensor. Offered only when every chosen sensor kind raises and clears; a reading that cannot be placed still notifies.',
+  },
+  {
+    id: 'sensorDwell',
+    group: 'device',
+    label: 'Stays in a state',
+    valueType: 'sensorDwell',
+    operator: 'in',
+    appliesTo: ['device-event'],
+    phase: 'P2',
+    description:
+      'Fire when a sensor has stayed raised (open, wet, unlocked) or cleared for a set time, instead of on the change. Optionally say it again at an interval and tell when it ends. Exclusive with "Notify when"; not available on alarm rules.',
   },
   {
     id: 'packagePhase',

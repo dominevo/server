@@ -2536,8 +2536,18 @@ export {
   sensorTransitionOffered,
 } from './notification/sensor-raised.js'
 export {
+  NC_SENSOR_LEVEL_KINDS,
+  sensorChangedAtOf,
+  sensorDwellOffered,
+  sensorLevelCapOf,
+  sensorLevelOf,
+} from './notification/sensor-level.js'
+export {
+  NC_SENSOR_DWELL_MEANINGS,
   NC_SENSOR_TRANSITION_MEANINGS,
+  sensorDwellMeaning,
   sensorTransitionMeaning,
+  type NcSensorDwellMeaning,
   type NcSensorTransitionLocale,
   type NcSensorTransitionMeaning,
   type NcSensorTransitionPhrase,

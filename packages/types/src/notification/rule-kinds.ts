@@ -193,6 +193,8 @@ const NO_EVENT_TOKEN =
   'An occupancy edge carries no device event-type token — that comes from an event-emitter slice, which a count crossing has none of.'
 const NO_SENSOR_EDGE =
   'An occupancy edge is a count crossing, not a sensor reading: it has no raise or clear, so this choice could never narrow it.'
+const NO_SENSOR_DWELL =
+  'An occupancy edge is a count crossing, not a sensor held in a state: it has no level to stay in, so a dwell could never fire.'
 const OCCUPANCY_SOURCE =
   'An occupancy edge is always produced by the pipeline, so any other source can never match and “pipeline” narrows nothing.'
 const AUDIO_SOURCE =
@@ -239,6 +241,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
       sensorKinds: NO_SENSOR_KIND,
       eventTypeTokens: NO_EVENT_TOKEN,
       sensorTransition: NO_SENSOR_EDGE,
+      sensorDwell: NO_SENSOR_DWELL,
       source: OCCUPANCY_SOURCE,
     },
     editable: true,
