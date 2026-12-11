@@ -8,14 +8,20 @@ import { RECONCILE_SCAN_LIMIT } from './drain-snooze.js'
 import { incomingFromTrack } from './event-intake.js'
 import { packagePhaseOf } from './live-intake.js'
 import { occupancyProbeLabel, probeOccupancyNow } from './occupancy-dry-run.js'
-import type { TimeSite } from '@dominevo/types'
-import type { NcDeviceStateLookup, NcRuleSubject, NcSceneStateLookup } from './rule-engine.js'
+import { readingGateOf, type TimeSite } from '@dominevo/types'
+import type {
+  NcDeviceReadingLookup,
+  NcDeviceStateLookup,
+  NcRuleSubject,
+  NcSceneStateLookup,
+} from './rule-engine.js'
 import {
   evaluateRule,
   siteOption,
   subjectFromObjectEvent,
   subjectFromPackageEvent,
 } from './rule-engine.js'
+import { NcDeviceReadingCache } from './device-reading-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
 import type { NcZoneOwnerLookup } from './zone-ownership.js'
@@ -49,8 +55,10 @@ export interface DryRunHost {
     lookup: NcDeviceStateLookup,
     zoneLookup: NcZoneOwnerLookup,
     sceneLookup: NcSceneStateLookup,
+    readings: NcDeviceReadingLookup,
   ): Promise<readonly NcTestResult[]>
   readonly sceneStates: NcSceneStateCache
+  readonly deviceReadings: NcDeviceReadingCache
   readonly zoneOwners: NcZoneOwnershipCache
 }
 
@@ -142,13 +150,33 @@ export async function dryRun(
     }
   }
 
+  // …and the NUMERIC gate, for the same reason: an unsaved rule's device is not
+  // in the watched set, so the cache would answer `null` and every candidate
+  // would read "unreadable". One fresh read, on an explicit operator action. A
+  // failed read leaves the cache's own (fail-closed) answer.
+  let readings: NcDeviceReadingLookup = (condition) => host.deviceReadings.gateOf(condition)
+  const readingGate = rule.conditions.deviceReading
+  if (readingGate !== undefined && host.deps.readSensorSlices !== undefined) {
+    try {
+      const fresh = await host.deps.readSensorSlices(readingGate.deviceId)
+      if (fresh !== null) {
+        readings = (condition) =>
+          condition.deviceId === readingGate.deviceId
+            ? readingGateOf(condition, fresh, host.now())
+            : host.deviceReadings.gateOf(condition)
+      }
+    } catch {
+      // Fall through to the cache.
+    }
+  }
+
   // OCCUPANCY: the only trigger whose truth is available RIGHT NOW rather
   // than in a persisted row — the live snapshot IS the state the condition is
   // about. Answered from it, through the same matcher; see
   // `occupancy-dry-run.ts` for what that answer may and may not claim.
   const occupancy = rule.conditions.occupancy
   if (rule.delivery === 'device-event' && occupancy !== undefined) {
-    return host.occupancyDryRun(rule, occupancy, lookup, zoneLookup, sceneLookup)
+    return host.occupancyDryRun(rule, occupancy, lookup, zoneLookup, sceneLookup, readings)
   }
 
   const results: NcTestResult[] = []
@@ -156,6 +184,7 @@ export async function dryRun(
     if (results.length >= TEST_RULE_MAX_RESULTS) break
     const evaluation = evaluateRule(rule, subject, lookup, zoneLookup, sceneLookup, {
       actionStepsOf: host.actionStepsOf,
+      readings,
       ...siteOption(host.scheduleSite()),
     })
     results.push({
@@ -201,6 +230,7 @@ export async function occupancyDryRun(
   lookup: NcDeviceStateLookup,
   zoneLookup: NcZoneOwnerLookup,
   sceneLookup: NcSceneStateLookup,
+  readings: NcDeviceReadingLookup,
 ): Promise<readonly NcTestResult[]> {
   const read = host.deps.readOccupancySnapshots
   if (read === undefined) return []
@@ -251,6 +281,7 @@ export async function occupancyDryRun(
     }
     const evaluation = evaluateRule(rule, probe.subject, lookup, zoneLookup, sceneLookup, {
       actionStepsOf: host.actionStepsOf,
+      readings,
       ...siteOption(host.scheduleSite()),
     })
     results.push({

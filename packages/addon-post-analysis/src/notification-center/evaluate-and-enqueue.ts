@@ -38,6 +38,7 @@ import {
   siteOption,
 } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
+import { NcDeviceReadingCache } from './device-reading-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import type { NcActionCatalog } from './rule-actions.js'
 import { NcStillShelf } from './still-shelf.js'
@@ -151,6 +152,7 @@ export interface EvaluateAndEnqueueHost {
   ): NcAlarmMatchPhase
   readonly sceneGateReported: Map<string, string>
   readonly sceneStates: NcSceneStateCache
+  readonly deviceReadings: NcDeviceReadingCache
   readonly actionCatalog: NcActionCatalog
   readonly stills: NcStillShelf | null
   readonly zoneOwners: NcZoneOwnershipCache
@@ -287,7 +289,11 @@ export async function evaluateAndEnqueue(
       host.deviceStateLookup((id) => host.deviceStates.get(id)),
       (id) => host.zoneOwners.get(id),
       (sceneId) => host.sceneStates.get(sceneId),
-      { actionStepsOf: host.actionStepsOf, ...siteOption(host.scheduleSite()) },
+      {
+        actionStepsOf: host.actionStepsOf,
+        readings: (condition) => host.deviceReadings.gateOf(condition),
+        ...siteOption(host.scheduleSite()),
+      },
     )
     if (!evaluation.matched) {
       host.reportRuleNonMatch(rule, subject, kind, evaluation, outcomes, rejections)

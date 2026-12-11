@@ -29,6 +29,7 @@ import type {
 } from './rule-engine.js'
 import { NC_RECOGNITION_CONDITIONS, evaluateRule, siteOption } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
+import { NcDeviceReadingCache } from './device-reading-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
 import type { IScopedLogger, NcRule, NcSystemEventKind } from '@dominevo/types'
@@ -145,6 +146,7 @@ export interface RuleActionDispatchHost {
   readonly now: () => number
   readonly rules: NcRuleStore
   readonly sceneStates: NcSceneStateCache
+  readonly deviceReadings: NcDeviceReadingCache
   readonly zoneOwners: NcZoneOwnershipCache
 }
 
@@ -361,6 +363,7 @@ export function evaluateGrouped(
     (sceneId) => host.sceneStates.get(sceneId),
     {
       actionStepsOf: host.actionStepsOf,
+      readings: (condition) => host.deviceReadings.gateOf(condition),
       ...(relax ? { relax: NC_RECOGNITION_CONDITIONS } : {}),
       ...siteOption(host.scheduleSite?.()),
     },

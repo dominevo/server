@@ -93,6 +93,7 @@ import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import { NcDetectionVerdictLedger } from './detection-verdict-ledger.js'
 import { NcPruneLedger, type NcPruneRecord } from './device-prune-ledger.js'
 import { NcDeletedSubjectPruner } from './device-prune-runner.js'
+import { NcDeviceReadingCache } from './device-reading-cache.js'
 import { NcDeviceStateCache } from './device-state-cache.js'
 import {
   type NcCooldownRelease,
@@ -166,6 +167,7 @@ import { NcRuleAiStore } from './rule-ai-store.js'
 import {
   cooldownKey,
   isCoolingDown,
+  type NcDeviceReadingLookup,
   type NcDeviceStateLookup,
   type NcEvaluation,
   type NcPackagePhase,
@@ -572,6 +574,8 @@ export class NotificationCenter implements NcEventConsumer {
   /** States the `deviceState` rule gate reads. Refreshed on the reload tick;
    *  read with no I/O on the persist hook. */
   private readonly deviceStates: NcDeviceStateCache
+  /** Slices the `deviceReading` rule gate reads. Refreshed on the reload tick. */
+  private readonly deviceReadings: NcDeviceReadingCache
   /** Scene verdicts + latches the `scene` rule gate reads. Same contract as
    *  {@link deviceStates}: refreshed on the reload tick and on the provider's
    *  in-process edge tap, read with no I/O on the persist hook (D49). */
@@ -1228,6 +1232,11 @@ export class NotificationCenter implements NcEventConsumer {
         deps.readDeviceStates ?? (async (): Promise<ReadonlyMap<number, string>> => new Map()),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
     })
+    this.deviceReadings = new NcDeviceReadingCache({
+      logger: this.logger.child('device-reading'),
+      ...(deps.readSensorSlices !== undefined ? { readSlices: deps.readSensorSlices } : {}),
+      ...(deps.now !== undefined ? { now: deps.now } : {}),
+    })
     this.sceneStates = new NcSceneStateCache({
       logger: this.logger.child('scene-state'),
       // No wiring = a permanently cold mirror = no scene-gated rule ever fires.
@@ -1812,6 +1821,9 @@ export class NotificationCenter implements NcEventConsumer {
       get sceneStates() {
         return self.sceneStates
       },
+      get deviceReadings() {
+        return self.deviceReadings
+      },
       seedCooldowns: (rows) => self.seedCooldowns(rows),
       get actionCatalog() {
         return self.actionCatalog
@@ -2327,6 +2339,9 @@ export class NotificationCenter implements NcEventConsumer {
       get sceneStates() {
         return self.sceneStates
       },
+      get deviceReadings() {
+        return self.deviceReadings
+      },
       get sceneWatchSignature() {
         return self.sceneWatchSignature
       },
@@ -2594,6 +2609,9 @@ export class NotificationCenter implements NcEventConsumer {
       },
       get sceneStates() {
         return self.sceneStates
+      },
+      get deviceReadings() {
+        return self.deviceReadings
       },
       get stateSummary() {
         return self.stateSummary
@@ -3216,6 +3234,9 @@ export class NotificationCenter implements NcEventConsumer {
       get sceneStates() {
         return self.sceneStates
       },
+      get deviceReadings() {
+        return self.deviceReadings
+      },
       get zoneOwners() {
         return self.zoneOwners
       },
@@ -3482,6 +3503,9 @@ export class NotificationCenter implements NcEventConsumer {
       },
       get sceneStates() {
         return self.sceneStates
+      },
+      get deviceReadings() {
+        return self.deviceReadings
       },
       get actionCatalog() {
         return self.actionCatalog
@@ -4021,10 +4045,13 @@ export class NotificationCenter implements NcEventConsumer {
       get now() {
         return self.now
       },
-      occupancyDryRun: (rule, occupancy, lookup, zoneLookup, sceneLookup) =>
-        self.occupancyDryRun(rule, occupancy, lookup, zoneLookup, sceneLookup),
+      occupancyDryRun: (rule, occupancy, lookup, zoneLookup, sceneLookup, readings) =>
+        self.occupancyDryRun(rule, occupancy, lookup, zoneLookup, sceneLookup, readings),
       get sceneStates() {
         return self.sceneStates
+      },
+      get deviceReadings() {
+        return self.deviceReadings
       },
       get zoneOwners() {
         return self.zoneOwners
@@ -4046,7 +4073,16 @@ export class NotificationCenter implements NcEventConsumer {
     lookup: NcDeviceStateLookup,
     zoneLookup: NcZoneOwnerLookup,
     sceneLookup: NcSceneStateLookup,
+    readings: NcDeviceReadingLookup,
   ): Promise<readonly NcTestResult[]> {
-    return runOccupancyDryRun(this.dryRunHost(), rule, occupancy, lookup, zoneLookup, sceneLookup)
+    return runOccupancyDryRun(
+      this.dryRunHost(),
+      rule,
+      occupancy,
+      lookup,
+      zoneLookup,
+      sceneLookup,
+      readings,
+    )
   }
 }

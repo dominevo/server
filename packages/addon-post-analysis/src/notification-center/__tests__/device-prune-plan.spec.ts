@@ -9,7 +9,12 @@
  * is DISABLED, with the reason recorded.
  */
 import { describe, expect, it } from 'vitest'
-import { planDevicePrune, planTargetPrune, type NcPruneGuard } from '../device-prune.js'
+import {
+  planDevicePrune,
+  planTargetPrune,
+  referencedDeviceIds,
+  type NcPruneGuard,
+} from '../device-prune.js'
 import { NOTHING_RECORDED, rule, snapshot, summary, timelapse } from './device-prune-fixtures.js'
 
 const DEAD = 102
@@ -94,6 +99,21 @@ describe('planDevicePrune — ordinary rules', () => {
     )
     expect(plan.rules[0]?.patch).toEqual({ enabled: false })
     expect(plan.rules[0]?.notes[0]?.field).toBe('conditions.deviceState')
+  })
+
+  it('a deviceReading gate on a deleted device keeps the id and disables', () => {
+    const reading = {
+      deviceId: DEAD,
+      cap: 'weather-station',
+      fieldPath: 'rainRate',
+      operator: 'gt' as const,
+      value: 0.2,
+    }
+    const snap = snapshot({ rules: [rule('r1', { conditions: { deviceReading: reading } })] })
+    const plan = planDevicePrune(snap, new Set([DEAD]), NOTHING_RECORDED)
+    expect(plan.rules[0]?.patch).toEqual({ enabled: false })
+    expect(plan.rules[0]?.notes[0]?.field).toBe('conditions.deviceReading')
+    expect(referencedDeviceIds(snap).has(DEAD)).toBe(true)
   })
 
   it('a scene gate whose camera was deleted keeps the id and disables', () => {

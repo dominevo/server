@@ -21,6 +21,7 @@ import { NcRuleAiStore } from './rule-ai-store.js'
 import { NC_SYSTEM_DEVICE_ID } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
 import { NcDetectionVerdictLedger } from './detection-verdict-ledger.js'
+import { NcDeviceReadingCache } from './device-reading-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import type { NcActionCatalog } from './rule-actions.js'
 import { NcSnoozeStore } from './snooze-store.js'
@@ -87,6 +88,7 @@ export interface BootLifecycleHost {
   readonly ruleAi: NcRuleAiStore
   readonly rules: NcRuleStore
   readonly sceneStates: NcSceneStateCache
+  readonly deviceReadings: NcDeviceReadingCache
   seedCooldowns(rows: readonly NcOutboxEntry[] | null): void
   readonly actionCatalog: NcActionCatalog
   readonly snoozes: NcSnoozeStore
@@ -376,6 +378,7 @@ export async function runBootBackfill(host: BootLifecycleHost): Promise<void> {
   if (!(await phase('cooldowns', async () => host.seedCooldowns(recentRows)))) return
   if (!(await phase('zoneOwners', () => host.zoneOwners.refresh()))) return
   if (!(await phase('deviceStates', () => host.deviceStates.refresh()))) return
+  if (!(await phase('deviceReadings', () => host.deviceReadings.refresh()))) return
   // The rule identity NAME→ID migration: an enrichment (the engine matches
   // by name meanwhile), and at boot the gallery read behind it cost 119 s —
   // the single largest start() read. See RuleStore.migrateIdentityIds.

@@ -24,6 +24,7 @@ import {
   ruleShipsNoStill,
 } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
+import { NcDeviceReadingCache } from './device-reading-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import { NcStillShelf } from './still-shelf.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
@@ -92,6 +93,7 @@ export interface OccupancyWatchHost {
   ruleWantsOccupancyStill(edge: OccupancyEdge): boolean
   readonly rules: NcRuleStore
   readonly sceneStates: NcSceneStateCache
+  readonly deviceReadings: NcDeviceReadingCache
   sceneWatchSignature: string | null
   readonly stills: NcStillShelf | null
   readonly zoneOwners: NcZoneOwnershipCache
@@ -232,10 +234,14 @@ export function refreshOccupancyWatch(host: OccupancyWatchHost): void {
   // devices: the gate applies to every trigger, so the whole enabled rule set
   // is walked, and a cluster with no scene rule watches nothing at all.
   const sceneIds: string[] = []
+  // …and the devices whose NUMBER a `deviceReading` gate compares.
+  const readingIds: number[] = []
   for (const rule of host.rules.list()) {
     if (!rule.enabled) continue
     const ds = rule.conditions.deviceState
     if (ds !== undefined) gated.push(ds.deviceId)
+    const reading = rule.conditions.deviceReading
+    if (reading !== undefined) readingIds.push(reading.deviceId)
     const scene = rule.conditions.scene
     if (scene !== undefined) sceneIds.push(scene.sceneId)
     const zones = rule.conditions.zones
@@ -249,6 +255,7 @@ export function refreshOccupancyWatch(host: OccupancyWatchHost): void {
   // openings itself (`observeAlarmOpenings`). A collapsed state word could
   // not say whether a cover is secure anyway.
   host.deviceStates.setWatched(gated)
+  host.deviceReadings.setWatched(readingIds)
   host.zoneOwners.setWatched(zoneScoped)
   host.sceneStates.setWatched(sceneIds)
   // A rule gated on a scene that no longer exists is a rule that is enabled,

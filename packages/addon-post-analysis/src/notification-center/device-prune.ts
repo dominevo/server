@@ -258,6 +258,10 @@ function pruneRuleConditions(
   if (gate !== undefined && isDead(gate.deviceId)) {
     notes.kept('conditions.deviceState', [String(gate.deviceId)])
   }
+  const reading = conditions.deviceReading
+  if (reading !== undefined && isDead(reading.deviceId)) {
+    notes.kept('conditions.deviceReading', [String(reading.deviceId)])
+  }
   const sceneDevice = conditions.scene?.deviceId
   if (sceneDevice !== undefined && isDead(sceneDevice)) {
     notes.kept('conditions.scene', [String(sceneDevice)])
@@ -401,6 +405,7 @@ export function referencedDeviceIds(snapshot: NcPruneSnapshot): ReadonlySet<numb
     add(c.devicesExclude)
     add(c.systemEvent?.deviceIds)
     if (c.deviceState !== undefined) ids.add(c.deviceState.deviceId)
+    if (c.deviceReading !== undefined) ids.add(c.deviceReading.deviceId)
     if (c.scene?.deviceId !== undefined) ids.add(c.scene.deviceId)
   }
   for (const rule of snapshot.timelapse) add(rule.deviceIds)

@@ -17,6 +17,7 @@ import type {
   LabelAttribution,
   MediaFileKind,
   NcAudioCondition,
+  NcDeviceReadingCondition,
   NcConditions,
   NcMediaPolicy,
   NcOccupancyCondition,
@@ -1178,6 +1179,8 @@ export interface NcEvaluateOptions {
    * see `ScheduleSiteCache`). Absent: every window reads its clock minutes.
    */
   readonly site?: TimeSite
+  /** The `deviceReading` gate's reader. Absent = the gate cannot be read, so it fails. */
+  readonly readings?: NcDeviceReadingLookup
 }
 
 /** `{ site }` when a site is known, else nothing (exactOptionalPropertyTypes-safe spread). */
@@ -1232,6 +1235,7 @@ export function presentConditionIds(c: NcConditions): readonly string[] {
   if (c.eventTypeTokens !== undefined && c.eventTypeTokens.length > 0) ids.push('eventTypeTokens')
   if (c.sensorTransition !== undefined) ids.push('sensorTransition')
   if (c.sensorDwell !== undefined) ids.push('sensorDwell')
+  if (c.deviceReading !== undefined) ids.push('deviceReading')
   if (c.packagePhase !== undefined && c.packagePhase !== 'both') ids.push('packagePhase')
   if (c.customZones !== undefined && c.customZones.length > 0) ids.push('customZones')
   if (c.occupancy !== undefined) ids.push('occupancy')
@@ -1504,6 +1508,14 @@ export function referencesAudioClass(classes: readonly string[] | undefined): bo
  * gate matches when ANY word is among the rule's states.
  */
 export type NcDeviceStateLookup = (deviceId: number) => readonly string[] | undefined
+
+/**
+ * Judges a `deviceReading` gate against the device's CURRENT slice: `true` /
+ * `false` when it was read, `null` when it could not be (cold cache, missing or
+ * null field, stale slice — `readingGateOf`). Anything but `true` fails the gate
+ * (D393): a number nobody could read is not "0 mm/h".
+ */
+export type NcDeviceReadingLookup = (condition: NcDeviceReadingCondition) => boolean | null
 
 /**
  * Reads the CURRENT state of a scene, for the `scene` gate.
@@ -1780,6 +1792,13 @@ export function evaluateRule(
     if (!words.some((w) => wanted.has(w.trim().toLowerCase()))) {
       return fail('deviceState')
     }
+  }
+
+  // THE NUMERIC GATE (planning#1145). Same fail-closed reading as `deviceState`:
+  // no lookup wired, a cold cache, a missing or null field and a stale slice all
+  // answer `null`, and only `true` passes.
+  if (c.deviceReading !== undefined && options?.readings?.(c.deviceReading) !== true) {
+    return fail('deviceReading')
   }
 
   // THE OPENING EDGE (D630). Only a rule that belongs to the alarm, and only an
