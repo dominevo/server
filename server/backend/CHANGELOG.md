@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - IR code libraries (Flipper-IRDB, SmartIR) are now read by the server through the new ir-library capability, and a remote remembers the library file its buttons came from
+
 ### Added
 
 - The phone test push can carry an image, a gif or a video of a chosen camera, and says per kind why one was left out

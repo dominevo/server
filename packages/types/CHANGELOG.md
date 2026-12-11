@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Added the ir-library capability and the irLibraryFile setting of a remote
+
 ### Added
 
 - The phone test push can carry an image, a gif or a video of a chosen camera, and says per kind why one was left out
