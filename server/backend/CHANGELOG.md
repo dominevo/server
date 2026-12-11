@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - auth.usersWhoSeeDevice answers which users may see a device from their scopes; a one-time migration turns each legacy per-user allowedDevices map into device grants and drops both retired fields Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
 - auth.usersWhoSeeDevice is pinned as an admin-only route, so the notification centre's device-visibility question is served instead of refused
 
+
 ## [0.1.107] - 2026-12-10
 
 ### Added

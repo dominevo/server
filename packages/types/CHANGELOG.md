@@ -20,14 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hardware slots (gpu/npu/coral/nvidia) are read in one compat adapter that turns them into compute units; every other reader asks the units (planning#1002 P5a)
 - The rule editor's tab model also names the tab of each field both editors author (NC_RULE_EDITOR_COMMON_FIELD_SECTION)
 - Automations and linked triggers can start from what a camera hears: picked sounds (with an optional minimum score), a loudness threshold in dBFS, or either
-
-
-
-
-### Changed
-
 - createUser and updateUser refuse the retired allowedDevices and allowedProviders fields with an error naming userManagement.setUserAccess; a user record no longer carries them
 - createUser and updateUser refuse the retired allowedDevices and allowedProviders fields with an error naming userManagement.setUserAccess; a user record no longer carries them Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
+
 
 
 
