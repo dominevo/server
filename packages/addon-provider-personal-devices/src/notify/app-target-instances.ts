@@ -38,19 +38,33 @@ function refuse(): never {
 export function buildAppTargetInstances(
   ports: AppTargetInstancePorts,
 ): IIntegrationInstancesProvider {
-  async function all(): Promise<readonly IntegrationInstance[]> {
-    const out: IntegrationInstance[] = []
-    for (const deviceId of await ports.registrations()) {
+  /** One instance of a registration; a lookup that throws skips that phone, never every phone. */
+  async function instanceOf(deviceId: number): Promise<IntegrationInstance | null> {
+    try {
       const device = await ports.device(deviceId)
-      if (device === null) continue
-      out.push({
+      if (device === null) return null
+      return {
         id: appTargetId(deviceId),
         name: device.name,
         configured: true,
         enabled: true,
         kind: DOMINEVO_APP_KIND,
         formValues: device.ownerUserId === null ? {} : { [TARGET_OWNER_KEY]: device.ownerUserId },
+      }
+    } catch (err: unknown) {
+      ports.logger.warn('dominevo-app target skipped: the device could not be read', {
+        tags: { deviceId },
+        meta: { error: err instanceof Error ? err.message : String(err) },
       })
+      return null
+    }
+  }
+
+  async function all(): Promise<readonly IntegrationInstance[]> {
+    const out: IntegrationInstance[] = []
+    for (const deviceId of await ports.registrations()) {
+      const instance = await instanceOf(deviceId)
+      if (instance !== null) out.push(instance)
     }
     return out
   }
@@ -74,7 +88,11 @@ export function buildAppTargetInstances(
     }),
     instanceFormSchema: async () => ({ sections: [] }),
     listInstances: async () => all(),
-    getInstance: async ({ id }) => (await all()).find((instance) => instance.id === id) ?? null,
+    getInstance: async ({ id }) => {
+      const deviceId = deviceIdOfAppTarget(id)
+      if (deviceId === null || !(await ports.registrations()).includes(deviceId)) return null
+      return instanceOf(deviceId)
+    },
     createInstance: async () => refuse(),
     updateInstance: async () => refuse(),
     setInstanceEnabled: async () => refuse(),

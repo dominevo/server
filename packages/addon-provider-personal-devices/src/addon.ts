@@ -138,9 +138,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       logger: this.ctx.logger,
       registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
       device: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({
-          deviceId,
-        })
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info === null ? null : { name: info.name, ownerUserId: info.ownerUserId ?? null }
       },
       test: async (deviceId) => {
@@ -289,9 +287,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
           : { deviceId, installationId: handle.snapshot().installationId }
       },
       ownerOf: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({
-          deviceId,
-        })
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info?.ownerUserId ?? null
       },
       emit: (change) => {
@@ -338,15 +334,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         return created
       },
       ownerOf: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({
-          deviceId,
-        })
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info?.ownerUserId ?? null
       },
       ownerState: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({
-          deviceId,
-        })
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         if (info === null) return { kind: 'unknown' }
         return info.ownerUserId === undefined || info.ownerUserId === null
           ? { kind: 'unowned' }

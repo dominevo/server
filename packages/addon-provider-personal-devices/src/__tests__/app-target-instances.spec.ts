@@ -47,13 +47,18 @@ async function setup() {
     [31, { name: "Alice's phone", ownerUserId: 'alice' }],
     [32, { name: "Bob's tablet", ownerUserId: 'bob' }],
   ])
+  const logger = spyLogger()
+  const broken = new Set<number>()
   const provider: IIntegrationInstancesProvider = buildAppTargetInstances({
-    logger: spyLogger(),
+    logger,
     registrations: async () => (await store.list()).map((row) => row.deviceId),
-    device: async (deviceId) => devices.get(deviceId) ?? null,
+    device: async (deviceId) => {
+      if (broken.has(deviceId)) throw new Error('lookup failed')
+      return devices.get(deviceId) ?? null
+    },
     test: vi.fn(async () => ({ success: true })),
   })
-  return { store, provider, devices }
+  return { store, provider, devices, logger, broken }
 }
 
 describe('dominevo-app instances', () => {
@@ -130,6 +135,21 @@ describe('dominevo-app instances', () => {
       providerAddonId: 'provider-personal-devices',
     })
     expect(await provider.listInstances({ caller: admin })).toEqual([])
+  })
+
+  it('one device lookup that throws does not hide the other phones', async () => {
+    const { store, provider, logger, broken } = await setup()
+    await store.put(31, BODY)
+    await store.put(32, { ...BODY, installationId: 'i-2' })
+    broken.add(31)
+    expect((await provider.listInstances({ caller: admin })).map((i) => i.id)).toEqual([
+      appTargetId(32),
+    ])
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ tags: { deviceId: 31 } }),
+    )
+    expect(await provider.getInstance({ id: appTargetId(31), caller: admin })).toBeNull()
   })
 
   it('skips a registration whose device is gone', async () => {

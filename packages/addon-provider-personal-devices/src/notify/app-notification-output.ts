@@ -53,9 +53,13 @@ export function buildAppNotificationOutput(
     // What the kind does not declare (gif, video, live) was dropped by `prepare`; the rest is kept.
     const notification: Notification = {
       ...raw,
-      attachments: prepared.attachments.flatMap((a) =>
-        a.url === undefined ? [] : [{ mediaType: a.mediaType, url: a.url }],
-      ),
+      attachments: prepared.attachments.map((a) => ({ mediaType: a.mediaType, url: a.url })),
+    }
+    if (prepared.renderedAs.dropped.length > 0) {
+      ports.logger.info('dominevo-app push: the kind does not carry some of the notification', {
+        tags: { deviceId },
+        meta: { dropped: prepared.renderedAs.dropped },
+      })
     }
     try {
       const result = sendResultOf(await ports.send(deviceId, notification))

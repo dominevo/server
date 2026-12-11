@@ -24,13 +24,14 @@ const NOTIFICATION: Notification = {
 }
 
 function setup(result: PushSendResult = { status: 'sent', trimmed: false }) {
+  const logger = spyLogger()
   const send = vi.fn(async (_deviceId: number, _n: Notification): Promise<PushSendResult> => result)
   const provider = buildAppNotificationOutput({
     addonId: 'provider-personal-devices',
-    logger: spyLogger(),
+    logger,
     send,
   })
-  return { provider, send }
+  return { provider, send, logger }
 }
 
 describe('dominevo-app notification output', () => {
@@ -75,6 +76,18 @@ describe('dominevo-app notification output', () => {
     })
     expect(out.success).toBe(false)
     expect(out.error).toBe(error)
+  })
+
+  it('logs what the kind dropped, tagged with the device', async () => {
+    const { provider, logger } = setup()
+    await provider.send({
+      targetId: appTargetId(31),
+      notification: { ...NOTIFICATION, attachments: [{ mediaType: 'live', url: 'https://h/l' }] },
+    })
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ tags: { deviceId: 31 } }),
+    )
   })
 
   it('maps a sent push to success even when the payload was trimmed', async () => {
