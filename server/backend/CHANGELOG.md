@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added the site-modes capability (season and holiday, manual or by schedule) and a modes clause on time windows and notification schedules
 
+
 ## [0.1.110] - 2026-12-11
 
 ### Added
