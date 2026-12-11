@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-11
+
 ### Changed
 
 - Covers: arr posters keep serving while a source is switched off, series folders with language tags, season folders and episode-style names now match, and the follow import pins each arr folder to its TMDB/TVDB id
