@@ -15,7 +15,7 @@
  *
  * The shipper takes a machine-wide queue lock (`~/.dominevo/ship-queue`, see
  * scripts/lib/ship-queue.mjs) before the rebase and keeps it until the promote
- * is final, so parallel sessions on this Mac rebase onto each other's promoted
+ * is final (with --no-watch, until the push: the promote is then unknown), so parallel sessions on this Mac rebase onto each other's promoted
  * main instead of losing to "main moved". When the rebase conflicts ONLY in
  * generated files or CHANGELOG [Unreleased] blocks, it resolves them (upstream's
  * generated files, a union of changelog bullets), continues, regenerates and
@@ -149,7 +149,7 @@ export function rebaseResolvingGenerated(cwd, base = "origin/main", run = sh) {
     return { ok: false, manual };
   };
   let resolved = false;
-  git("rebase", base);
+  run("git", ["-c", "merge.conflictStyle=diff3", "rebase", base], { cwd, env: { ...process.env, GIT_EDITOR: "true" } });
   for (let step = 0; step < 500 && inProgress(); step++) {
     const files = unmerged();
     if (files.length > 0) {
@@ -210,7 +210,7 @@ async function takeQueue(branch) {
     });
   }
   await queue.acquire({ sleep: (ms) => new Promise((r) => setTimeout(r, ms)) });
-  console.log("ship: queue lock taken (held until the promote is final)");
+  console.log("ship: queue lock taken (held until the promote is final; with --no-watch, until the push)");
 }
 
 function runVerifyStage() {

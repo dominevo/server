@@ -69,4 +69,23 @@ describe('changelog conflict union', () => {
     expect(merged).toContain('- b')
     expect(merged.slice(0, merged.indexOf('## [1.0.0]'))).not.toContain('- old')
   })
+
+  it('keeps a bullet upstream moved into a release dropped (the publish bot), keeps mine', () => {
+    const text =
+      head +
+      '<<<<<<< HEAD\n### Changed\n\n||||||| base\n### Changed\n\n- A\n=======\n### Changed\n\n- A\n- B\n>>>>>>> c\n\n' +
+      tail
+    const merged = mergeChangelogConflict(text) as string
+    const unreleased = merged.slice(0, merged.indexOf('## [1.0.0]'))
+    expect(unreleased).toContain('- B')
+    expect(unreleased).not.toContain('- A')
+  })
+
+  it('refuses a hunk that spans a release heading', () => {
+    const text =
+      head +
+      '<<<<<<< HEAD\n## [1.1.0] - 2026-02-01\n\n### Changed\n\n- A\n||||||| base\n### Changed\n\n- A\n=======\n### Changed\n\n- A\n- B\n>>>>>>> c\n' +
+      tail
+    expect(mergeChangelogConflict(text)).toBeNull()
+  })
 })

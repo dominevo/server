@@ -71,14 +71,21 @@ describe('ship queue lock', () => {
     expect(b.tryAcquire().acquired).toBe(false)
   })
 
-  it('treats a lock older than the hard timeout as abandoned, even with a live pid', () => {
+  it('treats a lock of another machine older than the hard timeout as abandoned and logs it', () => {
     const log: string[] = []
-    const a = make(100, 'a')
+    const a = make(999, 'a', 'other-machine')
     a.tryAcquire()
     clock += ABANDONED_AFTER_MS + 1
     const b = make(200, 'b', 'mac', log)
     expect(b.tryAcquire().acquired).toBe(true)
     expect(log.join('\n')).toMatch(/abandoned/)
+  })
+
+  it('never takes the lock from a live local holder, however long its CI runs', () => {
+    const a = make(100, 'a')
+    a.tryAcquire()
+    clock += ABANDONED_AFTER_MS * 3
+    expect(make(200, 'b').tryAcquire().acquired).toBe(false)
   })
 
   it('drops the ticket of a dead waiter so it never blocks the queue', () => {

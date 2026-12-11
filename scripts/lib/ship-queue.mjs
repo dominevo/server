@@ -12,9 +12,11 @@
  *
  * Only the head of the queue ever touches the lock, so a take-over of a dead
  * or abandoned holder has one contender. A dead pid is checked on the same
- * host only; another host's holder is judged by the hard timeout alone.
+ * machine only (a stable machine id, not the hostname); a holder on another
+ * machine is judged by the hard timeout alone, a live local one never ages out.
  */
 import nodeFs from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -23,6 +25,26 @@ export const ABANDONED_AFTER_MS = 60 * 60 * 1000
 /** A lock dir with no holder file this long is a crashed acquire. */
 const HOLDERLESS_AFTER_MS = 30 * 1000
 export const POLL_MS = 15 * 1000
+
+/**
+ * A machine identity that survives a hostname change (DHCP renames a Mac):
+ * the platform UUID on darwin, /etc/machine-id on linux, else the hostname.
+ */
+export function machineId() {
+  try {
+    if (process.platform === 'darwin') {
+      const out = execFileSync('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice'], {
+        encoding: 'utf8',
+      })
+      const m = /"IOPlatformUUID" = "([^"]+)"/.exec(out)
+      if (m) return m[1]
+    } else {
+      const id = nodeFs.readFileSync('/etc/machine-id', 'utf8').trim()
+      if (id) return id
+    }
+  } catch {}
+  return os.hostname()
+}
 
 export function defaultQueueDir() {
   return path.join(os.homedir(), '.dominevo', 'ship-queue')
@@ -61,7 +83,7 @@ export function createShipQueue(options) {
   const now = options.now ?? Date.now
   const isAlive = options.isAlive ?? pidAlive
   const pid = options.pid ?? process.pid
-  const host = options.host ?? os.hostname()
+  const host = options.host ?? machineId()
   const log = options.log ?? (() => {})
   const abandonedAfterMs = options.abandonedAfterMs ?? ABANDONED_AFTER_MS
   const ticketsDir = path.join(options.dir, 'tickets')
@@ -119,8 +141,10 @@ export function createShipQueue(options) {
     }
     if (sameHostDead(holder))
       return { free: true, why: `holder pid ${holder.pid} (${holder.branch}) is dead` }
+    // A live pid on this machine is never abandoned: a long CI run is legitimate.
+    // Only a holder whose pid cannot be probed (another machine) ages out.
     const age = now() - holder.startedAt
-    if (age > abandonedAfterMs)
+    if (holder.host !== host && age > abandonedAfterMs)
       return {
         free: true,
         why: `holder pid ${holder.pid} (${holder.branch}) held the lock ${formatDuration(age)}, over the ${formatDuration(abandonedAfterMs)} limit: abandoned`,

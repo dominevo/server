@@ -64,9 +64,12 @@ export function unionChangelogSides(ours, theirs) {
 
 /**
  * Resolves every conflict hunk of a CHANGELOG.md as a union. Returns the
- * merged text, or null when a hunk lies outside `## [Unreleased]` (two edits
- * of a released section are a person's to read) or the markers are malformed.
- * "Ours" is the side being rebased onto (upstream), "theirs" the replayed commit.
+ * merged text, or null when a hunk lies outside `## [Unreleased]`, contains a
+ * `## ` heading (a release moved the block: a person reads it) or the markers
+ * are malformed. "Ours" is the side being rebased onto (upstream), "theirs" the
+ * replayed commit. With a diff3 base, a line the base had that either side no
+ * longer has stays dropped: upstream moving a bullet into a release must not
+ * resurrect it under [Unreleased].
  */
 export function mergeChangelogConflict(text) {
   const lines = text.split('\n')
@@ -82,11 +85,12 @@ export function mergeChangelogConflict(text) {
     if (!heading.startsWith('## [Unreleased]')) return null
     const ours = []
     const theirs = []
+    let base = null
     let side = ours
     let closed = false
     for (i += 1; i < lines.length; i++) {
       const inner = lines[i]
-      if (inner.startsWith('||||||| ')) side = []
+      if (inner.startsWith('||||||| ')) side = base = []
       else if (inner === '=======') side = theirs
       else if (inner.startsWith('>>>>>>> ')) {
         closed = true
@@ -94,7 +98,12 @@ export function mergeChangelogConflict(text) {
       } else side.push(inner)
     }
     if (!closed) return null
-    out.push(...unionChangelogSides(ours, theirs))
+    if ([ours, theirs, base ?? []].some((l) => l.some((x) => /^## /.test(x)))) return null
+    const gone = new Set(
+      (base ?? []).filter((x) => x.trim() !== '' && !(ours.includes(x) && theirs.includes(x))),
+    )
+    const keep = (l) => l.filter((x) => !(gone.has(x) && !/^###\s/.test(x)))
+    out.push(...unionChangelogSides(keep(ours), keep(theirs)))
   }
   return out.join('\n')
 }
