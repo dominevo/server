@@ -49,7 +49,15 @@ function stopped(
   detail: string | null,
   extra: Partial<NetConnectionStep> = {},
 ): NetConnectionStep {
-  return { step, outcome, reason, detail, latencyMs: null, hostKey: null, ...extra }
+  return {
+    step,
+    outcome,
+    reason,
+    detail,
+    latencyMs: null,
+    hostKey: null,
+    ...extra,
+  }
 }
 
 const messageOf = (error: unknown): string =>
@@ -88,23 +96,44 @@ async function hostKeyStep(
   try {
     scan = await deps.reach.scanSshHostKey(input.reachNodeId, input.address, input.port)
   } catch (error) {
-    return { step: stopped('host-key', 'failed', 'failed', messageOf(error)), trusted: null }
+    return {
+      step: stopped('host-key', 'failed', 'failed', messageOf(error)),
+      trusted: null,
+    }
   }
   if (scan.kind !== 'presented')
-    return { step: stopped('host-key', 'failed', scan.reason, scan.detail), trusted: null }
+    return {
+      step: stopped('host-key', 'failed', scan.reason, scan.detail),
+      trusted: null,
+    }
   const presented = scan.hostKey
-  const pinned = input.hostId === undefined ? null : await deps.pinFor(input.hostId, input.port)
+  let pinned: NetKnownHost | null
+  try {
+    pinned = input.hostId === undefined ? null : await deps.pinFor(input.hostId, input.port)
+  } catch (error) {
+    return {
+      step: stopped('host-key', 'failed', 'failed', messageOf(error)),
+      trusted: null,
+    }
+  }
   if (pinned === null)
     return {
-      step: stopped('host-key', 'failed', 'host-key-unknown', null, { hostKey: presented }),
+      step: stopped('host-key', 'failed', 'host-key-unknown', null, {
+        hostKey: presented,
+      }),
       trusted: null,
     }
   if (pinned.hostKey.sha256 !== presented.sha256)
     return {
-      step: stopped('host-key', 'failed', 'host-key-changed', null, { hostKey: presented }),
+      step: stopped('host-key', 'failed', 'host-key-changed', null, {
+        hostKey: presented,
+      }),
       trusted: null,
     }
-  return { step: ok('host-key', { hostKey: presented }), trusted: pinned.hostKey }
+  return {
+    step: ok('host-key', { hostKey: presented }),
+    trusted: pinned.hostKey,
+  }
 }
 
 async function signInStep(
@@ -114,7 +143,12 @@ async function signInStep(
 ): Promise<NetConnectionStep> {
   if (input.identityId === null)
     return stopped('sign-in', 'failed', 'no-sign-in', 'no sign-in is chosen')
-  const resolved = await deps.resolveSignIn(input.identityId)
+  let resolved: ResolvedSignIn
+  try {
+    resolved = await deps.resolveSignIn(input.identityId)
+  } catch (error) {
+    return stopped('sign-in', 'failed', 'sign-in-unavailable', messageOf(error))
+  }
   if (resolved.kind === 'missing')
     return stopped('sign-in', 'failed', 'no-sign-in', resolved.detail)
   if (resolved.kind === 'unavailable')
@@ -122,13 +156,19 @@ async function signInStep(
   try {
     const listed = await deps.reach.sftpList(
       input.reachNodeId,
-      { address: input.address, port: input.port, pinnedSha256: trusted.sha256 },
+      {
+        address: input.address,
+        port: input.port,
+        pinnedSha256: trusted.sha256,
+      },
       resolved.signIn,
       SIGN_IN_PROBE_PATH,
     )
     if (listed.kind === 'listed') return ok('sign-in')
     if (listed.reason === 'host-key-changed')
-      return stopped('sign-in', 'failed', 'host-key-changed', null, { hostKey: listed.presented })
+      return stopped('sign-in', 'failed', 'host-key-changed', null, {
+        hostKey: listed.presented,
+      })
     const reason: NetConnectionReason =
       listed.reason === 'sign-in-failed' || listed.reason === 'unreachable'
         ? listed.reason
@@ -171,5 +211,7 @@ export async function runConnectionTest(
         ),
       ],
     }
-  return { steps: [reach, key.step, await signInStep(deps, input, key.trusted)] }
+  return {
+    steps: [reach, key.step, await signInStep(deps, input, key.trusted)],
+  }
 }

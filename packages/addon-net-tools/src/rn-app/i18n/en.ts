@@ -150,6 +150,7 @@ export const EN: NetCatalog = {
     'net.file.name': 'Name',
     'net.file.size': 'Size',
     'net.file.modified': 'Modified',
+    'net.test.saveFirst': 'Save the host and confirm its key to test the sign-in',
     'net.refusal.earlierStepFailed': 'Not tried: an earlier step did not pass',
     'net.file.info': 'Info',
     'net.file.infoPath': 'Path',

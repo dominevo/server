@@ -82,7 +82,9 @@ export function ConnectionTestBlock({
           onRetry={run}
         />
       ) : null}
-      {phase.kind === 'done' ? <Result result={phase.result} t={t} /> : null}
+      {phase.kind === 'done' ? (
+        <Result result={phase.result} t={t} needsSave={target.hostId === undefined} />
+      ) : null}
     </Block>
   )
 }
@@ -90,9 +92,12 @@ export function ConnectionTestBlock({
 function Result({
   result,
   t,
+  needsSave,
 }: {
   readonly result: NetConnectionTestRow
   readonly t: Translate
+  /** An unsaved host has no pinned key, so its sign-in is never tried. */
+  readonly needsSave: boolean
 }): React.JSX.Element {
   const verdict = testVerdict(result.steps)
   const failure = firstFailure(result.steps)
@@ -106,12 +111,12 @@ function Result({
           title={t(
             verdict === 'failed' ? 'net.test.verdict.failed' : 'net.test.verdict.needsAttention',
           )}
-          message={failure === null ? '' : stepMessage(failure, t)}
+          message={failure === null ? '' : stepMessage(failure, t, needsSave)}
         />
       )}
       {result.steps.map((step) => (
         <React.Fragment key={step.step}>
-          <Fact label={t(STEP_LABELS[step.step])} value={stepValue(step, t)} />
+          <Fact label={t(STEP_LABELS[step.step])} value={stepValue(step, t, needsSave)} />
           {step.hostKey !== null && step.outcome === 'failed' ? (
             <Fingerprint keyType={step.hostKey.keyType} sha256={step.hostKey.sha256} />
           ) : null}
@@ -121,18 +126,20 @@ function Result({
   )
 }
 
-function stepValue(step: NetConnectionStepRow, t: Translate): string {
+function stepValue(step: NetConnectionStepRow, t: Translate, needsSave: boolean): string {
   const tone = stepTone(step)
   if (tone === 'success')
     return step.latencyMs === null
       ? t('net.test.ok')
       : `${t('net.test.ok')} · ${t('net.test.latency', { ms: Math.round(step.latencyMs) })}`
-  if (tone === 'muted') return `${t('net.test.skipped')} · ${stepMessage(step, t)}`
-  return `${t('net.test.failed')} · ${stepMessage(step, t)}`
+  if (tone === 'muted') return `${t('net.test.skipped')} · ${stepMessage(step, t, needsSave)}`
+  return `${t('net.test.failed')} · ${stepMessage(step, t, needsSave)}`
 }
 
 /** The named reason of a step, plus the detail the connector gave when there is one. */
-function stepMessage(step: NetConnectionStepRow, t: Translate): string {
+function stepMessage(step: NetConnectionStepRow, t: Translate, needsSave: boolean): string {
+  if (needsSave && step.step === 'sign-in' && step.outcome === 'skipped')
+    return t('net.test.saveFirst')
   const reason = t(refusalKey(step.reason ?? 'failed'))
   return step.detail === null || step.detail === '' ? reason : `${reason} (${step.detail})`
 }

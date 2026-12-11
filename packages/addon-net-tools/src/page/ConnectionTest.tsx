@@ -88,7 +88,9 @@ export function ConnectionTest({ target }: { readonly target: ConnectionTestTarg
         {noAddress ? t('connTest.needAddress') : t('connTest.hint')}
       </p>
       {problem !== null ? <ErrorBox title={t('connTest.callFailed')} message={problem} /> : null}
-      {result === null ? null : <Steps result={result} t={t} />}
+      {result === null ? null : (
+        <Steps result={result} t={t} needsSave={target.hostId === undefined} />
+      )}
     </div>
   )
 }
@@ -96,8 +98,11 @@ export function ConnectionTest({ target }: { readonly target: ConnectionTestTarg
 function Steps({
   result,
   t,
+  needsSave,
 }: {
   readonly result: NetConnectionTest
+  /** An unsaved host has no pinned key, so its sign-in is never tried. */
+  readonly needsSave: boolean
   readonly t: NetToolsT
 }): JSX.Element {
   const verdict = testVerdict(result.steps)
@@ -120,7 +125,7 @@ function Steps({
               ? 'connTest.verdict.failed'
               : 'connTest.verdict.needsAttention',
         )}
-        {failure === null ? null : ` — ${stepMessage(failure, t)}`}
+        {failure === null ? null : ` — ${stepMessage(failure, t, needsSave)}`}
       </p>
       <ul className="space-y-2">
         {result.steps.map((step) => (
@@ -135,7 +140,7 @@ function Steps({
               ) : null}
               {step.outcome === 'ok' ? null : (
                 <span className="min-w-0 text-xs text-foreground-muted">
-                  {stepMessage(step, t)}
+                  {stepMessage(step, t, needsSave)}
                 </span>
               )}
             </div>
@@ -162,7 +167,9 @@ function outcomeLabel(step: NetConnectionStep, t: NetToolsT): string {
 }
 
 /** The named reason of a step, with the connector's detail when it gave one. */
-function stepMessage(step: NetConnectionStep, t: NetToolsT): string {
+function stepMessage(step: NetConnectionStep, t: NetToolsT, needsSave: boolean): string {
+  if (needsSave && step.step === 'sign-in' && step.outcome === 'skipped')
+    return t('connTest.saveFirst')
   const reason = refusalText(t, step.reason ?? 'failed')
   return step.detail === null || step.detail === '' ? reason : `${reason} (${step.detail})`
 }

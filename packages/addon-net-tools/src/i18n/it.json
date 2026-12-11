@@ -252,6 +252,7 @@
       "needsAttention": "La chiave dell'host non è ancora confermata",
       "failed": "La prova non è riuscita"
     },
-    "callFailed": "Impossibile eseguire la prova"
+    "callFailed": "Impossibile eseguire la prova",
+    "saveFirst": "Salva l'host e conferma la sua chiave per provare l'accesso"
   }
 }

@@ -252,6 +252,7 @@
       "needsAttention": "The host key is not confirmed yet",
       "failed": "The test failed"
     },
-    "callFailed": "Could not run the test"
+    "callFailed": "Could not run the test",
+    "saveFirst": "Save the host and confirm its key to test the sign-in"
   }
 }

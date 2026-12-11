@@ -154,6 +154,7 @@ export const IT: NetCatalog = {
     'net.file.name': 'Nome',
     'net.file.size': 'Dimensione',
     'net.file.modified': 'Modificato',
+    'net.test.saveFirst': "Salva l'host e conferma la sua chiave per provare l'accesso",
     'net.refusal.earlierStepFailed': 'Non provato: un passaggio precedente non è riuscito',
     'net.file.info': 'Informazioni',
     'net.file.infoPath': 'Percorso',

@@ -61,9 +61,18 @@ function fakeDeps(script: Script = {}) {
     pinFor: async (hostId, port): Promise<NetKnownHost | null> =>
       script.pinned === null || script.pinned === undefined
         ? null
-        : { hostId, address: 'nas.example.com', port, hostKey: script.pinned, pinnedAt: 1 },
+        : {
+            hostId,
+            address: 'nas.example.com',
+            port,
+            hostKey: script.pinned,
+            pinnedAt: 1,
+          },
     resolveSignIn: async () =>
-      script.signIn ?? { kind: 'sign-in', signIn: { username: 'admin', password: 'p4ss' } },
+      script.signIn ?? {
+        kind: 'sign-in',
+        signIn: { username: 'admin', password: 'p4ss' },
+      },
   }
   return { deps, calls, sentSignIns }
 }
@@ -115,7 +124,10 @@ describe('runConnectionTest', () => {
 
   it('an unsaved host (no hostId) has nothing pinned: unknown, never a sign-in', async () => {
     const { deps, sentSignIns } = fakeDeps({ pinned: keyOf('a') })
-    const result = await runConnectionTest(deps, { ...input, hostId: undefined })
+    const result = await runConnectionTest(deps, {
+      ...input,
+      hostId: undefined,
+    })
     expect(outcomes(result.steps)).toEqual([
       'reach:ok',
       'host-key:failed:host-key-unknown',
@@ -157,6 +169,33 @@ describe('runConnectionTest', () => {
     expect(locked.sentSignIns).toEqual([])
   })
 
+  it('a pin lookup that throws is a named host-key failure, never a throw', async () => {
+    const { deps } = fakeDeps({ pinned: keyOf('a') })
+    const broken: ConnectionTestDeps = {
+      ...deps,
+      pinFor: async () => {
+        throw new Error('trust ledger offline')
+      },
+    }
+    const result = await runConnectionTest(broken, input)
+    expect(outcomes(result.steps)[1]).toBe('host-key:failed:failed')
+    expect(result.steps[1]?.detail).toBe('trust ledger offline')
+    expect(outcomes(result.steps)[2]).toBe('sign-in:skipped:failed')
+  })
+
+  it('a sign-in lookup that throws is a named sign-in-unavailable failure', async () => {
+    const { deps } = fakeDeps({ pinned: keyOf('a') })
+    const broken: ConnectionTestDeps = {
+      ...deps,
+      resolveSignIn: async () => {
+        throw new Error('vault locked')
+      },
+    }
+    const result = await runConnectionTest(broken, input)
+    expect(outcomes(result.steps)[2]).toBe('sign-in:failed:sign-in-unavailable')
+    expect(result.steps[2]?.detail).toBe('vault locked')
+  })
+
   it('never puts a secret in the answer', async () => {
     const { deps } = fakeDeps({
       pinned: keyOf('a'),
@@ -176,7 +215,11 @@ describe('net-hosts testConnection', () => {
       password: 'fixture-host-secret',
     })
     const host = await fx.hosts.createHost(
-      hostInput({ label: 'NAS', address: 'nas.example.com', reachNodeId: 'node-02' }),
+      hostInput({
+        label: 'NAS',
+        address: 'nas.example.com',
+        reachNodeId: 'node-02',
+      }),
     )
     await fx.hosts.checkHostKey({ hostId: host.id })
     await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
