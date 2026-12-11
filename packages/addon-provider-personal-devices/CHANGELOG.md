@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every phone registered for push is now a Dominevo app notification target, so a notification rule can send to it
 - The personal-devices integration is listed as a device integration again now that it also offers notification targets.
 
+
 ## [0.1.4] - 2026-12-11
 
 ### Added
