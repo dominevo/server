@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-11
+
 ### Changed
 
 - The CCU app now opens on Devices with four sections (Devices, Rooms, Automations, Overview); pairing is the + of Devices, heating sits inside each room, programs and links share one Automations table.
