@@ -2,32 +2,53 @@
  * Unraid servers as instances of the generic `broker` capability (`brokerKind: 'unraid'`,
  * planning#966). One integration is one broker and `brokerId` is the integration id. Nothing here
  * opens a connection: every call goes through the instance's own manager and client, the ones
- * the devices use.
+ * the devices use. The payload shapes and topic lists are declared in `@dominevo/types`
+ * (`brokers/unraid.ts`).
  *
  *   - `getState({ key })`: `host` | `array` | `containers` | `vms` | `ups` | `notifications`,
  *     from the last poll snapshot (`unraid-broker-state.ts`). Unknown key or broker: `null`.
  *   - `publish({ target: { topic }, payload: { id } })`: the workload actions in
- *     {@link UNRAID_BROKER_ACTION_TOPICS}. Array start/stop and parity are not served.
- *   - `subscribe({ filter: { topic } })`: `containers` | `vms` | `array`. A change seen on a poll
- *     tick is one `broker.message` whose `key` is the topic and whose payload is the `getState`
- *     payload of that key. No poll loop of its own: the ticks are the core's state refresh
- *     (D1062) and the re-poll after an action. Nothing is sent at subscribe time: the consumer
- *     reads `getState` first.
+ *     `UNRAID_BROKER_ACTION_TOPICS`. Array start/stop and parity are not served.
+ *   - `subscribe({ filter: { topic } })`: `host` | `containers` | `vms` | `array`. A change seen
+ *     on a poll is one `broker.message` whose `key` is the topic and whose payload is the
+ *     `getState` payload of that key. Nothing is sent at subscribe time: the consumer reads
+ *     `getState` first.
  *   - `getBrokerConfig`: always `null`. A consumer never opens its own client.
+ *
+ * Freshness (D224). The broker owns no timer. A server is polled by:
+ *   1. the core's state refresh (D1062), while the server has an adopted Host or UPS device:
+ *      that registration is per DEVICE, and an integration with no device has none to make;
+ *   2. `getState`: it answers from the snapshot it holds, never waiting, and when the last poll
+ *      attempt is older than the connection's `pollIntervalMs` it starts one (serve and
+ *      revalidate). Every payload carries `polledAt`;
+ *   3. `publish`: after an action, and before refusing an id the snapshot does not list.
+ * So a subscription to a server with NO adopted device is not ticked on a schedule: it reports
+ * what the polls of (2) and (3) see. Closing that gap needs an integration-level registration in
+ * the core's refresh scheduler, which does not exist; a second timer here is not the answer.
  *
  * A call that cannot be served throws an {@link UnraidBrokerError} naming the reason.
  */
 import { randomUUID } from 'node:crypto'
-import type { IBrokerProvider, IScopedLogger } from '@dominevo/types'
+import {
+  type BrokerSubscribeResultSchema,
+  errMsg,
+  type IBrokerProvider,
+  type IScopedLogger,
+  UNRAID_BROKER_ACTION_TOPICS,
+  UnraidBrokerActionPayloadSchema,
+  type UnraidBrokerActionTopic,
+  UnraidBrokerActionTopicSchema,
+  type UnraidBrokerPublishResult,
+  type UnraidBrokerState,
+  UnraidBrokerStateKeySchema,
+  type UnraidBrokerWatchTopic,
+  UnraidBrokerWatchTopicSchema,
+} from '@dominevo/types'
 import { z } from 'zod'
 import {
   unraidBrokerChangeSignature,
   unraidBrokerState,
-  UnraidBrokerStateKeySchema,
-  type UnraidBrokerState,
   type UnraidBrokerStateSource,
-  type UnraidBrokerWatchTopic,
-  UnraidBrokerWatchTopicSchema,
 } from './unraid-broker-state.js'
 import type { UnraidClientLike, UnraidSnapshot } from './unraid-client-contract.js'
 import {
@@ -46,6 +67,7 @@ export type UnraidBrokerRefusal =
   | 'bad-filter'
   | 'bad-payload'
   | 'unknown-id'
+  | 'action-failed'
 
 /** A refused `publish` / `subscribe`: `reason` is the machine-readable cause, also in the message. */
 export class UnraidBrokerError extends Error {
@@ -60,31 +82,11 @@ export class UnraidBrokerError extends Error {
   }
 }
 
-/** The topics `publish` serves. */
-export const UnraidBrokerActionTopicSchema = z.enum([
-  'container.start',
-  'container.stop',
-  'container.pause',
-  'container.unpause',
-  'vm.start',
-  'vm.stop',
-  'vm.pause',
-  'vm.resume',
-  'vm.forceStop',
-  'vm.reboot',
-])
-export type UnraidBrokerActionTopic = z.infer<typeof UnraidBrokerActionTopicSchema>
-export const UNRAID_BROKER_ACTION_TOPICS: readonly UnraidBrokerActionTopic[] =
-  UnraidBrokerActionTopicSchema.options
-
 /** `publish.target` and `subscribe.filter`: the topic, validated against its own list after. */
 const TopicEnvelopeSchema = z.object({ topic: z.string().min(1) })
 
-/** `publish.payload` of every action: the id of the container or VM, as `getState` lists it. */
-export const UnraidBrokerActionPayloadSchema = z.object({
-  id: z.string().min(1),
-})
-export type UnraidBrokerActionPayload = z.infer<typeof UnraidBrokerActionPayloadSchema>
+/** What `subscribe` answers: the cap's own result shape. */
+type UnraidBrokerSubscribeResult = z.infer<typeof BrokerSubscribeResultSchema>
 
 /** One action: the ids it accepts (null: the list is unknown this poll) and the client call. */
 interface UnraidBrokerAction {
@@ -122,12 +124,6 @@ const ACTIONS: Readonly<Record<UnraidBrokerActionTopic, UnraidBrokerAction>> = {
   'vm.reboot': { knownIds: vmIds, run: (c, id) => c.vms.reboot(id) },
 }
 
-/** What a served `publish` answers. */
-export interface UnraidBrokerPublishResult {
-  readonly topic: UnraidBrokerActionTopic
-  readonly id: string
-}
-
 /** The data of one `broker.message` event. */
 export interface UnraidBrokerMessage {
   readonly brokerId: string
@@ -158,6 +154,7 @@ function sourceOf(manager: UnraidIntegrationManager): UnraidBrokerStateSource {
     status: manager.status,
     error: manager.error,
     snapshot: manager.getSnapshot(),
+    polledAt: manager.polledAt,
   }
 }
 
@@ -196,6 +193,21 @@ export class UnraidBroker {
     this.#subscriptions.clear()
   }
 
+  /** Drop the subscriptions of one server: its integration was deleted, nothing will tick them. */
+  forget(brokerId: string): void {
+    let dropped = 0
+    for (const [subscriptionId, subscription] of this.#subscriptions) {
+      if (subscription.brokerId !== brokerId) continue
+      subscription.off()
+      this.#subscriptions.delete(subscriptionId)
+      dropped += 1
+    }
+    this.#deps.logger.debug('unraid broker: subscriptions of a deleted server dropped', {
+      tags: deviceTagsOf(brokerId),
+      meta: { brokerId, dropped, ...deviceIdKnownMeta(brokerId) },
+    })
+  }
+
   #getState(brokerId: string, key: string): UnraidBrokerState | null {
     const manager = this.#deps.instances.getManager(brokerId)
     if (manager === null) {
@@ -207,9 +219,25 @@ export class UnraidBroker {
       this.#logNoState(brokerId, key, 'unknown-key')
       return null
     }
+    // Answer from what is held, now; the refresh, if one is due, lands for the next read.
     const state = unraidBrokerState(parsed.data, sourceOf(manager))
+    this.#revalidateIfStale(manager)
     if (state === null) this.#logNoState(brokerId, key, 'no-snapshot')
     return state
+  }
+
+  /**
+   * Start a poll when the last attempt is older than the connection's poll interval. Never
+   * awaited: the read that found the snapshot stale is not held for it. A server the core
+   * already refreshes on that interval never gets here stale.
+   */
+  #revalidateIfStale(manager: UnraidIntegrationManager): void {
+    // No client: nothing to read through. Reconnecting is the client registry's.
+    if (manager.client === null) return
+    const attemptedAt = manager.pollAttemptedAt
+    const windowMs = manager.getConnection().pollIntervalMs
+    if (attemptedAt !== null && Date.now() - attemptedAt < windowMs) return
+    void manager.poll()
   }
 
   #logNoState(brokerId: string, key: string, reason: string): void {
@@ -241,6 +269,21 @@ export class UnraidBroker {
     return manager
   }
 
+  /**
+   * Whether the server lists `id` for the action. `null`: the list could not be read, so it
+   * cannot vouch for the id and the server decides.
+   */
+  #lists(
+    manager: UnraidIntegrationManager,
+    action: UnraidBrokerAction,
+    id: string,
+  ): boolean | null {
+    const snapshot = manager.getSnapshot()
+    if (snapshot === null) return null
+    const known = action.knownIds(snapshot)
+    return known === null ? null : known.includes(id)
+  }
+
   async #publish(
     brokerId: string,
     target: Record<string, unknown>,
@@ -269,33 +312,45 @@ export class UnraidBroker {
         `topic '${topic.data}' takes the payload { id: string }`,
       )
     }
-    const client = manager.client
-    const snapshot = manager.getSnapshot()
-    if (client === null || snapshot === null) {
-      throw this.#refuse(brokerId, 'publish', 'not-connected', 'the server is not connected')
-    }
+    const notConnected = (): UnraidBrokerError =>
+      this.#refuse(brokerId, 'publish', 'not-connected', 'the server is not connected')
+    if (manager.client === null || manager.getSnapshot() === null) throw notConnected()
     const action = ACTIONS[topic.data]
     const id = body.data.id
-    // A list the last poll could not read cannot vouch for the id: the server decides then.
-    const known = action.knownIds(snapshot)
-    if (known !== null && !known.includes(id)) {
+    // The snapshot may predate the container or VM (created, or re-created under a new id,
+    // since the last poll): one fresh read before the id is refused.
+    if (this.#lists(manager, action, id) === false) {
+      await manager.pollFresh()
+      if (this.#lists(manager, action, id) === false) {
+        throw this.#refuse(
+          brokerId,
+          'publish',
+          'unknown-id',
+          `'${id}' is not listed by the server for '${topic.data}'`,
+        )
+      }
+    }
+    const client = manager.client
+    if (client === null) throw notConnected()
+    try {
+      await action.run(client, id)
+    } catch (err) {
       throw this.#refuse(
         brokerId,
         'publish',
-        'unknown-id',
-        `'${id}' is not listed by the server for '${topic.data}'`,
+        'action-failed',
+        `'${topic.data}' on '${id}' failed: ${errMsg(err)}`,
       )
     }
-    await action.run(client, id)
     this.#deps.logger.info('unraid broker: action sent', {
       tags: deviceTagsOf(brokerId),
       meta: { brokerId, topic: topic.data, id, ...deviceIdKnownMeta(brokerId) },
     })
-    await manager.poll()
+    await manager.pollFresh()
     return { topic: topic.data, id }
   }
 
-  #subscribe(brokerId: string, filter: Record<string, unknown>): { subscriptionId: string } {
+  #subscribe(brokerId: string, filter: Record<string, unknown>): UnraidBrokerSubscribeResult {
     const manager = this.#requireManager(brokerId, 'subscribe')
     const envelope = TopicEnvelopeSchema.safeParse(filter)
     if (!envelope.success) {
@@ -312,19 +367,24 @@ export class UnraidBroker {
     }
     const topic = parsed.data
     const subscriptionId = randomUUID()
+    // What the consumer could read when it subscribed; null: nothing (no snapshot).
     let last = unraidBrokerChangeSignature(topic, sourceOf(manager))
     const off = this.#deps.instances.onSnapshot(brokerId, () => {
       // The manager is replaced on a settings change: always the one published now.
       const current = this.#deps.instances.getManager(brokerId)
-      if (current === null) return
+      if (current === null) {
+        this.#deps.logger.debug('unraid broker: tick with no manager, nothing compared', {
+          tags: deviceTagsOf(brokerId),
+          meta: { brokerId, subscriptionId, topic, ...deviceIdKnownMeta(brokerId) },
+        })
+        return
+      }
       const source = sourceOf(current)
       const signature = unraidBrokerChangeSignature(topic, source)
-      // No snapshot (disconnected) is unknown, not a change: the baseline stands.
+      // No snapshot (disconnected) is unknown, not a change: what was last reported stands.
+      // `host` is the topic that reports the disconnect.
       if (signature === null || signature === last) return
-      const first = last === null
       last = signature
-      // The first snapshot after a subscribe made while disconnected is the baseline.
-      if (first) return
       const payload = unraidBrokerState(topic, source)
       if (payload === null) return
       this.#deps.emit({ brokerId, subscriptionId, key: topic, payload })

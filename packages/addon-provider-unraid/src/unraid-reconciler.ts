@@ -21,6 +21,8 @@ export interface UnraidReconcilerDeps {
   readonly applySettings: (integration: ReconcilerIntegration) => Promise<boolean>
   /** Remove the Host, container and VM devices of an integration (entity children follow the Host). */
   readonly removeDevices: (integrationId: string) => Promise<number>
+  /** A DELETED integration: drop what was held for it besides its devices (broker subscriptions). */
+  readonly forgetIntegration: (integrationId: string) => void
   /** Integration ids that own devices here; absent = no orphan sweep (two concordant reads, see OrphanIntegrationSweep). */
   readonly ownerIntegrationIds?: () => Promise<readonly string[]>
   /** Test seam for the sweep's clock and interval. */
@@ -113,6 +115,8 @@ export class UnraidReconciler {
   async onLifecycle(kind: IntegrationLifecycleKind, integrationId: string | null): Promise<void> {
     await this.reconcile()
     if (kind === 'enabled' || integrationId === null) return
+    // A disabled integration can come back under the same id: only a delete forgets it.
+    if (kind === 'deleted') this.#deps.forgetIntegration(integrationId)
     try {
       const removed = await this.#deps.removeDevices(integrationId)
       this.#deps.logger.info('Unraid integration devices removed', {

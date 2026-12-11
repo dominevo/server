@@ -36,10 +36,12 @@ export interface UnraidIntegrationManagerOptions {
 
 /**
  * Wraps exactly one {@link UnraidClientLike} (= one Unraid server). Owns no
- * timer: on `start()` it connects and fetches the first snapshot; the core's
- * state refresh (D1062) calls `poll()` after that, firing `onPolled` each time. Mirrors the
- * Velux / Ecowitt integration managers, with the same fresh-client-on-reconnect
- * discipline.
+ * timer: on `start()` it connects and fetches the first snapshot; after that `poll()` is
+ * called by the core's state refresh (D1062, for a server with an adopted device) and by a
+ * broker read that found the snapshot stale (`unraid-broker.ts`), firing `onPolled` each time.
+ * One poll runs at a time. A poll that fails leaves the last snapshot in place and turns the
+ * status to `error` until one answers again. Mirrors the Velux / Ecowitt integration
+ * managers, with the same fresh-client-on-reconnect discipline.
  */
 export class UnraidIntegrationManager {
   readonly #id: string
@@ -55,6 +57,9 @@ export class UnraidIntegrationManager {
   #snapshot: UnraidSnapshot | null = null
   #status: UnraidInstanceStatus = 'disconnected'
   #error: string | null = null
+  #polledAt: number | null = null
+  #pollAttemptedAt: number | null = null
+  #pollInFlight: Promise<void> | null = null
 
   constructor(options: UnraidIntegrationManagerOptions) {
     this.#id = options.id
@@ -97,6 +102,16 @@ export class UnraidIntegrationManager {
     return this.#snapshot
   }
 
+  /** When the snapshot held now was read (epoch ms); null while there is none. */
+  get polledAt(): number | null {
+    return this.#polledAt
+  }
+
+  /** When a poll was last started, answered or not (epoch ms); null before the first. */
+  get pollAttemptedAt(): number | null {
+    return this.#pollAttemptedAt
+  }
+
   /** The live client, or null when stopped. Entity children drive commands here. */
   get client(): UnraidClientLike | null {
     return this.#client
@@ -130,7 +145,9 @@ export class UnraidIntegrationManager {
     this.#client = client
 
     await client.connect()
+    this.#pollAttemptedAt = Date.now()
     this.#snapshot = await fetchSnapshot(client, this.#sectionFailed)
+    this.#polledAt = Date.now()
     this.#reportSchemaGaps(client)
 
     this.#status = 'connected'
@@ -151,6 +168,7 @@ export class UnraidIntegrationManager {
     const client = this.#client
     this.#client = null
     this.#snapshot = null
+    this.#polledAt = null
     this.#status = 'disconnected'
     if (client) {
       try {
@@ -172,19 +190,52 @@ export class UnraidIntegrationManager {
     await this.start()
   }
 
-  /** Re-fetch the snapshot once, then fan it out. Best-effort. */
-  async poll(): Promise<void> {
+  /**
+   * Re-fetch the snapshot once, then fan it out. Single-flight: a call made while a poll is
+   * running joins that poll. A failure is kept on `error` and turns the status to `error`; the
+   * last snapshot stays. Never throws.
+   */
+  poll(): Promise<void> {
+    const running = this.#pollInFlight
+    if (running !== null) return running
+    const run = this.#pollOnce().finally(() => {
+      if (this.#pollInFlight === run) this.#pollInFlight = null
+    })
+    this.#pollInFlight = run
+    return run
+  }
+
+  /**
+   * A poll that STARTS after this call: a poll already running may have read the server
+   * before the caller's write, so it is waited out first.
+   */
+  async pollFresh(): Promise<void> {
+    const running = this.#pollInFlight
+    if (running !== null) await running
+    await this.poll()
+  }
+
+  async #pollOnce(): Promise<void> {
     const client = this.#client
-    if (client === null) return
+    // Not started, or still connecting: `start()` reads the first snapshot itself.
+    if (client === null || this.#status === 'connecting' || this.#status === 'disconnected') return
+    this.#pollAttemptedAt = Date.now()
     try {
-      this.#snapshot = await fetchSnapshot(client, this.#sectionFailed)
+      const snapshot = await fetchSnapshot(client, this.#sectionFailed)
+      // Stopped or reconnected while the read was out: its answer belongs to no one.
+      if (this.#client !== client) return
+      this.#snapshot = snapshot
+      this.#polledAt = Date.now()
       this.#reportSchemaGaps(client)
       this.#error = null
+      this.#status = 'connected'
     } catch (err) {
+      if (this.#client !== client) return
       this.#error = errMsg(err)
+      this.#status = 'error'
       this.#logger.debug('UnraidIntegrationManager: snapshot poll failed', {
-        tags: { instanceId: this.#id },
-        meta: { error: this.#error },
+        tags: { instanceId: this.#id, ...deviceTagsOf(this.#id) },
+        meta: { error: this.#error, ...deviceIdKnownMeta(this.#id) },
       })
     }
     this.#onPolled(this.#id)

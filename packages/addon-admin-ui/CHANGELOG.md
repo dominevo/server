@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API explorer lists the IR code library methods with the remote ones
+- System > Connectivity: a provider whose instances serve a function from another section (an Unraid server as a broker) no longer shows a fixed row with a switch under Brokers
 
 ## [0.1.86] - 2026-12-11
 

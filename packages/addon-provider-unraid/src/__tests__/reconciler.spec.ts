@@ -34,6 +34,7 @@ function harness(
     list: () => [...live],
     remove: async (id) => void live.delete(id),
   }
+  const forgotten: string[] = []
   const reconciler = new UnraidReconciler({
     addonId: ADDON,
     logger,
@@ -44,8 +45,11 @@ function harness(
       removedDevices.push(id)
       return 3
     },
+    forgetIntegration: (id) => {
+      forgotten.push(id)
+    },
   })
-  return { reconciler, live, removedDevices }
+  return { reconciler, live, removedDevices, forgotten }
 }
 
 describe('Unraid reconcile never removes devices on an unanswered read', () => {
@@ -83,5 +87,13 @@ describe('Unraid reconcile never removes devices on an unanswered read', () => {
     expect(h.removedDevices).toEqual(['int-a'])
     expect(h.live.has('int-a')).toBe(false)
     expect(h.live.has('int-b')).toBe(true)
+  })
+
+  it('a Deleted integration is forgotten; a Disabled one is not, it can come back', async () => {
+    const h = harness(async () => [B])
+    await h.reconciler.onLifecycle('disabled', 'int-a')
+    expect(h.forgotten).toEqual([])
+    await h.reconciler.onLifecycle('deleted', 'int-a')
+    expect(h.forgotten).toEqual(['int-a'])
   })
 })

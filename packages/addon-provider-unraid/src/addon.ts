@@ -256,6 +256,7 @@ export class UnraidProviderAddon extends BaseDeviceProvider {
         return true
       },
       removeDevices: (integrationId) => this.cascadeRemoveDevicesForIntegration(integrationId),
+      forgetIntegration: (integrationId) => this.broker?.forget(integrationId),
       ownerIntegrationIds: () => this.ownerIntegrationIds(),
     })
     return this.integrationReconciler

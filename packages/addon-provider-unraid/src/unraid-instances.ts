@@ -11,6 +11,7 @@ import {
   REDACTED_SECRET,
   type RecordsAccess,
   RecordIntegrationInstances,
+  UNRAID_BROKER_KIND,
 } from '@dominevo/types'
 import { z } from 'zod'
 import {
@@ -34,8 +35,6 @@ export const unraidConnectionsEntryKind = defineEntryKind('connections', {
   }),
   writeTrigger: 'an operator adds, edits or removes an Unraid server integration',
 })
-/** The registry kind of an Unraid server among the `broker` instances. */
-export const UNRAID_BROKER_KIND = 'unraid'
 
 export type UnraidConnectionBody = z.infer<typeof unraidConnectionsEntryKind.schema>
 
@@ -66,8 +65,9 @@ export function buildUnraidInstances(
           label: 'Unraid',
           functionCap: 'device-provider',
           role: 'devices',
-          // The server is also a `broker` instance of kind `unraid` (planning#966): a link to a
-          // broker of that kind lists it, and its page section stays the device one.
+          // The server is also a `broker` instance of kind `unraid` (planning#966): a consumer
+          // that asks for the instances of a broker kind finds it. It is managed on its device
+          // section only; the admin page's Brokers section does not list it (`sectionProviders`).
           alsoServes: ['broker'],
           brokerKind: UNRAID_BROKER_KIND,
         },

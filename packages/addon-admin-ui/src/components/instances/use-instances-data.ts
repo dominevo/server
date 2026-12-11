@@ -27,6 +27,7 @@ import {
   type PanelRow,
   type PanelState,
   sectionHolder,
+  sectionProviders,
 } from './instances-model'
 
 const POLL_INTERVAL_MS = 5_000
@@ -73,7 +74,7 @@ export function useInstancesData(functionCap: string): InstancesData {
     keyShape: 'raw',
   })
 
-  const functionProviders = useMemo<readonly FunctionProvider[]>(
+  const capProviders = useMemo<readonly FunctionProvider[]>(
     () =>
       (functionQuery.data ?? []).map((p) => ({
         addonId: p.addonId,
@@ -83,8 +84,8 @@ export function useInstancesData(functionCap: string): InstancesData {
   )
   const holderIds = useMemo<readonly string[]>(() => {
     const holding = new Set((holdersQuery.data ?? []).map((p) => p.addonId))
-    return functionProviders.map((p) => p.addonId).filter((id) => holding.has(id))
-  }, [functionProviders, holdersQuery.data])
+    return capProviders.map((p) => p.addonId).filter((id) => holding.has(id))
+  }, [capProviders, holdersQuery.data])
 
   const holderQueries = useQueries({
     queries: holderIds.map((addonId) => ({
@@ -103,14 +104,23 @@ export function useInstancesData(functionCap: string): InstancesData {
 
   const state = deriveState([functionQuery, holdersQuery, ...holderQueries])
 
+  const answeredHolders = useMemo<readonly HolderData[]>(
+    () => holderQueries.flatMap((q) => (q.data === undefined ? [] : [q.data])),
+    [holderQueries],
+  )
   // A page section is a filter on `kinds[].functionCap` (D1013): the holder as THIS section sees it.
   const holders = useMemo<readonly HolderData[]>(
     () =>
-      holderQueries.flatMap((q) => {
-        const holder = q.data === undefined ? null : sectionHolder(q.data, functionCap)
+      answeredHolders.flatMap((answered) => {
+        const holder = sectionHolder(answered, functionCap)
         return holder === null ? [] : [holder]
       }),
-    [holderQueries, functionCap],
+    [answeredHolders, functionCap],
+  )
+  // A provider whose instances serve this capability from another section has no row here.
+  const functionProviders = useMemo<readonly FunctionProvider[]>(
+    () => sectionProviders(capProviders, answeredHolders, functionCap),
+    [capProviders, answeredHolders, functionCap],
   )
   const displayNames = useMemo(
     () => providerNamesByAddon(addonsQuery.data ?? []),

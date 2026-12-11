@@ -192,7 +192,7 @@ export class UnraidWorkloadDevice extends BaseDevice<typeof unraidWorkloadSchema
       tags: { deviceId: this.id },
       meta: { action, workload: this.ref },
     })
-    await manager.poll()
+    await manager.pollFresh()
   }
 
   /** The `workload` slice from the live snapshot; unknown while the server does not answer. */

@@ -4,6 +4,7 @@
 // own dist, so the lever ships with `dominevo deploy` (D455).
 export * from './audio/audio-chunk-format.js'
 export * from './brokers/smtp-inbound.js'
+export * from './brokers/unraid.js'
 export type {
   EventOwnerType,
   MediaOwnerKey,

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Added the ir-library capability and the irLibraryFile setting of a remote
+- Unraid broker kind: the state payloads, topics and action payload of an Unraid server served as a broker instance are declared here, each state carrying the time it was polled
 
 ### Added
 

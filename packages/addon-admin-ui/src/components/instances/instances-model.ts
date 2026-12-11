@@ -287,6 +287,24 @@ export function sectionHolder(holder: HolderData, functionCap: string): HolderDa
   }
 }
 
+/**
+ * The providers of the function capability that belong on this section. A provider that holds
+ * instances and has NO kind in the section is left out: its instances serve the capability from
+ * another section (`alsoServes`), where they are managed, so here it would be a fixed row whose
+ * switch turns the capability off under them. `answered` is every holder as it ANSWERED, not
+ * narrowed; a holder that has not answered yet is kept (D315: unknown is not absent).
+ */
+export function sectionProviders(
+  providers: readonly FunctionProvider[],
+  answered: readonly HolderData[],
+  functionCap: string,
+): readonly FunctionProvider[] {
+  const elsewhere = new Set(
+    answered.filter((h) => sectionHolder(h, functionCap) === null).map((h) => h.addonId),
+  )
+  return providers.filter((p) => !elsewhere.has(p.addonId))
+}
+
 /** Whether Add must ask which kind: only when the provider offers a real choice. */
 export function needsKindPicker(description: IntegrationInstanceDescription): boolean {
   return (description.kinds?.length ?? 0) > 1
