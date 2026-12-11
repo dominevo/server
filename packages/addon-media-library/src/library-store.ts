@@ -106,6 +106,19 @@ export function imagePathOf(itemId: string, which: ImageKind): string {
   return `${HUB_PLANE_BASE}/${IMG_PLANE_PREFIX}/${itemId}/${which}`
 }
 
+/**
+ * The poster path an item carries: `null` when the row has no poster source and is not a playable kind
+ * with a file (a poster is then taken from the file); else the image-plane path.
+ */
+export function posterPathOf(
+  row: Pick<ItemRow, 'id' | 'kind' | 'posterSource'>,
+  hasFile: boolean,
+): string | null {
+  return row.posterSource === null && !(isPlayableKind(row) && hasFile)
+    ? null
+    : imagePathOf(row.id, 'poster')
+}
+
 export function isWatched(positionMs: number, durationMs: number): boolean {
   return durationMs > 0 && positionMs / durationMs >= WATCHED_FRACTION
 }
@@ -173,7 +186,9 @@ export class LibraryStore {
    */
   private async backfillRecentAt(): Promise<void> {
     // Only the rows without one: an already-backfilled database reads nothing more than this.
-    const missing = await this.queryAllItems({ where: { topLevel: true, recentAt: null } })
+    const missing = await this.queryAllItems({
+      where: { topLevel: true, recentAt: null },
+    })
     if (missing.length === 0) return
     const newest = new Map<string, number>()
     for (const ids of chunksOf(
@@ -192,10 +207,15 @@ export class LibraryStore {
       await this.db.upsertMany(
         ITEMS,
         ['id'],
-        batch.map((row) => ({ ...row, recentAt: Math.max(row.addedAt, newest.get(row.id) ?? 0) })),
+        batch.map((row) => ({
+          ...row,
+          recentAt: Math.max(row.addedAt, newest.get(row.id) ?? 0),
+        })),
       )
     }
-    this.logger.info('backfilled recentAt on top-level items', { meta: { items: missing.length } })
+    this.logger.info('backfilled recentAt on top-level items', {
+      meta: { items: missing.length },
+    })
   }
 
   private invalid =
@@ -528,7 +548,10 @@ export class LibraryStore {
   async listSeasons(userId: string, seriesId: string): Promise<MediaSeason[]> {
     const episodes = await this.visible(userId, await this.episodesOf(seriesId))
     if (episodes.length === 0) return []
-    const [series] = await this.queryItems({ where: { id: seriesId }, limit: 1 })
+    const [series] = await this.queryItems({
+      where: { id: seriesId },
+      limit: 1,
+    })
     const posters = series?.seasonPosters ?? {}
     const watched = new Set(
       (
@@ -657,7 +680,11 @@ export class LibraryStore {
     )
     const seasons = new Map<
       string,
-      { seriesId: string; seasonNumber: number; episodes: MarkerSourceEpisode[] }
+      {
+        seriesId: string
+        seasonNumber: number
+        episodes: MarkerSourceEpisode[]
+      }
     >()
     for (const episode of episodes) {
       const file = episode.filePath === null ? undefined : files.get(episode.filePath)
@@ -683,7 +710,10 @@ export class LibraryStore {
         durationSec: file.probeOk && file.durationMs !== null ? file.durationMs / 1000 : null,
         audio: file.streams
           .filter((stream) => stream.kind === 'audio')
-          .map((stream) => ({ language: stream.language, isDefault: stream.isDefault })),
+          .map((stream) => ({
+            language: stream.language,
+            isDefault: stream.isDefault,
+          })),
       })
       seasons.set(key, season)
     }
@@ -1086,7 +1116,11 @@ export class LibraryStore {
       if (!row.watched) {
         const [summary] = row.positionMs > 0 ? await this.summaries([item], userId, language) : []
         if (summary !== undefined) {
-          entries.push({ item: summary, progress: toProgress(row), upNext: false })
+          entries.push({
+            item: summary,
+            progress: toProgress(row),
+            upNext: false,
+          })
         }
       } else if (first && seriesId !== null) {
         const next = await this.upNextAfter(userId, seriesId, item)
@@ -1128,7 +1162,9 @@ export class LibraryStore {
         (
           await this.visible(
             userId,
-            await this.queryItems({ whereIn: { id: rows.map((row) => row.itemId) } }),
+            await this.queryItems({
+              whereIn: { id: rows.map((row) => row.itemId) },
+            }),
           )
         ).map((item) => [item.id, item]),
       )
@@ -1299,10 +1335,7 @@ function toSummary(
     publishedAt: row.publishedAt ?? null,
     seasonNumber: row.seasonNumber,
     episodeNumber: row.episodeNumber,
-    posterPath:
-      row.posterSource === null && !(isPlayableKind(row) && file !== undefined)
-        ? null
-        : imagePathOf(row.id, 'poster'),
+    posterPath: posterPathOf(row, file !== undefined),
     addedAt: row.addedAt,
     durationMs: file?.durationMs ?? null,
     playable: isPlayableKind(row) && file !== undefined,

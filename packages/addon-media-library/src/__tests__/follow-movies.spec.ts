@@ -111,6 +111,40 @@ describe('followed movies', () => {
     await expect(service.followMovie({ tmdbId: 404 })).rejects.toThrow(/tmdb-not-found/)
   })
 
+  it('listFollowed carries the poster path of the linked library movie, null without a library item or a poster', async () => {
+    releases.set(21, day(-1))
+    releases.set(22, day(-1))
+    releases.set(23, day(-1))
+    await real.db.upsertMany(
+      ITEMS,
+      ['id'],
+      [
+        libraryRow({
+          id: 'folder:m:21',
+          kind: 'movie',
+          title: 'A',
+          tmdbId: 21,
+          posterSource: 'x',
+        }),
+        libraryRow({
+          id: 'folder:m:22',
+          kind: 'movie',
+          title: 'B',
+          tmdbId: 22,
+        }),
+      ],
+    )
+    for (const tmdbId of [21, 22, 23]) await service.followMovie({ tmdbId })
+    const byId = new Map(
+      (await service.listFollowed()).flatMap((entry) =>
+        entry.kind === 'movie' ? [[entry.id, entry.posterPath] as const] : [],
+      ),
+    )
+    expect(byId.get('tmdb-movie:21')).toBe('/addon/media-library/img/folder:m:21/poster')
+    expect(byId.get('tmdb-movie:22')).toBeNull()
+    expect(byId.get('tmdb-movie:23')).toBeNull()
+  })
+
   it('wanted is a released movie with no file: a file in the library, or a date still ahead, leaves it out', async () => {
     releases.set(1, day(-1)) // released, no file: wanted
     releases.set(2, day(-9)) // released, filed: not wanted
@@ -141,7 +175,11 @@ describe('followed movies', () => {
     for (const id of [1, 2, 3, 4, 5]) await service.followMovie({ tmdbId: id })
     const wanted = await service.wanted({})
     expect(wanted.map((entry) => entry.kind === 'movie' && entry.tmdbId)).toEqual([1, 5])
-    expect(wanted[0]).toMatchObject({ kind: 'movie', releaseDate: day(-1), title: 'movie 1' })
+    expect(wanted[0]).toMatchObject({
+      kind: 'movie',
+      releaseDate: day(-1),
+      title: 'movie 1',
+    })
     expect((await service.wanted({ limit: 1 })).length).toBe(1)
     const followed = await service.listFollowed()
     expect(followed.find((entry) => entry.tmdbId === 2)).toMatchObject({

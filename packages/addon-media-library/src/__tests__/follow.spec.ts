@@ -186,6 +186,23 @@ describe('followed series', () => {
     expect(await real.db.count(FOLLOWED_EPISODES, { where: { followId: SERIES } })).toBe(3)
   })
 
+  it('listFollowed carries the library poster path of a linked series, null for an unlinked or poster-less one', async () => {
+    await library([
+      {
+        ...seriesRow(SERIES, 'Alpha', 1399, 2011),
+        posterSource: 'https://img/a.jpg',
+      },
+      seriesRow('folder:s:bare', 'Bare', 1400, 2012),
+    ])
+    await service.follow({ seriesId: SERIES })
+    await service.follow({ seriesId: 'folder:s:bare' })
+    await service.follow({ tmdbId: 7777 })
+    const byId = new Map((await followedSeries()).map((entry) => [entry.id, entry.posterPath]))
+    expect(byId.get(SERIES)).toBe(`/addon/media-library/img/${SERIES}/poster`)
+    expect(byId.get('folder:s:bare')).toBeNull()
+    expect(byId.get('tmdb:7777')).toBeNull()
+  })
+
   it('refuses what is not a followable series, and writes nothing', async () => {
     await library([
       { ...seriesRow('folder:s:ccc', 'Untagged', 0, null), tmdbId: null },

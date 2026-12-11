@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The followed list carries each linked item's poster, so another app can show covers
+
 ### Changed
 
 - New app icon in the shell, drawn for this app in the shared Dominevo style

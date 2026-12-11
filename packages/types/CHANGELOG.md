@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Season and holiday site modes: a system setting, and a modes clause on time windows and notification schedules
+- Followed series and movies carry their library poster path
+
 ### Changed
 
 - net-hosts gains testConnection and net-reach file entries carry permissions
 - The energy balance and counter-total derivation moved to @dominevo/types so the device card and scheduled reports share it
 - New internal live-view-link capability and a live-grant notification attachment type
-
-### Added
-
-- Season and holiday site modes: a system setting, and a modes clause on time windows and notification schedules
 
 ## [0.1.67] - 2026-12-11
 

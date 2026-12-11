@@ -3122,6 +3122,7 @@ Enum: `"replace" \| "add"`
 - `year`: `number \| null`
 - `createdAt`: `number`
 - `libraryItemId`: `string \| null`
+- `posterPath?`: `string \| null`
 - `releaseDate`: `string \| null`
 - `hasFile`: `boolean`
 - `catalogRefreshedAt`: `number \| null`
@@ -3141,6 +3142,7 @@ Enum: `"replace" \| "add"`
 - `fromSeason`: `number`
 - `createdAt`: `number`
 - `libraryItemId`: `string \| null`
+- `posterPath?`: `string \| null`
 - `missingCount`: `number`
 - `nextAirDate`: `string \| null`
 - `catalogRefreshedAt`: `number \| null`

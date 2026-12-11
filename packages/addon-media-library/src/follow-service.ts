@@ -11,6 +11,7 @@ import type {
   Wanted,
   FollowEpisode,
 } from '@dominevo/types'
+import { posterPathOf } from './library-store.js'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import { parseRows, queryAll, type LibraryDb } from './db.js'
 import type { MetadataProvider, ProviderMatch } from './metadata.js'
@@ -644,6 +645,7 @@ export class FollowService {
         fromSeason: follow.fromSeason,
         createdAt: follow.createdAt,
         libraryItemId: library?.id ?? null,
+        posterPath: library === undefined ? null : posterPathOf(library, library.filePath !== null),
         missingCount: wanted.filter(
           (row) =>
             row.airDate !== null &&
@@ -666,6 +668,7 @@ export class FollowService {
         (row) => row.kind === 'movie' && row.topLevel,
       )
       const filed = inLibrary.find((row) => row.filePath !== null)
+      const linked = filed ?? inLibrary[0]
       out.push({
         kind: 'movie',
         id: follow.id,
@@ -674,6 +677,7 @@ export class FollowService {
         year: follow.year,
         createdAt: follow.createdAt,
         libraryItemId: (filed ?? inLibrary[0])?.id ?? null,
+        posterPath: linked === undefined ? null : posterPathOf(linked, linked.filePath !== null),
         releaseDate: follow.releaseDate ?? null,
         hasFile: filed !== undefined,
         catalogRefreshedAt: follow.releaseCheckedAt ?? null,

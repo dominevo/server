@@ -338,6 +338,11 @@ export const FollowedSeriesSchema = z.object({
   fromSeason: z.number().int().min(1),
   createdAt: z.number().int().nonnegative(),
   libraryItemId: z.string().nullable(),
+  /**
+   * Hub-relative image-plane path of the linked library item's poster; `null` when no library item is
+   * linked or it has no poster.
+   */
+  posterPath: z.string().nullable().optional(),
   /** Aired episodes (air date today or earlier) with no file in the library. */
   missingCount: z.number().int().nonnegative(),
   /** The earliest air date after today (`YYYY-MM-DD`), `null` when none is known. */
@@ -360,6 +365,11 @@ export const FollowedMovieSchema = z.object({
   year: z.number().int().nullable(),
   createdAt: z.number().int().nonnegative(),
   libraryItemId: z.string().nullable(),
+  /**
+   * Hub-relative image-plane path of the linked library item's poster; `null` when no library item is
+   * linked or it has no poster.
+   */
+  posterPath: z.string().nullable().optional(),
   /** `YYYY-MM-DD`, or `null` when TMDB has no date yet. */
   releaseDate: z.string().nullable(),
   /** The library holds a file for this movie. */
@@ -675,7 +685,10 @@ export const mediaLibraryCapability = {
      * Refused with a code-prefixed message: `not-configured`, `rate-limited`, `not-found`, `rejected`, `upstream`.
      */
     searchSubtitles: method(
-      z.object({ itemId: z.string().min(1), language: z.string().min(2).max(12) }),
+      z.object({
+        itemId: z.string().min(1),
+        language: z.string().min(2).max(12),
+      }),
       z.array(SubtitleSearchResultSchema).readonly(),
       { caller: 'required' },
     ),
@@ -694,7 +707,9 @@ export const mediaLibraryCapability = {
       { kind: 'mutation', caller: 'required' },
     ),
     /** The online subtitle allowance left, from the last download answer; unknown fields are `null`. */
-    subtitleQuota: method(z.object({}), SubtitleQuotaSchema, { caller: 'required' }),
+    subtitleQuota: method(z.object({}), SubtitleQuotaSchema, {
+      caller: 'required',
+    }),
     /** Start a scan of every source now; answers at once, the scan runs in the background. */
     rescan: method(z.object({}), z.object({ started: z.boolean() }), {
       kind: 'mutation',
@@ -727,7 +742,9 @@ export const mediaLibraryCapability = {
                 input.fromSeason === undefined
               : [input.seriesId, input.tmdbId, input.tvdbId].filter((key) => key !== undefined)
                   .length === 1,
-          { message: 'give exactly one of seriesId, tmdbId and tvdbId (a movie: tmdbId alone)' },
+          {
+            message: 'give exactly one of seriesId, tmdbId and tvdbId (a movie: tmdbId alone)',
+          },
         ),
       FollowedSchema,
       { kind: 'mutation', auth: 'admin', role: 'admin' },
@@ -790,7 +807,10 @@ export const mediaLibraryCapability = {
      * `no-series-root` (no series folder is configured to build a new path in).
      */
     destination: method(
-      z.object({ followId: z.string().min(1), season: z.number().int().min(1) }),
+      z.object({
+        followId: z.string().min(1),
+        season: z.number().int().min(1),
+      }),
       FollowDestinationSchema,
       { auth: 'admin', role: 'admin' },
     ),
