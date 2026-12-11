@@ -51,13 +51,16 @@ import {
   ensureAlarmProfiles,
   isDefaultAlarmProfileId,
   isScheduleActive,
+  modesOnlySite,
   NC_ALARM_DEFAULT_PROFILE_ID,
   renameAlarmProfile as renameAlarmProfilePure,
   type NcAlarmModeNotifyPolicy,
   resolveModeDelays,
   resolveModeNotifyPolicy,
   ruleFireOfClaim,
+  scheduleNamesUnreadModes,
   syncActiveAlarmProfileSettings,
+  type TimeSite,
 } from '@dominevo/types'
 import { readCurrentCommandOrigin } from '@dominevo/server/system/addon-utils'
 import { z } from 'zod'
@@ -736,6 +739,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
    * moves `machine.changedAt`, and `armAnyway` then finds it stale.
    */
   private refusal: NcAlarmRefusal | null = null
+  private scheduleSiteSource: (() => TimeSite | undefined) | null = null
   /** The refusal whose Arm anyway was pressed last — a second press is `used`. */
   private spentRefusalId: string | null = null
   /** Makes refusal ids unique inside one millisecond. */
@@ -1343,6 +1347,11 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     this.armGuard = hook
   }
 
+  /** Where a mode's activation schedule reads the season / holiday from (planning#1137). */
+  setScheduleSiteSource(source: (() => TimeSite | undefined) | null): void {
+    this.scheduleSiteSource = source
+  }
+
   /**
    * A plain arm. Refused on any open covered device the mode does not tolerate
    * — pressed once or ten times, the answer is the same; the only way past a
@@ -1385,7 +1394,17 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     const schedule = modeDelaysFromPersisted(this.config.get('modeDelays')).entries.find(
       (e) => e.mode === mode,
     )?.schedule
-    return isScheduleActive(schedule, now)
+    const site = this.scheduleSiteSource?.()
+    if (scheduleNamesUnreadModes(schedule, site)) {
+      this.ctx.logger.warn(
+        'mode activation schedule names a season or holiday and the site modes are unread',
+        {
+          tags: { deviceId: this.id },
+          meta: { mode },
+        },
+      )
+    }
+    return isScheduleActive(schedule, now, modesOnlySite(site))
   }
 
   /**

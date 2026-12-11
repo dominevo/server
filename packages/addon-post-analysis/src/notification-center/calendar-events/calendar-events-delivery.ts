@@ -5,7 +5,13 @@
  * spans no camera. Text is frozen at enqueue, in the hub language.
  */
 
-import type { CalendarEvent, IScopedLogger, NcRuleTarget, NcTargetOverrides } from '@dominevo/types'
+import type {
+  CalendarEvent,
+  IScopedLogger,
+  NcRuleTarget,
+  NcTargetOverrides,
+  TimeSite,
+} from '@dominevo/types'
 import type { NcOutboxEnqueueInput, NcOutboxPayload } from '../outbox.js'
 import { NC_SYSTEM_DEVICE_ID } from '../rule-engine.js'
 import { renderTemplate } from '../render-template.js'
@@ -31,6 +37,8 @@ export interface CalendarEventsDeliveryInput {
   /** Per-target settings (D1032); `logger` names a target skipped by its own schedule. */
   readonly targetOverrides?: NcTargetOverrides
   readonly logger?: IScopedLogger
+  /** The site a target's own schedule reads its season / holiday from (planning#1137). */
+  readonly site?: TimeSite | undefined
 }
 
 function calendarEventsRecordId(ruleId: string, windowEndMs: number): string {
@@ -116,6 +124,7 @@ export function buildCalendarEventsOutboxInputs(
           enabled,
           input.scheduleWindow.endMs,
           NC_SYSTEM_DEVICE_ID,
+          input.site,
         )
   return scheduled.map((target) => {
     const own = targetDelivery(rule, target)

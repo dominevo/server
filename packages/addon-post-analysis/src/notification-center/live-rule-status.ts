@@ -19,7 +19,13 @@ import {
   TimelapseScheduler,
 } from './timelapse/timelapse-scheduler.js'
 import { findLastClosedWindow, findNextWindowOpen } from './timelapse/window-bounds.js'
-import type { CameraOccupancySnapshot, IScopedLogger, NcRule, TimelapseRule } from '@dominevo/types'
+import type {
+  CameraOccupancySnapshot,
+  IScopedLogger,
+  NcRule,
+  TimeSite,
+  TimelapseRule,
+} from '@dominevo/types'
 import { readTimelapseGeneratedAt, ruleGroupingApplies } from '@dominevo/types'
 import type { NotificationCenterDeps } from './index.js'
 
@@ -50,6 +56,7 @@ export interface LiveRuleStatusHost {
   readonly now: () => number
   readonly occupancyWatcher: OccupancyWatcher
   readonly timelapseScheduler: TimelapseScheduler | null
+  scheduleSite?(): TimeSite | undefined
 }
 
 /**
@@ -149,11 +156,13 @@ export async function timelapseStatusFor(
     schedule: rule.schedule,
     nowMs: now,
     lookbackMs: TIMELAPSE_LOOKBACK_MS,
+    site: host.scheduleSite?.(),
   })
   const nextWindow = findNextWindowOpen({
     schedule: rule.schedule,
     nowMs: now,
     lookaheadMs: TIMELAPSE_LOOKAHEAD_MS,
+    site: host.scheduleSite?.(),
   })
   const devices: NcTimelapseDeviceStatus[] = []
   for (const deviceId of rule.deviceIds) {

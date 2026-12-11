@@ -11867,6 +11867,13 @@
       ]
     },
     {
+      "name": "holidayChoiceOf",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/time-window-input/time-window-model.ts",
+      "summary": "The pure edits of a daily window. A window keeps its optional keys OMITTED when unset (it is serialised into recipes and generated files), and \"every day\" is the absence of `days`, never a list of seven."
+    },
+    {
       "name": "HorizontalSlider",
       "kind": "component",
       "area": "composites",
@@ -18946,6 +18953,13 @@
       "summary": "Steps matching `query` (all tokens in the name, or all in one field label). Empty query = all."
     },
     {
+      "name": "seasonChoiceOf",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/time-window-input/time-window-model.ts",
+      "summary": "The pure edits of a daily window. A window keeps its optional keys OMITTED when unset (it is serialised into recipes and generated files), and \"every day\" is the absence of `days`, never a list of seven."
+    },
+    {
       "name": "SECRET_MASK_PLACEHOLDER",
       "kind": "constant",
       "area": "composites",
@@ -20747,6 +20761,39 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/siren/model.ts",
       "summary": "A trigger asks seconds OR plays; neither is the camera default."
+    },
+    {
+      "name": "SiteModesInput",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/time-window-input/SiteModesInput.tsx",
+      "summary": "The optional season / holiday clause of a time window or a notification schedule (planning#1137): \"Season: any / summer / winter\" and \"Holiday: any / yes / no\". `any` leaves the key out; with both on `any` the clause …",
+      "props": [
+        {
+          "name": "value",
+          "type": "ModeClause | undefined",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onChange",
+          "type": "(next: ModeClause | undefined) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "testIdPrefix",
+          "type": "string",
+          "optional": true,
+          "doc": "Prefix of the test ids: `<p>-season`, `<p>-holiday`."
+        }
+      ]
     },
     {
       "name": "Skeleton",
@@ -23270,6 +23317,12 @@
           "doc": "With `clockOnly`: an end may also be a sunrise / sunset / dawn / dusk time (with an offset), for a stored shape that keeps a sun range besid"
         },
         {
+          "name": "modes",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Offer the optional Season / Holiday row (the window's `modes` clause, ANDed after the rest; a window may carry only that). Default true, exc"
+        },
+        {
           "name": "siteHasNoLocation",
           "type": "boolean",
           "optional": true,
@@ -25678,6 +25731,13 @@
       "summary": "The system's slice with its heat pump branch served by the linked device instead."
     },
     {
+      "name": "withModeChoice",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/time-window-input/time-window-model.ts",
+      "summary": "The clause with one key changed. A clause with no key left is ABSENT (the schema refuses an empty one), so choosing `any` on both selects clears it."
+    },
+    {
       "name": "withoutModelScopedFields",
       "kind": "function",
       "area": "composites",
@@ -25725,6 +25785,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/time-window-input/time-window-model.ts",
       "summary": "Switch the window to a mode, keeping the days. Leaving a preset for two times unfolds the preset into its range, so the ends start where it was. The whole day keeps the days explicit: a window needs one of the two."
+    },
+    {
+      "name": "withWindowModes",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/time-window-input/time-window-model.ts",
+      "summary": "The window with its `modes` clause replaced (or removed with `undefined`); everything else untouched."
     },
     {
       "name": "writeStoredGroupBy",

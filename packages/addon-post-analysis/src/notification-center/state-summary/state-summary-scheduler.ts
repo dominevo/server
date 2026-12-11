@@ -17,6 +17,7 @@ import {
   type IScopedLogger,
   type NcRule,
   type NcSchedule,
+  type TimeSite,
   systemEventSummaryScheduleOf,
 } from '@dominevo/types'
 import { canonicalHash } from '@dominevo/types/node'
@@ -39,6 +40,8 @@ export interface NcStateSummarySchedulerDeps {
   readonly now: () => number
   readonly logger: IScopedLogger
   readonly graceMs?: number
+  /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
+  readonly scheduleSite?: () => TimeSite | undefined
 }
 
 /** A cached next close — {@link NcStateSummaryScheduler}. */
@@ -138,9 +141,16 @@ export class NcStateSummaryScheduler {
       nowMs,
       floorMs,
       ...(this.deps.graceMs !== undefined ? { graceMs: this.deps.graceMs } : {}),
+      site: this.deps.scheduleSite?.(),
     })
     if (decision.kind === 'idle') {
-      const next = nextStateSummaryClose(schedule, nowMs)
+      const next = nextStateSummaryClose(
+        schedule,
+        nowMs,
+        undefined,
+        undefined,
+        this.deps.scheduleSite?.(),
+      )
       this.nextClose.set(rule.id, {
         floorMs,
         scheduleKey: stamp.scheduleKey,

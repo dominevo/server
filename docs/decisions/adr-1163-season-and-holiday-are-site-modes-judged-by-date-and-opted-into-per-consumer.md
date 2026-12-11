@@ -29,10 +29,22 @@ no timer expires it. Holiday is only a flag: a consumer names it in its own
 optional `modes: { season?, holiday? }` clause on a `TimeWindow` or an
 `NcSchedule`, ANDed after the window and after invert. A clause whose reading was
 never answered is inactive/unknown and is logged, never guessed (D49). Consumers
-re-read `getModes` at boot, on `site-modes.changed` and on a bounded re-check
-(D8).
+re-read `getModes` at boot and on a bounded re-check (D8). `site-modes.changed`
+rings where a consumer subscribes: the notification centre refreshes its site on
+it and keeps the reload-tick re-check; the scheduler engine is reloaded by the
+addon; the OSD gate keeps a 60 s TTL, the generated automation code and the
+step-condition door re-read per evaluation.
 
 ## Consequences
+
+A refusal because a schedule names a mode nobody read is logged per refusal
+(rate-limited per rule), never only once at the cache (D49, D391). Callers that
+read clock minutes by design (timelapse, summary, calendar digest, state summary,
+a target's own schedule, an alarm mode's activation schedule) pass a modes-only
+site, so a holiday skips their slots without changing how they place a window.
+An older client re-sending an `NcSchedule` strips `modes` (the schema is a plain
+`z.object`), and a notification-center `updateRule` partial patch replaces the
+whole schedule: the editor must send `modes` back, as it must every other field.
 
 Every evaluator that builds a `TimeSite` carries `site.modes` (scheduler engine,
 step-condition door, generated automation code, NC schedule site, OSD gate,

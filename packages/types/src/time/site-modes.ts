@@ -313,6 +313,15 @@ export function siteWithModes(
 }
 
 /**
+ * The site reduced to its modes (sun times never read), or undefined when it carries none: for a
+ * window that reads clock minutes by design (timelapse, summary, state-summary, target schedules)
+ * yet must still honour a schedule's season or holiday clause.
+ */
+export function modesOnlySite(site: TimeSite | undefined): TimeSite | undefined {
+  return site?.modes === undefined ? undefined : siteOfModes(site.modes, site.timeZone)
+}
+
+/**
  * A site that carries ONLY the modes: for a caller that judges a schedule by its own zone and needs
  * no location (the group notifier member). Its sun times are never read (`zoneOnly`).
  */

@@ -26,7 +26,7 @@
  * discovered: the LANGUAGE is frozen at enqueue too.
  */
 
-import type { IScopedLogger, NcRuleTarget, NcTargetOverrides } from '@dominevo/types'
+import type { IScopedLogger, NcRuleTarget, NcTargetOverrides, TimeSite } from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
 import {
   escapeLiteralMarkup,
@@ -77,6 +77,8 @@ export interface SummaryDeliveryInput {
   /** Per-target settings (D1032); `logger` names a target skipped by its own schedule. */
   readonly targetOverrides?: NcTargetOverrides
   readonly logger?: IScopedLogger
+  /** The site a target's own schedule reads its season / holiday from (planning#1137). */
+  readonly site?: TimeSite | undefined
   /** Tiles actually rendered into the mosaic. */
   readonly tileCount: number
   /** Cameras that contributed at least one tile. */
@@ -273,7 +275,14 @@ export function buildSummaryOutboxInputs(
   const scheduled =
     input.logger === undefined
       ? enabled
-      : targetsInSchedule(input.logger, rule, enabled, input.window.endMs, input.primaryDeviceId)
+      : targetsInSchedule(
+          input.logger,
+          rule,
+          enabled,
+          input.window.endMs,
+          input.primaryDeviceId,
+          input.site,
+        )
   return scheduled.map((target) => {
     const own = targetDelivery(rule, target)
     const { title, body } = textsFor(

@@ -32,7 +32,7 @@
  * Every log line carries `tags: { deviceId }`.
  */
 
-import type { IScopedLogger, NcRuleTarget, TimelapseRule } from '@dominevo/types'
+import type { IScopedLogger, NcRuleTarget, TimeSite, TimelapseRule } from '@dominevo/types'
 import { readTimelapseGeneratedAt } from '@dominevo/types'
 import {
   genericDeviceName,
@@ -103,6 +103,8 @@ export type TimelapseRenderFn = (request: TimelapseRenderRequest) => Promise<Tim
 
 export interface TimelapseSchedulerDeps {
   readonly logger: IScopedLogger
+  /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
+  readonly scheduleSite?: () => TimeSite | undefined
   readonly now: () => number
   readonly store: TimelapseStore
   readonly render: TimelapseRenderFn
@@ -282,6 +284,7 @@ export class TimelapseScheduler {
           schedule: rule.schedule,
           nowMs: now,
           lookbackMs: this.lookbackMs,
+          site: this.deps.scheduleSite?.(),
         })
         if (window === null) {
           report.idle += rule.deviceIds.length
@@ -355,6 +358,7 @@ export class TimelapseScheduler {
       schedule: rule.schedule,
       nowMs: this.deps.now(),
       lookbackMs: this.lookbackMs,
+      site: this.deps.scheduleSite?.(),
     })
     if (window === null) {
       return { produced: 0, window: null, error: 'no schedule window has closed recently' }
@@ -438,6 +442,7 @@ export class TimelapseScheduler {
         priority: rule.priority,
         ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
         logger: this.deps.logger,
+        site: this.deps.scheduleSite?.(),
         coverage: outcome.coverage,
         ...(outcome.artifact !== null ? { artifact: outcome.artifact } : {}),
         ...(outcome.preview !== null ? { preview: outcome.preview } : {}),

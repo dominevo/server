@@ -3,7 +3,7 @@
  * events for the selected calendars and enqueue one outbox row per target.
  */
 
-import type { CalendarEvent, IScopedLogger } from '@dominevo/types'
+import type { CalendarEvent, IScopedLogger, TimeSite } from '@dominevo/types'
 import type { NcOutbox } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
@@ -33,6 +33,8 @@ export interface NcCalendarEventsProducerDeps {
   readonly texts: NcTextCatalog
   readonly logger: IScopedLogger
   readonly now?: () => number
+  /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
+  readonly scheduleSite?: () => TimeSite | undefined
 }
 
 export interface NcCalendarEventsTickReport {
@@ -88,6 +90,7 @@ export class NcCalendarEventsProducer {
       schedule: rule.schedule,
       nowMs,
       lookbackMs: CALENDAR_EVENTS_LOOKBACK_MS,
+      site: this.deps.scheduleSite?.(),
     })
     if (scheduleWindow === null) return 'skipped'
     if ((rule.generatedAt ?? 0) >= scheduleWindow.endMs) return 'skipped'
@@ -151,6 +154,7 @@ export class NcCalendarEventsProducer {
       priority: rule.priority,
       ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
       logger: this.deps.logger,
+      site: this.deps.scheduleSite?.(),
       ...(rule.template !== undefined ? { template: rule.template } : {}),
     })
     // `NcOutbox.enqueue` takes a BATCH — a single row is not iterable, and the

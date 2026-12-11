@@ -34,7 +34,7 @@
  * would make it answer the per-camera question wrongly.
  */
 
-import type { IScopedLogger, Locale, NcRuleTarget } from '@dominevo/types'
+import type { IScopedLogger, Locale, NcRuleTarget, TimeSite } from '@dominevo/types'
 import { deviceDisplayLabel, type NcDeviceIdentity } from '../device-directory.js'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
 import type { NcArtifactPublication } from '../artifact-plane.js'
@@ -220,6 +220,8 @@ export interface SummarySubjectShot {
 
 export interface NcSummaryProducerDeps extends NcSummaryPorts {
   readonly logger: IScopedLogger
+  /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
+  readonly scheduleSite?: () => TimeSite | undefined
   readonly now: () => number
   readonly store: NcSummaryStore
   readonly collector: NcSummaryCollector
@@ -534,6 +536,7 @@ export class NcSummaryProducer {
         schedule: rule.window.schedule,
         nowMs: now,
         lookbackMs: this.lookbackMs,
+        site: this.deps.scheduleSite?.(),
       })
       if (window === null) return null
       // The settle is applied by moving the DECISION clock back, not the
@@ -569,6 +572,7 @@ export class NcSummaryProducer {
         schedule: rule.window.schedule,
         nowMs: now,
         lookbackMs: this.lookbackMs,
+        site: this.deps.scheduleSite?.(),
       })
     }
     const open = this.deps.collector.motionWindow(rule.id)
@@ -696,6 +700,7 @@ export class NcSummaryProducer {
         priority: rule.priority,
         ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
         logger: this.deps.logger,
+        site: this.deps.scheduleSite?.(),
         tileCount: loaded.length,
         cameraCount: new Set(loaded.map((t) => t.candidate.deviceId)).size,
         matchedCount: filtered.kept.length,

@@ -998,6 +998,7 @@ export class NotificationCenter implements NcEventConsumer {
 
   /** The site a rule schedule's sun times resolve against; refreshed off the event path. */
   private readonly scheduleSiteCache: ScheduleSiteCache
+  private unsubscribeSiteModes: (() => void) | null = null
 
   /** The cached site for schedule evaluation; undefined = every window reads its clock minutes. */
   scheduleSite(): TimeSite | undefined {
@@ -1282,6 +1283,7 @@ export class NotificationCenter implements NcEventConsumer {
       ...durableStore,
       logger: this.logger.child('state-summary'),
       now: () => this.now(),
+      scheduleSite: () => this.scheduleSite(),
       rules: () => this.rules.listEnabled('system-event'),
       alerts: () => this.deviceAlerts.openEpisodes(),
       liveness: () => (this.liveness.hasAnswered() ? this.liveness.snapshot() : null),
@@ -1437,6 +1439,7 @@ export class NotificationCenter implements NcEventConsumer {
       })
       this.timelapseScheduler = new TimelapseScheduler({
         logger,
+        scheduleSite: () => this.scheduleSite(),
         now: this.now,
         texts: this.texts,
         store: this.timelapseRules,
@@ -1513,6 +1516,7 @@ export class NotificationCenter implements NcEventConsumer {
       this.summaryAi = summaryAi
       this.summaryProducer = new NcSummaryProducer({
         ...summaryPorts,
+        scheduleSite: () => this.scheduleSite(),
         logger: this.logger.child('summary'),
         now: this.now,
         texts: this.texts,
@@ -1545,6 +1549,7 @@ export class NotificationCenter implements NcEventConsumer {
         texts: this.texts,
         logger: this.logger.child('calendar-events'),
         now: this.now,
+        scheduleSite: () => this.scheduleSite(),
       })
     }
     const deviceHistoryPort = deps.deviceReports
@@ -1826,6 +1831,10 @@ export class NotificationCenter implements NcEventConsumer {
     // fallback by default; a slow or failed read changes nothing (D49) and the periodic
     // refresh (off the event path) fills the site in later.
     await this.scheduleSiteCache.refreshWithin(SCHEDULE_SITE_FIRST_READ_MS)
+    // The event is telemetry and may drop (D8): the reload tick's refresh stays the bounded re-check.
+    this.unsubscribeSiteModes?.()
+    this.unsubscribeSiteModes =
+      this.deps.subscribeSiteModesChanged?.(() => void this.scheduleSiteCache.refresh()) ?? null
     return runStart(this.bootLifecycleHost(), opts)
   }
 
@@ -1887,6 +1896,8 @@ export class NotificationCenter implements NcEventConsumer {
     return runRunBootBackfill(this.bootLifecycleHost())
   }
   async stop(): Promise<void> {
+    this.unsubscribeSiteModes?.()
+    this.unsubscribeSiteModes = null
     return runStop(this.bootLifecycleHost())
   }
 
@@ -2052,6 +2063,7 @@ export class NotificationCenter implements NcEventConsumer {
       get timelapseScheduler() {
         return self.timelapseScheduler
       },
+      scheduleSite: () => self.scheduleSite(),
     }
   }
 
@@ -3131,6 +3143,7 @@ export class NotificationCenter implements NcEventConsumer {
   private ruleActionDispatchHost(): RuleActionDispatchHost {
     const self = this
     return {
+      scheduleSite: () => self.scheduleSite(),
       get actionStepsOf() {
         return self.actionStepsOf
       },
@@ -3333,6 +3346,7 @@ export class NotificationCenter implements NcEventConsumer {
       get rules() {
         return self.rules
       },
+      scheduleSite: () => self.scheduleSite(),
       get userFanoutUnavailableLogged() {
         return self.userFanoutUnavailableLogged
       },

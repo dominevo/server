@@ -29,6 +29,7 @@ import type {
   IScopedLogger,
   NcRuleTarget,
   NcTargetOverrides,
+  TimeSite,
   TimelapseTemplate,
 } from '@dominevo/types'
 import { DEFAULT_TIMELAPSE_PREVIEW_TEXT } from '@dominevo/types'
@@ -89,6 +90,8 @@ export interface TimelapseDeliveryInput {
   /** Per-target settings (D1032); `logger` names a target skipped by its own schedule. */
   readonly targetOverrides?: NcTargetOverrides
   readonly logger?: IScopedLogger
+  /** The site a target's own schedule reads its season / holiday from (planning#1137). */
+  readonly site?: TimeSite | undefined
   readonly coverage: FootageCoverage
   /** Absent when the render produced no reachable link — still delivered. */
   readonly artifact?: TimelapseArtifactRef
@@ -298,7 +301,14 @@ export function buildTimelapseOutboxInputs(
   const scheduled =
     input.logger === undefined
       ? enabled
-      : targetsInSchedule(input.logger, rule, enabled, input.window.endMs, input.deviceId)
+      : targetsInSchedule(
+          input.logger,
+          rule,
+          enabled,
+          input.window.endMs,
+          input.deviceId,
+          input.site,
+        )
   return scheduled.map((target) => {
     const own = targetDelivery(rule, target)
     const { title, body } = textsFor(

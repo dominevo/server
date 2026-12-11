@@ -12,7 +12,7 @@
  * a window means the same thing everywhere — including `invert` and spans that
  * cross midnight.
  */
-import type { NcSchedule } from '@dominevo/types'
+import { modesOnlySite, type NcSchedule, type TimeSite } from '@dominevo/types'
 import { isScheduleActive } from '../rule-engine.js'
 
 /** What the scheduler must do for one (rule, device) pair at this tick. */
@@ -57,6 +57,7 @@ export interface TimelapseTickInput {
   readonly cadenceSec: number
   readonly state: TimelapseWindowState
   readonly nowMs: number
+  readonly site?: TimeSite | undefined
 }
 
 /**
@@ -70,7 +71,7 @@ export function timelapseTick(input: TimelapseTickInput): {
   readonly action: TimelapseAction
   readonly next: TimelapseWindowState
 } {
-  const inside = isScheduleActive(input.schedule, input.nowMs)
+  const inside = isScheduleActive(input.schedule, input.nowMs, modesOnlySite(input.site))
   const { state } = input
 
   if (inside && !state.open) {

@@ -16,7 +16,7 @@
  *
  * Pure: `nowMs` is always supplied by the caller.
  */
-import type { NcSchedule } from '@dominevo/types'
+import { modesOnlySite, type NcSchedule, type TimeSite } from '@dominevo/types'
 import { isScheduleActive } from '../rule-engine.js'
 
 /** The scan grid. The schedule's own resolution — a finer step would find the
@@ -36,6 +36,8 @@ export interface FindClosedWindowInput {
   readonly lookbackMs: number
   /** Grid resolution. Defaults to {@link WINDOW_SCAN_STEP_MS}. */
   readonly stepMs?: number
+  /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
+  readonly site?: TimeSite | undefined
 }
 
 /**
@@ -58,7 +60,8 @@ export function findLastClosedWindow(input: FindClosedWindowInput): ClosedWindow
   const from = Math.floor(input.nowMs / step) * step
   const floor = input.nowMs - input.lookbackMs
 
-  const active = (t: number): boolean => isScheduleActive(input.schedule, t)
+  const active = (t: number): boolean =>
+    isScheduleActive(input.schedule, t, modesOnlySite(input.site))
 
   // Walk back to the first active→inactive transition: the close.
   let endMs: number | null = null
@@ -85,6 +88,7 @@ export interface FindNextWindowInput {
    *  reported — a schedule with one yearly window is not worth a year of scan. */
   readonly lookaheadMs: number
   readonly stepMs?: number
+  readonly site?: TimeSite | undefined
 }
 
 /**
@@ -114,7 +118,8 @@ export function findNextWindowOpen(
   const step = Math.max(1000, input.stepMs ?? WINDOW_SCAN_STEP_MS)
   const from = Math.floor(input.nowMs / step) * step
   const ceiling = input.nowMs + input.lookaheadMs
-  const active = (t: number): boolean => isScheduleActive(input.schedule, t)
+  const active = (t: number): boolean =>
+    isScheduleActive(input.schedule, t, modesOnlySite(input.site))
 
   let startMs: number | null = null
   for (let t = from; t + step <= ceiling; t += step) {

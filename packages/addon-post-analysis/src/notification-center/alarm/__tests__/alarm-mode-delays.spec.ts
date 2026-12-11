@@ -1,4 +1,4 @@
-import type { NcAlarmSettingsPatch } from '@dominevo/types'
+import { type NcAlarmSettingsPatch, zoneOnlySite } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { modeDelaysFromPersisted } from '../alarm-mode-delays.js'
 import { NcAlarmPanelDevice } from '../alarm-panel-device.js'
@@ -452,6 +452,27 @@ describe('activation schedule gates arm', () => {
     })
     expect(await panel.armWith('night')).toEqual({ outcome: 'outside-schedule' })
     expect(panel.currentState()).toBe('disarmed')
+  })
+
+  it('a schedule naming the holiday gates arm on the site modes, and says when they are unread (planning#1137)', async () => {
+    const allWeek = {
+      windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1439 }],
+      modes: { holiday: true },
+    }
+    const modes = (holiday: boolean) => ({
+      ...zoneOnlySite('UTC'),
+      modes: { season: 'summer' as const, holiday, nextChangeAtMs: null },
+    })
+    const off = build({ modeDelays: [{ mode: 'night', schedule: allWeek }] })
+    off.panel.setScheduleSiteSource(() => modes(false))
+    expect(await off.panel.armWith('night')).toEqual({ outcome: 'outside-schedule' })
+    const on = build({ modeDelays: [{ mode: 'night', schedule: allWeek }] })
+    on.panel.setScheduleSiteSource(() => modes(true))
+    const outcome = await on.panel.armWith('night')
+    expect(outcome.outcome === 'armed' || outcome.outcome === 'arming').toBe(true)
+    const unread = build({ modeDelays: [{ mode: 'night', schedule: allWeek }] })
+    expect(await unread.panel.armWith('night')).toEqual({ outcome: 'outside-schedule' })
+    expect(unread.logs.some((l) => l.message.includes('site modes are unread'))).toBe(true)
   })
 
   it('arms when the schedule is absent', async () => {

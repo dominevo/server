@@ -17,6 +17,7 @@ import type { NcIntakeControls } from './event-intake.js'
 import type { NcGroupedTrackLedger } from './grouped/grouped-delivery.js'
 import type { NcGroupedMember } from './grouped/grouped-window-buffer.js'
 import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
+import type { TimeSite } from '@dominevo/types'
 import { linkedCameraMode, linkedMediaOwners } from './linked-camera-media.js'
 import { NcRuleActionRunner } from './rule-actions.js'
 import type {
@@ -26,7 +27,7 @@ import type {
   NcRuleSubject,
   NcSubjectKind,
 } from './rule-engine.js'
-import { NC_RECOGNITION_CONDITIONS, evaluateRule } from './rule-engine.js'
+import { NC_RECOGNITION_CONDITIONS, evaluateRule, siteOption } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
@@ -119,6 +120,8 @@ function sensorNameOf(host: RuleActionDispatchHost, subject: NcRuleSubject): str
 }
 
 export interface RuleActionDispatchHost {
+  /** The site a rule's schedule reads sun times and the season / holiday from. */
+  scheduleSite?(): TimeSite | undefined
   readonly actionStepsOf: ActionStepsOf
   readonly actionRunner: NcRuleActionRunner | null
   readonly alarmPanel: NcAlarmPanelPort | null
@@ -359,6 +362,7 @@ export function evaluateGrouped(
     {
       actionStepsOf: host.actionStepsOf,
       ...(relax ? { relax: NC_RECOGNITION_CONDITIONS } : {}),
+      ...siteOption(host.scheduleSite?.()),
     },
   )
 }

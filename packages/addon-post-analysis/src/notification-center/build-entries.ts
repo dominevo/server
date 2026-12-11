@@ -27,7 +27,8 @@ import type {
 import { effectiveMediaPolicyForRule, isLinkedSetSubject } from './rule-engine.js'
 import { targetDelivery, targetsInSchedule } from './target-settings.js'
 import { NcRuleStore } from './rule-store.js'
-import type { IScopedLogger, NcConditions, NcRule, NcRuleTarget } from '@dominevo/types'
+import type { IScopedLogger, NcConditions, NcRule, NcRuleTarget, TimeSite } from '@dominevo/types'
+import { scheduleNamesUnreadModes } from '@dominevo/types'
 import type { NotificationCenterDeps } from './index.js'
 
 /** The user slice the rule→user fan-out needs (what a user may SEE is asked of the hub per device). */
@@ -173,6 +174,7 @@ export interface BuildEntriesHost {
   ): void
   readonly ruleAi: NcRuleAiStore
   readonly rules: NcRuleStore
+  scheduleSite?(): TimeSite | undefined
   /** The display name of a device, when the directory knows it. */
   sensorName(deviceId: number): string | undefined
   userFanoutUnavailableLogged: boolean
@@ -253,6 +255,7 @@ export function buildEntries(
     allTargets.filter((target) => !rule.disabledTargetIds.includes(target.targetId)),
     subject.timestamp,
     subject.deviceId,
+    host.scheduleSite?.(),
   )
   return scheduled.map((target) => {
     // #487: this target's own texts and priority over the rule's defaults; a
@@ -622,6 +625,29 @@ export function reportNoMatch(
     },
   })
 }
+/** How often a rule refused for an unread season / holiday says so (D49, D391). */
+const UNREAD_MODES_REPORT_MS = 5 * 60_000
+
+/**
+ * A schedule that names a season or holiday while the site modes were never read refuses every
+ * evaluation; the refusal is said, once per rule per window, never silently (planning#1137).
+ */
+function reportUnreadModes(host: BuildEntriesHost, rule: NcRule, subject: NcRuleSubject): void {
+  if (!scheduleNamesUnreadModes(rule.schedule, host.scheduleSite?.())) return
+  const key = `unread-modes:${rule.id}`
+  const now = host.now()
+  const last = host.lastNoMatchReportAt.get(key)
+  if (last !== undefined && now - last < UNREAD_MODES_REPORT_MS) return
+  host.lastNoMatchReportAt.set(key, now)
+  host.logger.warn(
+    'rule schedule names a season or holiday and the site modes are unread; refused',
+    {
+      tags: { deviceId: subject.deviceId },
+      meta: { ruleId: rule.id, rule: rule.name },
+    },
+  )
+}
+
 /**
  * The report of ONE rule that did not match ONE subject — the plain path and the
  * grouped path (D692) share it, so a non-match is reported by one block.
@@ -659,6 +685,7 @@ export function reportRuleNonMatch(
       },
     })
   }
+  if (evaluation.failedCondition === 'schedule') reportUnreadModes(host, rule, subject)
   rejections.push(`${rule.name}:${evaluation.failedCondition ?? 'unknown'}`)
   outcomes.push({
     ruleId: rule.id,

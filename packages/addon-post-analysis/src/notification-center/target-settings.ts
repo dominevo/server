@@ -24,7 +24,12 @@ import type {
   NcTargetOverride,
   NcTargetOverrides,
 } from '@dominevo/types'
-import type { IScopedLogger } from '@dominevo/types'
+import {
+  modesOnlySite,
+  scheduleNamesUnreadModes,
+  type IScopedLogger,
+  type TimeSite,
+} from '@dominevo/types'
 import { isScheduleActive } from './rule-engine.js'
 
 /** What a rule must carry for its targets to have settings. */
@@ -66,13 +71,20 @@ export function targetsInSchedule<T extends Pick<NcRuleTarget, 'targetId'>>(
   targets: readonly T[],
   at: number,
   deviceId: number,
+  site?: TimeSite,
 ): readonly T[] {
   return targets.filter((target) => {
     const schedule = rule.targetOverrides?.[target.targetId]?.schedule
-    if (schedule === undefined || isScheduleActive(schedule, at)) return true
+    if (schedule === undefined || isScheduleActive(schedule, at, modesOnlySite(site))) return true
     logger.info('notification target skipped: outside its own schedule', {
       tags: { deviceId },
-      meta: { ruleId: rule.id, rule: rule.name, targetId: target.targetId, at },
+      meta: {
+        ruleId: rule.id,
+        rule: rule.name,
+        targetId: target.targetId,
+        at,
+        ...(scheduleNamesUnreadModes(schedule, site) ? { siteModesUnread: true } : {}),
+      },
     })
     return false
   })

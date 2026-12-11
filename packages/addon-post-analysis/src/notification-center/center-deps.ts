@@ -623,6 +623,8 @@ export interface NotificationCenterDeps {
    * the site; absent or failing ⇒ a schedule that names a mode is inactive (and the failure is logged).
    */
   readonly readSiteModes?: () => Promise<SiteModesReading>
+  /** Rings when the season or holiday changed (`site-modes.changed`); returns its unsubscribe. */
+  readonly subscribeSiteModesChanged?: (onChange: () => void) => () => void
   readonly alertReconcileIntervalMs?: number
   readonly drainIntervalMs?: number
   readonly ruleReloadIntervalMs?: number

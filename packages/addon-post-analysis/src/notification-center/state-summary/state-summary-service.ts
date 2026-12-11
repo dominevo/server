@@ -4,7 +4,13 @@
  * notification centre only wires closures and the whole feature is testable
  * without it.
  */
-import type { IScopedLogger, NcRule, NcRuleInput, NcStateSummaryPreview } from '@dominevo/types'
+import type {
+  IScopedLogger,
+  NcRule,
+  NcRuleInput,
+  NcStateSummaryPreview,
+  TimeSite,
+} from '@dominevo/types'
 import type { DurableKindDeps } from '../../durable/durable-wiring.js'
 import { systemEventSummarySplitOf } from '@dominevo/types'
 import type { NcOpenAlert } from '../alerts/open-alert.js'
@@ -46,6 +52,8 @@ import {
 export interface NcStateSummaryServiceDeps extends DurableKindDeps {
   readonly logger: IScopedLogger
   readonly now: () => number
+  /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
+  readonly scheduleSite?: () => TimeSite | undefined
   /** Every ENABLED `system-event` rule. */
   readonly rules: () => readonly NcRule[]
   readonly alerts: () => readonly NcOpenAlert[] | null
@@ -152,6 +160,7 @@ export class NcStateSummaryService {
       deliver: (rule, summary, window) => this.deliver(rule, summary, window),
       now: deps.now,
       logger: deps.logger,
+      ...(deps.scheduleSite !== undefined ? { scheduleSite: deps.scheduleSite } : {}),
     })
   }
 

@@ -262,6 +262,7 @@ export class BuildAlarmPanel {
     // the rule set lives in the centre — the panel keeps no list of its own
     // (D62).
     panel.setArmGuard(center.alarmArmGuard())
+    panel.setScheduleSiteSource(() => center.scheduleSite())
     // SEED the gate's mirror before anything can be evaluated. The panel
     // publishes on CHANGE, so without this the `deviceState` gate would answer
     // `undefined` — and therefore refuse every armed rule — until the first
