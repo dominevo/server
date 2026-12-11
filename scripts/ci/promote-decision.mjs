@@ -52,6 +52,16 @@ export function decide({ mainFiles, stagedFiles, mainProjects, stagedProjects })
       if (why) return { allow: false, reason: `${side} side touches a global input: ${why}` }
     }
   }
+  // A side with project files but no project is an affected command that said
+  // nothing, not proof of independence (docs-only sides legitimately own none).
+  for (const [side, files, projects] of [
+    ['main', mainFiles, mainProjects],
+    ['staged', stagedFiles, stagedProjects],
+  ]) {
+    if (projects.length === 0 && files.some((f) => !f.startsWith('docs/'))) {
+      return { allow: false, reason: `${side} side changed files but no affected project was reported` }
+    }
+  }
   const staged = new Set(stagedProjects)
   const shared = mainProjects.filter((p) => staged.has(p))
   if (shared.length > 0) {

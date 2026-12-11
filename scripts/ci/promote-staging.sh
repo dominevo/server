@@ -42,8 +42,16 @@ TMP=""
 cleanup() { [ -n "$TMP" ] && git worktree remove --force "$TMP" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-# Replay the commits BASE..SHA on top of $1 in a scratch worktree. Prints the new
-# sha; returns 1 on a conflict.
+# A fresh worktree has no installed dependencies: link the checkout's own.
+link_deps() {
+  local d
+  for d in node_modules e2e/node_modules packages/*/node_modules server/*/node_modules packages/nx-plugin/dist; do
+    if [ -e "$d" ] && [ ! -e "$1/$d" ]; then mkdir -p "$(dirname "$1/$d")"; ln -s "$PWD/$d" "$1/$d"; fi
+  done
+}
+
+# Replay the commits BASE..SHA on top of $1 in a scratch worktree. Sets NEW (and TMP, the
+# worktree, so no command substitution here); returns 1 on a conflict.
 replay_on() {
   cleanup
   TMP=$(mktemp -d)
@@ -52,7 +60,7 @@ replay_on() {
     git -C "$TMP" rebase --abort >/dev/null 2>&1 || true
     return 1
   fi
-  git -C "$TMP" rev-parse HEAD
+  NEW=$(git -C "$TMP" rev-parse HEAD)
 }
 
 BOT_AUTHOR="actions@github.com"
@@ -74,12 +82,12 @@ try_bot() {
     fi
     ABSORBED="$ABSORBED$c $subject"$'\n'
   done
-  overlap=$(comm -12 <(git diff --name-only "$BASE" "$MAIN" | sort) <(git diff --name-only "$BASE" "$SHA" | sort))
+  overlap=$(comm -12 <(git diff --no-renames --name-only "$BASE" "$MAIN" | sort) <(git diff --no-renames --name-only "$BASE" "$SHA" | sort))
   if [ -n "$overlap" ]; then
     REASON="the bot commits and the tested commits both touch: $(echo "$overlap" | tr '\n' ' ')"
     return 1
   fi
-  if ! NEW=$(replay_on "$MAIN"); then
+  if ! replay_on "$MAIN"; then
     REASON="replaying the tested commits on main conflicts"
     return 1
   fi
@@ -100,9 +108,16 @@ try_smart() {
     git fetch "$REMOTE" main --quiet
     MAIN=$(git rev-parse "$REMOTE/main")
     BASE=$(git merge-base "$MAIN" "$SHA") || { REASON="no common history"; return 1; }
-    git diff --name-only "$BASE" "$MAIN" > "$files_main"
-    git diff --name-only "$BASE" "$SHA" > "$files_staged"
-    if ! pm=$($AFFECTED_CMD "$files_main") || ! ps=$($AFFECTED_CMD "$files_staged"); then
+    git diff --no-renames --name-only "$BASE" "$MAIN" > "$files_main"
+    git diff --no-renames --name-only "$BASE" "$SHA" > "$files_staged"
+    # Rebase first: the sets are computed on the COMBINED tree, so an edge that
+    # only one side has (main makes Q import P while staged changes P) is seen.
+    if ! replay_on "$MAIN"; then
+      REASON="rebasing the tested commits onto main conflicts"
+      return 1
+    fi
+    link_deps "$TMP"
+    if ! pm=$(cd "$TMP" && $AFFECTED_CMD "$files_main") || ! ps=$(cd "$TMP" && $AFFECTED_CMD "$files_staged"); then
       REASON="could not compute the affected project sets"
       return 1
     fi
@@ -113,10 +128,6 @@ try_smart() {
       :
     else
       REASON=$(printf '%s\n' "$out" | head -n 1 | sed 's/^REFUSE: //')
-      return 1
-    fi
-    if ! NEW=$(replay_on "$MAIN"); then
-      REASON="rebasing the tested commits onto main conflicts"
       return 1
     fi
     if [ "${PROMOTE_DRY_RUN:-}" = "1" ]; then
@@ -163,7 +174,7 @@ elif ! git merge-base --is-ancestor "$MAIN" "$SHA"; then
   fi
 fi
 
-if [ "$MAIN" != "$SHA" ] && [ -n "$(git diff --name-only "$MAIN" "$SHA" -- .github/workflows)" ]; then
+if [ "$MAIN" != "$SHA" ] && [ -n "$(git diff --no-renames --name-only "$MAIN" "$SHA" -- .github/workflows)" ]; then
   echo "promote: this change touches .github/workflows, which the workflow token cannot push: push it to main by hand" >&2
   echo "::error::workflow files changed: GITHUB_TOKEN cannot promote this; push it by hand"
   exit 1

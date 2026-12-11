@@ -33,9 +33,18 @@ const fs = require('node:fs')
 const set = new Set()
 for (const f of fs.readFileSync(process.argv[2], 'utf8').split('\\n').filter(Boolean)) {
   const m = /^packages\\/([^/]+)\\//.exec(f)
-  if (!m) continue
-  set.add(m[1])
-  if (m[1] === 'a') set.add('b')
+  if (m) set.add(m[1])
+}
+// graph of the tree this runs in: packages/<name>/deps.json lists what <name> imports
+const deps = {}
+for (const n of fs.readdirSync('packages')) {
+  try { deps[n] = JSON.parse(fs.readFileSync('packages/' + n + '/deps.json', 'utf8')) } catch {}
+}
+for (let grew = true; grew; ) {
+  grew = false
+  for (const [n, ds] of Object.entries(deps)) {
+    if (!set.has(n) && ds.some((d) => set.has(d))) { set.add(n); grew = true }
+  }
 }
 console.log([...set].sort().join(','))
 `
@@ -58,6 +67,7 @@ function fixture(): Fixture {
     ['packages/b/src/y.ts', 'b'],
     ['packages/c/src/z.ts', 'c'],
     ['packages/d/src/w.ts', 'd'],
+    ['packages/b/deps.json', '["a"]'],
     ['package.json', '{}'],
     ['docs/notes.md', 'one\ntwo\nthree\n'],
   ] as const) {
@@ -177,6 +187,17 @@ describe('promote-decision (pure)', () => {
     expect(decide({ ...base, mainProjects: ['c', 'd'], stagedProjects: ['d'] }).reason).toContain(
       'd',
     )
+    expect(decide({ ...base, mainProjects: [], stagedProjects: ['d'] }).reason).toContain(
+      'no affected project',
+    )
+    expect(
+      decide({
+        mainFiles: ['docs/x.md'],
+        stagedFiles: ['packages/d/src/w.ts'],
+        mainProjects: [],
+        stagedProjects: ['d'],
+      }).allow,
+    ).toBe(true)
     expect(
       decide({ ...base, mainFiles: ['nx.json'], mainProjects: [], stagedProjects: ['d'] }).allow,
     ).toBe(false)
@@ -215,6 +236,25 @@ describe('promote-staging.sh smart promote (D1166)', () => {
       expect(r.out).toContain('overlap: b')
       expect(git(fx.bare, 'rev-parse', 'main')).toBe(moved)
       expect(git(fx.bare, 'branch', '--list', 'staging/x')).toContain('staging/x')
+    } finally {
+      rmSync(fx.dir, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses when only MAIN has the edge: main makes d import c, staged changes c', () => {
+    const fx = fixture()
+    try {
+      const { sha, moved } = scenario(
+        fx,
+        'packages/d/deps.json',
+        '["c"]',
+        'packages/c/src/z.ts',
+        'c2',
+      )
+      const r = run(fx, sha)
+      expect(r.code).toBe(1)
+      expect(r.out).toContain('overlap: d')
+      expect(git(fx.bare, 'rev-parse', 'main')).toBe(moved)
     } finally {
       rmSync(fx.dir, { recursive: true, force: true })
     }
