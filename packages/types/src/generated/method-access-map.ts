@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1730 method paths across 236 capabilities.
+ * Coverage: 1731 method paths across 237 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -695,6 +695,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'lawnMowerControl.getStatus': { capName: "lawn-mower-control", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'lawnMowerControl.pause': { capName: "lawn-mower-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'lawnMowerControl.startMowing': { capName: "lawn-mower-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'liveViewLink.mint': { capName: "live-view-link", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'llm.cancel': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'llm.deleteModel': { capName: "llm", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'llm.deleteProvider': { capName: "llm", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
@@ -1870,6 +1871,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "keychain",
   "keychain-admin",
   "lawn-mower-control",
+  "live-view-link",
   "llm",
   "llm-runtime",
   "load-contribution",
@@ -2172,6 +2174,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "jobs",
   "keychain",
   "keychain-admin",
+  "live-view-link",
   "llm",
   "llm-runtime",
   "load-contribution",
