@@ -17,10 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings gains a Season and holiday card (manual or scheduled, with a hold-until-next-change override), and the time window and notification schedule editors a season / holiday row
 - The notification rule editor has a Live view link option: the app opens a 10-minute live view of the camera.
 - The notification rule editor can alert when a sensor stays open (or in any state) too long, with optional repeats and an end follow-up; saving a rule keeps that setting
-
-
-
 - The schedule editor no longer offers 'Active outside the windows' on a schedule that is only a season or holiday clause
+
+
+
+
 
 ## [0.1.87] - 2026-12-11
 

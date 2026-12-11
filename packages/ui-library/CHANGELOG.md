@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification schedule window can cover the whole day: an end of 00:00 is stored as the end of the day
 - TimeWindowInput shows the Season / Holiday row only where the consumer opts in with modes
 
+
+
+
 ## [0.1.52] - 2026-12-11
 
 ### Changed
