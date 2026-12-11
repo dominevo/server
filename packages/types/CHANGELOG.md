@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - Doorbell call list: a doorbell can ring chosen users and phones as a call, a notification or both (the doorbell-call capability and its device form; the phone app registers a call token and answers or declines a ring).
+- doorbell-call: each candidate says whether it can be rung as a call (canBeCalled)
 
 ## [0.1.65] - 2026-12-10
 

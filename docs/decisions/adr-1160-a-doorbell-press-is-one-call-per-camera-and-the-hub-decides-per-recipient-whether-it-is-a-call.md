@@ -56,7 +56,13 @@ to every phone, carries that id. It rings for 30 s
 awaited, so:
 
 - a press while it rings moves its end (the same id, a later `exp`, the ring
-  pushed again to the phones still ringing) and sends no second notification;
+  pushed again to the phones still ringing) and sends no second notification.
+  The list is read again at that press: a phone it gained is rung into the
+  same call, and a phone it now notifies is notified once;
+- a phone leaves the call only when its FIRST ring could not be sent. A
+  repeated ring that fails (the relay is busy) changes nothing: that phone is
+  still ringing from the ring that arrived, so its answer still stops the
+  others and it still gets the cancel and the missed call;
 - the first answer (`personal-device-app.answerCall`) ends it, and every other
   ringing phone gets a cancel push (`rsn: answered-elsewhere`);
 - a decline (`declineCall`) takes that phone out; the call ends when no phone
@@ -64,10 +70,12 @@ awaited, so:
 - at the end of the 30 s every phone still ringing gets a cancel push
   (`rsn: timeout`) and an ordinary "missed call" notification;
 - a call for which no phone could be rung is over at once: nothing rang, so
-  nothing is missed.
+  nothing is missed. A call push that throws is a ring that could not be
+  sent, logged per phone (`send-failed`).
 
 Calls live in memory only. A ring is thirty seconds; a restarted addon has
-nothing worth resuming.
+nothing worth resuming. An addon that stops while a call rings sends the
+phones still ringing a cancel (best effort, logged) and no missed call.
 
 **The ring on the wire.** The call push the relay is given is
 `{ e, n, f }` — no `aps`. `n` is the call id, `f` the fingerprint of the
@@ -126,12 +134,20 @@ relay answers 400 to a call push; the hub logs
 - A `call` entry whose ring cannot be sent gets nothing: there is no silent
   fall back to a notification, because that would be the phone-side downgrade
   under another name. An operator who wants a safety net picks `both`.
+  The form does not leave this silent: `getOptions` marks each recipient
+  `canBeCalled` (a phone with a call token and a transport, or a user with one
+  such phone; absent when the read failed, D393), and the section names above
+  the list the recipients a call would not ring. The question is answered
+  where the send answers it (`CallPushSender.canRing`).
 - Nothing on the hub makes a live page URL for a notification yet (only the
   admin test push supplies one). The notification of a press therefore goes
   without the live attachment and says so in the log; the producer plugs into
   one port (`liveUrl`) of `DoorbellCallService`.
-- The texts of the press and missed-call notifications are English literals;
-  server-sent notification text has no per-recipient language yet.
+- The texts of the press and missed-call notifications are in the addon's
+  catalog (`call.*`, namespace `provider-personal-devices`) and are sent in
+  the hub's default language (`system.info`), read per notification. A
+  language that cannot be read is English and never holds a notification.
+  There is no per-recipient language yet.
 - The list names users and personal devices by id. A removed phone or user
   leaves an entry that reaches nobody; it is logged at each press
   (`it reaches no phone`) and shown in the form as the stored id.
@@ -141,8 +157,11 @@ relay answers 400 to a call push; the hub logs
 ## Enforcement
 
 Specs: `doorbell-call-service.spec.ts` (one per mode, the same-call restart,
-cancel on answer and on timeout, decline, the empty list, a phone with no call
-token, a relay refusal), `doorbell-call-provider.spec.ts`,
+a failed repeat ring, a changed list, a push that throws, the stop, cancel on
+answer and on timeout, decline, the empty list, a phone with no call token, a
+relay refusal), `doorbell-call-wiring.spec.ts` (the ownership gate in front of
+answer and decline, the press subscription, the camera behind a doorbell),
+`doorbell-call-provider.spec.ts`,
 `relay-client.spec.ts` (`sendCall`), `personal-push-service.spec.ts` (the call
 token) and `doorbell-call-config-schema.spec.ts`. Guards that already cover
 the area: `check-secret-fields-declared` (the call token is a declared

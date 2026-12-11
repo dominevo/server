@@ -8,6 +8,7 @@ import type { PushSendResult } from '../push/personal-push-service.js'
 import type { CanonicalNotification } from '../push/push-payload.js'
 import type { CallSendResult } from './call-push-sender.js'
 import type { RingCancelReason, RingRequest } from './call-wire.js'
+import { DOORBELL_CALL_ENGLISH, type DoorbellCallTexts } from './doorbell-call-texts.js'
 import type { DoorbellCallSettingRead } from './doorbell-call-settings.js'
 
 /**
@@ -16,7 +17,12 @@ import type { DoorbellCallSettingRead } from './doorbell-call-settings.js'
  * One press is ONE call per camera, with one id: every phone ringing for it carries that id, a
  * press while it rings moves its end instead of starting another, and the first answer stops the
  * others. The call is registered before anything is awaited, so two presses a millisecond apart
- * cannot make two.
+ * cannot make two. A press while it rings also rings the phones the list gained since, into the
+ * same call.
+ *
+ * A phone leaves the call only when its FIRST ring could not be sent. A later ring that fails
+ * (the relay is busy, the network blinked) changes nothing: that phone is still ringing from the
+ * ring that did arrive, and its answer must still stop the others.
  *
  * Whether a phone is called, notified or both is decided HERE, per entry: a call push forces a
  * system call on the phone, which therefore cannot downgrade one.
@@ -46,6 +52,8 @@ export interface DoorbellCallPorts {
   sendCall(phoneDeviceId: number, ring: RingRequest): Promise<CallSendResult>
   /** The ordinary notification path of a phone. */
   notify(phoneDeviceId: number, notification: CanonicalNotification): Promise<PushSendResult>
+  /** The notification texts in the hub's language; English when that cannot be read. */
+  texts(): Promise<DoorbellCallTexts>
   /** Run `run` after `ms`; the answer cancels it. `run` never rejects. */
   schedule(ms: number, run: () => Promise<void>): () => void
   now(): number
@@ -63,8 +71,10 @@ interface ActiveCall {
   readonly callId: string
   readonly cameraId: number
   readonly doorbellDeviceId: number
-  /** The phones this call rang. One that could not be rung is not in it. */
+  /** The phones this call rang. One whose first ring could not be sent is not in it. */
   readonly phones: Map<number, PhoneRingState>
+  /** The phones already told of this call by a notification: a second press does not repeat it. */
+  readonly notified: Set<number>
   /** The hub id and the camera name, read once per call; null when the hub id is not known. */
   readonly context: Promise<CallContext | null>
   expiresAtMs: number
@@ -151,9 +161,23 @@ export class DoorbellCallService {
     return { known: true }
   }
 
-  /** Stop every timer; the addon is going down. */
-  dispose(): void {
-    for (const call of [...this.byCamera.values()]) this.end(call)
+  /**
+   * The addon is going down: every timer stops, and the phones still ringing are told to stop
+   * (best effort: nothing would cancel them later). No missed call is sent, nobody missed one.
+   */
+  async dispose(): Promise<void> {
+    const open = [...this.byCamera.values()]
+    await Promise.all(
+      open.map(async (call) => {
+        const ringing = this.ringing(call)
+        this.end(call)
+        this.ports.logger.info('doorbell call ended: the addon is stopping', {
+          tags: { deviceId: call.doorbellDeviceId },
+          meta: { reason: 'addon-stopping', callId: call.callId, cameraId: call.cameraId, ringing },
+        })
+        await this.cancel(call, ringing, 'timeout')
+      }),
+    )
   }
 
   // ── the press ───────────────────────────────────────────────────────
@@ -169,20 +193,21 @@ export class DoorbellCallService {
       return
     }
     const { cameraId, entries } = read.setting
+    const targets = this.targetsOf(doorbellDeviceId, entries)
+    const toCall = [...targets].filter(([, mode]) => wantsCall(mode)).map(([id]) => id)
+    const toNotify = [...targets].filter(([, mode]) => wantsNotification(mode)).map(([id]) => id)
     const ringingCall = this.byCamera.get(cameraId)
     if (ringingCall !== undefined) {
-      await this.restart(ringingCall, doorbellDeviceId)
+      await this.restart(ringingCall, doorbellDeviceId, toCall, toNotify)
       return
     }
-    const targets = this.targetsOf(doorbellDeviceId, entries)
     if (targets.size === 0) {
       this.dropPress(doorbellDeviceId, 'no-phone')
       return
     }
-    const toCall = [...targets].filter(([, mode]) => wantsCall(mode)).map(([id]) => id)
-    const toNotify = [...targets].filter(([, mode]) => wantsNotification(mode)).map(([id]) => id)
     // Registered before the first await: a second press finds this call and moves its end.
-    const call = toCall.length === 0 ? null : this.begin(doorbellDeviceId, cameraId, toCall)
+    const call =
+      toCall.length === 0 ? null : this.begin(doorbellDeviceId, cameraId, toCall, toNotify)
     this.ports.logger.info('doorbell pressed', {
       tags: { deviceId: doorbellDeviceId },
       meta: {
@@ -193,7 +218,7 @@ export class DoorbellCallService {
       },
     })
     await Promise.all([
-      call === null ? Promise.resolve() : this.ring(call),
+      call === null ? Promise.resolve() : this.ring(call, toCall, []),
       this.notifyPress(doorbellDeviceId, cameraId, toNotify),
     ])
   }
@@ -232,6 +257,7 @@ export class DoorbellCallService {
     doorbellDeviceId: number,
     cameraId: number,
     phoneIds: readonly number[],
+    notifiedIds: readonly number[],
   ): ActiveCall {
     const callId = this.ports.newCallId()
     const call: ActiveCall = {
@@ -239,6 +265,7 @@ export class DoorbellCallService {
       cameraId,
       doorbellDeviceId,
       phones: new Map(phoneIds.map((id) => [id, 'ringing'])),
+      notified: new Set(notifiedIds),
       context: this.contextOf(doorbellDeviceId, cameraId),
       expiresAtMs: this.ports.now() + DOORBELL_CALL_RING_MS,
       cancelTimer: this.ports.schedule(DOORBELL_CALL_RING_MS, () => this.timedOut(callId)),
@@ -279,24 +306,40 @@ export class DoorbellCallService {
     }
   }
 
-  /** Ring every phone still ringing; a phone that could not be rung leaves the call. */
-  private async ring(call: ActiveCall): Promise<void> {
+  /**
+   * Ring `first` (phones this call has not reached yet) and `again` (phones already ringing).
+   * A first ring that could not be sent takes the phone out of the call; a failed repeat does
+   * not, because that phone is still ringing from the ring that did arrive.
+   */
+  private async ring(
+    call: ActiveCall,
+    first: readonly number[],
+    again: readonly number[],
+  ): Promise<void> {
     const context = await call.context
     if (!this.isLive(call)) return
     if (context === null) {
       this.end(call)
       return
     }
-    const expiresAtMs = call.expiresAtMs
-    await Promise.all(
-      this.ringing(call).map(async (phoneId) => {
-        const result = await this.ports.sendCall(
-          phoneId,
-          this.ringOf(call, context, 'ring', expiresAtMs),
-        )
-        if (result.status === 'dropped') call.phones.delete(phoneId)
+    const ring = this.ringOf(call, context, 'ring', call.expiresAtMs)
+    await Promise.all([
+      ...first.map(async (phoneId) => {
+        const failure = await this.sendRing(call, phoneId, ring)
+        if (failure !== null) call.phones.delete(phoneId)
       }),
-    )
+      ...again.map(async (phoneId) => {
+        const failure = await this.sendRing(call, phoneId, ring)
+        if (failure === null) return
+        this.ports.logger.warn(
+          'doorbell call: a repeated ring did not leave; the phone stays in the call',
+          {
+            tags: { deviceId: phoneId },
+            meta: { reason: failure, callId: call.callId, cameraId: call.cameraId },
+          },
+        )
+      }),
+    ])
     if (this.isLive(call) && call.phones.size === 0) {
       this.end(call)
       this.ports.logger.warn('doorbell call ended: no phone could be rung', {
@@ -310,21 +353,66 @@ export class DoorbellCallService {
     }
   }
 
-  /** A press while the call rings: the SAME call, with a later end. */
-  private async restart(call: ActiveCall, doorbellDeviceId: number): Promise<void> {
+  /** One call push; `null` when it left, else why it did not. A send that throws is a drop. */
+  private async sendRing(
+    call: ActiveCall,
+    phoneId: number,
+    ring: RingRequest,
+  ): Promise<string | null> {
+    try {
+      const result = await this.ports.sendCall(phoneId, ring)
+      return result.status === 'sent' ? null : result.reason
+    } catch (err: unknown) {
+      this.ports.logger.error(
+        `doorbell call push dropped: the ${ring.operation} could not be sent`,
+        {
+          tags: { deviceId: phoneId },
+          meta: {
+            reason: 'send-failed',
+            operation: ring.operation,
+            callId: call.callId,
+            cameraId: call.cameraId,
+            error: errorMessage(err),
+          },
+        },
+      )
+      return 'send-failed'
+    }
+  }
+
+  /**
+   * A press while the call rings: the SAME call, with a later end. The list is read again: a
+   * phone it gained is rung into this call, and a phone it now notifies is notified once.
+   */
+  private async restart(
+    call: ActiveCall,
+    doorbellDeviceId: number,
+    toCall: readonly number[],
+    toNotify: readonly number[],
+  ): Promise<void> {
     call.cancelTimer()
     call.expiresAtMs = this.ports.now() + DOORBELL_CALL_RING_MS
     call.cancelTimer = this.ports.schedule(DOORBELL_CALL_RING_MS, () => this.timedOut(call.callId))
+    const again = this.ringing(call)
+    const joined = toCall.filter((id) => !call.phones.has(id))
+    for (const id of joined) call.phones.set(id, 'ringing')
+    const notifyNow = toNotify.filter((id) => !call.notified.has(id))
+    for (const id of notifyNow) call.notified.add(id)
     this.ports.logger.info('doorbell pressed again: the ringing call is extended', {
       tags: { deviceId: doorbellDeviceId },
       meta: {
         callId: call.callId,
         cameraId: call.cameraId,
         expiresAtMs: call.expiresAtMs,
-        ringing: this.ringing(call),
+        ringing: again,
+        joined,
+        notify: notifyNow,
       },
     })
-    await this.ring(call)
+    await Promise.all([
+      this.ring(call, joined, again),
+      this.notifyPress(doorbellDeviceId, call.cameraId, notifyNow),
+    ])
   }
 
   private async timedOut(callId: string): Promise<void> {
@@ -339,12 +427,12 @@ export class DoorbellCallService {
     })
     try {
       await this.cancel(call, missed, 'timeout')
-      const context = await call.context
+      const [context, texts] = await Promise.all([call.context, this.texts()])
       await Promise.all(
         missed.map((phoneId) =>
           this.notify(call.doorbellDeviceId, phoneId, 'missed', {
-            title: context?.cameraName ?? DOORBELL_TITLE,
-            body: MISSED_BODY,
+            title: context?.cameraName ?? texts.title,
+            body: texts.missedBody,
             format: 'text',
             priority: 4,
             deviceId: call.cameraId,
@@ -371,7 +459,8 @@ export class DoorbellCallService {
     const context = await call.context
     if (context === null) return
     const ring = this.ringOf(call, context, 'cancel', call.expiresAtMs, reason)
-    await Promise.all(phoneIds.map((phoneId) => this.ports.sendCall(phoneId, ring)))
+    // Best effort: a cancel that did not leave is logged, and the ring ends by itself at `exp`.
+    await Promise.all(phoneIds.map((phoneId) => this.sendRing(call, phoneId, ring)))
   }
 
   private ringOf(
@@ -399,7 +488,11 @@ export class DoorbellCallService {
     phoneIds: readonly number[],
   ): Promise<void> {
     if (phoneIds.length === 0) return
-    const [name, liveUrl] = await Promise.all([this.nameOf(cameraId), this.liveUrlOf(cameraId)])
+    const [name, liveUrl, texts] = await Promise.all([
+      this.nameOf(cameraId),
+      this.liveUrlOf(cameraId),
+      this.texts(),
+    ])
     if (liveUrl === null) {
       this.ports.logger.info('doorbell notification goes without the live page: none is offered', {
         tags: { deviceId: doorbellDeviceId },
@@ -409,8 +502,8 @@ export class DoorbellCallService {
     await Promise.all(
       phoneIds.map((phoneId) =>
         this.notify(doorbellDeviceId, phoneId, 'press', {
-          title: name ?? DOORBELL_TITLE,
-          body: PRESS_BODY,
+          title: name ?? texts.title,
+          body: texts.pressBody,
           format: 'text',
           priority: 5,
           deviceId: cameraId,
@@ -433,18 +526,39 @@ export class DoorbellCallService {
     }
   }
 
+  /** The texts are decoration: a ring or a notification never waits on a language. */
+  private async texts(): Promise<DoorbellCallTexts> {
+    try {
+      return await this.ports.texts()
+    } catch (err: unknown) {
+      this.ports.logger.warn(
+        'doorbell notification: the texts could not be read, English is used',
+        {
+          meta: { error: errorMessage(err) },
+        },
+      )
+      return DOORBELL_CALL_ENGLISH
+    }
+  }
+
   private async notify(
     doorbellDeviceId: number,
     phoneId: number,
     what: 'press' | 'missed',
     notification: CanonicalNotification,
   ): Promise<void> {
-    const result = await this.ports.notify(phoneId, notification)
-    if (result.status === 'sent') return
-    this.ports.logger.warn(`doorbell ${what} notification dropped: ${result.status}`, {
+    let reason: string
+    try {
+      const result = await this.ports.notify(phoneId, notification)
+      if (result.status === 'sent') return
+      reason = result.status
+    } catch (err: unknown) {
+      reason = `send-failed: ${errorMessage(err)}`
+    }
+    this.ports.logger.warn(`doorbell ${what} notification dropped: ${reason}`, {
       tags: { deviceId: phoneId },
       meta: {
-        reason: result.status,
+        reason,
         doorbellDeviceId,
         cameraId: notification.deviceId,
       },
@@ -493,11 +607,6 @@ export class DoorbellCallService {
     })
   }
 }
-
-/** Shown when the camera has no name to show. */
-const DOORBELL_TITLE = 'Doorbell'
-const PRESS_BODY = 'Someone is at the door'
-const MISSED_BODY = 'Missed call from the doorbell'
 
 /** One per camera: the missed call replaces the press it follows. */
 function notificationTag(cameraId: number): string {

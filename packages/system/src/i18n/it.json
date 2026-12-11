@@ -553,11 +553,12 @@
   "fields.doublePress_windowMs.label": "Finestra del doppio click",
   "doublePressConfig.s_double-press.title": "Doppio click",
   "doorbellCallConfig.s_doorbell-call.title": "Squillo sui telefoni",
-  "doorbellCallConfig.s_doorbell-call.description": "Chi viene raggiunto quando si preme questo campanello. Una chiamata fa squillare il telefono come una telefonata; una notifica è quella consueta. Con la lista vuota non viene raggiunto nessuno.",
+  "doorbellCallConfig.s_doorbell-call.description": "Chi viene raggiunto quando si preme questo campanello. Una chiamata fa squillare il telefono come una telefonata; una notifica è quella consueta. Con la lista vuota non viene raggiunto nessuno. Un telefono può squillare come chiamata solo dopo che la sua app si è registrata per le chiamate: fino ad allora \"Chiamata\" non lo raggiunge, \"Notifica\" sì.",
   "fields.doorbellCall_entries.label": "Persone e telefoni",
   "fields.doorbellCall_recipient.label": "Chi",
   "fields.doorbellCall_mode.label": "Come",
   "fields.doorbellCall_mode.options.call": "Chiamata",
   "fields.doorbellCall_mode.options.notification": "Notifica",
-  "fields.doorbellCall_mode.options.both": "Chiamata e notifica"
+  "fields.doorbellCall_mode.options.both": "Chiamata e notifica",
+  "fields.doorbellCall_notCallable.label": "Non possono ancora squillare come chiamata"
 }

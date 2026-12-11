@@ -16,10 +16,18 @@ import {
   doorbellCallCapability,
   personalDeviceAppCapability,
 } from '@dominevo/types'
+import { installedCatalogLookup } from '@dominevo/types/node'
 import { CallPushSender } from './call/call-push-sender.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
+import { readDoorbellCallTexts } from './call/doorbell-call-texts.js'
+import {
+  type CameraDeviceLookup,
+  armDoorbellCalls,
+  buildCallReplies,
+  cameraOf,
+} from './call/doorbell-call-wiring.js'
 import { PersonalDevice } from './devices/personal-device.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 import { personalDeviceRegistry } from './personal-device-registry.js'
@@ -78,13 +86,15 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       logger: this.ctx.logger,
     })
     this.callLists = callLists
-    const calls = this.buildCalls(callLists, pushStore, hubId, relay, push)
-    this.ctx.addDisposer(() => calls.dispose())
-    this.ctx.addDisposer(
-      this.ctx.eventBus.subscribe({ category: EventCategory.DoorbellOnPressed }, (event) => {
-        void calls.onPressed(event.data.deviceId)
-      }),
-    )
+    const callSender = this.buildCallSender(pushStore, relay, push)
+    const calls = this.buildCalls(callLists, callSender, hubId, push)
+    armDoorbellCalls({
+      eventBus: this.ctx.eventBus,
+      calls,
+      addDisposer: (fn) => this.ctx.addDisposer(fn),
+    })
+    const getDevice: CameraDeviceLookup = (deviceId) =>
+      this.ctx.api.deviceManager.getDevice.query({ deviceId })
     // The press reads the lists from memory (D49); until this lands a press is dropped and logged.
     void callLists.load()
     const removalHook = buildPersonalDeviceRemovalHook(this.ctx.logger, push)
@@ -100,20 +110,14 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       unregisterPush: (input) => push.unregisterPush(input),
       sendTestPush: (input) => push.sendTest(input),
       sendSelfTestPush: (input) => push.sendSelfTest(input),
-      answerCall: async (input) => {
-        await push.assertOwnInstallation(input.deviceId, input.installationId, input.caller)
-        return calls.answer(input.deviceId, input.callId)
-      },
-      declineCall: async (input) => {
-        await push.assertOwnInstallation(input.deviceId, input.installationId, input.caller)
-        return calls.decline(input.deviceId, input.callId)
-      },
+      ...buildCallReplies(push, calls),
     }
     const doorbellCall = buildDoorbellCallProvider({
       logger: this.ctx.logger,
       store: callLists,
-      cameraOf: (deviceId) => this.cameraOf(deviceId),
+      cameraOf: (deviceId) => cameraOf(getDevice, deviceId),
       phones: () => this.phones(),
+      canRing: (phoneDeviceId) => callSender.canRing(phoneDeviceId),
       users: async () => {
         const users = await this.ctx.api.userManagement.listUsers.query()
         return users.map((user) => ({
@@ -179,28 +183,12 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
   }
 
-  /** The camera behind a doorbell: the device itself, or the camera it is a child of. */
-  private async cameraOf(deviceId: number): Promise<number | null> {
-    const device = await this.ctx.api.deviceManager.getDevice.query({
-      deviceId,
-    })
-    if (device === null) return null
-    if (device.type === DeviceType.Camera) return deviceId
-    if (device.parentDeviceId === null) return null
-    const parent = await this.ctx.api.deviceManager.getDevice.query({
-      deviceId: device.parentDeviceId,
-    })
-    return parent?.type === DeviceType.Camera ? device.parentDeviceId : null
-  }
-
-  private buildCalls(
-    callLists: DoorbellCallSettingsStore,
+  private buildCallSender(
     store: PushRegistrationStore,
-    hubId: PushHubId,
     relay: RelayClient,
     push: PersonalPushService,
-  ): DoorbellCallService {
-    const sender = new CallPushSender({
+  ): CallPushSender {
+    return new CallPushSender({
       logger: this.ctx.logger,
       store,
       // The relay carries the call push of the phones it has a call token for. `android` has no
@@ -212,6 +200,14 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       },
       pushLost: (deviceId, reason) => push.pushLost(deviceId, reason),
     })
+  }
+
+  private buildCalls(
+    callLists: DoorbellCallSettingsStore,
+    sender: CallPushSender,
+    hubId: PushHubId,
+    push: PersonalPushService,
+  ): DoorbellCallService {
     return new DoorbellCallService({
       logger: this.ctx.logger,
       setting: (deviceId) => callLists.read(deviceId),
@@ -228,6 +224,12 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       liveUrl: async () => null,
       sendCall: (phoneDeviceId, ring) => sender.send(phoneDeviceId, ring),
       notify: (phoneDeviceId, notification) => push.send(phoneDeviceId, notification),
+      // Read per notification, never kept: the language is the hub's to change (D224).
+      texts: () =>
+        readDoorbellCallTexts({
+          defaultLanguage: async () => (await this.ctx.api.system.info.query()).defaultLanguage,
+          lookup: (language) => installedCatalogLookup(language),
+        }),
       schedule: (ms, run) => {
         const timer = setTimeout(() => void run(), ms)
         return () => clearTimeout(timer)

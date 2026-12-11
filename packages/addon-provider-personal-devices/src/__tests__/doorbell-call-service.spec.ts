@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { CallPushSender, type CallTransport } from '../call/call-push-sender.js'
 import { type CallPhone, DoorbellCallService } from '../call/doorbell-call-service.js'
 import type { DoorbellCallSettingRead } from '../call/doorbell-call-settings.js'
+import { DOORBELL_CALL_ENGLISH, type DoorbellCallTexts } from '../call/doorbell-call-texts.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
 import type { CanonicalNotification } from '../push/push-payload.js'
 import { personalDevicePushRecordKinds } from '../push/push-record-kinds.js'
@@ -46,6 +47,9 @@ interface Options {
   readonly noCallToken?: readonly number[]
   readonly relay?: (phone: number) => RelaySendOutcome
   readonly liveUrl?: string | null
+  /** The call transport itself throws for these phones. */
+  readonly sendThrows?: (phone: number) => boolean
+  readonly texts?: () => Promise<DoorbellCallTexts>
 }
 
 async function setup(options: Options = {}) {
@@ -88,6 +92,7 @@ async function setup(options: Options = {}) {
   const transport: CallTransport = {
     send: async (request) => {
       const phone = credentialOwner.get(request.credential) ?? -1
+      if (options.sendThrows?.(phone) === true) throw new Error('socket hang up')
       const outcome = options.relay?.(phone) ?? { kind: 'sent' }
       if (outcome.kind === 'sent') {
         const opened = openEnvelope(request.payload.e, key.privateKey)
@@ -111,6 +116,7 @@ async function setup(options: Options = {}) {
     },
   })
   let callSeq = 0
+  const list = { entries: options.entries ?? [{ recipient: 'user:alice', mode: 'call' }] }
   const service = new DoorbellCallService({
     logger,
     setting: () =>
@@ -118,13 +124,14 @@ async function setup(options: Options = {}) {
         kind: 'set',
         setting: {
           cameraId: CAMERA,
-          entries: [...(options.entries ?? [{ recipient: 'user:alice', mode: 'call' }])],
+          entries: [...list.entries],
         },
       },
     phones: () => PHONES,
     hubId: async () => HUB_ID,
     cameraName: async () => 'Front door',
     liveUrl: async () => options.liveUrl ?? null,
+    texts: options.texts ?? (async () => DOORBELL_CALL_ENGLISH),
     sendCall: (phone, ring) => sender.send(phone, ring),
     notify: async (phone, notification): Promise<PushSendResult> => {
       notifications.push({ phone, notification })
@@ -153,6 +160,7 @@ async function setup(options: Options = {}) {
   const liveTimers = (): Timer[] => timers.filter((timer) => !timer.cancelled)
   return {
     service,
+    list,
     logger,
     rings,
     notifications,
@@ -451,5 +459,214 @@ describe('the end of a call', () => {
       known: false,
     })
     expect(world.liveTimers()).toHaveLength(1)
+  })
+})
+
+describe('a ring that fails after the phone already rang', () => {
+  const BOTH_USERS: readonly DoorbellCallEntry[] = [
+    { recipient: 'user:alice', mode: 'call' },
+    { recipient: 'user:bob', mode: 'call' },
+  ]
+
+  it('a failed re-ring keeps the phone in the call: it answers, and the others are cancelled', async () => {
+    const relay = { busy: false }
+    const world = await setup({
+      entries: BOTH_USERS,
+      relay: (phone) =>
+        relay.busy && phone === ALICE_PHONE
+          ? { kind: 'rate-limited', retryAfter: 2 }
+          : { kind: 'sent' },
+    })
+    await world.service.onPressed(DOORBELL)
+    relay.busy = true
+    await world.service.onPressed(DOORBELL)
+    relay.busy = false
+    expect(warned(world)).toContain('a repeated ring did not leave')
+    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({ known: true })
+    expect(
+      ops(world, 'cancel')
+        .map((sent) => sent.phone)
+        .toSorted(),
+    ).toEqual([ALICE_TABLET, BOB_PHONE])
+  })
+
+  it('a failed re-ring on every phone still ends in a cancel and a missed call for each', async () => {
+    const relay = { busy: false }
+    const world = await setup({
+      relay: () =>
+        relay.busy ? { kind: 'failed', status: null, reason: 'ECONNRESET' } : { kind: 'sent' },
+    })
+    await world.service.onPressed(DOORBELL)
+    relay.busy = true
+    await world.service.onPressed(DOORBELL)
+    relay.busy = false
+    expect(world.liveTimers()).toHaveLength(1)
+    await world.advance(DOORBELL_CALL_RING_MS)
+    expect(ops(world, 'cancel')).toHaveLength(2)
+    expect(world.notifications.map((sent) => sent.phone).toSorted()).toEqual([
+      ALICE_PHONE,
+      ALICE_TABLET,
+    ])
+  })
+})
+
+describe('a call push that throws', () => {
+  it('on every phone: the call is over at once, logged, and nothing is sent at the old end', async () => {
+    const world = await setup({ sendThrows: () => true })
+    await world.service.onPressed(DOORBELL)
+    expect(world.liveTimers()).toEqual([])
+    const errors = JSON.stringify(world.logger.error.mock.calls)
+    expect(errors).toContain('send-failed')
+    expect(errors).toContain('socket hang up')
+    expect(errors).toContain(`"deviceId":${ALICE_PHONE}`)
+    expect(warned(world)).toContain('nobody-rung')
+    await world.advance(DOORBELL_CALL_RING_MS)
+    expect(world.rings).toEqual([])
+    expect(world.notifications).toEqual([])
+    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({ known: false })
+  })
+
+  it('on one phone: that phone leaves, the other rings and is the only one told of a missed call', async () => {
+    const world = await setup({ sendThrows: (phone) => phone === ALICE_TABLET })
+    await world.service.onPressed(DOORBELL)
+    expect(world.rings.map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+    await world.advance(DOORBELL_CALL_RING_MS)
+    expect(ops(world, 'cancel').map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+    expect(world.notifications.map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+  })
+
+  it('a cancel that throws does not fail the answer', async () => {
+    const failing = { on: false }
+    const world = await setup({ sendThrows: (phone) => failing.on && phone === ALICE_TABLET })
+    await world.service.onPressed(DOORBELL)
+    failing.on = true
+    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({ known: true })
+    expect(JSON.stringify(world.logger.error.mock.calls)).toContain('the cancel could not be sent')
+  })
+})
+
+describe('a press while it rings, with a list that changed', () => {
+  it('rings the new recipient into the SAME call, and its answer cancels the others', async () => {
+    const world = await setup()
+    await world.service.onPressed(DOORBELL)
+    world.list.entries = [
+      { recipient: 'user:alice', mode: 'call' },
+      { recipient: 'user:bob', mode: 'both' },
+    ]
+    await world.service.onPressed(DOORBELL)
+    const bob = world.rings.filter((sent) => sent.phone === BOB_PHONE)
+    expect(bob.map((sent) => sent.ring.cid)).toEqual(['call-1'])
+    expect(world.notifications.map((sent) => sent.phone)).toEqual([BOB_PHONE])
+    expect(warned(world)).toContain(`"joined":[${BOB_PHONE}]`)
+    // A third press does not notify Bob again.
+    await world.service.onPressed(DOORBELL)
+    expect(world.notifications).toHaveLength(1)
+    expect(await world.service.answer(BOB_PHONE, 'call-1')).toEqual({ known: true })
+    expect(
+      ops(world, 'cancel')
+        .map((sent) => sent.phone)
+        .toSorted(),
+    ).toEqual([ALICE_PHONE, ALICE_TABLET])
+  })
+
+  it('a new recipient that cannot be rung does not join, and is logged', async () => {
+    const world = await setup({ noCallToken: [BOB_PHONE] })
+    await world.service.onPressed(DOORBELL)
+    world.list.entries = [
+      { recipient: 'user:alice', mode: 'call' },
+      { recipient: 'user:bob', mode: 'call' },
+    ]
+    await world.service.onPressed(DOORBELL)
+    expect(warned(world)).toContain('no-call-token')
+    expect(await world.service.answer(BOB_PHONE, 'call-1')).toEqual({ known: false })
+  })
+})
+
+describe('the addon stops while a call rings', () => {
+  it('cancels the ringing phones, sends no missed call and leaves no timer', async () => {
+    const world = await setup()
+    await world.service.onPressed(DOORBELL)
+    await world.service.decline(ALICE_TABLET, 'call-1')
+    await world.service.dispose()
+    expect(ops(world, 'cancel').map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+    expect(world.liveTimers()).toEqual([])
+    expect(world.notifications).toEqual([])
+    expect(warned(world)).toContain('addon-stopping')
+    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({ known: false })
+  })
+
+  it('a cancel that cannot leave is logged and does not fail the stop', async () => {
+    const failing = { on: false }
+    const world = await setup({ sendThrows: () => failing.on })
+    await world.service.onPressed(DOORBELL)
+    failing.on = true
+    await expect(world.service.dispose()).resolves.toBeUndefined()
+    expect(JSON.stringify(world.logger.error.mock.calls)).toContain('send-failed')
+  })
+})
+
+describe('the notification texts', () => {
+  const ITALIAN: DoorbellCallTexts = {
+    title: 'Campanello',
+    pressBody: 'Qualcuno è alla porta',
+    missedBody: 'Chiamata persa dal campanello',
+  }
+
+  it('come in the language the hub serves', async () => {
+    const world = await setup({
+      entries: [{ recipient: 'device:31', mode: 'both' }],
+      texts: async () => ITALIAN,
+    })
+    await world.service.onPressed(DOORBELL)
+    await world.advance(DOORBELL_CALL_RING_MS)
+    expect(world.notifications.map((sent) => sent.notification.body)).toEqual([
+      ITALIAN.pressBody,
+      ITALIAN.missedBody,
+    ])
+  })
+
+  it('a language that cannot be read never holds the notification: English goes', async () => {
+    const world = await setup({
+      entries: [{ recipient: 'device:31', mode: 'notification' }],
+      texts: async () => {
+        throw new Error('hub unreachable')
+      },
+    })
+    await world.service.onPressed(DOORBELL)
+    expect(world.notifications[0]?.notification.body).toBe('Someone is at the door')
+  })
+})
+
+describe('whether a phone can be rung, for the form', () => {
+  it('is yes with a call token and a transport, no without the token or the registration', async () => {
+    const memory = makeInMemoryRecords('provider-personal-devices', { now: () => T0 })
+    await memory.records.declare(personalDevicePushRecordKinds)
+    const store = PushRegistrationStore.of(memory.records)
+    const base = {
+      installationId: 'install',
+      appId: 'app.dominevo.viewer',
+      environment: 'production',
+      relayDeviceId: '11111111-1111-4111-8111-111111111131',
+      sendCredential: `rdc_${'31'.repeat(21)}c`,
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      apnsToken: 'ab'.repeat(32),
+      state: 'active',
+      registeredAt: T0,
+      updatedAt: T0,
+    } as const
+    await store.put(31, { ...base, platform: 'ios', voipToken: 'cd'.repeat(32) })
+    await store.put(32, { ...base, platform: 'ios' })
+    await store.put(33, { ...base, platform: 'android', voipToken: 'cd'.repeat(32) })
+    const sender = new CallPushSender({
+      logger: spyLogger(),
+      store,
+      transports: { ios: { send: async () => ({ kind: 'sent' }) } },
+      pushLost: async () => undefined,
+    })
+    expect(await sender.canRing(31)).toBe(true)
+    expect(await sender.canRing(32)).toBe(false)
+    expect(await sender.canRing(33)).toBe(false)
+    expect(await sender.canRing(99)).toBe(false)
   })
 })

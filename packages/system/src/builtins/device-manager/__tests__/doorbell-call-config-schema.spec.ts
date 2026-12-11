@@ -37,6 +37,33 @@ describe('doorbell-call derived form', () => {
     expect(mode.options.map((option) => option.value)).toEqual(['call', 'notification', 'both'])
   })
 
+  it('names the recipients a call would not ring, above the list', () => {
+    const schema = buildDoorbellCallConfigSchema({
+      ...options,
+      candidates: [
+        { recipient: 'user:alice', label: 'alice', canBeCalled: true },
+        { recipient: 'user:bob', label: 'bob', canBeCalled: false },
+        { recipient: 'device:31', label: 'Alice phone', canBeCalled: true },
+        { recipient: 'device:32', label: 'Alice tablet', canBeCalled: false },
+        { recipient: 'device:41', label: 'Unknown phone' },
+      ],
+    })
+    const fields = schema?.sections[0]?.fields ?? []
+    expect(fields.map((field) => field.type)).toEqual(['info', 'editable-array'])
+    expect(fields[0]).toMatchObject({
+      type: 'info',
+      variant: 'warning',
+      labelKey: 'server:fields.doorbellCall_notCallable.label',
+      content: 'bob, Alice tablet',
+    })
+  })
+
+  it('shows no hint when every recipient can be called, or when the provider did not say', () => {
+    const fields = buildDoorbellCallConfigSchema(options)?.sections[0]?.fields ?? []
+    expect(fields.map((field) => field.type)).toEqual(['editable-array'])
+    expect(parseDoorbellCallFormPatch({ doorbellCall_notCallable: 'bob' })).toEqual({})
+  })
+
   it('keeps a stored entry whose recipient is no longer offered, so a save does not drop it unseen', () => {
     const schema = buildDoorbellCallConfigSchema({
       ...options,

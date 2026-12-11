@@ -42,6 +42,12 @@ export type DoorbellCallEntry = z.infer<typeof DoorbellCallEntrySchema>
 export const DoorbellCallCandidateSchema = z.object({
   recipient: DoorbellCallRecipientSchema,
   label: z.string(),
+  /**
+   * Whether a `call` entry for this recipient would ring anything right now: a phone that handed
+   * over its call token, or a user with at least one such phone. `false` = it would reach nobody
+   * as a call, and the form says so. Absent = not known (the read failed): never shown as "no".
+   */
+  canBeCalled: z.boolean().optional(),
 })
 export type DoorbellCallCandidate = z.infer<typeof DoorbellCallCandidateSchema>
 

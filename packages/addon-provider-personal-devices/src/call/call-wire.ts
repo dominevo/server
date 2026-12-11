@@ -84,17 +84,20 @@ export function ringWireOf(request: RingRequest): RingWire {
   }
 }
 
+/** What one phone's call push is built from. */
+export interface RingPushInput {
+  readonly ring: RingRequest
+  readonly publicKeyJwk: string
+  /** Fingerprint of THAT key; the phone picks its private key (one per saved server) by it. */
+  readonly keyFingerprint: string
+}
+
 /**
  * The call push for one phone: the ring sealed with that phone's public key, the call id and the
  * fingerprint of that key. Throws `EnvelopeKeyError` for a key that cannot seal, and
  * {@link RingRequestError}.
  */
-export async function buildRingPush(input: {
-  readonly ring: RingRequest
-  readonly publicKeyJwk: string
-  /** Fingerprint of THAT key; the phone picks its private key (one per saved server) by it. */
-  readonly keyFingerprint: string
-}): Promise<BuiltRingPush> {
+export async function buildRingPush(input: RingPushInput): Promise<BuiltRingPush> {
   const wire = ringWireOf(input.ring)
   const e = await encryptWithPublicKey(JSON.stringify({ ring: wire }), input.publicKeyJwk)
   return {

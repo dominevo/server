@@ -10,6 +10,7 @@ import {
   DOORBELL_CALL_MODES,
   DoorbellCallModeSchema,
   DoorbellCallRecipientSchema,
+  type ConfigField,
   type ConfigOption,
   type ConfigUISchema,
   type DoorbellCallEntry,
@@ -19,6 +20,7 @@ import {
 } from '@dominevo/types'
 
 const ENTRIES_KEY = 'doorbellCall_entries'
+const NOT_CALLABLE_KEY = 'doorbellCall_notCallable'
 
 const MODE_OPTIONS: Readonly<Record<DoorbellCallMode, ConfigOption>> = {
   call: {
@@ -51,9 +53,31 @@ function recipientOptions(options: DoorbellCallOptions): ConfigOption[] {
   return [...offered, ...stale]
 }
 
+/**
+ * The recipients a `call` entry would not ring right now, named above the list: without it such
+ * an entry reaches nobody and nothing says so. `null` when every recipient can be called, or
+ * when the provider did not say.
+ */
+function notCallableField(options: DoorbellCallOptions): ConfigField | null {
+  const names = options.candidates
+    .filter((candidate) => candidate.canBeCalled === false)
+    .map((candidate) => candidate.label)
+  if (names.length === 0) return null
+  return {
+    type: 'info',
+    key: NOT_CALLABLE_KEY,
+    label: 'Cannot be rung as a call yet',
+    labelKey: 'server:fields.doorbellCall_notCallable.label',
+    variant: 'warning',
+    // Names are data: they are shown as they are, in no language.
+    content: names.join(', '),
+  }
+}
+
 /** The list as a section of the device page; `null` when the doorbell has no camera to open. */
 export function buildDoorbellCallConfigSchema(options: DoorbellCallOptions): ConfigUISchema | null {
   if (!options.supported) return null
+  const notCallable = notCallableField(options)
   return {
     sections: [
       {
@@ -62,9 +86,10 @@ export function buildDoorbellCallConfigSchema(options: DoorbellCallOptions): Con
         title: 'Ring on phones',
         titleKey: 'server:doorbellCallConfig.s_doorbell-call.title',
         description:
-          'Who a press of this doorbell reaches. A call rings the phone like a phone call; a notification is the ordinary one. An empty list reaches nobody.',
+          'Who a press of this doorbell reaches. A call rings the phone like a phone call; a notification is the ordinary one. An empty list reaches nobody. A phone can be rung as a call once its app has registered for calls: until then "Call" does not reach it, and "Notification" does.',
         descriptionKey: 'server:doorbellCallConfig.s_doorbell-call.description',
         fields: [
+          ...(notCallable === null ? [] : [notCallable]),
           {
             type: 'editable-array',
             key: ENTRIES_KEY,

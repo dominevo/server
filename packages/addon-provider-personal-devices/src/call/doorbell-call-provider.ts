@@ -25,7 +25,12 @@ export interface DoorbellCallProviderPorts {
   phones(): readonly CallPhone[]
   /** Every user of the hub; the form names them even before they have a phone. */
   users(): Promise<readonly CallUser[]>
+  /** Whether a call push to this phone could leave right now (a call token, a transport). */
+  canRing(phoneDeviceId: number): Promise<boolean>
 }
+
+/** `null` = the read failed: not known, which is never "no" (D393). */
+type Ringable = boolean | null
 
 export class DoorbellCallUnsupportedError extends Error {
   constructor(readonly deviceId: number) {
@@ -58,16 +63,51 @@ async function candidatesOf(ports: DoorbellCallProviderPorts): Promise<DoorbellC
   for (const phone of phones) {
     if (!labels.has(phone.userId)) labels.set(phone.userId, phone.userId)
   }
+  const ringable = new Map<number, Ringable>(
+    await Promise.all(
+      phones.map(async (phone) => [phone.deviceId, await ringableOf(ports, phone)] as const),
+    ),
+  )
   return [
     ...[...labels].map(([userId, label]) => ({
       recipient: `user:${userId}`,
       label,
+      ...canBeCalled(
+        userRingable(
+          phones
+            .filter((phone) => phone.userId === userId)
+            .map((phone) => ringable.get(phone.deviceId) ?? null),
+        ),
+      ),
     })),
     ...phones.map((phone) => ({
       recipient: `device:${phone.deviceId}`,
       label: `${phone.name} (${labels.get(phone.userId) ?? phone.userId})`,
+      ...canBeCalled(ringable.get(phone.deviceId) ?? null),
     })),
   ]
+}
+
+async function ringableOf(ports: DoorbellCallProviderPorts, phone: CallPhone): Promise<Ringable> {
+  try {
+    return await ports.canRing(phone.deviceId)
+  } catch (err: unknown) {
+    ports.logger.warn('doorbell call form: whether this phone can be called could not be read', {
+      tags: { deviceId: phone.deviceId },
+      meta: { error: err instanceof Error ? err.message : String(err) },
+    })
+    return null
+  }
+}
+
+/** A user can be called when one of their phones can; with no phone at all, nothing rings. */
+function userRingable(phones: readonly Ringable[]): Ringable {
+  if (phones.some((ringable) => ringable === true)) return true
+  return phones.some((ringable) => ringable === null) ? null : false
+}
+
+function canBeCalled(ringable: Ringable): Pick<DoorbellCallCandidate, 'canBeCalled'> {
+  return ringable === null ? {} : { canBeCalled: ringable }
 }
 
 /** The `doorbell-call` provider: the form data of one doorbell's list, and its save (D14). */

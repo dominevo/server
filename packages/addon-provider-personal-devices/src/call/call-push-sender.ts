@@ -1,8 +1,16 @@
 import type { IScopedLogger } from '@dominevo/types'
 import { EnvelopeKeyError } from '../push/envelope-encryptor.js'
-import type { PushRegistrationStore } from '../push/push-registration-store.js'
+import type {
+  PushRegistrationStore,
+  ResolvedPushRegistration,
+} from '../push/push-registration-store.js'
 import type { RelayCallPayload, RelaySendOutcome } from '../push/relay-client.js'
-import { type RingRequest, RingRequestError, buildRingPush } from './call-wire.js'
+import {
+  type BuiltRingPush,
+  type RingRequest,
+  RingRequestError,
+  buildRingPush,
+} from './call-wire.js'
 
 /** One call push on its way out, whatever carries it. */
 export interface CallTransportRequest {
@@ -51,6 +59,15 @@ export type CallDropReason =
   | 'relay-rejected-payload'
   | 'relay-failed'
 
+/** Where a call push to one phone goes, or why it cannot go at all. */
+type CallRoute =
+  | {
+      readonly kind: 'transport'
+      readonly transport: CallTransport
+      readonly row: ResolvedPushRegistration
+    }
+  | { readonly kind: 'refused'; readonly reason: CallDropReason; readonly detail?: string }
+
 export interface CallPushSenderPorts {
   readonly logger: IScopedLogger
   readonly store: Pick<PushRegistrationStore, 'getResolved'>
@@ -67,21 +84,10 @@ export class CallPushSender {
   constructor(private readonly ports: CallPushSenderPorts) {}
 
   async send(deviceId: number, ring: RingRequest): Promise<CallSendResult> {
-    const row = await this.ports.store.getResolved(deviceId)
-    if (row === null) return this.dropped(deviceId, ring, 'no-registration')
-    if (row.body.state === 'lost') {
-      return this.dropped(deviceId, ring, 'push-lost', row.body.lostReason)
-    }
-    if (row.body.voipToken === undefined || row.body.voipToken === '') {
-      return this.dropped(deviceId, ring, 'no-call-token')
-    }
-    const transport = isCallPlatform(row.body.platform)
-      ? this.ports.transports[row.body.platform]
-      : undefined
-    if (transport === undefined) {
-      return this.dropped(deviceId, ring, 'no-transport', row.body.platform)
-    }
-    let built: Awaited<ReturnType<typeof buildRingPush>>
+    const route = this.routeOf(await this.ports.store.getResolved(deviceId))
+    if (route.kind === 'refused') return this.dropped(deviceId, ring, route.reason, route.detail)
+    const { row, transport } = route
+    let built: BuiltRingPush
     try {
       built = await buildRingPush({
         ring,
@@ -123,6 +129,32 @@ export class CallPushSender {
       case 'failed':
         return this.dropped(deviceId, ring, 'relay-failed', outcome.reason)
     }
+  }
+
+  /**
+   * Whether a call push to this phone could leave right now: it is registered, its push is not
+   * lost, it handed over a call token and its platform has a transport. The form says so next to
+   * a phone a `call` entry would not reach. Decided where {@link send} decides it.
+   */
+  async canRing(deviceId: number): Promise<boolean> {
+    return this.routeOf(await this.ports.store.getResolved(deviceId)).kind === 'transport'
+  }
+
+  private routeOf(row: ResolvedPushRegistration | null): CallRoute {
+    if (row === null) return { kind: 'refused', reason: 'no-registration' }
+    if (row.body.state === 'lost') {
+      return { kind: 'refused', reason: 'push-lost', detail: row.body.lostReason }
+    }
+    if (row.body.voipToken === undefined || row.body.voipToken === '') {
+      return { kind: 'refused', reason: 'no-call-token' }
+    }
+    const transport = isCallPlatform(row.body.platform)
+      ? this.ports.transports[row.body.platform]
+      : undefined
+    if (transport === undefined) {
+      return { kind: 'refused', reason: 'no-transport', detail: row.body.platform }
+    }
+    return { kind: 'transport', transport, row }
   }
 
   private dropped(

@@ -553,11 +553,12 @@
   "fields.doublePress_windowMs.label": "Double press window",
   "doublePressConfig.s_double-press.title": "Double press",
   "doorbellCallConfig.s_doorbell-call.title": "Ring on phones",
-  "doorbellCallConfig.s_doorbell-call.description": "Who a press of this doorbell reaches. A call rings the phone like a phone call; a notification is the ordinary one. An empty list reaches nobody.",
+  "doorbellCallConfig.s_doorbell-call.description": "Who a press of this doorbell reaches. A call rings the phone like a phone call; a notification is the ordinary one. An empty list reaches nobody. A phone can be rung as a call once its app has registered for calls: until then \"Call\" does not reach it, and \"Notification\" does.",
   "fields.doorbellCall_entries.label": "People and phones",
   "fields.doorbellCall_recipient.label": "Who",
   "fields.doorbellCall_mode.label": "How",
   "fields.doorbellCall_mode.options.call": "Call",
   "fields.doorbellCall_mode.options.notification": "Notification",
-  "fields.doorbellCall_mode.options.both": "Call and notification"
+  "fields.doorbellCall_mode.options.both": "Call and notification",
+  "fields.doorbellCall_notCallable.label": "Cannot be rung as a call yet"
 }

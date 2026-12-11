@@ -744,7 +744,12 @@ describe('the call token (D1160)', () => {
     })
     expect((await world.store.getResolved(DEVICE))?.body.voipToken).toBe('ef'.repeat(32))
     expect(logged(world)).not.toContain('ef'.repeat(32))
-    expect(JSON.stringify(world.memory.records)).not.toContain('ef'.repeat(32))
+    // The persisted row holds a marker in place of the token, as it does for the credential.
+    const stored = JSON.stringify([
+      ...(world.memory.tables.get('push-registrations')?.values() ?? []),
+    ])
+    expect(stored).not.toContain('ef'.repeat(32))
+    expect(stored).toMatch(/"voipToken":\{"\$secret":"secret:\/\//)
   })
 
   it('a registration without one has none', async () => {

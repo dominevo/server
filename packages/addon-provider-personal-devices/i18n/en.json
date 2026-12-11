@@ -1,4 +1,7 @@
 {
   "manifest.provider-personal-devices.name": "Personal devices",
-  "manifest.provider-personal-devices.description": "Phones, tablets, e-readers and watches that the Dominevo app registers as their signed-in user and reports position, battery and network for"
+  "manifest.provider-personal-devices.description": "Phones, tablets, e-readers and watches that the Dominevo app registers as their signed-in user and reports position, battery and network for",
+  "call.doorbellTitle": "Doorbell",
+  "call.pressBody": "Someone is at the door",
+  "call.missedBody": "Missed call from the doorbell"
 }
