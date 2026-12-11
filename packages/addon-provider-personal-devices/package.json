@@ -35,6 +35,7 @@
     "addons": [
       {
         "id": "provider-personal-devices",
+        "integrationRole": "devices",
         "category": "providers",
         "name": "Personal devices",
         "version": "0.1.0",
