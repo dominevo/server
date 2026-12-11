@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Serves net-hosts testConnection (a host connection test for Net tools)
+
 ## [0.1.110] - 2026-12-11
 
 ### Added
