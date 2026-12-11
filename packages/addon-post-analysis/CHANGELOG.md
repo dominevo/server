@@ -14,9 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A second media test for the same user while one is still running is refused as busy instead of cutting the clip ring twice
-### Changed
-
 - Motion history chart polls the slim motion list, and a motion episode that already holds its full hour of per-second timeline stops rewriting it every minute
+
 
 ## [0.1.37] - 2026-12-11
 
