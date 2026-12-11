@@ -110,6 +110,7 @@ const ADMIN_CORE_ROUTES: readonly string[] = [
   'auth.revokeSessions',
   'auth.listAuthAudit',
   'auth.revokeCredentials',
+  'auth.usersWhoSeeDevice',
 ]
 
 export const CORE_ROUTE_TIERS: ReadonlyMap<string, CoreRouteTier> = new Map<string, CoreRouteTier>([
