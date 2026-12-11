@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API catalogue lists net-hosts testConnection
 - configure-nc-rules lists device-report rules
 
+- API catalogue lists the site-modes methods
 
 ## [0.1.24] - 2026-12-11
 
