@@ -98,8 +98,12 @@ export function seriesNameOfFolder(folderName: string): FolderSeriesName {
   }
 }
 
+/** A `+` that touches a word joins words (`Harry+Potter`); one with spaces on both sides is part of the title. */
+const WORD_PLUS = /(?<!\s)\+|\+(?!\s)/g
+
 function cleanName(raw: string): string {
   return raw
+    .replace(WORD_PLUS, ' ')
     .replace(/[._]+/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/[\s-]+$/, '')
@@ -108,7 +112,7 @@ function cleanName(raw: string): string {
 
 /** Guess what a file nobody catalogued is, from its name: `Show.S01E02…` is an episode, anything else a movie. */
 export function guessFromFilename(fileName: string, parentDir: string): FolderGuess {
-  const base = fileName.replace(/\.[A-Za-z0-9]+$/, '')
+  const base = fileName.replace(/\.[A-Za-z0-9]+$/, '').replace(WORD_PLUS, ' ')
   const episode = /^(.*?)[\s._-]*S(\d{1,2})E(\d{1,4})/i.exec(base)
   if (episode?.[2] !== undefined && episode[3] !== undefined) {
     const named = stripReleaseTags(cleanName(episode[1] ?? ''))
@@ -120,7 +124,7 @@ export function guessFromFilename(fileName: string, parentDir: string): FolderGu
       episodeNumber: Number(episode[3]),
     }
   }
-  const year = /[([.\s_-]((?:19|20)\d{2})[)\].\s_-]/.exec(`${base} `)
+  const year = /[([.\s_+-]((?:19|20)\d{2})[)\].\s_+-]/.exec(`${base} `)
   const title = cleanName(year ? base.slice(0, year.index) : base)
   return {
     kind: 'movie',

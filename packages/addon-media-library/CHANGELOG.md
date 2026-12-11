@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New app icon in the shell, drawn for this app in the shared Dominevo style
 
+### Fixed
+
+- Titles from file names that use '+' between words are cleaned and matched
+
 ## [0.1.34] - 2026-12-11
 
 ### Changed
