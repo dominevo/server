@@ -20,6 +20,7 @@ import {
   sendTimesForEditor,
   type NcSchedule,
   type NcScheduleWindow,
+  type ModeClause,
   type NcSummarySendTime,
   type TimeWindow,
 } from '@dominevo/types'
@@ -38,6 +39,7 @@ import {
   Checkbox,
   Input,
   ncWindowOfTimeWindow,
+  SiteModesInput,
   TimeWindowInput,
   timeWindowOfNcWindow,
   useSystemGetSiteLocation,
@@ -63,10 +65,23 @@ interface ScheduleFieldProps {
    * read clock minutes only, and keep a stored sun range untouched when they edit the window.
    */
   readonly allowSunTimes?: boolean
+  /**
+   * Offer the Season / Holiday clause. Defaults to `allowSunTimes`: only a consumer that reads the
+   * site (location and modes) judges it, and a schedule that names a mode without a site reading
+   * never matches.
+   */
+  readonly allowModes?: boolean
 }
 
 function newWindow(): NcScheduleWindow {
   return { days: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080 }
+}
+
+/** Every day, midnight to the last minute: the window a clause-only schedule is stored over. */
+const ALL_DAY_WINDOW: NcScheduleWindow = {
+  days: [0, 1, 2, 3, 4, 5, 6],
+  startMinute: 0,
+  endMinute: 1439,
 }
 
 function newSendTime(defaultMinute: number): NcSummarySendTime {
@@ -82,6 +97,7 @@ export function ScheduleField({
   defaultMinute = DEFAULT_SEND_TIME.minute,
   emptyHint,
   allowSunTimes = false,
+  allowModes = allowSunTimes,
 }: ScheduleFieldProps) {
   if (mode === 'times') {
     return <TimesScheduleField value={value} onChange={onChange} defaultMinute={defaultMinute} />
@@ -92,6 +108,7 @@ export function ScheduleField({
       onChange={onChange}
       emptyHint={emptyHint ?? DEFAULT_WINDOWS_EMPTY_HINT}
       allowSunTimes={allowSunTimes}
+      allowModes={allowModes}
     />
   )
 }
@@ -101,17 +118,27 @@ function WindowsScheduleField({
   onChange,
   emptyHint,
   allowSunTimes,
+  allowModes,
 }: {
   readonly value: NcSchedule | undefined
   readonly onChange: (next: NcSchedule | undefined) => void
   readonly emptyHint: string
   readonly allowSunTimes: boolean
+  readonly allowModes: boolean
 }) {
   const { t } = useTranslation()
   const windows = value?.windows ?? []
   const invert = value?.invert ?? false
 
-  const commit = (nextWindows: NcScheduleWindow[], nextInvert: boolean): void => {
+  const modes = value?.modes
+
+  const commit = (
+    nextWindows: NcScheduleWindow[],
+    nextInvert: boolean,
+    // An explicit `{ clause: undefined }` clears it; no argument keeps the stored clause.
+    change?: { readonly clause: ModeClause | undefined },
+  ): void => {
+    const nextModes = change === undefined ? modes : change.clause
     if (nextWindows.length === 0) {
       onChange(undefined)
       return
@@ -120,8 +147,16 @@ function WindowsScheduleField({
       windows: nextWindows,
       ...(nextInvert ? { invert: true } : {}),
       ...(value?.timezone ? { timezone: value.timezone } : {}),
+      ...(nextModes === undefined ? {} : { modes: nextModes }),
     })
   }
+
+  // A schedule stores at least one window, so a season / holiday clause alone is stored over an
+  // all-day window; clearing the clause leaves that window to be removed or edited.
+  const setModes = (next: ModeClause | undefined): void =>
+    commit(windows.length === 0 ? [ALL_DAY_WINDOW] : windows, invert, {
+      clause: next,
+    })
 
   const addWindow = (): void => commit([...windows, newWindow()], invert)
   const removeAt = (i: number): void =>
@@ -173,6 +208,9 @@ function WindowsScheduleField({
           </label>
         )}
       </div>
+      {allowModes && (
+        <SiteModesInput value={modes} onChange={setModes} testIdPrefix="schedule-modes" />
+      )}
     </div>
   )
 }
@@ -206,6 +244,7 @@ function TimesScheduleField({
           onChange={onChange}
           emptyHint={DEFAULT_WINDOWS_EMPTY_HINT}
           allowSunTimes={false}
+          allowModes={false}
         />
       </div>
     )

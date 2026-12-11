@@ -6635,6 +6635,40 @@
     "pageSave": {
       "failed": "Queste sezioni non sono state salvate:",
       "failure": "{{section}}: {{message}}"
+    },
+    "siteModes": {
+      "title": "Stagione e festività",
+      "readFailed": "Non è stato possibile leggere la stagione e la festività attuali.",
+      "loading": "Lettura di stagione e festività attuali…",
+      "sourceOverride": "Mantenuta a mano fino alla prossima data di cambio",
+      "sourceSchedule": "Dal calendario",
+      "sourceManual": "Impostata a mano",
+      "manual": "A mano",
+      "schedule": "Da un calendario",
+      "summer": "Estate",
+      "winter": "Inverno",
+      "holidayYes": "Festivo",
+      "holidayNo": "Non festivo",
+      "seasonNow": "Stagione attuale",
+      "holidayNow": "Festività attuale",
+      "seasonSource": "Stagione",
+      "seasonValue": "Stagione attuale",
+      "summerStarts": "L'estate inizia",
+      "winterStarts": "L'inverno inizia",
+      "override": "Mantieni un valore",
+      "holdSummer": "Mantieni estate",
+      "holdWinter": "Mantieni inverno",
+      "holdHoliday": "Mantieni festivo",
+      "holdNotHoliday": "Mantieni non festivo",
+      "release": "Torna al calendario",
+      "holidaySource": "Festività",
+      "holidayValue": "È un giorno festivo",
+      "rangeFrom": "Primo giorno",
+      "rangeTo": "Ultimo giorno",
+      "rangeNoSort": "Gli intervalli mantengono l'ordine impostato.",
+      "removeRange": "Rimuovi intervallo",
+      "addRange": "Aggiungi intervallo",
+      "noRanges": "Nessun intervallo festivo: non è mai festivo."
     }
   },
   "secrets": {
@@ -12434,6 +12468,15 @@
     },
     "deviceOwner": {
       "title": "Account: {{name}}"
+    },
+    "siteModes": {
+      "any": "Qualsiasi",
+      "summer": "Estate",
+      "winter": "Inverno",
+      "holidayYes": "Festivo",
+      "holidayNo": "Non festivo",
+      "season": "Stagione",
+      "holiday": "Festività"
     }
   },
   "helpers": {

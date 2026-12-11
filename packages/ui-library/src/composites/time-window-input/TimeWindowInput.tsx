@@ -15,6 +15,7 @@ import { type ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text.js'
 import { Button } from '../../primitives/button.js'
 import { Select } from '../../primitives/select.js'
+import { SiteModesInput } from './SiteModesInput.js'
 import { TimeSpecInput } from './TimeSpecInput.js'
 import {
   ALL_WEEKDAYS,
@@ -26,6 +27,7 @@ import {
   windowWrapsMidnight,
   withWindowEnd,
   withWindowMode,
+  withWindowModes,
 } from './time-window-model.js'
 
 export interface TimeWindowInputProps {
@@ -45,6 +47,12 @@ export interface TimeWindowInputProps {
    * stored shape that keeps a sun range beside its clock fallback. Day / night phases stay out.
    */
   readonly sunEnds?: boolean
+  /**
+   * Offer the optional Season / Holiday row (the window's `modes` clause, ANDed after the rest; a
+   * window may carry only that). Default true, except with `clockOnly`, whose stored shapes have
+   * no clause of their own.
+   */
+  readonly modes?: boolean
   /** The site has no location: sun choices are disabled with a reason. */
   readonly siteHasNoLocation?: boolean
   readonly disabled?: boolean
@@ -76,6 +84,7 @@ export function TimeWindowInput({
   weekdays = true,
   clockOnly = false,
   sunEnds = false,
+  modes: showModes = !clockOnly,
   siteHasNoLocation = false,
   disabled = false,
   testIdPrefix = 'time-window',
@@ -203,6 +212,14 @@ export function TimeWindowInput({
             </p>
           )}
         </div>
+      )}
+      {showModes && (
+        <SiteModesInput
+          value={value.modes}
+          disabled={disabled}
+          testIdPrefix={`${testIdPrefix}-modes`}
+          onChange={(next) => onChange(withWindowModes(value, next))}
+        />
       )}
       {windowWrapsMidnight(value) && (
         <p className="text-xs text-foreground-subtle" data-testid={`${testIdPrefix}-wraps`}>

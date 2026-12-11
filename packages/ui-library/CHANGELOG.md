@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generated hooks for the ir-library capability
 - Generated hook for the notification centre's test media (no visible change)
 - Broker pickers also offer an instance whose kind is reached as a broker through another function (an Unraid server): choosing a broker of kind unraid now lists the servers
+- Time windows and notification schedules can name a season (summer or winter) and a holiday flag; SiteModesInput is the new row
 
 ## [0.1.51] - 2026-12-11
 

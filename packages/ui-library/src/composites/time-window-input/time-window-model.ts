@@ -4,6 +4,8 @@
  * day" is the absence of `days`, never a list of seven.
  */
 import {
+  type ModeClause,
+  type Season,
   type SunEvent,
   type TimeSpec,
   type TimeWindow,
@@ -32,12 +34,49 @@ function build(
   between: TimeWindowRange | undefined,
   days: readonly WeekdayKey[] | undefined,
   preset?: TimeWindowPreset,
+  modes?: ModeClause,
 ): TimeWindow {
   return {
     ...(between === undefined ? {} : { between }),
     ...(preset === undefined ? {} : { preset }),
     ...(days === undefined ? {} : { days: [...days] }),
+    ...(modes === undefined ? {} : { modes }),
   }
+}
+
+/** The tri-state a mode select shows: `any` leaves the key out of the clause. */
+export type SeasonChoice = 'any' | Season
+export type HolidayChoice = 'any' | 'yes' | 'no'
+
+export function seasonChoiceOf(modes: ModeClause | undefined): SeasonChoice {
+  return modes?.season ?? 'any'
+}
+
+export function holidayChoiceOf(modes: ModeClause | undefined): HolidayChoice {
+  if (modes?.holiday === undefined) return 'any'
+  return modes.holiday ? 'yes' : 'no'
+}
+
+/**
+ * The clause with one key changed. A clause with no key left is ABSENT (the schema refuses an
+ * empty one), so choosing `any` on both selects clears it.
+ */
+export function withModeChoice(
+  modes: ModeClause | undefined,
+  change: { readonly season: SeasonChoice } | { readonly holiday: HolidayChoice },
+): ModeClause | undefined {
+  const season = 'season' in change ? change.season : seasonChoiceOf(modes)
+  const holiday = 'holiday' in change ? change.holiday : holidayChoiceOf(modes)
+  if (season === 'any' && holiday === 'any') return undefined
+  return {
+    ...(season === 'any' ? {} : { season }),
+    ...(holiday === 'any' ? {} : { holiday: holiday === 'yes' }),
+  }
+}
+
+/** The window with its `modes` clause replaced (or removed with `undefined`); everything else untouched. */
+export function withWindowModes(window: TimeWindow, modes: ModeClause | undefined): TimeWindow {
+  return build(window.between, window.days, window.preset, modes)
 }
 
 export function modeOfWindow(window: TimeWindow): TimeWindowMode {
@@ -62,8 +101,14 @@ export function toggleWindowDay(window: TimeWindow, day: WeekdayKey): TimeWindow
     ? current.filter((d) => d !== day)
     : ALL_WEEKDAYS.filter((d) => d === day || current.includes(d))
   const everyDay = next.length === ALL_WEEKDAYS.length
-  const hasWindow = window.between !== undefined || window.preset !== undefined
-  return build(window.between, everyDay && hasWindow ? undefined : next, window.preset)
+  const hasWindow =
+    window.between !== undefined || window.preset !== undefined || window.modes !== undefined
+  return build(
+    window.between,
+    everyDay && hasWindow ? undefined : next,
+    window.preset,
+    window.modes,
+  )
 }
 
 /**
@@ -72,13 +117,22 @@ export function toggleWindowDay(window: TimeWindow, day: WeekdayKey): TimeWindow
  * The whole day keeps the days explicit: a window needs one of the two.
  */
 export function withWindowMode(window: TimeWindow, mode: TimeWindowMode): TimeWindow {
-  if (mode === 'whole-day') return build(undefined, selectedDays(window))
+  if (mode === 'whole-day') {
+    // A modes-only window (no range, no days) stays so: the clause is the whole condition.
+    const modesOnly = window.modes !== undefined && window.days === undefined
+    return build(undefined, modesOnly ? undefined : selectedDays(window), undefined, window.modes)
+  }
   const everyDay = window.days !== undefined && window.days.length === ALL_WEEKDAYS.length
   const days = everyDay ? undefined : window.days
   if (mode === 'between') {
-    return build(expandTimeWindowPreset(window).between ?? DEFAULT_TIME_WINDOW_RANGE, days)
+    return build(
+      expandTimeWindowPreset(window).between ?? DEFAULT_TIME_WINDOW_RANGE,
+      days,
+      undefined,
+      window.modes,
+    )
   }
-  return build(undefined, days, mode)
+  return build(undefined, days, mode, window.modes)
 }
 
 export function withWindowEnd(
@@ -87,7 +141,7 @@ export function withWindowEnd(
   end: TimeWindowEnd,
 ): TimeWindow {
   const between = expandTimeWindowPreset(window).between ?? DEFAULT_TIME_WINDOW_RANGE
-  return build({ ...between, [key]: end }, window.days)
+  return build({ ...between, [key]: end }, window.days, undefined, window.modes)
 }
 
 /** A blank end of one kind. */

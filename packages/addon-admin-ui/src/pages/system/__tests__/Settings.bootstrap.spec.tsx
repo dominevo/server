@@ -27,6 +27,7 @@ vi.mock('../../../components/AdminPage', () => ({
 }))
 vi.mock('../../../components/settings/SiteLocationCard', () => ({ SiteLocationCard: () => null }))
 vi.mock('../../../components/settings/DaylightPhaseCard', () => ({ DaylightPhaseCard: () => null }))
+vi.mock('../../../components/settings/SiteModesCard', () => ({ SiteModesCard: () => null }))
 vi.mock('../../../components/settings/UnitsSection', () => ({ UnitsSection: () => null }))
 vi.mock('../../../components/settings/InterfaceSizeSection', () => ({
   InterfaceSizeSection: () => null,

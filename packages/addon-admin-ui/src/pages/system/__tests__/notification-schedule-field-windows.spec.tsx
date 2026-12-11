@@ -6,6 +6,11 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { NcSchedule } from '@dominevo/types'
+vi.mock('@dominevo/ui-library', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
+  return { ...actual, useSystemGetSiteLocation: () => ({ data: undefined }) }
+})
+
 import { ScheduleField } from '../notification-schedule-field'
 
 const SCHEDULE: NcSchedule = {
@@ -26,7 +31,9 @@ describe('ScheduleField windows', () => {
   it('an edited time is stored in minutes and the timezone and invert flag survive', () => {
     const onChange = vi.fn()
     render(<ScheduleField value={SCHEDULE} onChange={onChange} />)
-    fireEvent.change(screen.getByLabelText('To: Time'), { target: { value: '07:30' } })
+    fireEvent.change(screen.getByLabelText('To: Time'), {
+      target: { value: '07:30' },
+    })
     expect(onChange).toHaveBeenCalledWith({
       ...SCHEDULE,
       windows: [{ days: [5, 6], startMinute: 1320, endMinute: 450 }],
@@ -67,5 +74,63 @@ describe('ScheduleField windows', () => {
     render(<ScheduleField value={lastDay} onChange={onChange} />)
     fireEvent.click(screen.getAllByRole('button', { name: 'Fri' })[1] as HTMLElement)
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  describe('season and holiday clause', () => {
+    function pick(name: string, option: string): void {
+      fireEvent.click(screen.getByRole('combobox', { name }))
+      fireEvent.click(screen.getByRole('option', { name: option }))
+    }
+
+    it('is offered only where the consumer reads the site, and not on a clock-only field', () => {
+      render(<ScheduleField value={SCHEDULE} onChange={() => {}} />)
+      expect(screen.queryByRole('combobox', { name: 'Season' })).toBeNull()
+    })
+
+    it('sets the clause beside the windows; the windows, timezone and invert survive', () => {
+      const onChange = vi.fn()
+      render(<ScheduleField value={SCHEDULE} onChange={onChange} allowSunTimes />)
+      pick('Season', 'Winter')
+      expect(onChange).toHaveBeenCalledWith({
+        ...SCHEDULE,
+        modes: { season: 'winter' },
+      })
+    })
+
+    it('editing a window keeps the stored clause', () => {
+      const onChange = vi.fn()
+      const withModes: NcSchedule = { ...SCHEDULE, modes: { holiday: false } }
+      render(<ScheduleField value={withModes} onChange={onChange} allowSunTimes />)
+      fireEvent.change(screen.getByLabelText('To: Time'), {
+        target: { value: '07:30' },
+      })
+      expect(onChange).toHaveBeenCalledWith({
+        ...withModes,
+        windows: [{ days: [5, 6], startMinute: 1320, endMinute: 450 }],
+      })
+    })
+
+    it('a clause with no window is stored over an all-day window', () => {
+      const onChange = vi.fn()
+      render(<ScheduleField value={undefined} onChange={onChange} allowSunTimes />)
+      pick('Holiday', 'Holiday')
+      expect(onChange).toHaveBeenCalledWith({
+        windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1439 }],
+        modes: { holiday: true },
+      })
+    })
+
+    it('Any on the only chosen key removes the clause from the stored schedule', () => {
+      const onChange = vi.fn()
+      render(
+        <ScheduleField
+          value={{ ...SCHEDULE, modes: { season: 'summer' } }}
+          onChange={onChange}
+          allowSunTimes
+        />,
+      )
+      pick('Season', 'Any')
+      expect(onChange).toHaveBeenCalledWith(SCHEDULE)
+    })
   })
 })

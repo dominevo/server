@@ -34,6 +34,7 @@ import { AdminPage } from '../../components/AdminPage'
 import { BootstrapSettingsForm } from '../../components/system/BootstrapSettingsForm'
 import { DaylightPhaseCard } from '../../components/settings/DaylightPhaseCard'
 import { HotkeysCard } from '../../components/settings/HotkeysCard'
+import { SiteModesCard } from '../../components/settings/SiteModesCard'
 import { SiteLocationCard } from '../../components/settings/SiteLocationCard'
 import { UnitsSection } from '../../components/settings/UnitsSection'
 import { InterfaceSizeSection } from '../../components/settings/InterfaceSizeSection'
@@ -51,6 +52,7 @@ export function SettingsPage() {
         <div className="space-y-3 sm:space-y-4">
           <SiteLocationCard />
           <DaylightPhaseCard />
+          <SiteModesCard />
           {isLoading ? (
             <div className="text-foreground-subtle text-sm py-12 text-center">
               {t('admin.system.settings.loadingHubTopology', 'Loading hub topology…')}

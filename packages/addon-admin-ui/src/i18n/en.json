@@ -6560,6 +6560,40 @@
     "pageSave": {
       "failed": "These sections were not saved:",
       "failure": "{{section}}: {{message}}"
+    },
+    "siteModes": {
+      "title": "Season and holiday",
+      "readFailed": "The current season and holiday could not be read.",
+      "loading": "Reading the current season and holiday…",
+      "sourceOverride": "Held by hand until the next change date",
+      "sourceSchedule": "From the schedule",
+      "sourceManual": "Set by hand",
+      "manual": "Set by hand",
+      "schedule": "From a schedule",
+      "summer": "Summer",
+      "winter": "Winter",
+      "holidayYes": "Holiday",
+      "holidayNo": "Not a holiday",
+      "seasonNow": "Season now",
+      "holidayNow": "Holiday now",
+      "seasonSource": "Season",
+      "seasonValue": "Current season",
+      "summerStarts": "Summer starts",
+      "winterStarts": "Winter starts",
+      "override": "Hold a value",
+      "holdSummer": "Hold summer",
+      "holdWinter": "Hold winter",
+      "holdHoliday": "Hold holiday",
+      "holdNotHoliday": "Hold not a holiday",
+      "release": "Back to the schedule",
+      "holidaySource": "Holiday",
+      "holidayValue": "It is a holiday",
+      "rangeFrom": "First day",
+      "rangeTo": "Last day",
+      "rangeNoSort": "Ranges keep the order you set.",
+      "removeRange": "Remove range",
+      "addRange": "Add range",
+      "noRanges": "No holiday ranges: it is never a holiday."
     }
   },
   "secrets": {
@@ -12412,6 +12446,15 @@
     },
     "deviceOwner": {
       "title": "Account: {{name}}"
+    },
+    "siteModes": {
+      "any": "Any",
+      "summer": "Summer",
+      "winter": "Winter",
+      "holidayYes": "Holiday",
+      "holidayNo": "Not a holiday",
+      "season": "Season",
+      "holiday": "Holiday"
     }
   },
   "helpers": {
