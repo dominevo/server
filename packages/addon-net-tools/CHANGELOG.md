@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Net tools appears again as an app in the viewer shell (its app list failed to load).
+
 ## [0.1.2] - 2026-12-11
 
 ### Changed

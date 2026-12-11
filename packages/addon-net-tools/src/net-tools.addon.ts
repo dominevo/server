@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   BaseAddon,
   type AddonDataPlaneHandle,
@@ -34,6 +34,9 @@ import { createFilesProvider } from './hub/files-provider.js'
 import { createHostsProvider } from './hub/hosts-provider.js'
 import { createReachProvider } from './reach/reach-provider.js'
 import { createReachPort } from './reach-port.js'
+
+/** The package root (`dist/..`). The build is ESM (`"type": "module"`), where `__dirname` does not exist. */
+const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
 
 type NetToolsConfig = Readonly<Record<string, never>>
 
@@ -153,7 +156,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
   /** The Net tools app in the shell drawer: declared only when the plugin bundle is built. */
   private buildAppsProvider(): IAppSourceProvider {
     return {
-      listApps: async () => buildApp(readPluginVersion(join(__dirname, '..'))),
+      listApps: async () => buildApp(readPluginVersion(PACKAGE_DIR)),
     }
   }
 
