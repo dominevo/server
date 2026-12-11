@@ -105,7 +105,12 @@ function expectAllSupplied(
 
 // ── Rule-family entry factories ───────────────────────────────────────────
 
-const BASE_ID = { targetId: 'tgt-1', status: 'pending' as const, attempts: 0, nextAttemptAt: 0 }
+const BASE_ID = {
+  targetId: 'tgt-1',
+  status: 'pending' as const,
+  attempts: 0,
+  nextAttemptAt: 0,
+}
 const AT = 100
 
 /** A GROUPED detection: two people, one recognised, inside a zone — the shape
@@ -206,7 +211,11 @@ function levelSoundEntry(): NcOutboxEntry {
         className: 'audio-dog_bark',
         zones: [],
         timestamp: 1_753_000_200_000,
-        audio: { labels: ['dog_bark', 'car_horn'], hitPercent: 42.4, peakDbfs: -17.6 },
+        audio: {
+          labels: ['dog_bark', 'car_horn'],
+          hitPercent: 42.4,
+          peakDbfs: -17.6,
+        },
       },
     },
   }
@@ -259,7 +268,13 @@ const lookup: NcDeviceLookup = (deviceId) => {
   const name = DIRECTORY.get(deviceId)
   return name === undefined
     ? undefined
-    : { deviceId, type: DeviceType.Camera, name, isCamera: true, parentDeviceId: null }
+    : {
+        deviceId,
+        type: DeviceType.Camera,
+        name,
+        isCamera: true,
+        parentDeviceId: null,
+      }
 }
 const getDeviceName = async (deviceId: number): Promise<string | null> =>
   DIRECTORY.get(deviceId) ?? null
@@ -300,23 +315,53 @@ function applianceFinishEntry(): NcOutboxEntry {
   }
 }
 
+/** A sensor DWELL notice (planning#1145) — the only row that fills `{{heldFor}}` / `{{since}}` / `{{repeat}}`. */
+function dwellEntry(): NcOutboxEntry {
+  const press = doorbellPressEntry()
+  return {
+    ...press,
+    payload: {
+      ...press.payload,
+      subject: {
+        deviceId: 593,
+        className: 'contact',
+        zones: [],
+        timestamp: 1_753_000_300_000,
+        sensorDwell: {
+          phase: 'repeat',
+          state: 'raised',
+          n: 2,
+          sinceMs: 1_753_000_000_000,
+          heldMs: 10 * 60_000,
+        },
+      },
+    },
+  }
+}
+
 describe('rule producer ↔ catalog', () => {
   const cases: readonly {
     readonly ctx: NcTemplateVarContext
     readonly entry: () => NcOutboxEntry
     /** A second sample of the same kind that fills what the first cannot. */
-    readonly also?: () => NcOutboxEntry
+    readonly also?: readonly (() => NcOutboxEntry)[]
   }[] = [
     {
       ctx: { family: 'rule', field: 'body', kind: 'detection' },
       entry: () => groupedPersonEntryInZone(),
     },
-    { ctx: { family: 'rule', field: 'body', kind: 'occupancy' }, entry: () => occupancyEntry() },
-    { ctx: { family: 'rule', field: 'body', kind: 'sound' }, entry: () => levelSoundEntry() },
+    {
+      ctx: { family: 'rule', field: 'body', kind: 'occupancy' },
+      entry: () => occupancyEntry(),
+    },
+    {
+      ctx: { family: 'rule', field: 'body', kind: 'sound' },
+      entry: () => levelSoundEntry(),
+    },
     {
       ctx: { family: 'rule', field: 'body', kind: 'sensor' },
       entry: () => doorbellPressEntry(),
-      also: () => applianceFinishEntry(),
+      also: [() => applianceFinishEntry(), () => dwellEntry()],
     },
   ]
   for (const { ctx, entry, also } of cases) {
@@ -329,10 +374,20 @@ describe('rule producer ↔ catalog', () => {
       // non-empty list for every kind would manufacture a `zones`/`inZones`
       // ghost that no real row can produce.
       const zoneLabels = ctx.kind === 'detection' ? ['Gate'] : []
-      const alsoVars =
-        also === undefined
-          ? {}
-          : await producedVars(also(), zoneLabels, { durationMs: 52 * 60_000, energyKwh: 0.84 })
+      const alsoVars: Record<string, string> = {}
+      for (const sample of also ?? []) {
+        Object.assign(
+          alsoVars,
+          Object.fromEntries(
+            Object.entries(
+              await producedVars(sample(), zoneLabels, {
+                durationMs: 52 * 60_000,
+                energyKwh: 0.84,
+              }),
+            ).filter(([, value]) => value !== ''),
+          ),
+        )
+      }
       const vars = {
         ...(await producedVars(entry(), zoneLabels)),
         ...Object.fromEntries(Object.entries(alsoVars).filter(([, value]) => value !== '')),
@@ -417,7 +472,11 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
         {
           id: 'evt-addon-event',
           timestamp: new Date(SYS_AT),
-          source: { type: 'addon', id: 'matter-broker', addonId: 'matter-broker' },
+          source: {
+            type: 'addon',
+            id: 'matter-broker',
+            addonId: 'matter-broker',
+          },
           category: 'addon.event',
           data: {
             kind: 'cooling-off',
@@ -434,13 +493,22 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
                 label: { key: 'addon:events.cooling-off', en: 'Cooling off' },
                 group: 'addons',
                 noise: false,
-                payload: { type: 'object', properties: { reason: { type: 'string' } } },
+                payload: {
+                  type: 'object',
+                  properties: { reason: { type: 'string' } },
+                },
               }
             : undefined,
       ),
   },
-  { name: 'device.offline', build: () => fromBus('device.offline', { deviceId: 102 }) },
-  { name: 'device.online', build: () => fromBus('device.online', { deviceId: 102 }) },
+  {
+    name: 'device.offline',
+    build: () => fromBus('device.offline', { deviceId: 102 }),
+  },
+  {
+    name: 'device.online',
+    build: () => fromBus('device.online', { deviceId: 102 }),
+  },
   {
     name: 'device.state-changed (offline)',
     build: () =>
@@ -450,8 +518,14 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
         slice: { online: false },
       }),
   },
-  { name: 'device.disabled', build: () => fromBus('device.disabled', { deviceId: 102 }) },
-  { name: 'device.enabled', build: () => fromBus('device.enabled', { deviceId: 102 }) },
+  {
+    name: 'device.disabled',
+    build: () => fromBus('device.disabled', { deviceId: 102 }),
+  },
+  {
+    name: 'device.enabled',
+    build: () => fromBus('device.enabled', { deviceId: 102 }),
+  },
   {
     name: 'battery low (measured)',
     build: () =>
@@ -570,7 +644,11 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
   {
     name: 'stream.online',
     build: () =>
-      fromBus('stream.online', { deviceId: 102, camStreamId: 'cam-102-main', reason: 'recovered' }),
+      fromBus('stream.online', {
+        deviceId: 102,
+        camStreamId: 'cam-102-main',
+        reason: 'recovered',
+      }),
   },
   {
     name: 'stream.online (profiled)',
@@ -582,8 +660,14 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
         reason: 'recovered',
       }),
   },
-  { name: 'agent.offline', build: () => fromBus('agent.offline', { agentId: 'agent-a' }) },
-  { name: 'agent.online', build: () => fromBus('agent.online', { agentId: 'mac-mini' }) },
+  {
+    name: 'agent.offline',
+    build: () => fromBus('agent.offline', { agentId: 'agent-a' }),
+  },
+  {
+    name: 'agent.online',
+    build: () => fromBus('agent.online', { agentId: 'mac-mini' }),
+  },
   {
     // What the node hold-off hands the rule engine on a recovery whose outage
     // start it saw (D820): the display name and `{{offlineFor}}`.
@@ -612,7 +696,11 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
   },
   {
     name: 'agent.offline (connection lost)',
-    build: () => fromBus('agent.offline', { agentId: 'agent-a', reason: 'connection-lost' }),
+    build: () =>
+      fromBus('agent.offline', {
+        agentId: 'agent-a',
+        reason: 'connection-lost',
+      }),
   },
   {
     name: 'pipeline.node-inference-unavailable',
@@ -789,7 +877,11 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
   },
   {
     name: 'notification.rule-repaired',
-    build: () => fromBus('notification.rule-repaired', { ruleId: 'r-robot', ruleName: 'Robot' }),
+    build: () =>
+      fromBus('notification.rule-repaired', {
+        ruleId: 'r-robot',
+        ruleName: 'Robot',
+      }),
   },
   {
     // TWO nodes: the intake names them through `{{nodes}}`, and leaves
@@ -892,7 +984,11 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
   {
     name: 'system.restarting (plain restart)',
     build: () =>
-      fromBus('system.restarting', { kind: 'manual', requestedAt: 1, nodeId: 'agent-a' }),
+      fromBus('system.restarting', {
+        kind: 'manual',
+        requestedAt: 1,
+        nodeId: 'agent-a',
+      }),
   },
   {
     name: 'system.restarting (framework update)',
@@ -1013,8 +1109,16 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
         sourceId: '101',
         actionUrl: '/devices/101',
         faults: [
-          { code: 'pin-required', label: 'Camera PIN required', severity: 'error' },
-          { code: 'cloud-offline', label: 'Cloud link lost', severity: 'warning' },
+          {
+            code: 'pin-required',
+            label: 'Camera PIN required',
+            severity: 'error',
+          },
+          {
+            code: 'cloud-offline',
+            label: 'Cloud link lost',
+            severity: 'warning',
+          },
         ],
         at: SYS_AT,
       }),
@@ -1034,8 +1138,16 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
         sourceId: '101',
         actionUrl: '/devices/101',
         faults: [
-          { code: 'pin-required', label: 'Camera PIN required', severity: 'error' },
-          { code: 'cloud-offline', label: 'Cloud link lost', severity: 'warning' },
+          {
+            code: 'pin-required',
+            label: 'Camera PIN required',
+            severity: 'error',
+          },
+          {
+            code: 'cloud-offline',
+            label: 'Cloud link lost',
+            severity: 'warning',
+          },
         ],
         at: SYS_AT,
       }),
@@ -1044,7 +1156,13 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
     name: 'alarm armed (devices, one skipped)',
     build: () =>
       alarm(
-        { kind: 'alarm-armed', state: 'armed_away', previous: 'arming', mode: 'away', at: SYS_AT },
+        {
+          kind: 'alarm-armed',
+          state: 'armed_away',
+          previous: 'arming',
+          mode: 'away',
+          at: SYS_AT,
+        },
         buildArmAnnouncement(COVERAGE, nameOf),
       ),
   },
@@ -1052,7 +1170,13 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
     name: 'alarm armed (bypass)',
     build: () =>
       alarm(
-        { kind: 'alarm-armed', state: 'armed_away', previous: 'arming', mode: 'away', at: SYS_AT },
+        {
+          kind: 'alarm-armed',
+          state: 'armed_away',
+          previous: 'arming',
+          mode: 'away',
+          at: SYS_AT,
+        },
         buildArmAnnouncement(COVERAGE, nameOf, [701]),
       ),
   },
@@ -1084,7 +1208,11 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
           seconds: 30,
         },
         buildArmingAnnouncement(
-          { ...COVERAGE, deviceIds: [102], skippedDevices: [{ deviceId: 102, reason: 'offline' }] },
+          {
+            ...COVERAGE,
+            deviceIds: [102],
+            skippedDevices: [{ deviceId: 102, reason: 'offline' }],
+          },
           30,
           nameOf,
         ),
@@ -1133,7 +1261,12 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
   {
     name: 'alarm disarmed (defused a siren)',
     build: () =>
-      alarm({ kind: 'alarm-disarmed', state: 'disarmed', previous: 'triggered', at: SYS_AT }),
+      alarm({
+        kind: 'alarm-disarmed',
+        state: 'disarmed',
+        previous: 'triggered',
+        at: SYS_AT,
+      }),
   },
   {
     name: 'alarm pending (manual)',
@@ -1214,7 +1347,12 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
   {
     name: 'alarm triggered (manual)',
     build: () =>
-      alarm({ kind: 'alarm-triggered', state: 'triggered', previous: 'armed_away', at: SYS_AT }),
+      alarm({
+        kind: 'alarm-triggered',
+        state: 'triggered',
+        previous: 'armed_away',
+        at: SYS_AT,
+      }),
   },
   {
     // The COMBINED row: the triggering rule's detection vocabulary.
@@ -1255,7 +1393,11 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
           recordId: 'ev-10',
           timestamp: SYS_AT,
           zones: [],
-          sensorChange: { name: 'Serratura lavanderia', kind: 'lock', state: 'unlocked' },
+          sensorChange: {
+            name: 'Serratura lavanderia',
+            kind: 'lock',
+            state: 'unlocked',
+          },
         },
       }),
   },
@@ -1414,7 +1556,10 @@ const NIGHT_TRACKS = [
 ] as const
 
 function timelapseInputWithPersonAndCar(catalog: NcTextCatalog): TimelapseDeliveryInput {
-  const window = { startMs: Date.UTC(2026, 8, 24, 20), endMs: Date.UTC(2026, 8, 25, 6) }
+  const window = {
+    startMs: Date.UTC(2026, 8, 24, 20),
+    endMs: Date.UTC(2026, 8, 25, 6),
+  }
   return {
     texts: catalog,
     ruleId: 'tl-1',
@@ -1437,7 +1582,10 @@ function timelapseInputWithPersonAndCar(catalog: NcTextCatalog): TimelapseDelive
 }
 
 function summaryInputWithPersonAndCar(catalog: NcTextCatalog): SummaryDeliveryInput {
-  const window = { startMs: Date.UTC(2026, 8, 24, 20), endMs: Date.UTC(2026, 8, 24, 22) }
+  const window = {
+    startMs: Date.UTC(2026, 8, 24, 20),
+    endMs: Date.UTC(2026, 8, 24, 22),
+  }
   return {
     texts: catalog,
     ruleId: 'sm-1',
@@ -1521,7 +1669,11 @@ describe('state-summary rows ↔ catalog (D647)', () => {
     items: [
       {
         section: id,
-        subject: { kind: 'device-offline' as const, subject: `s:${id}`, data: {} },
+        subject: {
+          kind: 'device-offline' as const,
+          subject: `s:${id}`,
+          data: {},
+        },
         lineKey: 'summary.line.device-offline',
         params: { deviceName: `item of ${id}` },
         since: AT - 60_000,
@@ -1590,7 +1742,13 @@ describe('state-summary rows ↔ catalog (D647)', () => {
   })
 
   it('a per-SECTION row (D698) fills only declared variables, its section named', async () => {
-    const rows = stateSummarySubjects({ rule, summary, text, window, split: 'section' })
+    const rows = stateSummarySubjects({
+      rule,
+      summary,
+      text,
+      window,
+      split: 'section',
+    })
     expect(rows).toHaveLength(NC_STATE_SUMMARY_SECTION_IDS.length)
     for (const row of rows) {
       const entry = entryFromIncoming({

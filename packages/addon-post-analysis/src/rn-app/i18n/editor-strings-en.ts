@@ -281,6 +281,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.condition.plates': 'Known plates',
   'v2.nc.rules.editor.condition.scene': 'Scene state',
   'v2.nc.rules.editor.condition.schedule': 'Schedule',
+  'v2.nc.rules.editor.condition.sensorDwell': 'Stays in its state',
   'v2.nc.rules.editor.condition.sensorKinds': 'Sensor kinds',
   'v2.nc.rules.editor.condition.sensorTransition': 'Notify when',
   'v2.nc.rules.editor.condition.source': 'Detection source',
@@ -363,6 +364,8 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
     'An occupancy edge carries no device event-type token — that comes from an event emitter, which a count crossing has none of.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorKinds':
     'An occupancy edge is not a sensor event: it carries no sensor kind, so this condition can never match one.',
+  'v2.nc.rules.editor.dropReason.occupancy.sensorDwell':
+    'An occupancy edge is a count crossing, not a sensor held in a state: it has no level to stay in, so a dwell could never fire.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorTransition':
     'An occupancy edge is a count crossing, not a sensor reading: it has no raise or clear, so this choice could never narrow it.',
   'v2.nc.rules.editor.dropReason.occupancy.source':
@@ -1097,6 +1100,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.from': 'Window start',
   'v2.nc.templateVars.fromVersion': 'From version',
   'v2.nc.templateVars.graceMin': 'Update grace (minutes)',
+  'v2.nc.templateVars.heldFor': 'How long it stayed',
   'v2.nc.templateVars.headline': 'Subject and place',
   'v2.nc.templateVars.hitPercent': 'Share of the window',
   'v2.nc.templateVars.inZones': '"in <zones>" fragment',
@@ -1128,6 +1132,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.profile': 'Stream profile',
   'v2.nc.templateVars.rateGbPerDay': 'Drain rate (GB/day)',
   'v2.nc.templateVars.reason': 'Reason',
+  'v2.nc.templateVars.repeat': 'Repeat number',
   'v2.nc.templateVars.rule': 'Rule name',
   'v2.nc.templateVars.ruleId': 'Rule id',
   'v2.nc.templateVars.ruleName': 'Rule name',
@@ -1140,6 +1145,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.severity': 'Alert severity',
   'v2.nc.templateVars.shown': 'Events shown',
   'v2.nc.templateVars.sizeMB': 'Size (MB)',
+  'v2.nc.templateVars.since': 'Since',
   'v2.nc.templateVars.skipped': 'Skipped count',
   'v2.nc.templateVars.skippedNames': 'Skipped devices',
   'v2.nc.templateVars.sounds': 'Sounds heard',

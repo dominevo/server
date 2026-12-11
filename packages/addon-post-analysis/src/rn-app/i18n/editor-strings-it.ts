@@ -284,6 +284,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.condition.plates': 'Targhe note',
   'v2.nc.rules.editor.condition.scene': 'Stato della scena',
   'v2.nc.rules.editor.condition.schedule': 'Programmazione',
+  'v2.nc.rules.editor.condition.sensorDwell': 'Resta nello stato',
   'v2.nc.rules.editor.condition.sensorKinds': 'Tipi di sensore',
   'v2.nc.rules.editor.condition.sensorTransition': 'Notifica quando',
   'v2.nc.rules.editor.condition.source': 'Origine del rilevamento',
@@ -368,6 +369,8 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
     'Un cambio di occupazione non porta con sé alcun token di evento del dispositivo — quello arriva da un emettitore di eventi, che il superamento di una soglia di conteggio non ha.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorKinds':
     'Un cambio di occupazione non è un evento di un sensore: non porta con sé alcun tipo di sensore, quindi questa condizione non potrà mai corrispondere.',
+  'v2.nc.rules.editor.dropReason.occupancy.sensorDwell':
+    'Un cambio di occupazione è il superamento di un conteggio, non un sensore tenuto in uno stato: non ha un livello in cui restare, quindi una permanenza non potrebbe mai scattare.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorTransition':
     'Un cambio di occupazione è il superamento di un conteggio, non la lettura di un sensore: non scatta né rientra, quindi questa scelta non potrebbe mai restringerlo.',
   'v2.nc.rules.editor.dropReason.occupancy.source':
@@ -1125,6 +1128,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.from': 'Inizio finestra',
   'v2.nc.templateVars.fromVersion': 'Dalla versione',
   'v2.nc.templateVars.graceMin': 'Tolleranza aggiornamento (minuti)',
+  'v2.nc.templateVars.heldFor': 'Aperto da',
   'v2.nc.templateVars.headline': 'Soggetto e luogo',
   'v2.nc.templateVars.hitPercent': 'Percentuale della finestra',
   'v2.nc.templateVars.inZones': 'Frammento "in <zone>"',
@@ -1156,6 +1160,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.profile': 'Profilo stream',
   'v2.nc.templateVars.rateGbPerDay': 'Ritmo di svuotamento (GB/giorno)',
   'v2.nc.templateVars.reason': 'Motivo',
+  'v2.nc.templateVars.repeat': 'Ripetizione',
   'v2.nc.templateVars.rule': 'Nome regola',
   'v2.nc.templateVars.ruleId': 'Id della regola',
   'v2.nc.templateVars.ruleName': 'Nome della regola',
@@ -1168,6 +1173,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.severity': "Gravità dell'avviso",
   'v2.nc.templateVars.shown': 'Eventi mostrati',
   'v2.nc.templateVars.sizeMB': 'Dimensione (MB)',
+  'v2.nc.templateVars.since': 'Dalle',
   'v2.nc.templateVars.skipped': 'Dispositivi saltati',
   'v2.nc.templateVars.skippedNames': 'Dispositivi saltati',
   'v2.nc.templateVars.sounds': 'Suoni rilevati',
