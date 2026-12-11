@@ -91,17 +91,6 @@ describe('a folder pin settles an item whose name nothing can parse', () => {
     expect(episode?.id).toBe(itemId(FOLDER, 'e', hashKey(files[0] ?? '')))
     expect(episode?.parentId).toBe(tagged?.id)
   })
-
-  it('a movie folder pin settles the movie file inside it', async () => {
-    const out = await folderItemsPinned(
-      '/lib',
-      ['/lib/Odd Movie Folder/file.mkv'],
-      NO_DISK,
-      pinIndex({ '/lib/Odd Movie Folder': { kind: 'movie', ids: ids(9) } }),
-    )
-    const movie = out.items.find((item) => item.kind === 'movie')
-    expect(out.pins.get(movie?.id ?? '')).toEqual(ids(9))
-  })
 })
 
 const SONARR = { baseUrl: 'http://sonarr.example', apiKey: 'k', pathFrom: '/tv', pathTo: '/lib' }
@@ -134,7 +123,15 @@ function importRig(initial: FolderPinWrite[] = []) {
             seasons: [],
           },
         ]
-      : [{ title: 'Odd Movie', path: '/movies/Odd Movie', tmdbId: 9, monitored: true }]
+      : [
+          {
+            title: 'Odd Movie',
+            path: '/movies/Odd Movie',
+            movieFile: { path: '/movies/Odd Movie/odd.mkv' },
+            tmdbId: 9,
+            monitored: true,
+          },
+        ]
   const deps: ArrFollowDeps = {
     series: SONARR,
     movies: RADARR,
@@ -188,7 +185,7 @@ describe('the follow import writes folder pins from the apps paths', () => {
     expect(first.pins.added).toBe(2)
     expect(written.map((w) => w.path).toSorted()).toEqual([
       '/lib/[SUB-ITA]Zeta Quest',
-      '/movies/Odd Movie',
+      '/movies/Odd Movie/odd.mkv',
     ])
 
     const second = await runArrFollowImport(deps, 'run')
@@ -209,6 +206,9 @@ describe('the follow import writes folder pins from the apps paths', () => {
     expect(held.has('/lib/Gone Show')).toBe(true)
     const run = await runArrFollowImport(deps, 'run')
     expect(run.pins.removed).toBe(1)
-    expect([...held.keys()].toSorted()).toEqual(['/lib/[SUB-ITA]Zeta Quest', '/movies/Odd Movie'])
+    expect([...held.keys()].toSorted()).toEqual([
+      '/lib/[SUB-ITA]Zeta Quest',
+      '/movies/Odd Movie/odd.mkv',
+    ])
   })
 })

@@ -28,6 +28,9 @@ export interface FolderPinWrite {
   readonly tmdbId: number | null
 }
 
+/** A movie pin's path ends in a file name with an extension; a folder name does not. */
+const MEDIA_FILE = /\.[A-Za-z0-9]{2,5}$/
+
 const trimSlash = (path: string): string => path.replace(/\/+$/, '')
 
 /** The arr app's path as the scanner sees it: through the source's path mapping, unchanged when there is none. */
@@ -59,6 +62,8 @@ export async function loadFolderPins(
   )
   const out = new Map<string, FolderPinEntry>()
   for (const row of ranked) {
+    // A movie pin written before pins were keyed on the file names a folder: it would settle every movie in it.
+    if (row.kind === 'movie' && !MEDIA_FILE.test(row.path)) continue
     out.set(trimSlash(row.path), {
       kind: row.kind,
       ids: { tvdbId: row.tvdbId, tmdbId: row.tmdbId, imdbId: null },

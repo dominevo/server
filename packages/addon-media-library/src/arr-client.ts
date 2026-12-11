@@ -170,6 +170,8 @@ const FollowSeriesSchema = z.object({
 const FollowMovieSchema = z.object({
   title: z.string(),
   path: z.string().nullish(),
+  /** The movie's file: a movie folder may hold a whole collection, so a pin is keyed on the file. */
+  movieFile: z.object({ path: z.string() }).nullish(),
   year: z.number().int().nullish(),
   tmdbId: z.number().int().nullish(),
   monitored: z.boolean().default(false),
@@ -195,7 +197,8 @@ export interface ArrMonitoredSeries {
 
 export interface ArrMonitoredMovie {
   readonly title: string
-  readonly path: string | null
+  /** The movie file's path as the app sees it; `null` when the movie has no file. */
+  readonly filePath: string | null
   readonly monitored: boolean
   readonly year: number | null
   readonly tmdbId: number | null
@@ -234,7 +237,7 @@ export async function fetchAllMovies(
   const list = z.array(FollowMovieSchema).parse(await get(api(source, 'movie'), source.apiKey))
   return list.map((raw) => ({
     title: raw.title,
-    path: raw.path ?? null,
+    filePath: raw.movieFile?.path ?? null,
     monitored: raw.monitored,
     year: raw.year ?? null,
     tmdbId: raw.tmdbId ?? null,

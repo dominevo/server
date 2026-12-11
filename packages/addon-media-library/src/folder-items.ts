@@ -155,10 +155,8 @@ export async function folderItemsPinned(
     if (entry.kind === 'movie') {
       const named = movieNamed(root, entry)
       const title = named.title === '' ? basename(entry.path).replace(/\.[^.]+$/, '') : named.title
-      const movieDir = dirname(entry.path)
-      const moviePin =
-        pinForPath(folderPins, entry.path, 'movie', onAmbiguous) ??
-        (movieDir === root ? null : pinForPath(folderPins, movieDir, 'movie', onAmbiguous))
+      // A movie pin is keyed on the FILE: a folder may hold a whole collection, so it never settles a folder.
+      const moviePin = pinForPath(folderPins, entry.path, 'movie', onAmbiguous)
       if (moviePin !== null) pins.set(itemId(FOLDER, 'm', hashKey(entry.path)), moviePin)
       out.push(
         newItem({

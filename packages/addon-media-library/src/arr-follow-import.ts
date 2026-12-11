@@ -296,7 +296,7 @@ async function pinFolders(
   for (const entry of series)
     consider(deps.series, 'series', entry.path, entry.tvdbId, entry.tmdbId, entry.title)
   for (const entry of movies)
-    consider(deps.movies, 'movie', entry.path, null, entry.tmdbId, entry.title)
+    consider(deps.movies, 'movie', entry.filePath, null, entry.tmdbId, entry.title)
   const fresh = [...wanted].filter(([key]) => !held.has(key)).map(([, write]) => write)
   // A pin goes only when the app no longer lists its path at all (monitored or not), per kind read.
   const wantedPaths = new Set([...wanted.values()].map((write) => `${write.kind}|${write.path}`))
