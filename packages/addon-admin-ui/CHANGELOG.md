@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The notification rule editor can gate a rule on a device reading (above, below, between, outside) in the field's unit; the tester notes an unreadable gate
+
 ## [0.1.88] - 2026-12-11
 
 ### Changed
@@ -20,7 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The notification rule editor has a Live view link option: the app opens a 10-minute live view of the camera.
 - The notification rule editor can alert when a sensor stays open (or in any state) too long, with optional repeats and an end follow-up; saving a rule keeps that setting
 - The schedule editor no longer offers 'Active outside the windows' on a schedule that is only a season or holiday clause
-- The notification rule editor can gate a rule on a device reading (above, below, between, outside) in the field's unit; the tester notes an unreadable gate
 
 ## [0.1.87] - 2026-12-11
 
