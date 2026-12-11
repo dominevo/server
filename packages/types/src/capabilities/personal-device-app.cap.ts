@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { NotificationSchema } from './notification-output.cap.js'
+import {
+  NC_TEST_MEDIA_KINDS_MAX,
+  NcTestMediaKindSchema,
+  NcTestMediaRefusalSchema,
+} from './notification-rules.cap.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
 /**
@@ -200,27 +205,89 @@ export type PersonalDeviceUnregisterPushResult = z.infer<
 >
 
 /**
+ * The media a test push asks for, on both test methods. `mediaKinds` absent or empty is a
+ * text-only test, exactly as before these fields existed. With at least one kind,
+ * `cameraDeviceId` names the camera the media is taken from, now.
+ */
+const testPushMediaFields = {
+  mediaKinds: z.array(NcTestMediaKindSchema).max(NC_TEST_MEDIA_KINDS_MAX).optional(),
+  cameraDeviceId: z.number().int().positive().nullable().optional(),
+}
+
+interface TestPushMediaAsk {
+  readonly mediaKinds?: readonly string[] | undefined
+  readonly cameraDeviceId?: number | null | undefined
+}
+
+/** A test that asks for media names the camera. */
+function mediaNamesItsCamera(input: TestPushMediaAsk): boolean {
+  if (input.mediaKinds === undefined || input.mediaKinds.length === 0) return true
+  return typeof input.cameraDeviceId === 'number'
+}
+const CAMERA_REQUIRED = {
+  message: 'cameraDeviceId is required when mediaKinds is not empty',
+  path: ['cameraDeviceId'],
+}
+
+/**
  * An admin's test push to one phone. The notification is the canonical one, so it may carry
  * attachments, including a `live` page (`{ mediaType: 'live', url: 'https://…' }`).
  */
-export const PersonalDeviceSendTestPushInputSchema = z.object({
-  deviceId: z.number().int().positive(),
-  notification: NotificationSchema,
-})
+export const PersonalDeviceSendTestPushInputSchema = z
+  .object({
+    deviceId: z.number().int().positive(),
+    notification: NotificationSchema,
+    ...testPushMediaFields,
+  })
+  .refine(mediaNamesItsCamera, CAMERA_REQUIRED)
 export type PersonalDeviceSendTestPushInput = z.infer<typeof PersonalDeviceSendTestPushInputSchema>
 
 /**
  * The owner's test push to their OWN phone: the admin test's input, plus the installation the
  * app runs as (checked when sent). Without a `notification` the hub sends a default one.
+ * Media is produced only for a camera the owner may see (every kind is refused `no-access`
+ * otherwise).
  */
-export const PersonalDeviceSendSelfTestPushInputSchema =
-  PersonalDeviceSendTestPushInputSchema.extend({
+export const PersonalDeviceSendSelfTestPushInputSchema = z
+  .object({
+    deviceId: z.number().int().positive(),
     installationId: InstallationIdSchema.optional(),
     notification: NotificationSchema.optional(),
+    ...testPushMediaFields,
   })
+  .refine(mediaNamesItsCamera, CAMERA_REQUIRED)
 export type PersonalDeviceSendSelfTestPushInput = z.infer<
   typeof PersonalDeviceSendSelfTestPushInputSchema
 >
+
+/**
+ * Why a requested kind is not on the push: the producer's own refusals, plus what only the
+ * sender can know.
+ */
+export const PERSONAL_DEVICE_TEST_PUSH_MEDIA_REASONS = [
+  ...NcTestMediaRefusalSchema.options,
+  /** The notification centre did not answer (not installed, older, or the call failed). */
+  'producer-unavailable',
+  /** The link was made, then left out so the sealed push fits the relay size limit. */
+  'trimmed',
+  /** The link was made, but the push itself did not go out (see `status`). */
+  'not-sent',
+] as const
+export const PersonalDeviceTestPushMediaReasonSchema = z.enum(
+  PERSONAL_DEVICE_TEST_PUSH_MEDIA_REASONS,
+)
+export type PersonalDeviceTestPushMediaReason = z.infer<
+  typeof PersonalDeviceTestPushMediaReasonSchema
+>
+
+/** What became of one requested media kind. */
+export const PersonalDeviceTestPushMediaSchema = z.object({
+  kind: NcTestMediaKindSchema,
+  status: z.enum(['attached', 'refused']),
+  /** Set when `status` is `refused`. */
+  reason: PersonalDeviceTestPushMediaReasonSchema.optional(),
+})
+export type PersonalDeviceTestPushMedia = z.infer<typeof PersonalDeviceTestPushMediaSchema>
 
 export const PERSONAL_DEVICE_TEST_PUSH_STATUSES = [
   'sent',
@@ -238,6 +305,11 @@ export const PersonalDeviceSendTestPushResultSchema = z.object({
   reason: z.string().optional(),
   /** True when the plaintext was shrunk to fit the relay's size limit. */
   trimmed: z.boolean().optional(),
+  /**
+   * One entry per requested media kind, in the order asked. Absent when no media was asked.
+   * A refused kind never stops the push: with every kind refused the text still goes out.
+   */
+  media: z.array(PersonalDeviceTestPushMediaSchema).optional(),
 })
 export type PersonalDeviceSendTestPushResult = z.infer<
   typeof PersonalDeviceSendTestPushResultSchema
@@ -356,7 +428,11 @@ export const personalDeviceAppCapability = {
       access: 'create',
       caller: 'required',
     }),
-    /** Admin only: seal and send one test notification to one phone's push registration. */
+    /**
+     * Admin only: seal and send one test notification to one phone's push registration.
+     * With `mediaKinds`, the media of `cameraDeviceId` is taken now and attached as links;
+     * the answer lists each kind in `media`. A gif or a video makes the call take 5 to 15 s.
+     */
     sendTestPush: method(
       PersonalDeviceSendTestPushInputSchema,
       PersonalDeviceSendTestPushResultSchema,
@@ -370,7 +446,8 @@ export const personalDeviceAppCapability = {
     /**
      * The owner's test of their own phone: the same send as `sendTestPush`, for the device's
      * owner only and rate-limited per user and device (refused as `personal-device.rate-limited`
-     * with `retryAfter` seconds).
+     * with `retryAfter` seconds). Media as in `sendTestPush`, only for a camera the owner may
+     * see (`no-access` otherwise); allow 5 to 15 s when a gif or a video is asked.
      */
     sendSelfTestPush: method(
       PersonalDeviceSendSelfTestPushInputSchema,

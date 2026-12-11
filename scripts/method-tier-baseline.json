@@ -880,6 +880,7 @@
   "notificationRules.mintDeviceCommandButtons": "admin",
   "notificationRules.previewStateSummary": "admin",
   "notificationRules.previewTemplate": "protected",
+  "notificationRules.produceTestMedia": "admin",
   "notificationRules.renameAlarmProfile": "admin",
   "notificationRules.resolveArtifactUrl": "admin",
   "notificationRules.setAlarmConfig": "admin",

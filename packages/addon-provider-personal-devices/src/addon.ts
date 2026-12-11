@@ -271,6 +271,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         )
       },
       now: () => Date.now(),
+      // The media of a test push is the notification centre's to make: links only (D613).
+      testMedia: (input) => this.ctx.api.notificationRules.produceTestMedia.mutate(input),
     })
   }
 

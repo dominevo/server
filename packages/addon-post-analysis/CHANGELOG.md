@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The notification centre makes the media of a test push: a snapshot, and a gif or video cut from the camera's clip ring, as links
+
 ## [0.1.37] - 2026-12-11
 
 ### Changed

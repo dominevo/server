@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks for the ir-library capability
+- Generated hook for the notification centre's test media (no visible change)
 
 ## [0.1.51] - 2026-12-11
 

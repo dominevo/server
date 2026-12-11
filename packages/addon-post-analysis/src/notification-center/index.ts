@@ -269,6 +269,7 @@ import {
 } from './own-history.js'
 import type { RulesProviderHost, NcSnoozeCaller } from './rules-provider.js'
 import { mintDeviceCommandButtons as runMintDeviceCommandButtons } from './device-command-buttons.js'
+import { type NcTestMediaDeps, produceTestMedia as runProduceTestMedia } from './test-media.js'
 import {
   buildEntries as runBuildEntries,
   resolveUserTargets as runResolveUserTargets,
@@ -2610,6 +2611,26 @@ export class NotificationCenter implements NcEventConsumer {
           },
           input,
         ),
+      produceTestMedia: (input) => runProduceTestMedia(self.testMediaDeps(), input),
+    }
+  }
+  /** What `produceTestMedia` reads: the delivery's own producers and access reads. */
+  private testMediaDeps(): NcTestMediaDeps {
+    const { deps } = this
+    const { renderEventMedia, publishArtifact } = deps.dispatcher
+    return {
+      logger: this.logger,
+      now: this.now,
+      deviceIdentity: (deviceId) => this.deviceDirectory.get(deviceId),
+      ensureDeviceNames: () => this.warmDeviceNames(),
+      ...(deps.getDeviceAccess !== undefined ? { getDeviceAccess: deps.getDeviceAccess } : {}),
+      ...(deps.usersWhoSeeDevice !== undefined
+        ? { usersWhoSeeDevice: deps.usersWhoSeeDevice }
+        : {}),
+      ...(deps.getSnapshot !== undefined ? { getSnapshot: deps.getSnapshot } : {}),
+      ...(renderEventMedia !== undefined ? { renderEventMedia } : {}),
+      ...(publishArtifact !== undefined ? { publishArtifact } : {}),
+      ringRetentionSec: (deviceId) => clipRetentionSecFor(this.clipRetentionAsks(), deviceId),
     }
   }
   buildProvider(): INotificationRulesProvider {

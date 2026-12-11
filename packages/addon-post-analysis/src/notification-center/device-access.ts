@@ -107,7 +107,20 @@ function targetIdsOf(input: PickUserTargetsInput, userId: string): readonly stri
   return [...new Set([...own, ...shared])]
 }
 
-function userMayBeToldAbout(input: PickUserTargetsInput, user: NcUserGrant): boolean {
+/** What the per-user answer reads of the device: all of it already read. */
+export type NcDeviceAudienceInput = Pick<
+  PickUserTargetsInput,
+  'deviceId' | 'visibleTo' | 'access' | 'accessUnreadable' | 'logger'
+>
+
+/** The user the answer is about. */
+export type NcAudienceUser = Pick<NcUserGrant, 'id' | 'isAdmin'>
+
+/**
+ * May this user be told about the device? The ONE answer, for a rule's fan-out and for the
+ * media of a test notification: ownership first, then the hub's access model, fail closed.
+ */
+export function userMayBeToldAbout(input: NcDeviceAudienceInput, user: NcAudienceUser): boolean {
   if (user.isAdmin) return true
   const { deviceId, access } = input
   if (input.accessUnreadable) {

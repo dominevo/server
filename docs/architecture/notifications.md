@@ -1543,6 +1543,55 @@ are `auth: 'admin'` on the hub, so hiding the buttons is not the guard
 The dry-run sends the draft through the same conversion a save uses
 (`ruleDryRunInput`), so it tests what Save would store.
 
+## Testing a phone with media — the test push and `produceTestMedia`
+
+`personalDeviceApp.sendSelfTestPush` (the owner, from the viewer's Notifications
+tab) and the admin `sendTestPush` take `mediaKinds` (`image`, `gif`, `video`,
+`live`) and `cameraDeviceId`. Absent or empty kinds is the text-only test it
+always was: the answer has no `media` key and nothing is asked of the
+notification centre. With a kind, the camera is required (refused by the input
+schema otherwise).
+
+The phone push carries an attachment only as a link (`IMAGE:<url>` in the sealed
+plaintext, `push/push-payload.ts`), so the media is not made in
+`addon-provider-personal-devices`. It asks the centre through
+`notificationRules.produceTestMedia({ cameraDeviceId, kinds, audienceUserId? })`
+(`notification-center/test-media.ts`) and gets links back. No bytes cross the
+two addons.
+
+There is no detection event behind a test, so `produceTestMedia` asks the
+producers a rule delivery ends on, for "this camera, now":
+
+| kind | source | when it is refused |
+| --- | --- | --- |
+| `image` | a forced `snapshot.getSnapshot` | `no-snapshot` |
+| `gif`, `video` | ONE cut of the broker's clip ring (4 s before now, 2 s after), shared by both | `no-clip-ring` when no rule asks that camera's ring to retain footage, `clip-empty` when the cut came back without the kind |
+| `live` | nothing yet | always `not-supported`, until a live-page producer is added to the `PRODUCERS` table |
+
+The bytes are published on the artifact plane (the scratch shelf, not the
+viewer's gallery) and only the signed link is returned; a hub with no public
+address answers `no-public-url`. A throw is `render-failed`. A cut waits for its
+post-roll and the render, so a call with a gif or a video takes 5 to 15 s.
+
+**Who may see the camera.** The self test names its caller as
+`audienceUserId` (an admin owner is not named). The centre then answers with
+`userMayBeToldAbout` (`device-access.ts`), the same function a rule's
+`targetUsers` fan-out uses: an owned camera is the owner's and its grantees',
+an unowned one follows `auth.usersWhoSeeDevice`, and an unreadable answer fails
+closed. A user outside it gets `no-access` for every kind and nothing is
+produced. The admin `sendTestPush` names no audience.
+
+**A refused kind never stops the push.** The push goes out with the kinds that
+worked, and with the text alone when none did. `media[]` in the answer lists
+every requested kind as `attached` or `refused` with its reason, and each
+refusal is logged (`test media refused` with the camera's `deviceId` tag in the
+centre, `test push media refused` with the phone's in the sender). Three reasons
+belong to the sender: `producer-unavailable` (the centre did not answer, for
+example an older `addon-post-analysis`), `trimmed` (the links were made, then
+left out because the sealed push must fit the relay's 3900 bytes, where the
+shrink drops every attachment at once), and `not-sent` (the push itself did not
+go out, see `status`).
+
 ## What a rule is doing right now — `nc.getRuleStatus`
 
 A discriminated union per kind, everything DERIVED and nothing stored — a

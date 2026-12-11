@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The phone test push can carry an image, a gif or a video of a chosen camera, and says per kind why one was left out
+
 ## [0.1.4] - 2026-12-11
 
 ### Added

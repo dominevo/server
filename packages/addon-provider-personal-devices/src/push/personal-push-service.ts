@@ -18,6 +18,12 @@ import type { PushRegistrationBody } from './push-record-kinds.js'
 import type { PushRegistrationStore } from './push-registration-store.js'
 import type { RelayClient } from './relay-client.js'
 import { SelfTestLimiter } from './self-test-limiter.js'
+import {
+  type TestMediaProducer,
+  type TestPushMediaAsk,
+  gatherTestMedia,
+  reportTestMedia,
+} from './test-push-media.js'
 
 /** A provider input carries the session the router injected; it is never in the wire schema. */
 interface Called {
@@ -49,6 +55,8 @@ export interface PersonalPushPorts {
   ownerOf(deviceId: number): Promise<string | null>
   emit(change: PushChange): void
   now(): number
+  /** The media of a test push, from the notification centre. Absent: every kind is refused. */
+  readonly testMedia?: TestMediaProducer
 }
 
 /** `PushSendResult` as the admin test method answers it. */
@@ -169,13 +177,47 @@ export class PersonalPushService {
   async sendTest(
     input: PersonalDeviceSendTestPushInput,
   ): Promise<PersonalDeviceSendTestPushResult> {
-    return testPushResultOf(await this.send(input.deviceId, input.notification))
+    return this.sendTestWithMedia(input.deviceId, input.notification, {
+      deviceId: input.deviceId,
+      kinds: input.mediaKinds ?? [],
+      cameraDeviceId: input.cameraDeviceId ?? null,
+    })
+  }
+
+  /**
+   * One test push, with the media it asks for attached as links. Without kinds this is the
+   * plain send and its answer, and nothing is asked of the producer. With kinds the push
+   * goes out with whatever was produced (the text alone when nothing was) and the answer
+   * lists every kind.
+   */
+  private async sendTestWithMedia(
+    deviceId: number,
+    notification: CanonicalNotification,
+    ask: TestPushMediaAsk,
+  ): Promise<PersonalDeviceSendTestPushResult> {
+    if (ask.kinds.length === 0) return testPushResultOf(await this.send(deviceId, notification))
+    const gathered = await gatherTestMedia(this.ports, ask)
+    const withMedia: CanonicalNotification =
+      gathered.attachments.length === 0
+        ? notification
+        : {
+            ...notification,
+            attachments: [...(notification.attachments ?? []), ...gathered.attachments],
+          }
+    const sent = await this.send(deviceId, withMedia)
+    // The shrink drops every attachment at once, so a trimmed push carries none of the links.
+    const fate = sent.status !== 'sent' ? 'not-sent' : sent.trimmed ? 'trimmed' : 'attached'
+    return {
+      ...testPushResultOf(sent),
+      media: reportTestMedia(this.ports, ask, gathered, fate),
+    }
   }
 
   /**
    * The owner's test push to their own phone: `sendTest` behind the owner gate (and the
    * installation, when the app names it) and a per user and device rate limit. A refused call
    * throws; a send that did not go out is answered in the result, as the admin test does.
+   * Media is asked for only after both gates passed, and only for the owner as audience.
    */
   async sendSelfTest(
     input: PersonalDeviceSendSelfTestPushInput & Called,
@@ -192,9 +234,12 @@ export class PersonalPushService {
       })
       throw personalDeviceError('rate-limited', deviceId, retryAfter)
     }
-    return this.sendTest({
+    return this.sendTestWithMedia(deviceId, input.notification ?? DEFAULT_SELF_TEST_NOTIFICATION, {
       deviceId,
-      notification: input.notification ?? DEFAULT_SELF_TEST_NOTIFICATION,
+      kinds: input.mediaKinds ?? [],
+      cameraDeviceId: input.cameraDeviceId ?? null,
+      // The media is the owner's to see or not: an admin owner needs no check.
+      ...(input.caller.isAdmin ? {} : { audienceUserId: input.caller.userId }),
     })
   }
 

@@ -5,6 +5,7 @@ import { type CapabilityDefinition, type InferProvider, method } from './capabil
 import { DeviceErrorSeveritySchema } from './error.cap.js'
 import { MaskPolygonShapeSchema } from './mask-shape.js'
 import {
+  AttachmentMediaTypeSchema,
   NotificationActionIconSchema,
   NotificationActionSchema,
 } from './notification-output.cap.js'
@@ -2115,6 +2116,73 @@ export type NcMintDeviceCommandButtonsResult = z.infer<
   typeof NcMintDeviceCommandButtonsResultSchema
 >
 
+/**
+ * The media a test notification may carry: a subset of the attachment media types.
+ * `live` is the watch-only live page; nothing produces one yet, so it is refused.
+ */
+export const NcTestMediaKindSchema = AttachmentMediaTypeSchema.extract([
+  'image',
+  'gif',
+  'video',
+  'live',
+])
+export type NcTestMediaKind = z.infer<typeof NcTestMediaKindSchema>
+export const NC_TEST_MEDIA_KINDS_MAX = 4
+
+/** Why `produceTestMedia` made no link for one kind. Closed: a new cause is a new member. */
+export const NcTestMediaRefusalSchema = z.enum([
+  /** The user the media is for may not see the camera. Nothing was produced. */
+  'no-access',
+  'camera-not-found',
+  'not-a-camera',
+  /** The camera answered no snapshot. */
+  'no-snapshot',
+  /** No rule asks this camera's clip ring to retain footage, so there is nothing to cut. */
+  'no-clip-ring',
+  /** The ring was asked and the cut came back without this kind. */
+  'clip-empty',
+  /** The producer threw. */
+  'render-failed',
+  /** The bytes exist but the hub has no externally reachable address to link them from. */
+  'no-public-url',
+  /** Nothing on the hub produces this kind (today: `live`). */
+  'not-supported',
+])
+export type NcTestMediaRefusal = z.infer<typeof NcTestMediaRefusalSchema>
+
+export const NcProduceTestMediaInputSchema = z.object({
+  cameraDeviceId: z.number().int().positive(),
+  kinds: z.array(NcTestMediaKindSchema).min(1).max(NC_TEST_MEDIA_KINDS_MAX),
+  /**
+   * The NON-admin user the media is for. When set, media is produced only if that user may
+   * be told about the camera, by the same access a rule delivery applies; otherwise every
+   * kind is refused `no-access`. Absent means the caller already vouches (an admin's test).
+   */
+  audienceUserId: z.string().min(1).optional(),
+})
+export type NcProduceTestMediaInput = z.infer<typeof NcProduceTestMediaInputSchema>
+
+export const NcTestMediaItemSchema = z.discriminatedUnion('status', [
+  z.object({
+    kind: NcTestMediaKindSchema,
+    status: z.literal('produced'),
+    /** A signed, expiring, externally reachable link to the media. */
+    url: z.string(),
+  }),
+  z.object({
+    kind: NcTestMediaKindSchema,
+    status: z.literal('refused'),
+    reason: NcTestMediaRefusalSchema,
+  }),
+])
+export type NcTestMediaItem = z.infer<typeof NcTestMediaItemSchema>
+
+export const NcProduceTestMediaResultSchema = z.object({
+  /** One entry per requested kind, in the order asked (duplicates folded). */
+  media: z.array(NcTestMediaItemSchema),
+})
+export type NcProduceTestMediaResult = z.infer<typeof NcProduceTestMediaResultSchema>
+
 export const NcTemplatePreviewSchema = z.object({
   title: z.string().nullable(),
   body: z.string().nullable(),
@@ -3783,6 +3851,22 @@ export const notificationRulesCapability = {
       NcMintDeviceCommandButtonsResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
+
+    /**
+     * Media of ONE camera, taken now, as signed links: what a test notification attaches
+     * (the phone test push asks through this). One entry per requested kind, each either a
+     * link or a typed refusal; a kind that cannot be made never fails the call and is never
+     * dropped silently. No bytes are returned: the links point at the artifact plane.
+     *
+     * `image` is a fresh snapshot. `gif` and `video` are one cut of the camera's clip ring
+     * (4 s before now, 2 s after), so the call waits for the post-roll and the render:
+     * expect 5 to 15 s when either is asked, about 1 s for an image alone. `live` is
+     * refused `not-supported` until a live-page producer exists.
+     */
+    produceTestMedia: method(NcProduceTestMediaInputSchema, NcProduceTestMediaResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
 
     /**
      * Snooze windows currently in effect, plus any whose digest has not yet

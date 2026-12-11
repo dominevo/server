@@ -129,7 +129,7 @@ export type NcDeviceLookup = (deviceId: number) => NcDeviceIdentity | undefined
  * `type: camera`, and neither fact alone survives that window. An id that is
  * absent from the directory is not a camera — fail closed.
  */
-function isCameraIdentity(identity: NcDeviceIdentity | undefined): boolean {
+export function isCameraIdentity(identity: NcDeviceIdentity | undefined): boolean {
   if (identity === undefined) return false
   return identity.isCamera || identity.type === DeviceType.Camera
 }

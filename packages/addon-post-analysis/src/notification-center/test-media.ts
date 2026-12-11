@@ -1,0 +1,224 @@
+/**
+ * test-media: the media of ONE camera, taken NOW, as signed links
+ * (`notification-rules.produceTestMedia`).
+ *
+ * A test notification has no detection event, so nothing here reads a track or a stored
+ * record. It asks the same producers a rule delivery ends on: a live snapshot for the
+ * still, one cut of the broker's clip ring for the gif and the video. The bytes go to the
+ * artifact plane and only the link leaves this addon.
+ *
+ * Every requested kind is answered. A kind that cannot be made is a typed refusal, logged
+ * with the camera's tag, and never costs the kinds that can.
+ *
+ * A new kind is one entry in {@link PRODUCERS}.
+ */
+
+import type {
+  IScopedLogger,
+  NcProduceTestMediaInput,
+  NcProduceTestMediaResult,
+  NcTestMediaItem,
+  NcTestMediaKind,
+  NcTestMediaRefusal,
+} from '@dominevo/types'
+import type { NotificationCenterDeps } from './center-deps.js'
+import { type NcDeviceAccess, userMayBeToldAbout } from './device-access.js'
+import { isCameraIdentity } from './device-directory.js'
+import type { NcDispatcherDeps, NcEventMedia } from './dispatcher.js'
+
+/** How far the test clip reaches back from now, and how long it waits after. */
+export const NC_TEST_MEDIA_PRE_ROLL_SEC = 4
+export const NC_TEST_MEDIA_POST_ROLL_SEC = 2
+
+/** What the producer reads. Every producer dep is optional: an absent one refuses its kind. */
+export interface NcTestMediaDeps {
+  readonly logger: IScopedLogger
+  readonly now: () => number
+  /** The in-process device directory. Absent: the camera is not checked here. */
+  readonly deviceIdentity?: NcDispatcherDeps['deviceIdentity']
+  readonly ensureDeviceNames?: NcDispatcherDeps['ensureDeviceNames']
+  readonly getDeviceAccess?: NotificationCenterDeps['getDeviceAccess']
+  readonly usersWhoSeeDevice?: NotificationCenterDeps['usersWhoSeeDevice']
+  readonly getSnapshot?: NotificationCenterDeps['getSnapshot']
+  readonly renderEventMedia?: NcDispatcherDeps['renderEventMedia']
+  readonly publishArtifact?: NcDispatcherDeps['publishArtifact']
+  /** How many seconds this camera's clip ring is asked to retain. 0: nothing to cut. */
+  readonly ringRetentionSec: (deviceId: number) => number
+}
+
+/** One kind's answer before it is given its kind. */
+type NcTestMediaOutcome =
+  | { readonly status: 'produced'; readonly url: string }
+  | { readonly status: 'refused'; readonly reason: NcTestMediaRefusal }
+
+/** One call's shared state: the camera, and the one ring cut the gif and the video share. */
+interface NcTestMediaRun {
+  readonly deps: NcTestMediaDeps
+  readonly deviceId: number
+  readonly kinds: readonly NcTestMediaKind[]
+  cut: Promise<NcEventMedia | 'render-failed'> | null
+}
+
+type NcTestMediaProducer = (run: NcTestMediaRun) => Promise<NcTestMediaOutcome>
+
+function refused(reason: NcTestMediaRefusal): NcTestMediaOutcome {
+  return { status: 'refused', reason }
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
+/** Publish bytes and answer the link, or say why there is none. */
+async function linkOf(
+  run: NcTestMediaRun,
+  bytes: Uint8Array,
+  mime: string,
+): Promise<NcTestMediaOutcome> {
+  const publish = run.deps.publishArtifact
+  if (publish === undefined) return refused('no-public-url')
+  const url = await publish(bytes, mime, run.deviceId)
+  return url === null ? refused('no-public-url') : { status: 'produced', url }
+}
+
+const produceImage: NcTestMediaProducer = async (run) => {
+  const getSnapshot = run.deps.getSnapshot
+  if (getSnapshot === undefined) return refused('not-supported')
+  const shot = await getSnapshot(run.deviceId, { force: true })
+  if (shot === null || shot.base64.length === 0) return refused('no-snapshot')
+  const bytes = new Uint8Array(Buffer.from(shot.base64, 'base64'))
+  if (bytes.byteLength === 0) return refused('no-snapshot')
+  return linkOf(run, bytes, shot.contentType)
+}
+
+/** The ONE cut of this call: both clip kinds read it, so they show the same seconds. */
+function cutOf(
+  run: NcTestMediaRun,
+  render: NonNullable<NcTestMediaDeps['renderEventMedia']>,
+): Promise<NcEventMedia | 'render-failed'> {
+  run.cut ??= render({
+    deviceId: run.deviceId,
+    aroundMs: run.deps.now(),
+    wantGif: run.kinds.includes('gif'),
+    wantMp4: run.kinds.includes('video'),
+    preRollSec: NC_TEST_MEDIA_PRE_ROLL_SEC,
+    postRollSec: NC_TEST_MEDIA_POST_ROLL_SEC,
+  }).catch((err: unknown) => {
+    run.deps.logger.warn('test media: the ring cut threw', {
+      tags: { deviceId: run.deviceId },
+      meta: { error: errorText(err) },
+    })
+    return 'render-failed' as const
+  })
+  return run.cut
+}
+
+function produceClip(kind: 'gif' | 'video'): NcTestMediaProducer {
+  return async (run) => {
+    const render = run.deps.renderEventMedia
+    if (render === undefined) return refused('not-supported')
+    if (!(run.deps.ringRetentionSec(run.deviceId) > 0)) return refused('no-clip-ring')
+    const cut = await cutOf(run, render)
+    if (cut === 'render-failed') return refused('render-failed')
+    const bytes = kind === 'gif' ? cut.gif : cut.mp4
+    if (bytes === null || bytes.byteLength === 0) return refused('clip-empty')
+    return linkOf(run, bytes, kind === 'gif' ? 'image/gif' : 'video/mp4')
+  }
+}
+
+/** The per-kind dispatch. `live` has no producer yet: a live-page producer plugs in here. */
+const PRODUCERS: Readonly<Record<NcTestMediaKind, NcTestMediaProducer>> = {
+  image: produceImage,
+  gif: produceClip('gif'),
+  video: produceClip('video'),
+  live: async () => refused('not-supported'),
+}
+
+/** May this non-admin user be told about the camera? The delivery's own answer, fail closed. */
+async function audienceMaySee(
+  deps: NcTestMediaDeps,
+  deviceId: number,
+  userId: string,
+): Promise<boolean> {
+  let access: NcDeviceAccess | null = null
+  let accessUnreadable = false
+  if (deps.getDeviceAccess !== undefined) {
+    try {
+      access = await deps.getDeviceAccess(deviceId)
+    } catch (err: unknown) {
+      accessUnreadable = true
+      deps.logger.warn('test media: the device ownership could not be read', {
+        tags: { deviceId },
+        meta: { error: errorText(err) },
+      })
+    }
+  }
+  let visibleTo: ReadonlySet<string> | null = null
+  if (deps.usersWhoSeeDevice !== undefined) {
+    try {
+      visibleTo = new Set(await deps.usersWhoSeeDevice(deviceId, [userId]))
+    } catch (err: unknown) {
+      deps.logger.warn('test media: who may see the device could not be read', {
+        tags: { deviceId },
+        meta: { error: errorText(err) },
+      })
+    }
+  }
+  return userMayBeToldAbout(
+    { deviceId, access, accessUnreadable, visibleTo, logger: deps.logger },
+    { id: userId, isAdmin: false },
+  )
+}
+
+/** Why NOTHING may be produced for this ask, or `null` when the producers may run. */
+async function refusalForAll(
+  deps: NcTestMediaDeps,
+  input: NcProduceTestMediaInput,
+): Promise<NcTestMediaRefusal | null> {
+  const deviceId = input.cameraDeviceId
+  if (
+    input.audienceUserId !== undefined &&
+    !(await audienceMaySee(deps, deviceId, input.audienceUserId))
+  ) {
+    return 'no-access'
+  }
+  if (deps.deviceIdentity === undefined) return null
+  await deps.ensureDeviceNames?.()
+  const identity = deps.deviceIdentity(deviceId)
+  if (identity === undefined) return 'camera-not-found'
+  return isCameraIdentity(identity) ? null : 'not-a-camera'
+}
+
+async function produceOne(run: NcTestMediaRun, kind: NcTestMediaKind): Promise<NcTestMediaOutcome> {
+  try {
+    return await PRODUCERS[kind](run)
+  } catch (err: unknown) {
+    run.deps.logger.warn('test media: the producer threw', {
+      tags: { deviceId: run.deviceId },
+      meta: { kind, error: errorText(err) },
+    })
+    return refused('render-failed')
+  }
+}
+
+export async function produceTestMedia(
+  deps: NcTestMediaDeps,
+  input: NcProduceTestMediaInput,
+): Promise<NcProduceTestMediaResult> {
+  const deviceId = input.cameraDeviceId
+  const kinds = [...new Set(input.kinds)]
+  const blocked = await refusalForAll(deps, input)
+  const run: NcTestMediaRun = { deps, deviceId, kinds, cut: null }
+  const media: NcTestMediaItem[] = []
+  for (const kind of kinds) {
+    const outcome = blocked !== null ? refused(blocked) : await produceOne(run, kind)
+    if (outcome.status === 'refused') {
+      deps.logger.warn('test media refused: this kind is not on the notification', {
+        tags: { deviceId },
+        meta: { kind, reason: outcome.reason },
+      })
+    }
+    media.push({ kind, ...outcome })
+  }
+  return { media }
+}

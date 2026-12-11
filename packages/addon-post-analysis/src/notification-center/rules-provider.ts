@@ -41,6 +41,8 @@ import type {
   INotificationRulesProvider,
   NcMintDeviceCommandButtonsInput,
   NcMintDeviceCommandButtonsResult,
+  NcProduceTestMediaInput,
+  NcProduceTestMediaResult,
   IScopedLogger,
   NcAlarmConfig,
   NcAlarmProfilesView,
@@ -209,6 +211,8 @@ export interface RulesProviderHost {
   mintDeviceCommandButtons(
     input: NcMintDeviceCommandButtonsInput,
   ): Promise<NcMintDeviceCommandButtonsResult>
+  /** The media of one camera, now, as links for a test notification. */
+  produceTestMedia(input: NcProduceTestMediaInput): Promise<NcProduceTestMediaResult>
 }
 
 /** The summary, timelapse and calendar-events stores, as the tags read needs them. */
@@ -423,6 +427,12 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     previewTemplate: async (input) => previewTemplate(host.texts, input),
     mintDeviceCommandButtons: async ({ targetId, buttons }) =>
       host.mintDeviceCommandButtons({ targetId, buttons }),
+    produceTestMedia: async ({ cameraDeviceId, kinds, audienceUserId }) =>
+      host.produceTestMedia({
+        cameraDeviceId,
+        kinds,
+        ...(audienceUserId !== undefined ? { audienceUserId } : {}),
+      }),
     getHistory: async ({ filter }) => {
       const entries = await host.outbox.queryHistory({
         ...(filter.ruleId !== undefined ? { ruleId: filter.ruleId } : {}),

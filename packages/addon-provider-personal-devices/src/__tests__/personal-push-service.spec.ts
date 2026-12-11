@@ -1,4 +1,11 @@
-import { type CapCaller, makeInMemoryRecords } from '@dominevo/types'
+import {
+  type CapCaller,
+  type NcProduceTestMediaInput,
+  type NcProduceTestMediaResult,
+  PersonalDeviceSendSelfTestPushInputSchema,
+  PersonalDeviceSendTestPushInputSchema,
+  makeInMemoryRecords,
+} from '@dominevo/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   MAX_REVOKE_ATTEMPTS,
@@ -76,7 +83,17 @@ async function setup() {
   const owners = new Map<number, string | null>([[DEVICE, 'alice']])
   const devices = new Map<number, string>([[DEVICE, INSTALLATION]])
   const clock = { now: T0 }
+  const testMedia = vi.fn(
+    async (input: NcProduceTestMediaInput): Promise<NcProduceTestMediaResult> => ({
+      media: input.kinds.map((kind) => ({
+        kind,
+        status: 'produced' as const,
+        url: `https://hub.test/a/${kind}`,
+      })),
+    }),
+  )
   const service = new PersonalPushService({
+    testMedia,
     logger,
     store,
     relay,
@@ -90,7 +107,19 @@ async function setup() {
     emit: (change) => events.push(change),
     now: () => clock.now,
   })
-  return { memory, store, logger, events, calls, relay, service, owners, devices, clock }
+  return {
+    memory,
+    store,
+    logger,
+    events,
+    calls,
+    relay,
+    service,
+    owners,
+    devices,
+    clock,
+    testMedia,
+  }
 }
 
 type World = Awaited<ReturnType<typeof setup>>
@@ -828,5 +857,296 @@ describe('a dead call token, end to end through the call sender', () => {
     await world.service.registerPush({ ...registerInput(), voipToken: 'cd'.repeat(32) })
     await sendRing(world, { kind: 'gone' })
     expect((await world.store.get(DEVICE))?.state).toBe('lost')
+  })
+})
+
+describe('test push media (mediaKinds + cameraDeviceId)', () => {
+  const CAMERA = 615
+  const TEXT = { body: 'x', format: 'text' as const, priority: 3 }
+  let world: World
+  beforeEach(async () => {
+    world = await setup()
+    await world.service.registerPush(registerInput())
+  })
+
+  /** The plaintext the phone would open, of the n-th relay send. */
+  function sealed(index: number): Record<string, unknown> {
+    const payload = world.relay.send.mock.calls[index]?.[0].payload
+    return openEnvelope(String(payload?.e), key.privateKey)
+  }
+
+  it('without kinds answers exactly what it answered before, and asks no producer', async () => {
+    const before = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+    })
+    const empty = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: [],
+      cameraDeviceId: CAMERA,
+    })
+    const own = await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      mediaKinds: [],
+      cameraDeviceId: null,
+    })
+    expect(before).toStrictEqual({ status: 'sent', trimmed: false })
+    expect(empty).toStrictEqual(before)
+    expect(own).toStrictEqual(before)
+    expect(JSON.stringify(empty)).toBe(JSON.stringify(before))
+    expect(world.testMedia).not.toHaveBeenCalled()
+    expect(sealed(1)).toEqual(sealed(0))
+    expect(sealed(0).att).toBeUndefined()
+  })
+
+  it('attaches a link per produced kind after the notification own attachments', async () => {
+    const out = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: {
+        ...TEXT,
+        attachments: [{ mediaType: 'live', url: 'https://hub.test/live/1' }],
+      },
+      mediaKinds: ['image', 'video'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(out).toEqual({
+      status: 'sent',
+      trimmed: false,
+      media: [
+        { kind: 'image', status: 'attached' },
+        { kind: 'video', status: 'attached' },
+      ],
+    })
+    expect(sealed(0).att).toEqual([
+      'LIVE:https://hub.test/live/1',
+      'IMAGE:https://hub.test/a/image',
+      'VIDEO:https://hub.test/a/video',
+    ])
+    expect(world.testMedia).toHaveBeenCalledWith({
+      cameraDeviceId: CAMERA,
+      kinds: ['image', 'video'],
+    })
+  })
+
+  it('sends with the kinds that worked, names each refusal and logs it with the device tag', async () => {
+    world.testMedia.mockResolvedValueOnce({
+      media: [
+        { kind: 'image', status: 'produced', url: 'https://hub.test/a/image' },
+        { kind: 'gif', status: 'refused', reason: 'no-clip-ring' },
+        { kind: 'live', status: 'refused', reason: 'not-supported' },
+      ],
+    })
+    const out = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: ['image', 'gif', 'live'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(out).toEqual({
+      status: 'sent',
+      trimmed: false,
+      media: [
+        { kind: 'image', status: 'attached' },
+        { kind: 'gif', status: 'refused', reason: 'no-clip-ring' },
+        { kind: 'live', status: 'refused', reason: 'not-supported' },
+      ],
+    })
+    expect(sealed(0).att).toEqual(['IMAGE:https://hub.test/a/image'])
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('test push media refused'),
+      expect.objectContaining({
+        tags: { deviceId: DEVICE },
+        meta: { cameraDeviceId: CAMERA, kind: 'gif', reason: 'no-clip-ring' },
+      }),
+    )
+  })
+
+  it('still sends the text when every kind is refused, or the producer does not answer', async () => {
+    world.testMedia.mockResolvedValueOnce({
+      media: [{ kind: 'image', status: 'refused', reason: 'no-snapshot' }],
+    })
+    const refused = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: ['image'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(refused).toEqual({
+      status: 'sent',
+      trimmed: false,
+      media: [{ kind: 'image', status: 'refused', reason: 'no-snapshot' }],
+    })
+    world.testMedia.mockRejectedValueOnce(new Error('No procedure found on path'))
+    const down = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: ['image', 'gif'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(down).toEqual({
+      status: 'sent',
+      trimmed: false,
+      media: [
+        { kind: 'image', status: 'refused', reason: 'producer-unavailable' },
+        { kind: 'gif', status: 'refused', reason: 'producer-unavailable' },
+      ],
+    })
+    expect(world.relay.send).toHaveBeenCalledTimes(2)
+    expect(sealed(0).att).toBeUndefined()
+    expect(sealed(1).att).toBeUndefined()
+  })
+
+  it('answers a kind the producer left out as producer-unavailable, never as attached', async () => {
+    world.testMedia.mockResolvedValueOnce({ media: [] })
+    const out = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: ['image'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(out.media).toEqual([
+      { kind: 'image', status: 'refused', reason: 'producer-unavailable' },
+    ])
+  })
+
+  it('says trimmed per kind when the links did not fit the relay budget', async () => {
+    world.testMedia.mockResolvedValueOnce({
+      media: [
+        {
+          kind: 'image',
+          status: 'produced',
+          url: `https://hub.test/a/${'i'.repeat(3000)}`,
+        },
+        { kind: 'gif', status: 'refused', reason: 'clip-empty' },
+      ],
+    })
+    const out = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: ['image', 'gif'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(out).toEqual({
+      status: 'sent',
+      trimmed: true,
+      media: [
+        { kind: 'image', status: 'refused', reason: 'trimmed' },
+        { kind: 'gif', status: 'refused', reason: 'clip-empty' },
+      ],
+    })
+    expect(sealed(0).att).toBeUndefined()
+  })
+
+  it('says not-sent for a produced kind when the push itself did not go out', async () => {
+    const out = await world.service.sendTest({
+      deviceId: 999,
+      notification: TEXT,
+      mediaKinds: ['image'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(out).toEqual({
+      status: 'no-registration',
+      media: [{ kind: 'image', status: 'refused', reason: 'not-sent' }],
+    })
+  })
+
+  it('names the owner as the audience on the self test, and nobody on the admin test', async () => {
+    await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      mediaKinds: ['image'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(world.testMedia).toHaveBeenLastCalledWith({
+      cameraDeviceId: CAMERA,
+      kinds: ['image'],
+      audienceUserId: 'alice',
+    })
+    await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: ['image'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(world.testMedia).toHaveBeenLastCalledWith({
+      cameraDeviceId: CAMERA,
+      kinds: ['image'],
+    })
+  })
+
+  it('passes the producer no-access through, per kind, and still sends the text', async () => {
+    world.testMedia.mockResolvedValueOnce({
+      media: [
+        { kind: 'image', status: 'refused', reason: 'no-access' },
+        { kind: 'video', status: 'refused', reason: 'no-access' },
+      ],
+    })
+    const out = await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      mediaKinds: ['image', 'video'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(out).toEqual({
+      status: 'sent',
+      trimmed: false,
+      media: [
+        { kind: 'image', status: 'refused', reason: 'no-access' },
+        { kind: 'video', status: 'refused', reason: 'no-access' },
+      ],
+    })
+    expect(sealed(0).att).toBeUndefined()
+  })
+
+  it('produces nothing for a caller the owner gate refuses', async () => {
+    await expect(
+      world.service.sendSelfTest({
+        caller: bob,
+        deviceId: DEVICE,
+        mediaKinds: ['image'],
+        cameraDeviceId: CAMERA,
+      }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.not-owner' })
+    expect(world.testMedia).not.toHaveBeenCalled()
+  })
+
+  it('the input schemas require the camera only when a kind is asked', () => {
+    const base = { deviceId: DEVICE, notification: TEXT }
+    expect(PersonalDeviceSendTestPushInputSchema.safeParse(base).success).toBe(true)
+    expect(
+      PersonalDeviceSendTestPushInputSchema.safeParse({
+        ...base,
+        mediaKinds: [],
+      }).success,
+    ).toBe(true)
+    expect(
+      PersonalDeviceSendTestPushInputSchema.safeParse({
+        ...base,
+        mediaKinds: ['image'],
+      }).success,
+    ).toBe(false)
+    expect(
+      PersonalDeviceSendSelfTestPushInputSchema.safeParse({
+        deviceId: DEVICE,
+        mediaKinds: ['gif'],
+        cameraDeviceId: null,
+      }).success,
+    ).toBe(false)
+    expect(
+      PersonalDeviceSendSelfTestPushInputSchema.safeParse({
+        deviceId: DEVICE,
+        mediaKinds: ['live'],
+        cameraDeviceId: CAMERA,
+      }).success,
+    ).toBe(true)
+    expect(
+      PersonalDeviceSendTestPushInputSchema.safeParse({
+        ...base,
+        mediaKinds: ['audio'],
+        cameraDeviceId: CAMERA,
+      }).success,
+    ).toBe(false)
   })
 })
