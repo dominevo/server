@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Files: tap anywhere on a row to open it, an Info action (path, size, modified, permissions, folder item count), sorting by name, size or modified at every width with folders first, and a Test button (reach, host key, sign-in) beside a host's sign-in and before saving a new host. Needs the updated server.
+- New app icon in the shell, drawn for this app in the shared Dominevo style
 
 ## [0.1.3] - 2026-12-11
 

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New notification rule kind: a scheduled energy summary of one energy-system device over the last N hours (produced, exported, imported, house, heat pump, battery)
 - A notification rule can attach a live-view link: the phone exchanges a one-shot grant for a 10-minute single-camera viewer token
-
+- New app icon in the shell, drawn for this app in the shared Dominevo style
 
 ## [0.1.38] - 2026-12-11
 

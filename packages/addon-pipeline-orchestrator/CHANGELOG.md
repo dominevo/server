@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New app icon in the shell, drawn for this app in the shared Dominevo style
+
 ## [0.1.94] - 2026-12-11
 
 ### Changed
