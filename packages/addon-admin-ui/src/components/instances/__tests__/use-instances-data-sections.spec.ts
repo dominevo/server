@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IntegrationInstance, IntegrationInstanceDescription } from '@dominevo/types'
-import { buildRows, sectionHolder, sectionProviders, type HolderData } from '../instances-model'
+import { sectionHolder, sectionRows, type HolderData } from '../instances-model'
 
 const description: IntegrationInstanceDescription = {
   role: 'devices',
@@ -38,10 +38,30 @@ describe('sectionHolder — a page section is a filter on kinds[].functionCap', 
   })
 })
 
-describe('sectionProviders — a holder with no kind in the section is not a provider of it', () => {
-  // A device integration whose servers also serve `broker` (alsoServes): it provides the broker
-  // cap, holds instances, and none of its kinds is a broker kind.
-  const alsoBroker: HolderData = {
+describe('sectionRows: a provider that reaches the section cap only through alsoServes', () => {
+  // An account integration whose accounts are brokers and also send mail: it provides
+  // `smtp-provider`, holds instances, and none of its kinds is a mail kind.
+  const accounts: HolderData = {
+    addonId: 'account-services',
+    description: {
+      role: 'devices',
+      instanceMode: 'multiple',
+      kind: 'account',
+      canTest: true,
+      kinds: [
+        {
+          id: 'account',
+          label: 'Account',
+          functionCap: 'broker',
+          alsoServes: ['smtp-provider'],
+          brokerKind: 'account',
+        },
+      ],
+    },
+    instances: [inst('acc1', 'account')],
+  }
+  // A device integration whose servers are also brokers.
+  const servers: HolderData = {
     addonId: 'server-provider',
     description: {
       role: 'devices',
@@ -60,36 +80,37 @@ describe('sectionProviders — a holder with no kind in the section is not a pro
     },
     instances: [inst('s1', 'connection')],
   }
-  const providers = [
-    { addonId: 'dual', isActive: true },
-    { addonId: 'server-provider', isActive: true },
-    { addonId: 'plain', isActive: true },
-  ]
+  const rowsOf = (functionCap: string, addonIds: readonly string[]): readonly string[] =>
+    sectionRows({
+      functionProviders: addonIds.map((addonId) => ({ addonId, isActive: true })),
+      answered: [accounts, servers],
+      functionCap,
+      displayNames: new Map(),
+      descriptions: new Map(),
+    }).map((r) => r.key)
 
-  it('drops it from the broker section: no fixed row, no switch on its broker cap', () => {
-    const inSection = sectionProviders(providers, [holder, alsoBroker], 'broker')
-    expect(inSection.map((p) => p.addonId)).toEqual(['dual', 'plain'])
-    const holders = [holder, alsoBroker].flatMap((h) => {
-      const own = sectionHolder(h, 'broker')
-      return own === null ? [] : [own]
-    })
-    const rows = buildRows({
-      functionProviders: inSection,
-      holders,
+  it('the mail section keeps the fixed row of the account provider: its accounts are not listed there', () => {
+    expect(rowsOf('smtp-provider', ['account-services', 'plain-mail'])).toEqual([
+      'fixed:account-services',
+      'fixed:plain-mail',
+    ])
+  })
+
+  it('the broker section lists the accounts as rows and keeps the fixed row of the server provider', () => {
+    expect(rowsOf('broker', ['account-services', 'server-provider'])).toEqual([
+      'account-services:acc1',
+      'fixed:server-provider',
+    ])
+  })
+
+  it('a holder that has not answered yet keeps its fixed row', () => {
+    const rows = sectionRows({
+      functionProviders: [{ addonId: 'account-services', isActive: true }],
+      answered: [],
+      functionCap: 'broker',
       displayNames: new Map(),
       descriptions: new Map(),
     })
-    expect(rows.map((r) => r.key)).toEqual(['dual:a1', 'fixed:plain'])
-  })
-
-  it('keeps it in its own section, and keeps a holder that has not answered yet', () => {
-    expect(
-      sectionProviders(providers, [holder, alsoBroker], 'device-provider').map((p) => p.addonId),
-    ).toEqual(['dual', 'server-provider', 'plain'])
-    expect(sectionProviders(providers, [], 'broker').map((p) => p.addonId)).toEqual([
-      'dual',
-      'server-provider',
-      'plain',
-    ])
+    expect(rows.map((r) => r.key)).toEqual(['fixed:account-services'])
   })
 })

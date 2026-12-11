@@ -6,8 +6,6 @@
 import {
   type CapabilityDefinition,
   type InferNativeProvider,
-  type IScopedLogger,
-  type LogExtras,
   UNRAID_BROKER_ACTION_TOPICS,
   UnraidBrokerArrayStateSchema,
   UnraidBrokerContainersStateSchema,
@@ -20,211 +18,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { settingsToConnection, type UnraidConnectionConfig } from '../config.js'
 import { registerUnraidStateRefresh } from '../devices/unraid-state-refresh.js'
 import { UnraidBroker, UnraidBrokerError, type UnraidBrokerMessage } from '../unraid-broker.js'
-import type {
-  UnraidArrayInfo,
-  UnraidClientLike,
-  UnraidContainerInfo,
-  UnraidVmInfo,
-} from '../unraid-client-contract.js'
+import type { UnraidContainerInfo } from '../unraid-client-contract.js'
 import { UNRAID_CONNECT_RETRY_DELAYS_MS, UnraidClientRegistry } from '../unraid-client-registry.js'
 import { UnraidIntegrationManager } from '../unraid-integration-manager.js'
 import { unraidInstances } from '../unraid-node-resolver.js'
+import {
+  type ClientCall,
+  container,
+  fakeClient,
+  fakeServer,
+  type FakeServer,
+  type LogLine,
+  recordingLogger,
+} from './unraid-fake-server.js'
 
 const BROKER = 'int_0049'
 const HOST_DEVICE = 6065
-
-interface LogLine {
-  readonly level: string
-  readonly message: string
-  readonly extras: LogExtras | undefined
-}
-
-function recordingLogger(lines: LogLine[]): IScopedLogger {
-  const at =
-    (level: string) =>
-    (message: string, extras?: LogExtras): void => {
-      lines.push({ level, message, extras })
-    }
-  const logger: IScopedLogger = {
-    debug: at('debug'),
-    info: at('info'),
-    warn: at('warn'),
-    error: at('error'),
-    child: () => logger,
-    withTags: () => logger,
-  }
-  return logger
-}
-
-/** One recorded client call: the domain method and the id it was given. */
-interface ClientCall {
-  readonly method: string
-  readonly id: string
-}
-
-/** The mutable server a fake client reads, so a spec can change what the next poll sees. */
-interface FakeServer {
-  containers: readonly UnraidContainerInfo[]
-  vms: readonly UnraidVmInfo[]
-  arrayState: 'STARTED' | 'STOPPED'
-  /** The Docker service is off: the container list cannot be read. */
-  dockerOff: boolean
-  /** The server does not answer: a connect and a poll both fail. */
-  down: boolean
-  /** The server refuses every action. */
-  actionsFail: boolean
-  /** While set, a poll's read stays out until the gate resolves. */
-  gate: Promise<void> | null
-  /** How many snapshot reads reached the server. */
-  polls: number
-  /** The CPU sample of the next poll. */
-  cpuPercent: number
-  readonly calls: ClientCall[]
-  /** Array start/stop and parity: must never be reached through the broker. */
-  readonly destructive: string[]
-}
-
-function container(over: Partial<UnraidContainerInfo>): UnraidContainerInfo {
-  return {
-    id: 'c1',
-    name: 'plex',
-    state: 'running',
-    image: 'example/plex:1',
-    autostart: true,
-    updateAvailable: false,
-    cpuPercent: 3,
-    memPercent: 4,
-    ...over,
-  }
-}
-
-function fakeServer(): FakeServer {
-  return {
-    containers: [container({}), container({ id: 'c2', name: 'sonarr', state: 'exited' })],
-    vms: [{ id: 'v1', name: 'win11', state: 'running' }],
-    arrayState: 'STARTED',
-    dockerOff: false,
-    down: false,
-    actionsFail: false,
-    gate: null,
-    polls: 0,
-    cpuPercent: 17,
-    calls: [],
-    destructive: [],
-  }
-}
-
-function arrayOf(server: FakeServer): UnraidArrayInfo {
-  return {
-    state: server.arrayState,
-    capacityKb: { total: 2000, used: 500, free: 1500 },
-    parityCheck: { running: true, progress: 42 },
-    disks: [
-      {
-        id: 'd1',
-        name: 'disk1',
-        fsSizeBytes: 100,
-        fsUsedBytes: 40,
-        fsFreeBytes: 60,
-        tempC: 31,
-        healthy: true,
-      },
-    ],
-  }
-}
-
-function fakeClient(server: FakeServer): UnraidClientLike {
-  const done = async (): Promise<void> => undefined
-  const record =
-    (method: string) =>
-    async (id: string): Promise<void> => {
-      if (server.actionsFail) throw new Error(`server refused ${method}`)
-      server.calls.push({ method, id })
-    }
-  const destructive = (what: string) => async (): Promise<void> => {
-    server.destructive.push(what)
-  }
-  return {
-    connect: async () => {
-      if (server.down) throw new Error('connect ECONNREFUSED')
-    },
-    disconnect: done,
-    array: {
-      get: async () => {
-        server.polls += 1
-        if (server.gate !== null) await server.gate
-        if (server.down) throw new Error('read ETIMEDOUT')
-        return arrayOf(server)
-      },
-      setState: destructive('array.setState'),
-      parity: {
-        start: destructive('parity.start'),
-        cancel: destructive('parity.cancel'),
-      },
-    },
-    docker: {
-      list: async () => {
-        if (server.dockerOff) throw new Error('docker service off')
-        return server.containers
-      },
-      start: record('docker.start'),
-      stop: record('docker.stop'),
-      pause: record('docker.pause'),
-      unpause: record('docker.unpause'),
-    },
-    vms: {
-      list: async () => server.vms,
-      start: record('vms.start'),
-      stop: record('vms.stop'),
-      pause: record('vms.pause'),
-      resume: record('vms.resume'),
-      forceStop: record('vms.forceStop'),
-      reboot: record('vms.reboot'),
-    },
-    system: {
-      cpu: async () => ({ percent: server.cpuPercent, tempC: 51, powerW: null }),
-      info: async () => ({
-        hostname: 'tower',
-        machineUuid: 'uuid-1',
-        macs: ['aa:bb'],
-      }),
-    },
-    server: {
-      info: async () => ({ flashGuid: 'flash-1', lanIp: '192.0.2.10' }),
-    },
-    notifications: {
-      active: async () => ({
-        activeCount: 2,
-        latest: {
-          id: 'n1',
-          title: 'Disk warm',
-          subject: 'disk1',
-          description: 'disk1 is warm',
-          importance: 'WARNING',
-          timestamp: '2026-12-11T10:00:00.000Z',
-        },
-      }),
-    },
-    ups: {
-      list: async () => [
-        {
-          id: 'ups1',
-          name: 'APC',
-          model: 'Back-UPS',
-          status: 'ONLINE',
-          chargeLevel: 97,
-          estimatedRuntimeS: 1800,
-          batteryHealth: 'Good',
-          inputVoltage: 230,
-          outputVoltage: 230,
-          loadPercent: 21,
-          nominalPowerW: 700,
-          currentPowerW: 147,
-        },
-      ],
-    },
-  }
-}
 
 interface Rig {
   readonly broker: UnraidBroker
@@ -269,7 +78,16 @@ async function rig(): Promise<Rig> {
   return { broker, server, manager, messages, lines }
 }
 
+const START = Date.parse('2026-12-11T10:00:00.000Z')
+const POLL_INTERVAL_MS = 15_000
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  vi.setSystemTime(START)
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   unraidInstances.clear()
 })
 
@@ -281,6 +99,102 @@ async function refusalOf(call: Promise<unknown>): Promise<string> {
     return err instanceof UnraidBrokerError ? err.reason : `not typed: ${String(err)}`
   }
   return 'resolved'
+}
+
+/**
+ * The rig of every case that follows a poll. Nothing here calls `manager.poll()`: a poll is one
+ * the production paths start (a stale `getState`, a `publish`, the device refresh the core
+ * calls, a reconnect), through the real client registry, wired the way the addon wires it.
+ */
+interface LiveRig {
+  readonly broker: UnraidBroker
+  readonly registry: UnraidClientRegistry
+  readonly server: FakeServer
+  readonly messages: UnraidBrokerMessage[]
+  readonly lines: LogLine[]
+}
+
+function liveConnection(host: string): UnraidConnectionConfig {
+  return settingsToConnection({ host, apiKey: 'k-secret', pollIntervalMs: POLL_INTERVAL_MS })
+}
+
+/** A server with NO adopted device unless `adopted`: nothing refreshes it on a schedule. */
+async function liveRig(options: { adopted?: boolean; down?: boolean } = {}): Promise<LiveRig> {
+  const server = fakeServer()
+  server.down = options.down ?? false
+  const lines: LogLine[] = []
+  const messages: UnraidBrokerMessage[] = []
+  const logger = recordingLogger(lines)
+  const registry = new UnraidClientRegistry(logger, {
+    onConnected: () => undefined,
+    onDisconnected: () => undefined,
+    onPolled: (id) => {
+      unraidInstances.emitSnapshot(id)
+    },
+    makeClient: () => fakeClient(server),
+  })
+  if (options.adopted === true) unraidInstances.setHostDevice(BROKER, HOST_DEVICE)
+  await registry.upsert(BROKER, 'Tower', liveConnection('tower.example.com'), false)
+  const broker = new UnraidBroker({
+    logger,
+    instances: unraidInstances,
+    listBrokerIds: () => registry.list(),
+    emit: (message) => {
+      messages.push(message)
+    },
+  })
+  return { broker, registry, server, messages, lines }
+}
+
+/** The part of the `device-state-refresh` provider the core's scheduler calls. */
+interface RefreshProvider {
+  readonly refresh: (input: { reason: string }) => Promise<unknown>
+}
+
+function isRefreshProvider(value: unknown): value is RefreshProvider {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'refresh' in value &&
+    typeof value.refresh === 'function'
+  )
+}
+
+/** The adopted Host device registers with the core's state refresh, as the device class does. */
+function registerRefresh(): { readonly refreshes: RefreshProvider[]; readonly stop: () => void } {
+  const refreshes: RefreshProvider[] = []
+  const stop = registerUnraidStateRefresh({
+    ctx: {
+      registerNativeCap: <TCap extends CapabilityDefinition>(
+        _capability: TCap,
+        provider: InferNativeProvider<TCap>,
+      ) => {
+        if (isRefreshProvider(provider)) refreshes.push(provider)
+      },
+      unregisterNativeCap: () => undefined,
+    },
+    deviceId: HOST_DEVICE,
+    integrationId: BROKER,
+  })
+  return { refreshes, stop }
+}
+
+const NO_REFRESH_LINE =
+  'unraid broker: subscription accepted on a server nothing polls on a schedule'
+
+const stopped = (server: FakeServer): readonly UnraidContainerInfo[] => [
+  container({ state: 'exited' }),
+  server.containers[1] ?? container({}),
+]
+
+/**
+ * The `n`-th poll interval since the start passes and a consumer reads: the read is stale, so
+ * the broker revalidates. Returns once that poll has landed.
+ */
+async function staleRead(broker: UnraidBroker, n: number): Promise<void> {
+  vi.setSystemTime(START + n * POLL_INTERVAL_MS)
+  await broker.toProvider().getState({ brokerId: BROKER, key: 'host' })
+  await vi.advanceTimersByTimeAsync(0)
 }
 
 describe('unraid broker: getState', () => {
@@ -344,9 +258,9 @@ describe('unraid broker: getState', () => {
   })
 
   it('a list the poll could not read is unknown (null), never empty', async () => {
-    const { broker, server, manager } = await rig()
+    const { broker, server } = await liveRig()
     server.dockerOff = true
-    await manager.poll()
+    await staleRead(broker, 1)
     const state = UnraidBrokerContainersStateSchema.parse(
       await broker.toProvider().getState({ brokerId: BROKER, key: 'containers' }),
     )
@@ -495,45 +409,21 @@ describe('unraid broker: publish', () => {
 })
 
 describe('unraid broker: subscribe', () => {
-  it('a container that changed state is one broker.message on the next poll', async () => {
-    const { broker, server, manager, messages } = await rig()
-    const provider = broker.toProvider()
-    const { subscriptionId } = await provider.subscribe({
-      brokerId: BROKER,
-      filter: { topic: 'containers' },
-    })
-    await manager.poll()
-    expect(messages).toEqual([])
-
-    server.containers = [container({ state: 'exited' }), server.containers[1] ?? container({})]
-    await manager.poll()
-    expect(messages).toHaveLength(1)
-    expect(messages[0]).toMatchObject({
-      brokerId: BROKER,
-      subscriptionId,
-      key: 'containers',
-    })
-    const payload = UnraidBrokerContainersStateSchema.parse(messages[0]?.payload)
-    expect(payload.items?.[0]?.state).toBe('exited')
-
-    await manager.poll()
-    expect(messages).toHaveLength(1)
-  })
-
   it('a live CPU or memory sample alone is not a change', async () => {
-    const { broker, server, manager, messages } = await rig()
+    const { broker, server, messages } = await liveRig()
     await broker.toProvider().subscribe({ brokerId: BROKER, filter: { topic: 'containers' } })
     server.containers = server.containers.map((c) => ({
       ...c,
       cpuPercent: 88,
       memPercent: 77,
     }))
-    await manager.poll()
+    await staleRead(broker, 1)
+    expect(server.polls).toBe(2)
     expect(messages).toEqual([])
   })
 
   it('each topic reports only its own section', async () => {
-    const { broker, server, manager, messages } = await rig()
+    const { broker, server, messages } = await liveRig()
     const provider = broker.toProvider()
     const vms = await provider.subscribe({
       brokerId: BROKER,
@@ -544,10 +434,10 @@ describe('unraid broker: subscribe', () => {
       filter: { topic: 'array' },
     })
     server.vms = [{ id: 'v1', name: 'win11', state: 'paused' }]
-    await manager.poll()
+    await staleRead(broker, 1)
     expect(messages.map((m) => m.subscriptionId)).toEqual([vms.subscriptionId])
     server.arrayState = 'STOPPED'
-    await manager.poll()
+    await staleRead(broker, 2)
     expect(messages.map((m) => m.subscriptionId)).toEqual([
       vms.subscriptionId,
       array.subscriptionId,
@@ -569,7 +459,7 @@ describe('unraid broker: subscribe', () => {
   })
 
   it('unsubscribe ends the stream', async () => {
-    const { broker, server, manager, messages } = await rig()
+    const { broker, server, messages } = await liveRig()
     const provider = broker.toProvider()
     const { subscriptionId } = await provider.subscribe({
       brokerId: BROKER,
@@ -577,7 +467,8 @@ describe('unraid broker: subscribe', () => {
     })
     await provider.unsubscribe({ brokerId: BROKER, subscriptionId })
     server.vms = []
-    await manager.poll()
+    await staleRead(broker, 1)
+    expect(server.polls).toBe(2)
     expect(messages).toEqual([])
   })
 
@@ -609,82 +500,7 @@ describe('unraid broker: getStatus', () => {
   })
 })
 
-/**
- * The cases below never call `manager.poll()`: every poll is one the production paths start
- * (a stale `getState`, a `publish`, the device refresh the core calls, a reconnect), through the
- * real client registry, wired the way the addon wires it.
- */
-interface LiveRig {
-  readonly broker: UnraidBroker
-  readonly registry: UnraidClientRegistry
-  readonly server: FakeServer
-  readonly messages: UnraidBrokerMessage[]
-  readonly lines: LogLine[]
-}
-
-const START = Date.parse('2026-12-11T10:00:00.000Z')
-const POLL_INTERVAL_MS = 15_000
-
-function liveConnection(host: string): UnraidConnectionConfig {
-  return settingsToConnection({ host, apiKey: 'k-secret', pollIntervalMs: POLL_INTERVAL_MS })
-}
-
-/** A server with NO adopted device unless `adopted`: nothing refreshes it on a schedule. */
-async function liveRig(options: { adopted?: boolean; down?: boolean } = {}): Promise<LiveRig> {
-  const server = fakeServer()
-  server.down = options.down ?? false
-  const lines: LogLine[] = []
-  const messages: UnraidBrokerMessage[] = []
-  const logger = recordingLogger(lines)
-  const registry = new UnraidClientRegistry(logger, {
-    onConnected: () => undefined,
-    onDisconnected: () => undefined,
-    onPolled: (id) => {
-      unraidInstances.emitSnapshot(id)
-    },
-    makeClient: () => fakeClient(server),
-  })
-  if (options.adopted === true) unraidInstances.setHostDevice(BROKER, HOST_DEVICE)
-  await registry.upsert(BROKER, 'Tower', liveConnection('tower.example.com'), false)
-  const broker = new UnraidBroker({
-    logger,
-    instances: unraidInstances,
-    listBrokerIds: () => registry.list(),
-    emit: (message) => {
-      messages.push(message)
-    },
-  })
-  return { broker, registry, server, messages, lines }
-}
-
-/** The part of the `device-state-refresh` provider the core's scheduler calls. */
-interface RefreshProvider {
-  readonly refresh: (input: { reason: string }) => Promise<unknown>
-}
-
-function isRefreshProvider(value: unknown): value is RefreshProvider {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'refresh' in value &&
-    typeof value.refresh === 'function'
-  )
-}
-
-const stopped = (server: FakeServer): readonly UnraidContainerInfo[] => [
-  container({ state: 'exited' }),
-  server.containers[1] ?? container({}),
-]
-
 describe('unraid broker: freshness with nothing pumping the polls', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-    vi.setSystemTime(START)
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   it('a read inside the poll interval answers from the snapshot and polls nothing', async () => {
     const { broker, server } = await liveRig()
     expect(server.polls).toBe(1)
@@ -783,42 +599,30 @@ describe('unraid broker: freshness with nothing pumping the polls', () => {
 })
 
 describe('unraid broker: subscriptions with nothing pumping the polls', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-    vi.setSystemTime(START)
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('a server with no adopted device: the change is reported by the poll a stale read started', async () => {
+  it('a server with no adopted device: the change is reported once, by the poll a stale read started', async () => {
     const { broker, server, messages } = await liveRig()
-    const provider = broker.toProvider()
-    await provider.subscribe({ brokerId: BROKER, filter: { topic: 'containers' } })
+    const { subscriptionId } = await broker.toProvider().subscribe({
+      brokerId: BROKER,
+      filter: { topic: 'containers' },
+    })
+    await staleRead(broker, 1)
+    expect(messages).toEqual([])
+
     server.containers = stopped(server)
-    vi.setSystemTime(START + POLL_INTERVAL_MS)
-    await provider.getState({ brokerId: BROKER, key: 'host' })
-    await vi.advanceTimersByTimeAsync(0)
+    await staleRead(broker, 2)
     expect(messages).toHaveLength(1)
-    expect(messages[0]).toMatchObject({ brokerId: BROKER, key: 'containers' })
+    expect(messages[0]).toMatchObject({ brokerId: BROKER, subscriptionId, key: 'containers' })
+    const payload = UnraidBrokerContainersStateSchema.parse(messages[0]?.payload)
+    expect(payload.items?.[0]?.state).toBe('exited')
+
+    await staleRead(broker, 3)
+    expect(server.polls).toBe(4)
+    expect(messages).toHaveLength(1)
   })
 
   it('a server with an adopted device: the change is reported by the refresh the core calls', async () => {
     const { broker, server, messages } = await liveRig({ adopted: true })
-    const refreshes: RefreshProvider[] = []
-    registerUnraidStateRefresh({
-      ctx: {
-        registerNativeCap: <TCap extends CapabilityDefinition>(
-          _capability: TCap,
-          provider: InferNativeProvider<TCap>,
-        ) => {
-          if (isRefreshProvider(provider)) refreshes.push(provider)
-        },
-        unregisterNativeCap: () => undefined,
-      },
-      deviceId: HOST_DEVICE,
-      integrationId: BROKER,
-    })
+    const { refreshes } = registerRefresh()
     await broker.toProvider().subscribe({ brokerId: BROKER, filter: { topic: 'vms' } })
     server.vms = [{ id: 'v1', name: 'win11', state: 'paused' }]
     expect(refreshes).toHaveLength(1)
@@ -863,6 +667,36 @@ describe('unraid broker: subscriptions with nothing pumping the polls', () => {
       'error',
       'connected',
     ])
+  })
+
+  it('a subscription on a server nothing polls on a schedule is accepted, and said so once', async () => {
+    const { broker, lines } = await liveRig()
+    const { subscriptionId } = await broker
+      .toProvider()
+      .subscribe({ brokerId: BROKER, filter: { topic: 'containers' } })
+    const said = lines.filter((l) => l.message === NO_REFRESH_LINE)
+    expect(said).toHaveLength(1)
+    expect(said[0]?.level).toBe('info')
+    expect(said[0]?.extras?.meta).toMatchObject({
+      brokerId: BROKER,
+      subscriptionId,
+      topic: 'containers',
+      reason: 'no-refresh-source',
+      deviceIdKnown: false,
+    })
+  })
+
+  it('a subscription on a server the core refreshes says nothing; once the device is gone it does', async () => {
+    const { broker, lines } = await liveRig({ adopted: true })
+    const { stop } = registerRefresh()
+    await broker.toProvider().subscribe({ brokerId: BROKER, filter: { topic: 'containers' } })
+    expect(lines.filter((l) => l.message === NO_REFRESH_LINE)).toEqual([])
+
+    stop()
+    await broker.toProvider().subscribe({ brokerId: BROKER, filter: { topic: 'vms' } })
+    const said = lines.filter((l) => l.message === NO_REFRESH_LINE)
+    expect(said).toHaveLength(1)
+    expect(said[0]?.extras?.tags).toEqual({ deviceId: HOST_DEVICE })
   })
 
   it('a subscription outlives the manager a settings change replaced', async () => {
@@ -976,5 +810,24 @@ describe('unraid broker: publish with nothing pumping the polls', () => {
     ).toBe('unknown-id')
     expect(server.polls).toBe(pollsBefore + 1)
     expect(server.calls).toHaveLength(1)
+  })
+
+  it('the re-read of an unlisted id fails: refused as poll-failed, never as unknown-id', async () => {
+    const { broker, server, lines } = await liveRig()
+    // The id may exist: the server stopped answering before it could be looked for.
+    server.down = true
+    expect(
+      await refusalOf(
+        broker.toProvider().publish({
+          brokerId: BROKER,
+          target: { topic: 'container.stop' },
+          payload: { id: 'c3' },
+        }),
+      ),
+    ).toBe('poll-failed')
+    expect(server.polls).toBe(2)
+    expect(server.calls).toEqual([])
+    const refused = lines.find((l) => l.message === 'unraid broker: publish refused')
+    expect(refused?.extras?.meta).toMatchObject({ reason: 'poll-failed' })
   })
 })

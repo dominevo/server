@@ -43,7 +43,8 @@ import {
 } from './unraid-lan-discovery.js'
 import { reconcileInstanceEntities } from './unraid-entity-reconcile.js'
 import { retireLegacyUnraidGatewayRows } from './unraid-legacy-gateway.js'
-import { UnraidReconciler, type IntegrationLifecycleKind } from './unraid-reconciler.js'
+import type { IntegrationLifecycleKind, UnraidReconciler } from './unraid-reconciler.js'
+import { buildUnraidReconciler } from './unraid-reconciler-wiring.js'
 import { cascadeRemoveDevicesForIntegration } from './unraid-integration-device-cascade.js'
 import { setIntegrationDevicesOnline } from './unraid-integration-offline.js'
 import {
@@ -243,7 +244,7 @@ export class UnraidProviderAddon extends BaseDeviceProvider {
    * Idempotent; runs at boot and on every integration lifecycle event.
    */
   private reconciler(): UnraidReconciler {
-    this.integrationReconciler ??= new UnraidReconciler({
+    this.integrationReconciler ??= buildUnraidReconciler({
       addonId: this.ctx.id,
       logger: this.ctx.logger,
       clients: this.requireClients(),
@@ -256,7 +257,7 @@ export class UnraidProviderAddon extends BaseDeviceProvider {
         return true
       },
       removeDevices: (integrationId) => this.cascadeRemoveDevicesForIntegration(integrationId),
-      forgetIntegration: (integrationId) => this.broker?.forget(integrationId),
+      broker: () => this.broker,
       ownerIntegrationIds: () => this.ownerIntegrationIds(),
     })
     return this.integrationReconciler

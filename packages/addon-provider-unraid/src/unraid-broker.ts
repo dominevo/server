@@ -22,9 +22,10 @@
  *      attempt is older than the connection's `pollIntervalMs` it starts one (serve and
  *      revalidate). Every payload carries `polledAt`;
  *   3. `publish`: after an action, and before refusing an id the snapshot does not list.
- * So a subscription to a server with NO adopted device is not ticked on a schedule: it reports
- * what the polls of (2) and (3) see. Closing that gap needs an integration-level registration in
- * the core's refresh scheduler, which does not exist; a second timer here is not the answer.
+ * So a subscription is ticked on a schedule only by (1). On a server with NO adopted Host or UPS
+ * device it reports what the polls of (2) and (3) see, and `subscribe` says so in one log line
+ * (`reason: 'no-refresh-source'`). Closing that gap needs an integration-level member in the
+ * core's refresh scheduler, which is keyed per device; a second timer here is not the answer.
  *
  * A call that cannot be served throws an {@link UnraidBrokerError} naming the reason.
  */
@@ -67,6 +68,7 @@ export type UnraidBrokerRefusal =
   | 'bad-filter'
   | 'bad-payload'
   | 'unknown-id'
+  | 'poll-failed'
   | 'action-failed'
 
 /** A refused `publish` / `subscribe`: `reason` is the machine-readable cause, also in the message. */
@@ -136,7 +138,7 @@ export interface UnraidBrokerMessage {
 export interface UnraidBrokerDeps {
   readonly logger: IScopedLogger
   /** The per-instance managers and their poll ticks. */
-  readonly instances: Pick<UnraidNodeResolver, 'getManager' | 'onSnapshot'>
+  readonly instances: Pick<UnraidNodeResolver, 'getManager' | 'onSnapshot' | 'hasRefreshSource'>
   /** Every instance the addon runs a client for, connected or not. */
   readonly listBrokerIds: () => readonly string[]
   /** Put one `broker.message` on the event bus. */
@@ -321,6 +323,16 @@ export class UnraidBroker {
     // since the last poll): one fresh read before the id is refused.
     if (this.#lists(manager, action, id) === false) {
       await manager.pollFresh()
+      // The re-read did not answer: the list in hand is the old one and cannot say the id is
+      // unknown.
+      if (manager.status !== 'connected') {
+        throw this.#refuse(
+          brokerId,
+          'publish',
+          'poll-failed',
+          `'${id}' is not in the last list and the server did not answer the re-read: ${manager.error ?? 'no error recorded'}`,
+        )
+      }
       if (this.#lists(manager, action, id) === false) {
         throw this.#refuse(
           brokerId,
@@ -390,6 +402,23 @@ export class UnraidBroker {
       this.#deps.emit({ brokerId, subscriptionId, key: topic, payload })
     })
     this.#subscriptions.set(subscriptionId, { brokerId, off })
+    // Accepted, yet nothing ticks it on a schedule (D391): it reports only what a `getState`
+    // revalidation or a `publish` polls.
+    if (!this.#deps.instances.hasRefreshSource(brokerId)) {
+      this.#deps.logger.info(
+        'unraid broker: subscription accepted on a server nothing polls on a schedule',
+        {
+          tags: deviceTagsOf(brokerId),
+          meta: {
+            brokerId,
+            subscriptionId,
+            topic,
+            reason: 'no-refresh-source',
+            ...deviceIdKnownMeta(brokerId),
+          },
+        },
+      )
+    }
     return { subscriptionId }
   }
 

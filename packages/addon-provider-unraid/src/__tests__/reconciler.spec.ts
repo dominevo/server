@@ -9,6 +9,7 @@ import {
   UnraidReconciler,
   type ReconcilerClients,
   type ReconcilerIntegration,
+  type UnraidReconcilerDeps,
 } from '../unraid-reconciler.js'
 
 const logger: IScopedLogger = {
@@ -27,6 +28,7 @@ const B: ReconcilerIntegration = { id: 'int-b', addonId: ADDON, name: 'B', enabl
 function harness(
   list: () => Promise<readonly ReconcilerIntegration[]>,
   apply: (i: ReconcilerIntegration) => Promise<boolean> = async () => true,
+  sweep?: Pick<UnraidReconcilerDeps, 'ownerIntegrationIds' | 'sweepOptions'>,
 ) {
   const live = new Set<string>(['int-a', 'int-b'])
   const removedDevices: string[] = []
@@ -48,6 +50,7 @@ function harness(
     forgetIntegration: (id) => {
       forgotten.push(id)
     },
+    ...sweep,
   })
   return { reconciler, live, removedDevices, forgotten }
 }
@@ -95,5 +98,24 @@ describe('Unraid reconcile never removes devices on an unanswered read', () => {
     expect(h.forgotten).toEqual([])
     await h.reconciler.onLifecycle('deleted', 'int-a')
     expect(h.forgotten).toEqual(['int-a'])
+  })
+})
+
+describe('Unraid orphan sweep: an integration deleted while the addon was down', () => {
+  it('is forgotten when its devices are removed, on the second concordant read only', async () => {
+    let now = 1_000_000
+    const h = harness(async () => [A, B], undefined, {
+      ownerIntegrationIds: async () => ['int-a', 'int-gone'],
+      sweepOptions: { minIntervalMs: 60_000, now: () => now },
+    })
+    await h.reconciler.reconcile()
+    expect(h.removedDevices).toEqual([])
+    expect(h.forgotten).toEqual([])
+
+    now += 61_000
+    await h.reconciler.reconcile()
+    h.reconciler.dispose()
+    expect(h.removedDevices).toEqual(['int-gone'])
+    expect(h.forgotten).toEqual(['int-gone'])
   })
 })

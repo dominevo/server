@@ -19,15 +19,14 @@ import { useCallback, useMemo } from 'react'
 import {
   addonDescriptions,
   providerNamesByAddon,
-  buildRows,
   deriveState,
   type FunctionProvider,
   type HolderData,
   notRunningAddons,
   type PanelRow,
   type PanelState,
-  sectionHolder,
-  sectionProviders,
+  sectionHolders,
+  sectionRows,
 } from './instances-model'
 
 const POLL_INTERVAL_MS = 5_000
@@ -74,7 +73,7 @@ export function useInstancesData(functionCap: string): InstancesData {
     keyShape: 'raw',
   })
 
-  const capProviders = useMemo<readonly FunctionProvider[]>(
+  const functionProviders = useMemo<readonly FunctionProvider[]>(
     () =>
       (functionQuery.data ?? []).map((p) => ({
         addonId: p.addonId,
@@ -84,8 +83,8 @@ export function useInstancesData(functionCap: string): InstancesData {
   )
   const holderIds = useMemo<readonly string[]>(() => {
     const holding = new Set((holdersQuery.data ?? []).map((p) => p.addonId))
-    return capProviders.map((p) => p.addonId).filter((id) => holding.has(id))
-  }, [capProviders, holdersQuery.data])
+    return functionProviders.map((p) => p.addonId).filter((id) => holding.has(id))
+  }, [functionProviders, holdersQuery.data])
 
   const holderQueries = useQueries({
     queries: holderIds.map((addonId) => ({
@@ -104,23 +103,14 @@ export function useInstancesData(functionCap: string): InstancesData {
 
   const state = deriveState([functionQuery, holdersQuery, ...holderQueries])
 
-  const answeredHolders = useMemo<readonly HolderData[]>(
+  // A page section is a filter on `kinds[].functionCap` (D1013): the holder as THIS section sees it.
+  const answered = useMemo<readonly HolderData[]>(
     () => holderQueries.flatMap((q) => (q.data === undefined ? [] : [q.data])),
     [holderQueries],
   )
-  // A page section is a filter on `kinds[].functionCap` (D1013): the holder as THIS section sees it.
   const holders = useMemo<readonly HolderData[]>(
-    () =>
-      answeredHolders.flatMap((answered) => {
-        const holder = sectionHolder(answered, functionCap)
-        return holder === null ? [] : [holder]
-      }),
-    [answeredHolders, functionCap],
-  )
-  // A provider whose instances serve this capability from another section has no row here.
-  const functionProviders = useMemo<readonly FunctionProvider[]>(
-    () => sectionProviders(capProviders, answeredHolders, functionCap),
-    [capProviders, answeredHolders, functionCap],
+    () => sectionHolders(answered, functionCap),
+    [answered, functionCap],
   )
   const displayNames = useMemo(
     () => providerNamesByAddon(addonsQuery.data ?? []),
@@ -133,14 +123,15 @@ export function useInstancesData(functionCap: string): InstancesData {
 
   const rows = useMemo<readonly PanelRow[]>(
     () =>
-      buildRows({
+      sectionRows({
         functionProviders,
-        holders,
+        answered,
+        functionCap,
         displayNames,
         descriptions,
         notRunning,
       }),
-    [functionProviders, holders, displayNames, descriptions, notRunning],
+    [functionProviders, answered, functionCap, displayNames, descriptions, notRunning],
   )
 
   const firstError =

@@ -21,7 +21,7 @@ export interface UnraidReconcilerDeps {
   readonly applySettings: (integration: ReconcilerIntegration) => Promise<boolean>
   /** Remove the Host, container and VM devices of an integration (entity children follow the Host). */
   readonly removeDevices: (integrationId: string) => Promise<number>
-  /** A DELETED integration: drop what was held for it besides its devices (broker subscriptions). */
+  /** A DELETED integration (the event, or an orphan the sweep confirmed): drop what was held for it besides its devices (broker subscriptions). */
   readonly forgetIntegration: (integrationId: string) => void
   /** Integration ids that own devices here; absent = no orphan sweep (two concordant reads, see OrphanIntegrationSweep). */
   readonly ownerIntegrationIds?: () => Promise<readonly string[]>
@@ -95,7 +95,15 @@ export class UnraidReconciler {
     if (ownerIntegrationIds === undefined) return
     try {
       const ownerIds = await ownerIntegrationIds()
-      const result = await this.#sweep.sweep({ ownerIds, listedIds, removeDevices })
+      const result = await this.#sweep.sweep({
+        ownerIds,
+        listedIds,
+        // Reached only for an orphan two answered reads agree on: a delete this addon missed.
+        removeDevices: (integrationId) => {
+          this.#deps.forgetIntegration(integrationId)
+          return removeDevices(integrationId)
+        },
+      })
       if (result.newSuspects > 0 && this.#rerun === null) {
         this.#rerun = setTimeout(() => {
           // not-a-state-poll: one-shot orphan-sweep re-run

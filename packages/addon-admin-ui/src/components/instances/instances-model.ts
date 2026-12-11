@@ -287,22 +287,33 @@ export function sectionHolder(holder: HolderData, functionCap: string): HolderDa
   }
 }
 
-/**
- * The providers of the function capability that belong on this section. A provider that holds
- * instances and has NO kind in the section is left out: its instances serve the capability from
- * another section (`alsoServes`), where they are managed, so here it would be a fixed row whose
- * switch turns the capability off under them. `answered` is every holder as it ANSWERED, not
- * narrowed; a holder that has not answered yet is kept (D315: unknown is not absent).
- */
-export function sectionProviders(
-  providers: readonly FunctionProvider[],
+/** What one page section builds its rows from: the holders as they ANSWERED, not narrowed. */
+export interface SectionRowsInput extends Omit<BuildRowsInput, 'holders'> {
+  readonly answered: readonly HolderData[]
+  readonly functionCap: string
+}
+
+/** The holders as one section sees them; one with nothing in the section is left out. */
+export function sectionHolders(
   answered: readonly HolderData[],
   functionCap: string,
-): readonly FunctionProvider[] {
-  const elsewhere = new Set(
-    answered.filter((h) => sectionHolder(h, functionCap) === null).map((h) => h.addonId),
-  )
-  return providers.filter((p) => !elsewhere.has(p.addonId))
+): readonly HolderData[] {
+  return answered.flatMap((holder) => {
+    const own = sectionHolder(holder, functionCap)
+    return own === null ? [] : [own]
+  })
+}
+
+/**
+ * The rows of one page section. EVERY provider of the function capability has a row here: its
+ * instances when one of its kinds has the section's `functionCap`, else its fixed row. A
+ * provider that reaches the capability only through `alsoServes` (an account that also sends
+ * mail) is in the second group: the section does not list those instances, so the fixed row is
+ * the only place the section shows that provider, and it stays.
+ */
+export function sectionRows(input: SectionRowsInput): readonly PanelRow[] {
+  const { answered, functionCap, ...rest } = input
+  return buildRows({ ...rest, holders: sectionHolders(answered, functionCap) })
 }
 
 /** Whether Add must ask which kind: only when the provider offers a real choice. */

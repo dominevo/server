@@ -67,7 +67,8 @@ export function buildUnraidInstances(
           role: 'devices',
           // The server is also a `broker` instance of kind `unraid` (planning#966): a consumer
           // that asks for the instances of a broker kind finds it. It is managed on its device
-          // section only; the admin page's Brokers section does not list it (`sectionProviders`).
+          // section only: the admin page's Brokers section does not list the servers, it shows
+          // this addon as one fixed provider row.
           alsoServes: ['broker'],
           brokerKind: UNRAID_BROKER_KIND,
         },

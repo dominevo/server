@@ -218,7 +218,7 @@ export class UnraidIntegrationManager {
   async #pollOnce(): Promise<void> {
     const client = this.#client
     // Not started, or still connecting: `start()` reads the first snapshot itself.
-    if (client === null || this.#status === 'connecting' || this.#status === 'disconnected') return
+    if (client === null || this.#status === 'connecting') return
     this.#pollAttemptedAt = Date.now()
     try {
       const snapshot = await fetchSnapshot(client, this.#sectionFailed)

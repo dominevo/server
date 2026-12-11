@@ -21,6 +21,8 @@ export class UnraidNodeResolver {
   readonly #snapshotSubs: Map<string, Set<() => void>> = new Map()
   /** The server device per instance: the `hostDeviceId` of its containers and VMs. */
   readonly #hostDevices: Map<string, number> = new Map()
+  /** The devices per instance that registered with the core's state refresh. */
+  readonly #refreshSources: Map<string, Set<number>> = new Map()
 
   /** Publish or remove the manager for an instance id. `null` removes the entry. */
   set(instanceId: string, manager: UnraidIntegrationManager | null): void {
@@ -50,6 +52,26 @@ export class UnraidNodeResolver {
   /** The server device of an instance, or null while it is not adopted / not running. */
   getHostDevice(instanceId: string): number | null {
     return this.#hostDevices.get(instanceId) ?? null
+  }
+
+  /**
+   * A device of the instance registered with the core's state refresh: something now polls
+   * the instance on a schedule. Returns the removal.
+   */
+  addRefreshSource(instanceId: string, deviceId: number): () => void {
+    const sources = this.#refreshSources.get(instanceId) ?? new Set<number>()
+    sources.add(deviceId)
+    this.#refreshSources.set(instanceId, sources)
+    return () => {
+      const current = this.#refreshSources.get(instanceId)
+      current?.delete(deviceId)
+      if (current && current.size === 0) this.#refreshSources.delete(instanceId)
+    }
+  }
+
+  /** Whether any device of the instance has the core polling it on a schedule. */
+  hasRefreshSource(instanceId: string): boolean {
+    return this.#refreshSources.has(instanceId)
   }
 
   /** Subscribe a child to per-instance poll ticks. Returns an unsubscribe fn. */
@@ -85,6 +107,7 @@ export class UnraidNodeResolver {
     this.#managers.clear()
     this.#snapshotSubs.clear()
     this.#hostDevices.clear()
+    this.#refreshSources.clear()
   }
 }
 

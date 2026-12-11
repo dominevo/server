@@ -63,7 +63,8 @@ export function registerUnraidStateRefresh(target: UnraidStateRefreshTarget): ()
     })
   }
   register()
-  return unraidInstances.onSnapshot(target.integrationId, () => {
+  const removeSource = unraidInstances.addRefreshSource(target.integrationId, target.deviceId)
+  const offSnapshot = unraidInstances.onSnapshot(target.integrationId, () => {
     const now = intervalOf()
     const unregister = target.ctx.unregisterNativeCap
     if (now === undefined || now === registeredInterval || unregister === undefined) return
@@ -71,4 +72,8 @@ export function registerUnraidStateRefresh(target: UnraidStateRefreshTarget): ()
     unregister.call(target.ctx, deviceStateRefreshCapability.name)
     register()
   })
+  return () => {
+    offSnapshot()
+    removeSource()
+  }
 }
