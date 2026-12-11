@@ -2544,7 +2544,7 @@
       "kind": "function",
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-broker-instances.ts",
-      "summary": "The brokers of one holder: instances whose kind is a `broker` kind, optionally of one registry kind. The kinds are the holder's own declaration (D1013, `check-instances-kinds-declared`): a holder without `kinds` decla…"
+      "summary": "The brokers of one holder: instances whose kind serves `broker` (as its `functionCap` or through `alsoServes`), optionally of one registry kind. The kinds are the holder's own declaration (D1013, `check-instances-kind…"
     },
     {
       "name": "browserTimeZone",
@@ -23969,7 +23969,7 @@
       "kind": "hook",
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-broker-instances.ts",
-      "summary": "The brokers an operator can pick, read from the ONE instance model (D1013): every provider of `integration-instances` that also serves the `broker` function describes its kinds, and the instances of a kind whose `func…"
+      "summary": "The brokers an operator can pick, read from the ONE instance model (D1013): every provider of `integration-instances` that also serves the `broker` function describes its kinds, and the instances of a kind that serves…"
     },
     {
       "name": "useCapabilityNodePresence",

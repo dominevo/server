@@ -5,7 +5,9 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * `broker` — the pub/sub bus of a connection, system-scoped collection.
  *
  * A broker is an INSTANCE (D1013): it is created, listed, edited, signed in and tested through
- * `integration-instances` (a kind whose `functionCap` is `broker`). This cap keeps only what a
+ * `integration-instances` (a kind whose `functionCap` is `broker`, or a kind of another function
+ * that lists `broker` in `alsoServes`: a server that is a device integration and a broker). This
+ * cap keeps only what a
  * consumer needs once the connection exists: `publish` / `subscribe` / `unsubscribe` /
  * `getState` (kind-specific target, filter and key, typed `Record<string, unknown>` on the wire),
  * `getBrokerConfig` (the kind-specific connection config a consumer needs to open its own

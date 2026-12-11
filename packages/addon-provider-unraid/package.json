@@ -46,7 +46,6 @@
         "color": "#f15a2c",
         "instanceMode": "multiple",
         "mode": "account",
-        "brokerKind": "unraid",
         "execution": {
           "placement": "hub-only"
         },

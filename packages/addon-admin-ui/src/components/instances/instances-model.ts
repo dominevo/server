@@ -305,8 +305,9 @@ export function sectionHolders(
 }
 
 /**
- * The rows of one page section. EVERY provider of the function capability has a row here: its
- * instances when one of its kinds has the section's `functionCap`, else its fixed row. A
+ * The rows of one page section, per provider of the function capability: one row per instance
+ * when one of its kinds has the section's `functionCap` (none while it holds no instance of
+ * such a kind), else its fixed row. A
  * provider that reaches the capability only through `alsoServes` (an account that also sends
  * mail) is in the second group: the section does not list those instances, so the fixed row is
  * the only place the section shows that provider, and it stays.

@@ -1,13 +1,19 @@
 /**
  * The brokers an operator can pick, read from the ONE instance model (D1013): every provider of
  * `integration-instances` that also serves the `broker` function describes its kinds, and the
- * instances of a kind whose `functionCap` is `broker` are the brokers. A kind names the registry
- * kind of its brokers in `brokerKind` (absent: its `id`). Kind VALUES are data; nothing here
+ * instances of a kind that serves `broker` are the brokers: a kind whose `functionCap` is
+ * `broker`, or a kind of another function that lists `broker` in `alsoServes` (a server that is a
+ * device integration and a broker). A kind names the registry kind of its brokers in
+ * `brokerKind` (absent: its `id`). Kind VALUES are data; nothing here
  * branches on one.
  */
 import { useQueries } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import type { IntegrationInstance, IntegrationInstanceDescription } from '@dominevo/types'
+import {
+  type IntegrationInstance,
+  type IntegrationInstanceDescription,
+  kindServesCap,
+} from '@dominevo/types'
 import { useSystem } from '../contexts/system-context'
 import { useAddonsListCapabilityProviders } from '../generated/system-hooks'
 import {
@@ -56,10 +62,11 @@ export interface BrokerHolderData {
 }
 
 /**
- * The brokers of one holder: instances whose kind is a `broker` kind, optionally of one registry
- * kind. The kinds are the holder's own declaration (D1013, `check-instances-kinds-declared`): a
- * holder without `kinds` declares no broker kind, so it holds no broker. An instance of a kind
- * that is not a `broker` kind is a device integration, never a broker.
+ * The brokers of one holder: instances whose kind serves `broker` (as its `functionCap` or
+ * through `alsoServes`), optionally of one registry kind. The kinds are the holder's own
+ * declaration (D1013, `check-instances-kinds-declared`): a holder without `kinds` declares no
+ * broker kind, so it holds no broker. An instance of a kind that does not serve `broker` is
+ * never a broker.
  */
 export function brokerInstancesOf(
   holder: BrokerHolderData,
@@ -69,7 +76,7 @@ export function brokerInstancesOf(
   const out: BrokerInstance[] = []
   for (const instance of holder.instances) {
     const own = kinds.find((k) => k.id === instance.kind)
-    if (own === undefined || own.functionCap !== BROKER_FUNCTION_CAP) continue
+    if (own === undefined || !kindServesCap(own, BROKER_FUNCTION_CAP)) continue
     const brokerKind = own.brokerKind ?? own.id
     if (kind !== undefined && brokerKind !== kind) continue
     out.push({

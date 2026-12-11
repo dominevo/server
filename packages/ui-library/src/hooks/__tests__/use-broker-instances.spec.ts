@@ -46,6 +46,32 @@ describe('brokerInstancesOf', () => {
     }
     expect(brokerInstancesOf(plain, 'mqtt').map((b) => b.id)).toEqual(['m'])
   })
+  it('a kind of another function that also serves broker holds brokers, named by its brokerKind', () => {
+    const servers: BrokerHolderData = {
+      addonId: 'server-provider',
+      description: {
+        role: 'devices',
+        instanceMode: 'multiple',
+        kind: 'server',
+        canTest: true,
+        kinds: [
+          {
+            id: 'connection',
+            label: 'Server',
+            functionCap: 'device-provider',
+            alsoServes: ['broker'],
+            brokerKind: 'server',
+          },
+          { id: 'plain', label: 'Plain', functionCap: 'device-provider', alsoServes: ['other'] },
+        ],
+      },
+      instances: [instance('s1', 'connection'), instance('p1', 'plain')],
+    }
+    expect(brokerInstancesOf(servers, 'server').map((b) => [b.id, b.kind])).toEqual([
+      ['s1', 'server'],
+    ])
+    expect(brokerInstancesOf(servers).map((b) => b.id)).toEqual(['s1'])
+  })
   it('a holder whose kinds serve another function holds no broker', () => {
     const bare: BrokerHolderData = {
       ...holder,

@@ -4,7 +4,7 @@
  *
  * Which brokers exist, and creating, editing, testing or removing one, is the `integration-instances`
  * provider of the addon that owns them: a broker is an instance whose kind names `functionCap:
- * 'broker'`. So:
+ * 'broker'`, or whose kind has another function and lists `'broker'` in `alsoServes`. So:
  *
  * 1. `broker.cap.ts` declares exactly the bus methods (publish, subscribe, unsubscribe, getState,
  *    getBrokerConfig, getStatus) and no list / add / remove / settings method.

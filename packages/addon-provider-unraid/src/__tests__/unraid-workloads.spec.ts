@@ -35,6 +35,7 @@ import { reconcileInstanceEntities } from '../unraid-entity-reconcile.js'
 import { UnraidIntegrationManager } from '../unraid-integration-manager.js'
 import { unraidInstances } from '../unraid-node-resolver.js'
 import { buildEntityIdentities } from '../unraid-mapping.js'
+import { fakeClient, fakeServer } from './unraid-fake-server.js'
 
 const INT = 'int-1'
 const SERVER = '4b0175070bd2bdbc14112e80333b73341203a1e3197cc6c8a1b2c3d4e5f60718'
@@ -441,6 +442,50 @@ describe('Unraid workload devices serve the workload cap', () => {
       `docker.pause ${SERVER}:aaa`,
       `docker.unpause ${SERVER}:aaa`,
     ])
+    await manager.stop()
+  })
+
+  it('an action re-reads the server AFTER it, not from a poll that was already out', async () => {
+    const server = fakeServer()
+    server.actionsApply = true
+    const manager = new UnraidIntegrationManager({
+      id: INT,
+      name: 'Tower',
+      connection: settingsToConnection({ host: 'tower.example.com', apiKey: 'k' }),
+      logger: quiet,
+      onConnected: () => undefined,
+      onDisconnected: () => undefined,
+      onPolled: (id) => {
+        unraidInstances.emitSnapshot(id)
+      },
+      makeClient: () => fakeClient(server),
+    })
+    await manager.start()
+    unraidInstances.set(INT, manager)
+    const { ctx, providers } = rig(
+      { nativeId: 'docker:plex', integrationId: INT, workload: { kind: 'docker', name: 'plex' } },
+      50,
+    )
+    const device = new UnraidWorkloadDevice(ctx)
+    await device.onActivate()
+    const workload = providers.get('workload')
+    if (!isWorkloadProvider(workload)) throw new Error('workload cap missing')
+
+    let open: () => void = () => undefined
+    server.gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    // In flight: it listed the container as running before the stop below.
+    const stale = manager.poll()
+    const stopping = workload.stop?.({ deviceId: 50 })
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    server.gate = null
+    open()
+    await Promise.all([stale, stopping])
+
+    expect(server.calls).toEqual([{ method: 'docker.stop', id: 'c1' }])
+    expect(server.polls).toBe(3)
+    expect(device.runtimeState.getCapState<WorkloadStatus>('workload')?.state).not.toBe('running')
     await manager.stop()
   })
 

@@ -204,10 +204,14 @@ export class UnraidBroker {
       this.#subscriptions.delete(subscriptionId)
       dropped += 1
     }
-    this.#deps.logger.debug('unraid broker: subscriptions of a deleted server dropped', {
+    // A consumer stops hearing from this server: said at info. Nothing held: debug.
+    const message = 'unraid broker: subscriptions of a deleted server dropped'
+    const extras = {
       tags: deviceTagsOf(brokerId),
       meta: { brokerId, dropped, ...deviceIdKnownMeta(brokerId) },
-    })
+    }
+    if (dropped > 0) this.#deps.logger.info(message, extras)
+    else this.#deps.logger.debug(message, extras)
   }
 
   #getState(brokerId: string, key: string): UnraidBrokerState | null {
@@ -323,6 +327,8 @@ export class UnraidBroker {
     // since the last poll): one fresh read before the id is refused.
     if (this.#lists(manager, action, id) === false) {
       await manager.pollFresh()
+      // Stopped while the re-read was out: there is no server to ask.
+      if (manager.client === null || manager.getSnapshot() === null) throw notConnected()
       // The re-read did not answer: the list in hand is the old one and cannot say the id is
       // unknown.
       if (manager.status !== 'connected') {

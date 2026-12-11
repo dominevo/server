@@ -728,6 +728,7 @@ describe('unraid broker: subscriptions with nothing pumping the polls', () => {
     await registry.remove(BROKER)
     broker.forget(BROKER)
     const dropped = lines.find((l) => l.message.includes('subscriptions of a deleted server'))
+    expect(dropped?.level).toBe('info')
     expect(dropped?.extras?.meta).toMatchObject({ brokerId: BROKER, dropped: 2 })
 
     // The same id comes back (a restored backup): the old subscriptions must not wake up.
@@ -810,6 +811,28 @@ describe('unraid broker: publish with nothing pumping the polls', () => {
     ).toBe('unknown-id')
     expect(server.polls).toBe(pollsBefore + 1)
     expect(server.calls).toHaveLength(1)
+  })
+
+  it('the server is stopped during the re-read of an unlisted id: refused as not-connected', async () => {
+    const { broker, server } = await liveRig()
+    let open: () => void = () => undefined
+    server.gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const refusal = refusalOf(
+      broker.toProvider().publish({
+        brokerId: BROKER,
+        target: { topic: 'container.stop' },
+        payload: { id: 'c3' },
+      }),
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.polls).toBe(2)
+    await unraidInstances.getManager(BROKER)?.stop()
+    server.gate = null
+    open()
+    expect(await refusal).toBe('not-connected')
+    expect(server.calls).toEqual([])
   })
 
   it('the re-read of an unlisted id fails: refused as poll-failed, never as unknown-id', async () => {

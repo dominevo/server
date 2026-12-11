@@ -2206,7 +2206,7 @@
 
 ### `broker` → `broker.*`
 
-- **Source:** `packages/types/src/capabilities/broker.cap.ts:78`
+- **Source:** `packages/types/src/capabilities/broker.cap.ts:80`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · providerKind: `broker`
 - **Archetypes:** status(poll)
 - **Provider interface:** `IBrokerProvider`

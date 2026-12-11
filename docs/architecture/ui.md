@@ -496,7 +496,10 @@ its own: it is an instance of a kind the owning addon declares in `describe().ki
 naming the `functionCap` it serves. A page section (Brokers, SMTP relays, Integrations) is the
 client-side filter on that `functionCap`, and the sign-in and connect buttons come from the kind's
 `signIn` / `connectPath` ([D1013](../decisions/adr-1013-one-instance-model.md)). The `broker` cap
-is the message bus only.
+is the message bus only. A kind of another function can also be reached as a broker by listing
+`broker` in `alsoServes` (an Unraid server is a `device-provider` kind and a broker of kind
+`unraid`): the broker pickers (`useBrokerInstances`) offer its instances, the Brokers section
+does not list them.
 
 ### One form per integration instance
 
