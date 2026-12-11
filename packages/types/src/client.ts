@@ -104,6 +104,7 @@ export {
   NcRuleNotificationButtonSchema,
   NcRulePatchSchema,
   NcRuleTargetSchema,
+  NcDeviceReadingConditionSchema,
   NcSceneConditionSchema,
   NcScheduleSchema,
   NcScheduleWindowSchema,

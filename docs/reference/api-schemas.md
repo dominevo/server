@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1351 shared schemas.**
+**1353 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5366,6 +5366,7 @@ Enum: `"muted" \| "detection-off" \| "offline"`
 ### `NcConditionsSchema`
 
 - `deviceState?`: `NcDeviceStateConditionSchema`
+- `deviceReading?`: `NcDeviceReadingConditionSchema`
 - `scene?`: `NcSceneConditionSchema`
 - `devices?`: `number[]`
 - `devicesExclude?`: `number[]`
@@ -5426,6 +5427,19 @@ Enum: `"unknown-action" \| "action-needs-values" \| "no-actuator" \| "no-public-
 - `label`: `string`
 - `deviceId`: `number`
 - `actionId`: `string`
+
+### `NcDeviceReadingConditionSchema`
+
+- `deviceId`: `number`
+- `cap`: `string`
+- `fieldPath`: `string`
+- `unit?`: `string`
+- `operator`: `NcDeviceReadingOperatorSchema`
+- `value`: `number \| [number, number]`
+
+### `NcDeviceReadingOperatorSchema`
+
+Enum: `"gt" \| "gte" \| "lt" \| "lte" \| "between" \| "outside"`
 
 ### `NcDeviceStateConditionSchema`
 

@@ -2543,6 +2543,11 @@ export {
   sensorLevelOf,
 } from './notification/sensor-level.js'
 export {
+  NC_READING_STALE_MS,
+  readingGateOf,
+  type NcReadingSlices,
+} from './notification/device-reading-gate.js'
+export {
   NC_SENSOR_DWELL_MEANINGS,
   NC_SENSOR_TRANSITION_MEANINGS,
   sensorDwellMeaning,

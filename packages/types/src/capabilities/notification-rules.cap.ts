@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { BecomesOperatorSchema } from '../automation/hold.js'
+import { DeviceIsLeafSchema } from '../automation/when.js'
 import { NcTaxonomySchema } from '../catalogs/nc-taxonomy.js'
 import { type AlarmArmMode, AlarmArmModeSchema, AlarmStateSchema } from './alarm-panel.cap.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -1012,9 +1014,61 @@ export const NcSceneConditionSchema = z.object({
 })
 export type NcSceneCondition = z.infer<typeof NcSceneConditionSchema>
 
+/**
+ * "This rule applies only while a device's NUMBER compares true" — the rain
+ * rate above a floor, a temperature outside a band (planning#1145 slice 6).
+ *
+ * A GATE like `deviceState`, a sibling of it rather than a variant, because the
+ * code that reads `deviceState.states` (arm guard, mode coverage, prune,
+ * simulate) assumes a word list and a rule may carry both gates at once.
+ *
+ * The address is the automation vocabulary's own (`DeviceIsLeafSchema`:
+ * `deviceId`, `cap`, `fieldPath`, `unit`), the comparators are
+ * `BecomesOperatorSchema` minus equality (a measurement is never "equal").
+ * `value` is in the field's BASE unit (D944); `unit` is what the person picked,
+ * display only.
+ *
+ * Read by `readingGateOf` (`notification/device-reading-gate.ts`): a missing,
+ * null or non-numeric field, or a slice older than `NC_READING_STALE_MS`, is
+ * UNREADABLE — and an unreadable gate never matches (D393, D49).
+ */
+export const NcDeviceReadingOperatorSchema = BecomesOperatorSchema.exclude(['eq', 'ne'])
+export type NcDeviceReadingOperator = z.infer<typeof NcDeviceReadingOperatorSchema>
+
+export const NcDeviceReadingConditionSchema = DeviceIsLeafSchema.pick({
+  deviceId: true,
+  cap: true,
+  fieldPath: true,
+  unit: true,
+})
+  .extend({
+    operator: NcDeviceReadingOperatorSchema,
+    /** A number, or `[low, high]` for `between` / `outside`. */
+    value: z.union([z.number(), z.tuple([z.number(), z.number()])]),
+  })
+  .superRefine((condition, ctx) => {
+    const range = condition.operator === 'between' || condition.operator === 'outside'
+    if (range !== Array.isArray(condition.value)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['value'],
+        message: range
+          ? 'a range operator needs [low, high]'
+          : 'a threshold operator needs a number',
+      })
+    }
+  })
+export type NcDeviceReadingCondition = z.infer<typeof NcDeviceReadingConditionSchema>
+
 export const NcConditionsSchema = z.object({
   /** Gate on ANOTHER device's current state (the alarm armed, a switch on). */
   deviceState: NcDeviceStateConditionSchema.optional(),
+  /**
+   * Gate on ANOTHER device's NUMBER — "only while it is raining" (the station's
+   * rain rate above a floor). A sibling of {@link deviceState}, so a rule may
+   * carry both. See {@link NcDeviceReadingCondition}.
+   */
+  deviceReading: NcDeviceReadingConditionSchema.optional(),
   /**
    * Gate on a SCENE's state — "only while the bin is still out". Composes with
    * every trigger (detection, occupancy, audio, sensor, package, track-end);
