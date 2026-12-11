@@ -35,6 +35,8 @@ interface Classified {
   /** The folder that holds the show, or `null` when only the file name says which show it is. */
   readonly seriesDir: string | null
   readonly namedTitle: string
+  /** The title as the catalogue parsed it before `+` separated words: only the series id derives from it. */
+  readonly legacyTitle: string
   readonly season: number | null
   readonly episode: number | null
   readonly year: number | null
@@ -72,6 +74,7 @@ async function classify(root: string, path: string, reader: LocalReader): Promis
       kind: 'movie',
       seriesDir: null,
       namedTitle: guess.title,
+      legacyTitle: guess.title,
       season: null,
       episode: null,
       year: guess.year,
@@ -84,11 +87,14 @@ async function classify(root: string, path: string, reader: LocalReader): Promis
     else if (parent !== root) seriesDir = parent
   }
   const prefix = guess.kind === 'episode' ? guess.title : ''
+  const legacyGuess = guessFromFilename(file, '', false)
+  const legacyPrefix = legacyGuess.kind === 'episode' ? legacyGuess.title : ''
   return {
     path,
     kind: 'episode',
     seriesDir,
     namedTitle: prefix,
+    legacyTitle: legacyPrefix,
     season,
     episode,
     year: null,
@@ -188,14 +194,14 @@ export async function folderItemsPinned(
       (basename(root) === '' ? 'Unknown' : basename(root))
     // The id keeps the title the catalogue always derived it from (a rescan must not re-key the series);
     // the cleaned title is for display and the provider search only.
-    const legacyFolder = folderName === null ? null : guessFromFilename(folderName, '')
+    const legacyFolder = folderName === null ? null : guessFromFilename(folderName, '', false)
     const legacyFolderTitle =
       legacyFolder !== null && legacyFolder.title !== ''
         ? stripReleaseTags(legacyFolder.title)
         : null
     const idTitle =
       (legacyFolder !== null && legacyFolder.year !== null ? legacyFolderTitle : null) ??
-      commonTitle(members.map((entry) => entry.namedTitle)) ??
+      commonTitle(members.map((entry) => entry.legacyTitle)) ??
       legacyFolderTitle ??
       (basename(root) === '' ? 'Unknown' : basename(root))
     const seriesId = itemId(FOLDER, 's', hashKey(foldTitle(idTitle)))
