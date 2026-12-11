@@ -215,7 +215,7 @@ Singleton or collection providers, addressed without a device.
 | `model-distributor` | 1 | — | — | — | ✓ | — |
 | `mqtt-broker` | 7 | ✓ | — | — | — | `mqtt-broker` |
 | `net-files` | 5 | — | — | — | — | `net-tools` |
-| `net-hosts` | 15 | — | — | — | — | `net-tools` |
+| `net-hosts` | 16 | — | — | — | — | `net-tools` |
 | `net-reach` | 7 | — | — | — | ✓ | `net-tools` |
 | `network-access` | 5 | — | — | — | — | `cloudflare-tunnel` `tailscale-client` `tailscale-ingress` |
 | `network-quality` | 3 | — | — | — | — | — |

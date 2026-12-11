@@ -23,6 +23,7 @@ import { NET_HOST_SYSTEMS } from '@dominevo/types'
 import { Plus, Radar } from 'lucide-react'
 import { type JSX, useEffect, useState } from 'react'
 import { useT } from '../i18n/index.js'
+import { ConnectionTest } from './ConnectionTest'
 import { IdentityDialog } from './IdentityDialog'
 import { messageOf } from './lib/refusals'
 import { type NetHostSystem, parseSystem, systemLabel } from './lib/systems'
@@ -194,6 +195,14 @@ export function AddHostDialog({ open, onClose, onCreated }: AddHostDialogProps):
               </Button>
             </div>
           </FormField>
+          <ConnectionTest
+            target={{
+              address: address.trim(),
+              port: 22,
+              reachNodeId,
+              identityId: identityId === NO_SIGN_IN ? null : identityId,
+            }}
+          />
           <div className="space-y-2 rounded-md border border-border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-medium text-foreground">{t('addHost.offers')}</div>

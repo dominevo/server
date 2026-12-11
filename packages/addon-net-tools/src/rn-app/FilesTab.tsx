@@ -4,7 +4,7 @@
  * refusal names its cause; an unconfirmed or changed host key leads an admin to the trust screen.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import {
   DataList,
   DataListRow,
@@ -14,9 +14,12 @@ import {
   useHostBack,
   useHubUrl,
   useNotice,
+  Icon,
   type KitColumn,
 } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
+import { rowAction } from '../shared/file-view.js'
+import { FileInfoScreen } from './FileInfoScreen.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
 import { ActionButton, ReadWarning, SectionRoot } from './NetUi.js'
 import { PromptScreen } from './PromptScreen.js'
@@ -41,7 +44,7 @@ import {
   type ShareChoice,
 } from './net-model.js'
 import type { NetBrowsableHostRow, NetHostRow } from './net-schemas.js'
-import { buildFileTable, plainColumn, type FileTableLabels } from './net-tables.js'
+import { buildFileTable, orderedFileRows, plainColumn, type FileTableLabels } from './net-tables.js'
 import { SPACING } from './net-tokens.js'
 import { downloadShareFile, pickFile, uploadShareFile } from './net-transfer.js'
 import { useNetLanguage, useNetT } from './use-net-t.js'
@@ -49,6 +52,7 @@ import { useNetLanguage, useNetT } from './use-net-t.js'
 type Pushed =
   | { readonly kind: 'rename'; readonly row: FileRow }
   | { readonly kind: 'key'; readonly host: NetHostRow }
+  | { readonly kind: 'info'; readonly row: FileRow }
 
 type Listing =
   | { readonly kind: 'loading' }
@@ -139,7 +143,36 @@ export function FilesTab({
     plainColumn(definition, 'name', labels.name, 'primary', 'flex'),
     plainColumn(definition, 'size', labels.size, 'detail', 100),
     plainColumn(definition, 'modified', labels.modified, 'detail', 170),
+    // Wide mode has no row menu: the info action is a column of its own (phone reaches it from the menu).
+    {
+      id: 'info',
+      label: t('net.file.info'),
+      mobile: 'hidden',
+      width: 56,
+      align: 'end',
+      headerIcon: 'info',
+      cell: (row: FileRow) => (
+        <Pressable
+          onPress={() => setPushed({ kind: 'info', row })}
+          accessibilityRole="button"
+          accessibilityLabel={t('net.file.info')}
+        >
+          <Icon name="info" size={18} />
+        </Pressable>
+      ),
+    },
   ]
+  const shown = useMemo(
+    () => ({ ...table, rows: orderedFileRows(table.rows, table.sort) }),
+    [table],
+  )
+
+  const act = (row: FileRow): void => {
+    const action = rowAction(row, caps.canDownload)
+    if (action === 'open-folder') setDir(joinPath(dir, row.name))
+    else if (action === 'download') download(row)
+    else setPushed({ kind: 'info', row })
+  }
 
   const address = (name: string) =>
     share === undefined
@@ -199,6 +232,18 @@ export function FilesTab({
     }
   }
 
+  if (pushed !== null && pushed.kind === 'info' && share !== undefined) {
+    return (
+      <FileInfoScreen
+        row={pushed.row}
+        dir={dir}
+        hostId={share.hostId}
+        shareId={share.shareId}
+        subtitle={`${share.hostLabel} · ${share.shareLabel}`}
+        onClose={() => setPushed(null)}
+      />
+    )
+  }
   if (pushed !== null && pushed.kind === 'key') {
     return (
       <HostKeyScreen
@@ -321,7 +366,7 @@ export function FilesTab({
           </View>
         ) : (
           <DataList
-            table={table}
+            table={shown}
             sortColumns={sortColumns}
             columns={columns}
             keyExtractor={(row: FileRow) => row.key}
@@ -336,20 +381,20 @@ export function FilesTab({
             }
             error={{ message: listing.kind === 'failed' ? listing.message : '', onRetry: reload }}
             empty={{ icon: 'archive', title: t('net.file.empty') }}
-            onRowPress={(row: FileRow) => {
-              if (row.isFolder) setDir(joinPath(dir, row.name))
-              else if (caps.canDownload) download(row)
-            }}
+            onRowPress={act}
             renderRow={(row: FileRow, fold) => (
               <DataListRow
                 title={row.name}
                 subtitle={fold.detail}
                 thumbnail={{ glyph: row.isFolder ? 'archive' : 'scroll-text' }}
-                onPress={() => {
-                  if (row.isFolder) setDir(joinPath(dir, row.name))
-                  else if (caps.canDownload) download(row)
-                }}
+                onPress={() => act(row)}
                 menu={[
+                  {
+                    id: 'info',
+                    label: t('net.file.info'),
+                    icon: 'info',
+                    onPress: () => setPushed({ kind: 'info', row }),
+                  },
                   ...(caps.canDownload && !row.isFolder
                     ? [
                         {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- net-hosts gains testConnection and net-reach file entries carry permissions
+
 ## [0.1.67] - 2026-12-11
 
 ### Added

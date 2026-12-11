@@ -151,7 +151,33 @@
     "keyUnknownTitle": "Confirm the host key first",
     "keyUnknownBody": "{{host}} has no confirmed key for this port. Nothing is sent until you confirm it.",
     "checkKey": "Check the host key",
-    "compareKeys": "Compare the keys"
+    "compareKeys": "Compare the keys",
+    "info": "Info",
+    "infoTitle": "About {{name}}",
+    "infoPath": "Path",
+    "infoKind": "Kind",
+    "infoSize": "Size",
+    "infoModified": "Modified",
+    "infoPermissions": "Permissions",
+    "infoItems": "Items",
+    "infoCounting": "Counting...",
+    "infoCountFailed": "Could not count: {{reason}}",
+    "infoUnknown": "Not reported",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "kind": {
+      "folder": "Folder",
+      "file": "File",
+      "link": "Link",
+      "other": "Special file"
+    },
+    "sortBy": "Sort by",
+    "sortName": "Name",
+    "sortSize": "Size",
+    "sortModified": "Modified",
+    "sortAscending": "Ascending",
+    "sortDescending": "Descending",
+    "sortNotInHeader": "Use the sort control above the table"
   },
   "settings": {
     "title": "Settings of {{host}}",
@@ -202,6 +228,30 @@
     "reachNodeBytes": "Files of a host reached from another node cannot be downloaded or uploaded yet",
     "alreadyPinned": "A key is already confirmed for this host",
     "notPresented": "The host did not present this key just now. Check again.",
-    "other": "The host refused: {{reason}}"
+    "other": "The host refused: {{reason}}",
+    "earlierStepFailed": "Not tried: an earlier step did not pass"
+  },
+  "connTest": {
+    "title": "Connection test",
+    "run": "Test",
+    "running": "Testing...",
+    "hint": "Checks the port, the SSH host key and the sign-in. Nothing is changed.",
+    "needAddress": "Enter the address first",
+    "step": {
+      "reach": "Reach",
+      "hostKey": "Host key",
+      "signIn": "Sign-in"
+    },
+    "ok": "Passed",
+    "skipped": "Not tried",
+    "failed": "Failed",
+    "latency": "{{ms}} ms",
+    "presented": "The host presents",
+    "verdict": {
+      "passed": "Everything works",
+      "needsAttention": "The host key is not confirmed yet",
+      "failed": "The test failed"
+    },
+    "callFailed": "Could not run the test"
   }
 }

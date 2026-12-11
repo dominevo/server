@@ -7,6 +7,7 @@ import type { KitCapClient } from '@dominevo/viewer-kit'
 import { z } from 'zod'
 import {
   DoneResultSchema,
+  ConnectionTestSchema,
   ForgetResultSchema,
   HostKeyCheckSchema,
   HostOrNullSchema,
@@ -17,6 +18,7 @@ import {
   RemoveIdentityResultSchema,
   RemovedSchema,
   TrustResultSchema,
+  type NetConnectionTestRow,
   type NetDoneResult,
   type NetHostKeyCheckRow,
   type NetHostRow,
@@ -40,6 +42,10 @@ export interface NetActions {
   readonly saveIdentity: (body: Readonly<Record<string, unknown>>) => Promise<NetIdentityRow>
   readonly removeIdentity: (identityId: string) => Promise<NetRemoveIdentityResult>
   readonly checkOffers: (address: string, reachNodeId: string) => Promise<NetOffersResult>
+  /** Reach, host key, sign-in from the host's node; the hub resolves the sign-in, nothing secret returns. */
+  readonly testConnection: (
+    body: Readonly<Record<string, unknown>>,
+  ) => Promise<NetConnectionTestRow>
   readonly checkHostKey: (hostId: string, port: number) => Promise<NetHostKeyCheckRow>
   readonly trustHostKey: (
     hostId: string,
@@ -78,6 +84,7 @@ export function makeNetActions(client: KitCapClient): NetActions {
       hosts('removeIdentity', { identityId }, RemoveIdentityResultSchema),
     checkOffers: (address, reachNodeId) =>
       hosts('checkOffers', { address, reachNodeId }, OffersResultSchema),
+    testConnection: (body) => hosts('testConnection', body, ConnectionTestSchema),
     checkHostKey: (hostId, port) => hosts('checkHostKey', { hostId, port }, HostKeyCheckSchema),
     trustHostKey: (hostId, port, sha256) =>
       hosts('trustHostKey', { hostId, port, sha256 }, TrustResultSchema),

@@ -5,6 +5,7 @@
  */
 import type { KitColumn } from '@dominevo/viewer-kit'
 import type { TableDefinition, TableSortState } from '@dominevo/ui-library/headless'
+import { DEFAULT_FILE_SORT, FILE_SORT_KEYS, sortFiles, type FileSort } from '../shared/file-view.js'
 import { shortFingerprint, type FileRow, type HostRow } from './net-model.js'
 import {
   NET_HOST_SYSTEMS,
@@ -39,10 +40,6 @@ export function plainColumn<Row>(
   width: number | 'flex',
 ): KitColumn<Row> {
   return { id, label, mobile, width, text: definitionText(definition, id) }
-}
-
-function byText(a: string, b: string): number {
-  return a.localeCompare(b, undefined, { sensitivity: 'base' })
 }
 
 // ── Hosts ───────────────────────────────────────────────────────────────────
@@ -153,10 +150,22 @@ export interface FileTableLabels {
   readonly whenText: (row: FileRow) => string | null
 }
 
-/** Folders before files, then by name: the order a file manager shows, whatever the direction. */
-export function compareFiles(a: FileRow, b: FileRow): number {
-  if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1
-  return byText(a.name, b.name)
+/** A table sort state as the file model's sort; any other column reads as the default (name, ascending). */
+export function fileSortOf(sort: TableSortState | null): FileSort {
+  const key = FILE_SORT_KEYS.find((k) => k === sort?.columnKey)
+  return sort === null || key === undefined ? DEFAULT_FILE_SORT : { key, dir: sort.dir }
+}
+
+/**
+ * The rows as the screen shows them. The headless table applies the direction to the whole comparison, so
+ * a descending column would put folders LAST; the folders-first rule is applied here, after it, for every
+ * column and both directions.
+ */
+export function orderedFileRows(
+  rows: readonly FileRow[],
+  sort: TableSortState | null,
+): readonly FileRow[] {
+  return sortFiles(rows, fileSortOf(sort))
 }
 
 export function buildFileTable(labels: FileTableLabels): TableDefinition<FileRow> {
@@ -172,7 +181,6 @@ export function buildFileTable(labels: FileTableLabels): TableDefinition<FileRow
         sortable: true,
         text: (r) => r.name,
         value: (r) => r.name.toLowerCase(),
-        compare: compareFiles,
       },
       {
         id: 'size',

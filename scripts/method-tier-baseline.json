@@ -812,6 +812,7 @@
   "netHosts.removeIdentity": "admin",
   "netHosts.removeShare": "admin",
   "netHosts.saveIdentity": "admin",
+  "netHosts.testConnection": "admin",
   "netHosts.trustHostKey": "admin",
   "netHosts.updateHost": "admin",
   "netReach.probePorts": "admin",

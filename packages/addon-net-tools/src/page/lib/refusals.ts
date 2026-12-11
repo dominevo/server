@@ -22,6 +22,7 @@ const REFUSAL_KEYS: Readonly<Record<string, NetToolsKey>> = {
   'no-byte-transport': 'refusal.reachNodeBytes',
   'already-pinned': 'refusal.alreadyPinned',
   'not-presented': 'refusal.notPresented',
+  'earlier-step-failed': 'refusal.earlierStepFailed',
 }
 
 /** The operator-facing sentence of a named refusal; an unnamed one keeps its name visible. */

@@ -222,10 +222,10 @@ describe('files', () => {
   })
   it('lists folders first, each group by name regardless of case', () => {
     const rows = buildFileRows([
-      { name: 'b.txt', kind: 'file', size: 3, modifiedAt: null },
-      { name: 'Zeta', kind: 'folder', size: null, modifiedAt: null },
-      { name: 'a.txt', kind: 'file', size: null, modifiedAt: 7 },
-      { name: 'alpha', kind: 'folder', size: null, modifiedAt: null },
+      { name: 'b.txt', kind: 'file', size: 3, modifiedAt: null, permissions: null },
+      { name: 'Zeta', kind: 'folder', size: null, modifiedAt: null, permissions: null },
+      { name: 'a.txt', kind: 'file', size: null, modifiedAt: 7, permissions: null },
+      { name: 'alpha', kind: 'folder', size: null, modifiedAt: null, permissions: null },
     ])
     expect(rows.map((r) => r.name)).toEqual(['alpha', 'Zeta', 'a.txt', 'b.txt'])
     expect(rows.find((r) => r.name === 'a.txt')?.size).toBeNull()

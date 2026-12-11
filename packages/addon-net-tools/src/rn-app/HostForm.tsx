@@ -8,6 +8,7 @@
  */
 import React, { useState } from 'react'
 import { Section, SelectRow, ToggleRow } from '@dominevo/viewer-kit'
+import { ConnectionTestBlock } from './ConnectionTestBlock.js'
 import { ActionButton, Block, CardRow, Field, Muted, PushedFrame, ReadWarning } from './NetUi.js'
 import { useNetActions } from './net-api.js'
 import {
@@ -188,6 +189,15 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
       </Section>
       <ActionButton label={t('net.identity.add')} icon="plus" onPress={onNewIdentity} />
       <Muted text={t('net.host.signInHint')} />
+      <ConnectionTestBlock
+        target={{
+          address: draft.address.trim(),
+          port: portOf(draft.port) ?? 22,
+          reachNodeId: draft.reachNodeId,
+          identityId: draft.identityId === NO_SIGN_IN ? null : draft.identityId,
+          ...(host === null ? {} : { hostId: host.id }),
+        }}
+      />
       {host === null ? null : (
         <>
           <Field

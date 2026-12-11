@@ -138,7 +138,7 @@ export interface SystemProxy {
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
   readonly netFiles: Pick<InferProvider<typeof netFilesCapability>, 'listBrowsable' | 'list' | 'offerFile' | 'rename' | 'remove'>
-  readonly netHosts: Pick<InferProvider<typeof netHostsCapability>, 'listHosts' | 'getHost' | 'createHost' | 'updateHost' | 'removeHost' | 'addShare' | 'removeShare' | 'listIdentities' | 'saveIdentity' | 'removeIdentity' | 'checkOffers' | 'listKnownHosts' | 'checkHostKey' | 'trustHostKey' | 'forgetHostKey'>
+  readonly netHosts: Pick<InferProvider<typeof netHostsCapability>, 'listHosts' | 'getHost' | 'createHost' | 'updateHost' | 'removeHost' | 'addShare' | 'removeShare' | 'listIdentities' | 'saveIdentity' | 'removeIdentity' | 'checkOffers' | 'testConnection' | 'listKnownHosts' | 'checkHostKey' | 'trustHostKey' | 'forgetHostKey'>
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
@@ -803,6 +803,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     saveIdentity: (input?: unknown) => dispatch('netHosts', 'saveIdentity', 'mutation', input),
     removeIdentity: (input?: unknown) => dispatch('netHosts', 'removeIdentity', 'mutation', input),
     checkOffers: (input?: unknown) => dispatch('netHosts', 'checkOffers', 'mutation', input),
+    testConnection: (input?: unknown) => dispatch('netHosts', 'testConnection', 'mutation', input),
     listKnownHosts: (input?: unknown) => dispatch('netHosts', 'listKnownHosts', 'query', input),
     checkHostKey: (input?: unknown) => dispatch('netHosts', 'checkHostKey', 'mutation', input),
     trustHostKey: (input?: unknown) => dispatch('netHosts', 'trustHostKey', 'mutation', input),

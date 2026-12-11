@@ -8,6 +8,7 @@
  */
 import type {
   NetBrowsableHost,
+  NetConnectionTest,
   NetFileEntry,
   NetFilesListResult,
   NetHost,
@@ -152,11 +153,36 @@ export const OffersResultSchema = z.object({
 })
 export type NetOffersResult = z.infer<typeof OffersResultSchema>
 
+export const ConnectionStepSchema = z.object({
+  step: z.enum(['reach', 'host-key', 'sign-in']),
+  outcome: z.enum(['ok', 'failed', 'skipped']),
+  reason: z
+    .enum([
+      'unreachable',
+      'host-key-unknown',
+      'host-key-changed',
+      'no-sign-in',
+      'sign-in-unavailable',
+      'sign-in-failed',
+      'earlier-step-failed',
+      'failed',
+    ])
+    .nullable(),
+  detail: z.string().nullable(),
+  latencyMs: z.number().nullable(),
+  hostKey: HostKeySchema.nullable(),
+})
+export type NetConnectionStepRow = z.infer<typeof ConnectionStepSchema>
+export const ConnectionTestSchema = z.object({ steps: z.array(ConnectionStepSchema).readonly() })
+export type NetConnectionTestRow = z.infer<typeof ConnectionTestSchema>
+
 export const FileEntrySchema = z.object({
   name: z.string(),
   kind: z.enum(['folder', 'file', 'link', 'other']),
   size: z.number().nullable(),
   modifiedAt: z.number().nullable(),
+  /** `rwxr-xr-x`; `null` when the host did not say. */
+  permissions: z.string().nullable().default(null),
 })
 export type NetFileEntryRow = z.infer<typeof FileEntrySchema>
 
@@ -232,6 +258,7 @@ export interface NetSchemaConformance {
   readonly entry: (row: NetFileEntryRow) => NetFileEntry
   readonly listed: (row: Extract<NetListResult, { kind: 'listed' }>) => NetFilesListResult
   readonly browsable: (row: NetBrowsableHostRow) => NetBrowsableHost
+  readonly connectionTest: (row: NetConnectionTestRow) => NetConnectionTest
 }
 export const NET_SCHEMA_CONFORMANCE: NetSchemaConformance = {
   host: (row) => row,
@@ -244,4 +271,5 @@ export const NET_SCHEMA_CONFORMANCE: NetSchemaConformance = {
   entry: (row) => row,
   listed: (row) => row,
   browsable: (row) => row,
+  connectionTest: (row) => row,
 }

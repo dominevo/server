@@ -25,6 +25,7 @@ import {
 import { Folder, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { type JSX, useEffect, useMemo, useState } from 'react'
 import { useT } from '../i18n/index.js'
+import { ConnectionTest } from './ConnectionTest'
 import { IdentityDialog } from './IdentityDialog'
 import { shortFingerprint } from './lib/format'
 import { messageOf } from './lib/refusals'
@@ -256,6 +257,17 @@ export function HostSettingsDialog({
                   checked={draft.ssh}
                   onCheckedChange={(ssh) => patch({ ssh })}
                   aria-label={t('host.useSsh')}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <ConnectionTest
+                  target={{
+                    address: draft.address.trim(),
+                    port: port ?? host.terminal.port,
+                    reachNodeId: draft.reachNodeId,
+                    identityId: draft.identityId === NO_SIGN_IN ? null : draft.identityId,
+                    hostId: host.id,
+                  }}
                 />
               </div>
             </div>

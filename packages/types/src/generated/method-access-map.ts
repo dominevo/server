@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1729 method paths across 236 capabilities.
+ * Coverage: 1730 method paths across 236 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -906,6 +906,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'netHosts.removeIdentity': { capName: "net-hosts", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'netHosts.removeShare': { capName: "net-hosts", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'netHosts.saveIdentity': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netHosts.testConnection': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netHosts.trustHostKey': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netHosts.updateHost': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.probePorts': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

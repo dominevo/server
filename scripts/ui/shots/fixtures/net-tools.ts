@@ -85,7 +85,13 @@ const KNOWN = [
 ]
 
 const ENTRIES = [
-  { name: 'archive', kind: 'folder', size: null, modifiedAt: T0 + 2 * DAY },
+  {
+    name: 'archive',
+    kind: 'folder',
+    size: null,
+    modifiedAt: T0 + 2 * DAY,
+    permissions: 'rwxr-xr-x',
+  },
   { name: 'configs', kind: 'folder', size: null, modifiedAt: T0 + 8 * DAY },
   { name: 'db-dumps', kind: 'folder', size: null, modifiedAt: T0 + 9 * DAY },
   { name: 'backup-2026-12-09.tar.gz', kind: 'file', size: 1_932_735_283, modifiedAt: T0 + 8 * DAY },
@@ -130,6 +136,60 @@ export default defineFixtures({
       if (id === 'build') return { state: 'unknown', presented: KEY_C }
       if (id === 'router') return { state: 'changed', pinned: KNOWN[1], presented: KEY_C }
       return { state: 'pinned', pinned: KNOWN[0] }
+    },
+    'mut:netHosts.testConnection': (input: unknown) => {
+      const id = hostIdOf(input)
+      const reach = {
+        step: 'reach',
+        outcome: 'ok',
+        reason: null,
+        detail: null,
+        latencyMs: 3,
+        hostKey: null,
+      }
+      if (id === 'router')
+        return {
+          steps: [
+            reach,
+            {
+              step: 'host-key',
+              outcome: 'failed',
+              reason: 'host-key-changed',
+              detail: null,
+              latencyMs: null,
+              hostKey: KEY_C,
+            },
+            {
+              step: 'sign-in',
+              outcome: 'skipped',
+              reason: 'host-key-changed',
+              detail: null,
+              latencyMs: null,
+              hostKey: null,
+            },
+          ],
+        }
+      return {
+        steps: [
+          reach,
+          {
+            step: 'host-key',
+            outcome: 'ok',
+            reason: null,
+            detail: null,
+            latencyMs: null,
+            hostKey: KEY_A,
+          },
+          {
+            step: 'sign-in',
+            outcome: 'ok',
+            reason: null,
+            detail: null,
+            latencyMs: null,
+            hostKey: null,
+          },
+        ],
+      }
     },
     'mut:netHosts.checkOffers': {
       offers: [

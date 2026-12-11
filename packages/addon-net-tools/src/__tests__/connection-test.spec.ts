@@ -1,0 +1,209 @@
+import type {
+  NetKnownHost,
+  NetReachListResult,
+  NetReachScanResult,
+  NetSshHostKey,
+} from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import {
+  runConnectionTest,
+  SIGN_IN_PROBE_PATH,
+  type ConnectionTestDeps,
+} from '../hosts/connection-test.js'
+import type { ResolvedSignIn } from '../hosts/identity-vault.js'
+import { permissionsOfMode } from '../reach/permissions.js'
+import { hostInput, hubFixture, keyOf } from './hub-fixture.js'
+
+interface Script {
+  open?: boolean
+  scan?: NetReachScanResult
+  pinned?: NetSshHostKey | null
+  signIn?: ResolvedSignIn
+  list?: NetReachListResult
+}
+
+/** Fake hub dependencies; `calls` records what reached the connector, secrets included. */
+function fakeDeps(script: Script = {}) {
+  const calls: string[] = []
+  const sentSignIns: unknown[] = []
+  const deps: ConnectionTestDeps = {
+    reach: {
+      probePorts: async (_node, _address, ports) => {
+        calls.push('probe')
+        return ports.map((port) => ({
+          port,
+          open: script.open ?? true,
+          latencyMs: script.open === false ? null : 4,
+        }))
+      },
+      scanSshHostKey: async () => {
+        calls.push('scan')
+        return script.scan ?? { kind: 'presented', hostKey: keyOf('a') }
+      },
+      sftpList: async (_node, target, signIn, path) => {
+        calls.push(`list:${path}:${target.pinnedSha256}`)
+        sentSignIns.push(signIn)
+        return script.list ?? { kind: 'listed', path, entries: [] }
+      },
+      sftpOfferFile: async () => {
+        throw new Error('not used')
+      },
+      sftpRename: async () => {
+        throw new Error('not used')
+      },
+      sftpRemove: async () => {
+        throw new Error('not used')
+      },
+      sftpWriteFromTicket: async () => {
+        throw new Error('not used')
+      },
+    },
+    pinFor: async (hostId, port): Promise<NetKnownHost | null> =>
+      script.pinned === null || script.pinned === undefined
+        ? null
+        : { hostId, address: 'nas.example.com', port, hostKey: script.pinned, pinnedAt: 1 },
+    resolveSignIn: async () =>
+      script.signIn ?? { kind: 'sign-in', signIn: { username: 'admin', password: 'p4ss' } },
+  }
+  return { deps, calls, sentSignIns }
+}
+
+const input = {
+  address: 'nas.example.com',
+  port: 22,
+  reachNodeId: 'hub',
+  identityId: 'i1',
+  hostId: 'h1',
+}
+
+const outcomes = (steps: readonly { step: string; outcome: string; reason: string | null }[]) =>
+  steps.map((s) => `${s.step}:${s.outcome}${s.reason === null ? '' : `:${s.reason}`}`)
+
+describe('runConnectionTest', () => {
+  it('names each step ok when the port answers, the key matches the pin and the sign-in lists', async () => {
+    const { deps, calls, sentSignIns } = fakeDeps({ pinned: keyOf('a') })
+    const result = await runConnectionTest(deps, input)
+    expect(outcomes(result.steps)).toEqual(['reach:ok', 'host-key:ok', 'sign-in:ok'])
+    expect(result.steps[0]?.latencyMs).toBe(4)
+    expect(calls).toEqual(['probe', 'scan', `list:${SIGN_IN_PROBE_PATH}:${keyOf('a').sha256}`])
+    expect(sentSignIns).toHaveLength(1)
+  })
+
+  it('a closed port stops at reach: nothing is scanned and no secret is sent', async () => {
+    const { deps, calls } = fakeDeps({ open: false, pinned: keyOf('a') })
+    const result = await runConnectionTest(deps, input)
+    expect(outcomes(result.steps)).toEqual([
+      'reach:failed:unreachable',
+      'host-key:skipped:earlier-step-failed',
+      'sign-in:skipped:earlier-step-failed',
+    ])
+    expect(calls).toEqual(['probe'])
+  })
+
+  it('an unconfirmed key is shown as unknown and the sign-in is NOT sent', async () => {
+    const { deps, calls, sentSignIns } = fakeDeps({ pinned: null })
+    const result = await runConnectionTest(deps, input)
+    expect(outcomes(result.steps)).toEqual([
+      'reach:ok',
+      'host-key:failed:host-key-unknown',
+      'sign-in:skipped:host-key-unknown',
+    ])
+    expect(result.steps[1]?.hostKey).toEqual(keyOf('a'))
+    expect(calls).toEqual(['probe', 'scan'])
+    expect(sentSignIns).toEqual([])
+  })
+
+  it('an unsaved host (no hostId) has nothing pinned: unknown, never a sign-in', async () => {
+    const { deps, sentSignIns } = fakeDeps({ pinned: keyOf('a') })
+    const result = await runConnectionTest(deps, { ...input, hostId: undefined })
+    expect(outcomes(result.steps)).toEqual([
+      'reach:ok',
+      'host-key:failed:host-key-unknown',
+      'sign-in:skipped:host-key-unknown',
+    ])
+    expect(sentSignIns).toEqual([])
+  })
+
+  it('a changed key is a hard stop that shows what the server presented', async () => {
+    const { deps, sentSignIns } = fakeDeps({ pinned: keyOf('b') })
+    const result = await runConnectionTest(deps, input)
+    expect(outcomes(result.steps)).toEqual([
+      'reach:ok',
+      'host-key:failed:host-key-changed',
+      'sign-in:skipped:host-key-changed',
+    ])
+    expect(result.steps[1]?.hostKey).toEqual(keyOf('a'))
+    expect(sentSignIns).toEqual([])
+  })
+
+  it('names why the sign-in step failed, per cause', async () => {
+    const wrong = fakeDeps({
+      pinned: keyOf('a'),
+      list: { kind: 'refused', reason: 'sign-in-failed', detail: 'rejected' },
+    })
+    expect(outcomes((await runConnectionTest(wrong.deps, input)).steps)[2]).toBe(
+      'sign-in:failed:sign-in-failed',
+    )
+    const none = fakeDeps({ pinned: keyOf('a') })
+    expect(
+      outcomes((await runConnectionTest(none.deps, { ...input, identityId: null })).steps)[2],
+    ).toBe('sign-in:failed:no-sign-in')
+    const locked = fakeDeps({
+      pinned: keyOf('a'),
+      signIn: { kind: 'unavailable', detail: 'keychain locked' },
+    })
+    const result = await runConnectionTest(locked.deps, input)
+    expect(outcomes(result.steps)[2]).toBe('sign-in:failed:sign-in-unavailable')
+    expect(locked.sentSignIns).toEqual([])
+  })
+
+  it('never puts a secret in the answer', async () => {
+    const { deps } = fakeDeps({
+      pinned: keyOf('a'),
+      list: { kind: 'refused', reason: 'failed', detail: 'boom' },
+    })
+    expect(JSON.stringify(await runConnectionTest(deps, input))).not.toContain('p4ss')
+  })
+})
+
+describe('net-hosts testConnection', () => {
+  it('runs from the host reach node and uses the hub-resolved identity', async () => {
+    const fx = hubFixture()
+    const identity = await fx.hosts.saveIdentity({
+      label: 'nas',
+      username: 'admin',
+      method: 'password',
+      password: 'fixture-host-secret',
+    })
+    const host = await fx.hosts.createHost(
+      hostInput({ label: 'NAS', address: 'nas.example.com', reachNodeId: 'node-02' }),
+    )
+    await fx.hosts.checkHostKey({ hostId: host.id })
+    await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
+    fx.calls.length = 0
+    const result = await fx.hosts.testConnection({
+      address: 'nas.example.com',
+      port: 22,
+      reachNodeId: 'node-02',
+      identityId: identity.id,
+      hostId: host.id,
+    })
+    expect(outcomes(result.steps)).toEqual(['reach:ok', 'host-key:ok', 'sign-in:ok'])
+    expect(fx.calls.map((c) => `${c.op}@${c.nodeId}`)).toEqual([
+      'probe@node-02',
+      'scan@node-02',
+      'list@node-02',
+    ])
+    expect(JSON.stringify(result)).not.toContain('fixture-host-secret')
+  })
+})
+
+describe('permissionsOfMode', () => {
+  it('spells the bits and keeps an unknown mode unknown', () => {
+    expect(permissionsOfMode(0o100644)).toBe('rw-r--r--')
+    expect(permissionsOfMode(0o040755)).toBe('rwxr-xr-x')
+    expect(permissionsOfMode(0o104755)).toBe('rwsr-xr-x')
+    expect(permissionsOfMode(0o041777)).toBe('rwxrwxrwt')
+    expect(permissionsOfMode(undefined)).toBeNull()
+  })
+})

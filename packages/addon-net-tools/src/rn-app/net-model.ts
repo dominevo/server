@@ -117,6 +117,7 @@ const REFUSAL_KEYS: Readonly<Record<string, string>> = {
   'no-byte-transport': 'net.refusal.reachNodeBytes',
   'already-pinned': 'net.refusal.alreadyPinned',
   'not-presented': 'net.refusal.notPresented',
+  'earlier-step-failed': 'net.refusal.earlierStepFailed',
 }
 
 /** The catalog key of a named refusal; an unnamed one is `net.refusal.other` (the caller passes the reason). */
@@ -438,6 +439,7 @@ export interface FileRow {
   readonly kind: NetFileEntryRow['kind']
   readonly size: number | null
   readonly modifiedAt: number | null
+  readonly permissions: string | null
   readonly isFolder: boolean
 }
 
@@ -450,9 +452,10 @@ export function buildFileRows(entries: readonly NetFileEntryRow[]): readonly Fil
       kind: e.kind,
       size: e.size,
       modifiedAt: e.modifiedAt,
+      permissions: e.permissions,
       isFolder: e.kind === 'folder',
     }))
-    .sort((a, b) =>
+    .toSorted((a, b) =>
       a.isFolder !== b.isFolder
         ? a.isFolder
           ? -1

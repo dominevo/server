@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { sortTableRows } from '@dominevo/ui-library/headless'
 import { buildFileRows, buildHostRows } from '../net-model.js'
 import {
   buildFileTable,
   buildHostTable,
   buildKnownHostRows,
   buildKnownHostTable,
-  compareFiles,
+  fileSortOf,
+  orderedFileRows,
   definitionText,
 } from '../net-tables.js'
 import { hostFixture, knownFixture } from './net-fixtures.js'
@@ -56,21 +58,42 @@ describe('the hosts table', () => {
 
 describe('the files table', () => {
   const rows = buildFileRows([
-    { name: 'b', kind: 'file', size: 1, modifiedAt: null },
-    { name: 'a', kind: 'folder', size: null, modifiedAt: null },
+    { name: 'b', kind: 'file', size: 1, modifiedAt: 5, permissions: null },
+    { name: 'a', kind: 'folder', size: null, modifiedAt: 9, permissions: null },
+    { name: 'c', kind: 'file', size: 9, modifiedAt: 1, permissions: null },
   ])
-  it('keeps folders before files in either direction', () => {
-    const [folder, file] = [rows.find((r) => r.isFolder)!, rows.find((r) => !r.isFolder)!]
-    expect(compareFiles(folder, file)).toBeLessThan(0)
-    expect(compareFiles(file, folder)).toBeGreaterThan(0)
-    const table = buildFileTable({
-      name: 'n',
-      size: 's',
-      modified: 'm',
-      sizeText: () => null,
-      whenText: () => null,
-    })
-    expect(table.columns.find((c) => c.id === 'name')?.compare).toBe(compareFiles)
+  const table = buildFileTable({
+    name: 'n',
+    size: 's',
+    modified: 'm',
+    sizeText: () => null,
+    whenText: () => null,
+  })
+
+  it('the headless table alone puts folders LAST on a descending name (why the order is applied after it)', () => {
+    const desc = sortTableRows(table, rows, { columnKey: 'name', dir: 'desc' })
+    expect(desc.map((r) => r.name)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('keeps folders before files for every column and direction', () => {
+    for (const columnKey of ['name', 'size', 'modified']) {
+      for (const dir of ['asc', 'desc'] as const) {
+        const sorted = sortTableRows(table, rows, { columnKey, dir })
+        const shown = orderedFileRows(sorted, { columnKey, dir })
+        expect(shown[0]?.isFolder).toBe(true)
+        expect(shown.slice(1).every((r) => !r.isFolder)).toBe(true)
+      }
+    }
+    expect(orderedFileRows(rows, { columnKey: 'size', dir: 'desc' }).map((r) => r.name)).toEqual([
+      'a',
+      'c',
+      'b',
+    ])
+  })
+
+  it('reads an unknown column as the default sort', () => {
+    expect(fileSortOf({ columnKey: 'nope', dir: 'desc' })).toEqual({ key: 'name', dir: 'asc' })
+    expect(fileSortOf(null)).toEqual({ key: 'name', dir: 'asc' })
   })
 })
 

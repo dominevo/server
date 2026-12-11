@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorBox,
   FileInput,
+  IconButton,
   KebabMenu,
   Select,
   Skeleton,
@@ -16,11 +17,14 @@ import {
   usePrompt,
 } from '@dominevo/ui-library'
 import {
+  ArrowDownNarrowWide,
+  ArrowUpNarrowWide,
   Download,
   File as FileIcon,
   Folder,
   FolderInput,
   FolderOpen,
+  Info,
   Pencil,
   RefreshCw,
   ShieldAlert,
@@ -30,6 +34,16 @@ import {
 } from 'lucide-react'
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '../i18n/index.js'
+import {
+  DEFAULT_FILE_SORT,
+  FILE_SORT_KEYS,
+  nextFileSort,
+  rowAction,
+  sortFiles,
+  type FileSort,
+  type FileSortKey,
+} from '../shared/file-view'
+import { FileInfoDialog } from './FileInfoDialog'
 import { downloadShareFile, NetBytesError, uploadShareFile } from './lib/bytes'
 import { formatSize, formatWhen, isEntryName, joinPath, parentOf, pathSegments } from './lib/format'
 import { messageOf, RefusedError, refusalText } from './lib/refusals'
@@ -55,10 +69,14 @@ type Listing =
 
 const LOADING: Listing = { state: 'loading' }
 
-function byFolderThenName(a: NetFileEntry, b: NetFileEntry): number {
-  const aFolder = a.kind === 'folder' ? 0 : 1
-  const bFolder = b.kind === 'folder' ? 0 : 1
-  return aFolder - bFolder || a.name.localeCompare(b.name)
+const SORT_LABEL_KEYS = {
+  name: 'files.sortName',
+  size: 'files.sortSize',
+  modified: 'files.sortModified',
+} as const satisfies Readonly<Record<FileSortKey, string>>
+
+function sortKeyOf(value: string): FileSortKey {
+  return FILE_SORT_KEYS.find((key) => key === value) ?? DEFAULT_FILE_SORT.key
 }
 
 /**
@@ -85,6 +103,8 @@ export function FilesPanel({
   const [reload, setReload] = useState(0)
   const [actionProblem, setActionProblem] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [sort, setSort] = useState<FileSort>(DEFAULT_FILE_SORT)
+  const [infoOf, setInfoOf] = useState<NetFileEntry | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const share = host.shares.find((candidate) => candidate.id === shareId) ?? host.shares[0]
@@ -129,6 +149,34 @@ export function FilesPanel({
     [activeShareId, host.id, rename, refresh, t],
   )
 
+  const downloadEntry = useCallback(
+    (name: string): void => {
+      if (activeShareId === null) return
+      setActionProblem(null)
+      downloadShareFile(
+        { hostId: host.id, shareId: activeShareId, path: joinPath(path, name) },
+        name,
+      ).catch((error: unknown) =>
+        setActionProblem(
+          error instanceof NetBytesError ? refusalText(t, error.reason) : messageOf(error),
+        ),
+      )
+    },
+    [activeShareId, host.id, path, t],
+  )
+
+  // The one meaning of a row, shared by its name, the rest of the row and the menu: see `rowAction`.
+  const activate = useCallback(
+    (row: NetFileEntry): void => {
+      if (activeShareId === null) return
+      const action = rowAction(row, true)
+      if (action === 'open-folder') onNavigate(activeShareId, joinPath(path, row.name))
+      else if (action === 'download') downloadEntry(row.name)
+      else setInfoOf(row)
+    },
+    [activeShareId, path, onNavigate, downloadEntry],
+  )
+
   const columns = useMemo<readonly DataColumn<NetFileEntry>[]>(() => {
     if (share === undefined) return []
     const address = (name: string) => ({
@@ -141,7 +189,7 @@ export function FilesPanel({
         key: 'name',
         mobile: 'primary',
         header: t('files.name'),
-        sortValue: (row) => row.name,
+        notSortableReason: t('files.sortNotInHeader'),
         render: (row) =>
           row.kind === 'folder' ? (
             <Button
@@ -165,7 +213,7 @@ export function FilesPanel({
         header: t('files.size'),
         align: 'right',
         nowrap: true,
-        sortValue: (row) => row.size,
+        notSortableReason: t('files.sortNotInHeader'),
         render: (row) => formatSize(row.size),
       },
       {
@@ -174,7 +222,7 @@ export function FilesPanel({
         header: t('files.modified'),
         align: 'right',
         nowrap: true,
-        sortValue: (row) => row.modifiedAt,
+        notSortableReason: t('files.sortNotInHeader'),
         render: (row) => formatWhen(row.modifiedAt, lang),
       },
       {
@@ -192,16 +240,13 @@ export function FilesPanel({
                 label: t('files.download'),
                 icon: Download,
                 hidden: row.kind !== 'file',
-                onClick: () => {
-                  setActionProblem(null)
-                  downloadShareFile(address(row.name), row.name).catch((error: unknown) =>
-                    setActionProblem(
-                      error instanceof NetBytesError
-                        ? refusalText(t, error.reason)
-                        : messageOf(error),
-                    ),
-                  )
-                },
+                onClick: () => downloadEntry(row.name),
+              },
+              {
+                id: 'info',
+                label: t('files.info'),
+                icon: Info,
+                onClick: () => setInfoOf(row),
               },
               {
                 id: 'rename',
@@ -275,7 +320,20 @@ export function FilesPanel({
         ),
       },
     ]
-  }, [share, host.id, host.label, path, t, lang, onNavigate, prompt, renameTo, remove, refresh])
+  }, [
+    share,
+    host.id,
+    host.label,
+    path,
+    t,
+    lang,
+    onNavigate,
+    prompt,
+    renameTo,
+    remove,
+    refresh,
+    downloadEntry,
+  ])
 
   if (share === undefined) {
     return (
@@ -381,6 +439,27 @@ export function FilesPanel({
 
       {actionProblem !== null ? <ErrorBox message={actionProblem} /> : null}
 
+      {result?.kind === 'listed' ? (
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-foreground-muted">{t('files.sortBy')}</span>
+          <Select
+            wrapperClassName="relative w-40"
+            aria-label={t('files.sortBy')}
+            value={sort.key}
+            options={FILE_SORT_KEYS.map((key) => ({ value: key, label: t(SORT_LABEL_KEYS[key]) }))}
+            onChange={(e) =>
+              setSort((current) => ({ key: sortKeyOf(e.target.value), dir: current.dir }))
+            }
+          />
+          <IconButton
+            icon={sort.dir === 'asc' ? ArrowUpNarrowWide : ArrowDownNarrowWide}
+            variant="secondary"
+            aria-label={sort.dir === 'asc' ? t('files.sortAscending') : t('files.sortDescending')}
+            onClick={() => setSort((current) => nextFileSort(current, current.key))}
+          />
+        </div>
+      ) : null}
+
       {listing.state === 'loading' ? (
         <div className="space-y-2" aria-busy="true">
           <Skeleton className="h-9 w-full" />
@@ -392,11 +471,22 @@ export function FilesPanel({
       {result?.kind === 'listed' ? (
         <DataTable
           columns={columns}
-          rows={[...result.entries].sort(byFolderThenName)}
+          rows={sortFiles(result.entries, sort)}
           rowKey={(row) => row.name}
+          onRowClick={activate}
           emptyMessage={t('files.emptyFolder')}
         />
       ) : null}
+      {infoOf === null ? null : (
+        <FileInfoDialog
+          entry={infoOf}
+          dir={path}
+          trpc={trpc}
+          hostId={host.id}
+          shareId={share.id}
+          onClose={() => setInfoOf(null)}
+        />
+      )}
       {result?.kind === 'refused' && result.reason === 'host-key-unknown' ? (
         <EmptyState
           icon={ShieldQuestion}

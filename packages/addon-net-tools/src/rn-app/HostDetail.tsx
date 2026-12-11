@@ -5,6 +5,7 @@
  */
 import React from 'react'
 import { DataListRow, useConfirm, useNotice } from '@dominevo/viewer-kit'
+import { ConnectionTestBlock } from './ConnectionTestBlock.js'
 import { ActionButton, Block, Fact, Muted, PushedFrame } from './NetUi.js'
 import { useNetActions } from './net-api.js'
 import { errorText, pinOf, reachNodeName, shortFingerprint } from './net-model.js'
@@ -118,6 +119,15 @@ export function HostDetail(props: HostDetailProps): React.JSX.Element {
           <Fact label={t('net.host.tags')} value={host.tags.join(', ')} />
         )}
       </Block>
+      <ConnectionTestBlock
+        target={{
+          address: host.address,
+          port: host.terminal.port,
+          reachNodeId: host.reachNodeId,
+          identityId: host.identityId,
+          hostId: host.id,
+        }}
+      />
       <Block title={t('net.detail.hostKey')}>
         <Fact
           label={t('net.detail.keyState')}

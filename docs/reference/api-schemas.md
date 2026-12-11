@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1341 shared schemas.**
+**1345 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5918,12 +5918,34 @@ Enum: `"shared" \| "per-class"`
 - `group`: `string \| null`
 - `shares`: `({ id: string; kind: NetShareKindSchema; name: string; label: string \| null; readOnly: boolean; browsable: boolean })[]`
 
+### `NetConnectionReasonSchema`
+
+Enum: `"unreachable" \| "host-key-unknown" \| "host-key-changed" \| "no-sign-in" \| "sign-in-unavailable" \| "sign-in-failed" \| "earlier-step-failed" \| "failed"`
+
+### `NetConnectionStepIdSchema`
+
+Enum: `"reach" \| "host-key" \| "sign-in"`
+
+### `NetConnectionStepSchema`
+
+- `step`: `NetConnectionStepIdSchema`
+- `outcome`: `"ok" \| "failed" \| "skipped"`
+- `reason`: `NetConnectionReasonSchema \| null`
+- `detail`: `string \| null`
+- `latencyMs`: `number \| null`
+- `hostKey`: `NetSshHostKeySchema \| null`
+
+### `NetConnectionTestSchema`
+
+- `steps`: `NetConnectionStepSchema[]`
+
 ### `NetFileEntrySchema`
 
 - `name`: `string`
 - `kind`: `"folder" \| "file" \| "link" \| "other"`
 - `size`: `number \| null`
 - `modifiedAt`: `number \| null`
+- `permissions?`: `string \| null = null`
 
 ### `NetFilesDoneResultSchema`
 

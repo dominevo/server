@@ -90,18 +90,24 @@ describe('net-reach over a real SSH server', () => {
         kind: 'folder',
         size: 0,
         modifiedAt: 1_700_000_000_000,
+        // The mode bits the server reported, spelled; unknown stays null (the unit spec covers that).
+        permissions: 'rw-r--r--',
       },
       {
         name: 'dump.bin',
         kind: 'file',
         size: PAYLOAD.length,
         modifiedAt: 1_700_000_000_000,
+        // The mode bits the server reported, spelled; unknown stays null (the unit spec covers that).
+        permissions: 'rw-r--r--',
       },
       {
         name: 'notes.txt',
         kind: 'file',
         size: 14,
         modifiedAt: 1_700_000_000_000,
+        // The mode bits the server reported, spelled; unknown stays null (the unit spec covers that).
+        permissions: 'rw-r--r--',
       },
     ])
   })

@@ -151,7 +151,33 @@
     "keyUnknownTitle": "Conferma prima la chiave dell'host",
     "keyUnknownBody": "{{host}} non ha una chiave confermata per questa porta. Non viene inviato nulla finché non la confermi.",
     "checkKey": "Controlla la chiave dell'host",
-    "compareKeys": "Confronta le chiavi"
+    "compareKeys": "Confronta le chiavi",
+    "info": "Informazioni",
+    "infoTitle": "Informazioni su {{name}}",
+    "infoPath": "Percorso",
+    "infoKind": "Tipo",
+    "infoSize": "Dimensione",
+    "infoModified": "Modificato",
+    "infoPermissions": "Permessi",
+    "infoItems": "Elementi",
+    "infoCounting": "Conteggio in corso...",
+    "infoCountFailed": "Conteggio impossibile: {{reason}}",
+    "infoUnknown": "Non indicato",
+    "items_one": "{{count}} elemento",
+    "items_other": "{{count}} elementi",
+    "kind": {
+      "folder": "Cartella",
+      "file": "File",
+      "link": "Collegamento",
+      "other": "File speciale"
+    },
+    "sortBy": "Ordina per",
+    "sortName": "Nome",
+    "sortSize": "Dimensione",
+    "sortModified": "Modificato",
+    "sortAscending": "Crescente",
+    "sortDescending": "Decrescente",
+    "sortNotInHeader": "Usa il controllo di ordinamento sopra la tabella"
   },
   "settings": {
     "title": "Impostazioni di {{host}}",
@@ -202,6 +228,30 @@
     "reachNodeBytes": "I file di un host raggiunto da un altro nodo non si possono ancora scaricare né caricare",
     "alreadyPinned": "Per questo host è già confermata una chiave",
     "notPresented": "L'host non ha presentato questa chiave poco fa. Controlla di nuovo.",
-    "other": "L'host ha rifiutato: {{reason}}"
+    "other": "L'host ha rifiutato: {{reason}}",
+    "earlierStepFailed": "Non provato: un passaggio precedente non è riuscito"
+  },
+  "connTest": {
+    "title": "Prova di connessione",
+    "run": "Prova",
+    "running": "Prova in corso...",
+    "hint": "Controlla la porta, la chiave SSH dell'host e l'accesso. Non cambia nulla.",
+    "needAddress": "Inserisci prima l'indirizzo",
+    "step": {
+      "reach": "Raggiungibilità",
+      "hostKey": "Chiave dell'host",
+      "signIn": "Accesso"
+    },
+    "ok": "Riuscito",
+    "skipped": "Non provato",
+    "failed": "Non riuscito",
+    "latency": "{{ms}} ms",
+    "presented": "L'host presenta",
+    "verdict": {
+      "passed": "Tutto funziona",
+      "needsAttention": "La chiave dell'host non è ancora confermata",
+      "failed": "La prova non è riuscita"
+    },
+    "callFailed": "Impossibile eseguire la prova"
   }
 }

@@ -184,6 +184,46 @@ export const NetOfferSchema = z.object({
 })
 export type NetOffer = z.infer<typeof NetOfferSchema>
 
+/** The three steps of a connection test, in the order they run. */
+export const NET_CONNECTION_STEPS = ['reach', 'host-key', 'sign-in'] as const
+export const NetConnectionStepIdSchema = z.enum(NET_CONNECTION_STEPS)
+export type NetConnectionStepId = z.infer<typeof NetConnectionStepIdSchema>
+
+/** Why a step did not succeed. Every member names its cause. */
+export const NET_CONNECTION_REASONS = [
+  'unreachable',
+  'host-key-unknown',
+  'host-key-changed',
+  'no-sign-in',
+  'sign-in-unavailable',
+  'sign-in-failed',
+  'earlier-step-failed',
+  'failed',
+] as const
+export const NetConnectionReasonSchema = z.enum(NET_CONNECTION_REASONS)
+export type NetConnectionReason = z.infer<typeof NetConnectionReasonSchema>
+
+/**
+ * One step: `ok`, `failed` (with the reason), or `skipped` (an earlier step
+ * said no, or the host key is not confirmed so no secret may be sent).
+ */
+export const NetConnectionStepSchema = z.object({
+  step: NetConnectionStepIdSchema,
+  outcome: z.enum(['ok', 'failed', 'skipped']),
+  reason: NetConnectionReasonSchema.nullable(),
+  detail: z.string().nullable(),
+  /** Reach: how long the TCP accept took. */
+  latencyMs: z.number().nonnegative().nullable(),
+  /** Host key: the key the server presented (never a secret). */
+  hostKey: NetSshHostKeySchema.nullable(),
+})
+export type NetConnectionStep = z.infer<typeof NetConnectionStepSchema>
+
+export const NetConnectionTestSchema = z.object({
+  steps: z.array(NetConnectionStepSchema).readonly(),
+})
+export type NetConnectionTest = z.infer<typeof NetConnectionTestSchema>
+
 const HostIdInput = z.object({ hostId: z.string().min(1) })
 /** A host and one of its SSH ports; no port means the host's terminal port. A pin belongs to one port. */
 const HostPortInput = z.object({
@@ -252,6 +292,23 @@ export const netHostsCapability = {
         reachNodeId: z.string().min(1).default('hub'),
       }),
       z.object({ offers: z.array(NetOfferSchema).readonly() }),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * "Test the connection" from the host's reach node: the port answers, the
+     * server's key matches the pin, the sign-in lists the root. Works before
+     * the host is saved; `hostId` (an existing host) names the pin to compare.
+     * The sign-in is resolved on the hub and never leaves it in an answer.
+     */
+    testConnection: method(
+      z.object({
+        address: z.string().min(1),
+        port: NetPortSchema.default(22),
+        reachNodeId: z.string().min(1).default('hub'),
+        identityId: z.string().nullable().default(null),
+        hostId: z.string().min(1).optional(),
+      }),
+      NetConnectionTestSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
     listKnownHosts: method(z.object({}), z.array(NetKnownHostSchema).readonly(), {

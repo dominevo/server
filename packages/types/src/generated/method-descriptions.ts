@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1708 of 1729 methods.
+ * Coverage: 1709 of 1730 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -871,6 +871,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "netHosts.forgetHostKey": "Forget the pinned key; the next check pins again. Admin only.",
   "netHosts.removeHost": "Removes the host, its shares and its pinned key.",
   "netHosts.removeIdentity": "Refused while a host or a share still references the identity.",
+  "netHosts.testConnection": "\"Test the connection\" from the host's reach node: the port answers, the server's key matches the pin, the sign-in lists the root. Works before the host is saved; hostId (an existing host) names the pin to compare. The sign-in is resolved on the hub and never leaves it in an answer.",
   "netHosts.trustHostKey": "Pin the key the last check of this host presented — the operator's confirm.",
   "netReach.probePorts": "TCP-connect each port from THIS node. Sends no payload.",
   "netReach.scanSshHostKey": "Read the SSH host key a server presents, then hang up before any sign-in.",

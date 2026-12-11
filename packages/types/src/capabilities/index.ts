@@ -1215,6 +1215,16 @@ export {
 } from './net-files.cap.js'
 export {
   type INetHostsProvider,
+  NET_CONNECTION_REASONS,
+  NET_CONNECTION_STEPS,
+  type NetConnectionReason,
+  NetConnectionReasonSchema,
+  type NetConnectionStep,
+  type NetConnectionStepId,
+  NetConnectionStepIdSchema,
+  NetConnectionStepSchema,
+  type NetConnectionTest,
+  NetConnectionTestSchema,
   NET_HOST_SYSTEMS,
   NET_OFFER_SERVICES,
   NET_SHARE_KINDS,

@@ -9,6 +9,7 @@ import type {
   NetReachSshTarget,
 } from '@dominevo/types'
 import type { Client, SFTPWrapper, Stats } from 'ssh2'
+import { permissionsOfMode } from './permissions.js'
 import { openPinnedSsh } from './ssh-connect.js'
 
 const S_IFMT = 0o170000
@@ -74,6 +75,7 @@ export async function sftpList(
           kind: kindOfMode(item.attrs.mode),
           size: typeof item.attrs.size === 'number' ? item.attrs.size : null,
           modifiedAt: typeof item.attrs.mtime === 'number' ? item.attrs.mtime * 1000 : null,
+          permissions: permissionsOfMode(item.attrs.mode),
         }))
         resolve({ kind: 'listed', path, entries })
       })

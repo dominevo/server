@@ -1,4 +1,5 @@
 import type { INetHostsProvider, IScopedLogger } from '@dominevo/types'
+import { runConnectionTest } from '../hosts/connection-test.js'
 import type { HostRegistry } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
 import { offerPorts, offersFromProbe } from '../hosts/offers.js'
@@ -59,6 +60,24 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
     checkOffers: async ({ address, reachNodeId }) => ({
       offers: offersFromProbe(await reach.probePorts(reachNodeId, address, offerPorts())),
     }),
+    testConnection: async ({ address, port, reachNodeId, identityId, hostId }) => {
+      const result = await runConnectionTest(
+        {
+          reach,
+          pinFor: (id, p) => ledger.pinFor(id, p),
+          resolveSignIn: (id) => vault.resolve(id),
+        },
+        { address, port, reachNodeId, identityId, hostId },
+      )
+      // Outcomes only: never an address' secret, never a sign-in.
+      logger.info('net-hosts: connection test', {
+        meta: {
+          ...(hostId === undefined ? {} : { hostId }),
+          outcomes: result.steps.map((step) => `${step.step}:${step.outcome}`).join(' '),
+        },
+      })
+      return result
+    },
     listKnownHosts: () => ledger.list(),
     checkHostKey: async ({ hostId, port: asked }) => {
       const host = await registry.get(hostId)

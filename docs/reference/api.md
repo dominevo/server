@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**236 capabilities · 1729 methods.**
+**236 capabilities · 1730 methods.**
 
 ## Method index
 
@@ -893,6 +893,7 @@
 | `netHosts.saveIdentity` | mutation | admin | net-hosts |
 | `netHosts.removeIdentity` | mutation | admin | net-hosts |
 | `netHosts.checkOffers` | mutation | admin | net-hosts |
+| `netHosts.testConnection` | mutation | admin | net-hosts |
 | `netHosts.listKnownHosts` | query | protected | net-hosts |
 | `netHosts.checkHostKey` | mutation | admin | net-hosts |
 | `netHosts.trustHostKey` | mutation | admin | net-hosts |
@@ -4068,7 +4069,7 @@
 
 ### `net-hosts` → `netHosts.*`
 
-- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:194`
+- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:234`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetHostsProvider`
@@ -4086,6 +4087,7 @@
 | saveIdentity | `netHosts.saveIdentity` | mutation | admin | `NetIdentityInputSchema` | `NetIdentitySchema` |
 | removeIdentity | `netHosts.removeIdentity` | mutation | admin | `{ identityId: string }` | `{ kind: "removed" } \| { kind: "not-found" } \| { kind: "in-use"; hostIds: string[] }` |
 | checkOffers | `netHosts.checkOffers` | mutation | admin | `{ address: string; reachNodeId?: string = "hub" }` | `{ offers: NetOfferSchema[] }` |
+| testConnection | `netHosts.testConnection` | mutation | admin | `{ address: string; port?: number = 22; reachNodeId?: string = "hub"; identityId?: string \| null = null; hostId?: string }` | `NetConnectionTestSchema` |
 | listKnownHosts | `netHosts.listKnownHosts` | query | protected | `{}` | `NetKnownHostSchema[]` |
 | checkHostKey | `netHosts.checkHostKey` | mutation | admin | `{ hostId: string; port?: number }` | `NetHostKeyCheckSchema` |
 | trustHostKey | `netHosts.trustHostKey` | mutation | admin | `{ hostId: string; port?: number; sha256: string }` | `NetTrustResultSchema` |
@@ -4093,7 +4095,7 @@
 
 ### `net-reach` → `netReach.*`
 
-- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:139`
+- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:145`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `INetReachProvider`

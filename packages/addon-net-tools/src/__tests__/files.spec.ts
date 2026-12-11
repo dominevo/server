@@ -269,8 +269,8 @@ describe('net-files', () => {
     const { host, share } = await browsable(fx)
     const at = (path: string) => ({ hostId: host.id, shareId: share.id, path })
     fx.listing.entries = [
-      { name: 'b.bin', kind: 'file', size: 3, modifiedAt: null },
-      { name: 'sub', kind: 'folder', size: null, modifiedAt: null },
+      { name: 'b.bin', kind: 'file', size: 3, modifiedAt: null, permissions: null },
+      { name: 'sub', kind: 'folder', size: null, modifiedAt: null, permissions: null },
     ]
     expect(await fx.files.checkFile(at('a/b.bin'))).toEqual({ kind: 'file' })
     expect(await fx.files.checkFile(at('a/sub'))).toMatchObject({ reason: 'not-a-file' })

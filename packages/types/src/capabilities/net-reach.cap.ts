@@ -88,6 +88,12 @@ export const NetFileEntrySchema = z.object({
   size: z.number().int().nonnegative().nullable(),
   /** Epoch milliseconds; `null` when the server did not say. */
   modifiedAt: z.number().int().nonnegative().nullable(),
+  /** The permission bits as `rwxr-xr-x`; `null` when the server did not say. */
+  permissions: z
+    .string()
+    .regex(/^[r-][w-][xsS-][r-][w-][xsS-][r-][w-][xtT-]$/)
+    .nullable()
+    .default(null),
 })
 export type NetFileEntry = z.infer<typeof NetFileEntrySchema>
 

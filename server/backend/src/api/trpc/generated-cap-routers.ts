@@ -10344,6 +10344,15 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.checkOffers(methodInput as any)
       }),
+    testConnection: adminProcedure
+      .input(netHostsCapability.methods.testConnection.input.loose())
+      .output(netHostsCapability.methods.testConnection.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-hosts', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.testConnection(methodInput as any)
+      }),
     listKnownHosts: protectedProcedure
       .input(netHostsCapability.methods.listKnownHosts.input.loose())
       .output(netHostsCapability.methods.listKnownHosts.output)
