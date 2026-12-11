@@ -265,6 +265,7 @@ const TV_MEDIA_PLAYER = {
 const REMOTE_CONFIG = {
   layoutTemplateId: 'tpl-composed',
   defaultTransmitterId: BOARD_ID,
+  irLibraryFile: null,
   bindings: {
     power: irBinding('power'),
     mute: irBinding('mute'),

@@ -35,7 +35,8 @@ import { useTranslation } from 'react-i18next'
 import { useAutomationDevices } from '../../pages/build/automation/automation-data'
 import { BindingPanel } from './BindingPanel'
 import { deviceLabel } from './binding-summary'
-import { FlipperIrdbPanel } from './FlipperIrdbPanel'
+import { IrLibraryPicker } from './IrLibraryPicker'
+import { withLibraryBindings } from './ir-library-model'
 import { layoutOf, RemoteGrid } from '@dominevo/ui-library'
 import {
   applyDraft,
@@ -138,6 +139,8 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
   // The layout editor takes the dialog body over without closing the dialog; the
   // remote's own edits live in `config` and survive the round trip.
   const [editing, setEditing] = useState<TemplateDraft | null>(null)
+  // The IR library takes the body over the same way, for the key it was opened from.
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const layoutSave = useTemplateSave()
   const [results, setResults] = useState<Readonly<Record<string, string>>>({})
   const templates = useTemplateList({ kind: 'remote' })
@@ -196,6 +199,26 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
 
   const bind = (role: string, action: RemoteBindingAction): void =>
     setConfig((prev) => setBinding(prev, role, action))
+
+  if (libraryOpen && selected !== undefined && config.defaultTransmitterId !== null) {
+    return (
+      <IrLibraryPicker
+        role={selected}
+        roleLabel={roleName(selected)}
+        roles={roles}
+        roleLabelOf={(role) =>
+          roles.find((r) => r.role === role)?.name ?? vocabRoleName(role, i18n.language)
+        }
+        config={config}
+        transmitterId={config.defaultTransmitterId}
+        onApply={(matches, remember) => {
+          setConfig((prev) => withLibraryBindings(prev, matches, remember))
+          setLibraryOpen(false)
+        }}
+        onBack={() => setLibraryOpen(false)}
+      />
+    )
+  }
 
   if (editing !== null) {
     return (
@@ -282,6 +305,10 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
                   setSelectedRole(layout.buttons.find((b) => b.id === id)?.role ?? null)
                 }
               />
+              <p className="mt-2 flex items-center justify-center gap-3 text-caption text-foreground-muted">
+                <span data-testid="legend-bound">{t('remote.dialog.legendBound')}</span>
+                <span data-testid="legend-unlearned">{t('remote.dialog.legendUnlearned')}</span>
+              </p>
             </div>
             <div className="min-w-0 space-y-2">
               {selected === undefined ? (
@@ -292,13 +319,17 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
                 <BindingPanel
                   key={selected.role}
                   role={selected}
+                  roles={roles}
                   name={roleName(selected)}
+                  config={config}
                   binding={config.bindings[selected.role]}
                   devices={devices}
                   transmitters={transmitters}
                   testable={savedRoles.has(selected.role)}
                   testResult={results[selected.role] ?? null}
                   onBind={(action) => bind(selected.role, action)}
+                  onUseBinding={(next) => bind(selected.role, next.action)}
+                  onLibrary={() => setLibraryOpen(true)}
                   onClear={() => setConfig((prev) => clearBinding(prev, selected.role))}
                   onTest={() => void doTest(selected.role)}
                 />
@@ -360,11 +391,6 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
             {t('remote.import.smartirTitle')}
           </h4>
           <SmartIrImportPanel
-            transmitterId={config.defaultTransmitterId}
-            onApply={(draft) => setConfig((prev) => applyDraft(prev, draft))}
-          />
-          <h4 className="text-xs font-medium text-foreground-muted">{t('remote.flipper.title')}</h4>
-          <FlipperIrdbPanel
             transmitterId={config.defaultTransmitterId}
             onApply={(draft) => setConfig((prev) => applyDraft(prev, draft))}
           />

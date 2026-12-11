@@ -14280,7 +14280,9 @@
       "noTransmitter": "Nessuno",
       "preview": "Anteprima del telecomando",
       "incomplete_other": "{{count}} comandi non sono completi: scegli un dispositivo e un comando, oppure rimuovili.",
-      "incomplete_one": "{{count}} comando non è completo: scegli un dispositivo e un comando, oppure rimuovilo."
+      "incomplete_one": "{{count}} comando non è completo: scegli un dispositivo e un comando, oppure rimuovilo.",
+      "legendBound": "con codice",
+      "legendUnlearned": "non appreso"
     },
     "bindings": {
       "title": "Comandi",
@@ -14377,7 +14379,16 @@
       "codeCarrier": "portante {{khz}} kHz",
       "copyCode": "Copia il codice",
       "callCode": "Chiamata di capability",
-      "pickOtherHint": "Un comando senza tasto nel layout."
+      "pickOtherHint": "Un comando senza tasto nel layout.",
+      "unlearned": "Non appreso",
+      "noCode": "Nessuno: il tasto non fa niente finché non gli dai un codice",
+      "suggested": "Suggerito dal file in uso",
+      "suggestedLine": "«{{name}}» · {{file}}",
+      "otherWays": "Oppure dai un codice al tasto in un altro modo",
+      "changeCode": "Cambia codice",
+      "fileInUse": "File in uso",
+      "fileInUseSummary": "{{name}} · {{count}} comandi · {{bound}} tasti già legati",
+      "fileInUseUnknown": "{{name}} · non leggibile ora"
     },
     "editTemplate": "Modifica layout",
     "hero": {
@@ -14477,29 +14488,70 @@
       "inputs": "Ingressi",
       "notRouted": "Questo telecomando non può selezionare una sorgente."
     },
-    "flipper": {
-      "title": "Libreria Flipper-IRDB",
-      "hint": "Sfoglia la libreria IR della community e importa i pulsanti di un telecomando. I file sono letti da GitHub quando li apri; nulla viene salvato.",
-      "search": "Filtra per nome",
-      "root": "Libreria",
-      "loading": "Caricamento…",
-      "empty": "Nessun risultato.",
-      "import": "Leggi questo file",
-      "error": {
-        "rate-limited": "Limite di richieste GitHub raggiunto. Riprova più tardi.",
-        "rate-limitedAt": "Limite di richieste GitHub raggiunto. Riprova dopo le {{time}}.",
-        "not-found": "Non trovato nella libreria.",
-        "network": "GitHub non raggiungibile.",
-        "bad-response": "GitHub ha risposto in un formato non leggibile."
-      },
-      "refused": {
-        "no-transmitter": "Scegli prima un trasmettitore.",
-        "not-flipper": "Questo non è un file IR Flipper."
-      }
-    },
     "template": {
       "undo": "Annulla modifica",
       "redo": "Ripeti modifica"
+    },
+    "library": {
+      "title": "Codice per «{{name}}» · cerca nella libreria IR",
+      "subtitle": "Scegli il file del tuo telecomando: poi scegli il comando",
+      "back": "Indietro",
+      "search": "Cerca",
+      "category": "Categoria",
+      "allCategories": "Tutte le categorie",
+      "filesCount_one": "{{count}} file",
+      "filesCount_other": "{{count}} file",
+      "moreFiles": "altri file corrispondono: restringi la ricerca",
+      "coverageHelp": "Il numero accanto dice quanti tasti di questo telecomando il file sa già fare",
+      "covers": "copre {{count}} / {{total}} tasti",
+      "coverageUnknown": "copertura non nota",
+      "inUse": "in uso",
+      "commandsCount_one": "{{count}} comando",
+      "commandsCount_other": "{{count}} comandi",
+      "noFiles": "Nessun file corrisponde.",
+      "loading": "Lettura della libreria…",
+      "noSources": "Nessuna sorgente di libreria IR è installata.",
+      "unreadable": "Le sorgenti della libreria non si possono leggere",
+      "sourceUnknown": "Questa sorgente non è raggiungibile ora, quindi i suoi file non sono noti: {{reason}}",
+      "noTransmitter": "Scegli prima un trasmettitore predefinito: un codice ha bisogno di uno per essere inviato.",
+      "fileTitle": "{{file}} · codice per «{{name}}»",
+      "fileSubtitle": "{{source}} · {{count}} comandi",
+      "filter": "Filtra comandi",
+      "suggestedFor": "Suggerito per «{{name}}»",
+      "allCommands": "Tutti i comandi",
+      "colCommand": "Comando",
+      "colCode": "Codice",
+      "colBoundTo": "Già legato a",
+      "noCommands": "Nessun comando corrisponde.",
+      "test": "Prova",
+      "testAgain": "Prova di nuovo",
+      "testSent": "Inviato. Hai visto il dispositivo reagire?",
+      "testFailed": "Non inviato: {{reason}}",
+      "use": "Usa",
+      "useForKey": "Usa per questo tasto",
+      "remember": "Ricorda questo file per gli altri tasti di questo telecomando",
+      "bindAll": "Lega tutti i tasti che corrispondono ({{count}} liberi)",
+      "skipped_one": "{{count}} comando del file non si può inviare ed è escluso",
+      "skipped_other": "{{count}} comandi del file non si possono inviare e sono esclusi",
+      "error": {
+        "rate-limited": "L'host della libreria sta limitando le richieste. Riprova più tardi.",
+        "rate-limitedAt": "L'host della libreria sta limitando le richieste. Riprova dopo le {{time}}.",
+        "unreachable": "La libreria non è raggiungibile. Controlla la connessione a internet dell'hub.",
+        "not-found": "Non trovato nella libreria.",
+        "invalid-file": "Il file non è un file di codici valido."
+      },
+      "colFile": "File",
+      "colCoverage": "Copertura",
+      "sources": "Fonti della libreria"
+    },
+    "ways": {
+      "library": "Cerca nella libreria IR",
+      "libraryHint": "Flipper-IRDB, SmartIR, altre sorgenti",
+      "learn": "Impara dal telecomando",
+      "learnHint": "Punta il telecomando originale al trasmettitore",
+      "learning": "In attesa del telecomando…",
+      "other": "Altro comando",
+      "otherHint": "Un'azione di un dispositivo invece di un codice"
     }
   },
   "commands": {

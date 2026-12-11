@@ -3,7 +3,7 @@
  *  - an unfinished binding shows an empty "Choose" row, and the modal opens only on click;
  *  - a stored call the vocabulary cannot name is read-only, with Change; Change opens the modal.
  */
-import type { RemoteBinding } from '@dominevo/types'
+import { EMPTY_REMOTE_CONFIG, type RemoteBinding } from '@dominevo/types'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -21,6 +21,20 @@ vi.mock('../../device-do-action/ActionPicker', () => ({
   ActionPicker: () => <div />,
 }))
 
+// the library-backed pieces read the hub; their own specs cover them
+vi.mock('../CodeWays', () => ({
+  CodeWays: (props: { readonly onLibrary: () => void; readonly onOther: () => void }) => (
+    <div data-testid="code-ways">
+      <button data-testid="way-library" onClick={props.onLibrary} />
+      <button data-testid="way-other" onClick={props.onOther} />
+    </div>
+  ),
+}))
+vi.mock('../LibraryInUse', () => ({
+  LibrarySuggestion: () => null,
+  LibraryFileInUse: () => null,
+}))
+
 import { BindingPanel } from '../BindingPanel'
 import { BLANK_ACTION } from '../remote-config-model'
 
@@ -29,17 +43,26 @@ const DEVICES: readonly AutomationDevice[] = [
   { id: TV, name: 'Television', stableId: 'tv', type: 'switch' },
 ]
 
-function mount(binding: RemoteBinding | undefined) {
+const ROLE = { role: 'power', name: null, custom: false, inLayout: true } as const
+
+function mount(
+  binding: RemoteBinding | undefined,
+  handlers: { onLibrary?: () => void; onBind?: () => void } = {},
+) {
   render(
     <BindingPanel
-      role={{ role: 'power', name: null, custom: false, inLayout: true }}
+      role={ROLE}
+      roles={[ROLE]}
       name="Power"
+      config={EMPTY_REMOTE_CONFIG}
       binding={binding}
       devices={DEVICES}
       transmitters={[]}
       testable={false}
       testResult={null}
-      onBind={vi.fn()}
+      onBind={handlers.onBind ?? vi.fn()}
+      onUseBinding={vi.fn()}
+      onLibrary={handlers.onLibrary ?? vi.fn()}
       onClear={vi.fn()}
       onTest={vi.fn()}
     />,
@@ -76,5 +99,42 @@ describe('BindingPanel — the command modal opens only on a click', () => {
     fireEvent.click(screen.getByTestId('edit-power'))
     expect(screen.getByTestId('command-step')).toBeTruthy()
     expect(dialog()).toBeNull()
+  })
+})
+
+describe('BindingPanel — a key with no code', () => {
+  it('says it is not learned and offers the ways to give it a code', () => {
+    mount(undefined)
+    expect(screen.getByTestId('unlearned-power')).toBeTruthy()
+    expect(screen.getByTestId('code-ways')).toBeTruthy()
+  })
+
+  it('the library way opens the library; Other command starts a blank command', () => {
+    const onLibrary = vi.fn()
+    const onBind = vi.fn()
+    mount(undefined, { onLibrary, onBind })
+    fireEvent.click(screen.getByTestId('way-library'))
+    expect(onLibrary).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('way-other'))
+    expect(onBind).toHaveBeenCalledWith(BLANK_ACTION)
+  })
+
+  it('a bound infrared key offers Change code, not the ways', () => {
+    const onLibrary = vi.fn()
+    mount(
+      {
+        action: {
+          kind: 'cap',
+          deviceId: 7,
+          cap: 'ir-transmitter',
+          method: 'send',
+          args: { timings: [9000, -4500, 560, -560] },
+        },
+      },
+      { onLibrary },
+    )
+    expect(screen.queryByTestId('code-ways')).toBeNull()
+    fireEvent.click(screen.getByTestId('change-code-power'))
+    expect(onLibrary).toHaveBeenCalledTimes(1)
   })
 })

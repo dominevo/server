@@ -6,7 +6,12 @@
  * the selected button's binding is rendered; the grid is the list. Test sends
  * the SAVED command once.
  */
-import { type RemoteBinding, type RemoteBindingAction, remoteRoleIcon } from '@dominevo/types'
+import {
+  type RemoteBinding,
+  type RemoteBindingAction,
+  type RemoteConfig,
+  remoteRoleIcon,
+} from '@dominevo/types'
 import {
   Badge,
   Button,
@@ -19,6 +24,8 @@ import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AutomationDevice } from '../../pages/build/automation/automation-data'
 import { CommandStep } from '../../pages/build/flow/CommandStep'
+import { CodeWays } from './CodeWays'
+import { LibraryFileInUse, LibrarySuggestion } from './LibraryInUse'
 import { bindingOfCommand, commandOfBinding } from './remote-command'
 import {
   type BindingCode,
@@ -37,7 +44,10 @@ import {
 
 export interface BindingPanelProps {
   readonly role: BindableRole
+  readonly roles: readonly BindableRole[]
   readonly name: string
+  /** The draft: its remembered library file feeds the suggestion. */
+  readonly config: RemoteConfig
   readonly binding: RemoteBinding | undefined
   readonly devices: readonly AutomationDevice[]
   readonly transmitters: readonly AutomationDevice[]
@@ -46,6 +56,10 @@ export interface BindingPanelProps {
   /** The last test's outcome, as a sentence; null before any. */
   readonly testResult: string | null
   readonly onBind: (action: RemoteBindingAction) => void
+  /** A complete binding (a learned or suggested code) for this key. */
+  readonly onUseBinding: (binding: RemoteBinding) => void
+  /** Open the IR library for this key. */
+  readonly onLibrary: () => void
   readonly onClear: () => void
   readonly onTest: () => void
 }
@@ -54,7 +68,7 @@ function DescriptionText({ description }: { readonly description: BindingDescrip
   const { t } = useTranslation()
   switch (description.kind) {
     case 'unbound':
-      return t('remote.panel.unbound')
+      return t('remote.panel.noCode')
     case 'incomplete':
       return t('remote.panel.incomplete')
     case 'infrared':
@@ -131,13 +145,17 @@ function CodeBlock({
 
 export function BindingPanel({
   role,
+  roles,
   name,
+  config,
   binding,
   devices,
   transmitters,
   testable,
   testResult,
   onBind,
+  onUseBinding,
+  onLibrary,
   onClear,
   onTest,
 }: BindingPanelProps): ReactNode {
@@ -170,6 +188,11 @@ export function BindingPanel({
         {role.custom && <Badge variant="neutral">{t('remote.bindings.custom')}</Badge>}
         {!role.inLayout && <Badge variant="warning">{t('remote.bindings.notInLayout')}</Badge>}
         {irTransmitter !== null && <Badge variant="info">{t('remote.bindings.infrared')}</Badge>}
+        {binding === undefined && (
+          <Badge variant="neutral" data-testid={`unlearned-${role.role}`}>
+            {t('remote.panel.unlearned')}
+          </Badge>
+        )}
       </div>
       <dl className="space-y-2" data-testid="binding-description">
         <Row label={t('remote.panel.does')}>
@@ -220,21 +243,38 @@ export function BindingPanel({
           />
         </FormField>
       )}
-      <div className="flex flex-wrap items-center gap-1">
-        {binding === undefined ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
+      {binding === undefined && !editing && (
+        <>
+          <LibrarySuggestion
+            config={config}
+            role={role}
+            transmitterId={config.defaultTransmitterId}
+            onUse={onUseBinding}
+          />
+          <CodeWays
+            transmitterId={config.defaultTransmitterId}
+            onLibrary={onLibrary}
+            onOther={() => {
               setEditing(true)
               onBind(BLANK_ACTION)
             }}
-            data-testid={`bind-${role.role}`}
-          >
-            {t('remote.bindings.bind')}
-          </Button>
-        ) : (
+            onLearned={onUseBinding}
+          />
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-1">
+        {binding === undefined ? null : (
           <>
+            {irTransmitter !== null && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onLibrary}
+                data-testid={`change-code-${role.role}`}
+              >
+                {t('remote.panel.changeCode')}
+              </Button>
+            )}
             {irTransmitter === null && (complete || unrepresentable) && !editing && (
               <Button
                 size="sm"
@@ -278,6 +318,12 @@ export function BindingPanel({
           {testResult}
         </p>
       )}
+      <LibraryFileInUse
+        config={config}
+        roles={roles}
+        transmitterId={config.defaultTransmitterId}
+        onChange={onLibrary}
+      />
     </aside>
   )
 }

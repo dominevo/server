@@ -14258,7 +14258,9 @@
       "noTransmitter": "None",
       "preview": "Remote preview",
       "incomplete_other": "{{count}} commands are not finished: pick a device and a command, or clear them.",
-      "incomplete_one": "{{count}} command is not finished: pick a device and a command, or clear it."
+      "incomplete_one": "{{count}} command is not finished: pick a device and a command, or clear it.",
+      "legendBound": "has a code",
+      "legendUnlearned": "not learned"
     },
     "bindings": {
       "title": "Commands",
@@ -14355,7 +14357,16 @@
       "codeCarrier": "{{khz}} kHz carrier",
       "copyCode": "Copy the code",
       "callCode": "Capability call",
-      "pickOtherHint": "A command the layout has no key for."
+      "pickOtherHint": "A command the layout has no key for.",
+      "unlearned": "Not learned",
+      "noCode": "None: the key does nothing until you give it a code",
+      "suggested": "Suggested from the file in use",
+      "suggestedLine": "“{{name}}” · {{file}}",
+      "otherWays": "Or give the key a code another way",
+      "changeCode": "Change code",
+      "fileInUse": "File in use",
+      "fileInUseSummary": "{{name}} · {{count}} commands · {{bound}} keys already bound",
+      "fileInUseUnknown": "{{name}} · cannot be read now"
     },
     "editTemplate": "Edit layout",
     "hero": {
@@ -14455,29 +14466,70 @@
       "inputs": "Inputs",
       "notRouted": "This remote cannot select a source."
     },
-    "flipper": {
-      "title": "Flipper-IRDB library",
-      "hint": "Browse the community IR library and import a remote's buttons. Files are fetched from GitHub when you open them; nothing is stored.",
-      "search": "Filter by name",
-      "root": "Library",
-      "loading": "Loading…",
-      "empty": "Nothing matches.",
-      "import": "Read this file",
-      "error": {
-        "rate-limited": "GitHub rate limit reached. Try again later.",
-        "rate-limitedAt": "GitHub rate limit reached. Try again after {{time}}.",
-        "not-found": "Not found in the library.",
-        "network": "Could not reach GitHub.",
-        "bad-response": "GitHub sent an answer that could not be read."
-      },
-      "refused": {
-        "no-transmitter": "Pick a transmitter first.",
-        "not-flipper": "This is not a Flipper IR file."
-      }
-    },
     "template": {
       "undo": "Undo",
       "redo": "Redo"
+    },
+    "library": {
+      "title": "Code for “{{name}}” · search the IR library",
+      "subtitle": "Pick the file of your remote, then pick the command",
+      "back": "Back",
+      "search": "Search",
+      "category": "Category",
+      "allCategories": "All categories",
+      "filesCount_one": "{{count}} file",
+      "filesCount_other": "{{count}} files",
+      "moreFiles": "more files match: narrow the search",
+      "coverageHelp": "The number next to a file says how many keys of this remote the file already knows",
+      "covers": "covers {{count}} / {{total}} keys",
+      "coverageUnknown": "coverage unknown",
+      "inUse": "in use",
+      "commandsCount_one": "{{count}} command",
+      "commandsCount_other": "{{count}} commands",
+      "noFiles": "No file matches.",
+      "loading": "Reading the library…",
+      "noSources": "No IR library source is installed.",
+      "unreadable": "The library sources could not be read",
+      "sourceUnknown": "This source cannot be reached right now, so its files are unknown: {{reason}}",
+      "noTransmitter": "Pick a default transmitter first: a code needs one to be sent through.",
+      "fileTitle": "{{file}} · code for “{{name}}”",
+      "fileSubtitle": "{{source}} · {{count}} commands",
+      "filter": "Filter commands",
+      "suggestedFor": "Suggested for “{{name}}”",
+      "allCommands": "All commands",
+      "colCommand": "Command",
+      "colCode": "Code",
+      "colBoundTo": "Already bound to",
+      "noCommands": "No command matches.",
+      "test": "Test",
+      "testAgain": "Test again",
+      "testSent": "Sent. Did you see the device react?",
+      "testFailed": "Not sent: {{reason}}",
+      "use": "Use",
+      "useForKey": "Use for this key",
+      "remember": "Remember this file for the other keys of this remote",
+      "bindAll": "Bind all matching keys ({{count}} free)",
+      "skipped_one": "{{count}} command of the file cannot be sent and is left out",
+      "skipped_other": "{{count}} commands of the file cannot be sent and are left out",
+      "error": {
+        "rate-limited": "The library host is limiting requests. Try again later.",
+        "rate-limitedAt": "The library host is limiting requests. Try again after {{time}}.",
+        "unreachable": "The library cannot be reached. Check the hub’s internet connection.",
+        "not-found": "Not found in the library.",
+        "invalid-file": "The file is not a valid code file."
+      },
+      "colFile": "File",
+      "colCoverage": "Coverage",
+      "sources": "Library sources"
+    },
+    "ways": {
+      "library": "Search the IR library",
+      "libraryHint": "Flipper-IRDB, SmartIR, other sources",
+      "learn": "Learn from the remote",
+      "learnHint": "Point the original remote at the transmitter",
+      "learning": "Waiting for the remote…",
+      "other": "Other command",
+      "otherHint": "An action of a device instead of a code"
     }
   },
   "commands": {

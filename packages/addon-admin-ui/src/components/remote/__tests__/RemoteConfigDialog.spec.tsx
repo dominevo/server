@@ -56,6 +56,12 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useTemplateUpdate: () => ({ mutateAsync: updateTemplate, isPending: false }),
     useTemplateCreate: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerListDeviceIdsByCaps: () => ({ data: [BOARD] }),
+    // the IR library reads (suggestion, file in use, ways) have their own specs
+    useIrLibraryDescribe: () => ({ data: undefined, status: 'pending' }),
+    useIrLibraryReadFile: () => ({ data: undefined, status: 'pending' }),
+    useIrTransmitterGetInfo: () => ({ data: undefined }),
+    useIrTransmitterLearn: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useIrTransmitterSend: () => ({ mutateAsync: vi.fn(), isPending: false }),
   }
 })
 
@@ -143,7 +149,7 @@ describe('RemoteConfigDialog', () => {
   it('keeps a binding made with the command picker in the draft, writing nothing', async () => {
     renderDialog()
     pick('a')
-    fireEvent.click(screen.getByTestId('bind-power'))
+    fireEvent.click(screen.getByTestId('way-other'))
     fireEvent.click(screen.getByTestId('pick-command'))
     fireEvent.click(screen.getByTestId('remote-save'))
     expect(onKeep).toHaveBeenCalledTimes(1)
@@ -161,7 +167,7 @@ describe('RemoteConfigDialog', () => {
   it('blocks Save while a binding is unfinished', () => {
     renderDialog()
     pick('b')
-    fireEvent.click(screen.getByTestId('bind-mute'))
+    fireEvent.click(screen.getByTestId('way-other'))
     expect(screen.getByTestId('remote-incomplete')).toBeTruthy()
     expect((screen.getByTestId('remote-save') as HTMLButtonElement).disabled).toBe(true)
   })
@@ -353,8 +359,8 @@ describe('RemoteConfigDialog', () => {
   it('reads an unbound button as unbound', () => {
     renderDialog()
     pick('b')
-    expect(screen.getByTestId('summary-mute').textContent).toMatch(/^Not bound/)
-    expect(screen.getByTestId('bind-mute')).toBeTruthy()
+    expect(screen.getByTestId('summary-mute').textContent).toMatch(/^None/)
+    expect(screen.getByTestId('way-other')).toBeTruthy()
     expect(screen.queryByTestId('test-mute')).toBeNull()
   })
 
@@ -376,7 +382,7 @@ describe('RemoteConfigDialog', () => {
     it('Save writes the template and returns to the bindings, keeping the unsaved binding edits', async () => {
       renderDialog()
       pick('b')
-      fireEvent.click(screen.getByTestId('bind-mute'))
+      fireEvent.click(screen.getByTestId('way-other'))
       fireEvent.click(screen.getByTestId('pick-command'))
       fireEvent.click(screen.getByTestId('remote-edit-layout'))
       fireEvent.click(screen.getByTestId('template-save'))
@@ -386,7 +392,7 @@ describe('RemoteConfigDialog', () => {
       )
       expect(onKeep).not.toHaveBeenCalled()
       pick('b')
-      expect(screen.getByTestId('summary-mute').textContent).not.toMatch(/^Not bound/)
+      expect(screen.getByTestId('summary-mute').textContent).not.toMatch(/^None/)
     })
 
     it('Cancel discards the layout edits and goes back, not closing the modal', () => {
