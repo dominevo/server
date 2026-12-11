@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- The personal-device-app capability gains sendSelfTestPush: any signed-in user sends a test push to a phone they own; too many in a row are refused as personal-device.rate-limited
-
 ### Changed
 
 - Adoption calls that name only an integration id now resolve its addon, and an empty addonId or integrationId is refused at the input
@@ -19,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - auth.usersWhoSeeDevice answers which users may see a device from their scopes; a one-time migration turns each legacy per-user allowedDevices map into device grants and drops both retired fields Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
 - auth.usersWhoSeeDevice is pinned as an admin-only route, so the notification centre's device-visibility question is served instead of refused
 
+### Added
+
+- The personal-device-app capability gains sendSelfTestPush: any signed-in user sends a test push to a phone they own; too many in a row are refused as personal-device.rate-limited
 
 ## [0.1.107] - 2026-12-10
 

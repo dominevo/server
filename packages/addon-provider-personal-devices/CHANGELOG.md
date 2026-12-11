@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Pushes name the key they were sealed for, so a phone with one key per server decrypts each one
 
+
 ## [0.1.3] - 2026-12-08
 
 ### Added

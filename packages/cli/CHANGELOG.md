@@ -18,7 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The setup guide (onboarding) now tells the assistant to create the first administrator on a fresh hub instead of using a default password.
 - The notification rules list tool now also lists calendar-events, summary and timelapse rules, each tagged with its kind, and names any kind it could not read.
 - Hardware slots (gpu/npu/coral/nvidia) are read in one compat adapter that turns them into compute units; every other reader asks the units (planning#1002 P5a)
+
 - The API catalogue lists the Net tools capabilities (net-hosts, net-files, net-reach)
+
 
 
 

@@ -23,13 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automations and linked triggers can start from what a camera hears: picked sounds (with an optional minimum score), a loudness threshold in dBFS, or either
 - createUser and updateUser refuse the retired allowedDevices and allowedProviders fields with an error naming userManagement.setUserAccess; a user record no longer carries them
 - createUser and updateUser refuse the retired allowedDevices and allowedProviders fields with an error naming userManagement.setUserAccess; a user record no longer carries them Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
-
-
-
-
-
-
 - personal-device-app gains sendSelfTestPush: a signed-in user sends a test notification to a phone they own (protected, rate-limited).
+
+
+
+
+
+
+
 
 ## [0.1.65] - 2026-12-10
 
