@@ -35,14 +35,18 @@ tree. A commit only on your machine is silently absent from the publish:
 git log --oneline origin/main..HEAD    # MUST be empty before triggering
 ```
 
-**Check the changelogs exactly as CI will.** The job's first gate refuses
-any package changed since the newest `publish-*` tag ON ORIGIN without an
-`[Unreleased]` line. The gate fetches origin's tags itself before choosing
-its base; run it right before dispatching, and add the missing lines:
+**Check the changelogs exactly as CI will — REQUIRED before every dispatch.**
+The job's first gate refuses any package changed since the newest `publish-*`
+tag ON ORIGIN without an `[Unreleased]` line; three runs went red on it after
+dispatch (planning#1143). `npm run publish:preflight` runs that very script
+(`scripts/check-changelog-unreleased.ts`, not a copy) in a throwaway checkout of
+`origin/main`, the tree the workflow builds, with origin's tags fetched first.
+It must print `publish:preflight: OK`; `-- --only <dir>,<dir>` narrows it to
+the packages the dispatch will ship. Never dispatch on a RED:
 
 ```bash
-npx tsx scripts/check-changelog-unreleased.ts      # must print ✔
-npm run changelog:add -- <package> "<operator line>" --type changed
+npm run publish:preflight                          # must end "OK"
+npm run changelog:add -- <package> "<operator line>" --type changed   # then push, run it again
 ```
 
 Two ways a line goes missing unseen: a changelog hunk cherry-picked across a
@@ -218,7 +222,7 @@ old (`422`). Unpublish only versions under 72 h, and `npm deprecate <pkg>
 
 ```
 PUBLISH DONE — <what>
-preflight:  origin/main..HEAD empty; lockfile in sync
+preflight:  origin/main..HEAD empty; `npm run publish:preflight` OK; lockfile in sync
 publish:    run <id> — published <pkg → version, from the run log>
 registry:   <tarball 200 for the versions that matter>
 pins:       @dominevo/server@<VER> pins system/types <versions>

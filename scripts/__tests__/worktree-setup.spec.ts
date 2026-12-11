@@ -9,6 +9,7 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -164,6 +165,73 @@ describe('worktree-setup', { timeout: SPAWN_BUDGET_MS }, () => {
     expect(setup(wt, '--link', '--quiet').out).toBe('')
     // the main clone is a no-op
     expect(setup(main, '--link').out).toContain('main clone, nothing to link')
+  })
+
+  describe('@dominevo/* links resolve to the worktree (planning#1143)', () => {
+    /** main: workspaces packages/*, types (has a build step) and app, every @dominevo link at main's. */
+    function seedWorkspaces(): void {
+      writeFileSync(join(main, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }))
+      mkdirSync(join(main, 'packages/types'), { recursive: true })
+      writeFileSync(
+        join(main, 'packages/types/package.json'),
+        JSON.stringify({ name: '@dominevo/types', scripts: { build: 'x' } }),
+      )
+      mkdirSync(join(main, 'packages/types/dist'), { recursive: true })
+      writeFileSync(join(main, 'packages/types/dist/index.js'), '')
+      mkdirSync(join(main, 'packages/app'), { recursive: true })
+      writeFileSync(join(main, 'packages/app/package.json'), JSON.stringify({ name: 'app' }))
+      git(main, 'add', 'package.json', 'packages/types/package.json', 'packages/app/package.json')
+      git(main, 'commit', '--quiet', '-m', 'ws')
+      git(main, 'push', '--quiet', 'origin', 'main')
+      mkdirSync(join(main, 'node_modules/@dominevo'), { recursive: true })
+      symlinkSync(join(main, 'packages/types'), join(main, 'node_modules/@dominevo/types'))
+      mkdirSync(join(main, 'packages/app/node_modules/@dominevo'), { recursive: true })
+      mkdirSync(join(main, 'packages/app/node_modules/dep'), { recursive: true })
+      symlinkSync(
+        join(main, 'packages/types'),
+        join(main, 'packages/app/node_modules/@dominevo/types'),
+      )
+    }
+    const linksOf = (wt: string): string[] => [
+      readlinkSync(join(wt, 'node_modules/@dominevo/types')),
+      readlinkSync(join(wt, 'packages/app/node_modules/@dominevo/types')),
+    ]
+
+    it('a package this branch changed links to the worktree even before it is built', () => {
+      seedWorkspaces()
+      const wt = join(base, 'types-wt')
+      git(main, 'worktree', 'add', '--quiet', '-b', 'types-change', wt, 'origin/main')
+      writeFileSync(join(wt, 'packages/types/extra.ts'), 'export {}')
+      git(wt, 'add', 'packages/types/extra.ts')
+      git(wt, 'commit', '--quiet', '-m', 'types change')
+      expect(setup(wt, '--link').code).toBe(0)
+      const own = join(wt, 'packages/types')
+      expect(linksOf(wt)).toEqual([own, own])
+    })
+
+    it('an unchanged, unbuilt package still falls back to main so it resolves', () => {
+      seedWorkspaces()
+      const wt = join(base, 'plain-wt')
+      git(main, 'worktree', 'add', '--quiet', '-b', 'plain', wt, 'origin/main')
+      expect(setup(wt, '--link').code).toBe(0)
+      expect(linksOf(wt)).toEqual([join(main, 'packages/types'), join(main, 'packages/types')])
+    })
+
+    it('retargets the @dominevo links of a per-package node_modules dir that already exists', () => {
+      seedWorkspaces()
+      const wt = join(base, 'stale-wt')
+      git(main, 'worktree', 'add', '--quiet', '-b', 'stale', wt, 'origin/main')
+      mkdirSync(join(wt, 'packages/types/dist'), { recursive: true })
+      writeFileSync(join(wt, 'packages/types/dist/index.js'), '')
+      // an older run left a real per-package dir whose scope link points at main's
+      mkdirSync(join(wt, 'packages/app/node_modules/@dominevo'), { recursive: true })
+      symlinkSync(
+        join(main, 'packages/types'),
+        join(wt, 'packages/app/node_modules/@dominevo/types'),
+      )
+      expect(setup(wt, '--link').code).toBe(0)
+      expect(linksOf(wt)).toEqual([join(wt, 'packages/types'), join(wt, 'packages/types')])
+    })
   })
 
   it('refuses an existing branch and an npm install', () => {

@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -8,6 +8,8 @@ import {
   activeStagingRuns,
   classifyRun,
   isStageGreen,
+  rebaseResolvingGenerated,
+  regenerateAfterRebase,
   stagingBranchName,
   waitForIdleStaging,
 } from '../ship-staging.mjs'
@@ -451,3 +453,91 @@ describe('waiting for staging CI before a viewer pin', () => {
     expect(idle).toBe(false)
   })
 })
+
+describe('ship rebase resolving generated files (real git)', () => {
+  const g = (cwd: string, ...args: string[]): string =>
+    execFileSync('git', args, { cwd, encoding: 'utf8' })
+
+  function repo(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'ship-rebase-'))
+    g(dir, 'init', '-q', '-b', 'main')
+    g(dir, 'config', 'user.email', 't@example.com')
+    g(dir, 'config', 'user.name', 't')
+    mkdirSync(join(dir, 'docs/reference'), { recursive: true })
+    writeFileSync(join(dir, 'docs/reference/api.md'), 'base\n')
+    writeFileSync(join(dir, 'src.txt'), 'base\n')
+    writeFileSync(
+      join(dir, 'CHANGELOG.md'),
+      '# Changelog\n\n## [Unreleased]\n\n### Changed\n\n- base\n\n## [1.0.0] - 2026-01-01\n\n- old\n',
+    )
+    g(dir, 'add', '.')
+    g(dir, 'commit', '-q', '-m', 'base')
+    g(dir, 'branch', 'feature')
+    return dir
+  }
+  const edit = (dir: string, file: string, from: string, to: string): void =>
+    writeFileSync(join(dir, file), readFileSync(join(dir, file), 'utf8').replace(from, to))
+  const land = (dir: string, branch: string, msg: string): void => {
+    g(dir, 'checkout', '-q', branch)
+    g(dir, 'add', '.')
+    g(dir, 'commit', '-q', '-m', msg)
+  }
+  const rebase = (dir: string) => {
+    g(dir, 'branch', '-f', 'origin-main', 'main')
+    g(dir, 'checkout', '-q', 'feature')
+    return rebaseResolvingGenerated(dir, 'origin-main')
+  }
+
+  it('takes upstream generated files, unions the changelog, and asks for a regeneration', () => {
+    const dir = repo()
+    edit(dir, 'docs/reference/api.md', 'base', 'upstream')
+    edit(dir, 'CHANGELOG.md', '- base', '- base\n- upstream bullet')
+    land(dir, 'main', 'up')
+    g(dir, 'checkout', '-q', 'feature')
+    edit(dir, 'docs/reference/api.md', 'base', 'mine')
+    edit(dir, 'CHANGELOG.md', '- base', '- base\n- my bullet')
+    writeFileSync(join(dir, 'new.txt'), 'x\n')
+    land(dir, 'feature', 'mine')
+    const r = rebase(dir)
+    expect(r).toEqual({ ok: true, resolved: true })
+    expect(readFileSync(join(dir, 'docs/reference/api.md'), 'utf8')).toBe('upstream\n')
+    const log = readFileSync(join(dir, 'CHANGELOG.md'), 'utf8')
+    expect(log).toContain('- upstream bullet')
+    expect(log).toContain('- my bullet')
+    expect(log).not.toMatch(/<<<<<<<|>>>>>>>/)
+    // the regeneration step commits what the generators changed
+    const stub = (cmd: string, args: string[], opts: { cwd: string }) => {
+      if (cmd === 'npm') {
+        writeFileSync(join(opts.cwd, 'docs/reference/api.md'), 'regenerated\n')
+        return { status: 0, stdout: '' }
+      }
+      return execFileSyncSafe(cmd, args, opts)
+    }
+    const regen = regenerateAfterRebase(dir, stub)
+    expect(regen).toEqual({ ok: true, committed: true })
+    expect(g(dir, 'log', '-1', '--format=%s')).toBe(
+      'chore: regenerate codegen and reference after rebase\n',
+    )
+  })
+
+  it('stops on a conflict in anything else, naming the file, and aborts the rebase', () => {
+    const dir = repo()
+    edit(dir, 'src.txt', 'base', 'upstream')
+    edit(dir, 'docs/reference/api.md', 'base', 'upstream')
+    land(dir, 'main', 'up')
+    g(dir, 'checkout', '-q', 'feature')
+    edit(dir, 'src.txt', 'base', 'mine')
+    edit(dir, 'docs/reference/api.md', 'base', 'mine')
+    land(dir, 'feature', 'mine')
+    const r = rebase(dir)
+    expect(r.ok).toBe(false)
+    expect(r.manual).toEqual(['src.txt'])
+    expect(g(dir, 'status', '--porcelain')).toBe('')
+    expect(readFileSync(join(dir, 'src.txt'), 'utf8')).toBe('mine\n')
+  })
+})
+
+function execFileSyncSafe(cmd: string, args: string[], opts: { cwd: string }) {
+  const r = spawnSync(cmd, args, { ...opts, encoding: 'utf8' })
+  return r
+}

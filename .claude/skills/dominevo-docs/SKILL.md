@@ -40,6 +40,12 @@ them when a manifest, a `*.cap.ts`, an ADR or anything under
 addon or capability documents itself — **do not** also describe it in prose
 that a table already covers. Duplicated facts are what rotted the last docs.
 
+**`npm run ship` does this itself** when the rebase conflicts only in
+`packages/types/src/generated/**`, `docs/reference/**`, the api-catalogue
+snapshot or CHANGELOG `[Unreleased]` blocks (it ends with a `chore: regenerate
+codegen and reference after rebase` commit); the steps below are for a rebase or
+merge you run by hand.
+
 **A generated file conflicts in a rebase or merge?** Never hand-merge it. Take
 either side, then regenerate from the merged sources and stage the result:
 

@@ -62,6 +62,7 @@
     "verify:push": "bash scripts/ci/verify-push.sh",
     "verify:stage": "bash scripts/ci/verify-push.sh --stage",
     "ship": "node scripts/ship-staging.mjs",
+    "publish:preflight": "node scripts/publish-preflight.mjs",
     "typecheck": "tsx scripts/check-ci-baselines.ts typecheck typecheck-specs",
     "typecheck:tsgo": "tsx scripts/typecheck-tsgo.ts",
     "typecheck:root": "tsx scripts/typecheck-external.ts",

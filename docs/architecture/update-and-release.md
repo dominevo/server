@@ -1435,6 +1435,38 @@ deletes the branch; otherwise it fails with "main moved". A push by
 push `.github/workflows/**`. The local side is `npm run ship`
 (`scripts/ship-staging.mjs`) over `npm run verify:stage`.
 
+`npm run ship` is also what keeps sessions on one machine from racing (planning#1143):
+
+- **A machine-wide queue.** Each staging run takes ~13 minutes, and two sessions
+  shipping at once lost to "main moved" (12 of 18 red runs on 2026-12-11). Before
+  its rebase a shipper takes the lock under `~/.dominevo/ship-queue/`
+  (`scripts/lib/ship-queue.mjs`: `tickets/` FIFO by enqueue time, `lock/` an
+  atomic `mkdir` holding pid, branch, host and start time) and keeps it until
+  the promote is final (promoted, red or main moved), so the next shipper
+  rebases onto the promoted main. A waiter prints who holds the lock and for
+  how long. A holder whose pid is dead (same host) is taken over, and a lock
+  older than 60 minutes is abandoned whatever its pid says; both are logged.
+  Exit and Ctrl-C release it. `--no-queue` skips it and is for emergencies only.
+  `--no-watch` releases at exit, i.e. right after the push, before the promote is known.
+- **Generated files on the rebase.** When the rebase conflicts only in
+  `packages/types/src/generated/**`, `docs/reference/**`,
+  `packages/cli/src/api-catalogue/*.snapshot.json` or a `CHANGELOG.md`
+  `[Unreleased]` block, the ship takes upstream's generated files, unions the
+  changelog bullets of both sides per section, continues the rebase, runs
+  `npm run codegen` and `npm run docs:generate` (which rewrites the api-catalogue
+  snapshot too) and commits `chore: regenerate codegen and reference after rebase`
+  (`scripts/lib/rebase-generated.mjs`). Any other conflict, or a hunk in a
+  released changelog section, aborts the rebase and names the files.
+- **The worktree overlay.** `scripts/worktree-setup.sh --link` points every
+  `@dominevo/*` link, root and per-package, at the worktree's own package once
+  it is built or this branch changed it (an unbuilt, unchanged one still
+  resolves to main's). `verify:stage` / `verify:push` run
+  `scripts/check-worktree-links.mjs` right after it and stop, naming a link that
+  leaves the worktree: a types change checked against main's stale declarations
+  goes red for nothing.
+- **Before a publish dispatch**, `npm run publish:preflight` runs the workflow's
+  changelog gate against `origin/main` (`dominevo-publish-ci` §0).
+
 Nx cache is `actions/cache` over `.nx/cache` and `.nx/workspace-data`, keyed
 on the lockfile and `nx.json`. The database file is named after the machine,
 so `scripts/ci/align-nx-db.sh` copies it onto this VM before nx opens it

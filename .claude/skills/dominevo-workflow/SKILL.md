@@ -97,7 +97,9 @@ stray directories in the worktree folder; it never deletes them. A worktree
 made by the agent harness (`isolation: worktree`) has no per-package
 `node_modules`: `scripts/worktree-setup.sh --link [<dir>]` links the main
 clone's root and `packages/*` / `server/*` ones that are missing (idempotent,
-never replaces a real dir). `npm run ship`, `verify:stage` / `verify:push`,
+never replaces a real dir; every `@dominevo/*` link, root and per-package, points
+at the worktree's own package once it is built or changed by the branch).
+`npm run ship`, `verify:stage` / `verify:push`,
 `test:related` / `test:pkg` and `typecheck:pkg` run it first, so they self-heal.
 
 Cursor also has `.cursor/rules/dominevo-model-routing.mdc` (always on).
@@ -305,6 +307,15 @@ The index is `../planning/sessions/sessions.md`; do not append to it.
   push `staging/<branch>`, watch the sharded CI; its `promote` job fast-forwards
   main with the tested sha, or says "main moved: rebase and push again".
   `--no-watch` skips the watch. Workflow-file changes are pushed by hand.
+  Parallel sessions on this machine queue: the ship holds a lock under
+  `~/.dominevo/ship-queue/` from the rebase until the promote is final and
+  prints who holds it while it waits (`--no-queue` = emergencies only). A rebase
+  that conflicts ONLY in generated files or CHANGELOG `[Unreleased]` blocks is
+  resolved by the ship itself (upstream's generated files, changelog bullets
+  unioned, then codegen + docs:generate and a `chore: regenerate codegen and
+  reference after rebase` commit); any other conflict aborts and names the files.
+  `verify:stage` also fails fast when a worktree's `@dominevo/*` links point
+  outside it (`scripts/check-worktree-links.mjs`; fix: `worktree-setup.sh --link`).
 - **When CI is unavailable, before every push — `npm run verify:push`, GREEN**, run by the coordinator
   once per batch (a worker runs the scoped gate under Token budget, not this).
   It runs exactly the

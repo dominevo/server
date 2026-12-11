@@ -120,15 +120,28 @@ TARGET=""
 DEST_ROOT=""
 CHANGED=0
 CHANGE_LOG=""
+CHANGED_FILES=""
+
+# Files this worktree differs from origin/main in (committed, staged, edited,
+# new): the packages whose own copy must win over main's.
+changed_files() {
+  local dest="$1"
+  {
+    git -C "$dest" diff --name-only origin/main 2>/dev/null || true
+    git -C "$dest" ls-files --others --exclude-standard 2>/dev/null || true
+  } | sort -u
+}
 
 ws_dir() { awk -F'\t' -v n="$1" '$1 == n { print $2; exit }' <<<"$WS_MAP"; }
 ws_has_scope() { cut -f1 <<<"$WS_MAP" | grep -qF -- "$1/"; }
 
 # The package dir a workspace link points at: the worktree's own when it is
-# built, else main's (an unbuilt package would resolve to nothing).
+# built OR this branch changed it (main's copy would be the stale one: types
+# checked against main's declarations went falsely red, planning#1143), else
+# main's (an unbuilt, unchanged package would resolve to nothing).
 ws_target() {
   local wsdir="$1"
-  if grep -qxF -- "$wsdir" <<<"$BUILT_MAP"; then
+  if grep -qxF -- "$wsdir" <<<"$BUILT_MAP" || grep -qF -- "$wsdir/" <<<"$CHANGED_FILES"; then
     TARGET="$DEST_ROOT/$wsdir"
   else
     case "$FALLBACKS" in *" $wsdir "*) ;; *) FALLBACKS="$FALLBACKS $wsdir " ;; esac
@@ -193,6 +206,22 @@ ensure_workspaces() {
   done <<<"$WS_MAP"
 }
 
+# Re-point the workspace-package symlinks of an existing node_modules dir at
+# the worktree's own packages; every other entry stays as it is.
+retarget_workspace_links() {
+  local dir="$1" e name scope wsdir
+  for e in "$dir"/@*/*; do
+    [[ -L "$e" ]] || continue
+    scope="${e%/*}"
+    scope="${scope##*/}"
+    name="$scope/${e##*/}"
+    wsdir=$(ws_dir "$name")
+    [[ -n "$wsdir" && -d "$DEST_ROOT/$wsdir" ]] || continue
+    ws_target "$wsdir"
+    want_link "$TARGET" "$e"
+  done
+}
+
 # Does main's <nm> hold a workspace package (directly or inside a scope)?
 holds_workspace() {
   local nm="$1" e name sub
@@ -229,6 +258,7 @@ link_node_modules() {
   DEST_ROOT="$dest"
   WS_MAP=$(workspace_map)
   BUILT_MAP=$(built_workspaces "$dest")
+  CHANGED_FILES=$(changed_files "$dest")
   mirror_dir "$MAIN/node_modules" "$dest/node_modules" ""
   ensure_workspaces "" "$dest/node_modules"
   for nm in "$MAIN"/packages/*/node_modules "$MAIN"/server/*/node_modules; do
@@ -236,7 +266,12 @@ link_node_modules() {
     rel="${nm#"$MAIN"/}"
     [[ -d "$dest/$(dirname "$rel")" ]] || continue
     if holds_workspace "$nm"; then
-      if [[ -d "$dest/$rel" && ! -L "$dest/$rel" ]]; then continue; fi
+      if [[ -d "$dest/$rel" && ! -L "$dest/$rel" ]]; then
+        # a real dir (installed, or mirrored by an older run): never replaced,
+        # but its workspace links still point at the worktree
+        retarget_workspace_links "$dest/$rel"
+        continue
+      fi
       mirror_dir "$nm" "$dest/$rel" ""
     else
       want_link "$nm" "$dest/$rel"

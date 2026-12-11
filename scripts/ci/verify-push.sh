@@ -56,6 +56,12 @@ cd "$(git rev-parse --show-toplevel)"
 
 # A harness-made worktree lacks the per-package node_modules: self-heal links.
 bash scripts/worktree-setup.sh --link || true
+# A worktree whose @dominevo/* links point at another copy grades this branch
+# against stale code and goes red for nothing: stop here, naming the links.
+if ! node scripts/check-worktree-links.mjs; then
+  echo "verify: RED - worktree @dominevo/* links point outside this worktree (see above); nothing else ran" >&2
+  exit 1
+fi
 
 BASE=""
 STAGE_ONLY=0

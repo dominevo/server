@@ -13,10 +13,25 @@
  * GIT_CONFIG_COUNT / GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n (an extraheader) is
  * inherited by every git child as is; nothing here ever prints it.
  *
- * Usage: npm run ship [-- --no-watch]
+ * The shipper takes a machine-wide queue lock (`~/.dominevo/ship-queue`, see
+ * scripts/lib/ship-queue.mjs) before the rebase and keeps it until the promote
+ * is final, so parallel sessions on this Mac rebase onto each other's promoted
+ * main instead of losing to "main moved". When the rebase conflicts ONLY in
+ * generated files or CHANGELOG [Unreleased] blocks, it resolves them (upstream's
+ * generated files, a union of changelog bullets), continues, regenerates and
+ * commits (scripts/lib/rebase-generated.mjs); any other conflict stops, naming
+ * the files.
+ *
+ * Usage: npm run ship [-- --no-watch] [--no-queue]
+ *   --no-queue  skip the queue lock. For emergencies only: it is what makes
+ *               two sessions on one machine race and lose to "main moved".
  */
 import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { classifyConflicts, mergeChangelogConflict } from "./lib/rebase-generated.mjs";
+import { createShipQueue, defaultQueueDir } from "./lib/ship-queue.mjs";
 
 /** `staging/<branch>`, or `staging/<short sha>` from main / a detached HEAD. */
 export function stagingBranchName(currentBranch, sha) {
@@ -113,6 +128,91 @@ function must(cmd, args, what) {
   return (r.stdout ?? "").trim();
 }
 
+const REGEN_COMMIT_MESSAGE = "chore: regenerate codegen and reference after rebase";
+
+/**
+ * `git rebase <base>`, resolving the conflicts a person has no say in. Returns
+ * `{ ok: true, resolved }` (resolved: a generated/changelog conflict was
+ * settled, so a regeneration is due) or `{ ok: false, manual }` after
+ * aborting the rebase, with the files that need a human.
+ */
+export function rebaseResolvingGenerated(cwd, base = "origin/main", run = sh) {
+  const git = (...args) =>
+    run("git", args, { cwd, env: { ...process.env, GIT_EDITOR: "true" } });
+  const inProgress = () =>
+    existsSync(path.resolve(cwd, git("rev-parse", "--git-path", "rebase-merge").stdout.trim())) ||
+    existsSync(path.resolve(cwd, git("rev-parse", "--git-path", "rebase-apply").stdout.trim()));
+  const unmerged = () =>
+    git("diff", "--name-only", "--diff-filter=U").stdout.split("\n").filter(Boolean);
+  const abort = (manual) => {
+    git("rebase", "--abort");
+    return { ok: false, manual };
+  };
+  let resolved = false;
+  git("rebase", base);
+  for (let step = 0; step < 500 && inProgress(); step++) {
+    const files = unmerged();
+    if (files.length > 0) {
+      const kinds = classifyConflicts(files);
+      const manual = [...kinds.manual];
+      for (const file of kinds.generated) {
+        // `ours` is the side being rebased onto: upstream's copy, regenerated afterwards.
+        if (git("checkout", "--ours", "--", file).status === 0) git("add", "--", file);
+        else git("rm", "--quiet", "--", file);
+      }
+      for (const file of kinds.changelog) {
+        const abs = path.join(cwd, file);
+        const merged = existsSync(abs) ? mergeChangelogConflict(readFileSync(abs, "utf8")) : null;
+        if (merged === null) manual.push(file);
+        else {
+          writeFileSync(abs, merged);
+          git("add", "--", file);
+        }
+      }
+      if (manual.length > 0) return abort(manual);
+      resolved = true;
+    }
+    const next = git("rebase", "--continue");
+    if (next.status !== 0 && unmerged().length === 0 && inProgress()) {
+      // the replayed commit became empty once its generated files were upstream's
+      if (git("rebase", "--skip").status !== 0) return abort([]);
+    }
+  }
+  if (inProgress()) return abort([]);
+  return { ok: true, resolved };
+}
+
+/** codegen + docs:generate, then one commit with whatever they changed. */
+export function regenerateAfterRebase(cwd, run = sh) {
+  for (const script of ["codegen", "docs:generate"]) {
+    const r = run("npm", ["run", script], { cwd, stdio: "inherit" });
+    if (r.status !== 0) return { ok: false, failed: script };
+  }
+  const changed = run("git", ["status", "--porcelain", "--untracked-files=no"], { cwd })
+    .stdout.split("\n")
+    .filter(Boolean)
+    .map((line) => line.slice(3));
+  if (changed.length === 0) return { ok: true, committed: false };
+  run("git", ["add", "--", ...changed], { cwd });
+  const commit = run("git", ["commit", "--quiet", "-m", REGEN_COMMIT_MESSAGE], { cwd, stdio: "inherit" });
+  return commit.status === 0 ? { ok: true, committed: true } : { ok: false, failed: "commit" };
+}
+
+/** The queue lock for this shipper, released on every way out of the process. */
+async function takeQueue(branch) {
+  const queue = createShipQueue({ dir: defaultQueueDir(), branch, log: (l) => console.log(l) });
+  const release = () => queue.release();
+  process.on("exit", release);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.on(signal, () => {
+      release();
+      process.exit(130);
+    });
+  }
+  await queue.acquire({ sleep: (ms) => new Promise((r) => setTimeout(r, ms)) });
+  console.log("ship: queue lock taken (held until the promote is final)");
+}
+
 function runVerifyStage() {
   const r = sh("npm", ["run", "verify:stage"], {
     stdio: ["ignore", "pipe", "pipe"],
@@ -148,29 +248,44 @@ function findRun(sha, branch) {
   return null;
 }
 
-function main() {
+async function main() {
   const noWatch = process.argv.includes("--no-watch");
+  const noQueue = process.argv.includes("--no-queue");
   // A harness-made worktree has no per-package node_modules: self-heal the links.
   sh("bash", ["scripts/worktree-setup.sh", "--link"], { stdio: "inherit" });
   if (must("git", ["status", "--porcelain"], "git status") !== "") {
     console.error("ship: the working tree is dirty; commit or discard first");
     process.exit(1);
   }
+  if (noQueue) console.log("ship: --no-queue, racing other shippers (emergencies only)");
+  else
+    await takeQueue(
+      must("git", ["rev-parse", "--abbrev-ref", "HEAD"], "branch"),
+    );
   must("git", ["fetch", "origin", "main", "--quiet"], "git fetch");
   // A branch that already contains origin/main is not rebased: a batch of
   // merged branches (a train) would otherwise be linearised commit by commit,
   // replaying every conflict its merges already resolved (D1148).
   const onMain =
     sh("git", ["merge-base", "--is-ancestor", "origin/main", "HEAD"]).status === 0;
-  const rebase = onMain
-    ? { status: 0 }
-    : sh("git", ["rebase", "origin/main"], { stdio: "inherit" });
-  if (rebase.status !== 0) {
-    sh("git", ["rebase", "--abort"]);
-    console.error(
-      "ship: rebase on origin/main conflicts; resolve it by hand, then ship again",
-    );
-    process.exit(1);
+  if (!onMain) {
+    const rebase = rebaseResolvingGenerated(process.cwd());
+    if (!rebase.ok) {
+      console.error(
+        rebase.manual.length > 0
+          ? `ship: rebase on origin/main conflicts in files that need a person:\n${rebase.manual.map((f) => `  ${f}`).join("\n")}\nresolve them by hand (git rebase origin/main), then ship again`
+          : "ship: rebase on origin/main failed; resolve it by hand, then ship again",
+      );
+      process.exit(1);
+    }
+    if (rebase.resolved) {
+      console.log("ship: generated/changelog conflicts resolved; regenerating");
+      const regen = regenerateAfterRebase(process.cwd());
+      if (!regen.ok) {
+        console.error(`ship: regeneration after the rebase failed at ${regen.failed}; nothing was pushed`);
+        process.exit(1);
+      }
+    }
   }
   if (!runVerifyStage()) {
     console.error("ship: verify:stage is not GREEN; nothing was pushed");
@@ -223,4 +338,4 @@ function main() {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();
