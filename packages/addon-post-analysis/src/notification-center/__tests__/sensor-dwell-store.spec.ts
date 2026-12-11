@@ -12,6 +12,8 @@ const episode = (over: Partial<DwellEpisode> = {}): DwellEpisode => ({
   firedCount: 0,
   lastFiredAt: 0,
   gateEpoch: 0,
+  notified: false,
+  gateFalseSince: 0,
   clearReads: 0,
   ...over,
 })
@@ -20,9 +22,26 @@ describe('SensorDwellStore', () => {
   it('an episode (since, firedCount, lastFiredAt) survives a restart; the read count does not', async () => {
     const world = makeNcRecords()
     const first = new SensorDwellStore({ records: world.records, logger: makeSilentLogger() })
-    await first.put(episode({ firedCount: 2, lastFiredAt: 5_000, clearReads: 1 }))
+    await first.put(
+      episode({
+        firedCount: 2,
+        lastFiredAt: 5_000,
+        clearReads: 1,
+        notified: true,
+        gateEpoch: 3,
+        gateFalseSince: 7_000,
+      }),
+    )
     const second = new SensorDwellStore({ records: world.records, logger: makeSilentLogger() })
-    expect(await second.load()).toEqual([episode({ firedCount: 2, lastFiredAt: 5_000 })])
+    expect(await second.load()).toEqual([
+      episode({
+        firedCount: 2,
+        lastFiredAt: 5_000,
+        notified: true,
+        gateEpoch: 3,
+        gateFalseSince: 7_000,
+      }),
+    ])
   })
 
   it('forget deletes the durable row', async () => {

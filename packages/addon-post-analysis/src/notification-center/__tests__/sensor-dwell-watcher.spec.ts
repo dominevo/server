@@ -177,6 +177,8 @@ describe('SensorDwellWatcher', () => {
         firedCount: 0,
         lastFiredAt: 0,
         gateEpoch: 0,
+        notified: false,
+        gateFalseSince: 0,
         clearReads: 0,
       },
     ])

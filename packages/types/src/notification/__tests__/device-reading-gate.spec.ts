@@ -48,6 +48,10 @@ describe('readingGateOf (planning#1145)', () => {
     expect(readingGateOf(rain(), slices(1.5, NOW - NC_READING_STALE_MS), NOW)).toBe(true)
   })
 
+  it('is null for a slice that carries no lastFetchedAt at all (D393)', () => {
+    expect(readingGateOf(rain(), { 'weather-station': { rainRate: 3 } }, NOW)).toBeNull()
+  })
+
   it('judges every operator', () => {
     const at = (operator: NcDeviceReadingCondition['operator'], value: number | [number, number]) =>
       readingGateOf(rain({ operator, value }), slices(5), NOW)

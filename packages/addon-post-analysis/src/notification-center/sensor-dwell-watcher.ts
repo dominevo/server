@@ -50,6 +50,13 @@ export interface DwellEpisode extends DwellSensor {
    * its own dedupe key. Persisted — a restart must not reuse a sent key.
    */
   readonly gateEpoch: number
+  /**
+   * A dwell notice was DELIVERED for this window, in any epoch. Never reset by a reopen:
+   * the end follow-up keys on it, not on the count of the current shower.
+   */
+  readonly notified: boolean
+  /** Since when the gate has read FALSE without a break; 0 = it has not (or reads true). */
+  readonly gateFalseSince: number
   /** Consecutive RECONCILE reads that saw the sensor out of the state. */
   readonly clearReads: number
 }
@@ -69,6 +76,12 @@ export interface DwellDue {
 }
 
 export type DwellSource = 'event' | 'read'
+
+/**
+ * How long a gate must read false WITHOUT A BREAK before the next pass of it counts as a
+ * new shower. Drizzle that reads 0 between drops must not re-notify every tick.
+ */
+export const DWELL_GATE_DRY_MS = 30 * 60_000
 
 /** Reads of a sensor out of the state that end an episode (reconcile only). */
 const CLEAR_READS_TO_END = 2
@@ -127,6 +140,8 @@ export class SensorDwellWatcher {
           firedCount: 0,
           lastFiredAt: 0,
           gateEpoch: 0,
+          notified: false,
+          gateFalseSince: 0,
           clearReads: 0,
         }
         this.open.set(key, started)
@@ -141,7 +156,7 @@ export class SensorDwellWatcher {
       return { type: 'none' }
     }
     this.open.delete(key)
-    return { type: 'ended', episode, notify: rule.notifyOnEnd && episode.firedCount > 0 }
+    return { type: 'ended', episode, notify: rule.notifyOnEnd && episode.notified }
   }
 
   /** The notices owed at `nowMs`: at most ONE per episode, however late. */
@@ -165,22 +180,56 @@ export class SensorDwellWatcher {
   markFired(key: string, nowMs: number): DwellEpisode | undefined {
     const episode = this.open.get(key)
     if (episode === undefined) return undefined
-    const fired = { ...episode, firedCount: episode.firedCount + 1, lastFiredAt: nowMs }
+    const fired = {
+      ...episode,
+      firedCount: episode.firedCount + 1,
+      lastFiredAt: nowMs,
+      notified: true,
+      gateFalseSince: 0,
+    }
     this.open.set(key, fired)
     return fired
   }
 
   /**
-   * A gate read false after notices went: the shower is over, the window is not. A new
-   * epoch and a zero count — the next pass of the gate notifies as a first notice again,
-   * overdue at once, because `since` is the window's fact and does not move.
+   * One FRESH read of the rule's gates for an episode that has notified. `true` clears the
+   * dry clock; `null` neither starts nor clears it (an unreadable station is not dry);
+   * `false` starts it, and once it has read false for {@link DWELL_GATE_DRY_MS} without a
+   * break the window is reopened: a new epoch and a zero count, so the next pass of the gate
+   * notifies as a first notice, overdue at once (`since` is the window's fact and stays).
    */
-  reopenForNextGate(key: string): DwellEpisode | undefined {
+  observeGate(
+    key: string,
+    gate: boolean | null,
+    nowMs: number,
+  ):
+    | {
+        readonly episode: DwellEpisode
+        readonly change: 'none' | 'started' | 'cleared' | 'reopened'
+      }
+    | undefined {
     const episode = this.open.get(key)
-    if (episode === undefined || episode.firedCount === 0) return undefined
-    const reopened = { ...episode, gateEpoch: episode.gateEpoch + 1, firedCount: 0 }
+    if (episode === undefined || episode.firedCount === 0 || gate === null) return undefined
+    if (gate) {
+      if (episode.gateFalseSince === 0) return undefined
+      const cleared = { ...episode, gateFalseSince: 0 }
+      this.open.set(key, cleared)
+      return { episode: cleared, change: 'cleared' }
+    }
+    if (episode.gateFalseSince === 0) {
+      const started = { ...episode, gateFalseSince: nowMs }
+      this.open.set(key, started)
+      return { episode: started, change: 'started' }
+    }
+    if (nowMs - episode.gateFalseSince < DWELL_GATE_DRY_MS) return undefined
+    const reopened = {
+      ...episode,
+      gateEpoch: episode.gateEpoch + 1,
+      firedCount: 0,
+      gateFalseSince: 0,
+    }
     this.open.set(key, reopened)
-    return reopened
+    return { episode: reopened, change: 'reopened' }
   }
 
   /** Drop the episodes whose rule is no longer watched; returns them for the store. */

@@ -35,6 +35,7 @@ import {
   type DwellReading,
   type DwellRuleSpec,
   type DwellSource,
+  DWELL_GATE_DRY_MS,
   dwellEpisodeKey,
   nextDwellDeadline,
   SensorDwellWatcher,
@@ -126,6 +127,8 @@ interface WatchedRule {
 export class NcSensorDwellWatch {
   private readonly watcher = new SensorDwellWatcher()
   private readonly timers = new Map<string, () => void>()
+  /** The last gate state a skipped fire said, per episode — so a retry stays silent. */
+  private readonly gateSkipLogged = new Map<string, boolean | null>()
   /** Sensors seen on a live edge this process, by kind — reconcile candidates. */
   private readonly observed = new Map<number, Set<string>>()
   private readonly schedule: (run: () => void, delayMs: number) => () => void
@@ -403,7 +406,7 @@ export class NcSensorDwellWatch {
 
   private async sweep(): Promise<void> {
     const watched = this.watchedRules()
-    await this.reopenDryWindows(watched)
+    await this.watchGates(watched)
     const specs = new Map(watched.map((entry) => [entry.spec.ruleId, entry.spec]))
     for (const due of this.watcher.due(specs, this.deps.now())) {
       const entry = watched.find((item) => item.spec.ruleId === due.episode.ruleId)
@@ -423,31 +426,40 @@ export class NcSensorDwellWatch {
   }
 
   /**
-   * A window that notified and whose gate now reads FALSE (the shower stopped while the
-   * window stayed open) is reopened: a new epoch, a zero count. Without this read a rule
-   * with no repeat would never look at its gate again. A gate that cannot be read changes
-   * nothing — an unreadable station is not dry weather.
+   * A window that notified is watched through its gate: one that reads false for
+   * {@link DWELL_GATE_DRY_MS} without a break is a NEW shower (the window reopens); a true
+   * read clears the dry clock; one that cannot be read changes nothing. Without this read a
+   * rule with no repeat would never look at its gate again.
    */
-  private async reopenDryWindows(watched: readonly WatchedRule[]): Promise<void> {
+  private async watchGates(watched: readonly WatchedRule[]): Promise<void> {
     for (const episode of this.watcher.episodes()) {
       if (episode.firedCount === 0) continue
       const entry = watched.find((item) => item.spec.ruleId === episode.ruleId)
       if (entry === undefined || !dwellRuleIsGated(entry.rule)) continue
-      if ((await this.gateOf(entry.rule)) === false) await this.reopen(entry, episode)
+      await this.applyGate(entry, episode, await this.gateOf(entry.rule))
     }
   }
 
-  private async reopen(entry: WatchedRule, episode: DwellEpisode): Promise<void> {
-    const reopened = this.watcher.reopenForNextGate(
-      dwellEpisodeKey(episode.ruleId, episode.sensorId),
-    )
-    if (reopened === undefined) return
-    this.deps.logger.info('sensor dwell gate closed: the next pass notifies again', {
+  private async applyGate(
+    entry: WatchedRule,
+    episode: DwellEpisode,
+    gate: boolean | null,
+  ): Promise<void> {
+    const key = dwellEpisodeKey(episode.ruleId, episode.sensorId)
+    const result = this.watcher.observeGate(key, gate, this.deps.now())
+    if (result === undefined) return
+    await this.persist(result.episode)
+    if (result.change !== 'reopened') return
+    this.deps.logger.info('sensor dwell gate closed long enough: the next pass notifies again', {
       tags: { deviceId: episode.sensorId },
-      meta: { ruleId: entry.rule.id, since: reopened.since, gateEpoch: reopened.gateEpoch },
+      meta: {
+        ruleId: entry.rule.id,
+        since: result.episode.since,
+        gateEpoch: result.episode.gateEpoch,
+        dryMs: DWELL_GATE_DRY_MS,
+      },
     })
-    await this.persist(reopened)
-    this.arm(reopened)
+    this.arm(result.episode)
   }
 
   private async gateOf(rule: NcRule): Promise<boolean | null> {
@@ -455,7 +467,14 @@ export class NcSensorDwellWatch {
     if (this.deps.readGate === undefined) return null
     try {
       return await this.deps.readGate(rule)
-    } catch {
+    } catch (err: unknown) {
+      this.deps.logger.warn('sensor dwell gate read failed', {
+        tags: {
+          deviceId:
+            rule.conditions.deviceReading?.deviceId ?? rule.conditions.deviceState?.deviceId,
+        },
+        meta: { ruleId: rule.id, error: String(err) },
+      })
       return null
     }
   }
@@ -493,16 +512,22 @@ export class NcSensorDwellWatch {
     // reads false after notices went reopens the window (a new shower notifies again); one
     // that could not be read changes nothing, and the tick retries.
     const gate = await this.gateOf(entry.rule)
+    const gateKey = dwellEpisodeKey(episode.ruleId, episode.sensorId)
     if (gate !== true) {
-      this.deps.logger.info(
-        gate === false
-          ? 'sensor dwell fire skipped: a gate reads false'
-          : 'sensor dwell fire skipped: a gate could not be read',
-        { tags, meta: { ruleId: entry.rule.id, retry: 'next tick' } },
-      )
-      if (gate === false) await this.reopen(entry, episode)
+      // Said once per state change, not every tick (the tick retries silently).
+      if (this.gateSkipLogged.get(gateKey) !== gate) {
+        this.gateSkipLogged.set(gateKey, gate)
+        this.deps.logger.info(
+          gate === false
+            ? 'sensor dwell fire skipped: a gate reads false'
+            : 'sensor dwell fire skipped: a gate could not be read',
+          { tags, meta: { ruleId: entry.rule.id, retry: 'next tick' } },
+        )
+      }
+      if (episode.firedCount > 0) await this.applyGate(entry, episode, gate)
       return
     }
+    this.gateSkipLogged.delete(gateKey)
     const now = this.deps.now()
     // The count is durable BEFORE the notice leaves: a crash between the two loses at most
     // this one notice (said by the next boot's ledger), never sends it twice.

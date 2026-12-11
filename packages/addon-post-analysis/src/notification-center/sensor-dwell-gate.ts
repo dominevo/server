@@ -12,10 +12,16 @@
  * `null` (nothing was refused but something could not be read — D393). A rule with
  * no gate is `true`. `false` outranks `null`: a gate that read false is a fact.
  */
-import { type NcReadingSlices, type NcRule, readingGateOf } from '@dominevo/types'
+import {
+  type IScopedLogger,
+  type NcReadingSlices,
+  type NcRule,
+  readingGateOf,
+} from '@dominevo/types'
 import type { NcDeviceStateLookup } from './rule-engine.js'
 
 export interface DwellGateDeps {
+  readonly logger: IScopedLogger
   readonly now: () => number
   readonly readDeviceStates?: (ids: readonly number[]) => Promise<ReadonlyMap<number, string>>
   readonly readSlices?: (deviceId: number) => Promise<NcReadingSlices | null>
@@ -37,7 +43,11 @@ async function stateGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean | n
   let fresh: ReadonlyMap<number, string>
   try {
     fresh = await deps.readDeviceStates([gate.deviceId])
-  } catch {
+  } catch (err: unknown) {
+    deps.logger.warn('sensor dwell gate: the device state read threw', {
+      tags: { deviceId: gate.deviceId },
+      meta: { ruleId: rule.id, error: String(err) },
+    })
     return null
   }
   const state = fresh.get(gate.deviceId)
@@ -56,7 +66,11 @@ async function readingGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean |
   let slices: NcReadingSlices | null
   try {
     slices = await deps.readSlices(gate.deviceId)
-  } catch {
+  } catch (err: unknown) {
+    deps.logger.warn('sensor dwell gate: the reading read threw', {
+      tags: { deviceId: gate.deviceId },
+      meta: { ruleId: rule.id, error: String(err) },
+    })
     return null
   }
   if (slices === null) return null

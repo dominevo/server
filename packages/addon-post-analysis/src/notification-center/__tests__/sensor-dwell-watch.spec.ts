@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { makeLogRecorder } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcIncomingEvent } from '../event-intake.js'
 import type { NcLinkedStillsRequest } from '../live-intake.js'
+import { DWELL_GATE_DRY_MS } from '../sensor-dwell-watcher.js'
 import { NcSensorDwellWatch, type SensorSlices } from '../sensor-dwell-watch.js'
 import { SensorDwellStore } from '../sensor-dwell-store.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
@@ -553,6 +554,7 @@ const RAIN = {
   },
 }
 const HOUR = 3_600 * SEC
+const DRY = DWELL_GATE_DRY_MS
 
 describe('NcSensorDwellWatch — gates (deviceState word, deviceReading number)', () => {
   let h: Harness
@@ -632,27 +634,32 @@ describe('NcSensorDwellWatch — gates (deviceState word, deviceReading number)'
     expect(h.emitted).toHaveLength(1)
   })
 
-  it('a new shower in the same open window notifies AGAIN under a new epoch (no repeat configured)', async () => {
-    const watch = h.boot()
+  /** Fire once, then run the gate dry for DRY: the window is reopened (epoch 1). */
+  async function fireThenDry(watch: NcSensorDwellWatch): Promise<void> {
     await watch.hydrate()
     h.clock = T0 + 60 * SEC
     await watch.tick()
     expect(h.emitted).toHaveLength(1)
-    // the rain stops while the window stays open: the next read of the gate reopens it
     h.gate = false
     h.clock += 30 * SEC
+    await watch.tick() // the dry clock starts
+    expect(watch.episodes()).toMatchObject([{ gateEpoch: 0, firedCount: 1 }])
+    h.clock += DRY
     await watch.tick()
+  }
+
+  it('a new shower in the same open window notifies AGAIN after a dry spell (no repeat configured)', async () => {
+    const watch = h.boot()
+    await fireThenDry(watch)
     expect(watch.episodes()).toMatchObject([{ since: T0, firedCount: 0, gateEpoch: 1 }])
     expect(h.emitted).toHaveLength(1)
     // …and it survives a restart: the sent key is never reused
     const reloaded = h.boot()
     await reloaded.hydrate()
-    expect(reloaded.episodes()).toMatchObject([{ gateEpoch: 1, firedCount: 0 }])
-    // the second shower
+    expect(reloaded.episodes()).toMatchObject([{ gateEpoch: 1, firedCount: 0, notified: true }])
     h.gate = true
     h.clock += 30 * SEC
     await reloaded.tick()
-    expect(h.emitted).toHaveLength(2)
     expect(h.emitted.map((e) => e.subject.recordId)).toEqual([
       `dwell:${DOOR}:${T0}:0:0`,
       `dwell:${DOOR}:${T0}:1:0`,
@@ -661,7 +668,31 @@ describe('NcSensorDwellWatch — gates (deviceState word, deviceReading number)'
     expect(h.emitted).toHaveLength(2)
   })
 
-  it('an unreadable gate after a notice does NOT reopen the window (an offline station is not dry)', async () => {
+  it('a FLAPPING gate (drizzle) notifies once: a true read clears the dry clock', async () => {
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    for (let i = 0; i < 12; i++) {
+      h.gate = i % 2 === 1
+      h.clock += 30 * SEC
+      await watch.tick()
+    }
+    expect(h.emitted).toHaveLength(1)
+    expect(watch.episodes()).toMatchObject([{ gateEpoch: 0, firedCount: 1, gateFalseSince: 0 }])
+    // dry for less than the window, then wet: still one notice
+    h.gate = false
+    h.clock += 30 * SEC
+    await watch.tick()
+    h.clock += DRY - 60 * SEC
+    await watch.tick()
+    h.gate = true
+    h.clock += 30 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+  })
+
+  it('an unreadable gate neither starts nor clears the dry clock', async () => {
     const watch = h.boot()
     await watch.hydrate()
     h.clock = T0 + 60 * SEC
@@ -669,27 +700,81 @@ describe('NcSensorDwellWatch — gates (deviceState word, deviceReading number)'
     h.gate = null
     h.clock += 30 * SEC
     await watch.tick()
-    expect(watch.episodes()).toMatchObject([{ firedCount: 1, gateEpoch: 0 }])
+    expect(watch.episodes()).toMatchObject([{ gateFalseSince: 0 }])
+    h.gate = false
+    h.clock += 30 * SEC
+    await watch.tick()
+    const startedAt = h.clock
+    expect(watch.episodes()).toMatchObject([{ gateFalseSince: startedAt }])
+    h.gate = null
+    h.clock += DRY - 60 * SEC
+    await watch.tick()
+    expect(watch.episodes()).toMatchObject([{ gateFalseSince: startedAt, gateEpoch: 0 }])
+    h.gate = false
+    h.clock += 120 * SEC
+    await watch.tick()
+    expect(watch.episodes()).toMatchObject([{ gateEpoch: 1, firedCount: 0 }])
   })
 
-  it('the end follow-up carries the epoch of the shower it closes', async () => {
-    h.rules = [makeRule({ state: 'raised', afterSec: 60, notifyOnEnd: true }, RAIN)]
+  it('an unreadable gate after a notice does NOT reopen the window (an offline station is not dry)', async () => {
     const watch = h.boot()
     await watch.hydrate()
     h.clock = T0 + 60 * SEC
     await watch.tick()
-    h.gate = false
-    h.clock += 30 * SEC
-    await watch.tick()
-    h.gate = true
-    h.clock += 30 * SEC
-    await watch.tick()
-    expect(h.emitted).toHaveLength(2)
-    h.slices.set(DOOR, closedSlice(T0 + 500 * SEC))
+    h.gate = null
+    for (let i = 0; i < 5; i++) {
+      h.clock += DRY
+      await watch.tick()
+    }
+    expect(watch.episodes()).toMatchObject([{ firedCount: 1, gateEpoch: 0 }])
+  })
+
+  it('the end follow-up is sent after a reopen when the window closes with no second shower', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60, notifyOnEnd: true }, RAIN)]
+    const watch = h.boot()
+    await fireThenDry(watch)
+    expect(watch.episodes()).toMatchObject([{ firedCount: 0, notified: true }])
+    h.slices.set(DOOR, closedSlice(T0 + 5 * HOUR))
     for (let i = 0; i < 2; i++) {
       h.clock += 30 * SEC
       await watch.tick()
     }
+    expect(phases(h)).toEqual(['first', 'end'])
     expect(h.emitted.at(-1)?.subject.recordId).toBe(`dwell:${DOOR}:${T0}:1:end`)
+  })
+
+  it('a throwing gate reader is logged with the error and the sensor deviceId', async () => {
+    const watch = h.boot()
+    const inner = watch as unknown as { deps: { readGate: () => Promise<boolean | null> } }
+    inner.deps.readGate = async () => {
+      throw new Error('panel unreachable')
+    }
+    await watch.hydrate()
+    h.clock = T0 + 90 * SEC
+    await watch.tick()
+    expect(h.emitted).toEqual([])
+    const line = h.log.entries.find((e) => e.message.includes('gate read failed'))
+    expect(line?.extras?.meta).toMatchObject({
+      error: expect.stringContaining('panel unreachable'),
+    })
+    expect(line?.extras?.tags).toMatchObject({ deviceId: 9 })
+  })
+
+  it('a skipped fire says it once per state change, not on every tick', async () => {
+    h.gate = false
+    const watch = h.boot()
+    await watch.hydrate()
+    for (let i = 0; i < 4; i++) {
+      h.clock = T0 + 90 * SEC + i * 30 * SEC
+      await watch.tick()
+    }
+    expect(h.log.entries.filter((e) => e.message.includes('a gate reads false'))).toHaveLength(1)
+    h.gate = null
+    h.clock += 30 * SEC
+    await watch.tick()
+    await watch.tick()
+    expect(
+      h.log.entries.filter((e) => e.message.includes('a gate could not be read')),
+    ).toHaveLength(1)
   })
 })

@@ -1,4 +1,5 @@
 import { NcRuleInputSchema, type NcRule } from '@dominevo/types'
+import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { describe, expect, it } from 'vitest'
 import { readDwellGate, dwellRuleIsGated, type DwellGateDeps } from '../sensor-dwell-gate.js'
 
@@ -34,6 +35,7 @@ const wet = (rate: unknown) => ({ 'weather-station': { rainRate: rate, lastFetch
 
 function deps(over: Partial<DwellGateDeps> = {}): DwellGateDeps {
   return {
+    logger: makeSilentLogger(),
     now: () => NOW,
     readDeviceStates: async () => new Map([[42, 'armed_away']]),
     readSlices: async () => wet(2),

@@ -34,6 +34,8 @@ const NC_SENSOR_DWELL_COLUMNS = [
   { name: 'lastFiredAt', type: 'INTEGER' as const, notNull: true },
   // Added after the first release: an older row reads 0 (the first shower).
   { name: 'gateEpoch', type: 'INTEGER' as const, notNull: true, defaultValue: 0 },
+  { name: 'notified', type: 'INTEGER' as const, notNull: true, defaultValue: 0 },
+  { name: 'gateFalseSince', type: 'INTEGER' as const, notNull: true, defaultValue: 0 },
 ] as const
 
 const NC_SENSOR_DWELL_INDEXES = [
@@ -50,12 +52,27 @@ function recordToEpisode(key: string, data: Record<string, unknown>): DwellEpiso
   const firedCount = Number(data['firedCount'])
   const lastFiredAt = Number(data['lastFiredAt'])
   const gateEpoch = Number(data['gateEpoch'] ?? 0)
+  const gateFalseSince = Number(data['gateFalseSince'] ?? 0)
+  // A row written before the column existed: a count above zero IS a delivered notice.
+  const notified = Number(data['notified'] ?? 0) === 1 || firedCount > 0
   const ruleId = data['ruleId']
   const kind = data['kind']
   if (typeof ruleId !== 'string' || typeof kind !== 'string') return null
-  if (![sensorId, since, firedCount, lastFiredAt, gateEpoch].every(Number.isFinite)) return null
+  if (![sensorId, since, firedCount, lastFiredAt, gateEpoch, gateFalseSince].every(Number.isFinite))
+    return null
   if (dwellEpisodeKey(ruleId, sensorId) !== key) return null
-  return { ruleId, sensorId, kind, since, firedCount, lastFiredAt, gateEpoch, clearReads: 0 }
+  return {
+    ruleId,
+    sensorId,
+    kind,
+    since,
+    firedCount,
+    lastFiredAt,
+    gateEpoch,
+    notified,
+    gateFalseSince,
+    clearReads: 0,
+  }
 }
 
 const NC_SENSOR_DWELL_SPEC: DurableLedgerSpec<DwellEpisode> = {
@@ -72,6 +89,8 @@ const NC_SENSOR_DWELL_SPEC: DurableLedgerSpec<DwellEpisode> = {
     firedCount: row.firedCount,
     lastFiredAt: row.lastFiredAt,
     gateEpoch: row.gateEpoch,
+    notified: row.notified ? 1 : 0,
+    gateFalseSince: row.gateFalseSince,
   }),
   fromRecord: recordToEpisode,
   deviceIdOf: (row) => row.sensorId,

@@ -1093,6 +1093,7 @@ export class NotificationCenter implements NcEventConsumer {
       ...(deps.readSensorSlices !== undefined ? { readSlices: deps.readSensorSlices } : {}),
       readGate: (rule) =>
         readDwellGate(rule, {
+          logger: this.logger.child('sensor-dwell'),
           now: () => this.now(),
           ...(deps.readDeviceStates !== undefined
             ? { readDeviceStates: deps.readDeviceStates }
