@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification rules notify when a sensor stays in a state for a set time, with repeats and an end notice
 - A sensor dwell notice shows the live picture of the cameras linked to the sensor, and its repeats are no longer held back by the rule cooldown
 
+
+
 ## [0.1.38] - 2026-12-11
 
 ### Added
