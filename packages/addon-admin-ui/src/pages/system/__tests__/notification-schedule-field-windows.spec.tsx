@@ -97,6 +97,26 @@ describe('ScheduleField windows', () => {
       })
     })
 
+    it('a clause-only schedule has no invert toggle; one with a time window keeps it', () => {
+      const clauseOnly: NcSchedule = {
+        windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440 }],
+        modes: { holiday: true },
+      }
+      const { unmount } = render(
+        <ScheduleField value={clauseOnly} onChange={() => {}} allowSunTimes />,
+      )
+      expect(screen.queryByLabelText('Active outside the windows')).toBeNull()
+      unmount()
+      render(
+        <ScheduleField
+          value={{ ...SCHEDULE, invert: false, modes: { holiday: true } }}
+          onChange={() => {}}
+          allowSunTimes
+        />,
+      )
+      expect(screen.getByLabelText('Active outside the windows')).toBeTruthy()
+    })
+
     it('editing a window keeps the stored clause', () => {
       const onChange = vi.fn()
       const withModes: NcSchedule = { ...SCHEDULE, modes: { holiday: false } }

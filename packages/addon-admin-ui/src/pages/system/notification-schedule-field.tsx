@@ -84,6 +84,23 @@ const ALL_DAY_WINDOW: NcScheduleWindow = {
   endMinute: 1440,
 }
 
+/** A schedule that is only a season / holiday clause: its one window is the all-day one the clause is stored over. */
+function isClauseOnly(
+  windows: readonly NcScheduleWindow[],
+  modes: ModeClause | undefined,
+): boolean {
+  const [only] = windows
+  return (
+    modes !== undefined &&
+    windows.length === 1 &&
+    only !== undefined &&
+    only.days.length === ALL_DAY_WINDOW.days.length &&
+    only.startMinute === 0 &&
+    only.endMinute >= ALL_DAY_WINDOW.endMinute - 1 &&
+    only.between === undefined
+  )
+}
+
 function newSendTime(defaultMinute: number): NcSummarySendTime {
   return { days: [...DEFAULT_SEND_TIME.days], minute: defaultMinute }
 }
@@ -131,6 +148,9 @@ function WindowsScheduleField({
   const invert = value?.invert ?? false
 
   const modes = value?.modes
+  // Invert flips a time window; over a clause alone it has no meaning, so it is offered only when
+  // a window is there to flip (or an old invert flag is stored and must stay clearable).
+  const showInvert = windows.length > 0 && (invert || !isClauseOnly(windows, modes))
 
   const commit = (
     nextWindows: NcScheduleWindow[],
@@ -194,7 +214,7 @@ function WindowsScheduleField({
         >
           <Plus className="h-3 w-3" /> {t('system.notificationScheduleField.addWindow')}
         </Button>
-        {windows.length > 0 && (
+        {showInvert && (
           <label className="flex items-center gap-1.5 text-caption text-foreground-subtle">
             <Checkbox
               checked={invert}

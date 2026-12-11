@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- The schedule editor no longer offers 'Active outside the windows' on a schedule that is only a season or holiday clause
 
 ## [0.1.87] - 2026-12-11
 
