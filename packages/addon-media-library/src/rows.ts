@@ -11,6 +11,7 @@ export const ITEMS = 'media-library:items'
 export const FILES = 'media-library:files'
 export const PROGRESS = 'media-library:progress'
 export const PINS = 'media-library:pins'
+export const FOLDER_PINS = 'media-library:folder-pins'
 export const WATCHLIST = 'media-library:watchlist'
 export const BLOCKS = 'media-library:blocks'
 export const MARKERS = 'media-library:markers'
@@ -92,6 +93,20 @@ export type FileRow = z.infer<typeof FileRowSchema>
 export const PIN_SOURCES = ['plex', 'manual'] as const
 export const PinSourceSchema = z.enum(PIN_SOURCES)
 export type PinSource = z.infer<typeof PinSourceSchema>
+
+/**
+ * A folder (or a movie file) pinned to external ids: the scanner asks the providers for these ids
+ * instead of parsing the folder name. `arr` rows come from the follow import, `manual` ones from an admin.
+ */
+export const FolderPinRowSchema = z.object({
+  path: z.string(),
+  source: z.enum(['arr', 'manual']),
+  kind: z.enum(['series', 'movie']),
+  tvdbId: z.number().int().nullable(),
+  tmdbId: z.number().int().nullable(),
+  pinnedAt: z.number().int(),
+})
+export type FolderPinRow = z.infer<typeof FolderPinRowSchema>
 
 export const PinRowSchema = z.object({
   itemId: z.string(),
@@ -259,6 +274,18 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('tvdbId'),
       int('tmdbId'),
       text('imdbId'),
+      int('pinnedAt', true),
+    ],
+  },
+  {
+    collection: FOLDER_PINS,
+    primaryKey: ['path', 'source'],
+    columns: [
+      text('path', true),
+      text('source', true),
+      text('kind', true),
+      int('tvdbId'),
+      int('tmdbId'),
       int('pinnedAt', true),
     ],
   },

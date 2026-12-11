@@ -42,6 +42,9 @@ import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
 import { createItemBlockHandlers } from './item-blocks.js'
 import { arrSourcesOn } from './arr-import.js'
+import { parseRows, queryAll } from './db.js'
+import { clearFolderPin, writeFolderPins } from './folder-pins.js'
+import { FOLDER_PINS, FolderPinRowSchema } from './rows.js'
 import { ArrFollowImportController } from './arr-follow-import-controller.js'
 import { ArrImportController } from './arr-import-controller.js'
 import { PlexClient } from './plex-client.js'
@@ -74,6 +77,7 @@ import {
   MediaLibrarySettingsSchema,
   type MediaLibrarySettings,
   SETTINGS_CAP,
+  posterArrSource,
   resolvePlex,
   resolveSources,
   resolveOpenSubtitles,
@@ -371,6 +375,17 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         movies: sources.moviesConnection ?? null,
         get: httpArrFetch,
         follows,
+        folderPins: {
+          heldKeys: async () => {
+            const held = await queryAll(db, FOLDER_PINS, 'path', { where: { source: 'arr' } })
+            return new Set(
+              parseRows(FolderPinRowSchema, held, (m) =>
+                logger.warn(`dropped a folder pin: ${m}`),
+              ).map((row) => `${row.path}|${row.tvdbId ?? ''}|${row.tmdbId ?? ''}`),
+            )
+          },
+          write: (writes) => writeFolderPins(db, 'arr', writes, Date.now()),
+        },
         logger,
         now: () => Date.now(),
       })
@@ -474,14 +489,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       access: 'viewer',
       handler: createImagePlaneHandler({
         source: (itemId, which) => store.imageSource(itemId, which),
-        arrSource: async (sourceId) => {
-          const sources = resolveSources(await this.readSettings())
-          return sourceId === 'arr-series'
-            ? sources.series
-            : sourceId === 'arr-movies'
-              ? sources.movies
-              : null
-        },
+        arrSource: async (sourceId) =>
+          posterArrSource(resolveSources(await this.readSettings()), sourceId),
         cacheDir: join(ctx.dataDir, IMG_CACHE_DIR),
         fetchImage: httpImageFetch,
         fetchRemote: httpRemoteFetch,
@@ -540,6 +549,19 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         arrFollowImportPreview: async () => startArrFollow('preview'),
         arrFollowImportRun: async () => startArrFollow('run'),
         arrFollowImportStatus: async () => arrFollowImports.status(),
+        setPinnedMatch: async (input) => {
+          await writeFolderPins(
+            db,
+            'manual',
+            [{ path: input.path, kind: input.kind, tvdbId: input.tvdbId, tmdbId: input.tmdbId }],
+            Date.now(),
+          )
+          return { path: input.path, pinned: true }
+        },
+        clearPinnedMatch: async (input) => {
+          await clearFolderPin(db, 'manual', input.path)
+          return { path: input.path, pinned: false }
+        },
       },
     }
   }

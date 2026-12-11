@@ -84,6 +84,23 @@ export const mediaLibraryActions = defineCustomActions({
     }),
     { kind: 'query', auth: 'admin' },
   ),
+  // A pinned match: this folder (or movie file) is that title, whatever its name says. A later "match to…"
+  // screen writes the same record; an arr pin underneath is untouched.
+  setPinnedMatch: customAction(
+    z.object({
+      path: z.string().min(1),
+      kind: z.enum(['series', 'movie']),
+      tvdbId: z.number().int().nullable(),
+      tmdbId: z.number().int().nullable(),
+    }),
+    z.object({ path: z.string(), pinned: z.boolean() }),
+    { kind: 'mutation', auth: 'admin' },
+  ),
+  clearPinnedMatch: customAction(
+    z.object({ path: z.string().min(1) }),
+    z.object({ path: z.string(), pinned: z.boolean() }),
+    { kind: 'mutation', auth: 'admin' },
+  ),
   // Item blocks: an admin hides one series or movie from chosen users (nothing else hides anything).
   listItemBlocks: customAction(NoInput, z.array(ItemBlock), { kind: 'query', auth: 'admin' }),
   listBlockableUsers: customAction(NoInput, z.array(BlockUser), { kind: 'query', auth: 'admin' }),

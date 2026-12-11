@@ -4,9 +4,11 @@ import {
   fetchMonitoredMovies,
   fetchMonitoredSeries,
   type ArrFetch,
+  type ArrMonitoredMovie,
   type ArrMonitoredSeason,
   type ArrMonitoredSeries,
 } from './arr-client.js'
+import { localPathOf, type FolderPinWrite } from './folder-pins.js'
 import type { ArrSourceSettings } from './settings.js'
 
 /** Titles a bucket of the report names; the count is always the whole bucket. */
@@ -38,6 +40,15 @@ export const ArrFollowReportSchema = z.object({
   }),
   series: KindReportSchema,
   movies: KindReportSchema,
+  /** Folder pins the import writes (a preview: would write) from the apps' paths. */
+  pins: z.object({
+    /** Pins not held yet. */
+    added: z.number().int(),
+    /** Pins already held with the same ids: nothing to write. */
+    alreadyPinned: z.number().int(),
+    /** Paths no path mapping applied to: kept as the app said them, matched by folder name. */
+    unmapped: z.number().int(),
+  }),
 })
 export type ArrFollowReport = z.infer<typeof ArrFollowReportSchema>
 
@@ -107,7 +118,19 @@ export interface FollowImportTarget {
   }>
 }
 
+/** Where folder pins live: the import writes the ones the apps' paths give, never reads anything else. */
+export interface FolderPinStore {
+  /** Held `arr` pins as `path|tvdbId|tmdbId`. */
+  heldKeys(): Promise<ReadonlySet<string>>
+  write(writes: readonly FolderPinWrite[]): Promise<void>
+}
+
+export const pinKey = (write: FolderPinWrite): string =>
+  `${write.path}|${write.tvdbId ?? ''}|${write.tmdbId ?? ''}`
+
 export interface ArrFollowDeps {
+  /** Optional: without it the import follows only. */
+  readonly folderPins?: FolderPinStore
   /** The connections, enabled or not: a read-only import needs the URL and key, not the source switch. */
   readonly series: ArrSourceSettings | null
   readonly movies: ArrSourceSettings | null
@@ -184,10 +207,12 @@ export async function runArrFollowImport(
       movies.unresolved.add(entry.title, reasonOf(error))
     }
   }
+  const pins = await pinFolders(deps, mode, monitoredSeries, monitoredMovies)
   return {
     mode,
     startedAt,
     finishedAt: deps.now(),
+    pins,
     sources: {
       series: deps.series === null ? 'not-configured' : 'read',
       movies: deps.movies === null ? 'not-configured' : 'read',
@@ -228,4 +253,45 @@ async function importSeries(
     })
     out.unresolved.add(entry.title, reasonOf(error))
   }
+}
+
+/** The pins the apps' own `path` give: a folder the app keeps a series or movie in is that title, whatever it is called. */
+async function pinFolders(
+  deps: ArrFollowDeps,
+  mode: 'preview' | 'run',
+  series: readonly ArrMonitoredSeries[],
+  movies: readonly ArrMonitoredMovie[],
+): Promise<ArrFollowReport['pins']> {
+  const store = deps.folderPins
+  if (store === undefined) return { added: 0, alreadyPinned: 0, unmapped: 0 }
+  const held = await store.heldKeys()
+  const wanted = new Map<string, FolderPinWrite>()
+  let unmapped = 0
+  const consider = (
+    source: ArrSourceSettings | null,
+    kind: FolderPinWrite['kind'],
+    path: string | null,
+    tvdbId: number | null,
+    tmdbId: number | null,
+    title: string,
+  ): void => {
+    if (path === null || path === '' || source === null) return
+    if (tvdbId === null && tmdbId === null) return
+    const local = localPathOf(path, source.pathFrom, source.pathTo)
+    if (local === path.replace(/\/+$/, '')) {
+      unmapped += 1
+      deps.logger.info('folder pin kept with the path the app gave: no path mapping applies', {
+        meta: { title, path },
+      })
+    }
+    const write: FolderPinWrite = { path: local, kind, tvdbId, tmdbId }
+    wanted.set(pinKey(write), write)
+  }
+  for (const entry of series)
+    consider(deps.series, 'series', entry.path, entry.tvdbId, entry.tmdbId, entry.title)
+  for (const entry of movies)
+    consider(deps.movies, 'movie', entry.path, null, entry.tmdbId, entry.title)
+  const fresh = [...wanted].filter(([key]) => !held.has(key)).map(([, write]) => write)
+  if (mode === 'run' && fresh.length > 0) await store.write(fresh)
+  return { added: fresh.length, alreadyPinned: wanted.size - fresh.length, unmapped }
 }

@@ -65,6 +65,39 @@ export function stripReleaseTags(title: string): string {
   return out.trim()
 }
 
+const LEADING_TAG = new RegExp(
+  `^[([](?:${RELEASE_TAGS.map((tag) => tag.replace(' ', '[\\s._-]?')).join('|')})[)\\]]\\s*`,
+  'i',
+)
+const EPISODE_TOKEN = /\s*[-\u2013\u2014]?\s*\b\d{1,2}\s*[x\u00d7]\s*\d{2,3}\b.*$/i
+
+export interface FolderSeriesName {
+  readonly title: string
+  readonly year: number | null
+  /** The folder name carried a tag, an episode token or a year the title was cleaned of. */
+  readonly cleaned: boolean
+}
+
+/** The series a folder names: language tags, a trailing `3x01` episode token and a year suffix are not the title. */
+export function seriesNameOfFolder(folderName: string): FolderSeriesName {
+  let name = folderName.trim()
+  for (
+    let next = name.replace(LEADING_TAG, '');
+    next !== name;
+    next = name.replace(LEADING_TAG, '')
+  ) {
+    name = next
+  }
+  name = name.replace(EPISODE_TOKEN, '')
+  const guess = guessFromFilename(stripReleaseTags(name), '')
+  const title = stripReleaseTags(guess.title)
+  return {
+    title,
+    year: guess.year,
+    cleaned: guess.year !== null || title !== cleanName(folderName),
+  }
+}
+
 function cleanName(raw: string): string {
   return raw
     .replace(/[._]+/g, ' ')

@@ -213,6 +213,19 @@ function rootLines(text: string): string[] {
 }
 
 /**
+ * The connection that serves the cover of an arr item already in the catalogue. Reading an existing item's
+ * poster is not harvesting, so it ignores the source switch and needs only URL and key.
+ */
+export function posterArrSource(
+  sources: Pick<ResolvedSources, 'seriesConnection' | 'moviesConnection'>,
+  sourceId: string,
+): ArrSourceSettings | null {
+  if (sourceId === 'arr-series') return sources.seriesConnection ?? null
+  if (sourceId === 'arr-movies') return sources.moviesConnection ?? null
+  return null
+}
+
+/**
  * A source is ON only when both its URL and key are set AND it is enabled; a half-filled one is off, not
  * guessed. The `*Connection` fields ignore the switch: a read-only import needs the connection, not the source.
  */

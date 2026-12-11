@@ -9,10 +9,11 @@ import {
 import { type DbData, type LibraryDb, queryAll } from './db.js'
 import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
-import { FOLDER, folderItems } from './folder-items.js'
+import { FOLDER, folderItemsPinned } from './folder-items.js'
+import { loadFolderPins } from './folder-pins.js'
 import { type VideoRootFiles, videoItems } from './video-items.js'
 import { MatchCache } from './match-cache.js'
-import { loadPins } from './pins.js'
+import { loadPins, type PinnedIds } from './pins.js'
 import type { ImageProvider, MetadataProvider } from './metadata.js'
 import { itemId, mapPath } from './naming.js'
 import { type NewItem, newItem as row } from './new-item.js'
@@ -311,7 +312,11 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     ...mediaRoots.map((root) => ({ root, videos: false })),
     ...videoList.map((root) => ({ root, videos: true })),
   ]
+  const folderItemPins = new Map<string, PinnedIds>()
   if (walkRoots.length > 0) {
+    const folderPins = await loadFolderPins(db, (message) =>
+      logger.warn(`dropped an unreadable folder pin: ${message}`),
+    )
     await harvest(FOLDER, async () => {
       const found: NewItem[] = []
       let allComplete = true
@@ -335,7 +340,11 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
           })
         }
         if (videos) videoFiles.push({ root, paths })
-        else found.push(...(await folderItems(root, paths, reader)))
+        else {
+          const pinned = await folderItemsPinned(root, paths, reader, folderPins)
+          found.push(...pinned.items)
+          for (const [id, ids] of pinned.pins) folderItemPins.set(id, ids)
+        }
       }
       if (videoFiles.length > 0) {
         const knownAlbums = [...existingItems.values()].flatMap((item) =>
@@ -367,6 +376,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   // Metadata: per field, first answer wins (local files, the arr app, online, the file name).
   const cache = await MatchCache.load(db, deps.now)
   const pins = await loadPins(db, (message) => logger.warn(`dropped an unreadable pin: ${message}`))
+  // A folder pin settles an item its own pin does not: an item pin (Plex, an admin's identify) wins.
+  for (const [id, ids] of folderItemPins) if (!pins.has(id)) pins.set(id, ids)
   const saveMatches = async (atLeast: number): Promise<void> => {
     if (cache.pending === 0 || cache.pending < atLeast) return
     try {

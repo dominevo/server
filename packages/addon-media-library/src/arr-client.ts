@@ -158,6 +158,7 @@ export const httpArrFetch: ArrFetch = async (url, apiKey) => {
 
 const FollowSeriesSchema = z.object({
   title: z.string(),
+  path: z.string().nullish(),
   year: z.number().int().nullish(),
   tvdbId: z.number().int().nullish(),
   tmdbId: z.number().int().nullish(),
@@ -168,6 +169,7 @@ const FollowSeriesSchema = z.object({
 })
 const FollowMovieSchema = z.object({
   title: z.string(),
+  path: z.string().nullish(),
   year: z.number().int().nullish(),
   tmdbId: z.number().int().nullish(),
   monitored: z.boolean().default(false),
@@ -184,11 +186,14 @@ export interface ArrMonitoredSeries {
   readonly year: number | null
   readonly tvdbId: number | null
   readonly tmdbId: number | null
+  /** The folder the app keeps the series in, as the app sees it. */
+  readonly path: string | null
   readonly seasons: readonly ArrMonitoredSeason[]
 }
 
 export interface ArrMonitoredMovie {
   readonly title: string
+  readonly path: string | null
   readonly year: number | null
   readonly tmdbId: number | null
 }
@@ -206,6 +211,7 @@ export async function fetchMonitoredSeries(
       year: raw.year ?? null,
       tvdbId: raw.tvdbId ?? null,
       tmdbId: raw.tmdbId ?? null,
+      path: raw.path ?? null,
       seasons: raw.seasons,
     }))
 }
@@ -218,5 +224,10 @@ export async function fetchMonitoredMovies(
   const list = z.array(FollowMovieSchema).parse(await get(api(source, 'movie'), source.apiKey))
   return list
     .filter((raw) => raw.monitored)
-    .map((raw) => ({ title: raw.title, year: raw.year ?? null, tmdbId: raw.tmdbId ?? null }))
+    .map((raw) => ({
+      title: raw.title,
+      path: raw.path ?? null,
+      year: raw.year ?? null,
+      tmdbId: raw.tmdbId ?? null,
+    }))
 }

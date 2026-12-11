@@ -1,6 +1,8 @@
 import { basename, dirname, relative, sep } from 'node:path'
-import { foldTitle, guessFromFilename, hashKey, itemId, stripReleaseTags } from './naming.js'
+import { foldTitle, guessFromFilename, hashKey, itemId, seriesNameOfFolder } from './naming.js'
+import { type FolderPinIndex, pinForPath } from './folder-pins.js'
 import { type NewItem, newItem } from './new-item.js'
+import type { PinnedIds } from './pins.js'
 import { type LocalReader, seasonOfFolder } from './sidecars.js'
 
 export const FOLDER = 'folder'
@@ -14,7 +16,7 @@ function loneEpisodeNumber(baseName: string): number | null {
 }
 
 function crossFormat(baseName: string): { season: number; episode: number } | null {
-  const match = /(?:^|[\s._-])(\d{1,2})x(\d{2,3})(?:[\s._-]|$)/i.exec(baseName)
+  const match = /(?:^|[\s._-])(\d{1,2})[x\u00d7](\d{2,3})(?:[\s._-]|$)/i.exec(baseName)
   return match?.[1] === undefined || match[2] === undefined
     ? null
     : { season: Number(match[1]), episode: Number(match[2]) }
@@ -121,6 +123,23 @@ export async function folderItems(
   paths: readonly string[],
   reader: LocalReader,
 ): Promise<NewItem[]> {
+  return (await folderItemsPinned(root, paths, reader, new Map())).items
+}
+
+export interface PinnedFolderItems {
+  readonly items: NewItem[]
+  /** The ids of the folder pins that applied, by item id: the metadata step asks for these, never the name. */
+  readonly pins: Map<string, PinnedIds>
+}
+
+/** {@link folderItems} that also answers which items a folder pin settled (a series folder, or a movie file or folder). */
+export async function folderItemsPinned(
+  root: string,
+  paths: readonly string[],
+  reader: LocalReader,
+  folderPins: FolderPinIndex,
+): Promise<PinnedFolderItems> {
+  const pins = new Map<string, PinnedIds>()
   const classified = await Promise.all(paths.map((path) => classify(root, path, reader)))
   const out: NewItem[] = []
   const groups = new Map<string, Classified[]>()
@@ -128,6 +147,11 @@ export async function folderItems(
     if (entry.kind === 'movie') {
       const named = movieNamed(root, entry)
       const title = named.title === '' ? basename(entry.path).replace(/\.[^.]+$/, '') : named.title
+      const movieDir = dirname(entry.path)
+      const moviePin =
+        pinForPath(folderPins, entry.path) ??
+        (movieDir === root ? null : pinForPath(folderPins, movieDir))
+      if (moviePin !== null) pins.set(itemId(FOLDER, 'm', hashKey(entry.path)), moviePin)
       out.push(
         newItem({
           id: itemId(FOLDER, 'm', hashKey(entry.path)),
@@ -149,15 +173,17 @@ export async function folderItems(
   for (const [key, members] of groups) {
     const seriesDir = key.startsWith('name:') ? null : key
     const folderName = seriesDir === null || seriesDir === root ? null : basename(seriesDir)
-    const folderGuess = folderName === null ? null : guessFromFilename(folderName, '')
-    const folderTitle =
-      folderGuess !== null && folderGuess.title !== '' ? stripReleaseTags(folderGuess.title) : null
+    const folderGuess = folderName === null ? null : seriesNameOfFolder(folderName)
+    const folderTitle = folderGuess !== null && folderGuess.title !== '' ? folderGuess.title : null
     const title =
-      (folderGuess !== null && folderGuess.year !== null ? folderTitle : null) ??
+      (folderGuess?.cleaned === true ? folderTitle : null) ??
       commonTitle(members.map((entry) => entry.namedTitle)) ??
       folderTitle ??
       (basename(root) === '' ? 'Unknown' : basename(root))
     const seriesId = itemId(FOLDER, 's', hashKey(foldTitle(title)))
+    const seriesPin =
+      seriesDir === null || seriesDir === root ? null : pinForPath(folderPins, seriesDir)
+    if (seriesPin !== null) pins.set(seriesId, seriesPin)
     out.push(
       newItem({
         id: seriesId,
@@ -185,5 +211,5 @@ export async function folderItems(
       )
     }
   }
-  return out
+  return { items: out, pins }
 }

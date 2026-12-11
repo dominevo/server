@@ -63,7 +63,10 @@ export function createLocalReader(): LocalReader {
 export function seasonOfFolder(name: string): number | null {
   const trimmed = name.trim()
   if (/^specials?$/i.test(trimmed)) return 0
-  const match = /^(?:season|stagione|s)[\s._-]*(\d{1,3})$/i.exec(trimmed)
+  const match =
+    /^(?:season|stagione|s)[\s._-]*(\d{1,3})(?:[\s._-]+[([]?(?:sub[\s._-]?)?(?:ita|eng|multi|dual|dub)[)\]]?)?$/i.exec(
+      trimmed,
+    )
   return match?.[1] === undefined ? null : Number(match[1])
 }
 
