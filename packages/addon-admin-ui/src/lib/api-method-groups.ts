@@ -205,6 +205,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'doorbellCall',
     'jobs',
     'jobSource',
+    'liveViewLink',
     'notificationOutput',
     'notificationRules',
     'notifications',
