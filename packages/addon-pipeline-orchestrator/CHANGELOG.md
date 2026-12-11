@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Places settings: the address service description says it also receives the position of a place or device whose location is opened.
+- The web viewer ships 0.1.76.
 
 ## [0.1.90] - 2026-12-10
 
