@@ -217,6 +217,7 @@ import {
   settingsStoreCapability,
   sharingCapability,
   sirenCapability,
+  siteModesCapability,
   smokeCapability,
   smtpProviderCapability,
   snapshotCapability,
@@ -456,6 +457,7 @@ import {
   createCapRouter_settingsStore,
   createCapRouter_sharing,
   createCapRouter_siren,
+  createCapRouter_siteModes,
   createCapRouter_smoke,
   createCapRouter_smtpProvider,
   createCapRouter_snapshot,
@@ -2093,6 +2095,10 @@ export function mountAllCaps(services: MountAllCapsServices) {
     ),
     siren: createCapRouter_siren(
       (_ctx) => requireDeviceScoped(reg, 'siren') as InferProvider<typeof sirenCapability> | null,
+      remoteCapProxy,
+    ),
+    siteModes: createCapRouter_siteModes(
+      (_ctx) => reg?.getSingleton<InferProvider<typeof siteModesCapability>>('site-modes') ?? null,
       remoteCapProxy,
     ),
     smoke: createCapRouter_smoke(

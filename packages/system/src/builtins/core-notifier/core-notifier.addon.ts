@@ -76,6 +76,7 @@ export class CoreNotifierAddon extends BaseAddon {
           return null
         }
       },
+      readSiteModes: async () => (await api.siteModes.getModes.query({})).modes,
       ledger: new MemberLedger({ now: () => Date.now() }),
       now: () => Date.now(),
       logger,

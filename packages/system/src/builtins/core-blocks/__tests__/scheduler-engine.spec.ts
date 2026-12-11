@@ -500,6 +500,42 @@ describe('scheduler engine — holds', () => {
     expect(w.calls).toHaveLength(1)
   })
 
+  it('a hold gated on the HOLIDAY wakes when the modes change, with no clock boundary (planning#1137)', async () => {
+    const w = await harness({
+      start: h(9),
+      devices: [{ id: 1 }],
+      seed: new Map([['1|switch', { on: false }]]),
+    })
+    w.modes.value = { season: 'summer', holiday: false, nextChangeAtMs: null }
+    const activeWhen: AutomationWhen = { kind: 'time-is', modes: { holiday: true } }
+    await w.create(scheduler([hold()], { activeWhen }))
+    await w.engine.start()
+    await w.settle()
+    expect(w.calls).toHaveLength(0)
+    // the authority announces the change; the engine re-reads it on reload
+    w.modes.value = { season: 'summer', holiday: true, nextChangeAtMs: null }
+    await w.engine.reload()
+    await w.settle()
+    expect(w.calls).toHaveLength(1)
+    w.modes.value = { season: 'summer', holiday: false, nextChangeAtMs: null }
+    await w.engine.reload()
+    await w.settle()
+    expect(w.engine.status()[0]?.hold?.suspendedInactive).toBe(true)
+  })
+
+  it('a hold naming a mode nobody answered stays inactive (never guessed)', async () => {
+    const w = await harness({
+      start: h(9),
+      devices: [{ id: 1 }],
+      seed: new Map([['1|switch', { on: false }]]),
+    })
+    const activeWhen: AutomationWhen = { kind: 'time-is', modes: { holiday: false } }
+    await w.create(scheduler([hold()], { activeWhen }))
+    await w.engine.start()
+    await w.settle()
+    expect(w.calls).toHaveLength(0)
+  })
+
   it('the higher priority holds a device; the lower is overridden', async () => {
     const w = await harness({
       start: h(9),

@@ -12,20 +12,34 @@
  * A failed read changes nothing (D49): the last good site stays, and a centre
  * that never read one has none, so every sun window reads its clock minutes.
  */
-import type { IScopedLogger, SiteReading, TimeSite } from '@dominevo/types'
-import { siteFor } from '@dominevo/types'
+import type { IScopedLogger, SiteModesReading, SiteReading, TimeSite } from '@dominevo/types'
+import { errMsg, siteFor, siteWithModes, zoneOnlySite } from '@dominevo/types'
 
 export class ScheduleSiteCache {
   private site: TimeSite | undefined
+  /** The zone of the last site read: a schedule that names a season or holiday needs it without a location. */
+  private zone: string | undefined
+  private modes: SiteModesReading | undefined
+  private lastModesError: string | null = null
 
   constructor(
     private readonly read: (() => Promise<SiteReading>) | undefined,
     private readonly logger: IScopedLogger,
+    /** The season and holiday (planning#1137), read beside the site; absent means no reader. */
+    private readonly readModes?: () => Promise<SiteModesReading>,
   ) {}
 
-  /** The cached site, or undefined (unread, no location set, or no reader). */
+  /**
+   * The cached site carrying the site modes, or undefined (unread, no location set and no modes, or
+   * no reader). A site WITHOUT a location but WITH modes is zone-only: its sun windows read their
+   * clock minutes, exactly as with no site.
+   */
   current(): TimeSite | undefined {
-    return this.site
+    const base =
+      this.site ??
+      (this.zone !== undefined && this.modes !== undefined ? zoneOnlySite(this.zone) : undefined)
+    if (base === undefined) return undefined
+    return siteWithModes(base, this.modes === undefined ? null : { modes: this.modes })
   }
 
   /**
@@ -46,14 +60,38 @@ export class ScheduleSiteCache {
 
   /** Re-read the site. Never throws; a failure keeps what was there. */
   async refresh(): Promise<void> {
+    await Promise.all([this.refreshSite(), this.refreshModes()])
+  }
+
+  private async refreshSite(): Promise<void> {
     if (this.read === undefined) return
     try {
       const reading = await this.read()
       this.site = siteFor(reading) ?? undefined
+      this.zone = reading.timeZone
     } catch (err: unknown) {
       this.logger.warn('site location read failed; sun-relative schedules keep the last site', {
         meta: { error: String(err) },
       })
+    }
+  }
+
+  /** A failed read keeps the last modes (D49); a never-read one leaves a schedule naming a mode inactive, logged. */
+  private async refreshModes(): Promise<void> {
+    if (this.readModes === undefined) return
+    try {
+      this.modes = await this.readModes()
+      this.lastModesError = null
+    } catch (err: unknown) {
+      const message = errMsg(err)
+      if (message === this.lastModesError) return
+      this.lastModesError = message
+      this.logger.warn(
+        this.modes === undefined
+          ? 'site modes unreadable; a schedule naming a season or holiday is inactive'
+          : 'site modes read failed; schedules keep the last season and holiday',
+        { meta: { error: message } },
+      )
     }
   }
 }

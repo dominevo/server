@@ -246,6 +246,7 @@ Singleton or collection providers, addressed without a device.
 | `server-management` | 8 | — | — | — | — | — |
 | `settings-store` | 17 | — | — | — | — | `storage-orchestrator` |
 | `sharing` | 6 | — | — | — | — | `local-auth` |
+| `site-modes` | 4 | — | — | — | — | `core-blocks` |
 | `smtp-provider` | 2 | — | — | — | ✓ | `google-services` `smtp-nodemailer` |
 | `sso-bridge` | 2 | — | — | — | ✓ | — |
 | `storage` | 17 | — | — | — | — | `storage-orchestrator` |

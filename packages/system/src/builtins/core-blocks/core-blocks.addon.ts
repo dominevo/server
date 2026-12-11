@@ -35,6 +35,7 @@ import {
   seedInstanceOnce,
   powerSourceCapability,
   daylightPhaseCapability,
+  siteModesCapability,
   aiActionsCapability,
   PHASE_RECHECK_MS,
   timedRunCapability,
@@ -63,6 +64,7 @@ import {
 import { isRecord, parseConfirmedStateChanged } from '../shared/device-state-changed.js'
 import { armTimedRuns, buildTimedRunService } from './timed-run/timed-run-wiring.js'
 import { DaylightPhaseService } from './daylight/daylight-phase-service.js'
+import { SiteModesService } from './site-modes/site-modes-service.js'
 import type { TimedRunService } from './timed-run/timed-run-service.js'
 import {
   type BlockProcessHost,
@@ -183,6 +185,11 @@ export class CoreBlocksAddon extends BaseAddon {
     readonly service: DaylightPhaseService
     readonly timer: NodeJS.Timeout
   } | null = null
+  /** The season and holiday authority (planning#1137); its re-check timer (re-armed per run) dies with it. */
+  private siteModes: {
+    readonly service: SiteModesService
+    timer: NodeJS.Timeout | null
+  } | null = null
   /** ONE composition API per process: its write queue is what keeps two saves from judging each other stale. */
   private compositionApi: CompositionApi | null = null
   /** The identity-link contributions (D1063); armed at boot. */
@@ -267,6 +274,7 @@ export class CoreBlocksAddon extends BaseAddon {
     })
 
     this.daylight = this.buildDaylight(records, schedulers)
+    this.siteModes = this.buildSiteModes(records, schedulers)
 
     // esbuild is imported lazily and ONCE: it is a real dependency, and a
     // failure to load it must degrade the compile gate rather than the node.
@@ -326,6 +334,7 @@ export class CoreBlocksAddon extends BaseAddon {
       { capability: powerSourceCapability, provider: this.buildPowerSource() },
       { capability: timedRunCapability, provider: timedRun },
       { capability: daylightPhaseCapability, provider: this.requireDaylight() },
+      { capability: siteModesCapability, provider: this.requireSiteModes() },
       // The built-in palette needs no store: it is served even when the remote is not.
       {
         capability: remoteLayoutComponentsCapability,
@@ -430,6 +439,52 @@ export class CoreBlocksAddon extends BaseAddon {
   private requireDaylight(): DaylightPhaseService {
     if (this.daylight === null) throw new Error('core-blocks: the daylight authority is not built')
     return this.daylight.service
+  }
+
+  private requireSiteModes(): SiteModesService {
+    if (this.siteModes === null)
+      throw new Error('core-blocks: the site modes authority is not built')
+    return this.siteModes.service
+  }
+
+  /**
+   * The season and holiday authority. A change is announced as an event and the scheduler is
+   * re-judged (it reads `getModes` itself, so a dropped event only delays it until the next
+   * re-check, D8, D49). The re-check is armed at the next date boundary, so a flip at midnight
+   * does not wait for the poll.
+   */
+  private buildSiteModes(
+    records: NonNullable<typeof this.ctx.records>,
+    schedulers: SchedulersRuntime,
+  ): NonNullable<typeof this.siteModes> {
+    const host = hostOver(() => this.ctx.api)
+    const service = new SiteModesService({
+      settings: records.kind(coreBlocksRecordKinds['site-modes-settings']),
+      host: { readSite: host.readSite },
+      onChange: (reading) => {
+        this.ctx.eventBus.emit({
+          id: randomUUID(),
+          timestamp: new Date(),
+          source: { type: 'addon', id: 'core-blocks' },
+          category: EventCategory.SiteModesChanged,
+          data: reading,
+        })
+        void schedulers.engine.reload()
+      },
+      logger: this.ctx.logger.child('site-modes'),
+    })
+    const holder: NonNullable<typeof this.siteModes> = { service, timer: null }
+    const arm = (delayMs: number): void => {
+      if (this.disposed) return
+      holder.timer = setTimeout(() => void run(), delayMs)
+      holder.timer.unref()
+    }
+    const run = async (): Promise<void> => {
+      arm(await service.recheck())
+    }
+    // The first judgement (a baseline, and it loads the stored sources) once the hub answers.
+    void run()
+    return holder
   }
 
   /**
@@ -838,6 +893,8 @@ export class CoreBlocksAddon extends BaseAddon {
     this.timedRun = null
     if (this.daylight !== null) clearInterval(this.daylight.timer)
     this.daylight = null
+    if (this.siteModes?.timer != null) clearTimeout(this.siteModes.timer)
+    this.siteModes = null
     this.supervisor?.stop()
     this.supervisor = null
     this.store = null

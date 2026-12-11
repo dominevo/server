@@ -29,10 +29,14 @@ import {
   type NotificationTargetRef,
   type NotificationTargetStore,
   type SendResult,
+  type SiteModesReading,
+  siteOfModes,
+  hostTimeZone,
   shapeForMember,
   type Target,
   type TargetKind,
   type TargetKindCaps,
+  type TimeSite,
 } from '@dominevo/types'
 import { groupTargetKind } from './group-descriptor.js'
 import { MemberLedger } from './member-ledger.js'
@@ -71,6 +75,8 @@ export interface GroupNotificationOutputDeps {
   }) => Promise<SendResult>
   /** The alarm panel's state; `null` = it could not be read. */
   readonly readAlarmState: (deviceId: number) => Promise<AlarmState | null>
+  /** `site-modes.getModes`, read only for a schedule member whose schedule names a season or holiday. */
+  readonly readSiteModes?: () => Promise<SiteModesReading>
   readonly ledger: MemberLedger
   readonly now: () => number
   readonly logger: IScopedLogger
@@ -99,6 +105,32 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
   ) => Promise<GroupDeliveryReport>
 } {
   const { logger } = deps
+  /**
+   * The season and holiday for a `schedule` member that names one. A reading that cannot be had
+   * leaves the member inactive (the schedule names a mode nobody answered) and says so (D49).
+   */
+  async function modesSiteOf(
+    member: GroupMember,
+    tags: { readonly groupId: string; readonly deviceId?: number },
+  ): Promise<TimeSite | undefined> {
+    const when = member.when
+    if (when?.kind !== 'schedule' || when.schedule.modes === undefined) return undefined
+    const zone = when.schedule.timezone ?? hostTimeZone()
+    try {
+      if (deps.readSiteModes === undefined) throw new Error('no reader for the site modes')
+      return siteOfModes(await deps.readSiteModes(), zone)
+    } catch (err: unknown) {
+      logger.warn(
+        'group member schedule names a season or holiday and the site modes are unreadable',
+        {
+          tags,
+          meta: { groupId: member.targetId, error: errMsg(err) },
+        },
+      )
+      return undefined
+    }
+  }
+
   async function deliverMember(
     group: Target,
     member: GroupMember,
@@ -147,10 +179,12 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     }
     const alarm =
       member.when?.kind === 'alarm' ? await deps.readAlarmState(member.when.deviceId) : undefined
+    const site = await modesSiteOf(member, tags)
     const decision = decideMember({
       member,
       notification,
       nowMs: deps.now(),
+      ...(site !== undefined ? { site } : {}),
       ...(alarm !== undefined ? { alarmState: alarm } : {}),
       ...(isTest ? { ignoreFilter: true } : {}),
     })

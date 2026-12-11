@@ -170,6 +170,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       readAlerts: () => api.alerts.list.query({ limit: 5000 }),
       // Sun-relative schedule windows: read at start and on the reload tick, never per event.
       readSiteReading: () => api.system.getSiteLocation.query(),
+      readSiteModes: async () => (await api.siteModes.getModes.query({})).modes,
       emitBusEvent: (event) => this.ctx.eventBus.emit(event),
       // The picture for a subject that is an ABSENCE. A confirmed audio match
       // owns no frame, and an occupancy edge that emptied its scope owns no

@@ -261,6 +261,7 @@
   "eventCategory.running.started": "Esecuzione avviata",
   "eventCategory.session.track.expired": "Traccia di sessione scaduta",
   "eventCategory.session.track.new": "Nuova traccia di sessione",
+  "eventCategory.site-modes.changed": "Stagione o festività cambiata",
   "eventCategory.storage.drain.complete": "Svuotamento completato",
   "eventCategory.storage.drain.progress": "Avanzamento dello svuotamento",
   "eventCategory.storage.location.critical": "Spazio critico",

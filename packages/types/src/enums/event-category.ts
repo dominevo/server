@@ -530,6 +530,12 @@ export enum EventCategory {
    */
   DaylightPhaseChanged = 'daylight.phase-changed',
   /**
+   * The season or the holiday flag changed value (planning#1137). Payload:
+   * `SiteModesReading`. Telemetry (D8): a consumer re-reads `site-modes.getModes`
+   * rather than trusting this.
+   */
+  SiteModesChanged = 'site-modes.changed',
+  /**
    * A device COMMAND (a vocabulary action, D920/D983) completed, as the hub's
    * command audit saw it (D1022, D1084): the call returned (`ok`) or threw
    * (`failed`). Never a device's own change, and never proof the device obeyed. Payload: `DeviceCommandSettledEvent`

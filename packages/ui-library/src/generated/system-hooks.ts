@@ -3926,6 +3926,18 @@ export const useSirenStop: typeof trpc.siren.stop.useMutation = /*#__PURE__*/ al
 /** Generated alias around `trpc.siren.getStatus.useQuery`. */
 export const useSirenGetStatus: typeof trpc.siren.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.siren.getStatus.useQuery)
 
+/** Generated alias around `trpc.siteModes.getModes.useQuery`. */
+export const useSiteModesGetModes: typeof trpc.siteModes.getModes.useQuery = /*#__PURE__*/ alias(() => trpc.siteModes.getModes.useQuery)
+
+/** Generated alias around `trpc.siteModes.getSettings.useQuery`. */
+export const useSiteModesGetSettings: typeof trpc.siteModes.getSettings.useQuery = /*#__PURE__*/ alias(() => trpc.siteModes.getSettings.useQuery)
+
+/** Generated alias around `trpc.siteModes.setSettings.useMutation`. */
+export const useSiteModesSetSettings: typeof trpc.siteModes.setSettings.useMutation = /*#__PURE__*/ alias(() => trpc.siteModes.setSettings.useMutation)
+
+/** Generated alias around `trpc.siteModes.setOverride.useMutation`. */
+export const useSiteModesSetOverride: typeof trpc.siteModes.setOverride.useMutation = /*#__PURE__*/ alias(() => trpc.siteModes.setOverride.useMutation)
+
 /** Generated alias around `trpc.smoke.getStatus.useQuery`. */
 export const useSmokeGetStatus: typeof trpc.smoke.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.smoke.getStatus.useQuery)
 

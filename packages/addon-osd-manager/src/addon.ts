@@ -103,6 +103,7 @@ export class OsdManagerAddon extends BaseAddon<OsdManagerConfig> {
     const manager = new OsdManager({
       logger: ctx.logger,
       readSiteReading: () => ctx.api.system.getSiteLocation.query(),
+      readSiteModes: async () => (await ctx.api.siteModes.getModes.query({})).modes,
       readOsdStatus: async (deviceId) => {
         try {
           // The generated `getStatus` is auto-injected from the cap's

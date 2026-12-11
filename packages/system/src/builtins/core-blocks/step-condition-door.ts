@@ -20,6 +20,7 @@ import {
   hasTimeLeaves,
   type IScopedLogger,
   siteFor,
+  siteWithModes,
   siteWithPhase,
   stableIdMapOf,
   type TimeSite,
@@ -67,7 +68,20 @@ export function conditionDoorOver(
             })
             return null
           })
-        site = siteWithPhase(siteFor(reading) ?? zoneOnlySite(reading.timeZone), { phase })
+        // the season / holiday authority; an unreadable one leaves a window that names a mode unknown
+        const modes = await Promise.resolve()
+          .then(() => current.siteModes.getModes.query({}))
+          .catch((err: unknown) => {
+            logger?.warn(
+              'step guard: the site modes are unreadable — a window naming a season or holiday is unknown',
+              { meta: { error: errMsg(err) } },
+            )
+            return null
+          })
+        site = siteWithModes(
+          siteWithPhase(siteFor(reading) ?? zoneOnlySite(reading.timeZone), { phase }),
+          modes,
+        )
       } catch (error) {
         return {
           result: 'unknown',

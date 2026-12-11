@@ -6,6 +6,7 @@ import type {
   AcknowledgeFaultResult,
   ListedAddonEventKind,
   RetrainVerdictSubject,
+  SiteModesReading,
   SiteReading,
 } from '@dominevo/types'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
@@ -617,6 +618,11 @@ export interface NotificationCenterDeps {
    * or failing ⇒ every window reads its clock minutes.
    */
   readonly readSiteReading?: () => Promise<SiteReading>
+  /**
+   * `site-modes.getModes` — the season and holiday a schedule's `modes` clause reads. Same rhythm as
+   * the site; absent or failing ⇒ a schedule that names a mode is inactive (and the failure is logged).
+   */
+  readonly readSiteModes?: () => Promise<SiteModesReading>
   readonly alertReconcileIntervalMs?: number
   readonly drainIntervalMs?: number
   readonly ruleReloadIntervalMs?: number

@@ -41,7 +41,7 @@ this column exists to stop.
 | `cloudflare-turn` | `@dominevo/addon-cloudflare` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `turn-provider` |
 | `composer` | `@dominevo/server-framework` | system | own runner | `hub-only` | `composer` | — | `composer` |
 | `console-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `log-destination` |
-| `core-blocks` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `action-source` `actions` `ai-actions` `core-blocks` `daylight-phase` `device-removal-hook` `fan-presets` `hero-layout` `integration-instances` `ir-library` `power-source` `remote` `remote-layout-components` `schedulers` `tags` `template` `timed-run` |
+| `core-blocks` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `action-source` `actions` `ai-actions` `core-blocks` `daylight-phase` `device-removal-hook` `fan-presets` `hero-layout` `integration-instances` `ir-library` `power-source` `remote` `remote-layout-components` `schedulers` `site-modes` `tags` `template` `timed-run` |
 | `core-notifier` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `integration-instances` `notification-output` |
 | `decoder-nodeav` | `@dominevo/addon-decoder-nodeav` | pipeline | own runner | `any-node` | — | — | `audio-codec` `decoder` |
 | `detection-pipeline` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `detection-pipeline` `load-contribution` `pipeline-executor` |

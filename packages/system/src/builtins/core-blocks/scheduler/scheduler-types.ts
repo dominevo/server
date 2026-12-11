@@ -1,5 +1,5 @@
 /** The seams the scheduler engine is built over, so a spec swaps the clock and the hub. */
-import type { CapCall, DaylightPhaseReading, SiteReading } from '@dominevo/types'
+import type { CapCall, DaylightPhaseReading, SiteModesReading, SiteReading } from '@dominevo/types'
 
 export interface SchedulerClock {
   now(): number
@@ -36,6 +36,8 @@ export interface SchedulerHost {
   readSite(): Promise<SiteReading>
   /** The daylight authority's phase; absent (or null) judges every window on the sun. */
   readPhase?(): Promise<DaylightPhaseReading | null>
+  /** The season and holiday flag (planning#1137); absent on a host that cannot read them. */
+  readModes?(): Promise<SiteModesReading | null>
   fetchSlice(deviceId: number, cap: string): Promise<unknown>
   fetchStableIds(): Promise<ReadonlyMap<string, number>>
   invokeCap(call: CapCall): Promise<void>

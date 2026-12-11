@@ -520,6 +520,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'system',
     'Day or night began',
   ),
+  [EventCategory.SiteModesChanged]: e(
+    EventCategory.SiteModesChanged,
+    'system',
+    'Season or holiday changed',
+  ),
   [EventCategory.DeviceCommandSettled]: e(
     EventCategory.DeviceCommandSettled,
     'devices',

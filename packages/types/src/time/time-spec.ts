@@ -20,6 +20,7 @@
  */
 import { z } from 'zod'
 import type { DaylightPhaseReading } from './daylight-phase.js'
+import type { SiteModesReading } from './site-modes.js'
 import { CIVIL_TWILIGHT_ALTITUDE_DEG, SUNRISE_ALTITUDE_DEG, sunCrossings } from './solar.js'
 
 export const SunEventSchema = z.enum(['sunrise', 'sunset', 'dawn', 'dusk'])
@@ -82,6 +83,11 @@ export interface TimeSite {
    * does, exactly as before.
    */
   readonly phase?: DaylightPhaseReading
+  /**
+   * The season and holiday flag the site-modes authority reports. A window that names a mode
+   * (`modes` clause) is unknown, never guessed, when this is absent.
+   */
+  readonly modes?: SiteModesReading
 }
 
 /**

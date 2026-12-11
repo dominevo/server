@@ -17,6 +17,8 @@ import {
   weekdayOfLocalDate,
   zoneOnlySite,
   type DaylightPhaseReading,
+  type SiteModesReading,
+  siteWithModes,
   siteWithPhase,
 } from '@dominevo/types'
 
@@ -34,8 +36,12 @@ export function addLocalDays(localDate: string, days: number): string {
 export function timeSiteOf(
   reading: SiteReading,
   phase: DaylightPhaseReading | null = null,
+  modes: SiteModesReading | null = null,
 ): TimeSite {
-  return siteWithPhase(siteFor(reading) ?? zoneOnlySite(reading.timeZone), { phase })
+  return siteWithModes(
+    siteWithPhase(siteFor(reading) ?? zoneOnlySite(reading.timeZone), { phase }),
+    modes === null ? null : { modes },
+  )
 }
 
 /** The instant a local day ends (the next local midnight). */

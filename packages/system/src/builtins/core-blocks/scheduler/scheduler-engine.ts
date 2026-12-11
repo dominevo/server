@@ -42,6 +42,7 @@ import {
   vocabActionIdFor,
   type AutomationWhen,
   type DaylightPhaseReading,
+  type SiteModesReading,
 } from '@dominevo/types'
 import { type DeviceTemplateDoor, stepRenderer } from '../device-template-door.js'
 import {
@@ -262,7 +263,7 @@ export class SchedulerEngine {
     this.schedulers = await this.deps.store.list()
     try {
       this.reading = await this.deps.host.readSite()
-      this.site = timeSiteOf(this.reading, await this.readPhase())
+      this.site = timeSiteOf(this.reading, await this.readPhase(), await this.readModes())
       this.siteKnown = true
     } catch (err: unknown) {
       if (!this.siteKnown) throw err
@@ -282,6 +283,23 @@ export class SchedulerEngine {
       this.deps.logger.warn('scheduler: the daylight phase could not be read — the sun answers', {
         meta: { error: errorMessage(err) },
       })
+      return null
+    }
+  }
+
+  /** The season and holiday; a failed read leaves them unanswered (a window naming one is then unknown), logged. */
+  private async readModes(): Promise<SiteModesReading | null> {
+    const read = this.deps.host.readModes
+    if (read === undefined) return null
+    try {
+      return await read.call(this.deps.host)
+    } catch (err: unknown) {
+      this.deps.logger.warn(
+        'scheduler: the site modes could not be read — a window naming a season or holiday is unknown',
+        {
+          meta: { error: errorMessage(err) },
+        },
+      )
       return null
     }
   }

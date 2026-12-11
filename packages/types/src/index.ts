@@ -2438,7 +2438,7 @@ export {
   ruleTriggerZoneIds,
   subjectHasPath,
 } from './notification/media-image.js'
-export { isScheduleActive } from './notification/schedule.js'
+export { isScheduleActive, scheduleNamesUnreadModes } from './notification/schedule.js'
 // ── Subject path: the one geometry of a track's path over a frame ────
 export {
   buildSubjectPath,

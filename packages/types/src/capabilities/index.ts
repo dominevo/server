@@ -2516,6 +2516,12 @@ export {
   type IDaylightPhaseProvider,
 } from './daylight-phase.cap.js'
 export {
+  type ISiteModesProvider,
+  type SiteModesOverrideInput,
+  SiteModesOverrideInputSchema,
+  siteModesCapability,
+} from './site-modes.cap.js'
+export {
   ACTION_RUN_MAX_MS,
   ACTION_RUN_TIMEOUT_MS,
   ACTION_RUN_TRANSPORT_MARGIN_MS,
@@ -4425,6 +4431,7 @@ import type { aiActionsCapability } from './ai-actions.cap.js'
 import type { actionsCapability } from './actions.cap.js'
 import type { schedulersCapability } from './schedulers.cap.js'
 import type { daylightPhaseCapability } from './daylight-phase.cap.js'
+import type { siteModesCapability } from './site-modes.cap.js'
 import type { automationControlCapability } from './automation-control.cap.js'
 import type { backupCapability } from './backup.cap.js'
 import type { batteryCapability } from './battery.cap.js'
@@ -4776,6 +4783,7 @@ type AnyCapability =
   | typeof actionsCapability
   | typeof schedulersCapability
   | typeof daylightPhaseCapability
+  | typeof siteModesCapability
   | typeof automationControlCapability
   | typeof motionTriggerCapability
   | typeof sirenCapability

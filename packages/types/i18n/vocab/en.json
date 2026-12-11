@@ -261,6 +261,7 @@
   "eventCategory.running.started": "Run started",
   "eventCategory.session.track.expired": "Session track expired",
   "eventCategory.session.track.new": "Session track started",
+  "eventCategory.site-modes.changed": "Season or holiday changed",
   "eventCategory.storage.drain.complete": "Drain complete",
   "eventCategory.storage.drain.progress": "Drain progress",
   "eventCategory.storage.location.critical": "Storage location critical",

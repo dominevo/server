@@ -11,6 +11,7 @@ import {
 } from './notification-output.cap.js'
 import { CamProfileSchema } from './schemas/streaming-shared.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
+import { ModeClauseSchema } from '../time/site-modes.js'
 import { TimeSpecSchema } from '../time/time-spec.js'
 
 /**
@@ -607,6 +608,11 @@ export const NcScheduleSchema = z.object({
   timezone: z.string().optional(),
   /** Active OUTSIDE the windows (e.g. "only outside business hours"). */
   invert: z.boolean().optional(),
+  /**
+   * The season / holiday the site must be in (planning#1137). ANDed AFTER the windows and the
+   * invert: `invert` flips the windows only.
+   */
+  modes: ModeClauseSchema.optional(),
 })
 export type NcSchedule = z.infer<typeof NcScheduleSchema>
 

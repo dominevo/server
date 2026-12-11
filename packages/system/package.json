@@ -613,6 +613,9 @@
             "name": "daylight-phase"
           },
           {
+            "name": "site-modes"
+          },
+          {
             "name": "ai-actions"
           },
           {

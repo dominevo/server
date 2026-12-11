@@ -787,6 +787,7 @@ import {
   runWaitUntilBody,
   repeatLoopFields,
   siteFor,
+  siteWithModes,
   siteWithPhase,
   validateTimeSpecForSite,
   zoneOnlySite,
@@ -1049,7 +1050,8 @@ ${
       const reading = await ctx.api.system.getSiteLocation.query()
       // the daylight authority's phase; an unreadable one is the sun (the authority logs why)
       const phase = await Promise.resolve().then(() => ctx.api.daylightPhase.getPhase.query({})).then((status) => status.phase).catch((error) => { ctx.logger.warn('daylight phase unreadable — the sun answers', { error: error instanceof Error ? error.message : String(error) }); return null })
-      site = siteWithPhase(siteFor(reading) ?? zoneOnlySite(reading.timeZone), { phase })
+      const modes = await Promise.resolve().then(() => ctx.api.siteModes.getModes.query({})).catch((error) => { ctx.logger.warn('site modes unreadable — a window naming a season or holiday is unknown', { error: error instanceof Error ? error.message : String(error) }); return null })
+      site = siteWithModes(siteWithPhase(siteFor(reading) ?? zoneOnlySite(reading.timeZone), { phase }), modes)
     } catch (error) {
       ctx.logger.warn('site clock not refreshed — keeping the previous one', {
         error: error instanceof Error ? error.message : String(error),
@@ -1124,7 +1126,8 @@ ${
         return null
       }
       const phase = await Promise.resolve().then(() => ctx.api.daylightPhase.getPhase.query({})).then((status) => status.phase).catch((error) => { ctx.logger.warn('daylight phase unreadable — the sun answers', { error: error instanceof Error ? error.message : String(error) }); return null })
-      const site = siteWithPhase(checked.site ?? zoneOnlySite(reading.timeZone), { phase })
+      const modes = await Promise.resolve().then(() => ctx.api.siteModes.getModes.query({})).catch((error) => { ctx.logger.warn('site modes unreadable — a window naming a season or holiday is unknown', { error: error instanceof Error ? error.message : String(error) }); return null })
+      const site = siteWithModes(siteWithPhase(checked.site ?? zoneOnlySite(reading.timeZone), { phase }), modes)
       const next = nextOccurrence(spec, Date.now(), site, days === undefined ? {} : { days })
       if (next === null) ctx.logger.info('schedule has no further occurrence', { leaf })
       return next

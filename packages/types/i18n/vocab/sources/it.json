@@ -261,6 +261,7 @@
   "eventCategory.running.started": "c8610f0f",
   "eventCategory.session.track.expired": "77176025",
   "eventCategory.session.track.new": "e42cf569",
+  "eventCategory.site-modes.changed": "465e746d",
   "eventCategory.storage.drain.complete": "f8e7cde8",
   "eventCategory.storage.drain.progress": "f8e68a44",
   "eventCategory.storage.location.critical": "d52ade52",

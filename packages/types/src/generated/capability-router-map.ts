@@ -199,6 +199,7 @@ export { serverManagementCapability } from '../capabilities/server-management.ca
 export { settingsStoreCapability } from '../capabilities/settings-store.cap.js'
 export { sharingCapability } from '../capabilities/sharing.cap.js'
 export { sirenCapability } from '../capabilities/siren.cap.js'
+export { siteModesCapability } from '../capabilities/site-modes.cap.js'
 export { smokeCapability } from '../capabilities/smoke.cap.js'
 export { smtpProviderCapability } from '../capabilities/smtp-provider.cap.js'
 export { snapshotCapability } from '../capabilities/snapshot.cap.js'
@@ -440,6 +441,7 @@ export const CAPABILITY_NAMES = {
   settingsStore: 'settings-store' as const,
   sharing: 'sharing' as const,
   siren: 'siren' as const,
+  siteModes: 'site-modes' as const,
   smoke: 'smoke' as const,
   smtpProvider: 'smtp-provider' as const,
   snapshot: 'snapshot' as const,
@@ -684,6 +686,7 @@ export const CAPABILITY_ROUTER_KEYS: ReadonlyArray<{ readonly key: string; reado
   { key: 'settingsStore', name: 'settings-store' },
   { key: 'sharing', name: 'sharing' },
   { key: 'siren', name: 'siren' },
+  { key: 'siteModes', name: 'site-modes' },
   { key: 'smoke', name: 'smoke' },
   { key: 'smtpProvider', name: 'smtp-provider' },
   { key: 'snapshot', name: 'snapshot' },
@@ -933,6 +936,7 @@ export interface CapabilityRouterMap<TRouter = unknown> {
   readonly settingsStore: TRouter
   readonly sharing: TRouter
   readonly siren: TRouter
+  readonly siteModes: TRouter
   readonly smoke: TRouter
   readonly smtpProvider: TRouter
   readonly snapshot: TRouter
@@ -1139,6 +1143,7 @@ export const SINGLETON_CAPABILITY_NAMES = [
   'settings-store',
   'sharing',
   'siren',
+  'site-modes',
   'smoke',
   'snapshot',
   'sso-bridge',
@@ -1427,6 +1432,7 @@ export const CAPABILITY_MODE: Readonly<Record<string, 'singleton' | 'collection'
   'settings-store': 'singleton',
   'sharing': 'singleton',
   'siren': 'singleton',
+  'site-modes': 'singleton',
   'smoke': 'singleton',
   'smtp-provider': 'collection',
   'snapshot': 'singleton',
@@ -1669,6 +1675,7 @@ import { serverManagementCapability as _serverManagementCapability } from '../ca
 import { settingsStoreCapability as _settingsStoreCapability } from '../capabilities/settings-store.cap.js'
 import { sharingCapability as _sharingCapability } from '../capabilities/sharing.cap.js'
 import { sirenCapability as _sirenCapability } from '../capabilities/siren.cap.js'
+import { siteModesCapability as _siteModesCapability } from '../capabilities/site-modes.cap.js'
 import { smokeCapability as _smokeCapability } from '../capabilities/smoke.cap.js'
 import { smtpProviderCapability as _smtpProviderCapability } from '../capabilities/smtp-provider.cap.js'
 import { snapshotCapability as _snapshotCapability } from '../capabilities/snapshot.cap.js'
@@ -1917,6 +1924,7 @@ export const ALL_CAPABILITY_DEFINITIONS: readonly CapabilityDefinition[] = [
   _settingsStoreCapability as CapabilityDefinition,
   _sharingCapability as CapabilityDefinition,
   _sirenCapability as CapabilityDefinition,
+  _siteModesCapability as CapabilityDefinition,
   _smokeCapability as CapabilityDefinition,
   _smtpProviderCapability as CapabilityDefinition,
   _snapshotCapability as CapabilityDefinition,

@@ -15,6 +15,7 @@
  * Pure: no clock of its own, `atMs` is always supplied by the caller.
  */
 import type { NcSchedule, NcScheduleWindow } from '../capabilities/notification-rules.cap.js'
+import { modeClauseMatches } from '../time/site-modes.js'
 import { hostTimeZone, isWithinClockRange, weekdayKeysOf } from '../time/clock-range.js'
 import {
   type TimeSite,
@@ -96,5 +97,17 @@ export function isScheduleActive(
       ? undefined
       : { lat: site.lat, lon: site.lon, timeZone: zone }
   const inside = schedule.windows.some((w) => isWindowInside(w, atMs, zoneSite, sunSite))
-  return schedule.invert === true ? !inside : inside
+  const windowsVerdict = schedule.invert === true ? !inside : inside
+  if (schedule.modes === undefined) return windowsVerdict
+  // The modes clause is ANDed after the windows and the invert. A reading nobody answered is not
+  // a match (the caller says so: `scheduleNamesUnreadModes`).
+  return windowsVerdict && modeClauseMatches(schedule.modes, site?.modes) === true
+}
+
+/** True when the schedule names a mode and the site carries no reading: the caller logs it (D49). */
+export function scheduleNamesUnreadModes(
+  schedule: NcSchedule | undefined,
+  site: TimeSite | undefined,
+): boolean {
+  return schedule?.modes !== undefined && site?.modes === undefined
 }

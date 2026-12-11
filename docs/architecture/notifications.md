@@ -5107,3 +5107,12 @@ carries `LIVE_GRANT:<url>` (https only). The url is a one-shot grant minted at s
 and gets `{embedUrl, shareToken, expiresAt}` (single-camera `share-view` token, no talk,
 600 s, minted by the internal `live-view-link` cap). When nothing is attached the history
 entry says why (`liveOmitted`).
+
+## Season and holiday on a schedule ([D1163](../decisions/adr-1163-season-and-holiday-are-site-modes-judged-by-date-and-opted-into-per-consumer.md))
+
+An `NcSchedule` (and a group member's `when.schedule`) may carry
+`modes: { season?, holiday? }`, ANDed after the window and after `invert`. The
+readings come from the system cap `site-modes` through `ctx.api`; the NC
+`ScheduleSiteCache` refreshes them and logs a failed read. A clause whose
+reading is unanswered keeps the schedule inactive, never guessed. A schedule
+still needs at least one window; a modes-only window (whole day) is accepted.

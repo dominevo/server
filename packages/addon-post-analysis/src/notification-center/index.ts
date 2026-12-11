@@ -1007,7 +1007,11 @@ export class NotificationCenter implements NcEventConsumer {
   constructor(deps: NotificationCenterDeps) {
     this.deps = deps
     this.logger = deps.logger
-    this.scheduleSiteCache = new ScheduleSiteCache(deps.readSiteReading, deps.logger)
+    this.scheduleSiteCache = new ScheduleSiteCache(
+      deps.readSiteReading,
+      deps.logger,
+      deps.readSiteModes,
+    )
     this.now = deps.now ?? ((): number => Date.now())
     const durableStore = { records: deps.records }
     const getSnapshot = deps.getSnapshot

@@ -27,6 +27,7 @@ import {
 } from './time-spec.js'
 import { type DaylightPhaseReading, PHASE_RECHECK_MS, sensorPhaseOf } from './daylight-phase.js'
 import { type FlipBoundary, nextVerdictFlip } from './time-window-flip.js'
+import { ModeClauseSchema, modeClauseMatches } from './site-modes.js'
 
 /** A named daily window, resolved to a sun range: `night` is sunset to sunrise, `day` the reverse. */
 export const TimeWindowPresetSchema = z.enum(['day', 'night'])
@@ -36,6 +37,8 @@ const timeWindowShape = {
   between: z.object({ from: TimeSpecSchema, to: TimeSpecSchema }).optional(),
   days: z.array(WeekdayKeySchema).min(1).max(7).readonly().optional(),
   preset: TimeWindowPresetSchema.optional(),
+  /** The season / holiday the site must be in: ANDed after the window itself. A window may name only this. */
+  modes: ModeClauseSchema.optional(),
 }
 
 export const TimeWindowObjectSchema = z.object(timeWindowShape)
@@ -54,10 +57,15 @@ export type TimeWindow = z.infer<typeof TimeWindowObjectSchema>
 
 /** The cross-field rules of a window, for a schema that embeds the window's fields. */
 export function refineTimeWindow(window: TimeWindow, ctx: z.RefinementCtx): void {
-  if (window.between === undefined && window.days === undefined && window.preset === undefined) {
+  if (
+    window.between === undefined &&
+    window.days === undefined &&
+    window.preset === undefined &&
+    window.modes === undefined
+  ) {
     ctx.addIssue({
       code: 'custom',
-      message: 'a time window needs a between range, a preset, days, or a combination',
+      message: 'a time window needs a between range, a preset, days, modes, or a combination',
     })
   }
   if (window.preset !== undefined && window.between !== undefined) {
@@ -259,7 +267,45 @@ function judgePresetOnSensor(
   }
 }
 
+/**
+ * The window's own verdict ANDed with its `modes` clause. A clause nobody answered (the site carries
+ * no reading) is unknown, never a guess; the next change is the sooner of the window's and the
+ * modes authority's next date boundary.
+ */
 function judge(
+  rawWindow: TimeWindow,
+  nowMs: number,
+  site: TimeSite,
+  withWallClockNext: boolean,
+): TimeWindowJudgement {
+  const base = judgeWindowOnly(rawWindow, nowMs, site, withWallClockNext)
+  const clause = rawWindow.modes
+  if (clause === undefined || base.unknown) return base
+  const verdict = modeClauseMatches(clause, site.modes)
+  if (verdict === null) {
+    return {
+      inside: false,
+      unknown: true,
+      nextChangeAtMs: null,
+      why: 'cannot be judged: the window names a season or holiday and the site modes were not read',
+    }
+  }
+  const modesNext = site.modes?.nextChangeAtMs ?? null
+  const next =
+    base.nextChangeAtMs === null
+      ? modesNext
+      : modesNext === null
+        ? base.nextChangeAtMs
+        : Math.min(base.nextChangeAtMs, modesNext)
+  return {
+    inside: base.inside && verdict,
+    unknown: false,
+    nextChangeAtMs: next,
+    why: verdict ? base.why : `${base.why}, but outside the season or holiday it names`,
+  }
+}
+
+function judgeWindowOnly(
   rawWindow: TimeWindow,
   nowMs: number,
   site: TimeSite,

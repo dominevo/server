@@ -209,6 +209,7 @@ import { serverManagementCapability } from '@dominevo/types'
 import { settingsStoreCapability } from '@dominevo/types'
 import { sharingCapability } from '@dominevo/types'
 import { sirenCapability } from '@dominevo/types'
+import { siteModesCapability } from '@dominevo/types'
 import { smokeCapability } from '@dominevo/types'
 import { smtpProviderCapability } from '@dominevo/types'
 import { snapshotCapability } from '@dominevo/types'
@@ -15803,6 +15804,52 @@ export function createCapRouter_siren(
   })
 }
 
+// ── site-modes (singleton) ──────────────────────────────────────────
+
+type SiteModesProvider = InferProvider<typeof siteModesCapability>
+
+export function createCapRouter_siteModes(
+  getProvider: (ctx: TrpcContext) => SiteModesProvider | null,
+  createRemoteProxy?: (capName: string, nodeId: string) => SiteModesProvider | null,
+) {
+  return trpcRouter({
+    getModes: protectedProcedure
+      .input(siteModesCapability.methods.getModes.input.loose())
+      .output(siteModesCapability.methods.getModes.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('site-modes', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getModes(methodInput as any)
+      }),
+    getSettings: protectedProcedure
+      .input(siteModesCapability.methods.getSettings.input.loose())
+      .output(siteModesCapability.methods.getSettings.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('site-modes', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getSettings(methodInput as any)
+      }),
+    setSettings: adminProcedure
+      .input(siteModesCapability.methods.setSettings.input.loose())
+      .output(siteModesCapability.methods.setSettings.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('site-modes', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setSettings(methodInput as any)
+      }),
+    setOverride: adminProcedure
+      .input(siteModesCapability.methods.setOverride.input)
+      .output(siteModesCapability.methods.setOverride.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('site-modes', () => getProvider(ctx))
+        return p.setOverride(input)
+      }),
+  })
+}
+
 // ── smoke (singleton) ───────────────────────────────────────────────
 
 type SmokeProvider = InferProvider<typeof smokeCapability>
@@ -19305,6 +19352,7 @@ export interface GeneratedCapabilityRouterMap {
   readonly settingsStore: ReturnType<typeof createCapRouter_settingsStore>
   readonly sharing: ReturnType<typeof createCapRouter_sharing>
   readonly siren: ReturnType<typeof createCapRouter_siren>
+  readonly siteModes: ReturnType<typeof createCapRouter_siteModes>
   readonly smoke: ReturnType<typeof createCapRouter_smoke>
   readonly smtpProvider: ReturnType<typeof createCapRouter_smtpProvider>
   readonly snapshot: ReturnType<typeof createCapRouter_snapshot>

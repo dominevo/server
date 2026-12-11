@@ -12,6 +12,8 @@ import {
   TagStyleSchema,
   type TagStyle,
   type DaylightSettings,
+  type SiteModesSettings,
+  SiteModesSettingsSchema,
   DaylightSettingsSchema,
   type Scheduler,
   SchedulerSchema,
@@ -109,6 +111,11 @@ export const SchedulerStateRowBodySchema: z.ZodType<SchedulerStateRowBody> = z.o
 export type DaylightSettingsRowBody = DaylightSettings
 export const DaylightSettingsRowBodySchema: z.ZodType<DaylightSettingsRowBody> =
   DaylightSettingsSchema
+
+/** The season and holiday sources (planning#1137): ONE row, the cluster-wide setting. Row id = `settings`. */
+export type SiteModesSettingsRowBody = SiteModesSettings
+export const SiteModesSettingsRowBodySchema: z.ZodType<SiteModesSettingsRowBody> =
+  SiteModesSettingsSchema
 
 /** The actions one camera links (D356: the operator picked them). Row id = the deviceId. */
 export type ActionLinksRowBody = { readonly actionIds: string[]; readonly updatedAt?: number }
@@ -262,6 +269,17 @@ const _coreBlocksRecordKinds = defineRecordKinds({
     at: 'none',
     retention: { none: 'one row, replaced by the operator; absent means the sun' },
   },
+  'site-modes-settings': {
+    schema: SiteModesSettingsRowBodySchema,
+    class: 'config',
+    writeTrigger:
+      'the operator sets how the season and holiday are decided (site-modes.setSettings / setOverride)',
+    device: 'none',
+    at: 'none',
+    retention: {
+      none: 'one row, replaced by the operator; absent means manual summer, no holiday',
+    },
+  },
   'action-links': {
     schema: ActionLinksRowBodySchema,
     class: 'config',
@@ -318,6 +336,7 @@ export type CoreBlocksRecordKindsMap = {
   readonly schedulers: DefinedRecordKind<z.ZodType<SchedulerRowBody>>
   readonly 'scheduler-state': DefinedRecordKind<z.ZodType<SchedulerStateRowBody>>
   readonly 'daylight-settings': DefinedRecordKind<z.ZodType<DaylightSettingsRowBody>>
+  readonly 'site-modes-settings': DefinedRecordKind<z.ZodType<SiteModesSettingsRowBody>>
   readonly 'action-links': DefinedRecordKind<z.ZodType<ActionLinksRowBody>>
   readonly templates: DefinedRecordKind<z.ZodType<TemplateRowBody>>
   readonly tags: DefinedRecordKind<z.ZodType<TagRowBody>>

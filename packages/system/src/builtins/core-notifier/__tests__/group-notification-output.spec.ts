@@ -4,6 +4,7 @@ import {
   type Notification,
   type NotificationTargetRef,
   type SendResult,
+  type SiteModesReading,
   type Target,
   type TargetKindCaps,
 } from '@dominevo/types'
@@ -80,6 +81,7 @@ interface Rig {
   readonly lines: LogLine[]
   readonly failing: Set<string>
   readonly alarm: { state: AlarmState | null }
+  readonly modes: { value: SiteModesReading | null }
   readonly clock: { now: number }
   readonly build: (
     targets: readonly NotificationTargetRef[],
@@ -94,6 +96,7 @@ function rig(): Rig {
   const lines: LogLine[] = []
   const failing = new Set<string>()
   const alarm: { state: AlarmState | null } = { state: 'armed_away' }
+  const modes: { value: SiteModesReading | null } = { value: null }
   const clock = { now: Date.UTC(2026, 10, 20, 12, 0) }
   const ledger = new MemberLedger({ now: () => clock.now })
   const build: Rig['build'] = (targets, groups = [], kinds = [], options = {}) =>
@@ -109,11 +112,15 @@ function rig(): Rig {
         return failing.has(input.targetId) ? { success: false, error: 'boom' } : { success: true }
       },
       readAlarmState: async () => alarm.state,
+      readSiteModes: async () => {
+        if (modes.value === null) throw new Error('site-modes not answering')
+        return modes.value
+      },
       ledger,
       now: () => clock.now,
       logger: recordingLogger(lines),
     })
-  return { sent, lines, failing, alarm, clock, build }
+  return { sent, lines, failing, alarm, modes, clock, build }
 }
 
 describe('group send', () => {
@@ -252,6 +259,34 @@ describe('group send', () => {
     expect(
       (await deliver(group([outside]), { ...NOTIFICATION, eventId: 'e2' })).outcomes[0],
     ).toEqual({ targetId: 'a', status: 'skipped', reason: 'schedule-inactive' })
+  })
+
+  it('a schedule member naming a season or holiday is gated on the site modes (planning#1137)', async () => {
+    const r = rig()
+    const winterOnly = {
+      targetId: 'a',
+      when: {
+        kind: 'schedule',
+        schedule: {
+          timezone: 'UTC',
+          windows: [{ days: [5], startMinute: 600, endMinute: 780 }],
+          modes: { season: 'winter' },
+        },
+      },
+    }
+    const { deliver } = r.build([ref('a', 'ntfy')], [])
+    r.modes.value = { season: 'winter', holiday: false, nextChangeAtMs: null }
+    expect((await deliver(group([winterOnly]), NOTIFICATION)).outcomes[0]?.status).toBe('sent')
+    r.modes.value = { season: 'summer', holiday: false, nextChangeAtMs: null }
+    expect(
+      (await deliver(group([winterOnly]), { ...NOTIFICATION, eventId: 'e2' })).outcomes[0],
+    ).toEqual({ targetId: 'a', status: 'skipped', reason: 'schedule-inactive' })
+    // an unanswered reading is not a match, and the line says why
+    r.modes.value = null
+    expect(
+      (await deliver(group([winterOnly]), { ...NOTIFICATION, eventId: 'e3' })).outcomes[0],
+    ).toEqual({ targetId: 'a', status: 'skipped', reason: 'schedule-inactive' })
+    expect(r.lines.some((l) => l.message.includes('site modes are unreadable'))).toBe(true)
   })
 
   it('tags every log line of a device notification with the group and the device', async () => {

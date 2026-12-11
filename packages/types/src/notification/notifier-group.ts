@@ -19,6 +19,7 @@ import {
   type TargetKindCaps,
 } from '../capabilities/notification-output.cap.js'
 import { NcScheduleSchema } from '../capabilities/notification-rules.cap.js'
+import type { TimeSite } from '../time/time-spec.js'
 import { isScheduleActive } from './schedule.js'
 
 /** The target kind a group is. */
@@ -131,6 +132,8 @@ export interface MemberDecisionInput {
   readonly alarmState?: z.infer<typeof AlarmStateSchema> | null
   /** A test press carries no event: the content filter is not applied to it. */
   readonly ignoreFilter?: boolean
+  /** A site carrying the season and holiday, for a `schedule` member whose schedule names a mode. */
+  readonly site?: TimeSite
 }
 
 /** Whether a notification is one the filter names: every list that is set must match. */
@@ -189,7 +192,7 @@ export function decideMember(input: MemberDecisionInput): MemberDecision {
     return { send: false, reason: 'content-filter' }
   }
   const when = member.when
-  if (when?.kind === 'schedule' && !isScheduleActive(when.schedule, nowMs)) {
+  if (when?.kind === 'schedule' && !isScheduleActive(when.schedule, nowMs, input.site)) {
     return { send: false, reason: 'schedule-inactive' }
   }
   if (when?.kind === 'alarm') {

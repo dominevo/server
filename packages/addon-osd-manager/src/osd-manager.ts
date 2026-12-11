@@ -28,6 +28,9 @@ import {
   type PipelineAnalyticsTrackLifecyclePayload,
   readDeviceStateFrom,
   siteFor,
+  siteWithModes,
+  zoneOnlySite,
+  type SiteModesReading,
   type SiteReading,
   type TimeSite,
 } from '@dominevo/types'
@@ -88,6 +91,8 @@ export interface OsdManagerDeps {
   readonly writeOverlay: OsdOverlayWriter
   /** `system.getSiteLocation` — places the sun times of a binding schedule. Absent or failing: clock minutes. */
   readonly readSiteReading?: () => Promise<SiteReading>
+  /** `site-modes.getModes` — the season and holiday a binding schedule's `modes` clause reads. Absent or failing: such a schedule is inactive (logged). */
+  readonly readSiteModes?: () => Promise<SiteModesReading>
   /** `deviceState.getSnapshot` — the whole cap-keyed state blob for a device. */
   readonly readDeviceSnapshot: (deviceId: number) => Promise<Record<string, unknown>>
   /** CAMERAS only — the reconcile's work list. Only a camera can carry an
@@ -141,6 +146,8 @@ export const DEPENDENCY_CACHE_MAX = 256
 /** How long what a template reads (`checkDeviceTemplates`) is trusted before it is asked again. */
 const TEMPLATE_DEPENDENCY_TTL_MS = 5 * 60_000
 const SITE_TTL_MS = 10 * 60_000
+/** The season and holiday flip at midnight or by hand: read them far more often than the site. */
+const MODES_TTL_MS = 60_000
 
 interface TemplateDependencies {
   readonly deviceIds: ReadonlySet<number>
@@ -209,7 +216,14 @@ export class OsdManager implements IOsdManagerProvider {
    *  write and could persist the older of the two answers. */
   private reconcile: Promise<void> | null = null
   /** The site last read, with when; a failed read keeps it (D49) and waits out the TTL. */
-  private siteCache: { readonly site: TimeSite | undefined; readonly at: number } | null = null
+  private siteCache: {
+    readonly site: TimeSite | undefined
+    readonly zone: string | undefined
+    readonly at: number
+  } | null = null
+  /** The season and holiday last read; a failed read keeps them (D49). */
+  private modesCache: { readonly modes: SiteModesReading | undefined; readonly at: number } | null =
+    null
 
   constructor(private readonly deps: OsdManagerDeps) {
     this.logger = deps.logger
@@ -1193,23 +1207,64 @@ export class OsdManager implements IOsdManagerProvider {
     }
   }
 
-  /** The site for sun-relative schedules, cached; a failed read changes nothing (D49). */
+  /**
+   * The site for sun-relative schedules and the season / holiday clause, cached; a failed read
+   * changes nothing (D49). Without a location but with modes the site is zone-only.
+   */
   private async siteOf(): Promise<TimeSite | undefined> {
+    const modes = await this.modesOf()
+    const base = await this.locationOf()
+    if (base === undefined) return undefined
+    return siteWithModes(base, modes === undefined ? null : { modes })
+  }
+
+  private async locationOf(): Promise<TimeSite | undefined> {
     const read = this.deps.readSiteReading
     if (read === undefined) return undefined
     const now = this.now()
-    if (this.siteCache !== null && now - this.siteCache.at < SITE_TTL_MS) return this.siteCache.site
+    const cached = this.siteCache
+    if (cached !== null && now - cached.at < SITE_TTL_MS) return this.siteOrZone(cached)
     try {
-      const site = siteFor(await read()) ?? undefined
-      this.siteCache = { site, at: now }
-      return site
+      const reading = await read()
+      this.siteCache = { site: siteFor(reading) ?? undefined, zone: reading.timeZone, at: now }
     } catch (err) {
       this.logger.warn('osd-manager: site location read failed; sun schedules keep the last site', {
         meta: { error: String(err) },
       })
-      this.siteCache = { site: this.siteCache?.site, at: now }
-      return this.siteCache.site
+      this.siteCache = { site: cached?.site, zone: cached?.zone, at: now }
     }
+    return this.siteOrZone(this.siteCache)
+  }
+
+  /** The located site, else a zone-only one while modes are known (a sun window then reads its clock minutes). */
+  private siteOrZone(cache: {
+    readonly site: TimeSite | undefined
+    readonly zone: string | undefined
+  }): TimeSite | undefined {
+    if (cache.site !== undefined) return cache.site
+    return cache.zone !== undefined && this.modesCache?.modes !== undefined
+      ? zoneOnlySite(cache.zone)
+      : undefined
+  }
+
+  private async modesOf(): Promise<SiteModesReading | undefined> {
+    const read = this.deps.readSiteModes
+    if (read === undefined) return undefined
+    const now = this.now()
+    if (this.modesCache !== null && now - this.modesCache.at < MODES_TTL_MS)
+      return this.modesCache.modes
+    try {
+      this.modesCache = { modes: await read(), at: now }
+    } catch (err) {
+      this.logger.warn(
+        this.modesCache?.modes === undefined
+          ? 'osd-manager: site modes unreadable; a schedule naming a season or holiday is inactive'
+          : 'osd-manager: site modes read failed; schedules keep the last season and holiday',
+        { meta: { error: String(err) } },
+      )
+      this.modesCache = { modes: this.modesCache?.modes, at: now }
+    }
+    return this.modesCache.modes
   }
 
   private thisDevice(cameraDeviceId: number): { deviceId: number; values: Record<string, string> } {

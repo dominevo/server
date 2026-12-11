@@ -216,6 +216,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "settings-store",
   "sharing",
   "siren",
+  "site-modes",
   "smoke",
   "smtp-provider",
   "snapshot",

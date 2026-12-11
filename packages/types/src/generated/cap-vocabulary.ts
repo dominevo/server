@@ -8101,6 +8101,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     scope: 'system',
     notOperatorFacing: 'identity and access administration — users, sign-in and secrets',
   },
+  'site-modes': {
+    scope: 'system',
+    notOperatorFacing: 'the season and holiday authority — configured in System settings, not a device action',
+  },
   'smtp-provider': {
     scope: 'system',
     notOperatorFacing: 'internal plumbing between addons — never operator-facing',
