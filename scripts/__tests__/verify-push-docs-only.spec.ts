@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const SCRIPT = resolve('scripts/ci/verify-push.sh')
+const LINK_CHECK = resolve('scripts/check-worktree-links.mjs')
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8' })
@@ -37,6 +38,8 @@ describe('verify-push.sh docs-only early exit', () => {
     home = mkdtempSync(join(tmpdir(), 'verify-docs-home-'))
     mkdirSync(join(repo, 'scripts/ci'), { recursive: true })
     copyFileSync(SCRIPT, join(repo, 'scripts/ci/verify-push.sh'))
+    // verify-push.sh runs the worktree link check before anything else.
+    copyFileSync(LINK_CHECK, join(repo, 'scripts/check-worktree-links.mjs'))
     git(repo, 'init', '-q')
     git(repo, 'config', 'user.email', 'test@example.com')
     git(repo, 'config', 'user.name', 'test')
