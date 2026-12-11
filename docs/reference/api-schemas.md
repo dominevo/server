@@ -5794,7 +5794,7 @@ Enum: `"device-online" \| "device-offline" \| "device-disabled" \| "device-enabl
 
 ### `NcTaggedRuleKindSchema`
 
-Enum: `"event" \| "summary" \| "timelapse" \| "calendar-events"`
+Enum: `"event" \| "summary" \| "timelapse" \| "calendar-events" \| "device-report"`
 
 ### `NcTargetAttachmentSchema`
 

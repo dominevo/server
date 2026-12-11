@@ -386,6 +386,10 @@ happened.
   every zone × class scope. A producer section (no declaration) keeps one chart
   per unit. A chart whose unit has siblings (W/kW, °C/°F, hPa/inHg …) carries a
   unit switch that opens in the user's unit preference.
+- **The scheduled energy summary** (notification rule kind `device-report`,
+  D1164) reads `listSeries` then `query` per series at an explicit tier, never
+  `auto`, and derives the counter totals and the house balance through
+  `@dominevo/types` `energy-balance.ts`, the module the energy card imports.
 - **The card's trend series** is declared per cap: `history.primary` (a numeric
   field) with a numeric `priority`, projected into `HISTORY_PRIMARY`;
   `pickPrimarySeriesKey` takes the data-bearing primary of the highest-priority

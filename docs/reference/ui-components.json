@@ -2147,13 +2147,6 @@
       "summary": "The badge word. `latched` wins over `verdict`, because the latch is the thing the operator asked to be told and it outlives the live state."
     },
     {
-      "name": "balanceConsumptionKwh",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/energy-model.ts",
-      "summary": "produced + imported − exported + discharged − charged. The storage counters are both absent only for a system without storage (no contribution); a system with storage needs both, and one known alone is an unknown bala…"
-    },
-    {
       "name": "bandOfTimeWindow",
       "kind": "function",
       "area": "composites",
@@ -9110,13 +9103,6 @@
       "summary": ""
     },
     {
-      "name": "energyBalance",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/energy-model.ts",
-      "summary": "The energy balance of a day: what was consumed and where it came from. The storage counters are both absent for a system without storage (no contribution); only one of them known is an unknown balance (D393)."
-    },
-    {
       "name": "energyBuckets",
       "kind": "function",
       "area": "composites",
@@ -14813,13 +14799,6 @@
       "summary": "The handle a value is nearer to; a tie goes to the side the value lies on."
     },
     {
-      "name": "netGridKwh",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/energy-model.ts",
-      "summary": "Net grid, kWh: imported − exported (+ drew, − fed). Null unless both are known."
-    },
-    {
       "name": "NetworkLinkBadge",
       "kind": "component",
       "area": "composites",
@@ -19979,20 +19958,6 @@
       "area": "playback",
       "file": "packages/ui-library/src/playback/playback-machine.ts",
       "summary": "The direction to draw on the play/pause button, or null to leave it alone."
-    },
-    {
-      "name": "selfConsumptionPct",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/energy-model.ts",
-      "summary": "Self-consumption: the share of the production that was not exported, 0..100. Null when the production or the export is unknown, or nothing was produced (D393)."
-    },
-    {
-      "name": "selfSufficiencyPct",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/energy-model.ts",
-      "summary": "`energy-system` → the energy card. Pure: the connected card reads the slice, these turn it into the scene's node powers and today's totals. The storage is read from the model's `storage` part, never from the `battery`…"
     },
     {
       "name": "SemanticBadge",

@@ -27,6 +27,7 @@ import type {
   NcTargetRef,
   NcUnreadableHolder,
 } from '../../notification-center/dispatcher.js'
+import { DEVICE_REPORT_MAX_POINTS } from '../../notification-center/device-report/device-report-read.js'
 import { NotificationCenter } from '../../notification-center/index.js'
 import {
   deviceLocationLabel,
@@ -863,6 +864,31 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
                   calendarIds: [...input.calendarIds],
                   startMs: input.startMs,
                   endMs: input.endMs,
+                }),
+            },
+          }
+        : {}),
+      // The scheduled device reports read `device-history` on the hub, as the hub
+      // (an addon's own `ctx.api` call carries no session, so no tier gates it).
+      ...(this.isPostProcessingNode
+        ? {
+            deviceReports: {
+              listSeries: (deviceId: number) => api.deviceHistory.listSeries.query({ deviceId }),
+              query: (input: {
+                readonly deviceId: number
+                readonly key: string
+                readonly from: number
+                readonly to: number
+                readonly resolution: '5m' | '1h'
+              }) =>
+                api.deviceHistory.query.query({
+                  deviceId: input.deviceId,
+                  key: input.key,
+                  scope: '',
+                  from: input.from,
+                  to: input.to,
+                  resolution: input.resolution,
+                  maxPoints: DEVICE_REPORT_MAX_POINTS,
                 }),
             },
           }

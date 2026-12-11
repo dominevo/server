@@ -1,48 +1,11 @@
-import type { DeviceHistoryQueryResult } from '@dominevo/types'
+import { netGridKwh, selfConsumptionPct } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
-  counterDayTotal,
   energyDayWindow,
   energyFlowSpans,
   energyTodayOfDay,
   type EnergyDayTotals,
 } from '../energy-day'
-import { netGridKwh, selfConsumptionPct } from '../energy-model'
-
-const point = (
-  t: number,
-  delta: number | null,
-): DeviceHistoryQueryResult['series'][number]['points'][number] => ({
-  t,
-  samples: 1,
-  mean: null,
-  twMean: null,
-  min: 0,
-  max: 0,
-  last: null,
-  delta,
-  state: null,
-  states: null,
-})
-
-function counter(
-  deltas: readonly (number | null)[],
-  before: number | null = null,
-  beforeT = -1,
-): DeviceHistoryQueryResult {
-  return {
-    resolution: '5m',
-    truncated: false,
-    series: [
-      {
-        scope: '',
-        before: before === null ? null : { t: beforeT, value: before, state: null },
-        derivedFrom: null,
-        points: deltas.map((d, i) => point(i * 300_000, d)),
-      },
-    ],
-  }
-}
 
 const EMPTY: EnergyDayTotals = {
   producedKwh: null,
@@ -85,35 +48,6 @@ describe('energyDayWindow', () => {
     const w = energyDayWindow(now, 1)
     expect(w.from).toBe(new Date(2026, 10, 30).getTime())
     expect(w.to).toBe(new Date(2026, 11, 1).getTime())
-  })
-})
-
-describe('counterDayTotal', () => {
-  it('sums the deltas, skipping unknown ones', () => {
-    expect(counterDayTotal(counter([null, 1.5, 2, null, 0.5]), 0)).toBe(4)
-  })
-  it('is null, not 0, when nothing was recorded or no delta is known', () => {
-    expect(counterDayTotal(counter([]), 0)).toBeNull()
-    expect(counterDayTotal(counter([null, null]), 0)).toBeNull()
-    expect(counterDayTotal(undefined, 0)).toBeNull()
-  })
-  it('keeps a genuine zero', () => {
-    expect(counterDayTotal(counter([0, 0]), 0)).toBe(0)
-  })
-  it('a flat counter (no growth, held value known before the window) is 0, not unknown', () => {
-    expect(counterDayTotal(counter([], 1234.5), 0)).toBe(0)
-    expect(counterDayTotal(counter([null, null], 8), 0)).toBe(0)
-  })
-  it('a flat counter last read weeks before the window is a dead sensor: unknown', () => {
-    const DAY = 86_400_000
-    const from = 40 * DAY
-    expect(counterDayTotal(counter([], 8, from - 30 * DAY), from)).toBeNull()
-    expect(counterDayTotal(counter([], 8, from - 2 * DAY), from)).toBeNull()
-    expect(counterDayTotal(counter([], 8, from - DAY), from)).toBe(0)
-    expect(counterDayTotal(counter([], 8, from - 1000), from)).toBe(0)
-  })
-  it('a read with no series at all stays unknown', () => {
-    expect(counterDayTotal({ resolution: '5m', truncated: false, series: [] }, 0)).toBeNull()
   })
 })
 
@@ -210,7 +144,11 @@ describe('energyFlowSpans', () => {
   it('reads the storage sign: + charging, − discharging, and lets sources overlap', () => {
     const spans = energyFlowSpans([pt(0, 500)], [pt(0, 1000), pt(500, -1000)], range)
     expect(spans).toContainEqual({ source: 'to-battery', from: 0, to: 500 })
-    expect(spans).toContainEqual({ source: 'from-battery', from: 500, to: 1000 })
+    expect(spans).toContainEqual({
+      source: 'from-battery',
+      from: 500,
+      to: 1000,
+    })
     expect(spans).toContainEqual({ source: 'from-grid', from: 0, to: 1000 })
   })
   it('draws nothing for an unknown or still node', () => {

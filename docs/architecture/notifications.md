@@ -33,6 +33,8 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-selection.ts
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-window.ts
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-producer.ts
+  - packages/addon-post-analysis/src/notification-center/device-report/device-report-producer.ts
+  - packages/addon-post-analysis/src/notification-center/device-report/device-report-read.ts
   - packages/addon-post-analysis/src/notification-center/timelapse/pacing-check.ts
   - packages/addon-post-analysis/src/notification-center/trigger-zone-still.ts
   - packages/addon-post-analysis/src/notification-center/timelapse/window-bounds.ts
@@ -892,7 +894,7 @@ out from a forked addon, and every row was destroyed on the first attempt.
 
 What both editors must keep true (operator review, 2026-10-01):
 
-- **Tags on every kind.** Event, summary, timelapse and calendar-events rules
+- **Tags on every kind.** Event, summary, timelapse, calendar-events and device-report rules
   carry optional, admin-only `tags` ([D1054](../decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md));
   every Rules area, All included, filters and groups them through
   `TaggedDataTable`, and a kind whose list failed shows an error, never "no rules".
@@ -5067,3 +5069,26 @@ capabilities; read it through `nodes.listAddonEventKinds`. A rule uses the syste
 kind `addon-event` and names qualified ids (`<addonId>/<kind>`) in
 `addonEventKinds`; it fails closed without one. Templates get `{{eventLabel}}`,
 `{{addonId}}` and `{{payload_<key>}}`. See [addon events](addon-events.md).
+
+## Device-report rules (planning#1138, D1164)
+
+A `device-report` rule sends, at its schedule, a summary of ONE device over
+the last N hours (1..744, default 24). The first preset is `energy-summary` on
+a device binding `energy-system`: produced, exported, imported, house, heat
+pump, battery charged/discharged and the current state of charge.
+
+- Producer, store, read, body and delivery sit in `notification-center/device-report/`,
+  cloned from calendar-events. Hub-only: the `deviceReports` port is
+  `device-history` through `ctx.api`.
+- Totals and the house balance are `@dominevo/types` `energy-balance.ts`, the
+  card's own derivation. Tier: 5 m up to 48 h, else 1 h; window end floored to 5 min.
+- A series the device does not record is left out; one that failed, was
+  truncated or lies beyond retention is "n/d" (D393). A failed listing keeps the
+  window owed. No number at all means nothing is sent and the reason is logged.
+- Outbox rows are filed under the real device id. A deleted device (tombstone)
+  disables its rules and logs it.
+- Template variables: `{rule} {device} {from} {to} {windowHours} {produced}
+  {exported} {imported} {house} {heatPump} {charged} {discharged} {soc} {stored}
+  {capacity} {selfConsumption} {summary}`. Defaults: `texts/{en,it}.json`.
+- Actions: `nc.listDeviceReportRules`, `nc.upsertDeviceReportRule`,
+  `nc.deleteDeviceReportRule`; creating a rule or changing its device is admin-only.

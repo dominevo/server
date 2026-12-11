@@ -4,13 +4,20 @@
  * is read from the model's `storage` part, never from the `battery` cap (#522).
  */
 import {
+  balanceConsumptionKwh,
+  type EnergyBalanceInput,
+  energyBalance,
   type EnergySystemStatus,
   type HeatPumpEnergy,
   type HeatPumpPower,
   heatPumpInstantCop,
   heatPumpPeriodCop,
+  netGridKwh,
+  selfConsumptionPct,
+  selfSufficiencyPct,
+  settleKwh as settle,
 } from '@dominevo/types'
-import type { EnergyFlows, EnergySourceSplit, EnergyToday } from '../scenes/energy/model'
+import type { EnergyFlows, EnergyToday } from '../scenes/energy/model'
 
 /** Derived daily facts. Null is a missing input, not a stand-in for zero. */
 export interface EnergyDailyFacts {
@@ -47,10 +54,6 @@ export function energyFlowsOf(status: EnergySystemStatus): EnergyFlows {
   }
 }
 
-/** Kills float residue (11.299999) without costing a decimal the operator may have asked for. */
-const settle = (v: number | null): number | null =>
-  v === null ? null : Math.round(v * 1000) / 1000
-
 /**
  * House consumption today, kWh. The slice's own day total when the system
  * reported one; otherwise produced + imported − exported, and only when all
@@ -82,32 +85,6 @@ function todayBalanceInput(status: EnergySystemStatus): EnergyBalanceInput {
   }
 }
 
-export function selfSufficiencyPct(
-  houseKwh: number | null,
-  importKwh: number | null,
-): number | null {
-  if (houseKwh === null || importKwh === null || houseKwh <= 0) return null
-  return Math.max(0, Math.min(100, (1 - importKwh / houseKwh) * 100))
-}
-
-/**
- * Self-consumption: the share of the production that was not exported, 0..100.
- * Null when the production or the export is unknown, or nothing was produced (D393).
- */
-export function selfConsumptionPct(
-  producedKwh: number | null,
-  exportedKwh: number | null,
-): number | null {
-  if (producedKwh === null || exportedKwh === null || producedKwh <= 0) return null
-  return Math.max(0, Math.min(100, ((producedKwh - exportedKwh) / producedKwh) * 100))
-}
-
-/** Net grid, kWh: imported − exported (+ drew, − fed). Null unless both are known. */
-export function netGridKwh(importedKwh: number | null, exportedKwh: number | null): number | null {
-  if (importedKwh === null || exportedKwh === null) return null
-  return settle(importedKwh - exportedKwh)
-}
-
 /**
  * Everything the installation consumes right now: the house (which excludes the heat
  * pump) plus the heat pump. Null when a part that exists has no reading (D393).
@@ -135,74 +112,6 @@ function heatPumpShareNowPct(status: EnergySystemStatus): number | null {
   const totalW = totalConsumptionW(status)
   if (heatPumpW === null || totalW === null || totalW <= 0) return null
   return Math.max(0, Math.min(100, (heatPumpW / totalW) * 100))
-}
-
-/** The day totals the energy balance reads, kWh; null = that counter is unknown. */
-export interface EnergyBalanceInput {
-  readonly producedKwh: number | null
-  readonly importedKwh: number | null
-  readonly exportedKwh: number | null
-  readonly chargedKwh: number | null
-  readonly dischargedKwh: number | null
-  readonly heatPumpKwh: number | null
-  /** The system has a battery: its two counters must be known, a missing pair is not 0. */
-  readonly hasStorage: boolean
-}
-
-export interface EnergyBalance {
-  /** produced + imported − exported + discharged − charged; null when an input is unknown. */
-  readonly consumptionKwh: number | null
-  /** The consumption minus the heat pump, floored at 0. */
-  readonly householdKwh: number | null
-  /** 1 − imported / consumption, 0..100. */
-  readonly selfSufficiencyPct: number | null
-  readonly sources: EnergySourceSplit | null
-}
-
-/**
- * produced + imported − exported + discharged − charged. The storage counters
- * are both absent only for a system without storage (no contribution); a system
- * with storage needs both, and one known alone is an unknown balance (D393).
- */
-export function balanceConsumptionKwh(input: EnergyBalanceInput): number | null {
-  const { producedKwh: p, importedKwh: i, exportedKwh: x, chargedKwh: c, dischargedKwh: d } = input
-  if (p === null || i === null || x === null || (c === null) !== (d === null)) return null
-  if (input.hasStorage && c === null) return null
-  return p + i - x + (d ?? 0) - (c ?? 0)
-}
-
-const share = (kwh: number, of: number): number => Math.max(0, Math.min(100, (kwh / of) * 100))
-
-/**
- * The energy balance of a day: what was consumed and where it came from. The
- * storage counters are both absent for a system without storage (no
- * contribution); only one of them known is an unknown balance (D393).
- */
-export function energyBalance(input: EnergyBalanceInput, hasHeatPump: boolean): EnergyBalance {
-  const { producedKwh: p, importedKwh: i, exportedKwh: x, chargedKwh: c, dischargedKwh: d } = input
-  const consumption = balanceConsumptionKwh(input)
-  const household =
-    consumption === null
-      ? null
-      : !hasHeatPump
-        ? consumption
-        : input.heatPumpKwh === null
-          ? null
-          : Math.max(0, consumption - input.heatPumpKwh)
-  const sources =
-    consumption === null || consumption <= 0 || p === null || i === null || x === null
-      ? null
-      : {
-          solarPct: share(Math.max(0, p - x - (c ?? 0)), consumption),
-          batteryPct: share(d ?? 0, consumption),
-          gridPct: share(i, consumption),
-        }
-  return {
-    consumptionKwh: settle(consumption),
-    householdKwh: settle(household),
-    selfSufficiencyPct: selfSufficiencyPct(consumption, i),
-    sources,
-  }
 }
 
 /** The daily facts of one energy-system slice. Pure; a missing input is null. */
@@ -303,7 +212,11 @@ export function withLinkedHeatPump(
 ): EnergySystemStatus {
   return {
     ...status,
-    heatPump: { powerW: linked.powerW, energyKwh: linked.lifetimeKwh, todayKwh: linked.dayKwh },
+    heatPump: {
+      powerW: linked.powerW,
+      energyKwh: linked.lifetimeKwh,
+      todayKwh: linked.dayKwh,
+    },
   }
 }
 
@@ -315,5 +228,9 @@ export function withHeatPumpCop(
 ): EnergyToday | null {
   return today === null
     ? null
-    : { ...today, heatPumpCop: linked.dayCop, heatPumpCopNow: isToday ? linked.copNow : null }
+    : {
+        ...today,
+        heatPumpCop: linked.dayCop,
+        heatPumpCopNow: isToday ? linked.copNow : null,
+      }
 }

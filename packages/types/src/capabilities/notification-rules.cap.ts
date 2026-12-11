@@ -1732,7 +1732,13 @@ export type NcRuleInput = z.infer<typeof NcRuleInputSchema>
  * The rule kinds that carry tags (D1054) — each one its own store. Every kind
  * labels its rules the same way; this names which store a tag write goes to.
  */
-export const NcTaggedRuleKindSchema = z.enum(['event', 'summary', 'timelapse', 'calendar-events'])
+export const NcTaggedRuleKindSchema = z.enum([
+  'event',
+  'summary',
+  'timelapse',
+  'calendar-events',
+  'device-report',
+])
 export type NcTaggedRuleKind = z.infer<typeof NcTaggedRuleKindSchema>
 
 /** One rule's tags, as the `tags` cap reads them across every kind. */

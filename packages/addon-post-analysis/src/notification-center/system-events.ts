@@ -10,6 +10,8 @@ import type { NcDeviceAlertSettings } from './alerts/device-alerts.js'
 import { NcDeviceAlerts } from './alerts/device-alerts.js'
 import { NcCalendarEventsProducer } from './calendar-events/calendar-events-producer.js'
 import { NcCalendarEventsStore } from './calendar-events/calendar-events-store.js'
+import type { NcDeviceReportProducer } from './device-report/device-report-producer.js'
+import type { NcDeviceReportStore } from './device-report/device-report-store.js'
 import { NcDeviceDirectory } from './device-directory.js'
 import type { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import { NcPruneLedger } from './device-prune-ledger.js'
@@ -100,6 +102,8 @@ export interface SystemEventsHost {
   announceRuleHealth(): void
   readonly calendarEventsProducer: NcCalendarEventsProducer | null
   readonly calendarEventsRules: NcCalendarEventsStore
+  readonly deviceReportProducer: NcDeviceReportProducer | null
+  readonly deviceReportRules: NcDeviceReportStore
   consumeEvent(event: NcIncomingEvent): void
   readonly deps: NotificationCenterDeps
   deviceAlertSettings(): NcDeviceAlertSettings
@@ -599,6 +603,11 @@ export async function reloadRules(host: SystemEventsHost): Promise<void> {
         meta: { error: String(err) },
       })
     })
+    void host.deviceReportProducer?.tick().catch((err: unknown) => {
+      host.logger.warn('device-report tick failed', {
+        meta: { error: String(err) },
+      })
+    })
   }
   // The timelapse set rides the same tick: CRUD served on one node becomes
   // visible to the scheduling node here — bounded staleness, never wrongness
@@ -606,6 +615,7 @@ export async function reloadRules(host: SystemEventsHost): Promise<void> {
   await host.timelapseRules.load()
   await host.summaryRules.load()
   await host.calendarEventsRules.load()
+  await host.deviceReportRules.load()
   // The AI sections ride the same tick and for the same reason: the block is
   // read at ENQUEUE, so an operator switching it on from another node must
   // reach the evaluating one within a tick. Bounded staleness, never

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The phone test push can carry an image, a gif or a video of a chosen camera, and says per kind why one was left out
+
 ### Changed
 
 - net-hosts gains testConnection and net-reach file entries carry permissions
@@ -22,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the ir-library capability and the irLibraryFile setting of a remote
 - Unraid broker kind: the state payloads, topics and action payload of an Unraid server served as a broker instance are declared here, each state carrying the time it was polled
 - The IR library source entry carries the file format its files use.
+- Added the ir-library capability and the irLibraryFile setting of a remote
+- Unraid broker kind: the state payloads, topics and action payload of an Unraid server served as a broker instance are declared here, each state carrying the time it was polled
+- The IR library source entry carries the file format its files use.
+- The energy balance and counter-total derivation moved to @dominevo/types so the device card and scheduled reports share it
 
 ## [0.1.66] - 2026-12-11
 

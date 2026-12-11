@@ -18,6 +18,7 @@ export function eventKindOf(entry: NcOutboxEntry): NotificationEventKind {
   if (delivery === 'timelapse') return 'timelapse'
   if (delivery === 'ai-summary') return 'summary'
   if (delivery === 'calendar-events') return 'calendar'
+  if (delivery === 'device-report') return 'device-event'
   if (delivery === 'package-event' || subject.packagePhase !== undefined) return 'package'
   if (subject.applianceCycle !== undefined) return 'appliance'
   if (subject.occupancy !== undefined) return 'occupancy'

@@ -810,8 +810,8 @@ export async function saveRule(
 
 export const LIST_RULES_TOOL = 'configure_notification_rules_list'
 
-/** The stores a notification rule lives in: detection/system rules, and the three scheduled producers. */
-export type RuleKind = 'event' | 'summary' | 'timelapse' | 'calendar-events'
+/** The stores a notification rule lives in: detection/system rules, and the four scheduled producers. */
+export type RuleKind = 'event' | 'summary' | 'timelapse' | 'calendar-events' | 'device-report'
 
 export interface RuleSummary {
   readonly id: string | null
@@ -841,6 +841,7 @@ const PRODUCER_LIST_ACTIONS: readonly {
   readonly action: string
 }[] = [
   { kind: 'calendar-events', action: 'nc.listCalendarEventsRules' },
+  { kind: 'device-report', action: 'nc.listDeviceReportRules' },
   { kind: 'summary', action: 'nc.listSummaryRules' },
   { kind: 'timelapse', action: 'nc.listTimelapseRules' },
 ]
@@ -924,7 +925,7 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     LIST_RULES_TOOL,
-    'List the notification rules that exist, of every kind (event, summary, timelapse, calendar-events): name, id, kind, enabled, delivery, conditions, schedule in words, number of targets; `unreadKinds` names a kind the hub did not answer for. Read-only.',
+    'List the notification rules that exist, of every kind (event, summary, timelapse, calendar-events, device-report): name, id, kind, enabled, delivery, conditions, schedule in words, number of targets; `unreadKinds` names a kind the hub did not answer for. Read-only.',
     {},
     async (): Promise<ToolTextResult> =>
       text(await withHub(ctx, ({ client }) => listRules(client))),

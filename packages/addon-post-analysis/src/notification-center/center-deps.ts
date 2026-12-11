@@ -10,6 +10,7 @@ import type {
 } from '@dominevo/types'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
 import type { NcDeviceAccess } from './device-access.js'
+import type { DeviceReportHistoryPort } from './device-report/device-report-read.js'
 import type { NcExclusionReading } from './alarm/alarm-exclusions.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
 import type { NcAlarmOpening } from './alarm/alarm-openings.js'
@@ -513,6 +514,11 @@ export interface NotificationCenterDeps {
    * that renders and cannot deliver.
    */
   readonly summary?: NcSummaryPorts
+  /**
+   * `device-history` — the series listing and window reads of the scheduled
+   * device reports (planning#1138). Absent ⇒ rule CRUD still works, no producer ticks.
+   */
+  readonly deviceReports?: DeviceReportHistoryPort
   /**
    * The calendars singleton — listCalendars / listEvents for the
    * calendar-events producer. Absent ⇒ CRUD still works, no producer ticks.

@@ -57,6 +57,7 @@ export function cooldownSubjectKind(kind: NcOutboxRecordKind): NcSubjectKind {
     case 'timelapse':
     case 'ai-summary':
     case 'calendar-events':
+    case 'device-report':
       return 'device-event'
     default:
       return kind

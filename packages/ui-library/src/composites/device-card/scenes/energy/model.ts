@@ -1,3 +1,4 @@
+import type { EnergySourceSplit } from '@dominevo/types'
 import { formatNumeric } from '../../../../lib/format-numeric'
 import type { CardCommon, CardCommonActions } from '../../shell/model'
 
@@ -59,13 +60,6 @@ export interface EnergyToday {
    */
   readonly heatPumpCop?: number | null
   readonly heatPumpCopNow?: number | null
-}
-
-/** Shares of the consumption by origin, each 0..100. */
-export interface EnergySourceSplit {
-  readonly solarPct: number
-  readonly batteryPct: number
-  readonly gridPct: number
 }
 
 export interface EnergyCardModel {

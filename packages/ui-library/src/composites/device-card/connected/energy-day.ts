@@ -3,10 +3,9 @@
  * read from the recorded counters, and the flow-source spans read from the
  * recorded signed powers. Pure. A day nothing recorded is null, never 0 (D393).
  */
-import type { DeviceHistoryQueryResult } from '@dominevo/types'
+import { energyBalance, netGridKwh, selfConsumptionPct, settleKwh as settle } from '@dominevo/types'
 import type { TimePoint } from '../../charts/chart-data'
 import { ENERGY_STILL_BELOW_W, type EnergyToday } from '../scenes/energy/model'
-import { energyBalance, netGridKwh, selfConsumptionPct } from './energy-model'
 
 export interface EnergyDayWindow {
   /** Local midnight that opens the day. */
@@ -41,31 +40,10 @@ export function energyChartRange(
 ): EnergyDayWindow {
   if (!isToday) return window
   const end = Math.max(now, lastPointAt ?? now)
-  return { from: window.from, to: Math.min(window.to, Math.max(window.from + 1, end)) }
-}
-
-/** A flat counter counts as 0 only when it was read within this long before the window. */
-const FLAT_COUNTER_MAX_AGE_MS = 24 * 3_600_000
-
-/**
- * The kWh a recorded counter grew by over a read: the sum of its points'
- * `delta`. A counter that was read but did not move (no point carries a delta,
- * and the value held before the window is known) grew by 0. Null when nothing
- * was read at all: no series, a day with no recording, a failed read (D393).
- */
-export function counterDayTotal(
-  result: DeviceHistoryQueryResult | undefined,
-  windowFrom: number,
-): number | null {
-  const series = result?.series[0]
-  if (series === undefined) return null
-  let total: number | null = null
-  for (const p of series.points) if (p.delta !== null) total = (total ?? 0) + p.delta
-  if (total !== null) return total
-  const before = series.before
-  if (before === null || before.value === null) return null
-  // A counter last read long before the window is a dead sensor, not a still one.
-  return windowFrom - before.t <= FLAT_COUNTER_MAX_AGE_MS ? 0 : null
+  return {
+    from: window.from,
+    to: Math.min(window.to, Math.max(window.from + 1, end)),
+  }
 }
 
 /** What the day's counters said, kWh; each null when that counter has no reading. */
@@ -78,10 +56,6 @@ export interface EnergyDayTotals {
   readonly chargedKwh: number | null
   readonly dischargedKwh: number | null
 }
-
-/** Kills float residue (11.299999) without costing a decimal the operator may have asked for. */
-const settle = (v: number | null): number | null =>
-  v === null ? null : Math.round(v * 1000) / 1000
 
 /** The card's day facts of a past day, from its counters. Null when nothing was recorded at all. */
 export function energyTodayOfDay(

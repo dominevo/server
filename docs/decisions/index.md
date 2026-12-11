@@ -1140,6 +1140,7 @@ that rots.
 | D1160 | [A doorbell press is one call per camera, and the hub decides per recipient whether it is a call](adr-1160-a-doorbell-press-is-one-call-per-camera-and-the-hub-decides-per-recipient-whether-it-is-a-call.md) | ✅ accepted | 2026-12-11 |
 | D1161 | [An analyzer motion episode keeps its per-second region timeline in a column of its own row](adr-1161-an-analyzer-motion-episode-keeps-its-per-second-region-timeline-in-a-column-of-its-own-row.md) | ✅ accepted | 2026-12-11 |
 | D1162 | [A registered phone is a derived notification target, and the addon that holds its credential sends](adr-1162-a-registered-phone-is-a-derived-notification-target-and-its-owner-sends.md) | 💭 proposed | 2026-12-11 |
+| D1164 | [A scheduled device report reads the recorded history, and shares the card's energy derivation](adr-1164-a-scheduled-device-report-reads-the-recorded-history-and-shares-the-card-s-energy-derivation.md) | 💭 proposed | 2026-12-11 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

@@ -129,7 +129,7 @@ function needApi(api: () => AddonApi | undefined): AddonApi {
 
 /**
  * A notification rule's owner-port id is `<kind>:<ruleId>`: event rules,
- * summaries, timelapses and calendar-events rules live in separate stores, so
+ * summaries, timelapses, calendar-events and device-report rules live in separate stores, so
  * the write must name which one.
  */
 export function ruleTagOwnerId(kind: NcTaggedRuleKind, ruleId: string): string {
@@ -163,7 +163,7 @@ export function notificationRulesPort(api: () => AddonApi | undefined): TagOwner
     // A rule carries the ids once the notification center's migration ran (D1089); until then
     // `tagIds` reads `[]` and the service falls back to its names.
     storage: 'ids',
-    // Every rule KIND carries tags (D1054): one read covers all four stores.
+    // Every rule KIND carries tags (D1054): one read covers all five stores.
     list: entries,
     // The ids alone: the names are re-sent as they stand, since a names-only write drops the ids.
     setTagIds: async (id, tagIds) => {

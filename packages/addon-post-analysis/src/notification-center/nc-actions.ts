@@ -141,6 +141,13 @@ import {
 } from './calendar-events/calendar-events-rule.js'
 import type { NcCalendarEventsStore } from './calendar-events/calendar-events-store.js'
 import {
+  type NcDeviceReportRule,
+  NcDeviceReportRuleInputSchema,
+  NcDeviceReportRulePatchSchema,
+  NcDeviceReportRuleSchema,
+} from './device-report/device-report-rule.js'
+import type { NcDeviceReportStore } from './device-report/device-report-store.js'
+import {
   type NcTestEventInput,
   NcTestEventInputSchema,
   type NcTestEventResult,
@@ -774,6 +781,30 @@ export const ncActions = defineCustomActions({
     { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
 
+  // ── Device reports (scheduled one-device summary, planning#1138) ───
+  'nc.listDeviceReportRules': customAction(
+    z.object({}),
+    z.object({
+      rules: z.array(NcDeviceReportRuleSchema.extend({ readOnly: z.boolean() })),
+      canAuthor: z.boolean(),
+    }),
+    { caller: 'required' },
+  ),
+  'nc.upsertDeviceReportRule': customAction(
+    z.object({
+      ruleId: z.string().optional(),
+      rule: NcDeviceReportRuleInputSchema.optional(),
+      patch: NcDeviceReportRulePatchSchema.optional(),
+    }),
+    z.object({ rule: NcDeviceReportRuleSchema }),
+    { kind: 'mutation', caller: 'required' },
+  ),
+  'nc.deleteDeviceReportRule': customAction(
+    z.object({ ruleId: z.string() }),
+    z.object({ success: z.literal(true) }),
+    { kind: 'mutation', caller: 'required' },
+  ),
+
   // ── Calendar events (scheduled upcoming-events digest) ─────────────
   'nc.listCalendarEventsRules': customAction(
     z.object({}),
@@ -1044,6 +1075,8 @@ export interface NcActionDeps {
   readonly summary?: NcSummaryActionDeps
   /** Calendar-events digest rules. Absent ⇒ actions refuse honestly. */
   readonly calendarEvents?: NcCalendarEventsActionDeps
+  /** Device-report rules. Absent ⇒ actions refuse honestly. */
+  readonly deviceReports?: NcDeviceReportActionDeps
   /**
    * The text catalog's edit surface. Absent on a node that hosts no centre (or
    * an older wiring): the three actions then REFUSE honestly rather than
@@ -1155,6 +1188,10 @@ export interface NcCalendarEventsActionDeps {
   readonly store: NcCalendarEventsStore
 }
 
+export interface NcDeviceReportActionDeps {
+  readonly store: NcDeviceReportStore
+}
+
 export interface NcSnoozeActionDeps {
   readonly list: (userId: string, isAdmin: boolean) => readonly NcSnooze[]
   readonly create: (input: NcSnoozeInput, caller: CustomActionCaller) => Promise<NcSnooze>
@@ -1190,7 +1227,7 @@ function requireCaller(caller: CustomActionCaller | undefined): CustomActionCall
  * them was the only thing stopping it. `tags` (D1054) feeds the fleet-wide tag
  * registry, which only an admin curates (`setRuleTags` is admin too); a
  * non-admin save that sends no `tags` keeps the stored ones through the merge.
- * The summary, timelapse and calendar-events upserts check their `tags` through
+ * The summary, timelapse, calendar-events and device-report upserts check their `tags` through
  * the same `assertAdminOnlyFields`.
  */
 const NC_ADMIN_ONLY_RULE_FIELDS = ['actions', 'targetUsers', 'tags'] as const
@@ -1420,6 +1457,14 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
     return ce
   }
 
+  const requireDeviceReports = (): NcDeviceReportActionDeps => {
+    const dr = deps.deviceReports
+    if (dr === undefined) {
+      throw new Error('this node does not host device-report rules — use the hub')
+    }
+    return dr
+  }
+
   /** The artefact index, or an honest refusal. */
   const requireArtifacts = (): NcArtifactIndex => {
     const index = deps.artifacts
@@ -1473,6 +1518,31 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       throw new Error(`forbidden: calendar-events rule not owned: ${ruleId}`)
     }
     return rule
+  }
+
+  const assertDeviceReportEditable = (
+    ruleId: string,
+    caller: CustomActionCaller,
+    dr: NcDeviceReportActionDeps,
+  ): NcDeviceReportRule => {
+    const rule = dr.store.get(ruleId)
+    if (rule === null) throw new Error(`forbidden: device-report rule not found: ${ruleId}`)
+    if (caller.isAdmin) return rule
+    if (rule.ownerUserId !== caller.userId) {
+      throw new Error(`forbidden: device-report rule not owned: ${ruleId}`)
+    }
+    return rule
+  }
+
+  /**
+   * A report reads ONE device's recorded history on behalf of the rule, and the
+   * rule's own scope check cannot see which devices a non-admin may read —
+   * so choosing the device is the admin's (the hub reads history as itself).
+   */
+  const assertMayPickDevice = (caller: CustomActionCaller): void => {
+    if (!caller.isAdmin) {
+      throw new Error('forbidden: only an administrator can point a report at a device')
+    }
   }
 
   /** A timelapse rule the caller may EDIT. Same admin bypass as `NcRule`. */
@@ -2321,6 +2391,72 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       assertCalendarEventsEditable(input.ruleId, c, ce)
       await ce.store.delete(input.ruleId)
       deps.logger.info('calendar-events rule deleted', {
+        meta: { ruleId: input.ruleId, owner: c.userId },
+      })
+      return { success: true }
+    },
+
+    // ── Device reports ─────────────────────────────────────────────
+
+    'nc.listDeviceReportRules': async (_input, caller) => {
+      const c = requireCaller(caller)
+      const dr = requireDeviceReports()
+      const rules = c.isAdmin ? dr.store.list() : dr.store.listForOwner(c.userId)
+      return {
+        rules: rules.map((r) => ({ ...r, readOnly: !c.isAdmin && r.ownerUserId !== c.userId })),
+        canAuthor: c.isAdmin,
+      }
+    },
+
+    'nc.upsertDeviceReportRule': async (input, caller) => {
+      const c = requireCaller(caller)
+      const dr = requireDeviceReports()
+      if (input.ruleId === undefined) {
+        if (input.rule === undefined) {
+          throw new Error('upsertDeviceReportRule: rule or ruleId required')
+        }
+        assertMayPickDevice(c)
+        const parsed = NcDeviceReportRuleInputSchema.parse(input.rule)
+        assertAdminOnlyFields({ tags: parsed.tags }, [], c)
+        await assertTargetsOwned(
+          parsed.targets.map((t) => t.targetId),
+          c,
+        )
+        const rule = await dr.store.create(parsed, c.userId, c.isAdmin ? undefined : c.userId)
+        deps.logger.info('device-report rule created', {
+          tags: { deviceId: rule.deviceId },
+          meta: { ruleId: rule.id, owner: c.userId },
+        })
+        return { rule }
+      }
+      const existing = assertDeviceReportEditable(input.ruleId, c, dr)
+      if (input.patch === undefined) throw new Error('upsertDeviceReportRule: patch required')
+      const patch = NcDeviceReportRulePatchSchema.parse(input.patch)
+      if (patch.deviceId !== undefined && patch.deviceId !== existing.deviceId) {
+        assertMayPickDevice(c)
+      }
+      assertAdminOnlyFields({ tags: patch.tags }, [], c, { tags: existing.tags })
+      if (patch.targets !== undefined) {
+        await assertTargetsOwned(
+          patch.targets.map((t) => t.targetId),
+          c,
+        )
+      }
+      const rule = await dr.store.update(input.ruleId, patch)
+      deps.logger.info('device-report rule updated', {
+        tags: { deviceId: rule.deviceId },
+        meta: { ruleId: rule.id, owner: c.userId },
+      })
+      return { rule }
+    },
+
+    'nc.deleteDeviceReportRule': async (input, caller) => {
+      const c = requireCaller(caller)
+      const dr = requireDeviceReports()
+      const existing = assertDeviceReportEditable(input.ruleId, c, dr)
+      await dr.store.delete(input.ruleId)
+      deps.logger.info('device-report rule deleted', {
+        tags: { deviceId: existing.deviceId },
         meta: { ruleId: input.ruleId, owner: c.userId },
       })
       return { success: true }

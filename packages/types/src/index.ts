@@ -2102,6 +2102,20 @@ export {
 } from './history/bucket-accumulator.js'
 export { pickPrimarySeriesKey, primarySeriesKey } from './history/primary-series.js'
 export type { PickPrimarySeriesInput } from './history/primary-series.js'
+export {
+  balanceConsumptionKwh,
+  counterDayTotal,
+  energyBalance,
+  netGridKwh,
+  selfConsumptionPct,
+  selfSufficiencyPct,
+  settleKwh,
+} from './history/energy-balance.js'
+export type {
+  EnergyBalance,
+  EnergyBalanceInput,
+  EnergySourceSplit,
+} from './history/energy-balance.js'
 // ── Generated history catalog (codegen, D850) ────────────────────────
 export {
   HISTORY_CATALOG,

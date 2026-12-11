@@ -3807,6 +3807,9 @@ export default class PipelineAnalyticsAddon
       calendarEvents: {
         store: center.calendarEventsStore,
       },
+      deviceReports: {
+        store: center.deviceReportStore,
+      },
       // The Texts tab's whole server side. It writes the hub's centralized
       // settings store, so wiring it on every node that builds a centre is
       // correct — and the editor re-applies the result to THIS node's live

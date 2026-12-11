@@ -4,10 +4,11 @@
  * the recorded counters. Each stage keeps "not answered" apart from "answered
  * nothing" (D315), and a failed read is never an empty day.
  */
-import type {
-  DeviceHistoryQueryManyEntry,
-  DeviceHistoryQueryManyItem,
-  DeviceHistorySeriesInfo,
+import {
+  counterDayTotal,
+  type DeviceHistoryQueryManyEntry,
+  type DeviceHistoryQueryManyItem,
+  type DeviceHistorySeriesInfo,
 } from '@dominevo/types'
 import { useMemo } from 'react'
 import type { UiTextFn } from '../../../contexts/ui-text'
@@ -25,7 +26,6 @@ import { ENERGY_NODE_SLOT, type EnergyNodeId } from '../illustrations/EnergyFlow
 import type { EnergyDayStatus } from '../parts/EnergyDayPanel'
 import type { EnergyToday } from '../scenes/energy/model'
 import {
-  counterDayTotal,
   type EnergyDayTotals,
   type EnergyDayWindow,
   type EnergyFlowSpan,
@@ -48,8 +48,18 @@ const POWER_LINES: readonly PowerLine[] = [
   { field: 'solar.powerW', id: 'solar', textKey: 'solar', fallback: 'Solar' },
   { field: 'house.powerW', id: 'house', textKey: 'house', fallback: 'House' },
   { field: 'grid.powerW', id: 'grid', textKey: 'grid', fallback: 'Grid' },
-  { field: 'storage.powerW', id: 'battery', textKey: 'battery', fallback: 'Battery' },
-  { field: 'heatPump.powerW', id: 'heatPump', textKey: 'heatPump', fallback: 'Heat pump' },
+  {
+    field: 'storage.powerW',
+    id: 'battery',
+    textKey: 'battery',
+    fallback: 'Battery',
+  },
+  {
+    field: 'heatPump.powerW',
+    id: 'heatPump',
+    textKey: 'heatPump',
+    fallback: 'Heat pump',
+  },
 ]
 const SOC_FIELD = 'storage.stateOfChargePct'
 

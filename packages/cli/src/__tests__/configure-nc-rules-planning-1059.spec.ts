@@ -208,18 +208,22 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
         rules: [{ id: 'c1', name: 'Waste', enabled: true, targets: [{ targetId: 't' }] }],
         canAuthor: true,
       },
+      'nc.listDeviceReportRules': {
+        rules: [{ id: 'd1', name: 'Energy', enabled: true, targets: [{ targetId: 't' }] }],
+      },
       'nc.listSummaryRules': { rules: [{ id: 's1', name: 'Daily', enabled: false }] },
       'nc.listTimelapseRules': { rules: [{ id: 't1', name: 'Garden', enabled: true }] },
     }),
   }
 
-  it('lists calendar, summary and timelapse rules next to the event rules, tagged by kind', async () => {
+  it('lists calendar, device-report, summary and timelapse rules next to the event rules, tagged by kind', async () => {
     const { ctx } = fakeHub(answers)
     const out = await listRules(await clientOf(ctx))
     if (out.status !== 'ok') throw new Error(JSON.stringify(out))
     expect(out.rules.map((r) => [r.id, r.kind])).toEqual([
       ['e1', 'event'],
       ['c1', 'calendar-events'],
+      ['d1', 'device-report'],
       ['s1', 'summary'],
       ['t1', 'timelapse'],
     ])
@@ -233,6 +237,7 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
       ...answers,
       'addons.custom': custom({
         'nc.listCalendarEventsRules': new Error('boom'),
+        'nc.listDeviceReportRules': { rules: [] },
         'nc.listSummaryRules': { rules: [] },
         'nc.listTimelapseRules': { rules: [] },
       }),

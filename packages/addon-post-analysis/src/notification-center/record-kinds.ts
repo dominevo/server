@@ -10,6 +10,7 @@
 import { z } from 'zod'
 import { defineRecordKinds, NcRuleSchema, TimelapseRuleSchema } from '@dominevo/types'
 import { NcCalendarEventsRuleSchema } from './calendar-events/calendar-events-rule.js'
+import { NcDeviceReportRuleSchema } from './device-report/device-report-rule.js'
 import { NcRuleAiSchema } from './rule-ai.js'
 import { NcLanguageSchema } from './text-catalog.js'
 import { NcSummaryRuleSchema } from './summary/summary-rule.js'
@@ -71,6 +72,10 @@ export type RuleAiBody = z.infer<typeof RuleAiBodySchema>
 /** A calendar-events rule (without `id`). */
 const CalendarEventsRuleBodySchema = NcCalendarEventsRuleSchema.omit({ id: true })
 export type CalendarEventsRuleBody = z.infer<typeof CalendarEventsRuleBodySchema>
+
+/** A device-report rule (without `id`). */
+const DeviceReportRuleBodySchema = NcDeviceReportRuleSchema.omit({ id: true })
+export type DeviceReportRuleBody = z.infer<typeof DeviceReportRuleBodySchema>
 
 /** A multi-camera digest rule (without `id`). */
 const SummaryRuleBodySchema = NcSummaryRuleSchema.omit({ id: true })
@@ -144,6 +149,22 @@ export const ncRecordKinds = defineRecordKinds({
     class: 'config',
     writeTrigger:
       'an operator creates or edits a calendar-events rule, or the producer stamps a delivered window via markGenerated',
+    device: 'none',
+    at: 'none',
+    indexes: [{ name: 'enabled', fields: ['enabled'] }],
+    retention: {
+      none: 'a row goes only when the operator deletes the rule; bounded by the rule set a human is willing to author',
+    },
+  },
+
+  /**
+   * Device-report rules (planning#1138). One row per rule, id = rule UUID.
+   */
+  'device-report-rules': {
+    schema: DeviceReportRuleBodySchema,
+    class: 'config',
+    writeTrigger:
+      'an operator creates or edits a device-report rule, the producer stamps a delivered window via markGenerated, or the device-removal hook disables the rule of a deleted device',
     device: 'none',
     at: 'none',
     indexes: [{ name: 'enabled', fields: ['enabled'] }],

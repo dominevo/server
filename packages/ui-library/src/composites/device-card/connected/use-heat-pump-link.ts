@@ -4,7 +4,7 @@
  * `heat-pump-status` slice and the day's counters from ITS history. The two
  * meters are never mixed (D224): a linked system reads only the linked device.
  */
-import type { DeviceHistoryQueryManyItem } from '@dominevo/types'
+import { counterDayTotal, type DeviceHistoryQueryManyItem } from '@dominevo/types'
 import { useMemo } from 'react'
 import { useTrpcClient } from '../../../contexts/system-context'
 import { useCoreBlocksGetCapLinks } from '../../../generated/system-hooks'
@@ -15,11 +15,14 @@ import {
   useDeviceSeriesList,
   useHistoryReads,
 } from '../../device-history/use-device-history'
-import { counterDayTotal, type EnergyDayWindow } from './energy-day'
+import type { EnergyDayWindow } from './energy-day'
 import { type LinkedHeatPump, linkedHeatPumpOf } from './energy-model'
 
 /** The energy-system link the heat pump fills (`energy-system.cap.ts`, `customize.links`). */
-export const ENERGY_HEAT_PUMP_LINK = { cap: 'energy-system', linkId: 'heat-pump' } as const
+export const ENERGY_HEAT_PUMP_LINK = {
+  cap: 'energy-system',
+  linkId: 'heat-pump',
+} as const
 
 /**
  * `pending` until the read answered with a loaded engine; `none` when no link holds (or the read was

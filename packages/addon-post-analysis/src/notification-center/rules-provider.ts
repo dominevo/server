@@ -27,6 +27,7 @@ import { NcRuleStore } from './rule-store.js'
 import type { NcSummaryStore } from './summary/summary-store.js'
 import type { TimelapseStore } from './timelapse/timelapse-store.js'
 import type { NcCalendarEventsStore } from './calendar-events/calendar-events-store.js'
+import type { NcDeviceReportStore } from './device-report/device-report-store.js'
 import {
   guardPatchSystemEventDelivery,
   guardRuleSystemEventDelivery,
@@ -71,7 +72,12 @@ import type { NcAlarmPanelPort, NotificationCenterDeps } from './index.js'
  */
 export function historyRecordKind(kind: NcOutboxRecordKind): NcHistoryEntry['recordKind'] {
   if (kind === 'audio-event' || kind === 'audio-window') return 'object-event'
-  if (kind === 'timelapse' || kind === 'ai-summary' || kind === 'calendar-events') {
+  if (
+    kind === 'timelapse' ||
+    kind === 'ai-summary' ||
+    kind === 'calendar-events' ||
+    kind === 'device-report'
+  ) {
     return 'system-event'
   }
   return kind
@@ -130,7 +136,8 @@ export function outboxEntryToHistory(texts: NcTextCatalog, entry: NcOutboxEntry)
     delivery:
       entry.payload.delivery === 'timelapse' ||
       entry.payload.delivery === 'ai-summary' ||
-      entry.payload.delivery === 'calendar-events'
+      entry.payload.delivery === 'calendar-events' ||
+      entry.payload.delivery === 'device-report'
         ? 'system-event'
         : entry.payload.delivery,
     targetId: entry.targetId,
@@ -215,11 +222,12 @@ export interface RulesProviderHost {
   produceTestMedia(input: NcProduceTestMediaInput): Promise<NcProduceTestMediaResult>
 }
 
-/** The summary, timelapse and calendar-events stores, as the tags read needs them. */
+/** The summary, timelapse, calendar-events and device-report stores, as the tags read needs them. */
 export interface NcProducerRuleStores {
   readonly summaries: NcSummaryStore
   readonly timelapses: TimelapseStore
   readonly calendarEvents: NcCalendarEventsStore
+  readonly deviceReports: NcDeviceReportStore
 }
 
 /** Every rule of every kind with its tags — the `tags` cap's one read. */
@@ -243,6 +251,7 @@ function listRuleTagsOf(host: RulesProviderHost): NcRuleTagsEntry[] {
     ...p.summaries.list().map((r) => entry('summary', r)),
     ...p.timelapses.list().map((r) => entry('timelapse', r)),
     ...p.calendarEvents.list().map((r) => entry('calendar-events', r)),
+    ...p.deviceReports.list().map((r) => entry('device-report', r)),
   ]
 }
 
@@ -264,6 +273,8 @@ async function setRuleTagsOf(
       return (await p.timelapses.setTags(ruleId, tags, tagIds)).tags ?? []
     case 'calendar-events':
       return (await p.calendarEvents.setTags(ruleId, tags, tagIds)).tags ?? []
+    case 'device-report':
+      return (await p.deviceReports.setTags(ruleId, tags, tagIds)).tags ?? []
   }
 }
 

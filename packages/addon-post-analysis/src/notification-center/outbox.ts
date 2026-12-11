@@ -137,6 +137,12 @@ export type NcOutboxRecordKind =
    * Internal like `timelapse` / `ai-summary`; files under the system device.
    */
   | 'calendar-events'
+  /**
+   * A scheduled report of one device over a window (planning#1138). Internal
+   * like `calendar-events`, but filed under the REAL device id: the report is
+   * about that device.
+   */
+  | 'device-report'
 
 /**
  * OCCUPANCY: the count-edge slice frozen onto the payload subject at enqueue —
@@ -322,6 +328,8 @@ export interface NcOutboxPayload {
     | 'ai-summary'
     /** Fired on a schedule boundary with upcoming calendar events. Internal. */
     | 'calendar-events'
+    /** Fired on a schedule boundary with one device's report. Internal. */
+    | 'device-report'
   /**
    * The row came from an operator-injected SYNTHETIC event (the rule tester),
    * not from a persisted pipeline/sensor record.
@@ -2215,6 +2223,7 @@ const OUTBOX_RECORD_KINDS: ReadonlySet<string> = new Set<NcOutboxRecordKind>([
   'timelapse',
   'ai-summary',
   'calendar-events',
+  'device-report',
 ])
 
 function isOutboxRecordKind(x: unknown): x is NcOutboxRecordKind {

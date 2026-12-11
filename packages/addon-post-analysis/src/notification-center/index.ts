@@ -194,6 +194,8 @@ import { NcSummaryProducer, type SummaryRunResult } from './summary/summary-prod
 import { NcSummaryStore } from './summary/summary-store.js'
 import { NcCalendarEventsStore } from './calendar-events/calendar-events-store.js'
 import { NcCalendarEventsProducer } from './calendar-events/calendar-events-producer.js'
+import { NcDeviceReportProducer } from './device-report/device-report-producer.js'
+import { NcDeviceReportStore } from './device-report/device-report-store.js'
 import { isSyntheticId, type NcTestEventInput, type NcTestEventResult } from './test-event.js'
 import { NcTextCatalog } from './text-catalog.js'
 import { NcTextCatalogEditor } from './text-catalog-editor.js'
@@ -615,6 +617,9 @@ export class NotificationCenter implements NcEventConsumer {
   /** Calendar-events digest rules + producer (hub-only producer). */
   private readonly calendarEventsRules: NcCalendarEventsStore
   private readonly calendarEventsProducer: NcCalendarEventsProducer | null = null
+  /** Device-report rules + producer (hub-only producer). */
+  private readonly deviceReportRules: NcDeviceReportStore
+  private readonly deviceReportProducer: NcDeviceReportProducer | null = null
   /**
    * What the deleted-device / deleted-target prune did, and why — its
    * disable-once guard and the source of both UIs' banner. Loaded on EVERY
@@ -1448,6 +1453,11 @@ export class NotificationCenter implements NcEventConsumer {
       this.logger.child('calendar-events'),
       deps.now,
     )
+    this.deviceReportRules = NcDeviceReportStore.of(
+      deps.records,
+      this.logger.child('device-report'),
+      deps.now,
+    )
     this.verdicts = new NcDetectionVerdictLedger({
       ...durableStore,
       logger: this.logger.child('detection-verdicts'),
@@ -1533,6 +1543,18 @@ export class NotificationCenter implements NcEventConsumer {
         now: this.now,
       })
     }
+    const deviceHistoryPort = deps.deviceReports
+    if (deviceHistoryPort !== undefined) {
+      this.deviceReportProducer = new NcDeviceReportProducer({
+        store: this.deviceReportRules,
+        outbox: this.outbox,
+        history: deviceHistoryPort,
+        texts: this.texts,
+        deviceName: (deviceId) => this.deviceDirectory.get(deviceId)?.name.trim() || null,
+        logger: this.logger.child('device-report'),
+        now: this.now,
+      })
+    }
   }
 
   /**
@@ -1552,6 +1574,11 @@ export class NotificationCenter implements NcEventConsumer {
   /** The durable calendar-events rule set — exposed for the `nc.*CalendarEvents*` bridge. */
   get calendarEventsStore(): NcCalendarEventsStore {
     return this.calendarEventsRules
+  }
+
+  /** The durable device-report rule set — exposed for the `nc.*DeviceReportRule*` bridge. */
+  get deviceReportStore(): NcDeviceReportStore {
+    return this.deviceReportRules
   }
 
   /**
@@ -2448,6 +2475,12 @@ export class NotificationCenter implements NcEventConsumer {
       get calendarEventsRules() {
         return self.calendarEventsRules
       },
+      get deviceReportProducer() {
+        return self.deviceReportProducer
+      },
+      get deviceReportRules() {
+        return self.deviceReportRules
+      },
       consumeEvent: (event) => self.consumeEvent(event),
       get deps() {
         return self.deps
@@ -2588,6 +2621,7 @@ export class NotificationCenter implements NcEventConsumer {
           summaries: self.summaryRules,
           timelapses: self.timelapseRules,
           calendarEvents: self.calendarEventsRules,
+          deviceReports: self.deviceReportRules,
         }
       },
       setAlarmConfig: (patch) => self.setAlarmConfig(patch),
@@ -3790,8 +3824,15 @@ export class NotificationCenter implements NcEventConsumer {
     return this.pruner.describeDeviceUse(deviceId, NC_OWNER_ADDON_ID)
   }
 
-  removeDeviceData(deviceId: number): Promise<Record<string, number>> {
-    return runRemoveDeviceData(this.bootHydrationHost(), deviceId)
+  async removeDeviceData(deviceId: number): Promise<Record<string, number>> {
+    const removed = await runRemoveDeviceData(this.bootHydrationHost(), deviceId)
+    // A device report rule belongs to the OPERATOR, not to the device: it is
+    // disabled and logged, never deleted (the tombstone drives this, D865).
+    await this.deviceReportRules.load()
+    const disabled = await this.deviceReportRules.disableForDevice(deviceId)
+    return disabled.length > 0
+      ? { ...removed, 'device-report-rules-disabled': disabled.length }
+      : removed
   }
 
   /**
