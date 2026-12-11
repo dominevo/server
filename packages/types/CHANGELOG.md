@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New internal live-view-link capability and a live-grant notification attachment type
 
+
 ## [0.1.67] - 2026-12-11
 
 ### Added
