@@ -15,8 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification rules: a new Energy summary rule type schedules an energy report of one energy device (planning#1138)
 - New app icon in the shell, drawn for this app in the shared Dominevo style
 - Settings gains a Season and holiday card (manual or scheduled, with a hold-until-next-change override), and the time window and notification schedule editors a season / holiday row
-
 - The notification rule editor has a Live view link option: the app opens a 10-minute live view of the camera.
+
+
 
 ## [0.1.87] - 2026-12-11
 
