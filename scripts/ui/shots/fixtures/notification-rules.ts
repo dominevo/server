@@ -150,6 +150,27 @@ export default defineFixtures({
             frame: 'boxed',
           },
         }),
+        // A schedule that is only a season / holiday clause, stored over the all-day window (planning#1137).
+        rule('rule-holiday', 'Door open, working days only', {
+          delivery: 'device-event',
+          conditions: { sensorKinds: ['door'] },
+          schedule: {
+            windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440 }],
+            timezone: 'Europe/Rome',
+            modes: { holiday: false },
+          },
+          media: { image: 'clean' },
+        }),
+        // A window over the whole day: it ends at 24:00, shown as 00:00 to 00:00 (planning#1137).
+        rule('rule-allday', 'Motion, any time of day', {
+          delivery: 'device-event',
+          conditions: { sensorKinds: ['motion'] },
+          schedule: {
+            windows: [{ days: [1, 2, 3, 4, 5], startMinute: 0, endMinute: 1440 }],
+            timezone: 'Europe/Rome',
+          },
+          media: { image: 'clean' },
+        }),
         rule('rule-bell', 'Doorbell pressed', {
           delivery: 'device-event',
           tags: ['Garden'],
