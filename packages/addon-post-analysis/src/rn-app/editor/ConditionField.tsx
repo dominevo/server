@@ -93,6 +93,7 @@ import type {
   NcTaxonomy,
 } from '../form/nc-wire.js'
 import { SectionLabel } from '../ui/SectionLabel.js'
+import { endMinuteOfHhmm, minutesToHhmm, startMinuteOfHhmm } from './schedule-clock.js'
 
 /** Sets one condition key (or clears it when `value` is undefined). */
 export type SetConditionField = <K extends keyof NcConditions>(
@@ -710,18 +711,6 @@ export interface ScheduleFieldProps {
   readonly onChange: (next: NcSchedule | undefined) => void
 }
 
-function minutesToHhmm(minute: number): string {
-  const h = Math.floor(minute / 60)
-  const m = minute % 60
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
-
-function hhmmToMinutes(value: string): number {
-  const [h, m] = value.split(':')
-  const minute = Number(h) * 60 + Number(m)
-  return Number.isFinite(minute) ? Math.max(0, Math.min(1439, minute)) : 0
-}
-
 function newWindow(): NcScheduleWindow {
   return { days: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080 }
 }
@@ -869,11 +858,11 @@ function ScheduleWindowRow({ window: win, onChange, onRemove }: ScheduleWindowRo
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.md }}>
         {timeInput(minutesToHhmm(win.startMinute), (v) =>
-          onChange({ ...win, startMinute: hhmmToMinutes(v) }),
+          onChange({ ...win, startMinute: startMinuteOfHhmm(v) }),
         )}
         <Text style={{ color: colors.foregroundSubtle, fontSize: 14 }}>→</Text>
         {timeInput(minutesToHhmm(win.endMinute), (v) =>
-          onChange({ ...win, endMinute: hhmmToMinutes(v) }),
+          onChange({ ...win, endMinute: endMinuteOfHhmm(v) }),
         )}
         <View style={{ flex: 1 }} />
         <Pressable accessibilityRole="button" onPress={onRemove} hitSlop={6}>

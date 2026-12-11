@@ -28,8 +28,10 @@ export function formatSeconds(seconds: number): string {
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
 export function minutesToHhmm(minute: number): string {
-  const h = Math.floor(minute / 60)
-  const m = minute % 60
+  // 1440 is the end of the day: it reads as 00:00, like the schedule editor shows it.
+  const wrapped = minute % 1440
+  const h = Math.floor(wrapped / 60)
+  const m = wrapped % 60
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 

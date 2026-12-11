@@ -361,6 +361,12 @@ describe('send times ⇄ schedule (Hermes-safe copies of the published pair)', (
     }
   })
 
+  it('a window ending at 1440 (23:59 to 00:00 typed in an editor) reads as 00:00 of the next day', () => {
+    const schedule = { windows: [{ days: [1], startMinute: 1439, endMinute: 1440 }] }
+    expect(sendTimesOfSchedule(schedule)).toEqual([{ days: [2], minute: 0 }])
+    expect(sendTimesOfSchedule(schedule)).toEqual(publishedSendTimesOfSchedule(schedule))
+  })
+
   it('midnight starts the window at 23:59 of the day before', () => {
     expect(scheduleForSendTimes([{ days: [1], minute: 0 }]).windows).toEqual([
       { days: [0], startMinute: 1439, endMinute: 0 },

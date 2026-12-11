@@ -227,8 +227,10 @@ export function sendTimesOfSchedule(schedule: NcSchedule): readonly NcSummarySen
   const times: NcSummarySendTime[] = []
   for (const window of schedule.windows) {
     if ((window.endMinute - window.startMinute + DAY_MINUTES) % DAY_MINUTES !== 1) return null
-    const days = window.endMinute === 0 ? window.days.map((day) => (day + 1) % 7) : window.days
-    times.push({ days: days.toSorted((a, b) => a - b), minute: window.endMinute })
+    // 1440 is the end of the day: the same minute as 0, on the next day.
+    const minute = window.endMinute % DAY_MINUTES
+    const days = minute === 0 ? window.days.map((day) => (day + 1) % 7) : window.days
+    times.push({ days: days.toSorted((a, b) => a - b), minute })
   }
   return times
 }
@@ -251,8 +253,10 @@ export function sendTimesForEditor(schedule: NcSchedule): {
   if (schedule.invert === true) return null
   const times: NcSummarySendTime[] = []
   for (const window of schedule.windows) {
-    const days = window.endMinute === 0 ? window.days.map((day) => (day + 1) % 7) : window.days
-    times.push({ days: days.toSorted((a, b) => a - b), minute: window.endMinute })
+    // 1440 is the end of the day: the same minute as 0, on the next day.
+    const minute = window.endMinute % DAY_MINUTES
+    const days = minute === 0 ? window.days.map((day) => (day + 1) % 7) : window.days
+    times.push({ days: days.toSorted((a, b) => a - b), minute })
   }
   return { times, approximated: times.length > 0 }
 }

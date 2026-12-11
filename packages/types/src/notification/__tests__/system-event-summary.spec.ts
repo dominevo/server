@@ -12,6 +12,7 @@ import {
   isSystemEventSummaryRule,
   NC_SYSTEM_EVENT_SUMMARY_FAMILIES,
   scheduleForSendTimes,
+  sendTimesForEditor,
   sendTimesOfSchedule,
   systemEventDeliveryProblems,
   systemEventSummaryScheduleOf,
@@ -138,6 +139,14 @@ describe('send times ⇄ schedule windows ("send at 08:00" is a window that ENDS
     expect(isScheduleActive(schedule, sunday2359)).toBe(true)
     expect(isScheduleActive(schedule, monday0000)).toBe(false)
     expect(sendTimesOfSchedule(schedule)).toEqual([{ days: [1], minute: 0 }])
+  })
+
+  it('a window typed 23:59 to 00:00 is stored ending at 1440 and still reads as 00:00 of the NEXT day', () => {
+    const schedule = { windows: [{ days: [1], startMinute: 1439, endMinute: 1440 }] }
+    expect(sendTimesOfSchedule(schedule)).toEqual([{ days: [2], minute: 0 }])
+    expect(
+      sendTimesForEditor({ windows: [{ days: [1], startMinute: 600, endMinute: 1440 }] })?.times,
+    ).toEqual([{ days: [2], minute: 0 }])
   })
 
   it('a schedule that is not a list of send times reads as null (the editor shows it raw)', () => {
