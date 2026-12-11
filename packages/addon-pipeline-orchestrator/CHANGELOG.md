@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.91] - 2026-12-11
+
 ### Changed
 
 - Places settings: the address service description says it also receives the position of a place or device whose location is opened.

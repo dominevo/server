@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.51] - 2026-12-11
+
 ### Added
 
 - Generated hook for the admin personal-device test push
@@ -30,13 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Accent-coloured text now uses the AA-contrast text token, so links and highlights stay readable in the light theme
-
-
-
-
-
-
-
 
 ## [0.1.50] - 2026-12-10
 
