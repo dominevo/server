@@ -99,7 +99,14 @@ export default defineFixtures({
   description: 'Rule editor media section: a zone detection rule and a doorbell rule',
   handlers: {
     'notificationRules.getTemplateCatalog': { vars: [], defaults: [] },
-    'deviceManager.search': { items: [], total: 0 },
+    'deviceManager.search': {
+      items: [],
+      total: 0,
+      nextCursor: null,
+      compatibleTotal: 0,
+      fleetTotal: 0,
+      hiddenIncompatible: 0,
+    },
     'deviceManager.listDeviceIdsByCaps': [],
     'userManagement.listUsers': [],
     'notificationRules.listRules': {

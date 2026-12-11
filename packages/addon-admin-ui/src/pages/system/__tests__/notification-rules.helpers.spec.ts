@@ -91,6 +91,8 @@ describe('"Live view link" round-trips (D1165)', () => {
     expect(buildRuleInput(ruleToForm(on)).media.live).toBe(true)
     const off = sampleRule()
     expect(buildRuleInput(ruleToForm(off)).media).not.toHaveProperty('live')
+    const explicitOff = sampleRule({ media: { attach: 'keyFrame', live: false } })
+    expect(buildRuleInput(ruleToForm(explicitOff)).media).not.toHaveProperty('live')
   })
 })
 

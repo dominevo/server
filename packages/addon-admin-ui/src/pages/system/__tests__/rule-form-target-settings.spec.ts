@@ -12,6 +12,7 @@ import type { DeliveryKindRef } from '../rule-form-delivery'
 import {
   fieldSupportForSelection,
   overridesForSave,
+  selectionSupportsLiveGrant,
   targetFieldsOf,
   writeTargetOverride,
   writeTargetParam,
@@ -132,5 +133,39 @@ describe('writing one target', () => {
     const one = writeTargetParam({ phone: { sound: 'a' } }, 'echo', 'volume', 3)
     expect(one).toEqual({ phone: { sound: 'a' }, echo: { volume: 3 } })
     expect(writeTargetParam(one, 'echo', 'volume', undefined)).toEqual({ phone: { sound: 'a' } })
+  })
+})
+
+describe('selectionSupportsLiveGrant (D1165)', () => {
+  const LIVE_CAPS: TargetKindCaps = {
+    ...PUSH_CAPS,
+    attachments: { mediaTypes: ['image', 'live-grant'], mode: 'both', max: 2 },
+  }
+  const kinds: DeliveryKindRef[] = [
+    { kind: 'app', addonId: 'notifiers', caps: LIVE_CAPS },
+    { kind: 'ntfy', addonId: 'notifiers', caps: PUSH_CAPS },
+  ]
+  const target = (id: string, kind: string): Target => ({
+    id,
+    name: id,
+    kind,
+    addonId: 'notifiers',
+    enabled: true,
+    config: {},
+  })
+  const targets = [target('a', 'app'), target('n', 'ntfy'), target('x', 'mystery')]
+
+  it('an empty selection is not called unsupported', () => {
+    expect(selectionSupportsLiveGrant([], targets, kinds)).toBe(true)
+  })
+  it('an unknown target or an undescribed kind counts as supported', () => {
+    expect(selectionSupportsLiveGrant(['missing'], targets, kinds)).toBe(true)
+    expect(selectionSupportsLiveGrant(['x'], targets, kinds)).toBe(true)
+  })
+  it('a kind without live-grant is unsupported', () => {
+    expect(selectionSupportsLiveGrant(['n'], targets, kinds)).toBe(false)
+  })
+  it('one target that declares live-grant is enough', () => {
+    expect(selectionSupportsLiveGrant(['n', 'a'], targets, kinds)).toBe(true)
   })
 })
