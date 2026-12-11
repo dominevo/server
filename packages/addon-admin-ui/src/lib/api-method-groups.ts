@@ -95,6 +95,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'reboot',
     'remote',
     'remoteLayoutComponents',
+    'irLibrary',
     'runningState',
     'siren',
     'smoke',
