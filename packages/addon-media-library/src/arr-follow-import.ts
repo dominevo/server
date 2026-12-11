@@ -1,8 +1,8 @@
 import type { Followed, IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
 import {
-  fetchMonitoredMovies,
-  fetchMonitoredSeries,
+  fetchAllMovies,
+  fetchAllSeries,
   type ArrFetch,
   type ArrMonitoredMovie,
   type ArrMonitoredSeason,
@@ -180,10 +180,11 @@ export async function runArrFollowImport(
   mode: 'preview' | 'run',
 ): Promise<ArrFollowReport> {
   const startedAt = deps.now()
-  const monitoredSeries =
-    deps.series === null ? [] : await fetchMonitoredSeries(deps.series, deps.get)
-  const monitoredMovies =
-    deps.movies === null ? [] : await fetchMonitoredMovies(deps.movies, deps.get)
+  // Everything the apps list is read once: pins come from all of it, the follow import from the monitored part.
+  const listedSeries = deps.series === null ? [] : await fetchAllSeries(deps.series, deps.get)
+  const listedMovies = deps.movies === null ? [] : await fetchAllMovies(deps.movies, deps.get)
+  const monitoredSeries = listedSeries.filter((entry) => entry.monitored)
+  const monitoredMovies = listedMovies.filter((entry) => entry.monitored)
   const held = await deps.follows.listFollowed()
   const heldSeries = new Set(held.flatMap((f) => (f.kind === 'series' ? [f.tmdbId] : [])))
   const heldMovies = new Set(held.flatMap((f) => (f.kind === 'movie' ? [f.tmdbId] : [])))
@@ -211,7 +212,7 @@ export async function runArrFollowImport(
       movies.unresolved.add(entry.title, reasonOf(error))
     }
   }
-  const pins = await pinFolders(deps, mode, monitoredSeries, monitoredMovies)
+  const pins = await pinFolders(deps, mode, listedSeries, listedMovies)
   return {
     mode,
     startedAt,
@@ -297,11 +298,11 @@ async function pinFolders(
   for (const entry of movies)
     consider(deps.movies, 'movie', entry.path, null, entry.tmdbId, entry.title)
   const fresh = [...wanted].filter(([key]) => !held.has(key)).map(([, write]) => write)
-  // The arr pin set is replaced, per kind the apps were read for: a series dropped or moved loses its pin.
-  const wantedPaths = new Set([...wanted.values()].map((write) => write.path))
+  // A pin goes only when the app no longer lists its path at all (monitored or not), per kind read.
+  const wantedPaths = new Set([...wanted.values()].map((write) => `${write.kind}|${write.path}`))
   const stale = heldPins
     .filter((pin) => (pin.kind === 'series' ? deps.series : deps.movies) !== null)
-    .filter((pin) => !wantedPaths.has(pin.path))
+    .filter((pin) => !wantedPaths.has(`${pin.kind}|${pin.path}`))
     .map((pin) => pin.path)
   if (mode === 'run') {
     if (fresh.length > 0) await store.write(fresh)

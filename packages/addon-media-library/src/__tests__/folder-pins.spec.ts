@@ -152,6 +152,31 @@ function importRig(initial: FolderPinWrite[] = []) {
   return { deps, written, held }
 }
 
+describe('an unmonitored series keeps its pin', () => {
+  it('pins and keeps the folder of a series the app lists but does not monitor', async () => {
+    const { deps, held } = importRig([
+      { path: '/lib/Quiet Show', kind: 'series', tvdbId: 3, tmdbId: 4 },
+    ])
+    const get: ArrFetch = async (url) =>
+      url.includes('/series')
+        ? [
+            {
+              title: 'Quiet Show',
+              path: '/tv/Quiet Show',
+              tvdbId: 3,
+              tmdbId: 4,
+              monitored: false,
+              seasons: [],
+            },
+          ]
+        : []
+    const report = await runArrFollowImport({ ...deps, get }, 'run')
+    expect(report.pins.removed).toBe(0)
+    expect(held.has('/lib/Quiet Show')).toBe(true)
+    expect(report.series.read).toBe(0)
+  })
+})
+
 describe('the follow import writes folder pins from the apps paths', () => {
   it('maps the series path, keeps the unmapped movie path, and a re-run adds nothing', async () => {
     const { deps, written } = importRig()

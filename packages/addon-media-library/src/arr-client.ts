@@ -188,14 +188,34 @@ export interface ArrMonitoredSeries {
   readonly tmdbId: number | null
   /** The folder the app keeps the series in, as the app sees it. */
   readonly path: string | null
+  /** The app's own flag: an unmonitored series is listed (it may still be on disk) but never followed. */
+  readonly monitored: boolean
   readonly seasons: readonly ArrMonitoredSeason[]
 }
 
 export interface ArrMonitoredMovie {
   readonly title: string
   readonly path: string | null
+  readonly monitored: boolean
   readonly year: number | null
   readonly tmdbId: number | null
+}
+
+/** Every series the app lists, monitored or not. Throws when the app answers badly. */
+export async function fetchAllSeries(
+  source: ArrSourceSettings,
+  get: ArrFetch,
+): Promise<ArrMonitoredSeries[]> {
+  const list = z.array(FollowSeriesSchema).parse(await get(api(source, 'series'), source.apiKey))
+  return list.map((raw) => ({
+    title: raw.title,
+    year: raw.year ?? null,
+    tvdbId: raw.tvdbId ?? null,
+    tmdbId: raw.tmdbId ?? null,
+    path: raw.path ?? null,
+    monitored: raw.monitored,
+    seasons: raw.seasons,
+  }))
 }
 
 /** The series with `monitored: true`. Throws when the app answers badly: nothing is followed on a partial read. */
@@ -203,17 +223,22 @@ export async function fetchMonitoredSeries(
   source: ArrSourceSettings,
   get: ArrFetch,
 ): Promise<ArrMonitoredSeries[]> {
-  const list = z.array(FollowSeriesSchema).parse(await get(api(source, 'series'), source.apiKey))
-  return list
-    .filter((raw) => raw.monitored)
-    .map((raw) => ({
-      title: raw.title,
-      year: raw.year ?? null,
-      tvdbId: raw.tvdbId ?? null,
-      tmdbId: raw.tmdbId ?? null,
-      path: raw.path ?? null,
-      seasons: raw.seasons,
-    }))
+  return (await fetchAllSeries(source, get)).filter((entry) => entry.monitored)
+}
+
+/** Every movie the app lists, monitored or not. */
+export async function fetchAllMovies(
+  source: ArrSourceSettings,
+  get: ArrFetch,
+): Promise<ArrMonitoredMovie[]> {
+  const list = z.array(FollowMovieSchema).parse(await get(api(source, 'movie'), source.apiKey))
+  return list.map((raw) => ({
+    title: raw.title,
+    path: raw.path ?? null,
+    monitored: raw.monitored,
+    year: raw.year ?? null,
+    tmdbId: raw.tmdbId ?? null,
+  }))
 }
 
 /** The movies with `monitored: true`. */
@@ -221,13 +246,5 @@ export async function fetchMonitoredMovies(
   source: ArrSourceSettings,
   get: ArrFetch,
 ): Promise<ArrMonitoredMovie[]> {
-  const list = z.array(FollowMovieSchema).parse(await get(api(source, 'movie'), source.apiKey))
-  return list
-    .filter((raw) => raw.monitored)
-    .map((raw) => ({
-      title: raw.title,
-      path: raw.path ?? null,
-      year: raw.year ?? null,
-      tmdbId: raw.tmdbId ?? null,
-    }))
+  return (await fetchAllMovies(source, get)).filter((entry) => entry.monitored)
 }
