@@ -21,7 +21,7 @@
  * for the same `nodeId` against a REAL `CapabilityRegistry` (with its real
  * duplicate guard) and assert idempotency.
  */
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { z } from 'zod'
 import { CapabilityRegistry } from '@dominevo/server/system'
 import type { RegisterNodeParams } from '@dominevo/server/system'
@@ -106,6 +106,7 @@ interface Harness {
 function createHarness(
   capNames: readonly string[],
   mode: 'collection' | 'singleton' = 'collection',
+  serviceLogger: IScopedLogger = makeLogger(),
 ): Harness {
   const registry = new CapabilityRegistry(makeLogger())
   for (const name of capNames) {
@@ -129,7 +130,7 @@ function createHarness(
   } as unknown as ConfigService
 
   const fakeLogging = {
-    createLogger: () => makeLogger(),
+    createLogger: () => serviceLogger,
     writeFromWorker: () => undefined,
   } as unknown as LoggingService
 
@@ -301,5 +302,86 @@ describe('MoleculerService.applyNodeManifest — isolated infra engine (D233)', 
     // Non-infra caps from the same handshake still apply (agent vector-store
     // is addressable as addonId@nodeId). The door only cares about the engine.
     expect(providerCount(registry, 'vector-store')).toBe(1)
+  })
+})
+
+describe('MoleculerService.applyNodeManifest — a capability this server does not know (D391)', () => {
+  const UNKNOWN_CAP_MESSAGE =
+    'addon declares a capability this server does not know — not registered'
+
+  interface WarnHarness {
+    readonly harness: Harness
+    readonly warn: ReturnType<typeof vi.fn>
+  }
+
+  function createWarnHarness(): WarnHarness {
+    const warn = vi.fn()
+    const logger: IScopedLogger = { ...makeLogger(), warn }
+    return {
+      harness: createHarness(['cap-alpha'], 'collection', logger),
+      warn,
+    }
+  }
+
+  function unknownCapWarnings(warn: ReturnType<typeof vi.fn>): readonly unknown[][] {
+    return warn.mock.calls.filter(([message]) => message === UNKNOWN_CAP_MESSAGE)
+  }
+
+  it('registers the known capability and warns once, naming the unknown one', () => {
+    const { harness, warn } = createWarnHarness()
+
+    harness.driver.onRegisterNode({
+      nodeId: 'hub/personal-devices',
+      addons: [
+        // Declared twice on purpose: one line per (addon, capability) per handshake.
+        {
+          addonId: 'personal-devices',
+          capabilities: ['cap-alpha', 'cap-future', 'cap-future'],
+        },
+      ],
+    })
+
+    expect(harness.registry.getProviderByAddon('cap-alpha', 'personal-devices')).not.toBeNull()
+    expect(providerCount(harness.registry, 'cap-future')).toBe(0)
+
+    const warnings = unknownCapWarnings(warn)
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]?.[1]).toMatchObject({
+      tags: { nodeId: 'hub/personal-devices' },
+      meta: { addonId: 'personal-devices', capName: 'cap-future' },
+    })
+  })
+
+  it('does not warn for a capability only the PREVIOUS manifest named', () => {
+    const { harness, warn } = createWarnHarness()
+
+    harness.driver.onRegisterNode({
+      nodeId: 'hub/personal-devices',
+      addons: [
+        {
+          addonId: 'personal-devices',
+          capabilities: ['cap-alpha', 'cap-future'],
+        },
+      ],
+    })
+    expect(unknownCapWarnings(warn)).toHaveLength(1)
+
+    // The addon stops declaring it: the previous-manifest pass must stay quiet.
+    harness.driver.onRegisterNode({
+      nodeId: 'hub/personal-devices',
+      addons: [{ addonId: 'personal-devices', capabilities: ['cap-alpha'] }],
+    })
+    expect(unknownCapWarnings(warn)).toHaveLength(1)
+  })
+
+  it('says nothing when every declared capability is known', () => {
+    const { harness, warn } = createWarnHarness()
+
+    harness.driver.onRegisterNode({
+      nodeId: 'hub/personal-devices',
+      addons: [{ addonId: 'personal-devices', capabilities: ['cap-alpha'] }],
+    })
+
+    expect(unknownCapWarnings(warn)).toHaveLength(0)
   })
 })

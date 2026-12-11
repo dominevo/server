@@ -108,6 +108,13 @@ interface AppliedCapEntry {
   readonly capDef: CapabilityDefinition
 }
 
+/**
+ * Told about every `(addon, capability)` a manifest names that the
+ * CapabilityRegistry has no definition for. `applyNodeManifest` passes one
+ * only for the DESIRED manifest, so the previous-manifest pass stays quiet.
+ */
+type UnknownCapReporter = (addonId: string, capName: string) => void
+
 export class MoleculerService {
   readonly broker: ServiceBroker
   private readonly logger: ReturnType<LoggingService['createLogger']>
@@ -1258,6 +1265,7 @@ export class MoleculerService {
       isInfraCapability(capName) && !isLocalChild
     const appliedKeys = (
       manifest: readonly RegisteredAddonManifest[],
+      onUnknownCap?: UnknownCapReporter,
     ): Map<string, AppliedCapEntry> => {
       const keys = new Map<string, AppliedCapEntry>()
       for (const addon of manifest) {
@@ -1265,14 +1273,35 @@ export class MoleculerService {
         for (const capName of addon.capabilities) {
           if (skipInfraFromRemote(capName)) continue
           const capDef = registry.getDefinition(capName)
-          if (!capDef) continue
+          if (!capDef) {
+            onUnknownCap?.(addon.addonId, capName)
+            continue
+          }
           keys.set(`${registryKey}::${capName}`, { addonId: addon.addonId, capName, capDef })
         }
       }
       return keys
     }
 
-    const desired = appliedKeys(addons)
+    // A capability the registry cannot define is NOT registered, and the only
+    // symptom downstream is "no provider" — so it is said here, once per
+    // (addon, capability) per handshake (D391). The usual cause is an addon
+    // built against a newer server than the one running.
+    const reportedUnknownCaps = new Set<string>()
+    const desired = appliedKeys(addons, (addonId, capName) => {
+      const key = `${addonId}::${capName}`
+      if (reportedUnknownCaps.has(key)) return
+      reportedUnknownCaps.add(key)
+      this.logger.warn('addon declares a capability this server does not know — not registered', {
+        tags: { nodeId },
+        meta: {
+          addonId,
+          capName,
+          nodeId,
+          likelyCause: 'the addon was built for a newer server version — update the server',
+        },
+      })
+    })
     const previous = appliedKeys(previousManifest ?? [])
 
     // ── UNREGISTER ── caps the previous manifest applied but the new one

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub now logs a warning when an addon declares a capability this server version does not know, instead of skipping it silently.
+
 ## [0.1.108] - 2026-12-11
 
 ### Added
