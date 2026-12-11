@@ -5,7 +5,7 @@
  * answer is an error, never a silent empty. Every write goes through `runConfirmedWrite`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useCapClient, useConfirm, useNotice, type CapClient } from '@dominevo/viewer-kit'
+import { useCapClient, useConfirm, useNotice, type KitCapClient } from '@dominevo/viewer-kit'
 import { z } from 'zod'
 import {
   errorText,
@@ -41,7 +41,7 @@ export type NcActionInput = Readonly<Record<string, unknown>>
 
 /** One `nc.*` custom action, its answer parsed by `schema`. */
 export async function callNcAction<S extends z.ZodType>(
-  client: CapClient,
+  client: KitCapClient,
   action: string,
   input: NcActionInput,
   schema: S,
@@ -51,7 +51,7 @@ export async function callNcAction<S extends z.ZodType>(
 
 /** One custom action of any addon (the target kinds belong to the notifiers addon), the answer parsed. */
 export async function callAddonAction<S extends z.ZodType>(
-  client: CapClient,
+  client: KitCapClient,
   addonId: string,
   action: string,
   input: NcActionInput,

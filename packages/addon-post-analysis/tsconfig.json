@@ -10,7 +10,12 @@
       "ES2023",
       "DOM"
     ],
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@dominevo/viewer-kit": [
+        "../viewer-kit/index.d.ts"
+      ]
+    }
   },
   "include": [
     "src/**/*"

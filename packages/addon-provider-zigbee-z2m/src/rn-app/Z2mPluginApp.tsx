@@ -12,12 +12,17 @@ import {
   ScreenToolbar,
   useKitTheme,
 } from '@dominevo/viewer-kit'
-import type { PluginRootProps } from '@dominevo/viewer-kit'
 import { selectNetwork } from './mesh-model.js'
 import { NetworkPanel } from './NetworkPanel.js'
 import { useMeshApi, useMeshNetworks } from './use-mesh.js'
 import { SCREEN_GUTTER } from './z2m-tokens.js'
 import { useZ2mT } from './use-z2m-t.js'
+
+/** The props the host mounts a plugin root with (host API doc, "Bundle"): the viewer-kit declares no type for them. */
+interface PluginRootProps {
+  readonly appId: string
+  readonly initialPath: string
+}
 
 export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
   const t = useZ2mT()

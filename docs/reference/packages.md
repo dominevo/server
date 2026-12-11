@@ -4,7 +4,7 @@
 
 # Packages
 
-68 workspace packages. Roles are derived: `dominevo.system: true` →
+69 workspace packages. Roles are derived: `dominevo.system: true` →
 framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;
 everything else → tooling.
 
@@ -91,7 +91,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-waste-collections` | `packages/addon-waste-collections` | 0.1.4 | addons dir | Waste collection schedules via the vendored HACS waste_collection_schedule Python core — full source catalog as calendar-source. |
 | `@dominevo/server-framework` | `packages/system` | _private_ | addons dir | Source of the kernel + builtins. Private workspace: its built dist ships inside the @dominevo/server tarball as @dominevo/server/system. |
 
-## Tooling (6)
+## Tooling (7)
 
 Build, dev and CLI packages. Not loaded at runtime.
 
@@ -102,4 +102,5 @@ Build, dev and CLI packages. Not loaded at runtime.
 | `@dominevo/mcp-develop` | `packages/mcp-develop` | 0.1.2 | npm, standalone tool | Library behind `dominevo mcp --toolsets develop`: registers the addon-author tools (catalogue, scaffold, validate, find_example, track review) on an MCP server. The standalone server binary is retired. |
 | `@dominevo/node-root` | `packages/node-root` | _private_ | not published (private) | Dominevo shared node-root boot core — zero-dep starter machinery (state schema/IO, boot plan, semver compare, workspace detect, root update service) bundled INTO each node starter at build time. Never published; never a runtime dependency. |
 | `@dominevo/nx-plugin` | `packages/nx-plugin` | 0.1.1 | npm, standalone tool | Nx plugin for Dominevo addon authors — `deploy` executor and `addon` generator. Drop into any Nx workspace to package + push addons to a running Dominevo hub from the CLI. |
+| `@dominevo/viewer-kit` | `packages/viewer-kit` | 0.1.0 | npm, standalone tool | Types of the viewer's plugin host API: what an addon's React Native app may import from @dominevo/viewer-kit. Types only; the viewer provides the module at runtime. |
 | `@dominevo/werift-turn-fix` | `packages/werift-turn-fix` | _private_ | not published (private) | Automated acceptance test scaffold for verifying the werift TURN/NAT relay bug and its patch |

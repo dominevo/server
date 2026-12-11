@@ -1,0 +1,30 @@
+# @dominevo/viewer-kit
+
+The **types** of the Dominevo viewer's plugin host API. An addon that ships a React Native app
+(`rn-plugin`) imports `@dominevo/viewer-kit`; the viewer shell provides the real module at runtime
+from its module registry, so nothing of it is bundled into the addon. This package carries the
+declaration only: no runtime code, no build.
+
+## Use
+
+```jsonc
+// the addon's package.json
+"devDependencies": { "@dominevo/viewer-kit": "*" }
+```
+
+```ts
+import { useKitTheme, ScreenToolbar, DataList, DataListRow } from '@dominevo/viewer-kit'
+```
+
+Do not declare `declare module '@dominevo/viewer-kit'` in the addon: the copies drifted from the host
+(planning#909). If the host has an export the package lacks, add it here, in one place.
+
+## Version
+
+`HOST_API` (the type `HOST_API` = `4`) is the host API this package describes. A bundle declares
+`hostApi` at or below it; a change that is not backwards compatible raises it. The host's own list of
+exports is the viewer's `src/plugins/viewer-kit.ts`, documented in the viewer repository's plugin host API page;
+`scripts/check-viewer-kit-parity.ts` in the server repository fails when this package and the host
+disagree on a value export or on the number.
+
+The package is peer-typed against `react` and `react-native`; it imports no other module.

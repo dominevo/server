@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A Zigbee device's firmware update device is now created with the device, as its child, instead of being a second item to adopt
+- Declares the viewer plugin host API from the shared @dominevo/viewer-kit types instead of its own ambient copy (no change to the app)
 
 ## [0.1.23] - 2026-12-08
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- media library: a cross-origin web viewer (desktop app, hosted viewer) can now play a video and its subtitles from a signed, expiring link
+
 ### Changed
 
 - A system backup no longer carries the trickplay sprites and the image cache; both are rebuilt on demand.
@@ -16,10 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Import follows from Sonarr/Radarr: preview or run, in the background, follows every monitored series (all seasons, or from the first monitored one) and movie by TMDB id; titles already followed are left as they are.
 - Followed series now link to their library item: series titles ignore language tags in file names (the show folder wins when it carries a year), TMDB is asked again with the ids later providers found, four-digit episode numbers are read, and episodes numbered per season or split across seasons count as on disk. A series whose title loses a language tag or takes its folder title gets a new library id, so its watchlist, pin and hidden-from-user entries must be set again.
 - The five folder settings (folders to walk, video folders, the three hub paths) now open a folder browser; stored values are unchanged.
-
-### Added
-
-- media library: a cross-origin web viewer (desktop app, hosted viewer) can now play a video and its subtitles from a signed, expiring link
+- Declares the viewer plugin host API from the shared @dominevo/viewer-kit types instead of its own ambient copy (no change to the app)
 
 ## [0.1.31] - 2026-12-08
 

@@ -7,7 +7,6 @@ import React, { useMemo, useRef } from 'react'
 import { NavigationContainer, type NavigationContainerRefHandle } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { useHostBack, useKitTheme } from '@dominevo/viewer-kit'
-import type { PluginRootProps } from '@dominevo/viewer-kit'
 import { MediaAlbumScreen } from './MediaAlbumScreen.js'
 import { MediaBrowseRoot } from './MediaBrowseRoot.js'
 import { MediaMovieScreen } from './MediaMovieScreen.js'
@@ -57,6 +56,12 @@ function SettingsRoute(_props: RouteProps<NoParams>): React.JSX.Element {
 }
 
 const HOME_PARAMS: BrowseParams = { section: 'home' }
+
+/** The props the host mounts a plugin root with (host API doc, "Bundle"): the viewer-kit declares no type for them. */
+interface PluginRootProps {
+  readonly appId: string
+  readonly initialPath: string
+}
 
 export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Element {
   const { colors } = useKitTheme()

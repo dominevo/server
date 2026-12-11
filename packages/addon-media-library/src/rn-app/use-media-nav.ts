@@ -1,6 +1,5 @@
 import { useIsFocused, useNavigation } from '@react-navigation/native'
 import * as ViewerKit from '@dominevo/viewer-kit'
-import type { KitHeaderSpec } from '@dominevo/viewer-kit'
 import { parseMediaPath, type MediaRoute, type MediaSection } from './media-routes.js'
 
 const { haptics, useKitShellHeader, useKitShellImmersive } = ViewerKit
@@ -52,7 +51,10 @@ export function useMediaNav(): MediaNav {
  * Declares the shell's top bar for the screen that calls it. The claim is held only while the screen
  * is focused: a screen under another one in the stack must not keep the bar the one above chose.
  */
-export function useMediaHeader(spec: KitHeaderSpec): void {
+/** What the host's `useKitShellHeader` takes (the title, subtitle and actions, plus the deprecated `form` / `overlay`). */
+type MediaHeaderSpec = NonNullable<Parameters<typeof useKitShellHeader>[0]>
+
+export function useMediaHeader(spec: MediaHeaderSpec): void {
   const focused = useIsFocused()
   useKitShellHeader(focused ? spec : null)
 }

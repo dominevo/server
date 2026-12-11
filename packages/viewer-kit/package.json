@@ -1,0 +1,56 @@
+{
+  "name": "@dominevo/viewer-kit",
+  "version": "0.1.0",
+  "description": "Types of the viewer's plugin host API: what an addon's React Native app may import from @dominevo/viewer-kit. Types only; the viewer provides the module at runtime.",
+  "keywords": [
+    "dominevo",
+    "viewer",
+    "plugin",
+    "types"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dominevo/server.git",
+    "directory": "packages/viewer-kit"
+  },
+  "homepage": "https://dominevo.app/docs",
+  "bugs": {
+    "url": "https://github.com/dominevo/server/issues"
+  },
+  "sideEffects": false,
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dominevo": {
+    "system": false,
+    "displayName": "Viewer kit (types)",
+    "description": "Types of the viewer's plugin host API (host API 4), shared by every addon that ships a React Native app."
+  },
+  "files": [
+    "index.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "publish:npm": "npm publish --access public"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "~6.0.3"
+  }
+}

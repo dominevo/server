@@ -1,0 +1,698 @@
+/**
+ * `@dominevo/viewer-kit`: the TYPES of the viewer's plugin host API. Types only, no runtime code.
+ *
+ * An addon's React Native app imports `@dominevo/viewer-kit`; the viewer shell provides the real
+ * module at runtime from its module registry (`viewer/src/plugins/host-modules.ts`), so nothing of
+ * it is bundled. This file is the single declaration of that surface; it replaces the ambient
+ * `declare module '@dominevo/viewer-kit'` each addon used to copy.
+ *
+ * Source of truth: the viewer's `src/plugins/viewer-kit.ts` and its plugin host API page. Every
+ * value export below is a name the host registers, and `scripts/check-viewer-kit-parity.ts` fails
+ * when the two lists or the `HOST_API` numbers differ. A type or props interface the host does not
+ * export by name is declared here only to describe a signature; it is not a runtime name.
+ */
+import type { ComponentType, ReactElement, ReactNode } from 'react'
+import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
+
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 4`. Type only: the host exports no such value. */
+export type HOST_API = 4
+
+// --- theme -------------------------------------------------------------------------------------
+
+export type ThemeMode = 'dark' | 'light'
+
+export interface ColorTokens {
+  readonly primary: string
+  readonly primaryForeground: string
+  readonly background: string
+  readonly backgroundElevated: string
+  readonly surface: string
+  readonly surfaceHover: string
+  readonly border: string
+  readonly borderSubtle: string
+  readonly foreground: string
+  readonly foregroundMuted: string
+  readonly foregroundSubtle: string
+  readonly foregroundDisabled: string
+  readonly success: string
+  readonly warning: string
+  readonly danger: string
+  readonly info: string
+  readonly successFill: string
+  readonly successOn: string
+  readonly warningFill: string
+  readonly warningOn: string
+  readonly dangerFill: string
+  readonly dangerOn: string
+  readonly infoFill: string
+  readonly infoOn: string
+  readonly primaryFill: string
+  readonly primaryOn: string
+  readonly neutralFill: string
+  readonly neutralOn: string
+  readonly live: string
+  readonly favourite: string
+  /** The dim behind a sheet or a dialog. */
+  readonly scrim: string
+  readonly onPicture: string
+  readonly onMedia: string
+  readonly mediaBlack: string
+  readonly presence: string
+  readonly presenceOff: string
+  readonly stationary: string
+  readonly eventsBackground: string
+  readonly eventsCard: string
+  readonly eventsRaised: string
+  readonly eventsText: string
+  readonly eventsMuted: string
+  readonly eventsChip: string
+  readonly remoteKeyRed: string
+  readonly remoteKeyGreen: string
+  readonly remoteKeyYellow: string
+  readonly remoteKeyBlue: string
+}
+
+export interface KitTheme {
+  readonly mode: ThemeMode
+  readonly colors: ColorTokens
+  readonly spacing: {
+    readonly xs: 2
+    readonly sm: 4
+    readonly md: 8
+    readonly lg: 12
+    readonly xl: 16
+    readonly '2xl': 24
+    readonly '3xl': 32
+  }
+  readonly radius: {
+    readonly sm: 4
+    readonly md: 6
+    readonly lg: 8
+    readonly xl: 12
+    readonly pill: 999
+  }
+  readonly typography: {
+    readonly size: { readonly xs: 11; readonly sm: 12; readonly md: 14; readonly lg: 16 }
+    readonly weight: { readonly regular: '500'; readonly medium: '600'; readonly bold: '700' }
+  }
+}
+export declare function useKitTheme(): KitTheme
+
+// --- hub calls ---------------------------------------------------------------------------------
+
+/** The slice of react-query's `UseQueryResult` a plugin reads. */
+export interface KitQueryResult<TData = unknown> {
+  readonly data: TData | undefined
+  readonly error: Error | null
+  readonly isLoading: boolean
+  readonly isPending: boolean
+  readonly isFetching: boolean
+  readonly isError: boolean
+  readonly isSuccess: boolean
+  readonly status: 'pending' | 'error' | 'success'
+  readonly refetch: () => Promise<unknown>
+}
+
+export interface KitMutateOptions<TOutput, TInput> {
+  readonly onSuccess?: (data: TOutput, variables: TInput) => void
+  readonly onError?: (error: Error, variables: TInput) => void
+  readonly onSettled?: (data: TOutput | undefined, error: Error | null, variables: TInput) => void
+}
+
+/** The slice of react-query's `UseMutationResult` a plugin reads. */
+export interface KitMutationResult<TOutput = unknown, TInput = Record<string, unknown>> {
+  readonly data: TOutput | undefined
+  readonly error: Error | null
+  readonly isPending: boolean
+  readonly isError: boolean
+  readonly isSuccess: boolean
+  readonly status: 'idle' | 'pending' | 'error' | 'success'
+  readonly mutate: (variables: TInput, options?: KitMutateOptions<TOutput, TInput>) => void
+  readonly mutateAsync: (variables: TInput, options?: KitMutateOptions<TOutput, TInput>) => Promise<TOutput>
+  readonly reset: () => void
+}
+
+export interface CapQueryOpts {
+  readonly enabled?: boolean
+  readonly staleTimeMs?: number
+  readonly refetchIntervalMs?: number
+  /** Give up on a call the hub never answers after this long (the query errors instead of hanging). */
+  readonly deadlineMs?: number
+  /** Keep the previous answer on screen while the next input loads. */
+  readonly keepPrevious?: boolean
+}
+
+/** A cap read over the hub client. `data` is `null` when the hub has no such cap/method; a failed call is the query's error. `TOutput` is the plugin's own declaration of the cap's answer: the host only carries it. */
+export declare function useCapQuery<TOutput = unknown>(cap: string, method: string, input?: object, opts?: CapQueryOpts): KitQueryResult<TOutput>
+
+/** A cap write; rejects with the hub's message. */
+export declare function useCapMutation<TInput extends object = Record<string, unknown>, TOutput = unknown>(cap: string, method: string): KitMutationResult<TOutput, TInput>
+
+/** The same calls as imperative functions, for `useQueries`, fan-out and writers that are not one hook per call. */
+export interface KitCapClient {
+  /** A read, like `useCapQuery`'s: `null` when the hub has no such cap/method, a thrown error on failure or deadline. */
+  readonly query: (cap: string, method: string, input?: object, opts?: { readonly deadlineMs?: number }) => Promise<unknown>
+  readonly mutate: (cap: string, method: string, input?: object) => Promise<unknown>
+}
+export declare function useCapClient(): KitCapClient
+
+/** `(path) => absolute URL` on the connected hub; an absolute URL passes through. */
+export declare function useHubUrl(): (path: string) => string
+
+/** `(url) => headers` for an Image / Video source: the hub credential the platform needs for that URL, else `undefined`. */
+export declare function useAuthHeaders(): (url: string) => Record<string, string> | undefined
+
+// --- identity, language, media ----------------------------------------------------------------
+
+/** The viewer's language setting: the stored preference (`system` | `en` | `it`) and what it resolves to now. Re-renders on change. */
+export declare function useKitLanguage(): { preference: string; resolved: string }
+
+/** Whether the hub has confirmed the signed-in user is an admin (`auth.me`). `false` while unanswered or on a hub that cannot say. */
+export declare function useKitIsAdmin(): boolean
+
+/** `(key, fallback) => string`: the viewer's catalog first, the plugin's own text when the key is unknown. */
+export declare function useT(): (key: string, fallback: string) => string
+
+export interface KitMediaOrigin {
+  /** The hub address media bytes should be fetched from; `null` until a hub is known. */
+  readonly origin: string | null
+  /** `true` once the viewer's election of the media origin answered. */
+  readonly ready: boolean
+  /** The elected origin failed to serve: fall back to the connected hub and re-elect on the next connection. */
+  readonly reportFailure: () => void
+}
+export declare function useKitMediaOrigin(): KitMediaOrigin
+
+/** Screen orientation, guarded: a no-op where the platform cannot lock it (web) or the native side is missing from the binary. */
+export declare const kitOrientation: {
+  readonly unlock: () => Promise<void>
+  readonly lockPortrait: () => Promise<void>
+}
+
+export type KitLogFn = (scope: string, message: string, data?: unknown) => void
+export declare const logger: Readonly<Record<'debug' | 'info' | 'warn' | 'error', KitLogFn>>
+
+export declare const haptics: {
+  readonly tap: () => void
+  readonly action: () => void
+  readonly detent: () => void
+  readonly result: (success: boolean) => void
+}
+
+// --- navigation and shell ---------------------------------------------------------------------
+
+/**
+ * Answer the shell strip's Back while this component is mounted. Return `true` when the plugin went
+ * back inside itself, `false` to let the strip leave the app. Optional: a plugin without it always leaves.
+ */
+export declare function useHostBack(handler: () => boolean): void
+
+/** Call from a screen that must not reopen by itself after an app switch. */
+export declare function useNonRestorableRoute(): void
+
+/** A glyph name: a header glyph (`search`, `settings`, `filter`, `refresh`, `heart`, `star`, `plus`, `pencil`, `share`, `download`, `trash`, `info`, `check`, `close`, `more`) or an app glyph name. An unknown name draws a neutral glyph. */
+export type KitIconName = string
+
+/** An icon component (a lucide icon in the viewer). Prefer a `KitIconName`. */
+export type KitIconComponent = ComponentType<{ size?: number | string; color?: string; strokeWidth?: number }>
+
+export interface KitHeaderAction {
+  readonly id: string
+  readonly icon: KitIconName | KitIconComponent
+  /** Spoken name of the action, never the state. */
+  readonly label: string
+  readonly onPress: () => void
+  readonly badge?: boolean
+  /** Host API 4: always behind the toolbar's `⋯`, whatever the room. */
+  readonly overflow?: boolean
+}
+
+export interface KitHeaderSpec {
+  readonly title?: string
+  readonly subtitle?: string
+  readonly actions?: readonly KitHeaderAction[]
+}
+
+/** @deprecated Use `ScreenToolbar`. Kept so a plugin published before the constant shell bar keeps working. */
+export declare function useKitShellHeader(spec: (KitHeaderSpec & { readonly overlay?: boolean; readonly form?: 'root' | 'inner' }) | null): void
+/** No shell bars / rail while `on` (a user's fullscreen, a player). */
+export declare function useKitShellImmersive(on: boolean): void
+/** The top inset the page must still spend. */
+export declare function useKitShellTopInset(): number
+
+export interface KitToolbarProps {
+  readonly title?: string
+  /** A quieter line under the title. */
+  readonly subtitle?: string
+  /** Back within the app; absent = no Back (a section root). */
+  readonly onBack?: () => void
+  /** Declared order, fitted to the width. An action with `overflow: true` (API 4) switches to the two-visible rule: `plus` last of them, the rest behind `⋯`. */
+  readonly actions?: readonly KitHeaderAction[]
+}
+/** The section toolbar at the top of the plugin's content: Back, the section's title, its actions. */
+export declare function ScreenToolbar(props: KitToolbarProps): ReactElement | null
+
+export interface ScreenHeaderProps {
+  readonly title?: string
+  readonly subtitle?: string
+  readonly actions?: readonly {
+    readonly id: string
+    readonly icon: KitIconComponent
+    readonly label: string
+    readonly onPress: () => void
+    readonly active?: boolean
+    readonly disabled?: boolean
+    readonly testID?: string
+    readonly badge?: boolean
+    readonly caption?: string
+    readonly priority?: number
+  }[]
+  readonly right?: ReactNode
+  readonly onBack?: () => void
+}
+/** @deprecated Kept so a deployed bundle that imports it still gets a component; a plugin draws `ScreenToolbar`. */
+export declare function ScreenHeader(props: ScreenHeaderProps): ReactElement | null
+
+export interface KitAppSection {
+  readonly id: string
+  /** Already translated. */
+  readonly label: string
+  /** Required: a section without an icon is refused in development. */
+  readonly icon: KitIconName
+  /** Unread / attention: a dot, or a count. */
+  readonly badge?: boolean | number
+  readonly render: () => ReactElement
+}
+export interface KitAppSettings {
+  /** Addon settings drawn from the hub's schema (admin only). */
+  readonly schema?: { readonly addonId: string; readonly cap: string; readonly sectionIds?: readonly string[] }
+  /** App-specific rows above the schema form. */
+  readonly render?: () => ReactElement
+}
+export interface AppSectionsProps {
+  /** 1..4, order = bar order. */
+  readonly sections: readonly KitAppSection[]
+  /** The section shown first when none was restored. */
+  readonly initial?: string
+  readonly settings?: KitAppSettings
+  readonly onChange?: (id: string) => void
+  /** Where the active section is kept between mounts; default `app`. */
+  readonly stateKey?: string
+}
+/** Host API 4: the app's bottom bar (under 720 px) or side list, plus the Settings entry. */
+export declare function AppSections(props: AppSectionsProps): ReactElement
+/** For a pushed screen (an editor, a detail): hide the selector while mounted with `hidden` true. */
+export declare function useAppSectionsHidden(hidden: boolean): void
+/** One-section apps: Settings as a toolbar action (`null` when there is nothing to open). */
+export declare function useAppSectionsSettingsAction(): KitHeaderAction | null
+
+// --- tables ------------------------------------------------------------------------------------
+
+export interface KitTableSort {
+  readonly columnKey: string
+  readonly dir: 'asc' | 'desc'
+}
+export interface KitTableFilterOption {
+  readonly value: string
+  /** How many of ALL the rows carry it. */
+  readonly count: number
+  readonly selected: boolean
+}
+export interface KitTableFilter {
+  readonly id: string
+  readonly label: string
+  readonly options: readonly KitTableFilterOption[]
+}
+/** A sortable column, as the plugin's table definition names it. */
+export interface KitTableSortColumn {
+  readonly id: string
+  readonly label: string
+}
+/** What `useDataTable(definition, rows)` returns, as far as `DataList` reads it. */
+export interface KitTableController<Row> {
+  readonly rows: readonly Row[]
+  readonly totalCount: number
+  readonly filteredCount: number
+  readonly filters: readonly KitTableFilter[]
+  readonly filtersActive: boolean
+  readonly search: string
+  readonly sort: KitTableSort | null
+  readonly setSearch: (text: string) => void
+  readonly toggleFilter: (filterId: string, value: string) => void
+  readonly clearFilters: () => void
+  readonly setSort: (sort: KitTableSort | null) => void
+}
+
+export type KitColumnRole = 'primary' | 'keep' | 'detail' | 'sheet' | 'hidden'
+export interface KitColumn<Row> {
+  readonly id: string
+  readonly label: string
+  /** The phone role: exactly one `primary`, at most two `keep`. */
+  readonly mobile: KitColumnRole
+  readonly width?: number | 'flex'
+  readonly align?: 'start' | 'end'
+  /** A header that cannot fit a word: a glyph with the label spoken. */
+  readonly headerIcon?: string
+  readonly value?: (row: Row) => unknown
+  /** `detail`: what this row contributes to the second line; `null` = nothing for this row. */
+  readonly text?: (row: Row) => string | null
+  /** Columns mode: the cell. Absent = the column's text. */
+  readonly cell?: (row: Row) => ReactElement
+}
+export interface KitGroupBy<Row> {
+  readonly key: (row: Row) => string
+  readonly label: (key: string) => string
+}
+
+export interface DataListProps<Row> {
+  /** What `useDataTable(definition, rows)` returned. */
+  readonly table: KitTableController<Row>
+  /** The sortable columns of the definition, in the order the sort sheet lists them. */
+  readonly sortColumns: readonly KitTableSortColumn[]
+  /** `fold.detail` (host API 4) is the muted second line the `detail` columns make on a phone. */
+  readonly renderRow: (row: Row, fold: { readonly detail: string }) => ReactElement
+  readonly keyExtractor: (row: Row) => string
+  /** Defaults to "Search". */
+  readonly searchPlaceholder?: string
+  /** Text of an enum option; absent = the raw value. */
+  readonly optionLabel?: (filterId: string, value: string) => string | undefined
+  /** Shown above the rows' empty state when the plugin has no rows at all. */
+  readonly emptyText?: string
+  readonly testID?: string
+  /** Host API 4: `auto` (default) = rows under 720 px, real columns from 720 px. */
+  readonly mode?: 'auto' | 'rows' | 'columns'
+  readonly columns?: readonly KitColumn<Row>[]
+  /** `loading` draws skeleton rows, `error` the retry state; default `ready`. */
+  readonly state?: 'loading' | 'error' | 'ready'
+  readonly error?: { readonly message: string; readonly onRetry?: () => void }
+  /** The state of a source with no rows at all. */
+  readonly empty?: { readonly icon: string; readonly title: string; readonly body?: string; readonly action?: { readonly label: string; readonly onPress: () => void } }
+  readonly onEndReached?: () => void
+  readonly loadingMore?: boolean
+  readonly groupBy?: KitGroupBy<Row>
+  /** With no sort picked, rows are ordered by this name, ties broken by the key. */
+  readonly defaultOrder?: (row: Row) => string
+  /** Columns mode: a row tap. */
+  readonly onRowPress?: (row: Row) => void
+}
+export declare function DataList<Row>(props: DataListProps<Row>): ReactElement
+
+export type DataListStatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+export interface DataListThumbnail {
+  /** An image address; a failed load falls back to the glyph, then the placeholder. */
+  readonly uri?: string
+  /** Request headers for `uri` (see `useAuthHeaders`). */
+  readonly headers?: Record<string, string>
+  /** An icon-catalog key drawn when there is no image. */
+  readonly glyph?: string
+}
+export interface DataListRowControl {
+  readonly kind: 'switch'
+  readonly value: boolean
+  /** Spoken name of the switch. */
+  readonly label: string
+  readonly disabled?: boolean
+  readonly onChange: (next: boolean) => void
+}
+export interface DataListRowBadge {
+  readonly label: string
+  readonly tone?: DataListStatusTone
+  /** A `KitIconName`. */
+  readonly icon?: string
+  /** Drawn quieter. */
+  readonly muted?: boolean
+}
+export interface DataListMenuItem {
+  readonly id: string
+  readonly label: string
+  /** A `KitIconName`. */
+  readonly icon?: string
+  readonly destructive?: boolean
+  readonly onPress: () => void
+}
+export interface DataListRowProps {
+  readonly title: string
+  readonly subtitle?: string
+  readonly thumbnail?: DataListThumbnail
+  /** Trailing values, stacked: the first reads strongest. */
+  readonly values?: readonly string[]
+  /** Anything else after the values (a chip, a chevron). */
+  readonly trailing?: ReactNode
+  readonly status?: DataListStatusTone
+  /** An icon-catalog key drawn in the status colour instead of a dot. */
+  readonly statusGlyph?: string
+  /** Spoken for the status, which has no text of its own. */
+  readonly statusLabel?: string
+  readonly onPress?: () => void
+  readonly testID?: string
+  /** Host API 4: lines the title may take; default 1. */
+  readonly titleLines?: 1 | 2
+  /** Host API 4: one instant control; its press never reaches `onPress`. */
+  readonly control?: DataListRowControl
+  /** Host API 4: small chips on the second line, at most three, then "+N". */
+  readonly badges?: readonly DataListRowBadge[]
+  /** Host API 4: the `⋯` menu; absent = no trigger. */
+  readonly menu?: readonly DataListMenuItem[]
+  /** Host API 4: drawn at reduced emphasis. */
+  readonly dimmed?: boolean
+}
+export declare function DataListRow(props: DataListRowProps): ReactElement
+
+// --- device and settings ----------------------------------------------------------------------
+
+export interface DeviceControlsProps {
+  readonly deviceId: number
+}
+/** The device's state and controls: the accessory panel's own row for that device id. Added without a host API bump: guard `typeof DeviceControls`. */
+export declare function DeviceControls(props: DeviceControlsProps): ReactElement
+
+export interface DeviceEventsProps {
+  readonly deviceId: number
+  /** How many recent events to show (default 20, at most 100). */
+  readonly limit?: number
+}
+/** The device's recent events, newest first. Guarded like `DeviceControls`. */
+export declare function DeviceEvents(props: DeviceEventsProps): ReactElement
+
+export type SettingsScope = 'cluster' | 'device-defaults' | 'node'
+export interface SettingsSchemaFormProps {
+  /** The addon whose settings these are. */
+  readonly addonId: string
+  /** The capability that declares the schema. */
+  readonly cap: string
+  /** Default `cluster`. */
+  readonly scope?: SettingsScope
+  /** Only for the `node` scope. */
+  readonly nodeId?: string
+  /** Show only these sections (by id); default all. */
+  readonly sectionIds?: readonly string[]
+}
+/** An addon's settings drawn from the schema the hub serves for them. Guard with `useKitIsAdmin`. */
+export declare function SettingsSchemaForm(props: SettingsSchemaFormProps): ReactElement
+
+// --- components --------------------------------------------------------------------------------
+
+export interface IconProps {
+  /** A key of the icon catalog (lucide names, e.g. `film`). An unknown name draws nothing. */
+  readonly name: string
+  readonly size?: number
+  /** Defaults to the theme's foreground. */
+  readonly color?: string
+}
+export declare function Icon(props: IconProps): ReactElement
+
+export interface KitEmptyStateProps {
+  readonly title: string
+  readonly body?: string
+  /** An app glyph name (`film`, `camera`, ...); absent = the tray. */
+  readonly icon?: string
+  readonly action?: { readonly label: string; readonly onPress: () => void }
+  readonly tone?: 'neutral' | 'danger'
+}
+export declare function EmptyState(props: KitEmptyStateProps): ReactElement
+
+export interface KitMenuRowProps {
+  readonly label: string
+  readonly onPress: () => void
+  /** An app glyph name. */
+  readonly icon?: string
+  readonly destructive?: boolean
+  readonly selected?: boolean
+  readonly disabled?: boolean
+  /** Drawn in place of `icon` (the caller sizes it). */
+  readonly leading?: ReactNode
+  /** After the label: a value, a check, a chevron. */
+  readonly trailing?: ReactNode
+  readonly testID?: string
+}
+export declare function MenuRow(props: KitMenuRowProps): ReactElement
+
+export interface SkeletonBoxProps {
+  readonly style?: StyleProp<ViewStyle>
+}
+export declare function SkeletonBox(props: SkeletonBoxProps): ReactElement
+
+export interface ConfirmOptions {
+  readonly title: string
+  readonly message?: string
+  /** Defaults to the host's Confirm. */
+  readonly confirmLabel?: string
+  /** Defaults to the host's Cancel. */
+  readonly cancelLabel?: string
+  /** The danger fill on the confirm button. */
+  readonly destructive?: boolean
+}
+export declare function useConfirm(): (options: ConfirmOptions) => Promise<boolean>
+
+export interface NoticeOptions {
+  readonly title: string
+  readonly message?: string
+  /** Defaults to the host's OK. */
+  readonly dismissLabel?: string
+}
+/** A one-button notice; nothing waits on its answer. */
+export declare function useNotice(): (options: NoticeOptions) => void
+
+export interface PickerSheetSearch {
+  readonly value: string
+  readonly onChange: (next: string) => void
+  readonly placeholder: string
+  /** Take focus when the row mounts. */
+  readonly autoFocus?: boolean
+}
+export interface PickerSheetProps {
+  readonly title: string
+  readonly subtitle?: string
+  /** Called by a backdrop tap (once the keyboard is down) and the back gesture. */
+  readonly onClose: () => void
+  /** The header's buttons: close, save, done. The caller decides. */
+  readonly headerRight: ReactNode
+  /** Before the title: a pushed page's Back. */
+  readonly headerLeft?: ReactNode
+  /** Absent while there is nothing to search. */
+  readonly search?: PickerSheetSearch
+  readonly children: ReactNode
+  readonly testID?: string
+}
+export declare function PickerSheet(props: PickerSheetProps): ReactElement
+
+export interface SheetHeaderProps {
+  readonly title: string
+  /** A glyph before the title. */
+  readonly icon?: KitIconComponent
+  /** Icon actions before the close button. */
+  readonly actions?: ReactNode
+  /** A line of chips beside the title. */
+  readonly meta?: ReactNode
+  /** Absent = no close button. */
+  readonly onClose?: () => void
+  /** Defaults to "Close". */
+  readonly closeLabel?: string
+  readonly testID?: string
+}
+export declare function SheetHeader(props: SheetHeaderProps): ReactElement
+
+export interface SheetModalProps {
+  readonly visible: boolean
+  /** Back gesture, Esc on the web, and (unless overridden) a backdrop tap. */
+  readonly onClose: () => void
+  /** The card. */
+  readonly children: ReactNode
+  /** The card's own style: background, padding, radii, height cap. */
+  readonly sheetStyle?: StyleProp<ViewStyle>
+  /** Backdrop dim. */
+  readonly scrimColor?: string
+  /** A backdrop tap; defaults to `onClose`. */
+  readonly onBackdropPress?: () => void
+  /** Accessible name of the backdrop's close target. */
+  readonly backdropLabel?: string
+  readonly testID?: string
+  /** A centred card with a fade on every platform (a notice, not a sheet). */
+  readonly centered?: boolean
+  /** Draw the sheet in the tree instead of a native modal, and keep its children mounted after it closes. */
+  readonly retain?: boolean
+}
+export declare function SheetModal(props: SheetModalProps): ReactElement
+
+export interface GlassSurfaceProps {
+  readonly children?: ReactNode
+  /** Layout only: size, position, margins. */
+  readonly style?: StyleProp<ViewStyle>
+  /** Corner radius; defaults to the full pill. */
+  readonly radius?: number
+  /** A palette colour that washes the glass (an active state). */
+  readonly tint?: string
+  /** Fill the parent's box as a background layer behind sibling content. */
+  readonly fill?: boolean
+  /** Press feedback on iOS glass. */
+  readonly interactive?: boolean
+  /** `bar` = the darker, more opaque wash of the tab bar. */
+  readonly variant?: 'floating' | 'bar'
+  /** Padding inside the surface. */
+  readonly contentStyle?: StyleProp<ViewStyle>
+  /** The soft drop shadow under blur / solid glass. */
+  readonly shadow?: boolean
+  readonly testID?: string
+  readonly pointerEvents?: 'auto' | 'none' | 'box-none' | 'box-only'
+  readonly onLayout?: (event: LayoutChangeEvent) => void
+}
+export declare function GlassSurface(props: GlassSurfaceProps): ReactElement
+
+export interface SectionProps {
+  /** Optional section title above the card. */
+  readonly title?: string
+  /** The title folds the card away. Needs a `title`. */
+  readonly collapsible?: boolean
+  /** Start folded (only with `collapsible`). */
+  readonly defaultCollapsed?: boolean
+  /** A short value beside a collapsible title, visible while folded. */
+  readonly titleValue?: string
+  readonly testID?: string
+  /** Draw no card: the children fill the section as they are. */
+  readonly bare?: boolean
+  readonly children: ReactNode
+}
+export declare function Section(props: SectionProps): ReactElement
+
+export interface ToggleRowProps {
+  readonly label: string
+  readonly description?: string
+  /** A leading icon component. */
+  readonly icon?: KitIconComponent
+  readonly value: boolean
+  readonly onValueChange: (value: boolean) => void
+  /** Hide the bottom hairline (the last row in a card). */
+  readonly last?: boolean
+  readonly disabled?: boolean
+  /** `tap` (default) suits a display preference; `action` a switch that changes what the system does. */
+  readonly haptic?: 'tap' | 'action'
+  readonly descriptionTestID?: string
+  readonly switchTestID?: string
+  readonly switchAccessibilityLabel?: string
+  /** Extra lines under the label and description. */
+  readonly detail?: ReactNode
+  /** Leading control beside the switch (a spinner while its write is in flight). */
+  readonly accessory?: ReactNode
+  /** Overrides the row's opacity; wins over `disabled`. */
+  readonly opacity?: number
+  /** Menu type scale, for a toggle inside an anchored menu. */
+  readonly compact?: boolean
+}
+export declare function ToggleRow(props: ToggleRowProps): ReactElement
+
+export interface SelectOption<T extends string | number> {
+  readonly value: T
+  readonly label: string
+  readonly detail?: string
+}
+export interface SelectRowProps<T extends string | number> {
+  readonly label: string
+  /** A leading icon component. */
+  readonly icon?: KitIconComponent
+  readonly options: readonly SelectOption<T>[]
+  readonly value: T
+  readonly onChange: (value: T) => void
+  /** Hide the bottom hairline (the last row in a card). */
+  readonly last?: boolean
+}
+export declare function SelectRow<T extends string | number>(props: SelectRowProps<T>): ReactElement

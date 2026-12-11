@@ -21,6 +21,9 @@
       ],
       "@dominevo/ui-library/headless": [
         "../ui-library/src/headless/index.ts"
+      ],
+      "@dominevo/viewer-kit": [
+        "../viewer-kit/index.d.ts"
       ]
     }
   },

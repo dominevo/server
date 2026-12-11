@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "moduleResolution": "bundler",
+    "module": "ESNext",
+    "lib": ["ES2023", "DOM"],
+    "skipLibCheck": false,
+    "types": [],
+    "paths": { "react-native": ["./typecheck/react-native.d.ts"] }
+  },
+  "include": ["index.d.ts"],
+  "exclude": ["node_modules"]
+}

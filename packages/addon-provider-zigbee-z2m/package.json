@@ -101,6 +101,7 @@
   "devDependencies": {
     "@dominevo/types": "*",
     "@dominevo/ui-library": "*",
+    "@dominevo/viewer-kit": "*",
     "@module-federation/vite": "^1.16.9",
     "@tailwindcss/vite": "^4.2.0",
     "@vitejs/plugin-react": "^6.0.2",
