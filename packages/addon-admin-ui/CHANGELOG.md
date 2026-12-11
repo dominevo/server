@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - System > Connectivity: a provider whose instances serve a function from another section (an Unraid server as a broker) no longer shows a fixed row with a switch under Brokers
 - System > Connectivity: no visible change. The rows of a section are built in one place, and a provider that serves the section only through instances managed elsewhere (an account that also sends mail) keeps its row
 
+
 ## [0.1.86] - 2026-12-11
 
 ### Added
