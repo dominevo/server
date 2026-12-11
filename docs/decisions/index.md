@@ -4,7 +4,7 @@
 
 # Decisions
 
-1122 architecture decision records. One file per decision, never
+1123 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1137,6 +1137,7 @@ that rots.
 | D1157 | [An audio trigger judges one event, fired for classified episodes and level peaks; level rows stay history](adr-1157-an-audio-trigger-judges-one-event-fired-for-classified-episodes-and-level-peaks.md) | ✅ accepted | 2026-12-10 |
 | D1158 | [A list picker's filter row is library selectors, always drawn, the same at every width](adr-1158-picker-filter-row.md) | ✅ accepted | 2026-12-10 |
 | D1159 | [A fired device event is a row of a fire ledger, coalesced on write; it is never a history series](adr-1159-a-fired-device-event-is-a-row-of-a-fire-ledger-coalesced-on-write.md) | ✅ accepted | 2026-12-10 |
+| D1160 | [A doorbell press is one call per camera, and the hub decides per recipient whether it is a call](adr-1160-a-doorbell-press-is-one-call-per-camera-and-the-hub-decides-per-recipient-whether-it-is-a-call.md) | ✅ accepted | 2026-12-11 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
