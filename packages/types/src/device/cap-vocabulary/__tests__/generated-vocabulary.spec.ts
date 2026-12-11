@@ -273,6 +273,31 @@ function withoutAddedExcuses(cap: string, entry: unknown): unknown {
   }
 }
 
+/**
+ * Events declared after the snapshot with an excuse (`events.<name>.notOperatorFacing`),
+ * by cap. The comparison leaves them out; a spec requires each to be present,
+ * excused, and nothing else.
+ */
+const ADDED_EVENT_EXCUSES: Readonly<Record<string, readonly string[]>> = {
+  // planning#1123: the heard sound is judged by the automation audio trigger, not offered bare.
+  'pipeline-analytics': ['onAudioHeard'],
+}
+
+function eventsOf(entry: unknown): JsonRecord {
+  const events = isRecord(entry) ? entry['events'] : undefined
+  return isRecord(events) ? events : {}
+}
+
+/** The entry with the listed excused events taken out. */
+function withoutAddedEventExcuses(cap: string, entry: unknown): unknown {
+  const names = ADDED_EVENT_EXCUSES[cap]
+  if (names === undefined || !isRecord(entry) || !isRecord(entry['events'])) return entry
+  const events = Object.fromEntries(
+    Object.entries(eventsOf(entry)).filter(([name]) => !names.includes(name)),
+  )
+  return { ...entry, events }
+}
+
 /** Actions whose `offeredWhen` gate was declared after the snapshot (D1058), by cap. */
 const ADDED_OFFERED_WHEN: Readonly<Record<string, readonly string[]>> = {
   switch: ['switch.on', 'switch.off'],
@@ -345,7 +370,10 @@ function withoutAdditions(cap: string, current: unknown, before: unknown): unkno
       cap,
       withoutAddedOfferedWhen(
         cap,
-        withoutAddedExcuses(cap, withoutAddedRoles(cap, withoutAddedState(cap, current))),
+        withoutAddedEventExcuses(
+          cap,
+          withoutAddedExcuses(cap, withoutAddedRoles(cap, withoutAddedState(cap, current))),
+        ),
       ),
     ),
     before,
@@ -399,7 +427,12 @@ describe('the generated cap vocabulary', () => {
         const state = stateOf(now[cap]).find((s) => String(s['field']) === field)
         const present = state === undefined ? [] : optionValuesOf(state)
         for (const value of values)
-          expect({ cap, field, value, present: present.includes(value) }).toEqual({
+          expect({
+            cap,
+            field,
+            value,
+            present: present.includes(value),
+          }).toEqual({
             cap,
             field,
             value,
@@ -430,6 +463,28 @@ describe('the generated cap vocabulary', () => {
           cap,
           method,
           excuse: undefined,
+        })
+      }
+    }
+  })
+
+  it('carries every listed excused event, as an excuse and nothing an operator could pick', () => {
+    for (const [cap, names] of Object.entries(ADDED_EVENT_EXCUSES)) {
+      for (const name of names) {
+        const event = eventsOf(now[cap])[name]
+        expect({
+          cap,
+          name,
+          keys: isRecord(event) ? Object.keys(event) : null,
+        }).toEqual({
+          cap,
+          name,
+          keys: ['notOperatorFacing'],
+        })
+        expect({ cap, name, inFixture: name in eventsOf(before[cap]) }).toEqual({
+          cap,
+          name,
+          inFixture: false,
         })
       }
     }
