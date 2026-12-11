@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.36] - 2026-12-11
+
 ### Changed
 
 - The Notifications app's rule editor now uses the same tabs as the admin rule dialog (Rule, Cameras, Conditions, Notification, Actions, Advanced), with a tab holding a problem marked and Save / Discard shared across them
@@ -15,8 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A loud-noise audio trigger no longer misses a bang that follows a quieter sound within 20 s: a level peak clearly louder than the last reported one is reported too.
 - The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices
 - The notification centre decides which users may see a device through the same scope model the API enforces, not the retired per-user allowedDevices Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
-
-
 
 ## [0.1.35] - 2026-12-10
 

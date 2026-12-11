@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.66] - 2026-12-11
+
 ### Added
 
 - The attachment type `live` (a watch-only live page) is accepted and never downloaded; every notifier kind drops it today, and delivery from real notifications comes later
@@ -27,15 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Doorbell call list: a doorbell can ring chosen users and phones as a call, a notification or both (the doorbell-call capability and its device form; the phone app registers a call token and answers or declines a ring).
 - doorbell-call: each candidate says whether it can be rung as a call (canBeCalled)
 - A signed-in user who is not an administrator can read the hub's public endpoint (localNetwork.getRoleEndpoints with roleId publicEndpoint); the internal, app-connection and notification-tap roles stay unreadable there.
-
-
-
-
-
-
-
-
-
 
 ## [0.1.65] - 2026-12-10
 
