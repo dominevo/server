@@ -10,8 +10,12 @@
  *    getBrokerConfig, getStatus) and no list / add / remove / settings method.
  * 2. `@dominevo/types` exports no `BrokerInfo`, `BrokerProviderInfo` or `UnifiedBrokerInfo`: the row
  *    of a broker is an instance row.
- * 3. No addon source (the admin UI only reads kinds, it declares none) implements a provider method `listProviders:` and a `signIn:` declaration sits
- *    only in a source that declares instance kinds (`functionCap:`).
+ * 3. No addon source that provides the broker cap (it names `getBrokerConfig` or `brokerCapability`;
+ *    the admin UI only reads kinds, it declares none) implements `listProviders:`, and a kind's
+ *    `signIn: { … }` declaration (an object literal, the `IntegrationInstanceKind` field) sits only in
+ *    a source that declares instance kinds (`functionCap:`). A `signIn: SomeType` annotation or a
+ *    `signIn: value` property is a different thing sharing the name, and the `llm` cap has its own
+ *    `listProviders`.
  *
  * Textual: the source is read, not run. Specs, `__tests__`, `dist` and generated code are skipped.
  *
@@ -33,6 +37,8 @@ export const BUS_METHODS: readonly string[] = [
 
 const RETIRED_TYPE_RE = /\b(?:UnifiedBrokerInfo|BrokerProviderInfo|BrokerInfo)\b/
 const PROVIDER_METHOD_RE = /\blistProviders\s*:/
+const BROKER_PROVIDER_RE = /\b(?:getBrokerConfig|brokerCapability)\b/
+const KIND_SIGN_IN_RE = /\bsignIn\s*:\s*\{/
 
 /** The method names declared under `methods: {` of the cap definition (four-space keys). */
 export function methodNamesOf(capSource: string): string[] {
@@ -87,13 +93,13 @@ export function findAddonViolations(
 ): Violation[] {
   const out: Violation[] = []
   for (const file of files) {
-    if (PROVIDER_METHOD_RE.test(file.source)) {
+    if (PROVIDER_METHOD_RE.test(file.source) && BROKER_PROVIDER_RE.test(file.source)) {
       out.push({
         addon: file.path,
         message: 'implements `listProviders`: the broker kinds are the instance kinds (D1013)',
       })
     }
-    if (/\bsignIn\s*:/.test(file.source) && !/\bfunctionCap\s*:/.test(file.source)) {
+    if (KIND_SIGN_IN_RE.test(file.source) && !/\bfunctionCap\s*:/.test(file.source)) {
       out.push({
         addon: file.path,
         message: 'declares `signIn:` outside an instance kind (a kind with `functionCap`)',

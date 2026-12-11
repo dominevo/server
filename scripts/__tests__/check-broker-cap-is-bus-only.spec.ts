@@ -44,14 +44,19 @@ describe('check-broker-cap-is-bus-only', () => {
     expect(findCapViolations(capWith(BUS_METHODS), alias)).toEqual([])
   })
 
-  it('refuses an addon that implements listProviders', () => {
-    const found = findAddonViolations([
-      {
-        path: 'packages/addon-x/src/a.ts',
-        source: 'return { listProviders: async () => [] }',
-      },
-    ])
+  it('refuses a broker provider that implements listProviders, accepts another cap that does', () => {
+    const broker =
+      'brokerCapability; return { getBrokerConfig: async () => ({}), listProviders: async () => [] }'
+    const found = findAddonViolations([{ path: 'packages/addon-x/src/a.ts', source: broker }])
     expect(found).toHaveLength(1)
+    const llm = 'return { listProviders: async () => [] }'
+    expect(findAddonViolations([{ path: 'packages/addon-ai/src/p.ts', source: llm }])).toEqual([])
+  })
+
+  it('accepts a signIn that is a type annotation or a value, not a kind declaration', () => {
+    const typed =
+      'interface R { readonly signIn: NetReachSignIn }\nconst x = { signIn: resolved.signIn }'
+    expect(findAddonViolations([{ path: 'a.ts', source: typed }])).toEqual([])
   })
 
   it('refuses a signIn outside an instance kind and accepts one inside', () => {
