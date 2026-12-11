@@ -113,6 +113,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'device-state-refresh',
   // planning#946: the phone the viewer app registers as a personal device.
   'personal-device-app',
+  // planning#972 (D1160): the doorbell press that rings a phone as a call.
+  'doorbell-call',
   // planning#507: window contacts a climate is linked to.
   'climate-window',
   // D1079-D1082: a vehicle device and where a device is.
