@@ -45,7 +45,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --list-shards)
-      echo "system-1 system-2 pipeline-1 pipeline-2 post-analysis-1 post-analysis-2 post-analysis-3 admin-ui-1 admin-ui-2 admin-ui-3 ui-library server-1 server-2 server-3 core light-a light-b light-c"
+      echo "system-1 system-2 pipeline-1 pipeline-2 post-analysis-1 post-analysis-2 post-analysis-3 admin-ui-1 admin-ui-2 admin-ui-3 ui-library-1 ui-library-2 ui-library-3 server-1 server-2 server-3 core light-a light-b light-c"
       exit 0
       ;;
     --projects-only)
@@ -112,7 +112,9 @@ const SHARDS = {
   'admin-ui-1': { p: ['@dominevo/addon-admin-ui'], v: '1/3' },
   'admin-ui-2': { p: ['@dominevo/addon-admin-ui'], v: '2/3' },
   'admin-ui-3': { p: ['@dominevo/addon-admin-ui'], v: '3/3' },
-  'ui-library': { p: ['@dominevo/ui-library'] },
+  'ui-library-1': { p: ['@dominevo/ui-library'], v: '1/3' },
+  'ui-library-2': { p: ['@dominevo/ui-library'], v: '2/3' },
+  'ui-library-3': { p: ['@dominevo/ui-library'], v: '3/3' },
   'server-1': { p: ['@dominevo/server'], v: '1/3' },
   'server-2': { p: ['@dominevo/server'], v: '2/3' },
   'server-3': { p: ['@dominevo/server'], v: '3/3' },

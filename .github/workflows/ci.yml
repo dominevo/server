@@ -105,7 +105,9 @@ jobs:
           - admin-ui-1
           - admin-ui-2
           - admin-ui-3
-          - ui-library
+          - ui-library-1
+          - ui-library-2
+          - ui-library-3
           - server-1
           - server-2
           - server-3
