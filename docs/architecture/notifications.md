@@ -1581,16 +1581,25 @@ an unowned one follows `auth.usersWhoSeeDevice`, and an unreadable answer fails
 closed. A user outside it gets `no-access` for every kind and nothing is
 produced. The admin `sendTestPush` names no audience.
 
+**One at a time.** The centre runs one media test per user it is for, and one
+per camera for an ask with no audience. A second ask while the first is still
+cutting is refused `busy` for every kind; the push it belongs to still goes out
+as text.
+
 **A refused kind never stops the push.** The push goes out with the kinds that
 worked, and with the text alone when none did. `media[]` in the answer lists
-every requested kind as `attached` or `refused` with its reason, and each
-refusal is logged (`test media refused` with the camera's `deviceId` tag in the
-centre, `test push media refused` with the phone's in the sender). Three reasons
-belong to the sender: `producer-unavailable` (the centre did not answer, for
-example an older `addon-post-analysis`), `trimmed` (the links were made, then
-left out because the sealed push must fit the relay's 3900 bytes, where the
-shrink drops every attachment at once), and `not-sent` (the push itself did not
-go out, see `status`).
+every requested kind as `attached`, or `refused` with its reason (a refusal
+always has one). The centre logs each refusal once, with the camera's
+`deviceId` tag (`test media refused`): at info for the ones a caller can expect
+(`no-access`, `not-supported`, `busy`), as a warning otherwise. The sender logs
+one summary line per push with the phone's tag (`test push media: 1 of 3 kinds
+on the push`, the refusals in `meta.refused`), at the same two levels.
+`producer-unavailable` means nothing could be asked or checked: the centre did
+not answer (for example an older `addon-post-analysis`), or it has no device
+directory to check the camera against. Two reasons belong to the sender alone:
+`trimmed` (the links were made, then left out because the sealed push must fit
+the relay's 3900 bytes, where the shrink drops every attachment at once), and
+`not-sent` (the push itself did not go out, see `status`).
 
 ## What a rule is doing right now — `nc.getRuleStatus`
 

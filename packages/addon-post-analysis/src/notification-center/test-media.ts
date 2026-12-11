@@ -8,7 +8,8 @@
  * artifact plane and only the link leaves this addon.
  *
  * Every requested kind is answered. A kind that cannot be made is a typed refusal, logged
- * with the camera's tag, and never costs the kinds that can.
+ * with the camera's tag, and never costs the kinds that can. One ask runs at a time per user
+ * it is for (an admin's: per camera); a second one is refused `busy`.
  *
  * A new kind is one entry in {@link PRODUCERS}.
  */
@@ -34,7 +35,10 @@ export const NC_TEST_MEDIA_POST_ROLL_SEC = 2
 export interface NcTestMediaDeps {
   readonly logger: IScopedLogger
   readonly now: () => number
-  /** The in-process device directory. Absent: the camera is not checked here. */
+  /**
+   * The in-process device directory. Absent: the camera cannot be checked, so every kind is
+   * refused `producer-unavailable`.
+   */
   readonly deviceIdentity?: NcDispatcherDeps['deviceIdentity']
   readonly ensureDeviceNames?: NcDispatcherDeps['ensureDeviceNames']
   readonly getDeviceAccess?: NotificationCenterDeps['getDeviceAccess']
@@ -44,6 +48,22 @@ export interface NcTestMediaDeps {
   readonly publishArtifact?: NcDispatcherDeps['publishArtifact']
   /** How many seconds this camera's clip ring is asked to retain. 0: nothing to cut. */
   readonly ringRetentionSec: (deviceId: number) => number
+  /** The asks still running, by {@link inFlightKeyOf}. Owned by the centre, one per process. */
+  readonly inFlight: Set<string>
+}
+
+/** Refusals a caller can expect: said once at info. Every other one is a warning. */
+const EXPECTED_REFUSALS: ReadonlySet<NcTestMediaRefusal> = new Set([
+  'no-access',
+  'not-supported',
+  'busy',
+])
+
+/** One media test at a time per user it is for; an admin's (no audience) per camera. */
+function inFlightKeyOf(input: NcProduceTestMediaInput): string {
+  return input.audienceUserId !== undefined
+    ? `user:${input.audienceUserId}`
+    : `camera:${input.cameraDeviceId}`
 }
 
 /** One kind's answer before it is given its kind. */
@@ -164,8 +184,9 @@ async function audienceMaySee(
       })
     }
   }
+  // No logger: the refusal is said once, by `produceTestMedia`, in the test's own words.
   return userMayBeToldAbout(
-    { deviceId, access, accessUnreadable, visibleTo, logger: deps.logger },
+    { deviceId, access, accessUnreadable, visibleTo },
     { id: userId, isAdmin: false },
   )
 }
@@ -182,7 +203,7 @@ async function refusalForAll(
   ) {
     return 'no-access'
   }
-  if (deps.deviceIdentity === undefined) return null
+  if (deps.deviceIdentity === undefined) return 'producer-unavailable'
   await deps.ensureDeviceNames?.()
   const identity = deps.deviceIdentity(deviceId)
   if (identity === undefined) return 'camera-not-found'
@@ -201,24 +222,61 @@ async function produceOne(run: NcTestMediaRun, kind: NcTestMediaKind): Promise<N
   }
 }
 
+function sayRefused(
+  deps: NcTestMediaDeps,
+  deviceId: number,
+  reason: NcTestMediaRefusal,
+  kinds: readonly NcTestMediaKind[],
+): void {
+  const line = {
+    tags: { deviceId },
+    meta: { kinds: [...kinds], reason },
+  }
+  const message = 'test media refused: these kinds are not on the notification'
+  if (EXPECTED_REFUSALS.has(reason)) deps.logger.info(message, line)
+  else deps.logger.warn(message, line)
+}
+
+/** The answer when nothing may be produced: every kind refused for one reason, said once. */
+function refuseAll(
+  deps: NcTestMediaDeps,
+  deviceId: number,
+  kinds: readonly NcTestMediaKind[],
+  reason: NcTestMediaRefusal,
+): NcProduceTestMediaResult {
+  sayRefused(deps, deviceId, reason, kinds)
+  return { media: kinds.map((kind) => ({ kind, status: 'refused', reason })) }
+}
+
+async function produceUnlocked(
+  deps: NcTestMediaDeps,
+  input: NcProduceTestMediaInput,
+  kinds: readonly NcTestMediaKind[],
+): Promise<NcProduceTestMediaResult> {
+  const deviceId = input.cameraDeviceId
+  const blocked = await refusalForAll(deps, input)
+  if (blocked !== null) return refuseAll(deps, deviceId, kinds, blocked)
+  const run: NcTestMediaRun = { deps, deviceId, kinds, cut: null }
+  const media: NcTestMediaItem[] = []
+  for (const kind of kinds) {
+    const outcome = await produceOne(run, kind)
+    if (outcome.status === 'refused') sayRefused(deps, deviceId, outcome.reason, [kind])
+    media.push({ kind, ...outcome })
+  }
+  return { media }
+}
+
 export async function produceTestMedia(
   deps: NcTestMediaDeps,
   input: NcProduceTestMediaInput,
 ): Promise<NcProduceTestMediaResult> {
-  const deviceId = input.cameraDeviceId
   const kinds = [...new Set(input.kinds)]
-  const blocked = await refusalForAll(deps, input)
-  const run: NcTestMediaRun = { deps, deviceId, kinds, cut: null }
-  const media: NcTestMediaItem[] = []
-  for (const kind of kinds) {
-    const outcome = blocked !== null ? refused(blocked) : await produceOne(run, kind)
-    if (outcome.status === 'refused') {
-      deps.logger.warn('test media refused: this kind is not on the notification', {
-        tags: { deviceId },
-        meta: { kind, reason: outcome.reason },
-      })
-    }
-    media.push({ kind, ...outcome })
+  const key = inFlightKeyOf(input)
+  if (deps.inFlight.has(key)) return refuseAll(deps, input.cameraDeviceId, kinds, 'busy')
+  deps.inFlight.add(key)
+  try {
+    return await produceUnlocked(deps, input, kinds)
+  } finally {
+    deps.inFlight.delete(key)
   }
-  return { media }
 }

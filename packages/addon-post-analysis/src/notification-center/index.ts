@@ -2614,6 +2614,8 @@ export class NotificationCenter implements NcEventConsumer {
       produceTestMedia: (input) => runProduceTestMedia(self.testMediaDeps(), input),
     }
   }
+  /** The media tests still running (`produceTestMedia` allows one per user, or per camera). */
+  private readonly testMediaInFlight = new Set<string>()
   /** What `produceTestMedia` reads: the delivery's own producers and access reads. */
   private testMediaDeps(): NcTestMediaDeps {
     const { deps } = this
@@ -2631,6 +2633,7 @@ export class NotificationCenter implements NcEventConsumer {
       ...(renderEventMedia !== undefined ? { renderEventMedia } : {}),
       ...(publishArtifact !== undefined ? { publishArtifact } : {}),
       ringRetentionSec: (deviceId) => clipRetentionSecFor(this.clipRetentionAsks(), deviceId),
+      inFlight: this.testMediaInFlight,
     }
   }
   buildProvider(): INotificationRulesProvider {

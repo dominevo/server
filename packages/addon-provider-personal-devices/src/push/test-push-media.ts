@@ -98,20 +98,39 @@ export async function gatherTestMedia(
 /** What the send did to the links: on the push, trimmed out of it, or never sent. */
 export type TestMediaSendFate = 'attached' | 'trimmed' | 'not-sent'
 
-/** The per-kind report of one test push, every refusal logged. */
+/** Refusals a caller can expect: the summary stays at info when these are the only ones. */
+const EXPECTED_REASONS: ReadonlySet<PersonalDeviceTestPushMediaReason> = new Set([
+  'no-access',
+  'not-supported',
+  'busy',
+])
+
+function mediaOf(item: GatheredKind, fate: TestMediaSendFate): PersonalDeviceTestPushMedia {
+  const reason = 'url' in item ? fate : item.reason
+  if (reason === 'attached') return { kind: item.kind, status: 'attached' }
+  return { kind: item.kind, status: 'refused', reason }
+}
+
+/**
+ * The per-kind report of one test push, said in ONE line: how many kinds are on the push and
+ * why each other one is not. The notification centre already said its own refusals per kind.
+ */
 export function reportTestMedia(
   ports: TestPushMediaPorts,
   input: TestPushMediaAsk,
   gathered: GatheredTestMedia,
   fate: TestMediaSendFate,
 ): PersonalDeviceTestPushMedia[] {
-  return gathered.kinds.map((item): PersonalDeviceTestPushMedia => {
-    const reason = 'url' in item ? fate : item.reason
-    if (reason === 'attached') return { kind: item.kind, status: 'attached' }
-    ports.logger.warn(`test push media refused: ${item.kind} is not on the push (${reason})`, {
-      tags: { deviceId: input.deviceId },
-      meta: { cameraDeviceId: input.cameraDeviceId, kind: item.kind, reason },
-    })
-    return { kind: item.kind, status: 'refused', reason }
-  })
+  const media = gathered.kinds.map((item) => mediaOf(item, fate))
+  const refused = media.flatMap((item) =>
+    item.status === 'refused' ? [{ kind: item.kind, reason: item.reason }] : [],
+  )
+  const line = {
+    tags: { deviceId: input.deviceId },
+    meta: { cameraDeviceId: input.cameraDeviceId, refused },
+  }
+  const message = `test push media: ${media.length - refused.length} of ${media.length} kinds on the push`
+  if (refused.every((item) => EXPECTED_REASONS.has(item.reason))) ports.logger.info(message, line)
+  else ports.logger.warn(message, line)
+  return media
 }

@@ -2147,6 +2147,10 @@ export const NcTestMediaRefusalSchema = z.enum([
   'no-public-url',
   /** Nothing on the hub produces this kind (today: `live`). */
   'not-supported',
+  /** A media test for this user (an admin's: for this camera) is still running. One at a time. */
+  'busy',
+  /** The centre cannot check the camera or was not reached, so nothing is produced. */
+  'producer-unavailable',
 ])
 export type NcTestMediaRefusal = z.infer<typeof NcTestMediaRefusalSchema>
 

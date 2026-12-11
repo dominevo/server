@@ -930,7 +930,7 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
     })
   })
 
-  it('sends with the kinds that worked, names each refusal and logs it with the device tag', async () => {
+  it('sends with the kinds that worked, names each refusal and says them in one line with the device tag', async () => {
     world.testMedia.mockResolvedValueOnce({
       media: [
         { kind: 'image', status: 'produced', url: 'https://hub.test/a/image' },
@@ -954,13 +954,70 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
       ],
     })
     expect(sealed(0).att).toEqual(['IMAGE:https://hub.test/a/image'])
-    expect(world.logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('test push media refused'),
-      expect.objectContaining({
-        tags: { deviceId: DEVICE },
-        meta: { cameraDeviceId: CAMERA, kind: 'gif', reason: 'no-clip-ring' },
-      }),
+    const said = [...world.logger.warn.mock.calls, ...world.logger.info.mock.calls].filter(
+      ([message]) => String(message).includes('test push media'),
     )
+    expect(said).toEqual([
+      [
+        'test push media: 1 of 3 kinds on the push',
+        {
+          tags: { deviceId: DEVICE },
+          meta: {
+            cameraDeviceId: CAMERA,
+            refused: [
+              { kind: 'gif', reason: 'no-clip-ring' },
+              { kind: 'live', reason: 'not-supported' },
+            ],
+          },
+        },
+      ],
+    ])
+    expect(world.logger.warn.mock.calls.map(([message]) => message)).toContain(
+      'test push media: 1 of 3 kinds on the push',
+    )
+  })
+
+  it('keeps the summary at info when every refusal is an expected one', async () => {
+    world.testMedia.mockResolvedValueOnce({
+      media: [
+        { kind: 'image', status: 'refused', reason: 'busy' },
+        { kind: 'live', status: 'refused', reason: 'not-supported' },
+      ],
+    })
+    await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: ['image', 'live'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(world.logger.info).toHaveBeenCalledWith('test push media: 0 of 2 kinds on the push', {
+      tags: { deviceId: DEVICE },
+      meta: {
+        cameraDeviceId: CAMERA,
+        refused: [
+          { kind: 'image', reason: 'busy' },
+          { kind: 'live', reason: 'not-supported' },
+        ],
+      },
+    })
+    expect(
+      world.logger.warn.mock.calls.filter(([message]) =>
+        String(message).includes('test push media'),
+      ),
+    ).toEqual([])
+  })
+
+  it('names no audience when the owner running the self test is an admin', async () => {
+    world.owners.set(DEVICE, 'root')
+    const out = await world.service.sendSelfTest({
+      caller: { userId: 'root', isAdmin: true },
+      deviceId: DEVICE,
+      mediaKinds: ['image'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(out.media).toEqual([{ kind: 'image', status: 'attached' }])
+    expect(world.testMedia).toHaveBeenCalledTimes(1)
+    expect(world.testMedia).toHaveBeenCalledWith({ cameraDeviceId: CAMERA, kinds: ['image'] })
   })
 
   it('still sends the text when every kind is refused, or the producer does not answer', async () => {

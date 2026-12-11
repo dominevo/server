@@ -24,7 +24,7 @@ function camera(): NcDeviceIdentity {
 }
 
 function world(overrides: Partial<NcTestMediaDeps> = {}) {
-  const logger = { ...makeSilentLogger(), warn: vi.fn() }
+  const logger = { ...makeSilentLogger(), warn: vi.fn(), info: vi.fn() }
   const published: { mime: string; deviceId: number | null; bytes: number }[] = []
   const getSnapshot = vi.fn(async () => ({
     base64: JPEG,
@@ -52,6 +52,7 @@ function world(overrides: Partial<NcTestMediaDeps> = {}) {
     getDeviceAccess,
     usersWhoSeeDevice,
     ringRetentionSec: () => 30,
+    inFlight: new Set<string>(),
     ...overrides,
   }
   return {
@@ -122,16 +123,99 @@ describe('produceTestMedia', () => {
       { kind: 'live', status: 'refused', reason: 'not-supported' },
       { kind: 'image', status: 'produced', url: 'https://hub.example.com/a/1' },
     ])
-    expect(w.logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('test media refused'),
-      expect.objectContaining({
+    // An expected refusal: said once, at info, never a warning.
+    expect(w.logger.info).toHaveBeenCalledTimes(1)
+    expect(w.logger.info).toHaveBeenCalledWith(expect.stringContaining('test media refused'), {
+      tags: { deviceId: CAMERA },
+      meta: { kinds: ['live'], reason: 'not-supported' },
+    })
+    expect(w.logger.warn).not.toHaveBeenCalled()
+  })
+
+  it('warns, with the camera tag, about a refusal nobody expects', async () => {
+    const w = world({ getSnapshot: async () => null })
+    await produceTestMedia(w.deps, { cameraDeviceId: CAMERA, kinds: ['image'] })
+    expect(w.logger.warn).toHaveBeenCalledWith(expect.stringContaining('test media refused'), {
+      tags: { deviceId: CAMERA },
+      meta: { kinds: ['image'], reason: 'no-snapshot' },
+    })
+    expect(w.logger.info).not.toHaveBeenCalled()
+  })
+
+  it('refuses every kind as producer-unavailable when the camera cannot be checked', async () => {
+    const w = world({ deviceIdentity: undefined })
+    const out = await produceTestMedia(w.deps, { cameraDeviceId: CAMERA, kinds: ['image', 'gif'] })
+    expect(out.media).toEqual([
+      { kind: 'image', status: 'refused', reason: 'producer-unavailable' },
+      { kind: 'gif', status: 'refused', reason: 'producer-unavailable' },
+    ])
+    expect(w.getSnapshot).not.toHaveBeenCalled()
+    expect(w.renderEventMedia).not.toHaveBeenCalled()
+  })
+
+  describe('one media test at a time', () => {
+    /** A snapshot that stays in flight until released. */
+    function held() {
+      let release: () => void = () => {}
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const getSnapshot = vi.fn(async () => {
+        await gate
+        return { base64: JPEG, contentType: 'image/jpeg' }
+      })
+      return { getSnapshot, release }
+    }
+    const BUSY = [{ kind: 'image', status: 'refused', reason: 'busy' }]
+
+    it('refuses a second concurrent ask for the same user as busy, then serves the next', async () => {
+      const h = held()
+      const w = world({ getSnapshot: h.getSnapshot })
+      const ask = (audienceUserId: string) =>
+        produceTestMedia(w.deps, { cameraDeviceId: CAMERA, kinds: ['image'], audienceUserId })
+      const first = ask('bob')
+      expect((await ask('bob')).media).toEqual(BUSY)
+      expect(w.logger.info).toHaveBeenCalledWith(expect.stringContaining('test media refused'), {
         tags: { deviceId: CAMERA },
-        meta: expect.objectContaining({
-          kind: 'live',
-          reason: 'not-supported',
-        }),
-      }),
-    )
+        meta: { kinds: ['image'], reason: 'busy' },
+      })
+      // Another user is not held up by bob's.
+      const other = ask('carol')
+      h.release()
+      expect((await first).media[0]?.status).toBe('produced')
+      expect((await other).media[0]?.status).toBe('produced')
+      expect((await ask('bob')).media[0]?.status).toBe('produced')
+      expect(h.getSnapshot).toHaveBeenCalledTimes(3)
+    })
+
+    it('holds an admin ask (no audience) per camera', async () => {
+      const h = held()
+      const other: NcDeviceIdentity = { ...camera(), deviceId: 616 }
+      const w = world({
+        getSnapshot: h.getSnapshot,
+        deviceIdentity: (id) => (id === CAMERA ? camera() : id === 616 ? other : undefined),
+      })
+      const ask = (cameraDeviceId: number) =>
+        produceTestMedia(w.deps, { cameraDeviceId, kinds: ['image'] })
+      const first = ask(CAMERA)
+      expect((await ask(CAMERA)).media).toEqual(BUSY)
+      const second = ask(616)
+      h.release()
+      expect((await first).media[0]?.status).toBe('produced')
+      expect((await second).media[0]?.status).toBe('produced')
+    })
+
+    it('frees the slot when the producer throws', async () => {
+      const w = world({
+        ensureDeviceNames: async () => {
+          throw new Error('directory down')
+        },
+      })
+      const ask = () => produceTestMedia(w.deps, { cameraDeviceId: CAMERA, kinds: ['image'] })
+      await expect(ask()).rejects.toThrow('directory down')
+      await expect(ask()).rejects.toThrow('directory down')
+      expect(w.deps.inFlight.size).toBe(0)
+    })
   })
 
   it('names the reason per kind when the camera cannot supply it', async () => {
@@ -241,6 +325,14 @@ describe('produceTestMedia', () => {
       expect(w.getSnapshot).not.toHaveBeenCalled()
       expect(w.renderEventMedia).not.toHaveBeenCalled()
       expect(w.publishArtifact).not.toHaveBeenCalled()
+      // Said once, in the test's words: never the rule fan-out's "user not notified".
+      expect(w.logger.info.mock.calls).toEqual([
+        [
+          expect.stringContaining('test media refused'),
+          { tags: { deviceId: CAMERA }, meta: { kinds: ['image', 'video'], reason: 'no-access' } },
+        ],
+      ])
+      expect(w.logger.warn).not.toHaveBeenCalled()
     })
 
     it('produces for a user the hub lets see the camera', async () => {

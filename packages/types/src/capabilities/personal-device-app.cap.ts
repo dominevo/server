@@ -266,8 +266,6 @@ export type PersonalDeviceSendSelfTestPushInput = z.infer<
  */
 export const PERSONAL_DEVICE_TEST_PUSH_MEDIA_REASONS = [
   ...NcTestMediaRefusalSchema.options,
-  /** The notification centre did not answer (not installed, older, or the call failed). */
-  'producer-unavailable',
   /** The link was made, then left out so the sealed push fits the relay size limit. */
   'trimmed',
   /** The link was made, but the push itself did not go out (see `status`). */
@@ -281,12 +279,14 @@ export type PersonalDeviceTestPushMediaReason = z.infer<
 >
 
 /** What became of one requested media kind. */
-export const PersonalDeviceTestPushMediaSchema = z.object({
-  kind: NcTestMediaKindSchema,
-  status: z.enum(['attached', 'refused']),
-  /** Set when `status` is `refused`. */
-  reason: PersonalDeviceTestPushMediaReasonSchema.optional(),
-})
+export const PersonalDeviceTestPushMediaSchema = z.discriminatedUnion('status', [
+  z.object({ kind: NcTestMediaKindSchema, status: z.literal('attached') }),
+  z.object({
+    kind: NcTestMediaKindSchema,
+    status: z.literal('refused'),
+    reason: PersonalDeviceTestPushMediaReasonSchema,
+  }),
+])
 export type PersonalDeviceTestPushMedia = z.infer<typeof PersonalDeviceTestPushMediaSchema>
 
 export const PERSONAL_DEVICE_TEST_PUSH_STATUSES = [

@@ -107,11 +107,15 @@ function targetIdsOf(input: PickUserTargetsInput, userId: string): readonly stri
   return [...new Set([...own, ...shared])]
 }
 
-/** What the per-user answer reads of the device: all of it already read. */
+/**
+ * What the per-user answer reads of the device: all of it already read. Without a `logger`
+ * a refusal is not said here: the caller says it in its own words (the test media path).
+ */
 export type NcDeviceAudienceInput = Pick<
   PickUserTargetsInput,
-  'deviceId' | 'visibleTo' | 'access' | 'accessUnreadable' | 'logger'
->
+  'deviceId' | 'visibleTo' | 'access' | 'accessUnreadable'
+> &
+  Partial<Pick<PickUserTargetsInput, 'logger'>>
 
 /** The user the answer is about. */
 export type NcAudienceUser = Pick<NcUserGrant, 'id' | 'isAdmin'>
@@ -124,7 +128,7 @@ export function userMayBeToldAbout(input: NcDeviceAudienceInput, user: NcAudienc
   if (user.isAdmin) return true
   const { deviceId, access } = input
   if (input.accessUnreadable) {
-    input.logger.info('user not notified: the device ownership could not be read', {
+    input.logger?.info('user not notified: the device ownership could not be read', {
       tags: { deviceId },
       meta: { userId: user.id },
     })
@@ -132,7 +136,7 @@ export function userMayBeToldAbout(input: NcDeviceAudienceInput, user: NcAudienc
   }
   if (access !== null) {
     if (mayBeNotified(access, user)) return true
-    input.logger.info('user not notified: the device is owned and not shared with them', {
+    input.logger?.info('user not notified: the device is owned and not shared with them', {
       tags: { deviceId },
       meta: { userId: user.id },
     })
@@ -141,7 +145,7 @@ export function userMayBeToldAbout(input: NcDeviceAudienceInput, user: NcAudienc
   // The access answer could not be read => the grant cannot be verified => do NOT send.
   if (input.visibleTo === null) return false
   if (input.visibleTo.has(user.id)) return true
-  input.logger.info('user not notified: the device is outside their access', {
+  input.logger?.info('user not notified: the device is outside their access', {
     tags: { deviceId },
     meta: { userId: user.id },
   })

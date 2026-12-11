@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The notification centre makes the media of a test push: a snapshot, and a gif or video cut from the camera's clip ring, as links
 
+### Changed
+
+- A second media test for the same user while one is still running is refused as busy instead of cutting the clip ring twice
+
 ## [0.1.37] - 2026-12-11
 
 ### Changed
