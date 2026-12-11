@@ -24,15 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - createUser and updateUser refuse the retired allowedDevices and allowedProviders fields with an error naming userManagement.setUserAccess; a user record no longer carries them
 - createUser and updateUser refuse the retired allowedDevices and allowedProviders fields with an error naming userManagement.setUserAccess; a user record no longer carries them Intended widening: a non-admin is now notified for every device their access scopes let them see (the old per-user map could narrow it); an `{addon: '*'}` map is frozen at the devices that exist today, later devices need a new grant.
 - personal-device-app gains sendSelfTestPush: a signed-in user sends a test notification to a phone they own (protected, rate-limited).
-
-
-
-
-
-
-
 - Doorbell call list: a doorbell can ring chosen users and phones as a call, a notification or both (the doorbell-call capability and its device form; the phone app registers a call token and answers or declines a ring).
 - doorbell-call: each candidate says whether it can be rung as a call (canBeCalled)
+
 
 
 

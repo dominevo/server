@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Doorbell call: a busy relay on a second press no longer drops a phone that is already ringing; a press while a call rings also rings the phones added to the list since; stopping the addon cancels a ringing call; the notification texts follow the server language
 
 
+
 ## [0.1.3] - 2026-12-08
 
 ### Added
