@@ -101,6 +101,8 @@ const ADDED_ACTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> 
  */
 const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'energy-system',
+  // planning#971 (D1165): the live-view link a one-shot grant is exchanged for.
+  'live-view-link',
   'weather-station',
   'error',
   'tags',
