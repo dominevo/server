@@ -2760,6 +2760,17 @@ only as a transitive dependency of `vite`/`tsup` (hoisted, not declared in
 this package or the root) — the same assumption every `scripts/*.ts` guard
 already makes, and now also a package-level `npm run` script's.
 
+### The motion episode's region timeline (D1161)
+
+An analyzer motion episode keeps a per-second record of where the motion was:
+`motionTimeline`, a column of the episode's own `motion-events` row, written
+by `MotionEpisodeTracker` (1 Hz, 6 boxes per sample, the first 3600 samples).
+The open row is checkpointed every 60 s and the checkpoints stop once the
+timeline is full; the close UPDATE writes the final value. `null` means "not
+recorded" (older rows, onboard and device-activity episodes), never an empty
+list. Boxes are in analyzer pixels of the row's `frameWidth` x `frameHeight`.
+`getMotionEvents` returns it in the full projection only; the slim one omits it.
+
 ## The knob map — which surface writes what
 
 All per-device settings go through the `<addonId>:addon-devices` store — the

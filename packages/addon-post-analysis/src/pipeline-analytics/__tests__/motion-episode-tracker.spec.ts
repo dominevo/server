@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MotionEpisodeTracker } from '../motion-episode-tracker.js'
+import { MOTION_TIMELINE_MAX_SAMPLES, MotionEpisodeTracker } from '../motion-episode-tracker.js'
 
 function fakeLogger() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
@@ -357,6 +357,26 @@ describe('MotionEpisodeTracker', () => {
       }
       expect(checkpointRow).toHaveBeenCalledTimes(2)
       expect(checkpointRow.mock.calls[0]![0].motionTimeline.length).toBeGreaterThan(5)
+    })
+
+    it('stops the 60 s checkpoint once the timeline is full; the close still writes it once (planning#728)', async () => {
+      const { tracker, closeRow, checkpointRow } = make()
+      // 3599 samples, one per second, then the 3600th lands 70 s after the
+      // last checkpoint: a full column the old code rewrote in place.
+      for (let s = 0; s < MOTION_TIMELINE_MAX_SAMPLES - 1; s++) {
+        await tracker.observe(1, 'analyzer', true, 10_000 + s * 1_000, undefined, [box(s)])
+      }
+      const beforeFull = checkpointRow.mock.calls.length
+      expect(beforeFull).toBeGreaterThan(0)
+      const fullAt = 10_000 + (MOTION_TIMELINE_MAX_SAMPLES - 2) * 1_000 + 70_000
+      await tracker.observe(1, 'analyzer', true, fullAt, undefined, [box(1)])
+      for (let s = 1; s <= 130; s++) {
+        await tracker.observe(1, 'analyzer', true, fullAt + s * 1_000, undefined, [box(2)])
+      }
+      expect(checkpointRow).toHaveBeenCalledTimes(beforeFull)
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(closeRow).toHaveBeenCalledTimes(1)
+      expect(closeRow.mock.calls[0]![0].motionTimeline).toHaveLength(MOTION_TIMELINE_MAX_SAMPLES)
     })
   })
 })

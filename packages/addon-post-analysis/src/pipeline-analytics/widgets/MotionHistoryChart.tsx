@@ -23,6 +23,7 @@ import {
 } from '@dominevo/ui-library'
 import { bucketCounts, formatRangeLabel, humanBucket } from './chart-utils'
 import { useT } from '../../i18n/index.js'
+import { motionHistoryQuery } from './motion-history-query'
 
 type WindowPreset = '1h' | '6h' | '24h'
 
@@ -52,7 +53,6 @@ const PRESETS = [
 
 const isPreset = (id: string): id is WindowPreset => id in WINDOW_CONFIG
 
-const QUERY_LIMIT = 5000
 const CHART_HEIGHT = 120
 
 export interface MotionHistoryChartProps {
@@ -72,10 +72,7 @@ export function MotionHistoryChart({ deviceId }: MotionHistoryChartProps) {
     queryFn: async () => {
       if (!dev) return []
       const since = Date.now() - config.windowMs
-      const out = await dev.pipelineAnalytics?.getMotionEvents({
-        since,
-        limit: QUERY_LIMIT,
-      })
+      const out = await dev.pipelineAnalytics?.getMotionEvents(motionHistoryQuery(since))
       return out ?? []
     },
     enabled: !!dev,

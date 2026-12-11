@@ -45,8 +45,12 @@ import type { EventLedgerCollection } from './event-ledger-collection.js'
  *     share one episode (D475). INSERT on a rising edge with no episode open
  *     (durationMs: null, edges: [0]); a further rising edge inside the open
  *     episode does NOT insert — it extends the in-memory episode and re-arms
- *     the MOTION_CLOSE_AFTER_MS close timer. One UPDATE at close writes the
- *     final durationMs (lastOnAt - startedAt) and the encoded edges array.
+ *     the MOTION_CLOSE_AFTER_MS close timer. An ANALYZER episode also keeps a
+ *     per-second region timeline (`motionTimeline`, 1 Hz, 6 boxes, first
+ *     MOTION_TIMELINE_MAX_SAMPLES samples), checkpointed into the open row
+ *     every 60 s and no more once full; one UPDATE at close writes the final
+ *     durationMs (lastOnAt - startedAt), the encoded edges array and that
+ *     timeline. Onboard and device-activity episodes write no timeline.
  *     Replaces the pre-D475 scheme (one row off→on, then a heartbeat row
  *     every 5 s while motion stayed on) — MOTION_EVENT_HEARTBEAT_MS is gone."
  *   retention="a TERMINAL age-keyed root — no trackId. A motion row may own a
@@ -576,9 +580,10 @@ export class EventStore {
   }
 
   /**
-   * The one place a motion EPISODE row is closed (D475). Writes `durationMs`
-   * and the encoded `edges` in a single UPDATE — a row never gets a second
-   * write after this one. Returns whether it landed; the caller
+   * The one place a motion EPISODE row is closed (D475). Writes `durationMs`,
+   * the encoded `edges` and, for an analyzer episode, the final
+   * `motionTimeline` in a single UPDATE — the last write a row gets (an open
+   * analyzer row may have had 60 s timeline checkpoints before it). Returns whether it landed; the caller
    * (`MotionEpisodeTracker`) logs the failure with the episode's `deviceId`
    * tag, because a `durationMs: null` row that never gets a reason is exactly
    * the silent-forever-open shape D475 exists to prevent.

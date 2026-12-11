@@ -260,6 +260,10 @@ export class MotionEpisodeTracker<TRegionData> {
     } else {
       state.samples.push({ t, boxes })
     }
+    // A full timeline stops checkpointing: every later write would re-encode
+    // and rewrite the same column of up to MOTION_TIMELINE_MAX_SAMPLES samples
+    // every minute; the close UPDATE writes it once.
+    if (state.samples.length >= MOTION_TIMELINE_MAX_SAMPLES) return
     if (
       this.deps.checkpointRow !== undefined &&
       timestamp - state.lastFlushAt >= MOTION_TIMELINE_CHECKPOINT_MS

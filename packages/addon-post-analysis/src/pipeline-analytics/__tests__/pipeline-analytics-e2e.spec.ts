@@ -37,6 +37,7 @@ import { EventCategory, createEvent } from '@dominevo/types'
 import { makeTestSystemEvent } from '../../__tests__/support/events.js'
 import { FrameState } from '../frame/frame-state.js'
 import PipelineAnalyticsAddon from '../index.js'
+import { MotionEpisodeTracker } from '../motion-episode-tracker.js'
 import type { FrameProcessor, FrameProcessorResult } from '../pipeline/frame-processor.js'
 import { TrackResidentState } from '../pipeline/track-resident-state.js'
 import {
@@ -919,5 +920,44 @@ describe('pipeline-analytics E2E', () => {
     expect((await addon.getActiveTracks({ deviceId: DEVICE_ID })).length).toBeGreaterThan(0)
     await addon.clearTracks({ deviceId: DEVICE_ID })
     expect(await addon.getActiveTracks({ deviceId: DEVICE_ID })).toHaveLength(0)
+  })
+  it('an analyzer motion episode closes with its per-second timeline, in the full projection only (planning#728)', async () => {
+    booted = await boot(true)
+    const { addon, fakes } = booted
+    const tick = async (atMs: number): Promise<void> => {
+      clockAtFrames(atMs)
+      fakes.bus.bus.emit(
+        createEvent(
+          EventCategory.MotionAnalysis,
+          { type: 'device', id: DEVICE_ID, deviceId: DEVICE_ID },
+          {
+            detected: true,
+            regionCount: 1,
+            regions: [{ bbox: { x: 10, y: 20, w: 30, h: 40 }, pixelCount: 1200, intensity: 0.5 }],
+            frameWidth: 640,
+            frameHeight: 480,
+            analysisMs: 3,
+          },
+        ),
+      )
+      await flushMicrotasks()
+    }
+    await tick(10_000)
+    await tick(10_500) // same second as the open: the latest frame of it wins
+    await tick(12_000)
+    vi.useRealTimers()
+    const episodes = Reflect.get(addon, 'motionEpisodes')
+    if (!(episodes instanceof MotionEpisodeTracker)) throw new Error('no motion episode tracker')
+    await episodes.closeAll('spec')
+
+    const full = await addon.getMotionEvents({ deviceId: DEVICE_ID })
+    expect(full).toHaveLength(1)
+    expect(full[0]!.motionTimeline).toEqual([
+      { t: 500, boxes: [{ x: 10, y: 20, w: 30, h: 40 }] },
+      { t: 2000, boxes: [{ x: 10, y: 20, w: 30, h: 40 }] },
+    ])
+    const slim = await addon.getMotionEvents({ deviceId: DEVICE_ID, projection: 'slim' })
+    expect(slim).toHaveLength(1)
+    expect(slim[0]).not.toHaveProperty('motionTimeline')
   })
 })

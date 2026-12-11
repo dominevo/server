@@ -151,7 +151,9 @@ export const pipelineAnalyticsRecordKinds = defineRecordKinds({
     writeTrigger: 'stationary evidence row written on the registry sweep',
     device: 'required',
     at: 'none',
-    retention: { none: 'owner sweep drops idle evidence; maxRowsPerDevice in kind metadata' },
+    retention: {
+      none: 'owner sweep drops idle evidence; maxRowsPerDevice in kind metadata',
+    },
   },
   'stationary-objects': {
     schema: DurableLedgerBodySchema,
@@ -176,7 +178,8 @@ export const pipelineAnalyticsRecordKinds = defineRecordKinds({
     schema: MotionEventBodySchema,
     class: 'ledger',
     database: 'events',
-    writeTrigger: 'one row per motion episode (D475): INSERT on rising edge, UPDATE once at close',
+    writeTrigger:
+      'one row per motion episode (D475): INSERT on rising edge, a 60 s motionTimeline checkpoint while an analyzer episode is open, one UPDATE at close',
     device: 'required',
     at: 'required',
     indexes: [{ name: 'device', fields: ['deviceId'] }],
@@ -234,7 +237,10 @@ export const pipelineAnalyticsRecordKinds = defineRecordKinds({
       // `recognized` is the denormalised "carries an identity" bit (face-recognized.ts): the
       // recognized / identified gallery views and the pending list are ranges over it.
       { name: 'recognized_ts', fields: ['recognized', 'timestamp'] },
-      { name: 'assigned_recognized_ts', fields: ['assigned', 'recognized', 'timestamp'] },
+      {
+        name: 'assigned_recognized_ts',
+        fields: ['assigned', 'recognized', 'timestamp'],
+      },
       { name: 'track', fields: ['trackId'] },
     ],
     retention: {
@@ -438,7 +444,9 @@ export const pipelineAnalyticsRecordKinds = defineRecordKinds({
       { name: 'track', fields: ['trackId'] },
       { name: 'device_complete', fields: ['deviceId', 'complete'] },
     ],
-    retention: { none: 'operator curation only; blobs on artifacts tenant (D781)' },
+    retention: {
+      none: 'operator curation only; blobs on artifacts tenant (D781)',
+    },
     transactFamily: RETRAIN,
   },
   'retrain-annotations': {
