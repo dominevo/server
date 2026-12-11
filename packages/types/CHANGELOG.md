@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- A signed-in user who is not an administrator can read the hub's public endpoint (localNetwork.getRoleEndpoints with roleId publicEndpoint); the internal, app-connection and notification-tap roles stay unreadable there.
 
 ## [0.1.65] - 2026-12-10
 

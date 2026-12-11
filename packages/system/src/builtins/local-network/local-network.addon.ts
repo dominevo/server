@@ -24,6 +24,7 @@ import type { EgressRoutesService } from './egress/egress-routes.service.js'
 
 import type {
   AddressRoleDecl,
+  AddressRoleFollow,
   AdvertisedLocalPort,
   ConfigUISchema,
   ConnectionEndpoint,
@@ -33,6 +34,7 @@ import type {
   HubAddressFlags,
   HubAddressRole,
   HubAddressRoleResolution,
+  SingleHubAddressRole,
   HubAddressSnapshot,
   ILocalNetworkProvider,
   IMeshNetworkProvider,
@@ -115,6 +117,17 @@ import { nodeScanIo } from './scan/scan-io-node.js'
 import { validateSavedSubnets } from './scan/subnets.js'
 
 const StringListSchema = z.array(z.string())
+
+/** A built-in single-valued role a `RoleEndpoints.follow` can name. */
+type FollowableBuiltinRole = Extract<SingleHubAddressRole, AddressRoleFollow>
+
+/**
+ * The built-in roles `getRoleEndpoints` answers, to any signed-in session. `publicEndpoint`
+ * only: a client builds off-LAN links on it. `internal` is cluster-internal, and
+ * `appConnections` / `notificationTaps` are not this method's to hand out, so all three
+ * answer as an unknown role.
+ */
+const SESSION_READABLE_BUILTIN_ROLES: readonly FollowableBuiltinRole[] = ['publicEndpoint']
 
 /** The stored flags of the roles addons declared (D1124): role id to addresses. */
 const DeclaredRoleFlagsSchema = z.record(z.string(), z.array(z.string()))
@@ -584,20 +597,33 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     })
   }
 
-  /** `getRoleEndpoints`: what a declared role resolves to, as endpoints a client can race. */
+  /**
+   * `getRoleEndpoints`: what a declared role resolves to, as endpoints a client can race, and
+   * the built-in roles of `SESSION_READABLE_BUILTIN_ROLES`. A built-in answer is the address
+   * book's own resolution (`getAddresses().roles`), never a ranking made here; a role that
+   * resolves to nothing answers no endpoint.
+   */
   private async roleEndpoints(roleId: string): Promise<RoleEndpoints> {
     const { httpWithTwins, httpsWithTwins } = await this.palettes()
     const book = await this.addressBook('https')
+    const state = this.addressState([...httpWithTwins, ...httpsWithTwins])
+    const byUrl = this.declaredRoleRows(httpWithTwins, httpsWithTwins, state)
+    const asEndpoint = (url: string): ConnectionEndpoint =>
+      byUrl.get(url) ?? customEndpoint({ baseUrl: url, label: '' })
+    const builtin = SESSION_READABLE_BUILTIN_ROLES.find((r) => r === roleId)
+    if (builtin !== undefined) {
+      const resolved = book.roles[builtin].resolved
+      return {
+        roleId,
+        follow: builtin,
+        endpoints: resolved === null ? [] : [asEndpoint(resolved)],
+      }
+    }
     const found = book.declaredRoles?.find((r) => r.roleId === roleId)
     if (found === undefined || found.decl === null) {
       return { roleId, follow: 'connection', endpoints: [] }
     }
-    const state = this.addressState([...httpWithTwins, ...httpsWithTwins])
-    const byUrl = this.declaredRoleRows(httpWithTwins, httpsWithTwins, state)
-    const endpoints = found.resolved.map(
-      (url) => byUrl.get(url) ?? customEndpoint({ baseUrl: url, label: '' }),
-    )
-    return { roleId, follow: found.decl.default.follow, endpoints }
+    return { roleId, follow: found.decl.default.follow, endpoints: found.resolved.map(asEndpoint) }
   }
 
   /**

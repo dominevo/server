@@ -615,9 +615,15 @@ export const localNetworkCapability = {
     ),
 
     /**
-     * The addresses a declared role resolves to, for ANY signed-in session (a client applies
-     * `follow: 'connection'` itself when `endpoints` is empty). An unknown role answers
-     * `follow: 'connection'` with no endpoints.
+     * The addresses a role resolves to, for ANY signed-in session: a role an addon declared
+     * (a client applies `follow: 'connection'` itself when `endpoints` is empty), or the
+     * built-in `publicEndpoint`, the address a client builds off-LAN links on. `publicEndpoint`
+     * answers exactly what `getAddresses().roles.publicEndpoint` resolves to, at most one
+     * endpoint, with `follow: 'publicEndpoint'`; when it resolves to nothing `endpoints` is
+     * empty and the client must NOT fall back to its own connection or to loopback. Read the
+     * endpoint's `kind`: the automatic answer on a hub with no tunnel is a mesh or LAN address.
+     * Every other role id, the built-in `internal`, `appConnections` and `notificationTaps`
+     * included, is unknown here and answers `follow: 'connection'` with no endpoints.
      */
     getRoleEndpoints: method(z.object({ roleId: z.string().min(1) }), RoleEndpointsSchema, {
       role: 'baseline',
