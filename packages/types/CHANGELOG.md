@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- personal-device-app gains sendSelfTestPush: a signed-in user sends a test notification to a phone they own (protected, rate-limited).
 
 ## [0.1.65] - 2026-12-10
 
