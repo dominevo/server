@@ -341,7 +341,17 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         }
         if (videos) videoFiles.push({ root, paths })
         else {
-          const pinned = await folderItemsPinned(root, paths, reader, folderPins)
+          const pinned = await folderItemsPinned(
+            root,
+            paths,
+            reader,
+            folderPins,
+            (name, candidates) =>
+              logger.warn('folder pin not applied: several pins share this folder name', {
+                tags: { folder: name },
+                meta: { root, candidates, reason: 'ambiguous-name' },
+              }),
+          )
           found.push(...pinned.items)
           for (const [id, ids] of pinned.pins) folderItemPins.set(id, ids)
         }

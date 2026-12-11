@@ -42,9 +42,12 @@ import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
 import { createItemBlockHandlers } from './item-blocks.js'
 import { arrSourcesOn } from './arr-import.js'
-import { parseRows, queryAll } from './db.js'
-import { clearFolderPin, writeFolderPins } from './folder-pins.js'
-import { FOLDER_PINS, FolderPinRowSchema } from './rows.js'
+import {
+  clearFolderPin,
+  loadSourceFolderPins,
+  removeFolderPins,
+  writeFolderPins,
+} from './folder-pins.js'
 import { ArrFollowImportController } from './arr-follow-import-controller.js'
 import { ArrImportController } from './arr-import-controller.js'
 import { PlexClient } from './plex-client.js'
@@ -77,7 +80,7 @@ import {
   MediaLibrarySettingsSchema,
   type MediaLibrarySettings,
   SETTINGS_CAP,
-  posterArrSource,
+  posterArrSourceOf,
   resolvePlex,
   resolveSources,
   resolveOpenSubtitles,
@@ -376,15 +379,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         get: httpArrFetch,
         follows,
         folderPins: {
-          heldKeys: async () => {
-            const held = await queryAll(db, FOLDER_PINS, 'path', { where: { source: 'arr' } })
-            return new Set(
-              parseRows(FolderPinRowSchema, held, (m) =>
-                logger.warn(`dropped a folder pin: ${m}`),
-              ).map((row) => `${row.path}|${row.tvdbId ?? ''}|${row.tmdbId ?? ''}`),
-            )
-          },
+          held: () =>
+            loadSourceFolderPins(db, 'arr', (m) => logger.warn(`dropped a folder pin: ${m}`)),
           write: (writes) => writeFolderPins(db, 'arr', writes, Date.now()),
+          remove: (paths) => removeFolderPins(db, 'arr', paths),
         },
         logger,
         now: () => Date.now(),
@@ -489,8 +487,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       access: 'viewer',
       handler: createImagePlaneHandler({
         source: (itemId, which) => store.imageSource(itemId, which),
-        arrSource: async (sourceId) =>
-          posterArrSource(resolveSources(await this.readSettings()), sourceId),
+        arrSource: async (sourceId) => posterArrSourceOf(await this.readSettings(), sourceId),
         cacheDir: join(ctx.dataDir, IMG_CACHE_DIR),
         fetchImage: httpImageFetch,
         fetchRemote: httpRemoteFetch,

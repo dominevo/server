@@ -46,6 +46,8 @@ export const ArrFollowReportSchema = z.object({
     added: z.number().int(),
     /** Pins already held with the same ids: nothing to write. */
     alreadyPinned: z.number().int(),
+    /** Held arr pins the apps no longer give (a series dropped or moved): removed, a preview: would be. */
+    removed: z.number().int(),
     /** Paths no path mapping applied to: kept as the app said them, matched by folder name. */
     unmapped: z.number().int(),
   }),
@@ -120,9 +122,11 @@ export interface FollowImportTarget {
 
 /** Where folder pins live: the import writes the ones the apps' paths give, never reads anything else. */
 export interface FolderPinStore {
-  /** Held `arr` pins as `path|tvdbId|tmdbId`. */
-  heldKeys(): Promise<ReadonlySet<string>>
+  /** The `arr` pins held now; an admin's pins are never listed here and never touched. */
+  held(): Promise<readonly FolderPinWrite[]>
   write(writes: readonly FolderPinWrite[]): Promise<void>
+  /** Remove the `arr` pins at these paths. */
+  remove(paths: readonly string[]): Promise<void>
 }
 
 export const pinKey = (write: FolderPinWrite): string =>
@@ -263,8 +267,9 @@ async function pinFolders(
   movies: readonly ArrMonitoredMovie[],
 ): Promise<ArrFollowReport['pins']> {
   const store = deps.folderPins
-  if (store === undefined) return { added: 0, alreadyPinned: 0, unmapped: 0 }
-  const held = await store.heldKeys()
+  if (store === undefined) return { added: 0, alreadyPinned: 0, removed: 0, unmapped: 0 }
+  const heldPins = await store.held()
+  const held = new Set(heldPins.map(pinKey))
   const wanted = new Map<string, FolderPinWrite>()
   let unmapped = 0
   const consider = (
@@ -292,6 +297,20 @@ async function pinFolders(
   for (const entry of movies)
     consider(deps.movies, 'movie', entry.path, null, entry.tmdbId, entry.title)
   const fresh = [...wanted].filter(([key]) => !held.has(key)).map(([, write]) => write)
-  if (mode === 'run' && fresh.length > 0) await store.write(fresh)
-  return { added: fresh.length, alreadyPinned: wanted.size - fresh.length, unmapped }
+  // The arr pin set is replaced, per kind the apps were read for: a series dropped or moved loses its pin.
+  const wantedPaths = new Set([...wanted.values()].map((write) => write.path))
+  const stale = heldPins
+    .filter((pin) => (pin.kind === 'series' ? deps.series : deps.movies) !== null)
+    .filter((pin) => !wantedPaths.has(pin.path))
+    .map((pin) => pin.path)
+  if (mode === 'run') {
+    if (fresh.length > 0) await store.write(fresh)
+    if (stale.length > 0) await store.remove(stale)
+  }
+  return {
+    added: fresh.length,
+    alreadyPinned: wanted.size - fresh.length,
+    removed: stale.length,
+    unmapped,
+  }
 }

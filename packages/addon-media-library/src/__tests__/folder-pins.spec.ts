@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { ArrFetch } from '../arr-client.js'
 import {
-  pinKey,
   runArrFollowImport,
   type ArrFollowDeps,
   type FolderPinStore,
 } from '../arr-follow-import.js'
-import { folderItemsPinned } from '../folder-items.js'
-import { type FolderPinWrite, pinForPath } from '../folder-pins.js'
+import { FOLDER, folderItemsPinned } from '../folder-items.js'
+import { foldTitle, hashKey, itemId } from '../naming.js'
+import {
+  type FolderPinEntry,
+  type FolderPinWrite,
+  buildFolderPinIndex,
+  pinForPath,
+} from '../folder-pins.js'
 import type { PinnedIds } from '../pins.js'
 import { recordingLogger } from './helpers.js'
 
@@ -15,6 +20,13 @@ const NO_DISK = {
   list: async () => new Map<string, string>(),
   nfo: async () => null,
 }
+
+const seriesPin = (tmdbId: number, tvdbId: number | null = null): FolderPinEntry => ({
+  kind: 'series',
+  ids: ids(tmdbId, tvdbId),
+})
+const pinIndex = (entries: Record<string, FolderPinEntry>) =>
+  buildFolderPinIndex(new Map(Object.entries(entries)))
 
 const ids = (tmdbId: number, tvdbId: number | null = null): PinnedIds => ({
   tmdbId,
@@ -28,7 +40,7 @@ describe('a folder pin settles an item whose name nothing can parse', () => {
       '/lib',
       ['/lib/www junk org - Zeta Quest/Season 01/ep - S01E01.mp4'],
       NO_DISK,
-      new Map([['/lib/www junk org - Zeta Quest', ids(777, 55)]]),
+      pinIndex({ '/lib/www junk org - Zeta Quest': seriesPin(777, 55) }),
     )
     const series = out.items.find((item) => item.kind === 'series')
     expect(series).toBeDefined()
@@ -40,19 +52,44 @@ describe('a folder pin settles an item whose name nothing can parse', () => {
       '/lib',
       ['/lib/www junk org - Zeta Quest/Season 01/ep - S01E01.mp4'],
       NO_DISK,
-      new Map(),
+      pinIndex({}),
     )
     expect(out.pins.size).toBe(0)
   })
 
   it('a pin whose root differs is matched by its folder name, when only one pin has it', () => {
-    const pins = new Map([['/mnt/tv/Zeta Quest', ids(1)]])
-    expect(pinForPath(pins, '/lib/Zeta Quest')).toEqual(ids(1))
-    const twice = new Map([
-      ['/mnt/tv/Zeta Quest', ids(1)],
-      ['/mnt/other/Zeta Quest', ids(2)],
-    ])
-    expect(pinForPath(twice, '/lib/Zeta Quest')).toBeNull()
+    const one = pinIndex({ '/mnt/tv/Zeta Quest': seriesPin(1) })
+    expect(pinForPath(one, '/lib/Zeta Quest', 'series')).toEqual(ids(1))
+    const twice = pinIndex({
+      '/mnt/tv/Zeta Quest': seriesPin(1),
+      '/mnt/other/Zeta Quest': seriesPin(2),
+    })
+    const seen: string[] = []
+    expect(pinForPath(twice, '/lib/Zeta Quest', 'series', (name) => seen.push(name))).toBeNull()
+    expect(seen).toEqual(['Zeta Quest'])
+  })
+
+  it('a series pin on a directory never settles a movie file under it', async () => {
+    const out = await folderItemsPinned(
+      '/lib',
+      ['/lib/Alpha Beat/extras.mkv'],
+      NO_DISK,
+      pinIndex({ '/lib/Alpha Beat': seriesPin(5) }),
+    )
+    expect(out.items.some((item) => item.kind === 'movie')).toBe(true)
+    expect(out.pins.size).toBe(0)
+  })
+
+  it('a tagged folder keeps the series and episode ids the untagged rule derived', async () => {
+    const files = ['/lib/[SUB-ITA] Alpha Beat/Season 01/Zed - S01E01.mp4']
+    const out = await folderItemsPinned('/lib', files, NO_DISK, pinIndex({}))
+    const tagged = out.items.find((item) => item.kind === 'series')
+    expect(tagged?.title).toBe('Alpha Beat')
+    // Before the tag strip the title came from the file names ('Zed'): the id must not move.
+    expect(tagged?.id).toBe(itemId(FOLDER, 's', hashKey(foldTitle('Zed'))))
+    const episode = out.items.find((item) => item.kind === 'episode')
+    expect(episode?.id).toBe(itemId(FOLDER, 'e', hashKey(files[0] ?? '')))
+    expect(episode?.parentId).toBe(tagged?.id)
   })
 
   it('a movie folder pin settles the movie file inside it', async () => {
@@ -60,7 +97,7 @@ describe('a folder pin settles an item whose name nothing can parse', () => {
       '/lib',
       ['/lib/Odd Movie Folder/file.mkv'],
       NO_DISK,
-      new Map([['/lib/Odd Movie Folder', ids(9)]]),
+      pinIndex({ '/lib/Odd Movie Folder': { kind: 'movie', ids: ids(9) } }),
     )
     const movie = out.items.find((item) => item.kind === 'movie')
     expect(out.pins.get(movie?.id ?? '')).toEqual(ids(9))
@@ -70,15 +107,19 @@ describe('a folder pin settles an item whose name nothing can parse', () => {
 const SONARR = { baseUrl: 'http://sonarr.example', apiKey: 'k', pathFrom: '/tv', pathTo: '/lib' }
 const RADARR = { baseUrl: 'http://radarr.example', apiKey: 'k', pathFrom: '', pathTo: '' }
 
-function importRig(held: Set<string>) {
+function importRig(initial: FolderPinWrite[] = []) {
+  const held = new Map(initial.map((pin): [string, FolderPinWrite] => [pin.path, pin]))
   const written: FolderPinWrite[] = []
   const store: FolderPinStore = {
-    heldKeys: async () => held,
+    held: async () => [...held.values()],
     write: async (writes) => {
       for (const write of writes) {
         written.push(write)
-        held.add(pinKey(write))
+        held.set(write.path, write)
       }
+    },
+    remove: async (paths) => {
+      for (const path of paths) held.delete(path)
     },
   }
   const get: ArrFetch = async (url) =>
@@ -108,15 +149,14 @@ function importRig(held: Set<string>) {
     logger: recordingLogger(),
     now: () => 1,
   }
-  return { deps, written }
+  return { deps, written, held }
 }
 
 describe('the follow import writes folder pins from the apps paths', () => {
   it('maps the series path, keeps the unmapped movie path, and a re-run adds nothing', async () => {
-    const held = new Set<string>()
-    const { deps, written } = importRig(held)
+    const { deps, written } = importRig()
     const preview = await runArrFollowImport(deps, 'preview')
-    expect(preview.pins).toEqual({ added: 2, alreadyPinned: 0, unmapped: 1 })
+    expect(preview.pins).toEqual({ added: 2, alreadyPinned: 0, removed: 0, unmapped: 1 })
     expect(written).toHaveLength(0)
 
     const first = await runArrFollowImport(deps, 'run')
@@ -127,7 +167,23 @@ describe('the follow import writes folder pins from the apps paths', () => {
     ])
 
     const second = await runArrFollowImport(deps, 'run')
-    expect(second.pins).toEqual({ added: 0, alreadyPinned: 2, unmapped: 1 })
+    expect(second.pins).toEqual({ added: 0, alreadyPinned: 2, removed: 0, unmapped: 1 })
     expect(written).toHaveLength(2)
+  })
+
+  it('replaces the arr pin set: a series dropped from the app loses its pin, nothing else does', async () => {
+    const stale: FolderPinWrite = {
+      path: '/lib/Gone Show',
+      kind: 'series',
+      tvdbId: 1,
+      tmdbId: 2,
+    }
+    const { deps, held } = importRig([stale])
+    const report = await runArrFollowImport(deps, 'preview')
+    expect(report.pins.removed).toBe(1)
+    expect(held.has('/lib/Gone Show')).toBe(true)
+    const run = await runArrFollowImport(deps, 'run')
+    expect(run.pins.removed).toBe(1)
+    expect([...held.keys()].toSorted()).toEqual(['/lib/[SUB-ITA]Zeta Quest', '/movies/Odd Movie'])
   })
 })

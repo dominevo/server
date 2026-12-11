@@ -5,12 +5,25 @@ import { mapPath } from './naming.js'
 import type { PinnedIds } from './pins.js'
 import { FOLDER_PINS, FolderPinRowSchema, type FolderPinRow } from './rows.js'
 
-/** What a folder pin answers for a path: the ids to ask the providers for, never a name to guess. */
-export type FolderPinIndex = ReadonlyMap<string, PinnedIds>
+export type FolderPinKind = FolderPinRow['kind']
+
+/** The ids a pinned folder answers, and what it was pinned as: a series pin never settles a movie file. */
+export interface FolderPinEntry {
+  readonly kind: FolderPinKind
+  readonly ids: PinnedIds
+}
+
+/** The pins of every folder, by exact path and by last folder name (the fallback when the roots differ). */
+export interface FolderPinIndex {
+  readonly byPath: ReadonlyMap<string, FolderPinEntry>
+  readonly byName: ReadonlyMap<string, readonly { path: string; entry: FolderPinEntry }[]>
+}
+
+export const EMPTY_FOLDER_PINS: FolderPinIndex = { byPath: new Map(), byName: new Map() }
 
 export interface FolderPinWrite {
   readonly path: string
-  readonly kind: FolderPinRow['kind']
+  readonly kind: FolderPinKind
   readonly tvdbId: number | null
   readonly tmdbId: number | null
 }
@@ -22,6 +35,19 @@ export function localPathOf(arrPath: string, pathFrom: string, pathTo: string): 
   return trimSlash(mapPath(arrPath, pathFrom, pathTo))
 }
 
+/** Index pins by path and by last folder name. */
+export function buildFolderPinIndex(pins: ReadonlyMap<string, FolderPinEntry>): FolderPinIndex {
+  const byName = new Map<string, { path: string; entry: FolderPinEntry }[]>()
+  for (const [path, entry] of pins) {
+    const name = basename(path)
+    if (name === '') continue
+    const list = byName.get(name)
+    if (list === undefined) byName.set(name, [{ path, entry }])
+    else list.push({ path, entry })
+  }
+  return { byPath: pins, byName }
+}
+
 /** Every folder pin, one entry per path; a manual pin outranks an arr one. */
 export async function loadFolderPins(
   db: LibraryDb,
@@ -31,25 +57,34 @@ export async function loadFolderPins(
   const ranked = rows.toSorted((a, b) =>
     a.source === b.source ? 0 : a.source === 'manual' ? 1 : -1,
   )
-  const out = new Map<string, PinnedIds>()
+  const out = new Map<string, FolderPinEntry>()
   for (const row of ranked) {
-    out.set(trimSlash(row.path), { tvdbId: row.tvdbId, tmdbId: row.tmdbId, imdbId: null })
+    out.set(trimSlash(row.path), {
+      kind: row.kind,
+      ids: { tvdbId: row.tvdbId, tmdbId: row.tmdbId, imdbId: null },
+    })
   }
-  return out
+  return buildFolderPinIndex(out)
 }
 
 /**
- * The pin of a folder: the exact path first; else the one pin whose last folder name is the same, when no
- * other pin shares it (the arr app and this server may mount the library at different roots).
+ * The pin of a folder, of this `kind` only: the exact path first; else the one pin whose last folder name is
+ * the same, when no other pin shares it (the arr app and this server may mount the library at different
+ * roots). A name two pins share settles nothing and is reported to `onAmbiguous`.
  */
-export function pinForPath(pins: FolderPinIndex, path: string): PinnedIds | null {
+export function pinForPath(
+  pins: FolderPinIndex,
+  path: string,
+  kind: FolderPinKind,
+  onAmbiguous?: (name: string, candidates: number) => void,
+): PinnedIds | null {
   const key = trimSlash(path)
-  const exact = pins.get(key)
-  if (exact !== undefined) return exact
+  const exact = pins.byPath.get(key)
+  if (exact !== undefined) return exact.kind === kind ? exact.ids : null
   const name = basename(key)
-  if (name === '') return null
-  const same = [...pins].filter(([pinned]) => basename(pinned) === name)
-  return same.length === 1 && same[0] !== undefined ? same[0][1] : null
+  const same = (pins.byName.get(name) ?? []).filter((candidate) => candidate.entry.kind === kind)
+  if (same.length > 1) onAmbiguous?.(name, same.length)
+  return same.length === 1 && same[0] !== undefined ? same[0].entry.ids : null
 }
 
 /** Idempotent: one row per (path, source), so a second import rewrites the same rows. */
@@ -72,11 +107,38 @@ export async function writeFolderPins(
   if (rows.length > 0) await db.upsertMany(FOLDER_PINS, ['path', 'source'], rows)
 }
 
-/** An admin's "match to…" is `writeFolderPins(db, 'manual', …)`; clearing it falls back to the arr pin, if any. */
+/** The pins one source holds, as they were written. */
+export async function loadSourceFolderPins(
+  db: LibraryDb,
+  source: FolderPinRow['source'],
+  onInvalid: (message: string) => void,
+): Promise<FolderPinWrite[]> {
+  const rows = parseRows(FolderPinRowSchema, await queryAll(db, FOLDER_PINS, 'path'), onInvalid)
+  return rows
+    .filter((row) => row.source === source)
+    .map((row) => ({ path: row.path, kind: row.kind, tvdbId: row.tvdbId, tmdbId: row.tmdbId }))
+}
+
+/** Remove the pins of one source at these paths; the other source's pin at the same path stays. */
+export async function removeFolderPins(
+  db: LibraryDb,
+  source: FolderPinRow['source'],
+  paths: readonly string[],
+): Promise<void> {
+  for (const path of paths) {
+    await db.deleteWhere(FOLDER_PINS, { where: { path: trimSlash(path), source } })
+  }
+}
+
+/**
+ * Clear an admin's pinned match at `path`; an arr pin under it stays. `setPinnedMatch` and
+ * `clearPinnedMatch` are the actions a "match to…" screen will call: that screen is planned, it does not
+ * exist yet.
+ */
 export async function clearFolderPin(
   db: LibraryDb,
   source: FolderPinRow['source'],
   path: string,
 ): Promise<void> {
-  await db.deleteWhere(FOLDER_PINS, { where: { path: trimSlash(path), source } })
+  await removeFolderPins(db, source, [path])
 }

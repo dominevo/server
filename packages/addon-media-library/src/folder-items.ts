@@ -1,6 +1,13 @@
 import { basename, dirname, relative, sep } from 'node:path'
-import { foldTitle, guessFromFilename, hashKey, itemId, seriesNameOfFolder } from './naming.js'
-import { type FolderPinIndex, pinForPath } from './folder-pins.js'
+import {
+  foldTitle,
+  guessFromFilename,
+  hashKey,
+  itemId,
+  seriesNameOfFolder,
+  stripReleaseTags,
+} from './naming.js'
+import { EMPTY_FOLDER_PINS, type FolderPinIndex, pinForPath } from './folder-pins.js'
 import { type NewItem, newItem } from './new-item.js'
 import type { PinnedIds } from './pins.js'
 import { type LocalReader, seasonOfFolder } from './sidecars.js'
@@ -123,7 +130,7 @@ export async function folderItems(
   paths: readonly string[],
   reader: LocalReader,
 ): Promise<NewItem[]> {
-  return (await folderItemsPinned(root, paths, reader, new Map())).items
+  return (await folderItemsPinned(root, paths, reader, EMPTY_FOLDER_PINS)).items
 }
 
 export interface PinnedFolderItems {
@@ -138,6 +145,7 @@ export async function folderItemsPinned(
   paths: readonly string[],
   reader: LocalReader,
   folderPins: FolderPinIndex,
+  onAmbiguous?: (name: string, candidates: number) => void,
 ): Promise<PinnedFolderItems> {
   const pins = new Map<string, PinnedIds>()
   const classified = await Promise.all(paths.map((path) => classify(root, path, reader)))
@@ -149,8 +157,8 @@ export async function folderItemsPinned(
       const title = named.title === '' ? basename(entry.path).replace(/\.[^.]+$/, '') : named.title
       const movieDir = dirname(entry.path)
       const moviePin =
-        pinForPath(folderPins, entry.path) ??
-        (movieDir === root ? null : pinForPath(folderPins, movieDir))
+        pinForPath(folderPins, entry.path, 'movie', onAmbiguous) ??
+        (movieDir === root ? null : pinForPath(folderPins, movieDir, 'movie', onAmbiguous))
       if (moviePin !== null) pins.set(itemId(FOLDER, 'm', hashKey(entry.path)), moviePin)
       out.push(
         newItem({
@@ -180,9 +188,23 @@ export async function folderItemsPinned(
       commonTitle(members.map((entry) => entry.namedTitle)) ??
       folderTitle ??
       (basename(root) === '' ? 'Unknown' : basename(root))
-    const seriesId = itemId(FOLDER, 's', hashKey(foldTitle(title)))
+    // The id keeps the title the catalogue always derived it from (a rescan must not re-key the series);
+    // the cleaned title is for display and the provider search only.
+    const legacyFolder = folderName === null ? null : guessFromFilename(folderName, '')
+    const legacyFolderTitle =
+      legacyFolder !== null && legacyFolder.title !== ''
+        ? stripReleaseTags(legacyFolder.title)
+        : null
+    const idTitle =
+      (legacyFolder !== null && legacyFolder.year !== null ? legacyFolderTitle : null) ??
+      commonTitle(members.map((entry) => entry.namedTitle)) ??
+      legacyFolderTitle ??
+      (basename(root) === '' ? 'Unknown' : basename(root))
+    const seriesId = itemId(FOLDER, 's', hashKey(foldTitle(idTitle)))
     const seriesPin =
-      seriesDir === null || seriesDir === root ? null : pinForPath(folderPins, seriesDir)
+      seriesDir === null || seriesDir === root
+        ? null
+        : pinForPath(folderPins, seriesDir, 'series', onAmbiguous)
     if (seriesPin !== null) pins.set(seriesId, seriesPin)
     out.push(
       newItem({

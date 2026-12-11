@@ -225,6 +225,14 @@ export function posterArrSource(
   return null
 }
 
+/** The poster connection straight from the settings: what the image plane asks per request. */
+export function posterArrSourceOf(
+  settings: MediaLibrarySettings,
+  sourceId: string,
+): ArrSourceSettings | null {
+  return posterArrSource(resolveSources(settings), sourceId)
+}
+
 /**
  * A source is ON only when both its URL and key are set AND it is enabled; a half-filled one is off, not
  * guessed. The `*Connection` fields ignore the switch: a read-only import needs the connection, not the source.
