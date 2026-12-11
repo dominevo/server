@@ -333,7 +333,10 @@ export class CoreBlocksAddon extends BaseAddon {
       },
       {
         capability: irLibraryCapability,
-        provider: new IrLibraryService({ logger: this.ctx.logger.child('ir-library') }),
+        provider: new IrLibraryService({
+          logger: this.ctx.logger.child('ir-library'),
+          addonId: CORE_BLOCKS_ADDON_ID,
+        }),
       },
       { capability: heroLayoutCapability, provider: this.buildHeroLayout() },
       ...this.remoteRegistrations(),

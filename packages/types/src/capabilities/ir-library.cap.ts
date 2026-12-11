@@ -12,18 +12,37 @@ export const IrLibraryErrorSchema = z.discriminatedUnion('reason', [
   }),
   z.object({ reason: z.literal('unreachable'), message: z.string() }),
   z.object({ reason: z.literal('not-found'), message: z.string() }),
+  /** The file was read, but it is not a valid file of its format. */
+  z.object({ reason: z.literal('invalid-file'), message: z.string() }),
 ])
 export type IrLibraryError = z.infer<typeof IrLibraryErrorSchema>
 
 const failed = z.object({ status: z.literal('failed'), error: IrLibraryErrorSchema })
 
-/** One source = one tab in the UI. */
-export const IrLibrarySourceSchema = z.object({
+const sourceBase = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
-  /** The top-level groups a search may narrow to. */
-  categories: z.array(z.string()),
+  /** The addon that declared this source: pin the other methods to it with `addonId`. */
+  addonId: z.string().min(1),
 })
+
+/**
+ * One source = one tab in the UI. `status: 'failed'` means the source could not
+ * be reached just now (its categories are UNKNOWN, not empty); the reason says why.
+ */
+export const IrLibrarySourceSchema = z.discriminatedUnion('status', [
+  sourceBase.extend({
+    status: z.literal('ok'),
+    /** The top-level groups a search may narrow to. */
+    categories: z.array(z.string()),
+  }),
+  sourceBase.extend({
+    status: z.literal('failed'),
+    error: IrLibraryErrorSchema,
+    /** Always empty: unknown, not "has none". */
+    categories: z.array(z.string()),
+  }),
+])
 export type IrLibrarySource = z.infer<typeof IrLibrarySourceSchema>
 
 export const IrLibraryEntrySchema = z.object({
@@ -66,11 +85,13 @@ const sourceInput = z.object({ sourceId: z.string().min(1) })
  * from the browser.
  *
  * Collection: `describe` returns an array, so the generated mount concat-fans
- * it across every enabled provider (one entry = one tab). The other methods
- * name their source with `sourceId`; a caller that knows which addon declared
- * it pins that provider with `addonId`. A failure comes back as
+ * it across every enabled provider (one entry = one tab). Each entry carries
+ * the `addonId` of the provider that declared it: the other methods name their
+ * source with `sourceId` and pin that provider with the same `addonId`. A
+ * source that cannot be reached is listed with `status: 'failed'` and a
+ * reason, never as an empty one. A failure of another method comes back as
  * `{ status: 'failed', error }` with a typed reason (`rate-limited` with
- * `retryAt`, `unreachable`, `not-found`).
+ * `retryAt`, `unreachable`, `not-found`, `invalid-file`).
  */
 export const irLibraryCapability = {
   name: 'ir-library',

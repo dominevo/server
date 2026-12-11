@@ -3697,6 +3697,7 @@ Enum: `"devices" \| "services"`
 - `{ reason: "rate-limited"; message: string; retryAt: number \| null }`
 - `{ reason: "unreachable"; message: string }`
 - `{ reason: "not-found"; message: string }`
+- `{ reason: "invalid-file"; message: string }`
 
 ### `IrLibraryFileCoverageSchema`
 
@@ -3714,9 +3715,8 @@ Enum: `"devices" \| "services"`
 
 ### `IrLibrarySourceSchema`
 
-- `id`: `string`
-- `label`: `string`
-- `categories`: `string[]`
+- `{ id: string; label: string; addonId: string; status: "ok"; categories: string[] }`
+- `{ id: string; label: string; addonId: string; status: "failed"; error: IrLibraryErrorSchema; categories: string[] }`
 
 ### `IrMediumSchema`
 

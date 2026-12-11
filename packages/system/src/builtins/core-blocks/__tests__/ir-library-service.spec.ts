@@ -60,6 +60,7 @@ function harness(respond: (url: string) => Response): Harness {
     },
     now: () => now,
     logger,
+    addonId: 'invented-addon',
   })
   return {
     service,
@@ -79,6 +80,117 @@ describe('IrLibraryService', () => {
     const { service } = harness(ok)
     const sources = await service.describe({})
     expect(sources.map((s) => s.id)).toEqual(['flipper-irdb', 'smartir'])
+    expect(sources.every((s) => s.addonId === 'invented-addon' && s.status === 'ok')).toBe(true)
+    expect(sources[0]?.categories).toEqual(['Gadgets', 'Widgets'])
+  })
+
+  it('lists a source it could not reach as failed with the reason, never as one with no categories', async () => {
+    const h = harness(() => new Response('{}', { status: 500 }))
+    const sources = await h.service.describe({})
+    expect(sources[0]).toMatchObject({
+      id: 'flipper-irdb',
+      status: 'failed',
+      error: { reason: 'unreachable' },
+      categories: [],
+    })
+    expect(h.warnings.length).toBe(2)
+  })
+
+  it('serves the previous listing when a refresh fails, and says so', async () => {
+    let up = true
+    const h = harness((url) =>
+      up || !url.includes('/git/trees/') ? ok(url) : new Response('{}', { status: 500 }),
+    )
+    await h.service.browse({ sourceId: 'flipper-irdb', path: '' })
+    up = false
+    h.setNow(1_000 + 60 * 60 * 1000)
+    const again = await h.service.browse({ sourceId: 'flipper-irdb', path: '' })
+    expect(again.status).toBe('ok')
+    expect(h.warnings.length).toBe(1)
+  })
+
+  it('shares one listing request between concurrent calls', async () => {
+    const h = harness(ok)
+    await Promise.all([
+      h.service.browse({ sourceId: 'flipper-irdb', path: '' }),
+      h.service.search({ sourceId: 'flipper-irdb', query: 'box' }),
+      h.service.browse({ sourceId: 'flipper-irdb', path: 'Gadgets' }),
+    ])
+    expect(h.urls.filter((u) => u.includes('/git/trees/')).length).toBe(1)
+  })
+
+  it('remembers a failure for a minute instead of asking the host on every call', async () => {
+    const h = harness(() => new Response('{}', { status: 500 }))
+    await h.service.browse({ sourceId: 'flipper-irdb', path: '' })
+    await h.service.browse({ sourceId: 'flipper-irdb', path: '' })
+    expect(h.urls.length).toBe(1)
+    h.setNow(1_000 + 61 * 1000)
+    await h.service.browse({ sourceId: 'flipper-irdb', path: '' })
+    expect(h.urls.length).toBe(2)
+  })
+
+  it('refuses an answer larger than the cap, as unreachable', async () => {
+    const h = harness((url) =>
+      url.includes('/git/trees/')
+        ? Response.json(TREE)
+        : new Response('x', {
+            status: 200,
+            headers: { 'content-length': String(5 * 1024 * 1024) },
+          }),
+    )
+    const read = await h.service.readFile({
+      sourceId: 'flipper-irdb',
+      fileId: 'Gadgets/Acme/Box.ir',
+    })
+    expect(read).toMatchObject({ status: 'failed', error: { reason: 'unreachable' } })
+  })
+
+  it('reports a file that is not a valid library file as invalid-file', async () => {
+    const h = harness((url) =>
+      url.includes('/git/trees/') ? Response.json(TREE) : new Response('not a library file'),
+    )
+    const read = await h.service.readFile({
+      sourceId: 'flipper-irdb',
+      fileId: 'Gadgets/Acme/Box.ir',
+    })
+    expect(read).toMatchObject({ status: 'failed', error: { reason: 'invalid-file' } })
+  })
+
+  it('reads at most four files at once for a coverage ask', async () => {
+    const tree = {
+      sha: 't',
+      truncated: false,
+      tree: Array.from({ length: 10 }, (_, i) => ({
+        path: `Gadgets/F${i}.ir`,
+        type: 'blob',
+        sha: `s${i}`,
+      })),
+    }
+    let active = 0
+    let peak = 0
+    const service = new IrLibraryService({
+      fetchFn: async (input) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+        if (url.includes('/git/trees/')) return Response.json(tree)
+        active += 1
+        peak = Math.max(peak, active)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        active -= 1
+        return new Response(INVENTED_IR)
+      },
+      now: () => 1,
+      addonId: 'invented-addon',
+      logger: silent(),
+    })
+    const covered = await service.coverage({
+      sourceId: 'flipper-irdb',
+      fileIds: tree.tree.map((t) => t.path),
+      roleNames: ['volume_up'],
+    })
+    expect(covered.status).toBe('ok')
+    expect(peak).toBeGreaterThan(1)
+    expect(peak).toBeLessThanOrEqual(4)
   })
 
   it('does not fetch a file twice: the second readFile is served from the cache', async () => {
@@ -174,6 +286,7 @@ describe('IrLibraryService', () => {
         throw new Error('boom')
       },
       now: () => 1,
+      addonId: 'invented-addon',
       logger: silent(),
     })
     const unreachable = await down.browse({ sourceId: 'flipper-irdb', path: '' })

@@ -68,14 +68,49 @@ export interface IrLibraryServiceOptions {
   readonly fetchFn?: typeof fetch
   readonly now?: () => number
   readonly logger: IScopedLogger
+  /** The addon that provides this cap, reported on every source so callers can pin it. */
+  readonly addonId: string
   readonly treeTtlMs?: number
 }
 
 type Failed = { readonly status: 'failed'; readonly error: IrLibraryError }
 
 function malformed(message: string): IrLibraryFailure {
+  return new IrLibraryFailure({ reason: 'invalid-file', message })
+}
+
+function notFound(message: string): IrLibraryFailure {
   return new IrLibraryFailure({ reason: 'not-found', message })
 }
+
+/** `items` mapped with at most `limit` in flight, results in order; stops starting new work after a failure. */
+async function mapLimited<T, R>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length)
+  let next = 0
+  let failed = false
+  const worker = async (): Promise<void> => {
+    while (!failed && next < items.length) {
+      const index = next
+      next += 1
+      const item = items[index]
+      if (item === undefined) continue
+      try {
+        results[index] = await run(item)
+      } catch (err: unknown) {
+        failed = true
+        throw err
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
+}
+
+const COVERAGE_CONCURRENCY = 4
 
 function parseFile(spec: SourceSpec, fileName: string, text: string): ParsedFile {
   let table: RemoteCommandTable
@@ -113,9 +148,11 @@ export class IrLibraryService implements IIrLibraryProvider {
   private readonly fetchFn: typeof fetch
   private readonly now: () => number
   private readonly ttlMs: number | undefined
+  private readonly addonId: string
 
   constructor(options: IrLibraryServiceOptions) {
     this.logger = options.logger
+    this.addonId = options.addonId
     this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init))
     this.now = options.now ?? Date.now
     this.ttlMs = options.treeTtlMs
@@ -124,8 +161,14 @@ export class IrLibraryService implements IIrLibraryProvider {
   readonly describe: IIrLibraryProvider['describe'] = async () => {
     const sources: IrLibrarySource[] = []
     for (const spec of SOURCES) {
-      const categories = await this.categoriesOf(spec)
-      sources.push({ id: spec.id, label: spec.label, categories })
+      const base = { id: spec.id, label: spec.label, addonId: this.addonId }
+      try {
+        sources.push({ ...base, status: 'ok', categories: await this.categoriesOf(spec) })
+      } catch (err: unknown) {
+        if (!(err instanceof IrLibraryFailure)) throw err
+        this.logFailure(spec.id, 'describe', err)
+        sources.push({ ...base, status: 'failed', error: err.error, categories: [] })
+      }
     }
     return sources
   }
@@ -192,12 +235,11 @@ export class IrLibraryService implements IIrLibraryProvider {
 
   readonly coverage: IIrLibraryProvider['coverage'] = ({ sourceId, fileIds, roleNames }) =>
     this.guarded(sourceId, 'coverage', async (spec) => {
-      const files = []
-      for (const fileId of fileIds) {
+      const files = await mapLimited(fileIds, COVERAGE_CONCURRENCY, async (fileId) => {
         const parsed = await this.parsedFile(spec, fileId)
         const { served, missing } = irLibraryCoverage(spec.format, parsed.commands, roleNames)
-        files.push({ fileId, served, missing })
-      }
+        return { fileId, served, missing }
+      })
       return { status: 'ok' as const, files }
     })
 
@@ -206,18 +248,13 @@ export class IrLibraryService implements IIrLibraryProvider {
   }
 
   private async categoriesOf(spec: SourceSpec): Promise<string[]> {
-    try {
-      const names = new Set<string>()
-      for (const file of await this.filesOf(spec)) {
-        const relative = this.relativeTo(spec, file.path)
-        const slash = relative.indexOf('/')
-        if (slash > 0) names.add(relative.slice(0, slash))
-      }
-      return [...names].sort((a, b) => a.localeCompare(b))
-    } catch (err: unknown) {
-      this.logFailure(spec.id, 'describe', err)
-      return []
+    const names = new Set<string>()
+    for (const file of await this.filesOf(spec)) {
+      const relative = this.relativeTo(spec, file.path)
+      const slash = relative.indexOf('/')
+      if (slash > 0) names.add(relative.slice(0, slash))
     }
+    return [...names].sort((a, b) => a.localeCompare(b))
   }
 
   private async filesOf(spec: SourceSpec): Promise<readonly TreeFile[]> {
@@ -241,6 +278,11 @@ export class IrLibraryService implements IIrLibraryProvider {
             meta: { sourceId: spec.id, repo },
           })
         },
+        onStale: (repo, error) => {
+          this.logger.warn('ir-library: a listing refresh failed, the previous listing is served', {
+            meta: { sourceId: spec.id, repo, reason: error.reason, message: error.message },
+          })
+        },
       },
       this.ttlMs,
     )
@@ -251,7 +293,7 @@ export class IrLibraryService implements IIrLibraryProvider {
   /** A file is immutable per blob sha: cached under it, bounded, oldest out first. */
   private async parsedFile(spec: SourceSpec, fileId: string): Promise<ParsedFile> {
     const entry = (await this.filesOf(spec)).find((f) => f.path === fileId)
-    if (entry === undefined) throw malformed(`"${fileId}" is not in ${spec.label}`)
+    if (entry === undefined) throw notFound(`"${fileId}" is not in ${spec.label}`)
     const key = `${spec.id}:${entry.sha}`
     const hit = this.files.get(key)
     if (hit !== undefined) {
