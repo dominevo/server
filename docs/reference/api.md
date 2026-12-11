@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**234 capabilities · 1718 methods.**
+**234 capabilities · 1719 methods.**
 
 ## Method index
 
@@ -999,6 +999,7 @@
 | `personalDeviceApp.updatePush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregisterPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.sendTestPush` | mutation | admin | personal-device-app |
+| `personalDeviceApp.sendSelfTestPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregister` | mutation | protected | personal-device-app |
 | `petFeeder.getStatus` | query | protected | pet-feeder (auto) |
 | `petFeeder.feed` | mutation | protected | pet-feeder |
@@ -4311,7 +4312,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:234`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:248`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4327,6 +4328,7 @@
 | updatePush | `personalDeviceApp.updatePush` | mutation | protected | `PersonalDeviceUpdatePushInputSchema` | `PersonalDevicePushResultSchema` |
 | unregisterPush | `personalDeviceApp.unregisterPush` | mutation | protected | `PersonalDeviceRefSchema` | `PersonalDeviceUnregisterPushResultSchema` |
 | sendTestPush | `personalDeviceApp.sendTestPush` | mutation | admin | `PersonalDeviceSendTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
+| sendSelfTestPush | `personalDeviceApp.sendSelfTestPush` | mutation | protected | `PersonalDeviceSendSelfTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | unregister | `personalDeviceApp.unregister` | mutation | protected | `PersonalDeviceRefSchema` | `{ removed: boolean }` |
 
 ### `pet-feeder` → `petFeeder.*`

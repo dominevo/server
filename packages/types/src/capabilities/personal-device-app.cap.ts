@@ -198,6 +198,19 @@ export const PersonalDeviceSendTestPushInputSchema = z.object({
 })
 export type PersonalDeviceSendTestPushInput = z.infer<typeof PersonalDeviceSendTestPushInputSchema>
 
+/**
+ * The owner's test push to their OWN phone: the admin test's input, plus the installation the
+ * app runs as (checked when sent). Without a `notification` the hub sends a default one.
+ */
+export const PersonalDeviceSendSelfTestPushInputSchema =
+  PersonalDeviceSendTestPushInputSchema.extend({
+    installationId: InstallationIdSchema.optional(),
+    notification: NotificationSchema.optional(),
+  })
+export type PersonalDeviceSendSelfTestPushInput = z.infer<
+  typeof PersonalDeviceSendSelfTestPushInputSchema
+>
+
 export const PERSONAL_DEVICE_TEST_PUSH_STATUSES = [
   'sent',
   'no-registration',
@@ -228,6 +241,7 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
   'push-not-registered',
   'push-key-invalid',
   'push-relay-invalid',
+  'rate-limited',
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 
@@ -307,6 +321,22 @@ export const personalDeviceAppCapability = {
         auth: 'admin',
         kind: 'mutation',
         access: 'create',
+      },
+    ),
+    /**
+     * The owner's test of their own phone: the same send as `sendTestPush`, for the device's
+     * owner only and rate-limited per user and device (refused as `personal-device.rate-limited`
+     * with `retryAfter` seconds).
+     */
+    sendSelfTestPush: method(
+      PersonalDeviceSendSelfTestPushInputSchema,
+      PersonalDeviceSendTestPushResultSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        access: 'create',
+        caller: 'required',
       },
     ),
     /** Remove the device. Its owner or an admin. */

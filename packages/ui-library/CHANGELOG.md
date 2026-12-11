@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Generated hook for the admin personal-device test push
 - Button and knob presses are recorded: each press is a row of the device's Interactions list, and a fast run of the same event (a knob turn) is one row with a count
+- The generated hooks include personalDeviceApp.sendSelfTestPush
 
 ### Changed
 

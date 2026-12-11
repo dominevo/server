@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The push can carry a live page as LIVE:<https url>; for now only an admin test push to one phone (sendTestPush) sends it, real notifications do not yet
+- A signed-in user can send a test notification to their own phone (sendSelfTestPush): owner only, at most 3 in a row then one every 10 s
 
 ### Changed
 

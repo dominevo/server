@@ -4112,6 +4112,8 @@ export {
   PersonalDevicePushRelayInfoSchema,
   type PersonalDevicePushResult,
   PersonalDevicePushResultSchema,
+  type PersonalDeviceSendSelfTestPushInput,
+  PersonalDeviceSendSelfTestPushInputSchema,
   type PersonalDeviceSendTestPushInput,
   PersonalDeviceSendTestPushInputSchema,
   type PersonalDeviceSendTestPushResult,

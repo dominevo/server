@@ -6,6 +6,7 @@ import {
   type PushChange,
   testPushResultOf,
 } from '../push/personal-push-service.js'
+import { SELF_TEST_PUSH_BURST, SELF_TEST_PUSH_REFILL_MS } from '../push/self-test-limiter.js'
 import {
   PersonalDevicePushRelaySchema,
   PersonalDeviceRegisterPushInputSchema,
@@ -73,6 +74,7 @@ async function setup() {
   }
   const owners = new Map<number, string | null>([[DEVICE, 'alice']])
   const devices = new Map<number, string>([[DEVICE, INSTALLATION]])
+  const clock = { now: T0 }
   const service = new PersonalPushService({
     logger,
     store,
@@ -85,9 +87,9 @@ async function setup() {
     },
     ownerOf: async (id) => owners.get(id) ?? null,
     emit: (change) => events.push(change),
-    now: () => T0,
+    now: () => clock.now,
   })
-  return { memory, store, logger, events, calls, relay, service, owners, devices }
+  return { memory, store, logger, events, calls, relay, service, owners, devices, clock }
 }
 
 type World = Awaited<ReturnType<typeof setup>>
@@ -558,6 +560,160 @@ describe('sendTest (the admin sendTestPush)', () => {
     expect(openEnvelope(String(payload?.e), key.privateKey).att).toEqual([
       'LIVE:https://hub.test/live/1',
     ])
+  })
+})
+
+describe('sendSelfTest (the owner sendSelfTestPush)', () => {
+  const LIVE = {
+    body: 'x',
+    format: 'text' as const,
+    priority: 3,
+    attachments: [{ mediaType: 'live' as const, url: 'https://hub.test/live/1' }],
+  }
+  let world: World
+  beforeEach(async () => {
+    world = await setup()
+    await world.service.registerPush(registerInput())
+  })
+
+  it('sends to the owner, with or without the installation, exactly as the admin test does', async () => {
+    const own = await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      installationId: INSTALLATION,
+      notification: LIVE,
+    })
+    const admin = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: LIVE,
+    })
+    expect(own).toEqual({ status: 'sent', trimmed: false })
+    expect(own).toEqual(admin)
+    const [first, second] = world.relay.send.mock.calls.map(([call]) => call)
+    expect(first?.credential).toBe(CREDENTIAL)
+    expect(first?.priority).toBe(second?.priority)
+    expect(openEnvelope(String(first?.payload.e), key.privateKey)).toEqual(
+      openEnvelope(String(second?.payload.e), key.privateKey),
+    )
+    const bare = await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      notification: LIVE,
+    })
+    expect(bare.status).toBe('sent')
+  })
+
+  it("refuses another user's device with not-owner, logs it and sends nothing", async () => {
+    await expect(
+      world.service.sendSelfTest({
+        caller: bob,
+        deviceId: DEVICE,
+        notification: LIVE,
+      }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.not-owner' })
+    const admin: CapCaller = { userId: 'root', isAdmin: true }
+    await expect(
+      world.service.sendSelfTest({
+        caller: admin,
+        deviceId: DEVICE,
+        notification: LIVE,
+      }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.not-owner' })
+    await expect(
+      world.service.sendSelfTest({
+        caller: alice,
+        deviceId: 999,
+        notification: LIVE,
+      }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.not-found' })
+    expect(world.relay.send).not.toHaveBeenCalled()
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('not the owner'),
+      expect.objectContaining({ tags: { deviceId: DEVICE } }),
+    )
+  })
+
+  it('refuses an installation that is not the one the device is registered for', async () => {
+    await expect(
+      world.service.sendSelfTest({
+        caller: alice,
+        deviceId: DEVICE,
+        installationId: 'install-2',
+        notification: LIVE,
+      }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.installation-mismatch' })
+    expect(world.relay.send).not.toHaveBeenCalled()
+  })
+
+  it('allows a small burst, then refuses with rate-limited and the wait, logs it and sends nothing more', async () => {
+    const call = () =>
+      world.service.sendSelfTest({
+        caller: alice,
+        deviceId: DEVICE,
+        notification: LIVE,
+      })
+    for (let n = 0; n < SELF_TEST_PUSH_BURST; n += 1) {
+      expect((await call()).status).toBe('sent')
+    }
+    await expect(call()).rejects.toMatchObject({
+      i18nCode: 'personal-device.rate-limited',
+      i18nParams: { id: DEVICE, retryAfter: 10 },
+    })
+    expect(world.relay.send).toHaveBeenCalledTimes(SELF_TEST_PUSH_BURST)
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('self test push refused: rate limit'),
+      expect.objectContaining({ tags: { deviceId: DEVICE } }),
+    )
+    world.clock.now += SELF_TEST_PUSH_REFILL_MS - 1
+    await expect(call()).rejects.toMatchObject({ i18nParams: { retryAfter: 1 } })
+    world.clock.now += 1
+    expect((await call()).status).toBe('sent')
+    await expect(call()).rejects.toMatchObject({ i18nCode: 'personal-device.rate-limited' })
+    expect(world.relay.send).toHaveBeenCalledTimes(SELF_TEST_PUSH_BURST + 1)
+  })
+
+  it('sends a default notification when the app names none', async () => {
+    const out = await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE })
+    expect(out.status).toBe('sent')
+    const payload = world.relay.send.mock.calls[0]?.[0].payload
+    expect(openEnvelope(String(payload?.e), key.privateKey)).toMatchObject({
+      tit: 'Dominevo',
+      bdy: 'Test notification',
+    })
+  })
+
+  it('counts per user and device: a refused stranger and another phone spend nothing', async () => {
+    const OTHER = 32
+    world.devices.set(OTHER, 'install-9')
+    world.owners.set(OTHER, 'alice')
+    for (let n = 0; n < SELF_TEST_PUSH_BURST; n += 1) {
+      await expect(
+        world.service.sendSelfTest({
+          caller: bob,
+          deviceId: DEVICE,
+          notification: LIVE,
+        }),
+      ).rejects.toMatchObject({ i18nCode: 'personal-device.not-owner' })
+      await world.service.sendSelfTest({
+        caller: alice,
+        deviceId: OTHER,
+        notification: LIVE,
+      })
+    }
+    const out = await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      notification: LIVE,
+    })
+    expect(out.status).toBe('sent')
+  })
+
+  it('leaves the admin test unlimited', async () => {
+    for (let n = 0; n < SELF_TEST_PUSH_BURST + 2; n += 1) {
+      expect((await world.service.sendTest({ deviceId: DEVICE, notification: LIVE })).status).toBe(
+        'sent',
+      )
+    }
   })
 })
 

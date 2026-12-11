@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1718 method paths across 234 capabilities.
+ * Coverage: 1719 method paths across 234 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1007,6 +1007,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'personalDeviceApp.register': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.registerPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.report': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.sendSelfTestPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.sendTestPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.unregister': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'personalDeviceApp.unregisterPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The personal-device-app capability gains sendSelfTestPush: any signed-in user sends a test push to a phone they own; too many in a row are refused as personal-device.rate-limited
+
 ### Changed
 
 - Adoption calls that name only an integration id now resolve its addon, and an empty addonId or integrationId is refused at the input

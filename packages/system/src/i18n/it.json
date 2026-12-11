@@ -547,6 +547,7 @@
   "personal-device.push-not-registered": "Questo dispositivo non ha una registrazione push",
   "personal-device.push-key-invalid": "La chiave pubblica push non è una chiave RSA valida",
   "personal-device.push-relay-invalid": "L'indirizzo del relay push non è accettabile",
+  "personal-device.rate-limited": "Troppe notifiche di prova: riprova tra {retryAfter} s",
   "fields.doublePress_enabled.label": "Rileva il doppio click",
   "fields.doublePress_enabled.description": "Una pressione singola viene consegnata solo allo scadere della finestra qui sotto; due pressioni dello stesso pulsante al suo interno arrivano come un doppio click.",
   "fields.doublePress_windowMs.label": "Finestra del doppio click",

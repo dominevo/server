@@ -547,6 +547,7 @@
   "personal-device.push-not-registered": "This device has no push registration",
   "personal-device.push-key-invalid": "The push public key is not a valid RSA key",
   "personal-device.push-relay-invalid": "The push relay address is not acceptable",
+  "personal-device.rate-limited": "Too many test notifications: try again in {retryAfter} s",
   "fields.doublePress_enabled.label": "Detect double press",
   "fields.doublePress_enabled.description": "A single press is then delivered once the window below has passed, and two presses of the same button inside it arrive as one double press.",
   "fields.doublePress_windowMs.label": "Double press window",

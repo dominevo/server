@@ -6572,6 +6572,12 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `accepted`: `boolean`
 - `reason?`: `"too-soon"`
 
+### `PersonalDeviceSendSelfTestPushInputSchema`
+
+- `deviceId`: `number`
+- `notification?`: `NotificationSchema`
+- `installationId?`: `string`
+
 ### `PersonalDeviceSendTestPushInputSchema`
 
 - `deviceId`: `number`

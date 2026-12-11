@@ -1,7 +1,11 @@
 import { type PersonalDeviceErrorCode, userError } from '@dominevo/types'
 
 /** Typed refusals of the app-facing cap; the code reaches the app as `personal-device.<code>`. */
-export function personalDeviceError(code: PersonalDeviceErrorCode, deviceId?: number): Error {
+export function personalDeviceError(
+  code: PersonalDeviceErrorCode,
+  deviceId?: number,
+  retryAfter = 0,
+): Error {
   const params = deviceId === undefined ? undefined : { id: deviceId }
   switch (code) {
     case 'not-found':
@@ -37,6 +41,12 @@ export function personalDeviceError(code: PersonalDeviceErrorCode, deviceId?: nu
         'personal-device.push-relay-invalid',
         params,
         'The push relay address is not acceptable',
+      )
+    case 'rate-limited':
+      return userError(
+        'personal-device.rate-limited',
+        { ...params, retryAfter },
+        `Too many test notifications: try again in ${retryAfter} s`,
       )
   }
 }

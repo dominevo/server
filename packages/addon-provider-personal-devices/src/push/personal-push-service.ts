@@ -4,6 +4,7 @@ import {
   type PersonalDeviceRef,
   type PersonalDeviceRegisterPushInput,
   type PersonalDevicePushResult,
+  type PersonalDeviceSendSelfTestPushInput,
   type PersonalDeviceSendTestPushInput,
   type PersonalDeviceSendTestPushResult,
   type PersonalDeviceUnregisterPushResult,
@@ -16,6 +17,7 @@ import { type CanonicalNotification, PayloadTooLargeError, buildRelayPush } from
 import type { PushRegistrationBody } from './push-record-kinds.js'
 import type { PushRegistrationStore } from './push-registration-store.js'
 import type { RelayClient } from './relay-client.js'
+import { SelfTestLimiter } from './self-test-limiter.js'
 
 /** A provider input carries the session the router injected; it is never in the wire schema. */
 interface Called {
@@ -84,6 +86,14 @@ export type PushSendResult =
     }
   | { readonly status: 'failed'; readonly reason: string }
 
+/** What the owner's test push says when the app sends no notification of its own. */
+export const DEFAULT_SELF_TEST_NOTIFICATION: CanonicalNotification = {
+  title: 'Dominevo',
+  body: 'Test notification',
+  format: 'text',
+  priority: 3,
+}
+
 /** A removal that keeps failing is given up after this many attempts (the relay device is named in the log). */
 export const MAX_REVOKE_ATTEMPTS = 5
 
@@ -103,6 +113,7 @@ export class PersonalPushService {
   private readonly relayDisabledLogged = new Set<number>()
   /** One registration changes at a time per device. */
   private readonly writes = new Map<number, Promise<undefined>>()
+  private readonly selfTests = new SelfTestLimiter()
 
   constructor(private readonly ports: PersonalPushPorts) {}
 
@@ -131,6 +142,7 @@ export class PersonalPushService {
    */
   async revokeForRemoval(deviceId: number): Promise<number> {
     return this.serialised(deviceId, async () => {
+      this.selfTests.forget(deviceId)
       const row = await this.ports.store.getResolved(deviceId)
       if (row === null) {
         const orphan = await this.ports.store.get(deviceId)
@@ -158,6 +170,32 @@ export class PersonalPushService {
     input: PersonalDeviceSendTestPushInput,
   ): Promise<PersonalDeviceSendTestPushResult> {
     return testPushResultOf(await this.send(input.deviceId, input.notification))
+  }
+
+  /**
+   * The owner's test push to their own phone: `sendTest` behind the owner gate (and the
+   * installation, when the app names it) and a per user and device rate limit. A refused call
+   * throws; a send that did not go out is answered in the result, as the admin test does.
+   */
+  async sendSelfTest(
+    input: PersonalDeviceSendSelfTestPushInput & Called,
+  ): Promise<PersonalDeviceSendTestPushResult> {
+    const deviceId = input.deviceId
+    const device = await this.ownedDevice(deviceId, input.caller)
+    if (input.installationId !== undefined) this.assertInstallation(device, input.installationId)
+    const admission = this.selfTests.admit(input.caller.userId, deviceId, this.ports.now())
+    if (!admission.allowed) {
+      const retryAfter = Math.ceil(admission.retryAfterMs / 1000)
+      this.ports.logger.warn('personal device self test push refused: rate limit', {
+        tags: { deviceId },
+        meta: { retryAfter },
+      })
+      throw personalDeviceError('rate-limited', deviceId, retryAfter)
+    }
+    return this.sendTest({
+      deviceId,
+      notification: input.notification ?? DEFAULT_SELF_TEST_NOTIFICATION,
+    })
   }
 
   async send(deviceId: number, notification: CanonicalNotification): Promise<PushSendResult> {

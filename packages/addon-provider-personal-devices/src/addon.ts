@@ -72,6 +72,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       updatePush: (input) => push.updatePush(input),
       unregisterPush: (input) => push.unregisterPush(input),
       sendTestPush: (input) => push.sendTest(input),
+      sendSelfTestPush: (input) => push.sendSelfTest(input),
     }
     return {
       providers: [
