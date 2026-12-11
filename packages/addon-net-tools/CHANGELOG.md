@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-11
+
 ### Added
 
 - Net tools: a registry of network hosts with saved sign-ins, a check of what a host offers, SSH host keys confirmed once and then pinned, and read-only SFTP browsing through a share
