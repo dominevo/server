@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1707 of 1728 methods.
+ * Coverage: 1708 of 1729 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -939,6 +939,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.mintDeviceCommandButtons": "Mint the tap-through buttons a notification sent OUTSIDE a rule carries (an automation's or an Action's notify step): one vocabulary action on one device per button, on the same token plane a rule's buttons use (D47) — a single-use device-command grant per button, redeemed by the centre's own callback route. The caller attaches actions to the notification it sends through notification-output.",
   "notificationRules.previewStateSummary": "The STATE SUMMARY a system rule would send now (D647) — for a saved rule or an unsaved draft. Pure: sends nothing, stamps nothing. A MUTATION only for transport (a whole rule does not belong in a GET URL). Admin, like testRule: it names devices and nodes across the installation.",
   "notificationRules.previewTemplate": "Render a template with example values, through the hub's text catalog. Pure: sends nothing. A MUTATION only for transport — a 2.5k-char draft in a batched GET URL risks length limits — so access stays view, the same as getTemplateCatalog.",
+  "notificationRules.produceTestMedia": "Media of ONE camera, taken now, as signed links: what a test notification attaches (the phone test push asks through this). One entry per requested kind, each either a link or a typed refusal; a kind that cannot be made never fails the call and is never dropped silently. No bytes are returned: the links point at the artifact plane.",
   "notificationRules.renameAlarmProfile": "Rename a profile (Default included — only the name, never the id).",
   "notificationRules.resolveArtifactUrl": "Mint a fresh, externally-reachable URL for one artefact a history row named in {@link NcHistoryEntrySchema.shape.artifactIds} — the SAME signed-link mechanism the dispatcher uses to attach media to an outgoing notification (one derivation; this never re-implements it).",
   "notificationRules.setAlarmConfig": "Patch the settings (durations — global and per mode —, recipients, per-mode non-blocking lists or one membership edit; announceArm is accepted and ignored — D630). Returns the WHOLE config, coverage and live included, so a client never has to guess what the server settled on — the panel clamps and normalises, and a form that re-rendered from its own input would show a value the alarm is not using.",
@@ -980,8 +981,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "personalDeviceApp.register": "Register the caller's device for this installation. Idempotent per (installation, user).",
   "personalDeviceApp.registerPush": "Store the phone's push relay registration and its public key. Owner, same installation.",
   "personalDeviceApp.report": "Send what the device knows now. The caller must own the device and run its installation.",
-  "personalDeviceApp.sendSelfTestPush": "The owner's test of their own phone: the same send as sendTestPush, for the device's owner only and rate-limited per user and device (refused as personal-device.rate-limited with retryAfter seconds).",
-  "personalDeviceApp.sendTestPush": "Admin only: seal and send one test notification to one phone's push registration.",
+  "personalDeviceApp.sendSelfTestPush": "The owner's test of their own phone: the same send as sendTestPush, for the device's owner only and rate-limited per user and device (refused as personal-device.rate-limited with retryAfter seconds). Media as in sendTestPush, only for a camera the owner may see (no-access otherwise); allow 5 to 15 s when a gif or a video is asked.",
+  "personalDeviceApp.sendTestPush": "Admin only: seal and send one test notification to one phone's push registration. With mediaKinds, the media of cameraDeviceId is taken now and attached as links; the answer lists each kind in media. A gif or a video makes the call take 5 to 15 s.",
   "personalDeviceApp.unregister": "Remove the device. Its owner or an admin.",
   "personalDeviceApp.unregisterPush": "Stop pushing to this phone: revoke its relay device and forget the credential.",
   "personalDeviceApp.updatePush": "A new APNs token, public key or send credential of an existing push registration.",

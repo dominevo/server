@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1334 shared schemas.**
+**1341 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5519,6 +5519,16 @@ Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
 - `values`: `string[]`
 - `maxDistance?`: `number = 1`
 
+### `NcProduceTestMediaInputSchema`
+
+- `cameraDeviceId`: `number`
+- `kinds`: `NcTestMediaKindSchema[]`
+- `audienceUserId?`: `string`
+
+### `NcProduceTestMediaResultSchema`
+
+- `media`: `NcTestMediaItemSchema[]`
+
 ### `NcRuleActionsSchema`
 
 - `onActivation?`: `NcHookActionIdsSchema`
@@ -5860,6 +5870,19 @@ Enum: `"subject" \| "place" \| "time" \| "rule" \| "occupancy" \| "sound" \| "se
 ### `NcTemplateVarKindSchema`
 
 Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "system"`
+
+### `NcTestMediaItemSchema`
+
+- `{ kind: NcTestMediaKindSchema; status: "produced"; url: string }`
+- `{ kind: NcTestMediaKindSchema; status: "refused"; reason: NcTestMediaRefusalSchema }`
+
+### `NcTestMediaKindSchema`
+
+Enum: `"image" \| "gif" \| "video" \| "live"`
+
+### `NcTestMediaRefusalSchema`
+
+Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "no-clip-ring" \| "clip-empty" \| "render-failed" \| "no-public-url" \| "not-supported" \| "busy" \| "producer-unavailable"`
 
 ### `NcTestResultSchema`
 
@@ -6649,19 +6672,24 @@ Enum: `"wifi" \| "cellular" \| "none"`
 ### `PersonalDeviceSendSelfTestPushInputSchema`
 
 - `deviceId`: `number`
-- `notification?`: `NotificationSchema`
 - `installationId?`: `string`
+- `notification?`: `NotificationSchema`
+- `mediaKinds?`: `NcTestMediaKindSchema[]`
+- `cameraDeviceId?`: `number \| null`
 
 ### `PersonalDeviceSendTestPushInputSchema`
 
 - `deviceId`: `number`
 - `notification`: `NotificationSchema`
+- `mediaKinds?`: `NcTestMediaKindSchema[]`
+- `cameraDeviceId?`: `number \| null`
 
 ### `PersonalDeviceSendTestPushResultSchema`
 
 - `status`: `"sent" \| "no-registration" \| "push-lost" \| "relay-disabled" \| "rate-limited" \| "refused" \| "not-sendable" \| "failed"`
 - `reason?`: `string`
 - `trimmed?`: `boolean`
+- `media?`: `PersonalDeviceTestPushMediaSchema[]`
 
 ### `PersonalDeviceSummarySchema`
 
@@ -6671,6 +6699,15 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `kind`: `PersonalDeviceKindSchema`
 - `model`: `string`
 - `lastReportAt`: `number \| null`
+
+### `PersonalDeviceTestPushMediaReasonSchema`
+
+Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "no-clip-ring" \| "clip-empty" \| "render-failed" \| "no-public-url" \| "not-supported" \| "busy" \| "producer-unavailable" \| "trimmed" \| "not-sent"`
+
+### `PersonalDeviceTestPushMediaSchema`
+
+- `{ kind: NcTestMediaKindSchema; status: "attached" }`
+- `{ kind: NcTestMediaKindSchema; status: "refused"; reason: PersonalDeviceTestPushMediaReasonSchema }`
 
 ### `PersonalDeviceUnregisterPushResultSchema`
 

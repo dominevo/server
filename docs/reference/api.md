@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**236 capabilities · 1728 methods.**
+**236 capabilities · 1729 methods.**
 
 ## Method index
 
@@ -962,6 +962,7 @@
 | `notificationRules.getRuleLastRuns` | query | admin | notification-rules |
 | `notificationRules.resolveArtifactUrl` | query | admin | notification-rules |
 | `notificationRules.mintDeviceCommandButtons` | mutation | admin | notification-rules |
+| `notificationRules.produceTestMedia` | mutation | admin | notification-rules |
 | `notificationRules.listSnoozes` | query | protected | notification-rules |
 | `notificationRules.createSnooze` | mutation | protected | notification-rules |
 | `notificationRules.cancelSnooze` | mutation | protected | notification-rules |
@@ -4219,7 +4220,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3546`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3618`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
@@ -4246,6 +4247,7 @@
 | getRuleLastRuns | `notificationRules.getRuleLastRuns` | query | admin | `{}` | `NcRuleLastRunsSchema` |
 | resolveArtifactUrl | `notificationRules.resolveArtifactUrl` | query | admin | `{ artifactId: string }` | `{ url: string \| null }` |
 | mintDeviceCommandButtons | `notificationRules.mintDeviceCommandButtons` | mutation | admin | `NcMintDeviceCommandButtonsInputSchema` | `NcMintDeviceCommandButtonsResultSchema` |
+| produceTestMedia | `notificationRules.produceTestMedia` | mutation | admin | `NcProduceTestMediaInputSchema` | `NcProduceTestMediaResultSchema` |
 | listSnoozes | `notificationRules.listSnoozes` | query | protected | `{}` | `{ snoozes: NcSnoozeSchema[] }` |
 | createSnooze | `notificationRules.createSnooze` | mutation | protected | `{ snooze: NcSnoozeInputSchema }` | `{ snooze: NcSnoozeSchema }` |
 | cancelSnooze | `notificationRules.cancelSnooze` | mutation | protected | `{ snoozeId: string }` | `{ success: true }` |
@@ -4348,7 +4350,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:276`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:348`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
