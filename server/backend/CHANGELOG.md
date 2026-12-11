@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Serves net-hosts testConnection (a host connection test for Net tools)
 - Live-view tokens are minted by the hub for a one-shot notification grant; expired tokens are now reaped daily, not only at boot
 
+- Added the site-modes capability (season and holiday, manual or by schedule) and a modes clause on time windows and notification schedules
 
 ## [0.1.110] - 2026-12-11
 
@@ -22,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - IR code libraries (Flipper-IRDB, SmartIR) are now read by the server through the new ir-library capability, and a remote remembers the library file its buttons came from
-- Added the site-modes capability (season and holiday, manual or by schedule) and a modes clause on time windows and notification schedules
 
 ## [0.1.109] - 2026-12-11
 

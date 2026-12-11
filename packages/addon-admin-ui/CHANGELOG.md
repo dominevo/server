@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification rules: a new Energy summary rule type schedules an energy report of one energy device (planning#1138)
 - New app icon in the shell, drawn for this app in the shared Dominevo style
 
+- Settings gains a Season and holiday card (manual or scheduled, with a hold-until-next-change override), and the time window and notification schedule editors a season / holiday row
+
 ## [0.1.87] - 2026-12-11
 
 ### Changed
@@ -23,7 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - System > Connectivity: a provider whose instances serve a function from another section (an Unraid server as a broker) no longer shows a fixed row with a switch under Brokers
 - System > Connectivity: no visible change. The rows of a section are built in one place, and a provider that serves the section only through instances managed elsewhere (an account that also sends mail) keeps its row
 - A remote's key can take its code from the IR code library: search a source, pick a file, test and use a command, and the remote remembers the file. Bind all fills the keys that have no code yet, adds the file's other commands as new buttons and lists each command it could not send with the reason.
-- Settings gains a Season and holiday card (manual or scheduled, with a hold-until-next-change override), and the time window and notification schedule editors a season / holiday row
 
 ## [0.1.86] - 2026-12-11
 
