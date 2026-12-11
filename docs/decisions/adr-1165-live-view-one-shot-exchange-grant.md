@@ -38,6 +38,8 @@ now reaped daily (`startDailyReap`), not only at boot. "no-access" means the
 recipient is unknown or disabled; camera visibility is enforced when the verifier
 cuts the token to the user's scope.
 
+- `liveViewLink.mint` is reachable by an admin over tRPC and by any addon through `ctx.api`, without a grant. Its scope (one device, view only, no talk, 600 s) is fixed in code, so no caller can widen it; an admin could already mint a broader token through `auth.mintToken`, and addons are trusted code. Per-device visibility is enforced when the verifier cuts the token to the user's scope, not at mint.
+
 ## Enforcement
 
 `action-plane-live.spec.ts`, `live-view-link.spec.ts`, `degrade-engine.spec.ts`,

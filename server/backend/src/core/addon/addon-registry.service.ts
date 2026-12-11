@@ -3273,6 +3273,8 @@ export class AddonRegistryService {
   }
 
   async shutdownAll(): Promise<void> {
+    this.stopTokenReap?.()
+    this.stopTokenReap = null
     for (const [id, entry] of this.addonEntries) {
       if (entry.initialized) {
         const capabilities = this.getAddonCapabilities(entry.addon)
