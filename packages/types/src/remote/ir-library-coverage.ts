@@ -5,12 +5,14 @@
  * source handling and a code that cannot be sent all answer exactly as an
  * import of that file would bind them. PURE and browser-safe.
  */
+import type { z } from 'zod'
+import type { IrLibraryFormatSchema } from '../capabilities/ir-library.cap.js'
 import type { IrPayload } from '../ir/ir-payload.js'
 import type { RemoteCommandGroup } from '../ir/smartir.js'
 import { flipperRole } from './flipper-ir-draft.js'
 import { smartIrDraft } from './smartir-draft.js'
 
-export type IrLibraryFormat = 'flipper' | 'smartir'
+export type IrLibraryFormat = z.infer<typeof IrLibraryFormatSchema>
 
 export interface IrLibraryCommand {
   readonly name: string
