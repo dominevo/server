@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-11
+
 ### Changed
 
 - Files: tap anywhere on a row to open it, an Info action (path, size, modified, permissions, folder item count), sorting by name, size or modified at every width with folders first, and a Test button (reach, host key, sign-in) beside a host's sign-in and before saving a new host. Needs the updated server.

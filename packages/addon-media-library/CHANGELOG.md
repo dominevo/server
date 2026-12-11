@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.35] - 2026-12-11
+
 ### Added
 
 - The followed list carries each linked item's poster, so another app can show covers

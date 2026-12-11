@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-personal-devices",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network",
   "keywords": [
     "dominevo",
@@ -69,7 +69,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.110"
+      "server": ">=0.1.111"
     }
   },
   "files": [

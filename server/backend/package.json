@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.110",
+  "version": "0.1.111",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,11 +68,14 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.87",
-        "@dominevo/addon-agent-ui": ">=0.1.49",
-        "@dominevo/addon-post-analysis": ">=0.1.38",
-        "@dominevo/addon-provider-personal-devices": ">=0.1.5",
-        "@dominevo/addon-provider-unraid": ">=0.1.6"
+        "@dominevo/addon-admin-ui": ">=0.1.88",
+        "@dominevo/addon-agent-ui": ">=0.1.50",
+        "@dominevo/addon-media-library": ">=0.1.35",
+        "@dominevo/addon-net-tools": ">=0.1.4",
+        "@dominevo/addon-osd-manager": ">=0.1.8",
+        "@dominevo/addon-pipeline-orchestrator": ">=0.1.95",
+        "@dominevo/addon-post-analysis": ">=0.1.39",
+        "@dominevo/addon-provider-personal-devices": ">=0.1.6"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

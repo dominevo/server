@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-11
+
 ### Changed
 
 - The Dominevo app push carries a LIVE_GRANT link, kept when the media is shed under size pressure
