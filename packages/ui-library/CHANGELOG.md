@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed the unused CapLinkCell composite (the Customize table's capability link row replaces it)
 - The energy card imports its counter and balance derivation from @dominevo/types
 - classifyDeviceNativePresence and DeviceSearchAnswer are exported for pages that ask whether a device-native capability exists
-
 - Time windows and notification schedules can name a season (summer or winter) and a holiday flag; SiteModesInput is the new row
+
 
 
 ## [0.1.52] - 2026-12-11

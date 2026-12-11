@@ -14,7 +14,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize tab: every collection section (linked actions, devices, cameras, triggers) carries one Add on its header line, an empty section shows only None, and the providers section starts collapsed
 - Notification rules: a new Energy summary rule type schedules an energy report of one energy device (planning#1138)
 - New app icon in the shell, drawn for this app in the shared Dominevo style
-
 - Settings gains a Season and holiday card (manual or scheduled, with a hold-until-next-change override), and the time window and notification schedule editors a season / holiday row
 
 
