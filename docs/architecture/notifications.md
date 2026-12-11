@@ -1601,6 +1601,27 @@ directory to check the camera against. Two reasons belong to the sender alone:
 the relay's 3900 bytes, where the shrink drops every attachment at once), and
 `not-sent` (the push itself did not go out, see `status`).
 
+## The phone as a target — `dominevo-app` ([D1162](../decisions/adr-1162-a-registered-phone-is-a-derived-notification-target-and-its-owner-sends.md))
+
+Every phone with a push registration is a notification target of the kind `dominevo-app`, served by
+`addon-provider-personal-devices` (the addon that holds the send credential also sends). The
+target is **derived, never stored**: `integration-instances` computes one instance per registration
+on every read (id `dominevo-app-<deviceId>`, name = the device name, `ownerUserId` = the device
+owner), so `unregisterPush` and the device removal hook, which already delete the registration,
+remove the target with it, and nothing can disagree. A registration in state `lost` stays listed; a
+send to it answers `success: false` with `push-lost: <reason>`.
+
+- It is read like any other target (`listNotificationTargets`), user-scoped: a user sees and
+  addresses only their own phones, an admin sees all. A rule's `targetUsers` therefore reaches the
+  owner's phone with no setup.
+- Create, update, delete and enable/disable are refused ("managed by the device's push
+  registration"); silencing one phone is the rule's per-target opt-out or a snooze.
+- The kind carries the **image only**: `attachments.mediaTypes: ['image']`, `max: 1`. The phone's
+  extension downloads the first media entry, so a GIF or a video would only spend the push budget,
+  and there is no `live` entry in this slice. A notification that has one loses it in `prepare`.
+- A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule
+  that must reach it once names one of them.
+
 ## What a rule is doing right now — `nc.getRuleStatus`
 
 A discriminated union per kind, everything DERIVED and nothing stored — a

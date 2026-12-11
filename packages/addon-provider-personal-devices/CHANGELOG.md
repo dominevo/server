@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The phone test push can carry an image, a gif or a video of a chosen camera, and says per kind why one was left out
 
+### Changed
+
+- Every phone registered for push is now a Dominevo app notification target, so a notification rule can send to it
+
 ## [0.1.4] - 2026-12-11
 
 ### Added

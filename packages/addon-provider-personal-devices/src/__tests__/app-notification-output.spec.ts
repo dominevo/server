@@ -1,0 +1,105 @@
+/**
+ * The `dominevo-app` `notification-output` provider (planning#971): a rule's notification
+ * reaches the phone push of the target's device. Disarm: send the raw notification instead of
+ * the prepared one and the live-attachment row fails.
+ */
+import type { Notification } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import { buildAppNotificationOutput } from '../notify/app-notification-output.js'
+import { DOMINEVO_APP_KIND, appTargetId } from '../notify/app-target-kind.js'
+import type { PushSendResult } from '../push/personal-push-service.js'
+import { spyLogger } from './push-test-support.js'
+
+const NOTIFICATION: Notification = {
+  title: 'Front door',
+  body: 'A person',
+  format: 'text',
+  priority: 3,
+  attachments: [
+    { mediaType: 'image', url: 'https://hub.example.com/img.jpg' },
+    { mediaType: 'gif', url: 'https://hub.example.com/clip.gif' },
+    { mediaType: 'video', url: 'https://hub.example.com/clip.mp4' },
+    { mediaType: 'live', url: 'https://hub.example.com/live' },
+  ],
+}
+
+function setup(result: PushSendResult = { status: 'sent', trimmed: false }) {
+  const send = vi.fn(async (_deviceId: number, _n: Notification): Promise<PushSendResult> => result)
+  const provider = buildAppNotificationOutput({
+    addonId: 'provider-personal-devices',
+    logger: spyLogger(),
+    send,
+  })
+  return { provider, send }
+}
+
+describe('dominevo-app notification output', () => {
+  it('declares one kind whose attachments are the image only (slice A)', async () => {
+    const { provider } = setup()
+    const kinds = await provider.listTargetKinds({})
+    expect(kinds).toHaveLength(1)
+    expect(kinds[0]).toMatchObject({
+      kind: DOMINEVO_APP_KIND,
+      addonId: 'provider-personal-devices',
+      caps: { attachments: { mediaTypes: ['image'], mode: 'url' } },
+    })
+  })
+
+  it('sends the prepared notification to the device of the target: image kept, the rest dropped', async () => {
+    const { provider, send } = setup()
+    const out = await provider.send({
+      targetId: appTargetId(31),
+      notification: NOTIFICATION,
+    })
+    expect(out.success).toBe(true)
+    expect(send).toHaveBeenCalledTimes(1)
+    const [deviceId, sent] = send.mock.calls[0] ?? []
+    expect(deviceId).toBe(31)
+    expect(sent?.attachments?.map((a) => a.mediaType)).toEqual(['image'])
+    expect(sent?.title).toBe('Front door')
+  })
+
+  it.each<[PushSendResult, string]>([
+    [{ status: 'no-registration' }, 'no-registration'],
+    [{ status: 'push-lost', reason: 'gone' }, 'push-lost: gone'],
+    [{ status: 'relay-disabled' }, 'relay-disabled'],
+    [{ status: 'rate-limited', retryAfter: 5 }, 'rate-limited'],
+    [{ status: 'refused', reason: 'bad' }, 'refused: bad'],
+    [{ status: 'not-sendable', reason: 'key-invalid' }, 'not-sendable: key-invalid'],
+    [{ status: 'failed', reason: 'boom' }, 'failed: boom'],
+  ])('maps %j to a failure naming the status', async (result, error) => {
+    const { provider } = setup(result)
+    const out = await provider.send({
+      targetId: appTargetId(31),
+      notification: NOTIFICATION,
+    })
+    expect(out.success).toBe(false)
+    expect(out.error).toBe(error)
+  })
+
+  it('maps a sent push to success even when the payload was trimmed', async () => {
+    const { provider } = setup({ status: 'sent', trimmed: true })
+    const out = await provider.send({
+      targetId: appTargetId(31),
+      notification: NOTIFICATION,
+    })
+    expect(out.success).toBe(true)
+  })
+
+  it('an unknown target id is a failure, not a throw, and nothing is sent', async () => {
+    const { provider, send } = setup()
+    const out = await provider.send({
+      targetId: 'notify-x',
+      notification: NOTIFICATION,
+    })
+    expect(out).toMatchObject({ success: false })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('testTarget sends the sample, or a canned one', async () => {
+    const { provider, send } = setup()
+    await provider.testTarget({ targetId: appTargetId(31) })
+    expect(send.mock.calls[0]?.[0]).toBe(31)
+    expect(send.mock.calls[0]?.[1].body.length).toBeGreaterThan(0)
+  })
+})

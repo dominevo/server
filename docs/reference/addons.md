@@ -88,7 +88,7 @@ this column exists to stop.
 | `provider-kia` | `@dominevo/addon-provider-kia` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-mqtt-ha` | `@dominevo/addon-provider-mqtt-ha` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-onvif` | `@dominevo/addon-provider-onvif` | providers | own runner | `hub-only` | — | unique | `device-provider` `integration-instances` |
-| `provider-personal-devices` | `@dominevo/addon-provider-personal-devices` | providers | own runner | `hub-only` | — | — | `device-provider` `device-removal-hook` `doorbell-call` `personal-device-app` |
+| `provider-personal-devices` | `@dominevo/addon-provider-personal-devices` | providers | own runner | `hub-only` | — | — | `device-provider` `device-removal-hook` `doorbell-call` `integration-instances` `notification-output` `personal-device-app` |
 | `provider-petkit` | `@dominevo/addon-provider-petkit` | providers | own runner | `hub-only` | — | multiple | `consumables` `device-adoption` `device-provider` `integration-instances` `pet-feeder` |
 | `provider-rademacher` | `@dominevo/addon-provider-rademacher` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-reolink` | `@dominevo/addon-provider-reolink` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `device-removal-hook` `failure-contribution` `integration-instances` `log-channels` `motion-zones` `privacy-mask` `recording-onboard` `stream-params` `stream-signals` `videoclips` |

@@ -31,6 +31,32 @@ export class PushRegistrationStore {
     return { body: row.data, sendCredential }
   }
 
+  /** Every registration's device id and row (credentials stay markers), read through the owner's own connection. */
+  async list(): Promise<
+    readonly {
+      readonly deviceId: number
+      readonly body: PushRegistrationBody
+    }[]
+  > {
+    const out: {
+      readonly deviceId: number
+      readonly body: PushRegistrationBody
+    }[] = []
+    let cursor: string | undefined
+    do {
+      const page = await this.kind.query({
+        limit: 500,
+        ...(cursor !== undefined ? { cursor } : {}),
+      })
+      for (const row of page.records) {
+        const deviceId = Number(row.id)
+        if (Number.isInteger(deviceId)) out.push({ deviceId, body: row.data })
+      }
+      cursor = page.nextCursor ?? undefined
+    } while (cursor !== undefined)
+    return out
+  }
+
   async put(deviceId: number, body: PushRegistrationBody): Promise<void> {
     await this.kind.put({ id: String(deviceId), deviceId, data: body })
   }

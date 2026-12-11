@@ -57,6 +57,12 @@
           },
           {
             "name": "doorbell-call"
+          },
+          {
+            "name": "integration-instances"
+          },
+          {
+            "name": "notification-output"
           }
         ]
       }

@@ -13,6 +13,8 @@ import {
   EventCategory,
   createEvent,
   deviceRemovalHookCapability,
+  integrationInstancesCapability,
+  notificationOutputCapability,
   doorbellCallCapability,
   personalDeviceAppCapability,
 } from '@dominevo/types'
@@ -28,6 +30,12 @@ import {
   buildCallReplies,
   cameraOf,
 } from './call/doorbell-call-wiring.js'
+import {
+  APP_TARGET_TEST_NOTIFICATION,
+  buildAppNotificationOutput,
+  sendResultOf,
+} from './notify/app-notification-output.js'
+import { buildAppTargetInstances } from './notify/app-target-instances.js'
 import { PersonalDevice } from './devices/personal-device.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 import { personalDeviceRegistry } from './personal-device-registry.js'
@@ -126,9 +134,32 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         }))
       },
     })
+    const appTargets = buildAppTargetInstances({
+      logger: this.ctx.logger,
+      registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
+      device: async (deviceId) => {
+        const info = await this.ctx.api.deviceManager.getDevice.query({
+          deviceId,
+        })
+        return info === null ? null : { name: info.name, ownerUserId: info.ownerUserId ?? null }
+      },
+      test: async (deviceId) => {
+        const result = sendResultOf(await push.send(deviceId, APP_TARGET_TEST_NOTIFICATION))
+        return result.error === undefined
+          ? { success: result.success }
+          : { success: result.success, error: result.error }
+      },
+    })
+    const appOutput = buildAppNotificationOutput({
+      addonId: this.addonId,
+      logger: this.ctx.logger,
+      send: (deviceId, notification) => push.send(deviceId, notification),
+    })
     return {
       providers: [
         ...regs,
+        { capability: integrationInstancesCapability, provider: appTargets },
+        { capability: notificationOutputCapability, provider: appOutput },
         { capability: personalDeviceAppCapability, provider: app },
         { capability: deviceRemovalHookCapability, provider: removalHook },
         { capability: doorbellCallCapability, provider: doorbellCall },
@@ -258,7 +289,9 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
           : { deviceId, installationId: handle.snapshot().installationId }
       },
       ownerOf: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        const info = await this.ctx.api.deviceManager.getDevice.query({
+          deviceId,
+        })
         return info?.ownerUserId ?? null
       },
       emit: (change) => {
@@ -305,11 +338,15 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         return created
       },
       ownerOf: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        const info = await this.ctx.api.deviceManager.getDevice.query({
+          deviceId,
+        })
         return info?.ownerUserId ?? null
       },
       ownerState: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        const info = await this.ctx.api.deviceManager.getDevice.query({
+          deviceId,
+        })
         if (info === null) return { kind: 'unknown' }
         return info.ownerUserId === undefined || info.ownerUserId === null
           ? { kind: 'unowned' }

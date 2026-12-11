@@ -1,0 +1,88 @@
+import {
+  type INotificationOutputProvider,
+  type IScopedLogger,
+  type Notification,
+  type SendResult,
+  prepareNotification,
+} from '@dominevo/types'
+import type { PushSendResult } from '../push/personal-push-service.js'
+import { deviceIdOfAppTarget, dominevoAppTargetKind } from './app-target-kind.js'
+
+/** What the provider needs of the push service. */
+export interface AppNotificationOutputPorts {
+  readonly addonId: string
+  readonly logger: IScopedLogger
+  send(deviceId: number, notification: Notification): Promise<PushSendResult>
+}
+
+export const APP_TARGET_TEST_NOTIFICATION: Notification = {
+  title: 'Dominevo',
+  body: 'This is a Dominevo test notification.',
+  format: 'text',
+  priority: 3,
+}
+
+/** Everything but `sent` is a failure that names its status and reason. */
+export function sendResultOf(result: PushSendResult): SendResult {
+  switch (result.status) {
+    case 'sent':
+      return { success: true }
+    case 'push-lost':
+    case 'refused':
+    case 'not-sendable':
+    case 'failed':
+      return { success: false, error: `${result.status}: ${result.reason}` }
+    case 'rate-limited':
+      return { success: false, error: 'rate-limited' }
+    case 'no-registration':
+    case 'relay-disabled':
+      return { success: false, error: result.status }
+  }
+}
+
+/** The `notification-output` provider of the `dominevo-app` kind: the owner of the credential also sends. */
+export function buildAppNotificationOutput(
+  ports: AppNotificationOutputPorts,
+): INotificationOutputProvider {
+  const descriptor = dominevoAppTargetKind(ports.addonId)
+
+  async function dispatch(targetId: string, raw: Notification): Promise<SendResult> {
+    const deviceId = deviceIdOfAppTarget(targetId)
+    if (deviceId === null) return { success: false, error: `Unknown target '${targetId}'` }
+    const prepared = prepareNotification(descriptor.caps, raw)
+    // What the kind does not declare (gif, video, live) was dropped by `prepare`; the rest is kept.
+    const notification: Notification = {
+      ...raw,
+      attachments: prepared.attachments.flatMap((a) =>
+        a.url === undefined ? [] : [{ mediaType: a.mediaType, url: a.url }],
+      ),
+    }
+    try {
+      const result = sendResultOf(await ports.send(deviceId, notification))
+      return { ...result, renderedAs: prepared.renderedAs }
+    } catch (err: unknown) {
+      ports.logger.warn('dominevo-app push threw', {
+        tags: { deviceId },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+        renderedAs: prepared.renderedAs,
+      }
+    }
+  }
+
+  return {
+    listTargetKinds: async () => [descriptor],
+    discoverTargets: async () => [],
+    probeTargetConfig: async ({ kind }) => ({
+      ok: false,
+      resolvedUrl: '',
+      error: `Kind '${kind}' does not support credential probing`,
+    }),
+    send: ({ targetId, notification }) => dispatch(targetId, notification),
+    testTarget: ({ targetId, sample }) =>
+      dispatch(targetId, sample ?? APP_TARGET_TEST_NOTIFICATION),
+  }
+}
