@@ -135,7 +135,7 @@ export function guessFromFilename(
       episodeNumber: Number(episode[3]),
     }
   }
-  const year = /[([.\s_+-]((?:19|20)\d{2})[)\].\s_+-]/.exec(`${base} `)
+  const year = /[([.\s_-]((?:19|20)\d{2})[)\].\s_-]/.exec(`${base} `)
   const title = cleanName(year ? base.slice(0, year.index) : base, plusSeparates)
   return {
     kind: 'movie',

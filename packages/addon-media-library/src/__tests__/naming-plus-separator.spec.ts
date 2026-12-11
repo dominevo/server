@@ -55,4 +55,12 @@ describe("the series id of a '+' name", () => {
       expect(series[0]?.title).toBe('Fate stay night')
     }
   })
+
+  it("does not read a year out of a legacy '+' folder name", async () => {
+    // Pinned from the parse before '+' separated words (a year there would re-key the series).
+    const series = (
+      await folderItems('/lib', ['/lib/Show+2019+HD/Season 01/Zed - S01E01.mkv'], NO_DISK)
+    ).filter((i) => i.kind === 'series')
+    expect(series.map((s) => s.id)).toEqual(['folder:s:5821b64a45156225'])
+  })
 })
