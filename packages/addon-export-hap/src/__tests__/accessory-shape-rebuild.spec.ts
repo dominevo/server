@@ -24,7 +24,11 @@ import { ExportHapAddon, type ExportSyncStateSchema } from '../hap-export.addon.
 import { HAP_DEFAULT_INSTANCE_ID } from '../hap-instance-kinds.js'
 import { accessoryUuidFor } from '../mappers/kind.js'
 import type { DeviceMapper } from '../mappers/types.js'
-import { accessoryShapeKey, shapeCapsFor } from '../reconcile/accessory-shape.js'
+import {
+  SHAPE_REMOVAL_CONFIRM_MS,
+  accessoryShapeKey,
+  shapeCapsFor,
+} from '../reconcile/accessory-shape.js'
 
 type ExportSyncState = z.infer<typeof ExportSyncStateSchema>
 type Handler = (event: SystemEvent) => void
@@ -105,7 +109,13 @@ class TestAddon extends ExportHapAddon {
     }),
     {
       name: 'HomeKit exposure',
-      devices: [{ deviceId: String(CAM), displayName: 'Front door', mapperKind: 'camera' }],
+      devices: [
+        {
+          deviceId: String(CAM),
+          displayName: 'Front door',
+          mapperKind: 'camera',
+        },
+      ],
       actions: [],
     },
   )
@@ -304,7 +314,7 @@ describe('accessory shape — rebuild when an input moves, and only then', () =>
     expect(addon.lastBuild?.caps).toContain('doorbell')
   })
 
-  it('a shape cap removed rebuilds the accessory without it', async () => {
+  it('a shape cap removed rebuilds the accessory without it, once the removal is confirmed', async () => {
     addon.bindings = [...addon.bindings, 'ptz']
     await addon.boot()
     expect(addon.lastBuild?.caps).toContain('ptz')
@@ -312,6 +322,11 @@ describe('accessory shape — rebuild when an input moves, and only then', () =>
     addon.bindings = addon.bindings.filter((cap) => cap !== 'ptz')
     addon.emit(EventCategory.DeviceBindingsChanged)
     await settle()
+    // The first observation of a removal destroys nothing (D49).
+    expect(addon.builds).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(addon.builds).toHaveLength(2)
     expect(addon.lastBuild?.caps).not.toContain('ptz')
@@ -323,7 +338,11 @@ describe('accessory shape — rebuild when an input moves, and only then', () =>
     await addon.boot()
 
     addon.device = { ...addon.device, name: 'Porch' }
-    addon.emit(EventCategory.DeviceMetaChanged, { deviceId: CAM, field: 'name', value: 'Porch' })
+    addon.emit(EventCategory.DeviceMetaChanged, {
+      deviceId: CAM,
+      field: 'name',
+      value: 'Porch',
+    })
     await settle()
 
     expect(addon.builds).toHaveLength(2)
@@ -376,7 +395,11 @@ describe('accessory shape — rebuild when an input moves, and only then', () =>
   it('a meta change that is not a shape input rebuilds nothing', async () => {
     await addon.boot()
 
-    addon.emit(EventCategory.DeviceMetaChanged, { deviceId: CAM, field: 'location', value: 'Hall' })
+    addon.emit(EventCategory.DeviceMetaChanged, {
+      deviceId: CAM,
+      field: 'location',
+      value: 'Hall',
+    })
     await settle()
 
     expect(addon.builds).toHaveLength(1)
@@ -387,7 +410,11 @@ describe('accessory shape — rebuild when an input moves, and only then', () =>
     await addon.boot()
     addon.nameReadFails = true
 
-    addon.emit(EventCategory.DeviceMetaChanged, { deviceId: CAM, field: 'location', value: 'Hall' })
+    addon.emit(EventCategory.DeviceMetaChanged, {
+      deviceId: CAM,
+      field: 'location',
+      value: 'Hall',
+    })
     await settle()
 
     expect(addon.builds).toHaveLength(1)
@@ -420,7 +447,11 @@ describe('accessory shape — rebuild when an input moves, and only then', () =>
     await booted
 
     addon.device = { ...addon.device, name: 'Porch' } // a rename: the rebuild would write config
-    addon.emit(EventCategory.DeviceMetaChanged, { deviceId: CAM, field: 'name', value: 'Porch' })
+    addon.emit(EventCategory.DeviceMetaChanged, {
+      deviceId: CAM,
+      field: 'name',
+      value: 'Porch',
+    })
     await vi.advanceTimersByTimeAsync(1000) // mid-build
     addon.inst.exposure = { ...addon.inst.exposure, devices: [] } // the operator unexposed it
     await vi.advanceTimersByTimeAsync(10_000)
@@ -428,5 +459,115 @@ describe('accessory shape — rebuild when an input moves, and only then', () =>
     expect(addon.inst.exposure.devices).toEqual([])
     expect(addon.inst.exposed.size).toBe(0)
     expect(addon.liveBuilds).toBe(0)
+  })
+})
+
+/**
+ * A grafted cap vanishes for about a minute at every hub or composer restart
+ * and comes back (615, planning#754). Rebuilding on the first sight of the
+ * removal took the Doorbell service off the accessory and put it back a minute
+ * later: same UUID, another service set, and iOS may reset the notification
+ * toggle. A removal is confirmed by a second read after a bounded window.
+ */
+describe('accessory shape — a removal is confirmed by a second read', () => {
+  const removalLines = (): LogLine[] => addon.infos.filter((l) => l.msg.includes('removal'))
+
+  it('a doorbell cap that disappears and is back within the window rebuilds nothing', async () => {
+    addon.bindings = [...addon.bindings, 'doorbell']
+    await addon.boot()
+    expect(addon.lastBuild?.caps).toContain('doorbell')
+
+    addon.bindings = addon.bindings.filter((cap) => cap !== 'doorbell')
+    addon.emit(EventCategory.DeviceBindingsChanged)
+    await settle()
+    expect(addon.builds).toHaveLength(1)
+    const deferred = removalLines().find((l) => l.msg.includes('deferred'))
+    expect(deferred?.tags).toEqual({ deviceId: CAM })
+    expect(deferred?.meta?.['removed']).toBe('caps -doorbell')
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    addon.bindings = [...addon.bindings, 'doorbell']
+    addon.emit(EventCategory.DeviceBindingsChanged)
+    await settle()
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS * 2)
+
+    expect(addon.builds).toHaveLength(1)
+    expect(addon.disposed).toBe(0)
+    const cancelled = removalLines().find((l) => l.msg.includes('cancelled'))
+    expect(cancelled?.tags).toEqual({ deviceId: CAM })
+    expect(removalLines().some((l) => l.msg.includes('confirmed'))).toBe(false)
+  })
+
+  it('a doorbell FEATURE that drops and returns with no event for its return rebuilds nothing', async () => {
+    addon.bindings = [...addon.bindings, 'doorbell']
+    await addon.boot()
+
+    const features = addon.device.features
+    addon.device = {
+      ...addon.device,
+      features: features.filter((f) => f !== 'doorbell-button'),
+    }
+    addon.emit(EventCategory.DeviceProvisioned)
+    await settle()
+    expect(addon.builds).toHaveLength(1)
+    expect(removalLines()[0]?.meta?.['removed']).toBe('features -doorbell-button')
+
+    // Back before the window ends; the event that said so was dropped (D8).
+    addon.device = { ...addon.device, features }
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS * 2)
+
+    expect(addon.builds).toHaveLength(1)
+    expect(removalLines().some((l) => l.msg.includes('cancelled'))).toBe(true)
+  })
+
+  it('a doorbell that stays gone rebuilds the accessory once, after the window', async () => {
+    addon.bindings = [...addon.bindings, 'doorbell']
+    await addon.boot()
+
+    addon.bindings = addon.bindings.filter((cap) => cap !== 'doorbell')
+    addon.emit(EventCategory.DeviceBindingsChanged)
+    await settle()
+    // More churn inside the window neither rebuilds nor restarts the window.
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS / 2)
+    addon.emit(EventCategory.DeviceBindingsChanged)
+    await settle()
+    expect(addon.builds).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS / 2)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(addon.builds).toHaveLength(2)
+    expect(addon.lastBuild?.caps).not.toContain('doorbell')
+    expect(addon.lastBuild?.uuid).toBe(addon.builds[0]?.uuid)
+    const confirmed = removalLines().find((l) => l.msg.includes('confirmed'))
+    expect(confirmed?.tags).toEqual({ deviceId: CAM })
+
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS * 2)
+    expect(addon.builds).toHaveLength(2)
+    expect(removalLines().filter((l) => l.msg.includes('deferred'))).toHaveLength(1)
+  })
+
+  it('an addition is applied at once while nothing is being removed', async () => {
+    await addon.boot()
+
+    addon.bindings = [...addon.bindings, 'doorbell']
+    addon.emit(EventCategory.DeviceBindingsChanged)
+    await settle()
+
+    expect(addon.builds).toHaveLength(2)
+    expect(removalLines()).toEqual([])
+  })
+
+  it('a device unexposed while its removal waits is not rebuilt when the window ends', async () => {
+    addon.bindings = [...addon.bindings, 'doorbell']
+    await addon.boot()
+
+    addon.bindings = addon.bindings.filter((cap) => cap !== 'doorbell')
+    addon.emit(EventCategory.DeviceBindingsChanged)
+    await settle()
+    addon.inst.exposure = { ...addon.inst.exposure, devices: [] }
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS * 2)
+
+    expect(addon.builds).toHaveLength(1)
+    expect(addon.inst.deferredRemovals.size).toBe(0)
   })
 })

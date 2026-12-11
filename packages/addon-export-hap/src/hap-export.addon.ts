@@ -60,6 +60,7 @@ import {
   armRemovalReconcile,
   deviceRemovalHookCapability,
   type IDeviceRemovalHookProvider,
+  type IScopedLogger,
   integrationInstancesCapability,
   memoizePinnedFfmpeg,
   pruneExposedNames,
@@ -115,10 +116,12 @@ import { CLIP_THUMBNAIL_TIMEOUT_MS, createClipThumbnailMinter } from './hksv/cli
 import { recordabilityTokenFor } from './hksv/recordability-token.js'
 import {
   type AccessoryShape,
+  SHAPE_REMOVAL_CONFIRM_MS,
   accessoryShapeKey,
   type BuiltAccessoryShape,
   describeShapeChange,
   shapeCapsFor,
+  shapeRemovals,
 } from './reconcile/accessory-shape.js'
 import { describeHomekitRecording, readHomekitRecordingActive } from './hksv/recording-active.js'
 import {
@@ -344,6 +347,14 @@ interface DeviceManagerApi {
 interface DeviceSummary {
   readonly name: string
   readonly type: string
+}
+
+/** The shape a device would be built with now, as one reconcile read it. */
+interface CurrentAccessoryShape {
+  readonly key: string
+  readonly shape: AccessoryShape
+  /** Whether the features took part in `key` (a probed device); unprobed ones are carried forward. */
+  readonly featuresCompared: boolean
 }
 
 /** A read of the per-bridge HomeKit name: an answer (a name, or none stored), or no answer. */
@@ -881,6 +892,8 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     this.bridges.delete(id)
     for (const timer of inst.pendingRebuildTimers.values()) clearTimeout(timer)
     inst.pendingRebuildTimers.clear()
+    for (const deferred of inst.deferredRemovals.values()) clearTimeout(deferred.timer)
+    inst.deferredRemovals.clear()
     await inst.actionExports?.dispose()
     await this.detachAll(inst)
     await inst.bridgeHost.dispose()
@@ -1604,6 +1617,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       clearTimeout(pendingTimer)
       inst.pendingRebuildTimers.delete(deviceId)
     }
+    this.forgetDeferredRemoval(inst, deviceId)
     const mapper = inst.exposed.get(deviceId)
     if (!mapper) {
       // Mapper instance gone (boot reattach failed) — nothing for the
@@ -1698,7 +1712,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   private async readCurrentShape(
     inst: BridgeInstance,
     deviceId: number,
-  ): Promise<{ readonly key: string; readonly shape: AccessoryShape } | null> {
+  ): Promise<CurrentAccessoryShape | null> {
     try {
       const device = await this.ctx.api.deviceManager.getDevice.query({
         deviceId,
@@ -1750,8 +1764,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       // read fresh, so while unprobed the key is the last-BUILT shape with the
       // fresh caps swapped in: a doorbell grafted after the boot build rebuilds.
       const built = inst.builtShapes.get(String(deviceId))
+      const ready = device.probed ?? false
       const key = resolveExportFingerprint({
-        ready: device.probed ?? false,
+        ready,
         fresh: accessoryShapeKey(shape, persisted),
         // What a not-ready device carries forward: the shape it was BUILT from
         // (the persisted key when no build is known), never the feature-derived
@@ -1767,7 +1782,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
                 persisted,
               ),
       })
-      return { key, shape }
+      return { key, shape, featuresCompared: ready }
     } catch {
       return null
     }
@@ -2028,7 +2043,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const numericId = Number.parseInt(deviceId, 10)
     if (!Number.isFinite(numericId)) return
     const entry = inst.findEntry(numericId)
-    if (!entry) return
+    if (!entry) {
+      this.forgetDeferredRemoval(inst, deviceId)
+      return
+    }
     const log = this.ctx.logger.withTags({ deviceId: numericId })
 
     const current = await this.readCurrentShape(inst, numericId)
@@ -2040,6 +2058,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const builtKey = built?.key ?? (await this.syncStateOf(inst)).get(numericId)?.fingerprint
 
     if (builtKey === current.key) {
+      this.cancelDeferredRemoval(inst, deviceId, log)
       if (!inst.exposed.has(deviceId)) {
         // Exposed in config but not attached (boot re-attach failed earlier) —
         // attach now; shape is unchanged so this is a first publish, not churn.
@@ -2059,6 +2078,12 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       return
     }
 
+    const removals =
+      built === undefined
+        ? []
+        : shapeRemovals(built.shape, current.shape, { featuresCompared: current.featuresCompared })
+    if (!this.removalsConfirmed(inst, deviceId, removals, log)) return
+
     const changed =
       built === undefined
         ? ['no built shape recorded — compared with the persisted key']
@@ -2077,6 +2102,71 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         meta: { error: errMsg(err) },
       })
     }
+  }
+
+  /**
+   * Whether a shape change may rebuild NOW. A change that removes nothing may.
+   * One that takes a feature or a bound cap off the accessory is confirmed by a
+   * second read `SHAPE_REMOVAL_CONFIRM_MS` after the first (D49): a grafted cap
+   * disappears for about a minute at every hub or composer restart, and
+   * rebuilding on the first sight dropped the Doorbell service of a paired
+   * accessory and restored it a minute later (planning#754). The window starts
+   * at the first observation and later churn does not restart it; a change that
+   * also ADDS something waits with its removal, because a build cannot keep a
+   * cap that is not bound.
+   */
+  private removalsConfirmed(
+    inst: BridgeInstance,
+    deviceId: string,
+    removals: readonly string[],
+    log: IScopedLogger,
+  ): boolean {
+    const pending = inst.deferredRemovals.get(deviceId)
+    if (removals.length === 0) {
+      // What was missing is back, and the shape moved for another reason.
+      this.cancelDeferredRemoval(inst, deviceId, log)
+      return true
+    }
+    if (pending !== undefined && !pending.due) return false
+    const unseen = removals.filter((removal) => !pending?.removals.includes(removal))
+    if (pending !== undefined && unseen.length === 0) {
+      inst.deferredRemovals.delete(deviceId)
+      log.info('export-hap: shape removal confirmed — still gone at the second read', {
+        meta: { removed: removals.join('; '), waitedMs: SHAPE_REMOVAL_CONFIRM_MS },
+      })
+      return true
+    }
+    // First sight — or the window ended on a removal it never observed.
+    const timer = setTimeout(() => {
+      const waiting = inst.deferredRemovals.get(deviceId)
+      if (waiting === undefined) return
+      inst.deferredRemovals.set(deviceId, { ...waiting, due: true })
+      this.runReconcile(inst, deviceId)
+    }, SHAPE_REMOVAL_CONFIRM_MS)
+    if (typeof timer.unref === 'function') timer.unref()
+    inst.deferredRemovals.set(deviceId, { removals, timer, due: false })
+    log.info('export-hap: shape removal deferred — accessory kept until a second read', {
+      meta: { removed: removals.join('; '), confirmInMs: SHAPE_REMOVAL_CONFIRM_MS },
+    })
+    return false
+  }
+
+  /** The shape is whole again: a removal that was waiting is dropped, and said so. */
+  private cancelDeferredRemoval(inst: BridgeInstance, deviceId: string, log: IScopedLogger): void {
+    const pending = inst.deferredRemovals.get(deviceId)
+    if (pending === undefined) return
+    this.forgetDeferredRemoval(inst, deviceId)
+    log.info('export-hap: shape removal cancelled — back before the second read, no rebuild', {
+      meta: { removed: pending.removals.join('; ') },
+    })
+  }
+
+  /** Drop a waiting removal with its timer (the accessory is going away, or it resolved). */
+  private forgetDeferredRemoval(inst: BridgeInstance, deviceId: string): void {
+    const pending = inst.deferredRemovals.get(deviceId)
+    if (pending === undefined) return
+    clearTimeout(pending.timer)
+    inst.deferredRemovals.delete(deviceId)
   }
 
   /**

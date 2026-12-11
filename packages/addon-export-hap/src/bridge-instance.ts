@@ -14,6 +14,15 @@ import type { Mapper } from './mappers/types.js'
 import type { BuiltAccessoryShape } from './reconcile/accessory-shape.js'
 import type { ExportTargetEntry } from '@dominevo/types/node'
 
+/** A shape removal seen once and waiting for its second read (`SHAPE_REMOVAL_CONFIRM_MS`). */
+export interface DeferredShapeRemoval {
+  /** What was missing at the first observation (`caps -doorbell`). */
+  readonly removals: readonly string[]
+  readonly timer: ReturnType<typeof setTimeout>
+  /** The window ended: the next reconcile is the confirming read. */
+  readonly due: boolean
+}
+
 export class BridgeInstance {
   /** The devices of this bridge that have a live accessory, by device id. */
   readonly exposed = new Map<string, Mapper>()
@@ -30,6 +39,11 @@ export class BridgeInstance {
   readonly reconcileFlights = new Map<string, { rerun: boolean }>()
   /** Pending rebuild timers per device id: debounce, cleared on detach. */
   readonly pendingRebuildTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  /**
+   * Shape removals awaiting confirmation, by device id. A removal never rebuilds on its first
+   * observation; cleared when confirmed, cancelled, or the accessory is detached.
+   */
+  readonly deferredRemovals = new Map<string, DeferredShapeRemoval>()
   actionExports: ActionExports | null = null
   /** Last advertised export fingerprints (the reconcile cache) of a NON-default bridge; the default one persists its own. */
   readonly syncState = new Map<number, ExportTargetEntry>()

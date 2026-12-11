@@ -120,6 +120,49 @@ export function describeShapeChange(built: AccessoryShape, current: AccessorySha
   return changes
 }
 
+/**
+ * How long a REMOVED shape input must stay gone before the accessory is rebuilt
+ * without it. A cap grafted by a composition block vanishes at every hub or
+ * composer restart and is back about 60 s later (615, planning#754); rebuilding
+ * on the first sight took the Doorbell service off a paired accessory and put
+ * it back a minute later. Twice the observed re-graft time.
+ */
+export const SHAPE_REMOVAL_CONFIRM_MS = 120_000
+
+/** Which list inputs {@link shapeRemovals} compares. */
+export interface ShapeRemovalScope {
+  /**
+   * Whether the features take part in the key right now. They do not while the
+   * device is unprobed (the built ones are carried forward), and a list that is
+   * not compared has nothing removed from it.
+   */
+  readonly featuresCompared: boolean
+}
+
+/**
+ * The features and bound caps the built accessory has and the current shape
+ * lacks, named as {@link describeShapeChange} names them (`caps -doorbell`).
+ * A rebuild on these TAKES something off a paired accessory, so the reconcile
+ * confirms them with a second read (D49); every other change applies at once.
+ */
+export function shapeRemovals(
+  built: AccessoryShape,
+  current: AccessoryShape,
+  scope: ShapeRemovalScope,
+): string[] {
+  const a = normaliseShapeInputs(built.inputs)
+  const b = normaliseShapeInputs(current.inputs)
+  return [
+    ...(scope.featuresCompared ? listRemoved('features', a.features, b.features) : []),
+    ...listRemoved('caps', a.caps, b.caps),
+  ]
+}
+
+function listRemoved(label: string, from: readonly string[], to: readonly string[]): string[] {
+  const removed = from.filter((x) => !to.includes(x)).map((x) => `-${x}`)
+  return removed.length === 0 ? [] : [`${label} ${removed.join(',')}`]
+}
+
 function listDelta(label: string, from: readonly string[], to: readonly string[]): string[] {
   const added = to.filter((x) => !from.includes(x)).map((x) => `+${x}`)
   const removed = from.filter((x) => !to.includes(x)).map((x) => `-${x}`)
