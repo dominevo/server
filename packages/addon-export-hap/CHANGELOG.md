@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HomeKit exposures now report which devices they refer to, ahead of a device delete
 - A HomeKit accessory no longer loses and regains a service (the doorbell button of a composed camera) at every hub restart: a feature that disappears is removed only if it is still gone two minutes later
 
+
 ## [0.1.8] - 2026-12-04
 
 ### Removed
