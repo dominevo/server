@@ -201,6 +201,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'calendarSource',
     'daylightPhase',
     'doNotDisturb',
+    'doorbellCall',
     'jobs',
     'jobSource',
     'notificationOutput',
