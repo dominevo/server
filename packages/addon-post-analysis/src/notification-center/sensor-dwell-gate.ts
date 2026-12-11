@@ -1,0 +1,71 @@
+/**
+ * The FRESH read of a dwell rule's gates (planning#1145 slice 6): the `deviceState`
+ * word AND the `deviceReading` number, read from the devices themselves — never
+ * from the cache the engine answers an event with, which can be a tick old.
+ *
+ * The dwell host asks this BEFORE it counts a notice as sent: a notice the engine
+ * would refuse must not burn the episode's only first notice. Each read is also
+ * handed to the engine's own caches (`noteState`, `noteSlices`) so the engine's
+ * verdict on the notice that follows is the verdict this read just reached.
+ *
+ * Three answers: `true` (every gate passes), `false` (one gate read and refused),
+ * `null` (nothing was refused but something could not be read — D393). A rule with
+ * no gate is `true`. `false` outranks `null`: a gate that read false is a fact.
+ */
+import { type NcReadingSlices, type NcRule, readingGateOf } from '@dominevo/types'
+import type { NcDeviceStateLookup } from './rule-engine.js'
+
+export interface DwellGateDeps {
+  readonly now: () => number
+  readonly readDeviceStates?: (ids: readonly number[]) => Promise<ReadonlyMap<number, string>>
+  readonly readSlices?: (deviceId: number) => Promise<NcReadingSlices | null>
+  /** The engine's `deviceState` lookup over a state source (panel words included). */
+  readonly stateLookup: (read: (deviceId: number) => string | undefined) => NcDeviceStateLookup
+  readonly noteState?: (deviceId: number, state: string) => void
+  readonly noteSlices?: (deviceId: number, slices: NcReadingSlices) => void
+}
+
+/** Does the rule carry a gate the dwell host must read before it fires? */
+export function dwellRuleIsGated(rule: NcRule): boolean {
+  return rule.conditions.deviceState !== undefined || rule.conditions.deviceReading !== undefined
+}
+
+async function stateGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean | null> {
+  const gate = rule.conditions.deviceState
+  if (gate === undefined) return true
+  if (deps.readDeviceStates === undefined) return null
+  let fresh: ReadonlyMap<number, string>
+  try {
+    fresh = await deps.readDeviceStates([gate.deviceId])
+  } catch {
+    return null
+  }
+  const state = fresh.get(gate.deviceId)
+  if (state === undefined) return null
+  deps.noteState?.(gate.deviceId, state)
+  const words = deps.stateLookup((id) => fresh.get(id))(gate.deviceId)
+  if (words === undefined || words.length === 0) return null
+  const wanted = new Set(gate.states.map((word) => word.trim().toLowerCase()))
+  return words.some((word) => wanted.has(word.trim().toLowerCase()))
+}
+
+async function readingGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean | null> {
+  const gate = rule.conditions.deviceReading
+  if (gate === undefined) return true
+  if (deps.readSlices === undefined) return null
+  let slices: NcReadingSlices | null
+  try {
+    slices = await deps.readSlices(gate.deviceId)
+  } catch {
+    return null
+  }
+  if (slices === null) return null
+  deps.noteSlices?.(gate.deviceId, slices)
+  return readingGateOf(gate, slices, deps.now())
+}
+
+export async function readDwellGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean | null> {
+  const answers = [await stateGate(rule, deps), await readingGate(rule, deps)]
+  if (answers.includes(false)) return false
+  return answers.includes(null) ? null : true
+}

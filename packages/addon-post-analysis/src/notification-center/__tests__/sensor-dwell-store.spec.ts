@@ -11,6 +11,7 @@ const episode = (over: Partial<DwellEpisode> = {}): DwellEpisode => ({
   since: 1_000,
   firedCount: 0,
   lastFiredAt: 0,
+  gateEpoch: 0,
   clearReads: 0,
   ...over,
 })

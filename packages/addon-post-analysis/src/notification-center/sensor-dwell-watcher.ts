@@ -44,6 +44,12 @@ export interface DwellEpisode extends DwellSensor {
   /** Notices sent so far (the first one included). */
   readonly firedCount: number
   readonly lastFiredAt: number
+  /**
+   * Showers within one open window: bumped when a gate read false after a notice went
+   * (the rain stopped), so the next time the gate passes the notice is a NEW one with
+   * its own dedupe key. Persisted — a restart must not reuse a sent key.
+   */
+  readonly gateEpoch: number
   /** Consecutive RECONCILE reads that saw the sensor out of the state. */
   readonly clearReads: number
 }
@@ -120,6 +126,7 @@ export class SensorDwellWatcher {
           since,
           firedCount: 0,
           lastFiredAt: 0,
+          gateEpoch: 0,
           clearReads: 0,
         }
         this.open.set(key, started)
@@ -161,6 +168,19 @@ export class SensorDwellWatcher {
     const fired = { ...episode, firedCount: episode.firedCount + 1, lastFiredAt: nowMs }
     this.open.set(key, fired)
     return fired
+  }
+
+  /**
+   * A gate read false after notices went: the shower is over, the window is not. A new
+   * epoch and a zero count — the next pass of the gate notifies as a first notice again,
+   * overdue at once, because `since` is the window's fact and does not move.
+   */
+  reopenForNextGate(key: string): DwellEpisode | undefined {
+    const episode = this.open.get(key)
+    if (episode === undefined || episode.firedCount === 0) return undefined
+    const reopened = { ...episode, gateEpoch: episode.gateEpoch + 1, firedCount: 0 }
+    this.open.set(key, reopened)
+    return reopened
   }
 
   /** Drop the episodes whose rule is no longer watched; returns them for the store. */

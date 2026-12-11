@@ -32,6 +32,8 @@ const NC_SENSOR_DWELL_COLUMNS = [
   { name: 'since', type: 'INTEGER' as const, notNull: true },
   { name: 'firedCount', type: 'INTEGER' as const, notNull: true },
   { name: 'lastFiredAt', type: 'INTEGER' as const, notNull: true },
+  // Added after the first release: an older row reads 0 (the first shower).
+  { name: 'gateEpoch', type: 'INTEGER' as const, notNull: true, defaultValue: 0 },
 ] as const
 
 const NC_SENSOR_DWELL_INDEXES = [
@@ -47,12 +49,13 @@ function recordToEpisode(key: string, data: Record<string, unknown>): DwellEpiso
   const since = Number(data['since'])
   const firedCount = Number(data['firedCount'])
   const lastFiredAt = Number(data['lastFiredAt'])
+  const gateEpoch = Number(data['gateEpoch'] ?? 0)
   const ruleId = data['ruleId']
   const kind = data['kind']
   if (typeof ruleId !== 'string' || typeof kind !== 'string') return null
-  if (![sensorId, since, firedCount, lastFiredAt].every(Number.isFinite)) return null
+  if (![sensorId, since, firedCount, lastFiredAt, gateEpoch].every(Number.isFinite)) return null
   if (dwellEpisodeKey(ruleId, sensorId) !== key) return null
-  return { ruleId, sensorId, kind, since, firedCount, lastFiredAt, clearReads: 0 }
+  return { ruleId, sensorId, kind, since, firedCount, lastFiredAt, gateEpoch, clearReads: 0 }
 }
 
 const NC_SENSOR_DWELL_SPEC: DurableLedgerSpec<DwellEpisode> = {
@@ -68,6 +71,7 @@ const NC_SENSOR_DWELL_SPEC: DurableLedgerSpec<DwellEpisode> = {
     since: row.since,
     firedCount: row.firedCount,
     lastFiredAt: row.lastFiredAt,
+    gateEpoch: row.gateEpoch,
   }),
   fromRecord: recordToEpisode,
   deviceIdOf: (row) => row.sensorId,

@@ -94,6 +94,7 @@ import { NcDetectionVerdictLedger } from './detection-verdict-ledger.js'
 import { NcPruneLedger, type NcPruneRecord } from './device-prune-ledger.js'
 import { NcDeletedSubjectPruner } from './device-prune-runner.js'
 import { NcDeviceReadingCache } from './device-reading-cache.js'
+import { readDwellGate } from './sensor-dwell-gate.js'
 import { NcDeviceStateCache } from './device-state-cache.js'
 import {
   type NcCooldownRelease,
@@ -1090,6 +1091,17 @@ export class NotificationCenter implements NcEventConsumer {
       sensorCandidates: () =>
         this.deviceDirectory.isWarm() ? this.deviceDirectory.nonCameraIds() : [],
       ...(deps.readSensorSlices !== undefined ? { readSlices: deps.readSensorSlices } : {}),
+      readGate: (rule) =>
+        readDwellGate(rule, {
+          now: () => this.now(),
+          ...(deps.readDeviceStates !== undefined
+            ? { readDeviceStates: deps.readDeviceStates }
+            : {}),
+          ...(deps.readSensorSlices !== undefined ? { readSlices: deps.readSensorSlices } : {}),
+          stateLookup: (read) => this.deviceStateLookup(read),
+          noteState: (id, state) => this.deviceStates.note(id, state),
+          noteSlices: (id, slices) => this.deviceReadings.note(id, slices),
+        }),
       ...(deps.linkedCamerasOf !== undefined ? { linkedCamerasOf: deps.linkedCamerasOf } : {}),
       unmutedCameras: (cameraIds) => this.unmutedCameras(cameraIds),
       beginLinkedStills: (request) => this.beginLinkedStills(request),

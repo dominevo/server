@@ -44,6 +44,9 @@ interface Harness {
   muted: Set<number>
   candidates: number[]
   stillsAsked: NcLinkedStillsRequest[]
+  /** What a fresh read of the rule's gates answers; `wired: false` = no reader at all. */
+  gate: boolean | null
+  gateWired: boolean
   timers: Array<{ at: number; run: () => void; live: boolean }>
   boot(): NcSensorDwellWatch
 }
@@ -63,6 +66,8 @@ function harness(): Harness {
     muted: new Set(),
     candidates: [],
     stillsAsked: [],
+    gate: true,
+    gateWired: true,
     timers: [],
     boot() {
       return new NcSensorDwellWatch({
@@ -78,6 +83,7 @@ function harness(): Harness {
           h.stillsAsked.push(request)
           return undefined
         },
+        ...(h.gateWired ? { readGate: async () => h.gate } : {}),
         emit: async (event) => {
           h.emitted.push(event)
           return h.matched
@@ -123,7 +129,7 @@ describe('NcSensorDwellWatch', () => {
       kind: 'device-event',
       deviceId: DOOR,
       sensorKind: 'contact',
-      recordId: `dwell:${DOOR}:${T0}:0`,
+      recordId: `dwell:${DOOR}:${T0}:0:0`,
       timestamp: T0 + 600 * SEC,
       sensorDwell: { phase: 'first', n: 0, sinceMs: T0, heldMs: 600 * SEC },
     })
@@ -194,7 +200,7 @@ describe('NcSensorDwellWatch', () => {
     h.clock = T0 + 530 * SEC
     await watch.tick()
     expect(phases(h)).toEqual(['first', 'repeat', 'end'])
-    expect(h.emitted[2]?.subject.recordId).toBe(`dwell:${DOOR}:${T0}:end`)
+    expect(h.emitted[2]?.subject.recordId).toBe(`dwell:${DOOR}:${T0}:0:end`)
   })
 
   it('no end follow-up when nothing was sent, and none when notifyOnEnd is off', async () => {
@@ -531,5 +537,159 @@ describe('NcSensorDwellWatch — review fixes', () => {
       await watch.tick()
     }
     expect(h.emitted.map((e) => e.controls?.bypassCooldown)).toEqual([undefined, true])
+  })
+})
+
+// planning#1145 slice 6 — the numeric gate joins the dwell: a window opened long before
+// the rain is NOTIFIED the moment the rain starts, and a new shower in the same window
+// notifies again under its own dedupe key.
+const RAIN = {
+  deviceReading: {
+    deviceId: 9,
+    cap: 'weather-station',
+    fieldPath: 'rainRate',
+    operator: 'gt',
+    value: 0.2,
+  },
+}
+const HOUR = 3_600 * SEC
+
+describe('NcSensorDwellWatch — gates (deviceState word, deviceReading number)', () => {
+  let h: Harness
+  beforeEach(() => {
+    h = harness()
+    h.rules = [makeRule({ state: 'raised', afterSec: 60 }, RAIN)]
+    h.slices.set(DOOR, openSlice(T0))
+  })
+
+  it('a gate that reads FALSE keeps the episode open and uncounted; rain starting fires it at once', async () => {
+    h.gate = false
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 2 * HOUR
+    await watch.tick()
+    await watch.tick()
+    expect(h.emitted).toEqual([])
+    expect(watch.episodes()).toMatchObject([{ since: T0, firedCount: 0, gateEpoch: 0 }])
+    const skipped = h.log.entries.filter((e) => e.message.includes('a gate reads false'))
+    expect(skipped.length).toBeGreaterThan(0)
+    expect(skipped.every((e) => e.extras?.tags?.deviceId === DOOR)).toBe(true)
+    h.gate = true
+    h.clock += 30 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+    expect(h.emitted[0]?.subject).toMatchObject({
+      recordId: `dwell:${DOOR}:${T0}:0:0`,
+      sensorDwell: { phase: 'first', sinceMs: T0 },
+    })
+  })
+
+  it('an UNREADABLE gate is inert too: nothing fires, nothing resets, the reason is logged', async () => {
+    h.gate = null
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 90 * SEC
+    await watch.tick()
+    expect(h.emitted).toEqual([])
+    expect(watch.episodes()).toMatchObject([{ firedCount: 0, gateEpoch: 0 }])
+    expect(
+      h.log.entries.some(
+        (e) => e.message.includes('a gate could not be read') && e.extras?.tags?.deviceId === DOOR,
+      ),
+    ).toBe(true)
+  })
+
+  it('a gated rule with no gate reader fails closed', async () => {
+    h.gateWired = false
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 90 * SEC
+    await watch.tick()
+    expect(h.emitted).toEqual([])
+  })
+
+  it('a refused deviceState word no longer burns the first notice', async () => {
+    h.rules = [
+      makeRule(
+        { state: 'raised', afterSec: 60 },
+        { deviceState: { deviceId: 42, states: ['armed_away'] } },
+      ),
+    ]
+    h.gate = false
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 90 * SEC
+    await watch.tick()
+    expect(h.emitted).toEqual([])
+    expect(watch.episodes()[0]?.firedCount).toBe(0)
+    expect(
+      (await new SensorDwellStore({ records: h.world.records, logger: h.log.logger }).load())[0]
+        ?.firedCount,
+    ).toBe(0)
+    h.gate = true
+    h.clock += 30 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+  })
+
+  it('a new shower in the same open window notifies AGAIN under a new epoch (no repeat configured)', async () => {
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+    // the rain stops while the window stays open: the next read of the gate reopens it
+    h.gate = false
+    h.clock += 30 * SEC
+    await watch.tick()
+    expect(watch.episodes()).toMatchObject([{ since: T0, firedCount: 0, gateEpoch: 1 }])
+    expect(h.emitted).toHaveLength(1)
+    // …and it survives a restart: the sent key is never reused
+    const reloaded = h.boot()
+    await reloaded.hydrate()
+    expect(reloaded.episodes()).toMatchObject([{ gateEpoch: 1, firedCount: 0 }])
+    // the second shower
+    h.gate = true
+    h.clock += 30 * SEC
+    await reloaded.tick()
+    expect(h.emitted).toHaveLength(2)
+    expect(h.emitted.map((e) => e.subject.recordId)).toEqual([
+      `dwell:${DOOR}:${T0}:0:0`,
+      `dwell:${DOOR}:${T0}:1:0`,
+    ])
+    await reloaded.tick()
+    expect(h.emitted).toHaveLength(2)
+  })
+
+  it('an unreadable gate after a notice does NOT reopen the window (an offline station is not dry)', async () => {
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    h.gate = null
+    h.clock += 30 * SEC
+    await watch.tick()
+    expect(watch.episodes()).toMatchObject([{ firedCount: 1, gateEpoch: 0 }])
+  })
+
+  it('the end follow-up carries the epoch of the shower it closes', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60, notifyOnEnd: true }, RAIN)]
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    h.gate = false
+    h.clock += 30 * SEC
+    await watch.tick()
+    h.gate = true
+    h.clock += 30 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(2)
+    h.slices.set(DOOR, closedSlice(T0 + 500 * SEC))
+    for (let i = 0; i < 2; i++) {
+      h.clock += 30 * SEC
+      await watch.tick()
+    }
+    expect(h.emitted.at(-1)?.subject.recordId).toBe(`dwell:${DOOR}:${T0}:1:end`)
   })
 })
