@@ -54,6 +54,7 @@ function setup(callerAddonId: string | undefined = 'device-manager'): {
   const api = createHubApi({
     registry,
     callerAddonId,
+    logger: logger(),
     links: [
       () =>
         ({ op }) => {

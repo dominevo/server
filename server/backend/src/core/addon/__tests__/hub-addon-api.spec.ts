@@ -11,7 +11,7 @@
 
 import type { DeviceCommandObservation } from '@dominevo/types'
 import { commandOrigin } from '@dominevo/types/addon'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createHubAddonApi } from '../hub-addon-api.js'
 
 interface DeclareSeriesApi {
@@ -41,9 +41,12 @@ function setup(): {
         resolver,
         callerAddonId: addonId,
         links: [],
+        logger: guardLogger,
       }) as unknown as DeclareSeriesApi,
   }
 }
+
+const guardLogger = { warn: vi.fn() }
 
 describe('createHubAddonApi', () => {
   it('stamps the owning addon on a caller-stamped capability call', async () => {
@@ -91,6 +94,7 @@ describe('createHubAddonApi device commands (D1022)', () => {
           resolver,
           callerAddonId: addonId,
           links: [],
+          logger: guardLogger,
           commandSink: (obs) => void observed.push(obs),
         }) as unknown as SwitchApi,
     }

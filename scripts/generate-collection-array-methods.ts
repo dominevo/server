@@ -88,8 +88,8 @@ async function main(): Promise<void> {
         return (
           typeof schema === 'object' &&
           schema !== null &&
-          (schema as { caller?: unknown }).caller === 'required' &&
-          (schema as { systemCaller?: unknown }).systemCaller !== true
+          Reflect.get(schema, 'caller') === 'required' &&
+          Reflect.get(schema, 'systemCaller') !== true
         )
       })
       .sort()

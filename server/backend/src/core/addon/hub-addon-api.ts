@@ -27,7 +27,7 @@ export interface HubAddonApiOptions {
   readonly resolver: LocalProviderResolver
   readonly callerAddonId: string
   /** Where a refused caller-required call is logged, tagged with the addon (planning#1148). */
-  readonly logger?: CallerRequiredLogger
+  readonly logger: CallerRequiredLogger
   /** Links after `localProviderLink` (device-scoped resolver, broker transport). */
   readonly links: ReadonlyArray<TRPCLink<AnyRouter>>
   /**
@@ -65,7 +65,7 @@ export function hubProviderResolver(reg: HubProviderRegistry): LocalProviderReso
 export function createHubApi(options: {
   readonly registry: HubProviderRegistry
   readonly callerAddonId: string | undefined
-  readonly logger?: CallerRequiredLogger
+  readonly logger: CallerRequiredLogger
   readonly links: ReadonlyArray<TRPCLink<AnyRouter>>
 }): AddonApi {
   const resolver = hubProviderResolver(options.registry)
@@ -74,7 +74,7 @@ export function createHubApi(options: {
       resolver,
       callerAddonId: options.callerAddonId,
       links: options.links,
-      ...(options.logger !== undefined ? { logger: options.logger } : {}),
+      logger: options.logger,
     })
   }
   // The hub's own anonymous client (REPL, boot reads) holds no session either: it is guarded
@@ -82,9 +82,7 @@ export function createHubApi(options: {
   const guardLogger = options.logger
   const client: unknown = createTRPCClient({
     links: [
-      ...(guardLogger === undefined
-        ? []
-        : [callerRequiredLink({ addonId: 'hub', logger: () => guardLogger })]),
+      callerRequiredLink({ addonId: 'hub', logger: () => guardLogger }),
       localProviderLink(resolver),
       ...options.links,
     ],
@@ -106,14 +104,7 @@ export function createHubAddonApi(options: HubAddonApiOptions): AddonApi {
     links: [
       // First: an addon holds no session, so a `caller: 'required'` method is refused by name
       // before the co-located provider runs (planning#1148).
-      ...(guardLogger === undefined
-        ? []
-        : [
-            callerRequiredLink({
-              addonId: options.callerAddonId,
-              logger: () => guardLogger,
-            }),
-          ]),
+      callerRequiredLink({ addonId: options.callerAddonId, logger: () => guardLogger }),
       commandObserverLink({
         callerAddonId: options.callerAddonId,
         sink: options.commandSink ?? ((obs) => getCommandObserverRegistry().observe(obs)),
