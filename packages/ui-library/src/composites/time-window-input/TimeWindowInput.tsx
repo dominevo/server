@@ -49,8 +49,8 @@ export interface TimeWindowInputProps {
   readonly sunEnds?: boolean
   /**
    * Offer the optional Season / Holiday row (the window's `modes` clause, ANDed after the rest; a
-   * window may carry only that). Default true, except with `clockOnly`, whose stored shapes have
-   * no clause of their own.
+   * window may carry only that). Opt-in per consumer, default off: pass it only where the stored
+   * window is judged with the site modes. `clockOnly` stored shapes have no clause of their own.
    */
   readonly modes?: boolean
   /** The site has no location: sun choices are disabled with a reason. */
@@ -84,7 +84,7 @@ export function TimeWindowInput({
   weekdays = true,
   clockOnly = false,
   sunEnds = false,
-  modes: showModes = !clockOnly,
+  modes: showModes = false,
   siteHasNoLocation = false,
   disabled = false,
   testIdPrefix = 'time-window',

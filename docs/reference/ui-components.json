@@ -23320,7 +23320,7 @@
           "name": "modes",
           "type": "boolean",
           "optional": true,
-          "doc": "Offer the optional Season / Holiday row (the window's `modes` clause, ANDed after the rest; a window may carry only that). Default true, exc"
+          "doc": "Offer the optional Season / Holiday row (the window's `modes` clause, ANDed after the rest; a window may carry only that). Opt-in per consum"
         },
         {
           "name": "siteHasNoLocation",

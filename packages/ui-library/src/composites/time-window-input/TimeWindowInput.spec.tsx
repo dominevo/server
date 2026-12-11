@@ -176,7 +176,7 @@ describe('TimeWindowInput', () => {
   describe('the season / holiday row', () => {
     it('sets a season on a window, keeps the range and the days, and every emission is valid', () => {
       const seen: TimeWindow[] = []
-      render(<Harness initial={NIGHT_CLOCK} seen={seen} />)
+      render(<Harness initial={NIGHT_CLOCK} seen={seen} modes />)
       pick('Season', 'Winter')
       pick('Holiday', 'Not a holiday')
       expect(seen.at(-1)).toEqual({
@@ -193,7 +193,7 @@ describe('TimeWindowInput', () => {
 
     it('a modes-only window is expressible: whole day, no days, just the clause', () => {
       const seen: TimeWindow[] = []
-      render(<Harness initial={{ modes: { holiday: true } }} seen={seen} />)
+      render(<Harness initial={{ modes: { holiday: true } }} seen={seen} modes />)
       expect(screen.getByRole('combobox', { name: 'Holiday' }).textContent).toMatch(/^Holiday/)
       expect(screen.queryByTestId('time-window-errors')).toBeNull()
       pick('Season', 'Summer')
@@ -205,7 +205,9 @@ describe('TimeWindowInput', () => {
 
     it('choosing the whole day on a window that carries only a clause stays modes-only', () => {
       const seen: TimeWindow[] = []
-      render(<Harness initial={{ ...NIGHT_CLOCK, modes: { season: 'winter' } }} seen={seen} />)
+      render(
+        <Harness initial={{ ...NIGHT_CLOCK, modes: { season: 'winter' } }} seen={seen} modes />,
+      )
       pick('Time of day', 'The whole day')
       expect(seen.at(-1)).toEqual({ modes: { season: 'winter' } })
       expect(TimeWindowSchema.safeParse(seen.at(-1)).success).toBe(true)
@@ -213,16 +215,24 @@ describe('TimeWindowInput', () => {
 
     it('Any on both selects removes the clause (the schema refuses an empty one)', () => {
       const seen: TimeWindow[] = []
-      render(<Harness initial={{ ...NIGHT_CLOCK, modes: { season: 'winter' } }} seen={seen} />)
+      render(
+        <Harness initial={{ ...NIGHT_CLOCK, modes: { season: 'winter' } }} seen={seen} modes />,
+      )
       pick('Season', 'Any')
       expect(seen.at(-1)).toEqual(NIGHT_CLOCK)
       expect('modes' in (seen.at(-1) ?? {})).toBe(false)
     })
 
-    it('clockOnly offers no row, and modes={false} hides it', () => {
-      const { unmount } = render(<Harness initial={NIGHT_CLOCK} seen={[]} clockOnly />)
+    it('is opt-in: no row by default, the row with `modes`, none with clockOnly or modes={false}', () => {
+      const { unmount } = render(<Harness initial={NIGHT_CLOCK} seen={[]} />)
       expect(screen.queryByRole('combobox', { name: 'Season' })).toBeNull()
       unmount()
+      const opted = render(<Harness initial={NIGHT_CLOCK} seen={[]} modes />)
+      expect(screen.getByRole('combobox', { name: 'Season' })).toBeTruthy()
+      opted.unmount()
+      const clock = render(<Harness initial={NIGHT_CLOCK} seen={[]} clockOnly />)
+      expect(screen.queryByRole('combobox', { name: 'Season' })).toBeNull()
+      clock.unmount()
       render(<Harness initial={NIGHT_CLOCK} seen={[]} modes={false} />)
       expect(screen.queryByRole('combobox', { name: 'Season' })).toBeNull()
     })

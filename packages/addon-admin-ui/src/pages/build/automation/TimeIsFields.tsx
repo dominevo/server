@@ -23,6 +23,7 @@ export function TimeIsFields({ leaf, onChange }: TimeIsFieldsProps) {
     <TimeWindowInput
       value={window}
       siteHasNoLocation={siteHasNoLocation}
+      modes
       testIdPrefix="time-is"
       onChange={(next) => onChange({ kind: 'time-is', ...next })}
     />

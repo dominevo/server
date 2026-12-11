@@ -49,6 +49,11 @@ function Harness({ initial, seen }: { initial: TimeIsLeaf; seen: TimeIsLeaf[] })
 }
 
 describe('TimeIsFields', () => {
+  it('offers the season / holiday row: a time-is condition is judged with the site modes', () => {
+    render(<Harness initial={NIGHT} seen={[]} />)
+    expect(screen.getByRole('combobox', { name: 'Season' })).toBeTruthy()
+  })
+
   it('shows a sun start with its offset and a clock end', () => {
     render(<Harness initial={NIGHT} seen={[]} />)
     const from = within(screen.getByTestId('time-is-from'))
