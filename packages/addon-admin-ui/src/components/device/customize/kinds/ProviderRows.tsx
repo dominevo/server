@@ -63,6 +63,37 @@ export function providerTableLines(
   ]
 }
 
+/** The `advancedOpen` key of the provider section: it opens the way a cap's advanced rows do. */
+export const PROVIDERS_ADVANCED = 'providers'
+
+/** The toggle that stands for the folded provider rows (the table's `advanced` line). */
+export interface ProviderToggleLine {
+  readonly kind: 'advanced'
+  readonly cap: typeof PROVIDERS_ADVANCED
+  readonly count: number
+}
+
+/**
+ * The provider section is a technical aside, folded behind the advanced toggle: the section
+ * title, the toggle, and the rows only when open. A pending read or a failure is never folded;
+ * a pick made while open stays in the draft (and the Save bar's count) when the section folds.
+ */
+export function foldProviderLines(
+  lines: readonly ProviderTableLine[],
+  open: boolean,
+): readonly (ProviderTableLine | ProviderToggleLine)[] {
+  const entries = lines.filter((line) => line.kind === 'providerEntry')
+  if (entries.length === 0) return lines
+  const head = lines.filter((line) => line.kind !== 'providerEntry')
+  const toggle: ProviderToggleLine = {
+    kind: 'advanced',
+    cap: PROVIDERS_ADVANCED,
+    count: entries.length,
+  }
+  const [section, ...rest] = head
+  return [...(section === undefined ? [] : [section]), toggle, ...rest, ...(open ? entries : [])]
+}
+
 export function isProviderLine(line: { readonly kind: string }): line is ProviderTableLine {
   return (
     line.kind === 'providerSection' ||

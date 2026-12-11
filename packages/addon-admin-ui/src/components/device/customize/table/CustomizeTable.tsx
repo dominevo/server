@@ -66,9 +66,12 @@ import {
   isProviderLine,
   ProviderItem,
   type ProviderTableLine,
+  type ProviderToggleLine,
   ProviderSource,
   type ProvidersState,
   ProviderValue,
+  foldProviderLines,
+  PROVIDERS_ADVANCED,
   providerTableLines,
   useProviders,
 } from '../kinds/ProviderRows'
@@ -164,8 +167,10 @@ type TableLine =
   | { readonly kind: 'field'; readonly row: FieldRow }
   | {
       readonly kind: 'advanced'
+      /** A cap name, or `PROVIDERS_ADVANCED` for the folded provider section. */
       readonly cap: string
-      readonly rows: readonly FieldRow[]
+      /** How many rows the toggle reveals. */
+      readonly count: number
     }
   | LinkedActionTableLine
   | LinkedCameraTableLine
@@ -295,7 +300,7 @@ function buildLines(
   cameras: readonly LinkedCameraTableLine[],
   triggers: readonly TriggerTableLine[],
   usedBy: readonly UsedByTableLine[],
-  providers: readonly ProviderTableLine[],
+  providers: readonly (ProviderTableLine | ProviderToggleLine)[],
 ): readonly TableLine[] {
   // A link sits right above the first listed row of its cap; a cap with nothing listed yet
   // (every reading still in "+ Add") gets it at the end of its section.
@@ -340,7 +345,7 @@ function buildLines(
           {
             kind: 'advanced',
             cap: group.cap,
-            rows: group.advanced,
+            count: group.advanced.length,
           } satisfies TableLine,
         ]),
     ...(advancedOpen.has(group.cap)
@@ -409,7 +414,13 @@ function PlainCustomizeTable(props: CustomizeTableProps): ReactNode {
   return (
     <CustomizeTableBody
       {...props}
-      kinds={{ actions: null, devices: null, cameras: null, triggers, providers }}
+      kinds={{
+        actions: null,
+        devices: null,
+        cameras: null,
+        triggers,
+        providers,
+      }}
     />
   )
 }
@@ -475,7 +486,10 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
   const actionLines = actions === null ? [] : linkedActionTableLines(actions)
   const allCameraLines = cameras === null ? [] : cameras.lines
   const allDeviceLines = devices === null ? [] : devices.lines
-  const providerLines = providerTableLines(providers)
+  const providerLines = foldProviderLines(
+    providerTableLines(providers),
+    advancedOpen.has(PROVIDERS_ADVANCED),
+  )
   const uiText = useUiText()
   const allEntries = entryRowsOf<TableLine>([
     ...allDeviceLines,
@@ -513,7 +527,12 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
     groups,
     advancedOpen,
     (cap) =>
-      itemFieldRows(featureOf(current, cap)).map((row): TableLine => ({ kind: 'field', row })),
+      itemFieldRows(featureOf(current, cap)).map(
+        (row): TableLine => ({
+          kind: 'field',
+          row,
+        }),
+      ),
     actionLines,
     deviceLines,
     cameraLines,
@@ -577,7 +596,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
               aria-expanded={advancedOpen.has(line.cap)}
               onClick={() => toggleAdvanced(line.cap)}
             >
-              {t('customize.table.advanced', { count: line.rows.length })}
+              {t('customize.table.advanced', { count: line.count })}
             </Button>
           )
         }
@@ -845,7 +864,13 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
                 ]
               : []),
             ...(triggers.canAdd
-              ? [{ key: 'trigger', label: t('customize.triggers.add'), onPick: triggers.openAdd }]
+              ? [
+                  {
+                    key: 'trigger',
+                    label: t('customize.triggers.add'),
+                    onPick: triggers.openAdd,
+                  },
+                ]
               : []),
           ]}
         />
