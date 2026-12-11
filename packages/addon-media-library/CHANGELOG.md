@@ -8,8 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-
 - A movie or series folder named with separators the catalog spells differently (for example '+', '/' or ':') is now matched to its catalog entry, and takes the catalog title on the next scan
+- Media library: movieDestination and lookupMovies let another addon pick the folder of a followed movie and search TMDB movies
 
 ## [0.1.35] - 2026-12-11
 
@@ -20,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New app icon in the shell, drawn for this app in the shared Dominevo style
-- Media library: movieDestination and lookupMovies let another addon pick the folder of a followed movie and search TMDB movies
 
 ### Fixed
 
