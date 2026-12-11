@@ -5098,6 +5098,7 @@ pump, battery charged/discharged and the current state of charge.
   the device must bind `energy-system` (one `getBindings` read at save time; a failed
   read refuses as "could not verify", never accepts).
 ## Live view from a notification (D1163)
+## Live view from a notification (D1165)
 
 A rule with `media.live` attaches a `live-grant` attachment to each target whose kind
 declares it (the Dominevo app). It is never fetched and takes no media slot; the push

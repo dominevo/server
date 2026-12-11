@@ -1,5 +1,5 @@
 ---
-id: D1163
+id: D1165
 title: A live view reaches a phone through a one-shot exchange grant, never a standing viewer token
 status: accepted
 date: 2026-12-11
