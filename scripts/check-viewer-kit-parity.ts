@@ -37,11 +37,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-/** `--viewer <dir>` points at another viewer checkout (a worktree has no submodule content). */
+/** `--viewer <dir>` or `DOMINEVO_VIEWER_DIR` points at another viewer checkout (a worktree has no submodule content). */
 const viewerFlag = process.argv.indexOf('--viewer')
+const VIEWER_OVERRIDE =
+  viewerFlag >= 0 ? process.argv[viewerFlag + 1] : process.env.DOMINEVO_VIEWER_DIR
 const VIEWER =
-  viewerFlag >= 0 && process.argv[viewerFlag + 1] !== undefined
-    ? path.resolve(process.argv[viewerFlag + 1] ?? '')
+  VIEWER_OVERRIDE !== undefined && VIEWER_OVERRIDE !== ''
+    ? path.resolve(VIEWER_OVERRIDE)
     : path.join(ROOT, 'viewer')
 const HOST_KIT = path.join(VIEWER, 'src/plugins/viewer-kit.ts')
 const HOST_REGISTRY = path.join(VIEWER, 'src/plugins/host-registry.ts')
