@@ -227,6 +227,80 @@ describe('RemoteService.sendCommand', () => {
   })
 })
 
+describe('RemoteService.sendCommand — every key leaves one outcome line (D391)', () => {
+  const outcomeLines = (w: ReturnType<typeof world>) =>
+    w.log.filter((line) => line.message.startsWith('remote: key '))
+
+  it('a refused unbound role logs a warn line with the device tag and the reason', async () => {
+    const w = world(config())
+    await w.service.sendCommand({ deviceId: TV, role: 'mute', repeat: 1 })
+    expect(outcomeLines(w)).toEqual([
+      {
+        level: 'warn',
+        message: 'remote: key refused',
+        extras: {
+          tags: { deviceId: TV },
+          meta: { role: 'mute', outcome: 'unbound-role', detail: 'mute is not bound' },
+        },
+      },
+    ])
+  })
+
+  it('a successful send logs the role and the transmitter it went through', async () => {
+    const w = world(config({ bindings: { volume_up: ir('vol') } }))
+    await w.service.sendCommand({ deviceId: TV, role: 'volume_up', repeat: 3 })
+    expect(outcomeLines(w)).toEqual([
+      {
+        level: 'info',
+        message: 'remote: key sent',
+        extras: {
+          tags: { deviceId: TV },
+          meta: {
+            role: 'volume_up',
+            outcome: 'sent',
+            sends: 3,
+            targetDeviceId: BOARD,
+            targetCap: 'ir-transmitter',
+          },
+        },
+      },
+    ])
+  })
+
+  it('a failed action logs a warn line with the reason and the transmitter', async () => {
+    const w = world(config({ bindings: { volume_up: ir('vol') } }), { failOn: 1 })
+    await w.service.sendCommand({ deviceId: TV, role: 'volume_up', repeat: 1 })
+    expect(outcomeLines(w)).toMatchObject([
+      {
+        level: 'warn',
+        message: 'remote: key refused',
+        extras: {
+          tags: { deviceId: TV },
+          meta: {
+            role: 'volume_up',
+            outcome: 'action-failed',
+            targetDeviceId: BOARD,
+            targetCap: 'ir-transmitter',
+          },
+        },
+      },
+    ])
+  })
+
+  it('a skipped power command logs one info line naming why nothing was sent', async () => {
+    const w = world(config({ bindings: { power: ir('pwr') } }), { running: true })
+    await w.service.sendCommand({ deviceId: TV, role: 'power_on', repeat: 1 })
+    expect(outcomeLines(w)).toMatchObject([
+      {
+        level: 'info',
+        message: 'remote: key skipped',
+        extras: { tags: { deviceId: TV }, meta: { role: 'power_on', outcome: 'already-in-state' } },
+      },
+    ])
+    expect(w.calls).toEqual([])
+  })
+})
+
 describe('power on a toggle remote', () => {
   const toggle = config({
     bindings: { power: ir('pwr') },

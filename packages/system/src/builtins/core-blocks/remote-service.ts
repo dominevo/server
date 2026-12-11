@@ -45,6 +45,7 @@ import {
   type MediaPlayerAssumedField,
   type MediaPlayerStatus,
   type RemoteAssumedState,
+  type RemoteBinding,
   type RemoteConfig,
   type RemoteIrSource,
   type RemoteMediaCommand,
@@ -259,7 +260,63 @@ export class RemoteService implements IRemoteProvider {
 
   readonly sendCommand: IRemoteProvider['sendCommand'] = async ({ deviceId, role, repeat }) => {
     const config = await this.deps.store.read(deviceId)
-    return this.run(deviceId, config, role, repeat)
+    const result = await this.run(deviceId, config, role, repeat)
+    this.logKey(deviceId, role, result, this.boundFor(config, role))
+    return result
+  }
+
+  /**
+   * The one outcome line of a key press (D391): which role, what became of it,
+   * and the transmitter it was bound to. A cause already logged where it
+   * happened (a failed action, a press given up) keeps its own line.
+   */
+  private logKey(
+    deviceId: number,
+    role: string,
+    result: RemoteSendResult,
+    bound: RemoteBinding | undefined,
+  ): void {
+    const target =
+      bound === undefined
+        ? {}
+        : { targetDeviceId: bound.action.deviceId, targetCap: bound.action.cap }
+    if (result.status === 'sent') {
+      this.deps.logger.info('remote: key sent', {
+        tags: { deviceId },
+        meta: { role, outcome: 'sent', sends: result.sends, ...target },
+      })
+      return
+    }
+    if (result.status === 'skipped') {
+      this.deps.logger.info('remote: key skipped', {
+        tags: { deviceId },
+        meta: { role, outcome: result.reason, ...target },
+      })
+      return
+    }
+    this.deps.logger.warn('remote: key refused', {
+      tags: { deviceId },
+      meta: {
+        role,
+        outcome: result.reason,
+        ...(result.detail === undefined ? {} : { detail: result.detail }),
+        ...target,
+      },
+    })
+  }
+
+  /**
+   * The binding a role sends through. Explicit on / off exist only when BOTH
+   * are bound; otherwise a bound `power` toggles for either direction.
+   */
+  private boundFor(config: RemoteConfig, role: string): RemoteBinding | undefined {
+    const explicit =
+      config.bindings['power_on'] !== undefined && config.bindings['power_off'] !== undefined
+    const viaToggle =
+      (role === 'power_on' || role === 'power_off') &&
+      !explicit &&
+      config.bindings['power'] !== undefined
+    return viaToggle ? config.bindings['power'] : config.bindings[role]
   }
 
   readonly sendMediaCommand: IRemoteProvider['sendMediaCommand'] = async (input) => {
@@ -764,7 +821,7 @@ export class RemoteService implements IRemoteProvider {
     const wantsState: PowerState | null =
       role === 'power_on' ? 'on' : role === 'power_off' ? 'off' : null
     const viaToggle = wantsState !== null && !explicit && config.bindings['power'] !== undefined
-    const bound = viaToggle ? config.bindings['power'] : config.bindings[role]
+    const bound = this.boundFor(config, role)
     if (bound === undefined) {
       return {
         status: 'refused',
