@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1350 shared schemas.**
+**1351 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5356,7 +5356,7 @@ Enum: `"muted" \| "detection-off" \| "offline"`
 - `id`: `string`
 - `group`: `"scope" \| "class" \| "zones" \| "quality" \| "label" \| "schedule" \| "device" \| "package" \| "occupancy" \| "audio" \| "system"`
 - `label`: `string`
-- `valueType`: `"deviceIdList" \| "deviceIdExcludeList" \| "stringList" \| "number01" \| "number" \| "sourceSelect" \| "zoneSelection" \| "zoneIdList" \| "schedule" \| "plateMatcher" \| "packagePhase" \| "crossingSelect" \| "sensorTransition" \| "polygonDraw" \| "occupancy" \| "audio" \| "deviceState" \| "scene" \| "systemEvent"`
+- `valueType`: `"deviceIdList" \| "deviceIdExcludeList" \| "stringList" \| "number01" \| "number" \| "sourceSelect" \| "zoneSelection" \| "zoneIdList" \| "schedule" \| "plateMatcher" \| "packagePhase" \| "crossingSelect" \| "sensorTransition" \| "sensorDwell" \| "polygonDraw" \| "occupancy" \| "audio" \| "deviceState" \| "scene" \| "systemEvent"`
 - `operator`: `"in" \| "notIn" \| "anyOf" \| "allOf" \| "gte" \| "fuzzyIn" \| "withinSchedule"`
 - `appliesTo`: `NcDeliverySchema[]`
 - `phase`: `string`
@@ -5386,6 +5386,7 @@ Enum: `"muted" \| "detection-off" \| "offline"`
 - `eventTypeTokens?`: `string[]`
 - `sensorKinds?`: `string[]`
 - `sensorTransition?`: `NcSensorTransitionSchema`
+- `sensorDwell?`: `NcSensorDwellSchema`
 - `packagePhase?`: `"delivered" \| "picked-up" \| "both"`
 - `systemEvent?`: `NcSystemEventConditionSchema`
 - `customZones?`: `MaskPolygonShapeSchema[]`
@@ -5713,6 +5714,14 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `startMinute`: `number`
 - `endMinute`: `number`
 - `between?`: `{ from: { kind: "clock"; hh: number; mm: number } \| { kind: "sun"; event: "sunrise" \| "sunset" \| "dawn" \| "dusk"; offsetMin: number } \| { kind: "date"; local: string } \| { kind: "phase"; phase: "day" \| "night"; offsetMin: number }; to: { kind: "clock"; hh: number; mm: number } \| { kind: "sun"; event: "sunrise" \| "sunset" \| "dawn" \| "dusk"; offsetMin: number } \| { kind: "date"; local: string } \| { kind: "phase"; phase: "day" \| "night"; offsetMin: number } }`
+
+### `NcSensorDwellSchema`
+
+- `state`: `NcSensorTransitionSchema`
+- `afterSec`: `number`
+- `repeatEverySec?`: `number`
+- `maxRepeats?`: `number`
+- `notifyOnEnd?`: `boolean`
 
 ### `NcSensorTransitionSchema`
 
