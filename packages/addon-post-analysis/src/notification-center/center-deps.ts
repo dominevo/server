@@ -259,6 +259,14 @@ export interface NotificationCenterDeps {
    *  - `reading` — open or secure, with the state word.
    * `unknown` and absent never block and are never treated as secure.
    */
+  /**
+   * A device's runtime slices by cap name, for the sensor DWELL (planning#1145).
+   * `null` = the read FAILED (D393) — never "no slices". Absent = no dwell rule
+   * can ever fire on this node (it is inert and says so once).
+   */
+  readonly readSensorSlices?: (
+    deviceId: number,
+  ) => Promise<Readonly<Record<string, unknown>> | null>
   readonly readDeviceOpenings?: (
     ids: readonly number[],
   ) => Promise<ReadonlyMap<number, NcAlarmOpening>>

@@ -63,7 +63,7 @@ export const NC_EMPTY_CYCLE_VARS: NcApplianceCycleVars = {
 }
 
 /** `52 minutes` / `1 h 12 min` / `2 h`; `''` below one minute (never "0 minutes"). */
-function durationText(texts: NcTextCatalog, durationMs: number | null): string {
+export function durationText(texts: NcTextCatalog, durationMs: number | null): string {
   if (durationMs === null || !Number.isFinite(durationMs)) return ''
   const totalMinutes = Math.round(durationMs / 60_000)
   if (totalMinutes < 1) return ''

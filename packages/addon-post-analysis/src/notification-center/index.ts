@@ -142,6 +142,8 @@ import { isLinkedStillId, type NcLinkedStills, NcLinkedStillShelf } from './link
 import { NcLivenessLedger } from './liveness-ledger.js'
 import { NcAlertEpisodeLedger } from './alert-episode-ledger.js'
 import { OccupancyStore } from './occupancy-store.js'
+import { NcSensorDwellWatch } from './sensor-dwell-watch.js'
+import { SensorDwellStore } from './sensor-dwell-store.js'
 import {
   type OccupancyArmedFlip,
   type OccupancyEdge,
@@ -534,6 +536,8 @@ export class NotificationCenter implements NcEventConsumer {
     },
   })
   private readonly occupancyStore: OccupancyStore
+  /** planning#1145: a sensor that STAYS in a state — hub-only, RAM episodes over a durable ledger. */
+  private readonly sensorDwell: NcSensorDwellWatch
   /** Rendered watched-occupancy-key set as last logged — the change gate for
    *  {@link reportOccupancyWatch} (it runs on every rule-reload tick). */
   private lastOccupancyWatchReport = ''
@@ -1069,6 +1073,19 @@ export class NotificationCenter implements NcEventConsumer {
     this.occupancyStore = new OccupancyStore({
       ...durableStore,
       logger: this.logger.child('occupancy'),
+    })
+    this.sensorDwell = new NcSensorDwellWatch({
+      logger: this.logger.child('sensor-dwell'),
+      now: () => this.now(),
+      store: new SensorDwellStore({ ...durableStore, logger: this.logger.child('sensor-dwell') }),
+      rules: () => (this.rules.isLoaded() ? this.rules.listEnabled('device-event') : null),
+      emit: async (event) => {
+        const report = await this.consumeEventAndReport(event)
+        return report.outcomes.some((outcome) => outcome.matched)
+      },
+      sensorCandidates: () =>
+        this.deviceDirectory.isWarm() ? this.deviceDirectory.nonCameraIds() : [],
+      ...(deps.readSensorSlices !== undefined ? { readSlices: deps.readSensorSlices } : {}),
     })
     this.groupStore = new NcGroupStore({
       ...durableStore,
@@ -1727,6 +1744,9 @@ export class NotificationCenter implements NcEventConsumer {
       hydrateLiveness: () => self.hydrateLiveness(),
       hydrateNotifiedTracks: (rows) => self.hydrateNotifiedTracks(rows),
       hydrateOccupancy: () => self.hydrateOccupancy(),
+      get sensorDwell() {
+        return self.sensorDwell
+      },
       get hydration() {
         return self.hydration
       },
@@ -1923,6 +1943,7 @@ export class NotificationCenter implements NcEventConsumer {
    */
   consumeEvent(event: NcIncomingEvent): void {
     if (!this.evaluationActive) return
+    this.sensorDwell.observeLive(event.subject)
     this.scheduleEvaluation(event)
   }
   private liveIntakeHost(): LiveIntakeHost {
@@ -2554,6 +2575,9 @@ export class NotificationCenter implements NcEventConsumer {
         return self.pruner
       },
       refreshOccupancyWatch: () => self.refreshOccupancyWatch(),
+      get sensorDwell() {
+        return self.sensorDwell
+      },
       reloadTexts: () => self.reloadTexts(),
       reportLivenessDrop: (incoming, verdict) => self.reportLivenessDrop(incoming, verdict),
       get ruleAi() {
@@ -2911,6 +2935,9 @@ export class NotificationCenter implements NcEventConsumer {
       },
       get occupancyStore() {
         return self.occupancyStore
+      },
+      get sensorDwell() {
+        return self.sensorDwell
       },
       get outbox() {
         return self.outbox

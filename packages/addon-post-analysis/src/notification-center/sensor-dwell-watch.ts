@@ -1,0 +1,518 @@
+/**
+ * The host of a sensor DWELL (planning#1145, D1167): it feeds the pure
+ * {@link SensorDwellWatcher} with readings, keeps one timer per open episode,
+ * persists every step, and fires a notice by RE-ENTERING the one door
+ * (`consumeEventAndReport`) — so mute, snooze, schedule, the deviceState gate and
+ * the live picture all apply exactly as they do to the edge the sensor raised.
+ *
+ * Sources of truth, in order:
+ *  - the SLICE (`readSlices`): every reading comes from the device's own
+ *    runtime state, never from an event's payload — an event is only a nudge;
+ *  - the durable ledger (`SensorDwellStore`): `since` and how many notices went;
+ *  - the timers, which are a convenience: the 30 s reload tick sweeps the same
+ *    deadlines, so a lost timer delays a notice by at most a tick.
+ *
+ * A FRESH read precedes every fire: a notice goes out only if the slice still
+ * reads in the state. A failed read skips this fire and logs it; the next tick
+ * retries. A failed read never starts, ends or fires anything (D49, D393).
+ */
+import {
+  type IScopedLogger,
+  type NcRule,
+  sensorChangedAtOf,
+  sensorLevelCapOf,
+  sensorLevelOf,
+} from '@dominevo/types'
+import type { NcIncomingEvent } from './event-intake.js'
+import type { NcRuleSubject } from './rule-engine.js'
+import type { SensorDwellStore } from './sensor-dwell-store.js'
+import {
+  type DwellDue,
+  type DwellEpisode,
+  type DwellReading,
+  type DwellRuleSpec,
+  type DwellSource,
+  dwellEpisodeKey,
+  nextDwellDeadline,
+  SensorDwellWatcher,
+} from './sensor-dwell-watcher.js'
+
+/** A device's runtime slices by cap name; `null` = the read FAILED (never "empty"). */
+export type SensorSlices = Readonly<Record<string, unknown>>
+
+export interface SensorDwellWatchDeps {
+  readonly logger: IScopedLogger
+  readonly now: () => number
+  readonly store: SensorDwellStore
+  /** The enabled device-event rules; `null` until the rule mirror was read once (D49). */
+  readonly rules: () => readonly NcRule[] | null
+  /** Absent = this node cannot read slices: the watch is inert (and says so once). */
+  readonly readSlices?: (deviceId: number) => Promise<SensorSlices | null>
+  /** The ONE door, reporting form: true when a rule matched. */
+  readonly emit: (event: NcIncomingEvent) => Promise<boolean>
+  /** Non-camera device ids, for the boot scan of rules that name no device. */
+  readonly sensorCandidates?: () => readonly number[]
+  /** A cancellable one-shot timer; defaults to an unref'd `setTimeout`. */
+  readonly schedule?: (run: () => void, delayMs: number) => () => void
+}
+
+/** A timer never waits longer than this; it re-arms itself (the tick sweeps anyway). */
+const MAX_TIMER_MS = 24 * 3_600_000
+/** An OVERDUE episode (its fire was skipped) is retried no sooner than this; the tick also sweeps. */
+const RETRY_MS = 30_000
+/** Concurrent slice reads of the boot scan. */
+const BOOT_SCAN_CONCURRENCY = 4
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function sliceFor(slices: SensorSlices, kind: string): Record<string, unknown> | null {
+  const cap = sensorLevelCapOf(kind)
+  if (cap === undefined) return null
+  const value = Object.entries(slices).find(([name]) => name === cap)?.[1]
+  return isRecord(value) ? value : null
+}
+
+function defaultSchedule(run: () => void, delayMs: number): () => void {
+  const timer = setTimeout(run, delayMs)
+  timer.unref()
+  return () => clearTimeout(timer)
+}
+
+function specOf(rule: NcRule): DwellRuleSpec | null {
+  const dwell = rule.conditions.sensorDwell
+  if (dwell === undefined) return null
+  return {
+    ruleId: rule.id,
+    state: dwell.state,
+    afterMs: dwell.afterSec * 1000,
+    ...(dwell.repeatEverySec !== undefined ? { repeatEveryMs: dwell.repeatEverySec * 1000 } : {}),
+    ...(dwell.maxRepeats !== undefined ? { maxRepeats: dwell.maxRepeats } : {}),
+    notifyOnEnd: dwell.notifyOnEnd === true,
+  }
+}
+
+function lower(values: readonly string[]): ReadonlySet<string> {
+  return new Set(values.map((value) => value.trim().toLowerCase()))
+}
+
+interface WatchedRule {
+  readonly rule: NcRule
+  readonly spec: DwellRuleSpec
+  readonly kinds: ReadonlySet<string>
+}
+
+export class NcSensorDwellWatch {
+  private readonly watcher = new SensorDwellWatcher()
+  private readonly timers = new Map<string, () => void>()
+  /** Sensors seen on a live edge this process, by kind — reconcile candidates. */
+  private readonly observed = new Map<number, Set<string>>()
+  private readonly schedule: (run: () => void, delayMs: number) => () => void
+  private chain: Promise<void> = Promise.resolve()
+  private disposed = false
+  private inertLogged = false
+
+  constructor(private readonly deps: SensorDwellWatchDeps) {
+    this.schedule = deps.schedule ?? defaultSchedule
+  }
+
+  /** Open episodes, for specs and the boot report. */
+  episodes(): readonly DwellEpisode[] {
+    return this.watcher.episodes()
+  }
+
+  // ── boot ──────────────────────────────────────────────────────────
+
+  /**
+   * Boot: load the ledger, read the slices once (episodes, the rules' named
+   * devices, and — for a rule naming no device — every non-camera device), then
+   * re-arm. A deadline that passed during downtime fires ONCE if the fresh read
+   * still says raised. An unanswered ledger or read fires nothing.
+   */
+  async hydrate(): Promise<void> {
+    const rows = await this.deps.store.load()
+    if (!this.deps.store.hasAnswered()) {
+      this.deps.logger.warn('sensor dwell ledger unanswered at boot: nothing re-armed')
+      return
+    }
+    this.watcher.hydrate(rows)
+    await this.run(async () => {
+      await this.reconcile('read', true)
+      await this.sweep()
+    })
+  }
+
+  /** The 30 s reload tick: reconcile the episodes against the slices, then sweep deadlines. */
+  tick(): Promise<void> {
+    return this.run(async () => {
+      await this.reconcile('read', false)
+      await this.sweep()
+    })
+  }
+
+  /**
+   * A live sensor edge was consumed. It is a NUDGE: the sensor is registered as
+   * observed and ONE fresh read of it decides — the event's own payload is never
+   * the level. The read is the edge's confirmation, so it counts like an event
+   * (a clear ends the episode at once).
+   */
+  observeLive(subject: NcRuleSubject): void {
+    if (subject.kind !== 'device-event' || subject.source !== 'sensor') return
+    if (subject.sensorDwell !== undefined || subject.sensorKind === undefined) return
+    if (sensorLevelCapOf(subject.sensorKind) === undefined) return
+    const sensorId = subject.linkedSensorId ?? subject.sourceDeviceId ?? subject.deviceId
+    const kinds = this.observed.get(sensorId) ?? new Set<string>()
+    kinds.add(subject.sensorKind.trim().toLowerCase())
+    this.observed.set(sensorId, kinds)
+    if (this.watchedRules().length === 0) return
+    void this.run(async () => {
+      await this.reconcile('event', false, new Set([sensorId]))
+      await this.sweep()
+    })
+  }
+
+  evictDevice(deviceId: number): void {
+    this.observed.delete(deviceId)
+    for (const episode of this.watcher.evictDevice(deviceId)) this.cancelTimer(episode)
+    this.deps.store.evictDevice(deviceId)
+  }
+
+  dispose(): void {
+    this.disposed = true
+    for (const cancel of this.timers.values()) cancel()
+    this.timers.clear()
+  }
+
+  // ── the single lane ───────────────────────────────────────────────
+
+  /** Everything that touches the watcher runs on one chain: no two reads interleave. */
+  private run(work: () => Promise<void>): Promise<void> {
+    const next = this.chain.then(async () => {
+      if (this.disposed) return
+      try {
+        await work()
+      } catch (err: unknown) {
+        this.deps.logger.warn('sensor dwell pass failed', { meta: { error: String(err) } })
+      }
+    })
+    this.chain = next
+    return next
+  }
+
+  private watchedRules(): readonly WatchedRule[] {
+    const rules = this.deps.rules()
+    if (rules === null) return []
+    const watched: WatchedRule[] = []
+    for (const rule of rules) {
+      const spec = specOf(rule)
+      if (spec === null || !rule.enabled) continue
+      watched.push({ rule, spec, kinds: lower(rule.conditions.sensorKinds ?? []) })
+    }
+    return watched
+  }
+
+  private covers(entry: WatchedRule, sensorId: number, kind: string): boolean {
+    if (!entry.kinds.has(kind.trim().toLowerCase())) return false
+    const { devices, devicesExclude } = entry.rule.conditions
+    if (devices !== undefined && devices.length > 0 && !devices.includes(sensorId)) return false
+    return devicesExclude === undefined || !devicesExclude.includes(sensorId)
+  }
+
+  // ── reconcile ─────────────────────────────────────────────────────
+
+  private async reconcile(
+    source: DwellSource,
+    boot: boolean,
+    only?: ReadonlySet<number>,
+  ): Promise<void> {
+    if (this.deps.readSlices === undefined) {
+      if (!this.inertLogged) {
+        this.inertLogged = true
+        this.deps.logger.info('sensor dwell inert: this node cannot read device slices')
+      }
+      return
+    }
+    const rules = this.deps.rules()
+    if (rules === null) return
+    const watched = this.watchedRules()
+    await this.dropUnwatched(watched)
+    if (watched.length === 0) return
+    const sensors = this.candidateSensors(watched, boot, only)
+    const reads = await this.readAll([...sensors])
+    for (const entry of watched) {
+      for (const [sensorId, slices] of reads) {
+        for (const kind of entry.kinds) {
+          if (!this.covers(entry, sensorId, kind)) continue
+          if (slices === null) continue
+          await this.apply(entry, { sensorId, kind }, slices, source)
+        }
+      }
+    }
+    for (const [sensorId, slices] of reads) {
+      if (slices !== null) continue
+      this.deps.logger.debug('sensor dwell read failed: episode kept', {
+        tags: { deviceId: sensorId },
+      })
+    }
+  }
+
+  private candidateSensors(
+    watched: readonly WatchedRule[],
+    boot: boolean,
+    only: ReadonlySet<number> | undefined,
+  ): ReadonlySet<number> {
+    const ids = new Set<number>()
+    for (const episode of this.watcher.episodes()) ids.add(episode.sensorId)
+    for (const entry of watched) {
+      for (const id of entry.rule.conditions.devices ?? []) ids.add(id)
+      for (const [id, kinds] of this.observed) {
+        if ([...kinds].some((kind) => entry.kinds.has(kind))) ids.add(id)
+      }
+      const unfiltered = (entry.rule.conditions.devices ?? []).length === 0
+      if (boot && unfiltered) for (const id of this.deps.sensorCandidates?.() ?? []) ids.add(id)
+    }
+    if (only === undefined) return ids
+    return new Set([...ids].filter((id) => only.has(id)))
+  }
+
+  private async readAll(
+    sensorIds: readonly number[],
+  ): Promise<ReadonlyMap<number, SensorSlices | null>> {
+    const read = this.deps.readSlices
+    const out = new Map<number, SensorSlices | null>()
+    if (read === undefined) return out
+    let next = 0
+    const worker = async (): Promise<void> => {
+      while (next < sensorIds.length) {
+        const sensorId = sensorIds[next++]
+        if (sensorId === undefined) return
+        try {
+          out.set(sensorId, await read(sensorId))
+        } catch {
+          out.set(sensorId, null)
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: BOOT_SCAN_CONCURRENCY }, worker))
+    return out
+  }
+
+  private readingOf(kind: string, slices: SensorSlices): DwellReading {
+    const slice = sliceFor(slices, kind)
+    return { level: sensorLevelOf(kind, slice), changedAt: sensorChangedAtOf(kind, slice) }
+  }
+
+  private async apply(
+    entry: WatchedRule,
+    sensor: { readonly sensorId: number; readonly kind: string },
+    slices: SensorSlices,
+    source: DwellSource,
+  ): Promise<void> {
+    const now = this.deps.now()
+    const change = this.watcher.observe(
+      entry.spec,
+      sensor,
+      this.readingOf(sensor.kind, slices),
+      now,
+      source,
+    )
+    if (change.type === 'started') {
+      this.deps.logger.info('sensor dwell started', {
+        tags: { deviceId: sensor.sensorId },
+        meta: { ruleId: entry.rule.id, kind: sensor.kind, since: change.episode.since },
+      })
+      await this.persist(change.episode)
+      this.arm(change.episode)
+    } else if (change.type === 'ended') {
+      await this.finish(entry, change.episode, change.notify, now)
+    }
+  }
+
+  private async finish(
+    entry: WatchedRule,
+    episode: DwellEpisode,
+    notify: boolean,
+    now: number,
+  ): Promise<void> {
+    this.cancelTimer(episode)
+    this.deps.logger.info('sensor dwell ended', {
+      tags: { deviceId: episode.sensorId },
+      meta: {
+        ruleId: entry.rule.id,
+        firedCount: episode.firedCount,
+        heldMs: now - episode.since,
+        notify,
+      },
+    })
+    try {
+      await this.deps.store.forget(episode)
+    } catch (err: unknown) {
+      this.deps.logger.warn('sensor dwell row not removed', {
+        tags: { deviceId: episode.sensorId },
+        meta: { ruleId: entry.rule.id, error: String(err) },
+      })
+    }
+    if (notify) await this.emitNotice(episode, 'end', entry.spec.state, 0, now, now)
+  }
+
+  private async dropUnwatched(watched: readonly WatchedRule[]): Promise<void> {
+    const specs = new Map(watched.map((entry) => [entry.spec.ruleId, entry.spec]))
+    for (const episode of this.watcher.dropUnwatched(specs)) {
+      this.cancelTimer(episode)
+      this.deps.logger.info('sensor dwell dropped: its rule no longer watches it', {
+        tags: { deviceId: episode.sensorId },
+        meta: { ruleId: episode.ruleId },
+      })
+      await this.deps.store.forget(episode).catch(() => undefined)
+    }
+  }
+
+  // ── fire ──────────────────────────────────────────────────────────
+
+  private async sweep(): Promise<void> {
+    const watched = this.watchedRules()
+    const specs = new Map(watched.map((entry) => [entry.spec.ruleId, entry.spec]))
+    for (const due of this.watcher.due(specs, this.deps.now())) {
+      const entry = watched.find((item) => item.spec.ruleId === due.episode.ruleId)
+      if (entry !== undefined) await this.fire(entry, due)
+    }
+    for (const episode of this.watcher.episodes()) {
+      if (!this.timers.has(dwellEpisodeKey(episode.ruleId, episode.sensorId))) this.arm(episode)
+    }
+  }
+
+  /** A FRESH read, then the notice — only if the sensor still reads in the state. */
+  private async fire(entry: WatchedRule, due: DwellDue): Promise<void> {
+    const { episode } = due
+    const tags = { deviceId: episode.sensorId }
+    const slices = await this.readFresh(episode.sensorId)
+    if (slices === null) {
+      this.deps.logger.warn('sensor dwell fire skipped: the sensor could not be read', {
+        tags,
+        meta: { ruleId: entry.rule.id, retry: 'next tick' },
+      })
+      return
+    }
+    const reading = this.readingOf(episode.kind, slices)
+    if (reading.level === undefined) {
+      this.deps.logger.warn('sensor dwell fire skipped: the sensor has no level', {
+        tags,
+        meta: { ruleId: entry.rule.id, retry: 'next tick' },
+      })
+      return
+    }
+    if (reading.level !== (entry.spec.state === 'raised')) {
+      this.deps.logger.info('sensor dwell fire skipped: the sensor left the state', {
+        tags,
+        meta: { ruleId: entry.rule.id },
+      })
+      await this.apply(entry, episode, slices, 'read')
+      return
+    }
+    const now = this.deps.now()
+    await this.emitNotice(episode, due.phase, entry.spec.state, due.n, due.deadlineMs, now)
+    const fired = this.watcher.markFired(dwellEpisodeKey(episode.ruleId, episode.sensorId), now)
+    if (fired === undefined) return
+    await this.persist(fired)
+    this.arm(fired)
+  }
+
+  private async readFresh(sensorId: number): Promise<SensorSlices | null> {
+    try {
+      return (await this.deps.readSlices?.(sensorId)) ?? null
+    } catch {
+      return null
+    }
+  }
+
+  private async emitNotice(
+    episode: DwellEpisode,
+    phase: 'first' | 'repeat' | 'end',
+    state: DwellRuleSpec['state'],
+    n: number,
+    timestamp: number,
+    now: number,
+  ): Promise<void> {
+    const tags = { deviceId: episode.sensorId }
+    const tail = phase === 'end' ? 'end' : String(n)
+    const recordId = `dwell:${String(episode.sensorId)}:${String(episode.since)}:${tail}`
+    const subject: NcRuleSubject = {
+      kind: 'device-event',
+      recordId,
+      deviceId: episode.sensorId,
+      timestamp,
+      classNames: [],
+      zones: [],
+      source: 'sensor',
+      sensorKind: episode.kind,
+      linkedCameraIds: [],
+      sensorDwell: {
+        phase,
+        state,
+        n,
+        sinceMs: episode.since,
+        heldMs: Math.max(0, now - episode.since),
+      },
+    }
+    const event: NcIncomingEvent = {
+      subject,
+      kind: 'device-event',
+      origin: 'sensor',
+      controls: { onlyRuleId: episode.ruleId },
+      log: () => ({ tags, meta: { recordId, ruleId: episode.ruleId, phase } }),
+    }
+    try {
+      const matched = await this.deps.emit(event)
+      if (!matched) {
+        this.deps.logger.info('sensor dwell notice matched no rule', {
+          tags,
+          meta: { ruleId: episode.ruleId, phase, recordId },
+        })
+      }
+    } catch (err: unknown) {
+      this.deps.logger.warn('sensor dwell notice not delivered', {
+        tags,
+        meta: { ruleId: episode.ruleId, phase, recordId, error: String(err) },
+      })
+    }
+  }
+
+  // ── timers and rows ───────────────────────────────────────────────
+
+  private arm(episode: DwellEpisode): void {
+    this.cancelTimer(episode)
+    if (this.disposed) return
+    const watched = this.watchedRules().find((entry) => entry.spec.ruleId === episode.ruleId)
+    if (watched === undefined) return
+    const deadline = nextDwellDeadline(watched.spec, episode)
+    if (deadline === null) return
+    const wait = deadline - this.deps.now()
+    const delay = wait <= 0 ? RETRY_MS : Math.min(MAX_TIMER_MS, wait)
+    const key = dwellEpisodeKey(episode.ruleId, episode.sensorId)
+    this.timers.set(
+      key,
+      this.schedule(() => {
+        this.timers.delete(key)
+        void this.run(() => this.sweep())
+      }, delay),
+    )
+  }
+
+  private cancelTimer(episode: DwellEpisode): void {
+    const key = dwellEpisodeKey(episode.ruleId, episode.sensorId)
+    this.timers.get(key)?.()
+    this.timers.delete(key)
+  }
+
+  private async persist(episode: DwellEpisode): Promise<void> {
+    try {
+      await this.deps.store.put(episode)
+    } catch (err: unknown) {
+      this.deps.logger.warn('sensor dwell row not written', {
+        tags: { deviceId: episode.sensorId },
+        meta: { ruleId: episode.ruleId, error: String(err) },
+      })
+    }
+  }
+}

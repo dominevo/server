@@ -360,6 +360,22 @@ export type NcAudioWindowSubject =
     }
 
 /** The normalized view of a persisted record the engine evaluates. */
+/** Which notice of a dwell episode a subject speaks for. `end` = the follow-up. */
+export type NcSensorDwellPhase = 'first' | 'repeat' | 'end'
+
+/** What a dwell subject freezes: the phase, the repeat ordinal and how long it held. */
+export interface NcSensorDwellFact {
+  readonly phase: NcSensorDwellPhase
+  /** The level the rule waits in — it picks the wording ("still open" vs "still closed"). */
+  readonly state: 'raised' | 'cleared'
+  /** 0 for the first notice, 1.. for a repeat; 0 on the end follow-up. */
+  readonly n: number
+  /** Episode start: the slice's own `lastChangedAt` on first sight (epoch ms). */
+  readonly sinceMs: number
+  /** How long it had held when this notice was decided (epoch ms difference). */
+  readonly heldMs: number
+}
+
 export interface NcRuleSubject {
   readonly kind: NcSubjectKind
   readonly recordId: string
@@ -513,6 +529,14 @@ export interface NcRuleSubject {
   /** DEVICE-EVENT: the word the sensor moved to (`unlocked`, `open`, `raised`…) —
    *  what an alarm sentence tells beside the device's name. Absent when unreadable. */
   readonly sensorState?: string
+  /**
+   * DEVICE-EVENT: this subject is a sensor DWELL (planning#1145) — the sensor has
+   * stayed in a state, or has just left it after a notified dwell. Built only by
+   * the dwell watch (`sensor-dwell-watch.ts`); no intake produces it. A rule
+   * carrying `sensorDwell` matches ONLY such a subject, and such a subject
+   * reaches ONLY such a rule.
+   */
+  readonly sensorDwell?: NcSensorDwellFact
   /** PACKAGE-EVENT: which lifecycle phase this record represents. */
   readonly packagePhase?: NcPackagePhase
   /**
@@ -1207,6 +1231,7 @@ export function presentConditionIds(c: NcConditions): readonly string[] {
   if (c.sensorKinds !== undefined && c.sensorKinds.length > 0) ids.push('sensorKinds')
   if (c.eventTypeTokens !== undefined && c.eventTypeTokens.length > 0) ids.push('eventTypeTokens')
   if (c.sensorTransition !== undefined) ids.push('sensorTransition')
+  if (c.sensorDwell !== undefined) ids.push('sensorDwell')
   if (c.packagePhase !== undefined && c.packagePhase !== 'both') ids.push('packagePhase')
   if (c.customZones !== undefined && c.customZones.length > 0) ids.push('customZones')
   if (c.occupancy !== undefined) ids.push('occupancy')
@@ -1320,6 +1345,8 @@ export function deviceEventRuleMayFireOnKind(
 ): boolean {
   const c = rule.conditions
   if (c.occupancy !== undefined) return false
+  // A dwell rule fires only on a dwell subject (planning#1145), never on a live edge.
+  if (c.sensorDwell !== undefined) return false
   // The chosen EDGE (D640), with the evaluation's own predicate: an unknown
   // edge (`undefined`) never refuses, so the gate stays coarse the safe way.
   if (sensorTransitionRefuses(c.sensorTransition, sensorRaised)) return false
@@ -1996,6 +2023,11 @@ export function evaluateRule(
   if (sensorTransitionRefuses(c.sensorTransition, subject.sensorRaised)) {
     return fail('sensorTransition')
   }
+  // A DWELL (planning#1145): the rule asks for it, the subject must be one — and a
+  // dwell subject is meant for a dwell rule only. Both directions fail by name.
+  if ((c.sensorDwell !== undefined) !== (subject.sensorDwell !== undefined)) {
+    return fail('sensorDwell')
+  }
 
   // Package-event phase. `both` matches either phase; a specific phase must
   // equal the subject's (a package subject always carries one).
@@ -2240,9 +2272,17 @@ export function cooldownKey(rule: NcThrottledRule, subject: NcRuleSubject): stri
   // eaten by the delivery that preceded it. At the default 60 s cooldown a
   // parcel snatched within the minute would be notified only as delivered.
   const phaseKey = subject.packagePhase !== undefined ? `:p:${subject.packagePhase}` : ''
+  // A dwell's follow-up (the sensor left its state) is news of its own: it must
+  // not be eaten by the "still held" notice that preceded it (planning#1145).
+  const dwellKey =
+    subject.sensorDwell === undefined
+      ? ''
+      : subject.sensorDwell.phase === 'end'
+        ? ':w:end'
+        : ':w:held'
   return rule.throttle.scope === 'rule'
-    ? `r:${rule.id}${kindKey}${phaseKey}${classKey}`
-    : `r:${rule.id}:${scopeRef}${phaseKey}${classKey}`
+    ? `r:${rule.id}${kindKey}${phaseKey}${dwellKey}${classKey}`
+    : `r:${rule.id}:${scopeRef}${phaseKey}${dwellKey}${classKey}`
 }
 
 /** True when the rule fired within its cooldown window before `now`. */

@@ -3,6 +3,7 @@
  * The class method forwards private state through {@link BootLifecycleHost}.
  */
 
+import type { NcSensorDwellWatch } from './sensor-dwell-watch.js'
 import type { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import { NcAlertStore } from './alerts/alert-store.js'
 import { NcDeviceDirectory } from './device-directory.js'
@@ -62,6 +63,7 @@ export interface BootLifecycleHost {
   hydrateLiveness(): Promise<void>
   hydrateNotifiedTracks(rows: readonly NcOutboxEntry[] | null): Promise<void>
   hydrateOccupancy(): Promise<void>
+  readonly sensorDwell: NcSensorDwellWatch
   hydration: Promise<void> | null
   intakeOpenedAt: number
   readonly linkedStills: NcLinkedStillShelf | null
@@ -352,6 +354,8 @@ export async function runBootBackfill(host: BootLifecycleHost): Promise<void> {
     return
   }
   if (!(await phase('occupancy', () => host.hydrateOccupancy()))) return
+  // planning#1145: the dwell episodes, re-armed AFTER the directory so the boot scan can name sensors.
+  if (!(await phase('sensorDwell', () => host.sensorDwell.hydrate()))) return
   // The notified set is hydrated INSIDE the outbox phase, so it precedes the reconcile
   // whatever happens to the load: it is the replay's exactly-once guard (D692 C9). Its
   // read is the boot's ONE 24 h recent-rows read, which the cooldown reseed shares.
@@ -421,6 +425,7 @@ export async function stop(host: BootLifecycleHost): Promise<void> {
   host.linkedStills?.clear()
   host.addonUpdates.dispose()
   host.livenessHoldoff.dispose()
+  host.sensorDwell.dispose()
   host.nodeLivenessHoldoff.dispose()
   host.streamLivenessHoldoff.dispose()
   host.plannedUpdateReturns.dispose()

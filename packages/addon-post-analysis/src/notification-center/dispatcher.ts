@@ -66,6 +66,7 @@ import {
   NC_UNKNOWN_CYCLE_FACTS,
   type NcApplianceCycleFacts,
   type NcResolveApplianceCycleFacts,
+  durationText,
   ncApplianceCycleVars,
 } from './appliance-cycle.js'
 import { artifactKindForMediaType, type NcArtifactPublishMeta } from './artifact-index.js'
@@ -144,6 +145,7 @@ import {
   cleanSourcePreference,
   isAnnotatedSceneKind,
   type NcRuleFireRef,
+  type NcSensorDwellFact,
   type NcSystemEventSubject,
 } from './rule-engine.js'
 import { localizedSensorState, sensorStateToken } from './sensor-state-label.js'
@@ -4091,6 +4093,33 @@ function systemEventParamsForTemplate(
   )
 }
 
+/** `still open` / `still closed`, from the kind frozen on the row; empty when nobody worded it. */
+function dwellStateWording(
+  texts: NcTextCatalog,
+  kind: string,
+  state: 'raised' | 'cleared',
+): string {
+  const key = `sensor.dwell.${kind}.${state}`
+  return texts.has(key) ? texts.text({ key, vars: {} }).trim() : ''
+}
+
+const NO_DWELL_VARS = { heldFor: '', since: '', repeat: '' } as const
+
+/** `{{heldFor}}`, `{{since}}`, `{{repeat}}` of a dwell row. */
+function dwellVars(
+  texts: NcTextCatalog,
+  dwell: NcSensorDwellFact | undefined,
+  timeZone: string | undefined,
+): Readonly<Record<'heldFor' | 'since' | 'repeat', string>> {
+  if (dwell === undefined) return NO_DWELL_VARS
+  const held = durationText(texts, dwell.heldMs)
+  return {
+    heldFor: held === '' ? texts.text({ key: 'sensor.dwell.lessThanMinute', vars: {} }) : held,
+    since: ncClockText(texts.language, dwell.sinceMs, timeZone),
+    repeat: dwell.phase === 'repeat' ? String(dwell.n) : '',
+  }
+}
+
 export function buildTemplateVars(
   texts: NcTextCatalog,
   entry: NcOutboxEntry,
@@ -4204,11 +4233,17 @@ export function buildTemplateVars(
     // DEVICE-EVENT — the state it moved to, in this catalog's language.
     // A row enqueued before the token was frozen still reads a short press
     // off `eventType` (`press` → pressed).
-    sensorState: localizedSensorState(
-      texts,
-      subject.sensorState ?? sensorStateToken(undefined, subject.eventType),
-      subject.className,
-    ),
+    sensorState:
+      subject.sensorDwell !== undefined
+        ? dwellStateWording(texts, subject.className, subject.sensorDwell.state)
+        : localizedSensorState(
+            texts,
+            subject.sensorState ?? sensorStateToken(undefined, subject.eventType),
+            subject.className,
+          ),
+    // A sensor DWELL (planning#1145): how long it held, since when, which repeat.
+    // Empty on every other row, per the missing-var rule.
+    ...dwellVars(texts, subject.sensorDwell, timeZone),
     // A FINISHED appliance cycle: duration / energy and their sentence
     // fragments; empty on every other row, per the missing-var rule.
     ...(cycle !== undefined ? ncApplianceCycleVars(texts, cycle) : NC_EMPTY_CYCLE_VARS),
@@ -4401,6 +4436,9 @@ function alarmChangesText(
  */
 function bodyKeyFor(entry: NcOutboxEntry): string {
   const subject = entry.payload.subject
+  if (subject.sensorDwell !== undefined) {
+    return subject.sensorDwell.phase === 'end' ? 'sensor.dwell.end.body' : 'sensor.dwell.body'
+  }
   // A system-event row without a key is a PRE-CATALOG row. The empty key
   // resolves to nothing, which is exactly what sends `renderText` to the
   // sentence frozen on the row — a system row must never borrow the detection
@@ -4521,6 +4559,7 @@ function finishCatalogTitle(
 /** The default TITLE key — same shape, same pre-catalog reasoning. */
 function titleKeyFor(entry: NcOutboxEntry): string {
   const systemEvent = entry.payload.subject.systemEvent
+  if (entry.payload.subject.sensorDwell?.phase === 'end') return 'sensor.dwell.end.title'
   if (systemEvent !== undefined) return systemEvent.titleKey ?? ''
   if (entry.payload.subject.applianceCycle !== undefined) return 'appliance.finished.title'
   // D706: an alarm rule's push during the entry delay or after the trigger.

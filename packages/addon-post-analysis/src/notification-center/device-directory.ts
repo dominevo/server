@@ -478,6 +478,11 @@ export class NcDeviceDirectory {
     return this.answered > 0
   }
 
+  /** Every known device that is not a camera — the boot scan of a dwell rule that names no device. */
+  nonCameraIds(): readonly number[] {
+    return [...this.devices.values()].filter((d) => !d.isCamera).map((d) => d.deviceId)
+  }
+
   /** Has a refresh ever succeeded? A cold directory notifies about nothing. */
   isWarm(): boolean {
     return this.loadedOnce

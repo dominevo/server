@@ -56,7 +56,7 @@ import {
   translatedLegacyEntryId,
 } from './outbox-key.js'
 import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
-import type { NcPackagePhase, NcRuleFireRef } from './rule-engine.js'
+import type { NcPackagePhase, NcRuleFireRef, NcSensorDwellFact } from './rule-engine.js'
 import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
 import type { NcOutboxTargetSettings } from './target-settings.js'
 
@@ -630,6 +630,10 @@ export interface NcOutboxPayload {
      *  `open`, `pressed`), frozen at enqueue for `{{sensorState}}`. Absent when
      *  the slice and the event token name no state. */
     readonly sensorState?: string
+    /** A sensor DWELL row only (planning#1145): which notice of the episode this is,
+     *  frozen at enqueue for `{{heldFor}}`, `{{since}}`, `{{repeat}}` and the default
+     *  wording. Absent on every other row. */
+    readonly sensorDwell?: NcSensorDwellFact
     /** A FINISHED appliance cycle only: the appliance (the sensor, never the
      *  camera linked to it) whose duration and energy the default sentence
      *  reads. Absent on every other row. */

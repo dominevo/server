@@ -1,0 +1,391 @@
+import { type NcRule, NcRuleInputSchema } from '@dominevo/types'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { makeLogRecorder } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import type { NcIncomingEvent } from '../event-intake.js'
+import { NcSensorDwellWatch, type SensorSlices } from '../sensor-dwell-watch.js'
+import { SensorDwellStore } from '../sensor-dwell-store.js'
+import { makeNcRecords } from './support/nc-test-deps.js'
+
+// planning#1145 — the host: slice reads, the ledger, the timers and the one door.
+const SEC = 1000
+const DOOR = 41
+const T0 = 1_000_000
+
+function makeRule(dwell: Record<string, unknown>, extra: Record<string, unknown> = {}): NcRule {
+  return {
+    ...NcRuleInputSchema.parse({
+      name: 'Porta aperta',
+      delivery: 'device-event',
+      targets: [{ targetId: 't' }],
+      conditions: { sensorKinds: ['contact'], devices: [DOOR], sensorDwell: dwell, ...extra },
+    }),
+    id: 'r1',
+    enabled: true,
+  } as NcRule
+}
+
+const openSlice = (at: number): SensorSlices => ({
+  contact: { entryOpen: true, lastChangedAt: at },
+})
+const closedSlice = (at: number): SensorSlices => ({
+  contact: { entryOpen: false, lastChangedAt: at },
+})
+
+interface Harness {
+  readonly world: ReturnType<typeof makeNcRecords>
+  readonly log: ReturnType<typeof makeLogRecorder>
+  clock: number
+  rules: NcRule[] | null
+  slices: Map<number, SensorSlices | null>
+  emitted: NcIncomingEvent[]
+  matched: boolean
+  timers: Array<{ at: number; run: () => void; live: boolean }>
+  boot(): NcSensorDwellWatch
+}
+
+function harness(): Harness {
+  const world = makeNcRecords()
+  const log = makeLogRecorder()
+  const h: Harness = {
+    world,
+    log,
+    clock: T0,
+    rules: [],
+    slices: new Map(),
+    emitted: [],
+    matched: true,
+    timers: [],
+    boot() {
+      return new NcSensorDwellWatch({
+        logger: log.logger,
+        now: () => h.clock,
+        store: new SensorDwellStore({ records: world.records, logger: log.logger }),
+        rules: () => h.rules,
+        readSlices: async (id) => h.slices.get(id) ?? null,
+        emit: async (event) => {
+          h.emitted.push(event)
+          return h.matched
+        },
+        schedule: (run, delay) => {
+          const t = { at: h.clock + delay, run, live: true }
+          h.timers.push(t)
+          return () => {
+            t.live = false
+          }
+        },
+      })
+    },
+  }
+  return h
+}
+
+const phases = (h: Harness) => h.emitted.map((e) => e.subject.sensorDwell?.phase)
+
+describe('NcSensorDwellWatch', () => {
+  let h: Harness
+  beforeEach(() => {
+    h = harness()
+  })
+
+  it('fires once at the deadline, through the one door, for its own rule only', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    expect(h.emitted).toHaveLength(0)
+    h.clock = T0 + 599 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(0)
+    h.clock = T0 + 600 * SEC
+    await watch.tick()
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+    const event = h.emitted[0]
+    expect(event?.controls?.onlyRuleId).toBe('r1')
+    expect(event?.origin).toBe('sensor')
+    expect(event?.subject).toMatchObject({
+      kind: 'device-event',
+      deviceId: DOOR,
+      sensorKind: 'contact',
+      recordId: `dwell:${DOOR}:${T0}:0`,
+      timestamp: T0 + 600 * SEC,
+      sensorDwell: { phase: 'first', n: 0, sinceMs: T0, heldMs: 600 * SEC },
+    })
+  })
+
+  it('a timer deadline fires without waiting for the tick', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    const timer = h.timers.filter((t) => t.live).at(-1)
+    expect(timer?.at).toBe(T0 + 60 * SEC)
+    h.clock = T0 + 60 * SEC
+    timer?.run()
+    await watch.tick() // joins the chain the timer started
+    expect(h.emitted).toHaveLength(1)
+  })
+
+  it('a clear before the deadline cancels: nothing fires, the row is gone', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600, notifyOnEnd: true })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    h.slices.set(DOOR, closedSlice(T0 + 10 * SEC))
+    h.clock = T0 + 10 * SEC
+    watch.observeLive({
+      kind: 'device-event',
+      recordId: 'x',
+      deviceId: DOOR,
+      timestamp: h.clock,
+      classNames: [],
+      zones: [],
+      source: 'sensor',
+      sensorKind: 'contact',
+      sensorRaised: false,
+    })
+    h.clock = T0 + 700 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(0)
+    expect(watch.episodes()).toEqual([])
+    expect(
+      await new SensorDwellStore({ records: h.world.records, logger: h.log.logger }).load(),
+    ).toEqual([])
+  })
+
+  it('repeats and stops at maxRepeats; the end follow-up comes only after a fire', async () => {
+    h.rules = [
+      makeRule({
+        state: 'raised',
+        afterSec: 100,
+        repeatEverySec: 60,
+        maxRepeats: 1,
+        notifyOnEnd: true,
+      }),
+    ]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    for (const at of [100, 160, 220, 400]) {
+      h.clock = T0 + at * SEC
+      await watch.tick()
+    }
+    expect(phases(h)).toEqual(['first', 'repeat'])
+    h.slices.set(DOOR, closedSlice(T0 + 500 * SEC))
+    h.clock = T0 + 500 * SEC
+    await watch.tick()
+    expect(phases(h)).toEqual(['first', 'repeat']) // one clear read is not an end
+    h.clock = T0 + 530 * SEC
+    await watch.tick()
+    expect(phases(h)).toEqual(['first', 'repeat', 'end'])
+    expect(h.emitted[2]?.subject.recordId).toBe(`dwell:${DOOR}:${T0}:end`)
+  })
+
+  it('no end follow-up when nothing was sent, and none when notifyOnEnd is off', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600, notifyOnEnd: true })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    h.slices.set(DOOR, closedSlice(T0 + 5 * SEC))
+    for (const at of [30, 60]) {
+      h.clock = T0 + at * SEC
+      await watch.tick()
+    }
+    expect(h.emitted).toEqual([])
+  })
+
+  it('an unknown or unreadable slice is inert and says nothing started', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 1 })]
+    const watch = h.boot()
+    h.slices.set(DOOR, { contact: { entryOpen: true, lastChangedAt: 0 } }) // placeholder
+    await watch.hydrate()
+    h.slices.set(DOOR, null)
+    h.clock = T0 + 100 * SEC
+    await watch.tick()
+    expect(h.emitted).toEqual([])
+    expect(watch.episodes()).toEqual([])
+  })
+
+  it('restart mid-hold resumes at the ORIGINAL deadline', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 })]
+    h.slices.set(DOOR, openSlice(T0))
+    await h.boot().hydrate()
+    h.clock = T0 + 300 * SEC
+    const second = h.boot()
+    await second.hydrate()
+    expect(second.episodes()[0]?.since).toBe(T0)
+    h.clock = T0 + 599 * SEC
+    await second.tick()
+    expect(h.emitted).toHaveLength(0)
+    h.clock = T0 + 600 * SEC
+    await second.tick()
+    expect(h.emitted).toHaveLength(1)
+  })
+
+  it('a deadline that passed during downtime fires ONCE, and a second boot does not re-fire', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 })]
+    h.slices.set(DOOR, openSlice(T0))
+    await h.boot().hydrate()
+    h.clock = T0 + 5_000 * SEC // the hub was down past the deadline
+    const second = h.boot()
+    await second.hydrate()
+    expect(h.emitted).toHaveLength(1)
+    expect(h.emitted[0]?.subject.sensorDwell?.heldMs).toBe(5_000 * SEC)
+    const third = h.boot()
+    await third.hydrate()
+    await third.tick()
+    expect(h.emitted).toHaveLength(1)
+  })
+
+  it('a ledger that did not answer at boot fires nothing and re-arms nothing', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 1 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const failing = {
+      load: async () => [],
+      hasAnswered: () => false,
+      put: async () => undefined,
+      forget: async () => undefined,
+      evictDevice: () => 0,
+    }
+    h.clock = T0 + 100 * SEC
+    const watch = new NcSensorDwellWatch({
+      logger: h.log.logger,
+      now: () => h.clock,
+      store: failing as unknown as SensorDwellStore,
+      rules: () => h.rules,
+      readSlices: async (id) => h.slices.get(id) ?? null,
+      emit: async (event) => {
+        h.emitted.push(event)
+        return true
+      },
+    })
+    await watch.hydrate()
+    expect(h.emitted).toEqual([])
+    expect(watch.episodes()).toEqual([])
+  })
+
+  it('a LOST "opened" starts from the slice lastChangedAt', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 })]
+    const watch = h.boot()
+    await watch.hydrate() // no slice yet
+    h.slices.set(DOOR, openSlice(T0 - 500 * SEC))
+    h.clock = T0
+    await watch.tick()
+    expect(watch.episodes()[0]?.since).toBe(T0 - 500 * SEC)
+    h.clock = T0 + 100 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+    expect(h.emitted[0]?.subject.sensorDwell?.sinceMs).toBe(T0 - 500 * SEC)
+  })
+
+  it('a LOST "closed" ends only after two agreeing reads; one failed read keeps the episode', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60, notifyOnEnd: true })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick() // fired
+    h.slices.set(DOOR, closedSlice(T0 + 70 * SEC))
+    h.clock = T0 + 90 * SEC
+    await watch.tick()
+    h.slices.set(DOOR, null) // a failed read in between
+    h.clock = T0 + 120 * SEC
+    await watch.tick()
+    expect(watch.episodes()).toHaveLength(1)
+    h.slices.set(DOOR, closedSlice(T0 + 70 * SEC))
+    h.clock = T0 + 150 * SEC
+    await watch.tick() // the second agreeing read
+    expect(watch.episodes()).toEqual([])
+    expect(phases(h)).toEqual(['first', 'end'])
+  })
+
+  it('the FRESH read before a fire: a sensor that left the state skips it, an unreadable one retries', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    h.slices.set(DOOR, null)
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    expect(h.emitted).toEqual([])
+    expect(h.log.entries.some((e) => e.message.includes('fire skipped'))).toBe(true)
+    h.slices.set(DOOR, closedSlice(T0 + 59 * SEC))
+    await watch.tick()
+    expect(h.emitted).toEqual([])
+    h.slices.set(DOOR, openSlice(T0))
+    h.clock = T0 + 90 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+  })
+
+  it('an availability-recovery timestamp refresh does not reset since', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    h.slices.set(DOOR, openSlice(T0 + 200 * SEC)) // re-stamped, still open
+    h.clock = T0 + 250 * SEC
+    await watch.tick()
+    expect(watch.episodes()[0]?.since).toBe(T0)
+    h.clock = T0 + 600 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+  })
+
+  it('a cover going opening then open is ONE episode', async () => {
+    h.rules = [
+      {
+        ...makeRule({ state: 'raised', afterSec: 600 }),
+        conditions: {
+          sensorKinds: ['cover'],
+          devices: [DOOR],
+          sensorDwell: { state: 'raised', afterSec: 600 },
+        },
+      },
+    ]
+    h.slices.set(DOOR, { cover: { state: 'opening', lastChangedAt: T0 } })
+    const watch = h.boot()
+    await watch.hydrate()
+    h.slices.set(DOOR, { cover: { state: 'open', lastChangedAt: T0 + 20 * SEC } })
+    h.clock = T0 + 30 * SEC
+    await watch.tick()
+    expect(watch.episodes()).toHaveLength(1)
+    expect(watch.episodes()[0]?.since).toBe(T0)
+  })
+
+  it('a rule that stops watching drops the episode and its row', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    h.rules = []
+    await watch.tick()
+    expect(watch.episodes()).toEqual([])
+    expect(
+      await new SensorDwellStore({ records: h.world.records, logger: h.log.logger }).load(),
+    ).toEqual([])
+  })
+
+  it('an unloaded rule mirror drops nothing (D49)', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 600 })]
+    h.slices.set(DOOR, openSlice(T0))
+    const watch = h.boot()
+    await watch.hydrate()
+    h.rules = null
+    await watch.tick()
+    expect(watch.episodes()).toHaveLength(1)
+  })
+
+  it('every device line carries tags.deviceId', async () => {
+    h.rules = [makeRule({ state: 'raised', afterSec: 60, notifyOnEnd: true })]
+    h.slices.set(DOOR, openSlice(T0))
+    h.matched = false
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    const lines = h.log.entries.filter((e) => e.message.startsWith('sensor dwell'))
+    expect(lines.length).toBeGreaterThan(1)
+    for (const line of lines) expect(line.extras?.tags).toMatchObject({ deviceId: DOOR })
+  })
+})

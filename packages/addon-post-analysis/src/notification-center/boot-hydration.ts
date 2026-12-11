@@ -3,6 +3,7 @@
  * The class method forwards private state through {@link BootHydrationHost}.
  */
 
+import type { NcSensorDwellWatch } from './sensor-dwell-watch.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import type { NcPanelGateWords } from './alarm/alarm-gate-words.js'
 import { alarmGateWords } from './alarm/alarm-gate-words.js'
@@ -60,6 +61,7 @@ export interface BootHydrationHost {
   readonly logger: IScopedLogger
   readonly now: () => number
   readonly occupancyStore: OccupancyStore
+  readonly sensorDwell: NcSensorDwellWatch
   readonly outbox: NcOutbox
   panelGateWords: NcPanelGateWords | null
   readonly pruner: NcDeletedSubjectPruner
@@ -264,6 +266,7 @@ export async function removeDeviceData(
         host.alertStore.evictDevice(id)
         host.stateSummary.evictDevice(id)
         host.occupancyStore.evictDevice(id)
+        host.sensorDwell.evictDevice(id)
       },
     },
     deviceId,

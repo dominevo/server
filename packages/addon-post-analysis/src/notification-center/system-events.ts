@@ -3,6 +3,7 @@
  * The class method forwards private state through {@link SystemEventsHost}.
  */
 
+import type { NcSensorDwellWatch } from './sensor-dwell-watch.js'
 import { NC_ALERT_EPISODE_MAX_AGE_MS, NcAlertEpisodeLedger } from './alert-episode-ledger.js'
 import type { NcBatteryReading } from './alerts/battery-band.js'
 import { consumablesSliceOf } from './alerts/consumable-routing.js'
@@ -127,6 +128,7 @@ export interface SystemEventsHost {
   readonly pruneLedger: NcPruneLedger
   readonly pruner: NcDeletedSubjectPruner
   refreshOccupancyWatch(): void
+  readonly sensorDwell: NcSensorDwellWatch
   reloadTexts(): Promise<void>
   reportLivenessDrop(incoming: NcIncomingEvent, verdict: 'seeded' | 'no-flip'): void
   readonly ruleAi: NcRuleAiStore
@@ -635,6 +637,8 @@ export async function reloadRules(host: SystemEventsHost): Promise<void> {
   // offline, and one that was renamed must say its new name. Bounded
   // staleness, never wrongness (D8 reconcile-over-events).
   await host.deviceDirectory.refresh()
+  // The sensor dwells ride the same tick (planning#1145): reconcile against the slices, sweep deadlines.
+  void host.sensorDwell.tick()
   // …and the addon event kinds the registry declares: the intake keeps an addon
   // event only while its kind is declared, and a failed read keeps the last answer (D49).
   await host.addonEventKinds.refresh()

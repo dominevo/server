@@ -605,6 +605,15 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // The alarm's openings (D630): read from the RAW slices, because the
       // collapsed word cannot say whether a device is an opening at all. The
       // contract (absent = the read failed) lives with `readAlarmOpenings`.
+      // planning#1145: the sensor dwell reads a device's slices — the whole cap→slice map, or
+      // `null` when the read failed (a failed read changes nothing, D393).
+      readSensorSlices: async (deviceId) => {
+        try {
+          return await api.deviceManager.loadRuntimeState.query({ deviceId })
+        } catch {
+          return null
+        }
+      },
       readDeviceOpenings: (ids) =>
         readAlarmOpenings(
           ids,

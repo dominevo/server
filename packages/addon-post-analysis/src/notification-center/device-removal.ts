@@ -40,6 +40,7 @@ export const NC_DEVICE_ROW_KINDS: readonly NcDeviceRowKind[] = [
     kind: ncDurableRecordKinds['snooze-suppressed'],
   },
   { key: 'nc-occupancy', kind: ncDurableRecordKinds.occupancy },
+  { key: 'nc-sensor-dwell', kind: ncDurableRecordKinds['sensor-dwell'] },
   { key: 'nc-track-groups', kind: ncDurableRecordKinds['track-groups'] },
   { key: 'nc-artifacts', kind: ncDurableRecordKinds.artifacts },
   { key: 'nc-detection-verdicts', kind: ncDurableRecordKinds['detection-verdicts'] },

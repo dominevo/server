@@ -46,6 +46,9 @@ export const ncDurableRecordKinds = defineRecordKinds({
     'an alert episode the centre notified (critical or error); its resolution deletes the row',
   ),
   occupancy: ledger('a confirmed occupancy level write-through after the watcher decided an edge'),
+  'sensor-dwell': ledger(
+    'a sensor dwell episode started (since), a notice fired (count) or ended (row deleted), write-through',
+  ),
   'device-prunes': ledger('one row recording what a deleted-device prune removed'),
   'state-summary-stamps': ledger('digest delivery stamps per rule kind'),
   meta: ledger('outbox boot-reconcile watermark and other single-key meta rows', 'settings', {

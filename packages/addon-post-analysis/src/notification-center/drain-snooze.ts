@@ -92,6 +92,8 @@ export function cooldownSubjectFromOutbox(entry: NcOutboxEntry): NcRuleSubject {
     classNames: subject.className.length > 0 ? [subject.className] : [],
     zones: [...subject.zones],
     ...(subject.systemEvent !== undefined ? { systemEvent: subject.systemEvent } : {}),
+    // A dwell's follow-up keeps its own cooldown window across a respawn (planning#1145).
+    ...(subject.sensorDwell !== undefined ? { sensorDwell: subject.sensorDwell } : {}),
   }
 }
 /** One notified member a persisted row names, as the boot hydration adds it (D692 C9). */
