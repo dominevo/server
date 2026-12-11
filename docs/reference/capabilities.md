@@ -165,7 +165,7 @@ Singleton or collection providers, addressed without a device.
 | `auth-provider` | 4 | — | — | — | ✓ | `auth-oidc` `local-auth` |
 | `backup` | 20 | — | — | — | — | `backup-orchestrator` |
 | `board-key-source` | 3 | — | — | — | — | `provider-homeassistant` |
-| `broker` | 6 | ✓ | — | — | — | `google-services` `import-alexa` `matter-broker` `mqtt-broker` `provider-homeassistant` `smtp-nodemailer` |
+| `broker` | 6 | ✓ | — | — | — | `google-services` `import-alexa` `matter-broker` `mqtt-broker` `provider-homeassistant` `provider-unraid` `smtp-nodemailer` |
 | `calendar-source` | 2 | — | — | — | ✓ | `google-services` `provider-homeassistant` `waste-collections` `calendars` |
 | `calendars` | 5 | — | — | — | — | `calendars` |
 | `climate-window` | 4 | — | — | — | — | — |

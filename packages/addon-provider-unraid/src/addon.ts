@@ -1,7 +1,9 @@
 import {
   type AddonInitResult,
   BaseDeviceProvider,
+  brokerCapability,
   type ConfigUISchema,
+  createEvent,
   type CreateDeviceSpec,
   type DeviceClassRow,
   type DeviceConstructor,
@@ -27,6 +29,7 @@ import { UnraidEntityDevice } from './devices/unraid-entity-device.js'
 import { UnraidInstanceDevice } from './devices/unraid-instance-device.js'
 import { UnraidUpsDevice } from './devices/unraid-ups-device.js'
 import { UnraidWorkloadDevice } from './devices/unraid-workload-device.js'
+import { UnraidBroker } from './unraid-broker.js'
 import { buildUnraidAdoptionProvider } from './unraid-adoption-provider.js'
 import { makeLiveUnraidClient } from './unraid-client-live.js'
 import { UnraidClientRegistry } from './unraid-client-registry.js'
@@ -53,7 +56,7 @@ import {
 import { unraidInstances } from './unraid-node-resolver.js'
 
 /**
- * Unraid device-provider addon, `mode: account` and broker-less. An integration is one
+ * Unraid device-provider addon, `mode: account`. An integration is one
  * server: its host, port and ADMIN-role API key (a keychain secret) live on the
  * integration's settings, and the addon polls it with one client per `integrationId`.
  * Discovery offers the server itself as the {@link DeviceType.Workload} Host (with the link to
@@ -65,6 +68,10 @@ import { unraidInstances } from './unraid-node-resolver.js'
  *
  * The server is reached through `node-unraid` ({@link makeLiveUnraidClient}), polled on
  * the integration's `pollIntervalMs`; a failed connect keeps the devices offline.
+ *
+ * Each server is also an instance of the generic `broker` capability (`brokerKind: 'unraid'`,
+ * {@link UnraidBroker}): state, workload actions and change events for other addons, over the
+ * same client.
  *
  * `instanceMode: multiple` — many servers may be added. A LAN scan finds a server by its
  * GraphQL endpoint (`unraid-lan-discovery.ts`) and offers it as an integration to set up, host,
@@ -133,6 +140,7 @@ export class UnraidProviderAddon extends BaseDeviceProvider {
   private integrationReconciler: UnraidReconciler | null = null
   private clients: UnraidClientRegistry | null = null
   private instances: RecordIntegrationInstances<UnraidConnectionBody> | null = null
+  private broker: UnraidBroker | null = null
 
   constructor() {
     super({})
@@ -159,6 +167,18 @@ export class UnraidProviderAddon extends BaseDeviceProvider {
       onDisconnected: (integrationId) => this.setIntegrationDevicesOnline(integrationId, false),
       onPolled: (integrationId) => this.handlePolled(integrationId),
     })
+    const clients = this.clients
+    // Each server is also an instance of the generic `broker` cap (`brokerKind: 'unraid'`).
+    this.broker = new UnraidBroker({
+      logger: this.ctx.logger.child('broker'),
+      instances: unraidInstances,
+      listBrokerIds: () => clients.list(),
+      emit: (message) => {
+        this.ctx.eventBus.emit(
+          createEvent(EventCategory.BrokerMessage, { type: 'addon', id: this.ctx.id }, message),
+        )
+      },
+    })
     await this.reconcileIntegrations()
     this.subscribeIntegrationLifecycle()
     return {
@@ -172,6 +192,7 @@ export class UnraidProviderAddon extends BaseDeviceProvider {
           capability: integrationInstancesCapability,
           provider: this.requireInstances().toProvider(),
         },
+        { capability: brokerCapability, provider: this.broker.toProvider() },
       ],
     }
   }
@@ -185,6 +206,8 @@ export class UnraidProviderAddon extends BaseDeviceProvider {
       })
     }
     this.clients = null
+    this.broker?.dispose()
+    this.broker = null
     this.integrationReconciler?.dispose()
     this.integrationReconciler = null
     unraidInstances.clear()

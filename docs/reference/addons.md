@@ -95,7 +95,7 @@ this column exists to stop.
 | `provider-rtsp` | `@dominevo/addon-provider-rtsp` | providers | own runner | `hub-only` | — | unique | `device-provider` `integration-instances` |
 | `provider-tuya` | `@dominevo/addon-provider-tuya` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-unifi` | `@dominevo/addon-provider-unifi` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
-| `provider-unraid` | `@dominevo/addon-provider-unraid` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
+| `provider-unraid` | `@dominevo/addon-provider-unraid` | providers | own runner | `hub-only` | — | multiple | `broker` `device-adoption` `device-provider` `integration-instances` |
 | `provider-velux` | `@dominevo/addon-provider-velux` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-vesync` | `@dominevo/addon-provider-vesync` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-wyze` | `@dominevo/addon-provider-wyze` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` `stream-params` |

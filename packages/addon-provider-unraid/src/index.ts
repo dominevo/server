@@ -65,3 +65,40 @@ export { UnraidInstanceDevice, unraidInstanceSchema } from './devices/unraid-ins
 export type { UnraidInstanceConfig } from './devices/unraid-instance-device.js'
 export { UnraidEntityDevice, unraidEntitySchema } from './devices/unraid-entity-device.js'
 export type { UnraidEntityConfig } from './devices/unraid-entity-device.js'
+export {
+  UNRAID_BROKER_ACTION_TOPICS,
+  UnraidBroker,
+  UnraidBrokerActionPayloadSchema,
+  UnraidBrokerActionTopicSchema,
+  UnraidBrokerError,
+} from './unraid-broker.js'
+export type {
+  UnraidBrokerActionPayload,
+  UnraidBrokerActionTopic,
+  UnraidBrokerDeps,
+  UnraidBrokerMessage,
+  UnraidBrokerPublishResult,
+  UnraidBrokerRefusal,
+} from './unraid-broker.js'
+export {
+  UnraidBrokerArrayStateSchema,
+  UnraidBrokerContainersStateSchema,
+  UnraidBrokerHostStateSchema,
+  UnraidBrokerNotificationsStateSchema,
+  UnraidBrokerStateKeySchema,
+  UnraidBrokerUpsStateSchema,
+  UnraidBrokerVmsStateSchema,
+  UnraidBrokerWatchTopicSchema,
+} from './unraid-broker-state.js'
+export type {
+  UnraidBrokerArrayState,
+  UnraidBrokerContainersState,
+  UnraidBrokerHostState,
+  UnraidBrokerNotificationsState,
+  UnraidBrokerState,
+  UnraidBrokerStateKey,
+  UnraidBrokerUpsState,
+  UnraidBrokerVmsState,
+  UnraidBrokerWatchTopic,
+} from './unraid-broker-state.js'
+export { UNRAID_BROKER_KIND } from './unraid-instances.js'
