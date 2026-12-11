@@ -15,24 +15,16 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ItemFormDialog: (props: { readonly children: ReactNode }) => (
     <div data-testid="command-picker-dialog">{props.children}</div>
   ),
+  // the hub reads behind the suggestion, the footer and the ways (no file is remembered here)
+  useIrLibraryDescribe: () => ({ data: undefined, status: 'pending' }),
+  useIrLibraryReadFile: () => ({ data: undefined, status: 'pending' }),
+  useIrTransmitterGetInfo: () => ({ data: { learn: false } }),
+  useIrTransmitterLearn: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useIrTransmitterSend: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 vi.mock('../../device-do-action/ActionPicker', () => ({
   ActionPicker: () => <div />,
-}))
-
-// the library-backed pieces read the hub; their own specs cover them
-vi.mock('../CodeWays', () => ({
-  CodeWays: (props: { readonly onLibrary: () => void; readonly onOther: () => void }) => (
-    <div data-testid="code-ways">
-      <button data-testid="way-library" onClick={props.onLibrary} />
-      <button data-testid="way-other" onClick={props.onOther} />
-    </div>
-  ),
-}))
-vi.mock('../LibraryInUse', () => ({
-  LibrarySuggestion: () => null,
-  LibraryFileInUse: () => null,
 }))
 
 import { BindingPanel } from '../BindingPanel'
@@ -54,7 +46,7 @@ function mount(
       role={ROLE}
       roles={[ROLE]}
       name="Power"
-      config={EMPTY_REMOTE_CONFIG}
+      config={{ ...EMPTY_REMOTE_CONFIG, defaultTransmitterId: 7 }}
       binding={binding}
       devices={DEVICES}
       transmitters={[]}

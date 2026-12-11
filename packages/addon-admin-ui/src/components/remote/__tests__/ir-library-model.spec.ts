@@ -1,6 +1,12 @@
-import { EMPTY_REMOTE_CONFIG, type IrLibraryCommandOut, type RemoteConfig } from '@dominevo/types'
+import {
+  EMPTY_REMOTE_CONFIG,
+  type IrLibraryCommandOut,
+  type RemoteBinding,
+  type RemoteConfig,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
+  bindAllDraft,
   bindingOfLearned,
   bindingOfLibraryCommand,
   boundRoleOf,
@@ -8,12 +14,12 @@ import {
   coverageRoleNames,
   draftBindingFor,
   libraryDraft,
-  libraryFormatOf,
   libraryMatches,
   retryAtOf,
   sendInputOf,
-  splitSources,
+  skippedOf,
   withLibraryBindings,
+  withLibraryDraft,
 } from '../ir-library-model'
 import type { BindableRole } from '../remote-config-model'
 
@@ -35,14 +41,6 @@ const role = (r: string, extra: Partial<BindableRole> = {}): BindableRole => ({
   custom: false,
   inLayout: true,
   ...extra,
-})
-
-describe('libraryFormatOf', () => {
-  it('reads Flipper-IRDB as flipper and any other source as smartir', () => {
-    expect(libraryFormatOf('flipper-irdb')).toBe('flipper')
-    expect(libraryFormatOf('smartir')).toBe('smartir')
-    expect(libraryFormatOf('community')).toBe('smartir')
-  })
 })
 
 describe('libraryDraft', () => {
@@ -123,6 +121,53 @@ describe('withLibraryBindings', () => {
   })
 })
 
+describe('bindAllDraft', () => {
+  const draft = libraryDraft('flipper', FLIPPER, 7)
+  const config = {
+    ...EMPTY_REMOTE_CONFIG,
+    bindings: { power: draft.bindings['power'] as RemoteBinding },
+  }
+
+  it('fills the free keys only, and adds a button for each command with no key', () => {
+    const all = bindAllDraft(draft, [role('power'), role('volume_up')], config)
+    // power is bound: left alone; volume_up is free: filled
+    expect(Object.keys(all.bindings)).toEqual(['volume_up', 'custom:netflix'])
+    expect(all.customButtons.map((b) => b.name)).toEqual(['Netflix'])
+  })
+
+  it('does not add a button the remote already has', () => {
+    const withButton = { ...config, customButtons: [{ key: 'netflix', name: 'Netflix' }] }
+    expect(bindAllDraft(draft, [role('volume_up')], withButton).customButtons).toEqual([])
+  })
+
+  it('applies through applyDraft: the existing binding survives and the file is remembered', () => {
+    const ref = { sourceId: 'flipper-irdb', fileId: 'a.ir' }
+    const all = bindAllDraft(draft, [role('power'), role('volume_up')], config)
+    const next = withLibraryDraft(config, all, ref)
+    expect(next.bindings['power']).toBe(config.bindings.power)
+    expect(next.bindings['volume_up']).toBeDefined()
+    expect(next.customButtons.map((b) => b.key)).toEqual(['netflix'])
+    expect(next.irLibraryFile).toEqual(ref)
+  })
+})
+
+describe('skippedOf', () => {
+  it('lists each command once, the file own reasons first', () => {
+    const draft = {
+      bindings: {},
+      customButtons: [],
+      skipped: [
+        { name: 'B', reason: 'conv' },
+        { name: 'A', reason: 'dup' },
+      ],
+    }
+    expect(skippedOf([{ name: 'A', reason: 'file' }], draft)).toEqual([
+      { name: 'A', reason: 'file' },
+      { name: 'B', reason: 'conv' },
+    ])
+  })
+})
+
 describe('boundRoleOf', () => {
   it('names the key that already sends the same pulse train', () => {
     const mute = bindingOfLibraryCommand(cmd('Mute', 4), 7)
@@ -162,22 +207,7 @@ describe('bindingOfLearned', () => {
   })
 })
 
-describe('sources and errors', () => {
-  it('keeps a failed source apart: it is unknown, not empty', () => {
-    const { ok, failed } = splitSources([
-      { id: 'a', label: 'A', addonId: 'x', status: 'ok', categories: [] },
-      {
-        id: 'b',
-        label: 'B',
-        addonId: 'x',
-        status: 'failed',
-        categories: [],
-        error: { reason: 'unreachable', message: 'down' },
-      },
-    ])
-    expect(ok.map((s) => s.id)).toEqual(['a'])
-    expect(failed.map((s) => s.id)).toEqual(['b'])
-  })
+describe('errors', () => {
   it('carries retryAt only for a rate limit', () => {
     expect(retryAtOf({ reason: 'rate-limited', message: '', retryAt: 5 })).toBe(5)
     expect(retryAtOf({ reason: 'not-found', message: '' })).toBeNull()

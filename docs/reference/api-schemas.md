@@ -3715,8 +3715,8 @@ Enum: `"devices" \| "services"`
 
 ### `IrLibrarySourceSchema`
 
-- `{ id: string; label: string; addonId: string; status: "ok"; categories: string[] }`
-- `{ id: string; label: string; addonId: string; status: "failed"; error: IrLibraryErrorSchema; categories: string[] }`
+- `{ id: string; label: string; format: "flipper" \| "smartir"; addonId: string; status: "ok"; categories: string[] }`
+- `{ id: string; label: string; format: "flipper" \| "smartir"; addonId: string; status: "failed"; error: IrLibraryErrorSchema; categories: string[] }`
 
 ### `IrMediumSchema`
 

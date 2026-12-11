@@ -161,7 +161,12 @@ export class IrLibraryService implements IIrLibraryProvider {
   readonly describe: IIrLibraryProvider['describe'] = async () => {
     const sources: IrLibrarySource[] = []
     for (const spec of SOURCES) {
-      const base = { id: spec.id, label: spec.label, addonId: this.addonId }
+      const base = {
+        id: spec.id,
+        label: spec.label,
+        format: spec.format,
+        addonId: this.addonId,
+      }
       try {
         sources.push({ ...base, status: 'ok', categories: await this.categoriesOf(spec) })
       } catch (err: unknown) {

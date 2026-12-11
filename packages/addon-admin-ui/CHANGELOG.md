@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API explorer lists the IR code library methods with the remote ones
 - System > Connectivity: a provider whose instances serve a function from another section (an Unraid server as a broker) no longer shows a fixed row with a switch under Brokers
 - System > Connectivity: no visible change. The rows of a section are built in one place, and a provider that serves the section only through instances managed elsewhere (an account that also sends mail) keeps its row
-- A remote's key can take its code from the IR code library: search a source, pick a file, test and use a command, or bind every matching key, and the remote remembers the file.
+- A remote's key can take its code from the IR code library: search a source, pick a file, test and use a command, and the remote remembers the file. Bind all fills the keys that have no code yet, adds the file's other commands as new buttons and lists each command it could not send with the reason.
 
 ## [0.1.86] - 2026-12-11
 

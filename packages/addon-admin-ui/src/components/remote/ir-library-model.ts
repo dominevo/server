@@ -14,35 +14,16 @@ import {
   type IrLibraryError,
   type IrLibraryFormat,
   type IrLibraryFileRef,
-  type IrLibrarySource,
   type RemoteBinding,
   type RemoteConfig,
   type SmartIrDraft,
+  type SmartIrSkipped,
   smartIrDraft,
   smartIrRole,
   type TransmitSettings,
   TransmitSettingsSchema,
 } from '@dominevo/types'
-import type { BindableRole } from './remote-config-model'
-
-/** The library source the cap names Flipper-IRDB; every other source reads like SmartIR. */
-const FLIPPER_SOURCE_ID = 'flipper-irdb'
-
-/** How a source's file names its buttons (the cap does not carry the format). */
-export function libraryFormatOf(sourceId: string): IrLibraryFormat {
-  return sourceId === FLIPPER_SOURCE_ID ? 'flipper' : 'smartir'
-}
-
-/** The sources that answered: a failed one is unknown, never empty, and is listed apart. */
-export function splitSources(sources: readonly IrLibrarySource[]): {
-  readonly ok: readonly IrLibrarySource[]
-  readonly failed: readonly IrLibrarySource[]
-} {
-  return {
-    ok: sources.filter((s) => s.status === 'ok'),
-    failed: sources.filter((s) => s.status === 'failed'),
-  }
-}
+import { applyDraft, type BindableRole } from './remote-config-model'
 
 /** The role a library command name fills in this format, or undefined for a custom button. */
 export function roleOfLibraryName(format: IrLibraryFormat, name: string): string | undefined {
@@ -156,6 +137,50 @@ export function withLibraryBindings(
   const bindings = { ...config.bindings }
   for (const m of matches) bindings[m.role] = m.binding
   return { ...config, bindings, irLibraryFile: ref ?? config.irLibraryFile }
+}
+
+/**
+ * What "bind all" takes from a file: the codes for the keys the remote has and
+ * leaves unbound (a bound key is replaced only by choosing Use on it), plus a new
+ * custom button, with its code, for every file command that has no key yet.
+ */
+export function bindAllDraft(
+  draft: SmartIrDraft,
+  roles: readonly BindableRole[],
+  config: RemoteConfig,
+): SmartIrDraft {
+  const free = libraryMatches(draft, roles, config, true)
+  const known = new Set(config.customButtons.map((b) => b.key))
+  const added = draft.customButtons.filter((b) => !known.has(b.key))
+  const bindings: Record<string, RemoteBinding> = {}
+  for (const m of free) bindings[m.role] = m.binding
+  for (const b of added) {
+    const binding = draft.bindings[customRole(b.key)]
+    if (binding !== undefined) bindings[customRole(b.key)] = binding
+  }
+  return { bindings, customButtons: added, skipped: draft.skipped }
+}
+
+/** The file's commands that cannot be bound, each once with its reason: the file's own list first, then the conversion's. */
+export function skippedOf(
+  fromFile: readonly SmartIrSkipped[],
+  draft: SmartIrDraft,
+): readonly SmartIrSkipped[] {
+  const seen = new Set<string>()
+  return [...fromFile, ...draft.skipped].filter((s) => {
+    if (seen.has(s.name)) return false
+    seen.add(s.name)
+    return true
+  })
+}
+
+/** The config with a bind-all draft taken in, and the file remembered when asked. */
+export function withLibraryDraft(
+  config: RemoteConfig,
+  draft: SmartIrDraft,
+  ref: IrLibraryFileRef | null,
+): RemoteConfig {
+  return { ...applyDraft(config, draft), irLibraryFile: ref ?? config.irLibraryFile }
 }
 
 /** `retryAt` of a rate limit, in epoch ms; null for any other reason or when the host did not say. */

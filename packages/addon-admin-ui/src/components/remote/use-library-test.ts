@@ -15,6 +15,8 @@ export interface LibraryTest {
   readonly results: Readonly<Record<string, string>>
   readonly pending: string | null
   readonly run: (id: string, binding: RemoteBinding) => void
+  /** Show a sentence against one command (a code that cannot be tested or used). */
+  readonly say: (id: string, message: string) => void
 }
 
 export function useLibraryTest(): LibraryTest {
@@ -22,9 +24,14 @@ export function useLibraryTest(): LibraryTest {
   const send = useIrTransmitterSend()
   const [results, setResults] = useState<Readonly<Record<string, string>>>({})
   const [pending, setPending] = useState<string | null>(null)
+  const say = (id: string, message: string): void =>
+    setResults((prev) => ({ ...prev, [id]: message }))
   const run = (id: string, binding: RemoteBinding): void => {
     const input = sendInputOf(binding)
-    if (input === null) return
+    if (input === null) {
+      say(id, t('remote.library.testUnsupported'))
+      return
+    }
     setPending(id)
     send
       .mutateAsync(input)
@@ -39,5 +46,5 @@ export function useLibraryTest(): LibraryTest {
       )
       .finally(() => setPending(null))
   }
-  return { results, pending, run }
+  return { results, pending, run, say }
 }

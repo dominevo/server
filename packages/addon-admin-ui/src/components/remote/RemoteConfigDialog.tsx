@@ -36,7 +36,7 @@ import { useAutomationDevices } from '../../pages/build/automation/automation-da
 import { BindingPanel } from './BindingPanel'
 import { deviceLabel } from './binding-summary'
 import { IrLibraryPicker } from './IrLibraryPicker'
-import { withLibraryBindings } from './ir-library-model'
+import { withLibraryBindings, withLibraryDraft } from './ir-library-model'
 import { layoutOf, RemoteGrid } from '@dominevo/ui-library'
 import {
   applyDraft,
@@ -211,8 +211,12 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
         }
         config={config}
         transmitterId={config.defaultTransmitterId}
-        onApply={(matches, remember) => {
-          setConfig((prev) => withLibraryBindings(prev, matches, remember))
+        onUse={(match, remember) => {
+          setConfig((prev) => withLibraryBindings(prev, [match], remember))
+          setLibraryOpen(false)
+        }}
+        onBindAll={(draft, remember) => {
+          setConfig((prev) => withLibraryDraft(prev, draft, remember))
           setLibraryOpen(false)
         }}
         onBack={() => setLibraryOpen(false)}

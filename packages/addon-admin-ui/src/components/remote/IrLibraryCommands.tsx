@@ -11,6 +11,7 @@ import type {
   IrLibraryFileRef,
   RemoteBinding,
   RemoteConfig,
+  SmartIrDraft,
 } from '@dominevo/types'
 import {
   Button,
@@ -26,14 +27,15 @@ import { useTranslation } from 'react-i18next'
 import { summarizeBinding } from './binding-summary'
 import type { LibraryFile } from './IrLibraryFiles'
 import {
+  bindAllDraft,
   bindingOfLibraryCommand,
   boundRoleOf,
   commandNameFor,
   draftBindingFor,
   libraryDraft,
-  libraryFormatOf,
   type LibraryMatch,
   libraryMatches,
+  skippedOf,
 } from './ir-library-model'
 import { libraryErrorText } from './ir-library-text'
 import type { BindableRole } from './remote-config-model'
@@ -49,7 +51,7 @@ export interface IrLibraryCommandsProps {
   readonly config: RemoteConfig
   readonly transmitterId: number
   readonly onUse: (match: LibraryMatch, remember: IrLibraryFileRef | null) => void
-  readonly onBindAll: (matches: readonly LibraryMatch[], remember: IrLibraryFileRef | null) => void
+  readonly onBindAll: (draft: SmartIrDraft, remember: IrLibraryFileRef | null) => void
 }
 
 interface Row {
@@ -73,8 +75,12 @@ function CommandActions({
       <Button
         size="sm"
         variant="outline"
-        disabled={binding === undefined || test.pending !== null}
-        onClick={() => binding !== undefined && test.run(row.command.name, binding)}
+        disabled={test.pending !== null}
+        onClick={() =>
+          binding === undefined
+            ? test.say(row.command.name, t('remote.library.unusable'))
+            : test.run(row.command.name, binding)
+        }
         data-testid={`library-test-${row.command.name}`}
       >
         {t('remote.library.test')}
@@ -82,8 +88,11 @@ function CommandActions({
       <Button
         size="sm"
         variant="outline"
-        disabled={binding === undefined}
-        onClick={() => binding !== undefined && onUse(binding)}
+        onClick={() =>
+          binding === undefined
+            ? test.say(row.command.name, t('remote.library.unusable'))
+            : onUse(binding)
+        }
         data-testid={`library-use-${row.command.name}`}
       >
         {t('remote.library.use')}
@@ -113,7 +122,7 @@ export function IrLibraryCommands({
   const test = useLibraryTest()
   const [filter, setFilter] = useState('')
   const [remember, setRemember] = useState(true)
-  const format = libraryFormatOf(source.id)
+  const { format } = source
   const commands = useMemo(
     () => (read.data?.status === 'ok' ? read.data.commands : []),
     [read.data],
@@ -162,7 +171,10 @@ export function IrLibraryCommands({
 
   const suggestion = draftBindingFor(draft, role)
   const suggestedName = commandNameFor(format, commands, role)
+  const all = bindAllDraft(draft, roles, config)
   const free = libraryMatches(draft, roles, config, true)
+  const added = all.customButtons.length
+  const skipped = skippedOf(read.data.skipped, draft)
   const needle = filter.trim().toLowerCase()
   const shown =
     needle === '' ? rows : rows.filter((r) => r.command.name.toLowerCase().includes(needle))
@@ -272,9 +284,23 @@ export function IrLibraryCommands({
           },
         ]}
       />
-      {read.data.skipped.length > 0 && (
-        <p className="text-xs text-foreground-muted">
-          {t('remote.library.skipped', { count: read.data.skipped.length })}
+      {skipped.length > 0 && (
+        <section className="space-y-1" data-testid="library-skipped">
+          <h4 className="text-xs text-foreground-muted">
+            {t('remote.library.skipped', { count: skipped.length })}
+          </h4>
+          <ul className="space-y-0.5 text-caption text-foreground-muted">
+            {skipped.map((s) => (
+              <li key={s.name}>
+                {t('remote.library.skippedLine', { name: s.name, reason: s.reason })}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {added > 0 && (
+        <p className="text-xs text-foreground-muted" data-testid="library-adds">
+          {t('remote.library.bindAllAdds', { count: added })}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
@@ -290,8 +316,8 @@ export function IrLibraryCommands({
         <Button
           size="sm"
           variant="outline"
-          disabled={free.length === 0}
-          onClick={() => onBindAll(free, ref)}
+          disabled={free.length === 0 && added === 0}
+          onClick={() => onBindAll(all, ref)}
           data-testid="library-bind-all"
         >
           {t('remote.library.bindAll', { count: free.length })}

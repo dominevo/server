@@ -18,9 +18,15 @@ const onKeep = vi.fn((_config: RemoteConfig): string | null => null)
 const updateTemplate = vi.fn(async (_input: { id: string; name: string; payload: unknown }) => ({
   status: 'saved' as const,
 }))
+const irSend = vi.fn(async (_input: unknown) => ({}))
 const sendCommand = vi.fn(async () => ({ status: 'sent' as const, sends: 1 }))
 let storedConfig: RemoteConfig = EMPTY_REMOTE_CONFIG
 let savedCommands: readonly string[] = []
+const library: { sources: unknown; read: unknown; search: unknown } = {
+  sources: [],
+  read: undefined,
+  search: undefined,
+}
 
 const TEMPLATE = {
   id: 'tpl-tv',
@@ -56,12 +62,14 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useTemplateUpdate: () => ({ mutateAsync: updateTemplate, isPending: false }),
     useTemplateCreate: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerListDeviceIdsByCaps: () => ({ data: [BOARD] }),
-    // the IR library reads (suggestion, file in use, ways) have their own specs
-    useIrLibraryDescribe: () => ({ data: undefined, status: 'pending' }),
-    useIrLibraryReadFile: () => ({ data: undefined, status: 'pending' }),
+    // the IR library reads (suggestion, file in use, ways); the library flow itself is the last describe
+    useIrLibraryDescribe: () => ({ data: library.sources, status: 'success', refetch: vi.fn() }),
+    useIrLibraryReadFile: () => ({ data: library.read, status: 'success', refetch: vi.fn() }),
+    useIrLibrarySearch: () => ({ data: library.search, status: 'success', refetch: vi.fn() }),
+    useIrLibraryCoverage: () => ({ data: undefined, status: 'pending' }),
     useIrTransmitterGetInfo: () => ({ data: undefined }),
     useIrTransmitterLearn: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useIrTransmitterSend: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useIrTransmitterSend: () => ({ mutateAsync: irSend, isPending: false }),
   }
 })
 
@@ -141,6 +149,7 @@ beforeEach(() => {
   onKeep.mockClear()
   updateTemplate.mockClear()
   sendCommand.mockClear()
+  irSend.mockClear()
   storedConfig = { ...EMPTY_REMOTE_CONFIG, layoutTemplateId: 'tpl-tv' }
   savedCommands = []
 })
@@ -489,5 +498,105 @@ describe('RemoteConfigDialog', () => {
     )
     fireEvent.click(screen.getByTestId('remote-save'))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('RemoteConfigDialog: the IR library', () => {
+  const FLIPPER_SOURCE = {
+    id: 'flipper-irdb',
+    label: 'Flipper-IRDB',
+    format: 'flipper',
+    addonId: 'core-blocks',
+    status: 'ok',
+    categories: [],
+  }
+  const code = (timings: number[]) => ({ kind: 'raw', timings, settings: { carrierHz: 38000 } })
+
+  beforeEach(() => {
+    storedConfig = {
+      ...EMPTY_REMOTE_CONFIG,
+      layoutTemplateId: 'tpl-tv',
+      defaultTransmitterId: BOARD,
+    }
+    library.sources = [FLIPPER_SOURCE]
+    library.search = {
+      status: 'ok',
+      truncated: false,
+      files: [{ fileId: 'TVs/a.ir', name: 'a.ir', path: 'TVs/a.ir', commandCount: 3 }],
+    }
+    library.read = {
+      status: 'ok',
+      name: 'a.ir',
+      commands: [
+        { name: 'Power', group: 'command', code: code([4500, -4500, 560, -560]) },
+        { name: 'Mute', group: 'command', code: code([9000, -4500, 560, -1690]) },
+        { name: 'Netflix', group: 'command', code: code([8000, -4000, 500, -500]) },
+      ],
+      skipped: [],
+    }
+  })
+
+  const openFile = (key = 'a'): void => {
+    pick(key)
+    fireEvent.click(screen.getByTestId('way-library'))
+    fireEvent.click(screen.getByText('a.ir'))
+  }
+
+  it('Use takes the command into the draft and Keep hands it over with the file remembered', () => {
+    renderDialog()
+    openFile()
+    fireEvent.click(screen.getByTestId('library-use-Power'))
+    // back on the remote: nothing was written, the draft holds the code
+    expect(onKeep).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('remote-save'))
+    const sent = onKeep.mock.calls[0]?.[0]
+    expect(sent?.bindings['power']?.action.args?.['timings']).toEqual([4500, -4500, 560, -560])
+    expect(sent?.irLibraryFile).toEqual({ sourceId: 'flipper-irdb', fileId: 'TVs/a.ir' })
+  })
+
+  it('leaves irLibraryFile alone when "remember this file" is cleared', () => {
+    renderDialog()
+    openFile()
+    fireEvent.click(screen.getByTestId('library-remember'))
+    fireEvent.click(screen.getByTestId('library-use-Power'))
+    fireEvent.click(screen.getByTestId('remote-save'))
+    const sent = onKeep.mock.calls[0]?.[0]
+    expect(sent?.bindings['power']).toBeDefined()
+    expect(sent?.irLibraryFile).toBeNull()
+  })
+
+  it('Bind all keeps the keys that have a code, fills the free ones and adds a button for the rest', () => {
+    const bound = {
+      action: {
+        kind: 'cap',
+        deviceId: BOARD,
+        cap: 'ir-transmitter',
+        method: 'send',
+        args: { timings: [1, -1] },
+      },
+    } as const
+    storedConfig = { ...storedConfig, bindings: { power: bound } }
+    renderDialog()
+    openFile('b')
+    fireEvent.click(screen.getByTestId('library-bind-all'))
+    fireEvent.click(screen.getByTestId('remote-save'))
+    const sent = onKeep.mock.calls[0]?.[0]
+    expect(sent?.bindings['power']).toEqual(bound)
+    expect(sent?.bindings['mute']?.action.args?.['timings']).toEqual([9000, -4500, 560, -1690])
+    expect(sent?.customButtons.map((b) => b.name)).toEqual(['Netflix'])
+    expect(sent?.bindings['custom:netflix']).toBeDefined()
+  })
+
+  it('Test on a library code sends it through the transmitter and writes nothing', async () => {
+    renderDialog()
+    openFile()
+    fireEvent.click(screen.getByTestId('library-test-Mute'))
+    await waitFor(() => expect(irSend).toHaveBeenCalledTimes(1))
+    expect(irSend).toHaveBeenCalledWith({
+      deviceId: BOARD,
+      timings: [9000, -4500, 560, -1690],
+      settings: { carrierHz: 38000 },
+    })
+    expect(onKeep).not.toHaveBeenCalled()
   })
 })

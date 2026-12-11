@@ -4,7 +4,7 @@
  * The way back returns to the remote with the key still selected; nothing is
  * written here (the caller's draft takes what is picked).
  */
-import type { IrLibraryFileRef, RemoteConfig } from '@dominevo/types'
+import type { IrLibraryFileRef, RemoteConfig, SmartIrDraft } from '@dominevo/types'
 import { Button, DialogBody, DialogHeader, DialogTitle } from '@dominevo/ui-library'
 import { ArrowLeft } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -22,8 +22,10 @@ export interface IrLibraryPickerProps {
   readonly config: RemoteConfig
   /** Where a library code is sent: the remote's default transmitter. */
   readonly transmitterId: number
-  /** The matches the operator picked and the file to remember, if asked. */
-  readonly onApply: (matches: readonly LibraryMatch[], remember: IrLibraryFileRef | null) => void
+  /** The one command the operator used for the key, and the file to remember, if asked. */
+  readonly onUse: (match: LibraryMatch, remember: IrLibraryFileRef | null) => void
+  /** "Bind all": what the file gives the remote's free keys and new buttons. */
+  readonly onBindAll: (draft: SmartIrDraft, remember: IrLibraryFileRef | null) => void
   readonly onBack: () => void
 }
 
@@ -34,7 +36,8 @@ export function IrLibraryPicker({
   roleLabelOf,
   config,
   transmitterId,
-  onApply,
+  onUse,
+  onBindAll,
   onBack,
 }: IrLibraryPickerProps): ReactNode {
   const { t } = useTranslation()
@@ -85,8 +88,8 @@ export function IrLibraryPicker({
             roleLabelOf={roleLabelOf}
             config={config}
             transmitterId={transmitterId}
-            onUse={(match, remember) => onApply([match], remember)}
-            onBindAll={onApply}
+            onUse={onUse}
+            onBindAll={onBindAll}
           />
         )}
       </DialogBody>

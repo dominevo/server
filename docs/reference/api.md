@@ -3480,7 +3480,7 @@
 
 ### `ir-library` → `irLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/ir-library.cap.ts:96`
+- **Source:** `packages/types/src/capabilities/ir-library.cap.ts:100`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `IIrLibraryProvider`

@@ -19,9 +19,13 @@ export type IrLibraryError = z.infer<typeof IrLibraryErrorSchema>
 
 const failed = z.object({ status: z.literal('failed'), error: IrLibraryErrorSchema })
 
+/** The file format a source serves; it decides which role table names its commands. */
+export const IrLibraryFormatSchema = z.enum(['flipper', 'smartir'])
+
 const sourceBase = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
+  format: IrLibraryFormatSchema,
   /** The addon that declared this source: pin the other methods to it with `addonId`. */
   addonId: z.string().min(1),
 })

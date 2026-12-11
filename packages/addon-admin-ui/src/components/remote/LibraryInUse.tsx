@@ -4,18 +4,17 @@
  * that role, with Test and Use) and the "file in use" footer with Change. A file
  * that cannot be read just now is said so; it is never silently absent.
  */
-import type { IrLibraryCommandOut, RemoteBinding, RemoteConfig } from '@dominevo/types'
+import type {
+  IrLibraryCommandOut,
+  IrLibraryFormat,
+  RemoteBinding,
+  RemoteConfig,
+} from '@dominevo/types'
 import { Badge, Button, useIrLibraryDescribe, useIrLibraryReadFile } from '@dominevo/ui-library'
 import { Sparkles } from 'lucide-react'
 import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  commandNameFor,
-  draftBindingFor,
-  libraryDraft,
-  libraryFormatOf,
-  libraryMatches,
-} from './ir-library-model'
+import { commandNameFor, draftBindingFor, libraryDraft, libraryMatches } from './ir-library-model'
 import type { BindableRole } from './remote-config-model'
 import { useLibraryTest } from './use-library-test'
 
@@ -32,6 +31,8 @@ interface InUse {
   readonly name: string
   readonly path: string
   readonly commands: readonly IrLibraryCommandOut[]
+  /** The source's file format; unknown until the source answered. */
+  readonly format: IrLibraryFormat | null
 }
 
 function useInUse(config: RemoteConfig): InUse {
@@ -46,10 +47,16 @@ function useInUse(config: RemoteConfig): InUse {
     },
     { enabled: ref !== null && source?.status === 'ok' },
   )
-  if (ref === null) return { status: 'none', name: '', path: '', commands: [] }
+  if (ref === null) return { status: 'none', name: '', path: '', commands: [], format: null }
   const fallback = ref.fileId.split('/').pop() ?? ref.fileId
   if (read.data?.status === 'ok') {
-    return { status: 'ready', name: read.data.name, path: ref.fileId, commands: read.data.commands }
+    return {
+      status: 'ready',
+      name: read.data.name,
+      path: ref.fileId,
+      commands: read.data.commands,
+      format: source?.format ?? null,
+    }
   }
   // Unknown only once something ANSWERED badly; an unanswered query is still loading.
   const answered =
@@ -63,6 +70,7 @@ function useInUse(config: RemoteConfig): InUse {
     name: fallback,
     path: ref.fileId,
     commands: [],
+    format: source?.format ?? null,
   }
 }
 
@@ -79,8 +87,10 @@ export function LibrarySuggestion({
   const test = useLibraryTest()
   const ref = config.irLibraryFile
   const found = useMemo(() => {
-    if (inUse.status !== 'ready' || ref === null || transmitterId === null) return null
-    const format = libraryFormatOf(ref.sourceId)
+    const format = inUse.format
+    if (inUse.status !== 'ready' || ref === null || transmitterId === null || format === null) {
+      return null
+    }
     const draft = libraryDraft(format, inUse.commands, transmitterId)
     const binding = draftBindingFor(draft, role)
     if (binding === undefined) return null
@@ -133,8 +143,11 @@ export function LibraryFileInUse({
   const inUse = useInUse(config)
   const ref = config.irLibraryFile
   const bound = useMemo(() => {
-    if (inUse.status !== 'ready' || ref === null || transmitterId === null) return 0
-    const draft = libraryDraft(libraryFormatOf(ref.sourceId), inUse.commands, transmitterId)
+    const format = inUse.format
+    if (inUse.status !== 'ready' || ref === null || transmitterId === null || format === null) {
+      return 0
+    }
+    const draft = libraryDraft(format, inUse.commands, transmitterId)
     return libraryMatches(draft, roles, config, false).filter(
       (m) => config.bindings[m.role] !== undefined,
     ).length

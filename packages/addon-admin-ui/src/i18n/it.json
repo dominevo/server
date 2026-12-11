@@ -14542,7 +14542,12 @@
       },
       "colFile": "File",
       "colCoverage": "Copertura",
-      "sources": "Fonti della libreria"
+      "sources": "Fonti della libreria",
+      "skippedLine": "{{name}}: {{reason}}",
+      "bindAllAdds_one": "{{count}} comando senza tasto viene aggiunto come nuovo tasto.",
+      "bindAllAdds_other": "{{count}} comandi senza tasto vengono aggiunti come nuovi tasti.",
+      "unusable": "Questo codice non è una sequenza di tempi grezzi, quindi qui non si può usare né provare.",
+      "testUnsupported": "Questo codice non è una sequenza di tempi grezzi, quindi qui non si può provare."
     },
     "ways": {
       "library": "Cerca nella libreria IR",

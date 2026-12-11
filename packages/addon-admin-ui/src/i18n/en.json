@@ -14520,7 +14520,12 @@
       },
       "colFile": "File",
       "colCoverage": "Coverage",
-      "sources": "Library sources"
+      "sources": "Library sources",
+      "skippedLine": "{{name}}: {{reason}}",
+      "bindAllAdds_one": "{{count}} command with no key yet is added as a new button.",
+      "bindAllAdds_other": "{{count}} commands with no key yet are added as new buttons.",
+      "unusable": "This code is not a raw timing train, so it cannot be used or tested here.",
+      "testUnsupported": "This code is not a raw timing train, so it cannot be tested here."
     },
     "ways": {
       "library": "Search the IR library",

@@ -84,6 +84,16 @@ describe('IrLibraryService', () => {
     expect(sources[0]?.categories).toEqual(['Gadgets', 'Widgets'])
   })
 
+  it('names the format each source serves, also when the source is unreachable', async () => {
+    const up = await harness(ok).service.describe({})
+    expect(up.map((s) => [s.id, s.format])).toEqual([
+      ['flipper-irdb', 'flipper'],
+      ['smartir', 'smartir'],
+    ])
+    const down = await harness(() => new Response('{}', { status: 500 })).service.describe({})
+    expect(down.map((s) => s.format)).toEqual(['flipper', 'smartir'])
+  })
+
   it('lists a source it could not reach as failed with the reason, never as one with no categories', async () => {
     const h = harness(() => new Response('{}', { status: 500 }))
     const sources = await h.service.describe({})
