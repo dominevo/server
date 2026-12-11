@@ -5116,3 +5116,15 @@ readings come from the system cap `site-modes` through `ctx.api`; the NC
 `ScheduleSiteCache` refreshes them and logs a failed read. A clause whose
 reading is unanswered keeps the schedule inactive, never guessed. A schedule
 still needs at least one window; a modes-only window (whole day) is accepted.
+
+## A sensor that stays in a state (planning#1145, D1167)
+
+The `sensorDwell` condition (`state`, `afterSec`, optional `repeatEverySec`,
+`maxRepeats`, `notifyOnEnd`) fires when a sensor holds `raised` or `cleared`
+long enough. `NcSensorDwellWatch` (`sensor-dwell-watch.ts`) owns the episodes:
+the start is the slice's `lastChangedAt`, persisted in the `sensor-dwell`
+ledger (`sensor-dwell-store.ts`); the pure `SensorDwellWatcher` computes
+deadlines; a live event only nudges one fresh read; the 30 s tick reconciles
+and reads again before every fire. Notices re-enter the engine through
+`consumeEventAndReport` with the dedup `dwell:<sensorId>:<since>:<n|end>`.
+Wording per kind is in the dispatcher texts (`heldFor`, `since`, `repeat`).

@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The energy balance and counter-total derivation moved to @dominevo/types so the device card and scheduled reports share it
 - New internal live-view-link capability and a live-grant notification attachment type
 
+### Added
+
+- Season and holiday site modes: a system setting, and a modes clause on time windows and notification schedules
+- Notification rules can have a sensorDwell condition: a sensor staying open, closed, on or off for a set time
+
 ## [0.1.67] - 2026-12-11
 
 ### Added

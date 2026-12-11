@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification rule can attach a live-view link: the phone exchanges a one-shot grant for a 10-minute single-camera viewer token
 - New app icon in the shell, drawn for this app in the shared Dominevo style
 - Notification schedules can be limited to a season or to holidays
-
+- Notification rules notify when a sensor stays in a state for a set time, with repeats and an end notice
 
 ## [0.1.38] - 2026-12-11
 
