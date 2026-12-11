@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API catalogue lists the Net tools capabilities (net-hosts, net-files, net-reach)
 
 
+
 ## [0.1.22] - 2026-12-10
 
 ### Changed
