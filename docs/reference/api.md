@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**238 capabilities · 1735 methods.**
+**238 capabilities · 1737 methods.**
 
 ## Method index
 
@@ -789,6 +789,8 @@
 | `mediaLibrary.followEpisodes` | query | admin | media-library |
 | `mediaLibrary.calendar` | query | admin | media-library |
 | `mediaLibrary.destination` | query | admin | media-library |
+| `mediaLibrary.movieDestination` | query | admin | media-library |
+| `mediaLibrary.lookupMovies` | query | admin | media-library |
 | `mediaLibrary.rescanPath` | mutation | admin | media-library |
 | `mediaLibrary.getScanStatus` | query | admin | media-library |
 | `mediaPlayer.getStatus` | query | protected | media-player (auto) |
@@ -3789,7 +3791,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:525`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:544`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3826,6 +3828,8 @@
 | followEpisodes | `mediaLibrary.followEpisodes` | query | admin | `{ followId: string }` | `FollowEpisodeSchema[]` |
 | calendar | `mediaLibrary.calendar` | query | admin | `{ days: number }` | `FollowCalendarItemSchema[]` |
 | destination | `mediaLibrary.destination` | query | admin | `{ followId: string; season: number }` | `FollowDestinationSchema` |
+| movieDestination | `mediaLibrary.movieDestination` | query | admin | `{ tmdbId: number }` | `MovieDestinationSchema` |
+| lookupMovies | `mediaLibrary.lookupMovies` | query | admin | `{ term: string }` | `MovieLookupHitSchema[]` |
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 

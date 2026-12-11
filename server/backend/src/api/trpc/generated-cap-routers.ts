@@ -9101,6 +9101,24 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.destination(methodInput as any)
       }),
+    movieDestination: adminProcedure
+      .input(mediaLibraryCapability.methods.movieDestination.input.loose())
+      .output(mediaLibraryCapability.methods.movieDestination.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.movieDestination(methodInput as any)
+      }),
+    lookupMovies: adminProcedure
+      .input(mediaLibraryCapability.methods.lookupMovies.input.loose())
+      .output(mediaLibraryCapability.methods.lookupMovies.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.lookupMovies(methodInput as any)
+      }),
     rescanPath: adminProcedure
       .input(mediaLibraryCapability.methods.rescanPath.input.loose())
       .output(mediaLibraryCapability.methods.rescanPath.output)

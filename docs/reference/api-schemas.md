@@ -5039,6 +5039,19 @@ Array of `MotionSourceEnum`
 - `regions`: `MotionZoneRegionSchema[]`
 - `lastFetchedAt`: `number`
 
+### `MovieDestinationSchema`
+
+- `path`: `string`
+
+### `MovieLookupHitSchema`
+
+- `tmdbId`: `number`
+- `title`: `string`
+- `year`: `number \| null`
+- `overview`: `string \| null`
+- `posterPath`: `string \| null`
+- `followed`: `boolean`
+
 ### `MqttBrokerInfoSchema`
 
 - `id`: `string`

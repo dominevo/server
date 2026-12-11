@@ -4,6 +4,8 @@ import type {
   Followed,
   FollowCalendarItem,
   FollowDestination,
+  MovieDestination,
+  MovieLookupHit,
   FollowedMovie,
   FollowedSeries,
   IScopedLogger,
@@ -15,6 +17,8 @@ import { posterPathOf } from './library-store.js'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import { parseRows, queryAll, type LibraryDb } from './db.js'
 import type { MetadataProvider, ProviderMatch } from './metadata.js'
+import { tmdbImage, tmdbYearOf, type TmdbClient } from './tmdb.js'
+import { z } from 'zod'
 import { episodeRangeOf, foldTitle } from './naming.js'
 import {
   FOLLOWED,
@@ -42,6 +46,8 @@ export type FollowErrorCode =
   | 'tvdb-not-found'
   | 'unknown-follow'
   | 'no-series-root'
+  | 'no-movie-root'
+  | 'not-followed'
   | 'path-outside-library'
 
 /** A refusal with a code-prefixed message, like the other cap errors of this addon. */
@@ -63,6 +69,10 @@ export interface FollowDeps {
   readonly tmdb: () => Promise<MetadataProvider | null>
   /** The folders a NEW series folder may be made in, the first is used. */
   readonly seriesRoots: () => Promise<readonly string[]>
+  /** The folders a NEW movie folder may be made in, the first is used. */
+  readonly movieRoots: () => Promise<readonly string[]>
+  /** The paced TMDB caller for title searches, `null` while no token is configured. */
+  readonly tmdbClient: () => Promise<TmdbClient | null>
   /** Every folder the library reads. */
   readonly libraryRoots: () => Promise<readonly string[]>
   /** Start the whole-library scan; `false` when one already runs. */
@@ -78,6 +88,21 @@ export interface FollowInput {
   readonly fromSeason?: number
 }
 
+/** The most movies a title search answers. */
+export const MOVIE_LOOKUP_LIMIT = 20
+
+const MovieSearchAnswerSchema = z.object({
+  results: z.array(
+    z.object({
+      id: z.number().int().positive(),
+      title: z.string().nullish(),
+      release_date: z.string().nullish(),
+      overview: z.string().nullish(),
+      poster_path: z.string().nullish(),
+    }),
+  ),
+})
+
 const TMDB_KEY_PREFIX = 'tmdb:'
 const TMDB_MOVIE_KEY_PREFIX = 'tmdb-movie:'
 
@@ -91,7 +116,12 @@ function dayOf(ms: number): string {
 const episodeKey = (season: number, episode: number): string => `${season}x${episode}`
 
 /** A title as a folder name: what a file system refuses is dropped, runs of spaces collapse. */
-function folderNameOf(title: string, year: number | null, tmdbId: number): string {
+function folderNameOf(
+  title: string,
+  year: number | null,
+  tmdbId: number,
+  fallback = 'Series',
+): string {
   const clean = title
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f\\/:*?"<>|]/g, '')
@@ -101,7 +131,7 @@ function folderNameOf(title: string, year: number | null, tmdbId: number): strin
     .replace(/\.+$/, '')
     .trim()
   const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(clean.split('.')[0] ?? '')
-  const name = clean === '' ? `Series ${tmdbId}` : reserved ? `${clean}_` : clean
+  const name = clean === '' ? `${fallback} ${tmdbId}` : reserved ? `${clean}_` : clean
   return year === null ? name : `${name} (${year})`
 }
 
@@ -605,6 +635,47 @@ export class FollowService {
       seriesFolder,
       existing: false,
     }
+  }
+
+  /**
+   * Where a new file of a followed movie belongs: the folder of the library item that already holds its
+   * file, else `<first movie root>/<Title (Year)>`.
+   */
+  async movieDestination(tmdbId: number): Promise<MovieDestination> {
+    const follow = (await this.movieRows()).find((row) => row.tmdbId === tmdbId)
+    if (follow === undefined)
+      throw new FollowError('not-followed', `TMDB movie ${tmdbId} is not followed`)
+    const filed = (await this.itemRows({ tmdbId })).find(
+      (row) => row.kind === 'movie' && row.topLevel && row.filePath !== null,
+    )
+    if (filed?.filePath != null) return { path: dirname(filed.filePath) }
+    const [root] = await this.deps.movieRoots()
+    if (root === undefined)
+      throw new FollowError('no-movie-root', 'no movie folder is configured to make a new one in')
+    return {
+      path: join(root, folderNameOf(follow.title, follow.year, follow.tmdbId, 'Movie')),
+    }
+  }
+
+  /** TMDB movies matching a title (at most `MOVIE_LOOKUP_LIMIT`), each marked when it is followed. Read-only. */
+  async lookupMovies(input: { readonly term: string }): Promise<MovieLookupHit[]> {
+    const client = await this.deps.tmdbClient()
+    if (client === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
+    const answer = MovieSearchAnswerSchema.parse(
+      await client.call('/search/movie', {
+        query: input.term,
+        include_adult: 'false',
+      }),
+    )
+    const followed = new Set((await this.movieRows()).map((row) => row.tmdbId))
+    return answer.results.slice(0, MOVIE_LOOKUP_LIMIT).map((hit) => ({
+      tmdbId: hit.id,
+      title: hit.title ?? '',
+      year: tmdbYearOf(hit.release_date),
+      overview: hit.overview?.trim() ? hit.overview.trim() : null,
+      posterPath: tmdbImage('w185', hit.poster_path),
+      followed: followed.has(hit.id),
+    }))
   }
 
   /**

@@ -309,6 +309,21 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
           ...sources.folderRoots.filter((root) => !videos.has(root)),
         ].filter((root) => root !== '')
       },
+      movieRoots: async () => {
+        const settings = await this.readSettings()
+        const sources = resolveSources(settings)
+        const videos = new Set(sources.videoRoots ?? [])
+        return [
+          settings.moviesPathTo || settings.moviesPathFrom,
+          ...sources.folderRoots.filter((root) => !videos.has(root)),
+        ].filter((root) => root !== '')
+      },
+      tmdbClient: async () => {
+        const token = resolveSources(await this.readSettings()).tmdbToken ?? ''
+        if (token === '') return null
+        await serverLanguage.refresh()
+        return tmdbFor(token).withLanguage(tmdbLanguageOf(serverLanguage.current()))
+      },
       libraryRoots: roots,
       rescan: () => scans.start('manual'),
       gate,

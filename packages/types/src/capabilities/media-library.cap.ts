@@ -474,6 +474,25 @@ export const FollowDestinationSchema = z.object({
 })
 export type FollowDestination = z.infer<typeof FollowDestinationSchema>
 
+/** Where a new file of one followed movie belongs on disk. */
+export const MovieDestinationSchema = z.object({
+  /** The movie folder: where the file goes. */
+  path: z.string(),
+})
+export type MovieDestination = z.infer<typeof MovieDestinationSchema>
+
+/** One TMDB movie hit of a title search, with whether the household follows it already. */
+export const MovieLookupHitSchema = z.object({
+  tmdbId: z.number().int().positive(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  overview: z.string().nullable(),
+  /** A TMDB poster URL (the title is usually not in the library), `null` when TMDB has none. */
+  posterPath: z.string().nullable(),
+  followed: z.boolean(),
+})
+export type MovieLookupHit = z.infer<typeof MovieLookupHitSchema>
+
 /** What a path rescan did: the scanner only walks whole sources, so `scope` says what ran. */
 export const RescanPathResultSchema = z.object({
   started: z.boolean(),
@@ -813,6 +832,26 @@ export const mediaLibraryCapability = {
         season: z.number().int().min(1),
       }),
       FollowDestinationSchema,
+      { auth: 'admin', role: 'admin' },
+    ),
+    /**
+     * Where a new file of one FOLLOWED movie belongs: the folder of the library item already holding its
+     * file, else `<first movie library root>/<Title (Year)>` (no year when unknown). Refused with
+     * `not-followed` (the TMDB id is not a followed movie) or `no-movie-root` (no movie folder is
+     * configured to build a new path in).
+     */
+    movieDestination: method(
+      z.object({ tmdbId: z.number().int().positive() }),
+      MovieDestinationSchema,
+      { auth: 'admin', role: 'admin' },
+    ),
+    /**
+     * Read-only: TMDB movies matching a title, at most 20, each with whether it is followed already.
+     * Refused with `tmdb-not-configured` while no TMDB token is set.
+     */
+    lookupMovies: method(
+      z.object({ term: z.string().trim().min(1) }),
+      z.array(MovieLookupHitSchema).readonly(),
       { auth: 'admin', role: 'admin' },
     ),
     /**

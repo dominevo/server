@@ -44,6 +44,8 @@ describe('mediaLibrary.getPlaybackLinks, the mint path over the real store', () 
         now: () => NOW,
         tmdb: refused,
         seriesRoots: refused,
+        movieRoots: refused,
+        tmdbClient: refused,
         libraryRoots: refused,
         rescan: () => false,
       }),

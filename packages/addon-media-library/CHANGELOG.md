@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New app icon in the shell, drawn for this app in the shared Dominevo style
+- Media library: movieDestination and lookupMovies let another addon pick the folder of a followed movie and search TMDB movies
 
 ### Fixed
 

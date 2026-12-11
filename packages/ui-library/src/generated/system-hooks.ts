@@ -2114,6 +2114,12 @@ export const useMediaLibraryCalendar: typeof trpc.mediaLibrary.calendar.useQuery
 /** Generated alias around `trpc.mediaLibrary.destination.useQuery`. */
 export const useMediaLibraryDestination: typeof trpc.mediaLibrary.destination.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.destination.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.movieDestination.useQuery`. */
+export const useMediaLibraryMovieDestination: typeof trpc.mediaLibrary.movieDestination.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.movieDestination.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.lookupMovies.useQuery`. */
+export const useMediaLibraryLookupMovies: typeof trpc.mediaLibrary.lookupMovies.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.lookupMovies.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.rescanPath.useMutation`. */
 export const useMediaLibraryRescanPath: typeof trpc.mediaLibrary.rescanPath.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.rescanPath.useMutation)
 

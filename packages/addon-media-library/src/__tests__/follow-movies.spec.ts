@@ -82,6 +82,8 @@ describe('followed movies', () => {
       now: () => clock,
       tmdb: async () => provider,
       seriesRoots: async () => ['/library/tv'],
+      movieRoots: async () => ['/library/movies'],
+      tmdbClient: async () => null,
       libraryRoots: async () => ['/library/tv'],
       rescan: () => true,
     })
