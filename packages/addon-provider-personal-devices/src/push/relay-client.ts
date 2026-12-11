@@ -7,9 +7,12 @@
  *  - `POST push`  Bearer credential, `{ payload, priority }`: 200 sent, 400 invalid-payload,
  *    401 unknown credential, 403 revoked | hub-blocked | app-not-allowed, 410 gone,
  *    429 rate-limited, 502 failed, 404 the relay feature is off.
- *  - `POST push` with `pushType: 'voip'` (D1160, NOT in the relay yet): `{ payload: { e, n, f },
- *    priority: 10, pushType: 'voip', expiration }`, no `aps`. The relay sends it to the CALL
- *    token of the relay device, as a call push. A relay that does not know the type answers 400.
+ *  - `POST push` with `pushType: 'voip'` (D1160): `{ payload: { e, n, f }, priority: 10,
+ *    pushType: 'voip', expiration }`, no `aps`. The relay sends it to the CALL token of the relay
+ *    device, as a call push. Besides the answers above it says 422 `no-voip-token` (the phone
+ *    never registered a PushKit token with the relay) and 410 `gone` with a `tokenKind`
+ *    (`voip` | `alert`) naming WHICH token APNs declared dead. A relay that does not know the type
+ *    answers 400; an older relay's 410 carries no `tokenKind`.
  *  - `DELETE devices/:id` Bearer credential: 200 revoked, 401 wrong credential, 404 unknown or off.
  */
 
@@ -57,13 +60,17 @@ export interface RelaySendRequest {
   readonly priority: 5 | 10
 }
 
+/** Which of the phone's two tokens a `gone` answer is about. */
+export type RelayTokenKind = 'voip' | 'alert'
+
 /** Why a send did not reach APNs; `credential-lost` and `gone` end the phone's push. */
 export type RelaySendOutcome =
   | { readonly kind: 'sent' }
   | { readonly kind: 'relay-disabled' }
   | { readonly kind: 'rate-limited'; readonly retryAfter: number | null }
   | { readonly kind: 'credential-lost'; readonly reason: 'unknown-credential' | 'revoked' }
-  | { readonly kind: 'gone' }
+  | { readonly kind: 'gone'; readonly tokenKind?: RelayTokenKind }
+  | { readonly kind: 'no-voip-token' }
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'invalid-payload'; readonly problems: readonly string[] }
   | { readonly kind: 'failed'; readonly status: number | null; readonly reason: string }
@@ -108,6 +115,13 @@ function relayStatusOf(body: Record<string, unknown>): string | null {
 /** The relay's own 401 body: Nest's `{ message: 'invalid credential' }`. */
 function isInvalidCredential(body: Record<string, unknown>): boolean {
   return body.message === 'invalid credential'
+}
+
+/** `tokenKind` of a 410, flat or Nest-nested; anything but the two known kinds is absent. */
+function tokenKindOf(body: Record<string, unknown>): RelayTokenKind | undefined {
+  const nested = typeof body.message === 'object' && body.message !== null ? body.message : body
+  const kind = 'tokenKind' in nested ? nested.tokenKind : undefined
+  return kind === 'voip' || kind === 'alert' ? kind : undefined
 }
 
 function problemsOf(body: Record<string, unknown>): string[] {
@@ -185,9 +199,16 @@ export class RelayClient {
           ? { kind: 'refused', reason: relayStatus }
           : { kind: 'failed', status, reason: 'HTTP 403 without the relay body' }
       case 410:
-        return relayStatus === 'gone'
+        if (relayStatus !== 'gone') {
+          return { kind: 'failed', status, reason: 'HTTP 410 without the relay body' }
+        }
+        return tokenKindOf(answer) === undefined
           ? { kind: 'gone' }
-          : { kind: 'failed', status, reason: 'HTTP 410 without the relay body' }
+          : { kind: 'gone', tokenKind: tokenKindOf(answer) }
+      case 422:
+        return relayStatus === 'no-voip-token'
+          ? { kind: 'no-voip-token' }
+          : { kind: 'failed', status, reason: relayStatus ?? 'HTTP 422' }
       case 429:
         return { kind: 'rate-limited', retryAfter: retryAfterOf(answer) }
       case 400:

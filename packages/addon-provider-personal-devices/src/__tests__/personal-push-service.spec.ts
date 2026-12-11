@@ -12,6 +12,7 @@ import {
   PersonalDeviceRegisterPushInputSchema,
 } from '@dominevo/types'
 import { personalDevicePushRecordKinds } from '../push/push-record-kinds.js'
+import { CallPushSender } from '../call/call-push-sender.js'
 import { PushRegistrationStore } from '../push/push-registration-store.js'
 import type { RelayClient, RelaySendOutcome } from '../push/relay-client.js'
 import { buildPersonalDeviceRemovalHook } from '../removal-hook.js'
@@ -781,5 +782,51 @@ describe('the call token (D1160)', () => {
     )
     await expect(world.service.assertOwnInstallation(DEVICE, INSTALLATION, bob)).rejects.toThrow()
     await expect(world.service.assertOwnInstallation(DEVICE, 'other', alice)).rejects.toThrow()
+  })
+})
+
+describe('a dead call token, end to end through the call sender', () => {
+  async function sendRing(world: World, outcome: RelaySendOutcome) {
+    const sender = new CallPushSender({
+      logger: world.logger,
+      store: world.store,
+      transports: { ios: { send: async () => outcome } },
+      pushLost: (id, reason) => world.service.pushLost(id, reason),
+      callTokenLost: (id) => world.service.callTokenLost(id),
+    })
+    const ring = {
+      operation: 'ring' as const,
+      callId: 'call-1',
+      cameraId: 7,
+      displayName: 'Front door',
+      hubId: HUB_ID,
+      expiresAtMs: T0 + 30_000,
+    }
+    return { sender, result: await sender.send(DEVICE, ring) }
+  }
+
+  it('forgets the call token, keeps the device active and its alerts working', async () => {
+    const world = await setup()
+    await world.service.registerPush({ ...registerInput(), voipToken: 'cd'.repeat(32) })
+    world.events.length = 0
+    const { sender, result } = await sendRing(world, { kind: 'gone', tokenKind: 'voip' })
+    expect(result).toMatchObject({ status: 'dropped', reason: 'call-token-dead' })
+    const row = await world.store.getResolved(DEVICE)
+    expect(row?.body.state).toBe('active')
+    expect(row?.body.voipToken).toBeUndefined()
+    expect(await sender.canRing(DEVICE)).toBe(false)
+    expect(world.events).toEqual([{ deviceId: DEVICE, change: 'updated' }])
+    // The alert path still reaches the relay.
+    expect(
+      await world.service.send(DEVICE, { body: 'hi', format: 'text', priority: 3 }),
+    ).toMatchObject({ status: 'sent' })
+    expect(world.relay.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('an old relay (410 without tokenKind) keeps ending the whole phone push', async () => {
+    const world = await setup()
+    await world.service.registerPush({ ...registerInput(), voipToken: 'cd'.repeat(32) })
+    await sendRing(world, { kind: 'gone' })
+    expect((await world.store.get(DEVICE))?.state).toBe('lost')
   })
 })

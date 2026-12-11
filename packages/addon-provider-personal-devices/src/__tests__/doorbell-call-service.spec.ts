@@ -84,6 +84,7 @@ async function setup(options: Options = {}) {
     notification: CanonicalNotification
   }[] = []
   const lost: number[] = []
+  const callTokenLost: number[] = []
   const clock = { now: T0 }
   const timers: Timer[] = []
   const credentialOwner = new Map(
@@ -113,6 +114,9 @@ async function setup(options: Options = {}) {
     transports: { ios: transport },
     pushLost: async (deviceId) => {
       lost.push(deviceId)
+    },
+    callTokenLost: async (deviceId) => {
+      callTokenLost.push(deviceId)
     },
   })
   let callSeq = 0
@@ -165,6 +169,7 @@ async function setup(options: Options = {}) {
     rings,
     notifications,
     lost,
+    callTokenLost,
     clock,
     advance,
     liveTimers,
@@ -340,6 +345,47 @@ describe('a press that reaches nobody', () => {
     await world.service.onPressed(DOORBELL)
     expect(world.lost).toEqual([ALICE_TABLET])
     expect(world.rings.map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+  })
+})
+
+describe('what the relay says about the call token', () => {
+  it('a dead call token (410 voip) drops the call token only, not the phone', async () => {
+    const world = await setup({
+      relay: (phone) =>
+        phone === ALICE_TABLET ? { kind: 'gone', tokenKind: 'voip' } : { kind: 'sent' },
+    })
+    await world.service.onPressed(DOORBELL)
+    expect(world.callTokenLost).toEqual([ALICE_TABLET])
+    expect(world.lost).toEqual([])
+    expect(world.rings.map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('call-token-dead'),
+      expect.objectContaining({ tags: { deviceId: ALICE_TABLET } }),
+    )
+  })
+
+  it('a dead alert token on a call push (410 alert) still ends the phone push', async () => {
+    const world = await setup({
+      relay: (phone) =>
+        phone === ALICE_TABLET ? { kind: 'gone', tokenKind: 'alert' } : { kind: 'sent' },
+    })
+    await world.service.onPressed(DOORBELL)
+    expect(world.lost).toEqual([ALICE_TABLET])
+    expect(world.callTokenLost).toEqual([])
+  })
+
+  it('a relay with no call token (422) is a logged drop for that phone only', async () => {
+    const world = await setup({
+      relay: (phone) => (phone === ALICE_TABLET ? { kind: 'no-voip-token' } : { kind: 'sent' }),
+    })
+    await world.service.onPressed(DOORBELL)
+    expect(world.lost).toEqual([])
+    expect(world.callTokenLost).toEqual([])
+    expect(world.rings.map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('no-voip-token'),
+      expect.objectContaining({ tags: { deviceId: ALICE_TABLET } }),
+    )
   })
 })
 
@@ -663,6 +709,7 @@ describe('whether a phone can be rung, for the form', () => {
       store,
       transports: { ios: { send: async () => ({ kind: 'sent' }) } },
       pushLost: async () => undefined,
+      callTokenLost: async () => undefined,
     })
     expect(await sender.canRing(31)).toBe(true)
     expect(await sender.canRing(32)).toBe(false)

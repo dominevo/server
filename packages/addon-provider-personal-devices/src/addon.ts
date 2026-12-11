@@ -199,6 +199,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         },
       },
       pushLost: (deviceId, reason) => push.pushLost(deviceId, reason),
+      callTokenLost: (deviceId) => push.callTokenLost(deviceId),
     })
   }
 

@@ -48,6 +48,14 @@ describe('RelayClient.send', () => {
     [403, { status: 'hub-blocked' }, { kind: 'refused', reason: 'hub-blocked' }],
     [403, { status: 'app-not-allowed' }, { kind: 'refused', reason: 'app-not-allowed' }],
     [410, { status: 'gone' }, { kind: 'gone' }],
+    [410, { status: 'gone', tokenKind: 'voip' }, { kind: 'gone', tokenKind: 'voip' }],
+    [410, { status: 'gone', tokenKind: 'alert' }, { kind: 'gone', tokenKind: 'alert' }],
+    [410, { message: { status: 'gone', tokenKind: 'voip' } }, { kind: 'gone', tokenKind: 'voip' }],
+    // A kind this hub does not know is no kind: today's behaviour.
+    [410, { status: 'gone', tokenKind: 'sms' }, { kind: 'gone' }],
+    [422, { status: 'no-voip-token' }, { kind: 'no-voip-token' }],
+    [422, { message: { status: 'no-voip-token' } }, { kind: 'no-voip-token' }],
+    [422, {}, { kind: 'failed', status: 422, reason: 'HTTP 422' }],
     [
       429,
       { status: 'rate-limited', scope: 'burst', retryAfter: 30 },

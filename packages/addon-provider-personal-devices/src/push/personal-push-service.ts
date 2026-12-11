@@ -266,6 +266,13 @@ export class PersonalPushService {
       case 'gone':
         await this.markLost(deviceId, 'gone')
         return { status: 'push-lost', reason: 'gone' }
+      case 'no-voip-token':
+        // Only a call push gets this answer; an alert never should. Treated as a failed send.
+        this.ports.logger.warn('personal device push failed at the relay', {
+          tags: { deviceId },
+          meta: { status: 422, reason: 'no-voip-token' },
+        })
+        return { status: 'failed', reason: 'no-voip-token' }
       case 'refused':
         this.ports.logger.warn('personal device push dropped: the relay refused it', {
           tags: { deviceId },
@@ -305,6 +312,17 @@ export class PersonalPushService {
   /** The relay answered that it will never send to this phone again, on another kind of push. */
   pushLost(deviceId: number, reason: string): Promise<void> {
     return this.serialised(deviceId, () => this.markLost(deviceId, reason))
+  }
+
+  /** APNs declared the phone's call token dead: drop it (keychain cleared by the store); alerts stay. */
+  callTokenLost(deviceId: number): Promise<void> {
+    return this.serialised(deviceId, async () => {
+      await this.ports.store.patch(deviceId, { voipToken: null, updatedAt: this.ports.now() })
+      this.ports.logger.warn('personal device call token dropped: APNs declared it dead', {
+        tags: { deviceId },
+      })
+      this.ports.emit({ deviceId, change: 'updated' })
+    })
   }
 
   // ── internals ───────────────────────────────────────────────────────

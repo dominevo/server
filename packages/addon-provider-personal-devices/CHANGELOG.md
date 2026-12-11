@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pushes name the key they were sealed for, so a phone with one key per server decrypts each one
 - A doorbell press can ring the phone as a system call: a per-doorbell list of users and devices, each set to Call, Notification or Both; one call per camera, cancelled on the other phones when answered, and a missed-call notification after 30 s.
 - Doorbell call: a busy relay on a second press no longer drops a phone that is already ringing; a press while a call rings also rings the phones added to the list since; stopping the addon cancels a ringing call; the notification texts follow the server language
-
+- A dead VoIP token reported by the relay now only stops doorbell calls to that phone; its notifications keep working, and a relay with no call token for a phone is logged as a per-phone drop.
 
 
 ## [0.1.3] - 2026-12-08

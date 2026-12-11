@@ -58,6 +58,8 @@ export type CallDropReason =
   | 'relay-refused'
   | 'relay-rejected-payload'
   | 'relay-failed'
+  | 'call-token-dead'
+  | 'no-voip-token'
 
 /** Where a call push to one phone goes, or why it cannot go at all. */
 type CallRoute =
@@ -74,6 +76,11 @@ export interface CallPushSenderPorts {
   readonly transports: CallTransports
   /** The relay will never send to this phone again (unknown credential, revoked, gone). */
   pushLost(deviceId: number, reason: string): Promise<void>
+  /**
+   * APNs declared this phone's CALL token dead (relay 410, `tokenKind: voip`): forget it, so the
+   * phone can no longer be rung until the app registers a new one. Its alerts are untouched.
+   */
+  callTokenLost(deviceId: number): Promise<void>
 }
 
 /**
@@ -119,8 +126,16 @@ export class CallPushSender {
         await this.ports.pushLost(deviceId, outcome.reason)
         return this.dropped(deviceId, ring, 'push-lost', outcome.reason)
       case 'gone':
+        if (outcome.tokenKind === 'voip') {
+          await this.ports.callTokenLost(deviceId)
+          return this.dropped(deviceId, ring, 'call-token-dead')
+        }
         await this.ports.pushLost(deviceId, 'gone')
         return this.dropped(deviceId, ring, 'push-lost', 'gone')
+      case 'no-voip-token':
+        // The hub holds a call token the relay does not: logged per phone, nothing is forgotten
+        // (the relay may learn its token any time), so canRing keeps answering from the hub's row.
+        return this.dropped(deviceId, ring, 'no-voip-token', 'the relay has no call token')
       case 'refused':
         return this.dropped(deviceId, ring, 'relay-refused', outcome.reason)
       case 'invalid-payload':
