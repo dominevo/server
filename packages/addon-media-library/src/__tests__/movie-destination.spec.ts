@@ -52,6 +52,8 @@ describe('movie destination and lookup', () => {
     query: Readonly<Record<string, string>> | undefined
   }>
   let hits: unknown[]
+  let rawAnswer: unknown
+  let log: ReturnType<typeof recordingLogger>
 
   beforeEach(async () => {
     real = await openRealDb()
@@ -59,6 +61,8 @@ describe('movie destination and lookup', () => {
     roots = ['/library/movies', '/library/other']
     searched = []
     hits = []
+    rawAnswer = undefined
+    log = recordingLogger()
     client = {
       language: 'en-US',
       withLanguage: () => {
@@ -66,7 +70,7 @@ describe('movie destination and lookup', () => {
       },
       call: async (path, query) => {
         searched.push({ path, query })
-        return { results: hits }
+        return rawAnswer === undefined ? { results: hits } : rawAnswer
       },
     }
     const provider: MetadataProvider = {
@@ -77,7 +81,7 @@ describe('movie destination and lookup', () => {
     }
     service = new FollowService({
       db: real.db,
-      logger: recordingLogger(),
+      logger: log,
       now: () => 1,
       tmdb: async () => provider,
       seriesRoots: async () => ['/library/tv'],
@@ -114,6 +118,24 @@ describe('movie destination and lookup', () => {
       expect(await service.movieDestination(10)).toEqual({
         path: '/library/other/Heat Director Cut',
       })
+    })
+
+    it('does not return a root itself for a file loose in it: the movie gets its own folder', async () => {
+      await follow(16, 'Loose', 2010)
+      await real.db.upsertMany(
+        ITEMS,
+        ['id'],
+        [
+          libraryRow({
+            id: 'm4',
+            kind: 'movie',
+            title: 'Loose',
+            tmdbId: 16,
+            filePath: '/library/other/loose.mkv',
+          }),
+        ],
+      )
+      expect(await service.movieDestination(16)).toEqual({ path: '/library/movies/Loose (2010)' })
     })
 
     it('builds <first movie root>/<Title (Year)> for a movie not in the library, sanitised', async () => {
@@ -224,6 +246,16 @@ describe('movie destination and lookup', () => {
         title: `M${i}`,
       }))
       expect(await service.lookupMovies({ term: 'm' })).toHaveLength(MOVIE_LOOKUP_LIMIT)
+    })
+
+    it('logs and refuses with tmdb-unavailable on a malformed TMDB answer', async () => {
+      rawAnswer = { results: 'not a list' }
+      await expect(service.lookupMovies({ term: 'x' })).rejects.toThrow(/^tmdb-unavailable:/)
+      expect(
+        log.lines.some(
+          (l) => l.level === 'warn' && l.message.includes('movie search answer unreadable'),
+        ),
+      ).toBe(true)
     })
 
     it('refuses with tmdb-not-configured when there is no token', async () => {

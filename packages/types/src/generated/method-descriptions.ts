@@ -762,7 +762,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.listSeries": "Series, sorted by title.",
   "mediaLibrary.listVideos": "The Videos section: albums and the videos that sit alone at the top level, sorted by title.",
   "mediaLibrary.listWatchlist": "The caller's series and movies they watchlisted, the latest added first.",
-  "mediaLibrary.lookupMovies": "Read-only: TMDB movies matching a title, at most 20, each with whether it is followed already. Refused with tmdb-not-configured while no TMDB token is set.",
+  "mediaLibrary.lookupMovies": "Read-only: TMDB movies matching a title, at most 20, each with whether it is followed already. Refused with tmdb-not-configured while no TMDB token is set, tmdb-unavailable when TMDB answers unreadably.",
   "mediaLibrary.lookupSeries": "Read-only: what a tvdbId resolves to (TMDB id, title, year) and whether that series is followed already. Resolves exactly as follow does and writes nothing; refused with tvdb-not-found (or tmdb-not-configured) the same way.",
   "mediaLibrary.markWatched": "Mark one item watched, or unwatched (watched: false also rewinds it).",
   "mediaLibrary.movieDestination": "Where a new file of one FOLLOWED movie belongs: the folder of the library item already holding its file, else <first movie library root>/<Title (Year)> (no year when unknown). Refused with not-followed (the TMDB id is not a followed movie) or no-movie-root (no movie folder is configured to build a new path in).",

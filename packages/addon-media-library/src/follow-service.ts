@@ -48,6 +48,7 @@ export type FollowErrorCode =
   | 'no-series-root'
   | 'no-movie-root'
   | 'not-followed'
+  | 'tmdb-unavailable'
   | 'path-outside-library'
 
 /** A refusal with a code-prefixed message, like the other cap errors of this addon. */
@@ -648,8 +649,11 @@ export class FollowService {
     const filed = (await this.itemRows({ tmdbId })).find(
       (row) => row.kind === 'movie' && row.topLevel && row.filePath !== null,
     )
-    if (filed?.filePath != null) return { path: dirname(filed.filePath) }
-    const [root] = await this.deps.movieRoots()
+    const roots = await this.deps.movieRoots()
+    // A file loose in a root has no folder of its own: the new file gets one, like a movie not on disk.
+    if (filed?.filePath != null && !roots.includes(dirname(filed.filePath)))
+      return { path: dirname(filed.filePath) }
+    const [root] = roots
     if (root === undefined)
       throw new FollowError('no-movie-root', 'no movie folder is configured to make a new one in')
     return {
@@ -661,12 +665,18 @@ export class FollowService {
   async lookupMovies(input: { readonly term: string }): Promise<MovieLookupHit[]> {
     const client = await this.deps.tmdbClient()
     if (client === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
-    const answer = MovieSearchAnswerSchema.parse(
-      await client.call('/search/movie', {
-        query: input.term,
-        include_adult: 'false',
-      }),
+    const parsed = MovieSearchAnswerSchema.safeParse(
+      await client.call('/search/movie', { query: input.term, include_adult: 'false' }),
     )
+    if (!parsed.success) {
+      const reason = parsed.error.issues[0]?.message ?? 'unreadable answer'
+      this.deps.logger.warn(`movie search answer unreadable: ${reason}`)
+      throw new FollowError(
+        'tmdb-unavailable',
+        `TMDB answered a movie search unreadably: ${reason}`,
+      )
+    }
+    const answer = parsed.data
     const followed = new Set((await this.movieRows()).map((row) => row.tmdbId))
     return answer.results.slice(0, MOVIE_LOOKUP_LIMIT).map((hit) => ({
       tmdbId: hit.id,

@@ -237,6 +237,21 @@ export function posterArrSourceOf(
  * A source is ON only when both its URL and key are set AND it is enabled; a half-filled one is off, not
  * guessed. The `*Connection` fields ignore the switch: a read-only import needs the connection, not the source.
  */
+/**
+ * The folders a NEW movie folder may be made in, best first: the library's own folder roots the scanner
+ * walks (not the video roots), then the enabled movie source's path. A disabled source's path is not
+ * scanned, so it never qualifies.
+ */
+export function movieRootsOf(
+  sources: Pick<ResolvedSources, 'movies' | 'folderRoots' | 'videoRoots'>,
+): string[] {
+  const videos = new Set(sources.videoRoots ?? [])
+  const arr = sources.movies === null ? '' : sources.movies.pathTo || sources.movies.pathFrom
+  return [...sources.folderRoots.filter((root) => !videos.has(root)), arr].filter(
+    (root) => root !== '',
+  )
+}
+
 export function resolveSources(settings: MediaLibrarySettings): ResolvedSources {
   const pick = (
     baseUrl: string,

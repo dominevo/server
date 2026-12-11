@@ -847,7 +847,7 @@ export const mediaLibraryCapability = {
     ),
     /**
      * Read-only: TMDB movies matching a title, at most 20, each with whether it is followed already.
-     * Refused with `tmdb-not-configured` while no TMDB token is set.
+     * Refused with `tmdb-not-configured` while no TMDB token is set, `tmdb-unavailable` when TMDB answers unreadably.
      */
     lookupMovies: method(
       z.object({ term: z.string().trim().min(1) }),

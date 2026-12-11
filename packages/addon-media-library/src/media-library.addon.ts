@@ -82,6 +82,7 @@ import {
   SETTINGS_CAP,
   posterArrSourceOf,
   resolvePlex,
+  movieRootsOf,
   resolveSources,
   resolveOpenSubtitles,
   resolveStreaming,
@@ -309,15 +310,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
           ...sources.folderRoots.filter((root) => !videos.has(root)),
         ].filter((root) => root !== '')
       },
-      movieRoots: async () => {
-        const settings = await this.readSettings()
-        const sources = resolveSources(settings)
-        const videos = new Set(sources.videoRoots ?? [])
-        return [
-          settings.moviesPathTo || settings.moviesPathFrom,
-          ...sources.folderRoots.filter((root) => !videos.has(root)),
-        ].filter((root) => root !== '')
-      },
+      movieRoots: async () => movieRootsOf(resolveSources(await this.readSettings())),
       tmdbClient: async () => {
         const token = resolveSources(await this.readSettings()).tmdbToken ?? ''
         if (token === '') return null
