@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - net-hosts gains testConnection and net-reach file entries carry permissions
 - The energy balance and counter-total derivation moved to @dominevo/types so the device card and scheduled reports share it
-
 - New internal live-view-link capability and a live-grant notification attachment type
+
 
 
 ## [0.1.67] - 2026-12-11
