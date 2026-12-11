@@ -343,6 +343,78 @@ describe('OsdManager render loop', () => {
   })
 })
 
+describe('OsdManager reads the site modes (planning#1137)', () => {
+  const HOLIDAY_OFF = {
+    windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440 }],
+    timezone: 'Europe/Rome',
+    modes: { holiday: false },
+  }
+
+  function modesHarness(
+    read: () => Promise<{ season: 'summer'; holiday: boolean; nextChangeAtMs: null }>,
+  ) {
+    let at = AT
+    const h = makeHarness({
+      readSiteReading: async () => ({ location: null, timeZone: 'Europe/Rome' }),
+      readSiteModes: read,
+      now: () => at,
+    })
+    return { h, advance: (ms: number) => (at += ms) }
+  }
+
+  it('a slot whose schedule excludes holidays shows on a working day and stays dark on a holiday', async () => {
+    let holiday = false
+    const { h, advance } = modesHarness(async () => ({
+      season: 'summer',
+      holiday,
+      nextChangeAtMs: null,
+    }))
+    await h.manager.setSlotBinding({
+      deviceId: CAMERA,
+      slotId: 'text-1',
+      binding: binding({ source: { kind: 'static', text: 'Open' }, schedule: HOLIDAY_OFF }),
+    })
+    expect(h.writes.at(-1)).toMatchObject({ text: 'Open' })
+    holiday = true
+    advance(120_000) // past the modes read interval
+    const out = await h.manager.renderDevice({ deviceId: CAMERA })
+    expect(out.results[0]).not.toMatchObject({ outcome: 'unchanged' })
+    expect(h.writes.at(-1)).not.toMatchObject({ text: 'Open', enabled: true })
+  })
+
+  it('reads the modes at most once per interval, however many renders ask', async () => {
+    const read = vi.fn(async () => ({
+      season: 'summer' as const,
+      holiday: false,
+      nextChangeAtMs: null,
+    }))
+    const { h, advance } = modesHarness(read)
+    await h.manager.setSlotBinding({
+      deviceId: CAMERA,
+      slotId: 'text-1',
+      binding: binding({ source: { kind: 'static', text: 'Open' }, schedule: HOLIDAY_OFF }),
+    })
+    await h.manager.renderDevice({ deviceId: CAMERA })
+    await h.manager.renderDevice({ deviceId: CAMERA })
+    expect(read).toHaveBeenCalledTimes(1)
+    advance(120_000)
+    await h.manager.renderDevice({ deviceId: CAMERA })
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+
+  it('a modes read that fails leaves a modes-naming schedule inactive, never guessed', async () => {
+    const { h } = modesHarness(async () => {
+      throw new Error('site-modes not answering')
+    })
+    await h.manager.setSlotBinding({
+      deviceId: CAMERA,
+      slotId: 'text-1',
+      binding: binding({ source: { kind: 'static', text: 'Open' }, schedule: HOLIDAY_OFF }),
+    })
+    expect(h.writes.some((w) => w.text === 'Open' && w.enabled !== false)).toBe(false)
+  })
+})
+
 describe('OsdManager.previewSlot', () => {
   it('never writes, and never reports unchanged', async () => {
     const h = makeHarness()
