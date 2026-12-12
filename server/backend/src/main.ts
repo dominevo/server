@@ -92,6 +92,7 @@ import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
 import { markSseRequestNoCompression } from './api/sse-no-compression.js'
+import { readAddonAssetResponse } from './api/static/addon-asset-response'
 import { registerFramePolicy } from './api/static/frame-policy'
 import {
   resolvePrecompressedAsset,
@@ -1193,22 +1194,9 @@ async function bootstrap() {
           return reply.code(404).send({ error: 'Asset not found' })
         }
 
-        const ext = path.extname(filePath).toLowerCase()
-        const contentTypes: Record<string, string> = {
-          '.svg': 'image/svg+xml',
-          '.png': 'image/png',
-          '.jpg': 'image/jpeg',
-          '.jpeg': 'image/jpeg',
-          '.json': 'application/json',
-          '.webp': 'image/webp',
-          // An addon's React Native plugin bundle (`rn-plugin` app entry) is evaluated by the viewer.
-          '.js': 'application/javascript; charset=utf-8',
-        }
-        const contentType = contentTypes[ext] ?? 'application/octet-stream'
-
-        reply.header('content-type', contentType)
-        reply.header('cache-control', 'public, max-age=86400')
-        return reply.send(fs.readFileSync(filePath))
+        const asset = readAddonAssetResponse(filePath, request.headers['if-none-match'])
+        for (const [name, value] of Object.entries(asset.headers)) reply.header(name, value)
+        return reply.code(asset.status).send(asset.body)
       },
     )
 
