@@ -103,10 +103,14 @@ export class ReadyNotifier {
     const { logger } = this.deps
     const subject = await this.deps.subjectOf(file)
     if (!subject.followed) {
-      logger.debug('ready: new file not announced, not followed', {
+      const dropped = {
         tags: { itemId: file.id },
         meta: { reason: subject.reason },
-      })
+      }
+      // A series the library cannot resolve is odd (its parent row is missing): visible, not debug.
+      if (subject.reason === 'series-unknown')
+        logger.info('ready: new file not announced, its series is not in the library', dropped)
+      else logger.debug('ready: new file not announced, not followed', dropped)
       return
     }
     if (subject.kind === 'movie') {
@@ -119,6 +123,7 @@ export class ReadyNotifier {
       })
       logger.info('ready: followed movie announced', {
         tags: { itemId: subject.itemId },
+        meta: { title: subject.title },
       })
       return
     }

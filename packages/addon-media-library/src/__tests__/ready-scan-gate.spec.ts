@@ -125,3 +125,78 @@ describe('scanLibrary announces only files that are NEW to the library', () => {
     ).toEqual([])
   })
 })
+
+describe('scanLibrary does not announce a folder file that only MOVED', () => {
+  let real: RealDb
+  const logger = recordingLogger()
+
+  beforeEach(async () => {
+    real = await openRealDb()
+    logger.lines.length = 0
+    await new LibraryStore(real.db, logger).init()
+  })
+  afterEach(() => real.close())
+
+  const sources = { series: null, movies: null, folderRoots: ['/lib', '/lib2'] }
+  const stats = new Map<string, { size: number; mtimeMs: number }>()
+  const stored = (path: string, size: number): string => {
+    stats.set(path, { size, mtimeMs: size })
+    return path
+  }
+
+  /** Scans the folder source with exactly these files on disk; returns what was announced. */
+  const scanFolder = async (paths: readonly string[]): Promise<AppearedFile[]> => {
+    const rig = scanRig(real.db, logger)
+    const appeared: AppearedFile[] = []
+    await scanLibrary(
+      {
+        ...rig.deps,
+        stat: async (path) => stats.get(path) ?? null,
+        walk: async (root) => ({
+          files: paths.filter((path) => path.startsWith(`${root}/`)).map((path) => ({ path })),
+          complete: true,
+          unreadable: [],
+        }),
+        onFilesAppeared: (files) => appeared.push(...files),
+      },
+      sources,
+    )
+    return appeared
+  }
+
+  const base = [
+    stored('/lib/Shows/Alpha/Season 01/Alpha S01E01.mkv', 101),
+    stored('/lib/Shows/Alpha/Season 01/Alpha S01E02.mkv', 102),
+    stored('/lib/Films/Zeta (2020)/zeta.mkv', 103),
+  ]
+
+  it('a renamed file, a renamed season folder and a moved library root announce nothing', async () => {
+    expect(await scanFolder(base)).toEqual([])
+    // renamed file
+    const renamed = [
+      stored('/lib/Shows/Alpha/Season 01/Alpha - S01E01 - Pilot.mkv', 101),
+      base[1] ?? '',
+      base[2] ?? '',
+    ]
+    expect(await scanFolder(renamed)).toEqual([])
+    // renamed season folder
+    const season = renamed.map((path) => path.replace('Season 01', 'S01'))
+    for (const [index, path] of season.entries())
+      stats.set(path, stats.get(renamed[index] ?? '') ?? { size: 0, mtimeMs: 0 })
+    expect(await scanFolder(season)).toEqual([])
+    // moved root: every path changes, the files are the same
+    const moved = season.map((path) => path.replace('/lib/', '/lib2/'))
+    for (const [index, path] of moved.entries())
+      stats.set(path, stats.get(season[index] ?? '') ?? { size: 0, mtimeMs: 0 })
+    expect(await scanFolder(moved)).toEqual([])
+    expect(logger.lines.some((line) => line.message.includes('moved'))).toBe(true)
+  })
+
+  it('a genuinely new folder file is announced, and so is a copy of a file that is still there', async () => {
+    await scanFolder(base)
+    const fresh = stored('/lib/Shows/Alpha/Season 01/Alpha S01E03.mkv', 104)
+    const copy = stored('/lib/Shows/Alpha/Season 01/Alpha S01E04.mkv', 101)
+    const appeared = await scanFolder([...base, fresh, copy])
+    expect(appeared.map((file) => file.episodeNumber).toSorted()).toEqual([3, 4])
+  })
+})

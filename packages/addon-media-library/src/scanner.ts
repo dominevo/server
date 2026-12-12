@@ -55,8 +55,10 @@ export interface ScanDeps {
   /**
    * Told, once the files are stored, which episodes and movies GAINED a readable file in this scan: the
    * item had no row, or a row without a file, and its source already held items before (the first scan
-   * of a source is a catalogue import, not news). A rescan of known files, a renamed file and a boot
-   * scan never appear here.
+   * of a source is a catalogue import, not news), and no file the library already stored (same size and
+   * mtime, its old path gone) moved to this path. A folder source derives an item id from the path, so a
+   * renamed file or folder, or a moved root, is a new id: the stored file rows tell it from a new file.
+   * A rescan of known files and a boot scan never appear here.
    */
   readonly onFilesAppeared?: (files: readonly AppearedFile[]) => void
   /** Reads sidecar files; the real disk by default. */
@@ -502,6 +504,12 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     const parsed = FileRowSchema.safeParse(raw)
     if (parsed.success) knownFiles.set(parsed.data.path, parsed.data)
   }
+  const identityOf = (file: FileStat): string => `${file.size}:${file.mtimeMs}`
+  const storedByIdentity = new Map<string, string[]>()
+  for (const row of knownFiles.values()) {
+    const key = identityOf({ size: row.sizeBytes, mtimeMs: row.mtimeMs })
+    storedByIdentity.set(key, [...(storedByIdentity.get(key) ?? []), row.path])
+  }
   const filePaths = new Map<string, string>()
   for (const entry of harvests) {
     for (const item of entry.items)
@@ -522,7 +530,19 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       continue
     }
     const fresh = newlyFiled.get(id)
-    if (fresh !== undefined) appeared.push(fresh)
+    if (fresh !== undefined) {
+      // The same bytes the library already stored under a path that is no longer catalogued: the file
+      // moved (renamed file or folder, moved root), it did not arrive.
+      const movedFrom = (storedByIdentity.get(identityOf(stat)) ?? []).find(
+        (old) => old !== path && !filePaths.has(old),
+      )
+      if (movedFrom === undefined) appeared.push(fresh)
+      else
+        logger.info('new file not announced: it is a file the library already knew, moved', {
+          tags: { itemId: id },
+          meta: { path, movedFrom, reason: 'moved-file' },
+        })
+    }
     const known = knownFiles.get(path)
     const unchanged =
       known !== undefined && known.sizeBytes === stat.size && known.mtimeMs === stat.mtimeMs

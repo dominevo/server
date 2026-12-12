@@ -192,15 +192,9 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const markers = new MarkerService({
       store: markerStore,
       detectors: [
-        createAudioMarkerDetector({
-          read: createFfmpegAudioReader(ffmpeg),
-          logger,
-        }),
+        createAudioMarkerDetector({ read: createFfmpegAudioReader(ffmpeg), logger }),
         // After the audio: fills the ending only where the audio found none.
-        createVideoCreditsDetector({
-          read: createFfmpegVideoReader(ffmpeg),
-          logger,
-        }),
+        createVideoCreditsDetector({ read: createFfmpegVideoReader(ffmpeg), logger }),
       ],
       enabled: () => this.markersOn,
       gate,
@@ -586,12 +580,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         setPinnedMatch: async (input) => {
           return pinMatch(
             db,
-            {
-              path: input.path,
-              kind: input.kind,
-              tvdbId: input.tvdbId,
-              tmdbId: input.tmdbId,
-            },
+            { path: input.path, kind: input.kind, tvdbId: input.tvdbId, tmdbId: input.tmdbId },
             Date.now(),
           )
         },

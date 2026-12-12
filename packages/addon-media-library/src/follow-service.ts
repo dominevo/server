@@ -736,10 +736,7 @@ export class FollowService {
     const client = await this.deps.tmdbClient()
     if (client === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
     const parsed = MovieSearchAnswerSchema.safeParse(
-      await client.call('/search/movie', {
-        query: input.term,
-        include_adult: 'false',
-      }),
+      await client.call('/search/movie', { query: input.term, include_adult: 'false' }),
     )
     if (!parsed.success) {
       const reason = parsed.error.issues[0]?.message ?? 'unreadable answer'
@@ -766,10 +763,7 @@ export class FollowService {
     const client = await this.deps.tmdbClient()
     if (client === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
     const parsed = SeriesSearchAnswerSchema.safeParse(
-      await client.call('/search/tv', {
-        query: input.term,
-        include_adult: 'false',
-      }),
+      await client.call('/search/tv', { query: input.term, include_adult: 'false' }),
     )
     if (!parsed.success) {
       const reason = parsed.error.issues[0]?.message ?? 'unreadable answer'
