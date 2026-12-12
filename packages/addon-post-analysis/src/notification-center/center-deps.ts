@@ -9,6 +9,8 @@ import type {
   SiteModesReading,
   SiteReading,
 } from '@dominevo/types'
+import type { NcArtifactPublishMeta } from './artifact-index.js'
+import type { NcArtifactPublication } from './artifact-plane.js'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
 import type { NcDeviceAccess } from './device-access.js'
 import type { DeviceReportHistoryPort } from './device-report/device-report-read.js'
@@ -534,6 +536,15 @@ export interface NotificationCenterDeps {
    * device reports (planning#1138). Absent ⇒ rule CRUD still works, no producer ticks.
    */
   readonly deviceReports?: DeviceReportHistoryPort
+  /**
+   * `NcArtifactPlane.publishIndexed` for the device report's infographic: files the PNG
+   * and mints the link a notifier backend fetches. Absent ⇒ reports go out as text only.
+   */
+  readonly publishDeviceReportChart?: (
+    bytes: Uint8Array,
+    mime: string,
+    meta: NcArtifactPublishMeta,
+  ) => Promise<NcArtifactPublication>
   /**
    * The calendars singleton — listCalendars / listEvents for the
    * calendar-events producer. Absent ⇒ CRUD still works, no producer ticks.

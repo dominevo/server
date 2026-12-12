@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { deviceReportWindow, readEnergyReport } from '../device-report-read.js'
-import { counterResult, fakeHistory, gaugeResult, type StoredCounter } from './history-fake.js'
+import {
+  counterResult,
+  fakeHistory,
+  gaugeResult,
+  powerResult,
+  type StoredCounter,
+} from './history-fake.js'
 
 const END = Date.UTC(2026, 11, 10, 8, 3, 41)
 const window24 = deviceReportWindow(END, 24)
@@ -174,5 +180,123 @@ describe('the read window covers whole buckets only (planning#1138)', () => {
     const on = Date.UTC(2026, 11, 10, 8, 0, 0)
     expect(deviceReportWindow(on, 24).toMs).toBe(on)
     expect(deviceReportWindow(on, 24).fromMs).toBe(on - 24 * HOUR)
+  })
+})
+
+describe('readEnergyReport peaks', () => {
+  const counters = {
+    'solar.energyKwh': counterResult([20]),
+    'grid.exportKwh': counterResult([6]),
+    'grid.importKwh': counterResult([4]),
+  }
+
+  it('takes the highest max and the lowest min over the points, with the bucket start', async () => {
+    const r = await readEnergyReport(
+      fakeHistory({
+        ...counters,
+        'solar.powerW': powerResult([
+          [1000, 0, 800],
+          [2000, 10, 4200],
+          [3000, 0, 3100],
+        ]),
+        'grid.powerW': powerResult([
+          [1000, -1500, 200],
+          [2000, -3900, -100],
+          [3000, 50, 2600],
+        ]),
+      }),
+      7,
+      window24,
+    )
+    expect(r.peaks.solar.max).toEqual({ kind: 'value', valueW: 4200, atMs: 2000 })
+    expect(r.peaks.solar.min).toEqual({ kind: 'value', valueW: 0, atMs: 1000 })
+    expect(r.peaks.grid.max).toEqual({ kind: 'value', valueW: 2600, atMs: 3000 })
+    expect(r.peaks.grid.min).toEqual({ kind: 'value', valueW: -3900, atMs: 2000 })
+  })
+
+  it('a series the device lacks is absent; a series with no points is unknown no-history, never 0', async () => {
+    const r = await readEnergyReport(
+      fakeHistory({ ...counters, 'house.powerW': powerResult([]) }),
+      7,
+      window24,
+    )
+    expect(r.peaks.solar.max).toEqual({ kind: 'absent' })
+    expect(r.peaks.house.max).toEqual({ kind: 'unknown', reason: 'no-history' })
+    expect(r.peaks.house.min).toEqual({ kind: 'unknown', reason: 'no-history' })
+  })
+
+  it('a failed or truncated read is unknown with its reason, and a failure counts as failedReads', async () => {
+    const r = await readEnergyReport(
+      fakeHistory({
+        ...counters,
+        'solar.powerW': 'throw',
+        'house.powerW': powerResult([[1000, 0, 9]], { truncated: true }),
+      }),
+      7,
+      window24,
+    )
+    expect(r.peaks.solar.max).toEqual({ kind: 'unknown', reason: 'read-failed' })
+    expect(r.peaks.house.max).toEqual({ kind: 'unknown', reason: 'truncated' })
+    expect(r.failedReads).toBe(1)
+  })
+})
+
+describe('readEnergyReport shares', () => {
+  it('fills the shares from the totals the report already carries', async () => {
+    const r = await readEnergyReport(
+      fakeHistory({
+        'solar.energyKwh': counterResult([20]),
+        'grid.exportKwh': counterResult([6]),
+        'grid.importKwh': counterResult([4]),
+        'storage.chargedKwh': counterResult([5]),
+        'storage.dischargedKwh': counterResult([3]),
+        'heatPump.energyKwh': counterResult([4]),
+      }),
+      7,
+      window24,
+    )
+    expect(r.shares.houseFromSolarPct.value).toBe(56.25)
+    expect(r.shares.selfSufficiencyPct.value).toBe(75)
+    expect(r.shares.heatPumpOfHousePct.value).toBe(25)
+    expect(r.shares.exportOfProductionPct.value).toBe(30)
+  })
+
+  it('an unreadable import nulls the shares that need it, with a reason', async () => {
+    const r = await readEnergyReport(
+      fakeHistory({
+        'solar.energyKwh': counterResult([20]),
+        'grid.exportKwh': counterResult([6]),
+        'grid.importKwh': 'throw',
+      }),
+      7,
+      window24,
+    )
+    expect(r.shares.selfSufficiencyPct).toEqual({ value: null, reason: 'missing-input' })
+    expect(r.shares.exportOfProductionPct.value).toBe(30)
+  })
+
+  it('a battery that recorded no counters is missing-input; no battery at all counts as zero flow', async () => {
+    const noBattery = await readEnergyReport(
+      fakeHistory({
+        'solar.energyKwh': counterResult([20]),
+        'grid.exportKwh': counterResult([6]),
+        'grid.importKwh': counterResult([4]),
+      }),
+      7,
+      window24,
+    )
+    // house = 18; solar direct = 14
+    expect(noBattery.shares.houseFromSolarPct.value).toBeCloseTo((14 / 18) * 100)
+    const socOnly = await readEnergyReport(
+      fakeHistory({
+        'solar.energyKwh': counterResult([20]),
+        'grid.exportKwh': counterResult([6]),
+        'grid.importKwh': counterResult([4]),
+        'storage.stateOfChargePct': gaugeResult(50),
+      }),
+      7,
+      window24,
+    )
+    expect(socOnly.shares.houseFromSolarPct).toEqual({ value: null, reason: 'missing-input' })
   })
 })

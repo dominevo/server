@@ -1,6 +1,13 @@
 /** A scripted `device-history` for the device-report specs: answers per series key. */
 import type { DeviceHistoryQueryResult } from '@dominevo/types'
-import type { DeviceReportHistoryPort } from '../device-report-read.js'
+import {
+  type DeviceReportHistoryPort,
+  deviceReportWindow,
+  type EnergyReport,
+  type PeakLine,
+  type PowerPeaks,
+} from '../device-report-read.js'
+import { computeEnergyShares } from '../device-report-shares.js'
 
 type Point = DeviceHistoryQueryResult['series'][number]['points'][number]
 
@@ -127,4 +134,79 @@ export function fakeHistory(script: SeriesScript): FakeHistory {
     },
   }
   return history
+}
+
+/** A power gauge read: one point per `[t, min, max]` triple. */
+export function powerResult(
+  rows: readonly (readonly [t: number, min: number, max: number])[],
+  opts: { truncated?: boolean } = {},
+): DeviceHistoryQueryResult {
+  return {
+    resolution: '5m',
+    truncated: opts.truncated ?? false,
+    series: [
+      {
+        scope: '',
+        before: null,
+        derivedFrom: null,
+        points: rows.map(([t, min, max]) => point(t, { min, max, mean: (min + max) / 2 })),
+      },
+    ],
+  }
+}
+
+/** A report as the read step answers it, for the specs of the figures, chart and delivery. */
+
+const ABSENT_PEAK: PeakLine = { kind: 'absent' }
+export const noPeaks: PowerPeaks = { max: ABSENT_PEAK, min: ABSENT_PEAK }
+
+export function reportFixture(over: Partial<EnergyReport> = {}): EnergyReport {
+  const line = (value: number): { kind: 'value'; value: number } => ({ kind: 'value', value })
+  return {
+    window: deviceReportWindow(Date.UTC(2026, 11, 10, 8), 24),
+    producedKwh: line(20),
+    exportedKwh: line(6),
+    importedKwh: line(4),
+    houseKwh: line(16),
+    heatPumpKwh: line(4),
+    chargedKwh: line(5),
+    dischargedKwh: line(3),
+    selfConsumptionPct: line(70),
+    socPct: line(72),
+    storedKwh: line(7.2),
+    capacityKwh: line(10),
+    peaks: {
+      solar: {
+        max: { kind: 'value', valueW: 4200, atMs: Date.UTC(2026, 11, 9, 12, 5) },
+        min: ABSENT_PEAK,
+      },
+      house: {
+        max: { kind: 'value', valueW: 2900, atMs: Date.UTC(2026, 11, 9, 18, 0) },
+        min: ABSENT_PEAK,
+      },
+      grid: {
+        max: { kind: 'value', valueW: 1800, atMs: Date.UTC(2026, 11, 9, 19, 0) },
+        min: { kind: 'value', valueW: -3900, atMs: Date.UTC(2026, 11, 9, 12, 30) },
+      },
+      heatPump: {
+        max: { kind: 'value', valueW: 1100, atMs: Date.UTC(2026, 11, 9, 6, 0) },
+        min: ABSENT_PEAK,
+      },
+      storage: {
+        max: { kind: 'value', valueW: 2500, atMs: Date.UTC(2026, 11, 9, 11, 0) },
+        min: { kind: 'value', valueW: -2100, atMs: Date.UTC(2026, 11, 9, 20, 0) },
+      },
+    },
+    shares: computeEnergyShares({
+      producedKwh: 20,
+      exportedKwh: 6,
+      importedKwh: 4,
+      houseKwh: 16,
+      heatPumpKwh: 4,
+      chargedKwh: 5,
+      dischargedKwh: 3,
+    }),
+    failedReads: 0,
+    ...over,
+  }
 }

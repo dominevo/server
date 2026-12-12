@@ -191,6 +191,17 @@ describe('device-report wire', () => {
     expect(patch['template']).toBeNull()
   })
 
+  it('attachChart: an older hub that does not answer it reads as on; the switch is sent on save', () => {
+    if (rule === undefined) throw new Error('fixture')
+    const form = deviceReportRuleToForm(rule)
+    expect(form.attachChart).toBe(true)
+    expect(buildDeviceReportCreateInput(form)).toMatchObject({ attachChart: true })
+    const off = { ...form, attachChart: false }
+    expect(buildDeviceReportCreateInput(off)).toMatchObject({ attachChart: false })
+    expect(buildDeviceReportPatch(off, rule)).toMatchObject({ attachChart: false })
+    expect(deviceReportRuleToForm({ ...rule, attachChart: false }).attachChart).toBe(false)
+  })
+
   it('an unreadable list is null, never an empty answer', () => {
     expect(parseDeviceReportRules({ rules: [{ id: 'x' }] })).toBeNull()
   })

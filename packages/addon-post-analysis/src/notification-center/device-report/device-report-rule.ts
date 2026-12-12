@@ -57,6 +57,12 @@ export const NcDeviceReportRuleInputSchema = z.object({
   windowHours: WindowHoursField.default(DEVICE_REPORT_DEFAULT_WINDOW_HOURS),
   targets: TargetsField,
   template: NcDeviceReportTemplateSchema.optional(),
+  /**
+   * Attach the infographic (a PNG of the figures) to the notification. Default on:
+   * the energy summary is the only preset and a picture is its point. A render that
+   * fails still delivers the text (D391).
+   */
+  attachChart: z.boolean().default(true),
   priority: PriorityField.default(3),
   /** Operator labels (D1054) — optional and NEVER defaulted: an absent key leaves the stored tags alone; `[]` clears them. Admin-only. */
   tags: TagsFieldSchema.optional(),
@@ -76,6 +82,7 @@ export const NcDeviceReportRulePatchSchema = z.object({
   windowHours: WindowHoursField.optional(),
   targets: TargetsField.optional(),
   template: NcDeviceReportTemplateSchema.nullable().optional(),
+  attachChart: z.boolean().optional(),
   priority: PriorityField.optional(),
   /** Absent = keep the stored tags; `[]` clears them (D1054). Never defaulted. */
   tags: TagsFieldSchema.optional(),

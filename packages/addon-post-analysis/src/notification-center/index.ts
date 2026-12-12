@@ -1607,6 +1607,9 @@ export class NotificationCenter implements NcEventConsumer {
         store: this.deviceReportRules,
         outbox: this.outbox,
         history: deviceHistoryPort,
+        ...(deps.publishDeviceReportChart !== undefined
+          ? { publishChart: deps.publishDeviceReportChart }
+          : {}),
         texts: this.texts,
         deviceName: (deviceId) => this.deviceDirectory.get(deviceId)?.name.trim() || null,
         logger: this.logger.child('device-report'),

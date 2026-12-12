@@ -22,6 +22,7 @@ import {
   createDisplayPalettePainter,
   readDisplayPalette,
 } from '../../shared/display-palette-painter.js'
+import type { NcArtifactPublishMeta } from '../../notification-center/artifact-index.js'
 import { pickArtifactBaseUrl } from '../../notification-center/artifact-url.js'
 import { mintLiveViewGrant } from '../../notification-center/live-view-grant.js'
 import type {
@@ -908,6 +909,15 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // (an addon's own `ctx.api` call carries no session, so no tier gates it).
       ...(this.isPostProcessingNode
         ? {
+            publishDeviceReportChart: async (
+              bytes: Uint8Array,
+              mime: string,
+              meta: NcArtifactPublishMeta,
+            ) =>
+              (await this.ncArtifactPlane?.publishIndexed(bytes, mime, meta)) ?? {
+                url: null,
+                artifactId: null,
+              },
             deviceReports: {
               listSeries: (deviceId: number) => api.deviceHistory.listSeries.query({ deviceId }),
               query: (input: DeviceReportQueryInput) =>

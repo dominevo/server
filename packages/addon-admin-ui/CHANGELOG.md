@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An access token's grant description shows when it carries camera controls
+- Energy summary rules have an Attach the infographic switch
 
 ## [0.1.94] - 2026-12-12
 

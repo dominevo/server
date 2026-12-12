@@ -1623,7 +1623,8 @@
       "templateIntro": "Optional. Leave blank for the default summary. Variables:",
       "templateVars": "{{ruleVar}}, {{deviceVar}}, {{producedVar}}, {{importedVar}}, {{exportedVar}}, {{socVar}}, {{summaryVar}}.",
       "title": "Title",
-      "body": "Body"
+      "body": "Body",
+      "attachChart": "Attach the infographic"
     },
     "notificationDeviceReportColumns": {
       "rule": "Rule",

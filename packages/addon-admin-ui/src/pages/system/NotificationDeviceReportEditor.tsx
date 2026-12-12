@@ -252,6 +252,14 @@ export function NotificationDeviceReportEditor({
                   />
                 </div>
                 <DigestSwitchField
+                  label={t(
+                    'system.notificationDeviceReportEditor.attachChart',
+                    'Attach the infographic',
+                  )}
+                  checked={form.attachChart}
+                  onChange={(attachChart) => patch({ attachChart })}
+                />
+                <DigestSwitchField
                   label={t('system.notificationDeviceReportEditor.enabled', 'Enabled')}
                   checked={form.enabled}
                   onChange={(enabled) => patch({ enabled })}

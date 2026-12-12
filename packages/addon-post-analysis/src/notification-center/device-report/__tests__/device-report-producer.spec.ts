@@ -6,9 +6,12 @@ import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it, type Mock, vi } from 'vitest'
 import type { NcOutbox } from '../../outbox.js'
 import { NcTextCatalog } from '../../text-catalog.js'
-import { NcDeviceReportProducer } from '../device-report-producer.js'
+import {
+  NcDeviceReportProducer,
+  type NcDeviceReportProducerDeps,
+} from '../device-report-producer.js'
 import type { NcDeviceReportRule } from '../device-report-rule.js'
-import { counterResult, fakeHistory, type FakeHistory } from './history-fake.js'
+import { counterResult, type FakeHistory, fakeHistory } from './history-fake.js'
 
 /** A logger whose four levels are spies; `child` / `withTags` answer itself. */
 function recordingLogger(): IScopedLogger & {
@@ -46,6 +49,7 @@ function rule(over: Partial<NcDeviceReportRule> = {}): NcDeviceReportRule {
     cap: 'energy-system',
     preset: 'energy-summary',
     windowHours: 24,
+    attachChart: true,
     targets: [{ targetId: 'phone' }],
     priority: 3,
     createdBy: 'u',
@@ -55,7 +59,15 @@ function rule(over: Partial<NcDeviceReportRule> = {}): NcDeviceReportRule {
   }
 }
 
-function harness(opts: { rule?: NcDeviceReportRule; history?: FakeHistory; now?: number } = {}) {
+interface HarnessOptions {
+  rule?: NcDeviceReportRule
+  history?: FakeHistory
+  now?: number
+  publishChart?: NcDeviceReportProducerDeps['publishChart']
+  renderChart?: NcDeviceReportProducerDeps['renderChart']
+}
+
+function harness(opts: HarnessOptions = {}) {
   const enqueue = vi.fn(async (_batch: EnqueueBatch) => 1)
   const markGenerated = vi.fn(async () => rule({ generatedAt: WINDOW_END }))
   const logger = recordingLogger()
@@ -70,6 +82,8 @@ function harness(opts: { rule?: NcDeviceReportRule; history?: FakeHistory; now?:
     deviceName: () => 'Hybrid inverter',
     logger,
     now: () => opts.now ?? NOW,
+    ...(opts.publishChart !== undefined ? { publishChart: opts.publishChart } : {}),
+    ...(opts.renderChart !== undefined ? { renderChart: opts.renderChart } : {}),
   })
   return { producer, enqueue, markGenerated, logger, history }
 }
@@ -168,5 +182,92 @@ describe('NcDeviceReportProducer', () => {
     expect((await h.producer.tick()).sent).toBe(1)
     const [batch] = h.enqueue.mock.calls[0] ?? []
     expect(JSON.stringify(batch)).toContain('n/a')
+  })
+})
+
+describe('NcDeviceReportProducer chart attachment', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+  const publish = (url: string | null) =>
+    vi.fn(async (_bytes: Uint8Array, _mime: string, _meta: unknown) => ({
+      url,
+      artifactId: 'art-1',
+    }))
+
+  it('attaches the published PNG to every row, image first', async () => {
+    const publishChart = publish('https://hub.example/nc-artifact/abc')
+    const h = harness({ publishChart, renderChart: async () => PNG })
+    await h.producer.tick()
+    const [batch] = h.enqueue.mock.calls[0] ?? []
+    expect(batch?.[0]?.payload.artifacts).toEqual([
+      {
+        mediaType: 'image',
+        url: 'https://hub.example/nc-artifact/abc',
+        mime: 'image/png',
+        name: 'energy-summary.png',
+      },
+    ])
+    expect(publishChart).toHaveBeenCalledWith(
+      PNG,
+      'image/png',
+      expect.objectContaining({ deviceId: 42, ruleId: 'dr-1', capturedAt: WINDOW_END }),
+    )
+  })
+
+  it('a render failure still delivers the text, logs the device, and stamps the window', async () => {
+    const h = harness({
+      publishChart: publish('https://hub.example/x'),
+      renderChart: async () => {
+        throw new Error('rasteriser down')
+      },
+    })
+    expect((await h.producer.tick()).sent).toBe(1)
+    const [batch] = h.enqueue.mock.calls[0] ?? []
+    expect(batch).toHaveLength(1)
+    expect(batch?.[0]?.payload.artifacts).toBeUndefined()
+    expect(batch?.[0]?.payload.template?.body).toContain('Produced')
+    expect(h.markGenerated).toHaveBeenCalledWith('dr-1', WINDOW_END)
+    expect(h.logger.warn).toHaveBeenCalledWith(
+      'device-report: chart failed, delivering the text only',
+      expect.objectContaining({ tags: { deviceId: 42 } }),
+    )
+  })
+
+  it('a publish that throws, or answers no public url, is text only too', async () => {
+    const throwing = harness({
+      publishChart: vi.fn(async () => {
+        throw new Error('shelf full')
+      }),
+      renderChart: async () => PNG,
+    })
+    expect((await throwing.producer.tick()).sent).toBe(1)
+    expect(throwing.enqueue.mock.calls[0]?.[0]?.[0]?.payload.artifacts).toBeUndefined()
+
+    const noUrl = harness({ publishChart: publish(null), renderChart: async () => PNG })
+    expect((await noUrl.producer.tick()).sent).toBe(1)
+    expect(noUrl.enqueue.mock.calls[0]?.[0]?.[0]?.payload.artifacts).toBeUndefined()
+    expect(noUrl.logger.warn).toHaveBeenCalledWith(
+      'device-report: chart not attached, no reachable public endpoint',
+      expect.objectContaining({ tags: { deviceId: 42 } }),
+    )
+  })
+
+  it('attachChart off renders and publishes nothing', async () => {
+    const publishChart = publish('https://hub.example/x')
+    const renderChart = vi.fn(async () => PNG)
+    const h = harness({ rule: rule({ attachChart: false }), publishChart, renderChart })
+    await h.producer.tick()
+    expect(renderChart).not.toHaveBeenCalled()
+    expect(publishChart).not.toHaveBeenCalled()
+    expect(h.enqueue.mock.calls[0]?.[0]?.[0]?.payload.artifacts).toBeUndefined()
+  })
+
+  it('the real rasteriser makes a PNG out of a real read', async () => {
+    const publishChart = publish('https://hub.example/x')
+    const h = harness({ publishChart })
+    await h.producer.tick()
+    const bytes = publishChart.mock.calls[0]?.[0]
+    expect(Array.from(bytes?.slice(0, 8) ?? [])).toEqual([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ])
   })
 })

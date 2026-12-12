@@ -13,8 +13,9 @@ import { targetDelivery, targetsInSchedule } from '../target-settings.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
 import { formatEnergyReportBody, lineText } from './device-report-body.js'
-import type { NcDeviceReportTemplate } from './device-report-rule.js'
+import { directionalPeakVars, peakVars, shareVars } from './device-report-figures.js'
 import type { EnergyReport } from './device-report-read.js'
+import type { NcDeviceReportTemplate } from './device-report-rule.js'
 
 export interface DeviceReportDeliveryInput {
   readonly texts: NcTextCatalog
@@ -32,6 +33,15 @@ export interface DeviceReportDeliveryInput {
   /** Per-target settings (D1032); `logger` names a target skipped by its own schedule. */
   readonly targetOverrides?: NcTargetOverrides
   readonly logger?: IScopedLogger
+  /** The already-public link to the infographic PNG; absent = text only. */
+  readonly chart?: DeviceReportChartRef
+}
+
+/** The attachment the dispatcher fetches — a URL, never bytes (the outbox row is durable JSON). */
+export interface DeviceReportChartRef {
+  readonly url: string
+  readonly mime: string
+  readonly name: string
 }
 
 function deviceReportRecordId(ruleId: string, windowEndMs: number): string {
@@ -73,6 +83,9 @@ function templateVars(input: DeviceReportDeliveryInput): Record<string, string> 
     stored: kwh(report.storedKwh),
     capacity: kwh(capacity),
     selfConsumption: lineText(texts, report.selfConsumptionPct, '%', na),
+    ...peakVars(texts, report.peaks, input.windowHours),
+    ...directionalPeakVars(texts, report.peaks, input.windowHours),
+    ...shareVars(texts, report),
     summary: derivedBody(input),
   }
 }
@@ -127,6 +140,9 @@ export function buildDeviceReportOutboxInputs(
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),
       template: { title, body },
       media: 'none',
+      ...(input.chart !== undefined
+        ? { artifacts: [{ mediaType: 'image' as const, ...input.chart }] }
+        : {}),
       ...(params !== undefined ? { params } : {}),
       subject: {
         deviceId: input.deviceId,

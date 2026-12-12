@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The live-view exchange of an app notification also returns the hub base and the camera id for camera controls
+- The scheduled energy summary now carries peak powers and percentage shares (solar, battery and grid share of the house, heat pump, export, self-sufficiency) as template variables and attaches an infographic image; switch it off per rule with Attach the infographic
 
 ## [0.1.46] - 2026-12-12
 

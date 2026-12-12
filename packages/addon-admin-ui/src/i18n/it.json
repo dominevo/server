@@ -1623,7 +1623,8 @@
       "templateIntro": "Facoltativo. Lascia vuoto per il riepilogo predefinito. Variabili:",
       "templateVars": "{{ruleVar}}, {{deviceVar}}, {{producedVar}}, {{importedVar}}, {{exportedVar}}, {{socVar}}, {{summaryVar}}.",
       "title": "Titolo",
-      "body": "Testo"
+      "body": "Testo",
+      "attachChart": "Allega l'infografica"
     },
     "notificationDeviceReportColumns": {
       "rule": "Regola",

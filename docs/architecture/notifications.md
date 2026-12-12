@@ -5125,7 +5125,26 @@ pump, battery charged/discharged and the current state of charge.
   disables its rules and logs it.
 - Template variables: `{rule} {device} {from} {to} {windowHours} {produced}
   {exported} {imported} {house} {heatPump} {charged} {discharged} {soc} {stored}
-  {capacity} {selfConsumption} {summary}`. Defaults: `texts/{en,it}.json`.
+  {capacity} {selfConsumption} {summary}`, plus peaks and shares (planning#502):
+  `{solarMax} {solarMin} {houseMax} {houseMin} {gridMax} {gridMin} {heatPumpMax}
+  {heatPumpMin} {storageMax} {storageMin}` (each with an `…At` time, the START of the
+  5 m / 1 h bucket that held it, as recorded: grid + importing, storage + charging),
+  the directional `{peakSolar} {peakHouse} {peakImport} {peakExport} {peakHeatPump}
+  {peakCharge} {peakDischarge}` (+ `…At`), and `{houseFromSolar} {houseFromBattery}
+  {houseFromGrid} {heatPumpOfHouse} {exportOfProduction} {selfSufficiency}`. Peaks
+  come from the history points' `max` / `min` of the `*.powerW` series only, never
+  an integration's own ids. Defaults: `texts/{en,it}.json`.
+- Shares are `device-report-shares.ts`, pure: computed only when every input is a number
+  and the denominator is positive, else null with a reason (`missing-input`,
+  `no-denominator`, `inconsistent-inputs`), logged per window and written "n/d". House
+  sources are solar direct (`produced - exported - charged`), battery (`discharged`) and
+  grid (`imported`); they add up to the house balance.
+- The infographic (`attachChart`, default on): `device-report-chart-svg.ts` draws a 900x600
+  card from pre-formatted figures, `device-report-chart.ts` rasterises it with `sharp`, the
+  producer publishes the PNG through `NcArtifactPlane.publishIndexed` (the timelapse and
+  digest path) and the rows carry it as `payload.artifacts`. A render or publish that fails,
+  or an install with no reachable public endpoint, is logged with the device and the text
+  goes out alone (D391).
 - Actions: `nc.listDeviceReportRules`, `nc.upsertDeviceReportRule`,
   `nc.deleteDeviceReportRule`; creating a rule or changing its device is admin-only, and
   the device must bind `energy-system` (one `getBindings` read at save time; a failed

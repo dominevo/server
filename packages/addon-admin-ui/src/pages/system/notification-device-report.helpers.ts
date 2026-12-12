@@ -72,6 +72,8 @@ const DeviceReportRuleViewSchema = z.object({
   targets: z.array(z.object({ targetId: z.string().min(1) })).min(1),
   template: z.object({ title: z.string().optional(), body: z.string().optional() }).optional(),
   priority: z.number().int(),
+  /** Absent on a hub that predates the infographic: it reads as on, the rule default. */
+  attachChart: z.boolean().optional(),
   targetOverrides: NcTargetOverridesSchema.optional(),
   generatedAt: z.number().optional(),
   readOnly: z.boolean().optional(),
@@ -133,6 +135,8 @@ export interface DeviceReportFormState {
   readonly deviceId: number | null
   readonly windowHours: number
   readonly priority: number
+  /** Attach the infographic PNG to the notification. */
+  readonly attachChart: boolean
   readonly schedule: NcSchedule
   readonly targetIds: readonly string[]
   readonly templateTitle: string
@@ -156,6 +160,7 @@ export function emptyDeviceReportForm(): DeviceReportFormState {
     deviceId: null,
     windowHours: DEVICE_REPORT_DEFAULT_WINDOW_HOURS,
     priority: 3,
+    attachChart: true,
     schedule: defaultSchedule(),
     targetIds: [],
     templateTitle: '',
@@ -172,6 +177,7 @@ export function deviceReportRuleToForm(rule: DeviceReportRuleView): DeviceReport
     deviceId: rule.deviceId,
     windowHours: rule.windowHours,
     priority: rule.priority,
+    attachChart: rule.attachChart ?? true,
     schedule: rule.schedule,
     targetIds: rule.targets.map((t) => t.targetId),
     templateTitle: rule.template?.title ?? '',
@@ -211,6 +217,7 @@ export function buildDeviceReportCreateInput(
     preset: DEVICE_REPORT_ENERGY_PRESET,
     windowHours: form.windowHours,
     priority: form.priority,
+    attachChart: form.attachChart,
     schedule: form.schedule,
     targets,
     ...(Object.keys(targetOverrides).length > 0 ? { targetOverrides } : {}),

@@ -9,11 +9,18 @@
  */
 
 import type { IScopedLogger } from '@dominevo/types'
+import type { NcArtifactPublishMeta } from '../artifact-index.js'
+import type { NcArtifactPublication } from '../artifact-plane.js'
 import type { NcOutbox } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
 import { findLastClosedWindow } from '../timelapse/window-bounds.js'
-import { buildDeviceReportOutboxInputs } from './device-report-delivery.js'
+import { buildEnergyChartInput, renderEnergyChartPng } from './device-report-chart.js'
+import type { EnergyChartInput } from './device-report-chart-svg.js'
+import {
+  buildDeviceReportOutboxInputs,
+  type DeviceReportChartRef,
+} from './device-report-delivery.js'
 import {
   type DeviceReportHistoryPort,
   deviceReportWindow,
@@ -39,7 +46,22 @@ export interface NcDeviceReportProducerDeps {
   readonly deviceName: (deviceId: number) => string | null
   readonly logger: IScopedLogger
   readonly now?: () => number
+  /**
+   * `NcArtifactPlane.publishIndexed` — files the PNG on the retained shelf and mints
+   * the signed link a notifier backend fetches. Absent (a node with no artifact
+   * plane) = no chart, text only.
+   */
+  readonly publishChart?: (
+    bytes: Uint8Array,
+    mime: string,
+    meta: NcArtifactPublishMeta,
+  ) => Promise<NcArtifactPublication>
+  /** SVG → PNG. Injected so a render failure is specified; defaults to `sharp`. */
+  readonly renderChart?: (input: EnergyChartInput) => Promise<Uint8Array>
 }
+
+const CHART_MIME = 'image/png'
+const CHART_NAME = 'energy-summary.png'
 
 export interface NcDeviceReportTickReport {
   readonly examined: number
@@ -153,12 +175,17 @@ export class NcDeviceReportProducer {
     scheduleWindow: ClosedWindow,
     report: EnergyReport,
   ): Promise<void> {
+    const deviceName = this.deps.deviceName(rule.deviceId) ?? `#${String(rule.deviceId)}`
+    this.logNullShares(rule, report)
+    const chart = rule.attachChart
+      ? await this.chartFor(rule, scheduleWindow, report, deviceName)
+      : null
     const inputs = buildDeviceReportOutboxInputs({
       texts: this.deps.texts,
       ruleId: rule.id,
       ruleName: rule.name,
       deviceId: rule.deviceId,
-      deviceName: this.deps.deviceName(rule.deviceId) ?? `#${String(rule.deviceId)}`,
+      deviceName,
       scheduleWindow,
       windowHours: rule.windowHours,
       report,
@@ -166,6 +193,7 @@ export class NcDeviceReportProducer {
       priority: rule.priority,
       ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
       logger: this.deps.logger,
+      ...(chart !== null ? { chart } : {}),
       ...(rule.template !== undefined ? { template: rule.template } : {}),
     })
     await this.deps.outbox.enqueue(inputs)
@@ -176,7 +204,77 @@ export class NcDeviceReportProducer {
         targets: inputs.length,
         windowEndMs: scheduleWindow.endMs,
         failedReads: report.failedReads,
+        chart: chart !== null,
       },
     })
+  }
+
+  /** Every share that came out null says why: "n/d" in the text must have a cause on record. */
+  private logNullShares(rule: NcDeviceReportRule, report: EnergyReport): void {
+    const reasons = Object.entries(report.shares).flatMap(([name, share]) =>
+      share.value === null ? [`${name}:${share.reason}`] : [],
+    )
+    if (reasons.length === 0) return
+    this.deps.logger.info('device-report: shares not computed', {
+      tags: { deviceId: rule.deviceId },
+      meta: { ruleId: rule.id, reasons },
+    })
+  }
+
+  /**
+   * The infographic, or null. A picture that cannot be made or published costs the
+   * picture and nothing else (D391): the failure is logged with the device and the
+   * text is delivered without it.
+   */
+  private async chartFor(
+    rule: NcDeviceReportRule,
+    scheduleWindow: ClosedWindow,
+    report: EnergyReport,
+    deviceName: string,
+  ): Promise<DeviceReportChartRef | null> {
+    const publish = this.deps.publishChart
+    const tags = { deviceId: rule.deviceId }
+    if (publish === undefined) {
+      this.deps.logger.info('device-report: chart not attached, no artifact plane on this node', {
+        tags,
+        meta: { ruleId: rule.id },
+      })
+      return null
+    }
+    try {
+      const render = this.deps.renderChart ?? renderEnergyChartPng
+      const png = await render(
+        buildEnergyChartInput(report, {
+          texts: this.deps.texts,
+          deviceName,
+          windowHours: rule.windowHours,
+        }),
+      )
+      const { url } = await publish(png, CHART_MIME, {
+        // A chart is a still of the device's figures; the artefact library has no
+        // report kind of its own, and a new kind would be a new viewer filter.
+        kind: 'event-still',
+        deviceId: rule.deviceId,
+        deviceIds: [rule.deviceId],
+        capturedAt: scheduleWindow.endMs,
+        ruleId: rule.id,
+        ruleName: rule.name,
+        ...(rule.ownerUserId !== undefined ? { ownerUserId: rule.ownerUserId } : {}),
+      })
+      if (url === null) {
+        this.deps.logger.warn('device-report: chart not attached, no reachable public endpoint', {
+          tags,
+          meta: { ruleId: rule.id },
+        })
+        return null
+      }
+      return { url, mime: CHART_MIME, name: CHART_NAME }
+    } catch (err) {
+      this.deps.logger.warn('device-report: chart failed, delivering the text only', {
+        tags,
+        meta: { ruleId: rule.id, error: err instanceof Error ? err.message : String(err) },
+      })
+      return null
+    }
   }
 }

@@ -39,6 +39,7 @@ function ruleInput(deviceId: number): NcDeviceReportRuleInput {
     cap: 'energy-system',
     preset: 'energy-summary',
     windowHours: 24,
+    attachChart: true,
     targets: [{ targetId: 'phone' }],
     priority: 3,
   }
