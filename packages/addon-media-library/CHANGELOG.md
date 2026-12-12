@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A movie pin on a folder is refused (pin the movie file) and an ignored folder pin is logged.
+
 ## [0.1.38] - 2026-12-12
 
 ### Added

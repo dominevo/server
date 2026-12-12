@@ -46,6 +46,7 @@ import {
   clearFolderPin,
   loadSourceFolderPins,
   removeFolderPins,
+  pinMatch,
   writeFolderPins,
 } from './folder-pins.js'
 import { ArrFollowImportController } from './arr-follow-import-controller.js'
@@ -555,13 +556,11 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         arrFollowImportRun: async () => startArrFollow('run'),
         arrFollowImportStatus: async () => arrFollowImports.status(),
         setPinnedMatch: async (input) => {
-          await writeFolderPins(
+          return pinMatch(
             db,
-            'manual',
-            [{ path: input.path, kind: input.kind, tvdbId: input.tvdbId, tmdbId: input.tmdbId }],
+            { path: input.path, kind: input.kind, tvdbId: input.tvdbId, tmdbId: input.tmdbId },
             Date.now(),
           )
-          return { path: input.path, pinned: true }
         },
         clearPinnedMatch: async (input) => {
           await clearFolderPin(db, 'manual', input.path)

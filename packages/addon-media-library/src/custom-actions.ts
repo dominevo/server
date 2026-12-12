@@ -1,6 +1,7 @@
 import { customAction, defineCustomActions, MediaItemKindSchema } from '@dominevo/types'
 import { z } from 'zod'
 import { ArrFollowReportSchema } from './arr-follow-import.js'
+import { PinRefusalReasonSchema } from './folder-pins.js'
 import { ArrImportReportSchema } from './arr-import.js'
 import { PlexImportReportSchema } from './plex-import.js'
 
@@ -93,7 +94,11 @@ export const mediaLibraryActions = defineCustomActions({
       tvdbId: z.number().int().nullable(),
       tmdbId: z.number().int().nullable(),
     }),
-    z.object({ path: z.string(), pinned: z.boolean() }),
+    z.object({
+      path: z.string(),
+      pinned: z.boolean(),
+      reason: PinRefusalReasonSchema.nullable(),
+    }),
     { kind: 'mutation', auth: 'admin' },
   ),
   clearPinnedMatch: customAction(

@@ -4,6 +4,7 @@ import {
   loadFolderPins,
   loadSourceFolderPins,
   pinForPath,
+  pinMatch,
   removeFolderPins,
   writeFolderPins,
 } from '../folder-pins.js'
@@ -14,7 +15,12 @@ import { ARR_SOURCES, scanRig } from './fixtures.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
 const PATH = '/lib/Alpha Beat'
-const pin = (tmdbId: number) => ({ path: PATH, kind: 'series' as const, tvdbId: null, tmdbId })
+const pin = (tmdbId: number) => ({
+  path: PATH,
+  kind: 'series' as const,
+  tvdbId: null,
+  tmdbId,
+})
 
 describe('folder pins in the real store', () => {
   let real: RealDb
@@ -60,7 +66,10 @@ describe('folder pins in the real store', () => {
       episodes: async () => [],
     }
     const rig = scanRig(real.db, logger)
-    rig.files.set('/lib/Alpha Beat/Season 01/Zed - S01E01.mp4', { size: 10, mtimeMs: 1 })
+    rig.files.set('/lib/Alpha Beat/Season 01/Zed - S01E01.mp4', {
+      size: 10,
+      mtimeMs: 1,
+    })
     await scanLibrary(
       {
         ...rig.deps,
@@ -74,5 +83,43 @@ describe('folder pins in the real store', () => {
       { ...ARR_SOURCES, series: null, movies: null, folderRoots: ['/lib'] },
     )
     expect(asked).toContainEqual({ tvdbId: null, imdbId: null, tmdbId: 777 })
+  })
+
+  describe('a movie pin on a folder', () => {
+    const movie = (path: string) => ({
+      path,
+      kind: 'movie' as const,
+      tvdbId: null,
+      tmdbId: 9,
+    })
+
+    it('is refused with a reason and writes no row', async () => {
+      const out = await pinMatch(real.db, movie('/lib/Movies/Alpha'), 1)
+      expect(out).toEqual({
+        path: '/lib/Movies/Alpha',
+        pinned: false,
+        reason: 'movie-pin-needs-file',
+      })
+      expect(await loadSourceFolderPins(real.db, 'manual', invalid)).toEqual([])
+    })
+
+    it('a pin on the movie file still applies', async () => {
+      const file = '/lib/Movies/Alpha/Alpha.mkv'
+      expect(await pinMatch(real.db, movie(file), 1)).toEqual({
+        path: file,
+        pinned: true,
+        reason: null,
+      })
+      expect(pinForPath(await loadFolderPins(real.db, invalid), file, 'movie')?.tmdbId).toBe(9)
+    })
+
+    it('a stored folder movie row is reported when it is dropped', async () => {
+      await writeFolderPins(real.db, 'manual', [movie('/lib/Movies/Alpha')], 1)
+      const dropped: string[] = []
+      const index = await loadFolderPins(real.db, (m) => dropped.push(m))
+      expect(index.byPath.size).toBe(0)
+      expect(dropped).toHaveLength(1)
+      expect(dropped[0]).toContain('/lib/Movies/Alpha')
+    })
   })
 })

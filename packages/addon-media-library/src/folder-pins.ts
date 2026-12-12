@@ -1,4 +1,5 @@
 import { basename } from 'node:path'
+import { z } from 'zod'
 import type { LibraryDb } from './db.js'
 import { parseRows, queryAll } from './db.js'
 import { mapPath } from './naming.js'
@@ -21,7 +22,10 @@ export interface FolderPinIndex {
   readonly byName: ReadonlyMap<string, readonly { path: string; entry: FolderPinEntry }[]>
 }
 
-export const EMPTY_FOLDER_PINS: FolderPinIndex = { byPath: new Map(), byName: new Map() }
+export const EMPTY_FOLDER_PINS: FolderPinIndex = {
+  byPath: new Map(),
+  byName: new Map(),
+}
 
 export interface FolderPinWrite {
   readonly path: string
@@ -32,6 +36,32 @@ export interface FolderPinWrite {
 
 /** A movie pin's path ends in a file name with an extension; a folder name does not. */
 const MEDIA_FILE = /\.[A-Za-z0-9]{2,5}$/
+
+/** True when the path names a file (ends in an extension) rather than a folder. */
+export const isMediaFilePath = (path: string): boolean => MEDIA_FILE.test(path)
+
+/** Why a manual pin was not written. */
+export const PinRefusalReasonSchema = z.enum(['movie-pin-needs-file'])
+export type PinRefusalReason = z.infer<typeof PinRefusalReasonSchema>
+
+export interface PinMatchResult {
+  readonly path: string
+  readonly pinned: boolean
+  readonly reason: PinRefusalReason | null
+}
+
+/** Write an admin's manual pin; a movie pin on a folder is refused, because it would never apply. */
+export async function pinMatch(
+  db: LibraryDb,
+  write: FolderPinWrite,
+  now: number,
+): Promise<PinMatchResult> {
+  if (write.kind === 'movie' && !isMediaFilePath(write.path)) {
+    return { path: write.path, pinned: false, reason: 'movie-pin-needs-file' }
+  }
+  await writeFolderPins(db, 'manual', [write], now)
+  return { path: write.path, pinned: true, reason: null }
+}
 
 const trimSlash = (path: string): string => path.replace(/\/+$/, '')
 
@@ -65,7 +95,12 @@ export async function loadFolderPins(
   const out = new Map<string, FolderPinEntry>()
   for (const row of ranked) {
     // A movie pin written before pins were keyed on the file names a folder: it would settle every movie in it.
-    if (row.kind === 'movie' && !MEDIA_FILE.test(row.path)) continue
+    if (row.kind === 'movie' && !isMediaFilePath(row.path)) {
+      onInvalid(
+        `movie pin ignored at ${row.path}: a movie pin must name the media file, not a folder`,
+      )
+      continue
+    }
     out.set(trimSlash(row.path), {
       kind: row.kind,
       ids: { tvdbId: row.tvdbId, tmdbId: row.tmdbId, imdbId: null },
@@ -148,7 +183,12 @@ export async function loadSourceFolderPins(
   const rows = parseRows(FolderPinRowSchema, await queryAll(db, FOLDER_PINS, 'path'), onInvalid)
   return rows
     .filter((row) => row.source === source)
-    .map((row) => ({ path: row.path, kind: row.kind, tvdbId: row.tvdbId, tmdbId: row.tmdbId }))
+    .map((row) => ({
+      path: row.path,
+      kind: row.kind,
+      tvdbId: row.tvdbId,
+      tmdbId: row.tmdbId,
+    }))
 }
 
 /** Remove the pins of one source at these paths; the other source's pin at the same path stays. */
@@ -158,7 +198,9 @@ export async function removeFolderPins(
   paths: readonly string[],
 ): Promise<void> {
   for (const path of paths) {
-    await db.deleteWhere(FOLDER_PINS, { where: { path: trimSlash(path), source } })
+    await db.deleteWhere(FOLDER_PINS, {
+      where: { path: trimSlash(path), source },
+    })
   }
 }
 
