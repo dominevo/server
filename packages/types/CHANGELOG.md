@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- A secret setting an addon no longer declares is ignored at boot instead of logging 'secret unavailable' errors on every start; its stored marker is left untouched.
+## [0.1.71] - 2026-12-12
 
 ### Changed
+
 - A notification rule on consumable events can now name which consumables it speaks about, or leaves out, so one rule can report only food and water while another skips them
+
+### Fixed
+
+- A secret setting an addon no longer declares is ignored at boot instead of logging 'secret unavailable' errors on every start; its stored marker is left untouched.
 
 ## [0.1.70] - 2026-12-12
 

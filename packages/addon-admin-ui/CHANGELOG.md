@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.91] - 2026-12-12
+
 ### Changed
 
 - A notification rule on consumable events can now name which consumables it speaks about, or leaves out, so one rule can report only food and water while another skips them
