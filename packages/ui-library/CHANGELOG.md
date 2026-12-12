@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.57] - 2026-12-12
+
 ### Changed
 
 - Regenerated net-hosts and net-files hooks: the check-offers hook is gone

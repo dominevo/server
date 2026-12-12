@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-12
+
 ### Changed
 
 - Net tools hosts, sign-ins and pinned keys are now private to the person who added them, reached through the new net-tools.use feature (off until granted); the port check (what it offers) is removed, and a person is held to two open terminals

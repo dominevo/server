@@ -7,11 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.74] - 2026-12-12
+
 ### Changed
 
 - IR library: Flipper IR files that open with comment lines (or a BOM) before the Filetype header are now read instead of rejected as not an IR file.
 - net-hosts and net-files methods are per-person (net-tools.use feature, caller required); net-tools.browse, checkOffers and probePorts are removed; data planes carry the verified user id header
-
 
 ## [0.1.73] - 2026-12-12
 

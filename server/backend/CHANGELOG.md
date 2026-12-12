@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- IR library: one unreadable file no longer fails the whole coverage check; it is reported as covering nothing and logged with its file id.
+## [0.1.119] - 2026-12-12
 
 ### Changed
 
 - Data-plane requests and terminal sockets carry the verified user id and admin flag; regenerated cap routers for net-hosts and net-files
+
+### Fixed
+
+- IR library: one unreadable file no longer fails the whole coverage check; it is reported as covering nothing and logged with its file id.
 
 ## [0.1.118] - 2026-12-12
 
