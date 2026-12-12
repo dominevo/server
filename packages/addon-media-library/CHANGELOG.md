@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An admin's manual match now wins over a stale Plex pin on the same item
+
 ## [0.1.37] - 2026-12-12
 
 ### Changed

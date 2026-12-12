@@ -10,7 +10,7 @@ import { type DbData, type LibraryDb, queryAll } from './db.js'
 import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItemsPinned } from './folder-items.js'
-import { loadFolderPins } from './folder-pins.js'
+import { applyFolderPins, loadFolderPins } from './folder-pins.js'
 import { type VideoRootFiles, videoItems } from './video-items.js'
 import { MatchCache } from './match-cache.js'
 import { loadPins, type PinnedIds } from './pins.js'
@@ -313,6 +313,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     ...videoList.map((root) => ({ root, videos: true })),
   ]
   const folderItemPins = new Map<string, PinnedIds>()
+  const manualFolderPins = new Set<string>()
   if (walkRoots.length > 0) {
     const folderPins = await loadFolderPins(db, (message) =>
       logger.warn(`dropped an unreadable folder pin: ${message}`),
@@ -354,6 +355,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
           )
           found.push(...pinned.items)
           for (const [id, ids] of pinned.pins) folderItemPins.set(id, ids)
+          for (const id of pinned.manual) manualFolderPins.add(id)
         }
       }
       if (videoFiles.length > 0) {
@@ -386,8 +388,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   // Metadata: per field, first answer wins (local files, the arr app, online, the file name).
   const cache = await MatchCache.load(db, deps.now)
   const pins = await loadPins(db, (message) => logger.warn(`dropped an unreadable pin: ${message}`))
-  // A folder pin settles an item its own pin does not: an item pin (Plex, an admin's identify) wins.
-  for (const [id, ids] of folderItemPins) if (!pins.has(id)) pins.set(id, ids)
+  // An admin's identify (a manual folder pin) wins over an item pin (Plex); an item pin wins over an arr folder pin.
+  applyFolderPins(pins, folderItemPins, manualFolderPins)
   const saveMatches = async (atLeast: number): Promise<void> => {
     if (cache.pending === 0 || cache.pending < atLeast) return
     try {

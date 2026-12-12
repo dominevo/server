@@ -11,6 +11,8 @@ export type FolderPinKind = FolderPinRow['kind']
 export interface FolderPinEntry {
   readonly kind: FolderPinKind
   readonly ids: PinnedIds
+  /** Written by an admin's identify (not imported from the arr app); absent reads as not manual. */
+  readonly manual?: boolean
 }
 
 /** The pins of every folder, by exact path and by last folder name (the fallback when the roots differ). */
@@ -67,6 +69,7 @@ export async function loadFolderPins(
     out.set(trimSlash(row.path), {
       kind: row.kind,
       ids: { tvdbId: row.tvdbId, tmdbId: row.tmdbId, imdbId: null },
+      manual: row.source === 'manual',
     })
   }
   return buildFolderPinIndex(out)
@@ -77,19 +80,43 @@ export async function loadFolderPins(
  * the same, when no other pin shares it (the arr app and this server may mount the library at different
  * roots). A name two pins share settles nothing and is reported to `onAmbiguous`.
  */
+export function pinEntryForPath(
+  pins: FolderPinIndex,
+  path: string,
+  kind: FolderPinKind,
+  onAmbiguous?: (name: string, candidates: number) => void,
+): FolderPinEntry | null {
+  const key = trimSlash(path)
+  const exact = pins.byPath.get(key)
+  if (exact !== undefined) return exact.kind === kind ? exact : null
+  const name = basename(key)
+  const same = (pins.byName.get(name) ?? []).filter((candidate) => candidate.entry.kind === kind)
+  if (same.length > 1) onAmbiguous?.(name, same.length)
+  return same.length === 1 && same[0] !== undefined ? same[0].entry : null
+}
+
+/** The ids of {@link pinEntryForPath}. */
 export function pinForPath(
   pins: FolderPinIndex,
   path: string,
   kind: FolderPinKind,
   onAmbiguous?: (name: string, candidates: number) => void,
 ): PinnedIds | null {
-  const key = trimSlash(path)
-  const exact = pins.byPath.get(key)
-  if (exact !== undefined) return exact.kind === kind ? exact.ids : null
-  const name = basename(key)
-  const same = (pins.byName.get(name) ?? []).filter((candidate) => candidate.entry.kind === kind)
-  if (same.length > 1) onAmbiguous?.(name, same.length)
-  return same.length === 1 && same[0] !== undefined ? same[0].entry.ids : null
+  return pinEntryForPath(pins, path, kind, onAmbiguous)?.ids ?? null
+}
+
+/**
+ * Settle `pins` (the item pins, Plex) with the folder pins: a manual folder pin (an admin's identify) wins over
+ * an item pin; an item pin wins over an arr folder pin, which only fills an item with no pin.
+ */
+export function applyFolderPins(
+  pins: Map<string, PinnedIds>,
+  folderItemPins: ReadonlyMap<string, PinnedIds>,
+  manualItemIds: ReadonlySet<string>,
+): void {
+  for (const [id, ids] of folderItemPins) {
+    if (manualItemIds.has(id) || !pins.has(id)) pins.set(id, ids)
+  }
 }
 
 /** Idempotent: one row per (path, source), so a second import rewrites the same rows. */

@@ -7,7 +7,7 @@ import {
   seriesNameOfFolder,
   stripReleaseTags,
 } from './naming.js'
-import { EMPTY_FOLDER_PINS, type FolderPinIndex, pinForPath } from './folder-pins.js'
+import { EMPTY_FOLDER_PINS, type FolderPinIndex, pinEntryForPath } from './folder-pins.js'
 import { type NewItem, newItem } from './new-item.js'
 import type { PinnedIds } from './pins.js'
 import { type LocalReader, seasonOfFolder } from './sidecars.js'
@@ -143,6 +143,8 @@ export interface PinnedFolderItems {
   readonly items: NewItem[]
   /** The ids of the folder pins that applied, by item id: the metadata step asks for these, never the name. */
   readonly pins: Map<string, PinnedIds>
+  /** The item ids whose applied pin was written by an admin's identify. */
+  readonly manual: Set<string>
 }
 
 /** {@link folderItems} that also answers which items a folder pin settled (a series folder, or a movie file or folder). */
@@ -154,6 +156,7 @@ export async function folderItemsPinned(
   onAmbiguous?: (name: string, candidates: number) => void,
 ): Promise<PinnedFolderItems> {
   const pins = new Map<string, PinnedIds>()
+  const manual = new Set<string>()
   const classified = await Promise.all(paths.map((path) => classify(root, path, reader)))
   const out: NewItem[] = []
   const groups = new Map<string, Classified[]>()
@@ -162,8 +165,12 @@ export async function folderItemsPinned(
       const named = movieNamed(root, entry)
       const title = named.title === '' ? basename(entry.path).replace(/\.[^.]+$/, '') : named.title
       // A movie pin is keyed on the FILE: a folder may hold a whole collection, so it never settles a folder.
-      const moviePin = pinForPath(folderPins, entry.path, 'movie', onAmbiguous)
-      if (moviePin !== null) pins.set(itemId(FOLDER, 'm', hashKey(entry.path)), moviePin)
+      const moviePin = pinEntryForPath(folderPins, entry.path, 'movie', onAmbiguous)
+      if (moviePin !== null) {
+        const movieId = itemId(FOLDER, 'm', hashKey(entry.path))
+        pins.set(movieId, moviePin.ids)
+        if (moviePin.manual === true) manual.add(movieId)
+      }
       out.push(
         newItem({
           id: itemId(FOLDER, 'm', hashKey(entry.path)),
@@ -208,8 +215,11 @@ export async function folderItemsPinned(
     const seriesPin =
       seriesDir === null || seriesDir === root
         ? null
-        : pinForPath(folderPins, seriesDir, 'series', onAmbiguous)
-    if (seriesPin !== null) pins.set(seriesId, seriesPin)
+        : pinEntryForPath(folderPins, seriesDir, 'series', onAmbiguous)
+    if (seriesPin !== null) {
+      pins.set(seriesId, seriesPin.ids)
+      if (seriesPin.manual === true) manual.add(seriesId)
+    }
     out.push(
       newItem({
         id: seriesId,
@@ -237,5 +247,5 @@ export async function folderItemsPinned(
       )
     }
   }
-  return { items: out, pins }
+  return { items: out, pins, manual }
 }
