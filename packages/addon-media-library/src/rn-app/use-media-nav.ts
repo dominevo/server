@@ -1,6 +1,6 @@
 import { useIsFocused, useNavigation } from '@react-navigation/native'
 import * as ViewerKit from '@dominevo/viewer-kit'
-import { parseMediaPath, type MediaRoute, type MediaSection } from './media-routes.js'
+import { parseMediaPath, type MediaRoute } from './media-routes.js'
 
 const { haptics, useKitShellHeader, useKitShellImmersive } = ViewerKit
 
@@ -10,7 +10,6 @@ interface StackNavigation {
   readonly replace: (name: MediaRoute['name'], params: MediaRoute['params']) => void
   readonly goBack: () => void
   readonly canGoBack: () => boolean
-  readonly setParams: (params: { readonly section: MediaSection }) => void
 }
 
 export interface MediaNav {
@@ -18,8 +17,6 @@ export interface MediaNav {
   readonly open: (path: string) => void
   /** Replace the current screen (the next episode takes the player's place). */
   readonly replace: (path: string) => void
-  /** Switch the section a Browse screen shows, without growing the stack. */
-  readonly showSection: (section: MediaSection) => void
   readonly back: () => void
 }
 
@@ -36,10 +33,6 @@ export function useMediaNav(): MediaNav {
       const route = parseMediaPath(path)
       if (route === null) return
       nav.replace(route.name, route.params)
-    },
-    showSection: (section) => {
-      haptics.tap()
-      nav.setParams({ section })
     },
     back: () => {
       if (nav.canGoBack()) nav.goBack()

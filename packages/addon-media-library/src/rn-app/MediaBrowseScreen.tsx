@@ -6,7 +6,6 @@ import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { SCREEN_GUTTER, SPACING } from './media-tokens.js'
 import { MediaErrorState } from './MediaErrorState.js'
-import { MEDIA_CAPSULE_FOOTPRINT } from './components/MediaCapsule.js'
 import { MediaPosterGrid } from './MediaPosterGrid.js'
 import { useBrowse, type BrowseKind } from './use-media.js'
 import { EmptyState, SkeletonBox } from '@dominevo/viewer-kit'
@@ -40,12 +39,7 @@ export function MediaBrowseScreen({ kind }: MediaBrowseScreenProps): React.JSX.E
   if (browse.data.items.length === 0) {
     return <EmptyState icon="clapperboard" title={t(EMPTY_KEY[kind])} />
   }
-  return (
-    <MediaPosterGrid
-      items={browse.data.items}
-      bottomInset={MEDIA_CAPSULE_FOOTPRINT + SPACING['2xl']}
-    />
-  )
+  return <MediaPosterGrid items={browse.data.items} bottomInset={SPACING['2xl']} />
 }
 
 const styles = StyleSheet.create({

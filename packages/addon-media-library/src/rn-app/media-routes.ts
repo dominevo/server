@@ -3,7 +3,7 @@
  *
  * A screen has a path (the host's `initialPath` and the in-app links speak
  * paths) and a route (what the plugin's own stack navigates by). Home, Series
- * Movies and Videos are one `Browse` route that shares a header and a floating capsule;
+ * Movies and Videos are one `Browse` route whose sections the kit's `AppSections` switches;
  * a series page, an album page, a movie page and the player are full screens above it.
  */
 import type { MediaItemKind } from '@dominevo/types'
@@ -16,13 +16,15 @@ export interface MediaSectionSpec {
   readonly path: string
   /** Full i18n key of the label (a literal, so a catalog census reads it). */
   readonly labelKey: string
+  /** A glyph of the viewer's icon catalog (the section bar draws it). */
+  readonly icon: string
 }
 
 export const MEDIA_SECTIONS: readonly MediaSectionSpec[] = [
-  { id: 'home', path: '/', labelKey: 'media.nav.home' },
-  { id: 'series', path: '/series', labelKey: 'media.nav.series' },
-  { id: 'movies', path: '/movies', labelKey: 'media.nav.movies' },
-  { id: 'videos', path: '/videos', labelKey: 'media.nav.videos' },
+  { id: 'home', path: '/', labelKey: 'media.nav.home', icon: 'house' },
+  { id: 'series', path: '/series', labelKey: 'media.nav.series', icon: 'tv' },
+  { id: 'movies', path: '/movies', labelKey: 'media.nav.movies', icon: 'clapperboard' },
+  { id: 'videos', path: '/videos', labelKey: 'media.nav.videos', icon: 'video' },
 ]
 
 export const MEDIA_HOME = '/'

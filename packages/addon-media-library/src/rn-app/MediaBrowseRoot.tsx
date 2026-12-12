@@ -1,15 +1,21 @@
 /**
  * MediaBrowseRoot — the frame of the media sections: the page under the shell's top bar (which
- * this DECLARES — title, Search, Settings) and the floating capsule over its foot. Home, Series,
- * Movies and Videos are one route; the capsule switches the section without growing the stack.
+ * this DECLARES — title, Search, Settings) and the kit's `AppSections` (a bottom selector on a
+ * phone, a side list from 720 px). Home, Series, Movies and Videos are one route; the selector
+ * switches the section without growing the stack.
  */
-import React, { useMemo } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { useKitTheme } from '@dominevo/viewer-kit'
+import { AppSections, useKitTheme, type KitAppSection } from '@dominevo/viewer-kit'
 import { MediaBrowseScreen } from './MediaBrowseScreen.js'
 import { MediaHomeScreen } from './MediaHomeScreen.js'
-import { MediaCapsule } from './components/MediaCapsule.js'
-import { MEDIA_SEARCH, MEDIA_SECTIONS, MEDIA_SETTINGS, type BrowseParams } from './media-routes.js'
+import {
+  MEDIA_SEARCH,
+  MEDIA_SECTIONS,
+  MEDIA_SETTINGS,
+  type BrowseParams,
+  type MediaSection,
+} from './media-routes.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -23,7 +29,7 @@ export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Elem
   const { colors } = useKitTheme()
   const t = useMediaT()
   const nav = useMediaNav()
-  const { section } = route.params
+  const [section, setSection] = useState<MediaSection>(route.params.section)
   const title = t(MEDIA_SECTIONS.find((s) => s.id === section)?.labelKey ?? 'media.nav.home')
   const searchLabel = t('media.search.open')
   const settingsLabel = t('media.settings.title')
@@ -47,21 +53,37 @@ export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Elem
     [searchLabel, settingsLabel],
   )
   useMediaHeader({ form: 'root', title, actions })
+  const sections = useMemo<readonly KitAppSection[]>(
+    () =>
+      MEDIA_SECTIONS.map((spec) => ({
+        id: spec.id,
+        label: t(spec.labelKey),
+        icon: spec.icon,
+        render: () =>
+          spec.id === 'home' ? (
+            <MediaHomeScreen />
+          ) : (
+            <MediaBrowseScreen kind={BROWSE_KIND[spec.id]} />
+          ),
+      })),
+    [t],
+  )
+  const onChange = useCallback((id: string) => {
+    const next = MEDIA_SECTIONS.find((spec) => spec.id === id)
+    if (next !== undefined) setSection(next.id)
+  }, [])
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <View style={styles.body}>
-        {section === 'home' ? (
-          <MediaHomeScreen />
-        ) : (
-          <MediaBrowseScreen kind={BROWSE_KIND[section]} />
-        )}
-      </View>
-      <MediaCapsule active={section} onSelect={nav.showSection} />
+      <AppSections
+        sections={sections}
+        initial={route.params.section}
+        stateKey="media"
+        onChange={onChange}
+      />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  body: { flex: 1 },
 })

@@ -1,6 +1,6 @@
 /**
  * MediaPluginApp — the root of the media library's native plugin. It owns a native stack (Browse
- * with the capsule, series and movie pages, the player, search, settings); the host owns the top bar
+ * with the kit's section bar, series and movie pages, the player, search, settings); the host owns the top bar
  * and the system Back, which pops this stack and yields at its root.
  */
 import React, { useMemo, useRef } from 'react'

@@ -1,8 +1,8 @@
 /**
- * A stand-in for the host's `@dominevo/viewer-kit` (kit 2), for the plugin's specs: the data and
+ * A stand-in for the host's `@dominevo/viewer-kit` (kit 4), for the plugin's specs: the data and
  * shell hooks run against `fakeHost`, the components are plain DOM. The host provides the real kit.
  */
-import { createElement, useCallback, useEffect, useMemo, type ReactNode } from 'react'
+import { createElement, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fakeHost, type HeaderClaim } from './fake-host.js'
 
 export const useKitLanguage = (): { readonly preference: string; readonly resolved: string } => ({
@@ -215,3 +215,47 @@ export const SettingsSchemaForm = (p: {
     'data-cap': p.cap,
     'data-scope': p.scope ?? 'cluster',
   })
+
+interface StubSection {
+  readonly id: string
+  readonly label: string
+  readonly icon: string
+  readonly render: () => ReturnType<typeof createElement>
+}
+/** The kit's section selector: a tab per section, the active one rendered; it records what it was given. */
+export function AppSections(p: {
+  readonly sections: readonly StubSection[]
+  readonly initial?: string
+  readonly onChange?: (id: string) => void
+}): ReturnType<typeof createElement> {
+  const [active, setActive] = useState(p.initial ?? p.sections[0]?.id)
+  fakeHost.appSections = {
+    ids: p.sections.map((s) => s.id),
+    labels: p.sections.map((s) => s.label),
+    icons: p.sections.map((s) => s.icon),
+    initial: p.initial ?? null,
+  }
+  return createElement(
+    'div',
+    { 'data-testid': 'app-sections' },
+    createElement(
+      'nav',
+      null,
+      p.sections.map((s) =>
+        createElement(
+          'button',
+          {
+            key: s.id,
+            role: 'tab',
+            onClick: () => {
+              setActive(s.id)
+              p.onChange?.(s.id)
+            },
+          },
+          s.label,
+        ),
+      ),
+    ),
+    p.sections.find((s) => s.id === active)?.render(),
+  )
+}

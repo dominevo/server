@@ -9,7 +9,6 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaPoster } from './components/MediaPoster.js'
 import { MediaRail } from './components/MediaRail.js'
-import { MEDIA_CAPSULE_FOOTPRINT } from './components/MediaCapsule.js'
 import { continueCard, episodeCode, formatDuration } from './media-progress.js'
 import { albumPath, openPath, playPath, seriesPath } from './media-routes.js'
 import { recentBadgeKey } from './media-videos.js'
@@ -66,7 +65,8 @@ export function MediaHomeScreen(): React.JSX.Element {
     if (item.reason !== 'newEpisodes') return open(item)
     haptics.tap()
     if (item.kind === 'album') return nav.open(albumPath(item.id))
-    nav.open(seriesPath(
+    nav.open(
+      seriesPath(
         item.id,
         item.targetEpisode?.seasonNumber ?? null,
         item.targetEpisode?.itemId ?? null,
@@ -132,12 +132,7 @@ export function MediaHomeScreen(): React.JSX.Element {
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={[
-        styles.page,
-        { paddingBottom: MEDIA_CAPSULE_FOOTPRINT + SPACING['2xl'] },
-      ]}
-    >
+    <ScrollView contentContainerStyle={[styles.page, { paddingBottom: SPACING['2xl'] }]}>
       {pending ? (
         <View style={styles.skeletons}>
           <SkeletonBox style={styles.skeletonWide} />

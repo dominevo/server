@@ -1,6 +1,6 @@
 /**
  * The slice of the host's shared React Native modules the media plugin uses. The host provides the
- * real modules at runtime (`HOST_API = 2`); these declarations only type the calls. Everything the
+ * real modules at runtime (`HOST_API = 4`); these declarations only type the calls. Everything the
  * plugin does not call is left out on purpose: adding a prop here is the review point for "does the
  * host module really take it".
  */

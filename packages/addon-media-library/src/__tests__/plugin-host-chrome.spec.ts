@@ -39,9 +39,9 @@ describe('media plugin bundle', () => {
     }
   })
 
-  it('bundles no zod and declares hostApi 2', () => {
+  it('bundles no zod and declares hostApi 4', () => {
     expect(native()).not.toMatch(/ZodError|ZodType/)
-    expect(native()).toMatch(/hostApi\s*[:=]\s*2/)
+    expect(native()).toMatch(/hostApi\s*[:=]\s*4/)
   })
 
   it('has no let/const for Hermes', () => {

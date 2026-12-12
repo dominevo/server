@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('media plugin app', () => {
-  it('the Media app is the rn-plugin entry (hostApi 2), offered to viewers, and no second media entry exists', () => {
+  it('the Media app is the rn-plugin entry (hostApi 4), offered to viewers, and no second media entry exists', () => {
     const app = buildApp('1.2.3+abc')
     expect(AppEntrySchema.safeParse(app.entry).success).toBe(true)
     expect(app.id).toBe('media')
@@ -37,7 +37,7 @@ describe('media plugin app', () => {
       kind: 'rn-plugin',
       native: PLUGIN_NATIVE_ASSET,
       web: PLUGIN_WEB_ASSET,
-      hostApi: 2,
+      hostApi: 4,
       version: '1.2.3+abc',
     })
     expect(
@@ -84,7 +84,7 @@ describe('media plugin app', () => {
       const root = rn('MediaPluginApp.tsx')
       expect(root).toContain('createNativeStackNavigator')
       expect(root).toMatch(/useHostBack\(\(\) => popStack\(navRef\.current\)\)/)
-      expect(rn('index.tsx')).toContain('hostApi = 2')
+      expect(rn('index.tsx')).toContain('hostApi = 4')
     })
   })
 })

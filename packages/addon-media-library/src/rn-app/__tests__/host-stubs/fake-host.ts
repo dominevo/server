@@ -38,6 +38,8 @@ export interface FakeHost {
   notices: { title: string; dismissLabel: string | null }[]
   mediaOrigin: { origin: string | null; ready: boolean; reportFailure: () => void }
   focused: boolean
+  /** What the last `<AppSections>` was given (the stand-in renders only the active section). */
+  appSections: { ids: string[]; labels: string[]; icons: string[]; initial: string | null } | null
   /** What the hub says about the signed-in user (`auth.me`); the kit's `useKitIsAdmin` reads it. */
   isAdmin: boolean
   /** The props of the last `<Video>` the player rendered, and every source uri it was given. */
@@ -58,6 +60,7 @@ export function freshHost(): FakeHost {
     notices: [],
     mediaOrigin: { origin: 'https://hub.example', ready: true, reportFailure: () => undefined },
     focused: true,
+    appSections: null,
     isAdmin: false,
     video: null,
     videoSources: [],

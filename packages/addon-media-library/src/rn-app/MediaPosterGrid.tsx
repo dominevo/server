@@ -24,7 +24,7 @@ import { useMediaNav } from './use-media-nav.js'
 
 export interface MediaPosterGridProps {
   readonly items: readonly MediaItemSummary[]
-  /** Bottom padding the page needs (the capsule, when it is drawn). */
+  /** Bottom padding the page needs under its last row. */
   readonly bottomInset: number
   /** Drawn under the last row, inside the same scroll. */
   readonly footer?: React.ReactNode

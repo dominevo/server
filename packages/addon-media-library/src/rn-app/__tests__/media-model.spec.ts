@@ -92,7 +92,7 @@ describe('routes and series choices', () => {
     expect(parseMediaPath('/nope')).toBeNull()
   })
 
-  it('the capsule highlights the section a path belongs to', () => {
+  it('the section bar opens on the section a path belongs to', () => {
     expect(activeMediaSection('/')).toBe('home')
     expect(activeMediaSection('/series')).toBe('series')
     expect(activeMediaSection('/series/abc')).toBe('series')

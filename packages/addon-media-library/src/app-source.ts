@@ -9,7 +9,7 @@ import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './rn-app/plugin-version.j
 
 export const APP_ID = 'media'
 /** The host API the plugin bundle is built against (`hostApi` of its `index.tsx`). */
-const PLUGIN_HOST_API = 2
+const PLUGIN_HOST_API = 4
 
 /**
  * The Media app. `version` is the build's cache key (`readPluginVersion`); a checkout whose bundle is
