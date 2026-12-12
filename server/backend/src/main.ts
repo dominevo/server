@@ -43,6 +43,8 @@ import {
   registerHttpsListener,
   registerLanHttpHandler,
   signalAllRunnerGroups,
+  getCommandFollowUpRegistry,
+  getCommandObserverRegistry,
   startEventLoopStallMonitor,
   startHeapWatch,
 } from '@dominevo/server/system'
@@ -813,6 +815,9 @@ async function bootstrap() {
         return users === null || users === undefined ? null : subjectLookup(users)(userId)
       },
       lookup: makeDeviceScopeLookup(addonRegistry, null),
+      // The seams the hub tRPC mount runs a device command through (D1022, D1062).
+      commandObserver: (obs) => getCommandObserverRegistry().observe(obs),
+      commandFollowUp: (target, outcome) => getCommandFollowUpRegistry().run(target, outcome),
       logger: cameraControlsLogger,
     }),
   )

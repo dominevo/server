@@ -13,7 +13,6 @@ const status = (cap: string, value: unknown) => (c: string) => (c === cap ? valu
 describe('quick control', () => {
   const CAP_OF_PREFIX: Readonly<Record<string, string>> = {
     lock: 'lock-control',
-    alarm: 'alarm-panel',
   }
 
   it.each(QUICK_CONTROL_ACTION_IDS)('%s resolves to a vocabulary action a tap can run', (id) => {
@@ -36,7 +35,6 @@ describe('quick control', () => {
     for (const [caps, cap] of [
       [['lock-control'], 'lock-control'],
       [['cover'], 'cover'],
-      [['alarm-panel'], 'alarm-panel'],
       [['siren'], 'siren'],
     ] as const) {
       const view = quickControlOf(caps, status(cap, null))
@@ -55,19 +53,30 @@ describe('quick control', () => {
     })
   })
 
-  it('confirm families are exactly lock, cover, siren, alarm', () => {
+  it('confirm families are exactly lock, cover, siren', () => {
     const confirmed = [
       ['lock-control', { state: 'locked' }],
       ['cover', { state: 'closed' }],
       ['siren', { active: false }],
-      ['alarm-panel', { state: 'disarmed' }],
       ['switch', { on: true }],
       ['button', {}],
     ].flatMap(([cap, value]) => {
       const view = quickControlOf([String(cap)], status(String(cap), value))
       return view !== null && view.confirm ? [view.family] : []
     })
-    expect(confirmed).toEqual(['lock', 'cover', 'siren', 'alarm'])
+    expect(confirmed).toEqual(['lock', 'cover', 'siren'])
+  })
+
+  it('an alarm panel has no quick control and none of its actions is runnable', () => {
+    // Arming through the panel provider would skip the alarm arm path (guard on open
+    // sensors, delays, state machine, attribution); the alarm is not driven from here.
+    expect(quickControlOf(['alarm-panel'], status('alarm-panel', { state: 'disarmed' }))).toBeNull()
+    expect(
+      quickControlOf(['alarm-panel'], status('alarm-panel', { state: 'armed_away' })),
+    ).toBeNull()
+    expect(runnableControl(['alarm-panel'], 'alarm.arm.away')).toBeNull()
+    expect(runnableControl(['alarm-panel'], 'alarm.disarm')).toBeNull()
+    expect(QUICK_CONTROL_ACTION_IDS.some((id) => id.startsWith('alarm.'))).toBe(false)
   })
 
   it('a direction of another family is not runnable on a device', () => {

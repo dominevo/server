@@ -46,7 +46,22 @@ method on that device. Refusals are typed (`not-linked`, `no-access`,
 `unavailable`). A device entry carries one quick control derived from the device
 vocabulary (D920/D983) and its state; an unreadable state is `unknown` and the
 direction control is absent, never an invented off (D315, D393). Lock, cover or
-gate, siren and alarm entries require a second tap (`confirm`).
+gate and siren entries require a second tap (`confirm`).
+
+An alarm panel is NOT a quick-control family. Arming and disarming go through the
+alarm's own arm path (open-sensor guard, `alarm-arm-refused`, entry and exit
+delays, state machine, `secureOnArm`, attribution); a vocabulary call straight to
+the panel provider would skip all of it, so a linked alarm panel is neither listed
+nor runnable from here.
+
+Both `list` and `run` apply, to every linked device and before anything else about
+it is shown or done, the ownership gate (planning#946, `isOwnedDeviceVisible`) and,
+for a subject who is not an admin, `view` on that device. A device command is
+observed and followed up through the same seams the hub tRPC mount uses (D1022,
+D1062), with the subject as a `token` actor, so the audit trail and the state
+refresh match a command from the admin UI. A failed read of the subject, of one
+device or of the linked set is `unavailable` (never `no-access` or `not-linked`),
+logged server-side with the camera's `deviceId`; what the phone is told is generic.
 
 `control` survives only for a subject who may command the grant's devices
 (`canControlOn`, the device-command probe): `scopesWithin` refuses to mint it and
@@ -55,8 +70,10 @@ gate, siren and alarm entries require a second tap (`confirm`).
 ## Consequences
 
 A person with view-only access to a camera gets the live view but no control pass.
-Arming and disarming through a quick control does not go through the notification
-center's arm checks. A device hidden per viewer on a phone is a viewer preference,
+Device rights are checked against the SUBJECT user's scopes, not the calling
+token's: harmless for the share-view token, whose method set is fixed, but a narrower
+API token that holds `cameraControls.run` would run with the user's rights, not its
+own. A device hidden per viewer on a phone is a viewer preference,
 not hub state, so the hub list is the server-resolved set. The `run` method is
 `role: baseline` and the per-target subject check lives in the provider.
 
@@ -64,5 +81,5 @@ not hub state, so the hub list is the server-resolved set. The `run` method is
 
 `share-view-access.spec.ts` (control only on its own camera, no other method),
 `scope-escalation-control.spec.ts`, `camera-controls-provider.spec.ts` (link
-proofs, subject check, typed refusals, tags), `live-view-link.spec.ts` and
+proofs, alarm excluded, ownership and view gates, subject check, observer, typed refusals, tags), `cap-router-caller-injection.spec.ts` (a share-view principal's `caller.userId` is the token subject), `live-view-link.spec.ts` and
 `action-plane-live.spec.ts` (the exchange JSON).

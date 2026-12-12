@@ -12,9 +12,17 @@
  *      user as the caller (which checks the link again), a device command only
  *      when the subject user may run the vocabulary method on that device.
  *
+ *
+ * Two gates apply to a linked device on BOTH `list` and `run`, before anything
+ * else about it is shown or done: the ownership gate (planning#946,
+ * `isOwnedDeviceVisible`) and, for a person who is not an admin, `view` on the
+ * device. A device command is observed and followed up exactly like the hub
+ * tRPC mount does it (D1022, D1062), with the subject as a `token` actor.
+ *
  * A refusal is one of three typed words and always a log line tagged with the
  * camera's `deviceId`. A read that fails is `unavailable`, never "nothing
- * linked" (D315).
+ * linked" (D315). What the phone is told of a failure is generic; the cause is
+ * in the log.
  */
 import {
   ActionError,
@@ -32,14 +40,21 @@ import {
   type LinkedDevice,
   type UserScope,
 } from '@dominevo/types'
-import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
-import { QUICK_CONTROL_CAPS, quickControlOf, runnableControl } from './quick-control.js'
+import {
+  checkScopeAccess,
+  isOwnedDeviceVisible,
+  runObservedCommand,
+  type CommandObserver,
+  type DeviceScopeLookup,
+} from '@dominevo/server/system'
+import { QUICK_CONTROL_CAPS, quickControlOf, runnableControl, viewPathOf } from './quick-control.js'
 
 /** The slice of a device-scope cap provider a command is called through. */
 export type DeviceCommandTarget = Readonly<Record<string, unknown>>
 
 /** The subject of a pass, read fresh: admin bit and the rows that decide a command. */
 export interface CameraControlSubject {
+  readonly username: string
   readonly isAdmin: boolean
   readonly scopes: readonly UserScope[]
 }
@@ -80,15 +95,37 @@ export interface ActionsPort {
   }>
 }
 
+/** The device command a follow-up is about (the state-refresh hook of the hub, D1062). */
+export interface DeviceCommandFollowUpTarget {
+  readonly deviceId: number
+  readonly capName: string
+  readonly method: string
+}
+
+/** Runs once the provider's call settled; never throws. */
+export type DeviceCommandFollowUp = (
+  target: DeviceCommandFollowUpTarget,
+  outcome: 'ok' | 'failed',
+) => Promise<void>
+
+/** What the phone is told when a list cannot be built; the cause is in the log. */
+const LIST_UNAVAILABLE = 'camera controls are unavailable'
+
 export interface CameraControlsDeps {
   /** Resolved per call: the provider may register after this one. `null` = not there (a refusal, never an empty list). */
   readonly deviceManager: () => DeviceManagerPort | null
   readonly actions: () => ActionsPort | null
   /** The provider serving `cap` on `deviceId` (D13), or `null`. */
   readonly deviceProvider: (cap: string, deviceId: number) => DeviceCommandTarget | null
-  /** The subject user now, or `null` when it is not an enabled user (fail closed). */
+  /**
+   * The subject user now, or `null` when it is not an enabled user (fail closed).
+   * A read that FAILS throws: that is not "no such user" (D315).
+   */
   readonly subject: (userId: string) => Promise<CameraControlSubject | null>
   readonly lookup?: DeviceScopeLookup
+  /** The hub's command observer (D1022); absent on a node that audits nothing. */
+  readonly commandObserver?: CommandObserver
+  readonly commandFollowUp?: DeviceCommandFollowUp
   readonly logger: IScopedLogger
 }
 
@@ -98,17 +135,20 @@ export function subjectLookup(
 ): (userId: string) => Promise<CameraControlSubject | null> {
   return async (userId) => {
     if (userId === '') return null
-    try {
-      const user = (await users.listUsers()).find((u) => u.id === userId)
-      if (user === undefined || user.disabled === true) return null
-      return {
-        isAdmin: user.isAdmin,
-        scopes: normalizeTokenScopes(user.scopes),
-      }
-    } catch {
-      return null
+    const user = (await users.listUsers()).find((u) => u.id === userId)
+    if (user === undefined || user.disabled === true) return null
+    return {
+      username: user.username,
+      isAdmin: user.isAdmin,
+      scopes: normalizeTokenScopes(user.scopes),
     }
   }
+}
+
+/** The shown linked devices of a camera and the ones whose read failed. */
+interface ShownSet {
+  readonly shown: readonly ShownDevice[]
+  readonly unreadable: ReadonlySet<number>
 }
 
 /** A linked device that is shown: not disabled, not hidden by the operator. */
@@ -148,21 +188,57 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     deps.logger[level](message, { tags: { deviceId: cameraId }, meta })
   }
 
-  /** The camera's shown linked devices; throws when the set cannot be read. */
-  const shownDevices = async (cameraId: number): Promise<readonly ShownDevice[]> => {
+  /**
+   * The camera's shown linked devices; throws when the set cannot be read. One
+   * device whose own read fails is dropped (warn, tagged by that device) and named
+   * in `unreadable`, so a run on it says `unavailable` rather than `not-linked`.
+   */
+  const shownDevices = async (cameraId: number): Promise<ShownSet> => {
     const { devices } = await deviceManager().getLinkedDevices({
       deviceId: cameraId,
     })
     const shown: ShownDevice[] = []
+    const unreadable = new Set<number>()
     for (const linked of devices) {
       if (linked.deviceId === cameraId) continue
-      const info = await deviceManager().getDevice({
-        deviceId: linked.deviceId,
-      })
+      let info: ShownDeviceInfo | null
+      try {
+        info = await deviceManager().getDevice({ deviceId: linked.deviceId })
+      } catch (err) {
+        unreadable.add(linked.deviceId)
+        log('warn', linked.deviceId, 'a linked device could not be read — left out', {
+          cameraId,
+          error: errorText(err),
+        })
+        continue
+      }
       if (info === null || info.disabled || info.display?.hidden === true) continue
       shown.push({ linked, features: info.features })
     }
-    return shown
+    return { shown, unreadable }
+  }
+
+  /**
+   * May this subject see the device at all: the ownership gate first (an owned
+   * device is its owner's, its grantees' and an admin's, whatever the scopes say),
+   * then `view` on the device for anyone who is not an admin.
+   */
+  const visibleTo = (
+    subject: CameraControlSubject,
+    userId: string,
+    device: ShownDevice,
+  ): boolean => {
+    const targetId = device.linked.deviceId
+    if (isOwnedDeviceVisible(userId, subject.isAdmin, targetId, deps.lookup) === false) return false
+    if (subject.isAdmin) return true
+    const view = viewPathOf(device.features)
+    if (view === null) return false
+    return checkScopeAccess(
+      subject.scopes,
+      `${kebabToCamel(view.cap)}.${view.method}`,
+      { deviceId: targetId },
+      deps.lookup,
+    ).ok
   }
 
   const deviceEntry = async (device: ShownDevice): Promise<CameraControlDeviceEntry | null> => {
@@ -174,8 +250,11 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         deviceId: device.linked.deviceId,
         caps,
       })
-    } catch {
+    } catch (err) {
       // An unreadable state is unknown, not off; the entry stays and carries no direction.
+      log('warn', device.linked.deviceId, 'a linked device state could not be read — unknown', {
+        error: errorText(err),
+      })
     }
     const view = quickControlOf(device.features, (cap) => statuses[cap])
     if (view === null) return null
@@ -196,16 +275,19 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
   }): Promise<CameraControlsListResult> => {
     const cameraId = input.deviceId
     let linkedActions: readonly LinkedActionInfo[]
-    let shown: readonly ShownDevice[]
+    let visible: readonly ShownDevice[]
     try {
       linkedActions = await actions().listForCamera({ deviceId: cameraId })
-      shown = await shownDevices(cameraId)
+      const { shown } = await shownDevices(cameraId)
+      const subject = await deps.subject(input.caller.userId)
+      visible =
+        subject === null ? [] : shown.filter((d) => visibleTo(subject, input.caller.userId, d))
     } catch (err) {
       log('warn', cameraId, 'camera controls list failed — a source could not be read', {
         userId: input.caller.userId,
         error: errorText(err),
       })
-      throw err instanceof Error ? err : new Error(errorText(err))
+      throw new Error(LIST_UNAVAILABLE)
     }
     const entries: CameraControlEntry[] = linkedActions.map((action) => ({
       kind: 'action',
@@ -213,7 +295,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       name: action.name,
       needsInput: (action.variables ?? []).length > 0,
     }))
-    const devices = await Promise.all(shown.map(deviceEntry))
+    const devices = await Promise.all(visible.map(deviceEntry))
     for (const device of devices) if (device !== null) entries.push(device)
     log('info', cameraId, 'camera controls listed', {
       userId: input.caller.userId,
@@ -299,16 +381,21 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     control: string,
     caller: CapCaller,
   ): Promise<CameraControlsRunResult> => {
-    let shown: readonly ShownDevice[]
+    let set: ShownSet
     try {
-      shown = await shownDevices(cameraId)
+      set = await shownDevices(cameraId)
     } catch (err) {
       return refuse(cameraId, 'unavailable', 'the linked devices could not be read', {
         targetDeviceId: targetId,
         error: errorText(err),
       })
     }
-    const device = shown.find((d) => d.linked.deviceId === targetId)
+    if (set.unreadable.has(targetId)) {
+      return refuse(cameraId, 'unavailable', 'the device could not be read', {
+        targetDeviceId: targetId,
+      })
+    }
+    const device = set.shown.find((d) => d.linked.deviceId === targetId)
     if (device === undefined) {
       return refuse(cameraId, 'not-linked', 'the device is not linked to this camera', {
         targetDeviceId: targetId,
@@ -323,9 +410,19 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       })
     }
     const method = found.action.method
-    const subject = await deps.subject(caller.userId)
+    let subject: CameraControlSubject | null
+    try {
+      subject = await deps.subject(caller.userId)
+    } catch (err) {
+      return refuse(cameraId, 'unavailable', 'the subject could not be read', {
+        targetDeviceId: targetId,
+        userId: caller.userId,
+        error: errorText(err),
+      })
+    }
     const allowed =
       subject !== null &&
+      visibleTo(subject, caller.userId, device) &&
       (subject.isAdmin ||
         checkScopeAccess(
           subject.scopes,
@@ -333,7 +430,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
           { deviceId: targetId },
           deps.lookup,
         ).ok)
-    if (!allowed) {
+    if (subject === null || !allowed) {
       return refuse(cameraId, 'no-access', 'the subject may not run this on the device', {
         targetDeviceId: targetId,
         control,
@@ -349,15 +446,38 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         method,
       })
     }
+    const args = { deviceId: targetId, ...found.action.args }
+    const target: DeviceCommandFollowUpTarget = {
+      deviceId: targetId,
+      capName: found.cap,
+      method,
+    }
     try {
-      await Reflect.apply(call, provider, [{ deviceId: targetId, ...found.action.args }])
+      // The same seams the hub tRPC mount runs a device command through (D1022, D1062).
+      await runObservedCommand(
+        deps.commandObserver,
+        {
+          capName: found.cap,
+          method,
+          args,
+          actor: {
+            kind: 'user',
+            userId: caller.userId,
+            username: subject.username,
+            credential: 'token',
+          },
+        },
+        () => Reflect.apply(call, provider, [args]),
+      )
     } catch (err) {
+      await deps.commandFollowUp?.(target, 'failed')
       return refuse(cameraId, 'unavailable', 'the device command failed', {
         targetDeviceId: targetId,
         control,
         error: errorText(err),
       })
     }
+    await deps.commandFollowUp?.(target, 'ok')
     log('info', cameraId, 'camera control ran a device command', {
       targetDeviceId: targetId,
       control,

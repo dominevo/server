@@ -36,14 +36,7 @@ export const CameraControlRefusalSchema = z.enum([
 export type CameraControlRefusal = z.infer<typeof CameraControlRefusalSchema>
 
 /** The device families a quick control is derived for. */
-export const CameraControlFamilySchema = z.enum([
-  'switch',
-  'lock',
-  'cover',
-  'siren',
-  'alarm',
-  'button',
-])
+export const CameraControlFamilySchema = z.enum(['switch', 'lock', 'cover', 'siren', 'button'])
 export type CameraControlFamily = z.infer<typeof CameraControlFamilySchema>
 
 /** How the phone draws the control: a toggle, a lock, a press or a one-shot run. */
@@ -83,7 +76,7 @@ export const CameraControlDeviceEntrySchema = z.object({
   state: CameraControlStateSchema,
   /** `null` while the state a direction depends on is unknown. */
   control: CameraControlSchema.nullable(),
-  /** A second tap is required: lock, cover/gate, siren and alarm. */
+  /** A second tap is required: lock, cover/gate and siren. */
   confirm: z.boolean(),
 })
 export type CameraControlDeviceEntry = z.infer<typeof CameraControlDeviceEntrySchema>

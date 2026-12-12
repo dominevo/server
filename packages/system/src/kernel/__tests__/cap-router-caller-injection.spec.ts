@@ -17,6 +17,7 @@
  */
 
 import {
+  cameraControlsCapability,
   method,
   type CapCaller,
   type CapabilityDefinition,
@@ -296,6 +297,40 @@ describe('caller: required — injection from the authenticated session', () => 
 })
 
 // ── Unauthenticated / malformed contexts fail closed ────────────────────
+
+describe('caller: required — a share-view principal (camera-controls, planning#1173)', () => {
+  // The live-view token authenticates as its SUBJECT: `userId` is that user, never a token id,
+  // because the provider decides ownership and device rights on it.
+  const shareCtx = {
+    user: {
+      id: 'u-subject',
+      username: 'token:share',
+      isAdmin: false,
+      isApiKey: true,
+      scopes: [
+        { type: 'share-view', grant: { kind: 'grid-view', deviceIds: [10], control: true } },
+      ],
+    },
+  }
+
+  it('stamps the token subject as caller.userId on list and run, and discards a spoofed one', () => {
+    const { services, calls } = makeServices()
+    const router = buildRouter(cameraControlsCapability, services)
+    router.list!.call({ deviceId: 10, caller: { userId: 'someone-else', isAdmin: true } }, shareCtx)
+    router.run!.call(
+      {
+        deviceId: 10,
+        target: { kind: 'action', actionId: 'a' },
+        caller: { userId: 'x', isAdmin: true },
+      },
+      shareCtx,
+    )
+    expect(calls.map((c) => c.args[0])).toEqual([
+      expect.objectContaining({ deviceId: 10, caller: { userId: 'u-subject', isAdmin: false } }),
+      expect.objectContaining({ deviceId: 10, caller: { userId: 'u-subject', isAdmin: false } }),
+    ])
+  })
+})
 
 describe('caller: required — unauthenticated context', () => {
   it.each([

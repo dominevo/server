@@ -40,6 +40,8 @@ interface QuickFamily {
   readonly members: readonly string[]
   /** True when `pick` needs no state at all (a toggle, a press). */
   readonly stateless: boolean
+  /** The cap method whose access decides that a person may SEE the device at all. */
+  readonly viewMethod: string
 }
 
 function stringState(value: unknown): string | null {
@@ -53,6 +55,10 @@ function booleanState(on: string, off: string): (value: unknown) => string | nul
 /**
  * In the order a device is read when it carries several caps: the one that can
  * hurt most first, so a lock that also reports a switch is a lock.
+ *
+ * An alarm panel is NOT a family: arming and disarming run through the alarm's
+ * own arm path (open-sensor guard, entry/exit delays, state machine,
+ * attribution), which a direct vocabulary call to the panel provider would skip.
  */
 const FAMILIES: readonly QuickFamily[] = [
   {
@@ -66,6 +72,7 @@ const FAMILIES: readonly QuickFamily[] = [
       state === 'locked' ? 'lock.unlock' : state === 'unlocked' ? 'lock.lock' : null,
     members: ['lock.lock', 'lock.unlock'],
     stateless: false,
+    viewMethod: 'getStatus',
   },
   {
     cap: 'cover',
@@ -77,18 +84,7 @@ const FAMILIES: readonly QuickFamily[] = [
     pick: (state) => (state === 'closed' ? 'cover.open' : state === 'open' ? 'cover.close' : null),
     members: ['cover.open', 'cover.close'],
     stateless: false,
-  },
-  {
-    cap: 'alarm-panel',
-    family: 'alarm',
-    kind: 'toggle',
-    confirm: true,
-    field: 'state',
-    stateOf: stringState,
-    pick: (state) =>
-      state === 'disarmed' ? 'alarm.arm.away' : state.startsWith('armed_') ? 'alarm.disarm' : null,
-    members: ['alarm.arm.away', 'alarm.disarm'],
-    stateless: false,
+    viewMethod: 'getStatus',
   },
   {
     cap: 'siren',
@@ -101,6 +97,7 @@ const FAMILIES: readonly QuickFamily[] = [
       state === 'idle' ? 'siren.trigger' : state === 'active' ? 'siren.stop' : null,
     members: ['siren.trigger', 'siren.stop'],
     stateless: false,
+    viewMethod: 'getStatus',
   },
   {
     cap: 'switch',
@@ -112,6 +109,7 @@ const FAMILIES: readonly QuickFamily[] = [
     pick: () => 'switch.toggle',
     members: ['switch.toggle'],
     stateless: true,
+    viewMethod: 'getStatus',
   },
   {
     cap: 'button',
@@ -123,6 +121,7 @@ const FAMILIES: readonly QuickFamily[] = [
     pick: () => 'button.press',
     members: ['button.press'],
     stateless: true,
+    viewMethod: 'press',
   },
 ]
 
@@ -179,6 +178,12 @@ export function quickControlOf(
       ? null
       : { kind: family.kind, actionId, label: resolved.action.label.en }
   return { family: family.family, state, control, confirm: family.confirm }
+}
+
+/** The `<cap>.<method>` path a person needs `view` on to see this device, or `null` when it has no family. */
+export function viewPathOf(features: readonly string[]): { cap: string; method: string } | null {
+  const family = quickFamilyOf(features)
+  return family === null ? null : { cap: family.cap, method: family.viewMethod }
 }
 
 /** A run's resolved target: the vocabulary action, when `actionId` is one this device may be driven with. */

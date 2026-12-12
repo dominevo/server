@@ -6,7 +6,14 @@
  * device link proof, skip the family check, skip the subject check, report an
  * unreadable state as off.
  */
-import type { CapCaller, IScopedLogger, LinkedDevice, UserScope } from '@dominevo/types'
+import type {
+  CapCaller,
+  DeviceCommandObservation,
+  IScopedLogger,
+  LinkedDevice,
+  UserScope,
+} from '@dominevo/types'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
 import {
   createCameraControlsProvider,
@@ -14,6 +21,7 @@ import {
   type CameraControlSubject,
   type DeviceManagerPort,
   type ShownDeviceInfo,
+  subjectLookup,
 } from '../camera-controls-provider.js'
 
 const CAMERA = 10
@@ -22,11 +30,15 @@ const LOCK = 30
 const SWITCH = 31
 const HIDDEN = 32
 const STRANGER = 40
+const ALARM = 33
+const OWNED_BY_OTHER = 34
+const VIEW_DENIED = 35
+const BROKEN = 36
 const CALLER: CapCaller = { userId: 'u-alice', isAdmin: false }
 
 const CAN_COMMAND: UserScope = {
   type: 'device',
-  selector: { kind: 'ids', ids: [LOCK, SWITCH, STRANGER] },
+  selector: { kind: 'ids', ids: [LOCK, SWITCH, STRANGER, ALARM, OWNED_BY_OTHER, BROKEN] },
   access: ['view', 'create'],
 }
 const VIEW_ONLY: UserScope = { ...CAN_COMMAND, access: ['view'] }
@@ -35,7 +47,18 @@ function linked(deviceId: number, name: string, features: string[]): LinkedDevic
   return { deviceId, name, location: null, features }
 }
 
+const OWNERS: Readonly<Record<number, string>> = { [OWNED_BY_OTHER]: 'u-bob' }
+const OWNERSHIP_LOOKUP: DeviceScopeLookup = {
+  getAncestors: () => [],
+  getType: () => 'device',
+  getLocation: () => null,
+  getOwner: (id) => OWNERS[id] ?? null,
+  getGrantees: () => [],
+}
+
 interface World {
+  readonly observed: DeviceCommandObservation[]
+  readonly followUps: { deviceId: number; capName: string; method: string; outcome: string }[]
   readonly calls: { cap: string; method: string; input: unknown }[]
   readonly actionRuns: { actionId: string; deviceId: number }[]
   readonly logs: { message: string; tags: unknown }[]
@@ -49,16 +72,26 @@ function world(
     statusThrows?: boolean
     devicesThrow?: boolean
     missingProvider?: boolean
+    subjectThrows?: boolean
+    commandThrows?: boolean
+    brokenDevice?: boolean
+    ownership?: boolean
   } = {},
 ): World {
   const calls: World['calls'] = []
   const actionRuns: World['actionRuns'] = []
   const logs: World['logs'] = []
+  const observed: World['observed'] = []
+  const followUps: World['followUps'] = []
   const infos: Record<number, ShownDeviceInfo> = {
     [LOCK]: { features: ['lock-control'], disabled: false },
     [SWITCH]: { features: ['switch'], disabled: false },
     [HIDDEN]: { features: ['switch'], disabled: false, display: { hidden: true } },
     [STRANGER]: { features: ['switch'], disabled: false },
+    [ALARM]: { features: ['alarm-panel'], disabled: false },
+    [OWNED_BY_OTHER]: { features: ['switch'], disabled: false },
+    [VIEW_DENIED]: { features: ['switch'], disabled: false },
+    [BROKEN]: { features: ['switch'], disabled: false },
   }
   const deviceManager: DeviceManagerPort = {
     getLinkedDevices: async ({ deviceId }) => {
@@ -70,11 +103,18 @@ function world(
                 linked(LOCK, 'Front door', ['lock-control']),
                 linked(SWITCH, 'Porch light', ['switch']),
                 linked(HIDDEN, 'Secret', ['switch']),
+                linked(ALARM, 'Panel', ['alarm-panel']),
+                linked(OWNED_BY_OTHER, 'Bob lamp', ['switch']),
+                linked(VIEW_DENIED, 'Denied', ['switch']),
+                ...(opts.brokenDevice === true ? [linked(BROKEN, 'Broken', ['switch'])] : []),
               ]
             : [linked(STRANGER, 'Elsewhere', ['switch'])],
       }
     },
-    getDevice: async ({ deviceId }) => infos[deviceId] ?? null,
+    getDevice: async ({ deviceId }) => {
+      if (deviceId === BROKEN && opts.brokenDevice === true) throw new Error('read failed')
+      return infos[deviceId] ?? null
+    },
     getDeviceStatusAggregate: async ({ deviceId }) => {
       if (opts.statusThrows === true) throw new Error('offline')
       if (deviceId === LOCK) return { 'lock-control': { state: opts.lockState ?? 'locked' } }
@@ -113,13 +153,23 @@ function world(
         : {
             lock: async (input: unknown) => void calls.push({ cap, method: 'lock', input }),
             unlock: async (input: unknown) => void calls.push({ cap, method: 'unlock', input }),
-            toggle: async (input: unknown) => void calls.push({ cap, method: 'toggle', input }),
+            toggle: async (input: unknown) => {
+              if (opts.commandThrows === true) throw new Error('device offline')
+              calls.push({ cap, method: 'toggle', input })
+            },
           },
-    subject: async () =>
-      opts.subject === undefined ? { isAdmin: false, scopes: [CAN_COMMAND] } : opts.subject,
+    subject: async () => {
+      if (opts.subjectThrows === true) throw new Error('user store down')
+      return opts.subject === undefined
+        ? { username: 'alice', isAdmin: false, scopes: [CAN_COMMAND] }
+        : opts.subject
+    },
+    ...(opts.ownership === false ? {} : { lookup: OWNERSHIP_LOOKUP }),
+    commandObserver: (obs) => void observed.push(obs),
+    commandFollowUp: async (target, outcome) => void followUps.push({ ...target, outcome }),
     logger,
   })
-  return { calls, actionRuns, logs, provider }
+  return { observed, followUps, calls, actionRuns, logs, provider }
 }
 
 describe('camera-controls list', () => {
@@ -219,7 +269,7 @@ describe('camera-controls run', () => {
   })
 
   it('refuses no-access when the subject may only view the device, and runs nothing', async () => {
-    const w = world({ subject: { isAdmin: false, scopes: [VIEW_ONLY] } })
+    const w = world({ subject: { username: 'alice', isAdmin: false, scopes: [VIEW_ONLY] } })
     expect(
       await w.provider.run({
         deviceId: CAMERA,
@@ -262,5 +312,175 @@ describe('camera-controls run', () => {
     await w.provider.list({ deviceId: CAMERA, caller: CALLER })
     expect(w.logs.length).toBeGreaterThan(0)
     for (const line of w.logs) expect(line.tags).toEqual({ deviceId: CAMERA })
+  })
+})
+
+describe('camera-controls: alarm, ownership, view, failures', () => {
+  const idsOf = (entries: readonly { kind: string; deviceId?: number; actionId?: string }[]) =>
+    entries.map((e) => (e.kind === 'device' ? e.deviceId : e.actionId))
+
+  it('a linked alarm panel gets no control: not listed, and an alarm control is refused', async () => {
+    const w = world()
+    const { entries } = await w.provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(idsOf(entries)).not.toContain(ALARM)
+    for (const control of ['alarm.arm.away', 'alarm.disarm']) {
+      expect(
+        await w.provider.run({
+          deviceId: CAMERA,
+          target: { kind: 'device', deviceId: ALARM, control },
+          caller: CALLER,
+        }),
+      ).toEqual({ status: 'refused', reason: 'not-linked' })
+    }
+    expect(w.calls).toEqual([])
+  })
+
+  it('a device owned by another user is neither listed nor runnable by a non-admin', async () => {
+    const w = world()
+    const { entries } = await w.provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(idsOf(entries)).not.toContain(OWNED_BY_OTHER)
+    expect(
+      await w.provider.run({
+        deviceId: CAMERA,
+        target: { kind: 'device', deviceId: OWNED_BY_OTHER, control: 'switch.toggle' },
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'refused', reason: 'no-access' })
+    expect(w.calls).toEqual([])
+  })
+
+  it('an admin subject sees and runs a device owned by another user', async () => {
+    const w = world({ subject: { username: 'root', isAdmin: true, scopes: [] } })
+    const { entries } = await w.provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(idsOf(entries)).toContain(OWNED_BY_OTHER)
+  })
+
+  it('a device the subject may not view is not listed', async () => {
+    const { provider } = world()
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(idsOf(entries)).not.toContain(VIEW_DENIED)
+  })
+
+  it('a view-only subject lists the device (view is enough to see it)', async () => {
+    const { provider } = world({ subject: { username: 'a', isAdmin: false, scopes: [VIEW_ONLY] } })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(idsOf(entries)).toContain(LOCK)
+  })
+
+  it('a subject that cannot be read is unavailable with a warn tagged by the camera, not no-access', async () => {
+    const w = world({ subjectThrows: true })
+    expect(
+      await w.provider.run({
+        deviceId: CAMERA,
+        target: { kind: 'device', deviceId: LOCK, control: 'lock.unlock' },
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'refused', reason: 'unavailable' })
+    expect(w.calls).toEqual([])
+    expect(w.logs.at(-1)?.tags).toEqual({ deviceId: CAMERA })
+  })
+
+  it('a failed list throws a generic error and logs the cause server-side', async () => {
+    const w = world({ devicesThrow: true })
+    const err = await w.provider.list({ deviceId: CAMERA, caller: CALLER }).then(
+      () => null,
+      (e: unknown) => e,
+    )
+    expect(err).toBeInstanceOf(Error)
+    expect(err instanceof Error ? err.message : '').not.toContain('device-manager down')
+    expect(w.logs.some((l) => l.message.includes('could not be read'))).toBe(true)
+  })
+
+  it('one device whose read fails is dropped with a warn; the others stay', async () => {
+    const w = world({ brokenDevice: true })
+    const { entries } = await w.provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(idsOf(entries)).toContain(LOCK)
+    expect(idsOf(entries)).toContain(SWITCH)
+    expect(idsOf(entries)).not.toContain(BROKEN)
+    expect(
+      w.logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: BROKEN })),
+    ).toBe(true)
+    expect(
+      await w.provider.run({
+        deviceId: CAMERA,
+        target: { kind: 'device', deviceId: BROKEN, control: 'switch.toggle' },
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'refused', reason: 'unavailable' })
+  })
+
+  it('an unreadable status logs a warn tagged by that device', async () => {
+    const w = world({ statusThrows: true })
+    await w.provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(w.logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: LOCK }))).toBe(
+      true,
+    )
+  })
+
+  it('a device command is observed and followed up like the hub mount does', async () => {
+    const w = world()
+    await w.provider.run({
+      deviceId: CAMERA,
+      target: { kind: 'device', deviceId: SWITCH, control: 'switch.toggle' },
+      caller: CALLER,
+    })
+    expect(w.observed).toHaveLength(1)
+    expect(w.observed[0]).toMatchObject({
+      deviceId: SWITCH,
+      capName: 'switch',
+      method: 'toggle',
+      actor: { kind: 'user', userId: 'u-alice', username: 'alice', credential: 'token' },
+    })
+    expect(w.followUps).toEqual([
+      { deviceId: SWITCH, capName: 'switch', method: 'toggle', outcome: 'ok' },
+    ])
+  })
+
+  it('a failed device command is still followed up, as failed', async () => {
+    const w = world({ commandThrows: true })
+    const result = await w.provider.run({
+      deviceId: CAMERA,
+      target: { kind: 'device', deviceId: SWITCH, control: 'switch.toggle' },
+      caller: CALLER,
+    })
+    expect(result).toEqual({ status: 'refused', reason: 'unavailable' })
+    expect(w.followUps.map((f) => f.outcome)).toEqual(['failed'])
+  })
+})
+
+function userRow(id: string, username: string, disabled: boolean) {
+  return {
+    id,
+    username,
+    isAdmin: false,
+    scopes: [],
+    totpEnabled: false,
+    hasPassword: true,
+    email: null,
+    displayName: null,
+    disabled,
+    breakGlass: false,
+    createdAt: 0,
+    updatedAt: 0,
+  }
+}
+
+describe('subjectLookup', () => {
+  it('a failed user read throws; it is not a missing subject', async () => {
+    const lookup = subjectLookup({
+      listUsers: async () => {
+        throw new Error('store down')
+      },
+    })
+    await expect(lookup('u1')).rejects.toThrow('store down')
+  })
+
+  it('an unknown or disabled user is null, an enabled one carries its username', async () => {
+    const lookup = subjectLookup({
+      listUsers: async () => [userRow('u1', 'one', false), userRow('u2', 'two', true)],
+    })
+    expect(await lookup('nobody')).toBeNull()
+    expect(await lookup('u2')).toBeNull()
+    expect(await lookup('u1')).toMatchObject({ username: 'one', isAdmin: false })
   })
 })
