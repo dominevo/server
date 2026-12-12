@@ -2,8 +2,9 @@ import { createServer, type Server } from 'node:http'
 import { PassThrough } from 'node:stream'
 import { CALLER_USERNAME_HEADER, type IScopedLogger } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import WebSocket from 'ws'
+import WebSocket, { WebSocketServer } from 'ws'
 import { createTerminalService, type TerminalService } from '../hub/terminal.js'
+import type { IdentityVault } from '../hosts/identity-vault.js'
 import type { OpenShell, TerminalSize } from '../reach/ssh-shell.js'
 import { parseClientControl } from '../shared/terminal-protocol.js'
 import { hostInput, hubFixture, keyOf } from './hub-fixture.js'
@@ -20,23 +21,40 @@ interface FakeShell {
   emitRemote(data: Buffer): void
 }
 
-function spyLogger(): { logger: IScopedLogger; lines: { msg: string; meta?: unknown }[] } {
-  const lines: { msg: string; meta?: unknown }[] = []
-  const rec = (msg: string, o?: { meta?: unknown }): void => {
-    lines.push({ msg, meta: o?.meta })
-  }
+interface LogLine {
+  readonly level: 'debug' | 'info' | 'warn' | 'error'
+  readonly msg: string
+  readonly meta?: unknown
+}
+
+function spyLogger(): { logger: IScopedLogger; lines: LogLine[] } {
+  const lines: LogLine[] = []
+  const rec =
+    (level: LogLine['level']) =>
+    (msg: string, o?: { meta?: unknown }): void => {
+      lines.push({ level, msg, meta: o?.meta })
+    }
   const logger: IScopedLogger = {
-    debug: rec,
-    info: rec,
-    warn: rec,
-    error: rec,
+    debug: rec('debug'),
+    info: rec('info'),
+    warn: rec('warn'),
+    error: rec('error'),
     child: () => logger,
     withTags: () => logger,
   }
   return { logger, lines }
 }
 
-async function seed(reachNodeId: string) {
+interface SeedOptions {
+  /** `false`: the host has no sign-in at all. */
+  readonly withIdentity?: boolean
+  /** `false`: the host key is never confirmed, so nothing is pinned. */
+  readonly pinned?: boolean
+  readonly sshEnabled?: boolean
+}
+
+async function seed(reachNodeId: string, options: SeedOptions = {}) {
+  const { withIdentity = true, pinned = true, sshEnabled = true } = options
   const fx = hubFixture()
   const identity = await fx.hosts.saveIdentity({
     label: 'root',
@@ -49,11 +67,14 @@ async function seed(reachNodeId: string) {
       label: 'Box',
       address: 'box.example.com',
       reachNodeId,
-      identityId: identity.id,
+      identityId: withIdentity ? identity.id : null,
+      terminal: { ssh: sshEnabled },
     }),
   )
-  await fx.hosts.checkHostKey({ hostId: host.id })
-  await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
+  if (pinned) {
+    await fx.hosts.checkHostKey({ hostId: host.id })
+    await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
+  }
   return { fx, host }
 }
 
@@ -77,6 +98,8 @@ describe('terminal service', () => {
   const sockets: WebSocket[] = []
   let shells: FakeShell[]
   let opened: { address: string; username: string; size: TerminalSize }[]
+  /** What the fake channel's write() answers: false = the remote shell does not take the bytes. */
+  let writeReturns: boolean
 
   const fakeOpenShell: OpenShell = async (target, signIn, size) => {
     opened.push({ address: target.address, username: signIn.username, size })
@@ -97,9 +120,9 @@ describe('terminal service', () => {
       kind: 'shell',
       shell: {
         stream: Object.assign(stream, {
-          write: (chunk: Buffer, ...rest: unknown[]) => {
+          write: (chunk: Buffer) => {
             shell.stdin.push(Buffer.from(chunk))
-            return rest.length >= 0
+            return writeReturns
           },
         }),
         resize: (s) => shell.sizes.push(s),
@@ -134,18 +157,24 @@ describe('terminal service', () => {
 
   async function start(
     reachNodeId: string,
-    overrides: { idleMs?: number; maxTerminals?: number } = {},
+    overrides: {
+      idleMs?: number
+      maxTerminals?: number
+      vault?: IdentityVault
+    } = {},
+    seedOptions: SeedOptions = {},
   ) {
-    const { fx, host } = await seed(reachNodeId)
+    const { fx, host } = await seed(reachNodeId, seedOptions)
     const spy = spyLogger()
+    const { vault = fx.vault, ...limits } = overrides
     service = createTerminalService({
       registry: fx.registry,
-      vault: fx.vault,
+      vault,
       ledger: fx.ledger,
       logger: spy.logger,
       ownNodeId: 'hub',
       openShell: fakeOpenShell,
-      ...overrides,
+      ...limits,
     })
     server = createServer()
     server.on('upgrade', (req, socket, head) => {
@@ -161,8 +190,10 @@ describe('terminal service', () => {
   beforeEach(() => {
     shells = []
     opened = []
+    writeReturns = true
   })
   afterEach(async () => {
+    vi.restoreAllMocks()
     for (const ws of sockets.splice(0)) ws.terminate()
     service?.closeAll()
     await new Promise((r) => server?.close(r))
@@ -202,7 +233,11 @@ describe('terminal service', () => {
     expect(await frame).toEqual({ type: 'exit', code: 3 })
     expect(await done).toBe(1000)
     const close = lines.find((l) => l.msg === 'net-terminal: closed')
-    expect(close?.meta).toMatchObject({ hostId: host.id, user: 'alice', reason: 'exit' })
+    expect(close?.meta).toMatchObject({
+      hostId: host.id,
+      user: 'alice',
+      reason: 'exit',
+    })
     expect(JSON.stringify(lines)).not.toContain('fixture-host-secret')
     expect(JSON.stringify(lines)).not.toContain('file-a')
     expect(shells[0]?.closed).toBe(1)
@@ -213,7 +248,10 @@ describe('terminal service', () => {
     const ws = connect(`hostId=${host.id}`)
     const frame = nextText(ws)
     const done = closed(ws)
-    expect(await frame).toEqual({ type: 'error', reason: 'terminal-not-available-from-node' })
+    expect(await frame).toEqual({
+      type: 'error',
+      reason: 'terminal-not-available-from-node',
+    })
     expect(await done).toBe(1008)
     expect(opened).toHaveLength(0)
   })
@@ -254,7 +292,10 @@ describe('terminal service', () => {
     await opening(first)
     await waitFor(() => shells.length === 1)
     const second = connect(`hostId=${host.id}`)
-    expect(await nextText(second)).toEqual({ type: 'error', reason: 'too-many-terminals' })
+    expect(await nextText(second)).toEqual({
+      type: 'error',
+      reason: 'too-many-terminals',
+    })
     expect(opened).toHaveLength(1)
     const gone = closed(first)
     first.close()
@@ -284,15 +325,125 @@ describe('terminal service', () => {
     await waitFor(() => shells.length === 1)
     const stream = shells[0]?.stream
     if (stream === undefined) throw new Error('no shell')
-    const write = vi.fn(() => false)
-    Object.assign(stream, { write })
+    writeReturns = false
     ws.send(Buffer.from('a'), { binary: true })
-    await waitFor(() => write.mock.calls.length === 1)
+    await waitFor(() => shells[0]?.stdin.length === 1)
     await new Promise((r) => setTimeout(r, 40))
     ws.send(Buffer.from('b'), { binary: true })
     await new Promise((r) => setTimeout(r, 80))
-    expect(write).toHaveBeenCalledTimes(1)
+    expect(shells[0]?.stdin).toHaveLength(1)
+    writeReturns = true
     stream.emit('drain')
-    await waitFor(() => write.mock.calls.length === 2)
+    await waitFor(() => shells[0]?.stdin.length === 2)
+  })
+
+  describe('refusals before any connect', () => {
+    const refused = async (ws: WebSocket, reason: string): Promise<void> => {
+      const frame = nextText(ws)
+      const done = closed(ws)
+      expect(await frame).toEqual({ type: 'error', reason })
+      expect(await done).toBe(1008)
+      expect(opened).toHaveLength(0)
+    }
+
+    it('refuses an unknown host', async () => {
+      await start('hub')
+      await refused(connect('hostId=no-such-host'), 'unknown-host')
+    })
+
+    it('refuses a host with ssh switched off', async () => {
+      const { host } = await start('hub', {}, { sshEnabled: false })
+      await refused(connect(`hostId=${host.id}`), 'ssh-not-enabled')
+    })
+
+    it('refuses an unpinned host without reading the keychain or connecting', async () => {
+      const resolve = vi.fn<IdentityVault['resolve']>()
+      const fx = hubFixture()
+      const vault: IdentityVault = { ...fx.vault, resolve }
+      const { host } = await start('hub', { vault }, { pinned: false })
+      await refused(connect(`hostId=${host.id}`), 'host-key-unknown')
+      expect(resolve).not.toHaveBeenCalled()
+    })
+
+    it('refuses a host with no sign-in', async () => {
+      const { host } = await start('hub', {}, { withIdentity: false })
+      await refused(connect(`hostId=${host.id}`), 'no-sign-in')
+    })
+
+    it('refuses a host whose sign-in the keychain cannot serve now', async () => {
+      const fx = hubFixture()
+      const vault: IdentityVault = {
+        ...fx.vault,
+        resolve: async () => ({
+          kind: 'unavailable',
+          detail: 'keychain locked',
+        }),
+      }
+      const { host } = await start('hub', { vault })
+      await refused(connect(`hostId=${host.id}`), 'sign-in-unavailable')
+    })
+  })
+
+  it('pauses the shell while the socket holds too much, and resumes under the low mark (D447)', async () => {
+    const { host, lines } = await start('hub')
+    // The service's own socket, taken as the upgrade hands it over: drive its buffer and its
+    // send callback.
+    let buffered = 0
+    const sendCallbacks: (() => void)[] = []
+    const handleUpgrade = WebSocketServer.prototype.handleUpgrade
+    vi.spyOn(WebSocketServer.prototype, 'handleUpgrade').mockImplementation(function (
+      this: WebSocketServer,
+      req,
+      socket,
+      head,
+      cb,
+    ) {
+      handleUpgrade.call(this, req, socket, head, (serverWs, request) => {
+        Object.defineProperty(serverWs, 'bufferedAmount', {
+          get: () => buffered,
+        })
+        vi.spyOn(serverWs, 'send').mockImplementation((...args: unknown[]) => {
+          const done = args[2]
+          if (typeof done === 'function')
+            sendCallbacks.push(() => Reflect.apply(done, undefined, []))
+        })
+        cb(serverWs, request)
+      })
+    })
+    const ws = connect(`hostId=${host.id}`)
+    await opening(ws)
+    await waitFor(() => shells.length === 1)
+    // The shell's output is wired only once the service logged the shell as opened.
+    await waitFor(() => lines.some((l) => l.msg === 'net-terminal: opened'))
+    const stream = shells[0]?.stream
+    if (stream === undefined) throw new Error('no shell')
+
+    buffered = 2 << 20 // above the 1 MiB high-water mark
+    shells[0]?.emitRemote(Buffer.from('burst'))
+    await waitFor(() => sendCallbacks.length === 1)
+    expect(stream.isPaused()).toBe(true)
+
+    buffered = 1 << 19 // drained below high water but still above the 256 KiB low mark
+    sendCallbacks[0]?.()
+    expect(stream.isPaused()).toBe(true)
+
+    buffered = 0
+    sendCallbacks[0]?.()
+    expect(stream.isPaused()).toBe(false)
+  })
+
+  it('logs a frame over the cap as a protocol violation, not a plain close', async () => {
+    const { host, lines } = await start('hub')
+    const ws = connect(`hostId=${host.id}`)
+    await opening(ws)
+    await waitFor(() => shells.length === 1)
+    const done = closed(ws)
+    ws.send(Buffer.alloc((1 << 20) + 1), { binary: true })
+    expect(await done).toBe(1009)
+    await waitFor(() => service.active() === 0)
+    const line = lines.find((l) => l.msg === 'net-terminal: closed')
+    expect(line?.level).toBe('warn')
+    expect(line?.meta).toMatchObject({ reason: 'protocol-violation' })
+    expect(shells[0]?.closed).toBe(1)
   })
 })

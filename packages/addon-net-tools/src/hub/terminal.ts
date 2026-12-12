@@ -42,6 +42,7 @@ const SEND_LOW_WATER_BYTES = 1 << 18
 const CLOSE_NORMAL = 1000
 const CLOSE_PROTOCOL = 1003
 const CLOSE_POLICY = 1008
+const CLOSE_TOO_BIG = 1009
 const CLOSE_INTERNAL = 1011
 
 export interface TerminalDeps {
@@ -72,6 +73,7 @@ type EndReason =
   | 'idle-timeout'
   | 'shell-error'
   | 'bad-control'
+  | 'protocol-violation'
   | 'shutdown'
   | `refused:${string}`
 
@@ -109,6 +111,11 @@ function userOf(req: IncomingMessage): string {
   }
 }
 
+/** ws reports a frame over `maxPayload` as an error carrying this code. */
+function isOversizedFrame(err: Error): boolean {
+  return 'code' in err && err.code === 'WS_ERR_UNSUPPORTED_MESSAGE_LENGTH'
+}
+
 function toBuffer(data: RawData): Buffer {
   if (Buffer.isBuffer(data)) return data
   if (Array.isArray(data)) return Buffer.concat(data)
@@ -121,7 +128,10 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
   const maxTerminals = deps.maxTerminals ?? MAX_TERMINALS
   const now = deps.now ?? Date.now
   const openShell = deps.openShell ?? openPinnedShell
-  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_CLIENT_FRAME_BYTES })
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_CLIENT_FRAME_BYTES,
+  })
   const sessions = new Set<{ end(reason: EndReason): void }>()
 
   /** Why a host cannot be given a shell from here, or what the shell needs. */
@@ -131,7 +141,10 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     // Before any connect and any keychain read: the hub opens the shell itself, so a host
     // another node reaches cannot be served from here.
     if (host.reachNodeId !== deps.ownNodeId)
-      return { kind: 'refused' as const, reason: 'terminal-not-available-from-node' }
+      return {
+        kind: 'refused' as const,
+        reason: 'terminal-not-available-from-node',
+      }
     if (!host.terminal.ssh) return { kind: 'refused' as const, reason: 'ssh-not-enabled' }
     const credentials = await resolveRouteCredentials(
       deps,
@@ -182,11 +195,13 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
         ws.close(
           reason === 'bad-control'
             ? CLOSE_PROTOCOL
-            : reason.startsWith('refused:') || reason === 'idle-timeout'
-              ? CLOSE_POLICY
-              : reason === 'shell-error'
-                ? CLOSE_INTERNAL
-                : CLOSE_NORMAL,
+            : reason === 'protocol-violation'
+              ? CLOSE_TOO_BIG
+              : reason.startsWith('refused:') || reason === 'idle-timeout'
+                ? CLOSE_POLICY
+                : reason === 'shell-error'
+                  ? CLOSE_INTERNAL
+                  : CLOSE_NORMAL,
         )
       const log = fatal && reason !== 'shutdown' ? logger.warn : logger.info
       log.call(logger, 'net-terminal: closed', {
@@ -201,7 +216,11 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     }
 
     ws.once('close', () => end('socket-closed'))
-    ws.on('error', () => end('socket-closed'))
+    // A frame over the cap makes ws emit 'error' itself: the peer broke the protocol, which is
+    // not the same as it going away.
+    ws.on('error', (err: Error) =>
+      end(isOversizedFrame(err) ? 'protocol-violation' : 'socket-closed'),
+    )
     // Frames that arrive while the shell is still opening wait in the socket.
     ws.pause()
 
@@ -305,7 +324,10 @@ export async function serveTerminalPlane(
     prefix: TERMINAL_PREFIX,
     access: 'admin',
     handler: (_req, res) => {
-      res.writeHead(426, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      res.writeHead(426, {
+        'content-type': 'application/json',
+        'cache-control': 'no-store',
+      })
       res.end(JSON.stringify({ reason: 'websocket-required' }))
     },
     websocket: true,
