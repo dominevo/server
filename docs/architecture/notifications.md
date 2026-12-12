@@ -865,7 +865,7 @@ it has at least a minute left (otherwise the dispatcher revokes it and mints one
 that answers 500 leaves one grant per row, not eight. Deleting a rule cancels its pending
 rows (`dead`, `lastError: rule-deleted`, one log line per rule), and a rule-backed row whose
 rule is gone is cancelled at its next attempt instead of retried
-([D1171](../decisions/adr-1171-a-deleted-rule-cancels-its-pending-deliveries.md)).
+([D1173](../decisions/adr-1173-a-deleted-rule-cancels-its-pending-deliveries.md)).
 
 Failure semantics, all four deliberate — and one honesty caveat:
 

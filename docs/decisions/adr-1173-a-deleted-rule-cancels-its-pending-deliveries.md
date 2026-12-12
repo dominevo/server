@@ -1,5 +1,5 @@
 ---
-id: D1171
+id: D1173
 title: A deleted rule cancels its pending deliveries, and a retry reuses its live grant
 status: proposed
 date: 2026-12-12
