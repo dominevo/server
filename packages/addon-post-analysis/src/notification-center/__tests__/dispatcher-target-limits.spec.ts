@@ -29,3 +29,23 @@ describe('NcDispatcher.loadTargetLimits', () => {
     expect(reads).toBe(1)
   })
 })
+
+describe('NcDispatcher.isSentOnceTarget', () => {
+  it('only a target of the group kind is sent once', async () => {
+    const dispatcher = new NcDispatcher({
+      logger: makeSilentLogger(),
+      listTargets: async () => [
+        { id: 'family', addonId: 'x', name: 'f', kind: 'group', enabled: true },
+        { id: 'phone', addonId: 'x', name: 'p', kind: 'pushover', enabled: true },
+      ],
+      send: async () => ({ success: true }),
+      getMediaForOwner: async () => [],
+      getDeviceName: async () => 'Cam',
+      now: () => 1_800_000_000_000,
+    })
+    expect(dispatcher.isSentOnceTarget('family')).toBe(false)
+    await dispatcher.loadTargetLimits()
+    expect(dispatcher.isSentOnceTarget('family')).toBe(true)
+    expect(dispatcher.isSentOnceTarget('phone')).toBe(false)
+  })
+})

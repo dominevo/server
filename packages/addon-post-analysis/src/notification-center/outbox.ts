@@ -845,6 +845,12 @@ export interface NcOutboxDeps extends DurableKindDeps {
    */
   readonly targetConcurrencyLimit?: (targetId: string) => number | null
   /**
+   * `true` for a target whose notification is attempted ONCE: a failed or timed-out attempt is
+   * recorded as dead and never retried (a group: our own retry overlapping a slow first pass
+   * duplicated members). Absent or `false` = the normal retry with backoff.
+   */
+  readonly targetSentOnce?: (targetId: string) => boolean
+  /**
    * Awaited at the start of every drain, before the concurrency limits are read: the owner loads
    * whatever `targetConcurrencyLimit` answers from (a cold catalog answers "unlimited"). A throw
    * is logged and the drain goes on with what is known.
@@ -856,6 +862,8 @@ export interface NcOutboxDeps extends DurableKindDeps {
   readonly deliveryAbandonMs?: number
 }
 
+/** The `lastError` prefix of a row that ended after one attempt because its target is sent-once (a group). */
+export const NOT_RETRIED_SENT_ONCE = 'not retried: group target'
 const DEFAULT_BACKOFF_BASE_MS = 5_000
 const DEFAULT_BACKOFF_CAP_MS = 300_000
 const DEFAULT_MAX_ATTEMPTS = 8
@@ -930,6 +938,7 @@ export class NcOutbox {
   private readonly maxAttempts: number
   private readonly drainBatchSize: number
   private readonly targetConcurrencyLimit: (targetId: string) => number | null
+  private readonly targetSentOnce: (targetId: string) => boolean
   private readonly prepareDrain: (() => Promise<void>) | null
   private readonly deliveryAbandonMs: number
   private readonly deliveryDeadlineMs: number
@@ -971,6 +980,7 @@ export class NcOutbox {
     this.maxAttempts = deps.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
     this.drainBatchSize = deps.drainBatchSize ?? DEFAULT_DRAIN_BATCH
     this.targetConcurrencyLimit = deps.targetConcurrencyLimit ?? ((): null => null)
+    this.targetSentOnce = deps.targetSentOnce ?? ((): boolean => false)
     this.prepareDrain = deps.prepareDrain ?? null
     this.deliveryAbandonMs = deps.deliveryAbandonMs ?? DELIVERY_ABANDON_MS
     this.deliveryDeadlineMs = deps.deliveryDeadlineMs ?? DELIVERY_DEADLINE_MS
@@ -1933,28 +1943,36 @@ export class NcOutbox {
     }
     const attempts = entry.attempts + 1
     const exhausted = attempts >= this.maxAttempts
-    if (result.permanent || exhausted) {
+    const sentOnce = this.targetSentOnce(entry.targetId)
+    if (result.permanent || exhausted || sentOnce) {
+      // A sent-once target is never retried, so the failed or timed-out attempt ends the row here
+      // and says why (the outcome of a timed-out send is unknown).
+      const error =
+        sentOnce && !result.permanent ? `${NOT_RETRIED_SENT_ONCE}: ${result.error}` : result.error
       const dead: NcOutboxEntry = {
         ...entry,
         status: 'dead',
         attempts,
         updatedAt: now,
-        lastError: result.error,
+        lastError: error,
       }
       this.pending.delete(entry.id)
       await this.mutate(dead)
-      await this.resolveFolded(entry.id, { kind: 'dead', error: result.error })
-      this.logger.warn('outbox entry dead-lettered', {
-        tags: { deviceId: entry.deviceId },
-        meta: {
-          id: entry.id,
-          ruleId: entry.ruleId,
-          targetId: entry.targetId,
-          attempts,
-          permanent: result.permanent,
-          error: result.error,
+      await this.resolveFolded(entry.id, { kind: 'dead', error })
+      this.logger.warn(
+        sentOnce ? 'outbox entry not retried — sent-once target' : 'outbox entry dead-lettered',
+        {
+          tags: { deviceId: entry.deviceId },
+          meta: {
+            id: entry.id,
+            ruleId: entry.ruleId,
+            targetId: entry.targetId,
+            attempts,
+            permanent: result.permanent,
+            error,
+          },
         },
-      })
+      )
       return
     }
     const retry: NcOutboxEntry = {

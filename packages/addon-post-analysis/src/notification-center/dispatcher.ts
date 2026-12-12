@@ -35,6 +35,7 @@ import {
   NC_CLIP_POST_ROLL_DEFAULT_SEC,
   NC_CLIP_PRE_ROLL_DEFAULT_SEC,
   type NcLiveOmittedReason,
+  NOTIFIER_GROUP_KIND,
   type NotificationAction,
   type NotificationField,
   resolveDeliveryParams,
@@ -1136,6 +1137,8 @@ export class NcDispatcher {
   private targetCacheAt = 0
   /** The last `maxConcurrent` seen per target; survives a cache expiry. */
   private readonly lastKnownLimits = new Map<string, number>()
+  /** The group targets of the last catalog read; survives a cache expiry like the limits. */
+  private readonly lastKnownGroups = new Set<string>()
   private targetCacheGeneration = 0
   private readonly now: () => number
   private readonly sleep: (ms: number) => Promise<void>
@@ -2093,7 +2096,9 @@ export class NcDispatcher {
   private adoptCatalog(targets: readonly NcTargetRef[]): void {
     this.targetCache = new Map(targets.map((t) => [t.id, t]))
     this.lastKnownLimits.clear()
+    this.lastKnownGroups.clear()
     for (const t of targets) {
+      if (t.kind === NOTIFIER_GROUP_KIND) this.lastKnownGroups.add(t.id)
       if (t.maxConcurrent !== undefined) this.lastKnownLimits.set(t.id, t.maxConcurrent)
     }
     this.targetCacheAt = this.now()
@@ -2118,6 +2123,14 @@ export class NcDispatcher {
     // The last catalog read stands even after the cache expires, so a limit never lapses to
     // "unlimited" just because the catalog is being refreshed.
     return this.lastKnownLimits.get(targetId) ?? null
+  }
+
+  /**
+   * A group target is attempted once by the outbox and never retried: our retry overlapping a slow
+   * first pass duplicated members. Answered from the last catalog read; unknown = not a group.
+   */
+  isSentOnceTarget(targetId: string): boolean {
+    return this.lastKnownGroups.has(targetId)
   }
 
   private cachedTarget(targetId: string): NcTargetRef | null {
