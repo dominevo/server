@@ -20,7 +20,7 @@ import {
   NODE_STREAM_STALL_MS,
 } from '@dominevo/types/addon'
 import type { ClientOptions, RawData, ServerOptions, WebSocket } from 'ws'
-import { closeCodeFor, encodeControlFrame } from './node-stream-control.js'
+import { closeCodeFor, decodeControlFrame, encodeControlFrame } from './node-stream-control.js'
 
 /** Options every node-stream `WebSocketServer` must be built with: the frame bound is `maxPayload`. */
 export const NODE_STREAM_WS_SERVER_OPTIONS: Pick<
@@ -76,6 +76,8 @@ interface Direction {
   /** Counts payload bytes that crossed in this direction. */
   bytes: number
   paused: boolean
+  /** The sender ended its writable side: no more payload may follow from it. */
+  halfClosed: boolean
   stallTimer: NodeJS.Timeout | null
 }
 
@@ -105,6 +107,11 @@ function payloadLength(data: RawData): number {
   return data.byteLength
 }
 
+function rawText(data: RawData): string {
+  if (Array.isArray(data)) return Buffer.concat(data).toString('utf8')
+  return Buffer.from(data instanceof ArrayBuffer ? new Uint8Array(data) : data).toString('utf8')
+}
+
 function errorCode(err: Error): string | undefined {
   return 'code' in err && typeof err.code === 'string' ? err.code : undefined
 }
@@ -127,8 +134,22 @@ export function spliceNodeStreams(
     offererNodeId: options.offererNodeId,
   }
 
-  const up: Direction = { from: opener, to: offerer, bytes: 0, paused: false, stallTimer: null }
-  const down: Direction = { from: offerer, to: opener, bytes: 0, paused: false, stallTimer: null }
+  const up: Direction = {
+    from: opener,
+    to: offerer,
+    bytes: 0,
+    paused: false,
+    halfClosed: false,
+    stallTimer: null,
+  }
+  const down: Direction = {
+    from: offerer,
+    to: opener,
+    bytes: 0,
+    paused: false,
+    halfClosed: false,
+    stallTimer: null,
+  }
   let finished = false
   let lastActivity = startedAt
   let idleTimer: NodeJS.Timeout | null = null
@@ -210,7 +231,24 @@ export function spliceNodeStreams(
     dir.from.on('message', (data, isBinary) => {
       if (finished) return
       if (!isBinary) {
+        const decoded = decodeControlFrame(rawText(data))
+        if (decoded.kind === 'frame' && decoded.frame.type === 'half-close' && !dir.halfClosed) {
+          touch()
+          dir.halfClosed = true
+          // Same socket, same order: the peer sees it behind every byte already forwarded.
+          dir.to.send(encodeControlFrame({ type: 'half-close' }), (err) => {
+            if (err) finish('error')
+          })
+          // Both directions finished cleanly: nothing more can flow.
+          if (up.halfClosed && down.halfClosed) finish('closed-local')
+          return
+        }
         options.logger.warn('node stream endpoint sent a text frame', { tags, meta: baseMeta })
+        finish('error')
+        return
+      }
+      if (dir.halfClosed) {
+        options.logger.warn('node stream endpoint wrote after half-close', { tags, meta: baseMeta })
         finish('error')
         return
       }
@@ -242,6 +280,19 @@ export function spliceNodeStreams(
   wire(up)
   wire(down)
 
+  // A direction paused for backpressure has TWO ends that cannot read their sockets for a
+  // while: the sender (the hub paused it) and the slow receiver (its own buffer is full, so its
+  // socket is paused too). Neither can answer a ping, so while a direction is paused liveness
+  // is the stall bound (`pauseFor`, 30 s), not the pong deadline: the deadline is held back.
+  const armPongDeadline = (): void => {
+    pongTimer = setTimeout(() => {
+      pongTimer = null
+      if (finished) return
+      if (up.paused || down.paused) armPongDeadline()
+      else finish('peer-lost')
+    }, timings.pongTimeoutMs)
+  }
+
   // Ping both ends; the deadline clears only when BOTH answered.
   pingTimer = setInterval(() => {
     if (finished || awaitingPong.size > 0) return
@@ -249,7 +300,7 @@ export function spliceNodeStreams(
     awaitingPong.add(offerer)
     opener.ping()
     offerer.ping()
-    pongTimer = setTimeout(() => finish('peer-lost'), timings.pongTimeoutMs)
+    armPongDeadline()
   }, timings.pingIntervalMs)
 
   armIdle()

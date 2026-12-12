@@ -2,7 +2,7 @@
  * One end of a node stream, as the addon sees it (planning#1168): a binary
  * `Duplex` over the WebSocket the end dialled to hub-main.
  *
- * Binary frames are payload, text frames are kernel control (`spliced`, `end`)
+ * Binary frames are payload, text frames are kernel control (`spliced`, `half-close`, `end`)
  * and never reach the consumer. Backpressure (D447) both ways: the readable
  * pauses the socket when its buffer is full and resumes it on `_read`; a write
  * completes only when the socket took the bytes, and a write not taken within
@@ -21,7 +21,7 @@ import type {
 } from '@dominevo/types'
 import { NODE_STREAM_STALL_MS, NODE_STREAM_WRITE_CHUNK_BYTES } from '@dominevo/types/addon'
 import type { RawData, WebSocket } from 'ws'
-import { closeCodeFor, decodeControlFrame } from './node-stream-control.js'
+import { closeCodeFor, decodeControlFrame, encodeControlFrame } from './node-stream-control.js'
 import { closeNodeStreamSocket } from './node-stream-splice.js'
 
 const STREAM_HIGH_WATER_BYTES = NODE_STREAM_WRITE_CHUNK_BYTES * 4
@@ -124,9 +124,17 @@ export function createNodeStreamEndpoint(
       }
       sendFrom(0)
     },
+    // `end()` is a HALF close: every byte written before it is delivered, and the other
+    // direction keeps working. The hub closes both sockets once both ends have half-closed.
     final: (callback) => {
-      finish('closed-local')
-      callback()
+      if (finished) {
+        callback()
+        return
+      }
+      ws.send(encodeControlFrame({ type: 'half-close' }), (err) => {
+        if (err) finish('error')
+        callback(err ?? undefined)
+      })
     },
     destroy: (error, callback) => {
       finish(error === null ? 'closed-local' : 'error')
@@ -150,6 +158,7 @@ export function createNodeStreamEndpoint(
       return
     }
     if (decoded.frame.type === 'spliced') resolveSpliced({ kind: 'spliced' })
+    else if (decoded.frame.type === 'half-close') duplex.push(null)
     else remoteReason = decoded.frame.reason
   })
   ws.on('error', (err) => {

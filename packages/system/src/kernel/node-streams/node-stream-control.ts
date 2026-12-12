@@ -2,13 +2,17 @@
  * Control frames of a node stream (planning#1168). Binary WebSocket frames are
  * payload; TEXT frames are kernel control, JSON, validated here. Only the hub
  * sends them: `spliced` once both ends are connected, `end` just before it
- * closes a session. An endpoint that sends a text frame is in violation.
+ * closes a session. An endpoint sends one control frame only: `half-close`,
+ * after its writable side ended; the hub forwards it behind the bytes it
+ * already carried, so the peer's readable ends AFTER every byte written before
+ * `end()`. Any other text frame from an endpoint is a violation.
  */
 import type { NodeStreamEndReason } from '@dominevo/types'
 import { z } from 'zod'
 
 export type NodeStreamControlFrame =
   | { readonly type: 'spliced' }
+  | { readonly type: 'half-close' }
   | { readonly type: 'end'; readonly reason: NodeStreamEndReason }
 
 const END_REASONS: readonly [NodeStreamEndReason, ...NodeStreamEndReason[]] = [
@@ -28,6 +32,7 @@ const NodeStreamControlFrameSchema: z.ZodType<NodeStreamControlFrame> = z.discri
   'type',
   [
     z.object({ type: z.literal('spliced') }),
+    z.object({ type: z.literal('half-close') }),
     z.object({ type: z.literal('end'), reason: z.enum(END_REASONS) }),
   ],
 )

@@ -243,3 +243,56 @@ describe('dispose', () => {
     expect(a.nodeStreams.offer(offerArgs(() => undefined)).kind).toBe('refused')
   })
 })
+
+describe('half-close', () => {
+  const TOTAL = 4 * 1024 * 1024
+
+  /** Reads to the end, one chunk per few ms: a throttled reader. */
+  const drainThrottled = (stream: NodeJS.ReadableStream & { pause(): void; resume(): void }) =>
+    new Promise<number>((resolve) => {
+      let bytes = 0
+      stream.on('data', (chunk: Buffer) => {
+        bytes += chunk.length
+        stream.pause()
+        setTimeout(() => stream.resume(), 2)
+      })
+      stream.on('end', () => resolve(bytes))
+    })
+
+  // Disarm: make `final` in node-stream-session close the session (finish('closed-local'))
+  // instead of sending `half-close` -> the tail still in flight is lost and the reverse fails.
+  it('delivers every byte written before end(), and the other direction still works', async () => {
+    world = await startTlsWorld()
+    const a = await world.facility('node-a', 'addon-x')
+    const b = await world.facility('node-b', 'addon-x')
+    const held: { opener: NodeStreamSession | null } = { opener: null }
+    const offerer = await new Promise<NodeStreamSession>((resolve) => {
+      const offered = b.nodeStreams.offer(offerArgs((session) => resolve(session)))
+      if (offered.kind !== 'offer') throw new Error('offer refused')
+      void a.nodeStreams.open(offered.offer).then((opened) => {
+        if (opened.kind !== 'session') throw new Error('open refused')
+        held.opener = opened.session
+      })
+    })
+    for (let i = 0; i < 100 && held.opener === null; i++)
+      await new Promise((r) => setTimeout(r, 20))
+    const opener = held.opener
+    if (opener === null) throw new Error('opener never got its session')
+
+    // The opener writes N bytes against a throttled reader and ends at once.
+    const received = drainThrottled(offerer.stream)
+    opener.stream.write(Buffer.alloc(TOTAL, 7))
+    opener.stream.end()
+    expect(await received).toBe(TOTAL)
+
+    // The reverse direction is alive: the offerer answers after seeing the end.
+    const reply = read(opener.stream, 5)
+    offerer.stream.write(Buffer.from('reply'))
+    expect((await reply).toString()).toBe('reply')
+
+    // Both halves closed: the session is released with a clean reason.
+    offerer.stream.end()
+    expect((await offerer.ended).reason).toBe('closed-local')
+    expect((await opener.ended).reason).toBe('closed-local')
+  })
+})

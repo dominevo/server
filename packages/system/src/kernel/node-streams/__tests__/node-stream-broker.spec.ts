@@ -441,6 +441,26 @@ describe('splice gates', () => {
     expect(h.ends.get(s.sessionId)?.reason).toBe('frame-too-large')
   })
 
+  // Disarm: drop the `up.paused || down.paused` hold in armPongDeadline -> peer-lost while the
+  // slow consumer is only paused.
+  it('keeps a session whose slow consumer is paused for backpressure past the pong deadline', async () => {
+    const h = await start({
+      spliceTimings: { ...FAST, pingIntervalMs: 100, pongTimeoutMs: 150, stallMs: 10_000 },
+    })
+    const { s, opener, offerer } = await splicedPair(h)
+    let received = 0
+    offerer.on('message', (d, bin) => {
+      if (bin && Buffer.isBuffer(d)) received += d.length
+    })
+    offerer.pause()
+    for (let i = 0; i < 200; i++) opener.send(Buffer.alloc(64 * 1024, 1))
+    await new Promise((r) => setTimeout(r, 900)) // six pong deadlines
+    expect(h.ends.has(s.sessionId)).toBe(false)
+    offerer.resume()
+    await waitFor(() => received === 200 * 64 * 1024, 15_000)
+    expect(h.ends.has(s.sessionId)).toBe(false)
+  })
+
   // Disarm: remove the pong deadline -> never ends.
   it('ends a session whose peer stops answering pings', async () => {
     const h = await start({
@@ -458,6 +478,32 @@ describe('splice gates', () => {
     const { s } = await splicedPair(h)
     await new Promise((r) => setTimeout(r, 600))
     expect(h.ends.has(s.sessionId)).toBe(false)
+  })
+
+  // Disarm: forward half-close with finish() instead -> the session ends at the first one.
+  it('forwards a half-close behind the bytes and ends only when both ends have half-closed', async () => {
+    const h = await start()
+    const { s, opener, offerer } = await splicedPair(h)
+    const seen: string[] = []
+    offerer.on('message', (d, bin) => seen.push(bin ? `bin:${String(d)}` : String(d)))
+    opener.send(Buffer.from('tail'))
+    opener.send(JSON.stringify({ type: 'half-close' }))
+    await waitFor(() => seen.length === 2)
+    expect(seen).toEqual(['bin:tail', '{"type":"half-close"}'])
+    expect(h.ends.has(s.sessionId)).toBe(false)
+    offerer.send(Buffer.from('still works'))
+    offerer.send(JSON.stringify({ type: 'half-close' }))
+    await waitFor(() => h.ends.has(s.sessionId))
+    expect(h.ends.get(s.sessionId)?.reason).toBe('closed-local')
+  })
+
+  it('treats payload after a half-close as a violation', async () => {
+    const h = await start()
+    const { s, opener } = await splicedPair(h)
+    opener.send(JSON.stringify({ type: 'half-close' }))
+    opener.send(Buffer.from('late'))
+    await waitFor(() => h.ends.has(s.sessionId))
+    expect(h.ends.get(s.sessionId)?.reason).toBe('error')
   })
 
   it('treats a text frame from an endpoint as a violation', async () => {
