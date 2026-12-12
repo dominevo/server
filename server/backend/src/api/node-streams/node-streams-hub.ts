@@ -12,7 +12,10 @@ import {
 import type { IScopedLogger } from '@dominevo/types'
 import type { LocalNetworkEndpointsSource } from '../hub-cluster-url.js'
 import { resolveHubBaseUrl } from '../hub-cluster-url.js'
-import { createNodeStreamProofVerifier } from './node-stream-proof-verifier.js'
+import {
+  createNodeStreamProofVerifier,
+  type MeshLeafRegistryView,
+} from './node-stream-proof-verifier.js'
 import {
   NODE_STREAM_ROUTE,
   createNodeStreamUpgradeHandler,
@@ -33,6 +36,10 @@ export interface NodeStreamsHubDeps {
   readonly logger: IScopedLogger
   readonly httpsPort: number
   readonly localNetwork: () => LocalNetworkEndpointsSource | null
+  /** Where recorded mesh leaves are read from; the process registry in production. */
+  readonly registry?: () => MeshLeafRegistryView | null
+  /** The leaf fingerprint(s) the HTTPS listener serves; the registered listener in production. */
+  readonly hubCertPins?: () => readonly string[]
 }
 
 export interface NodeStreamsHub {
@@ -48,11 +55,12 @@ function servedPins(): readonly string[] {
 }
 
 export function createNodeStreamsHub(deps: NodeStreamsHubDeps): NodeStreamsHub {
+  const hubCertPins = deps.hubCertPins ?? servedPins
   const broker = createNodeStreamBroker({
     logger: deps.logger,
     verifyProof: createNodeStreamProofVerifier({
-      registry: getProcessMeshCertificateRegistry,
-      hubCertPins: servedPins,
+      registry: deps.registry ?? getProcessMeshCertificateRegistry,
+      hubCertPins,
     }),
   })
   const stopWatching = deps.mesh.onNodeGone((nodeId) =>
@@ -80,7 +88,7 @@ export function createNodeStreamsHub(deps: NodeStreamsHubDeps): NodeStreamsHub {
       logger: deps.logger,
       hubNodeId: deps.mesh.nodeId,
       isNodeOnline: (nodeId) => deps.mesh.isNodeOnline(nodeId),
-      hubCertPins: servedPins,
+      hubCertPins,
       hubDialUrl,
       dispatchDial: (nodeId, instruction) => deps.mesh.dispatchNodeStreamDial(nodeId, instruction),
     }),
