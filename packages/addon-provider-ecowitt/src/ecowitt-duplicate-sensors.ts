@@ -1,6 +1,6 @@
 import { DeviceType } from '@dominevo/types'
 import { isEcowittGroupType } from './ecowitt-mapping.js'
-import { isStationReadingSensorId } from './station-reading.js'
+import { isGatewayPressureSensorId, isStationReadingSensorId } from './station-reading.js'
 import { configDeviceGroup, sensorKeyOf, sensorOwnerOf } from './ecowitt-sensor-groups.js'
 
 /** One persisted device of this addon, as the cleanup reads it. */
@@ -65,22 +65,42 @@ export function findDuplicateGatewaySensors(rows: readonly DuplicateScanRow[]): 
  * Sensor children of a weather-station Container whose reading the station now supplies on its
  * own slice (with history). They are retired once, through the normal device removal. Only a
  * child whose sensor id the station reading table knows is returned: a battery or lightning
- * child of the same Container stays.
+ * child of the same Container stays. The same reading minted under the gateway Container of a
+ * gateway that has a station is retired too (nothing else carries it); a gateway without a
+ * station keeps its readings.
  */
 export function findStationReadingChildren(rows: readonly DuplicateScanRow[]): readonly number[] {
   const stations = new Set<number>()
+  const stationGateways = new Set<string>()
   for (const row of rows) {
     if (!isEcowittGroupType(row.type)) continue
-    if (configDeviceGroup(row.config) === 'weather-station') stations.add(row.id)
+    if (configDeviceGroup(row.config) !== 'weather-station') continue
+    stations.add(row.id)
+    const gatewayId = str(row.config, 'gatewayId')
+    if (gatewayId !== null) stationGateways.add(gatewayId)
+  }
+  // A gateway Container's station reading is retired only when its gateway has a station.
+  const retiring = new Set<number>(stations)
+  const gatewayContainers = new Set<number>()
+  for (const row of rows) {
+    if (!isEcowittGroupType(row.type) || configDeviceGroup(row.config) !== 'gateway') continue
+    const gatewayId = str(row.config, 'gatewayId')
+    if (gatewayId !== null && stationGateways.has(gatewayId)) {
+      retiring.add(row.id)
+      gatewayContainers.add(row.id)
+    }
   }
   const ids: number[] = []
   for (const row of rows) {
     if (row.type !== DeviceType.Sensor || row.parentDeviceId === null) continue
-    if (!stations.has(row.parentDeviceId)) continue
+    if (!retiring.has(row.parentDeviceId)) continue
     const sensorId = str(row.config, 'sensorId')
     // The derived illuminance child shares the solar sensor id and stays.
     if (str(row.config, 'quantity') === 'illuminance') continue
-    if (sensorId !== null && isStationReadingSensorId(sensorId)) ids.push(row.id)
+    if (sensorId === null || !isStationReadingSensorId(sensorId)) continue
+    // The gateway console's own barometer stays a device of its own (the station only borrows it).
+    if (gatewayContainers.has(row.parentDeviceId) && isGatewayPressureSensorId(sensorId)) continue
+    ids.push(row.id)
   }
   return ids
 }

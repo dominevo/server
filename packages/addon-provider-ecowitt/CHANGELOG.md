@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Station readings minted under the gateway are retired and no longer created; the weather station carries them
+
 ## [0.1.4] - 2026-12-08
 
 ### Changed

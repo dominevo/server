@@ -228,3 +228,74 @@ describe('the derived illuminance child of the weather station', () => {
     expect(findStationReadingChildren(rows)).toEqual([4001])
   })
 })
+
+describe('station readings minted under the gateway container', () => {
+  const gw = (id: number, parent: number, sensorId: string): DuplicateScanRow =>
+    sensor(id, parent, sensorId)
+
+  it('retires gateway:0x0B when the same gateway has a weather station', () => {
+    const rows = [
+      container(290, 'gateway'),
+      gw(5100, 290, 'gateway:0x0B'),
+      gw(5101, 290, 'gateway:0x0E'),
+      container(295, 'weather-station'),
+    ]
+    expect([...findStationReadingChildren(rows)].sort()).toEqual([5100, 5101])
+  })
+
+  it('keeps it when the gateway has no weather station', () => {
+    const rows = [container(290, 'gateway'), gw(5100, 290, 'gateway:0x0B')]
+    expect(findStationReadingChildren(rows)).toEqual([])
+  })
+
+  it('keeps it when only ANOTHER gateway has a station', () => {
+    const other: DuplicateScanRow = {
+      id: 400,
+      type: DeviceType.WeatherStation,
+      parentDeviceId: null,
+      config: { gatewayId: 'ecowitt:10-0-0-2', deviceGroup: 'weather-station' },
+    }
+    const rows = [container(290, 'gateway'), gw(5100, 290, 'gateway:0x0B'), other]
+    expect(findStationReadingChildren(rows)).toEqual([])
+  })
+
+  it('keeps a non station-reading sensor under the gateway', () => {
+    const rows = [
+      container(290, 'gateway'),
+      gw(5102, 290, 'gateway:wh68batt'),
+      sensor(5103, 290, 'gateway:tempinf'),
+      container(295, 'weather-station'),
+    ]
+    expect(findStationReadingChildren(rows)).toEqual([])
+  })
+})
+
+describe('the gateway container does not spawn station readings when a station exists', () => {
+  const live = (category: Sensor['category'], id: string): Sensor => ({
+    id,
+    quantity: 'temperature',
+    value: 1,
+    unit: '',
+    raw: '1',
+    lastUpdated: 0,
+    category,
+  })
+  const entries = [
+    { sensorId: 'gateway:0x0B', quantity: 'speed' },
+    { sensorId: 'gateway:wh68batt', quantity: 'battery' },
+  ] as const
+
+  it('drops the station reading, keeps the rest, when the live set has a station', () => {
+    const ids = childEntriesForGroup(entries, 'gateway', [live('weather-station', '8E:0x02')]).map(
+      (e) => e.sensorId,
+    )
+    expect(ids).toEqual(['gateway:wh68batt'])
+  })
+
+  it('keeps the reading when the live set has no station', () => {
+    const ids = childEntriesForGroup(entries, 'gateway', [live('gateway', 'gateway:tempinf')]).map(
+      (e) => e.sensorId,
+    )
+    expect(ids).toEqual(['gateway:0x0B', 'gateway:wh68batt'])
+  })
+})

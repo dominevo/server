@@ -4,7 +4,11 @@ import {
   ECOWITT_DEVICE_GROUPS,
   type EcowittDeviceGroup,
 } from './ecowitt-mapping.js'
-import { isSolarRadiationSensorId, isStationReadingSensorId } from './station-reading.js'
+import {
+  isGatewayPressureSensorId,
+  isSolarRadiationSensorId,
+  isStationReadingSensorId,
+} from './station-reading.js'
 import type { EcowittSensorEntry } from './devices/ecowitt-container-device.js'
 
 /** Resolve `deviceGroup` from a persisted container config (defaults to 'gateway'). */
@@ -107,9 +111,24 @@ export function childEntriesForGroup(
   live: readonly Sensor[],
 ): readonly EcowittSensorEntry[] {
   const own = entriesForGroup(entries, group, live)
-  return group === 'weather-station'
-    ? own.filter((entry) => !isStationReadingSensorId(entry.sensorId))
-    : own
+  if (group === 'weather-station') {
+    return own.filter((entry) => !isStationReadingSensorId(entry.sensorId))
+  }
+  // A gateway whose live set has a weather station does not spawn a station reading either: the
+  // station carries it. A gateway with no station keeps its readings. The live set is in memory,
+  // so no fallible read gates this (D49).
+  if (group === 'gateway' && hasWeatherStation(live)) {
+    return own.filter(
+      (entry) =>
+        !isStationReadingSensorId(entry.sensorId) || isGatewayPressureSensorId(entry.sensorId),
+    )
+  }
+  return own
+}
+
+/** True when the live sensors of a gateway include one the weather-station group owns. */
+function hasWeatherStation(live: readonly Sensor[]): boolean {
+  return live.some((s) => deviceGroupForSensor(s.category, s.channel) === 'weather-station')
 }
 
 /**
