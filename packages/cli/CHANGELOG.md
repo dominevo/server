@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists net-files listProtocols and the optional share protocol
+
 ## [0.1.28] - 2026-12-12
 
 ### Changed
