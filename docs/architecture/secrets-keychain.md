@@ -43,7 +43,9 @@ settings and a storage location hold a **marker** where the value used to be:
 
 A marker stored under a settings key the addon no longer declares (a secret it dropped from its schema)
 is skipped when the addon's settings are resolved: not resolved, no error, one debug line naming the key,
-and the marker stays in the stored document so a downgrade keeps its pointer.
+and the marker stays in the stored document so a downgrade keeps its pointer. This holds once `initialize`
+has finished (the declared set is complete only then): a read made inside `onInitialize` cannot tell a stale
+marker from a state key not yet registered, so it behaves as before.
 
 The decisions: [D783](../decisions/adr-0783-secrets-are-declared-by-schema-type-and-never-travel-on-argv-env-or-logs.md)
 (declared by type; never on argv, env or logs),

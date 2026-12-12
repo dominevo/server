@@ -101,7 +101,10 @@ describe('a stored secret marker under a key the addon no longer declares', () =
 
   it('is dropped from every returned blob and a single-key read answers absent', async () => {
     const w = newWorld()
-    w.store = { sonarrApiKey: makeSecretMarker(STALE_REF), apiKey: makeSecretMarker(LIVE_REF) }
+    w.store = {
+      sonarrApiKey: makeSecretMarker(STALE_REF),
+      apiKey: makeSecretMarker(LIVE_REF),
+    }
     w.kc.set(LIVE_REF, { value: 'live-value', version: 1 })
     const addon = new KeyedAddon()
     await addon.initialize(capture(worldContext(w, 'scraper')).ctx)
@@ -109,7 +112,10 @@ describe('a stored secret marker under a key the addon no longer declares', () =
     const blob = await addon.readStore()
     expect(Object.keys(blob)).toEqual(['apiKey'])
     expect(await addon.readKey('sonarrApiKey')).toEqual({ kind: 'absent' })
-    expect(await addon.readKey('apiKey')).toEqual({ kind: 'present', value: 'live-value' })
+    expect(await addon.readKey('apiKey')).toEqual({
+      kind: 'present',
+      value: 'live-value',
+    })
     expect(w.store['sonarrApiKey']).toEqual(makeSecretMarker(STALE_REF))
   })
 
@@ -137,7 +143,10 @@ describe('a stored secret marker under a key the addon no longer declares', () =
 
     expect(lines.filter((l) => /no longer declares/.test(l.message))).toEqual([])
     expect(lines.filter((l) => l.level !== 'debug' && /secret/.test(l.message))).toEqual([])
-    expect(await addon.readKey('session')).toEqual({ kind: 'present', value: 'x' })
+    expect(await addon.readKey('session')).toEqual({
+      kind: 'present',
+      value: 'x',
+    })
   })
 
   it('still logs the error for a DECLARED secret that cannot be resolved', async () => {
@@ -152,5 +161,74 @@ describe('a stored secret marker under a key the addon no longer declares', () =
       'secret unavailable — running without it, will retry',
     ])
     expect(errors[0]?.meta).toContain(LIVE_REF)
+  })
+
+  it('logs the deferred error for a declared secret when initialize throws', async () => {
+    const w = newWorld()
+    w.store = { apiKey: makeSecretMarker(LIVE_REF) }
+    const { ctx, lines } = capture(worldContext(w, 'scraper'))
+    class Failing extends KeyedAddon {
+      protected async onInitialize(): Promise<never> {
+        throw new Error('init boom')
+      }
+    }
+    await expect(new Failing().initialize(ctx)).rejects.toThrow('init boom')
+
+    const errors = lines.filter((l) => l.level === 'error')
+    expect(errors.map((l) => l.message)).toEqual([
+      'secret unavailable — running without it, will retry',
+    ])
+    expect(errors[0]?.meta).toContain(LIVE_REF)
+  })
+
+  it('logs (does not defer) a retry that runs after a failed initialize', async () => {
+    const w = newWorld()
+    w.store = { apiKey: makeSecretMarker(LIVE_REF) }
+    const { ctx, lines } = capture(worldContext(w, 'scraper'))
+    class Failing extends KeyedAddon {
+      protected async onInitialize(): Promise<never> {
+        throw new Error('init boom')
+      }
+      retry() {
+        return this.resolveConfig()
+      }
+    }
+    const addon = new Failing()
+    await expect(addon.initialize(ctx)).rejects.toThrow('init boom')
+    lines.length = 0
+    await addon.retry()
+
+    expect(lines.filter((l) => l.level === 'error').map((l) => l.message)).toEqual([
+      'secret unavailable — running without it, will retry',
+    ])
+  })
+
+  it('does not fail initialize when the post-init config pass cannot read the store', async () => {
+    const w = newWorld()
+    w.store = { apiKey: makeSecretMarker(LIVE_REF) }
+    const base = worldContext(w, 'scraper')
+    let armed = false
+    const settings = base.settings
+    if (settings === undefined) throw new Error('world has settings')
+    const ctx: AddonContext = {
+      ...base,
+      settings: {
+        ...settings,
+        readAddonStore: async () => {
+          if (armed) throw new Error('store boom')
+          return settings.readAddonStore()
+        },
+      },
+    }
+    class Arming extends KeyedAddon {
+      protected async onInitialize() {
+        armed = true
+        return []
+      }
+    }
+    const { ctx: logged, lines } = capture(ctx)
+    const addon = new Arming()
+    await expect(addon.initialize(logged)).resolves.toBeDefined()
+    expect(lines.some((l) => l.level === 'error' && /post-init/.test(l.message))).toBe(true)
   })
 })

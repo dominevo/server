@@ -318,6 +318,8 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   private _declaredKeysKnown = false
   /** A boot-time resolve met unresolved markers and left its error line for the post-init pass. */
   private _bootUnresolvedDeferred = false
+  /** `initialize` is running: only then is an unresolved-secret error line deferred. */
+  private _initializing = false
 
   constructor(defaults: TConfig) {
     this.defaults = defaults
@@ -363,6 +365,24 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   // ── IDominevoAddon lifecycle ──────────────────────────────────────────
 
   async initialize(context: AddonContext): Promise<AddonInitResult | void> {
+    this._initializing = true
+    try {
+      return await this.runInitialize(context)
+    } catch (err) {
+      // Declared keys are never known after a failed init: the deferred line is flushed as it was
+      // before classification existed, so a failing declared secret is never silent.
+      this._initializing = false
+      if (this._bootUnresolvedDeferred) {
+        this._bootUnresolvedDeferred = false
+        this.logSecretsUnavailable(this._unresolvedSecrets)
+      }
+      throw err
+    } finally {
+      this._initializing = false
+    }
+  }
+
+  private async runInitialize(context: AddonContext): Promise<AddonInitResult | void> {
     const secrets = context.secrets
     // Once the kernel provides a keychain, every settings READ of this addon
     // answers values (D798) and every WRITE goes through the keychain save
@@ -412,9 +432,18 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
     // Only now is the declared set complete (state keys registered in onInitialize, the providers'
     // scoped schemas): a boot-time unresolved marker is judged again with stale keys known.
     this._declaredKeysKnown = true
+    this._initializing = false
     if (this._bootUnresolvedDeferred) {
       this._bootUnresolvedDeferred = false
-      await this.resolveConfig()
+      // Non-fatal: the boot pass already produced a config; a failed re-read keeps it.
+      try {
+        await this.resolveConfig()
+      } catch (err) {
+        this._ctx?.logger?.error?.('post-init config re-resolve failed — keeping the boot config', {
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        })
+        this.logSecretsUnavailable(this._unresolvedSecrets)
+      }
     }
     return normalized
   }
@@ -719,7 +748,10 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
       this.retiredMigrationIds.length === 0
         ? (widened ?? {})
         : { ...widened, retired: this.retiredMigrationIds }
-    const declare: AddonMigrationRunOptions = { ...phased, complete: !this.catalogueOpen }
+    const declare: AddonMigrationRunOptions = {
+      ...phased,
+      complete: !this.catalogueOpen,
+    }
     const api = this.ctx.api.migrations
     const host = {
       declareOwner: (input: Parameters<typeof api.declareOwner.mutate>[0]) =>
@@ -1949,14 +1981,10 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
     if (trackForConfig) {
       this._unresolvedSecrets = unresolved
       if (unresolved.length > 0) {
-        if (!this._declaredKeysKnown) {
+        if (this._initializing && !this._declaredKeysKnown) {
           this._bootUnresolvedDeferred = true
         } else {
-          this._ctx?.logger?.error?.('secret unavailable — running without it, will retry', {
-            meta: {
-              secrets: unresolved.map((u) => ({ ref: u.ref, reason: u.reason })),
-            },
-          })
+          this.logSecretsUnavailable(unresolved)
         }
         if (unresolved.some((u) => u.reason !== 'missing' && u.reason !== 'forbidden')) {
           this.scheduleSecretReresolve(this._secretRetryDelayMs)
@@ -1969,7 +1997,16 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
     return value
   }
 
-  /** Does `key` (or its `<key>@<node>` base) fall outside everything the addon declares? */
+  private logSecretsUnavailable(unresolved: readonly UnresolvedSecret[]): void {
+    if (unresolved.length === 0) return
+    this._ctx?.logger?.error?.('secret unavailable — running without it, will retry', {
+      meta: {
+        secrets: unresolved.map((u) => ({ ref: u.ref, reason: u.reason })),
+      },
+    })
+  }
+
+  /** After init only (before it the declared set is incomplete, so nothing is stale): does `key` (or its `<key>@<node>` base) fall outside everything the addon declares? */
   private isStaleSecretKey(key: string): boolean {
     if (!this._declaredKeysKnown) return false
     const base = key.split('@', 1)[0] ?? key
