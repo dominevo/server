@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Serves viewer 0.1.81: the device remote sheet no longer has a full-screen button
+
 ## [0.1.98] - 2026-12-12
 
 ### Changed
 
 - The web viewer ships 0.1.81.
-### Changed
-
-- Serves viewer 0.1.81: the device remote sheet no longer has a full-screen button
 
 ## [0.1.97] - 2026-12-12
 
