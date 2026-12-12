@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification group no longer goes dead when a slow member (an Alexa announcement) outlives the call: one deadline bounds the whole group, and a member still running is pending
 - Node streams: the hub serves the node-streams capability and the /_kernel/node-stream route, so an addon can open a duplex byte session to an addon on another node; every dial proves possession of the node's mesh key.
 
+
 ## [0.1.120] - 2026-12-12
 
 ### Added
