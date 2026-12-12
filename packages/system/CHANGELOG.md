@@ -192,6 +192,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The IR library lists the file format each source serves (flipper or smartir), so a client picks the role table from the source.
 - A notification group sends to all its members at once; each notifier queues its own deliveries.
 - An app can declare requiresFeature, and the apps list hides it from a person who does not hold that feature
+- Node streams: the hub-side broker and splice for a duplex byte session between nodes
 
 ### Removed
 
@@ -224,8 +225,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Wireable fields of a device carry its declared fault codes and event vocabulary as enumValues
 - A group notification reaches every member at once: one slow Echo no longer delays the others, and a retry never re-announces a member.
 - IR library: one unreadable file no longer fails the whole coverage check; it is reported as covering nothing and logged with its file id.
-
-
 
 
 

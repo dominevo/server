@@ -1,0 +1,67 @@
+/**
+ * Control frames of a node stream (planning#1168). Binary WebSocket frames are
+ * payload; TEXT frames are kernel control, JSON, validated here. Only the hub
+ * sends them: `spliced` once both ends are connected, `end` just before it
+ * closes a session. An endpoint that sends a text frame is in violation.
+ */
+import type { NodeStreamEndReason } from '@dominevo/types'
+import { z } from 'zod'
+
+export const NodeStreamEndReasonSchema = z.enum([
+  'closed-local',
+  'closed-remote',
+  'idle-timeout',
+  'stalled',
+  'peer-lost',
+  'peer-never-dialled',
+  'frame-too-large',
+  'node-offline',
+  'shutdown',
+  'error',
+])
+
+export const NodeStreamControlFrameSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('spliced') }),
+  z.object({ type: z.literal('end'), reason: NodeStreamEndReasonSchema }),
+])
+export type NodeStreamControlFrame = z.infer<typeof NodeStreamControlFrameSchema>
+
+export function encodeControlFrame(frame: NodeStreamControlFrame): string {
+  return JSON.stringify(frame)
+}
+
+export type DecodedControlFrame =
+  | { readonly kind: 'frame'; readonly frame: NodeStreamControlFrame }
+  | { readonly kind: 'invalid'; readonly detail: string }
+
+export function decodeControlFrame(text: string): DecodedControlFrame {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return { kind: 'invalid', detail: 'not JSON' }
+  }
+  const parsed = NodeStreamControlFrameSchema.safeParse(raw)
+  if (!parsed.success) return { kind: 'invalid', detail: parsed.error.message }
+  return { kind: 'frame', frame: parsed.data }
+}
+
+/** WebSocket close code per end reason (1000 normal, 1008 policy, 1009 size, 1011 server). */
+export function closeCodeFor(reason: NodeStreamEndReason): number {
+  switch (reason) {
+    case 'frame-too-large':
+      return 1009
+    case 'stalled':
+    case 'peer-never-dialled':
+      return 1008
+    case 'peer-lost':
+    case 'node-offline':
+    case 'error':
+      return 1011
+    case 'closed-local':
+    case 'closed-remote':
+    case 'idle-timeout':
+    case 'shutdown':
+      return 1000
+  }
+}
