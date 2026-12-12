@@ -75,8 +75,11 @@ jobs:
   # same file `npm run verify:push` runs, which executes every shard in turn).
   #
   # Concurrency: hosted `ubuntu-latest` runners, so the cap is the account's
-  # concurrent-job limit, not a self-hosted label. 20 jobs per run (18 shards +
-  # `typecheck`, `guards`); a burst of pushes is still cancelled by the concurrency group.
+  # concurrent-job limit (20), not a self-hosted label. 21 jobs per run (19 shards +
+  # `typecheck`, `guards`), so the LAST matrix entry waits for a free slot: the
+  # matrix is listed slowest first and `guards` (the cheapest job) last, which
+  # keeps the queued job off the critical path (planning#1143). A burst of
+  # pushes is still cancelled by the concurrency group.
   # Each job pays install + the Nx-cache build read on its own VM, which is the
   # price of parallelism: wall clock is that setup plus the slowest shard.
   #
@@ -95,27 +98,26 @@ jobs:
       fail-fast: false
       matrix:
         shard:
-          - system-1
-          - system-2
-          - pipeline-1
-          - pipeline-2
-          - post-analysis-1
-          - post-analysis-2
-          - post-analysis-3
+          - light-a
+          - light-c
           - admin-ui-1
-          - admin-ui-2
           - admin-ui-3
-          - ui-library-1
-          - ui-library-2
-          - ui-library-3
+          - admin-ui-2
+          - system-2
+          - system-1
+          - typecheck
+          - light-b
+          - post-analysis-1
+          - post-analysis-3
+          - post-analysis-2
+          - core
+          - pipeline-2
+          - pipeline-1
+          - server-3
           - server-1
           - server-2
-          - server-3
-          - core
-          - light-a
-          - light-b
-          - light-c
-          - typecheck
+          - ui-library-1
+          - ui-library-2
           - guards
     steps:
       - name: Checkout code
