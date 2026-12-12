@@ -8,7 +8,7 @@
  *  - the status is a PURE in-memory read (D49): through the REAL centre, opening it moves
  *    no slice read, no gate read and no ledger write.
  */
-import { DeviceType, type NcRule, NcRuleInputSchema } from '@dominevo/types'
+import { DeviceType, type NcRule, NcRuleInputSchema, NcRuleSchema } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcDeviceReadingCache } from '../device-reading-cache.js'
@@ -26,7 +26,7 @@ const SEC = 1000
 const NOW = 1_800_000_000_000
 
 function dwellRule(dwell: Record<string, unknown>, extra: Record<string, unknown> = {}): NcRule {
-  return {
+  return NcRuleSchema.parse({
     ...NcRuleInputSchema.parse({
       name: 'Porta aperta',
       delivery: 'device-event',
@@ -40,7 +40,10 @@ function dwellRule(dwell: Record<string, unknown>, extra: Record<string, unknown
     }),
     id: 'r1',
     enabled: true,
-  } as NcRule
+    createdBy: 'admin-user',
+    createdAt: 1_000,
+    updatedAt: 1_000,
+  })
 }
 
 function episode(over: Partial<DwellEpisode> = {}): DwellEpisode {
