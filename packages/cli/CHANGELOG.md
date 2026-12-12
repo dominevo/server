@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists mediaLibrary.searchSeries (find a TMDB series by title).
+
 ## [0.1.26] - 2026-12-12
 
 ### Changed
