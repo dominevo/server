@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.121] - 2026-12-12
+
 ### Changed
 
 - A notification group no longer goes dead when a slow member (an Alexa announcement) outlives the call: one deadline bounds the whole group, and a member still running is pending
