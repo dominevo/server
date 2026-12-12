@@ -4,7 +4,7 @@
  * phone, a side list from 720 px). Home, Series, Movies and Videos are one route; the selector
  * switches the section without growing the stack.
  */
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { AppSections, useKitTheme, type KitAppSection } from '@dominevo/viewer-kit'
 import { MediaBrowseScreen } from './MediaBrowseScreen.js'
@@ -19,18 +19,33 @@ import {
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
 
+/** The kit remembers the active section per `stateKey` and lets it win over `initial`. */
+const RESUME_KEY = 'media'
+let requestedMounts = 0
+
+/**
+ * A route that names a section (a deep link to Series, Movies or Videos) must open on it; one that
+ * names none (Home, the default) resumes the section the operator last used. The kit's memory beats
+ * `initial`, so a requested section gets a key of its own that remembers nothing yet.
+ */
+export function browseStateKey(section: MediaSection, requestId: number): string {
+  return section === 'home' ? RESUME_KEY : `${RESUME_KEY}-request-${requestId}`
+}
+
 const BROWSE_KIND = { series: 'series', movies: 'movie', videos: 'video' } as const
 
 export interface MediaBrowseRootProps {
   readonly route: { readonly params: BrowseParams }
 }
 
-export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Element {
-  const { colors } = useKitTheme()
+/**
+ * The active section's page. It declares the shell's top bar itself, so the title follows whichever
+ * section the kit shows, including one it restored.
+ */
+function MediaSectionPage({ id }: { readonly id: MediaSection }): React.JSX.Element {
   const t = useMediaT()
   const nav = useMediaNav()
-  const [section, setSection] = useState<MediaSection>(route.params.section)
-  const title = t(MEDIA_SECTIONS.find((s) => s.id === section)?.labelKey ?? 'media.nav.home')
+  const title = t(MEDIA_SECTIONS.find((s) => s.id === id)?.labelKey ?? 'media.nav.home')
   const searchLabel = t('media.search.open')
   const settingsLabel = t('media.settings.title')
   const actions = useMemo(
@@ -53,32 +68,29 @@ export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Elem
     [searchLabel, settingsLabel],
   )
   useMediaHeader({ form: 'root', title, actions })
+  return id === 'home' ? <MediaHomeScreen /> : <MediaBrowseScreen kind={BROWSE_KIND[id]} />
+}
+
+export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Element {
+  const { colors } = useKitTheme()
+  const t = useMediaT()
+  const [requestId] = useState(() => ++requestedMounts)
   const sections = useMemo<readonly KitAppSection[]>(
     () =>
       MEDIA_SECTIONS.map((spec) => ({
         id: spec.id,
         label: t(spec.labelKey),
         icon: spec.icon,
-        render: () =>
-          spec.id === 'home' ? (
-            <MediaHomeScreen />
-          ) : (
-            <MediaBrowseScreen kind={BROWSE_KIND[spec.id]} />
-          ),
+        render: () => <MediaSectionPage id={spec.id} />,
       })),
     [t],
   )
-  const onChange = useCallback((id: string) => {
-    const next = MEDIA_SECTIONS.find((spec) => spec.id === id)
-    if (next !== undefined) setSection(next.id)
-  }, [])
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <AppSections
         sections={sections}
         initial={route.params.section}
-        stateKey="media"
-        onChange={onChange}
+        stateKey={browseStateKey(route.params.section, requestId)}
       />
     </View>
   )

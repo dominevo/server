@@ -10,10 +10,14 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { MediaBrowseRoot } from '../MediaBrowseRoot.js'
+import { restoredSections } from './host-stubs/viewer-kit.js'
 import { fakeHost } from './host-stubs/fake-host.js'
 import { mountScreen } from './mount.js'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  restoredSections.clear()
+})
 
 const here = dirname(fileURLToPath(import.meta.url))
 const rnApp = join(here, '..')
@@ -38,6 +42,17 @@ describe('media app sections', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Movies' }))
     await waitFor(() => expect(fakeHost.header).toMatchObject({ title: 'Movies' }))
     expect(fakeHost.navCalls.filter((c) => c.method === 'setParams')).toEqual([])
+  })
+
+  it('a requested section beats the one remembered; no request resumes the remembered one', async () => {
+    mountScreen(createElement(MediaBrowseRoot, { route: { params: { section: 'home' } } }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Movies' }))
+    cleanup()
+    mountScreen(createElement(MediaBrowseRoot, { route: { params: { section: 'series' } } }))
+    await waitFor(() => expect(fakeHost.header).toMatchObject({ title: 'Series' }))
+    cleanup()
+    mountScreen(createElement(MediaBrowseRoot, { route: { params: { section: 'home' } } }))
+    await waitFor(() => expect(fakeHost.header).toMatchObject({ title: 'Movies' }))
   })
 
   it('MediaCapsule is gone: no file, no reference', () => {

@@ -222,13 +222,19 @@ interface StubSection {
   readonly icon: string
   readonly render: () => ReturnType<typeof createElement>
 }
+/** The active section per `stateKey`, kept for the process (the kit's `restoreActiveSection`). */
+export const restoredSections = new Map<string, string>()
+
 /** The kit's section selector: a tab per section, the active one rendered; it records what it was given. */
 export function AppSections(p: {
   readonly sections: readonly StubSection[]
   readonly initial?: string
+  readonly stateKey?: string
   readonly onChange?: (id: string) => void
 }): ReturnType<typeof createElement> {
-  const [active, setActive] = useState(p.initial ?? p.sections[0]?.id)
+  // the kit's `resolveActive`: the section remembered for this `stateKey` beats `initial`
+  const key = p.stateKey ?? 'app'
+  const [active, setActive] = useState(restoredSections.get(key) ?? p.initial ?? p.sections[0]?.id)
   fakeHost.appSections = {
     ids: p.sections.map((s) => s.id),
     labels: p.sections.map((s) => s.label),
@@ -249,6 +255,7 @@ export function AppSections(p: {
             role: 'tab',
             onClick: () => {
               setActive(s.id)
+              restoredSections.set(key, s.id)
               p.onChange?.(s.id)
             },
           },
