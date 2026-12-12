@@ -37,9 +37,13 @@ function share(id: string, name: string, readOnly = false) {
   }
 }
 
+/** The person the shots are taken as: every record in them is theirs. */
+const OWNER = 'user-shots'
+
 function host(id: string, label: string, address: string, system: string, shares: unknown[]) {
   return {
     id,
+    ownerUserId: OWNER,
     label,
     address,
     system,
@@ -80,8 +84,22 @@ const KEY_C = {
 }
 
 const KNOWN = [
-  { hostId: 'nas', address: 'nas.example.com', port: 22, hostKey: KEY_A, pinnedAt: T0 },
-  { hostId: 'router', address: '192.0.2.1', port: 22, hostKey: KEY_B, pinnedAt: T0 - 60 * DAY },
+  {
+    hostId: 'nas',
+    ownerUserId: OWNER,
+    address: 'nas.example.com',
+    port: 22,
+    hostKey: KEY_A,
+    pinnedAt: T0,
+  },
+  {
+    hostId: 'router',
+    ownerUserId: OWNER,
+    address: '192.0.2.1',
+    port: 22,
+    hostKey: KEY_B,
+    pinnedAt: T0 - 60 * DAY,
+  },
 ]
 
 const ENTRIES = [
@@ -117,6 +135,7 @@ export default defineFixtures({
     'netHosts.listIdentities': [
       {
         id: 'id-admin',
+        ownerUserId: OWNER,
         label: 'nas-admin',
         username: 'admin',
         method: 'password',
@@ -190,14 +209,6 @@ export default defineFixtures({
           },
         ],
       }
-    },
-    'mut:netHosts.checkOffers': {
-      offers: [
-        { service: 'ssh', probe: { port: 22, open: true, latencyMs: 2 } },
-        { service: 'sftp', probe: { port: 22, open: true, latencyMs: 2 } },
-        { service: 'smb', probe: { port: 445, open: true, latencyMs: 3 } },
-        { service: 'nfs', probe: { port: 2049, open: false, latencyMs: null } },
-      ],
     },
   },
 })

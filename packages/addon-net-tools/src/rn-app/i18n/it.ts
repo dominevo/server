@@ -69,10 +69,6 @@ export const IT: NetCatalog = {
     'net.host.dropsKey':
       'Cambiando indirizzo o porta la chiave SSH confermata viene scartata: andrà confermata di nuovo.',
     'net.host.offers': 'Cosa risponde',
-    'net.host.check': 'Verifica',
-    'net.host.checking': 'Verifica in corso…',
-    'net.host.checkHint': 'Verifica quali servizi rispondono a questo indirizzo.',
-    'net.host.nothingAnswers': 'Nessuna risposta',
     'net.host.useSsh': 'Usa SSH',
     'net.host.sftpShare': 'Aggiungi una condivisione file via SFTP',
     'net.host.laterNote':

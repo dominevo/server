@@ -6,7 +6,6 @@ import type {
   NetReachSshTarget,
   PeerBytesHandler,
 } from '@dominevo/types'
-import { probePorts } from './port-probe.js'
 import { pipeline } from 'node:stream/promises'
 import { type ShareBackend, shareBackends } from './share-backend.js'
 import { scanSshHostKey } from './ssh-connect.js'
@@ -84,9 +83,6 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
   // The cap methods are the sftp ones; a later protocol gets its own methods and resolves its own backend.
   const backend = shareBackends.resolve('sftp')
   return {
-    probePorts: async ({ address, ports, timeoutMs }) => ({
-      results: await probePorts(address, ports, timeoutMs),
-    }),
     scanSshHostKey: ({ address, port }) => scanSshHostKey(address, port),
     sftpList: async ({ target, signIn, path }) => {
       const result = await backend.list({ target, signIn }, path)

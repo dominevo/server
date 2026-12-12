@@ -8,10 +8,6 @@ import {
   BaseAddon,
   type IAddonPageProvider,
   type IAppSourceProvider,
-  type NetHost,
-  NetHostSchema,
-  type NetKnownHost,
-  NetKnownHostSchema,
   netFilesCapability,
   netHostsCapability,
   netReachCapability,
@@ -27,6 +23,17 @@ import {
   type StoredIdentity,
   StoredIdentitySchema,
 } from './hosts/identity-vault.js'
+import {
+  chooseMigrationOwner,
+  claimUnownedRecords,
+  countUnowned,
+  ownedView,
+  type OwnershipCells,
+  StoredHostSchema,
+  type StoredHost,
+  StoredKnownHostSchema,
+  type StoredKnownHost,
+} from './hosts/ownership-migration.js'
 import { createTrustLedger } from './hosts/trust-ledger.js'
 import { serveFilePlanes } from './hub/files-data-plane.js'
 import { createFilesProvider } from './hub/files-provider.js'
@@ -57,8 +64,8 @@ const NET_TOOLS_PAGES: readonly AddonPageDeclaration[] = [
   },
 ]
 
-const NO_HOSTS: readonly NetHost[] = []
-const NO_KNOWN_HOSTS: readonly NetKnownHost[] = []
+const NO_HOSTS: readonly StoredHost[] = []
+const NO_KNOWN_HOSTS: readonly StoredKnownHost[] = []
 const NO_IDENTITIES: readonly StoredIdentity[] = []
 
 /**
@@ -94,25 +101,32 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
     ]
     if (ownNodeId !== 'hub') return registrations
 
-    const registry = createHostRegistry({
-      hosts: this.state(HOSTS_STATE_KEY, z.array(NetHostSchema).readonly(), NO_HOSTS),
-      now: Date.now,
-      newId: randomUUID,
-    })
-    const vault = createIdentityVault({
+    // Read with the tolerant (pre-ownership) shapes, served through an owned-only view.
+    const cells: OwnershipCells = {
+      hosts: this.state(HOSTS_STATE_KEY, z.array(StoredHostSchema).readonly(), NO_HOSTS),
       identities: this.state(
         IDENTITIES_STATE_KEY,
         z.array(StoredIdentitySchema).readonly(),
         NO_IDENTITIES,
       ),
+      knownHosts: this.state(
+        KNOWN_HOSTS_STATE_KEY,
+        z.array(StoredKnownHostSchema).readonly(),
+        NO_KNOWN_HOSTS,
+      ),
+    }
+    await this.claimLegacyRecords(cells)
+    const registry = createHostRegistry({
+      hosts: ownedView(cells.hosts),
+      now: Date.now,
+      newId: randomUUID,
+    })
+    const vault = createIdentityVault({
+      identities: ownedView(cells.identities),
       newId: randomUUID,
     })
     const ledger = createTrustLedger({
-      knownHosts: this.state(
-        KNOWN_HOSTS_STATE_KEY,
-        z.array(NetKnownHostSchema).readonly(),
-        NO_KNOWN_HOSTS,
-      ),
+      knownHosts: ownedView(cells.knownHosts),
       now: Date.now,
     })
     const reach = createReachPort(ctx.api)
@@ -162,6 +176,34 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
       { capability: appSourceCapability, provider: this.buildAppsProvider() },
     )
     return registrations
+  }
+
+  /**
+   * Every record created before ownership becomes the break-glass (else earliest) administrator's
+   * (D1170). Runs only when a row has no owner; a failure leaves the rows invisible (fail closed)
+   * and is retried at the next start.
+   */
+  private async claimLegacyRecords(cells: OwnershipCells): Promise<void> {
+    const logger = this.ctx.logger
+    if ((await countUnowned(cells)) === 0) return
+    try {
+      const users = await this.ctx.api.userManagement.listUsers.query()
+      const owner = chooseMigrationOwner(users)
+      if (owner === null) {
+        logger.warn(
+          'net-tools: records without an owner stay hidden, no enabled administrator exists',
+        )
+        return
+      }
+      await claimUnownedRecords(cells, owner, logger)
+    } catch (err) {
+      logger.warn(
+        'net-tools: ownership migration did not run, records without an owner stay hidden',
+        {
+          meta: { detail: err instanceof Error ? err.message : String(err) },
+        },
+      )
+    }
   }
 
   /** The Net tools app in the shell drawer: declared only when the plugin bundle is built. */

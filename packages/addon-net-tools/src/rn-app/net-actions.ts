@@ -14,7 +14,6 @@ import {
   HostSchema,
   IdentitySchema,
   ListResultSchema,
-  OffersResultSchema,
   RemoveIdentityResultSchema,
   RemovedSchema,
   TrustResultSchema,
@@ -24,7 +23,6 @@ import {
   type NetHostRow,
   type NetIdentityRow,
   type NetListResult,
-  type NetOffersResult,
   type NetRemoveIdentityResult,
   type NetTrustResultRow,
 } from './net-schemas.js'
@@ -41,7 +39,6 @@ export interface NetActions {
   readonly removeShare: (hostId: string, shareId: string) => Promise<boolean>
   readonly saveIdentity: (body: Readonly<Record<string, unknown>>) => Promise<NetIdentityRow>
   readonly removeIdentity: (identityId: string) => Promise<NetRemoveIdentityResult>
-  readonly checkOffers: (address: string, reachNodeId: string) => Promise<NetOffersResult>
   /** Reach, host key, sign-in from the host's node; the hub resolves the sign-in, nothing secret returns. */
   readonly testConnection: (
     body: Readonly<Record<string, unknown>>,
@@ -82,8 +79,6 @@ export function makeNetActions(client: KitCapClient): NetActions {
     saveIdentity: (body) => hosts('saveIdentity', body, IdentitySchema),
     removeIdentity: (identityId) =>
       hosts('removeIdentity', { identityId }, RemoveIdentityResultSchema),
-    checkOffers: (address, reachNodeId) =>
-      hosts('checkOffers', { address, reachNodeId }, OffersResultSchema),
     testConnection: (body) => hosts('testConnection', body, ConnectionTestSchema),
     checkHostKey: (hostId, port) => hosts('checkHostKey', { hostId, port }, HostKeyCheckSchema),
     trustHostKey: (hostId, port, sha256) =>

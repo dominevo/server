@@ -1,7 +1,7 @@
 /**
  * HostForm — add or edit one host, a pushed screen with ONE draft and Save / Discard (Discard restores the
- * hub's state; nothing is written from a field's change). Adding also offers "check what it offers" (the
- * chosen node probes the well-known service ports) and creates the first SFTP share on request. Changing
+ * hub's state; nothing is written from a field's change). Adding creates the first SFTP
+ * share on request. Changing
  * the address or the SSH port of a host whose key is confirmed warns that the key is forgotten.
  *
  * The draft lives in the caller (the section keeps it while the sign-in editor is pushed over this screen).
@@ -9,7 +9,7 @@
 import React, { useState } from 'react'
 import { Section, SelectRow, ToggleRow } from '@dominevo/viewer-kit'
 import { ConnectionTestBlock } from './ConnectionTestBlock.js'
-import { ActionButton, Block, CardRow, Field, Muted, PushedFrame, ReadWarning } from './NetUi.js'
+import { ActionButton, Field, Muted, PushedFrame, ReadWarning } from './NetUi.js'
 import { useNetActions } from './net-api.js'
 import {
   draftDropsKey,
@@ -30,7 +30,6 @@ import {
   type NetHostRow,
   type NetIdentityRow,
   type NetNodeDirectory,
-  type NetOffersResult,
 } from './net-schemas.js'
 import { useNetT } from './use-net-t.js'
 
@@ -64,8 +63,6 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
   } = props
   const t = useNetT()
   const actions = useNetActions()
-  const [offers, setOffers] = useState<NetOffersResult | null>(null)
-  const [checking, setChecking] = useState(false)
   const [sftp, setSftp] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -76,25 +73,6 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
   const portBad = draft.port.trim() !== '' && portOf(draft.port) === null
   const dropsKey = host !== null && draftDropsKey(draft, host, pinned)
   const nodeOptions = reachNodeOptions(directory, draft.reachNodeId)
-
-  const checkOffers = (): void => {
-    setChecking(true)
-    setProblem(null)
-    actions.checkOffers(draft.address.trim(), draft.reachNodeId).then(
-      (result) => {
-        setChecking(false)
-        setOffers(result)
-        const answers = (service: string): boolean =>
-          result.offers.some((o) => o.service === service && o.probe.open)
-        patch({ ssh: answers('ssh') })
-        setSftp(answers('sftp') || answers('ssh'))
-      },
-      (err: unknown) => {
-        setChecking(false)
-        setProblem(errorText(err))
-      },
-    )
-  }
 
   const save = (): void => {
     setBusy(true)
@@ -116,8 +94,6 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
       },
     )
   }
-
-  const openOffers = (offers?.offers ?? []).filter((o) => o.probe.open)
 
   return (
     <PushedFrame
@@ -150,7 +126,6 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
         hint={t('net.host.addressHint')}
         value={draft.address}
         onChangeText={(address) => {
-          setOffers(null)
           patch({ address })
         }}
       />
@@ -168,7 +143,6 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
             options={nodeOptions}
             value={draft.reachNodeId}
             onChange={(reachNodeId) => {
-              setOffers(null)
               patch({ reachNodeId })
             }}
             last
@@ -221,29 +195,6 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
         </>
       )}
       {dropsKey ? <ReadWarning title={t('net.host.dropsKey')} message="" /> : null}
-      {host === null ? (
-        <Block title={t('net.host.offers')}>
-          <CardRow first>
-            <ActionButton
-              label={checking ? t('net.host.checking') : t('net.host.check')}
-              icon="search"
-              disabled={draft.address.trim().length === 0 || checking}
-              onPress={checkOffers}
-            />
-            {offers === null ? (
-              <Muted text={t('net.host.checkHint')} />
-            ) : (
-              <Muted
-                text={
-                  openOffers.length === 0
-                    ? t('net.host.nothingAnswers')
-                    : openOffers.map((o) => `${o.service} ${String(o.probe.port)}`).join(' · ')
-                }
-              />
-            )}
-          </CardRow>
-        </Block>
-      ) : null}
       <Section>
         <ToggleRow
           label={t('net.host.useSsh')}

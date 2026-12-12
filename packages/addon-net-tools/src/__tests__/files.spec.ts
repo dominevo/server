@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolveSharePath } from '../hosts/share-path.js'
-import { hostInput, hubFixture, shareInput, keyOf } from './hub-fixture.js'
+import { ALICE, hostInput, hubFixture, shareInput, keyOf } from './hub-fixture.js'
 
 const KEYCHAIN_MARKER = {
   $secret: 'secret://net-tools/addon/identities[i1].password',
@@ -93,7 +93,12 @@ describe('net-files', () => {
     const { host } = await browsable(fx)
     const share = await fx.hosts.addShare({
       hostId: host.id,
-      share: shareInput({ kind: 'sftp', name: 'alt', startPath: '/srv', port: 2222 }),
+      share: shareInput({
+        kind: 'sftp',
+        name: 'alt',
+        startPath: '/srv',
+        port: 2222,
+      }),
     })
     if (share === null) throw new Error('share not added')
     fx.calls.length = 0
@@ -112,7 +117,11 @@ describe('net-files', () => {
       presented: keyOf('c'),
     })
     expect(fx.calls.at(-1)).toMatchObject({ op: 'scan', port: 2222 })
-    await fx.hosts.trustHostKey({ hostId: host.id, port: 2222, sha256: keyOf('c').sha256 })
+    await fx.hosts.trustHostKey({
+      hostId: host.id,
+      port: 2222,
+      sha256: keyOf('c').sha256,
+    })
     await fx.files.list({ hostId: host.id, shareId: share.id, path: '' })
     expect(fx.calls.at(-1)).toMatchObject({
       op: 'list',
@@ -137,7 +146,12 @@ describe('net-files', () => {
       }),
     ).toEqual({ kind: 'done' })
     expect(fx.calls).toMatchObject([
-      { op: 'rename', nodeId: 'node-02', path: '/volume1/docs/a.txt', to: '/volume1/etc/passwd' },
+      {
+        op: 'rename',
+        nodeId: 'node-02',
+        path: '/volume1/docs/a.txt',
+        to: '/volume1/etc/passwd',
+      },
     ])
   })
 
@@ -145,8 +159,12 @@ describe('net-files', () => {
     const fx = hubFixture()
     const { host, share } = await browsable(fx)
     const at = { hostId: host.id, shareId: share.id }
-    expect(await fx.files.remove({ ...at, path: '' })).toMatchObject({ reason: 'failed' })
-    expect(await fx.files.remove({ ...at, path: 'a/..' })).toMatchObject({ reason: 'failed' })
+    expect(await fx.files.remove({ ...at, path: '' })).toMatchObject({
+      reason: 'failed',
+    })
+    expect(await fx.files.remove({ ...at, path: 'a/..' })).toMatchObject({
+      reason: 'failed',
+    })
     expect(await fx.files.rename({ ...at, path: 'a', toPath: '..' })).toMatchObject({
       reason: 'failed',
     })
@@ -177,7 +195,9 @@ describe('net-files', () => {
       expect(result).toMatchObject({ kind: 'refused', reason: 'read-only' })
     expect(fx.calls).toEqual([])
     // Reading it still works.
-    expect(await fx.files.list({ ...at, path: '' })).toMatchObject({ kind: 'listed' })
+    expect(await fx.files.list({ ...at, path: '' })).toMatchObject({
+      kind: 'listed',
+    })
   })
 
   it('what a browsing person sees of a host carries no address, sign-in or terminal setting', async () => {
@@ -269,12 +289,28 @@ describe('net-files', () => {
     const { host, share } = await browsable(fx)
     const at = (path: string) => ({ hostId: host.id, shareId: share.id, path })
     fx.listing.entries = [
-      { name: 'b.bin', kind: 'file', size: 3, modifiedAt: null, permissions: null },
-      { name: 'sub', kind: 'folder', size: null, modifiedAt: null, permissions: null },
+      {
+        name: 'b.bin',
+        kind: 'file',
+        size: 3,
+        modifiedAt: null,
+        permissions: null,
+      },
+      {
+        name: 'sub',
+        kind: 'folder',
+        size: null,
+        modifiedAt: null,
+        permissions: null,
+      },
     ]
     expect(await fx.files.checkFile(at('a/b.bin'))).toEqual({ kind: 'file' })
-    expect(await fx.files.checkFile(at('a/sub'))).toMatchObject({ reason: 'not-a-file' })
-    expect(await fx.files.checkFile(at('a/gone.bin'))).toMatchObject({ reason: 'not-found' })
+    expect(await fx.files.checkFile(at('a/sub'))).toMatchObject({
+      reason: 'not-a-file',
+    })
+    expect(await fx.files.checkFile(at('a/gone.bin'))).toMatchObject({
+      reason: 'not-found',
+    })
     expect(fx.calls.map(({ op, path }) => ({ op, path }))).toEqual([
       { op: 'list', path: '/volume1/a' },
       { op: 'list', path: '/volume1/a' },
@@ -291,7 +327,11 @@ describe('net-files', () => {
     const fx = hubFixture()
     const { host, share } = await browsable(fx)
     expect(share.protocol).toBeUndefined()
-    const result = await fx.files.list({ hostId: host.id, shareId: share.id, path: '' })
+    const result = await fx.files.list({
+      hostId: host.id,
+      shareId: share.id,
+      path: '',
+    })
     expect(result.kind).not.toBe('refused')
     expect(fx.calls.length).toBeGreaterThan(0)
   })
@@ -323,6 +363,7 @@ describe('net-files', () => {
     const fx = hubFixture([
       {
         id: 'i1',
+        ownerUserId: ALICE.userId,
         label: 'locked',
         username: 'admin',
         method: 'password',

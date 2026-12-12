@@ -2,7 +2,6 @@ import type { INetHostsProvider, IScopedLogger } from '@dominevo/types'
 import { runConnectionTest } from '../hosts/connection-test.js'
 import type { HostRegistry } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
-import { offerPorts, offersFromProbe } from '../hosts/offers.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import type { ReachPort } from '../reach-port.js'
 
@@ -14,26 +13,49 @@ export interface HostsProviderDeps {
   readonly logger: IScopedLogger
 }
 
-/** The `net-hosts` provider: the registry, the identities, the pinned keys and the probe. */
+/** A sign-in the caller does not own is refused by name, before anything is written. */
+export class IdentityNotOwnedError extends Error {
+  constructor() {
+    super('identity-not-found: choose one of your own sign-ins')
+    this.name = 'IdentityNotOwnedError'
+  }
+}
+
+/**
+ * The `net-hosts` provider: the caller's own registry, identities and pinned keys.
+ * Every method names the owner (`caller.userId`) and reaches only that user's records — an
+ * administrator's too (D1170). A record of someone else answers as if it did not exist.
+ */
 export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider {
   const { registry, vault, ledger, reach, logger } = deps
+
+  const requireOwnIdentity = async (owner: string, identityId: string | null): Promise<void> => {
+    if (identityId !== null && !(await vault.owns(owner, identityId)))
+      throw new IdentityNotOwnedError()
+  }
+
   return {
-    listHosts: () => registry.list(),
-    getHost: ({ hostId }) => registry.get(hostId),
-    createHost: (input) => registry.create(input),
-    updateHost: async ({ hostId, host }) => {
-      const before = await registry.get(hostId)
-      const after = await registry.update(hostId, host)
+    listHosts: ({ caller }) => registry.list(caller.userId),
+    getHost: ({ caller, hostId }) => registry.get(caller.userId, hostId),
+    createHost: async ({ caller, ...input }) => {
+      await requireOwnIdentity(caller.userId, input.identityId ?? null)
+      return registry.create(caller.userId, input)
+    },
+    updateHost: async ({ caller, hostId, host }) => {
+      const owner = caller.userId
+      await requireOwnIdentity(owner, host.identityId ?? null)
+      const before = await registry.get(owner, hostId)
+      const after = await registry.update(owner, hostId, host)
       // A pin belongs to the machine at one address and port. Pointing the
-      // host somewhere else is an admin edit that drops it; the next check
-      // starts trust-on-first-use again for the new machine.
+      // host somewhere else drops it; the next check starts trust-on-first-use
+      // again for the new machine.
       const dropped =
         before === null || after === null
           ? false
           : before.address !== after.address
-            ? await ledger.forgetHost(hostId)
+            ? await ledger.forgetHost(owner, hostId)
             : before.terminal.port !== after.terminal.port
-              ? await ledger.forget(hostId, before.terminal.port)
+              ? await ledger.forget(owner, hostId, before.terminal.port)
               : false
       if (dropped)
         logger.warn('net-hosts: pinned host key dropped, the host address or port changed', {
@@ -41,46 +63,52 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
         })
       return after
     },
-    removeHost: async ({ hostId }) => {
-      const removed = await registry.remove(hostId)
-      if (removed) await ledger.forgetHost(hostId)
+    removeHost: async ({ caller, hostId }) => {
+      const removed = await registry.remove(caller.userId, hostId)
+      if (removed) await ledger.forgetHost(caller.userId, hostId)
       return { removed }
     },
-    addShare: ({ hostId, share }) => registry.addShare(hostId, share),
-    removeShare: async ({ hostId, shareId }) => ({
-      removed: await registry.removeShare(hostId, shareId),
-    }),
-    listIdentities: () => vault.list(),
-    saveIdentity: (input) => vault.save(input),
-    removeIdentity: async ({ identityId }) => {
-      const hostIds = await registry.hostsUsingIdentity(identityId)
-      if (hostIds.length > 0) return { kind: 'in-use', hostIds }
-      return (await vault.remove(identityId)) ? { kind: 'removed' } : { kind: 'not-found' }
+    addShare: async ({ caller, hostId, share }) => {
+      await requireOwnIdentity(caller.userId, share.identityId ?? null)
+      return registry.addShare(caller.userId, hostId, share)
     },
-    checkOffers: async ({ address, reachNodeId }) => ({
-      offers: offersFromProbe(await reach.probePorts(reachNodeId, address, offerPorts())),
+    removeShare: async ({ caller, hostId, shareId }) => ({
+      removed: await registry.removeShare(caller.userId, hostId, shareId),
     }),
-    testConnection: async ({ address, port, reachNodeId, identityId, hostId }) => {
+    listIdentities: ({ caller }) => vault.list(caller.userId),
+    saveIdentity: ({ caller, ...input }) => vault.save(caller.userId, input),
+    removeIdentity: async ({ caller, identityId }) => {
+      const hostIds = await registry.hostsUsingIdentity(caller.userId, identityId)
+      if (hostIds.length > 0) return { kind: 'in-use', hostIds }
+      return (await vault.remove(caller.userId, identityId))
+        ? { kind: 'removed' }
+        : { kind: 'not-found' }
+    },
+    testConnection: async ({ caller, address, port, reachNodeId, identityId, hostId }) => {
+      const owner = caller.userId
+      // A pin or a host of another user is not the caller's to compare against.
+      const ownHostId =
+        hostId !== undefined && (await registry.get(owner, hostId)) !== null ? hostId : undefined
       const result = await runConnectionTest(
         {
           reach,
-          pinFor: (id, p) => ledger.pinFor(id, p),
-          resolveSignIn: (id) => vault.resolve(id),
+          pinFor: (id, p) => ledger.pinFor(owner, id, p),
+          resolveSignIn: (id) => vault.resolve(owner, id),
         },
-        { address, port, reachNodeId, identityId, hostId },
+        { address, port, reachNodeId, identityId, hostId: ownHostId },
       )
       // Outcomes only: never an address' secret, never a sign-in.
       logger.info('net-hosts: connection test', {
         meta: {
-          ...(hostId === undefined ? {} : { hostId }),
+          ...(ownHostId === undefined ? {} : { hostId: ownHostId }),
           outcomes: result.steps.map((step) => `${step.step}:${step.outcome}`).join(' '),
         },
       })
       return result
     },
-    listKnownHosts: () => ledger.list(),
-    checkHostKey: async ({ hostId, port: asked }) => {
-      const host = await registry.get(hostId)
+    listKnownHosts: ({ caller }) => ledger.list(caller.userId),
+    checkHostKey: async ({ caller, hostId, port: asked }) => {
+      const host = await registry.get(caller.userId, hostId)
       if (host === null) return { state: 'unreachable', detail: 'unknown host' }
       const port = asked ?? host.terminal.port
       const scan = await reach.scanSshHostKey(host.reachNodeId, host.address, port)
@@ -97,10 +125,10 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
         })
       return check
     },
-    trustHostKey: async ({ hostId, port, sha256 }) => {
-      const host = await registry.get(hostId)
+    trustHostKey: async ({ caller, hostId, port, sha256 }) => {
+      const host = await registry.get(caller.userId, hostId)
       if (host === null) return { kind: 'refused', reason: 'unknown-host' }
-      const result = await ledger.trust(hostId, port ?? host.terminal.port, sha256)
+      const result = await ledger.trust(caller.userId, hostId, port ?? host.terminal.port, sha256)
       logger.info('net-hosts: host key trust', {
         meta: {
           hostId,
@@ -109,10 +137,12 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
       })
       return result
     },
-    forgetHostKey: async ({ hostId, port }) => {
-      const host = await registry.get(hostId)
+    forgetHostKey: async ({ caller, hostId, port }) => {
+      const host = await registry.get(caller.userId, hostId)
       const forgotten =
-        host === null ? false : await ledger.forget(hostId, port ?? host.terminal.port)
+        host === null
+          ? false
+          : await ledger.forget(caller.userId, hostId, port ?? host.terminal.port)
       if (forgotten)
         logger.warn('net-hosts: pinned host key forgotten', {
           meta: { hostId },

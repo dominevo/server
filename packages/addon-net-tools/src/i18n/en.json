@@ -32,11 +32,6 @@
   "addHost": {
     "title": "Add host",
     "clusterNodes": "Start from a cluster node",
-    "offers": "What it offers",
-    "check": "Check what it offers",
-    "checking": "Checking…",
-    "checkHint": "Checks which ports answer from the node that reaches the host. Nothing is signed in.",
-    "nothingAnswers": "No known port answers at this address.",
     "terminal": "Terminal over SSH",
     "sftpShare": "Files over SFTP",
     "laterNote": "More shares can be added later from the host."

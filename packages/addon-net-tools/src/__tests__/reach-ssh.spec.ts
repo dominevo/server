@@ -245,23 +245,4 @@ describe('net-reach over a real SSH server', () => {
       }),
     ).toMatchObject({ kind: 'refused', reason: 'failed' })
   })
-
-  it('probes an open and a closed port from this node', async () => {
-    const provider = createReachProvider({
-      logger: silentLogger(),
-      peerBytes: undefined,
-    })
-    const closed = await startSshFixture([{ path: '/' }])
-    const closedPort = closed.port
-    await closed.close()
-    const { results } = await provider.probePorts({
-      address: '127.0.0.1',
-      ports: [server.port, closedPort],
-      timeoutMs: 1500,
-    })
-    expect(results).toEqual([
-      { port: server.port, open: true, latencyMs: expect.any(Number) },
-      { port: closedPort, open: false, latencyMs: null },
-    ])
-  })
 })

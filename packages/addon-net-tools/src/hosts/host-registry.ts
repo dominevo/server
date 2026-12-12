@@ -16,39 +16,45 @@ export interface HostRegistryDeps {
   readonly newId: () => string
 }
 
+/**
+ * The host records. EVERY method takes the owner first and sees only that user's records:
+ * a host another user created does not exist for the caller (D1170) — `null`, `false`, never
+ * a refusal that confirms it is there.
+ */
 export interface HostRegistry {
-  list(): Promise<readonly NetHost[]>
-  get(hostId: string): Promise<NetHost | null>
-  create(input: NetHostInput): Promise<NetHost>
-  /** `null` when the host does not exist. Shares, id and `createdAt` are kept. */
-  update(hostId: string, input: NetHostInput): Promise<NetHost | null>
-  remove(hostId: string): Promise<boolean>
-  addShare(hostId: string, input: NetShareInput): Promise<NetShare | null>
-  removeShare(hostId: string, shareId: string): Promise<boolean>
-  /** Hosts whose sign-in, or one of whose shares' sign-in, is this identity. */
-  hostsUsingIdentity(identityId: string): Promise<readonly string[]>
+  list(owner: string): Promise<readonly NetHost[]>
+  get(owner: string, hostId: string): Promise<NetHost | null>
+  create(owner: string, input: NetHostInput): Promise<NetHost>
+  /** `null` when the host is not the owner's. Shares, id, owner and `createdAt` are kept. */
+  update(owner: string, hostId: string, input: NetHostInput): Promise<NetHost | null>
+  remove(owner: string, hostId: string): Promise<boolean>
+  addShare(owner: string, hostId: string, input: NetShareInput): Promise<NetShare | null>
+  removeShare(owner: string, hostId: string, shareId: string): Promise<boolean>
+  /** The owner's hosts whose sign-in, or one of whose shares' sign-in, is this identity. */
+  hostsUsingIdentity(owner: string, identityId: string): Promise<readonly string[]>
 }
 
 /**
- * The host records. A host is written only from what the operator sent: nothing
+ * A host is written only from what the operator sent: nothing
  * here fills `managedIntegrationId` or `identityId` on its own (D356).
  */
 export function createHostRegistry(deps: HostRegistryDeps): HostRegistry {
-  const get = async (hostId: string): Promise<NetHost | null> =>
-    (await deps.hosts.get()).find((h) => h.id === hostId) ?? null
+  const get = async (owner: string, hostId: string): Promise<NetHost | null> =>
+    (await deps.hosts.get()).find((h) => h.id === hostId && h.ownerUserId === owner) ?? null
 
   const replace = async (next: NetHost): Promise<void> => {
     await deps.hosts.update((prev) => prev.map((h) => (h.id === next.id ? next : h)))
   }
 
   return {
-    list: () => deps.hosts.get(),
+    list: async (owner) => (await deps.hosts.get()).filter((h) => h.ownerUserId === owner),
     get,
-    create: async (input) => {
+    create: async (owner, input) => {
       const at = deps.now()
       const host: NetHost = {
         ...NetHostInputSchema.parse(input),
         id: deps.newId(),
+        ownerUserId: owner,
         shares: [],
         createdAt: at,
         updatedAt: at,
@@ -56,12 +62,13 @@ export function createHostRegistry(deps: HostRegistryDeps): HostRegistry {
       await deps.hosts.update((prev) => [...prev, host])
       return host
     },
-    update: async (hostId, input) => {
-      const current = await get(hostId)
+    update: async (owner, hostId, input) => {
+      const current = await get(owner, hostId)
       if (current === null) return null
       const next: NetHost = {
         ...NetHostInputSchema.parse(input),
         id: current.id,
+        ownerUserId: current.ownerUserId,
         shares: current.shares,
         createdAt: current.createdAt,
         updatedAt: deps.now(),
@@ -69,13 +76,13 @@ export function createHostRegistry(deps: HostRegistryDeps): HostRegistry {
       await replace(next)
       return next
     },
-    remove: async (hostId) => {
-      if ((await get(hostId)) === null) return false
+    remove: async (owner, hostId) => {
+      if ((await get(owner, hostId)) === null) return false
       await deps.hosts.update((prev) => prev.filter((h) => h.id !== hostId))
       return true
     },
-    addShare: async (hostId, input) => {
-      const current = await get(hostId)
+    addShare: async (owner, hostId, input) => {
+      const current = await get(owner, hostId)
       if (current === null) return null
       const share: NetShare = {
         ...NetShareInputSchema.parse(input),
@@ -88,8 +95,8 @@ export function createHostRegistry(deps: HostRegistryDeps): HostRegistry {
       })
       return share
     },
-    removeShare: async (hostId, shareId) => {
-      const current = await get(hostId)
+    removeShare: async (owner, hostId, shareId) => {
+      const current = await get(owner, hostId)
       if (current === null || !current.shares.some((s) => s.id === shareId)) return false
       await replace({
         ...current,
@@ -98,10 +105,12 @@ export function createHostRegistry(deps: HostRegistryDeps): HostRegistry {
       })
       return true
     },
-    hostsUsingIdentity: async (identityId) =>
+    hostsUsingIdentity: async (owner, identityId) =>
       (await deps.hosts.get())
         .filter(
-          (h) => h.identityId === identityId || h.shares.some((s) => s.identityId === identityId),
+          (h) =>
+            h.ownerUserId === owner &&
+            (h.identityId === identityId || h.shares.some((s) => s.identityId === identityId)),
         )
         .map((h) => h.id),
   }

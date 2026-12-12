@@ -105,7 +105,7 @@ export function useNodeDirectory(enabled: boolean): NetData<NetNodeDirectory> {
     NodeDirectorySchema.parse(await client.query('nodes', 'directory')),
   )
 }
-/** The hosts and shares a person may browse; a refusal (no `net-tools.browse`) is the read's error. */
+/** The hosts and shares a person may browse; a refusal (no `net-tools.use`) is the read's error. */
 export function useBrowsable(): NetData<readonly NetBrowsableHostRow[]> {
   const client = useCapClient()
   return useNetRead('browsable', async () =>

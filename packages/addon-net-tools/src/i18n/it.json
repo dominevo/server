@@ -32,11 +32,6 @@
   "addHost": {
     "title": "Aggiungi host",
     "clusterNodes": "Parti da un nodo del cluster",
-    "offers": "Cosa offre",
-    "check": "Controlla cosa offre",
-    "checking": "Controllo…",
-    "checkHint": "Controlla quali porte rispondono dal nodo che raggiunge l'host. Non viene fatto alcun accesso.",
-    "nothingAnswers": "Nessuna porta nota risponde a questo indirizzo.",
     "terminal": "Terminale via SSH",
     "sftpShare": "File via SFTP",
     "laterNote": "Altre condivisioni si possono aggiungere dopo, dall'host."

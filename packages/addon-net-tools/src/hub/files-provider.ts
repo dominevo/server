@@ -43,8 +43,9 @@ export type NetFilesCheckResult = { readonly kind: 'file' } | NetFilesRefusal
 
 /** The cap provider plus the one write the cap does not carry: an upload's bytes come by ticket. */
 export interface FilesService extends INetFilesProvider {
-  /** Write a NEW file from a peer-bytes ticket minted on the reach node's host. Admin callers only. */
+  /** Write a NEW file from a peer-bytes ticket minted on the reach node's host. `owner` is the host's owner. */
   upload(input: {
+    readonly owner: string
     readonly hostId: string
     readonly shareId: string
     readonly path: string
@@ -55,12 +56,13 @@ export interface FilesService extends INetFilesProvider {
    * look at the folder that holds it. Mints NO peer-bytes offer, so asking is free.
    */
   checkFile(input: {
+    readonly owner: string
     readonly hostId: string
     readonly shareId: string
     readonly path: string
   }): Promise<NetFilesCheckResult>
-  /** The node a share is reached from, or `null` for an unknown host. */
-  reachNodeOf(hostId: string): Promise<string | null>
+  /** The node a share is reached from, or `null` for a host that is not the owner's. */
+  reachNodeOf(owner: string, hostId: string): Promise<string | null>
 }
 
 const refuse = (
@@ -76,12 +78,13 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
 
   /** Everything a connection needs, or why there will be none. No socket is opened here. */
   const route = async (
+    owner: string,
     hostId: string,
     shareId: string,
     path: string,
     intent: RouteIntent,
   ): Promise<SftpRoute | NetFilesRefusal> => {
-    const host = await registry.get(hostId)
+    const host = await registry.get(owner, hostId)
     if (host === null) return refuse('unknown-host', 'no such host')
     const share = host.shares.find((s) => s.id === shareId)
     if (share === undefined) return refuse('unknown-share', 'no such share on this host')
@@ -98,6 +101,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     const port = share.port ?? host.terminal.port
     const credentials = await resolveRouteCredentials(
       { vault, ledger },
+      owner,
       host.id,
       host.address,
       port,
@@ -120,11 +124,16 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     result: { readonly kind: string; readonly reason?: string },
   ): void => {
     if (result.kind !== 'refused') {
-      if (op !== 'list') logger.info(`net-files: ${op}`, { meta: { hostId, outcome: result.kind } })
+      if (op !== 'list')
+        logger.info(`net-files: ${op}`, {
+          meta: { hostId, outcome: result.kind },
+        })
       return
     }
     const log = result.reason === 'host-key-changed' ? logger.error : logger.warn
-    log.call(logger, `net-files: ${op} refused`, { meta: { hostId, reason: result.reason } })
+    log.call(logger, `net-files: ${op} refused`, {
+      meta: { hostId, reason: result.reason },
+    })
   }
 
   /** A write that would act on the share's own start folder is refused: it is not an entry. */
@@ -133,8 +142,8 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
 
   return {
     listProtocols: async () => shareBackends.protocols(),
-    listBrowsable: async () =>
-      (await registry.list()).map(
+    listBrowsable: async ({ caller }) =>
+      (await registry.list(caller.userId)).map(
         (host): NetBrowsableHost => ({
           hostId: host.id,
           label: host.label,
@@ -150,15 +159,15 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
           })),
         }),
       ),
-    list: async ({ hostId, shareId, path }) => {
-      const r = await route(hostId, shareId, path, 'read')
+    list: async ({ caller, hostId, shareId, path }) => {
+      const r = await route(caller.userId, hostId, shareId, path, 'read')
       const result =
         r.kind === 'route' ? await reach.sftpList(r.reachNodeId, r.target, r.signIn, r.path) : r
       logOutcome('list', hostId, result)
       return result
     },
-    offerFile: async ({ hostId, shareId, path }) => {
-      const r = await route(hostId, shareId, path, 'read')
+    offerFile: async ({ caller, hostId, shareId, path }) => {
+      const r = await route(caller.userId, hostId, shareId, path, 'read')
       if (r.kind !== 'route') {
         logOutcome('offerFile', hostId, r)
         return r
@@ -167,8 +176,8 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       logOutcome('offerFile', hostId, result)
       return result.kind === 'refused' ? result : { ...result, reachNodeId: r.reachNodeId }
     },
-    checkFile: async ({ hostId, shareId, path }) => {
-      const r = await route(hostId, shareId, path, 'read')
+    checkFile: async ({ owner, hostId, shareId, path }) => {
+      const r = await route(owner, hostId, shareId, path, 'read')
       if (r.kind !== 'route') {
         logOutcome('checkFile', hostId, r)
         return r
@@ -189,8 +198,8 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       logOutcome('checkFile', hostId, result)
       return result
     },
-    rename: async ({ hostId, shareId, path, toPath }) => {
-      const r = await route(hostId, shareId, path, 'write')
+    rename: async ({ caller, hostId, shareId, path, toPath }) => {
+      const r = await route(caller.userId, hostId, shareId, path, 'write')
       const result: NetFilesDoneResult =
         r.kind !== 'route'
           ? r
@@ -207,8 +216,8 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       logOutcome('rename', hostId, result)
       return result
     },
-    remove: async ({ hostId, shareId, path }) => {
-      const r = await route(hostId, shareId, path, 'write')
+    remove: async ({ caller, hostId, shareId, path }) => {
+      const r = await route(caller.userId, hostId, shareId, path, 'write')
       const result: NetFilesDoneResult =
         r.kind !== 'route'
           ? r
@@ -218,8 +227,8 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       logOutcome('remove', hostId, result)
       return result
     },
-    upload: async ({ hostId, shareId, path, ticket }) => {
-      const r = await route(hostId, shareId, path, 'write')
+    upload: async ({ owner, hostId, shareId, path, ticket }) => {
+      const r = await route(owner, hostId, shareId, path, 'write')
       const result: NetFilesUploadResult =
         r.kind !== 'route'
           ? r
@@ -229,6 +238,6 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       logOutcome('upload', hostId, result)
       return result
     },
-    reachNodeOf: async (hostId) => (await registry.get(hostId))?.reachNodeId ?? null,
+    reachNodeOf: async (owner, hostId) => (await registry.get(owner, hostId))?.reachNodeId ?? null,
   }
 }

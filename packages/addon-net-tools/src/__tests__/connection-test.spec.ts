@@ -12,7 +12,7 @@ import {
 } from '../hosts/connection-test.js'
 import type { ResolvedSignIn } from '../hosts/identity-vault.js'
 import { permissionsOfMode } from '../reach/permissions.js'
-import { hostInput, hubFixture, keyOf } from './hub-fixture.js'
+import { ALICE, hostInput, hubFixture, keyOf } from './hub-fixture.js'
 
 interface Script {
   open?: boolean
@@ -26,18 +26,17 @@ interface Script {
 function fakeDeps(script: Script = {}) {
   const calls: string[] = []
   const sentSignIns: unknown[] = []
+  let clock = 0
   const deps: ConnectionTestDeps = {
     reach: {
-      probePorts: async (_node, _address, ports) => {
-        calls.push('probe')
-        return ports.map((port) => ({
-          port,
-          open: script.open ?? true,
-          latencyMs: script.open === false ? null : 4,
-        }))
-      },
       scanSshHostKey: async () => {
         calls.push('scan')
+        if (script.open === false)
+          return {
+            kind: 'refused',
+            reason: 'unreachable',
+            detail: 'connection refused',
+          }
         return script.scan ?? { kind: 'presented', hostKey: keyOf('a') }
       },
       sftpList: async (_node, target, signIn, path) => {
@@ -58,11 +57,13 @@ function fakeDeps(script: Script = {}) {
         throw new Error('not used')
       },
     },
+    now: () => (clock += 4),
     pinFor: async (hostId, port): Promise<NetKnownHost | null> =>
       script.pinned === null || script.pinned === undefined
         ? null
         : {
             hostId,
+            ownerUserId: ALICE.userId,
             address: 'nas.example.com',
             port,
             hostKey: script.pinned,
@@ -94,7 +95,7 @@ describe('runConnectionTest', () => {
     const result = await runConnectionTest(deps, input)
     expect(outcomes(result.steps)).toEqual(['reach:ok', 'host-key:ok', 'sign-in:ok'])
     expect(result.steps[0]?.latencyMs).toBe(4)
-    expect(calls).toEqual(['probe', 'scan', `list:${SIGN_IN_PROBE_PATH}:${keyOf('a').sha256}`])
+    expect(calls).toEqual(['scan', `list:${SIGN_IN_PROBE_PATH}:${keyOf('a').sha256}`])
     expect(sentSignIns).toHaveLength(1)
   })
 
@@ -106,7 +107,7 @@ describe('runConnectionTest', () => {
       'host-key:skipped:earlier-step-failed',
       'sign-in:skipped:earlier-step-failed',
     ])
-    expect(calls).toEqual(['probe'])
+    expect(calls).toEqual(['scan'])
   })
 
   it('an unconfirmed key is shown as unknown and the sign-in is NOT sent', async () => {
@@ -118,7 +119,7 @@ describe('runConnectionTest', () => {
       'sign-in:skipped:host-key-unknown',
     ])
     expect(result.steps[1]?.hostKey).toEqual(keyOf('a'))
-    expect(calls).toEqual(['probe', 'scan'])
+    expect(calls).toEqual(['scan'])
     expect(sentSignIns).toEqual([])
   })
 
@@ -232,11 +233,7 @@ describe('net-hosts testConnection', () => {
       hostId: host.id,
     })
     expect(outcomes(result.steps)).toEqual(['reach:ok', 'host-key:ok', 'sign-in:ok'])
-    expect(fx.calls.map((c) => `${c.op}@${c.nodeId}`)).toEqual([
-      'probe@node-02',
-      'scan@node-02',
-      'list@node-02',
-    ])
+    expect(fx.calls.map((c) => `${c.op}@${c.nodeId}`)).toEqual(['scan@node-02', 'list@node-02'])
     expect(JSON.stringify(result)).not.toContain('fixture-host-secret')
   })
 })

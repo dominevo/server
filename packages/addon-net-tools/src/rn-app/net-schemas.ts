@@ -15,7 +15,6 @@ import type {
   NetHostKeyCheck,
   NetIdentity,
   NetKnownHost,
-  NetOffer,
   NetTrustResult,
 } from '@dominevo/types'
 import { z } from 'zod'
@@ -69,6 +68,7 @@ export type NetTerminalRow = z.infer<typeof TerminalSchema>
 
 export const HostSchema = z.looseObject({
   id: z.string(),
+  ownerUserId: z.string(),
   label: z.string(),
   address: z.string(),
   system: z.enum(NET_HOST_SYSTEMS),
@@ -90,6 +90,7 @@ export const HostOrNullSchema = HostSchema.nullable()
 
 export const IdentitySchema = z.object({
   id: z.string(),
+  ownerUserId: z.string(),
   label: z.string(),
   username: z.string(),
   method: z.enum(['password', 'key']),
@@ -102,6 +103,7 @@ export const IdentityListSchema = z.array(IdentitySchema).readonly()
 
 export const KnownHostSchema = z.object({
   hostId: z.string(),
+  ownerUserId: z.string(),
   address: z.string(),
   port: PortSchema,
   hostKey: HostKeySchema,
@@ -136,22 +138,6 @@ export const RemoveIdentityResultSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('in-use'), hostIds: z.array(z.string()).readonly() }),
 ])
 export type NetRemoveIdentityResult = z.infer<typeof RemoveIdentityResultSchema>
-
-export const OffersResultSchema = z.object({
-  offers: z
-    .array(
-      z.object({
-        service: z.enum(['ssh', 'smb', 'sftp', 'nfs', 'webdav', 'ftp']),
-        probe: z.object({
-          port: PortSchema,
-          open: z.boolean(),
-          latencyMs: z.number().nullable(),
-        }),
-      }),
-    )
-    .readonly(),
-})
-export type NetOffersResult = z.infer<typeof OffersResultSchema>
 
 export const ConnectionStepSchema = z.object({
   step: z.enum(['reach', 'host-key', 'sign-in']),
@@ -254,7 +240,6 @@ export interface NetSchemaConformance {
   readonly knownHost: (row: NetKnownHostRow) => NetKnownHost
   readonly hostKeyCheck: (row: NetHostKeyCheckRow) => NetHostKeyCheck
   readonly trust: (row: NetTrustResultRow) => NetTrustResult
-  readonly offer: (row: NetOffersResult['offers'][number]) => NetOffer
   readonly entry: (row: NetFileEntryRow) => NetFileEntry
   readonly listed: (row: Extract<NetListResult, { kind: 'listed' }>) => NetFilesListResult
   readonly browsable: (row: NetBrowsableHostRow) => NetBrowsableHost
@@ -267,7 +252,6 @@ export const NET_SCHEMA_CONFORMANCE: NetSchemaConformance = {
   knownHost: (row) => row,
   hostKeyCheck: (row) => row,
   trust: (row) => row,
-  offer: (row) => row,
   entry: (row) => row,
   listed: (row) => row,
   browsable: (row) => row,

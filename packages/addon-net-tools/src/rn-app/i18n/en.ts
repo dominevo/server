@@ -69,10 +69,6 @@ export const EN: NetCatalog = {
     'net.host.dropsKey':
       'Changing the address or port drops the confirmed SSH key: it will have to be confirmed again.',
     'net.host.offers': 'What answers',
-    'net.host.check': 'Check',
-    'net.host.checking': 'Checking…',
-    'net.host.checkHint': 'Check which services answer at this address.',
-    'net.host.nothingAnswers': 'Nothing answered',
     'net.host.useSsh': 'Use SSH',
     'net.host.sftpShare': 'Add a file share over SFTP',
     'net.host.laterNote': 'Terminal options and more shares can be set after the host is saved.',

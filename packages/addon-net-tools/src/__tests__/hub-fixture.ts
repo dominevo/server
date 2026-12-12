@@ -1,4 +1,5 @@
 import type {
+  CapCaller,
   IScopedLogger,
   NetFileEntry,
   NetHost,
@@ -12,12 +13,15 @@ import type {
 } from '@dominevo/types'
 import { type NetHostInput, NetHostInputSchema, NetShareInputSchema } from '@dominevo/types'
 import { createHostRegistry, type NetShareInput } from '../hosts/host-registry.js'
-import { createIdentityVault, type StoredIdentity } from '../hosts/identity-vault.js'
+import { createIdentityVault, type OwnedIdentity } from '../hosts/identity-vault.js'
 import { createTrustLedger } from '../hosts/trust-ledger.js'
 import { createFilesProvider } from '../hub/files-provider.js'
 import { createHostsProvider } from '../hub/hosts-provider.js'
 import type { ReachPort } from '../reach-port.js'
 import { memoryCell } from '../state-cell.js'
+import { ADMIN, ALICE, BOB, filesAs, hostsAs } from './callers.js'
+
+export { ADMIN, ALICE, BOB }
 
 export const keyOf = (letter: string): NetSshHostKey => ({
   keyType: 'ssh-ed25519',
@@ -30,7 +34,7 @@ export const shareInput = (input: NetShareInput) => NetShareInputSchema.parse(in
 
 /** One call the hub made to a node's connector — what was sent, and from where. */
 export interface ReachCall {
-  readonly op: 'probe' | 'scan' | 'list' | 'offer' | 'rename' | 'remove' | 'write'
+  readonly op: 'scan' | 'list' | 'offer' | 'rename' | 'remove' | 'write'
   readonly nodeId: string
   readonly target?: NetReachSshTarget
   readonly signIn?: NetReachSignIn
@@ -51,7 +55,7 @@ export function silentLogger(): IScopedLogger {
   return logger
 }
 
-export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
+export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
   let clock = 1_000
   let ids = 0
   const calls: ReachCall[] = []
@@ -60,14 +64,6 @@ export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
   /** The key the "server" presents now; swap it to simulate a reinstall or an impostor. */
   const presenting = { key: keyOf('a') }
   const reach: ReachPort = {
-    probePorts: async (nodeId, _address, ports) => {
-      calls.push({ op: 'probe', nodeId })
-      return ports.map((port) => ({
-        port,
-        open: port === 22 || port === 445,
-        latencyMs: port === 22 || port === 445 ? 3 : null,
-      }))
-    },
     scanSshHostKey: async (nodeId, _address, port): Promise<NetReachScanResult> => {
       calls.push({ op: 'scan', nodeId, port })
       return { kind: 'presented', hostKey: presenting.key }
@@ -111,7 +107,7 @@ export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
   }
   const hostsCell = memoryCell<readonly NetHost[]>([])
   const knownHostsCell = memoryCell<readonly NetKnownHost[]>([])
-  const identitiesCell = memoryCell<readonly StoredIdentity[]>(initialIdentities)
+  const identitiesCell = memoryCell<readonly OwnedIdentity[]>(initialIdentities)
   const newId = (): string => `id-${++ids}`
   const registry = createHostRegistry({
     hosts: hostsCell,
@@ -124,9 +120,17 @@ export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
     now: () => clock,
   })
   const deps = { registry, vault, ledger, reach, logger: silentLogger() }
+  const hostsProvider = createHostsProvider(deps)
+  const filesProvider = createFilesProvider(deps)
   return {
-    hosts: createHostsProvider(deps),
-    files: createFilesProvider(deps),
+    /** Alice's view of the cap; `as(person)` is anyone else's. */
+    hosts: hostsAs(hostsProvider, ALICE),
+    files: filesAs(filesProvider, ALICE),
+    as: (caller: CapCaller) => ({
+      hosts: hostsAs(hostsProvider, caller),
+      files: filesAs(filesProvider, caller),
+    }),
+    filesService: filesProvider,
     registry,
     vault,
     ledger,

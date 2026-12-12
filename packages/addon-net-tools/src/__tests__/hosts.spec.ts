@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hostInput, hubFixture, shareInput } from './hub-fixture.js'
+import { ALICE, hostInput, hubFixture, shareInput } from './hub-fixture.js'
 
 const KEYCHAIN_MARKER = {
   $secret: 'secret://net-tools/addon/identities[i1].password',
@@ -70,25 +70,6 @@ describe('net-hosts registry', () => {
     expect(await fx.hosts.updateHost({ hostId: 'nope', host: hostInput(host) })).toBeNull()
   })
 
-  it('"check what it offers" probes from the chosen node and maps ports to services', async () => {
-    const fx = hubFixture()
-    const { offers } = await fx.hosts.checkOffers({
-      address: '192.0.2.14',
-      reachNodeId: 'node-02',
-    })
-    expect(fx.calls).toEqual([{ op: 'probe', nodeId: 'node-02' }])
-    expect(offers.map((o) => [o.service, o.probe.open])).toEqual([
-      ['ssh', true],
-      ['sftp', true],
-      ['smb', true],
-      ['nfs', false],
-      ['webdav', false],
-      ['ftp', false],
-    ])
-    // A port that did not answer has no latency — never 0.
-    expect(offers.find((o) => o.service === 'nfs')?.probe.latencyMs).toBeNull()
-  })
-
   it('an identity view never carries a secret, and an edit keeps the stored one', async () => {
     const fx = hubFixture()
     const saved = await fx.hosts.saveIdentity({
@@ -99,6 +80,7 @@ describe('net-hosts registry', () => {
     })
     expect(saved).toEqual({
       id: saved.id,
+      ownerUserId: ALICE.userId,
       label: 'nas-admin',
       username: 'admin',
       method: 'password',
@@ -118,6 +100,7 @@ describe('net-hosts registry', () => {
     expect(await fx.identitiesCell.get()).toEqual([
       {
         id: saved.id,
+        ownerUserId: ALICE.userId,
         label: 'renamed',
         username: 'admin',
         method: 'password',
@@ -172,6 +155,7 @@ describe('net-hosts registry', () => {
     const fx = hubFixture([
       {
         id: 'i1',
+        ownerUserId: ALICE.userId,
         label: 'locked',
         username: 'admin',
         method: 'password',

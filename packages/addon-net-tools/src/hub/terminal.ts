@@ -1,20 +1,24 @@
 /**
  * The hub side of the Net tools terminal (planning#1139): a WebSocket on the data plane
- * (D1133, `access: 'admin'`) whose bytes are an SSH shell the HUB opens itself, through the
+ * (D1133, `access: 'authenticated'` + the `net-tools.use` feature) whose bytes are an SSH shell the HUB opens itself, through the
  * same pinned host key and vault sign-in as the SFTP. Wire protocol: `shared/terminal-protocol.ts`.
  *
- * Opening needs no cap call: the hub gate has authenticated the upgrade as an admin and
- * wrote the user into `x-dominevo-user`, so the host id rides the query string and auth
- * stays the hub session. A host not reached from the hub is refused before any connect.
+ * Opening needs no cap call: the hub gate has authenticated the upgrade and wrote the user
+ * id into `x-dominevo-user-id`, so the host id rides the query string and auth stays the hub
+ * session. The host must be the caller's own (an administrator's too) and is checked before any
+ * secret is read; a person holds at most {@link MAX_TERMINALS_PER_USER} shells, an administrator
+ * only the hub total. A host not reached from the hub is refused before any connect.
  */
 import type { IncomingMessage } from 'node:http'
 import {
   type AddonDataPlane,
   type AddonDataPlaneHandle,
   CALLER_USERNAME_HEADER,
+  NET_TOOLS_USE_FEATURE,
   type DataPlaneUpgradeHandler,
   type IScopedLogger,
 } from '@dominevo/types'
+import { callerOf } from './caller.js'
 import { type RawData, type WebSocket, WebSocketServer } from 'ws'
 import type { HostRegistry } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
@@ -34,6 +38,8 @@ import {
 export const TERMINAL_IDLE_MS = 15 * 60_000
 /** Shells open at once on this hub. */
 export const MAX_TERMINALS = 8
+/** Shells one person (not an administrator) holds open at once. */
+export const MAX_TERMINALS_PER_USER = 2
 /** A frame from the client larger than this is a protocol violation (keystrokes are small). */
 const MAX_CLIENT_FRAME_BYTES = 1 << 20
 /** Output waiting in the socket past this pauses the shell until it is flushed (D447). */
@@ -54,6 +60,7 @@ export interface TerminalDeps {
   readonly ownNodeId: string
   readonly idleMs?: number
   readonly maxTerminals?: number
+  readonly maxTerminalsPerUser?: number
   readonly now?: () => number
   /** Replaceable so a spec can supply a shell without a network. */
   readonly openShell?: OpenShell
@@ -126,17 +133,23 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
   const { logger } = deps
   const idleMs = deps.idleMs ?? TERMINAL_IDLE_MS
   const maxTerminals = deps.maxTerminals ?? MAX_TERMINALS
+  const maxPerUser = deps.maxTerminalsPerUser ?? MAX_TERMINALS_PER_USER
   const now = deps.now ?? Date.now
   const openShell = deps.openShell ?? openPinnedShell
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_CLIENT_FRAME_BYTES,
   })
-  const sessions = new Set<{ end(reason: EndReason): void }>()
+  const sessions = new Set<{
+    readonly userId: string
+    end(reason: EndReason): void
+  }>()
 
   /** Why a host cannot be given a shell from here, or what the shell needs. */
-  const prepare = async (hostId: string) => {
-    const host = await deps.registry.get(hostId)
+  const prepare = async (owner: string, hostId: string) => {
+    // The owner check comes first: a host that is not the caller's is `unknown-host`, and
+    // nothing of it — no pin, no identity, no keychain entry — is read.
+    const host = await deps.registry.get(owner, hostId)
     if (host === null) return { kind: 'refused' as const, reason: 'unknown-host' }
     // Before any connect and any keychain read: the hub opens the shell itself, so a host
     // another node reaches cannot be served from here.
@@ -148,6 +161,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     if (!host.terminal.ssh) return { kind: 'refused' as const, reason: 'ssh-not-enabled' }
     const credentials = await resolveRouteCredentials(
       deps,
+      owner,
       host.id,
       host.address,
       host.terminal.port,
@@ -161,6 +175,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
   const run = async (ws: WebSocket, req: IncomingMessage): Promise<void> => {
     const startedAt = now()
     const user = userOf(req)
+    const caller = callerOf(req)
     const address = parseAddress(req.url)
     const hostId = address?.hostId ?? ''
     let shell: TerminalShell | null = null
@@ -171,7 +186,10 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     const send = (control: TerminalServerControl): void => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(control))
     }
-    const session = { end: (reason: EndReason): void => end(reason) }
+    const session = {
+      userId: caller?.userId ?? '',
+      end: (reason: EndReason): void => end(reason),
+    }
     // One teardown, one log line, for every way a terminal stops (D391).
     function end(reason: EndReason, detail?: string): void {
       if (ended !== null) return
@@ -224,11 +242,18 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     // Frames that arrive while the shell is still opening wait in the socket.
     ws.pause()
 
+    if (caller === null) return end('refused:no-caller')
     if (address === null) return end('refused:bad-request')
     if (sessions.size > maxTerminals) return end('refused:too-many-terminals')
+    // A person is bounded per user; an administrator only by the hub total.
+    if (
+      !caller.isAdmin &&
+      [...sessions].filter((s) => s.userId === caller.userId).length > maxPerUser
+    )
+      return end('refused:too-many-terminals-for-user')
     logger.info('net-terminal: opening', { meta: { hostId, user } })
     touch()
-    const prepared = await prepare(address.hostId)
+    const prepared = await prepare(caller.userId, address.hostId)
     if (ended !== null) return
     if (prepared.kind !== 'ready') return end(`refused:${prepared.reason}`)
     const opened = await openShell(prepared.credentials.target, prepared.credentials.signIn, {
@@ -314,7 +339,10 @@ export interface TerminalPlane {
   readonly handle: AddonDataPlaneHandle
 }
 
-/** Admin only: a shell is a root-equivalent door, and the hub gate says who may knock. */
+/**
+ * A shell is a root-equivalent door: the hub gate admits a person only with `net-tools.use`,
+ * and the owner check inside refuses every host that is not theirs.
+ */
 export async function serveTerminalPlane(
   dataPlane: AddonDataPlane,
   deps: TerminalDeps,
@@ -322,7 +350,8 @@ export async function serveTerminalPlane(
   const service = createTerminalService(deps)
   const handle = await dataPlane.serve({
     prefix: TERMINAL_PREFIX,
-    access: 'admin',
+    access: 'authenticated',
+    feature: NET_TOOLS_USE_FEATURE,
     handler: (_req, res) => {
       res.writeHead(426, {
         'content-type': 'application/json',

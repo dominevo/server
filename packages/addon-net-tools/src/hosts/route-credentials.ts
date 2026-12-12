@@ -24,19 +24,21 @@ const refuse = (reason: Refused, detail: string): NetFilesRefusal => ({
 /**
  * What an SSH connection to `(address, port)` needs, or why there will be none: the pinned
  * host key first (without one nothing is resolved from the keychain; a pin belongs to the
- * address and port it was confirmed on), then the sign-in. Files and the terminal share it.
+ * address and port it was confirmed on), then the sign-in. Files and the terminal share it. Only the owner's pin and the owner's identity are read: a host of
+ * another user, or an identity of another user, resolves to nothing (D1170).
  */
 export async function resolveRouteCredentials(
   deps: RouteCredentialsDeps,
+  owner: string,
   hostId: string,
   address: string,
   port: number,
   identityId: string | null,
 ): Promise<RouteCredentials | NetFilesRefusal> {
-  const pinned = await deps.ledger.pinFor(hostId, port)
+  const pinned = await deps.ledger.pinFor(owner, hostId, port)
   if (pinned === null) return { kind: 'refused', reason: 'host-key-unknown' }
   if (identityId === null) return refuse('no-sign-in', 'the host has no sign-in')
-  const resolved = await deps.vault.resolve(identityId)
+  const resolved = await deps.vault.resolve(owner, identityId)
   if (resolved.kind === 'missing') return refuse('no-sign-in', resolved.detail)
   if (resolved.kind === 'unavailable') return refuse('sign-in-unavailable', resolved.detail)
   return {

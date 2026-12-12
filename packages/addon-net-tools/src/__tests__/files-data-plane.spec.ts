@@ -5,6 +5,7 @@ import type {
   AddonDataPlane,
   AddonDataPlaneServeOptions,
   DataPlaneHandler,
+  CapCaller,
   IScopedLogger,
   NetFilesOfferResult,
 } from '@dominevo/types'
@@ -14,7 +15,9 @@ import {
   createUploadHandler,
   serveFilePlanes,
 } from '../hub/files-data-plane.js'
+import { CALLER_IS_ADMIN_HEADER, CALLER_USER_ID_HEADER } from '@dominevo/types'
 import type { FilesService, NetFilesUploadResult } from '../hub/files-provider.js'
+import { ALICE, BOB } from './callers.js'
 import { silentLogger } from './hub-fixture.js'
 import { type LoopbackPeerBytes, loopbackPeerBytes } from './peer-bytes-fixture.js'
 
@@ -23,6 +26,8 @@ const PAYLOAD = randomBytes(350_000)
 /** A files service whose reach side is the loopback peer-bytes: real HTTP, real backpressure. */
 function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
   const seen: string[] = []
+  /** Whose records each call was scoped to: the data plane hands the caller's id, never the client's. */
+  const owners: string[] = []
   const stored = new Map<string, Buffer>()
   /** How each pull of an upload body ended on the reach side: bytes seen, and the error if cut. */
   const pulls: { bytes: number; error: string | null }[] = []
@@ -37,12 +42,15 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
     list: unused,
     rename: unused,
     remove: unused,
-    checkFile: async ({ path }) => {
+    checkFile: async ({ owner, path }) => {
+      owners.push(owner)
       seen.push(`check:${path}`)
       return offerAnswer === null || offerAnswer.kind !== 'refused' ? { kind: 'file' } : offerAnswer
     },
-    reachNodeOf: async (hostId) => (hostId === 'h1' ? reachNodeId : null),
-    offerFile: async ({ path }) => {
+    reachNodeOf: async (owner, hostId) =>
+      hostId === 'h1' && owner === ALICE.userId ? reachNodeId : null,
+    offerFile: async ({ caller, path }) => {
+      owners.push(caller.userId)
       seen.push(`offer:${path}`)
       if (offerAnswer !== null) return offerAnswer
       const offer = await bytes.peerBytes.offer({
@@ -63,7 +71,8 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
         ticket: offer.ticket,
       }
     },
-    upload: async ({ path, ticket }) => {
+    upload: async ({ owner, path, ticket }) => {
+      owners.push(owner)
       seen.push(`upload:${path}`)
       if (uploadAnswer !== null) return uploadAnswer
       const opened = await bytes.peerBytes.open(ticket)
@@ -84,6 +93,7 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
   return {
     files,
     seen,
+    owners,
     stored,
     pulls,
     refuseOffer: (answer: NetFilesOfferResult) => {
@@ -95,8 +105,18 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
   }
 }
 
-async function serve(handler: DataPlaneHandler): Promise<{ url: string; server: Server }> {
-  const server = createServer((req, res) => void handler(req, res))
+/** What the hub's gate writes after it verified the session; `null` is a request that carries nothing. */
+async function serve(
+  handler: DataPlaneHandler,
+  principal: CapCaller | null = ALICE,
+): Promise<{ url: string; server: Server }> {
+  const server = createServer((req, res) => {
+    if (principal !== null) {
+      req.headers[CALLER_USER_ID_HEADER] = principal.userId
+      req.headers[CALLER_IS_ADMIN_HEADER] = principal.isAdmin ? '1' : '0'
+    }
+    void handler(req, res)
+  })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address: AddressInfo | string | null = server.address()
   if (address === null || typeof address === 'string') throw new Error('no port')
@@ -113,7 +133,12 @@ describe('net-files browser byte path', () => {
     for (const s of servers.splice(0)) await new Promise<void>((r) => s.close(() => r()))
     await bytes.close()
   })
-  const mount = async (kind: 'download' | 'upload', reachNodeId = 'hub', uploadIdleMs?: number) => {
+  const mount = async (
+    kind: 'download' | 'upload',
+    reachNodeId = 'hub',
+    uploadIdleMs?: number,
+    principal: CapCaller | null = ALICE,
+  ) => {
     const fake = fakeFiles(bytes, reachNodeId)
     const warnings: { message: string; meta: unknown }[] = []
     const logger: IScopedLogger = {
@@ -131,6 +156,7 @@ describe('net-files browser byte path', () => {
     }
     const { url, server } = await serve(
       kind === 'download' ? createDownloadHandler(deps) : createUploadHandler(deps),
+      principal,
     )
     servers.push(server)
     return { url, fake, warnings }
@@ -161,9 +187,14 @@ describe('net-files browser byte path', () => {
     const down = await mount('download', 'node-02')
     const got = await fetch(`${down.url}/h1/s1?path=a`)
     expect(got.status).toBe(501)
-    expect(await got.json()).toMatchObject({ reason: 'reach-node-bytes-unsupported' })
+    expect(await got.json()).toMatchObject({
+      reason: 'reach-node-bytes-unsupported',
+    })
     const up = await mount('upload', 'node-02')
-    const put = await fetch(`${up.url}/h1/s1?path=a`, { method: 'PUT', body: PAYLOAD })
+    const put = await fetch(`${up.url}/h1/s1?path=a`, {
+      method: 'PUT',
+      body: PAYLOAD,
+    })
     expect(put.status).toBe(501)
     expect([...down.fake.seen, ...up.fake.seen]).toEqual([])
     expect(bytes.offered()).toBe(0)
@@ -171,16 +202,25 @@ describe('net-files browser byte path', () => {
 
   it('an upload hands the request body to the reach side, byte for byte', async () => {
     const { url, fake } = await mount('upload')
-    const response = await fetch(`${url}/h1/s1?path=in%2Fnew.bin`, { method: 'PUT', body: PAYLOAD })
+    const response = await fetch(`${url}/h1/s1?path=in%2Fnew.bin`, {
+      method: 'PUT',
+      body: PAYLOAD,
+    })
     expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({ kind: 'written', bytes: PAYLOAD.length })
+    expect(await response.json()).toEqual({
+      kind: 'written',
+      bytes: PAYLOAD.length,
+    })
     expect(fake.stored.get('in/new.bin')?.equals(PAYLOAD)).toBe(true)
   })
 
   it('a refused upload answers its reason and never pulls the body', async () => {
     const { url, fake } = await mount('upload')
     fake.refuseUpload({ kind: 'refused', reason: 'exists', detail: 'taken' })
-    const response = await fetch(`${url}/h1/s1?path=a.txt`, { method: 'PUT', body: PAYLOAD })
+    const response = await fetch(`${url}/h1/s1?path=a.txt`, {
+      method: 'PUT',
+      body: PAYLOAD,
+    })
     expect(response.status).toBe(409)
     expect(await response.json()).toEqual({ reason: 'exists' })
     expect(bytes.opened()).toBe(0)
@@ -272,7 +312,11 @@ describe('net-files browser byte path', () => {
     const dataPlane: AddonDataPlane = {
       serve: async (options) => {
         served.push(options)
-        return { baseUrl: 'http://127.0.0.1:0', prefix: options.prefix, dispose: async () => {} }
+        return {
+          baseUrl: 'http://127.0.0.1:0',
+          prefix: options.prefix,
+          dispose: async () => {},
+        }
       },
       proxy: async () => {
         throw new Error('unused')
@@ -285,11 +329,49 @@ describe('net-files browser byte path', () => {
       ownNodeId: 'hub',
       logger: silentLogger(),
     })
-    const gates = served.map(({ prefix, access, feature }) => ({ prefix, access, feature }))
+    const gates = served.map(({ prefix, access, feature }) => ({
+      prefix,
+      access,
+      feature,
+    }))
     expect(gates).toEqual([
-      { prefix: 'download', access: 'authenticated', feature: 'net-tools.browse' },
-      { prefix: 'upload', access: 'admin', feature: undefined },
+      { prefix: 'download', access: 'authenticated', feature: 'net-tools.use' },
+      { prefix: 'upload', access: 'authenticated', feature: 'net-tools.use' },
     ])
+  })
+
+  it('a request the hub stamped with no caller is refused before anything is read, named', async () => {
+    for (const kind of ['download', 'upload'] as const) {
+      const { url, fake, warnings } = await mount(kind, 'hub', undefined, null)
+      const response =
+        kind === 'download'
+          ? await fetch(`${url}/h1/s1?path=a.txt`)
+          : await fetch(`${url}/h1/s1?path=a.txt`, {
+              method: 'PUT',
+              body: PAYLOAD,
+            })
+      expect(response.status).toBe(401)
+      expect(await response.json()).toEqual({ reason: 'no-caller' })
+      expect(fake.seen).toEqual([])
+      expect(bytes.opened()).toBe(0)
+      expect(warnings.map((w) => w.message)).toEqual(['net-files: byte path refused, no caller'])
+    }
+  })
+
+  it('serves a file under the caller who asked: another person gets the host as unknown, never its bytes', async () => {
+    const { url, fake } = await mount('download', 'hub', undefined, ALICE)
+    const own = await fetch(`${url}/h1/s1?path=a.txt&check=1`)
+    expect(fake.owners).toEqual([ALICE.userId])
+    expect(own.status).toBe(204)
+    const stranger = await mount('download', 'hub', undefined, BOB)
+    stranger.fake.refuseOffer({
+      kind: 'refused',
+      reason: 'unknown-host',
+      detail: 'no such host',
+    })
+    const refused = await fetch(`${stranger.url}/h1/s1?path=a.txt`)
+    expect(refused.status).toBe(404)
+    expect(stranger.fake.owners).toEqual([BOB.userId])
   })
 
   it('refuses a request that names no file or uses the wrong method', async () => {

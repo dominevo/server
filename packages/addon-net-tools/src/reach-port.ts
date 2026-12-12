@@ -1,6 +1,5 @@
 import {
   type AddonApi,
-  type NetPortProbeResult,
   type NetReachDoneResult,
   type NetReachListResult,
   type NetReachOfferResult,
@@ -17,11 +16,6 @@ import {
  * connection must ORIGINATE on; the pin is transport-level (`nodePin`).
  */
 export interface ReachPort {
-  probePorts(
-    nodeId: string,
-    address: string,
-    ports: readonly number[],
-  ): Promise<readonly NetPortProbeResult[]>
   scanSshHostKey(nodeId: string, address: string, port: number): Promise<NetReachScanResult>
   sftpList(
     nodeId: string,
@@ -62,9 +56,6 @@ export type NetReachClient = Pick<AddonApi, 'netReach'>
 
 export function createReachPort(api: NetReachClient): ReachPort {
   return {
-    probePorts: async (nodeId, address, ports) =>
-      (await api.netReach.probePorts.mutate({ address, ports: [...ports] }, nodePin(nodeId)))
-        .results,
     scanSshHostKey: (nodeId, address, port) =>
       api.netReach.scanSshHostKey.mutate({ address, port }, nodePin(nodeId)),
     sftpList: (nodeId, target, signIn, path) =>

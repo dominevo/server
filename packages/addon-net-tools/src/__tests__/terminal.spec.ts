@@ -1,13 +1,19 @@
 import { createServer, type Server } from 'node:http'
 import { PassThrough } from 'node:stream'
-import { CALLER_USERNAME_HEADER, type IScopedLogger } from '@dominevo/types'
+import {
+  CALLER_IS_ADMIN_HEADER,
+  CALLER_USER_ID_HEADER,
+  CALLER_USERNAME_HEADER,
+  type CapCaller,
+  type IScopedLogger,
+} from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WebSocket, { WebSocketServer } from 'ws'
 import { createTerminalService, type TerminalService } from '../hub/terminal.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
 import type { OpenShell, TerminalSize } from '../reach/ssh-shell.js'
 import { parseClientControl } from '../shared/terminal-protocol.js'
-import { hostInput, hubFixture, keyOf } from './hub-fixture.js'
+import { ADMIN, ALICE, BOB, hostInput, hubFixture, keyOf } from './hub-fixture.js'
 
 interface FakeShell {
   /** What the remote shell reads (what the browser typed). */
@@ -51,18 +57,21 @@ interface SeedOptions {
   /** `false`: the host key is never confirmed, so nothing is pinned. */
   readonly pinned?: boolean
   readonly sshEnabled?: boolean
+  /** Whose host it is; the person the hub stamps on the socket must be this one to reach it. */
+  readonly owner?: CapCaller
 }
 
 async function seed(reachNodeId: string, options: SeedOptions = {}) {
-  const { withIdentity = true, pinned = true, sshEnabled = true } = options
+  const { withIdentity = true, pinned = true, sshEnabled = true, owner = ALICE } = options
   const fx = hubFixture()
-  const identity = await fx.hosts.saveIdentity({
+  const as = fx.as(owner)
+  const identity = await as.hosts.saveIdentity({
     label: 'root',
     username: 'root',
     method: 'password',
     password: 'fixture-host-secret',
   })
-  const host = await fx.hosts.createHost(
+  const host = await as.hosts.createHost(
     hostInput({
       label: 'Box',
       address: 'box.example.com',
@@ -72,8 +81,8 @@ async function seed(reachNodeId: string, options: SeedOptions = {}) {
     }),
   )
   if (pinned) {
-    await fx.hosts.checkHostKey({ hostId: host.id })
-    await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
+    await as.hosts.checkHostKey({ hostId: host.id })
+    await as.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
   }
   return { fx, host }
 }
@@ -133,9 +142,17 @@ describe('terminal service', () => {
     }
   }
 
-  const connect = (query: string, user = 'alice'): WebSocket => {
+  /** The hub's gate has verified the session and written who it is; `null` is a socket it wrote nothing for. */
+  const connect = (query: string, caller: CapCaller | null = ALICE): WebSocket => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/?${query}`, {
-      headers: { [CALLER_USERNAME_HEADER]: user },
+      headers:
+        caller === null
+          ? {}
+          : {
+              [CALLER_USERNAME_HEADER]: caller.userId.replace('user-', ''),
+              [CALLER_USER_ID_HEADER]: caller.userId,
+              [CALLER_IS_ADMIN_HEADER]: caller.isAdmin ? '1' : '0',
+            },
     })
     sockets.push(ws)
     return ws
@@ -160,6 +177,7 @@ describe('terminal service', () => {
     overrides: {
       idleMs?: number
       maxTerminals?: number
+      maxTerminalsPerUser?: number
       vault?: IdentityVault
     } = {},
     seedOptions: SeedOptions = {},
@@ -184,7 +202,7 @@ describe('terminal service', () => {
     const addr = server.address()
     if (addr === null || typeof addr === 'string') throw new Error('no port')
     port = addr.port
-    return { host, lines: spy.lines }
+    return { fx, host, lines: spy.lines }
   }
 
   beforeEach(() => {
@@ -306,6 +324,49 @@ describe('terminal service', () => {
     await waitFor(() => shells.length === 2)
   })
 
+  it('bounds a person to two shells, counts only their own, and frees the slot when one closes', async () => {
+    const { fx, host } = await start('hub', {})
+    const bobHost = await fx.as(BOB).hosts.createHost(
+      hostInput({
+        label: 'Bob box',
+        address: 'bob.example.com',
+        reachNodeId: 'hub',
+        terminal: { ssh: true },
+      }),
+    )
+    const one = connect(`hostId=${host.id}`)
+    const two = connect(`hostId=${host.id}`)
+    await opening(one)
+    await opening(two)
+    await waitFor(() => shells.length === 2)
+    const third = connect(`hostId=${host.id}`)
+    expect(await nextText(third)).toEqual({
+      type: 'error',
+      reason: 'too-many-terminals-for-user',
+    })
+    expect(opened).toHaveLength(2)
+    // Another person's shells are not Alice's: Bob (an unconfirmed key on his host) is refused for that, never for her count.
+    const bob = connect(`hostId=${bobHost.id}`, BOB)
+    expect(await nextText(bob)).toEqual({
+      type: 'error',
+      reason: 'host-key-unknown',
+    })
+    const gone = closed(one)
+    one.close()
+    await gone
+    await waitFor(() => service.active() === 1)
+    const again = connect(`hostId=${host.id}`)
+    await opening(again)
+    await waitFor(() => shells.length === 3)
+  })
+
+  it('does not bound an administrator per user, only by the hub total', async () => {
+    const { host } = await start('hub', { maxTerminalsPerUser: 1 }, { owner: ADMIN })
+    for (let i = 0; i < 3; i++) await opening(connect(`hostId=${host.id}`, ADMIN))
+    await waitFor(() => shells.length === 3)
+    expect(service.active()).toBe(3)
+  })
+
   it('closing the socket ends the shell', async () => {
     const { host, lines } = await start('hub')
     const ws = connect(`hostId=${host.id}`)
@@ -349,6 +410,33 @@ describe('terminal service', () => {
     it('refuses an unknown host', async () => {
       await start('hub')
       await refused(connect('hostId=no-such-host'), 'unknown-host')
+    })
+
+    it('refuses a socket the hub wrote no caller on, named, before any record or secret is read', async () => {
+      const resolve = vi.fn<IdentityVault['resolve']>()
+      const fx = hubFixture()
+      const { host, lines } = await start('hub', {
+        vault: { ...fx.vault, resolve },
+      })
+      await refused(connect(`hostId=${host.id}`, null), 'no-caller')
+      expect(resolve).not.toHaveBeenCalled()
+      expect(lines.find((l) => l.msg === 'net-terminal: closed')?.meta).toMatchObject({
+        reason: 'refused:no-caller',
+      })
+    })
+
+    it("refuses another person's host as unknown, before the keychain is touched", async () => {
+      const resolve = vi.fn<IdentityVault['resolve']>()
+      const fx = hubFixture()
+      const { host } = await start('hub', { vault: { ...fx.vault, resolve } })
+      await refused(connect(`hostId=${host.id}`, BOB), 'unknown-host')
+      await refused(connect(`hostId=${host.id}`, ADMIN), 'unknown-host')
+      expect(resolve).not.toHaveBeenCalled()
+    })
+
+    it('refuses a request that names no host', async () => {
+      await start('hub')
+      await refused(connect('cols=80'), 'bad-request')
     })
 
     it('refuses a host with ssh switched off', async () => {

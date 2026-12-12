@@ -12,9 +12,11 @@ import type { ResolvedSignIn } from './identity-vault.js'
 /** What the test reads from the hub; nothing here writes or arms a trust confirm. */
 export interface ConnectionTestDeps {
   readonly reach: ReachPort
-  /** The key pinned for a saved host and port, or `null`. */
+  /** The key pinned for a saved host and port, or `null`. Reads the caller's own pins only. */
   readonly pinFor: (hostId: string, port: number) => Promise<NetKnownHost | null>
+  /** The caller's own identity only: another user's id resolves as missing. */
   readonly resolveSignIn: (identityId: string) => Promise<ResolvedSignIn>
+  readonly now?: () => number
 }
 
 export interface ConnectionTestInput {
@@ -63,23 +65,41 @@ function stopped(
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-async function reachStep(
+/**
+ * One connection to the port answers the first two steps: the host key scan is the
+ * TCP connect, so there is no separate port probe. A scan that says `unreachable` is a
+ * reach failure; any other answer proves the port answered.
+ */
+async function scanStep(
   deps: ConnectionTestDeps,
   input: ConnectionTestInput,
-): Promise<NetConnectionStep> {
+): Promise<ScanOutcome> {
+  const now = deps.now ?? Date.now
+  const startedAt = now()
   try {
-    const [probe] = await deps.reach.probePorts(input.reachNodeId, input.address, [input.port])
-    return probe !== undefined && probe.open
-      ? ok('reach', { latencyMs: probe.latencyMs })
-      : stopped('reach', 'failed', 'unreachable', `port ${String(input.port)} did not answer`)
+    const scan = await deps.reach.scanSshHostKey(input.reachNodeId, input.address, input.port)
+    if (scan.kind === 'refused' && scan.reason === 'unreachable')
+      return {
+        reach: stopped('reach', 'failed', 'unreachable', scan.detail),
+        scan: null,
+      }
+    return { reach: ok('reach', { latencyMs: now() - startedAt }), scan }
   } catch (error) {
-    return stopped(
-      'reach',
-      'failed',
-      'failed',
-      `the reach node did not answer: ${messageOf(error)}`,
-    )
+    return {
+      reach: stopped(
+        'reach',
+        'failed',
+        'failed',
+        `the reach node did not answer: ${messageOf(error)}`,
+      ),
+      scan: null,
+    }
   }
+}
+
+interface ScanOutcome {
+  readonly reach: NetConnectionStep
+  readonly scan: NetReachScanResult | null
 }
 
 interface KeyStepResult {
@@ -91,16 +111,8 @@ interface KeyStepResult {
 async function hostKeyStep(
   deps: ConnectionTestDeps,
   input: ConnectionTestInput,
+  scan: NetReachScanResult,
 ): Promise<KeyStepResult> {
-  let scan: NetReachScanResult
-  try {
-    scan = await deps.reach.scanSshHostKey(input.reachNodeId, input.address, input.port)
-  } catch (error) {
-    return {
-      step: stopped('host-key', 'failed', 'failed', messageOf(error)),
-      trusted: null,
-    }
-  }
   if (scan.kind !== 'presented')
     return {
       step: stopped('host-key', 'failed', scan.reason, scan.detail),
@@ -180,7 +192,7 @@ async function signInStep(
 }
 
 /**
- * Reach, then host key, then sign-in, each answered by name. A step runs only
+ * Reach, then host key, then sign-in, each answered by name (reach and host key come from one scan). A step runs only
  * if the one before it succeeded; the sign-in additionally needs a PINNED key
  * that matches, so a secret is never sent to a server nobody confirmed.
  */
@@ -188,8 +200,8 @@ export async function runConnectionTest(
   deps: ConnectionTestDeps,
   input: ConnectionTestInput,
 ): Promise<NetConnectionTest> {
-  const reach = await reachStep(deps, input)
-  if (reach.outcome !== 'ok')
+  const { reach, scan } = await scanStep(deps, input)
+  if (reach.outcome !== 'ok' || scan === null)
     return {
       steps: [
         reach,
@@ -197,7 +209,7 @@ export async function runConnectionTest(
         stopped('sign-in', 'skipped', 'earlier-step-failed', null),
       ],
     }
-  const key = await hostKeyStep(deps, input)
+  const key = await hostKeyStep(deps, input, scan)
   if (key.trusted === null)
     return {
       steps: [

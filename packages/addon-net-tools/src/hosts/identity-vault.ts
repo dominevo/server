@@ -25,6 +25,8 @@ export const IDENTITY_SECRET_PATHS = [
  */
 export const StoredIdentitySchema = z.object({
   id: z.string().min(1),
+  /** The creating user. A row stored before ownership existed has none until the migration claims it. */
+  ownerUserId: z.string().min(1).optional(),
   label: z.string().min(1),
   username: z.string().min(1),
   method: NetIdentityMethodSchema,
@@ -33,6 +35,8 @@ export const StoredIdentitySchema = z.object({
   passphrase: z.unknown().optional(),
 })
 export type StoredIdentity = z.infer<typeof StoredIdentitySchema>
+/** A stored identity that has an owner: the only kind the vault serves. */
+export type OwnedIdentity = StoredIdentity & { readonly ownerUserId: string }
 
 export type ResolvedSignIn =
   | { readonly kind: 'sign-in'; readonly signIn: NetReachSignIn }
@@ -41,23 +45,26 @@ export type ResolvedSignIn =
   /** Stored, but the keychain cannot serve it now. Never treated as empty. */
   | { readonly kind: 'unavailable'; readonly detail: string }
 
+/** Every method takes the owner first: an identity another user created does not exist for the caller (D1170). */
 export interface IdentityVault {
-  list(): Promise<readonly NetIdentity[]>
-  save(input: NetIdentityInput): Promise<NetIdentity>
-  remove(identityId: string): Promise<boolean>
-  resolve(identityId: string): Promise<ResolvedSignIn>
+  list(owner: string): Promise<readonly NetIdentity[]>
+  save(owner: string, input: NetIdentityInput): Promise<NetIdentity>
+  remove(owner: string, identityId: string): Promise<boolean>
+  owns(owner: string, identityId: string): Promise<boolean>
+  resolve(owner: string, identityId: string): Promise<ResolvedSignIn>
 }
 
 export interface IdentityVaultDeps {
-  readonly identities: StateCell<readonly StoredIdentity[]>
+  readonly identities: StateCell<readonly OwnedIdentity[]>
   readonly newId: () => string
 }
 
 const present = (value: unknown): boolean =>
   (typeof value === 'string' && value.length > 0) || isSecretMarker(value)
 
-const toView = (row: StoredIdentity): NetIdentity => ({
+const toView = (row: OwnedIdentity): NetIdentity => ({
   id: row.id,
+  ownerUserId: row.ownerUserId,
   label: row.label,
   username: row.username,
   method: row.method,
@@ -68,16 +75,19 @@ const toView = (row: StoredIdentity): NetIdentity => ({
 
 /** The identities hosts refer to. Views never carry a secret; `resolve` is hub-internal. */
 export function createIdentityVault(deps: IdentityVaultDeps): IdentityVault {
-  const find = async (id: string): Promise<StoredIdentity | null> =>
-    (await deps.identities.get()).find((row) => row.id === id) ?? null
+  const find = async (owner: string, id: string): Promise<OwnedIdentity | null> =>
+    (await deps.identities.get()).find((row) => row.id === id && row.ownerUserId === owner) ?? null
 
   return {
-    list: async () => (await deps.identities.get()).map(toView),
-    save: async (input) => {
-      const existing = input.id === undefined ? null : await find(input.id)
+    list: async (owner) =>
+      (await deps.identities.get()).filter((row) => row.ownerUserId === owner).map(toView),
+    owns: async (owner, identityId) => (await find(owner, identityId)) !== null,
+    save: async (owner, input) => {
+      const existing = input.id === undefined ? null : await find(owner, input.id)
       // A secret the operator left out is KEPT: an edit of the label never clears it.
-      const next: StoredIdentity = {
+      const next: OwnedIdentity = {
         id: existing?.id ?? deps.newId(),
+        ownerUserId: owner,
         label: input.label,
         username: input.username,
         method: input.method,
@@ -90,13 +100,13 @@ export function createIdentityVault(deps: IdentityVaultDeps): IdentityVault {
       )
       return toView(next)
     },
-    remove: async (identityId) => {
-      if ((await find(identityId)) === null) return false
+    remove: async (owner, identityId) => {
+      if ((await find(owner, identityId)) === null) return false
       await deps.identities.update((prev) => prev.filter((row) => row.id !== identityId))
       return true
     },
-    resolve: async (identityId) => {
-      const row = await find(identityId)
+    resolve: async (owner, identityId) => {
+      const row = await find(owner, identityId)
       if (row === null) return { kind: 'missing', detail: 'the identity no longer exists' }
       const secret = row.method === 'password' ? row.password : row.privateKey
       if (isSecretMarker(secret) || isSecretMarker(row.passphrase))

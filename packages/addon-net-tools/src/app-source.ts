@@ -1,11 +1,10 @@
 /**
  * Net tools as an app in the shell drawer (`app-source`, planning#1126): the addon's own React Native
- * plugin (`rn-app/`), run inside the viewer. Not admin-only: a person with the `app:net-tools` feature
- * sees the app, and the file browser also needs the `net-tools.browse` feature (the hub gates
- * `net-files.listBrowsable` and `list` on it). The host registry and the keys the app shows only an
- * administrator, because every hub method behind them is admin-gated.
+ * plugin (`rn-app/`), run inside the viewer. Not admin-only, but a person is offered it only while
+ * they hold the `net-tools.use` feature (`requiresFeature`); the same feature gates every hub method
+ * and data plane behind it, and what the app shows is only the caller's own hosts and keys (D1170).
  */
-import type { AppDeclaration } from '@dominevo/types'
+import { type AppDeclaration, NET_TOOLS_USE_FEATURE } from '@dominevo/types'
 import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './rn-app/plugin-version.js'
 
 export const APP_ID = 'net-tools'
@@ -33,6 +32,7 @@ export function buildApp(version: string | null): readonly AppDeclaration[] {
       },
       reach: { kind: 'hub' },
       adminOnly: false,
+      requiresFeature: NET_TOOLS_USE_FEATURE,
       nav: [],
       takesSharedSearch: false,
       settings: null,
