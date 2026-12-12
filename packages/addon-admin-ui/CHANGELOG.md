@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Customize tab on a phone: a long value no longer pushes the row actions (edit, switch, remove) past the screen edge; the value now reads under the row title.
+
 ## [0.1.93] - 2026-12-12
 
 ### Changed

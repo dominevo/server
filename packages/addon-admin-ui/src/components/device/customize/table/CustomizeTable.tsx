@@ -612,7 +612,9 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
       },
     },
     {
-      mobile: 'keep',
+      // On a phone the value reads under the title (wrapping there) instead of taking a
+      // no-wrap column of its own: a long value would push the actions past the edge.
+      mobile: 'detail',
       key: 'value',
       header: t('customize.table.col.value'),
       notSortableReason: t('customize.table.col.value'),
