@@ -47,6 +47,7 @@ Read the page for what you are touching:
 | Publishing, deploying, "why isn't my change running" | `docs/architecture/update-and-release.md` |
 | Hub addresses, the public endpoint, tunnels, mesh, the Network page | `docs/architecture/network.md` |
 | Admin UI architecture (mounting, data flow, where a schema lands) | `docs/architecture/ui.md` |
+| A native app the viewer shell runs: the `app-source` rn-plugin entry, the bundle, host modules, host API versions | `docs/architecture/native-apps.md` |
 | A password / token / key field, `secretStatePaths`, the keychain | `docs/architecture/secrets-keychain.md` |
 | Cloud training, the trainer, a training provider | `docs/architecture/cloud-training.md` |
 | System backups, restore, backup encryption | `docs/architecture/backups.md` |

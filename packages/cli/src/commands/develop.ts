@@ -17,6 +17,7 @@ import {
   listSkills,
   readSkill,
   requireWorkspaceRoot,
+  runBuildRnPlugin,
   scaffoldAddon,
   scaffoldCapStub,
   isScaffoldTarget,
@@ -51,6 +52,9 @@ Scaffold / extend:
     --display-name <str>
     --description <str>
     --dry-run
+
+Build:
+  build-rn-plugin <entry> <outDir>  Bundle an addon's viewer app (index.native.js + index.web.js)
 
 Validate:
   validate [addon|--all] [--json]   Manifest + vite entries (+ known caps)
@@ -104,6 +108,11 @@ export async function runDevelop(args: readonly string[]): Promise<void> {
       return cmdExtend(rest)
     case 'validate':
       return cmdValidate(rest)
+    case 'build-rn-plugin': {
+      const code = await runBuildRnPlugin(rest)
+      if (code !== 0) process.exitCode = code
+      return
+    }
     case 'skills':
       return cmdSkills(rest)
     case 'skill':

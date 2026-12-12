@@ -253,3 +253,7 @@ export type {
   LogsExportDownload,
   LogsExportSummary,
 } from './hub/logs-export.js'
+
+export { buildRnPlugin, RN_PLUGIN_HOST_MODULES } from './rn-plugin/build.js'
+export type { BuildRnPluginInput, RnPluginOutput } from './rn-plugin/build.js'
+export { runBuildRnPlugin } from './rn-plugin/cli.js'

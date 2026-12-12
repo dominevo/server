@@ -54,6 +54,7 @@ describe('integration examples', () => {
     ['device-integration', 'integration-device-enpal', 'integration-device-example'],
     ['service-integration', 'integration-service-cloudflare', 'integration-service-example'],
     ['exporter', 'exporter-ha-export', 'exporter-example'],
+    ['native-app', 'native-app-net-tools', 'native-app-example'],
   ])('%s points at the in-repo implementation and the public example', (kind, inRepo, pub) => {
     if (root === null) throw new Error('workspace root not found')
     const hits = findExample(root, kind)

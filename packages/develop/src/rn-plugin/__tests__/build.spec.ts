@@ -2,11 +2,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { buildRnPlugin, RN_PLUGIN_HOST_MODULES } from '../build-rn-plugin.js'
+import { buildRnPlugin, RN_PLUGIN_HOST_MODULES } from '../build.js'
 
-const ENTRY = join(__dirname, 'fixtures', 'rn-plugin', 'entry.tsx')
-const NO_REACT_ENTRY = join(__dirname, 'fixtures', 'rn-plugin', 'no-react-import.tsx')
-const LAZY_ENTRY = join(__dirname, 'fixtures', 'rn-plugin', 'lazy-entry.ts')
+const ENTRY = join(__dirname, 'fixtures', 'entry.tsx')
+const NO_REACT_ENTRY = join(__dirname, 'fixtures', 'no-react-import.tsx')
+const LAZY_ENTRY = join(__dirname, 'fixtures', 'lazy-entry.ts')
 
 describe('buildRnPlugin', () => {
   let outDir = ''

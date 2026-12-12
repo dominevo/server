@@ -1,0 +1,350 @@
+---
+title: Native apps in the viewer shell
+covers:
+  - packages/types/src/capabilities/app-source.cap.ts
+  - packages/types/src/capabilities/apps.cap.ts
+  - packages/develop/src/rn-plugin/**
+  - packages/develop/templates/rn-plugin-react-shim.js
+  - packages/viewer-kit/index.d.ts
+  - packages/addon-net-tools/src/app-source.ts
+  - packages/addon-net-tools/src/rn-app/**
+  - server/backend/src/api/static/addon-asset-response.ts
+  - scripts/check-viewer-kit-parity.ts
+last-verified: 2026-12-12
+---
+
+# Native apps in the viewer shell
+
+An addon can ship a React Native app that the viewer runs inside its shell, next to the
+camera views. The app is not part of the viewer's binary: the addon declares it, the hub
+serves a JavaScript bundle, and the viewer downloads it, checks it, evaluates it and mounts
+it. This page is the whole mechanism, the modules a bundle may `require`, and how to author
+and test one. The shell rules the app's screens follow are in
+[the shell app standard](../design/2026-12-06-shell-app-standard.md) (D1136); why the shell
+owns the drawer and an app is a capability entry is D1096. The viewer's own contract page is
+`viewer/docs/plugin-host-api.md` (the viewer is a submodule).
+
+A runnable minimal example lives in the public examples repository:
+`packages/example-native-app` of `dominevo/addon-examples`. The real apps to read are <!-- drift-ok: lives in the examples repository -->
+`packages/addon-net-tools/src/rn-app` (sections, tables, forms, hub reads) and
+`packages/addon-post-analysis/src/rn-app`.
+
+## The pieces
+
+| Piece | Where | Owns |
+| --- | --- | --- |
+| `app-source` capability | `packages/types/src/capabilities/app-source.cap.ts` | the declaration: id, label, icon, `entry`, reach, role, required feature |
+| `apps` capability (hub) | `packages/types/src/capabilities/apps.cap.ts` | aggregates every provider's apps, filtered by the caller's role and features; stamps `addonId` |
+| The bundle | the addon's `dist/rn-app/index.{native,web}.js` | the app: one CommonJS function body that sets `exports.default` and `exports.hostApi` |
+| `/api/addon-assets/<addonId>/<path>` | `server/backend/src/main.ts`, policy in `server/backend/src/api/static/addon-asset-response.ts` | serves any file under the addon's package directory; refuses paths that leave it |
+| The viewer's plugin host | `viewer/src/plugins/` | download, cache, host API check, evaluation, mount |
+| `@dominevo/viewer-kit` | host module, types in `packages/viewer-kit` | everything an app draws or asks of the hub |
+| `dominevo-develop build-rn-plugin` | `packages/develop/src/rn-plugin` | turns the app's TSX into the two bundles |
+
+## From declaration to a mounted app
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant A as Addon (hub process)
+  participant H as Hub (apps cap, asset route)
+  participant V as Viewer shell
+  participant C as Device cache
+  participant P as Plugin bundle
+
+  Note over A: build time: dominevo-develop writes dist/rn-app/index.native.js + index.web.js
+  A->>H: registerProvider(app-source) with listApps()
+  Note over A: version = package version + hash of both bundles (null = bundles not built: no app)
+  V->>H: apps.listApps (caller's session)
+  H->>A: app-source.listApps (every provider)
+  A-->>H: [{ id, label, icon, entry: { kind: 'rn-plugin', native, web, hostApi, version } }]
+  H-->>V: apps the caller's role and features may open
+  V->>V: entry.hostApi > HOST_API ? show "update the app", stop
+  V->>C: get(hub | addon | asset @ version)
+  alt cached and still evaluates
+    C-->>V: source
+  else miss, or the cached source no longer evaluates
+    V->>H: GET /api/addon-assets/addonId/asset?v=version (no-store, bearer token on native)
+    H-->>V: the .js file
+    V->>C: set(key, source), evict older versions of the same asset
+  end
+  V->>P: new Function('require','module','exports', source)(hostRequire, module, exports)
+  P-->>V: module.exports = { default: Root, hostApi }
+  V->>V: hostApi in the file > HOST_API ? host-mismatch
+  V->>P: mount Root inside NavigationIndependentTree with { appId, initialPath }
+  P->>H: reads and writes through the kit (useCapQuery, useCapMutation, useCapClient, useHubUrl + useAuthHeaders)
+```
+
+What each step guarantees:
+
+- **Declaration.** `app-source.listApps` is called on the addon each time the shell lists apps, so
+  an addon whose bundles are not built simply returns `[]` (net-tools and the example do this with
+  `readPluginVersion`). `entry.native` and `entry.web` are asset paths relative to the addon's
+  package root, and the hub serves them at `/api/addon-assets/<addonId>/<path>`. The package
+  must ship `dist/` (the `files` of `package.json`), because `dominevo deploy` ships what is built.
+- **The version is the cache key.** The viewer keys the cached source by
+  `<hubId>|<addonId>|<asset>@<version>` and never invalidates: a new version is a new key, and
+  the older versions of the same asset are deleted after the new one runs. A rebuild under an
+  unchanged package version must still change `version`; the examples hash both bundles into it.
+- **The download bypasses HTTP caching.** The URL carries `?v=<version>` and the request is
+  `no-store`, because the hub sends `.js` assets with a day of `max-age` and an old body must never
+  be stored under a new version. On native the request carries the session as a bearer token; on
+  web the browser's own credentials apply.
+- **Evaluation is `new Function`.** The bundle is plain source with no top-level `import`; every
+  host module is `require('<id>')`, answered by the host's registry (below). The one dynamic
+  evaluation in the viewer is this one: a plugin is code the hub serves, so only first-party or
+  admin-installed addons may ship one.
+- **The root is mounted standalone.** It sits inside the host's `NavigationIndependentTree`, with the
+  shell strip above it. The strip already spends the top safe-area inset, so the app sees an inset of
+  zero there and must not pad the top again.
+
+### The refusal paths
+
+Every way this can go wrong is a value, never a throw; the shell turns each into a screen with
+Retry and a way back to the Viewer, and files the app as "failed" so "Open at launch: last used"
+does not reopen it.
+
+| Status | Cause | What the person sees | Where to look |
+| --- | --- | --- | --- |
+| `host-mismatch` | the entry's `hostApi`, or the one the bundle exports, is above the viewer's `HOST_API` | "update the app" screen, before any download when the entry says it | viewer log `plugin`: `<id> did not load` with `status: host-mismatch` |
+| `network` | the download failed or answered a non-2xx (hub offline, no such asset, 404 for a bundle that was never built) | "could not open", Retry | the asset URL on the hub; the response body head is logged |
+| `eval-error` | the source threw while evaluating, did not export an object, did not declare a numeric `hostApi`, or has no default component | "could not open", Retry | log line `downloaded bundle did not evaluate` with `error`, `bytes` and the first 80 characters (an HTML page here means the URL did not serve the bundle) |
+| a missing module | the bundle `require`s an id outside the registry: `module <id> is not provided by this app (host API 4)` | the same `eval-error` screen (the require runs during evaluation) | the `error` field above names the id |
+| a lazy module missing from the binary | the bundle `require`s `@react-native-async-storage/async-storage`, `expo-screen-orientation` or `react-native-volume-manager` and this build of the app lacks the native code: `module <id> is not available in this build of the app (host API 4)` | the same screen, for this app only; every other plugin keeps working | the viewer logs `host module <id> could not be loaded` once with the native error |
+| a render crash | the root, or a screen below it, throws while rendering | the same screen, from the shell's error boundary; the app is filed as failed | log `<appId> crashed while rendering` |
+| a stale cache | the cached source no longer evaluates (a host that dropped a module) | invisible: the entry is dropped and fetched again once | log `cached bundle no longer evaluates; fetching it again` |
+| no address yet | the viewer has no hub address or hub id | "could not open", Retry | connection state |
+
+A bundle that evaluates on a binary is not proof it evaluates on every binary: the three lazy
+modules are native code that older binaries may lack. Read "Lazy modules" below before requiring one.
+
+## The host `require`
+
+```mermaid
+flowchart LR
+  subgraph Bundle["Plugin bundle (new Function body)"]
+    R["require('id')"]
+  end
+  subgraph Host["Viewer: host-registry.ts + host-modules.ts"]
+    direction TB
+    E["eager modules (a plain object)"]
+    L["lazy modules (a loader per id)"]
+    X["any other id"]
+  end
+  R --> E
+  R --> L
+  R --> X
+  E --> M1["react, react-native, react-native-video*, expo-image, safe-area-context, expo-linear-gradient, @tanstack/react-query, @react-navigation/native*, @react-navigation/native-stack, @dominevo/viewer-kit"]
+  L -->|"first require, once"| N["require() of the native package"]
+  N -->|"throws"| F["'not available in this build', onLoadError logs the cause"]
+  N -->|"loads"| OK["module object, cached"]
+  X --> NP["'not provided by this app (host API 4)'"]
+  M1 -. "* wrapped by the host: MarkingVideo, RememberingNavigationContainer" .- E
+```
+
+`createHostRequire(modules, lazy, onLoadError)` in `viewer/src/plugins/host-registry.ts` is the
+whole mechanism. An id in `modules` is returned as is. An id in `lazy` is loaded on its first
+`require` and cached; if loading throws, the cause is logged and the bundle gets the
+"not available in this build" error. Any other id is refused by name and API. `host-modules.ts` is
+the only file that names the real packages, and every package in it is already in the app: a plugin
+adds no native code, it can only use what the binary has.
+
+The build knows the same list as `RN_PLUGIN_HOST_MODULES` (`packages/develop/src/rn-plugin/build.ts`)
+and leaves exactly those ids, and any subpath of them, as `require` calls. Everything else the app
+imports is bundled into it, so a pure-JS dependency (zustand, a date library) costs bundle size,
+not a host API.
+
+## Native modules a plugin may use
+
+The ids at host API 4. API 3 and 4 added kit exports and no id; the ids below the line are the
+three that arrived at API 2.
+
+| Module id | What it is for | Loaded | Since | If the binary lacks it |
+| --- | --- | --- | --- | --- |
+| `react` | components, hooks, `createElement`; the build injects a `React` binding, so a file with JSX and no import still works | eager | 1 | n/a: always present |
+| `react-native` | `View`, `Text`, `ScrollView`, `FlatList`, `Pressable`, `StyleSheet`, `Platform`, `RefreshControl`, ... On web the host maps it to react-native-web | eager | 1 | n/a |
+| `react-native-video` | playing a stream or a clip; the host wraps `Video` so a screen that mounts one is marked non-restorable (returning to the app never restarts playback) | eager | 1 | n/a |
+| `expo-image` | images with caching and a placeholder; pass `useAuthHeaders` output as `source.headers` for hub media | eager | 1 | n/a |
+| `react-native-safe-area-context` | insets for a screen that draws edge to edge (the shell already removes the top one) | eager | 1 | n/a |
+| `expo-linear-gradient` | gradients for overlays and scrims | eager | 1 | n/a |
+| `@tanstack/react-query` | the app's own query client, shared with the kit's `useCapQuery`; use it for `useQueries` and cache control | eager | 1 | n/a |
+| `@react-navigation/native` | `NavigationContainer` (the host's remembers where the person was), `useNavigation`, `useRoute`, `useFocusEffect` | eager | 1 | n/a |
+| `@react-navigation/native-stack` | the app's own stack for pushed screens, inside its independent tree | eager | 1 | n/a |
+| `@dominevo/viewer-kit` | the viewer's own components and hooks; the only way to reach the hub (see below) | eager | 1 | n/a |
+| `@react-native-async-storage/async-storage` | small key-value storage kept on the device: a toggle, a last-used tab, a draft. Prefix keys with the app id: the store is shared | lazy | 2 | `require` throws "not available in this build": the app fails to open on that binary, or handle it with a guarded dynamic `import()` |
+| `expo-screen-orientation` | locking or unlocking orientation for a player (`kitOrientation` in the kit is the guarded version: prefer it) | lazy | 2 | the same; the kit's guarded wrapper is a no-op instead |
+| `react-native-volume-manager` | reading and setting the system volume for a player. On web the host provides a no-op stub with the same API | lazy | 2 | the same on native; never on web |
+
+Not provided, so never `require`d: `expo-router` (an app navigates with its own native-stack),
+`expo-camera`, `expo-file-system`, `expo-haptics` (use the kit's `haptics`), `react-native-webview`,
+any module that needs native code the binary was not built with. A feature that needs one is a
+viewer release first, then a new host API or a new id, then the plugin.
+
+### Lazy modules
+
+A lazy module is native code that a given binary may lack, so it is `require`d on first use and
+its absence fails only the app that asked, never the others. Two ways to depend on one:
+
+- **Top-level `import`** (what the example does with async-storage): the app needs it, so a binary
+  without it cannot open the app and says so. The right choice when the feature is essential.
+- **A dynamic `import()` at the point of use**: the build turns it into
+  `Promise.resolve().then(() => require(id))` (the phone's JavaScript engine cannot parse `import()`
+  inside a function body), so the failure is a rejected promise the app can catch and degrade from.
+  The right choice for an optional feature (orientation on a player).
+
+Web is a first-class target: `index.web.js` is the same source, and the web viewer provides all
+thirteen ids (the volume manager as a stub), with `react-native` mapped to react-native-web.
+
+## What the kit gives an app
+
+`@dominevo/viewer-kit` is one host module. Its types are published as the package of the same
+name (`packages/viewer-kit/index.d.ts`, types only); `scripts/check-viewer-kit-parity.ts` fails
+when that file and the viewer's `src/plugins/viewer-kit.ts` list different names or `HOST_API`
+numbers. Exports, grouped:
+
+| Group | Exports |
+| --- | --- |
+| Hub reads and writes | `useCapQuery(cap, method, input?, opts?)`, `useCapMutation(cap, method)`, `useCapClient()` (imperative `query` / `mutate`, for fan-out) |
+| Hub addresses and media | `useHubUrl()`, `useAuthHeaders()`, `useKitMediaOrigin()`; an addon's own data-plane route is `useHubUrl()('/addon/<id>/<prefix>/<path>')` with `useAuthHeaders()` |
+| Identity and language | `useKitIsAdmin()`, `useKitLanguage()`, `useT()` (the viewer's catalog first, your fallback text second) |
+| Theme | `useKitTheme()`: `colors`, `spacing`, `radius`, `typography`; no hex values in an app |
+| App structure (API 4) | `AppSections` (1 to 4 sections plus the Settings entry), `useAppSectionsHidden`, `useAppSectionsSettingsAction` |
+| Toolbar and shell bar | `ScreenToolbar`, `useKitShellHeader` (deprecated), `useKitShellImmersive`, `useKitShellTopInset`, `useHostBack`, `useNonRestorableRoute` |
+| Lists and tables | `DataList`, `DataListRow` (API 4: columns, groups, row controls, menus), `EmptyState`, `SkeletonBox`, `MenuRow` |
+| Forms and sheets | `Section`, `ToggleRow`, `SelectRow`, `SheetModal`, `SheetHeader`, `PickerSheet`, `GlassSurface`, `SettingsSchemaForm` (an addon's settings drawn from the hub's schema, admin only) |
+| Dialogs and feedback | `useConfirm`, `useNotice`, `haptics`, `Icon`, `logger` |
+| Devices | `DeviceControls`, `DeviceEvents` |
+| Platform | `kitOrientation` (guarded lock/unlock) |
+
+An app guards an export that arrived after its declared `hostApi` with
+`typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above.
+
+### How an app talks to the hub
+
+```mermaid
+flowchart TB
+  subgraph Phone["Viewer"]
+    App["Plugin screens"] --> Kit["@dominevo/viewer-kit"]
+    Kit --> RQ["viewer's react-query client + hub session"]
+    Kit --> I18N["useKitLanguage: the viewer's language"]
+    Kit --> Theme["useKitTheme: tokens"]
+    App --> Own["the app's own catalog (en, it, ...)"]
+  end
+  RQ -->|"cap call: capability + method + input (tRPC)"| Hub["Hub"]
+  App -->|"useHubUrl + useAuthHeaders + fetch"| DP["Addon data-plane route /addon/id/prefix/..."]
+  Hub --> Cap["the addon's capability provider"]
+  DP --> Addon["the addon's ctx.dataPlane.serve handler"]
+```
+
+Two ways, both through the kit and both under the person's own session:
+
+- **A capability method** — `useCapQuery('<cap>', '<method>', input)`. `data` is `null` when the hub has no such
+  cap or method (a hub older than the app), a failed call is the query's error. Write the app's own
+  type for the answer and **parse it**: the kit carries `TOutput`, it does not check it. A malformed
+  answer must read as an error, never as an empty list.
+- **A data-plane route** the addon serves (`ctx.dataPlane.serve({ prefix, access: 'authenticated' })`):
+  `fetch(useHubUrl()('/addon/<id>/<prefix>/<path>'), { headers: useAuthHeaders()(url) })`. This is
+  the way for bytes and for an HTTP shape that is not a capability. Never put base64 bytes on a
+  capability method (D613).
+
+Strings: the app ships its own catalog with the bundle and picks it from `useKitLanguage().resolved`;
+`useT()` is for keys the viewer's catalog already has. The app label the shell shows is a different
+catalog: the addon's `i18n/<lang>.json`, referenced by `label.key` in `app-source` (`<addonId>:<key>`).
+
+Navigation: sections are `AppSections`; a pushed screen (a detail, an editor) is either component
+state or the app's own `@react-navigation/native-stack`. A pushed screen calls
+`useAppSectionsHidden(true)` and answers the shell's Back with `useHostBack` (handlers run most recent
+first: return `true` when the app went back by itself, `false` to leave the app). `initialPath` is
+the sub-path of a deep link (`/media/series/12` opens the Media app with `/series/12`); an app
+without deep links ignores it.
+
+## The build
+
+```mermaid
+flowchart LR
+  S["src/rn-app/index.tsx (TSX, any local imports, pure-JS deps)"] --> ES["esbuild: bundle, cjs, es2020, classic JSX (React.createElement), import() lowered"]
+  ES --> EXT["host ids and their subpaths left as require()"]
+  ES --> SH["React binding injected from templates/rn-plugin-react-shim.js"]
+  EXT --> B["babel block-scoping: let/const to var with per-iteration closures"]
+  SH --> B
+  B --> O1["dist/rn-app/index.native.js"]
+  B --> O2["dist/rn-app/index.web.js (same bytes)"]
+  O1 --> V["version = package version + sha256 of both"]
+  O2 --> V
+  V --> D["app-source entry.version, the viewer's cache key"]
+```
+
+`dominevo-develop build-rn-plugin <entry> <outDir>` is the one implementation. It ships in the
+published `@dominevo/develop` (the `dominevo-develop` bin; `dominevo develop build-rn-plugin` is
+the same call), and the server's own addons call it through `scripts/build-rn-plugin.ts`, which only
+runs that source. There is no second copy. Why each step exists:
+
+- **cjs, no top-level import**: the viewer evaluates a function body.
+- **Classic JSX plus an injected `React`**: the host registers `react`, not `react/jsx-runtime`.
+  An addon's own `tsconfig` may say `react-jsx` for its typecheck; the build overrides it.
+- **`import()` lowered, `process.env.NODE_ENV` inlined**: the phone's engine cannot parse
+  `import()` in this position, and a browser has no `process`.
+- **`let` and `const` lowered to `var`**: the phone's engine compiles the bundle at run time without
+  block scoping, which made esbuild's re-export getters all read the last key. A spec keeps
+  this honest on both builds.
+- **Two files, one source**: native and web differ only by the host's `react-native` mapping.
+
+## Host API versioning
+
+- `HOST_API` (`viewer/src/plugins/host-registry.ts`) is the contract this viewer implements: today 4.
+  A bundle declares the number it was built for, in the entry (`entry.hostApi`, checked before any
+  download) and in the bundle (`exports.hostApi`, checked after evaluation). Above the viewer's:
+  `host-mismatch`.
+- Versions are additive: a viewer at N loads bundles declaring 1 to N. A change that is not
+  backwards compatible raises `HOST_API`; an addition that an old bundle does not need does not.
+- **Declare the lowest number that contains what you use.** `AppSections`, the toolbar's two-action
+  rule and the new `DataList` props need 4; `ScreenToolbar` needs 3; the three lazy modules, `DataList`,
+  `DeviceControls`, `SettingsSchemaForm` and `useKitIsAdmin` need 2. A bundle that declares higher
+  than it needs locks out viewers it would have worked on.
+- A new kit export or module id lands in four places that must agree: the viewer's
+  `viewer-kit.ts` / `host-modules.ts`, its `docs/plugin-host-api.md`, `packages/viewer-kit/index.d.ts` <!-- drift-ok: viewer submodule -->
+  (and a new version of that package), and `RN_PLUGIN_HOST_MODULES` for an id. The parity guard checks
+  the names and the number.
+- The viewer ships through the stores and OTA, the addon through `dominevo deploy`: they move
+  independently, which is why the number exists. An older viewer shows the "update the app" screen
+  for an app it cannot run, and every other app keeps working.
+
+## Authoring checklist
+
+1. The addon provides the `app-source` capability (manifest `capabilities: [{ "name": "app-source" }]`)
+   and `listApps()` returns the declaration, or `[]` while the bundles are not built.
+2. `entry` is `{ kind: 'rn-plugin', native, web, hostApi, version }`; `native` and `web` are
+   package-relative paths under `dist/`; `version` changes on every rebuild.
+3. `src/rn-app/index.tsx` exports `hostApi` and a default root component taking `{ appId, initialPath }`.
+4. The app imports only host ids, relative files and pure-JS dependencies; `react-native` and the
+   viewer-kit types come from an ambient declaration (`packages/addon-net-tools/src/rn-app/host-modules-ambient.ts`
+   is the full one, the example has the small one).
+5. At most four sections plus Settings; every section has an icon and starts with `ScreenToolbar`;
+   lists are `DataList` / `DataListRow`; a pushed screen hides the selector and answers Back.
+6. Colours, spacing and text sizes come from `useKitTheme()`; no hex, no fixed palette.
+7. A hub read that failed is an error state with Retry; not-yet-known is a skeleton; empty is an
+   `EmptyState`. A read never turns "the hub did not answer" into "nothing there".
+8. Text goes through the app's catalog with English and at least Italian; the manifest's name and
+   the app label are in `i18n/<lang>.json`.
+9. Anything stored on the device is keyed with the app id.
+10. `package.json` `files` includes `dist`; the build script runs the bundle build after the server
+    build.
+
+## How to test
+
+- **The bundle against a fake host (no viewer needed).** Build into a temp directory with
+  `buildRnPlugin`, evaluate with `new Function('require', 'module', 'exports', source)`, hand it a
+  `require` that provides only the ids in `RN_PLUGIN_HOST_MODULES` and throws the viewer's
+  error for anything else, and assert: the ids it asked for, `typeof exports.default === 'function'`,
+  `exports.hostApi <= HOST_API`. A render of the root against a fake React and a fake kit shows the
+  sections and settings it passes to `AppSections`. The example does exactly this
+  (`src/__tests__/bundle.spec.ts`), and a test that withholds a lazy module shows the failure
+  message a binary without it produces.
+- **Pure parts.** Keep parsing, models and catalogs free of host imports so a spec imports them under
+  node; the example splits `preferences-model.ts` from the hook for this.
+- **In the viewer.** `dominevo deploy` the addon to a dev hub, open the app in the viewer on web
+  and on a phone; a log search for `plugin` on the viewer shows which refusal path fired.
+- **Both languages and both themes**, on a phone width and a wide one: `AppSections` is a bottom bar
+  under 720 px and a side list from it.
+- In this repo: `npm run test:related -- packages/develop/src/rn-plugin` for the build, the addon's own
+  specs for the app, and `npx tsx scripts/check-viewer-kit-parity.ts` after a kit change.

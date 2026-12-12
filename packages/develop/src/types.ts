@@ -55,6 +55,7 @@ export interface ExampleEntry {
     | 'device-integration'
     | 'service-integration'
     | 'exporter'
+    | 'native-app'
     | 'builtin'
     | 'other'
   readonly demonstrates: string
