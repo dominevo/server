@@ -76,6 +76,7 @@ import { createMediaLibraryProvider, withPlaybackSignal } from './provider.js'
 import { StreamingSearch } from './streaming.js'
 import { ScanController } from './scan-controller.js'
 import { FollowService } from './follow-service.js'
+import { MEDIA_LIBRARY_EVENTS, ReadyNotifier } from './ready-events.js'
 import {
   MEDIA_LIBRARY_CLUSTER_SCHEMA,
   MediaLibrarySettingsSchema,
@@ -109,6 +110,12 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private trickplayService: TrickplayService | null = null
   private markerService: MarkerService | null = null
   private followService: FollowService | null = null
+  private readyNotifier: ReadyNotifier | null = null
+  /** The quiet window of the "ready to watch" grouping, held in memory: read each time a batch is armed. */
+  private readyWindowMin = 10
+
+  /** The event kinds a notification rule can be written on (`media-library/ready`). */
+  protected override readonly eventKinds = MEDIA_LIBRARY_EVENTS
 
   /** The per-install playback-link signing secret is a credential kept in the keychain (D1147). */
   protected override readonly secretStatePaths = [LINK_SECRET_KEY]
@@ -134,6 +141,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.trickplayOn = settings.trickplay
     this.markersOn = settings.markers
     this.analysis = settings
+    this.readyWindowMin = settings.readyGroupWindowMin
     this.scans?.schedule(settings.rescanMinutes)
     this.scans?.start('settings')
   }
@@ -165,6 +173,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.trickplayOn = initial.trickplay
     this.markersOn = initial.markers
     this.analysis = initial
+    this.readyWindowMin = initial.readyGroupWindowMin
     const gate = new AnalysisGate({
       now: () => Date.now(),
       settings: () => this.analysis,
@@ -183,9 +192,15 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const markers = new MarkerService({
       store: markerStore,
       detectors: [
-        createAudioMarkerDetector({ read: createFfmpegAudioReader(ffmpeg), logger }),
+        createAudioMarkerDetector({
+          read: createFfmpegAudioReader(ffmpeg),
+          logger,
+        }),
         // After the audio: fills the ending only where the audio found none.
-        createVideoCreditsDetector({ read: createFfmpegVideoReader(ffmpeg), logger }),
+        createVideoCreditsDetector({
+          read: createFfmpegVideoReader(ffmpeg),
+          logger,
+        }),
       ],
       enabled: () => this.markersOn,
       gate,
@@ -215,10 +230,23 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       tmdbClients.set(token, made)
       return made
     }
+    const ready = new ReadyNotifier({
+      logger,
+      bus: ctx.eventBus,
+      subjectOf: async (file) => follows.followedSubject(file),
+      windowMin: () => this.readyWindowMin,
+      after: (fn, ms) => {
+        const timer = setTimeout(fn, ms)
+        timer.unref()
+        return () => clearTimeout(timer)
+      },
+    })
+    this.readyNotifier = ready
     const scans = new ScanController(
       {
         db,
         logger,
+        onFilesAppeared: (files) => void ready.note(files),
         arrFetch: httpArrFetch,
         walk: walkFolder,
         stat: async (path) => {
@@ -558,7 +586,12 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         setPinnedMatch: async (input) => {
           return pinMatch(
             db,
-            { path: input.path, kind: input.kind, tvdbId: input.tvdbId, tmdbId: input.tmdbId },
+            {
+              path: input.path,
+              kind: input.kind,
+              tvdbId: input.tvdbId,
+              tmdbId: input.tmdbId,
+            },
             Date.now(),
           )
         },
@@ -577,6 +610,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.markerService?.dispose()
     this.followService?.dispose()
     this.followService = null
+    this.readyNotifier?.dispose()
+    this.readyNotifier = null
     this.trickplayService = null
     this.markerService = null
   }

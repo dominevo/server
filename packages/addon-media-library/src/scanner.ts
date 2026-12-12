@@ -35,6 +35,12 @@ export interface FileStat {
   readonly mtimeMs: number
 }
 
+/** What the "ready to watch" work needs of an item whose file just appeared. */
+export type AppearedFile = Pick<
+  ItemRow,
+  'id' | 'kind' | 'parentId' | 'title' | 'year' | 'seasonNumber' | 'episodeNumber' | 'tmdbId'
+>
+
 export interface ScanDeps {
   readonly db: LibraryDb
   readonly logger: IScopedLogger
@@ -46,6 +52,13 @@ export interface ScanDeps {
   readonly now: () => number
   /** Told, once the items are stored, which ids this scan INSERTED (no row before): the new ones, whatever date the source gives them. */
   readonly onInserted?: (ids: readonly string[]) => void
+  /**
+   * Told, once the files are stored, which episodes and movies GAINED a readable file in this scan: the
+   * item had no row, or a row without a file, and its source already held items before (the first scan
+   * of a source is a catalogue import, not news). A rescan of known files, a renamed file and a boot
+   * scan never appear here.
+   */
+  readonly onFilesAppeared?: (files: readonly AppearedFile[]) => void
   /** Reads sidecar files; the real disk by default. */
   readonly reader?: LocalReader
   /** The online metadata providers, by id; none by default. */
@@ -233,6 +246,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const outcome = { items: 0, files: 0, probed: 0, reused: 0, skipped: 0 }
   const errors: string[] = []
   const inserted: string[] = []
+  /** Items whose file is new to the library (no row, or a row without one), by id, until the file is seen readable. */
+  const newlyFiled = new Map<string, AppearedFile>()
 
   const existingItems = new Map<string, ItemRow>()
   for (const raw of await queryAll(db, ITEMS, 'id')) {
@@ -430,6 +445,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   // Items: keep the first time the library saw one, stamp the scan that saw it now.
   const writes: DbData[] = []
   const seenIds = new Set<string>()
+  const sourcesWithItems = new Set([...existingItems.values()].map((item) => item.sourceId))
+  const firstScanLogged = new Set<string>()
   for (const entry of harvests) {
     for (const item of entry.items) {
       if (seenIds.has(item.id)) {
@@ -442,6 +459,27 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       seenIds.add(item.id)
       const previous = existingItems.get(item.id)
       if (previous === undefined) inserted.push(item.id)
+      // The one gate of "a file became present": the item is an episode or a movie, it has a file now and
+      // had none before (no row, or a row with filePath null). A known file never passes, whatever else
+      // changed on the row; a source with no row at all is being imported for the first time, so its
+      // files are the existing library, not news (no flood on first connect or an empty library).
+      if (
+        deps.onFilesAppeared !== undefined &&
+        item.filePath !== null &&
+        (item.kind === 'episode' || item.kind === 'movie') &&
+        (previous === undefined || previous.filePath === null)
+      ) {
+        if (sourcesWithItems.has(item.sourceId)) newlyFiled.set(item.id, item)
+        else if (!firstScanLogged.has(item.sourceId)) {
+          firstScanLogged.add(item.sourceId)
+          logger.info(
+            'new files not announced: the first scan of a source imports an existing library',
+            {
+              meta: { sourceId: item.sourceId, reason: 'first-scan' },
+            },
+          )
+        }
+      }
       const { addedHint, titlePlaceholder: _placeholder, ...fields } = item
       writes.push({
         ...fields,
@@ -471,6 +509,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   }
   outcome.files = filePaths.size
   const fileWrites: DbData[] = []
+  const appeared: AppearedFile[] = []
   let chaptersReprobed = 0
   for (const [path, id] of filePaths) {
     const stat = await deps.stat(path)
@@ -482,6 +521,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       outcome.skipped += 1
       continue
     }
+    const fresh = newlyFiled.get(id)
+    if (fresh !== undefined) appeared.push(fresh)
     const known = knownFiles.get(path)
     const unchanged =
       known !== undefined && known.sizeBytes === stat.size && known.mtimeMs === stat.mtimeMs
@@ -543,6 +584,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     }
   }
   if (fileWrites.length > 0) await db.upsertMany(FILES, ['path'], fileWrites)
+  if (appeared.length > 0) deps.onFilesAppeared?.(appeared)
   if (chaptersReprobed > 0)
     logger.info('files probed again only to read their chapters', {
       meta: { count: chaptersReprobed },

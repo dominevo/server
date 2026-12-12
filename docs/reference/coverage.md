@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**276 units · 10334 source files · 270 units claimed by at least one document (10315 files).**
+**276 units · 10335 source files · 270 units claimed by at least one document (10316 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-admin-ui/src/lib` | 77 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +21 more, 1 ADR | 2026-12-10 |
 | `packages/types/src/interfaces` | 77 | `capabilities` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/ui.md`, `decisions/adr-0385-a-storage-location-has-one-typed-state-interpreted-in-one-place.md`, +50 more, 11 ADRs | 2026-12-10 |
 | `packages/addon-media-library/src/rn-app` | 76 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `decisions/adr-1147-a-cross-origin-video-plays-from-an-addon-signed-expiring-item-scoped-link-never-with-a-bearer.md` | — |
-| `packages/addon-media-library` | 74 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `decisions/adr-1147-a-cross-origin-video-plays-from-an-addon-signed-expiring-item-scoped-link-never-with-a-bearer.md`, +2 more | — |
+| `packages/addon-media-library` | 75 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `decisions/adr-1147-a-cross-origin-video-plays-from-an-addon-signed-expiring-item-scoped-link-never-with-a-bearer.md`, +2 more | — |
 | `packages/types/src/composition` | 74 | `automations` | `architecture/device-model.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, +24 more | 2026-11-26 |
 | `packages/addon-pipeline` | 70 | `detection-execution`, `tooling` | `architecture/detection-execution.md`, `decisions/adr-0742-a-coreml-package-is-loaded-once-in-a-child-before-the-pool-loads-it-and-a-yolo26-coreml-export-is-static.md`, `decisions/adr-0823-onnx-webgpu-holds-one-inference-session-per-os-process.md`, +20 more | 2026-12-07 |
 | `packages/addon-pipeline/src/pipeline-runner` | 65 | `pipeline-orchestration`, `zones` | `architecture/data-planes.md`, `architecture/detection-execution.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +46 more, 14 ADRs | 2026-12-07 |

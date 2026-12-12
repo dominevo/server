@@ -18,6 +18,7 @@ import { posterPathOf } from './library-store.js'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import { parseRows, queryAll, type LibraryDb } from './db.js'
 import type { MetadataProvider, ProviderMatch } from './metadata.js'
+import type { AppearedFile } from './scanner.js'
 import { tmdbImage, tmdbYearOf, type TmdbClient } from './tmdb.js'
 import { z } from 'zod'
 import { episodeRangeOf, foldTitle } from './naming.js'
@@ -159,6 +160,21 @@ interface LibraryEpisode {
   readonly season: number
   readonly episode: number
   readonly filePath: string | null
+}
+
+/** The series or movie a new file belongs to, when it is followed. */
+export interface FollowedSubject {
+  readonly followed: true
+  readonly kind: 'series' | 'movie'
+  /** The library series id, or the movie item id. */
+  readonly itemId: string
+  readonly title: string
+  readonly year: number | null
+}
+
+export interface NotFollowed {
+  readonly followed: false
+  readonly reason: 'movie-not-followed' | 'series-not-followed' | 'series-unknown'
 }
 
 /**
@@ -491,6 +507,47 @@ export class FollowService {
     }
   }
 
+  // ── "ready to watch" ─────────────────────────────────────────────────
+
+  /**
+   * Whether a file that just appeared belongs to something the household follows: an episode, through its
+   * series (by library id, else by TMDB id, as `libraryOf` does), or a movie by its TMDB id. The answer
+   * names the subject, or the reason it is not one.
+   */
+  async followedSubject(file: AppearedFile): Promise<FollowedSubject | NotFollowed> {
+    const follows = await this.followRows()
+    if (file.kind === 'movie') {
+      const follow = follows.find(
+        (row) => isMovie(row) && file.tmdbId !== null && row.tmdbId === file.tmdbId,
+      )
+      return follow === undefined
+        ? { followed: false, reason: 'movie-not-followed' }
+        : {
+            followed: true,
+            kind: 'movie',
+            itemId: file.id,
+            title: file.title,
+            year: file.year,
+          }
+    }
+    const series = file.parentId === null ? undefined : await this.seriesItem(file.parentId)
+    if (series === undefined) return { followed: false, reason: 'series-unknown' }
+    const follow = follows.find(
+      (row) =>
+        !isMovie(row) &&
+        (row.id === series.id || (series.tmdbId !== null && row.tmdbId === series.tmdbId)),
+    )
+    return follow === undefined
+      ? { followed: false, reason: 'series-not-followed' }
+      : {
+          followed: true,
+          kind: 'series',
+          itemId: series.id,
+          title: series.title,
+          year: series.year,
+        }
+  }
+
   // ── reads ────────────────────────────────────────────────────────────
 
   async listFollowed(): Promise<Followed[]> {
@@ -679,7 +736,10 @@ export class FollowService {
     const client = await this.deps.tmdbClient()
     if (client === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
     const parsed = MovieSearchAnswerSchema.safeParse(
-      await client.call('/search/movie', { query: input.term, include_adult: 'false' }),
+      await client.call('/search/movie', {
+        query: input.term,
+        include_adult: 'false',
+      }),
     )
     if (!parsed.success) {
       const reason = parsed.error.issues[0]?.message ?? 'unreadable answer'
@@ -706,7 +766,10 @@ export class FollowService {
     const client = await this.deps.tmdbClient()
     if (client === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
     const parsed = SeriesSearchAnswerSchema.safeParse(
-      await client.call('/search/tv', { query: input.term, include_adult: 'false' }),
+      await client.call('/search/tv', {
+        query: input.term,
+        include_adult: 'false',
+      }),
     )
     if (!parsed.success) {
       const reason = parsed.error.issues[0]?.message ?? 'unreadable answer'

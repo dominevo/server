@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification rule can now fire when a followed series or movie is ready to watch (media-library/ready): new episodes of one series are grouped into one message after a quiet window (Group new episodes for, default 10 minutes).
+
 ## [0.1.39] - 2026-12-12
 
 ### Fixed

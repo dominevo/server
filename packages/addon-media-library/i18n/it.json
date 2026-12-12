@@ -90,5 +90,9 @@
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.label": "Anteprima dell'importazione dei seguiti",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.description": "Elenca le serie e i film monitorati da Sonarr e Radarr che verrebbero seguiti qui e quelli già seguiti. Servono solo URL e chiave API; l'interruttore della sorgente può essere spento. Non scrive nulla.",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.label": "Importa i seguiti da Sonarr/Radarr",
-  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.description": "Segue ogni serie e film monitorato tramite l'id TMDB. Una serie segue tutte le stagioni, o dalla prima stagione monitorata. I titoli già seguiti restano come sono. Si può rilanciare senza rischi. Leggi il report con lo stato dell'importazione."
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.description": "Segue ogni serie e film monitorato tramite l'id TMDB. Una serie segue tutte le stagioni, o dalla prima stagione monitorata. I titoli già seguiti restano come sono. Si può rilanciare senza rischi. Leggi il report con lo stato dell'importazione.",
+  "mediaLibraryAddon.events.ready": "Pronto da guardare",
+  "mediaLibraryAddon.events.ready.hint": "Nuovi episodi di una serie seguita, o un film seguito, sono nella libreria. Gli episodi che arrivano ravvicinati sono annunciati una volta sola.",
+  "mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.label": "Raggruppa i nuovi episodi per (minuti)",
+  "mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.description": "I nuovi episodi di una serie seguita che arrivano entro questa finestra di quiete sono annunciati una volta, come un solo evento \"pronto da guardare\"."
 }

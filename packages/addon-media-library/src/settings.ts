@@ -148,6 +148,8 @@ export const MediaLibrarySettingsSchema = z.object({
   /** Plain folders of arbitrary videos (the Videos section), one absolute path per line; a path in both lists is a videos folder. */
   videoRoots: z.string().default(''),
   rescanMinutes: z.number().int().min(0).default(60),
+  /** Quiet minutes without a new episode of a followed series before one "ready to watch" event names them all. */
+  readyGroupWindowMin: z.number().int().min(1).max(120).default(10),
   /** Scrub thumbnails, generated in the background with ffmpeg and cached under the addon's data dir. */
   trickplay: z.boolean().default(true),
   /** Intro and ending markers per episode, found in the background from the audio a season shares. */
@@ -507,6 +509,19 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description',
           min: 0,
+        },
+        {
+          type: 'number',
+          key: 'readyGroupWindowMin',
+          label: 'Group new episodes for (minutes)',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.label',
+          description:
+            'New episodes of a followed series that arrive within this quiet window are announced once, as one "ready to watch" event.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.description',
+          min: 1,
+          max: 120,
         },
         {
           type: 'boolean',
