@@ -1655,6 +1655,20 @@ first time a render failed.
   produced"), and the next window OPENING via a forward `isScheduleActive` scan
   (`findNextWindowOpen`). Note `endMinute` is EXCLUSIVE: a 00:00→23:59 window is
   inactive for one minute a day and genuinely reopens.
+- **dwell** (a `sensorDwell` rule, planning#1145) lists one entry per watched
+  sensor: `unknown | idle | holding | owed | notified`, with the deadlines and, for
+  `owed`, `blockedBy` (`gate-false | gate-unreadable | sensor-unreadable |
+  next-pass`, taken from the engine's own `gateSkipLogged`, so the shown reason is
+  the decision it actually made). It is a **pure in-memory read** (D49):
+  `NcSensorDwellWatch.statusSnapshot` and `buildDwellStatus` never call a slice
+  read, `readGate` or the ledger, so opening the editor cannot move the dry clock.
+  The gate verdict comes from the engine's caches (`NcDeviceReadingCache.peek`,
+  `stateGateVerdict`), up to one 30 s tick old. Unknown is never idle, false or
+  empty (D393, D315): a failed read with no episode is `unknown/read-failed`, a
+  cold gate cache is `verdict: null`, and a disabled rule, a node that does not
+  evaluate, an unhydrated ledger or unloaded rules answer `sensors: null` with a
+  `reason`. A rule that names its devices lists them all; an unscoped one lists
+  only sensors with an open episode. The list is capped at 20 (`truncated`).
 
 `kind: 'none'` is a real member. "This kind has no live state" is an answer; an
 empty object reads as a read that failed.
@@ -5141,6 +5155,8 @@ deadlines; a live event only nudges one fresh read; the 30 s tick reconciles
 and reads again before every fire. Notices re-enter the engine through
 `consumeEventAndReport` with the dedup `dwell:<sensorId>:<since>:<n|end>`.
 Wording per kind is in the dispatcher texts (`heldFor`, `since`, `repeat`).
+What an episode is doing now is read back through `nc.getRuleStatus`
+(`kind: 'dwell'`, see "What a rule is doing right now").
 
 ### Gating on a device reading (planning#1145, D1169)
 

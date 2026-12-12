@@ -329,6 +329,26 @@ describe('nc.getRuleStatus', () => {
     expect(ctx.statusCalls).toEqual([])
   })
 
+  it('refuses a DWELL rule the caller cannot see, BEFORE reading anything', async () => {
+    const ctx = await makeCtx()
+    const created = await ctx.ruleStore.create(
+      ruleInput({
+        delivery: 'device-event',
+        ownerUserId: 'someone-else',
+        conditions: {
+          sensorKinds: ['contact'],
+          devices: [41],
+          sensorDwell: { state: 'raised', afterSec: 600 },
+        },
+      }),
+      'other',
+    )
+    await expect(ctx.handlers['nc.getRuleStatus']({ ruleId: created.id }, USER)).rejects.toThrow(
+      /not owned/,
+    )
+    expect(ctx.statusCalls).toEqual([])
+  })
+
   it('refuses an id neither store owns', async () => {
     const ctx = await makeCtx()
     await expect(ctx.handlers['nc.getRuleStatus']({ ruleId: 'nope' }, ADMIN)).rejects.toThrow(

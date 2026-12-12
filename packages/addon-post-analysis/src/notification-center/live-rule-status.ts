@@ -7,8 +7,10 @@ import type { NcArtifactRecord } from './artifact-index.js'
 import { NcGroupedDelivery } from './grouped/grouped-delivery.js'
 import { occupancyClassWarning, probeOccupancyNow } from './occupancy-dry-run.js'
 import { OccupancyWatcher, occupancyThreshold } from './occupancy-watcher.js'
-import type { NcRuleStatus, NcTimelapseDeviceStatus } from './rule-status.js'
+import type { NcDwellGateStatus, NcRuleStatus, NcTimelapseDeviceStatus } from './rule-status.js'
+import type { DwellStatusSnapshot } from './sensor-dwell-watch.js'
 import {
+  buildDwellStatus,
   buildGroupedStatus,
   buildGroupedStatusUnknown,
   buildOccupancyStatus,
@@ -56,6 +58,10 @@ export interface LiveRuleStatusHost {
   readonly now: () => number
   readonly occupancyWatcher: OccupancyWatcher
   readonly timelapseScheduler: TimelapseScheduler | null
+  /** The dwell watch's synchronous in-memory snapshot (D49). */
+  readonly sensorDwell: { statusSnapshot(rule: NcRule): DwellStatusSnapshot }
+  /** The rule's gates from the engine's CACHES — no read, up to one tick old; absent = ungated. */
+  dwellGatePeek(rule: NcRule): NcDwellGateStatus | undefined
   scheduleSite?(): TimeSite | undefined
 }
 
@@ -68,6 +74,18 @@ export interface LiveRuleStatusHost {
  * subject is a number nobody can see.
  */
 export async function ruleStatusFor(host: LiveRuleStatusHost, rule: NcRule): Promise<NcRuleStatus> {
+  // A sensor dwell rule's live state is its episodes: a pure in-memory read, never a device
+  // or gate read (D49), and anything unanswerable is unknown (D393).
+  if (rule.conditions.sensorDwell !== undefined) {
+    const gate = host.dwellGatePeek(rule)
+    return buildDwellStatus({
+      rule,
+      at: host.now(),
+      evaluationActive: host.evaluationActive,
+      snapshot: host.sensorDwell.statusSnapshot(rule),
+      ...(gate !== undefined ? { gate } : {}),
+    })
+  }
   // D692: a grouped rule's live state is its open windows. An immediate detection rule has
   // no occupancy condition, so this never shadows the occupancy status below.
   if (rule.groupingSec !== undefined && ruleGroupingApplies(rule)) {

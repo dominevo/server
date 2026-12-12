@@ -95,7 +95,7 @@ import { NcDetectionVerdictLedger } from './detection-verdict-ledger.js'
 import { NcPruneLedger, type NcPruneRecord } from './device-prune-ledger.js'
 import { NcDeletedSubjectPruner } from './device-prune-runner.js'
 import { NcDeviceReadingCache } from './device-reading-cache.js'
-import { readDwellGate } from './sensor-dwell-gate.js'
+import { readDwellGate, stateGateVerdict } from './sensor-dwell-gate.js'
 import { NcDeviceStateCache } from './device-state-cache.js'
 import {
   type NcCooldownRelease,
@@ -181,7 +181,7 @@ import {
   type NcTrackClosedInfo,
 } from './rule-engine.js'
 import { NcDeviceCompatWarnSampler } from './device-compat-guard.js'
-import { type NcRuleStatus } from './rule-status.js'
+import { type NcDwellGateStatus, type NcRuleStatus } from './rule-status.js'
 import { NcRuleStore } from './rule-store.js'
 import { type NcSceneObservation, NcSceneStateCache } from './scene-state-cache.js'
 import {
@@ -2118,7 +2118,41 @@ export class NotificationCenter implements NcEventConsumer {
       get timelapseScheduler() {
         return self.timelapseScheduler
       },
+      get sensorDwell() {
+        return self.sensorDwell
+      },
+      dwellGatePeek: (rule) => self.dwellGatePeek(rule),
       scheduleSite: () => self.scheduleSite(),
+    }
+  }
+
+  /** The dwell rule's gates from the caches, no I/O (D49): a cold cache reads `null`, never false. */
+  private dwellGatePeek(rule: NcRule): NcDwellGateStatus | undefined {
+    const { deviceState, deviceReading } = rule.conditions
+    if (deviceState === undefined && deviceReading === undefined) return undefined
+    const peek = deviceReading !== undefined ? this.deviceReadings.peek(deviceReading) : undefined
+    return {
+      ...(deviceState !== undefined
+        ? {
+            deviceState: {
+              deviceId: deviceState.deviceId,
+              verdict: stateGateVerdict(
+                deviceState,
+                this.deviceStateLookup((id) => this.deviceStates.get(id))(deviceState.deviceId),
+              ),
+            },
+          }
+        : {}),
+      ...(deviceReading !== undefined && peek !== undefined
+        ? {
+            deviceReading: {
+              deviceId: deviceReading.deviceId,
+              verdict: peek.verdict,
+              value: peek.value,
+              ...(deviceReading.unit !== undefined ? { unit: deviceReading.unit } : {}),
+            },
+          }
+        : {}),
     }
   }
 

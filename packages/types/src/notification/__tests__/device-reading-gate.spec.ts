@@ -3,7 +3,7 @@ import {
   type NcDeviceReadingCondition,
   NcConditionsSchema,
 } from '../../capabilities/notification-rules.cap.js'
-import { NC_READING_STALE_MS, readingGateOf } from '../device-reading-gate.js'
+import { NC_READING_STALE_MS, readingGateOf, readingValueOf } from '../device-reading-gate.js'
 
 const NOW = 1_000_000_000
 const rain = (over: Partial<NcDeviceReadingCondition> = {}): NcDeviceReadingCondition => ({
@@ -104,5 +104,14 @@ describe('NcConditionsSchema.deviceReading', () => {
     expect(NcConditionsSchema.safeParse({ deviceReading: rain({ value: [1, 2] }) }).success).toBe(
       false,
     )
+  })
+})
+
+describe('readingValueOf (the number behind the verdict)', () => {
+  it('returns the number under the same freshness rule as the gate', () => {
+    expect(readingValueOf(rain(), slices(1.5), NOW)).toBe(1.5)
+    expect(readingValueOf(rain(), slices(1.5, NOW - NC_READING_STALE_MS - 1), NOW)).toBeNull()
+    expect(readingValueOf(rain(), null, NOW)).toBeNull()
+    expect(readingValueOf(rain(), {}, NOW)).toBeNull()
   })
 })

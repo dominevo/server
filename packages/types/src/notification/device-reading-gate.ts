@@ -38,11 +38,16 @@ function fieldAt(slice: Record<string, unknown>, fieldPath: string): unknown {
   return cursor
 }
 
-export function readingGateOf(
+/**
+ * The NUMBER a gate compares, read under the same freshness rule as {@link readingGateOf}:
+ * `null` when the slice or field is missing, not a finite number, or too old (D393). One
+ * reader, so a status line that shows the value cannot disagree with the verdict.
+ */
+export function readingValueOf(
   condition: NcDeviceReadingCondition,
   slices: NcReadingSlices | null | undefined,
   now: number,
-): boolean | null {
+): number | null {
   if (slices === null || slices === undefined) return null
   const slice = Object.entries(slices).find(([cap]) => cap === condition.cap)?.[1]
   if (!isRecord(slice)) return null
@@ -56,5 +61,15 @@ export function readingGateOf(
   }
   const actual = fieldAt(slice, condition.fieldPath)
   if (typeof actual !== 'number' || !Number.isFinite(actual)) return null
+  return actual
+}
+
+export function readingGateOf(
+  condition: NcDeviceReadingCondition,
+  slices: NcReadingSlices | null | undefined,
+  now: number,
+): boolean | null {
+  const actual = readingValueOf(condition, slices, now)
+  if (actual === null) return null
   return compareValues(actual, condition.operator, condition.value)
 }

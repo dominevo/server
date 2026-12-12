@@ -19,6 +19,7 @@ import {
   type NcDeviceReadingCondition,
   type NcReadingSlices,
   readingGateOf,
+  readingValueOf,
 } from '@dominevo/types'
 import { MAX_AGE_MS } from './device-state-cache.js'
 
@@ -32,6 +33,13 @@ export interface NcDeviceReadingCacheDeps {
 interface Entry {
   readonly slices: NcReadingSlices
   readonly at: number
+}
+
+/** What the cache can say about a gate with no I/O: the verdict and the number behind it. */
+export interface NcReadingPeek {
+  /** `null` = cannot say (cold, aged out, unreadable field) — never `false` (D393). */
+  readonly verdict: boolean | null
+  readonly value: number | null
 }
 
 export class NcDeviceReadingCache {
@@ -63,6 +71,20 @@ export class NcDeviceReadingCache {
     const entry = this.entries.get(condition.deviceId)
     if (entry === undefined || now - entry.at > MAX_AGE_MS) return null
     return readingGateOf(condition, entry.slices, now)
+  }
+
+  /**
+   * The cached verdict AND value of a gate, for a status line. No I/O, moves nothing:
+   * same age rule as {@link gateOf}. Cold or aged out = both `null`.
+   */
+  peek(condition: NcDeviceReadingCondition): NcReadingPeek {
+    const now = this.now()
+    const entry = this.entries.get(condition.deviceId)
+    if (entry === undefined || now - entry.at > MAX_AGE_MS) return { verdict: null, value: null }
+    return {
+      verdict: readingGateOf(condition, entry.slices, now),
+      value: readingValueOf(condition, entry.slices, now),
+    }
   }
 
   /**

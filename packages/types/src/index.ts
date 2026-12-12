@@ -2545,6 +2545,7 @@ export {
 export {
   NC_READING_STALE_MS,
   readingGateOf,
+  readingValueOf,
   type NcReadingSlices,
 } from './notification/device-reading-gate.js'
 export {

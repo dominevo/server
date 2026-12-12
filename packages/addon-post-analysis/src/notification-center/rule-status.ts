@@ -24,11 +24,18 @@
  * render failed (D62's argument, one level down).
  */
 
-import type { NcOccupancyCondition } from '@dominevo/types'
+import type { NcOccupancyCondition, NcRule } from '@dominevo/types'
 import { z } from 'zod'
 import { NcArtifactRecordSchema } from './artifact-index.js'
 import type { NcOccupancyProbe } from './occupancy-dry-run.js'
 import { type OccupancyStateRow, occupancyKey } from './occupancy-watcher.js'
+import { dwellSpecOf, type DwellStatusSnapshot } from './sensor-dwell-watch.js'
+import {
+  DWELL_GATE_DRY_MS,
+  type DwellEpisode,
+  type DwellRuleSpec,
+  nextDwellDeadline,
+} from './sensor-dwell-watcher.js'
 
 /**
  * The live occupancy of the scope ONE rule counts.
@@ -133,12 +140,110 @@ const NcGroupedRuleStatusSchema = z.object({
 })
 export type NcGroupedRuleStatus = z.infer<typeof NcGroupedRuleStatusSchema>
 
+/** A gate verdict: `null` = could not be read (D393) — never "false". */
+export const NcDwellGateVerdictSchema = z.boolean().nullable()
+export type NcDwellGateVerdict = z.infer<typeof NcDwellGateVerdictSchema>
+
+/** What the rule's gates say right now, from the engine's caches (no read, up to one tick old). */
+export const NcDwellGateStatusSchema = z.object({
+  deviceState: z
+    .object({ deviceId: z.number().int(), verdict: NcDwellGateVerdictSchema })
+    .optional(),
+  deviceReading: z
+    .object({
+      deviceId: z.number().int(),
+      verdict: NcDwellGateVerdictSchema,
+      /** The cached number behind the verdict; `null` = cold, stale or unreadable. */
+      value: z.number().nullable(),
+      unit: z.string().optional(),
+    })
+    .optional(),
+})
+export type NcDwellGateStatus = z.infer<typeof NcDwellGateStatusSchema>
+
+const dwellSensorBase = {
+  sensorId: z.number().int(),
+  sensorKind: z.string(),
+  /** When this process last read the sensor; `null` = never. */
+  lastReadAt: z.number().int().nullable(),
+  /** The last read FAILED — what is shown may be older than the sensor. */
+  lastReadFailed: z.boolean(),
+}
+
+/** One watched sensor of a dwell rule: what its episode is doing. */
+export const NcDwellSensorStatusSchema = z.discriminatedUnion('phase', [
+  z.object({
+    ...dwellSensorBase,
+    phase: z.literal('unknown'),
+    reason: z.enum(['not-read', 'read-failed', 'no-level']),
+  }),
+  z.object({ ...dwellSensorBase, phase: z.literal('idle') }),
+  z.object({
+    ...dwellSensorBase,
+    phase: z.literal('holding'),
+    since: z.number().int(),
+    dueAt: z.number().int(),
+  }),
+  z.object({
+    ...dwellSensorBase,
+    phase: z.literal('owed'),
+    since: z.number().int(),
+    dueAt: z.number().int(),
+    gateEpoch: z.number().int(),
+    blockedBy: z.enum(['gate-false', 'gate-unreadable', 'sensor-unreadable', 'next-pass']),
+  }),
+  z.object({
+    ...dwellSensorBase,
+    phase: z.literal('notified'),
+    since: z.number().int(),
+    firedCount: z.number().int(),
+    lastFiredAt: z.number().int(),
+    nextRepeatAt: z.number().int().nullable(),
+    gateFalseSince: z.number().int().nullable(),
+    reopensAt: z.number().int().nullable(),
+    notifyOnEnd: z.boolean(),
+  }),
+])
+export type NcDwellSensorStatus = z.infer<typeof NcDwellSensorStatusSchema>
+
+/** At most this many sensors are listed; the rest set `truncated`. */
+export const DWELL_STATUS_MAX_SENSORS = 20
+
+/**
+ * A sensor DWELL rule: one entry per watched sensor. `sensors: null` = UNKNOWN (D315, D393):
+ * this node cannot say, and `reason` says why — never an empty list.
+ */
+export const NcDwellRuleStatusSchema = z.object({
+  kind: z.literal('dwell'),
+  at: z.number().int(),
+  state: z.enum(['raised', 'cleared']),
+  afterSec: z.number(),
+  repeatEverySec: z.number().optional(),
+  maxRepeats: z.number().int().optional(),
+  /** `named` = the rule lists its sensors; `kind` = every sensor of the kind (only open episodes shown). */
+  scope: z.enum(['named', 'kind']),
+  sensors: z.array(NcDwellSensorStatusSchema).nullable(),
+  reason: z
+    .enum([
+      'rule-disabled',
+      'not-evaluating',
+      'cannot-read-slices',
+      'ledger-unanswered',
+      'rules-not-loaded',
+    ])
+    .optional(),
+  gate: NcDwellGateStatusSchema.optional(),
+  truncated: z.boolean(),
+})
+export type NcDwellRuleStatus = z.infer<typeof NcDwellRuleStatusSchema>
+
 export const NcRuleStatusSchema = z.discriminatedUnion('kind', [
   /** A rule kind with no live state worth showing. An ANSWER, not an error. */
   z.object({ kind: z.literal('none'), reason: z.string() }),
   NcOccupancyRuleStatusSchema,
   NcTimelapseRuleStatusSchema,
   NcGroupedRuleStatusSchema,
+  NcDwellRuleStatusSchema,
 ])
 export type NcRuleStatus = z.infer<typeof NcRuleStatusSchema>
 
@@ -230,5 +335,134 @@ export function buildGroupedStatus(input: NcGroupedStatusInput): NcGroupedRuleSt
       members: w.members.length,
       pending: w.members.filter((m) => !m.final).length,
     })),
+  }
+}
+
+/** What {@link buildDwellStatus} reads: the rule, the clock, the watch's snapshot and the gate peek. */
+export interface NcDwellStatusInput {
+  readonly rule: NcRule
+  readonly at: number
+  readonly evaluationActive: boolean
+  readonly snapshot: DwellStatusSnapshot
+  /** From the engine's caches; absent when the rule carries no gate. */
+  readonly gate?: NcDwellGateStatus
+}
+
+function lowerKind(kind: string): string {
+  return kind.trim().toLowerCase()
+}
+
+function dwellRowOf(
+  spec: DwellRuleSpec,
+  at: number,
+  snapshot: DwellStatusSnapshot,
+  sensorId: number,
+  kind: string,
+  episode: DwellEpisode | undefined,
+): NcDwellSensorStatus {
+  const read = snapshot.reads.find(
+    (r) => r.sensorId === sensorId && lowerKind(r.kind) === lowerKind(kind),
+  )
+  const base = {
+    sensorId,
+    sensorKind: kind,
+    lastReadAt: read?.at ?? null,
+    lastReadFailed: read?.failed ?? false,
+  }
+  if (episode !== undefined) {
+    if (episode.firedCount > 0) {
+      return {
+        ...base,
+        phase: 'notified',
+        since: episode.since,
+        firedCount: episode.firedCount,
+        lastFiredAt: episode.lastFiredAt,
+        nextRepeatAt: nextDwellDeadline(spec, episode),
+        gateFalseSince: episode.gateFalseSince > 0 ? episode.gateFalseSince : null,
+        reopensAt: episode.gateFalseSince > 0 ? episode.gateFalseSince + DWELL_GATE_DRY_MS : null,
+        notifyOnEnd: spec.notifyOnEnd,
+      }
+    }
+    const dueAt = episode.since + spec.afterMs
+    if (dueAt > at) return { ...base, phase: 'holding', since: episode.since, dueAt }
+    const skip = snapshot.gateSkips.find((g) => g.sensorId === sensorId)
+    const blockedBy =
+      skip === undefined
+        ? read?.failed === true
+          ? 'sensor-unreadable'
+          : 'next-pass'
+        : skip.gate === false
+          ? 'gate-false'
+          : 'gate-unreadable'
+    return {
+      ...base,
+      phase: 'owed',
+      since: episode.since,
+      dueAt,
+      gateEpoch: episode.gateEpoch,
+      blockedBy,
+    }
+  }
+  if (read === undefined) return { ...base, phase: 'unknown', reason: 'not-read' }
+  if (read.failed) return { ...base, phase: 'unknown', reason: 'read-failed' }
+  if (read.level === undefined) return { ...base, phase: 'unknown', reason: 'no-level' }
+  return { ...base, phase: 'idle' }
+}
+
+/** The (sensor, kind) pairs a rule lists, in the rule's order. */
+function namedPairs(rule: NcRule): readonly { sensorId: number; kind: string }[] {
+  const { devices, devicesExclude, sensorKinds } = rule.conditions
+  const kinds = [...new Set((sensorKinds ?? []).map(lowerKind))]
+  const pairs: { sensorId: number; kind: string }[] = []
+  for (const sensorId of devices ?? []) {
+    if (devicesExclude?.includes(sensorId) === true) continue
+    for (const kind of kinds) pairs.push({ sensorId, kind })
+  }
+  return pairs
+}
+
+/**
+ * Assemble a dwell rule's status. PURE: the clock, the watch's in-memory snapshot and the
+ * gate peek come in; nothing is read (D49). Anything that cannot be said is `null` /
+ * `unknown`, never idle, false or empty (D393, D315).
+ */
+export function buildDwellStatus(input: NcDwellStatusInput): NcDwellRuleStatus {
+  const { rule, at, snapshot } = input
+  const dwell = rule.conditions.sensorDwell
+  const spec = dwellSpecOf(rule)
+  if (dwell === undefined || spec === null) throw new Error(`rule ${rule.id} is not a dwell rule`)
+  const named = (rule.conditions.devices ?? []).length > 0
+  const head = {
+    kind: 'dwell' as const,
+    at,
+    state: dwell.state,
+    afterSec: dwell.afterSec,
+    ...(dwell.repeatEverySec !== undefined ? { repeatEverySec: dwell.repeatEverySec } : {}),
+    ...(dwell.maxRepeats !== undefined ? { maxRepeats: dwell.maxRepeats } : {}),
+    scope: named ? ('named' as const) : ('kind' as const),
+  }
+  const unknown = (reason: NonNullable<NcDwellRuleStatus['reason']>): NcDwellRuleStatus => ({
+    ...head,
+    sensors: null,
+    reason,
+    truncated: false,
+  })
+  if (!rule.enabled) return unknown('rule-disabled')
+  if (!input.evaluationActive) return unknown('not-evaluating')
+  if (snapshot.inert !== null) return unknown(snapshot.inert)
+  const episodeOf = (sensorId: number, kind: string): DwellEpisode | undefined =>
+    snapshot.episodes.find((e) => e.sensorId === sensorId && lowerKind(e.kind) === lowerKind(kind))
+  const rows: readonly NcDwellSensorStatus[] = named
+    ? namedPairs(rule).map((p) =>
+        dwellRowOf(spec, at, snapshot, p.sensorId, p.kind, episodeOf(p.sensorId, p.kind)),
+      )
+    : [...snapshot.episodes]
+        .sort((a, b) => a.since - b.since)
+        .map((e) => dwellRowOf(spec, at, snapshot, e.sensorId, e.kind, e))
+  return {
+    ...head,
+    sensors: rows.slice(0, DWELL_STATUS_MAX_SENSORS),
+    ...(input.gate !== undefined ? { gate: input.gate } : {}),
+    truncated: rows.length > DWELL_STATUS_MAX_SENSORS,
   }
 }

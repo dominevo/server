@@ -36,6 +36,19 @@ export function dwellRuleIsGated(rule: NcRule): boolean {
   return rule.conditions.deviceState !== undefined || rule.conditions.deviceReading !== undefined
 }
 
+/**
+ * The word match of a `deviceState` gate over the words a device reads as: `null` when it
+ * reads as nothing. Pure, shared by the fresh read and the status line so they agree.
+ */
+export function stateGateVerdict(
+  gate: NonNullable<NcRule['conditions']['deviceState']>,
+  words: readonly string[] | undefined,
+): boolean | null {
+  if (words === undefined || words.length === 0) return null
+  const wanted = new Set(gate.states.map((word) => word.trim().toLowerCase()))
+  return words.some((word) => wanted.has(word.trim().toLowerCase()))
+}
+
 async function stateGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean | null> {
   const gate = rule.conditions.deviceState
   if (gate === undefined) return true
@@ -53,10 +66,7 @@ async function stateGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean | n
   const state = fresh.get(gate.deviceId)
   if (state === undefined) return null
   deps.noteState?.(gate.deviceId, state)
-  const words = deps.stateLookup((id) => fresh.get(id))(gate.deviceId)
-  if (words === undefined || words.length === 0) return null
-  const wanted = new Set(gate.states.map((word) => word.trim().toLowerCase()))
-  return words.some((word) => wanted.has(word.trim().toLowerCase()))
+  return stateGateVerdict(gate, deps.stateLookup((id) => fresh.get(id))(gate.deviceId))
 }
 
 async function readingGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean | null> {

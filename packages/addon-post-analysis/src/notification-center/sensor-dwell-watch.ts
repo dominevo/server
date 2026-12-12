@@ -102,7 +102,8 @@ function defaultSchedule(run: () => void, delayMs: number): () => void {
   return () => clearTimeout(timer)
 }
 
-function specOf(rule: NcRule): DwellRuleSpec | null {
+/** The watcher's spec of a dwell rule; `null` = the rule carries no dwell. */
+export function dwellSpecOf(rule: NcRule): DwellRuleSpec | null {
   const dwell = rule.conditions.sensorDwell
   if (dwell === undefined) return null
   return {
@@ -119,6 +120,33 @@ function lower(values: readonly string[]): ReadonlySet<string> {
   return new Set(values.map((value) => value.trim().toLowerCase()))
 }
 
+/** What the last slice read said of one (sensor, kind): reported, never decisive. */
+export interface DwellStatusRead {
+  readonly sensorId: number
+  readonly kind: string
+  readonly at: number
+  /** `undefined` = the read could not tell (a failed read, or a slice with no level). */
+  readonly level: boolean | undefined
+  readonly failed: boolean
+}
+
+/**
+ * The watch's in-memory state a status line needs, taken synchronously (D49): no slice read,
+ * no gate read, no ledger write, not on the lane. `inert` = the watch cannot answer at all.
+ */
+export interface DwellStatusSnapshot {
+  readonly inert: 'cannot-read-slices' | 'ledger-unanswered' | 'rules-not-loaded' | null
+  /** This rule's open episodes. */
+  readonly episodes: readonly DwellEpisode[]
+  readonly reads: readonly DwellStatusRead[]
+  /** Per episode of this rule whose owed notice a gate refused: `false` read false, `null` unreadable. */
+  readonly gateSkips: readonly { readonly sensorId: number; readonly gate: boolean | null }[]
+}
+
+function readKey(sensorId: number, kind: string): string {
+  return `${String(sensorId)}:${kind.trim().toLowerCase()}`
+}
+
 interface WatchedRule {
   readonly rule: NcRule
   readonly spec: DwellRuleSpec
@@ -132,6 +160,9 @@ export class NcSensorDwellWatch {
   private readonly gateSkipLogged = new Map<string, boolean | null>()
   /** Sensors seen on a live edge this process, by kind — reconcile candidates. */
   private readonly observed = new Map<number, Set<string>>()
+  /** The last read of each (sensor, kind), for the status line only. */
+  private readonly lastRead = new Map<string, DwellStatusRead>()
+  private hydrated = false
   private readonly schedule: (run: () => void, delayMs: number) => () => void
   private chain: Promise<void> = Promise.resolve()
   private disposed = false
@@ -145,6 +176,38 @@ export class NcSensorDwellWatch {
   /** Open episodes, for specs and the boot report. */
   episodes(): readonly DwellEpisode[] {
     return this.watcher.episodes()
+  }
+
+  /**
+   * The state a status line shows, as it is NOW in memory (D49). Synchronous and pure:
+   * it never reads a slice or a gate and never touches the ledger.
+   */
+  statusSnapshot(rule: NcRule): DwellStatusSnapshot {
+    const inert =
+      this.deps.readSlices === undefined
+        ? 'cannot-read-slices'
+        : !this.hydrated
+          ? 'ledger-unanswered'
+          : this.deps.rules() === null
+            ? 'rules-not-loaded'
+            : null
+    const episodes = this.watcher.episodes().filter((e) => e.ruleId === rule.id)
+    const gateSkips: { sensorId: number; gate: boolean | null }[] = []
+    for (const episode of episodes) {
+      const gate = this.gateSkipLogged.get(dwellEpisodeKey(episode.ruleId, episode.sensorId))
+      if (gate !== undefined) gateSkips.push({ sensorId: episode.sensorId, gate })
+    }
+    return { inert, episodes, reads: [...this.lastRead.values()], gateSkips }
+  }
+
+  private noteRead(sensorId: number, kind: string, slices: SensorSlices | null): void {
+    this.lastRead.set(readKey(sensorId, kind), {
+      sensorId,
+      kind: kind.trim().toLowerCase(),
+      at: this.deps.now(),
+      level: slices === null ? undefined : this.readingOf(kind, slices).level,
+      failed: slices === null,
+    })
   }
 
   // ── boot ──────────────────────────────────────────────────────────
@@ -162,6 +225,7 @@ export class NcSensorDwellWatch {
       return
     }
     this.watcher.hydrate(rows)
+    this.hydrated = true
     await this.run(async () => {
       await this.reconcile('read', true)
       await this.sweep()
@@ -201,6 +265,8 @@ export class NcSensorDwellWatch {
 
   evictDevice(deviceId: number): void {
     this.observed.delete(deviceId)
+    for (const [key, read] of this.lastRead)
+      if (read.sensorId === deviceId) this.lastRead.delete(key)
     for (const episode of this.watcher.evictDevice(deviceId)) this.cancelTimer(episode)
     this.deps.store.evictDevice(deviceId)
   }
@@ -232,7 +298,7 @@ export class NcSensorDwellWatch {
     if (rules === null) return []
     const watched: WatchedRule[] = []
     for (const rule of rules) {
-      const spec = specOf(rule)
+      const spec = dwellSpecOf(rule)
       if (spec === null || !rule.enabled) continue
       watched.push({ rule, spec, kinds: lower(rule.conditions.sensorKinds ?? []) })
     }
@@ -264,13 +330,23 @@ export class NcSensorDwellWatch {
     if (rules === null) return
     const watched = this.watchedRules()
     await this.dropUnwatched(watched)
-    if (watched.length === 0) return
+    if (watched.length === 0) {
+      this.lastRead.clear()
+      return
+    }
     const sensors = this.candidateSensors(watched, boot, only)
+    if (only === undefined) {
+      // Bounded to the current candidates: a sensor no rule reaches any more is forgotten.
+      for (const [key, read] of this.lastRead) {
+        if (!sensors.has(read.sensorId)) this.lastRead.delete(key)
+      }
+    }
     const reads = await this.readAll([...sensors])
     for (const entry of watched) {
       for (const [sensorId, slices] of reads) {
         for (const kind of entry.kinds) {
           if (!this.covers(entry, sensorId, kind)) continue
+          this.noteRead(sensorId, kind, slices)
           if (slices === null) continue
           await this.apply(entry, { sensorId, kind }, slices, source)
         }
@@ -486,6 +562,7 @@ export class NcSensorDwellWatch {
     const { episode } = due
     const tags = { deviceId: episode.sensorId }
     const slices = await this.readFresh(episode.sensorId)
+    this.noteRead(episode.sensorId, episode.kind, slices)
     if (slices === null) {
       this.deps.logger.warn('sensor dwell fire skipped: the sensor could not be read', {
         tags,
