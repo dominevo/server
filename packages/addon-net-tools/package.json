@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-net-tools",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Hosts on the network: terminal, shares and tools, reached from a chosen node.",
   "keywords": [
     "dominevo",
@@ -64,9 +64,9 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.111",
+      "server": ">=0.1.114",
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.88"
+        "@dominevo/addon-admin-ui": ">=0.1.90"
       }
     }
   },

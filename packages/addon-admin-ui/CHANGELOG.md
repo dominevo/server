@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.90] - 2026-12-12
+
 ### Changed
 
 - The rule editor shows what a sensor-dwell rule is doing now: each watched sensor's state, the time left to its notice, and what the gate says

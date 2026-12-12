@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.42] - 2026-12-12
+
 ### Changed
 
 - A sensor dwell rule now reports, per sensor, whether it is holding, owed, notified or unknown, and what its gates read, from memory without touching a device.
