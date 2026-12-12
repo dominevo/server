@@ -35,7 +35,7 @@ async function setup(liveUsers: readonly string[]) {
 }
 
 describe('live-view-link.mint', () => {
-  it('writes one grid-view scope for one device, no talk, expiring in 600 s', async () => {
+  it('writes one grid-view scope for one device, with control and no talk, expiring in 600 s', async () => {
     const { tokens, provider } = await setup(['u-alice'])
     const out = await provider.mint({ cameraDeviceId: 12, subjectUserId: 'u-alice' })
     expect(out).toEqual({
@@ -50,8 +50,18 @@ describe('live-view-link.mint', () => {
     expect(row?.expiresAt).toBe(NOW + 600_000)
     expect(row?.scopes).toHaveLength(1)
     const grant = shareViewGrantOf(row?.scopes ?? [])
-    expect(grant).toEqual({ kind: 'grid-view', deviceIds: [12] })
+    expect(grant).toEqual({ kind: 'grid-view', deviceIds: [12], control: true })
     expect(grant?.talk).toBeUndefined()
+  })
+
+  it('a minted token runs camera controls on its own camera only, and nothing else beyond watching', async () => {
+    const { tokens, provider } = await setup(['u-alice'])
+    await provider.mint({ cameraDeviceId: 12, subjectUserId: 'u-alice' })
+    const grant = shareViewGrantOf((await tokens.list('u-alice'))[0]?.scopes ?? [])
+    if (grant === null) throw new Error('no grant')
+    expect(checkShareViewAccess(grant, 'cameraControls.list', { deviceId: 12 }).ok).toBe(true)
+    expect(checkShareViewAccess(grant, 'cameraControls.run', { deviceId: 12 }).ok).toBe(true)
+    expect(checkShareViewAccess(grant, 'cameraControls.run', { deviceId: 13 }).ok).toBe(false)
   })
 
   it('cuts the token to watching: talk-back methods and other devices are refused', async () => {

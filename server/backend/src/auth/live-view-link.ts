@@ -43,7 +43,14 @@ export function createLiveViewLinkProvider(deps: LiveViewLinkDeps): ILiveViewLin
         return { status: 'refused', reason: 'no-access' }
       }
       const scopes: readonly CredentialScope[] = [
-        { type: 'share-view', grant: { kind: 'grid-view', deviceIds: [input.cameraDeviceId] } },
+        {
+          type: 'share-view',
+          grant: {
+            kind: 'grid-view',
+            deviceIds: [input.cameraDeviceId],
+            control: true,
+          },
+        },
       ]
       const expiresAt = now() + LIVE_VIEW_TOKEN_TTL_SEC * 1000
       try {

@@ -146,6 +146,8 @@
   "calendars.setCalendarPreference": "admin",
   "calendarSource.listCalendars": "admin",
   "calendarSource.listEvents": "admin",
+  "cameraControls.list": "protected",
+  "cameraControls.run": "protected",
   "cameraCredentials.getCredentials": "admin",
   "cameraGridLayout.getLayout": "admin",
   "cameraGridLayout.saveLayout": "admin",

@@ -304,7 +304,7 @@ export type ContextAddonRegistry = Pick<
 const REPORTED_LEGACY_SELECTORS = new Set<string>()
 const MAX_REPORTED_LEGACY_SELECTORS = 256
 
-function makeDeviceScopeLookup(
+export function makeDeviceScopeLookup(
   addonRegistry: ContextAddonRegistry,
   logger: TrpcContextLogger | null = null,
 ): DeviceScopeLookup {

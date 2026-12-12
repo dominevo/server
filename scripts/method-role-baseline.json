@@ -157,6 +157,8 @@
   "calendars.listCalendars": "admin",
   "calendars.listEvents": "admin",
   "calendars.setCalendarPreference": "admin",
+  "cameraControls.list": "baseline",
+  "cameraControls.run": "baseline",
   "cameraCredentials.getCredentials": "admin",
   "cameraCredentials.getStatus": "device",
   "cameraGridLayout.applyDeviceSettingsPatch": "admin",

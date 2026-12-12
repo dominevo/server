@@ -1,0 +1,192 @@
+/**
+ * The ONE quick control of a linked device (planning#1173), read off the device
+ * vocabulary (D920/D983): which vocabulary action a phone offers, in which
+ * state, and whether a second tap is required.
+ *
+ * What this file holds is only the CHOICE among vocabulary actions — which
+ * family offers which, and which direction a known state asks for. Everything
+ * an action IS (its cap, method, baked-in args, label) comes from the
+ * vocabulary through `findVocabAction`, so a renamed method or a changed arg is
+ * followed, and `quick-control.spec.ts` fails when an id here no longer
+ * resolves to an action a single tap can run.
+ *
+ * A control that depends on the current state exists only while that state is
+ * KNOWN: an unreadable state is `unknown`, never an invented off (D315, D393),
+ * and the entry then carries no control.
+ */
+import {
+  findVocabAction,
+  type CameraControl,
+  type CameraControlFamily,
+  type CameraControlKind,
+  type CameraControlState,
+  type IndexedVocabAction,
+} from '@dominevo/types'
+
+/** One family the phone can drive. */
+interface QuickFamily {
+  readonly cap: string
+  readonly family: CameraControlFamily
+  readonly kind: CameraControlKind
+  /** A second tap is required before the action runs. */
+  readonly confirm: boolean
+  /** The status field the state is read from. */
+  readonly field: string
+  /** The status field value as a state word; `null` when it cannot be read. */
+  readonly stateOf: (value: unknown) => string | null
+  /** The action for a KNOWN state, or `null` when that state offers none. */
+  readonly pick: (state: string) => string | null
+  /** Every action id a run may name for this family, in either direction. */
+  readonly members: readonly string[]
+  /** True when `pick` needs no state at all (a toggle, a press). */
+  readonly stateless: boolean
+}
+
+function stringState(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+function booleanState(on: string, off: string): (value: unknown) => string | null {
+  return (value) => (typeof value === 'boolean' ? (value ? on : off) : null)
+}
+
+/**
+ * In the order a device is read when it carries several caps: the one that can
+ * hurt most first, so a lock that also reports a switch is a lock.
+ */
+const FAMILIES: readonly QuickFamily[] = [
+  {
+    cap: 'lock-control',
+    family: 'lock',
+    kind: 'lock',
+    confirm: true,
+    field: 'state',
+    stateOf: stringState,
+    pick: (state) =>
+      state === 'locked' ? 'lock.unlock' : state === 'unlocked' ? 'lock.lock' : null,
+    members: ['lock.lock', 'lock.unlock'],
+    stateless: false,
+  },
+  {
+    cap: 'cover',
+    family: 'cover',
+    kind: 'toggle',
+    confirm: true,
+    field: 'state',
+    stateOf: stringState,
+    pick: (state) => (state === 'closed' ? 'cover.open' : state === 'open' ? 'cover.close' : null),
+    members: ['cover.open', 'cover.close'],
+    stateless: false,
+  },
+  {
+    cap: 'alarm-panel',
+    family: 'alarm',
+    kind: 'toggle',
+    confirm: true,
+    field: 'state',
+    stateOf: stringState,
+    pick: (state) =>
+      state === 'disarmed' ? 'alarm.arm.away' : state.startsWith('armed_') ? 'alarm.disarm' : null,
+    members: ['alarm.arm.away', 'alarm.disarm'],
+    stateless: false,
+  },
+  {
+    cap: 'siren',
+    family: 'siren',
+    kind: 'run',
+    confirm: true,
+    field: 'active',
+    stateOf: booleanState('active', 'idle'),
+    pick: (state) =>
+      state === 'idle' ? 'siren.trigger' : state === 'active' ? 'siren.stop' : null,
+    members: ['siren.trigger', 'siren.stop'],
+    stateless: false,
+  },
+  {
+    cap: 'switch',
+    family: 'switch',
+    kind: 'toggle',
+    confirm: false,
+    field: 'on',
+    stateOf: booleanState('on', 'off'),
+    pick: () => 'switch.toggle',
+    members: ['switch.toggle'],
+    stateless: true,
+  },
+  {
+    cap: 'button',
+    family: 'button',
+    kind: 'press',
+    confirm: false,
+    field: '',
+    stateOf: () => null,
+    pick: () => 'button.press',
+    members: ['button.press'],
+    stateless: true,
+  },
+]
+
+/** The caps whose status a list needs to read. */
+export const QUICK_CONTROL_CAPS: readonly string[] = FAMILIES.map((f) => f.cap)
+
+/** The action a single tap runs, or `null` when it asks the person for a value. */
+function tapAction(actionId: string): IndexedVocabAction | null {
+  const found = findVocabAction(actionId)
+  if (found === undefined) return null
+  if ((found.action.openArgs ?? []).some((arg) => arg.optional !== true)) return null
+  return found
+}
+
+/** Every vocabulary id the table names (the spec checks each one resolves). */
+export const QUICK_CONTROL_ACTION_IDS: readonly string[] = FAMILIES.flatMap((f) => f.members)
+
+/** The family of a device, from the caps it carries; `null` when it has none we drive. */
+export function quickFamilyOf(features: readonly string[]): QuickFamily | null {
+  return FAMILIES.find((f) => features.includes(f.cap)) ?? null
+}
+
+/** What one device offers now. */
+export interface QuickControlView {
+  readonly family: CameraControlFamily
+  readonly state: CameraControlState
+  readonly control: CameraControl | null
+  readonly confirm: boolean
+}
+
+/** The status field of a cap's status slice, read without trusting its shape. */
+function fieldOf(status: unknown, field: string): unknown {
+  if (status === null || typeof status !== 'object' || field === '') return undefined
+  return Reflect.get(status, field)
+}
+
+/**
+ * The control of one device from the status of its family's cap. `status` is
+ * whatever the device-manager answered for that cap: `null` or a shape that
+ * does not carry the field is an unknown state.
+ */
+export function quickControlOf(
+  features: readonly string[],
+  statusOfCap: (cap: string) => unknown,
+): QuickControlView | null {
+  const family = quickFamilyOf(features)
+  if (family === null) return null
+  const word = family.stateOf(fieldOf(statusOfCap(family.cap), family.field))
+  const state: CameraControlState = word === null ? { known: false } : { known: true, value: word }
+  const actionId = family.stateless ? family.pick('') : word === null ? null : family.pick(word)
+  const resolved = actionId === null ? null : tapAction(actionId)
+  const control: CameraControl | null =
+    actionId === null || resolved === null
+      ? null
+      : { kind: family.kind, actionId, label: resolved.action.label.en }
+  return { family: family.family, state, control, confirm: family.confirm }
+}
+
+/** A run's resolved target: the vocabulary action, when `actionId` is one this device may be driven with. */
+export function runnableControl(
+  features: readonly string[],
+  actionId: string,
+): IndexedVocabAction | null {
+  const family = quickFamilyOf(features)
+  if (family === null || !family.members.includes(actionId)) return null
+  return tapAction(actionId)
+}

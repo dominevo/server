@@ -46,7 +46,12 @@ import {
   startEventLoopStallMonitor,
   startHeapWatch,
 } from '@dominevo/server/system'
-import { type ILocalNetworkProvider } from '@dominevo/types'
+import {
+  type IActionsProvider,
+  type IDeviceManagerProvider,
+  type ILocalNetworkProvider,
+  type IUserManagementProvider,
+} from '@dominevo/types'
 import fastifyCompress from '@fastify/compress'
 import fastifyCookie from '@fastify/cookie'
 import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify'
@@ -88,6 +93,11 @@ import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
 import { createLiveViewLinkProvider } from './auth/live-view-link.js'
+import {
+  createCameraControlsProvider,
+  subjectLookup,
+  type CameraControlSubject,
+} from './camera-controls/camera-controls-provider.js'
 import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
@@ -126,6 +136,7 @@ import {
   bindHubCredentialStores,
   createWsTrpcContext,
   hubCredentialVerifier,
+  makeDeviceScopeLookup,
   requestFacts,
 } from './api/trpc/trpc.context'
 import {
@@ -781,6 +792,28 @@ async function bootstrap() {
       tokens: credentialTokenService,
       liveUser: liveUserCheck(capabilityRegistry),
       logger: loggingService.createLogger('live-view'),
+    }),
+  )
+  // Hub-internal `camera-controls` provider (planning#1173): what a notification's expanded
+  // view lists under a camera and runs, authorised by a `share-view` token with `control`.
+  // Providers are resolved per call: `actions` registers after this point.
+  const cameraControlsLogger = loggingService.createLogger('camera-controls')
+  capabilityRegistry.registerProvider(
+    'camera-controls',
+    '$hub',
+    createCameraControlsProvider({
+      deviceManager: () =>
+        capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
+      actions: () => capabilityRegistry.getSingleton<IActionsProvider>('actions') ?? null,
+      deviceProvider: (cap, deviceId) =>
+        capabilityRegistry.getNativeProvider<Readonly<Record<string, unknown>>>(cap, deviceId) ??
+        capabilityRegistry.getProviderForDevice<Readonly<Record<string, unknown>>>(cap, deviceId),
+      subject: async (userId): Promise<CameraControlSubject | null> => {
+        const users = capabilityRegistry.getSingleton<IUserManagementProvider>('user-management')
+        return users === null || users === undefined ? null : subjectLookup(users)(userId)
+      },
+      lookup: makeDeviceScopeLookup(addonRegistry, null),
+      logger: cameraControlsLogger,
     }),
   )
   // Every surface that verifies a bearer reads the same stores (D892).

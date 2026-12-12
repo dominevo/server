@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The live-view exchange of an app notification also returns the hub base and the camera id for camera controls
+
 ## [0.1.46] - 2026-12-12
 
 ### Changed

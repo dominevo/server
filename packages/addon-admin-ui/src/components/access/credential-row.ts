@@ -134,6 +134,7 @@ export interface ShareGrantSource {
   readonly kind: 'grid-view' | 'events-view'
   readonly deviceIds: readonly number[]
   readonly talk?: boolean
+  readonly control?: boolean
 }
 
 /** A capability, addon, category or device grant of a token, as listed. */
@@ -197,7 +198,7 @@ export function describeTokenScope(
 ): string {
   if (scope === '*') return TOKEN_REACH_ALL
   if (isShareScope(scope)) {
-    const view = `${SHARE_KIND[scope.grant.kind]} view${scope.grant.talk === true ? ' + talk' : ''}`
+    const view = `${SHARE_KIND[scope.grant.kind]} view${scope.grant.talk === true ? ' + talk' : ''}${scope.grant.control === true ? ' + control' : ''}`
     return `${view}: ${describeCameras(scope.grant.deviceIds, cameras)}`
   }
   return describeGrant(scope)

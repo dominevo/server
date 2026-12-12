@@ -464,6 +464,10 @@ export class NcActionPlane {
       embedUrl: buildLiveEmbedUrl(base, grant.deviceId),
       shareToken: minted.shareToken,
       expiresAt: minted.expiresAt,
+      // The token also carries camera controls: the phone calls the hub at `hubBase`
+      // (`cameraControls.list` / `.run`) for this camera, and only this one.
+      hubBase: base,
+      deviceId: grant.deviceId,
     })
   }
 

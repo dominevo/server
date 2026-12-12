@@ -1,0 +1,154 @@
+import { z } from 'zod'
+import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
+
+/**
+ * `camera-controls` — what a phone shows under a notification's live view: the
+ * actions a camera LINKS and the devices it links, each with one quick control
+ * (planning#1173). Provider: `$hub`, registered in `server/backend/src/main.ts`.
+ *
+ * It is the whole surface a `share-view` token minted with `control` may reach
+ * besides watching: `list` and `run`, and only for the token's own cameras
+ * (`share-view-access.ts`). A target is run only when THIS camera links it — an
+ * action through the camera's action links (D954), a device through the
+ * camera's linked-device set (`device-manager.getLinkedDevices` minus the
+ * devices hidden or disabled) — and as the token's SUBJECT: an action through
+ * `actions.run` under that user, a device command only when that user may run
+ * the vocabulary method on that device.
+ *
+ * The control of a device is derived from the device vocabulary (D920/D983),
+ * not from a list of device types. A control that depends on the current state
+ * (unlock a locked door, close an open cover) exists only while the state is
+ * KNOWN: an unreadable state is `unknown`, never an invented off (D315, D393),
+ * and the entry then has no control.
+ *
+ * Every refusal is typed and logged with the camera's `deviceId` tag.
+ */
+
+/** Why a call was refused. `unavailable` is a failure to serve, never a no. */
+export const CameraControlRefusalSchema = z.enum([
+  /** The target is not linked to this camera. */
+  'not-linked',
+  /** The subject user may not run this target. */
+  'no-access',
+  /** The target could not be read or run now (offline, no provider, failed). */
+  'unavailable',
+])
+export type CameraControlRefusal = z.infer<typeof CameraControlRefusalSchema>
+
+/** The device families a quick control is derived for. */
+export const CameraControlFamilySchema = z.enum([
+  'switch',
+  'lock',
+  'cover',
+  'siren',
+  'alarm',
+  'button',
+])
+export type CameraControlFamily = z.infer<typeof CameraControlFamilySchema>
+
+/** How the phone draws the control: a toggle, a lock, a press or a one-shot run. */
+export const CameraControlKindSchema = z.enum(['toggle', 'lock', 'press', 'run'])
+export type CameraControlKind = z.infer<typeof CameraControlKindSchema>
+
+/** The ONE quick control of a device entry. `actionId` is a vocabulary action id (D983). */
+export const CameraControlSchema = z.object({
+  kind: CameraControlKindSchema,
+  actionId: z.string().min(1),
+  /** English label from the vocabulary ("Unlock"). */
+  label: z.string().min(1),
+})
+export type CameraControl = z.infer<typeof CameraControlSchema>
+
+/** The state of a device now. `known: false` is unknown, never off. */
+export const CameraControlStateSchema = z.discriminatedUnion('known', [
+  z.object({ known: z.literal(true), value: z.string().min(1) }),
+  z.object({ known: z.literal(false) }),
+])
+export type CameraControlState = z.infer<typeof CameraControlStateSchema>
+
+export const CameraControlActionEntrySchema = z.object({
+  kind: z.literal('action'),
+  actionId: z.string().min(1),
+  name: z.string().min(1),
+  /** True when the action declares variables the person would have to fill: the phone opens the app. */
+  needsInput: z.boolean(),
+})
+export type CameraControlActionEntry = z.infer<typeof CameraControlActionEntrySchema>
+
+export const CameraControlDeviceEntrySchema = z.object({
+  kind: z.literal('device'),
+  deviceId: z.number().int().nonnegative(),
+  name: z.string(),
+  family: CameraControlFamilySchema,
+  state: CameraControlStateSchema,
+  /** `null` while the state a direction depends on is unknown. */
+  control: CameraControlSchema.nullable(),
+  /** A second tap is required: lock, cover/gate, siren and alarm. */
+  confirm: z.boolean(),
+})
+export type CameraControlDeviceEntry = z.infer<typeof CameraControlDeviceEntrySchema>
+
+export const CameraControlEntrySchema = z.discriminatedUnion('kind', [
+  CameraControlActionEntrySchema,
+  CameraControlDeviceEntrySchema,
+])
+export type CameraControlEntry = z.infer<typeof CameraControlEntrySchema>
+
+const CameraIdSchema = z.number().int().nonnegative()
+
+export const CameraControlTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('action'), actionId: z.string().min(1) }),
+  z.object({
+    kind: z.literal('device'),
+    deviceId: z.number().int().nonnegative(),
+    /** The vocabulary action id of the control the list showed. */
+    control: z.string().min(1),
+  }),
+])
+export type CameraControlTarget = z.infer<typeof CameraControlTargetSchema>
+
+export const CameraControlsListResultSchema = z.object({
+  entries: z.array(CameraControlEntrySchema),
+})
+export type CameraControlsListResult = z.infer<typeof CameraControlsListResultSchema>
+
+export const CameraControlsRunResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok') }),
+  z.object({
+    status: z.literal('refused'),
+    reason: CameraControlRefusalSchema,
+  }),
+])
+export type CameraControlsRunResult = z.infer<typeof CameraControlsRunResultSchema>
+
+export const cameraControlsCapability = {
+  name: 'camera-controls',
+  scope: 'system',
+  mode: 'singleton',
+  methods: {
+    /** The camera's linked actions and linked devices, each device with one quick control and its state. */
+    list: method(z.object({ deviceId: CameraIdSchema }), CameraControlsListResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /** Run one linked action or one linked device's control, as the caller. Refusals are typed. */
+    run: method(
+      z.object({ deviceId: CameraIdSchema, target: CameraControlTargetSchema }),
+      CameraControlsRunResultSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        caller: 'required',
+      },
+    ),
+  },
+  vocabulary: {
+    notOperatorFacing:
+      'what a notification shows under a camera: a person taps it, it is not an automation step',
+  },
+} as const satisfies CapabilityDefinition
+
+export type ICameraControlsProvider = InferProvider<typeof cameraControlsCapability>

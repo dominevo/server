@@ -2171,6 +2171,29 @@ export {
   LiveViewMintResultSchema,
   liveViewLinkCapability,
 } from './live-view-link.cap.js'
+export type {
+  CameraControl,
+  CameraControlActionEntry,
+  CameraControlDeviceEntry,
+  CameraControlEntry,
+  CameraControlFamily,
+  CameraControlKind,
+  CameraControlRefusal,
+  CameraControlState,
+  CameraControlTarget,
+  CameraControlsListResult,
+  CameraControlsRunResult,
+  ICameraControlsProvider,
+} from './camera-controls.cap.js'
+export {
+  CameraControlEntrySchema,
+  CameraControlFamilySchema,
+  CameraControlRefusalSchema,
+  CameraControlTargetSchema,
+  CameraControlsListResultSchema,
+  CameraControlsRunResultSchema,
+  cameraControlsCapability,
+} from './camera-controls.cap.js'
 // ── Infrastructure ───────────────────────────────────────────────────
 export {
   type IStorageCapProvider,
@@ -4615,6 +4638,7 @@ import type { smtpProviderCapability } from './smtp-provider.cap.js'
 import type { snapshotCapability } from './snapshot.cap.js'
 import type { ssoBridgeCapability } from './sso-bridge.cap.js'
 import type { liveViewLinkCapability } from './live-view-link.cap.js'
+import type { cameraControlsCapability } from './camera-controls.cap.js'
 import type { storageCapability } from './storage.cap.js'
 import type { storageEvictableCapability } from './storage-evictable.cap.js'
 import type { storageMigrationCapability } from './storage-migration.cap.js'
@@ -4692,6 +4716,7 @@ type AnyCapability =
   | typeof viewerUiCapability
   | typeof ssoBridgeCapability
   | typeof liveViewLinkCapability
+  | typeof cameraControlsCapability
   | typeof userPasskeysCapability
   | typeof smtpProviderCapability
   | typeof mqttBrokerCapability

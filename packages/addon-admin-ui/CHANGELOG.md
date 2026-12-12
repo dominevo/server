@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An access token's grant description shows when it carries camera controls
+
 ## [0.1.94] - 2026-12-12
 
 ### Changed

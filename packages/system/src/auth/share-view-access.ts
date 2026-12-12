@@ -81,6 +81,18 @@ const GRID_VIEW_TALK_METHODS: ReadonlySet<string> = new Set([
 ])
 
 /**
+ * Camera controls (planning#1173), callable only on a token minted with
+ * `scope.control` AND only for an in-scope `input.deviceId` (the camera). Two
+ * methods, named one by one: the provider further confines a run to the
+ * targets that camera links. Outside the grid enumeration, so a token minted
+ * before this existed never gains them.
+ */
+const GRID_VIEW_CONTROL_METHODS: ReadonlySet<string> = new Set([
+  'cameraControls.list',
+  'cameraControls.run',
+])
+
+/**
  * Methods callable ONLY with an in-scope `input.deviceId`. A missing or
  * non-numeric deviceId is denied (fail closed).
  */
@@ -249,7 +261,16 @@ export function checkShareViewAccess(
       return { ok: false, reason: `'${path}' needs a share link minted with talk-back` }
     }
   }
-  if (GRID_VIEW_TALK_METHODS.has(path) || GRID_VIEW_DEVICE_METHODS.has(path)) {
+  if (GRID_VIEW_CONTROL_METHODS.has(path)) {
+    if (scope.control !== true) {
+      return { ok: false, reason: `'${path}' needs a share link minted with camera controls` }
+    }
+  }
+  if (
+    GRID_VIEW_TALK_METHODS.has(path) ||
+    GRID_VIEW_CONTROL_METHODS.has(path) ||
+    GRID_VIEW_DEVICE_METHODS.has(path)
+  ) {
     const deviceId = extractDeviceId(input)
     if (deviceId === null) {
       return { ok: false, reason: `'${path}' requires a numeric deviceId for share-view access` }

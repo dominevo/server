@@ -101,6 +101,8 @@ describe('live-view exchange', () => {
         'https://hub.example.com/viewer/dominevo/embed/index.html?mode=grid&v=1&devices=12&layout=auto&q=auto&names=0',
       shareToken: 'tok-secret',
       expiresAt: NOW + 600_000,
+      hubBase: 'https://hub.example.com',
+      deviceId: 12,
     })
     expect(mint).toHaveBeenCalledWith({ cameraDeviceId: 12, subjectUserId: 'u-alice' })
     expect(run).not.toHaveBeenCalled()

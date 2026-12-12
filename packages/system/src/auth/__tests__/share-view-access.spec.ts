@@ -493,3 +493,37 @@ describe('talk-back', () => {
     )
   })
 })
+
+describe('camera controls (planning#1173)', () => {
+  const noControl: ShareViewGrant = { kind: 'grid-view', deviceIds: [5, 7] }
+  const withControl: ShareViewGrant = { kind: 'grid-view', deviceIds: [5, 7], control: true }
+  const CONTROL_METHODS = ['cameraControls.list', 'cameraControls.run'] as const
+
+  it.each(CONTROL_METHODS)('allows %s on its own camera with control', (path) => {
+    expect(checkShareViewAccess(withControl, path, { deviceId: 5 })).toEqual({ ok: true })
+  })
+
+  it.each(CONTROL_METHODS)('refuses %s on a token minted without control', (path) => {
+    expect(checkShareViewAccess(noControl, path, { deviceId: 5 }).ok).toBe(false)
+  })
+
+  it.each(CONTROL_METHODS)('refuses %s for another camera or no camera', (path) => {
+    expect(checkShareViewAccess(withControl, path, { deviceId: 999 }).ok).toBe(false)
+    expect(checkShareViewAccess(withControl, path, {}).ok).toBe(false)
+  })
+
+  it.each([
+    'intercom.startSession',
+    'recording.start',
+    'cameraControls.other',
+    'deviceManager.deleteDevice',
+    'actions.run',
+  ])('does not open %s: control is two methods, not a wider perimeter', (path) => {
+    expect(checkShareViewAccess(withControl, path, { deviceId: 5 }).ok).toBe(false)
+  })
+
+  it('never reaches an events-view token', () => {
+    const events: ShareViewGrant = { kind: 'events-view', deviceIds: [5], control: true }
+    expect(checkShareViewAccess(events, 'cameraControls.run', { deviceId: 5 }).ok).toBe(false)
+  })
+})

@@ -8,7 +8,9 @@
  *     re-authentication before minting `'*'`);
  *   - `'*'` requested → only by a holder of `'*'`;
  *   - a share-view grant → every device must be viewable by the caller, and
- *     talk-back (`talk: true`) needs the caller to hold talk-back on each;
+ *     talk-back (`talk: true`) needs the caller to hold talk-back on each, and
+ *     camera controls (`control: true`) need the caller to be able to command
+ *     each (the device-command probe);
  *   - `addon-routes` → ADMIN only: it is every addon's own routes at once (the
  *     D103 reach), so a non-admin names the addon it wants (`addon:<id>`);
  *   - `preferences-self` → the caller holds it (a token so minted reaches its
@@ -24,6 +26,7 @@
 import type { CredentialScope, MethodAccess, ShareViewGrant, UserScope } from '@dominevo/types'
 import { authorize, scopeSetSubject } from '@dominevo/server/system'
 import { ADMIN_SCOPE, capabilityScopesOf } from '@dominevo/types'
+import { DEVICE_COMMAND_PROBE } from '../api/trpc/device-access.js'
 import { filterViewableDeviceIds } from '../api/trpc/principal-visibility.js'
 import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
 
@@ -41,6 +44,22 @@ function canTalkOn(
 ): boolean {
   return deviceIds.every(
     (deviceId) => checkScopeAccess(held, TALK_BACK_PATH, { deviceId }, lookup).ok,
+  )
+}
+
+/**
+ * May the holder of `held` command every device of `grant`? What a camera
+ * control pass hands to whoever holds it is a device command, so the question
+ * is the one the device card asks (`DEVICE_COMMAND_PROBE`): the device is in
+ * the holder's grant with `create` access.
+ */
+function canControlOn(
+  held: readonly UserScope[],
+  deviceIds: readonly number[],
+  lookup: DeviceScopeLookup | undefined,
+): boolean {
+  return deviceIds.every(
+    (deviceId) => checkScopeAccess(held, DEVICE_COMMAND_PROBE, { deviceId }, lookup).ok,
   )
 }
 
@@ -91,12 +110,24 @@ export function scopesWithin(
     if (scope.type === 'share-view') {
       const viewable = filterViewableDeviceIds(heldCapability, scope.grant.deviceIds, lookup)
       if (viewable.length !== scope.grant.deviceIds.length) {
-        return { ok: false, reason: 'a share-view grant names a device you cannot view' }
+        return {
+          ok: false,
+          reason: 'a share-view grant names a device you cannot view',
+        }
       }
       if (scope.grant.talk === true && !canTalkOn(heldCapability, scope.grant.deviceIds, lookup)) {
         return {
           ok: false,
           reason: 'a share-view grant asks talk-back on a device you cannot talk on',
+        }
+      }
+      if (
+        scope.grant.control === true &&
+        !canControlOn(heldCapability, scope.grant.deviceIds, lookup)
+      ) {
+        return {
+          ok: false,
+          reason: 'a share-view grant asks camera controls on a device you cannot control',
         }
       }
       continue
@@ -132,7 +163,7 @@ export function scopesWithin(
   return { ok: true }
 }
 
-/** A share-view grant cut down to what `held` may still see (and talk on). `null` = nothing left. */
+/** A share-view grant cut down to what `held` may still see (and talk or control on). `null` = nothing left. */
 function narrowShareGrant(
   grant: ShareViewGrant,
   held: readonly UserScope[],
@@ -141,10 +172,12 @@ function narrowShareGrant(
   const deviceIds = filterViewableDeviceIds(held, grant.deviceIds, lookup)
   if (deviceIds.length === 0) return null
   const talk = grant.talk === true && canTalkOn(held, deviceIds, lookup)
+  const control = grant.control === true && canControlOn(held, deviceIds, lookup)
   return {
     kind: grant.kind,
     deviceIds,
     ...(grant.talk !== undefined ? { talk } : {}),
+    ...(grant.control !== undefined ? { control } : {}),
   }
 }
 
@@ -157,7 +190,8 @@ function narrowShareGrant(
  *   - a capability grant keeps the flavours the subject still holds on the
  *     SAME grant, and goes when none is left;
  *   - a share-view grant keeps the devices the subject can still view (and
- *     talk-back only where it can still talk);
+ *     talk-back only where it can still talk, camera controls only where it can
+ *     still command);
  *   - `'*'` and `addon-routes` are admin-only and never survive here.
  *
  * Never widens: every output scope is covered by an input scope.

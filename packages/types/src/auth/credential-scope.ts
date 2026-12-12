@@ -43,6 +43,12 @@ export const ShareViewGrantSchema = z.object({
   deviceIds: z.array(z.number().int().nonnegative()).min(1).max(SHARE_VIEW_MAX_DEVICES),
   /** Talk-back, opt-in at mint time; absent means off. */
   talk: z.boolean().optional(),
+  /**
+   * Camera controls (planning#1173), opt-in at mint time; absent means off. Opens
+   * ONLY `cameraControls.list` and `cameraControls.run`, and only for the devices
+   * of this grant — the perimeter stays closed to everything else.
+   */
+  control: z.boolean().optional(),
 })
 export type ShareViewGrant = z.infer<typeof ShareViewGrantSchema>
 
