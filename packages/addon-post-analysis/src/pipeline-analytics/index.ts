@@ -3795,6 +3795,7 @@ export default class PipelineAnalyticsAddon
       // caller must never walk past a battery camera's sleep gate, and an
       // operator pressing Test is not a reason to wake a doorbell.
       scheduleSite: () => center.scheduleSite(),
+      readDeviceReading: (condition) => center.readDeviceReading(condition),
       injectTestEvent: (input) =>
         center.injectTestEvent(input, {
           getSnapshot: (deviceId) => api.snapshot.getSnapshot.query({ deviceId }),

@@ -1532,10 +1532,23 @@ left alone: it is what a lock screen truncates to, and the rule's own words
 have to survive there. The marker is driven by `NcOutboxPayload.synthetic`,
 which the outbox has frozen since the tester shipped.
 
-Two conditions the plan reports rather than fakes: `deviceState` reads a REAL
-device, and a `customZones` polygon needs a box the plan places but cannot
-guarantee. A test that passes where production fails is the one outcome a
-tester must never produce.
+Conditions the plan reports rather than fakes: `deviceState` reads a REAL
+device, `deviceReading` reads a REAL number, and a `customZones` polygon needs
+a box the plan places but cannot guarantee. For `deviceReading` the action reads
+the gate ONCE, fresh (`NcDeviceReadingCache.readFresh`), and the note says
+whether it currently passes, fails (a real notice would not fire now) or is
+unknown — a read that failed, threw or is stale is `unknown`, never `false`
+(D393). A test that passes where production fails is the one outcome a tester
+must never produce.
+
+A `sensorDwell` rule is tested as the notice the dwell engine sends for a fired
+episode, minus the wait: the plan hands the injection the rule's state and its
+`afterSec` as the held time, and `buildDwellFact` (`sensor-dwell-fact.ts`, the
+same builder the dwell watch uses) freezes the `sensorDwell` fact on the
+subject. The dispatcher then words it exactly as it words a real one ("still
+open", the dwell variables). Nothing touches the dwell ledger or an episode, so
+a real later notice is never suppressed; the plan carries no plain sensor edge,
+because a live dwell subject has none.
 
 The phone offers both tests to a confirmed admin only — the dry-run
 (`notificationRules.testRule`) under a rule's Conditions, Test now

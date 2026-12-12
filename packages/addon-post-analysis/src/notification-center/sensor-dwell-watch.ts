@@ -16,6 +16,7 @@
  * reads in the state. A failed read skips this fire and logs it; the next tick
  * retries. A failed read never starts, ends or fires anything (D49, D393).
  */
+import { buildDwellFact } from './sensor-dwell-fact.js'
 import {
   type IScopedLogger,
   type NcRule,
@@ -557,13 +558,7 @@ export class NcSensorDwellWatch {
     const tags = { deviceId: episode.sensorId }
     const tail = phase === 'end' ? 'end' : String(n)
     const recordId = `dwell:${String(episode.sensorId)}:${String(episode.since)}:${String(episode.gateEpoch)}:${tail}`
-    const sensorDwell = {
-      phase,
-      state,
-      n,
-      sinceMs: episode.since,
-      heldMs: Math.max(0, now - episode.since),
-    }
+    const sensorDwell = buildDwellFact({ phase, state, n, sinceMs: episode.since, now })
     const subject: NcRuleSubject = {
       ...(await this.sensorSubject(episode, recordId, timestamp, state, phase)),
       sensorDwell,

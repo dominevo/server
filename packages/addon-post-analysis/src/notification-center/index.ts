@@ -18,6 +18,7 @@ import type {
   NcConditions,
   NcOccupancyCondition,
   DeviceReference,
+  NcDeviceReadingCondition,
   NcRule,
   NcRuleInput,
   NcRuleTarget,
@@ -1012,6 +1013,11 @@ export class NotificationCenter implements NcEventConsumer {
   /** The cached site for schedule evaluation; undefined = every window reads its clock minutes. */
   scheduleSite(): TimeSite | undefined {
     return this.scheduleSiteCache.current()
+  }
+
+  /** One fresh read of a `deviceReading` gate (the rule tester's note); `null` = unknown. */
+  readDeviceReading(condition: NcDeviceReadingCondition): Promise<boolean | null> {
+    return this.deviceReadings.readFresh(condition)
   }
 
   constructor(deps: NotificationCenterDeps) {

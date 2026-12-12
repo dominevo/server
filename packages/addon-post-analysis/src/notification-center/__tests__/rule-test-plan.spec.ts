@@ -344,3 +344,81 @@ describe('a rule that excludes devices (D641)', () => {
     expect(plan.notes.map((n) => n.conditionId)).not.toContain('devicesExclude')
   })
 })
+
+describe('a sensor dwell rule (D1167)', () => {
+  const DWELL_RULE = (): NcRule =>
+    rule('device-event', {
+      sensorKinds: ['contact'],
+      sensorDwell: { state: 'raised', afterSec: 600 },
+    })
+
+  it('the planned event is the dwell notice the engine would send, at the configured duration', () => {
+    const r = DWELL_RULE()
+    const plan = planRuleTest({ rule: r, now: NOW, fallbackDeviceId: CAM })
+    const event = buildSyntheticEvent(plan.input, 'synthetic:test', NOW)
+    expect(evaluateRule(r, event.subject).matched).toBe(true)
+    expect(event.subject.sensorDwell).toEqual({
+      phase: 'first',
+      state: 'raised',
+      n: 0,
+      sinceMs: NOW - 600_000,
+      heldMs: 600_000,
+    })
+  })
+
+  it('carries no plain sensor edge: a live dwell subject has none', () => {
+    const plan = planRuleTest({ rule: DWELL_RULE(), now: NOW, fallbackDeviceId: CAM })
+    expect(plan.input.sensorRaised).toBeUndefined()
+  })
+
+  it('a cleared-state dwell is worded for the cleared level', () => {
+    const r = rule('device-event', {
+      sensorKinds: ['contact'],
+      sensorDwell: { state: 'cleared', afterSec: 60 },
+    })
+    const plan = planRuleTest({ rule: r, now: NOW, fallbackDeviceId: CAM })
+    const event = buildSyntheticEvent(plan.input, 'synthetic:test', NOW)
+    expect(event.subject.sensorDwell?.state).toBe('cleared')
+    expect(evaluateRule(r, event.subject).matched).toBe(true)
+  })
+})
+
+describe('a deviceReading gate is reported, never faked (D1169)', () => {
+  const READING = {
+    deviceId: 9,
+    cap: 'weather',
+    fieldPath: 'rainRate',
+    operator: 'gt' as const,
+    value: 0,
+  }
+  const gated = (): NcRule => rule('immediate', { devices: [CAM], deviceReading: READING })
+  const readingNote = (verdict?: boolean | null): string | undefined =>
+    planRuleTest({
+      rule: gated(),
+      now: NOW,
+      fallbackDeviceId: CAM,
+      ...(verdict !== undefined ? { readingVerdict: verdict } : {}),
+    }).notes.find((n) => n.conditionId === 'deviceReading')?.note
+
+  it('says the gate currently passes', () => {
+    expect(readingNote(true)).toMatch(/currently passes/)
+  })
+
+  it('says the gate currently fails and that a real notice would not fire now', () => {
+    expect(readingNote(false)).toMatch(/currently fails/)
+    expect(readingNote(false)).toMatch(/would not fire/)
+  })
+
+  it('a failed or missing read is UNKNOWN, never false (D393)', () => {
+    for (const verdict of [null, undefined]) {
+      const note = readingNote(verdict)
+      expect(note).toMatch(/could not be read/)
+      expect(note).not.toMatch(/currently fails/)
+    }
+  })
+
+  it('a rule without the gate has no such note', () => {
+    const plan = planRuleTest({ rule: rule('immediate', {}), now: NOW, fallbackDeviceId: CAM })
+    expect(plan.notes.map((n) => n.conditionId)).not.toContain('deviceReading')
+  })
+})

@@ -19,6 +19,7 @@
  * to sharp for the crop and the drawn box.
  */
 
+import { buildDwellFact } from './sensor-dwell-fact.js'
 import type { MediaFileBytes, MediaFileKind } from '@dominevo/types'
 import { NcSystemEventKindSchema } from '@dominevo/types'
 import { z } from 'zod'
@@ -100,6 +101,17 @@ export const NcTestEventInputSchema = z.object({
    *  cleared (D640). Absent = the slice could not say, which production
    *  answers for a doorbell press or an unreadable read. */
   sensorRaised: z.boolean().optional(),
+  /**
+   * DEVICE-EVENT: this is the notice of a sensor DWELL (planning#1145) — the
+   * state the rule waits in, and how long it had held. The tester fills it from
+   * the rule's own `sensorDwell`; the notice is then worded like the real one.
+   */
+  sensorDwell: z
+    .object({
+      state: z.enum(['raised', 'cleared']),
+      heldSec: z.number().int().min(0),
+    })
+    .optional(),
   /** PACKAGE-EVENT: which lifecycle phase. */
   packagePhase: z.enum(['delivered', 'picked-up']).optional(),
   /** Detection provenance. Absent = `pipeline` (what a record with no stamped
@@ -366,6 +378,17 @@ export function buildSyntheticEvent(
     ...(input.sensorKind !== undefined ? { sensorKind: input.sensorKind } : {}),
     ...(input.eventType !== undefined ? { eventType: input.eventType } : {}),
     ...(input.sensorRaised !== undefined ? { sensorRaised: input.sensorRaised } : {}),
+    ...(input.sensorDwell !== undefined
+      ? {
+          sensorDwell: buildDwellFact({
+            phase: 'first',
+            state: input.sensorDwell.state,
+            n: 0,
+            sinceMs: timestamp - input.sensorDwell.heldSec * 1000,
+            now: timestamp,
+          }),
+        }
+      : {}),
     ...(input.packagePhase !== undefined ? { packagePhase: input.packagePhase } : {}),
     ...(input.bbox !== undefined ? { bbox: input.bbox } : {}),
     ...(input.crossing !== undefined ? { crossing: input.crossing } : {}),

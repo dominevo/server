@@ -27,9 +27,10 @@
  *
  * WHAT IT DELIBERATELY CANNOT DO
  * ──────────────────────────────
- * Two conditions read the world rather than the subject, and the plan reports
- * them instead of faking them (`notes`): `deviceState` gates on a REAL device's
- * current state, and a `customZones` polygon is matched against a bbox this
+ * Conditions that read the world rather than the subject are reported
+ * instead of faked (`notes`): `deviceState` gates on a REAL device's current
+ * state, `deviceReading` on a REAL number (its verdict is read once and said —
+ * pass, fail or unknown), and a `customZones` polygon is matched against a bbox this
  * plan can place but not guarantee. Reported, never silently satisfied — a test
  * that passes where production fails is the one outcome a tester must never
  * produce.
@@ -38,6 +39,7 @@
 import type {
   NcAudioCondition,
   NcConditions,
+  NcDeviceReadingCondition,
   NcOccupancyCondition,
   NcRule,
   NcSchedule,
@@ -111,6 +113,12 @@ export interface NcRuleTestPlanInput {
   readonly fallbackDeviceId?: number
   /** The cached site a schedule's sun times resolve against; absent = clock only. */
   readonly site?: TimeSite
+  /**
+   * The `deviceReading` gate's verdict, read ONCE by the caller: `true` passes,
+   * `false` fails, `null` could not be judged (stale, missing, unreadable).
+   * Absent is `null` — a read nobody took is not a `false` (D393).
+   */
+  readonly readingVerdict?: boolean | null
 }
 
 /** Reserved device id for an event with no camera (mirrors the engine's). */
@@ -399,16 +407,29 @@ function labelFor(conditions: NcConditions): string | undefined {
  * subject claiming one would be a subject no real record could be.
  */
 function sensorEdgeFor(trigger: string, c: NcConditions): { sensorRaised?: boolean } {
+  // A dwell notice is not an edge: the live dwell subject carries none.
+  if (c.sensorDwell !== undefined) return {}
   const kind = c.sensorKinds?.[0]
   if (trigger !== 'device-event' || kind === undefined) return {}
   if (!NC_SENSOR_TRANSITION_KINDS.includes(kind.trim().toLowerCase())) return {}
   return { sensorRaised: c.sensorTransition !== 'cleared' }
 }
 
+/** The `deviceReading` note: the gate and its verdict read once, never a faked pass. */
+function readingNote(gate: NcDeviceReadingCondition, verdict: boolean | null): string {
+  const bound = Array.isArray(gate.value) ? gate.value.join(' and ') : String(gate.value)
+  const head = `This rule only fires while device #${gate.deviceId} ${gate.cap}.${gate.fieldPath} ${gate.operator} ${bound}. That gate reads the REAL device and cannot be simulated.`
+  if (verdict === true) return `${head} It currently passes, so a real notice would fire now.`
+  if (verdict === false) {
+    return `${head} It currently fails — a real notice would not fire now, and the test fails closed with it.`
+  }
+  return `${head} It could not be read right now (missing or stale), so it is unknown and the test fails closed exactly as production would.`
+}
+
 /**
  * Plan the injection that fires this rule.
  *
- * Every condition the engine reads off the SUBJECT is satisfied here; the two
+ * Every condition the engine reads off the SUBJECT is satisfied here; the ones
  * that read the world are reported in {@link NcRuleTestPlan.notes}.
  */
 export function planRuleTest(input: NcRuleTestPlanInput): NcRuleTestPlan {
@@ -472,6 +493,12 @@ export function planRuleTest(input: NcRuleTestPlanInput): NcRuleTestPlan {
     notes.push({
       conditionId: 'deviceState',
       note: `This rule only fires while device #${c.deviceState.deviceId} is in one of its chosen states. That gate reads the REAL device and cannot be simulated — put the device in that state first, or the test fails closed exactly as production would.`,
+    })
+  }
+  if (c.deviceReading !== undefined) {
+    notes.push({
+      conditionId: 'deviceReading',
+      note: readingNote(c.deviceReading, input.readingVerdict ?? null),
     })
   }
   if (c.scene !== undefined) {
@@ -539,6 +566,9 @@ export function planRuleTest(input: NcRuleTestPlanInput): NcRuleTestPlan {
     ...(c.sensorKinds?.[0] !== undefined ? { sensorKind: c.sensorKinds[0] } : {}),
     ...(c.eventTypeTokens?.[0] !== undefined ? { eventType: c.eventTypeTokens[0] } : {}),
     ...sensorEdgeFor(trigger, c),
+    ...(c.sensorDwell !== undefined && trigger === 'device-event'
+      ? { sensorDwell: { state: c.sensorDwell.state, heldSec: c.sensorDwell.afterSec } }
+      : {}),
     ...(trigger === 'package-event'
       ? {
           packagePhase:

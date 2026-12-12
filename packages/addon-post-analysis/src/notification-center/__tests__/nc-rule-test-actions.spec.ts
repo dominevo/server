@@ -20,7 +20,7 @@ import type { NcRuleInput } from '@dominevo/types'
 import { NcRuleInputSchema, RecordingConfigSchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
-import { makeNcActionHandlers, type NcActionHandlers } from '../nc-actions.js'
+import { makeNcActionHandlers, type NcActionDeps, type NcActionHandlers } from '../nc-actions.js'
 import { NcRuleStore } from '../rule-store.js'
 import type { NcTestEventInput, NcTestEventResult } from '../test-event.js'
 import { TimelapseStore } from '../timelapse/timelapse-store.js'
@@ -52,7 +52,7 @@ interface Ctx {
   readonly statusCalls: string[]
 }
 
-async function makeCtx(): Promise<Ctx> {
+async function makeCtx(readDeviceReading?: NcActionDeps['readDeviceReading']): Promise<Ctx> {
   const world = makeNcRecords()
   const ruleStore = new NcRuleStore({
     kind: world.records.kind(ncRecordKinds.rules),
@@ -78,6 +78,7 @@ async function makeCtx(): Promise<Ctx> {
       create: () => Promise.reject(new Error('unused')),
       cancel: () => Promise.resolve(),
     },
+    ...(readDeviceReading !== undefined ? { readDeviceReading } : {}),
     injectTestEvent: async (input): Promise<NcTestEventResult> => {
       injections.push(input)
       return {
@@ -156,6 +157,59 @@ describe('nc.testRule', () => {
     )
     const result = await ctx.handlers['nc.testRule']({ ruleId: created.id }, ADMIN)
     expect(result.planNotes.map((n) => n.conditionId)).toContain('deviceState')
+  })
+
+  it('reads a deviceReading gate ONCE and reports its verdict (D1169)', async () => {
+    const reads: number[] = []
+    const ctx = await makeCtx(async (condition) => {
+      reads.push(condition.deviceId)
+      return false
+    })
+    const created = await ctx.ruleStore.create(
+      ruleInput({
+        conditions: {
+          devices: [102],
+          deviceReading: {
+            deviceId: 9,
+            cap: 'weather',
+            fieldPath: 'rain',
+            operator: 'gt',
+            value: 0,
+          },
+        },
+      }),
+      'admin',
+    )
+    const result = await ctx.handlers['nc.testRule']({ ruleId: created.id }, ADMIN)
+    expect(reads).toEqual([9])
+    expect(result.planNotes.find((n) => n.conditionId === 'deviceReading')?.note).toMatch(
+      /currently fails/,
+    )
+  })
+
+  it('a deviceReading read that throws is UNKNOWN, not false (D393)', async () => {
+    const ctx = await makeCtx(async () => {
+      throw new Error('boom')
+    })
+    const created = await ctx.ruleStore.create(
+      ruleInput({
+        conditions: {
+          devices: [102],
+          deviceReading: {
+            deviceId: 9,
+            cap: 'weather',
+            fieldPath: 'rain',
+            operator: 'gt',
+            value: 0,
+          },
+        },
+      }),
+      'admin',
+    )
+    const result = await ctx.handlers['nc.testRule']({ ruleId: created.id }, ADMIN)
+    const note = result.planNotes.find((n) => n.conditionId === 'deviceReading')?.note
+    expect(note).toMatch(/could not be read/)
+    expect(note).not.toMatch(/currently fails/)
   })
 
   it('a GROUPED rule: the injection closes the window at once, and the report says so (D692)', async () => {

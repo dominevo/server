@@ -65,6 +65,29 @@ export class NcDeviceReadingCache {
     return readingGateOf(condition, entry.slices, now)
   }
 
+  /**
+   * ONE fresh read of the gate, for the rule tester: the verdict the engine
+   * would reach right now. `null` = could not judge (read failed, thrown,
+   * unwired, stale or missing field) — never `false` (D393). The read is
+   * handed to the cache so the engine's verdict on the test event agrees.
+   */
+  async readFresh(condition: NcDeviceReadingCondition): Promise<boolean | null> {
+    const read = this.deps.readSlices
+    if (read === undefined) return null
+    try {
+      const slices = await read(condition.deviceId)
+      if (slices === null) return null
+      this.note(condition.deviceId, slices)
+      return readingGateOf(condition, slices, this.now())
+    } catch (err: unknown) {
+      this.deps.logger.warn('device-reading gate: the fresh read threw', {
+        tags: { deviceId: condition.deviceId },
+        meta: { error: String(err) },
+      })
+      return null
+    }
+  }
+
   /** Re-read every watched device. Never throws. */
   async refresh(): Promise<void> {
     const read = this.deps.readSlices

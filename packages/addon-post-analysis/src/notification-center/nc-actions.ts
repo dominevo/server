@@ -58,6 +58,7 @@ import {
   type NcAlarmSettingsPatch,
   NcAlarmSettingsPatchSchema,
   NcConditionDescriptorSchema,
+  type NcDeviceReadingCondition,
   type NcRule,
   NcRuleInputSchema,
   type NcRulePatch,
@@ -1062,6 +1063,11 @@ export interface NcActionDeps {
   /** The cached site the rule test reads a schedule's sun times against (clock only when absent). */
   readonly scheduleSite?: () => TimeSite | undefined
   /**
+   * One fresh read of a `deviceReading` gate for the rule test's note: `true` /
+   * `false`, or `null` when it could not be judged. Absent = unknown.
+   */
+  readonly readDeviceReading?: (condition: NcDeviceReadingCondition) => Promise<boolean | null>
+  /**
    * The TEST of a state-summary rule (D698): the summary built now, enqueued.
    * A summary rule sends nothing per event, so the injection above could
    * never deliver for it. Absent = the action refuses a summary rule honestly.
@@ -1338,6 +1344,24 @@ function requireAdmin(caller: CustomActionCaller | undefined): CustomActionCalle
 
 /** What `nc.testRule` answers. */
 type NcRuleTestResult = z.infer<NcActions['nc.testRule']['output']>
+
+/** The tester's single read of a `deviceReading` gate; a throw is unknown, never false (D393). */
+async function readGateOnce(
+  deps: NcActionDeps,
+  gate: NcDeviceReadingCondition,
+  ruleId: string,
+): Promise<boolean | null> {
+  if (deps.readDeviceReading === undefined) return null
+  try {
+    return await deps.readDeviceReading(gate)
+  } catch (err: unknown) {
+    deps.logger.warn('rule test: the deviceReading gate read threw', {
+      tags: { deviceId: gate.deviceId },
+      meta: { ruleId, error: String(err) },
+    })
+    return null
+  }
+}
 
 export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
   /** One sampler per handler set: an unchecked save warns once per rule per window. */
@@ -2033,9 +2057,12 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         return testSummaryRule(rule, c.userId)
       }
       const site = deps.scheduleSite?.()
+      const gate = rule.conditions.deviceReading
+      const readingVerdict = gate === undefined ? null : await readGateOnce(deps, gate, rule.id)
       const plan = planRuleTest({
         rule,
         now: Date.now(),
+        readingVerdict,
         ...(site !== undefined ? { site } : {}),
         ...(input.deviceId !== undefined ? { fallbackDeviceId: input.deviceId } : {}),
       })
