@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1716 of 1738 methods.
+ * Coverage: 1717 of 1739 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -866,6 +866,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "navigation.stop": "Halt all motion immediately (zero drive vector).",
   "netFiles.list": "List one folder of a share. A mutation: it opens a connection.",
   "netFiles.listBrowsable": "The hosts and shares a person may browse — a reduced view of the registry.",
+  "netFiles.listProtocols": "The protocols a share backend serves on this hub, so a form offers only those.",
   "netFiles.offerFile": "Offer one file's bytes as a one-shot ticket (addon to addon; a browser downloads through the data plane).",
   "netFiles.remove": "Delete one file or one empty folder. Admin only.",
   "netFiles.rename": "Rename an entry, or move it inside its share. Never overwrites. Admin only.",

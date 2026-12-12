@@ -2348,6 +2348,9 @@ export const useNavigationGetStatus: typeof trpc.navigation.getStatus.useQuery =
 /** Generated alias around `trpc.netFiles.listBrowsable.useQuery`. */
 export const useNetFilesListBrowsable: typeof trpc.netFiles.listBrowsable.useQuery = /*#__PURE__*/ alias(() => trpc.netFiles.listBrowsable.useQuery)
 
+/** Generated alias around `trpc.netFiles.listProtocols.useQuery`. */
+export const useNetFilesListProtocols: typeof trpc.netFiles.listProtocols.useQuery = /*#__PURE__*/ alias(() => trpc.netFiles.listProtocols.useQuery)
+
 /** Generated alias around `trpc.netFiles.list.useMutation`. */
 export const useNetFilesList: typeof trpc.netFiles.list.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.list.useMutation)
 

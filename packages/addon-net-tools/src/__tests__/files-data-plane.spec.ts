@@ -33,6 +33,7 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
   }
   const files: FilesService = {
     listBrowsable: unused,
+    listProtocols: unused,
     list: unused,
     rename: unused,
     remove: unused,

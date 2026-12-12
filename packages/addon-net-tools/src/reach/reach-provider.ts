@@ -8,14 +8,7 @@ import type {
 } from '@dominevo/types'
 import { probePorts } from './port-probe.js'
 import { pipeline } from 'node:stream/promises'
-import {
-  sftpList,
-  sftpOpenRead,
-  sftpOpenWrite,
-  sftpRemove,
-  sftpRename,
-  sftpStatFile,
-} from './sftp.js'
+import { type ShareBackend, shareBackends } from './share-backend.js'
 import { scanSshHostKey } from './ssh-connect.js'
 
 export interface ReachProviderDeps {
@@ -32,13 +25,14 @@ const FILE_OFFER_LABEL = 'net-tools sftp file'
  */
 function fileOfferHandler(
   deps: ReachProviderDeps,
+  backend: ShareBackend,
   target: NetReachSshTarget,
   signIn: NetReachSignIn,
   path: string,
   size: number,
 ): PeerBytesHandler {
   return async (_req, res) => {
-    const open = await sftpOpenRead(target, signIn, path)
+    const open = await backend.openRead({ target, signIn }, path)
     if (open.kind !== 'stream') {
       deps.logger.warn('net-reach: file offer taken but the read could not open', {
         meta: { address: target.address, reason: open.reason },
@@ -87,13 +81,15 @@ function fileOfferHandler(
 
 /** The node-side connector. Stateless: nothing a call carries outlives it. */
 export function createReachProvider(deps: ReachProviderDeps): INetReachProvider {
+  // The cap methods are the sftp ones; a later protocol gets its own methods and resolves its own backend.
+  const backend = shareBackends.resolve('sftp')
   return {
     probePorts: async ({ address, ports, timeoutMs }) => ({
       results: await probePorts(address, ports, timeoutMs),
     }),
     scanSshHostKey: ({ address, port }) => scanSshHostKey(address, port),
     sftpList: async ({ target, signIn, path }) => {
-      const result = await sftpList(target, signIn, path)
+      const result = await backend.list({ target, signIn }, path)
       if (result.kind === 'refused')
         deps.logger.warn('net-reach: sftp list refused', {
           meta: { address: target.address, reason: result.reason },
@@ -107,7 +103,7 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
           reason: 'failed',
           detail: 'this node has no peer-bytes transport',
         }
-      const stat = await sftpStatFile(target, signIn, path)
+      const stat = await backend.stat({ target, signIn }, path)
       if (stat.kind !== 'file') {
         deps.logger.warn('net-reach: sftp file offer refused', {
           meta: { address: target.address, reason: stat.reason },
@@ -117,7 +113,7 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
       const offer = await deps.peerBytes.offer({
         label: FILE_OFFER_LABEL,
         declaredBytes: stat.size,
-        handler: fileOfferHandler(deps, target, signIn, path, stat.size),
+        handler: fileOfferHandler(deps, backend, target, signIn, path, stat.size),
       })
       if (offer.kind !== 'ticket') {
         deps.logger.warn('net-reach: peer-bytes offer refused', {
@@ -137,14 +133,14 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
       }
     },
     sftpRename: async ({ target, signIn, from, to }) => {
-      const result = await sftpRename(target, signIn, from, to)
+      const result = await backend.rename({ target, signIn }, from, to)
       deps.logger.info('net-reach: sftp rename', {
         meta: { address: target.address, outcome: result.kind === 'done' ? 'done' : result.reason },
       })
       return result
     },
     sftpRemove: async ({ target, signIn, path }) => {
-      const result = await sftpRemove(target, signIn, path)
+      const result = await backend.remove({ target, signIn }, path)
       deps.logger.info('net-reach: sftp remove', {
         meta: { address: target.address, outcome: result.kind === 'done' ? 'done' : result.reason },
       })
@@ -158,7 +154,7 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
           detail: 'this node has no peer-bytes transport',
         }
       // The destination first: no byte is pulled for a write that cannot happen.
-      const open = await sftpOpenWrite(target, signIn, path)
+      const open = await backend.openWrite({ target, signIn }, path)
       if (open.kind !== 'stream') {
         deps.logger.warn('net-reach: sftp write refused', {
           meta: { address: target.address, reason: open.reason },

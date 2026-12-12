@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-import { NetHostSystemSchema, NetShareKindSchema } from './net-hosts.cap.js'
+import { NetHostSystemSchema, NetShareKindSchema, NetShareProtocolSchema } from './net-hosts.cap.js'
 import { NetFileEntrySchema, NetSshHostKeySchema } from './net-reach.cap.js'
 
 /**
@@ -140,6 +140,11 @@ export const netFilesCapability = {
   methods: {
     /** The hosts and shares a person may browse — a reduced view of the registry. */
     listBrowsable: method(z.object({}), z.array(NetBrowsableHostSchema).readonly(), {
+      kind: 'query',
+      role: { feature: NET_TOOLS_BROWSE_FEATURE },
+    }),
+    /** The protocols a share backend serves on this hub, so a form offers only those. */
+    listProtocols: method(z.object({}), z.array(NetShareProtocolSchema).readonly(), {
       kind: 'query',
       role: { feature: NET_TOOLS_BROWSE_FEATURE },
     }),

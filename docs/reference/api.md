@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**238 capabilities · 1738 methods.**
+**238 capabilities · 1739 methods.**
 
 ## Method index
 
@@ -882,6 +882,7 @@
 | `navigation.setLightLevel` | mutation | protected | navigation |
 | `navigation.getFeatures` | query | protected | navigation |
 | `netFiles.listBrowsable` | query | protected | net-files |
+| `netFiles.listProtocols` | query | protected | net-files |
 | `netFiles.list` | mutation | protected | net-files |
 | `netFiles.offerFile` | mutation | admin | net-files |
 | `netFiles.rename` | mutation | admin | net-files |
@@ -4084,6 +4085,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | listBrowsable | `netFiles.listBrowsable` | query | protected | `{}` | `NetBrowsableHostSchema[]` |
+| listProtocols | `netFiles.listProtocols` | query | protected | `{}` | `NetShareProtocolSchema[]` |
 | list | `netFiles.list` | mutation | protected | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesListResultSchema` |
 | offerFile | `netFiles.offerFile` | mutation | admin | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesOfferResultSchema` |
 | rename | `netFiles.rename` | mutation | admin | `{ hostId: string; shareId: string; path: string; toPath: string }` | `NetFilesDoneResultSchema` |
@@ -4091,7 +4093,7 @@
 
 ### `net-hosts` → `netHosts.*`
 
-- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:234`
+- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:245`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetHostsProvider`

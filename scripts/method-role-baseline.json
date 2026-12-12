@@ -869,6 +869,7 @@
   "navigation.stop": "device",
   "netFiles.list": "feature:net-tools.browse",
   "netFiles.listBrowsable": "feature:net-tools.browse",
+  "netFiles.listProtocols": "feature:net-tools.browse",
   "netFiles.offerFile": "admin",
   "netFiles.remove": "admin",
   "netFiles.rename": "admin",

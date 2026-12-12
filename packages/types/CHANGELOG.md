@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- net-files gains listProtocols and a share may carry an optional protocol (sftp)
+
 ## [0.1.72] - 2026-12-12
 
 ### Fixed

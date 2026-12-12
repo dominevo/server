@@ -800,6 +800,7 @@
   "navigation.stop": "protected",
   "netFiles.list": "protected",
   "netFiles.listBrowsable": "protected",
+  "netFiles.listProtocols": "protected",
   "netFiles.offerFile": "admin",
   "netFiles.remove": "admin",
   "netFiles.rename": "admin",

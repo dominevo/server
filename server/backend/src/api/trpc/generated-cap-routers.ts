@@ -10247,6 +10247,15 @@ export function createCapRouter_netFiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listBrowsable(methodInput as any)
       }),
+    listProtocols: protectedProcedure
+      .input(netFilesCapability.methods.listProtocols.input.loose())
+      .output(netFilesCapability.methods.listProtocols.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listProtocols(methodInput as any)
+      }),
     list: protectedProcedure
       .input(netFilesCapability.methods.list.input.loose())
       .output(netFilesCapability.methods.list.output)

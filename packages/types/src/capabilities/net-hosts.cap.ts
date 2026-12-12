@@ -34,9 +34,20 @@ export const NET_SHARE_KINDS = ['smb', 'sftp', 'webdav', 'nfs', 'ftp', 'ftps'] a
 export const NetShareKindSchema = z.enum(NET_SHARE_KINDS)
 export type NetShareKind = z.infer<typeof NetShareKindSchema>
 
+/**
+ * The wire protocols a share backend serves (planning#1142). It starts with
+ * `sftp`; a later backend adds its id here. A share kind is what the operator
+ * picked; the protocol is what actually carries the bytes.
+ */
+export const NET_SHARE_PROTOCOLS = ['sftp'] as const
+export const NetShareProtocolSchema = z.enum(NET_SHARE_PROTOCOLS)
+export type NetShareProtocol = z.infer<typeof NetShareProtocolSchema>
+
 /** What a share needs from the operator. The address and the sign-in come from its host. */
 export const NetShareInputSchema = z.object({
   kind: NetShareKindSchema,
+  /** The backend that carries it. Absent on a share stored before backends existed: reads as `sftp`. */
+  protocol: NetShareProtocolSchema.optional(),
   /** The share name (SMB), export (NFS) or a free name for path-rooted kinds. */
   name: z.string().min(1),
   label: z.string().nullable().default(null),

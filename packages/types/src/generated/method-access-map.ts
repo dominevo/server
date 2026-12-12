@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1738 method paths across 238 capabilities.
+ * Coverage: 1739 method paths across 238 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -894,6 +894,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'navigation.stop': { capName: "navigation", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'netFiles.list': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.browse" } as const,
   'netFiles.listBrowsable': { capName: "net-files", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.browse" } as const,
+  'netFiles.listProtocols': { capName: "net-files", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.browse" } as const,
   'netFiles.offerFile': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netFiles.remove': { capName: "net-files", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'netFiles.rename': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

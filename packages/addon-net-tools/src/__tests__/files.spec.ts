@@ -282,6 +282,20 @@ describe('net-files', () => {
     ])
   })
 
+  it('offers only the protocols a backend serves', async () => {
+    const fx = hubFixture()
+    expect(await fx.files.listProtocols({})).toEqual(['sftp'])
+  })
+
+  it('a share stored without a protocol is browsed over sftp', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    expect(share.protocol).toBeUndefined()
+    const result = await fx.files.list({ hostId: host.id, shareId: share.id, path: '' })
+    expect(result.kind).not.toBe('refused')
+    expect(fx.calls.length).toBeGreaterThan(0)
+  })
+
   it('names why a share cannot be browsed', async () => {
     const fx = hubFixture()
     const { host, share } = await browsable(fx)

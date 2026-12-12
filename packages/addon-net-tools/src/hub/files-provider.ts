@@ -16,6 +16,7 @@ import { resolveRouteCredentials } from '../hosts/route-credentials.js'
 import { resolveSharePath } from '../hosts/share-path.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import type { ReachPort } from '../reach-port.js'
+import { UnknownShareProtocolError, shareBackends } from '../reach/share-backend.js'
 
 export interface FilesProviderDeps {
   readonly registry: HostRegistry
@@ -86,6 +87,13 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     if (share === undefined) return refuse('unknown-share', 'no such share on this host')
     if (!BROWSABLE_KINDS.includes(share.kind))
       return refuse('kind-not-supported', `${share.kind} shares cannot be browsed yet`)
+    // A share without a stored protocol reads as sftp; one nothing serves is refused by name.
+    try {
+      shareBackends.resolveForShare(share)
+    } catch (err) {
+      if (err instanceof UnknownShareProtocolError) return refuse('kind-not-supported', err.message)
+      throw err
+    }
     if (intent === 'write' && share.readOnly) return refuse('read-only', 'this share is read only')
     const port = share.port ?? host.terminal.port
     const credentials = await resolveRouteCredentials(
@@ -124,6 +132,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     path === resolveSharePath(r.startPath, '')
 
   return {
+    listProtocols: async () => shareBackends.protocols(),
     listBrowsable: async () =>
       (await registry.list()).map(
         (host): NetBrowsableHost => ({
