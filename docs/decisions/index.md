@@ -4,7 +4,7 @@
 
 # Decisions
 
-1134 architecture decision records. One file per decision, never
+1135 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1149,6 +1149,7 @@ that rots.
 | D1169 | [A notification rule can be gated on a device reading, and a dwell episode waits for the gate instead of spending its notice](adr-1169-a-notification-rule-can-be-gated-on-a-device-reading.md) | ✅ accepted | 2026-12-12 |
 | D1170 | [Net tools hosts, sign-ins and pins are private to the person who made them, and the app is reached through one feature grant](adr-1170-net-tools-hosts-are-private-to-their-owner-and-reached-through-a-feature-grant.md) | ✅ accepted | 2026-12-12 |
 | D1171 | [A notification's camera controls ride a control flag on the share-view perimeter, never the app session](adr-1171-camera-controls-ride-the-share-view-perimeter.md) | ✅ accepted | 2026-12-12 |
+| D1173 | [A deleted rule cancels its pending deliveries, and a retry reuses its live grant](adr-1173-a-deleted-rule-cancels-its-pending-deliveries.md) | 💭 proposed | 2026-12-12 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
