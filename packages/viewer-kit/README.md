@@ -21,7 +21,7 @@ Do not declare `declare module '@dominevo/viewer-kit'` in the addon: the copies 
 
 ## Version
 
-`HOST_API` (the type `HOST_API` = `4`) is the host API this package describes. A bundle declares
+`HOST_API` (the type `HOST_API` = `5`) is the host API this package describes. Host API 5 adds the `react-native-webview` host module (native only, not on the web). A bundle declares
 `hostApi` at or below it; a change that is not backwards compatible raises it. The host's own list of
 exports is the viewer's `src/plugins/viewer-kit.ts`, documented in the viewer repository's plugin host API page;
 `scripts/check-viewer-kit-parity.ts` in the server repository fails when this package and the host

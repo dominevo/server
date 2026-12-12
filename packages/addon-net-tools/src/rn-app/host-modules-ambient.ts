@@ -90,10 +90,7 @@ declare module 'react-native' {
     }
   }
   export interface GestureResponderEvent {
-    readonly nativeEvent: {
-      readonly locationX: number
-      readonly locationY: number
-    }
+    readonly nativeEvent: { readonly locationX: number; readonly locationY: number }
   }
   export interface PanResponderGestureState {
     readonly dx: number
@@ -228,11 +225,7 @@ declare module 'react-native' {
     readonly getItemLayout?: (
       data: ArrayLike<TItem> | null | undefined,
       index: number,
-    ) => {
-      readonly length: number
-      readonly offset: number
-      readonly index: number
-    }
+    ) => { readonly length: number; readonly offset: number; readonly index: number }
     readonly initialNumToRender?: number
     readonly maxToRenderPerBatch?: number
     readonly windowSize?: number
@@ -275,10 +268,7 @@ declare module 'react-native' {
       listener: (state: string) => void,
     ) => { readonly remove: () => void }
   }
-  export function useWindowDimensions(): {
-    readonly width: number
-    readonly height: number
-  }
+  export function useWindowDimensions(): { readonly width: number; readonly height: number }
 
   export interface PanResponderHandle {
     readonly panHandlers: GestureResponderHandlers
@@ -290,9 +280,7 @@ declare module 'react-native' {
     readonly onPanResponderMove?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
     readonly onPanResponderRelease?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
   }
-  export const PanResponder: {
-    readonly create: (config: PanResponderConfig) => PanResponderHandle
-  }
+  export const PanResponder: { readonly create: (config: PanResponderConfig) => PanResponderHandle }
 }
 
 declare module 'text-asset:*' {

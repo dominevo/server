@@ -97,11 +97,7 @@ export function FilesTab({
 
   const share: ShareChoice | undefined = choices.find((c) => shareKey(c) === selected) ?? choices[0]
   const shareId = share === undefined ? null : shareKey(share)
-  const caps = fileCapabilities({
-    owner: true,
-    readOnly: share?.readOnly ?? true,
-    web: IS_WEB,
-  })
+  const caps = fileCapabilities({ owner: true, readOnly: share?.readOnly ?? true, web: IS_WEB })
   const reload = useCallback((): void => setNonce((n) => n + 1), [])
 
   const screenOpen = pushed !== null
@@ -195,20 +191,13 @@ export function FilesTab({
   const address = (name: string) =>
     share === undefined
       ? null
-      : {
-          hostId: share.hostId,
-          shareId: share.shareId,
-          path: joinPath(dir, name),
-        }
+      : { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, name) }
 
   const download = (row: FileRow): void => {
     const target = address(row.name)
     if (target === null) return
     downloadShareFile({ hubUrl, headers }, target, row.name).catch((err: unknown) =>
-      notice({
-        title: t('net.file.downloadFailed'),
-        message: errorText(err),
-      }),
+      notice({ title: t('net.file.downloadFailed'), message: errorText(err) }),
     )
   }
 
@@ -217,28 +206,18 @@ export function FilesTab({
       async (file) => {
         if (file === null || share === undefined) return
         if (!isEntryName(file.name)) {
-          notice({
-            title: t('net.file.uploadFailed'),
-            message: t('net.file.badName'),
-          })
+          notice({ title: t('net.file.uploadFailed'), message: t('net.file.badName') })
           return
         }
         try {
           await uploadShareFile(
             { hubUrl, headers },
-            {
-              hostId: share.hostId,
-              shareId: share.shareId,
-              path: joinPath(dir, file.name),
-            },
+            { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, file.name) },
             file,
           )
           reload()
         } catch (err: unknown) {
-          notice({
-            title: t('net.file.uploadFailed'),
-            message: errorText(err),
-          })
+          notice({ title: t('net.file.uploadFailed'), message: errorText(err) })
         }
       },
       (err: unknown) => notice({ title: t('net.file.uploadFailed'), message: errorText(err) }),
@@ -258,10 +237,7 @@ export function FilesTab({
     try {
       const done = await actions.removeEntry(share.hostId, share.shareId, target.path)
       if (done.kind === 'refused') {
-        notice({
-          title: t('net.removeFailed'),
-          message: t(refusalKey(done.reason)),
-        })
+        notice({ title: t('net.removeFailed'), message: t(refusalKey(done.reason)) })
         return
       }
       reload()
@@ -412,10 +388,7 @@ export function FilesTab({
                   ? 'error'
                   : 'ready'
             }
-            error={{
-              message: listing.kind === 'failed' ? listing.message : '',
-              onRetry: reload,
-            }}
+            error={{ message: listing.kind === 'failed' ? listing.message : '', onRetry: reload }}
             empty={{ icon: 'archive', title: t('net.file.empty') }}
             onRowPress={act}
             renderRow={(row: FileRow, fold) => (

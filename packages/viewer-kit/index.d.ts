@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 4`. Type only: the host exports no such value. */
-export type HOST_API = 4
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 5`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that). Type only: the host exports no such value. */
+export type HOST_API = 5
 
 // --- theme -------------------------------------------------------------------------------------
 

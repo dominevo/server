@@ -29,16 +29,8 @@ export interface NetSection {
   readonly icon: string
 }
 
-const HOSTS_SECTION: NetSection = {
-  id: 'hosts',
-  labelKey: 'net.sections.hosts',
-  icon: 'network',
-}
-const KEYS_SECTION: NetSection = {
-  id: 'keys',
-  labelKey: 'net.sections.keys',
-  icon: 'lock',
-}
+const HOSTS_SECTION: NetSection = { id: 'hosts', labelKey: 'net.sections.hosts', icon: 'network' }
+const KEYS_SECTION: NetSection = { id: 'keys', labelKey: 'net.sections.keys', icon: 'lock' }
 
 export function isAdmin(me: NetMe): boolean {
   return me.isAdmin === true
@@ -94,10 +86,7 @@ export function formatSize(bytes: number | null): string | null {
 
 export function formatWhen(ms: number | null, language: string): string | null {
   if (ms === null) return null
-  return new Intl.DateTimeFormat(language, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(ms)
+  return new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(ms)
 }
 
 /** Segments of a share-relative path, without empty parts. */
@@ -337,10 +326,7 @@ export function reachNodeOptions(
   directory: NetNodeDirectory | undefined,
   current: string,
 ): readonly { readonly value: string; readonly label: string }[] {
-  const listed = (directory?.nodes ?? []).map((n) => ({
-    value: n.id,
-    label: n.name,
-  }))
+  const listed = (directory?.nodes ?? []).map((n) => ({ value: n.id, label: n.name }))
   const withHub = listed.some((o) => o.value === 'hub')
     ? listed
     : [{ value: 'hub', label: 'hub' }, ...listed]
@@ -357,11 +343,7 @@ export function identityLabel(identity: NetIdentityRow): string {
 
 export type HostKeyScreen =
   | { readonly kind: 'confirm'; readonly presented: HostKey }
-  | {
-      readonly kind: 'changed'
-      readonly pinned: NetKnownHostRow
-      readonly presented: HostKey
-    }
+  | { readonly kind: 'changed'; readonly pinned: NetKnownHostRow; readonly presented: HostKey }
   | { readonly kind: 'pinned'; readonly pinned: NetKnownHostRow }
   | { readonly kind: 'unreachable'; readonly detail: string }
 
@@ -374,11 +356,7 @@ export function hostKeyScreen(check: NetHostKeyCheckRow): HostKeyScreen {
     case 'unknown':
       return { kind: 'confirm', presented: check.presented }
     case 'changed':
-      return {
-        kind: 'changed',
-        pinned: check.pinned,
-        presented: check.presented,
-      }
+      return { kind: 'changed', pinned: check.pinned, presented: check.presented }
     case 'pinned':
       return { kind: 'pinned', pinned: check.pinned }
     case 'unreachable':
@@ -517,19 +495,11 @@ export function buildFileRows(entries: readonly NetFileEntryRow[]): readonly Fil
 /** What a listing answers as screen state: the rows, or the refusal that explains the empty space. */
 export type ListingState =
   | { readonly kind: 'listed'; readonly rows: readonly FileRow[] }
-  | {
-      readonly kind: 'refused'
-      readonly reason: string
-      readonly detail: string
-    }
+  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string }
 
 export function listingState(result: NetListResult): ListingState {
   if (result.kind === 'listed') return { kind: 'listed', rows: buildFileRows(result.entries) }
-  return {
-    kind: 'refused',
-    reason: result.reason,
-    detail: result.detail ?? '',
-  }
+  return { kind: 'refused', reason: result.reason, detail: result.detail ?? '' }
 }
 
 /** The destination of a rename or move: a bare name stays in the folder, a path moves inside the share. */

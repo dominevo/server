@@ -163,6 +163,10 @@ export function TerminalTab({ host }: { readonly host: NetHostRow }): React.JSX.
     }
   }
 
+  const onUnavailable = useCallback(
+    (detail: string): void => setView({ kind: 'no-webview', detail }),
+    [],
+  )
   const reconnect = (): void => {
     post({ t: 'clear' })
     connect()
@@ -224,7 +228,7 @@ export function TerminalTab({ host }: { readonly host: NetHostRow }): React.JSX.
         document={TERMINAL_DOCUMENT}
         port={port}
         onMessage={onPage}
-        onUnavailable={(detail) => setView({ kind: 'no-webview', detail })}
+        onUnavailable={onUnavailable}
       />
       <View
         style={[styles.keys, { borderTopColor: colors.border, backgroundColor: colors.background }]}

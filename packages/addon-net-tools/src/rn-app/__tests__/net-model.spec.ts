@@ -6,6 +6,7 @@ import {
   draftOf,
   fileCapabilities,
   hostKeyScreen,
+  hostSections,
   isDraftDirty,
   isDraftValid,
   isIdentityValid,
@@ -20,10 +21,9 @@ import {
   reachNodeOptions,
   refusalKey,
   renameTarget,
-  hostSections,
   sectionsFor,
-  shownHostSection,
   shareChoices,
+  shownHostSection,
   toCreateBody,
   toIdentityBody,
   toUpdateBody,
@@ -74,17 +74,12 @@ describe('host rows', () => {
   })
   it('counts repeated share kinds', () => {
     const base = hostFixture()
-    const two = hostFixture({
-      shares: [...base.shares, { ...base.shares[0], id: 's2' }],
-    })
+    const two = hostFixture({ shares: [...base.shares, { ...base.shares[0], id: 's2' }] })
     expect(offersLine(two)).toBe('ssh · sftp ×2')
   })
   it('keeps the stored node in the picker even when the directory lacks it', () => {
     const options = reachNodeOptions(
-      {
-        nodes: [{ id: 'n1', name: 'A', isHub: false, isOnline: true }],
-        complete: true,
-      },
+      { nodes: [{ id: 'n1', name: 'A', isHub: false, isOnline: true }], complete: true },
       'gone',
     )
     expect(options.map((o) => o.value)).toEqual(['hub', 'n1', 'gone'])
@@ -114,11 +109,7 @@ describe('the host draft and its bodies', () => {
     })
   })
   it('a create sends only what the form asks, no sign-in as null', () => {
-    const body = toCreateBody({
-      ...NEW_HOST_DRAFT,
-      label: ' NAS ',
-      address: ' nas.local ',
-    })
+    const body = toCreateBody({ ...NEW_HOST_DRAFT, label: ' NAS ', address: ' nas.local ' })
     expect(body).toEqual({
       label: 'NAS',
       address: 'nas.local',
@@ -186,12 +177,7 @@ describe('identities', () => {
       method: 'password',
       password: '',
     })
-    expect(body).toEqual({
-      id: 'i1',
-      label: 'root',
-      username: 'root',
-      method: 'password',
-    })
+    expect(body).toEqual({ id: 'i1', label: 'root', username: 'root', method: 'password' })
     expect('password' in body).toBe(false)
   })
   it('sends a typed secret, and only the one of the chosen method', () => {
@@ -229,22 +215,8 @@ describe('files', () => {
       system: 'nas',
       group: null,
       shares: [
-        {
-          id: 's1',
-          kind: 'sftp',
-          name: 'files',
-          label: 'Docs',
-          readOnly: false,
-          browsable: true,
-        },
-        {
-          id: 's2',
-          kind: 'nfs',
-          name: 'x',
-          label: null,
-          readOnly: true,
-          browsable: false,
-        },
+        { id: 's1', kind: 'sftp', name: 'files', label: 'Docs', readOnly: false, browsable: true },
+        { id: 's2', kind: 'nfs', name: 'x', label: null, readOnly: true, browsable: false },
       ],
     },
   ])
@@ -262,34 +234,10 @@ describe('files', () => {
   })
   it('lists folders first, each group by name regardless of case', () => {
     const rows = buildFileRows([
-      {
-        name: 'b.txt',
-        kind: 'file',
-        size: 3,
-        modifiedAt: null,
-        permissions: null,
-      },
-      {
-        name: 'Zeta',
-        kind: 'folder',
-        size: null,
-        modifiedAt: null,
-        permissions: null,
-      },
-      {
-        name: 'a.txt',
-        kind: 'file',
-        size: null,
-        modifiedAt: 7,
-        permissions: null,
-      },
-      {
-        name: 'alpha',
-        kind: 'folder',
-        size: null,
-        modifiedAt: null,
-        permissions: null,
-      },
+      { name: 'b.txt', kind: 'file', size: 3, modifiedAt: null, permissions: null },
+      { name: 'Zeta', kind: 'folder', size: null, modifiedAt: null, permissions: null },
+      { name: 'a.txt', kind: 'file', size: null, modifiedAt: 7, permissions: null },
+      { name: 'alpha', kind: 'folder', size: null, modifiedAt: null, permissions: null },
     ])
     expect(rows.map((r) => r.name)).toEqual(['alpha', 'Zeta', 'a.txt', 'b.txt'])
     expect(rows.find((r) => r.name === 'a.txt')?.size).toBeNull()

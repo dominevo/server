@@ -238,18 +238,7 @@ export function HostsTab({
     <SectionRoot
       title={t('net.sections.hosts')}
       {...(loading ? {} : { subtitle: t('net.hosts.subtitle', { count: rows.length }) })}
-      actions={
-        loading
-          ? []
-          : [
-              {
-                id: 'add',
-                icon: 'plus',
-                label: t('net.host.add'),
-                onPress: add,
-              },
-            ]
-      }
+      actions={loading ? [] : [{ id: 'add', icon: 'plus', label: t('net.host.add'), onPress: add }]}
       scroll={false}
     >
       <View style={styles.fill}>

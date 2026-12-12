@@ -10,6 +10,7 @@ import { Platform, StyleSheet, View } from 'react-native'
 import type { WebView, WebViewHandle, WebViewMessageEvent } from 'react-native-webview'
 import { errorText } from './net-model.js'
 import { parseDocMessage, type DocMessage } from './terminal-bridge.js'
+import { FRAME_SANDBOX, WEBVIEW_ORIGIN_WHITELIST, isFromPage } from './terminal-surface-security.js'
 
 const IS_WEB = Platform.OS === 'web'
 
@@ -44,11 +45,13 @@ function FrameSurface({
   useEffect(() => {
     const listen = (event: MessageEvent): void => {
       // Only the page this surface drew: another frame or window is not the terminal.
-      if (frame.current === null || event.source !== frame.current.contentWindow) return
+      if (!isFromPage(event.source, frame.current?.contentWindow)) return
       const message = parseDocMessage(event.data)
       if (message !== null) latest.current(message)
     }
     window.addEventListener('message', listen)
+    // The sandboxed frame has an opaque origin, so '*' is the only target a message can name; the
+    // payload is the theme and terminal bytes, nothing that needs an audience check.
     port.current = (text) => frame.current?.contentWindow?.postMessage(text, '*')
     return () => {
       window.removeEventListener('message', listen)
@@ -61,7 +64,7 @@ function FrameSurface({
       {React.createElement('iframe', {
         ref: frame,
         srcDoc: html,
-        sandbox: 'allow-scripts',
+        sandbox: FRAME_SANDBOX,
         width: '100%',
         height: '100%',
         frameBorder: '0',
@@ -110,7 +113,7 @@ function WebViewSurface({
         testID="net-terminal-webview"
         source={{ html }}
         style={styles.fill}
-        originWhitelist={['about:blank']}
+        originWhitelist={[...WEBVIEW_ORIGIN_WHITELIST]}
         javaScriptEnabled
         keyboardDisplayRequiresUserAction={false}
         hideKeyboardAccessoryView
