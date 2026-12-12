@@ -276,6 +276,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'nodeCertificates',
     'nodeRemovalHook',
     'nodes',
+    'nodeStreams',
     'permissions',
     'places',
     'platformProbe',

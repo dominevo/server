@@ -49,9 +49,12 @@ describe('terminal relay framing', () => {
     const big = Buffer.alloc(RELAY_MAX_PAYLOAD_BYTES * 2 + 10, 7)
     const decoded = new FrameDecoder().push(Buffer.concat(dataFrames(big)))
     expect(decoded).toHaveLength(3)
+    // Buffer.equals, not toEqual: a deep compare of 2 MB byte by byte blows the 5 s budget on a slow runner.
     expect(
-      Buffer.concat(decoded.map((f) => (f.type === 'data' ? f.payload : Buffer.alloc(0)))),
-    ).toEqual(big)
+      Buffer.concat(decoded.map((f) => (f.type === 'data' ? f.payload : Buffer.alloc(0)))).equals(
+        big,
+      ),
+    ).toBe(true)
   })
 
   it('refuses an unknown type and a malformed resize', () => {

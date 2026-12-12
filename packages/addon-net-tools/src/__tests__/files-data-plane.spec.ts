@@ -492,15 +492,17 @@ describe('net-files browser byte path, a host reached from another node', () => 
   })
 
   it('a browser that aborts the download ends the node side', async () => {
-    const share = memoryShare({ '/big.bin': BIG })
+    // HUGE, not BIG: the file must outsize every socket and body buffer on the path (Linux loopback
+    // buffers swallow 2 MB), or the read finishes before the abort and is never "cut".
+    const share = memoryShare({ '/big.bin': HUGE })
     const { url, pair } = await mount('download', share)
     const controller = new AbortController()
     const response = await fetch(`${url}/h1/s1?path=%2Fbig.bin`, { signal: controller.signal })
     const reader = response.body?.getReader()
     await reader?.read()
     controller.abort()
-    await until(() => share.reads.closed === 1)
-    expect(share.reads.cut).toBe(1)
+    await until(() => share.reads.closed === 1 && share.reads.cut === 1)
+    expect(share.produced.total).toBeLessThan(HUGE.length)
     await until(() => pair.endings.length === 1)
   })
 
