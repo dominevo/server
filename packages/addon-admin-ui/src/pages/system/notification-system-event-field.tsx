@@ -29,7 +29,7 @@ import {
   NC_SYSTEM_EVENT_FAMILIES,
   ruleKindSpec,
 } from '@dominevo/types'
-import { Input, Select, Button, useDeviceScopeItems } from '@dominevo/ui-library'
+import { ErrorBox, Input, Select, Button, useDeviceScopeItems } from '@dominevo/ui-library'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -60,7 +60,7 @@ import {
 import { projectRuleScope, type RuleScopeDraft, ruleScopeDraftOf } from './rule-scope-model'
 import { RuleScopeSelector } from './RuleScopeSelector'
 import { NodeScopePicker, PackagePicker } from './scope-pickers'
-import { useHubRuleSchemaVerdict } from './hub-rule-schema-probe'
+import { useHubConsumableKeysVerdict, useHubRuleSchemaVerdict } from './hub-rule-schema-probe'
 import { useTranslation } from 'react-i18next'
 import { useConsumableKeyOptions } from './useConsumableKeyOptions'
 import { useFaultTypeOptions } from './useFaultTypeOptions'
@@ -141,6 +141,9 @@ export function SystemEventField({
   // D642 review I2: an old hub strips the threshold and refuses the tank
   // kinds without a word. Asked only by the family that has them.
   const hubSchema = useHubRuleSchemaVerdict(family === 'device-events')
+  const hubKeys = useHubConsumableKeysVerdict(
+    visible.consumableKeys || visible.excludeConsumableKeys,
+  )
   // On an alarm rule `deviceIds` is the CAMERA whose rule set the alarm off.
   const isAlarm = family === 'alarm'
   const [deviceScope, setDeviceScope] = useState(() =>
@@ -285,6 +288,29 @@ export function SystemEventField({
                 }),
               )
             }}
+          />
+        </div>
+      )}
+
+      {(visible.consumableKeys || visible.excludeConsumableKeys) && hubKeys === 'outdated' && (
+        <p
+          className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-caption text-warning"
+          data-testid="system-event-consumable-keys-hub-outdated"
+        >
+          {t(
+            'system.notificationSystemEventField.hubOutdatedConsumableKeys',
+            'This hub’s server predates the consumable filters: it drops them when the rule is saved, so the rule would speak about EVERY consumable. Update the server (@dominevo/server) on every node first.',
+          )}
+        </p>
+      )}
+      {(visible.consumableKeys || visible.excludeConsumableKeys) && consumableKeys.failed && (
+        <div data-testid="system-event-consumable-keys-unknown">
+          <ErrorBox
+            variant="warning"
+            message={t(
+              'system.notificationSystemEventField.consumableKeysUnknown',
+              'Could not read the devices’ consumables, so the list below may be incomplete. You can still type a key.',
+            )}
           />
         </div>
       )}

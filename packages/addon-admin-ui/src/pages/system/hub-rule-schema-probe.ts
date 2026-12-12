@@ -14,7 +14,7 @@
  * `pending`, and one that failed for any other reason is `unknown`, never
  * "the hub is old".
  */
-import type { NcTemplatePreviewInput } from '@dominevo/types'
+import type { NcRuleInput, NcTemplatePreviewInput } from '@dominevo/types'
 import { useSystem } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 
@@ -62,4 +62,59 @@ export function useHubRuleSchemaVerdict(enabled: boolean): HubRuleSchemaVerdict 
   })
   if (!enabled) return 'pending'
   return hubRuleSchemaVerdictOf(query.status, query.error)
+}
+
+/**
+ * Does the hub's rule router KEEP a system event's consumable keys
+ * (planning#1135)? An older closure strips them (z.object drops unknown keys),
+ * so a rule saved with "only these consumables" would fire for EVERY one.
+ * `previewTemplate` cannot see a stripped field, so this probe sends a rule
+ * whose `consumableKeys` is DELIBERATELY invalid (an empty key): a router that
+ * knows the field refuses it with a BAD_REQUEST naming `consumableKeys`; one
+ * that does not strips it and answers. `previewStateSummary` is pure.
+ */
+export const HUB_CONSUMABLE_KEYS_PROBE: NcRuleInput = {
+  name: 'probe', // i18n-ignore: probe payload, never shown
+  enabled: true,
+  delivery: 'system-event',
+  targets: [],
+  media: {},
+  throttle: { cooldownSec: 60, scope: 'rule-device' },
+  priority: 3,
+  conditions: { systemEvent: { kinds: ['device-consumable-low'], consumableKeys: [''] } },
+}
+
+function messageOf(error: unknown): string {
+  if (typeof error !== 'object' || error === null || !('message' in error)) return ''
+  return typeof error.message === 'string' ? error.message : ''
+}
+
+/** The verdict from the keys probe's query state. Pure. */
+export function hubConsumableKeysVerdictOf(
+  status: 'pending' | 'success' | 'error',
+  error: unknown,
+): HubRuleSchemaVerdict {
+  if (status === 'pending') return 'pending'
+  // The invalid key was stripped and the rule accepted: the router predates the field.
+  if (status === 'success') return 'outdated'
+  const refusedTheKey =
+    trpcCodeOf(error) === 'BAD_REQUEST' && messageOf(error).includes('consumableKeys')
+  return refusedTheKey ? 'current' : 'unknown'
+}
+
+/** Ask the hub once (per 5 min); `enabled: false` asks nothing. */
+export function useHubConsumableKeysVerdict(enabled: boolean): HubRuleSchemaVerdict {
+  const system = useSystem()
+  const query = useQuery({
+    queryKey: ['nc', 'hub-consumable-keys-probe'],
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: () =>
+      system.trpcClient.notificationRules.previewStateSummary.mutate({
+        rule: HUB_CONSUMABLE_KEYS_PROBE,
+      }),
+  })
+  if (!enabled) return 'pending'
+  return hubConsumableKeysVerdictOf(query.status, query.error)
 }

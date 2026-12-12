@@ -1269,7 +1269,9 @@
       "consumableKeyPlaceholder": "Consumable key… (empty = all)",
       "excludeConsumableKeys": "Except these consumables",
       "excludeConsumableKeysEmpty": "Nothing excluded: no consumable is left out.",
-      "excludeConsumableKeyPlaceholder": "Consumable key to leave out…"
+      "excludeConsumableKeyPlaceholder": "Consumable key to leave out…",
+      "hubOutdatedConsumableKeys": "This hub’s server predates the consumable filters: it drops them when the rule is saved, so the rule would speak about EVERY consumable. Update the server (@dominevo/server) on every node first.",
+      "consumableKeysUnknown": "Could not read the devices’ consumables, so the list below may be incomplete. You can still type a key."
     },
     "scopePickers": {
       "theNodeHistoryCouldNot": "The node history could not be read — offline nodes may be missing from this list.",

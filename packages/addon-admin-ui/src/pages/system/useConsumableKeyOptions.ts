@@ -10,6 +10,8 @@ const CONSUMABLES_CAP = 'consumables'
 export interface ConsumableKeyOptions {
   readonly options: readonly PickOption[]
   readonly loading: boolean
+  /** A query failed or a slice did not parse: the list is UNKNOWN, not empty (D315). */
+  readonly failed: boolean
 }
 
 /**
@@ -46,12 +48,14 @@ export function useConsumableKeyOptions(
           capName: CONSUMABLES_CAP,
         })
         const parsed = ConsumablesStatusSchema.safeParse(slice)
-        return parsed.success ? parsed.data.items : []
+        if (!parsed.success) throw new Error('consumables slice did not parse')
+        return parsed.data.items
       },
     })),
   })
   return {
     options: mergeConsumableKeys(statuses.map((q) => q.data)),
     loading: carriers.isLoading || statuses.some((q) => q.isLoading),
+    failed: carriers.isError || statuses.some((q) => q.isError),
   }
 }

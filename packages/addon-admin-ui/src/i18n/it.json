@@ -1269,7 +1269,9 @@
       "consumableKeyPlaceholder": "Chiave consumabile… (vuoto = tutti)",
       "excludeConsumableKeys": "Tranne questi consumabili",
       "excludeConsumableKeysEmpty": "Nessuna esclusione: nessun consumabile è escluso.",
-      "excludeConsumableKeyPlaceholder": "Chiave consumabile da escludere…"
+      "excludeConsumableKeyPlaceholder": "Chiave consumabile da escludere…",
+      "hubOutdatedConsumableKeys": "Il server di questo hub è precedente ai filtri sui consumabili: li scarta quando la regola viene salvata, quindi la regola parlerebbe di OGNI consumabile. Aggiorna prima il server (@dominevo/server) su ogni nodo.",
+      "consumableKeysUnknown": "Impossibile leggere i consumabili dei dispositivi: l’elenco qui sotto può essere incompleto. Puoi comunque scrivere una chiave."
     },
     "scopePickers": {
       "theNodeHistoryCouldNot": "Impossibile leggere la cronologia dei nodi — i nodi offline potrebbero mancare da questo elenco.",
