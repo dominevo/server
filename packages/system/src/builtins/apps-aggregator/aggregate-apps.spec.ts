@@ -93,6 +93,19 @@ describe('aggregateApps', () => {
     expect(asPerson.map((i) => i.app.id)).toEqual(['viewer', 'media'])
   })
 
+  it('offers an app that requires a feature only to a person who holds it, and always to an admin (D1170)', async () => {
+    const logger = makeLogger()
+    const gated = makeApp('gated', { requiresFeature: 'tool.use' })
+    const sources = [source('a', [gated])]
+    const ids = async (caller: Parameters<typeof aggregateApps>[1]) =>
+      (await aggregateApps(sources, caller, logger)).map((i) => i.app.id)
+    expect(await ids({ isAdmin: true })).toEqual(['gated'])
+    expect(await ids({ isAdmin: false, features: ['app:gated', 'tool.use'] })).toEqual(['gated'])
+    // The app root alone is not enough: the feature is what the hub methods behind it check.
+    expect(await ids({ isAdmin: false, features: ['app:gated'] })).toEqual([])
+    expect(await ids({ isAdmin: false })).toEqual([])
+  })
+
   it('shows a person with no effective features no app at all', async () => {
     const out = await aggregateApps(
       [source('viewer', [makeApp('viewer')])],

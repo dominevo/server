@@ -22,6 +22,10 @@ export type AppSourceEntry = IAppSourceProvider & { readonly id: string }
 
 function offeredTo(app: AppDeclaration, caller: AppsCaller): boolean {
   if (app.adminOnly && !caller.isAdmin) return false
+  if (app.requiresFeature !== undefined && !caller.isAdmin) {
+    if (caller.features === undefined || !caller.features.includes(app.requiresFeature))
+      return false
+  }
   if (!caller.isAdmin && caller.features !== undefined) {
     return caller.features.includes(`app:${app.id}`)
   }
