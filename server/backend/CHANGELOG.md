@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An addon's new app icon shows at once instead of after a day
+
 ### Added
 
 - A notification's live-view pass now also lists and runs the camera's linked actions and devices as the notification's recipient; the exchange answers hubBase and deviceId
