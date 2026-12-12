@@ -316,7 +316,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const manualFolderPins = new Set<string>()
   if (walkRoots.length > 0) {
     const folderPins = await loadFolderPins(db, (message) =>
-      logger.warn(`dropped an unreadable folder pin: ${message}`),
+      logger.warn(`dropped a folder pin: ${message}`),
     )
     await harvest(FOLDER, async () => {
       const found: NewItem[] = []
