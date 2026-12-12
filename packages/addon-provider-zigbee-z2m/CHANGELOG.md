@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-12
+
 ### Changed
 
 - The Zigbee2MQTT app is split into sections: devices, pairing, network
