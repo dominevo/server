@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**239 capabilities · 1741 methods.**
+**240 capabilities · 1743 methods.**
 
 ## Method index
 
@@ -171,6 +171,8 @@
 | `calendars.importCalendarEvents` | mutation | admin | calendars |
 | `calendars.getPreferences` | query | admin | calendars |
 | `calendars.setCalendarPreference` | mutation | admin | calendars |
+| `cameraControls.list` | query | protected | camera-controls |
+| `cameraControls.run` | mutation | protected | camera-controls |
 | `cameraCredentials.getStatus` | query | protected | camera-credentials (auto) |
 | `cameraCredentials.getCredentials` | query | admin | camera-credentials |
 | `cameraGridLayout.getDeviceSettingsContribution` | query | protected | camera-grid-layout (auto) |
@@ -2269,6 +2271,18 @@
 | importCalendarEvents | `calendars.importCalendarEvents` | mutation | admin | `CalendarImportEventsInputSchema` | `CalendarImportEventsResultSchema` |
 | getPreferences | `calendars.getPreferences` | query | admin | `{}` | `CalendarPreferencesSchema` |
 | setCalendarPreference | `calendars.setCalendarPreference` | mutation | admin | `CalendarSetPreferenceInputSchema` | `CalendarPreferencesSchema` |
+
+### `camera-controls` → `cameraControls.*`
+
+- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:117`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `ICameraControlsProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| list | `cameraControls.list` | query | protected | `{ deviceId: number }` | `CameraControlsListResultSchema` |
+| run | `cameraControls.run` | mutation | protected | `{ deviceId: number; target: CameraControlTargetSchema }` | `CameraControlsRunResultSchema` |
 
 ### `camera-credentials` → `cameraCredentials.*`
 
