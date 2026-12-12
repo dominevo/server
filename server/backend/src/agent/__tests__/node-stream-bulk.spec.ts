@@ -246,26 +246,24 @@ describe('node stream bulk transfer', () => {
     world = await start()
     const watch: Watch = { maxBuffered: 0 }
 
-    let offererSession: NodeStreamSession | null = null
+    const held: { opener: NodeStreamSession | null } = { opener: null }
     const offererArrived = new Promise<NodeStreamSession>((resolve) => {
       const offered = world?.b.nodeStreams.offer({
         purpose: 'bulk',
         label: 'spec',
         handler: (session) => {
-          offererSession = session
           resolve(session)
         },
       })
       if (offered === undefined || offered.kind !== 'offer') throw new Error('offer refused')
       void world?.a.nodeStreams.open(offered.offer).then((opened) => {
         if (opened.kind !== 'session') throw new Error('open refused')
-        openerSession = opened.session
+        held.opener = opened.session
       })
     })
-    let openerSession: NodeStreamSession | null = null
     const offerer = await offererArrived
-    for (let i = 0; i < 100 && openerSession === null; i++) await sleep(20)
-    const opener: NodeStreamSession | null = openerSession
+    for (let i = 0; i < 100 && held.opener === null; i++) await sleep(20)
+    const opener = held.opener
     if (opener === null) throw new Error('the opener never got its session')
 
     const [fromOfferer, fromOpener] = await Promise.all([
@@ -283,6 +281,5 @@ describe('node stream bulk transfer', () => {
     expect(fromOpener.got.hash).toBe(fromOfferer.sent)
     // Bounded: no stream ever held more than a few frames, and the process never held the transfer.
     expect(watch.maxBuffered).toBeLessThanOrEqual(STREAM_BUFFER_BOUND)
-    expect(offererSession).not.toBeNull()
   }, 120_000)
 })

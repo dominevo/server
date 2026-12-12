@@ -106,6 +106,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'live-view-link',
   // planning#1173 (D1171): a notification's camera controls on the share-view pass.
   'camera-controls',
+  // planning#1168: the node-streams ticket broker.
+  'node-streams',
   'weather-station',
   'error',
   'tags',
