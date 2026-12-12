@@ -297,6 +297,20 @@ describe('rendezvous', () => {
     expect((await nextBinary(offerer)).toString()).toBe('early')
   })
 
+  // Disarm: remove the 'error' listener on the waiting end in arrive -> emit throws.
+  it('a socket error on the waiting end drops the session and is logged, never thrown', async () => {
+    const h = await start()
+    const s = mintSession(h)
+    h.dial(s.opener, 'opener', s.sessionId)
+    await waitFor(() => h.arrived.has(`${s.sessionId}:opener`))
+    const serverSide = h.arrived.get(`${s.sessionId}:opener`)
+    if (serverSide === undefined) throw new Error('the waiting end never arrived')
+    expect(() => serverSide.emit('error', new Error('frame too large'))).not.toThrow()
+    await waitFor(() => h.broker.sessionCount === 0)
+    const line = h.lines.find((l) => l.message === 'node stream waiting end failed')
+    expect(line?.extras?.tags).toEqual({ nodeId: 'hub' })
+  })
+
   // Disarm: drop the expiry timer in mint -> the lone end is never closed.
   it('ends a lone end with peer-never-dialled', async () => {
     const h = await start({

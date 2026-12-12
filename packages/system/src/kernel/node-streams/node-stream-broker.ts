@@ -307,6 +307,20 @@ export function createNodeStreamBroker(options: NodeStreamBrokerOptions): NodeSt
     session.sockets[role] = socket
     const { opener, offerer } = session.sockets
     if (!opener || !offerer) {
+      // A socket error on the waiting end (a reset, an oversized frame) must not surface as an
+      // uncaught exception in hub-main: the session is gone, and says why.
+      socket.on('error', (err: Error) => {
+        if (session.splice) return
+        logger.warn('node stream waiting end failed', {
+          tags: {
+            nodeId:
+              role === 'opener' ? session.request.openerNodeId : session.request.offererNodeId,
+          },
+          meta: { sessionId, role, err: err.message },
+        })
+        closeNodeStreamSocket(socket, 1011, 'error')
+        dropSession(sessionId)
+      })
       socket.on('close', () => {
         if (!session.splice) dropSession(sessionId)
       })
