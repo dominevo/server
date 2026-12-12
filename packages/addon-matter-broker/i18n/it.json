@@ -17,7 +17,7 @@
   "lock_settings.lockAutoRelockTime.description": "0 disattiva la richiusura automatica.",
   "lock_settings.lockOneTouchLocking.label": "Chiusura con un tocco",
   "lock_settings.lockSoundVolume.label": "Volume del suono",
-  "lock_settings.lockOperatingMode.description": "Solo visualizzazione. Cambiala dalla serratura: alcune modalità disattivano il controllo remoto o lasciano la porta aperta.",
+  "lock_settings.lockOperatingMode.description": "Sono offerte solo le modalità che la serratura dichiara supportate. Alcune modalità disattivano il controllo remoto o lasciano la porta aperta.",
   "lock_settings.section.title": "Serratura",
   "lock_settings.soundVolumeOption.0.label": "Silenzioso",
   "lock_settings.soundVolumeOption.1.label": "Basso",

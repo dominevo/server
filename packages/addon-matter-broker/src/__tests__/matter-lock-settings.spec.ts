@@ -97,10 +97,30 @@ describe('lock settings', () => {
     })
   })
 
-  it('shows the operating mode as the current mode only, locked', async () => {
+  it('offers exactly the operating modes SupportedOperatingModes lists, editable', async () => {
     seed(U200)
     const mode = fieldsOf(await lock())['lockOperatingMode']
-    expect(mode).toMatchObject({ disabled: true, options: [{ value: '0' }] })
+    expect(mode).toMatchObject({
+      value: '0',
+      options: [{ value: '0' }, { value: '3' }],
+    })
+    expect(mode).not.toMatchObject({ disabled: true })
+  })
+
+  it('reads the supported-modes mask reported as a named-bit record too', async () => {
+    seed({
+      ...U200,
+      // matter.js names the bits; a SET bit is a mode the lock does not support.
+      0x0026: {
+        normal: false,
+        vacation: true,
+        privacy: false,
+        noRemoteLockUnlock: true,
+        passage: true,
+      },
+    })
+    const mode = fieldsOf(await lock())['lockOperatingMode']
+    expect(mode).toMatchObject({ options: [{ value: '0' }, { value: '2' }] })
   })
 
   it('carries the translation keys of the fields and of the select options', async () => {
@@ -195,10 +215,13 @@ describe('lock settings', () => {
     expect(writes.map((w) => [w.attributeName, w.value])).toEqual([['autoRelockTime', 30]])
   })
 
-  it('never writes the operating mode: a patch carrying a different one is refused by name', async () => {
+  it('writes a supported operating mode and refuses one the mask excludes', async () => {
     seed(U200)
     const fixture = await lock()
-    for (const mode of ['1', '2', '3', '4']) {
+    await fixture.device.applySettingsPatch({ lockOperatingMode: '3' })
+    expect(writes.map((w) => [w.attributeName, w.value])).toEqual([['operatingMode', 3]])
+    writes.length = 0
+    for (const mode of ['1', '2', '4']) {
       await expect(fixture.device.applySettingsPatch({ lockOperatingMode: mode })).rejects.toThrow(
         /lockOperatingMode/,
       )
@@ -253,12 +276,13 @@ describe('lock settings plan (pure)', () => {
     )
   })
 
-  it('shows the current mode only, locked, whether or not the mask was reported', () => {
+  it('without a reported mask the mode is shown locked and never written', () => {
     const { 0x0026: _mask, ...noMask } = U200
     const field = buildLockSettingsSchema(read(noMask))?.sections[0]?.fields.find(
       (f) => 'key' in f && f.key === 'lockOperatingMode',
     )
     expect(field).toMatchObject({ disabled: true, options: [{ value: '0' }] })
     expect(planLockSettingsWrite({ lockOperatingMode: '3' }, read(noMask)).refused).toHaveLength(1)
+    expect(planLockSettingsWrite({ lockOperatingMode: '0' }, read(noMask)).refused).toHaveLength(0)
   })
 })
