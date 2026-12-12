@@ -120,7 +120,7 @@ afterEach(async () => {
   world = null
 })
 
-async function start(): Promise<World> {
+async function start(ids: { readonly a: string; readonly b: string }): Promise<World> {
   const ca = await generateMeshCa()
   const hub = await issueMeshLeafForNode(ca, 'hub')
   const pin = new X509Certificate(hub.certPem).fingerprint256
@@ -135,7 +135,8 @@ async function start(): Promise<World> {
       notBefore: d.notBefore,
       notAfter: d.notAfter,
       issuedAt: d.notBefore,
-      issuedVia: 'enroll',
+      // The hub records its own leaf at boot (system-config), every other node at enrolment.
+      issuedVia: nodeId === 'hub' ? 'boot' : 'enroll',
       revokedAt: null,
       revokedReason: null,
     })
@@ -213,8 +214,8 @@ async function start(): Promise<World> {
     facilities.set(nodeId, facility)
     return facility
   }
-  const a = await make('agent-a')
-  const b = await make('hub-b')
+  const a = await make(ids.a)
+  const b = await make(ids.b)
   return {
     a,
     b,
@@ -243,7 +244,7 @@ const transfer = async (session: NodeStreamSession, seed: number, watch: Watch):
 
 describe('node stream bulk transfer', () => {
   it('moves 50 MiB each way against a throttled reader, byte-exact, with bounded buffering', async () => {
-    world = await start()
+    world = await start({ a: 'agent-a', b: 'hub-b' })
     const watch: Watch = { maxBuffered: 0 }
 
     const held: { opener: NodeStreamSession | null } = { opener: null }
@@ -282,4 +283,35 @@ describe('node stream bulk transfer', () => {
     // Bounded: no stream ever held more than a few frames, and the process never held the transfer.
     expect(watch.maxBuffered).toBeLessThanOrEqual(STREAM_BUFFER_BOUND)
   }, 120_000)
+})
+
+describe('the hub as an end of a node stream', () => {
+  // The verifier finds the hub's own leaf recorded under node id `hub`, exactly as
+  // system-config records it at boot; no row is inserted for the stream.
+  it('an in-process hub addon is admitted as offerer and as opener, bytes both ways', async () => {
+    for (const ids of [
+      { a: 'agent-a', b: 'hub' },
+      { a: 'hub', b: 'agent-a' },
+    ]) {
+      world = await start(ids)
+      const offered = world.b.nodeStreams.offer({
+        purpose: 'bulk',
+        label: 'spec',
+        handler: (session) => {
+          session.stream.on('data', (chunk: Buffer) => session.stream.write(chunk))
+        },
+      })
+      if (offered.kind !== 'offer') throw new Error(`offer refused for ${ids.b}`)
+      const opened = await world.a.nodeStreams.open(offered.offer)
+      if (opened.kind !== 'session') throw new Error(`open refused for ${ids.a}: ${opened.code}`)
+      const echoed = new Promise<string>((resolve) => {
+        opened.session.stream.once('data', (chunk: Buffer) => resolve(chunk.toString()))
+      })
+      opened.session.stream.write(Buffer.from('through the hub'))
+      expect(await echoed).toBe('through the hub')
+      opened.session.end()
+      await world.close()
+      world = null
+    }
+  })
 })
