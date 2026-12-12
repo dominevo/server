@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New dominevo-develop build-rn-plugin command builds an addon's native viewer app bundle outside this repository, and the examples catalogue lists native-app examples.
+
 ## [0.1.9] - 2026-12-12
 
 ### Changed
