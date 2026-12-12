@@ -699,17 +699,83 @@ describe('group delivery is parallel, joined and keyed without the body (plannin
     expect(r.sent).toEqual([])
   })
 
-  it('an attempt with a re-rendered body skips the members already delivered', async () => {
+  it('a retry carrying the same delivery id skips the delivered members even with a new body', async () => {
     const r = rig()
     const g = group([{ targetId: 'a' }, { targetId: 'b' }])
     const { deliver } = r.build([ref('a', 'x'), ref('b', 'x')], [g])
-    await deliver(g, { ...NOTIFICATION, body: 'Dishwasher done at 12:00' })
-    r.sent.length = 0
-    const retry = await deliver(g, {
+    const attempt = (body: string): Notification => ({
       ...NOTIFICATION,
-      body: 'Dishwasher done at 12:01',
+      body,
+      metadata: { ruleId: 'r1', deliveryId: 'row-1' },
     })
+    await deliver(g, attempt('Dishwasher done at 12:00'))
+    r.sent.length = 0
+    const retry = await deliver(g, attempt('Dishwasher done at 12:01'))
     expect(r.sent).toEqual([])
     expect(retry.outcomes.every((o) => o.status === 'skipped')).toBe(true)
+  })
+
+  it('two deliveries of one event and rule under different delivery ids both go out', async () => {
+    const r = rig()
+    const g = group([{ targetId: 'a' }])
+    const { deliver } = r.build([ref('a', 'x')], [g])
+    const row = (deliveryId: string): Notification => ({
+      ...NOTIFICATION,
+      metadata: { ruleId: 'alarm', deliveryId },
+    })
+    await deliver(g, row('row-1'))
+    await deliver(g, row('row-2'))
+    expect(r.sent.map((s) => s.targetId)).toEqual(['a', 'a'])
+  })
+
+  it('without a delivery id the key is still the event, the rule and the body', async () => {
+    const r = rig()
+    const g = group([{ targetId: 'a' }])
+    const { deliver } = r.build([ref('a', 'x')], [g])
+    await deliver(g, NOTIFICATION)
+    await deliver(g, { ...NOTIFICATION, body: 'Another text' })
+    expect(r.sent).toHaveLength(2)
+    await deliver(g, NOTIFICATION)
+    expect(r.sent).toHaveLength(2)
+  })
+
+  it('a fallback listed before its primary sees the primary outcome and is not sent', async () => {
+    const r = rig()
+    const g = group([
+      { targetId: 'fallback', onlyIfUndelivered: ['primary'] },
+      { targetId: 'primary' },
+    ])
+    const { deliver } = r.build([ref('primary', 'x'), ref('fallback', 'y')], [g])
+    const report = await deliver(g, NOTIFICATION)
+    expect(r.sent.map((s) => s.targetId)).toEqual(['primary'])
+    expect(report.outcomes.map((o) => [o.targetId, o.status])).toEqual([
+      ['fallback', 'skipped'],
+      ['primary', 'sent'],
+    ])
+  })
+
+  it('members of one notifier kind go out at most three at a time, other kinds are not held', async () => {
+    const r = rig()
+    const opens: (() => void)[] = []
+    for (const id of ['e1', 'e2', 'e3', 'e4', 'e5']) {
+      r.gates.set(
+        id,
+        new Promise<void>((resolve) => {
+          opens.push(resolve)
+        }),
+      )
+    }
+    const ids = ['e1', 'e2', 'e3', 'e4', 'e5']
+    const g = group([...ids.map((targetId) => ({ targetId })), { targetId: 'zentik' }])
+    const { deliver } = r.build(
+      [...ids.map((id) => ref(id, 'alexa')), ref('zentik', 'zentik')],
+      [g],
+    )
+    const pending = deliver(g, NOTIFICATION)
+    await flush()
+    expect(r.sent.map((s) => s.targetId).sort()).toEqual(['e1', 'e2', 'e3', 'zentik'])
+    for (const open of opens) open()
+    await pending
+    expect(r.sent).toHaveLength(6)
   })
 })

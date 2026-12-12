@@ -82,6 +82,9 @@ export interface GroupNotificationOutputDeps {
   readonly logger: IScopedLogger
 }
 
+/** The most members of one notifier kind delivered at the same time. */
+export const MEMBER_KIND_CONCURRENCY = 3
+
 const CANNED: Notification = {
   title: 'Dominevo',
   body: 'This is a Dominevo test notification.',
@@ -161,27 +164,15 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         const error = `target not found, and these holders could not be read: ${unreadableHolders.join(', ')}`
         logger.warn('group member failed: target not found on a partial read', {
           tags,
-          meta: {
-            groupId: group.id,
-            targetId: member.targetId,
-            unreadableHolders,
-          },
+          meta: { groupId: group.id, targetId: member.targetId, unreadableHolders },
         })
         return { targetId: member.targetId, status: 'failed', error }
       }
       logger.warn('group member skipped: target not found', {
         tags,
-        meta: {
-          groupId: group.id,
-          targetId: member.targetId,
-          reason: 'unknown-target',
-        },
+        meta: { groupId: group.id, targetId: member.targetId, reason: 'unknown-target' },
       })
-      return {
-        targetId: member.targetId,
-        status: 'skipped',
-        reason: 'unknown-target',
-      }
+      return { targetId: member.targetId, status: 'skipped', reason: 'unknown-target' }
     }
     if (target.kind === NOTIFIER_GROUP_KIND) return skip('nested-group')
     if (!target.enabled) return skip('target-disabled')
@@ -273,23 +264,35 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         earlier,
       )
     // Members that do not depend on an earlier outcome go out together, so one slow notifier never
-    // delays the rest (planning#1157). A fallback (`onlyIfUndelivered`) waits for them, in order.
+    // delays the rest (planning#1157). Within one notifier kind at most MEMBER_KIND_CONCURRENCY at a
+    // time: an Amazon account speaks through one serial worker lane with a short deadline, so eleven
+    // calls at once would expire in its queue. A fallback (`onlyIfUndelivered`) waits for them.
     const independent = members.filter((member) => member.onlyIfUndelivered === undefined)
-    const settled = await Promise.allSettled(independent.map((member) => run(member, [])))
     const byMember = new Map<GroupMember, MemberOutcome>()
-    independent.forEach((member, index) => {
-      const result = settled[index]
-      byMember.set(
-        member,
-        result?.status === 'fulfilled'
-          ? result.value
-          : {
-              targetId: member.targetId,
-              status: 'failed',
-              error: errMsg(result?.reason),
-            },
-      )
-    })
+    const lanes = new Map<string, GroupMember[]>()
+    for (const member of independent) {
+      const kind = targets.get(member.targetId)?.kind ?? ''
+      lanes.set(kind, [...(lanes.get(kind) ?? []), member])
+    }
+    const worker = async (queue: GroupMember[]): Promise<void> => {
+      for (let member = queue.shift(); member !== undefined; member = queue.shift()) {
+        const settled = await Promise.allSettled([run(member, [])])
+        const result = settled[0]
+        byMember.set(
+          member,
+          result?.status === 'fulfilled'
+            ? result.value
+            : { targetId: member.targetId, status: 'failed', error: errMsg(result?.reason) },
+        )
+      }
+    }
+    await Promise.all(
+      [...lanes.values()].flatMap((queue) =>
+        Array.from({ length: Math.min(MEMBER_KIND_CONCURRENCY, queue.length) }, () =>
+          worker(queue),
+        ),
+      ),
+    )
     const earlier: MemberOutcome[] = [...byMember.values()]
     for (const member of members) {
       if (byMember.has(member)) continue

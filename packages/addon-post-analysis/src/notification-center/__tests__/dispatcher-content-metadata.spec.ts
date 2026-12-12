@@ -66,6 +66,7 @@ describe('the content metadata of a delivery', () => {
     await dispatcher.deliver(entry())
     expect(sends[0]?.notification.metadata).toEqual({
       ruleId: 'rule-1',
+      deliveryId: 'rule-1:trk-1:tgt-1',
       eventKind: 'detection',
       className: 'person',
     })
@@ -84,6 +85,7 @@ describe('the content metadata of a delivery', () => {
   it('a row that is not a detection carries no class', () => {
     expect(contentMetadataOf(entry({ delivery: 'device-event' }))).toEqual({
       ruleId: 'rule-1',
+      deliveryId: 'rule-1:trk-1:tgt-1',
       eventKind: 'device-event',
     })
   })

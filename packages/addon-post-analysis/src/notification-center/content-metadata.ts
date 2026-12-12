@@ -1,10 +1,11 @@
 /**
- * What a notification is ABOUT, as the `metadata` every delivery carries: the rule that produced it,
+ * What a notification is ABOUT, as the `metadata` every delivery carries: the rule that produced it, the outbox row that delivers it (a retry keeps the id),
  * the kind of event behind it and, for a detection, its class. A notifier group reads these to route
  * a member by content and to keep two rules on one event apart; a member template can print them.
  */
 import {
   NOTIFICATION_META_CLASS_NAME,
+  NOTIFICATION_META_DELIVERY_ID,
   NOTIFICATION_META_EVENT_KIND,
   NOTIFICATION_META_RULE_ID,
   type NotificationEventKind,
@@ -34,6 +35,7 @@ export function contentMetadataOf(entry: NcOutboxEntry): Readonly<Record<string,
   const classed = (kind === 'detection' || kind === 'audio') && className !== ''
   return {
     [NOTIFICATION_META_RULE_ID]: entry.ruleId,
+    [NOTIFICATION_META_DELIVERY_ID]: entry.id,
     [NOTIFICATION_META_EVENT_KIND]: kind,
     ...(classed ? { [NOTIFICATION_META_CLASS_NAME]: className } : {}),
   }

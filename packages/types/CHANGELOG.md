@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A notification carries the id of the outbox row that delivers it, so a group recognises a retry of one delivery and never confuses two.
+
 ## [0.1.71] - 2026-12-12
 
 ### Changed

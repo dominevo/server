@@ -9,6 +9,7 @@
  */
 
 import { createHash } from 'node:crypto'
+import { NOTIFICATION_META_DELIVERY_ID } from '@dominevo/types'
 
 const KEY_SEPARATOR = '\u0000'
 
@@ -36,11 +37,12 @@ export class MemberLedger {
   }
 
   /**
-   * The key a retry of one send is recognised by. The rule id (`metadata.ruleId`) is part of it when
-   * the notification carries one, so two rules on the same event never share a key. With an event id
-   * or tag the key is that id and the rule, NEVER the body: the body is re-rendered on every attempt
-   * and a changed text must not defeat the delivered-set (planning#1157). With neither id the key is
-   * a hash of the content (title, body, device).
+   * The key a retry of one send is recognised by. A sender that stamps `metadata.deliveryId` (the
+   * outbox row) names the delivery itself: a retry of that row is the same notification whatever its
+   * re-rendered text, and a different row never is, even for the same event and rule. Without one the
+   * rule id (`metadata.ruleId`) is part of the key when present, so two rules on the same event never
+   * share it; with an event id or tag the key is that id, the rule and the body; with neither it is a
+   * hash of the content (title, body, device).
    */
   static notificationKey(input: {
     readonly eventId?: string | undefined
@@ -50,10 +52,14 @@ export class MemberLedger {
     readonly deviceId?: number | undefined
     readonly metadata?: Readonly<Record<string, unknown>> | undefined
   }): string {
+    const delivery = input.metadata?.[NOTIFICATION_META_DELIVERY_ID]
+    if (typeof delivery === 'string' && delivery !== '') {
+      return ['delivery', delivery].join(KEY_SEPARATOR)
+    }
     const rule = input.metadata?.['ruleId']
     const ruleId = typeof rule === 'string' || typeof rule === 'number' ? String(rule) : ''
     const id = input.eventId ?? input.tag
-    if (id !== undefined) return [id, ruleId].join(KEY_SEPARATOR)
+    if (id !== undefined) return [id, ruleId, input.body].join(KEY_SEPARATOR)
     const hash = createHash('sha256')
       .update(
         [input.title ?? '', input.body, String(input.deviceId ?? ''), ruleId].join(KEY_SEPARATOR),
