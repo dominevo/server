@@ -50,7 +50,7 @@ export const GROUP_ANSWER_MARGIN_MS = 15_000
  * no `timeoutMs`, so its caller (the outbox, an automation) holds the default request bound; the
  * group must answer inside it or the caller records a failure for a send that went out (planning#1177).
  */
-export const GROUP_MEMBER_BOUND_MS = DEFAULT_UDS_REQUEST_TIMEOUT_MS - GROUP_ANSWER_MARGIN_MS
+export const GROUP_MEMBER_BOUND_MS: number = DEFAULT_UDS_REQUEST_TIMEOUT_MS - GROUP_ANSWER_MARGIN_MS
 
 /** A target kind and what it delivers. */
 export interface MemberKindCaps {
