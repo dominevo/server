@@ -4,12 +4,9 @@
  *
  *   power      → `Alexa.PowerController`        (feature `media-player-power`)
  *   volume ±N  → `Alexa.StepSpeaker`            (feature `media-player-volume-step`)
- *   mute       → `Alexa.StepSpeaker`            (feature `media-player-mute`; `SetMute`)
- *
- * `Alexa.Speaker` is never published: the player reports no absolute volume the
- * interface could carry, and with it present Alexa sends "volume up" as
- * `Speaker/AdjustVolume` instead of the `StepSpeaker` steps this player takes.
- * A mute is not reported either (`StepSpeaker` has no properties).
+ *   mute       → `Alexa.Speaker` (`muted` only) when the player has the mute feature AND a
+ *                real readback (`muteReadback`); otherwise `Alexa.StepSpeaker` `SetMute`
+ *                (an IR remote: momentary key, nothing to read back)
  *   channel ±N → `Alexa.ChannelController`      (feature `media-player-channel-step`)
  *   channel N  → `Alexa.ChannelController`      (a declared `digits` source: by number or name)
  *   transport  → `Alexa.PlaybackController`     (stop / next / previous by feature; play and
@@ -17,6 +14,10 @@
  *                                                since an assumed one cannot tell)
  *   inputs     → `Alexa.InputController`        (the sources Amazon names; when the sources are
  *                                                the operator's own, only the `sequence` ones)
+ *
+ * `Speaker/AdjustVolume`, which Alexa sends for "volume up" when `Speaker` is present, is
+ * handled as volume steps; `SetVolume` is refused (no absolute volume). A mute-only player with
+ * a readback publishes `Speaker` alone, never a `StepSpeaker` advertising volume it cannot do.
  *
  * A property is reported only for a known value: an assumed `standby`, a null
  * mute and an unlisted volume or input produce no property at all (D393).
@@ -162,13 +163,16 @@ export function describeMediaPlayerCapabilities(device: AdapterDevice): readonly
   const capabilities: AlexaCapability[] = []
   if (has(DeviceFeature.MediaPlayerPower))
     capabilities.push(iface('Alexa.PowerController', 'powerState'))
-  if (has(DeviceFeature.MediaPlayerVolumeStep) || has(DeviceFeature.MediaPlayerMute)) {
+  const muteReadback = has(DeviceFeature.MediaPlayerMute) && status?.muteReadback === true
+  const muteWithoutReadback = has(DeviceFeature.MediaPlayerMute) && !muteReadback
+  if (has(DeviceFeature.MediaPlayerVolumeStep) || muteWithoutReadback) {
     capabilities.push({
       type: 'AlexaInterface',
       interface: 'Alexa.StepSpeaker',
       version: '3',
     })
   }
+  if (muteReadback) capabilities.push(iface('Alexa.Speaker', 'muted'))
   if (has(DeviceFeature.MediaPlayerChannelStep) || channelSources(status).length > 0) {
     capabilities.push({
       type: 'AlexaInterface',
@@ -211,6 +215,13 @@ export function mediaPlayerProperties(slice: unknown): readonly GenericProperty[
       namespace: 'Alexa.PowerController',
       name: 'powerState',
       value: 'ON',
+    })
+  }
+  if (status.isMuted !== null && status.muteReadback === true) {
+    out.push({
+      namespace: 'Alexa.Speaker',
+      name: 'muted',
+      value: status.isMuted,
     })
   }
   const input = inputPairs(status).find((i) => i.source === status.source)

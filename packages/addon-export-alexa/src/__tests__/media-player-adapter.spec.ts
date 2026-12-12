@@ -140,11 +140,34 @@ describe('media-player discovery', () => {
     if (built !== null) expect(validateAlexaEndpoint(built)).toEqual([])
   })
 
-  it('never publishes Alexa.Speaker: mute rides StepSpeaker, and a mute alone still gets it', () => {
-    expect(interfaces(IR_FEATURES)).not.toContain('Alexa.Speaker')
-    const muteOnly = interfaces([DeviceFeature.MediaPlayerPower, DeviceFeature.MediaPlayerMute])
-    expect(muteOnly).toContain('Alexa.StepSpeaker')
-    expect(muteOnly).not.toContain('Alexa.Speaker')
+  it('an IR remote (mute, no readback) is StepSpeaker only', () => {
+    const names = interfaces(IR_FEATURES)
+    expect(names).toContain('Alexa.StepSpeaker')
+    expect(names).not.toContain('Alexa.Speaker')
+  })
+
+  it('a player with step, mute and a readback publishes both, Speaker with muted', () => {
+    const features = [DeviceFeature.MediaPlayerVolumeStep, DeviceFeature.MediaPlayerMute]
+    const names = interfaces(features, slice({ muteReadback: true, isMuted: false }))
+    expect(names).toContain('Alexa.StepSpeaker')
+    expect(names).toContain('Alexa.Speaker')
+  })
+
+  it('on that player "volume up" arrives as Speaker/AdjustVolume and becomes steps', async () => {
+    const fake = api()
+    const answer = await run(
+      'Alexa.Speaker/AdjustVolume',
+      { volume: 10, volumeDefault: true },
+      fake,
+    )
+    expect(answer.event.header.name).toBe('Response')
+    expect(fake.mediaPlayer.volumeUp.mutate).toHaveBeenCalledTimes(1)
+  })
+
+  it('a mute-only player with a readback is Speaker only', () => {
+    const names = interfaces([DeviceFeature.MediaPlayerMute], slice({ muteReadback: true }))
+    expect(names).toContain('Alexa.Speaker')
+    expect(names).not.toContain('Alexa.StepSpeaker')
   })
 
   it('leaves out what the player cannot do', () => {
@@ -189,10 +212,21 @@ describe('media-player state', () => {
     expect(genericPropertiesFor('media-player', slice())).toEqual([])
   })
 
-  it('reports power off, and no Alexa.Speaker property (the interface is not published)', () => {
+  it('IR player: no muted property (nothing is read back)', () => {
     const off = genericPropertiesFor('media-player', slice({ state: 'off', isMuted: true }))
     expect(off.map((p) => [p.namespace, p.name, p.value])).toEqual([
       ['Alexa.PowerController', 'powerState', 'OFF'],
+    ])
+  })
+
+  it('a player with a mute readback reports muted under Alexa.Speaker', () => {
+    const off = genericPropertiesFor(
+      'media-player',
+      slice({ state: 'off', isMuted: true, muteReadback: true }),
+    )
+    expect(off.map((p) => [p.namespace, p.name, p.value])).toEqual([
+      ['Alexa.PowerController', 'powerState', 'OFF'],
+      ['Alexa.Speaker', 'muted', true],
     ])
   })
 
@@ -368,6 +402,20 @@ describe('media-player answers assert only what is read back', () => {
     )
     const answer = await run('Alexa.PowerController/TurnOn', {}, fake)
     expect(props(answer).map((p) => p.name)).toEqual(['powerState'])
+  })
+
+  it('a mute through Speaker on a readback player asserts the re-read muted', async () => {
+    const fake = api()
+    fake.deviceState.getCapSlice.query.mockResolvedValue(
+      slice({
+        state: 'on',
+        stateSource: 'reported',
+        isMuted: true,
+        muteReadback: true,
+      }),
+    )
+    const answer = await run('Alexa.Speaker/SetMute', { mute: true }, fake)
+    expect(props(answer).map((p) => p.name)).toEqual(['muted'])
   })
 
   it('a mute through StepSpeaker asserts no property', async () => {

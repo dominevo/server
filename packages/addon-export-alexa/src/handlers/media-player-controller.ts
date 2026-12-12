@@ -201,8 +201,7 @@ async function volume(c: AdapterDirectiveContext): Promise<unknown> {
 }
 
 /**
- * `Alexa.Speaker/AdjustVolume` (defensive: the player does not publish `Alexa.Speaker`, but a
- * link made before that may still send it): an IR player has no absolute volume, so the
+ * `Alexa.Speaker/AdjustVolume` (sent for "volume up" whenever `Alexa.Speaker` is published): an IR player has no absolute volume, so the
  * amount maps to steps, and `SetVolume` is refused by name.
  */
 async function speakerAdjust(c: AdapterDirectiveContext): Promise<unknown> {
@@ -324,8 +323,11 @@ async function mute(c: AdapterDirectiveContext): Promise<unknown> {
   if (!payload.success) return errorEnvelope(c.header, 'INVALID_DIRECTIVE', 'mute is required')
   const muted = payload.data.mute
   const api = c.deps.mediaPlayerController.ctx.api.mediaPlayer
-  return attempt(c, `mute ${String(muted)}`, () =>
-    api.setMute.mutate({ deviceId: c.deviceId, muted }, alexaOrigin(c.identity)),
+  return attempt(
+    c,
+    `mute ${String(muted)}`,
+    () => api.setMute.mutate({ deviceId: c.deviceId, muted }, alexaOrigin(c.identity)),
+    { namespace: 'Alexa.Speaker' },
   )
 }
 
