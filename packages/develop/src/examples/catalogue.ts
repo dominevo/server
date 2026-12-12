@@ -195,7 +195,7 @@ export const CORE_EXAMPLES: readonly ExampleEntry[] = [
     repository: 'dominevo/addon-examples',
     kind: 'native-app',
     demonstrates:
-      'Public minimal native app: app-source rn-plugin entry, build with dominevo-develop build-rn-plugin, a list with pull-to-refresh and a pushed detail, a persisted setting, a bundle test against a fake host require.',
+      'Public minimal native app: app-source rn-plugin entry, build with dominevo-develop build-rn-plugin, a DataList over a headless table and a pushed detail, a persisted setting, a bundle test against a fake host require.',
     tags: [
       'app',
       'native',

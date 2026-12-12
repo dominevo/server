@@ -92,8 +92,8 @@ What each step guarantees:
   web the browser's own credentials apply.
 - **Evaluation is `new Function`.** The bundle is plain source with no top-level `import`; every
   host module is `require('<id>')`, answered by the host's registry (below). The one dynamic
-  evaluation in the viewer is this one: a plugin is code the hub serves, so only first-party or
-  admin-installed addons may ship one.
+  evaluation in the viewer is this one: a plugin runs with the app's full privileges, so only
+  first-party or signed addons may ship one, and the hub admin installs it.
 - **The root is mounted standalone.** It sits inside the host's `NavigationIndependentTree`, with the
   shell strip above it. The strip already spends the top safe-area inset, so the app sees an inset of
   zero there and must not pad the top again.
@@ -107,10 +107,10 @@ does not reopen it.
 | Status | Cause | What the person sees | Where to look |
 | --- | --- | --- | --- |
 | `host-mismatch` | the entry's `hostApi`, or the one the bundle exports, is above the viewer's `HOST_API` | "update the app" screen, before any download when the entry says it | viewer log `plugin`: `<id> did not load` with `status: host-mismatch` |
-| `network` | the download failed or answered a non-2xx (hub offline, no such asset, 404 for a bundle that was never built) | "could not open", Retry | the asset URL on the hub; the response body head is logged |
+| `network` | the download failed or answered a non-2xx (hub offline, no such asset, 404 for a bundle that was never built) | "could not open", Retry | the asset URL on the hub; the viewer logs `<id> did not load` with `status: network` and the error, `HTTP <status>` for a non-2xx answer (no body is logged) |
 | `eval-error` | the source threw while evaluating, did not export an object, did not declare a numeric `hostApi`, or has no default component | "could not open", Retry | log line `downloaded bundle did not evaluate` with `error`, `bytes` and the first 80 characters (an HTML page here means the URL did not serve the bundle) |
 | a missing module | the bundle `require`s an id outside the registry: `module <id> is not provided by this app (host API 4)` | the same `eval-error` screen (the require runs during evaluation) | the `error` field above names the id |
-| a lazy module missing from the binary | the bundle `require`s `@react-native-async-storage/async-storage`, `expo-screen-orientation` or `react-native-volume-manager` and this build of the app lacks the native code: `module <id> is not available in this build of the app (host API 4)` | the same screen, for this app only; every other plugin keeps working | the viewer logs `host module <id> could not be loaded` once with the native error |
+| a lazy module missing from the binary | the bundle `require`s `@react-native-async-storage/async-storage`, `expo-screen-orientation` or `react-native-volume-manager` and this build of the app lacks the native code: `module <id> is not available in this build of the app (host API 4)` | the same screen, for this app only; every other plugin keeps working | the viewer logs `host module <id> could not be loaded` with the native error on every `require` of it (only a successful load is cached) |
 | a render crash | the root, or a screen below it, throws while rendering | the same screen, from the shell's error boundary; the app is filed as failed | log `<appId> crashed while rendering` |
 | a stale cache | the cached source no longer evaluates (a host that dropped a module) | invisible: the entry is dropped and fetched again once | log `cached bundle no longer evaluates; fetching it again` |
 | no address yet | the viewer has no hub address or hub id | "could not open", Retry | connection state |
@@ -156,8 +156,8 @@ not a host API.
 
 ## Native modules a plugin may use
 
-The ids at host API 4. API 3 and 4 added kit exports and no id; the ids below the line are the
-three that arrived at API 2.
+The ids at host API 4. API 3 and 4 added kit exports and no id; the three lazy ids (async-storage,
+screen orientation, volume manager) are the ones that arrived at API 2; the table's Since column says which.
 
 | Module id | What it is for | Loaded | Since | If the binary lacks it |
 | --- | --- | --- | --- | --- |

@@ -310,6 +310,25 @@ row, **and** vite `entries` key. Prefer:
 dominevo develop extend <package> --entry <new-id>
 ```
 
+## A native app in the viewer shell
+
+An addon can ship a React Native app that the viewer downloads from the hub and runs
+(`app-source` entry `{ kind: 'rn-plugin', native, web, hostApi, version }`). The short version:
+
+- The bundle is built with `dominevo-develop build-rn-plugin <entry> <outDir>` (also
+  `dominevo develop build-rn-plugin`); it writes identical `index.native.js` and `index.web.js`.
+- The app may `require` only the host modules: `react`, `react-native`, `react-native-video`,
+  `expo-image`, `react-native-safe-area-context`, `expo-linear-gradient`, `@tanstack/react-query`,
+  `@react-navigation/native`, `@react-navigation/native-stack`, `@dominevo/viewer-kit`, and (host API 2+)
+  `@react-native-async-storage/async-storage`, `expo-screen-orientation`, `react-native-volume-manager`.
+  Pure-JS dependencies are bundled into it.
+- Export `hostApi` (the lowest number that has what you use; the viewer refuses a higher one than its own)
+  and a default root component. `version` must change on every rebuild: it is the viewer's cache key.
+- Reach the hub only through `@dominevo/viewer-kit` (`useCapQuery`, `useHubUrl` + `useAuthHeaders`).
+- Worked example: `packages/example-native-app` in `dominevo/addon-examples`
+  (`dominevo develop find-example native-app`). Full mechanism, refusal paths and testing:
+  `docs/architecture/native-apps.md` in the server repository.
+
 ## Integration traps
 
 An integration is a typed instance record (D1007, D996, D1009). These break it:

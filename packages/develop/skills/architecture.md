@@ -66,6 +66,7 @@ Framework packages (`types`, `system`, `sdk`, `ui-library`) travel inside
 | Device model | `docs/architecture/device-model.md` |
 | Data planes / decode | `docs/architecture/data-planes.md` |
 | Update / release | `docs/architecture/update-and-release.md` |
+| A native app in the viewer shell | `docs/architecture/native-apps.md` |
 | Decisions | `docs/decisions/` |
 
 ## Examples
