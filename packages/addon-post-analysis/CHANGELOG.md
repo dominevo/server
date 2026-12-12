@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.41] - 2026-12-12
+
 ### Changed
 
 - Testing a rule that notifies when a sensor stays in a state too long now sends the real "still open" notice, and a rule gated on a device reading says whether that gate currently passes, fails or could not be read
