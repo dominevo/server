@@ -149,6 +149,7 @@ describe('host-key screens', () => {
 describe('identities', () => {
   const stored = IdentitySchema.parse({
     id: 'i1',
+    ownerUserId: 'u1',
     label: 'root',
     username: 'root',
     method: 'password',

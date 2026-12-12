@@ -46,12 +46,7 @@ import {
   startEventLoopStallMonitor,
   startHeapWatch,
 } from '@dominevo/server/system'
-import {
-  CALLER_IS_ADMIN_HEADER,
-  CALLER_USER_ID_HEADER,
-  CALLER_USERNAME_HEADER,
-  type ILocalNetworkProvider,
-} from '@dominevo/types'
+import { type ILocalNetworkProvider } from '@dominevo/types'
 import fastifyCompress from '@fastify/compress'
 import fastifyCookie from '@fastify/cookie'
 import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify'
@@ -144,7 +139,7 @@ import { attachWsCensusSession, identifyWsCensusSession } from './api/trpc/ws-re
 import { WsSlowConsumerGuard, wsConnectionFacts } from './api/trpc/ws-slow-consumer-guard.js'
 import { addonRouteCaller, authorizeAddonBearer } from './auth/addon-route-auth.js'
 import { buildAddonRouteRequest } from './core/addon/addon-route-request.js'
-import { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from '@dominevo/server/system'
+import { stampCallerHeaders } from './api/data-plane/caller-headers.js'
 import { createAuthNetworkPolicy } from './auth/auth-network-policy.js'
 import { createSessionTokenCheck, sessionBackingFrom } from './auth/hub-sessions.js'
 import { readSessionLifetimes } from './auth/session-lifetimes.js'
@@ -1467,27 +1462,12 @@ async function bootstrap() {
         // multiplexes by prefix, so it strips the prefix itself. (`dpMatch.rest`
         // is only used to pick the endpoint, not to rewrite the path.)
         const upstreamPath = `/${forwardSubPath}${queryString}`
-        // The share headers are the HUB's to write: drop whatever the client
-        // sent under those names, then set the validated scope, if any.
-        for (const name of Object.keys(request.raw.headers)) {
-          if (
-            name.toLowerCase() === SHARE_KIND_HEADER ||
-            name.toLowerCase() === SHARE_DEVICES_HEADER ||
-            name.toLowerCase() === CALLER_USERNAME_HEADER ||
-            name.toLowerCase() === CALLER_USER_ID_HEADER ||
-            name.toLowerCase() === CALLER_IS_ADMIN_HEADER
-          )
-            delete request.raw.headers[name]
-        }
-        if (shareHeaders !== null) Object.assign(request.raw.headers, shareHeaders)
-        // Who is calling, written by the hub from the verified credential only.
-        if (callerUsername !== null && callerUsername !== '') {
-          request.raw.headers[CALLER_USERNAME_HEADER] = encodeURIComponent(callerUsername)
-        }
-        if (callerUserId !== null && callerUserId !== '') {
-          request.raw.headers[CALLER_USER_ID_HEADER] = encodeURIComponent(callerUserId)
-          request.raw.headers[CALLER_IS_ADMIN_HEADER] = callerIsAdmin ? '1' : '0'
-        }
+        // The caller and share headers are the HUB's to write (never the client's).
+        stampCallerHeaders(request.raw.headers, shareHeaders, {
+          username: callerUsername,
+          userId: callerUserId,
+          isAdmin: callerIsAdmin,
+        })
         const replayBody = dataPlaneReplayBody(request.raw, request.body, addonGateLogger)
         if (replayBody === null) {
           return reply.status(500).send({ error: 'Request body could not be forwarded' })

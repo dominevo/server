@@ -9,6 +9,7 @@ import {
 export function hostFixture(over: Readonly<Record<string, unknown>> = {}): NetHostRow {
   return HostSchema.parse({
     id: 'h1',
+    ownerUserId: 'u1',
     label: 'Router',
     address: '192.0.2.10',
     system: 'linux',
@@ -54,6 +55,7 @@ export function hostFixture(over: Readonly<Record<string, unknown>> = {}): NetHo
 export function knownFixture(over: Readonly<Record<string, unknown>> = {}): NetKnownHostRow {
   return KnownHostSchema.parse({
     hostId: 'h1',
+    ownerUserId: 'u1',
     address: '192.0.2.10',
     port: 22,
     hostKey: { keyType: 'ssh-ed25519', sha256: 'SHA256:abcdefghijklmnopqrstuvwxyz0123456789' },
