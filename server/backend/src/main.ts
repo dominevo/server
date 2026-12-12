@@ -27,6 +27,7 @@ import {
   createEventPlaneReader,
   createInspectorArrayBufferCensus,
   createMeshQueueReader,
+  createNodeStreamDialRouter,
   createSocketPlaneReader,
   createV8Reclaimer,
   DataPlaneRegistry,
@@ -42,6 +43,7 @@ import {
   proxyToUpstream,
   registerHttpsListener,
   registerLanHttpHandler,
+  setNodeStreamDialHandler,
   signalAllRunnerGroups,
   getCommandFollowUpRegistry,
   getCommandObserverRegistry,
@@ -984,6 +986,13 @@ async function bootstrap() {
     localNetwork: () => capabilityRegistry.getSingleton<ILocalNetworkProvider>('local-network'),
   })
   capabilityRegistry.registerProvider('node-streams', '$hub', nodeStreamsHub.provider)
+  // `$node-streams.dial` for an offering addon of THIS hub: in-process ones answer directly, a
+  // forked hub-local one through the `'node-streams'` addon-call.
+  setNodeStreamDialHandler(
+    createNodeStreamDialRouter((addonId, instruction) =>
+      addonRegistry.forwardNodeStreamDial(addonId, instruction),
+    ),
+  )
 
   // ── Health routes (hub self + agent forwarding) ──────────────────
   // Registered after app.init() so the AgentRegistryService is wired and

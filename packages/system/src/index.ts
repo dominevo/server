@@ -486,6 +486,11 @@ export {
   type AddonPeerBytesFacility,
   type AddonPeerBytesFacilityArgs,
 } from './kernel/moleculer/addon-peer-bytes-facility.js'
+export {
+  createAddonNodeStreamsFacility,
+  type AddonNodeStreamsFacility,
+  type AddonNodeStreamsFacilityArgs,
+} from './kernel/moleculer/addon-node-streams-facility.js'
 export type {
   ElementState,
   ElementStatus,

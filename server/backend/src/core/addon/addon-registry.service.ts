@@ -1606,6 +1606,19 @@ export class AddonRegistryService {
    * addon (`execution.group`) is never misclassified as `in-process`.
    * Falls back to the addon id when the declaration is not yet known.
    */
+  /**
+   * Hand a `$node-streams.dial` instruction to the facility of a FORKED hub-local addon (UDS
+   * `'node-streams'` addon-call, through the shared gateway). `null` when the addon does not run
+   * as a hub-local child (an in-process addon is answered by its own facility first).
+   */
+  forwardNodeStreamDial(
+    addonId: string,
+    instruction: import('@dominevo/types').NodeStreamDialInstruction,
+  ): Promise<unknown> | null {
+    if (this.addonCallGateway.classify(addonId).kind !== 'hub-local-child') return null
+    return this.addonCallGateway.callForked(addonId, { target: 'node-streams', args: instruction })
+  }
+
   /** The runner id hosting an addon — its `execution.group`, or itself. */
   runnerIdFor(addonId: string): string {
     return this.childIdForAddon(addonId)

@@ -42,6 +42,16 @@ const NodeStreamDialOutcomeSchema: z.ZodType<NodeStreamDialOutcome> = z.discrimi
   ],
 )
 
+/** Parse what a node answered to a dial instruction; nonsense is a named refusal, not a throw. */
+export function parseNodeStreamDialOutcome(raw: unknown): NodeStreamDialOutcome {
+  const parsed = NodeStreamDialOutcomeSchema.safeParse(raw)
+  return parsed.success ? parsed.data : refusedOutcome('dial-failed', 'the node answered nonsense')
+}
+
+function refusedOutcome(code: NodeStreamRefusalCode, detail: string): NodeStreamDialOutcome {
+  return { status: 'refused', code, detail }
+}
+
 /** What this node does with an instruction to dial: the node-streams facility (task 1.5). */
 export type NodeStreamDialHandler = (
   instruction: NodeStreamDialInstruction,

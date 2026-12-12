@@ -10763,7 +10763,8 @@ export function createCapRouter_nodeStreams(
       .input(nodeStreamsCapability.methods.open.input.loose())
       .output(nodeStreamsCapability.methods.open.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('node-streams', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.open(methodInput as any)

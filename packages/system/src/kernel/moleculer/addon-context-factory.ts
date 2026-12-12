@@ -57,6 +57,7 @@ import type { AnyRouter } from '@trpc/server'
 import { createKernelHwAccel } from '../hwaccel/hwaccel-resolver.js'
 import { createKernelInferenceEngine } from '../inference/inference-resolver.js'
 import { createAddonDataPlaneFacility, type DataPlaneSink } from './addon-data-plane-facility.js'
+import { createAddonNodeStreamsFacility } from './addon-node-streams-facility.js'
 import { createAddonPeerBytesFacility } from './addon-peer-bytes-facility.js'
 import { AddonDepsManager } from '../deps/addon-deps-manager.js'
 import {
@@ -782,6 +783,18 @@ async function buildAddonContext(
   })
   workerDisposerChain.add(() => peerBytesFacility.dispose())
 
+  // Node streams (`ctx.nodeStreams`, planning#1168): a duplex byte session to an
+  // addon on ANOTHER node, spliced by hub-main. Kernel code in this process, so a
+  // forked addon dials the hub itself; `$node-streams.dial` reaches `acceptDial`
+  // through the node's dial router (or the `'node-streams'` addon-call).
+  const nodeStreamsFacility = createAddonNodeStreamsFacility({
+    addonId,
+    logger: scopedLogger,
+    nodeId,
+    requestTicket: (offer) => api.nodeStreams.open.mutate({ offer }),
+  })
+  workerDisposerChain.add(() => nodeStreamsFacility.dispose())
+
   // This addon's keychain values (D787). The input carries NO identity: the
   // parent (or, on an agent, the agent and then `$hub-cap-fwd`) stamps who
   // is calling from the connection the call arrived on.
@@ -813,6 +826,7 @@ async function buildAddonContext(
     nodeDataDir,
     dataPlane: dataPlaneFacility.dataPlane,
     peerBytes: peerBytesFacility.peerBytes,
+    nodeStreams: nodeStreamsFacility.nodeStreams,
     api,
     deps: new AddonDepsManager(addonDataDir, scopedLogger),
     settings: settingsView,

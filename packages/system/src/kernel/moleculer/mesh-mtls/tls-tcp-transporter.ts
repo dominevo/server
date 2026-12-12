@@ -22,6 +22,7 @@ import { X509Certificate } from 'node:crypto'
 import type { Server as NetServer, Socket as NetSocket } from 'node:net'
 import * as tls from 'node:tls'
 import { Transporters } from 'moleculer'
+import { setProcessNodeStreamMeshMaterial } from '../../node-streams/mesh-dial-identity.js'
 import { DEFAULT_HUB_TLS_TCP_PORT } from './constants.js'
 import { subjectCn } from './mesh-ca.js'
 import { type MeshCrl, processMeshCrl } from './mesh-crl.js'
@@ -294,6 +295,7 @@ export class TlsTcpTransporter extends TcpTransporterBase {
   constructor(opts: TlsTcpTransporterOptions = {}) {
     super({ ...opts })
     this.meshTls = opts.meshTls ?? null
+    if (this.meshTls !== null) setProcessNodeStreamMeshMaterial(this.meshTls)
     this.crl = opts.crl ?? processMeshCrl()
     this.handshakeReporter = opts.handshakeReporter
     this.hubTlsOnly = opts.hubTlsOnly === true
@@ -514,6 +516,7 @@ export class TlsTcpTransporter extends TcpTransporterBase {
    */
   async enableMeshTls(material: MeshTlsMaterial): Promise<void> {
     this.meshTls = material
+    setProcessNodeStreamMeshMaterial(material)
     await this.startTlsServerIfReady()
     this.patchWriterForTlsClient()
   }

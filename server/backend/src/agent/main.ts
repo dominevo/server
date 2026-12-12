@@ -159,7 +159,13 @@ import { registerAgentCapDispatch } from './register-agent-cap-dispatch.js'
 // The hub-forwarder addon registers as a destination, so all log
 // entries flow through it (console output + hub forwarding).
 // ---------------------------------------------------------------------------
-import { LogManager, createNodeStreamsService, systemHostFacts } from '@dominevo/server/system'
+import {
+  LogManager,
+  createNodeStreamDialRouter,
+  createNodeStreamsService,
+  setNodeStreamDialHandler,
+  systemHostFacts,
+} from '@dominevo/server/system'
 import { createForwardToHub } from './forward-to-hub.js'
 import { buildAgentChildUdsManifest } from './agent-child-manifest.js'
 import { startAgentHeapWatch } from './agent-heap-watch.js'
@@ -983,6 +989,21 @@ async function startAgent(configPath?: string): Promise<void> {
   // `$node-streams.dial` (planning#1168): the hub tells this node to dial a node stream; the
   // mesh gate admits only the certified hub and the service checks the sender again.
   broker.createService(createNodeStreamsService({ logger: consoleLogger }))
+  // A forked addon of this agent answers a dial instruction through the `'node-streams'`
+  // addon-call; an in-process one answers directly.
+  setNodeStreamDialHandler(
+    createNodeStreamDialRouter((addonId, instruction) => {
+      const childId = agentRunnerOfAddon.resolve(addonId)
+      if (agentUdsRegistry === undefined || !agentUdsRegistry.isChildKnown(childId)) {
+        return Promise.resolve(null)
+      }
+      return agentUdsRegistry.callAddonOnChild(childId, {
+        addonId,
+        target: 'node-streams',
+        args: instruction,
+      })
+    }),
+  )
 
   // $addonHost — REMOVED (Sprint 6). Three-level settings are now
   // exposed per-addon via `settings.*` actions in createAddonService.

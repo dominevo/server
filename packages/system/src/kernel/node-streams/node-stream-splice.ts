@@ -19,12 +19,18 @@ import {
   NODE_STREAM_PONG_TIMEOUT_MS,
   NODE_STREAM_STALL_MS,
 } from '@dominevo/types/addon'
-import type { RawData, ServerOptions, WebSocket } from 'ws'
+import type { ClientOptions, RawData, ServerOptions, WebSocket } from 'ws'
 import { closeCodeFor, encodeControlFrame } from './node-stream-control.js'
 
 /** Options every node-stream `WebSocketServer` must be built with: the frame bound is `maxPayload`. */
 export const NODE_STREAM_WS_SERVER_OPTIONS: Pick<
   ServerOptions,
+  'maxPayload' | 'perMessageDeflate'
+> = { maxPayload: NODE_STREAM_MAX_FRAME_BYTES, perMessageDeflate: false }
+
+/** The same two bounds for a node-stream `WebSocket` CLIENT (an addon's dial). */
+export const NODE_STREAM_WS_CLIENT_OPTIONS: Pick<
+  ClientOptions,
   'maxPayload' | 'perMessageDeflate'
 > = { maxPayload: NODE_STREAM_MAX_FRAME_BYTES, perMessageDeflate: false }
 

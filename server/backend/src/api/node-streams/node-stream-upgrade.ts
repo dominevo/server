@@ -21,11 +21,15 @@ import {
   type IScopedLogger,
 } from '@dominevo/types'
 
-import { NODE_STREAM_WS_SERVER_OPTIONS, type NodeStreamBroker } from '@dominevo/server/system'
+import {
+  NODE_STREAM_HELLO_HEADER,
+  NODE_STREAM_WS_SERVER_OPTIONS,
+  type NodeStreamBroker,
+} from '@dominevo/server/system'
 import { z } from 'zod'
 
 export const NODE_STREAM_ROUTE = '/_kernel/node-stream'
-export const NODE_STREAM_HELLO_HEADER = 'x-node-stream-hello'
+export { NODE_STREAM_HELLO_HEADER }
 /** Failed attempts one remote address may make per window before it is answered 429. */
 export const NODE_STREAM_MAX_FAILURES = 10
 export const NODE_STREAM_FAILURE_WINDOW_MS = 60_000

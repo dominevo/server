@@ -16,7 +16,27 @@ export {
   nodeStreamProofPayload,
 } from './node-stream-proof.js'
 export type { NodeStreamProofClaims } from './node-stream-proof.js'
-export { NODE_STREAM_WS_SERVER_OPTIONS, closeNodeStreamSocket } from './node-stream-splice.js'
+export {
+  NODE_STREAM_WS_CLIENT_OPTIONS,
+  NODE_STREAM_WS_SERVER_OPTIONS,
+  closeNodeStreamSocket,
+} from './node-stream-splice.js'
+export type { NodeStreamEndpoint, SplicedOutcome } from './node-stream-session.js'
+export { createNodeStreamEndpoint } from './node-stream-session.js'
+export type { NodeStreamAcceptor } from './node-stream-dial-router.js'
+export {
+  acceptNodeStreamDialInChild,
+  createNodeStreamDialRouter,
+  getNodeStreamAcceptor,
+  registerNodeStreamAcceptor,
+} from './node-stream-dial-router.js'
+export type { NodeStreamMeshMaterial, NodeStreamProver } from './mesh-dial-identity.js'
+export {
+  getProcessNodeStreamProver,
+  setProcessNodeStreamMeshMaterial,
+} from './mesh-dial-identity.js'
+export type { PinnedHubDialArgs, PinnedHubDialResult } from './pinned-hub-dial.js'
+export { dialPinnedHub, NODE_STREAM_HELLO_HEADER } from './pinned-hub-dial.js'
 export {
   NODE_STREAMS_DIAL_ACTION,
   NODE_STREAMS_HUB_NODE_ID,
@@ -24,6 +44,7 @@ export {
   createNodeStreamsService,
   dispatchNodeStreamDial,
   getNodeStreamDialHandler,
+  parseNodeStreamDialOutcome,
   setNodeStreamDialHandler,
 } from './node-streams-service.js'
 export type {

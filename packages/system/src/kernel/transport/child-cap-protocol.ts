@@ -295,8 +295,12 @@ export interface ReadinessSnapshotResponse {
  *   - `data-planes` → the addon's live HTTP data-plane endpoints
  *     (`{prefix, access, baseUrl, secret}[]`), pulled when the hub mounts the
  *     addon so it can set up its reverse-proxy. Mirrors `routes`.
+ *   - `node-streams` → a `$node-streams.dial` instruction (`args`, a
+ *     `NodeStreamDialInstruction`) for the addon's `ctx.nodeStreams` facility,
+ *     which lives in the child process; answers `{status:'dialling'}` or a
+ *     named refusal (planning#1168).
  */
-export type AddonCallTarget = 'routes' | 'custom' | 'settings' | 'data-planes'
+export type AddonCallTarget = 'routes' | 'custom' | 'settings' | 'data-planes' | 'node-streams'
 
 /** The addon-settings methods reachable over the addon-call plane. */
 export type AddonSettingsMethod =

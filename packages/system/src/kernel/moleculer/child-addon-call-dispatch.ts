@@ -1,5 +1,6 @@
 import type { AddonCallInput, AddonSettingsMethod } from '../transport/child-cap-protocol.js'
 import type { CustomActionRegistry } from '../custom-action-registry.js'
+import { acceptNodeStreamDialInChild } from '../node-streams/node-stream-dial-router.js'
 import type { IDominevoAddon, AddonDataPlaneEndpoint, ScopedSettingsScope } from '@dominevo/types'
 
 /**
@@ -277,6 +278,11 @@ export function createChildAddonCallDispatch(
         // published. Plain serializable data (prefix/access/baseUrl/secret) —
         // the hub uses them to set up its reverse-proxy.
         return deps.getDataPlanes(addonId)
+      }
+      case 'node-streams': {
+        // The addon's own facility (in THIS process) takes the instruction; the
+        // outcome is plain data the parent hands back to the hub.
+        return acceptNodeStreamDialInChild(addonId, call.args)
       }
       default: {
         const _exhaustive: never = target
