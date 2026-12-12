@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks cover the new media-library movie destination and lookup methods
+
 ## [0.1.53] - 2026-12-11
 
 ### Changed
