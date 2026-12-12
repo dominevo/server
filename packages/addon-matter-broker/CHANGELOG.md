@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An administrator can read one attribute of a commissioned Matter node (endpoint, cluster, attribute) straight off the device; a read that cannot answer says why (node offline, unknown cluster or attribute).
 - A Matter lock's operating mode can now be set to Normal or Passage from its settings, when the lock reports it supported; modes that cut off remote control are never set from Dominevo.
 
+
+
+
 ## [0.1.14] - 2026-12-06
 
 ### Changed
