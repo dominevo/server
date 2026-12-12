@@ -45,7 +45,13 @@ export type DecodedControlFrame =
   | { readonly kind: 'frame'; readonly frame: NodeStreamControlFrame }
   | { readonly kind: 'invalid'; readonly detail: string }
 
+/** A control frame is a few dozen bytes; anything larger is refused before it is parsed. */
+export const NODE_STREAM_CONTROL_FRAME_MAX_BYTES = 1024
+
 export function decodeControlFrame(text: string): DecodedControlFrame {
+  if (Buffer.byteLength(text, 'utf8') > NODE_STREAM_CONTROL_FRAME_MAX_BYTES) {
+    return { kind: 'invalid', detail: 'control frame too large' }
+  }
   let raw: unknown
   try {
     raw = JSON.parse(text)

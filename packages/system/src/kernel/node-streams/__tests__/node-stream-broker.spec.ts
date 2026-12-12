@@ -506,6 +506,15 @@ describe('splice gates', () => {
     expect(h.ends.get(s.sessionId)?.reason).toBe('error')
   })
 
+  // Disarm: drop the size check -> the padded half-close below parses and is forwarded.
+  it('refuses an oversized text control frame before parsing it', async () => {
+    const h = await start()
+    const { s, opener } = await splicedPair(h)
+    opener.send(`{"type":"half-close"}${' '.repeat(2048)}`)
+    await waitFor(() => h.ends.has(s.sessionId))
+    expect(h.ends.get(s.sessionId)?.reason).toBe('error')
+  })
+
   it('treats a text frame from an endpoint as a violation', async () => {
     const h = await start()
     const { s, opener } = await splicedPair(h)

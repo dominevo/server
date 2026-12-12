@@ -20,7 +20,12 @@ import {
   NODE_STREAM_STALL_MS,
 } from '@dominevo/types/addon'
 import type { ClientOptions, RawData, ServerOptions, WebSocket } from 'ws'
-import { closeCodeFor, decodeControlFrame, encodeControlFrame } from './node-stream-control.js'
+import {
+  NODE_STREAM_CONTROL_FRAME_MAX_BYTES,
+  closeCodeFor,
+  decodeControlFrame,
+  encodeControlFrame,
+} from './node-stream-control.js'
 
 /** Options every node-stream `WebSocketServer` must be built with: the frame bound is `maxPayload`. */
 export const NODE_STREAM_WS_SERVER_OPTIONS: Pick<
@@ -231,7 +236,11 @@ export function spliceNodeStreams(
     dir.from.on('message', (data, isBinary) => {
       if (finished) return
       if (!isBinary) {
-        const decoded = decodeControlFrame(rawText(data))
+        // Refuse before decoding: an oversized text frame is never turned into a string.
+        const decoded =
+          payloadLength(data) > NODE_STREAM_CONTROL_FRAME_MAX_BYTES
+            ? ({ kind: 'invalid', detail: 'control frame too large' } as const)
+            : decodeControlFrame(rawText(data))
         if (decoded.kind === 'frame' && decoded.frame.type === 'half-close' && !dir.halfClosed) {
           touch()
           dir.halfClosed = true
