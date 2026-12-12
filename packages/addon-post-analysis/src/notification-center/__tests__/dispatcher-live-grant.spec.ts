@@ -143,6 +143,10 @@ describe('live view grant at send', () => {
     const grantId = new URL(live[0]?.url ?? '').pathname.split('/').pop()
     const line = logs.find((l) => l.message === 'notification carries a live view grant')
     expect(line?.extras).toMatchObject({ tags: { deviceId: 101 }, meta: { grantId } })
+    // The signed url redeems the grant: it never reaches a log line.
+    const sig = new URL(live[0]?.url ?? '').searchParams.get('sig') ?? ''
+    expect(sig).not.toBe('')
+    expect(JSON.stringify(line?.extras)).not.toContain(sig)
   })
 
   it('a rule that did not ask mints nothing and records nothing', async () => {
