@@ -1,19 +1,14 @@
 /**
  * Z2mPluginApp — the root of the Zigbee2MQTT plugin: the networks the addon owns (one per
- * integration), the picker when there are several, and the panel of the one shown. Admin-only: the
- * addon's mesh actions refuse anyone else on the server.
+ * integration) and the one shown, as the kit's sections (`NetworkApp`); the picker of several is the
+ * Settings entry. Admin-only: the addon's mesh actions refuse anyone else on the server.
  */
 import React, { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import {
-  EmptyState,
-  SelectRow,
-  SkeletonBox,
-  ScreenToolbar,
-  useKitTheme,
-} from '@dominevo/viewer-kit'
+import { StyleSheet } from 'react-native'
+import { EmptyState, SkeletonBox } from '@dominevo/viewer-kit'
 import { selectNetwork } from './mesh-model.js'
-import { NetworkPanel } from './NetworkPanel.js'
+import { NetworkApp } from './NetworkApp.js'
+import { Z2mPage } from './Z2mPage.js'
 import { useMeshApi, useMeshNetworks } from './use-mesh.js'
 import { SCREEN_GUTTER } from './z2m-tokens.js'
 import { useZ2mT } from './use-z2m-t.js'
@@ -26,27 +21,15 @@ interface PluginRootProps {
 
 export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
   const t = useZ2mT()
-  const { colors } = useKitTheme()
   const api = useMeshApi()
   const { networks, error, reload } = useMeshNetworks(api)
   const [picked, setPicked] = useState<string | null>(null)
-  const [line, setLine] = useState<string | null>(null)
   const selected = networks === undefined ? undefined : selectNetwork(networks, picked)
-  // The network's name, channel and PAN: a name alone does not say what it is, so it rides on the
-  // app's title as the toolbar's quieter line.
-  // Until the snapshot is read it says so, rather than showing a name that looks complete.
-  const subtitle =
-    line ?? (selected === undefined ? '' : `${selected.name} · ${t('z2m.network.unread')}`)
 
   const page = (children: React.ReactNode): React.JSX.Element => (
-    <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenToolbar
-        title={t('z2m.title')}
-        subtitle={subtitle === '' ? undefined : subtitle}
-        actions={[{ id: 'refresh', icon: 'refresh', label: t('z2m.refresh'), onPress: reload }]}
-      />
+    <Z2mPage title={t('z2m.title')} onReload={reload}>
       {children}
-    </View>
+    </Z2mPage>
   )
   if (error !== null && networks === undefined) {
     return page(
@@ -66,29 +49,19 @@ export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
       <EmptyState title={t('z2m.network.none')} body={t('z2m.network.noneHint')} icon="network" />,
     )
   }
-  return page(
-    <NetworkPanel
+  return (
+    <NetworkApp
       key={selected.id}
       api={api}
       networkId={selected.id}
       networkName={selected.name}
-      onSummary={setLine}
-      header={
-        networks.length > 1 ? (
-          <SelectRow
-            label={t('z2m.network.pick')}
-            options={networks.map((n) => ({ value: n.id, label: n.name }))}
-            value={selected.id}
-            onChange={setPicked}
-            last
-          />
-        ) : null
-      }
-    />,
+      networks={networks}
+      onPick={setPicked}
+      onReloadNetworks={reload}
+    />
   )
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
   skeleton: { height: 128, margin: SCREEN_GUTTER },
 })

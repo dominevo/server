@@ -5,5 +5,5 @@
  */
 import { Z2mPluginApp } from './Z2mPluginApp.js'
 
-export const hostApi = 3
+export const hostApi = 4
 export default Z2mPluginApp

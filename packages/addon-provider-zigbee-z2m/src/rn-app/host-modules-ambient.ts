@@ -1,6 +1,6 @@
 /**
  * The slice of the host's shared `react-native` module the Zigbee2MQTT app uses. The host provides
- * the real module at runtime (`HOST_API = 3`); these declarations only type the calls. Adding a prop
+ * the real module at runtime (`HOST_API = 4`); these declarations only type the calls. Adding a prop
  * here is the review point for "does the host module really take it".
  */
 declare module 'react-native' {

@@ -2,7 +2,7 @@
  * NodeTable — the network's devices as the viewer's `DataList`: search, filter chips (type, state,
  * vendor), a sort sheet and a thumbnail of the product picture. The rows are the node list's rows
  * (state, role, parent router, link quality); the order a user has not touched is `sortNodes`'s.
- * An app build without `DataList` keeps the plain `NodeList` (see `HAS_DATA_LIST`).
+ * `HAS_DATA_LIST` stays for the joined-device cards' row.
  */
 import React, { useMemo } from 'react'
 import { StyleSheet, Text } from 'react-native'
@@ -21,7 +21,7 @@ import {
 import { useThumbnail } from './use-thumbnail.js'
 import { useZ2mT } from './use-z2m-t.js'
 
-/** False on an app build older than the `DataList` kit export: the screen keeps the plain list. */
+/** False on an app build older than the `DataList` kit export. */
 export const HAS_DATA_LIST = typeof DataList === 'function' && typeof DataListRow === 'function'
 
 const STATE_TONE: Readonly<Record<NodeState, DataListStatusTone>> = {

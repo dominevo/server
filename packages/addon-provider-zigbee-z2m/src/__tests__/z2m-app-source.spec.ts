@@ -17,7 +17,7 @@ describe('the Zigbee network app', () => {
       id: APP_ID,
       adminOnly: true,
       reach: { kind: 'hub' },
-      entry: { kind: 'rn-plugin', hostApi: 3, version: '0.1.11+abc' },
+      entry: { kind: 'rn-plugin', hostApi: 4, version: '0.1.11+abc' },
     })
   })
 
