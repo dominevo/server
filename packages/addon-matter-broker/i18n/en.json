@@ -17,7 +17,7 @@
   "lock_settings.lockAutoRelockTime.description": "0 turns auto-relock off.",
   "lock_settings.lockOneTouchLocking.label": "One-touch locking",
   "lock_settings.lockSoundVolume.label": "Sound volume",
-  "lock_settings.lockOperatingMode.description": "Only the modes the lock reports as supported are offered. Some modes disable remote control or leave the door unlocked.",
+  "lock_settings.lockOperatingMode.description": "Normal and Passage can be set here when the lock supports them. Vacation, Privacy and No remote lock / unlock are never set from here: they cut off or open the door to remote control. The current mode is always shown.",
   "lock_settings.section.title": "Lock",
   "lock_settings.soundVolumeOption.0.label": "Silent",
   "lock_settings.soundVolumeOption.1.label": "Low",

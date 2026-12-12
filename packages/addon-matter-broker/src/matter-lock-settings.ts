@@ -146,7 +146,7 @@ export const LOCK_SETTINGS: readonly LockSettingSpec[] = [
     label: 'Operating mode',
     labelKey: 'matter-broker:lock_settings.lockOperatingMode.label',
     description:
-      'Only the modes the lock reports as supported are offered. Some modes disable remote control or leave the door unlocked.',
+      'Normal and Passage can be set here when the lock supports them. Vacation, Privacy and No remote lock / unlock are never set from here: they cut off or open the door to remote control. The current mode is always shown.',
     descriptionKey: 'matter-broker:lock_settings.lockOperatingMode.description',
     writable: true,
     kind: 'select',
@@ -261,22 +261,31 @@ export function supportedOperatingModeValues(
   return out
 }
 
-/** The operating-mode options the lock offers: its supported modes, else the current one alone. */
+/**
+ * The only modes Dominevo writes: Normal (0) and Passage (4). Vacation, Privacy and
+ * NoRemoteLockUnlock can lock Dominevo itself out of remote control, so they are never a target.
+ */
+const SETTABLE_OPERATING_MODES: ReadonlySet<number> = new Set([0, 4])
+
+/** The modes a write may target: supported by the lock AND settable from here; `null` = unknown. */
+function settableOperatingModes(read: LockAttributeReader): ReadonlySet<number> | null {
+  const supported = supportedOperatingModeValues(read)
+  if (supported === null) return null
+  return new Set([...supported].filter((m) => SETTABLE_OPERATING_MODES.has(m)))
+}
+
+/** The operating-mode options: the settable modes plus the current one (display), never empty. */
 function operatingModeOptions(
   spec: Extract<LockSettingSpec, { kind: 'select' }>,
   read: LockAttributeReader,
 ): { readonly options: readonly ConfigOption[]; readonly editable: boolean } {
-  const supported = supportedOperatingModeValues(read)
-  if (supported !== null) {
-    return {
-      options: spec.options.filter((o) => supported.has(Number(o.value))),
-      editable: true,
-    }
-  }
+  const settable = settableOperatingModes(read)
   const current = lockSettingValue(spec, read)
   return {
-    options: spec.options.filter((o) => o.value === current),
-    editable: false,
+    options: spec.options.filter(
+      (o) => o.value === current || (settable?.has(Number(o.value)) ?? false),
+    ),
+    editable: settable !== null,
   }
 }
 
@@ -384,8 +393,8 @@ function valueFor(
       : { ok: false, reason: `outside ${spec.min}..${spec.max}` }
   }
   const offered =
-    spec.attributeName === 'operatingMode' && supported !== null
-      ? spec.options.filter((o) => supported.has(Number(o.value)))
+    spec.attributeName === 'operatingMode'
+      ? spec.options.filter((o) => supported?.has(Number(o.value)) ?? false)
       : spec.options
   return offered.some((o) => o.value === String(n))
     ? { ok: true, value: n }
@@ -426,7 +435,7 @@ export function planLockSettingsWrite(
         refused.push({ key: spec.key, reason: 'read-only' })
       }
     } else {
-      const checked = valueFor(spec, patch[spec.key], supportedOperatingModeValues(read))
+      const checked = valueFor(spec, patch[spec.key], settableOperatingModes(read))
       if (checked.ok && checked.value === currentValue(spec, read)) {
         // A form posts every field: only what differs from the lock is written.
       } else if (checked.ok) {

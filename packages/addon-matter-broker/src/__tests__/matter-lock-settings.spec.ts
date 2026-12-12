@@ -97,30 +97,48 @@ describe('lock settings', () => {
     })
   })
 
-  it('offers exactly the operating modes SupportedOperatingModes lists, editable', async () => {
+  it('offers Normal and Passage only when supported, plus the current mode', async () => {
     seed(U200)
-    const mode = fieldsOf(await lock())['lockOperatingMode']
-    expect(mode).toMatchObject({
+    // U200: Normal + NoRemoteLockUnlock supported, currently Normal -> only Normal is offered.
+    expect(fieldsOf(await lock())['lockOperatingMode']).toMatchObject({
       value: '0',
-      options: [{ value: '0' }, { value: '3' }],
+      options: [{ value: '0' }],
     })
+    seed({ 0x0026: 0xffe6 }) // Normal + Passage supported
+    const mode = fieldsOf(await lock())['lockOperatingMode']
+    expect(mode).toMatchObject({ options: [{ value: '0' }, { value: '4' }] })
     expect(mode).not.toMatchObject({ disabled: true })
   })
 
-  it('reads the supported-modes mask reported as a named-bit record too', async () => {
+  it('shows a current mode that is never settable, so the select is not empty, and lets Normal back', async () => {
+    seed({ ...U200, 0x0025: 3 })
+    const fixture = await lock()
+    expect(fieldsOf(fixture)['lockOperatingMode']).toMatchObject({
+      value: '3',
+      options: [{ value: '0' }, { value: '3' }],
+    })
+    await fixture.device.applySettingsPatch({ lockOperatingMode: '0' })
+    expect(writes.map((w) => [w.attributeName, w.value])).toEqual([['operatingMode', 0]])
+  })
+
+  it('reads the supported-modes mask reported as a named-bit record too, and writes through it', async () => {
     seed({
       ...U200,
       // matter.js names the bits; a SET bit is a mode the lock does not support.
       0x0026: {
         normal: false,
         vacation: true,
-        privacy: false,
+        privacy: true,
         noRemoteLockUnlock: true,
-        passage: true,
+        passage: false,
       },
     })
-    const mode = fieldsOf(await lock())['lockOperatingMode']
-    expect(mode).toMatchObject({ options: [{ value: '0' }, { value: '2' }] })
+    const fixture = await lock()
+    expect(fieldsOf(fixture)['lockOperatingMode']).toMatchObject({
+      options: [{ value: '0' }, { value: '4' }],
+    })
+    await fixture.device.applySettingsPatch({ lockOperatingMode: '4' })
+    expect(writes.map((w) => [w.attributeName, w.value])).toEqual([['operatingMode', 4]])
   })
 
   it('carries the translation keys of the fields and of the select options', async () => {
@@ -215,17 +233,24 @@ describe('lock settings', () => {
     expect(writes.map((w) => [w.attributeName, w.value])).toEqual([['autoRelockTime', 30]])
   })
 
-  it('writes a supported operating mode and refuses one the mask excludes', async () => {
-    seed(U200)
+  it('never writes Vacation, Privacy or NoRemoteLockUnlock, even when the lock supports them', async () => {
+    seed({ ...U200, 0x0026: 0xffe0 }) // every mode supported
     const fixture = await lock()
-    await fixture.device.applySettingsPatch({ lockOperatingMode: '3' })
-    expect(writes.map((w) => [w.attributeName, w.value])).toEqual([['operatingMode', 3]])
-    writes.length = 0
-    for (const mode of ['1', '2', '4']) {
+    for (const mode of ['1', '2', '3']) {
       await expect(fixture.device.applySettingsPatch({ lockOperatingMode: mode })).rejects.toThrow(
         /lockOperatingMode/,
       )
     }
+    expect(writes).toEqual([])
+    await fixture.device.applySettingsPatch({ lockOperatingMode: '4' })
+    expect(writes.map((w) => [w.attributeName, w.value])).toEqual([['operatingMode', 4]])
+  })
+
+  it('refuses Passage when the mask excludes it', async () => {
+    seed(U200)
+    await expect(
+      (await lock()).device.applySettingsPatch({ lockOperatingMode: '4' }),
+    ).rejects.toThrow(/lockOperatingMode/)
     expect(writes).toEqual([])
   })
 
@@ -274,6 +299,28 @@ describe('lock settings plan (pure)', () => {
     expect(schema?.sections[0]?.fields.map((f) => ('key' in f ? f.key : ''))).toContain(
       'lockWrongCodeEntryLimit',
     )
+  })
+
+  it.each([
+    ['a partial record', { normal: false, passage: false }],
+    ['a string', 'all'],
+    [
+      'a record with a non-boolean bit',
+      {
+        normal: 'no',
+        vacation: true,
+        privacy: true,
+        noRemoteLockUnlock: true,
+        passage: true,
+      },
+    ],
+  ])('treats %s as no mask: locked, nothing written', (_name, mask) => {
+    const bad = { ...U200, 0x0026: mask }
+    const field = buildLockSettingsSchema(read(bad))?.sections[0]?.fields.find(
+      (f) => 'key' in f && f.key === 'lockOperatingMode',
+    )
+    expect(field).toMatchObject({ disabled: true, options: [{ value: '0' }] })
+    expect(planLockSettingsWrite({ lockOperatingMode: '4' }, read(bad)).refused).toHaveLength(1)
   })
 
   it('without a reported mask the mode is shown locked and never written', () => {

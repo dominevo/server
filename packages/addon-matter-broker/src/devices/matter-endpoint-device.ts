@@ -286,7 +286,7 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       })
       this.ctx.logger.info('Matter lock setting written', {
         tags: { deviceId: this.id },
-        meta: { nodeId: this.nodeId, attribute: write.attributeName },
+        meta: { nodeId: this.nodeId, attribute: write.attributeName, value: write.value },
       })
     }
     const handled = new Set(plan?.handled ?? [])

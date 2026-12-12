@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Matter locks now show their firmware, serial and hardware version and offer the lock settings the lock reports (wrong-code limit, code-disable time, operating mode, auto-relock, sound volume, one-touch locking); battery voltage is reported.
 - A Matter node's diagnostics now say why they are empty (battery node not read, offline, or the last read error)
 - An administrator can read one attribute of a commissioned Matter node (endpoint, cluster, attribute) straight off the device; a read that cannot answer says why (node offline, unknown cluster or attribute).
-- A Matter lock's operating mode can now be changed from its settings, among the modes the lock itself reports as supported.
+- A Matter lock's operating mode can now be set to Normal or Passage from its settings, when the lock reports it supported; modes that cut off remote control are never set from Dominevo.
 
 ## [0.1.14] - 2026-12-06
 
