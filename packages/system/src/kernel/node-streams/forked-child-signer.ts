@@ -21,14 +21,13 @@
  *   rate limit, and a log line per signature. A proof is useless without the
  *   bearer ticket, which the hub mints only for the calling node.
  */
+import type { IScopedLogger, NodeStreamRefusalCode, NodeStreamRole } from '@dominevo/types'
 import {
-  type IScopedLogger,
-  type NodeStreamRefusalCode,
-  type NodeStreamRole,
+  NODE_STREAM_PROOF_MAX_SKEW_MS,
+  NODE_STREAM_TICKET_TTL_MS,
   NodeStreamRefusalCodeSchema,
   NodeStreamRoleSchema,
-} from '@dominevo/types'
-import { NODE_STREAM_PROOF_MAX_SKEW_MS, NODE_STREAM_TICKET_TTL_MS } from '@dominevo/types/addon'
+} from '@dominevo/types/addon'
 import { z } from 'zod'
 import type { NodeStreamProver } from './mesh-dial-identity.js'
 

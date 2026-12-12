@@ -11,14 +11,18 @@
  * service refuses an agent's call too.
  */
 import { Errors, type Context, type ServiceSchema } from 'moleculer'
-import {
-  NodeStreamDialInstructionSchema,
-  NodeStreamRefusalCodeSchema,
-  type IScopedLogger,
-  type NodeStreamDialInstruction,
-  type NodeStreamRefusalCode,
+import type {
+  IScopedLogger,
+  NodeStreamDialInstruction,
+  NodeStreamRefusalCode,
 } from '@dominevo/types'
-import { z } from 'zod'
+import { NodeStreamDialInstructionSchema } from '@dominevo/types/addon'
+import {
+  type NodeStreamDialHandler,
+  type NodeStreamDialOutcome,
+  NodeStreamDialOutcomeSchema,
+  getNodeStreamDialHandler,
+} from './node-stream-dial-outcome.js'
 
 export const NODE_STREAMS_SERVICE = '$node-streams'
 export const NODE_STREAMS_DIAL_ACTION: string = `${NODE_STREAMS_SERVICE}.dial`
@@ -26,61 +30,12 @@ export const NODE_STREAMS_DIAL_ACTION: string = `${NODE_STREAMS_SERVICE}.dial`
 export const NODE_STREAMS_HUB_NODE_ID = 'hub'
 export const NODE_STREAMS_FORBIDDEN_TYPE = 'NODE_STREAMS_FORBIDDEN'
 
-export type NodeStreamDialOutcome =
-  | { readonly status: 'dialling' }
-  | { readonly status: 'refused'; readonly code: NodeStreamRefusalCode; readonly detail: string }
-
-const NodeStreamDialOutcomeSchema: z.ZodType<NodeStreamDialOutcome> = z.discriminatedUnion(
-  'status',
-  [
-    z.object({ status: z.literal('dialling') }),
-    z.object({
-      status: z.literal('refused'),
-      code: NodeStreamRefusalCodeSchema,
-      detail: z.string(),
-    }),
-  ],
-)
-
-/** Parse what a node answered to a dial instruction; nonsense is a named refusal, not a throw. */
-export function parseNodeStreamDialOutcome(raw: unknown): NodeStreamDialOutcome {
-  const parsed = NodeStreamDialOutcomeSchema.safeParse(raw)
-  return parsed.success ? parsed.data : refusedOutcome('dial-failed', 'the node answered nonsense')
-}
-
-function refusedOutcome(code: NodeStreamRefusalCode, detail: string): NodeStreamDialOutcome {
-  return { status: 'refused', code, detail }
-}
-
-/** What this node does with an instruction to dial: the node-streams facility (task 1.5). */
-export type NodeStreamDialHandler = (
-  instruction: NodeStreamDialInstruction,
-) => Promise<NodeStreamDialOutcome>
-
-const DIAL_HANDLER_SLOT = Symbol.for('dominevo.node-streams.dial-handler')
-
-/**
- * The node-streams facility of THIS process installs its handler here when it
- * starts (and `null` when it stops); the service reads it per call. A slot, so
- * the service can be registered at boot, before the facility exists.
- */
-export function setNodeStreamDialHandler(handler: NodeStreamDialHandler | null): void {
-  if (handler === null) Reflect.deleteProperty(globalThis, DIAL_HANDLER_SLOT)
-  else Reflect.set(globalThis, DIAL_HANDLER_SLOT, { handle: handler })
-}
-
-function isHandlerHolder(value: unknown): value is { readonly handle: NodeStreamDialHandler } {
-  return (
-    value !== null &&
-    typeof value === 'object' &&
-    typeof Reflect.get(value, 'handle') === 'function'
-  )
-}
-
-export function getNodeStreamDialHandler(): NodeStreamDialHandler | null {
-  const value: unknown = Reflect.get(globalThis, DIAL_HANDLER_SLOT)
-  return isHandlerHolder(value) ? value.handle : null
-}
+export {
+  getNodeStreamDialHandler,
+  parseNodeStreamDialOutcome,
+  setNodeStreamDialHandler,
+} from './node-stream-dial-outcome.js'
+export type { NodeStreamDialHandler, NodeStreamDialOutcome } from './node-stream-dial-outcome.js'
 
 export interface NodeStreamsServiceOptions {
   readonly logger: IScopedLogger

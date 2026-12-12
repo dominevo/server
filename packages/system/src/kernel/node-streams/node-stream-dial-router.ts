@@ -10,12 +10,13 @@
  * (`AddonCallTarget` `'node-streams'`), whose child-side dispatch reads the same
  * registry in the child.
  */
-import { type NodeStreamDialInstruction, NodeStreamDialInstructionSchema } from '@dominevo/types'
+import type { NodeStreamDialInstruction } from '@dominevo/types'
+import { NodeStreamDialInstructionSchema } from '@dominevo/types/addon'
 import {
   type NodeStreamDialHandler,
   type NodeStreamDialOutcome,
   parseNodeStreamDialOutcome,
-} from './node-streams-service.js'
+} from './node-stream-dial-outcome.js'
 
 export type NodeStreamAcceptor = (
   instruction: NodeStreamDialInstruction,

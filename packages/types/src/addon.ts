@@ -24,9 +24,17 @@ export {
   findMigrationsBlocked,
 } from './addon/migrations-blocked-error.js'
 export { MIGRATION_API_VERSION } from './migrations/api/migration-api-version.js'
-export { ErrorI18nPayloadSchema, readErrorI18n } from './i18n/dominevo-error.js'
+export {
+  ErrorI18nPayloadSchema,
+  readErrorI18n,
+} from './i18n/dominevo-error.js'
 export type { ErrorI18nPayload } from './i18n/dominevo-error.js'
-export { commandOrigin, nodePin, readCommandOrigin, readNodePin } from './cap-call-context.js'
+export {
+  commandOrigin,
+  nodePin,
+  readCommandOrigin,
+  readNodePin,
+} from './cap-call-context.js'
 export type { CommandOriginRequestOptions } from './cap-call-context.js'
 export {
   CommandOriginClaimSchema,
@@ -102,7 +110,10 @@ export {
   CALLER_STAMPED_CAPABILITIES,
   withoutCallerStamp,
 } from './capabilities/caller-stamp.js'
-export { CAP_METHOD_NOT_IMPLEMENTED, isCapMethodAbsent } from './capabilities/cap-method-absent.js'
+export {
+  CAP_METHOD_NOT_IMPLEMENTED,
+  isCapMethodAbsent,
+} from './capabilities/cap-method-absent.js'
 export { deviceOpsCapability } from './capabilities/device-ops.cap.js'
 export type { IViewerUiProvider } from './capabilities/viewer-ui.cap.js'
 export { viewerUiCapability } from './capabilities/viewer-ui.cap.js'
@@ -173,7 +184,10 @@ export {
 } from './capabilities/event-vocabulary.js'
 // Plain-data cap input defaults — a `.default()` only runs where the schema is
 // PARSED (the tRPC router), and an addon's `ctx.api` call never goes there.
-export { CAP_INPUT_DEFAULTS, withCapInputDefaults } from './generated/cap-input-defaults.js'
+export {
+  CAP_INPUT_DEFAULTS,
+  withCapInputDefaults,
+} from './generated/cap-input-defaults.js'
 export {
   COLLECTION_ARRAY_METHODS,
   PROVIDER_OPTIONAL_METHODS,
@@ -193,18 +207,27 @@ export {
 export type { CapStateLeaf } from './generated/addon-cap-facts.js'
 export { createDeviceProxy } from './generated/device-proxy.js'
 export { createEventBusSliceSource } from './device/device-state-handle.js'
-export type { SliceEventBus, SliceHandleApi } from './device/device-state-handle.js'
+export type {
+  SliceEventBus,
+  SliceHandleApi,
+} from './device/device-state-handle.js'
 export { addonSliceHandleApi } from './helpers/addon-slice-handle.js'
 // Plain data, for the same reason: a forked runner asks "may a rule actuate
 // this cap?" without pulling the schema barrel in (D28).
-export { DEVICE_SCOPED_CAPS, isDeviceScopedCap } from './generated/device-scoped-caps.js'
+export {
+  DEVICE_SCOPED_CAPS,
+  isDeviceScopedCap,
+} from './generated/device-scoped-caps.js'
 export type {
   AddonDeclaration,
   AddonInitResult,
   IDominevoAddon,
   ProviderRegistration,
 } from './interfaces/addon.js'
-export { CALLER_USERNAME_HEADER, DATAPLANE_SECRET_HEADER } from './interfaces/addon-data-plane.js'
+export {
+  CALLER_USERNAME_HEADER,
+  DATAPLANE_SECRET_HEADER,
+} from './interfaces/addon-data-plane.js'
 export { createEvent, emitReadiness } from './interfaces/event-bus.js'
 export {
   ReadinessRegistry,
@@ -221,7 +244,10 @@ export { maskUrlCredentials } from './utils/mask-url.js'
 export { asJsonObject, asString, parseJsonUnknown } from './utils/json-safe.js'
 export { sleep } from './utils/sleep.js'
 // D1058 - whether a switch can be set: the kernel's `switch.toggle` default refuses a report-only switch.
-export { SWITCH_SETTABLE_GATE, switchRefusesSetState } from './capabilities/switch-settable.js'
+export {
+  SWITCH_SETTABLE_GATE,
+  switchRefusesSetState,
+} from './capabilities/switch-settable.js'
 // --- Keychain (D787): the ref / marker contract, `ctx.secrets`, the log
 // scrubber's known-value set. All schema-free (the cap schemas are imported
 // type-only), so the runner closure stays small.
@@ -239,3 +265,12 @@ export { isInstanceSwitchesUnreadError } from './addon/instance-switches-unread-
 // Addon-declared event kinds (planning#855): the runner gates and the hub
 // registry parse them, so they live on the runner-safe surface (D28).
 export * from './events/addon-event-kinds.js'
+
+// Node-stream dial schemas (planning#1168): the kernel node-streams service and
+// the forked-child signer run in the addon-runner closure, so the zod-only
+// definitions are on the runner-safe surface (D28).
+export {
+  NodeStreamDialInstructionSchema,
+  NodeStreamRefusalCodeSchema,
+  NodeStreamRoleSchema,
+} from './interfaces/addon-node-streams.js'
