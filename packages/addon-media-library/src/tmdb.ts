@@ -363,6 +363,11 @@ function itemDetailsOf(details: Details, language: string, region: string): Item
   }
 }
 
+/** A title compared by its words: every run of non-letters and non-digits is one space (`Fate/Grand Order: X` = `Fate+Grand Order -X`). */
+export const wordsOf = (title: string): string =>
+  foldTitle(title)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
 const nameOf = (entry: SearchResult): string => entry.title ?? entry.name ?? ''
 const yearIn = (entry: SearchResult): number | null =>
   yearOf(entry.release_date ?? entry.first_air_date)
@@ -631,7 +636,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
         }),
       )
       // Only a result named exactly like the title is trusted: a looser top hit is a guess.
-      const exact = found.results.filter((entry) => foldTitle(nameOf(entry)) === foldTitle(title))
+      const exact = found.results.filter((entry) => wordsOf(nameOf(entry)) === wordsOf(title))
       const sameYear = year === null ? undefined : exact.find((entry) => yearIn(entry) === year)
       const hit = sameYear ?? exact[0]
       return hit === undefined ? null : detailsOf(kind, hit.id)

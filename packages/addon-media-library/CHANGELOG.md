@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A movie or series folder named with separators the catalog spells differently (for example '+', '/' or ':') is now matched to its catalog entry, and takes the catalog title on the next scan
+
 ## [0.1.35] - 2026-12-11
 
 ### Added

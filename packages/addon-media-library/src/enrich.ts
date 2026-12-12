@@ -340,7 +340,7 @@ class Enricher {
       // A pinned id nobody knows is final; an id the arr or a sidecar gave falls back to the title.
       if (found !== null || ask.fromPin) return found
     }
-    const key = `${this.keyOf(provider)}:id:${kind}:${foldTitle(title)}:${year ?? 0}`
+    const key = `${this.keyOf(provider)}:id2:${kind}:${foldTitle(title)}:${year ?? 0}`
     const known = this.cachedMatch(provider, key)
     if (known !== null) return known.found ? known.match : null
     const pending = this.matches.get(key)

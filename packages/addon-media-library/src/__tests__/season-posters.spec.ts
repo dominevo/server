@@ -195,7 +195,7 @@ describe('a cached TMDB match and season posters', () => {
     )
     return { series: out.find((item) => item.id === SERIES), calls }
   }
-  const key = 'tmdb:id:series:show:0'
+  const key = 'tmdb:id2:series:show:0'
   const cached = (seasonPosters?: Record<string, string>) => {
     const cache = new MatchCache(() => 0)
     cache.putMatch(key, {
