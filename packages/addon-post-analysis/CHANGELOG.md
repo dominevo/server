@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.45] - 2026-12-12
+
 ### Changed
 
 - A notification to a group is sent once and never retried; a failed or timed-out member is only recorded.
