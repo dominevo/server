@@ -39,7 +39,7 @@ implementer, not final names. Nothing here was built or measured on a device.
 | 9 | A table is a **table on the phone too** (section 5). |
 | 10 | The shared form model lives in **`@dominevo/ui-library/headless`**, with a `fieldType → component` registry per client. The admin UI layout is untouched. |
 | 11 | The Shell keeps its own Notifications app; the admin UI keeps its pages. |
-| 12 | **Single-section app** (Zigbee): no bar; Settings, when it has content, is a **toolbar action**. |
+| 12 | **Single-section app**: no bar; Settings, when it has content, is a **toolbar action**. Zigbee has three sections (Devices · Pairing · Network) and uses the kit's `AppSections`. |
 | 13 | **Tables show real columns from 720 px**; the 720 px content cap is lifted for tables. |
 | 14 | **Homematic** sections: Overview · Devices · Automations · Groups (+ Settings when non-empty); see 2.3. |
 | 15 | *Recommended, to confirm at review:* a rule row shows target badges only on wide layouts (the phone shows a target count); duplicating someone else's rule makes a copy owned by the person duplicating; Snooze is one table with a State filter. |
@@ -116,7 +116,7 @@ Behaviour:
 | --- | --- | --- |
 | Notifications | History · Rules · Targets · Snooze | Decided. "Targets" replaces the label "My devices". |
 | Homematic | Overview · Devices · Automations · Groups (+ Settings when non-empty) | Decided, below. |
-| Zigbee | Network (single section) | No bar; Settings, when it has content, is a toolbar action. |
+| Zigbee | Devices · Pairing · Network | The kit's `AppSections`; Settings, when it has content, is a toolbar action. |
 | Media | Home · Series · Movies | Its floating capsule becomes `AppSections`; Search stays a toolbar action; its settings screen becomes the Settings entry. |
 
 **Homematic (decided):** Overview · Devices · Automations · Groups, plus Settings

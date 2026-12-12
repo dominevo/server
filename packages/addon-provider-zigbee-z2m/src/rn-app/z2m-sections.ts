@@ -18,7 +18,7 @@ export interface Z2mSection {
 /** Bar order. */
 export const Z2M_SECTIONS: readonly Z2mSection[] = [
   { id: 'devices', labelKey: 'z2m.sections.devices', icon: 'cpu' },
-  { id: 'pairing', labelKey: 'z2m.sections.pairing', icon: 'radio' },
+  { id: 'pairing', labelKey: 'z2m.sections.pairing', icon: 'plug' },
   { id: 'network', labelKey: 'z2m.sections.network', icon: 'network' },
 ]
 
