@@ -34,6 +34,7 @@ import type { SecretTree } from './secret-paths.js'
 import {
   collectSecretMarkerRefs,
   resolveSecretMarkers,
+  splitStaleMarkerKeys,
   transformSecretWrite,
   type UnresolvedSecret,
 } from './secret-settings-view.js'
@@ -58,6 +59,13 @@ export interface SecretAwareSettingsOptions {
   readonly isOperatorWrite?: () => boolean
   /** Told when an addon-facing read met markers it could not resolve. */
   readonly onUnresolved?: (unresolved: readonly UnresolvedSecret[]) => void
+  /**
+   * Is this addon-store key one the addon no longer declares? A marker under it is left as it is
+   * stored: not resolved, not reported as unavailable.
+   */
+  readonly isStaleAddonKey?: (key: string) => boolean
+  /** Told which stale marker keys a read of the addon store set aside. */
+  readonly onStaleKeys?: (keys: readonly string[]) => void
 }
 
 /** Whether a write reached the store or the keychain. */
@@ -157,12 +165,20 @@ function createHandle(
     blob: Record<string, unknown>,
   ): Promise<Record<string, unknown>> => {
     index.seen(store, blob)
-    const { value, unresolved } = await resolveSecretMarkers(blob, opts.secrets, {
+    const isStale = store === 'addon' ? opts.isStaleAddonKey : undefined
+    const { live, staleKeys } =
+      isStale === undefined ? { live: blob, staleKeys: [] } : splitStaleMarkerKeys(blob, isStale)
+    if (staleKeys.length > 0) opts.onStaleKeys?.(staleKeys)
+    const { value, unresolved } = await resolveSecretMarkers(live, opts.secrets, {
       unresolved: 'keep-marker',
       ownedBy: opts.secrets.owner,
     })
     if (unresolved.length > 0) opts.onUnresolved?.(unresolved)
-    return value
+    if (staleKeys.length === 0) return value
+    return {
+      ...value,
+      ...Object.fromEntries(staleKeys.map((key) => [key, blob[key]])),
+    }
   }
 
   const write = async (
@@ -234,7 +250,10 @@ function createHandle(
           readAddonStoreResult: async (): Promise<AddonStoreRead> => {
             const result = await readAddonStoreResult.call(raw)
             return result.kind === 'value'
-              ? { kind: 'value', value: await resolveRead('addon', result.value) }
+              ? {
+                  kind: 'value',
+                  value: await resolveRead('addon', result.value),
+                }
               : result
           },
         }
@@ -244,6 +263,13 @@ function createHandle(
           readAddonStoreKeyResult: async (key: string) => {
             const result = await readAddonStoreKeyResult.call(raw, key)
             if (result.kind !== 'present') return result
+            if (
+              opts.isStaleAddonKey?.(key) === true &&
+              collectSecretMarkerRefs(result.value).length > 0
+            ) {
+              opts.onStaleKeys?.([key])
+              return result
+            }
             const { value, unresolved } = await resolveSecretMarkers(
               { [key]: result.value },
               opts.secrets,
@@ -321,7 +347,10 @@ function createHandle(
 export function createSecretAwareContext(
   context: AddonContext,
   opts: SecretAwareSettingsOptions,
-): { readonly context: AddonContext; readonly handle: SecretAwareSettingsHandle | null } {
+): {
+  readonly context: AddonContext
+  readonly handle: SecretAwareSettingsHandle | null
+} {
   const raw = context.settings
   if (raw === undefined) return { context, handle: null }
   const handle = createHandle(raw, opts)

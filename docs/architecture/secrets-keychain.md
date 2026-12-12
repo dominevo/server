@@ -41,6 +41,10 @@ settings and a storage location hold a **marker** where the value used to be:
 { "$secret": "secret://<owner>/<scope>/<fieldPath>", "v": 1 }
 ```
 
+A marker stored under a settings key the addon no longer declares (a secret it dropped from its schema)
+is skipped when the addon's settings are resolved: not resolved, no error, one debug line naming the key,
+and the marker stays in the stored document so a downgrade keeps its pointer.
+
 The decisions: [D783](../decisions/adr-0783-secrets-are-declared-by-schema-type-and-never-travel-on-argv-env-or-logs.md)
 (declared by type; never on argv, env or logs),
 [D787](../decisions/adr-0787-a-secret-field-stores-a-keychain-marker-and-the-value-lives-in-the-keychain.md)

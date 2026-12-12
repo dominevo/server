@@ -115,6 +115,30 @@ export function collectSecretMarkerRefs(value: unknown, out: string[] = []): str
   return out
 }
 
+/** A stored blob split by whether each marker-bearing key is still declared. */
+export interface StaleMarkerSplit {
+  /** The blob without the stale keys: what is resolved. */
+  readonly live: Record<string, unknown>
+  /** The stale keys (a key whose value carries a marker the addon no longer declares). */
+  readonly staleKeys: readonly string[]
+}
+
+/**
+ * Set aside every top-level key that carries a secret marker and that `isStale` calls undeclared.
+ * Nothing is deleted: the caller leaves the stored document alone.
+ */
+export function splitStaleMarkerKeys(
+  blob: Record<string, unknown>,
+  isStale: (key: string) => boolean,
+): StaleMarkerSplit {
+  const staleKeys = Object.keys(blob).filter(
+    (key) => collectSecretMarkerRefs(blob[key]).length > 0 && isStale(key),
+  )
+  if (staleKeys.length === 0) return { live: blob, staleKeys }
+  const live = Object.fromEntries(Object.entries(blob).filter(([key]) => !staleKeys.includes(key)))
+  return { live, staleKeys }
+}
+
 async function storedValueEquals(
   secrets: SecretsAccess,
   marker: SecretMarker,
@@ -225,7 +249,10 @@ async function writeArray(
     }
     const id = rowId(row, node.idKey) ?? ctx.mintId()
     kept.add(id)
-    const withId: Record<string, unknown> = { ...row, [node.idKey]: row[node.idKey] ?? id }
+    const withId: Record<string, unknown> = {
+      ...row,
+      [node.idKey]: row[node.idKey] ?? id,
+    }
     if (rowId(withId, node.idKey) === null) withId[node.idKey] = id
     const storedRow = storedById.get(id) ?? {}
     rows.push(
@@ -274,7 +301,10 @@ async function writeNode(
 }
 
 /** Split a perNode-scoped key (`key@nodeId`). */
-function splitNodeKey(key: string): { readonly base: string; readonly nodeId: string | null } {
+function splitNodeKey(key: string): {
+  readonly base: string
+  readonly nodeId: string | null
+} {
   const at = key.indexOf('@')
   return at <= 0
     ? { base: key, nodeId: null }

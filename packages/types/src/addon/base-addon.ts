@@ -80,6 +80,7 @@ import {
 import {
   collectSecretMarkerRefs,
   resolveSecretMarkers,
+  splitStaleMarkerKeys,
   type UnresolvedSecret,
 } from './secret-settings-view.js'
 import { isJsonEqual } from './secret-write-back.js'
@@ -311,6 +312,10 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   private _secretSettings: SecretAwareSettingsHandle | null = null
   /** Refs an addon-facing read could not resolve — each is logged once per process. */
   private _loggedUnresolvedReads = new Set<string>()
+  /** Stale marker keys already reported at debug level (once per boot). */
+  private _reportedStaleSecretKeys = new Set<string>()
+  /** Set once the scoped schemas are loaded: before that `declaredKeySet` is incomplete. */
+  private _declaredKeysKnown = false
 
   constructor(defaults: TConfig) {
     this.defaults = defaults
@@ -371,6 +376,8 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
           }),
         isOperatorWrite: () => this._operatorWriteDepth > 0,
         onUnresolved: (unresolved) => this.logUnresolvedRead(unresolved),
+        isStaleAddonKey: (key) => this.isStaleSecretKey(key),
+        onStaleKeys: (keys) => this.reportStaleSecretKeys(keys),
       })
       this._ctx = wrapped
       this._secretSettings = handle
@@ -379,6 +386,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
       this._secretSettings = null
     }
     await this.loadScopedSchemas()
+    this._declaredKeysKnown = true
     await this.resolveConfig()
     if (secrets !== undefined) {
       this._secretChangeUnsub = secrets.onChange((ref) => {
@@ -703,7 +711,10 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
       this.retiredMigrationIds.length === 0
         ? (widened ?? {})
         : { ...widened, retired: this.retiredMigrationIds }
-    const declare: AddonMigrationRunOptions = { ...phased, complete: !this.catalogueOpen }
+    const declare: AddonMigrationRunOptions = {
+      ...phased,
+      complete: !this.catalogueOpen,
+    }
     const api = this.ctx.api.migrations
     const host = {
       declareOwner: (input: Parameters<typeof api.declareOwner.mutate>[0]) =>
@@ -1912,16 +1923,29 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
    * ever written back from here.
    */
   private async resolveStoredSecrets(
-    blob: Record<string, unknown>,
+    stored: Record<string, unknown>,
     trackForConfig = true,
   ): Promise<Record<string, unknown>> {
     const secrets = this._ctx?.secrets
-    if (secrets === undefined) return blob
+    if (secrets === undefined) return stored
+    // A marker under a key the addon no longer declares is skipped: not resolved, not an error,
+    // and left in the store (a downgrade keeps its pointer). The addon-store reads only.
+    const { live: blob, staleKeys } = trackForConfig
+      ? splitStaleMarkerKeys(stored, (key) => this.isStaleSecretKey(key))
+      : { live: stored, staleKeys: [] }
+    this.reportStaleSecretKeys(staleKeys)
+    const withStale = (resolved: Record<string, unknown>): Record<string, unknown> =>
+      staleKeys.length === 0
+        ? resolved
+        : {
+            ...resolved,
+            ...Object.fromEntries(staleKeys.map((key) => [key, stored[key]])),
+          }
     const refs = collectSecretMarkerRefs(blob)
     if (trackForConfig) this._configSecretRefs = new Set(refs)
     if (refs.length === 0) {
       if (trackForConfig) this._unresolvedSecrets = []
-      return blob
+      return withStale(blob)
     }
     const { value, unresolved } = await resolveSecretMarkers(blob, secrets)
     if (trackForConfig) {
@@ -1943,7 +1967,25 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
         this._secretRetryDelayMs = SECRET_RETRY_FIRST_MS
       }
     }
-    return value
+    return withStale(value)
+  }
+
+  /** Does `key` (or its `<key>@<node>` base) fall outside everything the addon declares? */
+  private isStaleSecretKey(key: string): boolean {
+    if (!this._declaredKeysKnown) return false
+    const base = key.split('@', 1)[0] ?? key
+    return !this.declaredKeySet().has(base)
+  }
+
+  /** Name each stale marker key once per boot, at debug level — never its marker value. */
+  private reportStaleSecretKeys(keys: readonly string[]): void {
+    const fresh = keys.filter((key) => !this._reportedStaleSecretKeys.has(key))
+    if (fresh.length === 0) return
+    for (const key of fresh) this._reportedStaleSecretKeys.add(key)
+    this._ctx?.logger?.debug?.(
+      'stored secret marker under a key the addon no longer declares — ignored, left in the store',
+      { meta: { keys: fresh } },
+    )
   }
 
   /**
