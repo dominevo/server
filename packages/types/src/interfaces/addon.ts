@@ -10,6 +10,7 @@ import type { DebugEmitter } from '../logging/debug-watch.js'
 import type { RecordsAccess } from '../records/records-access.js'
 import type { PipelineSlot } from '../types/pipeline.js'
 import type { AddonDataPlane } from './addon-data-plane.js'
+import type { AddonNodeStreams } from './addon-node-streams.js'
 import type { AddonPeerBytes } from './addon-peer-bytes.js'
 import type { CapabilityDeclaration } from './capability.js'
 import type { ConfigUISchema, ConfigUISchemaWithValues, FieldProbeResult } from './config-ui.js'
@@ -868,6 +869,13 @@ export interface AddonContext<TConfig = Record<string, unknown>> {
    * (tests, tooling), which is why the field is optional.
    */
   readonly peerBytes?: AddonPeerBytes
+
+  /**
+   * A duplex byte session to an addon on ANOTHER node, spliced by the hub
+   * (planning#1168). Offer from a cap method you already gate; the peer opens
+   * the offer. Not a frame pipe. Absent when loaded in isolation.
+   */
+  readonly nodeStreams?: AddonNodeStreams
 
   /**
    * This addon's keychain values (D787). The owner is the addon's own id,

@@ -192,6 +192,27 @@ export {
   DATAPLANE_SECRET_HEADER,
   SHARE_VIEW_KINDS,
 } from './interfaces/addon-data-plane.js'
+export type * from './interfaces/addon-node-streams.js'
+export {
+  NodeStreamDialInstructionSchema,
+  NodeStreamDialProofSchema,
+  NodeStreamOfferSchema,
+  NodeStreamRedeemRequestSchema,
+  NodeStreamRoleSchema,
+  NodeStreamTicketSchema,
+  NODE_STREAM_IDLE_MS,
+  NODE_STREAM_MAX_FRAME_BYTES,
+  NODE_STREAM_MAX_OUTSTANDING_OFFERS,
+  NODE_STREAM_MAX_SESSIONS,
+  NODE_STREAM_MAX_SESSIONS_PER_NODE,
+  NODE_STREAM_OFFER_TTL_MS,
+  NODE_STREAM_PING_INTERVAL_MS,
+  NODE_STREAM_PONG_TIMEOUT_MS,
+  NODE_STREAM_PROOF_MAX_SKEW_MS,
+  NODE_STREAM_STALL_MS,
+  NODE_STREAM_TICKET_TTL_MS,
+  NODE_STREAM_WRITE_CHUNK_BYTES,
+} from './interfaces/addon-node-streams.js'
 export type * from './interfaces/addon-peer-bytes.js'
 export {
   PeerBytesTicketSchema,
