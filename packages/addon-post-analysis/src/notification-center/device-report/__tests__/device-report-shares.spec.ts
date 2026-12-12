@@ -8,6 +8,7 @@ const base: ShareInputs = {
   // 20 + 4 - 6 + 3 - 5
   houseKwh: 16,
   heatPumpKwh: 4,
+  hasHeatPump: true,
   chargedKwh: 5,
   dischargedKwh: 3,
 }
@@ -81,5 +82,17 @@ describe('computeEnergyShares', () => {
   it('self-sufficiency never goes below 0 when the grid filled the battery', () => {
     const s = computeEnergyShares({ ...base, importedKwh: 30 })
     expect(s.selfSufficiencyPct).toEqual({ value: 0, reason: null })
+  })
+})
+
+describe('heat pump share: absent is not a failed read', () => {
+  it('a device with no heat pump has an ABSENT share, not a missing-input one', () => {
+    const s = computeEnergyShares({ ...base, heatPumpKwh: null, hasHeatPump: false })
+    expect(s.heatPumpOfHousePct).toEqual({ value: null, reason: 'absent' })
+  })
+
+  it('a heat pump whose reading is missing stays null with a reason', () => {
+    const s = computeEnergyShares({ ...base, heatPumpKwh: null, hasHeatPump: true })
+    expect(s.heatPumpOfHousePct).toEqual({ value: null, reason: 'missing-input' })
   })
 })

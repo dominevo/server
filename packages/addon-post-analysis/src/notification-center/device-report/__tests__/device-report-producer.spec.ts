@@ -270,4 +270,21 @@ describe('NcDeviceReportProducer chart attachment', () => {
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
     ])
   })
+
+  it('no artifact plane says so, and does not blame the public endpoint', async () => {
+    const h = harness({ renderChart: async () => PNG })
+    await h.producer.tick()
+    const infos = h.logger.info.mock.calls.map((c) => String(c[0]))
+    const warns = h.logger.warn.mock.calls.map((c) => String(c[0]))
+    expect(infos.some((m) => m.includes('no artifact plane on this node'))).toBe(true)
+    expect(warns.some((m) => m.includes('no reachable public endpoint'))).toBe(false)
+  })
+
+  it('a device with no heat pump does not log its heat pump share as a fault', async () => {
+    const h = harness()
+    await h.producer.tick()
+    const logged = JSON.stringify(h.logger.info.mock.calls)
+    expect(logged).toContain('shares not computed')
+    expect(logged).not.toContain('heatPumpOfHousePct')
+  })
 })

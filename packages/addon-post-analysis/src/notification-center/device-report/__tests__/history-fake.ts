@@ -203,6 +203,7 @@ export function reportFixture(over: Partial<EnergyReport> = {}): EnergyReport {
       importedKwh: 4,
       houseKwh: 16,
       heatPumpKwh: 4,
+      hasHeatPump: true,
       chargedKwh: 5,
       dischargedKwh: 3,
     }),

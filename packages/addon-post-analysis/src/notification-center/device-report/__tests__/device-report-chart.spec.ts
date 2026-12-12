@@ -36,6 +36,7 @@ const nullReport: EnergyReport = reportFixture({
     importedKwh: null,
     houseKwh: null,
     heatPumpKwh: 4,
+    hasHeatPump: true,
     chargedKwh: 5,
     dischargedKwh: 3,
   }),

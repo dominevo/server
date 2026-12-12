@@ -5145,6 +5145,10 @@ pump, battery charged/discharged and the current state of charge.
   digest path) and the rows carry it as `payload.artifacts`. A render or publish that fails,
   or an install with no reachable public endpoint, is logged with the device and the text
   goes out alone (D391).
+  The chart is deliberately filed as an `event-still` poster, so the default artefact gallery
+  hides it; it is reached from the notification that carries it. A device with no heat pump
+  has an `absent` heat-pump share (not computed, not drawn, not logged), unlike a heat pump
+  whose reading is missing (null with a reason).
 - Actions: `nc.listDeviceReportRules`, `nc.upsertDeviceReportRule`,
   `nc.deleteDeviceReportRule`; creating a rule or changing its device is admin-only, and
   the device must bind `energy-system` (one `getBindings` read at save time; a failed

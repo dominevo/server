@@ -141,7 +141,9 @@ export function directionalPeakVars(
 
 /** "56,3 %" or "n/d". */
 export function shareText(texts: NcTextCatalog, share: Share): string {
-  if (share.value === null) return texts.text({ key: 'device-report.na' })
+  if (share.value === null) {
+    return share.reason === 'absent' ? '' : texts.text({ key: 'device-report.na' })
+  }
   const n = new Intl.NumberFormat(texts.language, { maximumFractionDigits: 1 }).format(share.value)
   return `${n} %`
 }

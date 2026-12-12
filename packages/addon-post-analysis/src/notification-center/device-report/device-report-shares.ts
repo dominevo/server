@@ -20,6 +20,8 @@ export type ShareNullReason =
   | 'no-denominator'
   /** The inputs contradict each other (a source came out negative). */
   | 'inconsistent-inputs'
+  /** The device has no such part (no heat pump): nothing to compute, draw or log. */
+  | 'absent'
 
 export type Share =
   | { readonly value: number; readonly reason: null }
@@ -31,6 +33,8 @@ export interface ShareInputs {
   readonly importedKwh: number | null
   readonly houseKwh: number | null
   readonly heatPumpKwh: number | null
+  /** False when the device has no heat pump at all: its share is `absent`, not a failed read. */
+  readonly hasHeatPump: boolean
   readonly chargedKwh: number | null
   readonly dischargedKwh: number | null
 }
@@ -76,7 +80,7 @@ export function computeEnergyShares(input: ShareInputs): EnergyShares {
     houseFromSolarPct: ratioPct(solarDirect, houseKwh),
     houseFromBatteryPct: ratioPct(input.dischargedKwh, houseKwh),
     houseFromGridPct: ratioPct(importedKwh, houseKwh),
-    heatPumpOfHousePct: ratioPct(heatPumpKwh, houseKwh),
+    heatPumpOfHousePct: input.hasHeatPump ? ratioPct(heatPumpKwh, houseKwh) : nullShare('absent'),
     exportOfProductionPct: ratioPct(exportedKwh, producedKwh),
     selfSufficiencyPct: selfSufficiency,
   }

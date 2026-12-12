@@ -212,7 +212,7 @@ export class NcDeviceReportProducer {
   /** Every share that came out null says why: "n/d" in the text must have a cause on record. */
   private logNullShares(rule: NcDeviceReportRule, report: EnergyReport): void {
     const reasons = Object.entries(report.shares).flatMap(([name, share]) =>
-      share.value === null ? [`${name}:${share.reason}`] : [],
+      share.value === null && share.reason !== 'absent' ? [`${name}:${share.reason}`] : [],
     )
     if (reasons.length === 0) return
     this.deps.logger.info('device-report: shares not computed', {
@@ -251,8 +251,10 @@ export class NcDeviceReportProducer {
         }),
       )
       const { url } = await publish(png, CHART_MIME, {
-        // A chart is a still of the device's figures; the artefact library has no
-        // report kind of its own, and a new kind would be a new viewer filter.
+        // Deliberately filed as a poster kind: the artefact library has no report kind
+        // of its own and a new kind would be a new viewer filter. A poster kind is
+        // hidden from the default artefact gallery; the chart is reached from the
+        // notification that carries it.
         kind: 'event-still',
         deviceId: rule.deviceId,
         deviceIds: [rule.deviceId],

@@ -4,65 +4,64 @@
  * changed. Every dependency is read through the deps object.
  */
 
-import { sleepingCameraProbe } from './sleeping-camera-probe.js'
 import type { CameraOccupancySnapshot, IScopedLogger } from '@dominevo/types'
 import {
   commandOrigin,
-  errMsg,
   EventCategory,
+  errMsg,
   instanceSourceOverApi,
   kebabToCamel,
   readDeviceStateFrom,
   sensorLevelCapOf,
   viewerLinkBaseOf,
 } from '@dominevo/types'
-import { ruleFireOriginOf } from '../../notification-center/rule-fire-origin.js'
 import { readAlarmOpenings } from '../../notification-center/alarm/alarm-openings.js'
-import {
-  createDisplayPalettePainter,
-  readDisplayPalette,
-} from '../../shared/display-palette-painter.js'
-import type { NcArtifactPublishMeta } from '../../notification-center/artifact-index.js'
+import { batteryCapCensusOver } from '../../notification-center/alerts/battery-cap-census.js'
 import { pickArtifactBaseUrl } from '../../notification-center/artifact-url.js'
-import { mintLiveViewGrant } from '../../notification-center/live-view-grant.js'
+import { readDeviceAccess } from '../../notification-center/device-access.js'
+import {
+  deviceLocationLabel,
+  deviceNamesWithParents,
+} from '../../notification-center/device-directory.js'
+import { deviceReportChartPublisher } from '../../notification-center/device-report/device-report-chart-publisher.js'
+import {
+  DEVICE_REPORT_MAX_POINTS,
+  type DeviceReportQueryInput,
+} from '../../notification-center/device-report/device-report-read.js'
 import type {
   NcEventMediaRequest,
   NcSendInput,
   NcTargetRef,
   NcUnreadableHolder,
 } from '../../notification-center/dispatcher.js'
-import {
-  DEVICE_REPORT_MAX_POINTS,
-  type DeviceReportQueryInput,
-} from '../../notification-center/device-report/device-report-read.js'
 import { NotificationCenter } from '../../notification-center/index.js'
-import {
-  deviceLocationLabel,
-  deviceNamesWithParents,
-} from '../../notification-center/device-directory.js'
-import { batteryCapCensusOver } from '../../notification-center/alerts/battery-cap-census.js'
-import { type NcKindBudgets, readNcTargets } from './nc-target-instances.js'
+import { mintLiveViewGrant } from '../../notification-center/live-view-grant.js'
 import { buildRecordedGifPorts, deriveRecordedGif } from '../../notification-center/recorded-gif.js'
+import { ruleFireOriginOf } from '../../notification-center/rule-fire-origin.js'
 import {
   NC_TRACKS_AT_INSTANT_LIMIT,
   tracksAtInstant,
 } from '../../notification-center/tracks-at-instant.js'
+import { userGrantsOf } from '../../notification-center/user-grants.js'
+import {
+  createDisplayPalettePainter,
+  readDisplayPalette,
+} from '../../shared/display-palette-painter.js'
 import { makeNcOwnerMediaReader } from '../nc-owner-media-reader.js'
 import { buildOccupancyDepartureDeps } from '../occupancy-departure-deps.js'
-import { FACE_SETTLE_HOLD_MS } from '../pipeline/tracker-v2/constants.js'
 import { retrainRefusalReason } from '../pipeline/track-flags.js'
-import { copyVerdictFrame } from './verdict-frame-copy.js'
-import { addVerdictFrameFromRecording } from './verdict-recording-frame.js'
-import { resolveLinkedMediaCameras } from '../services/event-kinds.js'
+import { FACE_SETTLE_HOLD_MS } from '../pipeline/tracker-v2/constants.js'
 import { recognitionOutlook } from '../recognition-outlook.js'
 import { buildLinkedSnapshotReads } from '../runtime/linked-snapshot-reads.js'
+import { resolveLinkedMediaCameras } from '../services/event-kinds.js'
 import { resolveMediaOwnerId } from '../track-alias-resolution.js'
 import type { AnalyticsApi, AnalyticsStores } from './boot-types.js'
 import { isCapCall, isCapNode } from './boot-types.js'
-
-import { readDeviceAccess } from '../../notification-center/device-access.js'
-import { userGrantsOf } from '../../notification-center/user-grants.js'
 import { BuildNotificationCenterBase } from './build-notification-center-deps.js'
+import { type NcKindBudgets, readNcTargets } from './nc-target-instances.js'
+import { sleepingCameraProbe } from './sleeping-camera-probe.js'
+import { copyVerdictFrame } from './verdict-frame-copy.js'
+import { addVerdictFrameFromRecording } from './verdict-recording-frame.js'
 
 export class BuildNotificationCenter extends BuildNotificationCenterBase {
   /** Construct + start the Notification Center module (extractable —
@@ -909,15 +908,11 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // (an addon's own `ctx.api` call carries no session, so no tier gates it).
       ...(this.isPostProcessingNode
         ? {
-            publishDeviceReportChart: async (
-              bytes: Uint8Array,
-              mime: string,
-              meta: NcArtifactPublishMeta,
-            ) =>
-              (await this.ncArtifactPlane?.publishIndexed(bytes, mime, meta)) ?? {
-                url: null,
-                artifactId: null,
-              },
+            ...(this.ncArtifactPlane !== null
+              ? {
+                  publishDeviceReportChart: deviceReportChartPublisher(this.ncArtifactPlane),
+                }
+              : {}),
             deviceReports: {
               listSeries: (deviceId: number) => api.deviceHistory.listSeries.query({ deviceId }),
               query: (input: DeviceReportQueryInput) =>

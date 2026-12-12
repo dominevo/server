@@ -329,6 +329,7 @@ export async function readEnergyReport(
     importedKwh: numberOf(imported.line),
     houseKwh: numberOf(houseKwh),
     heatPumpKwh: hasHeatPump ? numberOf(heatPump.line) : null,
+    hasHeatPump,
     chargedKwh: batteryTerm(charged.line),
     dischargedKwh: batteryTerm(discharged.line),
   })
