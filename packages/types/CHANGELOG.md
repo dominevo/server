@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the internal node-streams capability (open an offered node stream) and the caller stamp it reads.
 - net-reach gains sshOfferShell, sftpOfferDownloadStream and sftpOfferUploadStream so a hub can reach a host through its node
 
+## [0.1.75] - 2026-12-12
+
+### Added
+
+- A share link can carry camera controls (new camera-controls capability): list and run a camera's linked actions and devices
+
 ## [0.1.74] - 2026-12-12
 
 ### Changed
