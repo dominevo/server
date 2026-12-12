@@ -87,9 +87,11 @@ viewer role may hold; everything else on these caps is administrator only.
   through it, and only those.
 - A ticket is same-host, and only the hub's data plane is reachable from a
   browser. A host whose "reach from" node is not the hub can be listed, renamed
-  and deleted, but its bytes cannot be downloaded or uploaded yet: the route
-  answers `reach-node-bytes-unsupported` rather than relaying through a
-  private channel. Lifting it needs a framework byte path between nodes.
+  and deleted through the ticket path; its terminal and its file downloads and
+  uploads travel as node streams (D1172), opened by an offer the reach node
+  makes after it settled the host key and the sign-in. This replaced the first
+  answers, `terminal-not-available-from-node` and `reach-node-bytes-unsupported`,
+  which no longer exist.
 - The browse feature is attached to the viewer app until Net tools has an app
   of its own.
 - An operator who replaces a machine must forget its key explicitly. That is

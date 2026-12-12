@@ -311,7 +311,9 @@ describe('net-files', () => {
     expect(await fx.files.checkFile(at('a/gone.bin'))).toMatchObject({
       reason: 'not-found',
     })
-    expect(fx.calls.map(({ op, path }) => ({ op, path }))).toEqual([
+    expect(
+      fx.calls.filter((c) => c.op !== 'node-offline').map(({ op, path }) => ({ op, path })),
+    ).toEqual([
       { op: 'list', path: '/volume1/a' },
       { op: 'list', path: '/volume1/a' },
       { op: 'list', path: '/volume1/a' },
@@ -453,6 +455,31 @@ describe('net-files', () => {
       expect(up).toMatchObject({ kind: 'refused', reason: 'node-offline' })
       // Only the liveness question went out: no sign-in, no pinned key, nothing was minted.
       expect(fx.calls.filter((c) => c.op !== 'node-offline')).toEqual([])
+    })
+
+    it('answer a download check with a typed refusal when the reach node is offline or silent', async () => {
+      const fx = hubFixture()
+      const { host, share } = await browsable(fx)
+      const check = {
+        owner: ALICE.userId,
+        hostId: host.id,
+        shareId: share.id,
+        path: 'a.bin',
+      }
+      fx.offline.add('node-02')
+      expect(await fx.filesService.checkFile(check)).toMatchObject({
+        kind: 'refused',
+        reason: 'node-offline',
+      })
+      expect(fx.calls.some((c) => c.op === 'list')).toBe(false)
+      fx.offline.clear()
+      fx.reach.sftpList = async () => {
+        throw new Error('node went away')
+      }
+      expect(await fx.filesService.checkFile(check)).toMatchObject({
+        kind: 'refused',
+        reason: 'node-unreachable',
+      })
     })
 
     it("treat another person's host as unknown and ask nobody", async () => {

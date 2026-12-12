@@ -129,7 +129,7 @@ function refuseOpen(
     tags: { hostId },
     meta: { code },
   })
-  answer(res, 502, { reason: 'failed', detail: `${code}: ${detail}` })
+  answer(res, 502, { reason: code, detail })
 }
 
 /** A download from a host reached from another node: the node stream is piped to the response. */

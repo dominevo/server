@@ -5,6 +5,7 @@ import type {
   NetBrowsableHost,
   NetFilesDoneResult,
   NetFilesRefusal,
+  NetReachListResult,
   NetReachSignIn,
   NetReachSshTarget,
   NetReachWrittenResult,
@@ -50,13 +51,16 @@ export type NetFilesStreamOfferResult =
       readonly reachNodeId: string
     }
   | NetFilesRefusal
-  | {
-      readonly kind: 'refused'
-      readonly reason: 'node-offline' | 'node-unreachable'
-      readonly detail: string
-    }
+  | NetFilesNodeRefusal
 
-export type NetFilesCheckResult = { readonly kind: 'file' } | NetFilesRefusal
+/** The reach node itself could not be asked: gone, or it did not answer. */
+export type NetFilesNodeRefusal = {
+  readonly kind: 'refused'
+  readonly reason: 'node-offline' | 'node-unreachable'
+  readonly detail: string
+}
+
+export type NetFilesCheckResult = { readonly kind: 'file' } | NetFilesRefusal | NetFilesNodeRefusal
 
 /** The cap provider plus the one write the cap does not carry: an upload's bytes come by ticket. */
 export interface FilesService extends INetFilesProvider {
@@ -270,7 +274,23 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
         logOutcome('checkFile', hostId, r)
         return r
       }
-      const listed = await reach.sftpList(r.reachNodeId, r.target, r.signIn, posix.dirname(r.path))
+      if (await reach.nodeOffline(r.reachNodeId)) {
+        logger.warn('net-files: checkFile refused, the reach node is offline', {
+          tags: { hostId, nodeId: r.reachNodeId },
+        })
+        return { kind: 'refused', reason: 'node-offline', detail: r.reachNodeId }
+      }
+      let listed: NetReachListResult
+      try {
+        listed = await reach.sftpList(r.reachNodeId, r.target, r.signIn, posix.dirname(r.path))
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err)
+        logger.warn('net-files: checkFile failed, the reach node did not answer', {
+          tags: { hostId, nodeId: r.reachNodeId },
+          meta: { detail },
+        })
+        return { kind: 'refused', reason: 'node-unreachable', detail }
+      }
       const entry =
         listed.kind === 'listed'
           ? listed.entries.find((candidate) => candidate.name === posix.basename(r.path))

@@ -131,7 +131,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
       knownHosts: ownedView(cells.knownHosts),
       now: Date.now,
     })
-    const reach = createReachPort(ctx.api)
+    const reach = createReachPort(ctx.api, logger.child('net-reach'))
     const files = createFilesProvider({
       registry,
       vault,

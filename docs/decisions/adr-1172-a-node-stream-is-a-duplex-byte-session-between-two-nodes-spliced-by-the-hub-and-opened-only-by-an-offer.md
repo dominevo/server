@@ -21,8 +21,10 @@ would take: a routable listener, "a security decision for the operator and not
 a refactor".
 
 D1156 met the same boundary from the other side. A network host reached from an
-agent is refused (`terminal-not-available-from-node`, `reach-node-bytes-unsupported`
-for files), and its terminal is an SSH shell that must travel between nodes.
+agent was first refused (`terminal-not-available-from-node`,
+`reach-node-bytes-unsupported` for files), because its terminal is an SSH shell that
+must travel between nodes. Both are now served by node streams and those two
+refusals are gone.
 
 Three shapes were considered first and not taken.
 

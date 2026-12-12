@@ -1,5 +1,6 @@
 import {
   type AddonApi,
+  type IScopedLogger,
   type NetReachDoneResult,
   type NetReachListResult,
   type NetReachOfferResult,
@@ -84,7 +85,7 @@ export interface ReachPort {
 /** The generated client, narrowed — never a hand-written copy of the cap. */
 export type NetReachClient = Pick<AddonApi, 'netReach' | 'capabilities'>
 
-export function createReachPort(api: NetReachClient): ReachPort {
+export function createReachPort(api: NetReachClient, logger?: IScopedLogger): ReachPort {
   return {
     scanSshHostKey: (nodeId, address, port) =>
       api.netReach.scanSshHostKey.mutate({ address, port }, nodePin(nodeId)),
@@ -115,7 +116,14 @@ export function createReachPort(api: NetReachClient): ReachPort {
         const info = await api.capabilities.getCapability.query({ name: 'net-reach' })
         if (info === null || info.perNode === undefined) return false
         return !info.perNode.some((n) => n.nodeId === nodeId && n.providers.length > 0)
-      } catch {
+      } catch (err) {
+        logger?.debug(
+          'net-reach: the registry could not be read, assuming the node is not offline',
+          {
+            tags: { nodeId },
+            meta: { detail: err instanceof Error ? err.message : String(err) },
+          },
+        )
         return false
       }
     },
