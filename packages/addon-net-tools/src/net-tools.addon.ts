@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import {
-  BaseAddon,
   type AddonDataPlaneHandle,
   type AddonPageDeclaration,
   addonPagesSourceCapability,
   appSourceCapability,
+  BaseAddon,
   type IAddonPageProvider,
   type IAppSourceProvider,
   type NetHost,
@@ -19,7 +19,6 @@ import {
 } from '@dominevo/types'
 import { z } from 'zod'
 import { buildApp } from './app-source.js'
-import { readPluginVersion } from './rn-app/plugin-version.js'
 import { createHostRegistry } from './hosts/host-registry.js'
 import {
   createIdentityVault,
@@ -32,8 +31,10 @@ import { createTrustLedger } from './hosts/trust-ledger.js'
 import { serveFilePlanes } from './hub/files-data-plane.js'
 import { createFilesProvider } from './hub/files-provider.js'
 import { createHostsProvider } from './hub/hosts-provider.js'
+import { serveTerminalPlane, type TerminalService } from './hub/terminal.js'
 import { createReachProvider } from './reach/reach-provider.js'
 import { createReachPort } from './reach-port.js'
+import { readPluginVersion } from './rn-app/plugin-version.js'
 
 /** The package root (`dist/..`). The build is ESM (`"type": "module"`), where `__dirname` does not exist. */
 const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
@@ -70,6 +71,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
   protected override readonly secretStatePaths = IDENTITY_SECRET_PATHS
 
   private planes: readonly AddonDataPlaneHandle[] = []
+  private terminals: TerminalService | null = null
 
   constructor() {
     super({})
@@ -128,6 +130,15 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
         ownNodeId,
         logger: logger.child('net-files'),
       })
+      const terminal = await serveTerminalPlane(ctx.dataPlane, {
+        registry,
+        vault,
+        ledger,
+        ownNodeId,
+        logger: logger.child('net-terminal'),
+      })
+      this.terminals = terminal.service
+      this.planes = [...this.planes, terminal.handle]
     } else {
       logger.warn('net-tools: no data plane available, downloads and uploads are disabled')
     }
@@ -161,6 +172,8 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
   }
 
   protected override async onShutdown(): Promise<void> {
+    this.terminals?.closeAll()
+    this.terminals = null
     for (const plane of this.planes) {
       try {
         await plane.dispose()

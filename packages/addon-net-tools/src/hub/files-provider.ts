@@ -12,6 +12,7 @@ import type {
 } from '@dominevo/types'
 import { type HostRegistry, shareIdentityId } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
+import { resolveRouteCredentials } from '../hosts/route-credentials.js'
 import { resolveSharePath } from '../hosts/share-path.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import type { ReachPort } from '../reach-port.js'
@@ -87,20 +88,19 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       return refuse('kind-not-supported', `${share.kind} shares cannot be browsed yet`)
     if (intent === 'write' && share.readOnly) return refuse('read-only', 'this share is read only')
     const port = share.port ?? host.terminal.port
-    // The pin comes first: without one nothing is resolved from the keychain.
-    // A pin belongs to the (address, port) it was confirmed on.
-    const pinned = await ledger.pinFor(host.id, port)
-    if (pinned === null) return { kind: 'refused', reason: 'host-key-unknown' }
-    const identityId = shareIdentityId(host, share)
-    if (identityId === null) return refuse('no-sign-in', 'the host has no sign-in')
-    const resolved = await vault.resolve(identityId)
-    if (resolved.kind === 'missing') return refuse('no-sign-in', resolved.detail)
-    if (resolved.kind === 'unavailable') return refuse('sign-in-unavailable', resolved.detail)
+    const credentials = await resolveRouteCredentials(
+      { vault, ledger },
+      host.id,
+      host.address,
+      port,
+      shareIdentityId(host, share),
+    )
+    if (credentials.kind !== 'credentials') return credentials
     return {
       kind: 'route',
       reachNodeId: host.reachNodeId,
-      target: { address: host.address, port, pinnedSha256: pinned.hostKey.sha256 },
-      signIn: resolved.signIn,
+      target: credentials.target,
+      signIn: credentials.signIn,
       startPath: share.startPath,
       path: resolveSharePath(share.startPath, path),
     }

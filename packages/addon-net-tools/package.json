@@ -90,7 +90,8 @@
     "react-dom": ">=18"
   },
   "dependencies": {
-    "ssh2": "^1.16.0"
+    "ssh2": "^1.16.0",
+    "ws": "^8.20.0"
   },
   "devDependencies": {
     "@dominevo/types": "*",
@@ -99,6 +100,7 @@
     "@module-federation/runtime": "^2.4.0",
     "@module-federation/vite": "^1.16.9",
     "@types/ssh2": "^1.15.0",
+    "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^6.0.2",
     "lucide-react": "^0.576.0",
     "react": "^19.0.0",

@@ -1,0 +1,47 @@
+import type { NetFilesRefusal, NetReachSignIn, NetReachSshTarget } from '@dominevo/types'
+import type { IdentityVault } from './identity-vault.js'
+import type { TrustLedger } from './trust-ledger.js'
+
+export interface RouteCredentialsDeps {
+  readonly vault: IdentityVault
+  readonly ledger: TrustLedger
+}
+
+export interface RouteCredentials {
+  readonly kind: 'credentials'
+  readonly target: NetReachSshTarget
+  readonly signIn: NetReachSignIn
+}
+
+type Refused = Exclude<NetFilesRefusal['reason'], 'host-key-unknown' | 'host-key-changed'>
+
+const refuse = (reason: Refused, detail: string): NetFilesRefusal => ({
+  kind: 'refused',
+  reason,
+  detail,
+})
+
+/**
+ * What an SSH connection to `(address, port)` needs, or why there will be none: the pinned
+ * host key first (without one nothing is resolved from the keychain; a pin belongs to the
+ * address and port it was confirmed on), then the sign-in. Files and the terminal share it.
+ */
+export async function resolveRouteCredentials(
+  deps: RouteCredentialsDeps,
+  hostId: string,
+  address: string,
+  port: number,
+  identityId: string | null,
+): Promise<RouteCredentials | NetFilesRefusal> {
+  const pinned = await deps.ledger.pinFor(hostId, port)
+  if (pinned === null) return { kind: 'refused', reason: 'host-key-unknown' }
+  if (identityId === null) return refuse('no-sign-in', 'the host has no sign-in')
+  const resolved = await deps.vault.resolve(identityId)
+  if (resolved.kind === 'missing') return refuse('no-sign-in', resolved.detail)
+  if (resolved.kind === 'unavailable') return refuse('sign-in-unavailable', resolved.detail)
+  return {
+    kind: 'credentials',
+    target: { address, port, pinnedSha256: pinned.hostKey.sha256 },
+    signIn: resolved.signIn,
+  }
+}

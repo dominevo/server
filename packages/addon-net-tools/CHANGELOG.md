@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Interactive SSH terminal backend: the hub opens an admin-only WebSocket shell to a host it reaches itself, with idle timeout and a concurrent-shell cap
+
 ## [0.1.5] - 2026-12-12
 
 ### Changed

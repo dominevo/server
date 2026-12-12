@@ -1,7 +1,6 @@
-import { type NetHostInput, NetHostInputSchema, NetShareInputSchema } from '@dominevo/types'
 import type {
-  NetFileEntry,
   IScopedLogger,
+  NetFileEntry,
   NetHost,
   NetKnownHost,
   NetReachListResult,
@@ -11,6 +10,7 @@ import type {
   NetReachSshTarget,
   NetSshHostKey,
 } from '@dominevo/types'
+import { type NetHostInput, NetHostInputSchema, NetShareInputSchema } from '@dominevo/types'
 import { createHostRegistry, type NetShareInput } from '../hosts/host-registry.js'
 import { createIdentityVault, type StoredIdentity } from '../hosts/identity-vault.js'
 import { createTrustLedger } from '../hosts/trust-ledger.js'
@@ -127,6 +127,9 @@ export function hubFixture(initialIdentities: readonly StoredIdentity[] = []) {
   return {
     hosts: createHostsProvider(deps),
     files: createFilesProvider(deps),
+    registry,
+    vault,
+    ledger,
     calls,
     listing,
     presenting,
