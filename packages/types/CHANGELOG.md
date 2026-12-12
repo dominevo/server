@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A share link can carry camera controls (new camera-controls capability): list and run a camera's linked actions and devices
 
+### Changed
+
+- A notification group member still delivering is reported as pending instead of failed
+
 ## [0.1.74] - 2026-12-12
 
 ### Changed
