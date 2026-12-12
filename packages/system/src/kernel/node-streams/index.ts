@@ -33,17 +33,20 @@ export {
 export {
   NodeStreamSignRefusedError,
   NodeStreamSignReplySchema,
+  NodeStreamSignAnswerSchema,
   NodeStreamSignRequestSchema,
   createForkedChildSigner,
   getProcessForkedChildSigner,
   noteNodeStreamDelivered,
   signForForkedChild,
+  answerForkedChildSign,
   setProcessForkedChildSigner,
 } from './forked-child-signer.js'
 export type {
   ForkedChildSigner,
   ForkedChildSignerOptions,
   NodeStreamSignReply,
+  NodeStreamSignAnswer,
   NodeStreamSignRequest,
 } from './forked-child-signer.js'
 export type { NodeStreamMeshMaterial, NodeStreamProver } from './mesh-dial-identity.js'

@@ -244,7 +244,12 @@ describe('over the real UDS parent link', () => {
         hubCertSha256: FINGERPRINT,
         timestampMs: clock,
       } as const
-      await expect(child.signNodeStreamProof(claims)).rejects.toThrow(/no dial instruction/)
+      // The refusal crosses the link with its CODE, not as a plain string.
+      await expect(child.signNodeStreamProof(claims)).rejects.toMatchObject({
+        name: 'NodeStreamSignRefusedError',
+        code: 'ticket-unknown',
+        message: expect.stringMatching(/no dial instruction/),
+      })
       // The identity is the CONNECTION's runner: a delivery to "runner-1" is what unlocks it.
       signer.noteDelivered('runner-1', 'abc123')
       const signed = await child.signNodeStreamProof(claims)
@@ -252,9 +257,46 @@ describe('over the real UDS parent link', () => {
       // A session id carrying payload lines is refused by the parent, whatever the child typed.
       await expect(
         child.signNodeStreamProof({ ...claims, role: 'opener', sessionId: 'x\nopener\nAA\n1' }),
-      ).rejects.toThrow()
+      ).rejects.toMatchObject({ code: 'proof-invalid' })
+      // Another runner's session is named as such.
+      signer.noteDelivered('someone-else', 'theirs')
+      await expect(
+        child.signNodeStreamProof({ ...claims, sessionId: 'theirs' }),
+      ).rejects.toMatchObject({ code: 'wrong-role' })
     } finally {
       await child.close()
+      await registry.close()
+    }
+  })
+})
+
+describe('a parent with no signer', () => {
+  it('answers a forked runner with no-mesh-identity, by code', async () => {
+    const nodeId = `nosigner-${process.pid}-${Math.random().toString(36).slice(2)}`
+    const registry = new LocalChildRegistry({
+      server: createLocalTransport().createServer(nodeId),
+      nodeStreamSigner: signForForkedChild,
+    })
+    await registry.start()
+    const child = new LocalChildClient({
+      nodeId,
+      childId: 'runner-1',
+      caps: [],
+      dispatch: async () => null,
+    })
+    await child.start()
+    try {
+      await expect(
+        child.signNodeStreamProof({
+          sessionId: 'abc123',
+          role: 'opener',
+          hubCertSha256: FINGERPRINT,
+          timestampMs: clock,
+        }),
+      ).rejects.toMatchObject({ code: 'no-mesh-identity' })
+    } finally {
+      await child.close()
+      await registry.close()
     }
   })
 })

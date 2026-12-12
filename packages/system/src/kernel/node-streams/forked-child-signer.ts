@@ -25,6 +25,7 @@ import {
   type IScopedLogger,
   type NodeStreamRefusalCode,
   type NodeStreamRole,
+  NodeStreamRefusalCodeSchema,
   NodeStreamRoleSchema,
 } from '@dominevo/types'
 import { NODE_STREAM_PROOF_MAX_SKEW_MS, NODE_STREAM_TICKET_TTL_MS } from '@dominevo/types/addon'
@@ -63,6 +64,18 @@ export interface NodeStreamSignReply {
   readonly leafPem: string
 }
 export const NodeStreamSignReplySchema: z.ZodType<NodeStreamSignReply> = signReplyShape
+
+/** A parent's refusal as it crosses the link: a typed code, so the child can name the reason. */
+export interface NodeStreamSignRefusal {
+  readonly refused: { readonly code: NodeStreamRefusalCode; readonly detail: string }
+}
+export type NodeStreamSignAnswer = NodeStreamSignReply | NodeStreamSignRefusal
+
+const signAnswerShape = z.union([
+  signReplyShape,
+  z.object({ refused: z.object({ code: NodeStreamRefusalCodeSchema, detail: z.string() }) }),
+])
+export const NodeStreamSignAnswerSchema: z.ZodType<NodeStreamSignAnswer> = signAnswerShape
 
 export class NodeStreamSignRefusedError extends Error {
   constructor(
@@ -233,18 +246,34 @@ export function getProcessForkedChildSigner(): ForkedChildSigner | null {
   return isSigner(value) ? value : null
 }
 
-/** What a parent's `LocalChildRegistry` calls: the process signer, or a refusal when none is installed. */
-export function signForForkedChild(
+/**
+ * What a parent's `LocalChildRegistry` calls: the process signer's answer. A refusal is an ANSWER
+ * with its code (never a thrown string), so the child can tell a rate limit from a missing key.
+ */
+export async function signForForkedChild(
   childId: string,
   request: unknown,
-): Promise<NodeStreamSignReply> {
-  const signer = getProcessForkedChildSigner()
-  if (signer === null) {
-    return Promise.reject(
-      new NodeStreamSignRefusedError('no-mesh-identity', 'this node installed no signer'),
-    )
+): Promise<NodeStreamSignAnswer> {
+  return answerForkedChildSign(getProcessForkedChildSigner(), childId, request)
+}
+
+/** The same answer for an explicit signer (`null`: this node installed none). */
+export async function answerForkedChildSign(
+  signer: ForkedChildSigner | null,
+  childId: string,
+  request: unknown,
+): Promise<NodeStreamSignAnswer> {
+  try {
+    if (signer === null) {
+      throw new NodeStreamSignRefusedError('no-mesh-identity', 'this node installed no signer')
+    }
+    return await signer.sign(childId, request)
+  } catch (cause) {
+    if (cause instanceof NodeStreamSignRefusedError) {
+      return { refused: { code: cause.code, detail: cause.message } }
+    }
+    throw cause
   }
-  return signer.sign(childId, request)
 }
 
 /** The parent just delivered `sessionId`'s dial instruction to `childId`. No-op without a signer. */

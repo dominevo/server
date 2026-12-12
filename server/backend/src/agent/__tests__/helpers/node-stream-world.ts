@@ -19,6 +19,7 @@ import type {
 } from '@dominevo/types'
 import {
   createAddonNodeStreamsFacility,
+  answerForkedChildSign,
   createForkedChildSigner,
   createLocalTransport,
   LocalChildClient,
@@ -189,7 +190,7 @@ export async function startNodeStreamWorld(
       const socketNode = `ns-${process.pid}-${nodeId}-${Math.random().toString(36).slice(2)}`
       const registry = new LocalChildRegistry({
         server: createLocalTransport().createServer(socketNode),
-        nodeStreamSigner: (childId, request) => signer.sign(childId, request),
+        nodeStreamSigner: (childId, request) => answerForkedChildSign(signer, childId, request),
       })
       await registry.start()
       const child = new LocalChildClient({

@@ -24,6 +24,7 @@ import type {
   NodeStreamTicket,
 } from '@dominevo/types'
 import { WebSocket } from 'ws'
+import { NodeStreamSignRefusedError } from './forked-child-signer.js'
 import type { NodeStreamProver } from './mesh-dial-identity.js'
 import { NODE_STREAM_WS_CLIENT_OPTIONS } from './node-stream-splice.js'
 
@@ -140,7 +141,13 @@ export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubD
       tags,
       meta: { ...meta, reason },
     })
-    return refused('no-mesh-identity', `no proof could be signed: ${reason}`)
+    // A parent's refusal keeps its own code (rate limit, unknown ticket, wrong runner, or
+    // `no-mesh-identity` when it holds no key); `no-mesh-identity` is never a guess for a prover
+    // that merely failed (a broken parent link, a bad key): that is a failed dial.
+    if (cause instanceof NodeStreamSignRefusedError) {
+      return refused(cause.code, `no proof could be signed: ${reason}`)
+    }
+    return refused('dial-failed', `no proof could be signed: ${reason}`)
   }
   const hello = Buffer.from(JSON.stringify({ role, proof })).toString('base64url')
   const ws = new WebSocket(ticket.url, {

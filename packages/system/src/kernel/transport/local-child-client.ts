@@ -27,7 +27,8 @@ import type {
   NodeStreamSignRequestMessage,
 } from './child-cap-protocol.js'
 import {
-  NodeStreamSignReplySchema,
+  NodeStreamSignAnswerSchema,
+  NodeStreamSignRefusedError,
   type NodeStreamSignReply,
 } from '../node-streams/forked-child-signer.js'
 import { createLocalTransport } from './create-local-transport.js'
@@ -518,7 +519,11 @@ export class LocalChildClient {
       throw new Error('LocalChildClient: signNodeStreamProof before start')
     }
     const message: NodeStreamSignRequestMessage = { kind: 'node-stream-sign', ...request }
-    return NodeStreamSignReplySchema.parse(await this.channel.request(message))
+    const answer = NodeStreamSignAnswerSchema.parse(await this.channel.request(message))
+    if ('refused' in answer) {
+      throw new NodeStreamSignRefusedError(answer.refused.code, answer.refused.detail)
+    }
+    return answer
   }
 
   /** The method's declared `timeoutMs`, as per-request options (none ⇒ the channel default). */
