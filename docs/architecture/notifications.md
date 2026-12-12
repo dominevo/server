@@ -4967,6 +4967,9 @@ default request bound (`DEFAULT_UDS_REQUEST_TIMEOUT_MS`, 60 s). A slow member (a
 takes 65 to 99 s) used to hold the whole group past it: the caller recorded a timeout and the
 outbox, which sends a group once, marked the row `dead` for an announcement that had played.
 
+- **One deadline covers the whole pass**, from the start of the send: a fallback runs under what is
+  left, and one with no time left is reported `pending` without being started (logged with the
+  group and device tags).
 - **Each member runs under `GROUP_MEMBER_BOUND_MS`**, a constant strictly below the caller's bound
   (`group-notification-output.ts`). Members settle concurrently; a fallback
   (`onlyIfUndelivered`) waits for the others.
@@ -4976,8 +4979,9 @@ outbox, which sends a group once, marked the row `dead` for an announcement that
   its late outcome is logged (`group member late outcome`) with the group and device tags.
 - **Every member outcome is one log line**, a success included (`group member delivered`, D391).
 - **The row follows the members.** `SendResult.success` is `false` only when at least one member
-  failed and none was sent or is pending; any sent or pending member makes the row `sent`. The
-  per-member breakdown is `SendResult.members`; a member that failed next to one that got the
+  failed and none was sent or is pending. The
+  row is `sent` once any member was sent or is still pending; a partial failure shows only in
+  `members` and the logs. The per-member breakdown is `SendResult.members`; a member that failed next to one that got the
   notification stays visible there and in the log, and is not retried by the outbox (a group is
   sent once, `isSentOnceTarget`).
 - **The Alexa speak path cannot answer earlier.** `import-alexa` awaits the one Amazon behaviour

@@ -43,7 +43,7 @@ import { groupTargetKind } from './group-descriptor.js'
 import { MemberLedger } from './member-ledger.js'
 
 /** Head-room a group keeps under its caller's request bound to answer, report and log. */
-const GROUP_ANSWER_MARGIN_MS = 15_000
+export const GROUP_ANSWER_MARGIN_MS = 15_000
 
 /**
  * How long one member may run before the group stops waiting for it. `notification-output.send` names
@@ -115,9 +115,12 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     group: Target,
     notification: Notification,
     isTest?: boolean,
+    deadlineAt?: number,
   ) => Promise<GroupDeliveryReport>
 } {
   const { logger } = deps
+  /** One deadline for a whole pass, members and fallbacks together, from the start of the send. */
+  const passDeadline = (): number => Date.now() + (deps.memberBoundMs ?? GROUP_MEMBER_BOUND_MS)
   /**
    * The season and holiday for a `schedule` member that names one. A reading that cannot be had
    * leaves the member inactive (the schedule names a mode nobody answered) and says so (D49).
@@ -248,7 +251,12 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     member: GroupMember,
     notification: Notification,
     running: Promise<MemberOutcome>,
+    deadlineAt: number,
   ): Promise<MemberOutcome> {
+    const boundMs = Math.max(
+      0,
+      Math.min(deps.memberBoundMs ?? GROUP_MEMBER_BOUND_MS, deadlineAt - Date.now()),
+    )
     const tags = {
       groupId: group.id,
       ...(notification.deviceId !== undefined ? { deviceId: notification.deviceId } : {}),
@@ -262,7 +270,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     )
     let timer: ReturnType<typeof setTimeout> | undefined
     const bound = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), deps.memberBoundMs ?? GROUP_MEMBER_BOUND_MS)
+      timer = setTimeout(() => resolve(null), boundMs)
     })
     const first = await Promise.race([settled, bound])
     clearTimeout(timer)
@@ -272,14 +280,16 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       meta: {
         groupId: group.id,
         targetId: member.targetId,
-        boundMs: deps.memberBoundMs ?? GROUP_MEMBER_BOUND_MS,
+        boundMs: boundMs,
       },
     })
     void settled.then((late) => {
-      logger.info('group member late outcome', {
+      const line = {
         tags,
         meta: { groupId: group.id, targetId: member.targetId, status: late.status },
-      })
+      }
+      if (late.status === 'failed') logger.warn('group member late outcome', line)
+      else logger.info('group member late outcome', line)
     })
     return { targetId: member.targetId, status: 'pending' }
   }
@@ -288,6 +298,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     group: Target,
     notification: Notification,
     isTest: boolean,
+    deadlineAt: number,
   ): Promise<GroupDeliveryReport> {
     const { members, invalid } = groupMembersOf(group.config)
     if (invalid > 0) {
@@ -326,6 +337,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
           isTest,
           earlier,
         ),
+        deadlineAt,
       )
     // Members that do not depend on an earlier outcome all go out together, so one slow notifier
     // never delays the rest (planning#1157). A notifier provider owns any serialisation of its own
@@ -345,6 +357,20 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     const earlier: MemberOutcome[] = [...byMember.values()]
     for (const member of members) {
       if (byMember.has(member)) continue
+      // The whole pass answers inside one deadline: a fallback with no time left is not started.
+      if (deadlineAt - Date.now() <= 0 && escalationNeeded(member, earlier)) {
+        logger.warn('group fallback member not started: the group send is out of time', {
+          tags: {
+            groupId: group.id,
+            ...(notification.deviceId !== undefined ? { deviceId: notification.deviceId } : {}),
+          },
+          meta: { groupId: group.id, targetId: member.targetId },
+        })
+        const unstarted: MemberOutcome = { targetId: member.targetId, status: 'pending' }
+        byMember.set(member, unstarted)
+        earlier.push(unstarted)
+        continue
+      }
       const outcome = await run(member, earlier)
       byMember.set(member, outcome)
       earlier.push(outcome)
@@ -363,8 +389,9 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     group: Target,
     notification: Notification,
     isTest = false,
+    deadlineAt: number = passDeadline(),
   ): Promise<GroupDeliveryReport> {
-    if (isTest) return deliverPass(group, notification, true)
+    if (isTest) return deliverPass(group, notification, true, deadlineAt)
     const flightKey = [group.id, MemberLedger.notificationKey(notification)].join('\u0000')
     const running = inFlight.get(flightKey)
     if (running !== undefined) {
@@ -377,7 +404,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       })
       return running
     }
-    const pass = deliverPass(group, notification, false).finally(() => {
+    const pass = deliverPass(group, notification, false, deadlineAt).finally(() => {
       if (inFlight.get(flightKey) === pass) inFlight.delete(flightKey)
     })
     inFlight.set(flightKey, pass)
@@ -389,9 +416,10 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     id: string,
     notification: Notification,
     isTest: boolean,
+    deadlineAt: number,
   ): Promise<SendResult> {
     if (group === null) return { success: false, error: `Unknown target '${id}'` }
-    const report = await deliver(group, notification, isTest)
+    const report = await deliver(group, notification, isTest, deadlineAt)
     const members = [...report.outcomes]
     // Dead only when every member that was tried definitively failed: one that got it, or that is
     // still running at its bound, makes the row sent (a retry of a group is never safe, planning#1177).
@@ -411,12 +439,21 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       error: `Kind '${kind}' does not support credential probing`,
     }),
     send: async ({ targetId, notification }) => {
+      const deadlineAt = passDeadline()
       const group = await deps.store.getById(targetId)
       if (group !== null && !group.enabled) return { success: false, error: 'Target is disabled' }
-      return sendTo(group, targetId, notification, false)
+      return sendTo(group, targetId, notification, false, deadlineAt)
     },
-    testTarget: async ({ targetId, sample }) =>
-      sendTo(await deps.store.getById(targetId), targetId, sample ?? CANNED, true),
+    testTarget: async ({ targetId, sample }) => {
+      const deadlineAt = passDeadline()
+      return sendTo(
+        await deps.store.getById(targetId),
+        targetId,
+        sample ?? CANNED,
+        true,
+        deadlineAt,
+      )
+    },
   }
   return { provider, deliver }
 }

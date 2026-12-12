@@ -13,6 +13,7 @@ import { DEFAULT_UDS_REQUEST_TIMEOUT_MS } from '../../../kernel/transport/socket
 import { GROUP_CAPS } from '../group-descriptor.js'
 import {
   createGroupNotificationOutputProvider,
+  GROUP_ANSWER_MARGIN_MS,
   GROUP_MEMBER_BOUND_MS,
   type MemberKindCaps,
 } from '../group-notification-output.js'
@@ -802,6 +803,46 @@ describe('a group send never outlives its caller (planning#1177)', () => {
 
   it('bounds a member strictly below the default request bound of its caller', () => {
     expect(GROUP_MEMBER_BOUND_MS).toBeLessThan(DEFAULT_UDS_REQUEST_TIMEOUT_MS)
+  })
+
+  it('keeps the answer margin under the caller bound', () => {
+    expect(GROUP_MEMBER_BOUND_MS + GROUP_ANSWER_MARGIN_MS).toBeLessThanOrEqual(
+      DEFAULT_UDS_REQUEST_TIMEOUT_MS,
+    )
+  })
+
+  it('a primary that fails late and a slow fallback still answer inside one bound', async () => {
+    const r = rig()
+    const late = slowGate()
+    r.gates.set('primary', late.promise)
+    r.failing.add('primary')
+    r.gates.set('fb', slowGate().promise)
+    const g = group([{ targetId: 'primary' }, { targetId: 'fb', onlyIfUndelivered: ['primary'] }])
+    const { provider } = r.build([ref('primary', 'x'), ref('fb', 'y')], [g], [], {
+      memberBoundMs: 200,
+    })
+    setTimeout(() => late.open(), 120)
+    const started = Date.now()
+    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION_WITH_DEVICE })
+    expect(Date.now() - started).toBeLessThan(290)
+    expect(result.members).toEqual([
+      { targetId: 'primary', status: 'failed', error: 'boom' },
+      { targetId: 'fb', status: 'pending' },
+    ])
+    expect(result.success).toBe(true)
+  })
+
+  it('a late failure is logged as a warning, a late success as info', async () => {
+    const r = rig()
+    const gate = slowGate()
+    r.gates.set('a', gate.promise)
+    r.failing.add('a')
+    const g = group([{ targetId: 'a' }])
+    const { provider } = r.build([ref('a', 'x')], [g], [], { memberBoundMs: 10 })
+    await provider.send({ targetId: 'g1', notification: NOTIFICATION_WITH_DEVICE })
+    gate.open()
+    await settleOpen()
+    expect(r.lines.find((l) => l.message === 'group member late outcome')?.level).toBe('warn')
   })
 
   it('answers at the member bound: a slow member is pending, the row is sent, the late outcome is logged with tags', async () => {

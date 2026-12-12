@@ -576,6 +576,7 @@ export const notificationOutputCapability = {
     ),
     // Dispatch — routed to ONE provider by addonId in the call input.
     /** Deliver a notification to one target. */
+    // A `timeoutMs` added here must stay above the notifier group's member bound (core-notifier).
     send: method(
       z.object({ targetId: z.string(), notification: NotificationSchema }),
       SendResultSchema,
