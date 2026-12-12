@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification that carries a live view now logs the grant it minted, so a delivered live view can be told from a dropped one.
+
 ## [0.1.45] - 2026-12-12
 
 ### Changed

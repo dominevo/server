@@ -7,6 +7,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import {
+  type LogLine,
+  makeRecordingLogger,
+} from '../../pipeline-analytics/__tests__/boot-analytics.js'
 import { NcActionTokenRegistry, verifyActionSignature, signActionToken } from '../action-token.js'
 import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
 import { mintLiveViewGrant } from '../live-view-grant.js'
@@ -60,12 +64,13 @@ async function deliver(opts: {
   base?: string | null
   row?: NcOutboxEntry
   clock?: { now: number }
+  logs?: LogLine[]
 }) {
   const sends: NcSendInput[] = []
   const registry = new NcActionTokenRegistry(() => opts.clock?.now ?? T0)
   const base = opts.base === undefined ? 'https://hub.example.com' : opts.base
   const dispatcher = new NcDispatcher({
-    logger: makeSilentLogger(),
+    logger: opts.logs === undefined ? makeSilentLogger() : makeRecordingLogger(opts.logs),
     listTargets: async () => [opts.target ?? phone],
     send: async (input) => {
       sends.push(input)
@@ -128,6 +133,16 @@ describe('live view grant at send', () => {
     expect(sends).toHaveLength(1)
     expect(sends[0]?.notification.attachments ?? []).toEqual([])
     expect(result).toMatchObject({ ok: true, liveOmitted: reason })
+  })
+
+  it('logs the grant it minted, tagged with the device, so a delivered live view is visible (D391)', async () => {
+    const logs: LogLine[] = []
+    const { sends } = await deliver({ logs })
+    const live =
+      sends[0]?.notification.attachments?.filter((a) => a.mediaType === 'live-grant') ?? []
+    const grantId = new URL(live[0]?.url ?? '').pathname.split('/').pop()
+    const line = logs.find((l) => l.message === 'notification carries a live view grant')
+    expect(line?.extras).toMatchObject({ tags: { deviceId: 101 }, meta: { grantId } })
   })
 
   it('a rule that did not ask mints nothing and records nothing', async () => {

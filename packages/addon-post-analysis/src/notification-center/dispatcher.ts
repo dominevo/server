@@ -2207,6 +2207,17 @@ export class NcDispatcher {
         targetId: target.id,
       })
       if (!grant.ok) return omit(grant.reason)
+      // The success path speaks too (D391): the grant url travels only inside the push, so
+      // without this line a delivered live view and a silently dropped one look the same.
+      this.deps.logger.info('notification carries a live view grant', {
+        tags: { deviceId: entry.deviceId },
+        meta: {
+          ruleId: entry.ruleId,
+          targetId: target.id,
+          grantId: grant.grantId,
+          expiresAt: grant.expiresAt,
+        },
+      })
       return { attachments: [{ mediaType: 'live-grant', url: grant.url }] }
     } catch (err) {
       return omit('mint-failed', String(err))
