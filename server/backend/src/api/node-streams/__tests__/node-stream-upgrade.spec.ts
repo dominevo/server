@@ -17,6 +17,7 @@ import { createNodeStreamProofVerifier } from '../node-stream-proof-verifier.js'
 import {
   NODE_STREAM_HELLO_HEADER,
   NODE_STREAM_MAX_FAILURES,
+  createFailureLimiter,
   NODE_STREAM_ROUTE,
   createNodeStreamUpgradeHandler,
 } from '../node-stream-upgrade.js'
@@ -284,5 +285,20 @@ describe('/_kernel/node-stream', () => {
       })
     }
     expect(w.takenPaths).toEqual([])
+  })
+})
+
+describe('the failure limiter', () => {
+  // Disarm: restore `failures.clear()` at the bound -> the blocked address is forgotten.
+  it('evicts the quietest address at the bound and keeps the rest, never clearing the table', () => {
+    const limiter = createFailureLimiter(() => 1_000, 3)
+    limiter.record('quiet')
+    for (let i = 0; i < NODE_STREAM_MAX_FAILURES; i++) limiter.record('abuser')
+    limiter.record('other')
+    expect(limiter.blocked('abuser')).toBe(true)
+    limiter.record('fresh') // the table is full: the oldest, 'quiet', goes
+    expect(limiter.blocked('abuser')).toBe(true)
+    for (let i = 0; i < NODE_STREAM_MAX_FAILURES - 1; i++) limiter.record('quiet')
+    expect(limiter.blocked('quiet')).toBe(false) // it started again from zero: 9, not 10
   })
 })

@@ -50,7 +50,10 @@ export interface NodeStreamUpgradeDeps {
 }
 
 /** Failed attempts per remote address inside a sliding window. */
-export function createFailureLimiter(now: () => number): {
+export function createFailureLimiter(
+  now: () => number,
+  maxTracked: number = MAX_TRACKED_ADDRESSES,
+): {
   blocked(address: string): boolean
   record(address: string): void
 } {
@@ -65,8 +68,16 @@ export function createFailureLimiter(now: () => number): {
   return {
     blocked: (address) => recent(address).length >= NODE_STREAM_MAX_FAILURES,
     record: (address) => {
-      if (failures.size >= MAX_TRACKED_ADDRESSES && !failures.has(address)) failures.clear()
-      failures.set(address, [...recent(address), now()])
+      const kept = recent(address)
+      // At the bound, the address that has been quiet longest goes; the others keep their count
+      // (a flood of fresh addresses must not reset one that is already blocked).
+      if (failures.size >= maxTracked && !failures.has(address)) {
+        const oldest = failures.keys().next()
+        if (!oldest.done) failures.delete(oldest.value)
+      }
+      // Re-insert so the Map's order is least-recently-failed first.
+      failures.delete(address)
+      failures.set(address, [...kept, now()])
     },
   }
 }
