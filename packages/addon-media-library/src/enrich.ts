@@ -147,6 +147,13 @@ function usable(provider: MetadataProvider, ids: LookupIds): LookupIds {
   }
 }
 
+/** The pinned id a provider resolves natively: a pin holding it is final, a pin of other ids is not. */
+const OWN_ID_KEY: Readonly<Record<string, LookupKey | undefined>> = {
+  tmdb: 'tmdbId',
+  tvdb: 'tvdbId',
+  omdb: 'imdbId',
+}
+
 function hasId(ids: LookupIds): boolean {
   return ids.tvdbId !== null || ids.imdbId !== null || ids.tmdbId !== null
 }
@@ -337,8 +344,16 @@ class Enricher {
     const ask = this.lookupAsk(provider, item, held)
     if (provider.lookup !== undefined && ask !== null) {
       const found = await this.lookup(provider, provider.lookup.bind(provider), item, kind, ask.ids)
-      // A pinned id nobody knows is final; an id the arr or a sidecar gave falls back to the title.
-      if (found !== null || ask.fromPin) return found
+      // A pin holding THIS provider's own id is final; a pin of foreign ids it cannot resolve, and an id the
+      // arr or a sidecar gave, fall back to the title search.
+      if (found !== null) return found
+      if (ask.fromPin) {
+        const own = OWN_ID_KEY[provider.id]
+        if (own === undefined || ask.ids[own] !== null) return found
+        this.deps.logger.info('a pin of foreign ids found nothing: asking by title instead', {
+          meta: { provider: provider.id, item: item.id, title, ids: ask.ids },
+        })
+      }
     }
     const key = `${this.keyOf(provider)}:id2:${kind}:${foldTitle(title)}:${year ?? 0}`
     const known = this.cachedMatch(provider, key)

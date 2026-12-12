@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A movie pinned with only a TVDB id now still gets its TMDB match by title search instead of staying unmatched.
+
 ## [0.1.36] - 2026-12-12
 
 ### Changed
