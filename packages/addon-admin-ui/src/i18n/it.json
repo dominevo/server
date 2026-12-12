@@ -934,7 +934,8 @@
         "targetDisabled": "Il notificatore è disattivato",
         "contentFilter": "Il suo filtro sui contenuti non include questo evento",
         "escalationNotNeeded": "Non necessario: il membro di cui è riserva l'ha ricevuta"
-      }
+      },
+      "memberPending": "Consegna in corso: esito non ancora noto"
     },
     "notificationTexts": {
       "englishFallback": "Fallback in inglese",

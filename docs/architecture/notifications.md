@@ -4959,6 +4959,32 @@ state-word transition.
   `targetMode` when writing arm/disarm actions so a profile-selected mode is
   what the button arms.
 
+## A notifier GROUP answers inside its caller's bound (planning#1177, D1071)
+
+A group target (`core-notifier`, `NOTIFIER_GROUP_KIND`) fans one `notificationOutput.send` out to
+its members. `send` declares no `timeoutMs`, so the caller (the outbox, an automation) holds the
+default request bound (`DEFAULT_UDS_REQUEST_TIMEOUT_MS`, 60 s). A slow member (an Alexa speak that
+takes 65 to 99 s) used to hold the whole group past it: the caller recorded a timeout and the
+outbox, which sends a group once, marked the row `dead` for an announcement that had played.
+
+- **Each member runs under `GROUP_MEMBER_BOUND_MS`**, a constant strictly below the caller's bound
+  (`group-notification-output.ts`). Members settle concurrently; a fallback
+  (`onlyIfUndelivered`) waits for the others.
+- **A member still running at its bound is `pending`**, a fourth `GroupMemberOutcome` status beside
+  `sent`, `failed` (with its error) and `skipped` (with its reason, e.g. `schedule-inactive`). It is
+  not a failure, and a fallback is not escalated for a pending primary. The work is not cancelled:
+  its late outcome is logged (`group member late outcome`) with the group and device tags.
+- **Every member outcome is one log line**, a success included (`group member delivered`, D391).
+- **The row follows the members.** `SendResult.success` is `false` only when at least one member
+  failed and none was sent or is pending; any sent or pending member makes the row `sent`. The
+  per-member breakdown is `SendResult.members`; a member that failed next to one that got the
+  notification stays visible there and in the log, and is not retried by the outbox (a group is
+  sent once, `isSentOnceTarget`).
+- **The Alexa speak path cannot answer earlier.** `import-alexa` awaits the one Amazon behaviour
+  POST (`run_behavior`); there is no accepted-versus-finished signal before it returns, so the
+  speak provider keeps answering when that call does. The group bound is what keeps the caller
+  from timing out.
+
 ## Traps
 
 - **A new cap field is validated by the SERVER closure, not the addon.** A new

@@ -32,6 +32,13 @@ describe('NotificationGroupMemberOutcomes', () => {
     expect(rows[2]?.textContent).toContain('HTTP 401')
   })
 
+  it('reads a member still running at its bound as pending, not failed', () => {
+    render(<NotificationGroupMemberOutcomes members={[{ targetId: 'echo', status: 'pending' }]} />)
+    const row = screen.getByTestId('group-member-outcome')
+    expect(row.textContent).toContain('Still delivering')
+    expect(row.textContent).not.toContain('Failed')
+  })
+
   it('renders nothing for a result without members', () => {
     const { container } = render(<NotificationGroupMemberOutcomes members={[]} />)
     expect(container.firstChild).toBeNull()

@@ -9,9 +9,11 @@ import {
   type TargetKindCaps,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_UDS_REQUEST_TIMEOUT_MS } from '../../../kernel/transport/socket-channel.js'
 import { GROUP_CAPS } from '../group-descriptor.js'
 import {
   createGroupNotificationOutputProvider,
+  GROUP_MEMBER_BOUND_MS,
   type MemberKindCaps,
 } from '../group-notification-output.js'
 import { MemberLedger } from '../member-ledger.js'
@@ -84,6 +86,7 @@ function group(members: readonly Record<string, unknown>[]): Target {
 interface BuildOptions {
   readonly unreadable?: readonly { addonId: string; error: string }[]
   readonly listMemberKinds?: () => Promise<readonly MemberKindCaps[]>
+  readonly memberBoundMs?: number
 }
 
 interface Rig {
@@ -140,6 +143,7 @@ function rig(): Rig {
       ledger,
       now: () => clock.now,
       logger: recordingLogger(lines),
+      ...(options.memberBoundMs !== undefined ? { memberBoundMs: options.memberBoundMs } : {}),
     })
   return { sent, lines, failing, gates, alarm, modes, clock, build }
 }
@@ -183,7 +187,7 @@ describe('group send', () => {
     expect(provider).toBeDefined()
   })
 
-  it('an outbox retry re-sends only the members that failed', async () => {
+  it('a second send of the same notification re-sends only the members that failed', async () => {
     const r = rig()
     const g = group([{ targetId: 'a' }, { targetId: 'b' }])
     const { provider } = r.build([ref('a', 'ntfy'), ref('b', 'telegram')], [g])
@@ -192,8 +196,9 @@ describe('group send', () => {
       targetId: 'g1',
       notification: NOTIFICATION,
     })
-    expect(first.success).toBe(false)
-    expect(first.error).toContain('b: boom')
+    // 'a' got it, so the row is sent; the failure of 'b' stays in the per-member outcomes.
+    expect(first.success).toBe(true)
+    expect(first.members).toContainEqual({ targetId: 'b', status: 'failed', error: 'boom' })
     r.failing.delete('b')
     r.sent.length = 0
     const retry = await provider.send({
@@ -486,7 +491,8 @@ describe('group per-member outcome and the test press', () => {
       targetId: 'g1',
       notification: NOTIFICATION,
     })
-    expect(result.success).toBe(false)
+    // One member got it, so the row is sent: only an all-failed group is dead (planning#1177).
+    expect(result.success).toBe(true)
     expect(result.members).toEqual([
       { targetId: 'ok', status: 'sent' },
       { targetId: 'bad', status: 'failed', error: 'boom' },
@@ -777,5 +783,94 @@ describe('group delivery is parallel, joined and keyed without the body (plannin
     for (const open of opens) open()
     await pending
     expect(r.sent).toHaveLength(6)
+  })
+})
+
+describe('a group send never outlives its caller (planning#1177)', () => {
+  const NOTIFICATION_WITH_DEVICE: Notification = { ...NOTIFICATION, deviceId: 5356 }
+  const settleOpen = async (): Promise<void> => {
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  function slowGate(): { readonly promise: Promise<void>; readonly open: () => void } {
+    let open: () => void = () => undefined
+    const promise = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    return { promise, open }
+  }
+
+  it('bounds a member strictly below the default request bound of its caller', () => {
+    expect(GROUP_MEMBER_BOUND_MS).toBeLessThan(DEFAULT_UDS_REQUEST_TIMEOUT_MS)
+  })
+
+  it('answers at the member bound: a slow member is pending, the row is sent, the late outcome is logged with tags', async () => {
+    const r = rig()
+    const slow = slowGate()
+    r.gates.set('alexa', slow.promise)
+    const g = group([{ targetId: 'alexa' }, { targetId: 'zentik' }])
+    const { provider } = r.build([ref('alexa', 'alexa'), ref('zentik', 'zentik')], [g], [], {
+      memberBoundMs: 20,
+    })
+    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION_WITH_DEVICE })
+    expect(result.success).toBe(true)
+    expect(result.members).toEqual([
+      { targetId: 'alexa', status: 'pending' },
+      { targetId: 'zentik', status: 'sent' },
+    ])
+    expect(r.lines.some((l) => l.message === 'group member still running at its bound')).toBe(true)
+    slow.open()
+    await settleOpen()
+    const late = r.lines.find((l) => l.message === 'group member late outcome')
+    expect(late?.tags).toMatchObject({ deviceId: 5356 })
+    expect(late?.meta).toMatchObject({ targetId: 'alexa', status: 'sent' })
+  })
+
+  it('a group whose only member is pending is sent, not dead', async () => {
+    const r = rig()
+    r.gates.set('alexa', slowGate().promise)
+    const g = group([{ targetId: 'alexa' }])
+    const { provider } = r.build([ref('alexa', 'alexa')], [g], [], { memberBoundMs: 10 })
+    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    expect(result).toMatchObject({ success: true, members: [{ status: 'pending' }] })
+  })
+
+  it('the row is dead only when every attempted member failed', async () => {
+    const r = rig()
+    r.failing.add('a')
+    r.failing.add('b')
+    const g = group([{ targetId: 'a' }, { targetId: 'b' }, { targetId: 'off' }])
+    const { provider } = r.build(
+      [ref('a', 'x'), ref('b', 'x'), ref('off', 'x', { enabled: false })],
+      [g],
+    )
+    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('2 of 3')
+  })
+
+  it('logs a delivered member, not only the failures (D391)', async () => {
+    const r = rig()
+    const g = group([{ targetId: 'a' }])
+    const { provider } = r.build([ref('a', 'x')], [g])
+    await provider.send({ targetId: 'g1', notification: NOTIFICATION_WITH_DEVICE })
+    const line = r.lines.find((l) => l.message === 'group member delivered')
+    expect(line?.level).toBe('info')
+    expect(line?.tags).toMatchObject({ deviceId: 5356, groupId: 'g1' })
+    expect(line?.meta).toMatchObject({ targetId: 'a' })
+  })
+
+  it('a fallback is not tried while its primary is pending', async () => {
+    const r = rig()
+    r.gates.set('echo', slowGate().promise)
+    const g = group([{ targetId: 'echo' }, { targetId: 'fb', onlyIfUndelivered: ['echo'] }])
+    const { deliver } = r.build([ref('echo', 'alexa'), ref('fb', 'ntfy')], [g], [], {
+      memberBoundMs: 10,
+    })
+    const report = await deliver(g, NOTIFICATION)
+    expect(report.outcomes.map((o) => [o.targetId, o.status])).toEqual([
+      ['echo', 'pending'],
+      ['fb', 'skipped'],
+    ])
   })
 })

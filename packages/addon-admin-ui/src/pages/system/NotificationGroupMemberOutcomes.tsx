@@ -89,6 +89,14 @@ export function NotificationGroupMemberOutcomes({
               {t('system.notificationTestPanel.memberSent', 'Sent')}
             </span>
           )}
+          {member.status === 'pending' && (
+            <span className="text-warning">
+              {t(
+                'system.notificationTestPanel.memberPending',
+                'Still delivering: the outcome is not known yet',
+              )}
+            </span>
+          )}
           {member.status === 'skipped' && (
             <>
               <span className="text-warning">

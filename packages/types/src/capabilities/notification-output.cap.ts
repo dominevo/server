@@ -471,7 +471,7 @@ export const GroupSkipReasonSchema = z.enum([
 ])
 export type GroupSkipReason = z.infer<typeof GroupSkipReasonSchema>
 
-/** What happened to one member of one group send: `reason` is set when skipped, `error` when failed. */
+/** What happened to one member of one group send: `reason` is set when skipped, `error` when failed, `pending` when it outlived its bound. */
 export const GroupMemberOutcomeSchema = z.discriminatedUnion('status', [
   z.object({ targetId: z.string(), status: z.literal('sent') }),
   z.object({
@@ -484,6 +484,11 @@ export const GroupMemberOutcomeSchema = z.discriminatedUnion('status', [
     status: z.literal('failed'),
     error: z.string(),
   }),
+  /**
+   * The member was still running at the group's per-member bound: its outcome is unknown, not a
+   * failure (the group answers its caller in time; the late outcome is logged when it arrives).
+   */
+  z.object({ targetId: z.string(), status: z.literal('pending') }),
 ])
 export type GroupMemberOutcome = z.infer<typeof GroupMemberOutcomeSchema>
 

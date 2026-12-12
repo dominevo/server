@@ -38,8 +38,19 @@ import {
   type TargetKindCaps,
   type TimeSite,
 } from '@dominevo/types'
+import { DEFAULT_UDS_REQUEST_TIMEOUT_MS } from '../../kernel/transport/socket-channel.js'
 import { groupTargetKind } from './group-descriptor.js'
 import { MemberLedger } from './member-ledger.js'
+
+/** Head-room a group keeps under its caller's request bound to answer, report and log. */
+const GROUP_ANSWER_MARGIN_MS = 15_000
+
+/**
+ * How long one member may run before the group stops waiting for it. `notification-output.send` names
+ * no `timeoutMs`, so its caller (the outbox, an automation) holds the default request bound; the
+ * group must answer inside it or the caller records a failure for a send that went out (planning#1177).
+ */
+export const GROUP_MEMBER_BOUND_MS = DEFAULT_UDS_REQUEST_TIMEOUT_MS - GROUP_ANSWER_MARGIN_MS
 
 /** A target kind and what it delivers. */
 export interface MemberKindCaps {
@@ -78,6 +89,8 @@ export interface GroupNotificationOutputDeps {
   /** `site-modes.getModes`, read only for a schedule member whose schedule names a season or holiday. */
   readonly readSiteModes?: () => Promise<SiteModesReading>
   readonly ledger: MemberLedger
+  /** Per-member bound; defaults to {@link GROUP_MEMBER_BOUND_MS}. */
+  readonly memberBoundMs?: number
   readonly now: () => number
   readonly logger: IScopedLogger
 }
@@ -211,6 +224,10 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       }
       if (!isTest) deps.ledger.markDelivered(group.id, notificationKey, member.targetId)
       deps.ledger.markSent(group.id, member.targetId)
+      logger.info('group member delivered', {
+        tags,
+        meta: { groupId: group.id, targetId: member.targetId },
+      })
       return { targetId: member.targetId, status: 'sent' }
     } catch (err) {
       const error = errMsg(err)
@@ -220,6 +237,51 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       })
       return { targetId: member.targetId, status: 'failed', error }
     }
+  }
+
+  /**
+   * Waits for a member at most `memberBoundMs`. A member still running then is `pending`, not failed:
+   * the send may well complete (a slow speaker), and its late outcome is logged when it arrives.
+   */
+  async function boundMember(
+    group: Target,
+    member: GroupMember,
+    notification: Notification,
+    running: Promise<MemberOutcome>,
+  ): Promise<MemberOutcome> {
+    const tags = {
+      groupId: group.id,
+      ...(notification.deviceId !== undefined ? { deviceId: notification.deviceId } : {}),
+    }
+    const settled = running.catch(
+      (err: unknown): MemberOutcome => ({
+        targetId: member.targetId,
+        status: 'failed',
+        error: errMsg(err),
+      }),
+    )
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const bound = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), deps.memberBoundMs ?? GROUP_MEMBER_BOUND_MS)
+    })
+    const first = await Promise.race([settled, bound])
+    clearTimeout(timer)
+    if (first !== null) return first
+    logger.warn('group member still running at its bound', {
+      tags,
+      meta: {
+        groupId: group.id,
+        targetId: member.targetId,
+        boundMs: deps.memberBoundMs ?? GROUP_MEMBER_BOUND_MS,
+      },
+    })
+    void settled.then((late) => {
+      logger.info('group member late outcome', {
+        tags,
+        meta: { groupId: group.id, targetId: member.targetId, status: late.status },
+      })
+    })
+    return { targetId: member.targetId, status: 'pending' }
   }
 
   async function deliverPass(
@@ -249,16 +311,21 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         return new Map()
       })
     const run = (member: GroupMember, earlier: readonly MemberOutcome[]): Promise<MemberOutcome> =>
-      deliverMember(
+      boundMember(
         group,
         member,
         notification,
-        key,
-        targets,
-        unreadableHolders,
-        byKind,
-        isTest,
-        earlier,
+        deliverMember(
+          group,
+          member,
+          notification,
+          key,
+          targets,
+          unreadableHolders,
+          byKind,
+          isTest,
+          earlier,
+        ),
       )
     // Members that do not depend on an earlier outcome all go out together, so one slow notifier
     // never delays the rest (planning#1157). A notifier provider owns any serialisation of its own
@@ -326,8 +393,11 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     if (group === null) return { success: false, error: `Unknown target '${id}'` }
     const report = await deliver(group, notification, isTest)
     const members = [...report.outcomes]
+    // Dead only when every member that was tried definitively failed: one that got it, or that is
+    // still running at its bound, makes the row sent (a retry of a group is never safe, planning#1177).
     const failed = members.some((outcome) => outcome.status === 'failed')
-    return failed
+    const reached = members.some((o) => o.status === 'sent' || o.status === 'pending')
+    return failed && !reached
       ? { success: false, error: summary(report.outcomes), members }
       : { success: true, members }
   }

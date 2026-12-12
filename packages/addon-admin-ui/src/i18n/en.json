@@ -934,7 +934,8 @@
         "targetDisabled": "The notifier is disabled",
         "contentFilter": "Its content filter does not include this event",
         "escalationNotNeeded": "Not needed: the member it backs up received it"
-      }
+      },
+      "memberPending": "Still delivering: the outcome is not known yet"
     },
     "notificationTexts": {
       "englishFallback": "English fallback",

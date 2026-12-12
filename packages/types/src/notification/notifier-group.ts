@@ -176,6 +176,8 @@ export function escalationNeeded(
       .filter(
         (outcome) =>
           outcome.status === 'sent' ||
+          // A member still running at its bound has not failed: a fallback now would double it.
+          outcome.status === 'pending' ||
           (outcome.status === 'skipped' && outcome.reason === 'already-delivered'),
       )
       .map((outcome) => outcome.targetId),

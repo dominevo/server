@@ -249,6 +249,10 @@ describe('escalationNeeded', () => {
     ).toBe(false)
   })
 
+  it('is not needed while the primary is pending: it has not failed (planning#1177)', () => {
+    expect(escalationNeeded(fallback, [{ targetId: 'a', status: 'pending' }])).toBe(false)
+  })
+
   it('is needed when the primary failed, was skipped, or has no outcome', () => {
     expect(escalationNeeded(fallback, [{ targetId: 'a', status: 'failed', error: 'x' }])).toBe(true)
     expect(

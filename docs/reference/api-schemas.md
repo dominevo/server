@@ -3306,6 +3306,7 @@ Enum: `"replace" \| "add"`
 - `{ targetId: string; status: "sent" }`
 - `{ targetId: string; status: "skipped"; reason: GroupSkipReasonSchema }`
 - `{ targetId: string; status: "failed"; error: string }`
+- `{ targetId: string; status: "pending" }`
 
 ### `GroupSkipReasonSchema`
 
