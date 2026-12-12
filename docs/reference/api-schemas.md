@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1355 shared schemas.**
+**1361 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -970,6 +970,33 @@ Enum: `"ha" \| "addon" \| "imported"`
 - `profiles`: `CameraBrokerProfileSchema[]`
 - `webrtcSessions`: `number`
 - `rtspRestream`: `boolean`
+
+### `CameraControlEntrySchema`
+
+- `{ kind: "action"; actionId: string; name: string; needsInput: boolean }`
+- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; state: { known: true; value: string } \| { known: false }; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; confirm: boolean }`
+
+### `CameraControlFamilySchema`
+
+Enum: `"switch" \| "lock" \| "cover" \| "siren" \| "button"`
+
+### `CameraControlRefusalSchema`
+
+Enum: `"not-linked" \| "no-access" \| "unavailable"`
+
+### `CameraControlsListResultSchema`
+
+- `entries`: `CameraControlEntrySchema[]`
+
+### `CameraControlsRunResultSchema`
+
+- `{ status: "ok" }`
+- `{ status: "refused"; reason: CameraControlRefusalSchema }`
+
+### `CameraControlTargetSchema`
+
+- `{ kind: "action"; actionId: string }`
+- `{ kind: "device"; deviceId: number; control: string }`
 
 ### `CameraCredentialsSchema`
 

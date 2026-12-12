@@ -1,5 +1,5 @@
 ---
-id: D1170
+id: D1171
 title: A notification's camera controls ride a control flag on the share-view perimeter, never the app session
 status: accepted
 date: 2026-12-12

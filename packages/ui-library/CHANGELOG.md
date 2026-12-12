@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Generated system hooks cover the camera-controls capability
+
 ## [0.1.57] - 2026-12-12
 
 ### Changed

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1737 method paths across 238 capabilities.
+ * Coverage: 1739 method paths across 239 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -182,6 +182,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'calendars.setCalendarPreference': { capName: "calendars", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'calendarSource.listCalendars': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendarSource.listEvents': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'cameraControls.list': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'cameraControls.run': { capName: "camera-controls", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'cameraCredentials.getCredentials': { capName: "camera-credentials", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'cameraCredentials.getStatus': { capName: "camera-credentials", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'cameraGridLayout.applyDeviceSettingsPatch': { capName: "camera-grid-layout", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1799,6 +1801,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "button",
   "calendar-source",
   "calendars",
+  "camera-controls",
   "camera-credentials",
   "camera-grid-layout",
   "camera-pipeline-config",
@@ -2149,6 +2152,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "broker",
   "calendar-source",
   "calendars",
+  "camera-controls",
   "climate-window",
   "cluster-update",
   "composer",
