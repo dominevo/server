@@ -28,7 +28,10 @@ function recordingLogger(lines: LogLine[]): IScopedLogger {
     (level: string) =>
     (
       message: string,
-      options?: { tags?: Record<string, unknown>; meta?: Record<string, unknown> },
+      options?: {
+        tags?: Record<string, unknown>
+        meta?: Record<string, unknown>
+      },
     ) => {
       lines.push({ level, message, tags: options?.tags, meta: options?.meta })
     }
@@ -57,7 +60,14 @@ function ref(
   kind: string,
   over: Partial<NotificationTargetRef> = {},
 ): NotificationTargetRef {
-  return { id, name: id, kind, addonId: `addon-${kind}`, enabled: true, ...over }
+  return {
+    id,
+    name: id,
+    kind,
+    addonId: `addon-${kind}`,
+    enabled: true,
+    ...over,
+  }
 }
 
 function group(members: readonly Record<string, unknown>[]): Target {
@@ -77,9 +87,15 @@ interface BuildOptions {
 }
 
 interface Rig {
-  readonly sent: { addonId: string; targetId: string; notification: Notification }[]
+  readonly sent: {
+    addonId: string
+    targetId: string
+    notification: Notification
+  }[]
   readonly lines: LogLine[]
   readonly failing: Set<string>
+  /** A member whose send waits for this promise before answering. */
+  readonly gates: Map<string, Promise<void>>
   readonly alarm: { state: AlarmState | null }
   readonly modes: { value: SiteModesReading | null }
   readonly clock: { now: number }
@@ -95,6 +111,7 @@ function rig(): Rig {
   const sent: Rig['sent'] = []
   const lines: LogLine[] = []
   const failing = new Set<string>()
+  const gates = new Map<string, Promise<void>>()
   const alarm: { state: AlarmState | null } = { state: 'armed_away' }
   const modes: { value: SiteModesReading | null } = { value: null }
   const clock = { now: Date.UTC(2026, 10, 20, 12, 0) }
@@ -105,10 +122,14 @@ function rig(): Rig {
         list: async () => [...groups],
         getById: async (id: string) => groups.find((g) => g.id === id) ?? null,
       },
-      listTargets: async () => ({ targets, unreadable: options.unreadable ?? [] }),
+      listTargets: async () => ({
+        targets,
+        unreadable: options.unreadable ?? [],
+      }),
       listMemberKinds: options.listMemberKinds ?? (async () => kinds),
       sendToMember: async (input): Promise<SendResult> => {
         sent.push(input)
+        await gates.get(input.targetId)
         return failing.has(input.targetId) ? { success: false, error: 'boom' } : { success: true }
       },
       readAlarmState: async () => alarm.state,
@@ -120,7 +141,7 @@ function rig(): Rig {
       now: () => clock.now,
       logger: recordingLogger(lines),
     })
-  return { sent, lines, failing, alarm, modes, clock, build }
+  return { sent, lines, failing, gates, alarm, modes, clock, build }
 }
 
 describe('group send', () => {
@@ -131,7 +152,10 @@ describe('group send', () => {
       { targetId: 'zentik', templates: { body: 'B: {{body}}' } },
     ])
     const { provider } = r.build([ref('alexa', 'alexa'), ref('zentik', 'zentik')], [g])
-    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: NOTIFICATION,
+    })
     expect(result.success).toBe(true)
     expect(r.sent.map((s) => [s.addonId, s.targetId])).toEqual([
       ['addon-alexa', 'alexa'],
@@ -164,12 +188,18 @@ describe('group send', () => {
     const g = group([{ targetId: 'a' }, { targetId: 'b' }])
     const { provider } = r.build([ref('a', 'ntfy'), ref('b', 'telegram')], [g])
     r.failing.add('b')
-    const first = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    const first = await provider.send({
+      targetId: 'g1',
+      notification: NOTIFICATION,
+    })
     expect(first.success).toBe(false)
     expect(first.error).toContain('b: boom')
     r.failing.delete('b')
     r.sent.length = 0
-    const retry = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    const retry = await provider.send({
+      targetId: 'g1',
+      notification: NOTIFICATION,
+    })
     expect(retry.success).toBe(true)
     expect(r.sent.map((s) => s.targetId)).toEqual(['b'])
   })
@@ -178,17 +208,29 @@ describe('group send', () => {
     const r = rig()
     const g = group([{ targetId: 'a', throttleSec: 60 }])
     const { provider } = r.build([ref('a', 'ntfy')], [g])
-    await provider.send({ targetId: 'g1', notification: { ...NOTIFICATION, eventId: 'e1' } })
-    await provider.send({ targetId: 'g1', notification: { ...NOTIFICATION, eventId: 'e2' } })
+    await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, eventId: 'e1' },
+    })
+    await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, eventId: 'e2' },
+    })
     expect(r.sent).toHaveLength(1)
     r.clock.now += 61_000
-    await provider.send({ targetId: 'g1', notification: { ...NOTIFICATION, eventId: 'e3' } })
+    await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, eventId: 'e3' },
+    })
     expect(r.sent).toHaveLength(2)
   })
 
   it('an alarm member sends only while the panel is in its states, and names an unreadable panel', async () => {
     const r = rig()
-    const member = { targetId: 'a', when: { kind: 'alarm', deviceId: 9, states: ['armed_away'] } }
+    const member = {
+      targetId: 'a',
+      when: { kind: 'alarm', deviceId: 9, states: ['armed_away'] },
+    }
     const { deliver } = r.build([ref('a', 'ntfy')], [])
     expect((await deliver(group([member]), NOTIFICATION)).outcomes[0]?.status).toBe('sent')
     r.alarm.state = 'disarmed'
@@ -212,7 +254,10 @@ describe('group send', () => {
     const line = r.lines.find((l) => l.meta?.['reason'] === 'unknown-target')
     expect(line?.level).toBe('warn')
     expect(line?.tags).toEqual({ groupId: 'g1' })
-    const sent = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    const sent = await provider.send({
+      targetId: 'g1',
+      notification: NOTIFICATION,
+    })
     expect(sent.success).toBe(true)
   })
 
@@ -222,7 +267,10 @@ describe('group send', () => {
     const { provider } = r.build([], [g], [], {
       unreadable: [{ addonId: 'addon-telegram', error: 'timeout' }],
     })
-    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: NOTIFICATION,
+    })
     expect(result.success).toBe(false)
     expect(result.error).toContain('addon-telegram')
     expect(r.sent).toEqual([])
@@ -244,21 +292,31 @@ describe('group send', () => {
       targetId: 'a',
       when: {
         kind: 'schedule',
-        schedule: { timezone: 'UTC', windows: [{ days: [5], startMinute: 600, endMinute: 780 }] },
+        schedule: {
+          timezone: 'UTC',
+          windows: [{ days: [5], startMinute: 600, endMinute: 780 }],
+        },
       },
     }
     const outside = {
       targetId: 'a',
       when: {
         kind: 'schedule',
-        schedule: { timezone: 'UTC', windows: [{ days: [5], startMinute: 0, endMinute: 60 }] },
+        schedule: {
+          timezone: 'UTC',
+          windows: [{ days: [5], startMinute: 0, endMinute: 60 }],
+        },
       },
     }
     const { deliver } = r.build([ref('a', 'ntfy')], [])
     expect((await deliver(group([inside]), NOTIFICATION)).outcomes[0]?.status).toBe('sent')
     expect(
       (await deliver(group([outside]), { ...NOTIFICATION, eventId: 'e2' })).outcomes[0],
-    ).toEqual({ targetId: 'a', status: 'skipped', reason: 'schedule-inactive' })
+    ).toEqual({
+      targetId: 'a',
+      status: 'skipped',
+      reason: 'schedule-inactive',
+    })
   })
 
   it('a schedule member naming a season or holiday is gated on the site modes (planning#1137)', async () => {
@@ -280,19 +338,30 @@ describe('group send', () => {
     r.modes.value = { season: 'summer', holiday: false, nextChangeAtMs: null }
     expect(
       (await deliver(group([winterOnly]), { ...NOTIFICATION, eventId: 'e2' })).outcomes[0],
-    ).toEqual({ targetId: 'a', status: 'skipped', reason: 'schedule-inactive' })
+    ).toEqual({
+      targetId: 'a',
+      status: 'skipped',
+      reason: 'schedule-inactive',
+    })
     // an unanswered reading is not a match, and the line says why
     r.modes.value = null
     expect(
       (await deliver(group([winterOnly]), { ...NOTIFICATION, eventId: 'e3' })).outcomes[0],
-    ).toEqual({ targetId: 'a', status: 'skipped', reason: 'schedule-inactive' })
+    ).toEqual({
+      targetId: 'a',
+      status: 'skipped',
+      reason: 'schedule-inactive',
+    })
     expect(r.lines.some((l) => l.message.includes('site modes are unreadable'))).toBe(true)
   })
 
   it('tags every log line of a device notification with the group and the device', async () => {
     const r = rig()
     const { deliver } = r.build([ref('inner', 'group')], [])
-    await deliver(group([{ targetId: 'inner' }]), { ...NOTIFICATION, deviceId: 42 })
+    await deliver(group([{ targetId: 'inner' }]), {
+      ...NOTIFICATION,
+      deviceId: 42,
+    })
     const line = r.lines.find((l) => l.meta?.['reason'] === 'nested-group')
     expect(line?.tags).toEqual({ groupId: 'g1', deviceId: 42 })
   })
@@ -328,7 +397,10 @@ describe('group send', () => {
     await provider.send({ targetId: 'g1', notification: bare })
     expect(r.sent.map((x) => x.targetId)).toEqual(['b'])
     r.sent.length = 0
-    await provider.send({ targetId: 'g1', notification: { ...bare, deviceId: 6 } })
+    await provider.send({
+      targetId: 'g1',
+      notification: { ...bare, deviceId: 6 },
+    })
     expect(r.sent.map((x) => x.targetId)).toEqual(['a', 'b'])
   })
 
@@ -489,7 +561,10 @@ describe('group escalation and content filter', () => {
   it('the fallback member is not tried when the primary was delivered, and says why', async () => {
     const r = rig()
     const { provider } = r.build(targets, [group(members)])
-    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: NOTIFICATION,
+    })
     expect(r.sent.map((s) => s.targetId)).toEqual(['a'])
     expect(result.members).toEqual([
       { targetId: 'a', status: 'sent' },
@@ -503,7 +578,10 @@ describe('group escalation and content filter', () => {
     const r = rig()
     r.failing.add('a')
     const { provider } = r.build(targets, [group(members)])
-    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: NOTIFICATION,
+    })
     expect(r.sent.map((s) => s.targetId)).toEqual(['a', 'b'])
     expect(result.members?.[1]).toEqual({ targetId: 'b', status: 'sent' })
   })
@@ -529,11 +607,19 @@ describe('group escalation and content filter', () => {
 
   it('a filtered member gets only its event kind and class; a test press reaches it anyway', async () => {
     const r = rig()
-    const g = group([{ targetId: 'a', filter: { eventKinds: ['detection'], classes: ['person'] } }])
+    const g = group([
+      {
+        targetId: 'a',
+        filter: { eventKinds: ['detection'], classes: ['person'] },
+      },
+    ])
     const { provider } = r.build(targets, [g])
     const car = await provider.send({
       targetId: 'g1',
-      notification: { ...NOTIFICATION, metadata: { eventKind: 'detection', className: 'car' } },
+      notification: {
+        ...NOTIFICATION,
+        metadata: { eventKind: 'detection', className: 'car' },
+      },
     })
     expect(car.members).toEqual([{ targetId: 'a', status: 'skipped', reason: 'content-filter' }])
     const person = await provider.send({
@@ -547,5 +633,83 @@ describe('group escalation and content filter', () => {
     expect(person.members).toEqual([{ targetId: 'a', status: 'sent' }])
     const tested = await provider.testTarget({ targetId: 'g1' })
     expect(tested.members).toEqual([{ targetId: 'a', status: 'sent' }])
+  })
+})
+
+describe('group delivery is parallel, joined and keyed without the body (planning#1157)', () => {
+  function gate(): {
+    readonly promise: Promise<void>
+    readonly open: () => void
+  } {
+    let open: () => void = () => undefined
+    const promise = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    return { promise, open }
+  }
+  const flush = async (): Promise<void> => {
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+
+  it('a hanging member does not delay a later member; an escalation runs after the others', async () => {
+    const r = rig()
+    const slow = gate()
+    r.gates.set('echo', slow.promise)
+    r.failing.add('echo')
+    const g = group([
+      { targetId: 'echo' },
+      { targetId: 'zentik' },
+      { targetId: 'fallback', onlyIfUndelivered: ['echo'] },
+    ])
+    const { deliver } = r.build(
+      [ref('echo', 'alexa'), ref('zentik', 'zentik'), ref('fallback', 'ntfy')],
+      [g],
+    )
+    const pending = deliver(g, NOTIFICATION)
+    await flush()
+    expect(r.sent.map((s) => s.targetId)).toContain('zentik')
+    expect(r.sent.map((s) => s.targetId)).not.toContain('fallback')
+    slow.open()
+    const report = await pending
+    expect(report.outcomes.map((o) => [o.targetId, o.status])).toEqual([
+      ['echo', 'failed'],
+      ['zentik', 'sent'],
+      ['fallback', 'sent'],
+    ])
+  })
+
+  it('a second deliver for a running notification joins the first pass and sends nothing again', async () => {
+    const r = rig()
+    const slow = gate()
+    r.gates.set('a', slow.promise)
+    const g = group([{ targetId: 'a' }, { targetId: 'b' }])
+    const { deliver } = r.build([ref('a', 'x'), ref('b', 'x')], [g])
+    const first = deliver(g, NOTIFICATION)
+    await flush()
+    const second = deliver(g, NOTIFICATION)
+    await flush()
+    slow.open()
+    const [one, two] = await Promise.all([first, second])
+    expect(r.sent.map((s) => s.targetId).sort()).toEqual(['a', 'b'])
+    expect(two).toBe(one)
+    expect(r.lines.some((l) => l.message === 'joined in-flight group delivery')).toBe(true)
+    r.sent.length = 0
+    await deliver(g, NOTIFICATION)
+    expect(r.sent).toEqual([])
+  })
+
+  it('an attempt with a re-rendered body skips the members already delivered', async () => {
+    const r = rig()
+    const g = group([{ targetId: 'a' }, { targetId: 'b' }])
+    const { deliver } = r.build([ref('a', 'x'), ref('b', 'x')], [g])
+    await deliver(g, { ...NOTIFICATION, body: 'Dishwasher done at 12:00' })
+    r.sent.length = 0
+    const retry = await deliver(g, {
+      ...NOTIFICATION,
+      body: 'Dishwasher done at 12:01',
+    })
+    expect(r.sent).toEqual([])
+    expect(retry.outcomes.every((o) => o.status === 'skipped')).toBe(true)
   })
 })

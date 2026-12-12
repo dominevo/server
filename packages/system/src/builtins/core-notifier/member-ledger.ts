@@ -38,7 +38,9 @@ export class MemberLedger {
   /**
    * The key a retry of one send is recognised by. The rule id (`metadata.ruleId`) is part of it when
    * the notification carries one, so two rules on the same event never share a key. With an event id
-   * or tag the key is that id; with neither it is a hash of the content (title, body, device).
+   * or tag the key is that id and the rule, NEVER the body: the body is re-rendered on every attempt
+   * and a changed text must not defeat the delivered-set (planning#1157). With neither id the key is
+   * a hash of the content (title, body, device).
    */
   static notificationKey(input: {
     readonly eventId?: string | undefined
@@ -51,7 +53,7 @@ export class MemberLedger {
     const rule = input.metadata?.['ruleId']
     const ruleId = typeof rule === 'string' || typeof rule === 'number' ? String(rule) : ''
     const id = input.eventId ?? input.tag
-    if (id !== undefined) return [id, ruleId, input.body].join(KEY_SEPARATOR)
+    if (id !== undefined) return [id, ruleId].join(KEY_SEPARATOR)
     const hash = createHash('sha256')
       .update(
         [input.title ?? '', input.body, String(input.deviceId ?? ''), ruleId].join(KEY_SEPARATOR),

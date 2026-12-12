@@ -161,15 +161,27 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         const error = `target not found, and these holders could not be read: ${unreadableHolders.join(', ')}`
         logger.warn('group member failed: target not found on a partial read', {
           tags,
-          meta: { groupId: group.id, targetId: member.targetId, unreadableHolders },
+          meta: {
+            groupId: group.id,
+            targetId: member.targetId,
+            unreadableHolders,
+          },
         })
         return { targetId: member.targetId, status: 'failed', error }
       }
       logger.warn('group member skipped: target not found', {
         tags,
-        meta: { groupId: group.id, targetId: member.targetId, reason: 'unknown-target' },
+        meta: {
+          groupId: group.id,
+          targetId: member.targetId,
+          reason: 'unknown-target',
+        },
       })
-      return { targetId: member.targetId, status: 'skipped', reason: 'unknown-target' }
+      return {
+        targetId: member.targetId,
+        status: 'skipped',
+        reason: 'unknown-target',
+      }
     }
     if (target.kind === NOTIFIER_GROUP_KIND) return skip('nested-group')
     if (!target.enabled) return skip('target-disabled')
@@ -222,10 +234,10 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     }
   }
 
-  async function deliver(
+  async function deliverPass(
     group: Target,
     notification: Notification,
-    isTest = false,
+    isTest: boolean,
   ): Promise<GroupDeliveryReport> {
     const { members, invalid } = groupMembersOf(group.config)
     if (invalid > 0) {
@@ -248,23 +260,76 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         })
         return new Map()
       })
-    const outcomes: MemberOutcome[] = []
-    for (const member of members) {
-      outcomes.push(
-        await deliverMember(
-          group,
-          member,
-          notification,
-          key,
-          targets,
-          unreadableHolders,
-          byKind,
-          isTest,
-          outcomes,
-        ),
+    const run = (member: GroupMember, earlier: readonly MemberOutcome[]): Promise<MemberOutcome> =>
+      deliverMember(
+        group,
+        member,
+        notification,
+        key,
+        targets,
+        unreadableHolders,
+        byKind,
+        isTest,
+        earlier,
       )
+    // Members that do not depend on an earlier outcome go out together, so one slow notifier never
+    // delays the rest (planning#1157). A fallback (`onlyIfUndelivered`) waits for them, in order.
+    const independent = members.filter((member) => member.onlyIfUndelivered === undefined)
+    const settled = await Promise.allSettled(independent.map((member) => run(member, [])))
+    const byMember = new Map<GroupMember, MemberOutcome>()
+    independent.forEach((member, index) => {
+      const result = settled[index]
+      byMember.set(
+        member,
+        result?.status === 'fulfilled'
+          ? result.value
+          : {
+              targetId: member.targetId,
+              status: 'failed',
+              error: errMsg(result?.reason),
+            },
+      )
+    })
+    const earlier: MemberOutcome[] = [...byMember.values()]
+    for (const member of members) {
+      if (byMember.has(member)) continue
+      const outcome = await run(member, earlier)
+      byMember.set(member, outcome)
+      earlier.push(outcome)
     }
+    const outcomes = members.flatMap((member) => {
+      const outcome = byMember.get(member)
+      return outcome === undefined ? [] : [outcome]
+    })
     return { groupId: group.id, outcomes }
+  }
+
+  /** The passes running now, by group and notification key: a retry joins one instead of starting another. */
+  const inFlight = new Map<string, Promise<GroupDeliveryReport>>()
+
+  function deliver(
+    group: Target,
+    notification: Notification,
+    isTest = false,
+  ): Promise<GroupDeliveryReport> {
+    if (isTest) return deliverPass(group, notification, true)
+    const flightKey = [group.id, MemberLedger.notificationKey(notification)].join('\u0000')
+    const running = inFlight.get(flightKey)
+    if (running !== undefined) {
+      logger.info('joined in-flight group delivery', {
+        tags: {
+          groupId: group.id,
+          ...(notification.deviceId !== undefined ? { deviceId: notification.deviceId } : {}),
+        },
+        meta: { groupId: group.id },
+      })
+      return running
+    }
+    const pass = deliverPass(group, notification, false).finally(() => {
+      if (inFlight.get(flightKey) === pass) inFlight.delete(flightKey)
+    })
+    inFlight.set(flightKey, pass)
+    return pass
   }
 
   async function sendTo(
