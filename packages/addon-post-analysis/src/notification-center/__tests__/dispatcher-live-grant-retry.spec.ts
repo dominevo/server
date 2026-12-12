@@ -1,10 +1,10 @@
 /**
  * A retry of one outbox row reuses the live grant it already carries (planning#1169): a relay
- * answering 500 left 5 to 8 live grants per notification. A grant that ran out is replaced and
- * the replaced one is revoked, so a row never leaves more than one behind.
+ * answering 500 left 5 to 8 live grants per notification. A grant nearly out or already claimed is
+ * replaced and never revoked (a send that reported failure may have landed).
  *
  * Disarm: drop the per-row reuse in `liveGrantAttachment` -> the same-grant case fails; drop the
- * `revokeLiveGrant` call -> the replacement case sees two grants.
+ * claimed check -> the claimed case reuses a spent link.
  */
 import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
@@ -80,9 +80,7 @@ function setup() {
         targetId: input.targetId,
         now: () => clock.now,
       }),
-    revokeLiveGrant: (grantId) => {
-      registry.revoke(grantId)
-    },
+    isLiveGrantUsable: (grantId) => registry.peek(grantId).ok,
     now: () => clock.now,
     sleep: async () => undefined,
   })
@@ -105,15 +103,25 @@ describe('live grant across retries of one row', () => {
     expect(registry.liveCount).toBe(1)
   })
 
-  it('a grant that ran out is replaced and the replaced one is revoked', async () => {
+  it('a grant nearly out is replaced, and the replaced one is NOT revoked', async () => {
     const { registry, dispatcher, liveUrl, clock } = setup()
     await dispatcher.deliver(entry)
     const firstId = new URL(liveUrl(0)).pathname.split('/').pop() ?? ''
     clock.now += WINDOW - 30_000 // alive, but too close to its end to ship
     await dispatcher.deliver({ ...entry, attempts: 1 })
     expect(liveUrl(1)).not.toBe(liveUrl(0))
-    expect(registry.peek(firstId)).toMatchObject({ ok: false, reason: 'unknown' })
-    expect(registry.liveCount).toBe(1)
+    // The first push may have landed although it reported failure: its TTL bounds it.
+    expect(registry.peek(firstId).ok).toBe(true)
+  })
+
+  it('a grant already claimed is not reused, and not revoked', async () => {
+    const { registry, dispatcher, liveUrl } = setup()
+    await dispatcher.deliver(entry)
+    const firstId = new URL(liveUrl(0)).pathname.split('/').pop() ?? ''
+    registry.claim(firstId)
+    await dispatcher.deliver({ ...entry, attempts: 1 })
+    expect(liveUrl(1)).not.toBe(liveUrl(0))
+    expect(registry.peek(firstId)).toMatchObject({ ok: false, reason: 'already-used' })
   })
 
   it('two rows keep their own grants', async () => {

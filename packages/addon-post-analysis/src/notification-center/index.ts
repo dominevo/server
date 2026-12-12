@@ -1459,7 +1459,7 @@ export class NotificationCenter implements NcEventConsumer {
       targetConcurrencyLimit: (targetId) => this.dispatcher.deliveryConcurrencyLimit(targetId),
       targetSentOnce: (targetId) => this.dispatcher.isSentOnceTarget(targetId),
       prepareDrain: () => this.dispatcher.loadTargetLimits(),
-      ruleGone: (entry) => isRuleBackedRowGone(this.rules, entry),
+      ruleGone: (entry) => isRuleBackedRowGone(this.rules, entry, this.logger.child('outbox')),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
     })
     this.groupWindow = new NcDeliveryGroupWindow({

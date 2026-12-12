@@ -2,7 +2,7 @@
  * planning#1169, the outbox half: a retry says so (rate-limited per row), and a row whose rule
  * is deleted is cancelled with a reason instead of retried.
  *
- * Disarm: remove `logRetry` -> the first two cases fail; remove the `ruleGone` guard in
+ * Disarm: replace the re-read with the mirror alone in `isRuleBackedRowGone` -> the malformed-rule case fails; remove `logRetry` -> the first two cases fail; remove the `ruleGone` guard in
  * `attempt` -> the dispatch-guard case fails; make `cancelRule` a no-op -> the cancel cases fail.
  */
 import { describe, expect, it } from 'vitest'
@@ -11,9 +11,14 @@ import {
   type NcDeliverResult,
   NcOutbox,
   type NcOutboxEnqueueInput,
+  type NcOutboxEntry,
+  type NcOutboxRecordKind,
+  type NcRuleExistence,
   RULE_DELETED_REASON,
   isRuleBackedRowGone,
 } from '../outbox.js'
+import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import { NcRuleStore } from '../rule-store.js'
 import { makeNcRecords, ncTable } from './support/nc-test-deps.js'
 
 const T0 = 1_000_000
@@ -44,7 +49,7 @@ function makeRecordingLogger(logs: LogLine[]): IScopedLogger {
 function input(
   ruleId: string,
   trackId: string,
-  kind: 'object-event' | 'timelapse' = 'object-event',
+  kind: NcOutboxRecordKind = 'object-event',
 ): NcOutboxEnqueueInput {
   return {
     ruleId,
@@ -187,24 +192,80 @@ describe('a deleted rule cancels its rows', () => {
 })
 
 describe('isRuleBackedRowGone', () => {
-  const entry = (kind: 'object-event' | 'timelapse') =>
-    ({
-      ...input('rule-1', 't1', kind),
-      id: 'x',
-      status: 'pending',
-      attempts: 0,
-      nextAttemptAt: 0,
-      createdAt: 0,
-      updatedAt: 0,
-    }) as const
-  const rules = (loaded: boolean) => ({
+  const entry = (kind: NcOutboxRecordKind): NcOutboxEntry => ({
+    ...input('rule-1', 't1', kind),
+    id: 'x',
+    status: 'pending',
+    attempts: 0,
+    nextAttemptAt: 0,
+    createdAt: 0,
+    updatedAt: 0,
+  })
+  const store = (reread: NcRuleExistence['reread'], loaded = true): NcRuleExistence => ({
     isLoaded: () => loaded,
     get: () => null,
+    skippedRows: () => [],
+    reread,
+  })
+  const gone = async () => ({ kind: 'gone' as const })
+  const quiet = () => makeRecordingLogger([])
+
+  const judged: ReadonlyArray<readonly [NcOutboxRecordKind, boolean]> = [
+    ['object-event', true],
+    ['track-end', true],
+    ['device-event', true],
+    ['package-event', true],
+    ['audio-event', true],
+    ['audio-window', true],
+    ['system-event', false],
+    ['timelapse', false],
+    ['ai-summary', false],
+    ['calendar-events', false],
+    ['device-report', false],
+  ]
+
+  it.each(judged)('kind %s: judged = %s', async (kind, expected) => {
+    expect(await isRuleBackedRowGone(store(gone), entry(kind), quiet())).toBe(expected)
   })
 
-  it('judges only rule-backed kinds, and only once the rule list is loaded', () => {
-    expect(isRuleBackedRowGone(rules(true), entry('object-event'))).toBe(true)
-    expect(isRuleBackedRowGone(rules(false), entry('object-event'))).toBe(false)
-    expect(isRuleBackedRowGone(rules(true), entry('timelapse'))).toBe(false)
+  it('an unloaded rule list never cancels', async () => {
+    expect(await isRuleBackedRowGone(store(gone, false), entry('object-event'), quiet())).toBe(
+      false,
+    )
+  })
+
+  it('a failed re-read keeps the row and says so', async () => {
+    const logs: LogLine[] = []
+    const failing = async () => {
+      throw new Error('store down')
+    }
+    expect(
+      await isRuleBackedRowGone(store(failing), entry('object-event'), makeRecordingLogger(logs)),
+    ).toBe(false)
+    expect(logs.some((l) => l.level === 'warn')).toBe(true)
+  })
+
+  it('a malformed rule (skipped by the load, unreadable on re-read) is NOT deleted', async () => {
+    const world = makeNcRecords()
+    world.seed('rules', { id: 'rule-1', data: { junk: 1 } })
+    const rules = NcRuleStore.of(world.records, makeSilentLogger())
+    await rules.load()
+    expect(rules.get('rule-1')).toBeNull()
+    expect(rules.skippedRows()?.map((r) => r.ruleId)).toEqual(['rule-1'])
+    const logs: LogLine[] = []
+    expect(await isRuleBackedRowGone(rules, entry('object-event'), makeRecordingLogger(logs))).toBe(
+      false,
+    )
+    expect(logs.find((l) => l.level === 'warn')?.extras).toMatchObject({
+      tags: { deviceId: 104 },
+      meta: { ruleId: 'rule-1', answer: 'unreadable' },
+    })
+  })
+
+  it('a rule really deleted from the store is gone', async () => {
+    const world = makeNcRecords()
+    const rules = NcRuleStore.of(world.records, makeSilentLogger())
+    await rules.load()
+    expect(await isRuleBackedRowGone(rules, entry('object-event'), quiet())).toBe(true)
   })
 })

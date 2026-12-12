@@ -547,11 +547,6 @@ export class NcActionTokenRegistry {
     this.grants.set(grant.id, { grant, used: false })
   }
 
-  /** Forget a grant: it can no longer be claimed or peeked. `true` when one was held. */
-  revoke(id: string): boolean {
-    return this.grants.delete(id)
-  }
-
   /**
    * Take the grant, once.
    *

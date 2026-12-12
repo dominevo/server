@@ -855,7 +855,7 @@ export interface NcOutboxDeps extends DurableKindDeps {
    * start of every attempt: such a row is cancelled (`dead`, {@link RULE_DELETED_REASON}) and
    * never delivered or retried. A rule list that is not loaded must answer `false` (D49).
    */
-  readonly ruleGone?: (entry: NcOutboxEntry) => boolean
+  readonly ruleGone?: (entry: NcOutboxEntry) => boolean | Promise<boolean>
   /**
    * Awaited at the start of every drain, before the concurrency limits are read: the owner loads
    * whatever `targetConcurrencyLimit` answers from (a cold catalog answers "unlimited"). A throw
@@ -951,7 +951,7 @@ export class NcOutbox {
   private readonly drainBatchSize: number
   private readonly targetConcurrencyLimit: (targetId: string) => number | null
   private readonly targetSentOnce: (targetId: string) => boolean
-  private readonly ruleGone: (entry: NcOutboxEntry) => boolean
+  private readonly ruleGone: (entry: NcOutboxEntry) => boolean | Promise<boolean>
   /** Row id -> when its last retry was logged. Evicted when the row settles. */
   private readonly retryLoggedAt = new Map<string, number>()
   private readonly prepareDrain: (() => Promise<void>) | null
@@ -1925,7 +1925,7 @@ export class NcOutbox {
   }
 
   private async attempt(entry: NcOutboxEntry): Promise<void> {
-    if (this.ruleGone(entry)) {
+    if (await this.ruleGone(entry)) {
       const cancelled: NcOutboxEntry = {
         ...entry,
         status: 'dead',
@@ -2423,14 +2423,41 @@ const RULE_BACKED_KINDS: ReadonlySet<NcOutboxRecordKind> = new Set<NcOutboxRecor
 ])
 
 /**
- * Is this row a stored rule's, with that rule gone? An unloaded rule list answers `false`:
- * not-yet-known is never "deleted" (D49, D315). Producer and system rows (timelapse, summaries,
- * the alarm announcement, ...) carry no `NcRuleStore` id and are never judged here.
+ * Is this row a stored rule's, with that rule CONFIRMED gone? The mirror saying "absent" is not
+ * enough: a rule row that fails validation is skipped by the load and looks absent too, so the
+ * durable store is re-read, and anything but a definite `gone` (an unreadable row, a skipped
+ * id, a failed read, an unloaded list) leaves the row pending (D49, D315). Producer and system
+ * rows (timelapse, summaries, the alarm announcement, ...) carry no `NcRuleStore` id and are
+ * never judged here.
  */
-export function isRuleBackedRowGone(
-  rules: { isLoaded(): boolean; get(ruleId: string): unknown },
+export async function isRuleBackedRowGone(
+  rules: NcRuleExistence,
   entry: NcOutboxEntry,
-): boolean {
+  logger: IScopedLogger,
+): Promise<boolean> {
   if (!RULE_BACKED_KINDS.has(entry.recordKind)) return false
-  return rules.isLoaded() && rules.get(entry.ruleId) === null
+  if (!rules.isLoaded() || rules.get(entry.ruleId) !== null) return false
+  const skipped = rules.skippedRows()?.some((row) => row.ruleId === entry.ruleId) === true
+  try {
+    const answer = await rules.reread(entry.ruleId)
+    if (answer.kind === 'gone' && !skipped) return true
+    logger.warn('outbox row kept — its rule is unreadable, not deleted', {
+      tags: { deviceId: entry.deviceId },
+      meta: { id: entry.id, ruleId: entry.ruleId, answer: answer.kind, skipped },
+    })
+  } catch (err) {
+    logger.warn('outbox row kept — its rule could not be re-read', {
+      tags: { deviceId: entry.deviceId },
+      meta: { id: entry.id, ruleId: entry.ruleId, error: String(err) },
+    })
+  }
+  return false
+}
+
+/** What {@link isRuleBackedRowGone} asks of the rule store. */
+export interface NcRuleExistence {
+  isLoaded(): boolean
+  get(ruleId: string): unknown
+  skippedRows(): readonly { readonly ruleId: string }[] | null
+  reread(ruleId: string): Promise<{ readonly kind: 'row' | 'gone' | 'unreadable' }>
 }

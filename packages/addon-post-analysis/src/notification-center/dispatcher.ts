@@ -268,10 +268,10 @@ export interface NcTargetRef {
  * a second body-composition path that only the AI uses — is two recipes for one
  * sentence, and this file has enough of those.
  */
-/** What the live-grant minter is told about one delivery. */
 /** A held live grant is reused only while it has at least this long left: a push must not arrive dead. */
 const LIVE_GRANT_REUSE_MIN_REMAINING_MS = 60_000
 
+/** What the live-grant minter is told about one delivery. */
 export interface NcLiveGrantRequest {
   readonly deviceId: number
   /** The target's owner: whose view the grant opens. */
@@ -702,8 +702,11 @@ export interface NcDispatcherDeps {
    * wiring cannot make one, and a rule that asks for a live view records `no-public-endpoint`.
    */
   readonly buildLiveGrant?: (input: NcLiveGrantRequest) => Promise<MintLiveViewGrantResult>
-  /** Forget a live grant the dispatcher replaces (a retry whose first grant ran out). */
-  readonly revokeLiveGrant?: (grantId: string) => void
+  /**
+   * Is this grant still unclaimed and unexpired? A retry reuses its row's grant only when it is;
+   * absent, a retry always mints afresh.
+   */
+  readonly isLiveGrantUsable?: (grantId: string) => boolean
   /** `notification-output.send`, routed by `addonId`. */
   readonly send: (
     input: NcSendInput,
@@ -2172,6 +2175,12 @@ export class NcDispatcher {
     }
   }
 
+  /** The grant each outbox row last carried, so a retry reuses it (planning#1169). */
+  private readonly rowLiveGrants = new Map<
+    string,
+    { readonly grantId: string; readonly url: string; readonly expiresAt: number }
+  >()
+
   /**
    * The live-view attachment of ONE delivery, or the reason it has none.
    *
@@ -2180,12 +2189,6 @@ export class NcDispatcher {
    * grant opens THEIR view) and an https public endpoint; each miss is a named reason, logged
    * with the device, and never costs the notification.
    */
-  /** The grant each outbox row last carried, so a retry reuses it (planning#1169). */
-  private readonly rowLiveGrants = new Map<
-    string,
-    { readonly grantId: string; readonly url: string; readonly expiresAt: number }
-  >()
-
   private async liveGrantAttachment(
     entry: NcOutboxEntry,
     target: NcTargetRef,
@@ -2255,9 +2258,10 @@ export class NcDispatcher {
 
   /**
    * The row's earlier grant while it still has {@link LIVE_GRANT_REUSE_MIN_REMAINING_MS} left.
-   * One that is nearly out is revoked and the caller mints afresh, so a row never leaves more
-   * than one live grant behind however often it retries. Expired entries of other rows are
-   * pruned here, which bounds the map by the rows sent inside one grant window.
+   * A grant nearly out, or already claimed, is not reused and is NOT revoked: a send that
+   * reported failure may still have landed, so the recipient may hold that link, and its own TTL
+   * bounds it. The caller mints afresh. Expired entries of other rows are pruned here, which
+   * bounds the map by the rows sent inside one grant window.
    */
   private reusableLiveGrant(
     entry: NcOutboxEntry,
@@ -2268,9 +2272,13 @@ export class NcDispatcher {
     }
     const held = this.rowLiveGrants.get(entry.id)
     if (held === undefined) return null
-    if (held.expiresAt - now > LIVE_GRANT_REUSE_MIN_REMAINING_MS) return held
+    if (
+      held.expiresAt - now > LIVE_GRANT_REUSE_MIN_REMAINING_MS &&
+      this.deps.isLiveGrantUsable?.(held.grantId) === true
+    ) {
+      return held
+    }
     this.rowLiveGrants.delete(entry.id)
-    this.deps.revokeLiveGrant?.(held.grantId)
     return null
   }
 
