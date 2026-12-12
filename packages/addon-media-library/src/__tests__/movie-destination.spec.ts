@@ -263,4 +263,68 @@ describe('movie destination and lookup', () => {
       await expect(service.lookupMovies({ term: 'heat' })).rejects.toThrow(/^tmdb-not-configured:/)
     })
   })
+
+  describe('searchSeries', () => {
+    it('maps TMDB series hits with the poster and marks the followed ones', async () => {
+      await real.db.upsertMany(
+        FOLLOWED,
+        ['id'],
+        [{ ...followRow(30, 'Dark', 2017), id: 'tmdb:30', kind: 'series' }],
+      )
+      hits = [
+        {
+          id: 30,
+          name: 'Dark',
+          first_air_date: '2017-12-01',
+          overview: ' Time. ',
+          poster_path: '/d.jpg',
+        },
+        { id: 31, name: 'Dark 2', first_air_date: '', overview: '', poster_path: null },
+        { id: 20, name: 'A movie id', poster_path: null },
+      ]
+      const found = await service.searchSeries({ term: 'dark' })
+      expect(searched).toEqual([
+        { path: '/search/tv', query: { query: 'dark', include_adult: 'false' } },
+      ])
+      expect(found.slice(0, 2)).toEqual([
+        {
+          tmdbId: 30,
+          title: 'Dark',
+          year: 2017,
+          overview: 'Time.',
+          posterPath: 'https://image.tmdb.org/t/p/w185/d.jpg',
+          followed: true,
+        },
+        {
+          tmdbId: 31,
+          title: 'Dark 2',
+          year: null,
+          overview: null,
+          posterPath: null,
+          followed: false,
+        },
+      ])
+    })
+
+    it('does not count a followed movie as a followed series', async () => {
+      await follow(20, 'Heat', 1995)
+      hits = [{ id: 20, name: 'Heat series' }]
+      expect((await service.searchSeries({ term: 'heat' }))[0]?.followed).toBe(false)
+    })
+
+    it('caps the answer', async () => {
+      hits = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `S${i}` }))
+      expect(await service.searchSeries({ term: 's' })).toHaveLength(MOVIE_LOOKUP_LIMIT)
+    })
+
+    it('refuses with tmdb-unavailable on a malformed TMDB answer', async () => {
+      rawAnswer = { results: 'not a list' }
+      await expect(service.searchSeries({ term: 'x' })).rejects.toThrow(/^tmdb-unavailable:/)
+    })
+
+    it('refuses with tmdb-not-configured when there is no token', async () => {
+      client = null
+      await expect(service.searchSeries({ term: 'dark' })).rejects.toThrow(/^tmdb-not-configured:/)
+    })
+  })
 })

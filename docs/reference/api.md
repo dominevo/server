@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**238 capabilities · 1737 methods.**
+**238 capabilities · 1738 methods.**
 
 ## Method index
 
@@ -791,6 +791,7 @@
 | `mediaLibrary.destination` | query | admin | media-library |
 | `mediaLibrary.movieDestination` | query | admin | media-library |
 | `mediaLibrary.lookupMovies` | query | admin | media-library |
+| `mediaLibrary.searchSeries` | query | admin | media-library |
 | `mediaLibrary.rescanPath` | mutation | admin | media-library |
 | `mediaLibrary.getScanStatus` | query | admin | media-library |
 | `mediaPlayer.getStatus` | query | protected | media-player (auto) |
@@ -3791,7 +3792,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:544`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:556`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3830,6 +3831,7 @@
 | destination | `mediaLibrary.destination` | query | admin | `{ followId: string; season: number }` | `FollowDestinationSchema` |
 | movieDestination | `mediaLibrary.movieDestination` | query | admin | `{ tmdbId: number }` | `MovieDestinationSchema` |
 | lookupMovies | `mediaLibrary.lookupMovies` | query | admin | `{ term: string }` | `MovieLookupHitSchema[]` |
+| searchSeries | `mediaLibrary.searchSeries` | query | admin | `{ term: string }` | `SeriesSearchHitSchema[]` |
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 

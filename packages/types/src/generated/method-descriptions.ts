@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1715 of 1737 methods.
+ * Coverage: 1716 of 1738 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -770,6 +770,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.rescanPath": "Pick up new files under a path: it must lie inside a configured library folder (path-outside-library otherwise). The scanner has no per-folder pass, so this starts the whole-library scan (like rescan).",
   "mediaLibrary.search": "Series and movies whose title contains the query, case and accents ignored.",
   "mediaLibrary.searchElsewhere": "Titles that are NOT in the library, found online, with the subscribed streaming services that offer them. Empty when no TMDB token or no service is configured.",
+  "mediaLibrary.searchSeries": "Read-only: TMDB series matching a title, at most 20, each with whether it is followed already. A hit is followed with follow({ kind: 'series', tmdbId }), on disk or not. Refused with tmdb-not-configured while no TMDB token is set, tmdb-unavailable when TMDB answers unreadably.",
   "mediaLibrary.searchSubtitles": "Subtitles an online provider offers for the item, in the language asked (an ISO 639-1 code). Refused with a code-prefixed message: not-configured, rate-limited, not-found, rejected, upstream.",
   "mediaLibrary.setProgress": "Record the caller's position. The write with the later updatedAt wins, so an offline replay can arrive late and out of order; an older write is ignored and the stored row is answered.",
   "mediaLibrary.setWatchlisted": "Put a series or a movie on the caller's watchlist, or take it off. Idempotent: the answer is the state now. An episode is refused (watchlist-kind).",

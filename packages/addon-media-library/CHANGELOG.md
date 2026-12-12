@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The media library can search TMDB series by title (searchSeries), marking the ones already followed.
+
 ### Changed
 
 - An admin's manual match now wins over a stale Plex pin on the same item

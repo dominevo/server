@@ -2120,6 +2120,9 @@ export const useMediaLibraryMovieDestination: typeof trpc.mediaLibrary.movieDest
 /** Generated alias around `trpc.mediaLibrary.lookupMovies.useQuery`. */
 export const useMediaLibraryLookupMovies: typeof trpc.mediaLibrary.lookupMovies.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.lookupMovies.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.searchSeries.useQuery`. */
+export const useMediaLibrarySearchSeries: typeof trpc.mediaLibrary.searchSeries.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.searchSeries.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.rescanPath.useMutation`. */
 export const useMediaLibraryRescanPath: typeof trpc.mediaLibrary.rescanPath.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.rescanPath.useMutation)
 

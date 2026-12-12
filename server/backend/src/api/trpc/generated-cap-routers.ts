@@ -9119,6 +9119,15 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.lookupMovies(methodInput as any)
       }),
+    searchSeries: adminProcedure
+      .input(mediaLibraryCapability.methods.searchSeries.input.loose())
+      .output(mediaLibraryCapability.methods.searchSeries.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.searchSeries(methodInput as any)
+      }),
     rescanPath: adminProcedure
       .input(mediaLibraryCapability.methods.rescanPath.input.loose())
       .output(mediaLibraryCapability.methods.rescanPath.output)

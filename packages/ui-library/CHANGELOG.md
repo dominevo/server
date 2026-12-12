@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The media library can search TMDB series by title (searchSeries), marking the ones already followed.
+
 ## [0.1.54] - 2026-12-12
 
 ### Changed

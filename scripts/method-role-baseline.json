@@ -773,6 +773,7 @@
   "mediaLibrary.rescanPath": "admin",
   "mediaLibrary.search": "feature:media.library",
   "mediaLibrary.searchElsewhere": "feature:media.library",
+  "mediaLibrary.searchSeries": "admin",
   "mediaLibrary.searchSubtitles": "feature:media.library",
   "mediaLibrary.setProgress": "feature:media.library",
   "mediaLibrary.setWatchlisted": "feature:media.library",

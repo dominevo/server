@@ -714,6 +714,7 @@
   "mediaLibrary.rescanPath": "admin",
   "mediaLibrary.search": "protected",
   "mediaLibrary.searchElsewhere": "protected",
+  "mediaLibrary.searchSeries": "admin",
   "mediaLibrary.searchSubtitles": "protected",
   "mediaLibrary.setProgress": "protected",
   "mediaLibrary.setWatchlisted": "protected",

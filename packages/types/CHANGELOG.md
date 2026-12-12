@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Added readingValueOf, the number a device-reading gate compares, read under the same freshness rule as the gate.
+### Added
+
+- The media library can search TMDB series by title (searchSeries), marking the ones already followed.
 
 ## [0.1.69] - 2026-12-12
 

@@ -82,6 +82,7 @@ export function createMediaLibraryProvider(
     destination: ({ followId, season }) => follows.destination(followId, season),
     movieDestination: ({ tmdbId }) => follows.movieDestination(tmdbId),
     lookupMovies: (input) => follows.lookupMovies(input),
+    searchSeries: (input) => follows.searchSeries(input),
     rescanPath: ({ path }) => follows.rescanPath(path),
     getScanStatus: async () => scans.status(),
   }

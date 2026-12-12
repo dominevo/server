@@ -6,6 +6,7 @@ import type {
   FollowDestination,
   MovieDestination,
   MovieLookupHit,
+  SeriesSearchHit,
   FollowedMovie,
   FollowedSeries,
   IScopedLogger,
@@ -98,6 +99,18 @@ const MovieSearchAnswerSchema = z.object({
       id: z.number().int().positive(),
       title: z.string().nullish(),
       release_date: z.string().nullish(),
+      overview: z.string().nullish(),
+      poster_path: z.string().nullish(),
+    }),
+  ),
+})
+
+const SeriesSearchAnswerSchema = z.object({
+  results: z.array(
+    z.object({
+      id: z.number().int().positive(),
+      name: z.string().nullish(),
+      first_air_date: z.string().nullish(),
       overview: z.string().nullish(),
       poster_path: z.string().nullish(),
     }),
@@ -682,6 +695,32 @@ export class FollowService {
       tmdbId: hit.id,
       title: hit.title ?? '',
       year: tmdbYearOf(hit.release_date),
+      overview: hit.overview?.trim() ? hit.overview.trim() : null,
+      posterPath: tmdbImage('w185', hit.poster_path),
+      followed: followed.has(hit.id),
+    }))
+  }
+
+  /** TMDB series matching a title (at most `MOVIE_LOOKUP_LIMIT`), each marked when it is followed. Read-only. */
+  async searchSeries(input: { readonly term: string }): Promise<SeriesSearchHit[]> {
+    const client = await this.deps.tmdbClient()
+    if (client === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
+    const parsed = SeriesSearchAnswerSchema.safeParse(
+      await client.call('/search/tv', { query: input.term, include_adult: 'false' }),
+    )
+    if (!parsed.success) {
+      const reason = parsed.error.issues[0]?.message ?? 'unreadable answer'
+      this.deps.logger.warn(`series search answer unreadable: ${reason}`)
+      throw new FollowError(
+        'tmdb-unavailable',
+        `TMDB answered a series search unreadably: ${reason}`,
+      )
+    }
+    const followed = new Set((await this.seriesRows()).map((row) => row.tmdbId))
+    return parsed.data.results.slice(0, MOVIE_LOOKUP_LIMIT).map((hit) => ({
+      tmdbId: hit.id,
+      title: hit.name ?? '',
+      year: tmdbYearOf(hit.first_air_date),
       overview: hit.overview?.trim() ? hit.overview.trim() : null,
       posterPath: tmdbImage('w185', hit.poster_path),
       followed: followed.has(hit.id),

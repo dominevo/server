@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1355 shared schemas.**
+**1356 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -8325,6 +8325,15 @@ Enum: `"matched" \| "diverged" \| "unknown"`
 - `kind`: `string`
 - `value`: `Record<string, unknown> \| null`
 - `timestamp`: `number`
+
+### `SeriesSearchHitSchema`
+
+- `tmdbId`: `number`
+- `title`: `string`
+- `year`: `number \| null`
+- `overview`: `string \| null`
+- `posterPath`: `string \| null`
+- `followed`: `boolean`
 
 ### `ServerBootModeSchema`
 

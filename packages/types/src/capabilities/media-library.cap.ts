@@ -493,6 +493,18 @@ export const MovieLookupHitSchema = z.object({
 })
 export type MovieLookupHit = z.infer<typeof MovieLookupHitSchema>
 
+/** One TMDB series hit of a title search, with whether the household follows it already. */
+export const SeriesSearchHitSchema = z.object({
+  tmdbId: z.number().int().positive(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  overview: z.string().nullable(),
+  /** A full TMDB poster URL, `null` when TMDB has none. */
+  posterPath: z.string().nullable(),
+  followed: z.boolean(),
+})
+export type SeriesSearchHit = z.infer<typeof SeriesSearchHitSchema>
+
 /** What a path rescan did: the scanner only walks whole sources, so `scope` says what ran. */
 export const RescanPathResultSchema = z.object({
   started: z.boolean(),
@@ -852,6 +864,16 @@ export const mediaLibraryCapability = {
     lookupMovies: method(
       z.object({ term: z.string().trim().min(1) }),
       z.array(MovieLookupHitSchema).readonly(),
+      { auth: 'admin', role: 'admin' },
+    ),
+    /**
+     * Read-only: TMDB series matching a title, at most 20, each with whether it is followed already. A hit is
+     * followed with `follow({ kind: 'series', tmdbId })`, on disk or not.
+     * Refused with `tmdb-not-configured` while no TMDB token is set, `tmdb-unavailable` when TMDB answers unreadably.
+     */
+    searchSeries: method(
+      z.object({ term: z.string().trim().min(1) }),
+      z.array(SeriesSearchHitSchema).readonly(),
       { auth: 'admin', role: 'admin' },
     ),
     /**
