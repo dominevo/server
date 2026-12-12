@@ -200,6 +200,13 @@ export interface LocalChildRegistryOptions {
   readonly onUnownedCall?: (input: CapCallInput) => Promise<unknown>
   readonly logger?: LocalChildRegistryLogger
   /**
+   * Signs a node-stream dial proof for a forked child (`node-stream-sign`, planning#1168): the
+   * parent holds the mesh key, the child never does. Receives the child's id (taken from the
+   * connection, never from the frame) and the raw frame; it validates and throws on refusal.
+   * Omitted → the request is refused (a parent with no mesh identity).
+   */
+  readonly nodeStreamSigner?: (childId: string, request: unknown) => unknown
+  /**
    * Resolver for the operator's active-singleton preference. When two or
    * more local children register the SAME singleton capName (e.g. two
    * addons both providing `webrtc-session`), the registry must consult
@@ -428,6 +435,7 @@ export class LocalChildRegistry {
   private readinessHandler: (() => readonly IReadinessRegistryRecord[]) | null = null
   private readonly server: LocalTransportServer
   private readonly onUnownedCall?: (input: CapCallInput) => Promise<unknown>
+  private readonly nodeStreamSigner?: (childId: string, request: unknown) => unknown
   private readonly logger?: LocalChildRegistryLogger
   private readonly lifecycleEvents?: ChildLifecycleEvents
   /** Per childId: the incarnation `WorkerOnline` was last said for. */
@@ -514,6 +522,7 @@ export class LocalChildRegistry {
       const opts = serverOrOptions as LocalChildRegistryOptions
       this.server = opts.server
       this.onUnownedCall = opts.onUnownedCall
+      this.nodeStreamSigner = opts.nodeStreamSigner
       this.logger = opts.logger
       this.lifecycleEvents = opts.lifecycleEvents
       this.getActiveSingletonAddonId = opts.getActiveSingletonAddonId
@@ -1333,6 +1342,14 @@ export class LocalChildRegistry {
         // way out of a bad release is `serverManagement.rollbackServerUpdate`.
         const ack: RegisterAck = { ok: true, rawForward: true }
         return ack
+      }
+      if (msg.kind === 'node-stream-sign') {
+        // Who is asking is the CONNECTION's runner id; nothing in the frame names a runner.
+        if (childId === null) throw new Error('node-stream-sign before register')
+        if (this.nodeStreamSigner === undefined) {
+          throw new Error('this parent has no node-stream signer')
+        }
+        return this.nodeStreamSigner(childId, msg)
       }
       if (msg.kind === 'cap-call-out') {
         const out = msg as CapCallOutMessage // wire-boundary: trusted local UDS channel

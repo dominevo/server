@@ -584,6 +584,17 @@ async function main(): Promise<void> {
             addonDataPlanes.set(addonId, endpoints)
           },
         },
+        // This runner holds no mesh key: the parent signs its node-stream dial proofs, and
+        // only the proof (never the key) crosses back.
+        nodeStreamProver: async (claims) => {
+          const signed = await udsChildClient.signNodeStreamProof({
+            sessionId: claims.sessionId,
+            role: claims.role,
+            hubCertSha256: claims.hubCertSha256,
+            timestampMs: claims.timestampMs,
+          })
+          return { ...claims, leafPem: signed.leafPem, signature: signed.signature }
+        },
       })
       if (context.secrets !== undefined) addonSecrets.set(spec.addonId, context.secrets)
       // Lazy native-deps install: an addon dir swapped in by a

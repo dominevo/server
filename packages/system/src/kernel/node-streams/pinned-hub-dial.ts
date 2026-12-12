@@ -18,6 +18,7 @@ import { isIP } from 'node:net'
 import { type TLSSocket, connect as tlsConnect } from 'node:tls'
 import type {
   IScopedLogger,
+  NodeStreamDialProof,
   NodeStreamRefusalCode,
   NodeStreamRole,
   NodeStreamTicket,
@@ -124,12 +125,23 @@ export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubD
     return refused('hub-identity-mismatch', `the peer at ${host}:${port} is not the pinned hub`)
   }
 
-  const proof = args.prove({
-    sessionId: ticket.sessionId,
-    role,
-    hubCertSha256: seen,
-    timestampMs: (args.now ?? Date.now)(),
-  })
+  let proof: NodeStreamDialProof
+  try {
+    proof = await args.prove({
+      sessionId: ticket.sessionId,
+      role,
+      hubCertSha256: seen,
+      timestampMs: (args.now ?? Date.now)(),
+    })
+  } catch (cause) {
+    socket.destroy()
+    const reason = cause instanceof Error ? cause.message : String(cause)
+    args.logger.warn('node stream dial: no proof could be signed, nothing was sent', {
+      tags,
+      meta: { ...meta, reason },
+    })
+    return refused('no-mesh-identity', `no proof could be signed: ${reason}`)
+  }
   const hello = Buffer.from(JSON.stringify({ role, proof })).toString('base64url')
   const ws = new WebSocket(ticket.url, {
     ...NODE_STREAM_WS_CLIENT_OPTIONS,

@@ -57,6 +57,7 @@ import type { AnyRouter } from '@trpc/server'
 import { createKernelHwAccel } from '../hwaccel/hwaccel-resolver.js'
 import { createKernelInferenceEngine } from '../inference/inference-resolver.js'
 import { createAddonDataPlaneFacility, type DataPlaneSink } from './addon-data-plane-facility.js'
+import type { NodeStreamProver } from '../node-streams/mesh-dial-identity.js'
 import { createAddonNodeStreamsFacility } from './addon-node-streams-facility.js'
 import { createAddonPeerBytesFacility } from './addon-peer-bytes-facility.js'
 import { AddonDepsManager } from '../deps/addon-deps-manager.js'
@@ -235,6 +236,13 @@ interface AddonContextOptions {
    * facility still serves locally but nothing advertises it (tests/isolation).
    */
   readonly dataPlaneSink?: DataPlaneSink
+  /**
+   * Signs this process's node-stream dial proofs when the process holds no mesh key itself — a
+   * forked addon runner, whose parent signs (`LocalChildClient.signNodeStreamProof`). Omitted in
+   * hub-main and agent-main, which hold the key (the process prover is used); a process with
+   * neither refuses node streams as `no-mesh-identity`.
+   */
+  readonly nodeStreamProver?: NodeStreamProver
   /**
    * Per-addon storage-location declarations (one inner array per addon's
    * `dominevo.addons[].storageLocations`). Surfaced on
@@ -792,6 +800,9 @@ async function buildAddonContext(
     logger: scopedLogger,
     nodeId,
     requestTicket: (offer) => api.nodeStreams.open.mutate({ offer }),
+    ...(options?.nodeStreamProver !== undefined
+      ? { getProver: () => options.nodeStreamProver ?? null }
+      : {}),
   })
   workerDisposerChain.add(() => nodeStreamsFacility.dispose())
 

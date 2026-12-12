@@ -14,6 +14,10 @@ import type {
 import {
   AGENT_READINESS_SERVICE_NAME,
   CapRouteError,
+  createForkedChildSigner,
+  getProcessNodeStreamProver,
+  setProcessForkedChildSigner,
+  signForForkedChild,
   CapRouteResolver,
   callWithServiceDiscovery,
   capActionName,
@@ -442,6 +446,14 @@ export class MoleculerService {
         logger: this.logging.createLogger('node-streams'),
       }),
     )
+    // A forked hub-local addon holds no mesh key: it asks this process to sign its dial proof.
+    setProcessForkedChildSigner(
+      createForkedChildSigner({
+        getProver: getProcessNodeStreamProver,
+        logger: this.logging.createLogger('node-streams'),
+        nodeId: this.broker.nodeID,
+      }),
+    )
 
     // Forked addon-runner children must root their storage (addons-data,
     // the sqlite settings DB) under the SAME data path as the hub's main
@@ -628,6 +640,7 @@ export class MoleculerService {
         // onUnownedCall (a pin to ANOTHER node still bypasses the sibling).
         ownNodeId: nodeId,
         onUnownedCall,
+        nodeStreamSigner: signForForkedChild,
         // A forked runner has no Moleculer broker, so `$node.connected` never
         // fires for it: the registry says `WorkerOnline` / `WorkerOffline`
         // `<hub>/<childId>` itself, on the hub's bus — WorkerOnline at the

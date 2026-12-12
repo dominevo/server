@@ -24,7 +24,12 @@ import type {
   RegisterAck,
   RegisterMessage,
   SetLogLevelMessage,
+  NodeStreamSignRequestMessage,
 } from './child-cap-protocol.js'
+import {
+  NodeStreamSignReplySchema,
+  type NodeStreamSignReply,
+} from '../node-streams/forked-child-signer.js'
 import { createLocalTransport } from './create-local-transport.js'
 import { packPayload, unpackPayload } from './frame-codec.js'
 import { PayloadReply, type LocalChannel, type LocalTransportClient } from './local-transport.js'
@@ -499,6 +504,21 @@ export class LocalChildClient {
       ...routing,
     }
     return this.channel.request(msg, this.outboundBound(input))
+  }
+
+  /**
+   * Ask the parent to sign a node-stream dial proof with the node's mesh key (planning#1168). The
+   * parent validates the four fields, builds the signed bytes itself and answers with the
+   * signature and the leaf certificate only; a refusal rejects here with its reason.
+   */
+  async signNodeStreamProof(
+    request: Omit<NodeStreamSignRequestMessage, 'kind'>,
+  ): Promise<NodeStreamSignReply> {
+    if (this.channel === null) {
+      throw new Error('LocalChildClient: signNodeStreamProof before start')
+    }
+    const message: NodeStreamSignRequestMessage = { kind: 'node-stream-sign', ...request }
+    return NodeStreamSignReplySchema.parse(await this.channel.request(message))
   }
 
   /** The method's declared `timeoutMs`, as per-request options (none ⇒ the channel default). */

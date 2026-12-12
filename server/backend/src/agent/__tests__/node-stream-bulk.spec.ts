@@ -141,7 +141,7 @@ async function start(ids: { readonly a: string; readonly b: string }): Promise<W
       revokedReason: null,
     })
     const key = createPrivateKey(issued.keyPem)
-    return (claims: Parameters<typeof signNodeStreamProof>[0]) =>
+    return async (claims: Parameters<typeof signNodeStreamProof>[0]) =>
       signNodeStreamProof(claims, issued.certPem, key)
   }
   const broker: NodeStreamBroker = createNodeStreamBroker({

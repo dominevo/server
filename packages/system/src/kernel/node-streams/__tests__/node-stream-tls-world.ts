@@ -109,7 +109,7 @@ export async function startTlsWorld(
   const proverFor = async (nodeId: string): Promise<NodeStreamProver> => {
     const leaf = await issueMeshLeafForNode(ca, nodeId)
     const key = createPrivateKey(leaf.keyPem)
-    return (claims) => signNodeStreamProof(claims, leaf.certPem, key)
+    return async (claims) => signNodeStreamProof(claims, leaf.certPem, key)
   }
 
   const ticketOf = (

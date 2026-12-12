@@ -30,6 +30,22 @@ export {
   getNodeStreamAcceptor,
   registerNodeStreamAcceptor,
 } from './node-stream-dial-router.js'
+export {
+  NodeStreamSignRefusedError,
+  NodeStreamSignReplySchema,
+  NodeStreamSignRequestSchema,
+  createForkedChildSigner,
+  getProcessForkedChildSigner,
+  noteNodeStreamDelivered,
+  signForForkedChild,
+  setProcessForkedChildSigner,
+} from './forked-child-signer.js'
+export type {
+  ForkedChildSigner,
+  ForkedChildSignerOptions,
+  NodeStreamSignReply,
+  NodeStreamSignRequest,
+} from './forked-child-signer.js'
 export type { NodeStreamMeshMaterial, NodeStreamProver } from './mesh-dial-identity.js'
 export {
   getProcessNodeStreamProver,

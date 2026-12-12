@@ -203,6 +203,21 @@ export interface ReadinessSnapshotRequest {
 }
 
 /**
+ * Child → parent: sign a node-stream dial proof with the node's mesh key, which only the
+ * parent holds (planning#1168). Exactly the four proof fields — no free-form bytes: the parent
+ * builds the signed payload itself. Answered with `{ signature, leafPem }`. Validated by
+ * `NodeStreamSignRequestSchema` (`kernel/node-streams/forked-child-signer.ts`), which is also
+ * the type's owner; this is the wire shape.
+ */
+export interface NodeStreamSignRequestMessage {
+  readonly kind: 'node-stream-sign'
+  readonly sessionId: string
+  readonly role: 'opener' | 'offerer'
+  readonly hubCertSha256: string
+  readonly timestampMs: number
+}
+
+/**
  * Child → parent message bodies.
  * `RegisterMessage`, `CapCallOutMessage`, and `ReadinessSnapshotRequest` travel
  * as correlated request frames (`channel.request`) and carry a response.
@@ -216,6 +231,7 @@ export type ChildToParentRequest =
   | ChildLogMessage
   | EventSubUpdateMessage
   | ReadinessSnapshotRequest
+  | NodeStreamSignRequestMessage
 
 /** Parent → child cap invocation. */
 export interface CapCallMessage {

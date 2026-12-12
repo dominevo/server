@@ -7,14 +7,16 @@
  * `KeyObject` once and captured in a closure: nothing can read it back, it is
  * never logged, and it never leaves the process. A process that holds no mesh
  * material (a forked addon runner, an unpaired agent) has no prover; the dial
- * is refused by name rather than attempted unauthenticated.
+ * is refused by name rather than attempted unauthenticated. A forked addon runner
+ * has no key either, but it has a parent that does: its prover asks the parent to
+ * sign (`ForkedChildSigner`), so the key still never crosses a process boundary.
  */
 import { createPrivateKey } from 'node:crypto'
 import type { NodeStreamDialProof } from '@dominevo/types'
 import { type NodeStreamProofClaims, signNodeStreamProof } from './node-stream-proof.js'
 
 /** Signs the claims of one dial with this node's mesh key and attaches its leaf. */
-export type NodeStreamProver = (claims: NodeStreamProofClaims) => NodeStreamDialProof
+export type NodeStreamProver = (claims: NodeStreamProofClaims) => Promise<NodeStreamDialProof>
 
 export interface NodeStreamMeshMaterial {
   readonly certPem: string
@@ -35,7 +37,7 @@ export function setProcessNodeStreamMeshMaterial(material: NodeStreamMeshMateria
   }
   try {
     const privateKey = createPrivateKey(material.keyPem)
-    const prover: NodeStreamProver = (claims) =>
+    const prover: NodeStreamProver = async (claims) =>
       signNodeStreamProof(claims, material.certPem, privateKey)
     Reflect.set(globalThis, SLOT, prover)
   } catch {

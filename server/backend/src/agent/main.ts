@@ -55,6 +55,11 @@ import {
   TlsTcpTransporter,
   NativeMetricsProvider,
   rehydrateSwitchesOnHubConnect,
+  createForkedChildSigner,
+  getProcessNodeStreamProver,
+  noteNodeStreamDelivered,
+  setProcessForkedChildSigner,
+  signForForkedChild,
 } from '@dominevo/server/system'
 import { EventCategory } from '@dominevo/types'
 import type {
@@ -854,6 +859,9 @@ async function startAgent(configPath?: string): Promise<void> {
     })
     agentUdsRegistry = new LocalChildRegistry({
       server: createLocalTransport().createServer(agentNodeId),
+      // A forked addon of this agent holds no mesh key: it asks this process to sign its
+      // node-stream dial proof (the signer is installed with the dial service below).
+      nodeStreamSigner: signForForkedChild,
       // `WorkerOnline` / `WorkerOffline` `<agent>/<childId>` for a forked runner
       // (no broker of its own, so no `$node.connected`), on the agent's
       // cluster-broadcasting bus. The bus exists only after `broker.start()`;
@@ -989,6 +997,13 @@ async function startAgent(configPath?: string): Promise<void> {
   // `$node-streams.dial` (planning#1168): the hub tells this node to dial a node stream; the
   // mesh gate admits only the certified hub and the service checks the sender again.
   broker.createService(createNodeStreamsService({ logger: consoleLogger }))
+  setProcessForkedChildSigner(
+    createForkedChildSigner({
+      getProver: getProcessNodeStreamProver,
+      logger: consoleLogger,
+      nodeId: config.nodeId,
+    }),
+  )
   // A forked addon of this agent answers a dial instruction through the `'node-streams'`
   // addon-call; an in-process one answers directly.
   setNodeStreamDialHandler(
@@ -997,6 +1012,8 @@ async function startAgent(configPath?: string): Promise<void> {
       if (agentUdsRegistry === undefined || !agentUdsRegistry.isChildKnown(childId)) {
         return Promise.resolve(null)
       }
+      // The runner may now ask this process to sign the proof for THIS session, and only it.
+      noteNodeStreamDelivered(childId, instruction.sessionId)
       return agentUdsRegistry.callAddonOnChild(childId, {
         addonId,
         target: 'node-streams',

@@ -54,6 +54,7 @@ import {
   waitUntilReady,
   asBrokerLike,
   createMigrationApiOverContext,
+  noteNodeStreamDelivered,
 } from '@dominevo/server/system'
 import type {
   AddonContext,
@@ -1599,6 +1600,8 @@ export class AddonRegistryService {
     instruction: NodeStreamDialInstruction,
   ): Promise<unknown> | null {
     if (this.addonCallGateway.classify(addonId).kind !== 'hub-local-child') return null
+    // The runner may now ask this process to sign the proof for THIS session, and only it.
+    noteNodeStreamDelivered(this.childIdForAddon(addonId), instruction.sessionId)
     return this.addonCallGateway.callForked(addonId, { target: 'node-streams', args: instruction })
   }
 

@@ -19,7 +19,7 @@ describe('the process mesh identity for node-stream proofs', () => {
     setProcessNodeStreamMeshMaterial({ certPem: leaf.certPem, keyPem: leaf.keyPem })
     const prove = getProcessNodeStreamProver()
     if (prove === null) throw new Error('no prover')
-    const proof = prove(claims)
+    const proof = await prove(claims)
     expect(verifyNodeStreamProofSignature(proof)).toBe(true)
     expect(JSON.stringify(proof)).not.toContain('PRIVATE KEY')
     setProcessNodeStreamMeshMaterial(null)
