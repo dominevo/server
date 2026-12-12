@@ -104,6 +104,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'energy-system',
   // planning#971 (D1165): the live-view link a one-shot grant is exchanged for.
   'live-view-link',
+  // planning#1173 (D1171): a notification's camera controls on the share-view pass.
+  'camera-controls',
   'weather-station',
   'error',
   'tags',

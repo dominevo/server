@@ -118,6 +118,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'audioAnalyzer',
     'audioCodec',
     'audioMetrics',
+    'cameraControls',
     'cameraCredentials',
     'cameraGridLayout',
     'cameraStreams',
