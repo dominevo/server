@@ -249,10 +249,7 @@ async function writeArray(
     }
     const id = rowId(row, node.idKey) ?? ctx.mintId()
     kept.add(id)
-    const withId: Record<string, unknown> = {
-      ...row,
-      [node.idKey]: row[node.idKey] ?? id,
-    }
+    const withId: Record<string, unknown> = { ...row, [node.idKey]: row[node.idKey] ?? id }
     if (rowId(withId, node.idKey) === null) withId[node.idKey] = id
     const storedRow = storedById.get(id) ?? {}
     rows.push(
@@ -301,10 +298,7 @@ async function writeNode(
 }
 
 /** Split a perNode-scoped key (`key@nodeId`). */
-function splitNodeKey(key: string): {
-  readonly base: string
-  readonly nodeId: string | null
-} {
+function splitNodeKey(key: string): { readonly base: string; readonly nodeId: string | null } {
   const at = key.indexOf('@')
   return at <= 0
     ? { base: key, nodeId: null }

@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearKnownSecrets } from '../../keychain/known-secrets.js'
 import { makeSecretMarker } from '../../keychain/secret-marker.js'
@@ -24,10 +25,22 @@ class KeyedAddon extends BaseAddon<Config> {
   readStore() {
     return this.context.settings?.readAddonStore() ?? Promise.resolve({})
   }
+  readKey(key: string) {
+    return this.context.settings?.readAddonStoreKeyResult?.(key)
+  }
   private get context(): AddonContext {
     const ctx = this.ctx
     if (ctx === null) throw new Error('not initialized')
     return ctx
+  }
+}
+
+const stateSchema = z.object({ token: z.string() })
+/** Registers a durable-state key INSIDE onInitialize, the way a real addon does. */
+class StatefulAddon extends KeyedAddon {
+  protected async onInitialize() {
+    this.state('session', stateSchema, { token: '' })
+    return []
   }
 }
 
@@ -84,6 +97,47 @@ describe('a stored secret marker under a key the addon no longer declares', () =
     expect(reported).toHaveLength(1)
     expect(reported[0]?.meta).not.toContain(STALE_REF)
     expect(w.store['sonarrApiKey']).toEqual(makeSecretMarker(STALE_REF))
+  })
+
+  it('is dropped from every returned blob and a single-key read answers absent', async () => {
+    const w = newWorld()
+    w.store = { sonarrApiKey: makeSecretMarker(STALE_REF), apiKey: makeSecretMarker(LIVE_REF) }
+    w.kc.set(LIVE_REF, { value: 'live-value', version: 1 })
+    const addon = new KeyedAddon()
+    await addon.initialize(capture(worldContext(w, 'scraper')).ctx)
+
+    const blob = await addon.readStore()
+    expect(Object.keys(blob)).toEqual(['apiKey'])
+    expect(await addon.readKey('sonarrApiKey')).toEqual({ kind: 'absent' })
+    expect(await addon.readKey('apiKey')).toEqual({ kind: 'present', value: 'live-value' })
+    expect(w.store['sonarrApiKey']).toEqual(makeSecretMarker(STALE_REF))
+  })
+
+  it('treats a `key@node` variant of an undeclared key as stale too', async () => {
+    const w = newWorld()
+    w.store = { 'sonarrApiKey@hub': makeSecretMarker(STALE_REF) }
+    const { ctx, lines } = capture(worldContext(w, 'scraper'))
+    const addon = new KeyedAddon()
+    await addon.initialize(ctx)
+
+    expect(await addon.readStore()).toEqual({})
+    expect(await addon.readKey('sonarrApiKey@hub')).toEqual({ kind: 'absent' })
+    expect(lines.filter((l) => l.level !== 'debug' && /secret/.test(l.message))).toEqual([])
+    expect(w.store['sonarrApiKey@hub']).toEqual(makeSecretMarker(STALE_REF))
+  })
+
+  it('does not call a durable-state key registered in onInitialize stale', async () => {
+    const w = newWorld()
+    const ref = 'secret://scraper/global/session'
+    w.store = { session: makeSecretMarker(ref) }
+    w.kc.set(ref, { value: 'x', version: 1 })
+    const { ctx, lines } = capture(worldContext(w, 'scraper'))
+    const addon = new StatefulAddon()
+    await addon.initialize(ctx)
+
+    expect(lines.filter((l) => /no longer declares/.test(l.message))).toEqual([])
+    expect(lines.filter((l) => l.level !== 'debug' && /secret/.test(l.message))).toEqual([])
+    expect(await addon.readKey('session')).toEqual({ kind: 'present', value: 'x' })
   })
 
   it('still logs the error for a DECLARED secret that cannot be resolved', async () => {

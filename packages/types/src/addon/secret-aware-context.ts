@@ -60,8 +60,8 @@ export interface SecretAwareSettingsOptions {
   /** Told when an addon-facing read met markers it could not resolve. */
   readonly onUnresolved?: (unresolved: readonly UnresolvedSecret[]) => void
   /**
-   * Is this addon-store key one the addon no longer declares? A marker under it is left as it is
-   * stored: not resolved, not reported as unavailable.
+   * Is this addon-store key one the addon no longer declares? A marker under it is dropped from
+   * every read (the store keeps it): not resolved, not reported as unavailable.
    */
   readonly isStaleAddonKey?: (key: string) => boolean
   /** Told which stale marker keys a read of the addon store set aside. */
@@ -174,11 +174,7 @@ function createHandle(
       ownedBy: opts.secrets.owner,
     })
     if (unresolved.length > 0) opts.onUnresolved?.(unresolved)
-    if (staleKeys.length === 0) return value
-    return {
-      ...value,
-      ...Object.fromEntries(staleKeys.map((key) => [key, blob[key]])),
-    }
+    return value
   }
 
   const write = async (
@@ -250,10 +246,7 @@ function createHandle(
           readAddonStoreResult: async (): Promise<AddonStoreRead> => {
             const result = await readAddonStoreResult.call(raw)
             return result.kind === 'value'
-              ? {
-                  kind: 'value',
-                  value: await resolveRead('addon', result.value),
-                }
+              ? { kind: 'value', value: await resolveRead('addon', result.value) }
               : result
           },
         }
@@ -268,7 +261,7 @@ function createHandle(
               collectSecretMarkerRefs(result.value).length > 0
             ) {
               opts.onStaleKeys?.([key])
-              return result
+              return { kind: 'absent' }
             }
             const { value, unresolved } = await resolveSecretMarkers(
               { [key]: result.value },
@@ -347,10 +340,7 @@ function createHandle(
 export function createSecretAwareContext(
   context: AddonContext,
   opts: SecretAwareSettingsOptions,
-): {
-  readonly context: AddonContext
-  readonly handle: SecretAwareSettingsHandle | null
-} {
+): { readonly context: AddonContext; readonly handle: SecretAwareSettingsHandle | null } {
   const raw = context.settings
   if (raw === undefined) return { context, handle: null }
   const handle = createHandle(raw, opts)
