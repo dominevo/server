@@ -23,6 +23,7 @@ import {
   isPlateMatcherKey,
   isSceneKey,
   isSensorDwellKey,
+  isDeviceReadingKey,
   isSensorTransitionKey,
   isSourceSelectKey,
   isStringListKey,
@@ -95,7 +96,8 @@ describe('condition key guards', () => {
       isAudioKey(d.id) ||
       isSystemEventKey(d.id) ||
       isSensorTransitionKey(d.id) ||
-      isSensorDwellKey(d.id)
+      isSensorDwellKey(d.id) ||
+      isDeviceReadingKey(d.id)
     const unbound = NC_CONDITION_CATALOG.filter((d) => !bindable(d)).map((d) => d.id)
     expect(unbound).toEqual(['zones', 'zonesExclude', 'customZones', 'schedule'])
   })

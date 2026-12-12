@@ -57,7 +57,7 @@ describe('layoutConditionGroups — an immediate detection rule', () => {
     expect(all).not.toContain('source')
     expect(all).not.toContain('crossing')
     expect(byGroup['zones']).toEqual(['zones'])
-    expect(byGroup['scope']).toEqual(['deviceState', 'scene'])
+    expect(byGroup['scope']).toEqual(['deviceState', 'deviceReading', 'scene'])
   })
 
   it('never offers a sound on a detection rule (R13)', () => {
