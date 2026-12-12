@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Net tools hosts, sign-ins and pinned keys are now private to the person who added them, reached through the new net-tools.use feature (off until granted); the port check (what it offers) is removed, and a person is held to two open terminals
+
 ## [0.1.6] - 2026-12-12
 
 ### Changed
 
 - Interactive SSH terminal backend: the hub opens an admin-only WebSocket shell to a host it reaches itself, with idle timeout and a concurrent-shell cap
 - File shares now go through one share-backend interface (SFTP is the first backend); a share without a stored protocol still reads as SFTP
-- Net tools hosts, sign-ins and pinned keys are now private to the person who added them, reached through the new net-tools.use feature (off until granted); the port check (what it offers) is removed, and a person is held to two open terminals
 
 ## [0.1.5] - 2026-12-12
 

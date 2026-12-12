@@ -226,6 +226,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - IR library: one unreadable file no longer fails the whole coverage check; it is reported as covering nothing and logged with its file id.
 
 
+
+
+
 ## [1.2.537] - 2026-11-01
 
 ### Changed

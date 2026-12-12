@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Regenerated API catalogue: net-hosts and net-files methods are per-person, check-offers and probe-ports are gone
+
 ## [0.1.29] - 2026-12-12
 
 ### Changed
 
 - The API catalogue lists net-files listProtocols and the optional share protocol
-- Regenerated API catalogue: net-hosts and net-files methods are per-person, check-offers and probe-ports are gone
 
 ## [0.1.28] - 2026-12-12
 
