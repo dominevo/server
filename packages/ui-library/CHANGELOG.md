@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks for listing the file-sharing protocols of net hosts
+
 ## [0.1.55] - 2026-12-12
 
 ### Added
