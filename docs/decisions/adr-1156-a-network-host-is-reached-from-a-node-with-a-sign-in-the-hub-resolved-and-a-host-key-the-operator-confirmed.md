@@ -11,6 +11,8 @@ applies-to:
   - packages/types/src/capabilities/net-reach.cap.ts
 ---
 
+> Amended by D1170: who may use it, and whose records these are.
+
 ## Context
 
 Net tools keeps a list of network hosts (a NAS, a router, a server) and reaches
