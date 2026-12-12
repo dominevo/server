@@ -10265,7 +10265,7 @@ export function createCapRouter_netFiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.list(methodInput as any)
       }),
-    offerFile: adminProcedure
+    offerFile: protectedProcedure
       .input(netFilesCapability.methods.offerFile.input.loose())
       .output(netFilesCapability.methods.offerFile.output)
       .mutation(async ({ input, ctx }) => {
@@ -10274,7 +10274,7 @@ export function createCapRouter_netFiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.offerFile(methodInput as any)
       }),
-    rename: adminProcedure
+    rename: protectedProcedure
       .input(netFilesCapability.methods.rename.input.loose())
       .output(netFilesCapability.methods.rename.output)
       .mutation(async ({ input, ctx }) => {
@@ -10283,7 +10283,7 @@ export function createCapRouter_netFiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.rename(methodInput as any)
       }),
-    remove: adminProcedure
+    remove: protectedProcedure
       .input(netFilesCapability.methods.remove.input.loose())
       .output(netFilesCapability.methods.remove.output)
       .mutation(async ({ input, ctx }) => {
@@ -10322,7 +10322,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getHost(methodInput as any)
       }),
-    createHost: adminProcedure
+    createHost: protectedProcedure
       .input(netHostsCapability.methods.createHost.input.loose())
       .output(netHostsCapability.methods.createHost.output)
       .mutation(async ({ input, ctx }) => {
@@ -10331,7 +10331,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.createHost(methodInput as any)
       }),
-    updateHost: adminProcedure
+    updateHost: protectedProcedure
       .input(netHostsCapability.methods.updateHost.input.loose())
       .output(netHostsCapability.methods.updateHost.output)
       .mutation(async ({ input, ctx }) => {
@@ -10340,7 +10340,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.updateHost(methodInput as any)
       }),
-    removeHost: adminProcedure
+    removeHost: protectedProcedure
       .input(netHostsCapability.methods.removeHost.input.loose())
       .output(netHostsCapability.methods.removeHost.output)
       .mutation(async ({ input, ctx }) => {
@@ -10349,7 +10349,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.removeHost(methodInput as any)
       }),
-    addShare: adminProcedure
+    addShare: protectedProcedure
       .input(netHostsCapability.methods.addShare.input.loose())
       .output(netHostsCapability.methods.addShare.output)
       .mutation(async ({ input, ctx }) => {
@@ -10358,7 +10358,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.addShare(methodInput as any)
       }),
-    removeShare: adminProcedure
+    removeShare: protectedProcedure
       .input(netHostsCapability.methods.removeShare.input.loose())
       .output(netHostsCapability.methods.removeShare.output)
       .mutation(async ({ input, ctx }) => {
@@ -10367,7 +10367,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.removeShare(methodInput as any)
       }),
-    listIdentities: adminProcedure
+    listIdentities: protectedProcedure
       .input(netHostsCapability.methods.listIdentities.input.loose())
       .output(netHostsCapability.methods.listIdentities.output)
       .query(async ({ input, ctx }) => {
@@ -10376,7 +10376,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listIdentities(methodInput as any)
       }),
-    saveIdentity: adminProcedure
+    saveIdentity: protectedProcedure
       .input(netHostsCapability.methods.saveIdentity.input.loose())
       .output(netHostsCapability.methods.saveIdentity.output)
       .mutation(async ({ input, ctx }) => {
@@ -10385,7 +10385,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.saveIdentity(methodInput as any)
       }),
-    removeIdentity: adminProcedure
+    removeIdentity: protectedProcedure
       .input(netHostsCapability.methods.removeIdentity.input.loose())
       .output(netHostsCapability.methods.removeIdentity.output)
       .mutation(async ({ input, ctx }) => {
@@ -10394,16 +10394,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.removeIdentity(methodInput as any)
       }),
-    checkOffers: adminProcedure
-      .input(netHostsCapability.methods.checkOffers.input.loose())
-      .output(netHostsCapability.methods.checkOffers.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('net-hosts', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.checkOffers(methodInput as any)
-      }),
-    testConnection: adminProcedure
+    testConnection: protectedProcedure
       .input(netHostsCapability.methods.testConnection.input.loose())
       .output(netHostsCapability.methods.testConnection.output)
       .mutation(async ({ input, ctx }) => {
@@ -10421,7 +10412,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listKnownHosts(methodInput as any)
       }),
-    checkHostKey: adminProcedure
+    checkHostKey: protectedProcedure
       .input(netHostsCapability.methods.checkHostKey.input.loose())
       .output(netHostsCapability.methods.checkHostKey.output)
       .mutation(async ({ input, ctx }) => {
@@ -10430,7 +10421,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.checkHostKey(methodInput as any)
       }),
-    trustHostKey: adminProcedure
+    trustHostKey: protectedProcedure
       .input(netHostsCapability.methods.trustHostKey.input.loose())
       .output(netHostsCapability.methods.trustHostKey.output)
       .mutation(async ({ input, ctx }) => {
@@ -10439,7 +10430,7 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.trustHostKey(methodInput as any)
       }),
-    forgetHostKey: adminProcedure
+    forgetHostKey: protectedProcedure
       .input(netHostsCapability.methods.forgetHostKey.input.loose())
       .output(netHostsCapability.methods.forgetHostKey.output)
       .mutation(async ({ input, ctx }) => {
@@ -10460,15 +10451,6 @@ export function createCapRouter_netReach(
   createRemoteProxy?: (capName: string, nodeId: string) => NetReachProvider | null,
 ) {
   return trpcRouter({
-    probePorts: adminProcedure
-      .input(netReachCapability.methods.probePorts.input.loose())
-      .output(netReachCapability.methods.probePorts.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.probePorts(methodInput as any)
-      }),
     scanSshHostKey: adminProcedure
       .input(netReachCapability.methods.scanSshHostKey.input.loose())
       .output(netReachCapability.methods.scanSshHostKey.output)

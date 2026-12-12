@@ -13,7 +13,12 @@
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { type DataPlaneRegistry, proxyUpgradeToUpstream } from '@dominevo/server/system'
-import { CALLER_USERNAME_HEADER, type IScopedLogger } from '@dominevo/types'
+import {
+  CALLER_IS_ADMIN_HEADER,
+  CALLER_USER_ID_HEADER,
+  CALLER_USERNAME_HEADER,
+  type IScopedLogger,
+} from '@dominevo/types'
 import { authorizeAddonBearer } from '../../auth/addon-route-auth.js'
 import type { CredentialVerifier } from '../../auth/credential-verifier.js'
 import { SESSION_COOKIE } from '../../auth/session-cookie.js'
@@ -139,6 +144,10 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
       if (auth.shareHeaders !== null) Object.assign(principalHeaders, auth.shareHeaders)
       if (auth.principal.username !== '') {
         principalHeaders[CALLER_USERNAME_HEADER] = encodeURIComponent(auth.principal.username)
+      }
+      if (auth.principal.subjectId !== '') {
+        principalHeaders[CALLER_USER_ID_HEADER] = encodeURIComponent(auth.principal.subjectId)
+        principalHeaders[CALLER_IS_ADMIN_HEADER] = auth.principal.isAdmin ? '1' : '0'
       }
     }
     proxyUpgradeToUpstream({

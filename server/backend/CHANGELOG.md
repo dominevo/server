@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Net shares carry an optional protocol, and the hub lists the file-sharing protocols it supports
+- Data-plane requests and terminal sockets carry the verified user id and admin flag; regenerated cap routers for net-hosts and net-files
 
 ## [0.1.117] - 2026-12-12
 

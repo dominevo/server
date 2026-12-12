@@ -46,7 +46,12 @@ import {
   startEventLoopStallMonitor,
   startHeapWatch,
 } from '@dominevo/server/system'
-import { CALLER_USERNAME_HEADER, type ILocalNetworkProvider } from '@dominevo/types'
+import {
+  CALLER_IS_ADMIN_HEADER,
+  CALLER_USER_ID_HEADER,
+  CALLER_USERNAME_HEADER,
+  type ILocalNetworkProvider,
+} from '@dominevo/types'
 import fastifyCompress from '@fastify/compress'
 import fastifyCookie from '@fastify/cookie'
 import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify'
@@ -1422,6 +1427,8 @@ async function bootstrap() {
         const access = dpMatch.endpoint.access
         let shareHeaders: Readonly<Record<string, string>> | null = null
         let callerUsername: string | null = null
+        let callerUserId: string | null = null
+        let callerIsAdmin = false
         if (access !== 'public') {
           const authHeader = request.headers.authorization
           const cookieToken = request.cookies?.[SESSION_COOKIE]
@@ -1451,6 +1458,8 @@ async function bootstrap() {
           if (!auth.ok) return reply.status(auth.status).send({ error: auth.error })
           shareHeaders = auth.shareHeaders
           callerUsername = auth.principal.username
+          callerUserId = auth.principal.subjectId
+          callerIsAdmin = auth.principal.isAdmin
         }
         const qIdx = request.url.indexOf('?')
         const queryString = qIdx >= 0 ? request.url.slice(qIdx) : ''
@@ -1464,7 +1473,9 @@ async function bootstrap() {
           if (
             name.toLowerCase() === SHARE_KIND_HEADER ||
             name.toLowerCase() === SHARE_DEVICES_HEADER ||
-            name.toLowerCase() === CALLER_USERNAME_HEADER
+            name.toLowerCase() === CALLER_USERNAME_HEADER ||
+            name.toLowerCase() === CALLER_USER_ID_HEADER ||
+            name.toLowerCase() === CALLER_IS_ADMIN_HEADER
           )
             delete request.raw.headers[name]
         }
@@ -1472,6 +1483,10 @@ async function bootstrap() {
         // Who is calling, written by the hub from the verified credential only.
         if (callerUsername !== null && callerUsername !== '') {
           request.raw.headers[CALLER_USERNAME_HEADER] = encodeURIComponent(callerUsername)
+        }
+        if (callerUserId !== null && callerUserId !== '') {
+          request.raw.headers[CALLER_USER_ID_HEADER] = encodeURIComponent(callerUserId)
+          request.raw.headers[CALLER_IS_ADMIN_HEADER] = callerIsAdmin ? '1' : '0'
         }
         const replayBody = dataPlaneReplayBody(request.raw, request.body, addonGateLogger)
         if (replayBody === null) {

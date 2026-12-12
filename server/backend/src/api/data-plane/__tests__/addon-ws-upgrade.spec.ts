@@ -234,12 +234,17 @@ describe('addon websocket upgrade (D1133)', () => {
     const { ws } = await connect(r.port, '/addon/dash/ui/socket', {
       cookie: 'dominevo_session=good',
       'x-dominevo-user': 'forged',
+      'x-dominevo-user-id': 'someone-else',
+      'x-dominevo-user-admin': '0',
       'x-dominevo-share-kind': 'grid-view',
       'x-dominevo-dataplane-secret': 'guess',
       'x-dominevo-foo': 'client-only',
     })
     ws?.close()
     expect(r.seen[0]?.['x-dominevo-user']).toBe(encodeURIComponent('ro ot'))
+    // The verified user id and admin flag are the hub's word, never the client's (D1170).
+    expect(r.seen[0]?.['x-dominevo-user-id']).toBe(ADMIN.subjectId)
+    expect(r.seen[0]?.['x-dominevo-user-admin']).toBe('1')
     expect(r.seen[0]?.['x-dominevo-share-kind']).toBeUndefined()
     // A header only the client names is not the hub's to overwrite: it must be dropped.
     expect(r.seen[0]?.['x-dominevo-foo']).toBeUndefined()
