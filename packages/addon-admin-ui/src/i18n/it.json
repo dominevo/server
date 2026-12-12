@@ -459,7 +459,8 @@
       "nextWindowOpens": "La prossima finestra si apre {{value1}}",
       "noFurtherWindowOpensIn": "Nessuna altra finestra si apre nei prossimi nove giorni",
       "settled": "generato {{minutes}} min dopo la chiusura, così i filmati si sono assestati",
-      "cameraFallback": "telecamera {{deviceId}}"
+      "cameraFallback": "telecamera {{deviceId}}",
+      "deviceFallback": "dispositivo {{deviceId}}"
     },
     "notificationRuleTestButton": {
       "testNowFiresThisRule": "Testa ora — attiva questa regola e invia davvero la notifica",
@@ -12836,7 +12837,49 @@
       "tlRendering": "{{camera}}: rendering da {{duration}} — finestra {{from}} → {{to}}",
       "tlNever": "{{camera}}: nessun video prodotto finora",
       "tlGone": "{{camera}}: ultimo prodotto {{when}} — il video non è più disponibile",
-      "tlLast": "{{camera}}: ultimo prodotto {{when}} · {{size}}"
+      "tlLast": "{{camera}}: ultimo prodotto {{when}} · {{size}}",
+      "dwellHeadlineUnknown": "Sensori osservati sconosciuti — {{reason}}",
+      "dwellReason": {
+        "rule-disabled": "la regola è disattivata",
+        "not-evaluating": "questo nodo non valuta le regole",
+        "cannot-read-slices": "le letture dei sensori non sono disponibili su questo nodo",
+        "ledger-unanswered": "la memoria della regola non è ancora caricata",
+        "rules-not-loaded": "le regole non sono ancora caricate"
+      },
+      "dwellHeadlineNoneHeld": "Nessun sensore è in attesa",
+      "dwellHeadlineNoneWatched": "Nessun sensore da osservare",
+      "dwellHeadlineRaised_one": "{{count}} sensore osservato · avviso dopo {{wait}} attivo",
+      "dwellHeadlineRaised_other": "{{count}} sensori osservati · avviso dopo {{wait}} attivi",
+      "dwellHeadlineCleared_one": "{{count}} sensore osservato · avviso dopo {{wait}} a riposo",
+      "dwellHeadlineCleared_other": "{{count}} sensori osservati · avviso dopo {{wait}} a riposo",
+      "dwellTruncated": "elenco limitato a {{count}}",
+      "dwellGateUnreadable": "non leggibile",
+      "dwellGateTrue": "vero",
+      "dwellGateFalse": "falso",
+      "dwellGateState": "Condizione sullo stato di {{name}}: {{verdict}}",
+      "dwellGateReading": "Condizione sulla lettura di {{name}}: {{verdict}}",
+      "dwellLastReadFailed": "ultima lettura fallita",
+      "dwellSensorUnknown": "{{name}}: sconosciuto — {{reason}}",
+      "dwellUnknownReason": {
+        "not-read": "sensore non ancora letto",
+        "read-failed": "lettura fallita",
+        "no-level": "il sensore non riporta un livello"
+      },
+      "dwellSensorIdle": "{{name}}: a riposo",
+      "dwellSensorHolding": "{{name}}: in attesa da {{elapsed}} — avviso tra {{remaining}}",
+      "dwellSensorOwed": "{{name}}: in attesa da {{elapsed}} — avviso dovuto, in sospeso: {{why}}",
+      "dwellBlocked": {
+        "gate-false": "la condizione è falsa",
+        "gate-unreadable": "la condizione non è leggibile",
+        "sensor-unreadable": "il sensore non è leggibile",
+        "next-pass": "parte al prossimo passaggio"
+      },
+      "dwellSensorNotified": "{{name}}: avvisato alle {{at}}",
+      "dwellNextRepeat": "prossima ripetizione alle {{at}}",
+      "dwellRepeatOff": "ripetizione disattivata",
+      "dwellRepeatsDone": "ripetizioni esaurite",
+      "dwellGateFalseSince": "condizione falsa dalle {{since}}",
+      "dwellGateFalseSinceReopens": "condizione falsa dalle {{since}}, si riarma alle {{at}}"
     },
     "notificationSummaries": {
       "tab_rule": "Regola",

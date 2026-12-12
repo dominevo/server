@@ -1,4 +1,4 @@
-import { formatLocaleDateTime, formatLocaleFixed } from '@dominevo/ui-library'
+import { formatLocaleDateTime, formatLocaleFixed, formatLocaleTime } from '@dominevo/ui-library'
 import i18n from '../../i18n/index'
 /**
  * The client half of `nc.getRuleStatus` — the LIVE line under a rule's title.
@@ -64,7 +64,10 @@ export interface NcTimelapseStatus {
   readonly kind: 'timelapse'
   readonly devices: readonly NcTimelapseDeviceStatus[]
   readonly lastWindow?: { readonly startMs: number; readonly endMs: number }
-  readonly nextWindow?: { readonly startMs: number; readonly endMs: number | null }
+  readonly nextWindow?: {
+    readonly startMs: number
+    readonly endMs: number | null
+  }
   readonly settleMs: number
 }
 
@@ -89,12 +92,94 @@ export interface NcGroupedStatus {
   readonly reason?: string
 }
 
+export type NcDwellUnknownReason = 'not-read' | 'read-failed' | 'no-level'
+export type NcDwellOwedBlock = 'gate-false' | 'gate-unreadable' | 'sensor-unreadable' | 'next-pass'
+export type NcDwellRuleReason =
+  | 'rule-disabled'
+  | 'not-evaluating'
+  | 'cannot-read-slices'
+  | 'ledger-unanswered'
+  | 'rules-not-loaded'
+
+/** A gate verdict; `null` = it could not be read (never "false"). */
+export type NcDwellVerdict = boolean | null
+
+export interface NcDwellGateStatus {
+  readonly deviceState?: {
+    readonly deviceId: number
+    readonly verdict: NcDwellVerdict
+  }
+  readonly deviceReading?: {
+    readonly deviceId: number
+    readonly verdict: NcDwellVerdict
+    readonly value: number | null
+    readonly unit?: string
+  }
+}
+
+interface NcDwellSensorBase {
+  readonly sensorId: number
+  readonly sensorKind: string
+  readonly lastReadAt: number | null
+  readonly lastReadFailed: boolean
+}
+
+/** One watched sensor of a dwell rule: what its episode is doing. */
+export type NcDwellSensorStatus =
+  | (NcDwellSensorBase & {
+      readonly phase: 'unknown'
+      readonly reason: NcDwellUnknownReason
+    })
+  | (NcDwellSensorBase & { readonly phase: 'idle' })
+  | (NcDwellSensorBase & {
+      readonly phase: 'holding'
+      readonly since: number
+      readonly dueAt: number
+    })
+  | (NcDwellSensorBase & {
+      readonly phase: 'owed'
+      readonly since: number
+      readonly dueAt: number
+      readonly gateEpoch: number
+      readonly blockedBy: NcDwellOwedBlock
+    })
+  | (NcDwellSensorBase & {
+      readonly phase: 'notified'
+      readonly since: number
+      readonly firedCount: number
+      readonly lastFiredAt: number
+      readonly nextRepeatAt: number | null
+      readonly gateFalseSince: number | null
+      readonly reopensAt: number | null
+      readonly notifyOnEnd: boolean
+    })
+
+export interface NcDwellStatus {
+  readonly kind: 'dwell'
+  readonly at: number
+  readonly state: 'raised' | 'cleared'
+  readonly afterSec: number
+  readonly repeatEverySec?: number
+  readonly maxRepeats?: number
+  readonly scope: 'named' | 'kind'
+  /** `null` = UNKNOWN (D315): the node could not say, which is not "no sensor held". */
+  readonly sensors: readonly NcDwellSensorStatus[] | null
+  readonly reason?: NcDwellRuleReason
+  readonly gate?: NcDwellGateStatus
+  readonly truncated: boolean
+}
+
 export interface NcNoStatus {
   readonly kind: 'none'
   readonly reason: string
 }
 
-export type NcRuleStatus = NcOccupancyStatus | NcTimelapseStatus | NcGroupedStatus | NcNoStatus
+export type NcRuleStatus =
+  | NcOccupancyStatus
+  | NcTimelapseStatus
+  | NcGroupedStatus
+  | NcDwellStatus
+  | NcNoStatus
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -176,6 +261,184 @@ function parseGroupedWindow(value: unknown): NcGroupedWindowStatus | null {
   return { deviceId, windowKey, openedAt, closesAt, members, pending }
 }
 
+function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
+  return allowed.find((candidate) => candidate === value)
+}
+
+function numOrNull(record: Record<string, unknown>, key: string): number | null | undefined {
+  if (record[key] === null) return null
+  return num(record, key)
+}
+
+function verdictOf(record: Record<string, unknown>): NcDwellVerdict | undefined {
+  const raw = record['verdict']
+  return raw === null || typeof raw === 'boolean' ? raw : undefined
+}
+
+function parseDwellGate(value: unknown): NcDwellGateStatus | null | undefined {
+  if (value === undefined) return undefined
+  if (!isRecord(value)) return null
+  let deviceState: NcDwellGateStatus['deviceState']
+  const stateRaw = value['deviceState']
+  if (stateRaw !== undefined) {
+    if (!isRecord(stateRaw)) return null
+    const deviceId = num(stateRaw, 'deviceId')
+    const verdict = verdictOf(stateRaw)
+    if (deviceId === undefined || verdict === undefined) return null
+    deviceState = { deviceId, verdict }
+  }
+  let deviceReading: NcDwellGateStatus['deviceReading']
+  const readingRaw = value['deviceReading']
+  if (readingRaw !== undefined) {
+    if (!isRecord(readingRaw)) return null
+    const deviceId = num(readingRaw, 'deviceId')
+    const verdict = verdictOf(readingRaw)
+    const reading = numOrNull(readingRaw, 'value')
+    if (deviceId === undefined || verdict === undefined || reading === undefined) return null
+    const unit = str(readingRaw, 'unit')
+    deviceReading = {
+      deviceId,
+      verdict,
+      value: reading,
+      ...(unit !== undefined ? { unit } : {}),
+    }
+  }
+  return {
+    ...(deviceState !== undefined ? { deviceState } : {}),
+    ...(deviceReading !== undefined ? { deviceReading } : {}),
+  }
+}
+
+function parseDwellSensor(value: unknown): NcDwellSensorStatus | null {
+  if (!isRecord(value)) return null
+  const sensorId = num(value, 'sensorId')
+  const sensorKind = str(value, 'sensorKind')
+  const lastReadAt = numOrNull(value, 'lastReadAt')
+  if (
+    sensorId === undefined ||
+    sensorKind === undefined ||
+    lastReadAt === undefined ||
+    typeof value['lastReadFailed'] !== 'boolean'
+  ) {
+    return null
+  }
+  const base = {
+    sensorId,
+    sensorKind,
+    lastReadAt,
+    lastReadFailed: value['lastReadFailed'],
+  }
+  const phase = str(value, 'phase')
+  if (phase === 'idle') return { ...base, phase }
+  if (phase === 'unknown') {
+    const reason = oneOf(value['reason'], ['not-read', 'read-failed', 'no-level'] as const)
+    return reason === undefined ? null : { ...base, phase, reason }
+  }
+  const since = num(value, 'since')
+  if (since === undefined) return null
+  if (phase === 'holding') {
+    const dueAt = num(value, 'dueAt')
+    return dueAt === undefined ? null : { ...base, phase, since, dueAt }
+  }
+  if (phase === 'owed') {
+    const dueAt = num(value, 'dueAt')
+    const gateEpoch = num(value, 'gateEpoch')
+    const blockedBy = oneOf(value['blockedBy'], [
+      'gate-false',
+      'gate-unreadable',
+      'sensor-unreadable',
+      'next-pass',
+    ] as const)
+    if (dueAt === undefined || gateEpoch === undefined || blockedBy === undefined) return null
+    return { ...base, phase, since, dueAt, gateEpoch, blockedBy }
+  }
+  if (phase === 'notified') {
+    const firedCount = num(value, 'firedCount')
+    const lastFiredAt = num(value, 'lastFiredAt')
+    const nextRepeatAt = numOrNull(value, 'nextRepeatAt')
+    const gateFalseSince = numOrNull(value, 'gateFalseSince')
+    const reopensAt = numOrNull(value, 'reopensAt')
+    if (
+      firedCount === undefined ||
+      lastFiredAt === undefined ||
+      nextRepeatAt === undefined ||
+      gateFalseSince === undefined ||
+      reopensAt === undefined ||
+      typeof value['notifyOnEnd'] !== 'boolean'
+    ) {
+      return null
+    }
+    return {
+      ...base,
+      phase,
+      since,
+      firedCount,
+      lastFiredAt,
+      nextRepeatAt,
+      gateFalseSince,
+      reopensAt,
+      notifyOnEnd: value['notifyOnEnd'],
+    }
+  }
+  return null
+}
+
+function parseDwellStatus(value: Record<string, unknown>): NcDwellStatus | null {
+  const at = num(value, 'at')
+  const afterSec = num(value, 'afterSec')
+  const state = oneOf(value['state'], ['raised', 'cleared'] as const)
+  const scope = oneOf(value['scope'], ['named', 'kind'] as const)
+  if (
+    at === undefined ||
+    afterSec === undefined ||
+    state === undefined ||
+    scope === undefined ||
+    typeof value['truncated'] !== 'boolean'
+  ) {
+    return null
+  }
+  // An EXPLICIT null is the node saying "I do not know": an answer, rendered as unknown. Anything
+  // else that is not a list this build can read makes the whole answer unreadable (D315).
+  let sensors: NcDwellSensorStatus[] | null
+  const rawSensors = value['sensors']
+  if (rawSensors === null) {
+    sensors = null
+  } else if (Array.isArray(rawSensors)) {
+    sensors = []
+    for (const entry of rawSensors) {
+      const parsed = parseDwellSensor(entry)
+      if (parsed === null) return null
+      sensors.push(parsed)
+    }
+  } else {
+    return null
+  }
+  const gate = parseDwellGate(value['gate'])
+  if (gate === null) return null
+  const reason = oneOf(value['reason'], [
+    'rule-disabled',
+    'not-evaluating',
+    'cannot-read-slices',
+    'ledger-unanswered',
+    'rules-not-loaded',
+  ] as const)
+  const repeatEverySec = num(value, 'repeatEverySec')
+  const maxRepeats = num(value, 'maxRepeats')
+  return {
+    kind: 'dwell',
+    at,
+    state,
+    afterSec,
+    scope,
+    sensors,
+    truncated: value['truncated'],
+    ...(repeatEverySec !== undefined ? { repeatEverySec } : {}),
+    ...(maxRepeats !== undefined ? { maxRepeats } : {}),
+    ...(reason !== undefined ? { reason } : {}),
+    ...(gate !== undefined ? { gate } : {}),
+  }
+}
+
 /**
  * Narrow the bridge's `unknown` answer, or return `null`.
  *
@@ -220,6 +483,7 @@ export function parseRuleStatus(value: unknown): NcRuleStatus | null {
       ...(warning !== undefined ? { warning } : {}),
     }
   }
+  if (kind === 'dwell') return parseDwellStatus(value)
   if (kind === 'grouped') {
     const groupingSec = num(value, 'groupingSec')
     // A list this build cannot read is NOT "no window open" (D315): the whole answer is
@@ -276,7 +540,9 @@ export function humanDuration(ms: number): string {
   const totalMinutes = Math.max(0, Math.floor(ms / 60_000))
   if (totalMinutes < 1) return i18n.t('helpers.notificationRuleStatus.lessThanMinute')
   if (totalMinutes < 60)
-    return i18n.t('helpers.notificationRuleStatus.durMin', { count: totalMinutes })
+    return i18n.t('helpers.notificationRuleStatus.durMin', {
+      count: totalMinutes,
+    })
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
   if (hours < 24)
@@ -287,7 +553,10 @@ export function humanDuration(ms: number): string {
   const restHours = hours % 24
   return restHours === 0
     ? i18n.t('helpers.notificationRuleStatus.durD', { count: days })
-    : i18n.t('helpers.notificationRuleStatus.durDH', { days, hours: restHours })
+    : i18n.t('helpers.notificationRuleStatus.durDH', {
+        days,
+        hours: restHours,
+      })
 }
 
 /** Bytes in the unit an operator reads — a timelapse is megabytes, not bytes. */
@@ -295,11 +564,17 @@ export function humanBytes(bytes: number): string {
   if (bytes < 1024) return `${String(bytes)} B`
   const kb = bytes / 1024
   if (kb < 1024)
-    return i18n.t('helpers.notificationRuleStatus.sizeKb', { value: formatLocaleFixed(kb, 0) })
+    return i18n.t('helpers.notificationRuleStatus.sizeKb', {
+      value: formatLocaleFixed(kb, 0),
+    })
   const mb = kb / 1024
   return mb < 1024
-    ? i18n.t('helpers.notificationRuleStatus.sizeMb', { value: formatLocaleFixed(mb, 1) })
-    : i18n.t('helpers.notificationRuleStatus.sizeGb', { value: formatLocaleFixed(mb / 1024, 2) })
+    ? i18n.t('helpers.notificationRuleStatus.sizeMb', {
+        value: formatLocaleFixed(mb, 1),
+      })
+    : i18n.t('helpers.notificationRuleStatus.sizeGb', {
+        value: formatLocaleFixed(mb / 1024, 2),
+      })
 }
 
 /**
@@ -348,12 +623,17 @@ export function timelapseDeviceLine(
     })
   }
   if (device.lastGeneratedAt === undefined) {
-    return i18n.t('helpers.notificationRuleStatus.tlNever', { camera: cameraName })
+    return i18n.t('helpers.notificationRuleStatus.tlNever', {
+      camera: cameraName,
+    })
   }
   const when = formatLocaleDateTime(device.lastGeneratedAt)
   const artifact = device.lastArtifact
   return artifact === undefined
-    ? i18n.t('helpers.notificationRuleStatus.tlGone', { camera: cameraName, when })
+    ? i18n.t('helpers.notificationRuleStatus.tlGone', {
+        camera: cameraName,
+        when,
+      })
     : i18n.t('helpers.notificationRuleStatus.tlLast', {
         camera: cameraName,
         when,
@@ -374,5 +654,139 @@ export function groupedStatusCounts(
   return {
     windows: windows.length,
     waiting: windows.reduce((sum, w) => sum + w.pending, 0),
+  }
+}
+
+const DWELL_I18N = 'helpers.notificationRuleStatus.dwell'
+
+function secondsToMs(seconds: number): number {
+  return seconds * 1_000
+}
+
+/** The rule-level line: what the rule watches, or why the node cannot say. */
+export function dwellHeadline(status: NcDwellStatus): string {
+  if (status.sensors === null) {
+    return i18n.t(`${DWELL_I18N}HeadlineUnknown`, {
+      reason: status.reason === undefined ? '' : i18n.t(`${DWELL_I18N}Reason.${status.reason}`),
+    })
+  }
+  if (status.sensors.length === 0) {
+    return status.scope === 'kind'
+      ? i18n.t(`${DWELL_I18N}HeadlineNoneHeld`)
+      : i18n.t(`${DWELL_I18N}HeadlineNoneWatched`)
+  }
+  const wait = humanDuration(secondsToMs(status.afterSec))
+  const key = status.state === 'raised' ? 'HeadlineRaised' : 'HeadlineCleared'
+  const head = i18n.t(`${DWELL_I18N}${key}`, {
+    count: status.sensors.length,
+    wait,
+  })
+  return status.truncated
+    ? `${head} · ${i18n.t(`${DWELL_I18N}Truncated`, { count: status.sensors.length })}`
+    : head
+}
+
+function verdictWord(verdict: NcDwellVerdict): string {
+  if (verdict === null) return i18n.t(`${DWELL_I18N}GateUnreadable`)
+  return verdict ? i18n.t(`${DWELL_I18N}GateTrue`) : i18n.t(`${DWELL_I18N}GateFalse`)
+}
+
+/** What the rule's gates say right now, or `null` when it has none. */
+export function dwellGateLine(
+  status: NcDwellStatus,
+  name: (deviceId: number) => string,
+): string | null {
+  const parts: string[] = []
+  const state = status.gate?.deviceState
+  if (state !== undefined) {
+    parts.push(
+      i18n.t(`${DWELL_I18N}GateState`, {
+        name: name(state.deviceId),
+        verdict: verdictWord(state.verdict),
+      }),
+    )
+  }
+  const reading = status.gate?.deviceReading
+  if (reading !== undefined) {
+    const value =
+      reading.value === null
+        ? ''
+        : ` (${formatLocaleFixed(reading.value, 1)}${reading.unit !== undefined ? ` ${reading.unit}` : ''})`
+    parts.push(
+      `${i18n.t(`${DWELL_I18N}GateReading`, {
+        name: name(reading.deviceId),
+        verdict: verdictWord(reading.verdict),
+      })}${value}`,
+    )
+  }
+  return parts.length === 0 ? null : parts.join(' · ')
+}
+
+/**
+ * One sensor's sentence. `now` is the server's clock advanced by the time since the answer
+ * arrived, so a duration keeps counting between two polls.
+ */
+export function dwellSensorLine(
+  sensor: NcDwellSensorStatus,
+  name: string,
+  now: number,
+  status: NcDwellStatus,
+): string {
+  const time = (at: number): string => formatLocaleTime(at, { hour: '2-digit', minute: '2-digit' })
+  const failedTail = sensor.phase !== 'unknown' && sensor.lastReadFailed
+  const withTail = (line: string): string =>
+    failedTail ? `${line} · ${i18n.t(`${DWELL_I18N}LastReadFailed`)}` : line
+  switch (sensor.phase) {
+    case 'unknown':
+      return i18n.t(`${DWELL_I18N}SensorUnknown`, {
+        name,
+        reason: i18n.t(`${DWELL_I18N}UnknownReason.${sensor.reason}`),
+      })
+    case 'idle':
+      return withTail(i18n.t(`${DWELL_I18N}SensorIdle`, { name }))
+    case 'holding':
+      return withTail(
+        i18n.t(`${DWELL_I18N}SensorHolding`, {
+          name,
+          elapsed: humanDuration(Math.max(0, now - sensor.since)),
+          remaining: humanDuration(Math.max(0, sensor.dueAt - now)),
+        }),
+      )
+    case 'owed':
+      return withTail(
+        i18n.t(`${DWELL_I18N}SensorOwed`, {
+          name,
+          elapsed: humanDuration(Math.max(0, now - sensor.since)),
+          why: i18n.t(`${DWELL_I18N}Blocked.${sensor.blockedBy}`),
+        }),
+      )
+    case 'notified': {
+      const parts = [
+        i18n.t(`${DWELL_I18N}SensorNotified`, {
+          name,
+          at: time(sensor.lastFiredAt),
+        }),
+      ]
+      if (sensor.nextRepeatAt !== null) {
+        parts.push(i18n.t(`${DWELL_I18N}NextRepeat`, { at: time(sensor.nextRepeatAt) }))
+      } else if (status.repeatEverySec === undefined) {
+        parts.push(i18n.t(`${DWELL_I18N}RepeatOff`))
+      } else {
+        parts.push(i18n.t(`${DWELL_I18N}RepeatsDone`))
+      }
+      if (sensor.gateFalseSince !== null) {
+        parts.push(
+          sensor.reopensAt !== null
+            ? i18n.t(`${DWELL_I18N}GateFalseSinceReopens`, {
+                since: time(sensor.gateFalseSince),
+                at: time(sensor.reopensAt),
+              })
+            : i18n.t(`${DWELL_I18N}GateFalseSince`, {
+                since: time(sensor.gateFalseSince),
+              }),
+        )
+      }
+      return withTail(parts.join(' · '))
+    }
   }
 }

@@ -1152,6 +1152,7 @@ function RuleFormDialog({
                 />
                 <NotificationRuleStatus
                   ruleId={rule.id}
+                  deviceName={(deviceId) => actuatable.find((d) => d.id === deviceId)?.name}
                   cameraName={(deviceId) =>
                     cameras.find((c) => c.id === deviceId)?.name ??
                     t('system.notificationRuleStatus.cameraFallback', { deviceId })

@@ -1669,6 +1669,11 @@ first time a render failed.
   evaluate, an unhydrated ledger or unloaded rules answer `sensors: null` with a
   `reason`. A rule that names its devices lists them all; an unscoped one lists
   only sensors with an open episode. The list is capped at 20 (`truncated`).
+  The admin rule editor renders it as `DwellStatusLines` (`NotificationRuleStatus.tsx`)
+  under the rule title: one headline, the gate verdicts, one sentence per sensor
+  (`dwellSensorLine` in `notification-rule-status.ts`). `sensors: null` shows its
+  reason, never "idle"; a malformed answer renders nothing. Durations count from the
+  server's `at`, advanced by the time since the last 5 s poll.
 
 `kind: 'none'` is a real member. "This kind has no live state" is an answer; an
 empty object reads as a read that failed.

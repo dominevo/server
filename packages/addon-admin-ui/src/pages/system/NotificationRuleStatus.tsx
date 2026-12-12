@@ -23,9 +23,14 @@ import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Radio } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  dwellGateLine,
+  dwellHeadline,
+  dwellSensorLine,
   groupedStatusCounts,
   NC_ADDON_ID,
   NC_RULE_STATUS_ACTION,
+  type NcDwellSensorStatus,
+  type NcDwellStatus,
   type NcGroupedStatus,
   type NcRuleStatus,
   occupancyStatusLine,
@@ -46,6 +51,67 @@ export interface NotificationRuleStatusProps {
   readonly ruleId: string
   /** Resolve a camera's display name; absent = the numeric id is shown. */
   readonly cameraName?: (deviceId: number) => string
+  /** Resolve ANY device's display name (a dwell rule watches sensors, not cameras);
+   *  absent = the numeric id is shown. */
+  readonly deviceName?: (deviceId: number) => string | undefined
+}
+
+export interface DwellStatusLinesProps {
+  readonly status: NcDwellStatus
+  /** The server's clock advanced by the time since the answer arrived. */
+  readonly now: number
+  readonly name: (deviceId: number) => string
+}
+
+/** True when the sensor needs the operator's eye: a notice is owed, or nothing is known. */
+function needsAttention(sensor: NcDwellSensorStatus): boolean {
+  return sensor.phase === 'owed' || sensor.phase === 'unknown'
+}
+
+/**
+ * A dwell rule's live lines: a headline, the gate verdicts, and one line per watched sensor.
+ * `sensors: null` is the node saying "I cannot say" and renders the reason — never "idle" or
+ * "no sensor" (D315).
+ */
+export function DwellStatusLines({ status, now, name }: DwellStatusLinesProps) {
+  const gateLine = dwellGateLine(status, name)
+  const sensors = status.sensors ?? []
+  return (
+    <>
+      <p className="flex items-start gap-1.5">
+        {status.sensors === null ? (
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
+        ) : (
+          <Radio
+            className={`mt-0.5 h-3 w-3 shrink-0 ${sensors.length > 0 ? 'text-primary-text' : 'text-border'}`}
+          />
+        )}
+        <span data-testid="nc-dwell-status-headline">{dwellHeadline(status)}</span>
+      </p>
+      {gateLine !== null && (
+        <p className="flex items-start gap-1.5">
+          <span className="mt-0.5 h-3 w-3 shrink-0" />
+          <span data-testid="nc-dwell-status-gate">{gateLine}</span>
+        </p>
+      )}
+      {sensors.map((sensor) => (
+        <p key={sensor.sensorId} className="flex items-start gap-1.5">
+          {needsAttention(sensor) ? (
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
+          ) : (
+            <Radio
+              className={`mt-0.5 h-3 w-3 shrink-0 ${
+                sensor.phase === 'idle' ? 'text-border' : 'text-primary-text'
+              }`}
+            />
+          )}
+          <span data-testid="nc-dwell-status-sensor">
+            {dwellSensorLine(sensor, name(sensor.sensorId), now, status)}
+          </span>
+        </p>
+      ))}
+    </>
+  )
 }
 
 export interface GroupedStatusLinesProps {
@@ -115,7 +181,11 @@ export function GroupedStatusLines({ status, now, name }: GroupedStatusLinesProp
   )
 }
 
-export function NotificationRuleStatus({ ruleId, cameraName }: NotificationRuleStatusProps) {
+export function NotificationRuleStatus({
+  ruleId,
+  cameraName,
+  deviceName,
+}: NotificationRuleStatusProps) {
   const { t } = useTranslation()
   const system = useSystem()
   const query = useQuery({
@@ -143,6 +213,13 @@ export function NotificationRuleStatus({ ruleId, cameraName }: NotificationRuleS
   if (status.kind === 'none') return null
 
   const now = Date.now()
+  // A dwell duration counts from the SERVER's clock, advanced by the time since the answer
+  // arrived, so a skewed browser clock cannot make a sensor "held" for negative minutes.
+  const dwellNow =
+    status.kind === 'dwell' ? status.at + Math.max(0, now - query.dataUpdatedAt) : now
+  const deviceLabel = (deviceId: number): string =>
+    (deviceName !== undefined ? deviceName(deviceId) : cameraName?.(deviceId)) ??
+    t('system.notificationRuleStatus.deviceFallback', { deviceId })
   const name = (deviceId: number): string =>
     cameraName?.(deviceId) ?? t('system.notificationRuleStatus.cameraFallback', { deviceId })
 
@@ -163,6 +240,10 @@ export function NotificationRuleStatus({ ruleId, cameraName }: NotificationRuleS
             {occupancyStatusLine(status, now)}
           </span>
         </p>
+      )}
+
+      {status.kind === 'dwell' && (
+        <DwellStatusLines status={status} now={dwellNow} name={deviceLabel} />
       )}
 
       {status.kind === 'grouped' && <GroupedStatusLines status={status} now={now} name={name} />}

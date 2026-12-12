@@ -459,7 +459,8 @@
       "nextWindowOpens": "Next window opens {{value1}}",
       "noFurtherWindowOpensIn": "No further window opens in the next nine days",
       "settled": "rendered {{minutes}} min after it closes, so the footage has settled",
-      "cameraFallback": "camera {{deviceId}}"
+      "cameraFallback": "camera {{deviceId}}",
+      "deviceFallback": "device {{deviceId}}"
     },
     "notificationRuleTestButton": {
       "testNowFiresThisRule": "Test now — fires this rule and really sends the notification",
@@ -12814,7 +12815,49 @@
       "tlRendering": "{{camera}}: rendering for {{duration}} — the window {{from}} → {{to}}",
       "tlNever": "{{camera}}: never produced a video yet",
       "tlGone": "{{camera}}: last produced {{when}} — the video is no longer on the shelf",
-      "tlLast": "{{camera}}: last produced {{when}} · {{size}}"
+      "tlLast": "{{camera}}: last produced {{when}} · {{size}}",
+      "dwellHeadlineUnknown": "Watched sensors unknown — {{reason}}",
+      "dwellReason": {
+        "rule-disabled": "the rule is disabled",
+        "not-evaluating": "this node does not evaluate rules",
+        "cannot-read-slices": "sensor readings are not available on this node",
+        "ledger-unanswered": "the rule's memory has not loaded yet",
+        "rules-not-loaded": "the rules have not loaded yet"
+      },
+      "dwellHeadlineNoneHeld": "No sensor is being held",
+      "dwellHeadlineNoneWatched": "No sensor to watch",
+      "dwellHeadlineRaised_one": "{{count}} sensor watched · notice after {{wait}} raised",
+      "dwellHeadlineRaised_other": "{{count}} sensors watched · notice after {{wait}} raised",
+      "dwellHeadlineCleared_one": "{{count}} sensor watched · notice after {{wait}} cleared",
+      "dwellHeadlineCleared_other": "{{count}} sensors watched · notice after {{wait}} cleared",
+      "dwellTruncated": "list cut at {{count}}",
+      "dwellGateUnreadable": "cannot be read",
+      "dwellGateTrue": "true",
+      "dwellGateFalse": "false",
+      "dwellGateState": "Gate on {{name}} state: {{verdict}}",
+      "dwellGateReading": "Gate on {{name}} reading: {{verdict}}",
+      "dwellLastReadFailed": "last read failed",
+      "dwellSensorUnknown": "{{name}}: unknown — {{reason}}",
+      "dwellUnknownReason": {
+        "not-read": "sensor not read yet",
+        "read-failed": "the read failed",
+        "no-level": "the sensor reports no level"
+      },
+      "dwellSensorIdle": "{{name}}: idle",
+      "dwellSensorHolding": "{{name}}: held for {{elapsed}} — notice in {{remaining}}",
+      "dwellSensorOwed": "{{name}}: held for {{elapsed}} — notice due, waiting: {{why}}",
+      "dwellBlocked": {
+        "gate-false": "the gate is false",
+        "gate-unreadable": "the gate cannot be read",
+        "sensor-unreadable": "the sensor cannot be read",
+        "next-pass": "it goes out on the next pass"
+      },
+      "dwellSensorNotified": "{{name}}: notified at {{at}}",
+      "dwellNextRepeat": "next repeat at {{at}}",
+      "dwellRepeatOff": "repeat off",
+      "dwellRepeatsDone": "no more repeats",
+      "dwellGateFalseSince": "gate false since {{since}}",
+      "dwellGateFalseSinceReopens": "gate false since {{since}}, re-arms at {{at}}"
     },
     "notificationSummaries": {
       "tab_rule": "Rule",

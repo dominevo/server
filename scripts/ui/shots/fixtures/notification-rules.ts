@@ -114,6 +114,64 @@ const DEVICE_REPORT = {
   tags: ['Energy'],
 }
 
+// What `nc.getRuleStatus` answers for the garage dwell rule (planning#1145): one sensor held,
+// one owed behind a closed gate, one notified, one never read.
+const DWELL_STATUS = {
+  kind: 'dwell',
+  at: NOW,
+  state: 'raised',
+  afterSec: 600,
+  repeatEverySec: 900,
+  maxRepeats: 3,
+  scope: 'named',
+  truncated: false,
+  gate: { deviceReading: { deviceId: 9100, verdict: false, value: 0, unit: 'mm/h' } },
+  sensors: [
+    {
+      sensorId: 9201,
+      sensorKind: 'contact',
+      lastReadAt: NOW - 4_000,
+      lastReadFailed: false,
+      phase: 'holding',
+      since: NOW - 7 * 60_000,
+      dueAt: NOW + 3 * 60_000,
+    },
+    {
+      sensorId: 9202,
+      sensorKind: 'contact',
+      lastReadAt: NOW - 4_000,
+      lastReadFailed: false,
+      phase: 'owed',
+      since: NOW - 25 * 60_000,
+      dueAt: NOW - 15 * 60_000,
+      gateEpoch: 0,
+      blockedBy: 'gate-false',
+    },
+    {
+      sensorId: 9203,
+      sensorKind: 'contact',
+      lastReadAt: NOW - 4_000,
+      lastReadFailed: false,
+      phase: 'notified',
+      since: NOW - 50 * 60_000,
+      firedCount: 1,
+      lastFiredAt: NOW - 40 * 60_000,
+      nextRepeatAt: NOW + 5 * 60_000,
+      gateFalseSince: null,
+      reopensAt: null,
+      notifyOnEnd: true,
+    },
+    {
+      sensorId: 9204,
+      sensorKind: 'contact',
+      lastReadAt: null,
+      lastReadFailed: false,
+      phase: 'unknown',
+      reason: 'not-read',
+    },
+  ],
+}
+
 export default defineFixtures({
   area: 'notification-rules',
   description: 'Rule editor media section: a zone detection rule and a doorbell rule',
@@ -334,6 +392,14 @@ export default defineFixtures({
     'mut:addons.custom': (input: unknown) => {
       const action =
         input !== null && typeof input === 'object' && 'action' in input ? input.action : undefined
+      if (action === 'nc.getRuleStatus') {
+        const ruleId =
+          input !== null && typeof input === 'object' && 'input' in input
+            ? (input.input as { ruleId?: string }).ruleId
+            : undefined
+        if (ruleId === 'rule-garage') return DWELL_STATUS
+        return { kind: 'none', reason: 'no live state' }
+      }
       if (action === 'nc.listSummaryRules') return { rules: [SUMMARY], canAuthor: true }
       if (action === 'nc.listTimelapseRules') return { rules: [TIMELAPSE] }
       if (action === 'nc.listCalendarEventsRules') return { rules: [CALENDAR], canAuthor: true }
