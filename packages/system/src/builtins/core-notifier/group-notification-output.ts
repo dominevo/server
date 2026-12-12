@@ -82,8 +82,12 @@ export interface GroupNotificationOutputDeps {
   readonly logger: IScopedLogger
 }
 
-/** The most members of one notifier kind delivered at the same time. */
-export const MEMBER_KIND_CONCURRENCY = 3
+/**
+ * The most members of one notifier kind delivered at the same time. One: an Amazon account speaks
+ * through ONE serial worker lane and a call's deadline starts at enqueue, so more at once buys no
+ * speed and only expires the later ones. Different kinds still run in parallel.
+ */
+export const MEMBER_KIND_CONCURRENCY = 1
 
 const CANNED: Notification = {
   title: 'Dominevo',
@@ -265,8 +269,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       )
     // Members that do not depend on an earlier outcome go out together, so one slow notifier never
     // delays the rest (planning#1157). Within one notifier kind at most MEMBER_KIND_CONCURRENCY at a
-    // time: an Amazon account speaks through one serial worker lane with a short deadline, so eleven
-    // calls at once would expire in its queue. A fallback (`onlyIfUndelivered`) waits for them.
+    // time, in order. A fallback (`onlyIfUndelivered`) waits for them.
     const independent = members.filter((member) => member.onlyIfUndelivered === undefined)
     const byMember = new Map<GroupMember, MemberOutcome>()
     const lanes = new Map<string, GroupMember[]>()
