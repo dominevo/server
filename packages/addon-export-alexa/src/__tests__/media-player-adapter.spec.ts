@@ -571,3 +571,88 @@ describe('declared sources of a remote (planning#460)', () => {
     expect(lines[0]?.message).toContain('no Amazon input name')
   })
 })
+
+describe('Alexa.Launcher for declared apps (planning#1166)', () => {
+  const appSlice = (overrides: Record<string, unknown> = {}) =>
+    slice({
+      availableSources: ['HDMI 1', 'YouTube', 'Prime Video', 'Rai 1'],
+      declaredSources: [
+        { name: 'HDMI 1', kind: 'sequence' },
+        { name: 'YouTube', kind: 'sequence' },
+        { name: 'Prime Video', kind: 'sequence' },
+        { name: 'Rai 1', kind: 'digits', number: '1' },
+      ],
+      ...overrides,
+    })
+  const features = [DeviceFeature.MediaPlayerPower, DeviceFeature.MediaPlayerSelectSource]
+
+  it('is published only when a sequence source has no Amazon input name', () => {
+    const built = build(features, appSlice())
+    const launcher = built?.capabilities.find((c) => c.interface === 'Alexa.Launcher')
+    expect(launcher?.version).toBe('3')
+    expect(launcher?.properties?.supported).toEqual([{ name: 'target' }])
+    expect(
+      built?.capabilities.find((c) => c.interface === 'Alexa.InputController')?.inputs,
+    ).toEqual([{ name: 'HDMI 1' }])
+    if (built !== null) expect(validateAlexaEndpoint(built)).toEqual([])
+    const onlyInputs = slice({
+      availableSources: ['HDMI 1'],
+      declaredSources: [{ name: 'HDMI 1', kind: 'sequence' }],
+    })
+    expect(interfaces(features, onlyInputs)).not.toContain('Alexa.Launcher')
+    expect(interfaces([DeviceFeature.MediaPlayerPower], appSlice())).not.toContain('Alexa.Launcher')
+  })
+
+  it('LaunchTarget by name runs the source, ignoring case and punctuation', async () => {
+    const fake = api()
+    fake.deviceState.getCapSlice.query.mockResolvedValue(appSlice())
+    const answer = await run(
+      'Alexa.Launcher/LaunchTarget',
+      { name: 'you-tube', identifier: 'amzn1.alexa-ask-target.app.1' },
+      fake,
+    )
+    expect(answer.event.header.name).toBe('Response')
+    expect(fake.mediaPlayer.selectSource.mutate).toHaveBeenCalledWith(
+      { deviceId: 5478, source: 'YouTube' },
+      expect.anything(),
+    )
+  })
+
+  it('LaunchTarget falls back to a documented identifier', async () => {
+    const fake = api()
+    fake.deviceState.getCapSlice.query.mockResolvedValue(appSlice())
+    await run(
+      'Alexa.Launcher/LaunchTarget',
+      { name: 'Amazon video', identifier: 'amzn1.alexa-ask-target.app.72095' },
+      fake,
+    )
+    expect(fake.mediaPlayer.selectSource.mutate).toHaveBeenCalledWith(
+      { deviceId: 5478, source: 'Prime Video' },
+      expect.anything(),
+    )
+  })
+
+  it('an unknown target is an error, logged with the device tag and the available apps', async () => {
+    const fake = api()
+    fake.deviceState.getCapSlice.query.mockResolvedValue(appSlice())
+    const lines: { message: string; tags: unknown; meta: unknown }[] = []
+    const logger = {
+      ...quietLogger,
+      warn: (message: string, extra?: { tags?: unknown; meta?: unknown }) => {
+        lines.push({ message, tags: extra?.tags, meta: extra?.meta })
+      },
+    }
+    const d = directive('Alexa.Launcher/LaunchTarget', { name: 'Netflix', identifier: 'x' }, fake)
+    const answer = (await handleMediaPlayerDirective({
+      ...d,
+      deps: { ...d.deps, mediaPlayerController: { ctx: d.deps.mediaPlayerController.ctx, logger } },
+    })) as Answer
+    expect(answer.event.payload.type).toBe('INVALID_VALUE')
+    expect(fake.mediaPlayer.selectSource.mutate).not.toHaveBeenCalled()
+    expect(lines[0]?.tags).toEqual({ deviceId: 5478 })
+    expect(lines[0]?.meta).toMatchObject({
+      target: 'Netflix',
+      availableApps: ['YouTube', 'Prime Video'],
+    })
+  })
+})

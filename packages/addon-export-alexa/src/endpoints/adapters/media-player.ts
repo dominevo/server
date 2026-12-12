@@ -34,6 +34,7 @@ const DIRECTIVES: readonly AdapterDirective[] = [
   directive('Alexa.PlaybackController/Next'),
   directive('Alexa.PlaybackController/Previous'),
   directive('Alexa.InputController/SelectInput'),
+  directive('Alexa.Launcher/LaunchTarget'),
 ]
 
 /**

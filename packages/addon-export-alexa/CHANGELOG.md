@@ -12,8 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An Alexa link now honours area grants, including sub-areas.
 - The Alexa account-link page follows the sign-in page's new spacing
 - An Alexa-exposed media player now publishes `Alexa.Speaker` only when it reads its mute back, and mute through `Alexa.StepSpeaker` otherwise (an IR remote TV), so "volume up" works on both; `Speaker/AdjustVolume` becomes volume steps and an unhandled directive is logged.
-
-
+- Alexa can now open the apps you declared as sequence sources on a media player ("Alexa, open YouTube on the living room TV"), through Alexa.Launcher; an app that is not declared is refused and logged.
 
 ## [0.1.8] - 2026-12-05
 

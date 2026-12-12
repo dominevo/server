@@ -47,6 +47,7 @@ export const ALLOWED_INTERFACE_VERSIONS: Readonly<Record<string, string>> = {
   'Alexa.ChannelController': '3',
   'Alexa.PlaybackController': '3',
   'Alexa.InputController': '3',
+  'Alexa.Launcher': '3',
 }
 
 /** `imageNetClass` values Amazon accepts (alexa-smartvision-objectdetectionsensor). */

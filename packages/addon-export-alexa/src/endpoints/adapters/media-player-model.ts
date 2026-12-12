@@ -12,6 +12,9 @@
  *   transport  → `Alexa.PlaybackController`     (stop / next / previous by feature; play and
  *                                                pause only when the player REPORTS its state,
  *                                                since an assumed one cannot tell)
+ *   apps       → `Alexa.Launcher`               (the operator's own `sequence` sources Amazon has no
+ *                                                input name for: "open YouTube"; no `target` is ever
+ *                                                reported, the player cannot read an app back)
  *   inputs     → `Alexa.InputController`        (the sources Amazon names; when the sources are
  *                                                the operator's own, only the `sequence` ones)
  *
@@ -110,6 +113,35 @@ export function unmappedInputs(status: MediaPlayerStatus): readonly string[] {
   return inputSources(status).filter((source) => amazonInputOf(source) === null)
 }
 
+/** The declared `sequence` sources Amazon has no input name for: apps `Alexa.Launcher` opens. */
+export function launcherSources(status: MediaPlayerStatus | null): readonly DeclaredSource[] {
+  return (status?.declaredSources ?? []).filter(
+    (s) => s.kind === 'sequence' && amazonInputOf(s.name) === null,
+  )
+}
+
+/**
+ * Catalog identifiers Amazon documents (alexa-launcher: Prime Video's
+ * `amzn1.alexa-ask-target.app.72095`); the rest of the catalog arrives by name.
+ */
+const LAUNCH_TARGET_NAMES: ReadonlyMap<string, string> = new Map([
+  ['amzn1.alexa-ask-target.app.72095', 'Prime Video'],
+])
+
+/** The declared app a `LaunchTarget` names (by name, else by a known identifier), or null. */
+export function launchTargetOf(
+  status: MediaPlayerStatus | null,
+  ask: { readonly name?: string | undefined; readonly identifier?: string | undefined },
+): DeclaredSource | null {
+  const apps = launcherSources(status)
+  const byName = (name: string | undefined): DeclaredSource | null => {
+    const wanted = squash(name ?? '')
+    if (wanted.length === 0) return null
+    return apps.find((a) => squash(a.name) === wanted) ?? null
+  }
+  return byName(ask.name) ?? byName(LAUNCH_TARGET_NAMES.get(ask.identifier ?? ''))
+}
+
 /** The declared channels (`digits` sources) of a slice. */
 export function channelSources(status: MediaPlayerStatus | null): readonly DeclaredSource[] {
   return (status?.declaredSources ?? []).filter((s) => s.kind === 'digits' && s.number)
@@ -195,6 +227,9 @@ export function describeMediaPlayerCapabilities(device: AdapterDevice): readonly
       ...iface('Alexa.InputController', 'input'),
       inputs: inputs.map((i) => ({ name: i.amazon })),
     })
+  }
+  if (has(DeviceFeature.MediaPlayerSelectSource) && launcherSources(status).length > 0) {
+    capabilities.push(iface('Alexa.Launcher', 'target'))
   }
   return capabilities
 }

@@ -13,6 +13,8 @@ import {
   CAP_MEDIA_PLAYER,
   channelOf,
   inputPairs,
+  launcherSources,
+  launchTargetOf,
   mediaPlayerProperties,
   readMediaPlayerSlice,
 } from '../endpoints/adapters/media-player-model.js'
@@ -48,6 +50,7 @@ const SpeakerAdjustPayload = z.object({
 const VOLUME_POINTS_PER_STEP = 10
 const MutePayload = z.object({ mute: z.boolean() })
 const InputPayload = z.object({ input: z.string() })
+const LaunchPayload = z.object({ name: z.string().optional(), identifier: z.string().optional() })
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
@@ -405,6 +408,56 @@ async function selectInput(c: AdapterDirectiveContext): Promise<unknown> {
   )
 }
 
+/** `Alexa.Launcher/LaunchTarget`: an app the operator declared as a `sequence` source. */
+async function launchTarget(c: AdapterDirectiveContext): Promise<unknown> {
+  const payload = LaunchPayload.safeParse(c.payload)
+  if (!payload.success) return errorEnvelope(c.header, 'INVALID_DIRECTIVE', 'target is required')
+  const deps = c.deps.mediaPlayerController
+  let source: string | undefined
+  let available: readonly string[] = []
+  try {
+    const slice = await deps.ctx.api.deviceState.getCapSlice.query({
+      deviceId: c.deviceId,
+      capName: CAP_MEDIA_PLAYER,
+    })
+    const status = readMediaPlayerSlice(slice)
+    available = launcherSources(status).map((s) => s.name)
+    source = launchTargetOf(status, payload.data)?.name
+  } catch (err: unknown) {
+    deps.logger.warn('alexa media-player-controller: the sources could not be read', {
+      tags: { deviceId: c.deviceId },
+      meta: { error: message(err) },
+    })
+    return errorEnvelope(c.header, 'ENDPOINT_UNREACHABLE', 'the player sources could not be read')
+  }
+  if (source === undefined) {
+    deps.logger.warn('alexa media-player-controller: launch target not declared, refused', {
+      tags: { deviceId: c.deviceId },
+      meta: {
+        target: payload.data.name ?? null,
+        identifier: payload.data.identifier ?? null,
+        availableApps: available,
+      },
+    })
+    return errorEnvelope(
+      c.header,
+      'INVALID_VALUE',
+      `the player has no app ${payload.data.name ?? payload.data.identifier ?? ''}`,
+    )
+  }
+  const chosen = source
+  return attempt(
+    c,
+    `launch ${chosen}`,
+    () =>
+      deps.ctx.api.mediaPlayer.selectSource.mutate(
+        { deviceId: c.deviceId, source: chosen },
+        alexaOrigin(c.identity),
+      ),
+    { namespace: 'Alexa.Launcher' },
+  )
+}
+
 /** The one handler behind every media-player directive. */
 export async function handleMediaPlayerDirective(c: AdapterDirectiveContext): Promise<unknown> {
   switch (`${c.header.namespace}/${c.header.name}`) {
@@ -426,6 +479,8 @@ export async function handleMediaPlayerDirective(c: AdapterDirectiveContext): Pr
       return changeChannel(c)
     case 'Alexa.InputController/SelectInput':
       return selectInput(c)
+    case 'Alexa.Launcher/LaunchTarget':
+      return launchTarget(c)
     default:
       return c.header.namespace === 'Alexa.PlaybackController'
         ? playback(c)
