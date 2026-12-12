@@ -281,6 +281,8 @@ export function SystemEventField({
     const commandActorKinds = carried(next, value, 'commandActorKinds')
     const faultCodes = carried(next, value, 'faultCodes')
     const faultSeverities = carried(next, value, 'faultSeverities')
+    const consumableKeys = carried(next, value, 'consumableKeys')
+    const excludeConsumableKeys = carried(next, value, 'excludeConsumableKeys')
     const consumableLowPercent = carried(next, value, 'consumableLowPercent')
     const nextCondition: NcSystemEventCondition = {
       kinds: nextKinds,
@@ -295,6 +297,8 @@ export function SystemEventField({
       ...(commandActorKinds !== undefined ? { commandActorKinds } : {}),
       ...(faultCodes !== undefined ? { faultCodes } : {}),
       ...(faultSeverities !== undefined ? { faultSeverities } : {}),
+      ...(consumableKeys !== undefined ? { consumableKeys } : {}),
+      ...(excludeConsumableKeys !== undefined ? { excludeConsumableKeys } : {}),
       ...(consumableLowPercent !== undefined ? { consumableLowPercent } : {}),
     }
     onChange(seedNewRuleFaultSeverities(family, nextCondition, isNewRule))

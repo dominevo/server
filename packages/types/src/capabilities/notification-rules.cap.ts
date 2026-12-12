@@ -549,6 +549,19 @@ export const NcSystemEventConditionSchema = z.object({
    * provider's own `replace` verdict is low at every threshold.
    */
   consumableLowPercent: z.number().int().min(1).max(NC_CONSUMABLE_LOW_PERCENT_MAX).optional(),
+  /**
+   * `device-consumable-*` only (planning#1135): the consumable KEYS (`sensor`,
+   * `foodTank`, the key the provider declares on the device's consumables) this
+   * rule speaks about. Absent or empty = every consumable. A subject whose key
+   * cannot be read fails CLOSED under a non-empty list. The state summary honours it.
+   */
+  consumableKeys: z.array(z.string().min(1)).optional(),
+  /**
+   * `device-consumable-*` only: consumable KEYS this rule never speaks about,
+   * applied after {@link consumableKeys}. Absent or empty = nothing excluded.
+   * Lets a general device rule stop reporting the items a dedicated rule owns.
+   */
+  excludeConsumableKeys: z.array(z.string().min(1)).optional(),
 })
 export type NcSystemEventCondition = z.infer<typeof NcSystemEventConditionSchema>
 

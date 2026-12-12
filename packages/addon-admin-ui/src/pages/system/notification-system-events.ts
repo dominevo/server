@@ -151,6 +151,8 @@ export interface NcSystemEventFilterVisibility {
   readonly packages: boolean
   /** The rule's consumable threshold (D642) — only with a consumable kind. */
   readonly consumableThreshold: boolean
+  /** The consumable-key picker (planning#1135) — only with a consumable kind. */
+  readonly consumableKeys: boolean
   /** The `device-command` filters (D1022): vocabulary action ids, outcome, actor kind. */
   readonly commandActions: boolean
   readonly commandOutcomes: boolean
@@ -186,6 +188,7 @@ export function systemEventFilterVisibility(
     nodes: systemEventFilterAppliesToAnyKind(kinds, 'nodeIds'),
     packages: systemEventFilterAppliesToAnyKind(kinds, 'packageNames'),
     consumableThreshold: systemEventFilterAppliesToAnyKind(kinds, 'consumableLowPercent'),
+    consumableKeys: systemEventFilterAppliesToAnyKind(kinds, 'consumableKeys'),
     commandActions: systemEventFilterAppliesToAnyKind(kinds, 'commandActions'),
     commandOutcomes: systemEventFilterAppliesToAnyKind(kinds, 'commandOutcomes'),
     commandActorKinds: systemEventFilterAppliesToAnyKind(kinds, 'commandActorKinds'),
@@ -199,6 +202,8 @@ export function systemEventFilterVisibility(
 export interface NcSystemEventFamilyFilterVisibility extends NcSystemEventFilterVisibility {
   /** The "never these devices" list — a device-events filter only. */
   readonly excludeDevices: boolean
+  /** The "never these consumables" list — a device-events filter only. */
+  readonly excludeConsumableKeys: boolean
 }
 
 /**
@@ -222,6 +227,8 @@ export function systemEventFilterVisibilityFor(
     nodes: allowed.includes('nodeIds') && byKind.nodes,
     packages: allowed.includes('packageNames') && byKind.packages,
     consumableThreshold: allowed.includes('consumableLowPercent') && byKind.consumableThreshold,
+    consumableKeys: allowed.includes('consumableKeys') && byKind.consumableKeys,
+    excludeConsumableKeys: allowed.includes('excludeConsumableKeys') && byKind.consumableKeys,
     commandActions: allowed.includes('commandActions') && byKind.commandActions,
     commandOutcomes: allowed.includes('commandOutcomes') && byKind.commandOutcomes,
     commandActorKinds: allowed.includes('commandActorKinds') && byKind.commandActorKinds,
@@ -395,6 +402,10 @@ export interface NcSystemEventFilterPatch {
   readonly faultCodes?: readonly string[] | undefined
   /** `device-attention-*` only: the fault tiers; empty = every tier. */
   readonly faultSeverities?: readonly DeviceErrorSeverity[] | undefined
+  /** `device-consumable-*` only: the consumable keys spoken about; empty = every one. */
+  readonly consumableKeys?: readonly string[] | undefined
+  /** `device-consumable-*` only: consumable keys never spoken about. */
+  readonly excludeConsumableKeys?: readonly string[] | undefined
   /** The rule's consumable threshold (D642); `undefined` = the default. */
   readonly consumableLowPercent?: number | undefined
 }
@@ -423,6 +434,8 @@ export function patchSystemEventFilters(
   const packageNames = pick(patch, 'packageNames', value?.packageNames)
   const faultCodes = pick(patch, 'faultCodes', value?.faultCodes)
   const faultSeverities = pick(patch, 'faultSeverities', value?.faultSeverities)
+  const consumableKeys = pick(patch, 'consumableKeys', value?.consumableKeys)
+  const excludeConsumableKeys = pick(patch, 'excludeConsumableKeys', value?.excludeConsumableKeys)
   const consumableLowPercent = Object.prototype.hasOwnProperty.call(patch, 'consumableLowPercent')
     ? patch.consumableLowPercent
     : value?.consumableLowPercent
@@ -435,6 +448,10 @@ export function patchSystemEventFilters(
     ...(packageNames !== undefined ? { packageNames: [...packageNames] } : {}),
     ...(faultCodes !== undefined ? { faultCodes: [...faultCodes] } : {}),
     ...(faultSeverities !== undefined ? { faultSeverities: [...faultSeverities] } : {}),
+    ...(consumableKeys !== undefined ? { consumableKeys: [...consumableKeys] } : {}),
+    ...(excludeConsumableKeys !== undefined
+      ? { excludeConsumableKeys: [...excludeConsumableKeys] }
+      : {}),
     ...(consumableLowPercent !== undefined ? { consumableLowPercent } : {}),
   }
 }
@@ -469,6 +486,10 @@ function withKinds(
   const packageNames = visible.packages ? value?.packageNames : undefined
   const faultCodes = visible.faultCodes ? value?.faultCodes : undefined
   const faultSeverities = visible.faultSeverities ? value?.faultSeverities : undefined
+  const consumableKeys = visible.consumableKeys ? value?.consumableKeys : undefined
+  const excludeConsumableKeys = visible.excludeConsumableKeys
+    ? value?.excludeConsumableKeys
+    : undefined
   const consumableLowPercent = visible.consumableThreshold ? value?.consumableLowPercent : undefined
   return {
     kinds: [...kinds],
@@ -482,6 +503,10 @@ function withKinds(
     ...(faultCodes && faultCodes.length > 0 ? { faultCodes: [...faultCodes] } : {}),
     ...(faultSeverities && faultSeverities.length > 0
       ? { faultSeverities: [...faultSeverities] }
+      : {}),
+    ...(consumableKeys && consumableKeys.length > 0 ? { consumableKeys: [...consumableKeys] } : {}),
+    ...(excludeConsumableKeys && excludeConsumableKeys.length > 0
+      ? { excludeConsumableKeys: [...excludeConsumableKeys] }
       : {}),
     ...(consumableLowPercent !== undefined ? { consumableLowPercent } : {}),
   }

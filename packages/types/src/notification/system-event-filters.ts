@@ -55,6 +55,7 @@ export type NcSystemEventFilterKey =
   | 'packageNames'
   | 'addonEventKinds'
   | 'consumableLowPercent'
+  | 'consumableKeys'
   | 'commandActions'
   | 'commandOutcomes'
   | 'commandActorKinds'
@@ -77,6 +78,7 @@ export const NC_SYSTEM_EVENT_FILTER_KEYS: readonly NcSystemEventFilterKey[] = [
   'packageNames',
   'addonEventKinds',
   'consumableLowPercent',
+  'consumableKeys',
   'commandActions',
   'commandOutcomes',
   'commandActorKinds',
@@ -166,6 +168,9 @@ export function systemEventFilterApplies(
     // band: a battery has the cluster's own threshold, a tank the provider's
     // verdict, and liveness no level at all.
     case 'consumableLowPercent':
+      return NC_CONSUMABLE_SYSTEM_EVENT_KINDS.includes(kind)
+    // The consumable keys (planning#1135) name WHICH item of a device's consumables.
+    case 'consumableKeys':
       return NC_CONSUMABLE_SYSTEM_EVENT_KINDS.includes(kind)
     // The qualified addon event kinds speak only about the addon-event kind (planning#855).
     case 'addonEventKinds':

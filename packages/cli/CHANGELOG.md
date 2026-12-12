@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the new consumable-key filters of a system-event notification rule
+
 ## [0.1.27] - 2026-12-12
 
 ### Changed

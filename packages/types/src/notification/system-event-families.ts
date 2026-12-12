@@ -99,11 +99,15 @@ const FAMILY_BY_NAME: ReadonlyMap<string, NcSystemEventFamily | null> = new Map(
 )
 
 /** A condition field that can narrow or exclude a system subject. */
-export type NcSystemEventConditionFilterKey = NcSystemEventFilterKey | 'excludeDeviceIds'
+export type NcSystemEventConditionFilterKey =
+  | NcSystemEventFilterKey
+  | 'excludeDeviceIds'
+  | 'excludeConsumableKeys'
 
 export const NC_SYSTEM_EVENT_CONDITION_FILTER_KEYS: readonly NcSystemEventConditionFilterKey[] = [
   ...NC_SYSTEM_EVENT_FILTER_KEYS,
   'excludeDeviceIds',
+  'excludeConsumableKeys',
 ]
 
 /**
@@ -120,6 +124,8 @@ export const NC_SYSTEM_EVENT_FAMILY_FILTERS: Readonly<
     'excludeDeviceIds',
     'deviceTypes',
     'consumableLowPercent',
+    'consumableKeys',
+    'excludeConsumableKeys',
     'commandActions',
     'commandOutcomes',
     'commandActorKinds',

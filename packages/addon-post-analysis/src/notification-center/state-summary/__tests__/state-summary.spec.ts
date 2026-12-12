@@ -255,6 +255,37 @@ describe('state summary — content', () => {
     expect(collect(rule({ kinds: ['device-consumable-low'] }), ports({ alerts })).itemCount).toBe(0)
   })
 
+  describe('the consumable key filters (planning#1135)', () => {
+    const alerts = () => [
+      providerLow(12, 'foodTank', 'Food in the tank', 'tank', NOW - 1_000),
+      wearPart(4385, 'sensor', 'Sensor', 0, NOW - 2_000),
+      wearPart(4385, 'filter', 'Filter', 1, NOW - 3_000),
+    ]
+
+    it('an include list reports only the selected consumables', () => {
+      const summary = collect(
+        rule({ kinds: ['device-consumable-low'], consumableKeys: ['foodTank'] }),
+        ports({ alerts }),
+      )
+      expect(summary.itemCount).toBe(1)
+      expect(summary.dropped).toEqual({ consumableKeys: 2 })
+    })
+
+    it('an exclude list drops only the excluded consumables', () => {
+      const summary = collect(
+        rule({ kinds: ['device-consumable-low'], excludeConsumableKeys: ['foodTank'] }),
+        ports({ alerts }),
+      )
+      expect(summary.itemCount).toBe(2)
+      expect(summary.dropped).toEqual({ excludeConsumableKeys: 1 })
+    })
+
+    it('no filter keeps every consumable', () => {
+      const summary = collect(rule({ kinds: ['device-consumable-low'] }), ports({ alerts }))
+      expect(summary.itemCount).toBe(3)
+    })
+  })
+
   it('a CLEARED state is absent — only what the mirrors still hold open is reported', () => {
     const back: NcLivenessRow = {
       subject: 'device:20',

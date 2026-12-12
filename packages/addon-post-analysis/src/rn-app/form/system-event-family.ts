@@ -41,6 +41,8 @@ export interface NcServedKindOption {
 export interface NcFamilyFilterVisibility extends NcSystemEventFilterVisibility {
   /** The "never these devices" list — a device-events filter only. */
   readonly excludeDevices: boolean
+  /** The "never these consumables" list — a device-events filter only. */
+  readonly excludeConsumableKeys: boolean
 }
 
 const GROUP_PREFIX = 'v2.nc.rules.editor.systemGroups'
@@ -228,6 +230,12 @@ export function familyFilterVisibility(
     faultSeverities:
       allowed.includes('faultSeverities') &&
       systemEventFilterAppliesToAnyKind(kinds, 'faultSeverities'),
+    consumableKeys:
+      allowed.includes('consumableKeys') &&
+      systemEventFilterAppliesToAnyKind(kinds, 'consumableKeys'),
+    excludeConsumableKeys:
+      allowed.includes('excludeConsumableKeys') &&
+      systemEventFilterAppliesToAnyKind(kinds, 'consumableKeys'),
   }
 }
 
@@ -261,6 +269,8 @@ export function pruneSystemEventForFamily(
   const commandActorKinds = keep(visible.commandActorKinds, value.commandActorKinds)
   const faultCodes = keep(visible.faultCodes, value.faultCodes)
   const faultSeverities = keep(visible.faultSeverities, value.faultSeverities)
+  const consumableKeys = keep(visible.consumableKeys, value.consumableKeys)
+  const excludeConsumableKeys = keep(visible.excludeConsumableKeys, value.excludeConsumableKeys)
   // A threshold is a number, not a list: kept only while its box shows.
   const consumableLowPercent = visible.consumableThreshold ? value.consumableLowPercent : undefined
   return {
@@ -276,6 +286,8 @@ export function pruneSystemEventForFamily(
     ...(commandActorKinds !== undefined ? { commandActorKinds } : {}),
     ...(faultCodes !== undefined ? { faultCodes } : {}),
     ...(faultSeverities !== undefined ? { faultSeverities } : {}),
+    ...(consumableKeys !== undefined ? { consumableKeys } : {}),
+    ...(excludeConsumableKeys !== undefined ? { excludeConsumableKeys } : {}),
     ...(consumableLowPercent !== undefined ? { consumableLowPercent } : {}),
   }
 }

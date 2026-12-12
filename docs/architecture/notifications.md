@@ -1104,6 +1104,7 @@ required `kinds` gate, and each one belongs to a FAMILY of kinds:
 | `packageNames` | the four update kinds |
 | `excludeDeviceIds` | the `deviceIds` family — applied AFTER it, never fail-closed ([D636](../decisions/adr-0636-battery-alerts-are-authored-apart-and-an-unheard-raise-stays-pending.md)) |
 | `consumableLowPercent` | `device-consumable-low` / `-normal` only — the rule's threshold ([D642](../decisions/adr-0642-a-consumable-is-judged-at-each-rules-threshold-and-tanks-notify.md)); unlike the lists, ABSENT is not "no narrowing" but the default, 15 |
+| `consumableKeys` / `excludeConsumableKeys` | `device-consumable-low` / `-normal` only (planning#1135) — WHICH item of the device (`foodTank`, `sensor`; the key is read off the episode subject `consumable[@<threshold>]:<deviceId>:<key>`). Include fails closed on a subject with no readable key, exclude never does; absent or empty = every consumable. The state summary judges each item through the same engine call, so a scheduled digest lists only the selected consumables. An old hub strips both keys, so update the hub before saving such a rule |
 
 `systemEventFilterApplies` (`packages/types/src/notification/system-event-filters.ts`)
 is the ONLY statement of that table. The engine consults it, the admin editor
@@ -1144,7 +1145,7 @@ selected event kinds belong to, stated once in `NC_SYSTEM_EVENT_FAMILY`
 
 | family | kinds | filters it may carry |
 | --- | --- | --- |
-| `device-events` | device/stream liveness, the switch, battery, consumable and tank band crossings, `detection-blind`, `motion-noisy` / `motion-calm`, recording health, device attention, `package-llm-silent` / `package-llm-answered` (20 kinds) | `deviceIds`, `excludeDeviceIds`, `deviceTypes`, `consumableLowPercent` |
+| `device-events` | device/stream liveness, the switch, battery, consumable and tank band crossings, `detection-blind`, `motion-noisy` / `motion-calm`, recording health, device attention, `package-llm-silent` / `package-llm-answered` (20 kinds) | `deviceIds`, `excludeDeviceIds`, `deviceTypes`, `consumableLowPercent`, `consumableKeys`, `excludeConsumableKeys` |
 | `system` | nodes (incl. `node-restarting`), `addon-crash-loop`, addon/server/wrapper updates (incl. `node-updating`), `backup-completed`, `export-completed`, the three `alert-*` kinds (16 kinds) | `nodeIds`, `packageNames` |
 | `alarm` | the panel's nine transitions (`NC_ALARM_SYSTEM_EVENT_KINDS`) | `deviceIds` (the camera whose rule set the alarm off) |
 

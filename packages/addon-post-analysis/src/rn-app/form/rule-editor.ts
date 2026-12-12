@@ -1069,6 +1069,8 @@ export interface NcSystemEventFilterVisibility {
   readonly faultCodes: boolean
   /** `device-attention-*` fault tiers → `faultSeverities`: the errors-only / warnings-too control. */
   readonly faultSeverities: boolean
+  /** `device-consumable-*` keys → `consumableKeys` / `excludeConsumableKeys`; carried through a phone save, authored on the admin. */
+  readonly consumableKeys: boolean
 }
 
 /**

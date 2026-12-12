@@ -62,6 +62,7 @@ import { RuleScopeSelector } from './RuleScopeSelector'
 import { NodeScopePicker, PackagePicker } from './scope-pickers'
 import { useHubRuleSchemaVerdict } from './hub-rule-schema-probe'
 import { useTranslation } from 'react-i18next'
+import { useConsumableKeyOptions } from './useConsumableKeyOptions'
 import { useFaultTypeOptions } from './useFaultTypeOptions'
 
 /** Where the cluster-wide battery threshold and reminder interval live: the
@@ -133,6 +134,10 @@ export function SystemEventField({
   )
   const visible = systemEventFilterVisibilityFor(family, kinds)
   const faultTypes = useFaultTypeOptions(value?.deviceIds, visible.faultCodes)
+  const consumableKeys = useConsumableKeyOptions(
+    value?.deviceIds,
+    visible.consumableKeys || visible.excludeConsumableKeys,
+  )
   // D642 review I2: an old hub strips the threshold and refuses the tank
   // kinds without a word. Asked only by the family that has them.
   const hubSchema = useHubRuleSchemaVerdict(family === 'device-events')
@@ -280,6 +285,55 @@ export function SystemEventField({
                 }),
               )
             }}
+          />
+        </div>
+      )}
+
+      {visible.consumableKeys && (
+        <div data-testid="system-event-consumable-keys">
+          <label className={LABEL_CLASS}>
+            {t('system.notificationSystemEventField.consumableKeys', 'Only these consumables')}
+          </label>
+          <OptionListField
+            options={consumableKeys.options}
+            value={value?.consumableKeys ?? []}
+            loading={consumableKeys.loading}
+            onChange={(next) => onChange(patchSystemEventFilters(value, { consumableKeys: next }))}
+            emptyHint={t(
+              'system.notificationSystemEventField.consumableKeysEmpty',
+              'No consumable picked: the rule hears every consumable of the devices.',
+            )}
+            placeholder={t(
+              'system.notificationSystemEventField.consumableKeyPlaceholder',
+              'Consumable key… (empty = all)',
+            )}
+          />
+        </div>
+      )}
+
+      {visible.excludeConsumableKeys && (
+        <div data-testid="system-event-exclude-consumable-keys">
+          <label className={LABEL_CLASS}>
+            {t(
+              'system.notificationSystemEventField.excludeConsumableKeys',
+              'Except these consumables',
+            )}
+          </label>
+          <OptionListField
+            options={consumableKeys.options}
+            value={value?.excludeConsumableKeys ?? []}
+            loading={consumableKeys.loading}
+            onChange={(next) =>
+              onChange(patchSystemEventFilters(value, { excludeConsumableKeys: next }))
+            }
+            emptyHint={t(
+              'system.notificationSystemEventField.excludeConsumableKeysEmpty',
+              'Nothing excluded: no consumable is left out.',
+            )}
+            placeholder={t(
+              'system.notificationSystemEventField.excludeConsumableKeyPlaceholder',
+              'Consumable key to leave out…',
+            )}
           />
         </div>
       )}

@@ -1263,7 +1263,13 @@
         "warning": "Warning",
         "error": "Error"
       },
-      "faultSeveritiesEmpty": "No severity picked: the rule hears warnings and errors."
+      "faultSeveritiesEmpty": "No severity picked: the rule hears warnings and errors.",
+      "consumableKeys": "Only these consumables",
+      "consumableKeysEmpty": "No consumable picked: the rule hears every consumable of the devices.",
+      "consumableKeyPlaceholder": "Consumable key… (empty = all)",
+      "excludeConsumableKeys": "Except these consumables",
+      "excludeConsumableKeysEmpty": "Nothing excluded: no consumable is left out.",
+      "excludeConsumableKeyPlaceholder": "Consumable key to leave out…"
     },
     "scopePickers": {
       "theNodeHistoryCouldNot": "The node history could not be read — offline nodes may be missing from this list.",

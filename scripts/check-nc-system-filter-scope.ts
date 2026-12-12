@@ -149,6 +149,7 @@ const VISIBILITY_KEY: Readonly<
   nodeIds: 'nodes',
   packageNames: 'packages',
   consumableLowPercent: 'consumableThreshold',
+  consumableKeys: 'consumableKeys',
   commandActions: 'commandActions',
   commandOutcomes: 'commandOutcomes',
   commandActorKinds: 'commandActorKinds',
@@ -172,6 +173,8 @@ const UNSATISFIABLE: Readonly<Record<NcSystemEventFilterKey, ProbeFilterValue>> 
   packageNames: ['@dominevo/never-installed'],
   // Any threshold but the one the probe subject was judged at (the default).
   consumableLowPercent: NC_CONSUMABLE_LOW_PERCENT_DEFAULT + 1,
+  // The bare subject names no consumable at all.
+  consumableKeys: ['a-consumable-no-device-has'],
   commandActions: ['a.command-no-device-gave'],
   commandOutcomes: ['failed'],
   commandActorKinds: ['node'],
@@ -250,6 +253,10 @@ function probeCondition(
       return { kinds: [kind], commandOutcomes: ['confirmed'] }
     case 'commandActorKinds':
       return { kinds: [kind], commandActorKinds: ['user'] }
+    case 'consumableKeys':
+      return { kinds: [kind], consumableKeys: ['sensor'] }
+    case 'excludeConsumableKeys':
+      return { kinds: [kind], excludeConsumableKeys: ['sensor'] }
     case 'faultCodes':
       return { kinds: [kind], faultCodes: ['hb-rf-eth-connection'] }
     case 'faultSeverities':
@@ -267,6 +274,8 @@ const FAMILY_BOXES = [
   'nodes',
   'packages',
   'consumableThreshold',
+  'consumableKeys',
+  'excludeConsumableKeys',
   'commandActions',
   'commandOutcomes',
   'commandActorKinds',
@@ -284,6 +293,8 @@ const FAMILY_BOX_FILTER: Readonly<
   nodes: 'nodeIds',
   packages: 'packageNames',
   consumableThreshold: 'consumableLowPercent',
+  consumableKeys: 'consumableKeys',
+  excludeConsumableKeys: 'excludeConsumableKeys',
   commandActions: 'commandActions',
   commandOutcomes: 'commandOutcomes',
   commandActorKinds: 'commandActorKinds',

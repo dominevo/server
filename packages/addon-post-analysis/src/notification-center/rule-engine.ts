@@ -36,6 +36,7 @@ import type {
   TrackEnvelope,
   ZoneCrossing,
 } from '@dominevo/types'
+import { parseConsumableSubject } from './alerts/consumable-subject.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import {
   canonicalStoredDeviceType,
@@ -1194,7 +1195,10 @@ export function siteOption(site: TimeSite | undefined): Pick<NcEvaluateOptions, 
  * `NcSystemEventFilterKey` because it is not a narrowing filter with a family
  * of its own — it rides `deviceIds`' family, and it never fails closed (D636).
  */
-export type NcSystemEventExcludingFilter = NcSystemEventFilterKey | 'excludeDeviceIds'
+export type NcSystemEventExcludingFilter =
+  | NcSystemEventFilterKey
+  | 'excludeDeviceIds'
+  | 'excludeConsumableKeys'
 
 function fail(condition: string): NcEvaluation {
   return { matched: false, failedCondition: condition }
@@ -1624,6 +1628,32 @@ function systemEventExclusion(
   if (wantedFaults !== undefined && wantedFaults.length > 0 && applies('faultCodes')) {
     const codes = subject.faultCodes ?? []
     if (!codes.some((code) => wantedFaults.includes(code))) return 'faultCodes'
+  }
+  // WHICH consumable of the device (planning#1135). The key is read off the
+  // episode subject (`consumable[@<threshold>]:<deviceId>:<key>`) — the one
+  // place both the instant event and the state summary's item carry it. An
+  // include list narrows only when it names something and fails closed on a
+  // subject whose key cannot be read; the exclude list never fails closed.
+  const subjectConsumableKey = parseConsumableSubject(subject.subject)?.key
+  const wantedConsumables = condition.consumableKeys
+  if (
+    wantedConsumables !== undefined &&
+    wantedConsumables.length > 0 &&
+    applies('consumableKeys')
+  ) {
+    if (subjectConsumableKey === undefined || !wantedConsumables.includes(subjectConsumableKey)) {
+      return 'consumableKeys'
+    }
+  }
+  const unwantedConsumables = condition.excludeConsumableKeys
+  if (
+    unwantedConsumables !== undefined &&
+    unwantedConsumables.length > 0 &&
+    applies('consumableKeys') &&
+    subjectConsumableKey !== undefined &&
+    unwantedConsumables.includes(subjectConsumableKey)
+  ) {
+    return 'excludeConsumableKeys'
   }
   // A tier list narrows only when it names something: empty or absent is every
   // tier, the warning included.

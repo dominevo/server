@@ -5836,6 +5836,8 @@ Enum: `"rule" \| "section"`
 - `commandOutcomes?`: `("ok" \| "failed")[]`
 - `commandActorKinds?`: `("user" \| "addon" \| "action" \| "scheduler" \| "composition" \| "node")[]`
 - `consumableLowPercent?`: `number`
+- `consumableKeys?`: `string[]`
+- `excludeConsumableKeys?`: `string[]`
 
 ### `NcSystemEventDeliveryModeSchema`
 

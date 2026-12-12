@@ -1263,7 +1263,13 @@
         "warning": "Avviso",
         "error": "Errore"
       },
-      "faultSeveritiesEmpty": "Nessuna gravità scelta: la regola riceve avvisi ed errori."
+      "faultSeveritiesEmpty": "Nessuna gravità scelta: la regola riceve avvisi ed errori.",
+      "consumableKeys": "Solo questi consumabili",
+      "consumableKeysEmpty": "Nessun consumabile scelto: la regola ascolta tutti i consumabili dei dispositivi.",
+      "consumableKeyPlaceholder": "Chiave consumabile… (vuoto = tutti)",
+      "excludeConsumableKeys": "Tranne questi consumabili",
+      "excludeConsumableKeysEmpty": "Nessuna esclusione: nessun consumabile è escluso.",
+      "excludeConsumableKeyPlaceholder": "Chiave consumabile da escludere…"
     },
     "scopePickers": {
       "theNodeHistoryCouldNot": "Impossibile leggere la cronologia dei nodi — i nodi offline potrebbero mancare da questo elenco.",

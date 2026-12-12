@@ -852,6 +852,7 @@ describe('helpers', () => {
     packageNames: 'packages',
     addonEventKinds: 'addonEvents',
     consumableLowPercent: 'consumableThreshold',
+    consumableKeys: 'consumableKeys',
     commandActions: 'commandActions',
     commandOutcomes: 'commandOutcomes',
     commandActorKinds: 'commandActorKinds',
