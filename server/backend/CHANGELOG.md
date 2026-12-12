@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An addon's new app icon shows at once instead of after a day
+- Node streams: the hub serves the node-streams capability and the /_kernel/node-stream route, so an addon can open a duplex byte session to an addon on another node; every dial proves possession of the node's mesh key.
 
 ## [0.1.119] - 2026-12-12
 

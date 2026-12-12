@@ -144,6 +144,9 @@ export {
   createHubCapForwardService,
   HUB_CAP_FWD_SERVICE,
   HUB_CAP_FWD_ACTION,
+  CALLER_NODE_ID_KEY,
+  NODE_STREAMS_CAP_NAME,
+  stampCallerNodeId,
   stripForwardedCaller,
 } from './hub-cap-forward.js'
 export type {

@@ -33,10 +33,12 @@ export const HUB_SERVICE_CAP_NAMES = [
  * Framework caps served ONLY by the hub (a hub-local provider, never a mesh
  * service) that an agent reaches through `$hub-cap-fwd`. `records` (D881): every
  * `ctx.records` call from an agent is a cap call the hub stamps and serves.
+ * `node-streams` (planning#1168): `ctx.nodeStreams.open` on an agent is a cap call the hub
+ * stamps (`callerNodeId`) and serves.
  * Not part of {@link HUB_SERVICE_CAP_NAMES}: that set also derives the
  * `$core-caps` namespaces, and `records` has an addon provider.
  */
-export const HUB_ONLY_FRAMEWORK_CAP_NAMES = ['records'] as const
+export const HUB_ONLY_FRAMEWORK_CAP_NAMES = ['records', 'node-streams'] as const
 
 /**
  * Every cap the hub ALWAYS owns — an agent-main addon forwards these to

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Node streams: types and bounds for a duplex byte session between nodes, opened through the hub
+- Added the internal node-streams capability (open an offered node stream) and the caller stamp it reads.
 
 ## [0.1.74] - 2026-12-12
 

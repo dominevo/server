@@ -32,6 +32,9 @@ export const CALLER_STAMPED_CAPABILITIES: readonly string[] = [
   'integration-instances',
   // `acquire` logs and lists the caller addon as the user of a route; `importRoute` is for addon callers.
   'egress-routes',
+  // `open` refuses a call with no stamped addon (`caller-required`): the session is opened on
+  // behalf of the addon that holds the offer, and the log names it.
+  'node-streams',
 ]
 
 /** A copy of `input` without the caller stamp. Anything that is not a plain object passes through. */

@@ -132,6 +132,12 @@ export interface NodeStreamBroker {
   redeem(request: NodeStreamRedeemRequest): Promise<RedeemResult>
   /** The redeemed end's connected socket. Paused until the peer arrives. */
   arrive(sessionId: string, role: NodeStreamRole, socket: WebSocket): void
+  /**
+   * Forget a session the hub minted but whose dial was refused or failed:
+   * frees its slot and kills both tickets. A session already spliced is left to
+   * its own end.
+   */
+  cancel(sessionId: string, reason: NodeStreamEndReason): void
   /** Ends every session of a node (`$node.disconnected`). */
   endSessionsOfNode(nodeId: string, reason: NodeStreamEndReason): void
   /** Ends everything; for shutdown. */
@@ -341,6 +347,13 @@ export function createNodeStreamBroker(options: NodeStreamBrokerOptions): NodeSt
     }
   }
 
+  const cancel = (sessionId: string, reason: NodeStreamEndReason): void => {
+    const session = sessions.get(sessionId)
+    if (!session || session.splice) return
+    for (const socket of Object.values(session.sockets)) closeNodeStreamSocket(socket, 1011, reason)
+    dropSession(sessionId)
+  }
+
   const shutdown = (): void => {
     for (const session of [...sessions.values()]) {
       if (session.splice) session.splice.end('shutdown')
@@ -356,6 +369,7 @@ export function createNodeStreamBroker(options: NodeStreamBrokerOptions): NodeSt
     mint,
     redeem,
     arrive,
+    cancel,
     endSessionsOfNode,
     shutdown,
     get sessionCount() {

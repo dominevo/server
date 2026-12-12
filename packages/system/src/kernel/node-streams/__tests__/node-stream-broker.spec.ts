@@ -261,6 +261,21 @@ describe('bounds', () => {
     })
   })
 
+  // Disarm: make cancel a no-op -> the slot stays taken and the ticket still redeems.
+  it('cancel frees the slot of an un-dialled session and kills its tickets', async () => {
+    const h = await start()
+    const minted = mintSession(h)
+    expect(h.broker.sessionCount).toBe(1)
+    h.broker.cancel(minted.sessionId, 'error')
+    expect(h.broker.sessionCount).toBe(0)
+    const redeemed = await h.broker.redeem({
+      token: minted.opener,
+      role: 'opener',
+      proof: proofFor(minted.sessionId, 'opener'),
+    })
+    expect(redeemed).toMatchObject({ kind: 'refused', status: 404 })
+  })
+
   it('refuses a session whose ends are one node', async () => {
     const h = await start()
     expect(h.broker.mint({ ...REQ, offererNodeId: 'hub' })).toMatchObject({ code: 'same-node' })

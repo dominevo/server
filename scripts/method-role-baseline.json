@@ -914,6 +914,7 @@
   "nodeCertificates.prepareMeshRenewal": "admin",
   "nodeCertificates.rollbackMeshLeaf": "admin",
   "nodeRemovalHook.onNodeRemoved": "admin",
+  "nodeStreams.open": "admin",
   "nodes.clusterAddonStatus": "admin",
   "nodes.deployAddon": "admin",
   "nodes.directory": "admin",

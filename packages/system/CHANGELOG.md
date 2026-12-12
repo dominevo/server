@@ -193,6 +193,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification group sends to all its members at once; each notifier queues its own deliveries.
 - An app can declare requiresFeature, and the apps list hides it from a person who does not hold that feature
 - Node streams: the hub-side broker and splice for a duplex byte session between nodes
+- Nodes answer a hub instruction to dial a node stream ($node-streams.dial); the hub stamps the sending node on node-streams calls from an agent.
 
 ### Removed
 

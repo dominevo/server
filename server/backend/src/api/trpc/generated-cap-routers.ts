@@ -163,6 +163,7 @@ import { networkLinkCapability } from '@dominevo/types'
 import { networkQualityCapability } from '@dominevo/types'
 import { nodeCertificatesCapability } from '@dominevo/types'
 import { nodeRemovalHookCapability } from '@dominevo/types'
+import { nodeStreamsCapability } from '@dominevo/types'
 import { nodesCapability } from '@dominevo/types'
 import { notificationOutputCapability } from '@dominevo/types'
 import { notificationRulesCapability } from '@dominevo/types'
@@ -10749,6 +10750,27 @@ export function createCapRouter_nodeRemovalHook(
   })
 }
 
+// ── node-streams (singleton) ────────────────────────────────────────
+
+type NodeStreamsProvider = InferProvider<typeof nodeStreamsCapability>
+
+export function createCapRouter_nodeStreams(
+  getProvider: (ctx: TrpcContext) => NodeStreamsProvider | null,
+  createRemoteProxy?: (capName: string, nodeId: string) => NodeStreamsProvider | null,
+) {
+  return trpcRouter({
+    open: adminProcedure
+      .input(nodeStreamsCapability.methods.open.input.loose())
+      .output(nodeStreamsCapability.methods.open.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('node-streams', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.open(methodInput as any)
+      }),
+  })
+}
+
 // ── nodes (singleton) ───────────────────────────────────────────────
 
 type NodesProvider = InferProvider<typeof nodesCapability>
@@ -19355,6 +19377,7 @@ export interface GeneratedCapabilityRouterMap {
   readonly networkQuality: ReturnType<typeof createCapRouter_networkQuality>
   readonly nodeCertificates: ReturnType<typeof createCapRouter_nodeCertificates>
   readonly nodeRemovalHook: ReturnType<typeof createCapRouter_nodeRemovalHook>
+  readonly nodeStreams: ReturnType<typeof createCapRouter_nodeStreams>
   readonly nodes: ReturnType<typeof createCapRouter_nodes>
   readonly notificationOutput: ReturnType<typeof createCapRouter_notificationOutput>
   readonly notificationRules: ReturnType<typeof createCapRouter_notificationRules>

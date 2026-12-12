@@ -94,6 +94,30 @@ export function stripForwardedCaller(args: unknown): unknown {
   return rest
 }
 
+/** The one cap whose provider needs to know which NODE called it (planning#1168). */
+export const NODE_STREAMS_CAP_NAME = 'node-streams'
+
+/** The args key the hub stamps with the sending node for {@link NODE_STREAMS_CAP_NAME}. */
+export const CALLER_NODE_ID_KEY = 'callerNodeId'
+
+/**
+ * The sending node is the transport's to state, never the caller's: whatever
+ * `callerNodeId` the args carry is removed, and for `node-streams` the node the
+ * request really arrived from is put in its place. The node-streams provider
+ * authorises on it (an offer may only be opened from another node, and the
+ * ticket is minted for THAT node), so an agent must not be able to name a
+ * different one.
+ */
+export function stampCallerNodeId(capName: string, args: unknown, sender: string | null): unknown {
+  if (args === null || typeof args !== 'object' || Array.isArray(args)) return args
+  const rest: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(args)) {
+    if (key !== CALLER_NODE_ID_KEY) rest[key] = value
+  }
+  if (capName === NODE_STREAMS_CAP_NAME && sender !== null) rest[CALLER_NODE_ID_KEY] = sender
+  return rest
+}
+
 /**
  * Narrow Moleculer's loosely-typed `ctx.params` to {@link HubCapForwardParams}
  * without unsafe casts — mirrors `agent-cap-dispatch-service.ts:narrowParams`.
@@ -167,7 +191,7 @@ export function createHubCapForwardService(
           const input: CapCallInput = {
             capName,
             method,
-            args,
+            args: stampCallerNodeId(capName, args, sender),
             ...(deviceId !== undefined ? { deviceId } : {}),
             ...(nodeId !== undefined ? { nodeId } : {}),
             ...(native === true ? { native: true } : {}),

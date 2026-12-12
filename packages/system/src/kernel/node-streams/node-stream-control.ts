@@ -7,7 +7,11 @@
 import type { NodeStreamEndReason } from '@dominevo/types'
 import { z } from 'zod'
 
-export const NodeStreamEndReasonSchema = z.enum([
+export type NodeStreamControlFrame =
+  | { readonly type: 'spliced' }
+  | { readonly type: 'end'; readonly reason: NodeStreamEndReason }
+
+const END_REASONS: readonly [NodeStreamEndReason, ...NodeStreamEndReason[]] = [
   'closed-local',
   'closed-remote',
   'idle-timeout',
@@ -18,13 +22,15 @@ export const NodeStreamEndReasonSchema = z.enum([
   'node-offline',
   'shutdown',
   'error',
-])
+]
 
-export const NodeStreamControlFrameSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('spliced') }),
-  z.object({ type: z.literal('end'), reason: NodeStreamEndReasonSchema }),
-])
-export type NodeStreamControlFrame = z.infer<typeof NodeStreamControlFrameSchema>
+const NodeStreamControlFrameSchema: z.ZodType<NodeStreamControlFrame> = z.discriminatedUnion(
+  'type',
+  [
+    z.object({ type: z.literal('spliced') }),
+    z.object({ type: z.literal('end'), reason: z.enum(END_REASONS) }),
+  ],
+)
 
 export function encodeControlFrame(frame: NodeStreamControlFrame): string {
   return JSON.stringify(frame)

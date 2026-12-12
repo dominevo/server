@@ -23,6 +23,7 @@ const proof = {
   role: 'opener',
   hubCertSha256: 'AA:BB',
   timestampMs: 1,
+  leafPem: '-----BEGIN CERTIFICATE-----',
   signature: 'c2ln',
 }
 

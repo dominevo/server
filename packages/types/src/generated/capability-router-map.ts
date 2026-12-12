@@ -153,6 +153,7 @@ export { networkLinkCapability } from '../capabilities/network-link.cap.js'
 export { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 export { nodeCertificatesCapability } from '../capabilities/node-certificates.cap.js'
 export { nodeRemovalHookCapability } from '../capabilities/node-removal-hook.cap.js'
+export { nodeStreamsCapability } from '../capabilities/node-streams.cap.js'
 export { nodesCapability } from '../capabilities/nodes.cap.js'
 export { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 export { notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
@@ -396,6 +397,7 @@ export const CAPABILITY_NAMES = {
   networkQuality: 'network-quality' as const,
   nodeCertificates: 'node-certificates' as const,
   nodeRemovalHook: 'node-removal-hook' as const,
+  nodeStreams: 'node-streams' as const,
   nodes: 'nodes' as const,
   notificationOutput: 'notification-output' as const,
   notificationRules: 'notification-rules' as const,
@@ -642,6 +644,7 @@ export const CAPABILITY_ROUTER_KEYS: ReadonlyArray<{ readonly key: string; reado
   { key: 'networkQuality', name: 'network-quality' },
   { key: 'nodeCertificates', name: 'node-certificates' },
   { key: 'nodeRemovalHook', name: 'node-removal-hook' },
+  { key: 'nodeStreams', name: 'node-streams' },
   { key: 'nodes', name: 'nodes' },
   { key: 'notificationOutput', name: 'notification-output' },
   { key: 'notificationRules', name: 'notification-rules' },
@@ -893,6 +896,7 @@ export interface CapabilityRouterMap<TRouter = unknown> {
   readonly networkQuality: TRouter
   readonly nodeCertificates: TRouter
   readonly nodeRemovalHook: TRouter
+  readonly nodeStreams: TRouter
   readonly nodes: TRouter
   readonly notificationOutput: TRouter
   readonly notificationRules: TRouter
@@ -1106,6 +1110,7 @@ export const SINGLETON_CAPABILITY_NAMES = [
   'network-link',
   'network-quality',
   'node-certificates',
+  'node-streams',
   'nodes',
   'notification-rules',
   'notifier',
@@ -1391,6 +1396,7 @@ export const CAPABILITY_MODE: Readonly<Record<string, 'singleton' | 'collection'
   'network-quality': 'singleton',
   'node-certificates': 'singleton',
   'node-removal-hook': 'collection',
+  'node-streams': 'singleton',
   'nodes': 'singleton',
   'notification-output': 'collection',
   'notification-rules': 'singleton',
@@ -1635,6 +1641,7 @@ import { networkLinkCapability as _networkLinkCapability } from '../capabilities
 import { networkQualityCapability as _networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import { nodeCertificatesCapability as _nodeCertificatesCapability } from '../capabilities/node-certificates.cap.js'
 import { nodeRemovalHookCapability as _nodeRemovalHookCapability } from '../capabilities/node-removal-hook.cap.js'
+import { nodeStreamsCapability as _nodeStreamsCapability } from '../capabilities/node-streams.cap.js'
 import { nodesCapability as _nodesCapability } from '../capabilities/nodes.cap.js'
 import { notificationOutputCapability as _notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 import { notificationRulesCapability as _notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
@@ -1885,6 +1892,7 @@ export const ALL_CAPABILITY_DEFINITIONS: readonly CapabilityDefinition[] = [
   _networkQualityCapability as CapabilityDefinition,
   _nodeCertificatesCapability as CapabilityDefinition,
   _nodeRemovalHookCapability as CapabilityDefinition,
+  _nodeStreamsCapability as CapabilityDefinition,
   _nodesCapability as CapabilityDefinition,
   _notificationOutputCapability as CapabilityDefinition,
   _notificationRulesCapability as CapabilityDefinition,

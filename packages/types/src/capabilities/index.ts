@@ -2194,6 +2194,16 @@ export {
   CameraControlsRunResultSchema,
   cameraControlsCapability,
 } from './camera-controls.cap.js'
+export type {
+  INodeStreamsProvider,
+  NodeStreamOpenInput,
+  NodeStreamOpenReply,
+} from './node-streams.cap.js'
+export {
+  NodeStreamOpenInputSchema,
+  NodeStreamOpenReplySchema,
+  nodeStreamsCapability,
+} from './node-streams.cap.js'
 // ── Infrastructure ───────────────────────────────────────────────────
 export {
   type IStorageCapProvider,
@@ -4639,6 +4649,7 @@ import type { snapshotCapability } from './snapshot.cap.js'
 import type { ssoBridgeCapability } from './sso-bridge.cap.js'
 import type { liveViewLinkCapability } from './live-view-link.cap.js'
 import type { cameraControlsCapability } from './camera-controls.cap.js'
+import type { nodeStreamsCapability } from './node-streams.cap.js'
 import type { storageCapability } from './storage.cap.js'
 import type { storageEvictableCapability } from './storage-evictable.cap.js'
 import type { storageMigrationCapability } from './storage-migration.cap.js'
@@ -4717,6 +4728,7 @@ type AnyCapability =
   | typeof ssoBridgeCapability
   | typeof liveViewLinkCapability
   | typeof cameraControlsCapability
+  | typeof nodeStreamsCapability
   | typeof userPasskeysCapability
   | typeof smtpProviderCapability
   | typeof mqttBrokerCapability

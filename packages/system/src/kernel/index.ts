@@ -470,6 +470,7 @@ export { RingBuffer } from './utils/ring-buffer.js'
 
 // Local UDS transport library
 export * from './transport/index.js'
+export * from './node-streams/index.js'
 
 // Readiness protocol — re-exported from @dominevo/types for convenience.
 // Spec: docs/superpowers/specs/2026-04-19-system-readiness-design.md

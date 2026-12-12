@@ -195,6 +195,7 @@ export {
 export type * from './interfaces/addon-node-streams.js'
 export {
   NodeStreamDialInstructionSchema,
+  NodeStreamRefusalCodeSchema,
   NodeStreamDialProofSchema,
   NodeStreamOfferSchema,
   NodeStreamRedeemRequestSchema,

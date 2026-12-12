@@ -105,6 +105,41 @@ describe('$hub-cap-fwd service', () => {
     expect(seen[0]?.args).toEqual({ ref: 'secret://system/global/clusterSecret' })
   })
 
+  // Disarm: remove the callerNodeId stamping -> the provider sees no node (or the forged one).
+  it('stamps the SENDER node into a node-streams call, overwriting a forged claim', async () => {
+    const seen: CapCallInput[] = []
+    const schema = createHubCapForwardService(async (input) => {
+      seen.push(input)
+      return null
+    })
+    const forward = schema.actions?.['forward']
+    if (typeof forward !== 'object' || forward === null || forward.handler === undefined) {
+      throw new Error('forward action or handler missing')
+    }
+    const handler = forward.handler as unknown as (ctx: unknown) => Promise<unknown>
+    await handler({
+      nodeID: 'agent-7',
+      params: {
+        capName: 'node-streams',
+        method: 'open',
+        args: { offer: { offerId: 'o' }, callerNodeId: 'agent-victim' },
+      },
+    })
+    expect(seen[0]?.args).toEqual({ offer: { offerId: 'o' }, callerNodeId: 'agent-7' })
+  })
+
+  it('strips a callerNodeId claim from every other cap', async () => {
+    const seen: CapCallInput[] = []
+    const handler = forwardHandlerOf(async (input) => {
+      seen.push(input)
+      return null
+    })
+    await handler(
+      ctxWith({ capName: 'records', method: 'x', args: { a: 1, callerNodeId: 'agent-victim' } }),
+    )
+    expect(seen[0]?.args).toEqual({ a: 1 })
+  })
+
   it('throws on invalid params (missing capName/method)', async () => {
     const handler = forwardHandlerOf(async () => null)
     await expect(handler(ctxWith({ method: 'x', args: null }))).rejects.toThrow(

@@ -47,7 +47,14 @@ export function proofFor(
   role: NodeStreamRole,
   timestampMs: number = Date.now(),
 ): NodeStreamDialProof {
-  return { sessionId, role, hubCertSha256: 'AA:BB', timestampMs, signature: 'c2ln' }
+  return {
+    sessionId,
+    role,
+    hubCertSha256: 'AA:BB',
+    timestampMs,
+    leafPem: 'leaf',
+    signature: 'c2ln',
+  }
 }
 
 export interface Harness {

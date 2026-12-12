@@ -27,6 +27,9 @@ import {
   createStreamProbeBrokerService,
   createUdsEventBridge,
   expandCapMethods,
+  createNodeStreamsService,
+  dispatchNodeStreamDial,
+  type NodeStreamDialOutcome,
   getBrokerTlsTransporter,
   getCapUsageRegistry,
   getCommandFollowUpRegistry,
@@ -57,7 +60,13 @@ import type {
   ListedAddonEventKind,
   StatusOverlayAnswer,
 } from '@dominevo/types'
-import { EventCategory, emitReadiness, errMsg, ReadinessRegistry } from '@dominevo/types'
+import {
+  EventCategory,
+  emitReadiness,
+  errMsg,
+  ReadinessRegistry,
+  type NodeStreamDialInstruction,
+} from '@dominevo/types'
 import {
   addonPinOf,
   aggregateCollectionCall,
@@ -292,6 +301,28 @@ export class MoleculerService {
     return this.broker.nodeID
   }
 
+  private readonly nodeGoneListeners = new Set<(nodeId: string) => void>()
+
+  /** Told when a node leaves the mesh. Returns the unsubscribe. */
+  onNodeGone(listener: (nodeId: string) => void): () => void {
+    this.nodeGoneListeners.add(listener)
+    return () => void this.nodeGoneListeners.delete(listener)
+  }
+
+  /** Is `nodeId` connected right now (the hub itself always is)? */
+  isNodeOnline(nodeId: string): boolean {
+    if (nodeId === this.broker.nodeID) return true
+    return this.broker.registry.nodes.get(nodeId)?.available === true
+  }
+
+  /** Tell `nodeId` to dial the hub (`$node-streams.dial`); a node without the service is `node-unsupported`. */
+  dispatchNodeStreamDial(
+    nodeId: string,
+    instruction: NodeStreamDialInstruction,
+  ): Promise<NodeStreamDialOutcome> {
+    return dispatchNodeStreamDial(this.broker, nodeId, instruction)
+  }
+
   constructor(
     private readonly eventBus: EventBusService,
     private readonly config: ConfigService,
@@ -404,6 +435,13 @@ export class MoleculerService {
 
     const hubService: ServiceSchema = createHubService(hubDeps)
     this.broker.createService(hubService)
+    // `$node-streams.dial` (planning#1168): the hub's own copy answers a hub-local offerer; an
+    // agent runs the same service and admits only the hub as sender.
+    this.broker.createService(
+      createNodeStreamsService({
+        logger: this.logging.createLogger('node-streams'),
+      }),
+    )
 
     // Forked addon-runner children must root their storage (addons-data,
     // the sqlite settings DB) under the SAME data path as the hub's main
@@ -807,6 +845,7 @@ export class MoleculerService {
       // remote nodes register no owner at all, so they clean up as before.
       this.removeNodeFromRegistry(node.id)
       this.meshGuard.forget(node.id)
+      for (const listener of this.nodeGoneListeners) listener(node.id)
       // Release A: its next connection decides again whether it is `tls` or `clear`.
       getBrokerTlsTransporter(this.broker)?.forgetPeer(node.id)
     })

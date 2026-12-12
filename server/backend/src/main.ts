@@ -88,6 +88,7 @@ import { blankToNull, PRODUCT_VERSION_ENV } from './core/release-identity'
 import { RunnerBootCheckService } from './core/runner-health/runner-boot-check'
 import { clusterBaseUrlResolver, resolveHubBaseUrl } from './api/hub-cluster-url'
 import { buildModelDistributorProvider } from './api/model-distributor.js'
+import { createNodeStreamsHub } from './api/node-streams/node-streams-hub.js'
 import { dataPlaneReplayBody } from './api/data-plane/form-body.js'
 import { canonicalPathOf, registerAddonPathGuard } from './api/data-plane/addon-path-guard.js'
 import { createAddonWsUpgradeHandler } from './api/data-plane/addon-ws-upgrade.js'
@@ -974,6 +975,16 @@ async function bootstrap() {
     ),
   )
 
+  // Node streams (planning#1168): the `node-streams` provider (what `ctx.nodeStreams.open` reaches)
+  // and the `/_kernel/node-stream` upgrade route share one broker.
+  const nodeStreamsHub = createNodeStreamsHub({
+    mesh: moleculer,
+    logger: loggingService.createLogger('node-streams'),
+    httpsPort: port,
+    localNetwork: () => capabilityRegistry.getSingleton<ILocalNetworkProvider>('local-network'),
+  })
+  capabilityRegistry.registerProvider('node-streams', '$hub', nodeStreamsHub.provider)
+
   // ── Health routes (hub self + agent forwarding) ──────────────────
   // Registered after app.init() so the AgentRegistryService is wired and
   // the Moleculer broker is ready to forward `$agent.health` calls.
@@ -1793,6 +1804,8 @@ async function bootstrap() {
         wss.handleUpgrade(request, socket, head, (ws) => {
           wss.emit('connection', ws, request)
         })
+      } else if (nodeStreamsHub.upgrade(request, socket, head)) {
+        // Taken over by the node-stream rendezvous (planning#1168).
       } else if (addonWsUpgrade(request, socket, head)) {
         // Taken over by the addon data-plane branch (D1133).
       } else {

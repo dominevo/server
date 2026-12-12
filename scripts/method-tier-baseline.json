@@ -859,6 +859,7 @@
   "nodes.shutdownNode": "admin",
   "nodes.topology": "admin",
   "nodes.undeployAddon": "admin",
+  "nodeStreams.open": "admin",
   "notificationOutput.discoverTargets": "admin",
   "notificationOutput.listTargetKinds": "protected",
   "notificationOutput.probeTargetConfig": "admin",

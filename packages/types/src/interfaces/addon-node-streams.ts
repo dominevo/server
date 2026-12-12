@@ -105,7 +105,14 @@ export const NodeStreamDialProofSchema = z.object({
   /** The leaf fingerprint the dialler actually saw on the TLS socket. */
   hubCertSha256: z.string().min(1),
   timestampMs: z.number().int().nonnegative(),
-  /** Base64 signature over the canonical encoding of the four fields above. */
+  /**
+   * The dialling node's mesh leaf certificate (PEM). The hub registry records a
+   * leaf by FINGERPRINT, not by key, so the leaf travels with the proof: the hub
+   * accepts it only when its SHA-256 fingerprint is a recorded, non-revoked leaf
+   * of the ticket's node, then verifies the signature with its public key.
+   */
+  leafPem: z.string().min(1),
+  /** Base64 signature (ECDSA P-256 / SHA-256, IEEE-P1363) over the canonical encoding of the four fields above. */
   signature: z.string().min(1),
 })
 export type NodeStreamDialProof = z.infer<typeof NodeStreamDialProofSchema>
@@ -127,26 +134,28 @@ export const NodeStreamRedeemRequestSchema = z.object({
 })
 export type NodeStreamRedeemRequest = z.infer<typeof NodeStreamRedeemRequestSchema>
 
-export type NodeStreamRefusalCode =
-  | 'node-offline'
-  | 'node-unsupported'
-  | 'same-node'
-  | 'offer-unknown'
-  | 'offer-expired'
-  | 'offer-used'
-  | 'offer-exhausted'
-  | 'node-sessions-exhausted'
-  | 'sessions-exhausted'
-  | 'caller-required'
-  | 'hub-identity-mismatch'
-  | 'dial-failed'
-  | 'ticket-unknown'
-  | 'ticket-used'
-  | 'ticket-expired'
-  | 'wrong-role'
-  | 'proof-invalid'
-  | 'proof-expired'
-  | 'peer-never-dialled'
+export const NodeStreamRefusalCodeSchema = z.enum([
+  'node-offline',
+  'node-unsupported',
+  'same-node',
+  'offer-unknown',
+  'offer-expired',
+  'offer-used',
+  'offer-exhausted',
+  'node-sessions-exhausted',
+  'sessions-exhausted',
+  'caller-required',
+  'hub-identity-mismatch',
+  'dial-failed',
+  'ticket-unknown',
+  'ticket-used',
+  'ticket-expired',
+  'wrong-role',
+  'proof-invalid',
+  'proof-expired',
+  'peer-never-dialled',
+])
+export type NodeStreamRefusalCode = z.infer<typeof NodeStreamRefusalCodeSchema>
 
 export type NodeStreamEndReason =
   | 'closed-local'

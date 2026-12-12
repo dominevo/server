@@ -29,7 +29,7 @@ export const NODE_STREAM_WS_SERVER_OPTIONS: Pick<
 > = { maxPayload: NODE_STREAM_MAX_FRAME_BYTES, perMessageDeflate: false }
 
 /** Bytes a receiving socket may hold unsent before its sender is paused. */
-export const NODE_STREAM_HIGH_WATER_BYTES = 256 * 1024
+export const NODE_STREAM_HIGH_WATER_BYTES: number = 256 * 1024
 
 export interface NodeStreamSpliceTimings {
   readonly stallMs: number

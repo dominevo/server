@@ -8009,6 +8009,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     scope: 'system',
     notOperatorFacing: 'internal plumbing between addons — never operator-facing',
   },
+  'node-streams': {
+    scope: 'system',
+    notOperatorFacing: 'admin UI plumbing — pages, widgets and routes, not something a device does',
+  },
   'nodes': {
     scope: 'system',
     notOperatorFacing: 'cluster administration — nodes, server package, metrics',

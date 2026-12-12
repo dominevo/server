@@ -171,6 +171,7 @@ import {
   networkQualityCapability,
   nodeCertificatesCapability,
   nodeRemovalHookCapability,
+  nodeStreamsCapability,
   nodesCapability,
   notificationOutputCapability,
   notificationRulesCapability,
@@ -412,6 +413,7 @@ import {
   createCapRouter_networkQuality,
   createCapRouter_nodeCertificates,
   createCapRouter_nodeRemovalHook,
+  createCapRouter_nodeStreams,
   createCapRouter_nodes,
   createCapRouter_notificationOutput,
   createCapRouter_notificationRules,
@@ -1782,6 +1784,11 @@ export function mountAllCaps(services: MountAllCapsServices) {
         )
       return entries[0]?.[1] ?? null
     }, remoteCapProxy),
+    nodeStreams: createCapRouter_nodeStreams(
+      (_ctx) =>
+        reg?.getSingleton<InferProvider<typeof nodeStreamsCapability>>('node-streams') ?? null,
+      remoteCapProxy,
+    ),
     nodes: createCapRouter_nodes(
       (_ctx) => reg?.getSingleton<InferProvider<typeof nodesCapability>>('nodes') ?? null,
       remoteCapProxy,
