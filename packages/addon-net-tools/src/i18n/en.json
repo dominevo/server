@@ -220,11 +220,15 @@
     "notAFile": "This is not a file",
     "exists": "Something with this name already exists there. Nothing was overwritten.",
     "readOnly": "This share is read only",
-    "reachNodeBytes": "Files of a host reached from another node cannot be downloaded or uploaded yet",
     "alreadyPinned": "A key is already confirmed for this host",
     "notPresented": "The host did not present this key just now. Check again.",
     "other": "The host refused: {{reason}}",
-    "earlierStepFailed": "Not tried: an earlier step did not pass"
+    "earlierStepFailed": "Not tried: an earlier step did not pass",
+    "noByteTransport": "File transfer is not available on this hub right now",
+    "nodeOffline": "The node that reaches this host is offline",
+    "nodeUnreachable": "The node that reaches this host did not answer",
+    "nodeStreams": "This hub cannot open a stream to another node",
+    "nodeStreamFailed": "The connection to the node could not be opened"
   },
   "connTest": {
     "title": "Connection test",

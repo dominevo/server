@@ -96,6 +96,8 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
         provider: createReachProvider({
           logger: logger.child('net-reach'),
           peerBytes: ctx.peerBytes,
+          nodeId: ownNodeId,
+          nodeStreams: ctx.nodeStreams,
         }),
       },
     ]
@@ -141,6 +143,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
       this.planes = await serveFilePlanes(ctx.dataPlane, {
         files,
         peerBytes: ctx.peerBytes,
+        nodeStreams: ctx.nodeStreams,
         ownNodeId,
         logger: logger.child('net-files'),
       })
@@ -149,6 +152,8 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
         vault,
         ledger,
         ownNodeId,
+        reach,
+        nodeStreams: ctx.nodeStreams,
         logger: logger.child('net-terminal'),
       })
       this.terminals = terminal.service

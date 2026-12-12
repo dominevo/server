@@ -56,6 +56,16 @@ function fakeDeps(script: Script = {}) {
       sftpWriteFromTicket: async () => {
         throw new Error('not used')
       },
+      sshOfferShell: async () => {
+        throw new Error('not used')
+      },
+      sftpOfferDownloadStream: async () => {
+        throw new Error('not used')
+      },
+      sftpOfferUploadStream: async () => {
+        throw new Error('not used')
+      },
+      nodeOffline: async () => false,
     },
     now: () => (clock += 4),
     pinFor: async (hostId, port): Promise<NetKnownHost | null> =>

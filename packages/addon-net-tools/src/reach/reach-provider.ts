@@ -1,4 +1,5 @@
 import type {
+  AddonNodeStreams,
   AddonPeerBytes,
   INetReachProvider,
   IScopedLogger,
@@ -7,13 +8,22 @@ import type {
   PeerBytesHandler,
 } from '@dominevo/types'
 import { pipeline } from 'node:stream/promises'
+import { offerDownloadStream, offerUploadStream } from './file-stream-offers.js'
 import { type ShareBackend, shareBackends } from './share-backend.js'
+import { offerShell } from './shell-offer.js'
+import type { OpenLocalShell } from './ssh-shell.js'
 import { scanSshHostKey } from './ssh-connect.js'
 
 export interface ReachProviderDeps {
   readonly logger: IScopedLogger
   /** Absent on a host without the peer-bytes transport: a file offer is then refused by name. */
   readonly peerBytes: AddonPeerBytes | undefined
+  /** This process's node id (the host part), for the log tags. */
+  readonly nodeId?: string
+  /** Absent on a process without the node-streams facility: a stream offer is then refused by name. */
+  readonly nodeStreams?: AddonNodeStreams | undefined
+  /** Replaceable so a spec can supply a shell without a network. */
+  readonly openShell?: OpenLocalShell
 }
 
 const FILE_OFFER_LABEL = 'net-tools sftp file'
@@ -84,6 +94,26 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
   const backend = shareBackends.resolve('sftp')
   return {
     scanSshHostKey: ({ address, port }) => scanSshHostKey(address, port),
+    sshOfferShell: ({ hostId, target, signIn, cols, rows }) =>
+      offerShell(
+        {
+          logger: deps.logger,
+          nodeId: deps.nodeId ?? 'unknown',
+          nodeStreams: deps.nodeStreams,
+          ...(deps.openShell !== undefined ? { openShell: deps.openShell } : {}),
+        },
+        { hostId, target, signIn, cols, rows },
+      ),
+    sftpOfferDownloadStream: ({ hostId, target, signIn, path }) =>
+      offerDownloadStream(
+        { logger: deps.logger, nodeId: deps.nodeId ?? 'unknown', nodeStreams: deps.nodeStreams },
+        { hostId, target, signIn, path },
+      ),
+    sftpOfferUploadStream: ({ hostId, target, signIn, path }) =>
+      offerUploadStream(
+        { logger: deps.logger, nodeId: deps.nodeId ?? 'unknown', nodeStreams: deps.nodeStreams },
+        { hostId, target, signIn, path },
+      ),
     sftpList: async ({ target, signIn, path }) => {
       const result = await backend.list({ target, signIn }, path)
       if (result.kind === 'refused')

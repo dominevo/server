@@ -7,12 +7,15 @@
  * id into `x-dominevo-user-id`, so the host id rides the query string and auth stays the hub
  * session. The host must be the caller's own (an administrator's too) and is checked before any
  * secret is read; a person holds at most {@link MAX_TERMINALS_PER_USER} shells, an administrator
- * only the hub total. A host not reached from the hub is refused before any connect.
+ * only the hub total. A host reached from another node is served through a node stream
+ * (planning#1168): that node opens the shell, the hub relays its bytes; a node that is offline is
+ * refused before any keychain read.
  */
 import type { IncomingMessage } from 'node:http'
 import {
   type AddonDataPlane,
   type AddonDataPlaneHandle,
+  type AddonNodeStreams,
   CALLER_USERNAME_HEADER,
   NET_TOOLS_USE_FEATURE,
   type DataPlaneUpgradeHandler,
@@ -23,8 +26,10 @@ import { type RawData, type WebSocket, WebSocketServer } from 'ws'
 import type { HostRegistry } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
 import { resolveRouteCredentials } from '../hosts/route-credentials.js'
+import type { ReachPort } from '../reach-port.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import { type OpenShell, openPinnedShell, type TerminalShell } from '../reach/ssh-shell.js'
+import { openRemoteShell } from './remote-shell.js'
 import {
   parseClientControl,
   TERMINAL_DEFAULT_COLS,
@@ -58,6 +63,9 @@ export interface TerminalDeps {
   readonly logger: IScopedLogger
   /** The host part of this process's node id: a host reached from another node is refused. */
   readonly ownNodeId: string
+  /** The door to the node that reaches a remote host; absent in a spec that serves only the hub. */
+  readonly reach?: ReachPort
+  readonly nodeStreams?: AddonNodeStreams
   readonly idleMs?: number
   readonly maxTerminals?: number
   readonly maxTerminalsPerUser?: number
@@ -151,13 +159,14 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     // nothing of it — no pin, no identity, no keychain entry — is read.
     const host = await deps.registry.get(owner, hostId)
     if (host === null) return { kind: 'refused' as const, reason: 'unknown-host' }
-    // Before any connect and any keychain read: the hub opens the shell itself, so a host
-    // another node reaches cannot be served from here.
-    if (host.reachNodeId !== deps.ownNodeId)
-      return {
-        kind: 'refused' as const,
-        reason: 'terminal-not-available-from-node',
-      }
+    const remoteNodeId = host.reachNodeId === deps.ownNodeId ? null : host.reachNodeId
+    if (remoteNodeId !== null) {
+      // Before any keychain read: a node that is not there is named, not tried.
+      if (deps.reach === undefined || deps.nodeStreams === undefined)
+        return { kind: 'refused' as const, reason: 'node-streams-unavailable' }
+      if (await deps.reach.nodeOffline(remoteNodeId))
+        return { kind: 'refused' as const, reason: 'node-offline' }
+    }
     if (!host.terminal.ssh) return { kind: 'refused' as const, reason: 'ssh-not-enabled' }
     const credentials = await resolveRouteCredentials(
       deps,
@@ -169,7 +178,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     )
     if (credentials.kind !== 'credentials')
       return { kind: 'refused' as const, reason: credentials.reason }
-    return { kind: 'ready' as const, credentials }
+    return { kind: 'ready' as const, credentials, remoteNodeId }
   }
 
   const run = async (ws: WebSocket, req: IncomingMessage): Promise<void> => {
@@ -178,6 +187,8 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     const caller = callerOf(req)
     const address = parseAddress(req.url)
     const hostId = address?.hostId ?? ''
+    // Every line names the host; the node joins once the host is resolved.
+    let logTags: { hostId: string; nodeId?: string } = { hostId }
     let shell: TerminalShell | null = null
     let idle: ReturnType<typeof setTimeout> | null = null
     let ended: EndReason | null = null
@@ -223,7 +234,8 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
         )
       const log = fatal && reason !== 'shutdown' ? logger.warn : logger.info
       log.call(logger, 'net-terminal: closed', {
-        meta: { hostId, user, reason, durationMs: now() - startedAt },
+        tags: logTags,
+        meta: { user, reason, durationMs: now() - startedAt },
       })
     }
     sessions.add(session)
@@ -251,12 +263,21 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
       [...sessions].filter((s) => s.userId === caller.userId).length > maxPerUser
     )
       return end('refused:too-many-terminals-for-user')
-    logger.info('net-terminal: opening', { meta: { hostId, user } })
+    logger.info('net-terminal: opening', { tags: logTags, meta: { user } })
     touch()
     const prepared = await prepare(caller.userId, address.hostId)
     if (ended !== null) return
     if (prepared.kind !== 'ready') return end(`refused:${prepared.reason}`)
-    const opened = await openShell(prepared.credentials.target, prepared.credentials.signIn, {
+    logTags = { hostId, nodeId: prepared.remoteNodeId ?? deps.ownNodeId }
+    const open: OpenShell =
+      prepared.remoteNodeId !== null && deps.reach !== undefined && deps.nodeStreams !== undefined
+        ? openRemoteShell(
+            { reach: deps.reach, nodeStreams: deps.nodeStreams, logger },
+            prepared.remoteNodeId,
+            address.hostId,
+          )
+        : openShell
+    const opened = await open(prepared.credentials.target, prepared.credentials.signIn, {
       cols: address.cols,
       rows: address.rows,
     })
@@ -273,7 +294,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     }
     shell = opened.shell
     const { stream } = shell
-    logger.info('net-terminal: opened', { meta: { hostId, user } })
+    logger.info('net-terminal: opened', { tags: logTags, meta: { user } })
 
     // shell → socket: no chunk the socket has not taken (D447).
     let paused = false

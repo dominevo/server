@@ -401,4 +401,84 @@ describe('net-files', () => {
     expect(resolveSharePath('', '..')).toBe('/')
     expect(resolveSharePath('', 'docs/')).toBe('/docs')
   })
+
+  describe('stream offers for a host another node reaches', () => {
+    it('ask the reach node with the host id, the pinned key and the sign-in, and name the node in the answer', async () => {
+      const fx = hubFixture()
+      const { host, share } = await browsable(fx)
+      fx.streamAnswer.download = {
+        kind: 'offer',
+        offer: {
+          offerId: 'o1',
+          nodeId: 'node-02',
+          addonId: '@dominevo/addon-net-tools',
+          purpose: 'net-files-download',
+          expiresAtMs: 1,
+        },
+        name: 'a.bin',
+        size: 3,
+      }
+      const result = await fx.filesService.offerDownloadStream({
+        owner: ALICE.userId,
+        hostId: host.id,
+        shareId: share.id,
+        path: 'a.bin',
+      })
+      expect(result).toMatchObject({ kind: 'offer', reachNodeId: 'node-02', size: 3 })
+      expect(fx.calls.find((c) => c.op === 'offer-download')).toMatchObject({
+        nodeId: 'node-02',
+        hostId: host.id,
+        path: '/volume1/a.bin',
+        target: { pinnedSha256: keyOf('a').sha256 },
+      })
+    })
+
+    it('refuse an offline node before the keychain is asked for anything', async () => {
+      const fx = hubFixture()
+      const { host, share } = await browsable(fx)
+      fx.offline.add('node-02')
+      const down = await fx.filesService.offerDownloadStream({
+        owner: ALICE.userId,
+        hostId: host.id,
+        shareId: share.id,
+        path: 'a.bin',
+      })
+      const up = await fx.filesService.offerUploadStream({
+        owner: ALICE.userId,
+        hostId: host.id,
+        shareId: share.id,
+        path: 'a.bin',
+      })
+      expect(down).toMatchObject({ kind: 'refused', reason: 'node-offline' })
+      expect(up).toMatchObject({ kind: 'refused', reason: 'node-offline' })
+      // Only the liveness question went out: no sign-in, no pinned key, nothing was minted.
+      expect(fx.calls.filter((c) => c.op !== 'node-offline')).toEqual([])
+    })
+
+    it("treat another person's host as unknown and ask nobody", async () => {
+      const fx = hubFixture()
+      const { host, share } = await browsable(fx)
+      const result = await fx.filesService.offerUploadStream({
+        owner: 'user-bob',
+        hostId: host.id,
+        shareId: share.id,
+        path: 'a.bin',
+      })
+      expect(result).toMatchObject({ kind: 'refused', reason: 'unknown-host' })
+      expect(fx.calls).toEqual([])
+    })
+
+    it('refuse an upload onto the share folder itself without asking the node', async () => {
+      const fx = hubFixture()
+      const { host, share } = await browsable(fx)
+      const root = await fx.filesService.offerUploadStream({
+        owner: ALICE.userId,
+        hostId: host.id,
+        shareId: share.id,
+        path: '',
+      })
+      expect(root).toMatchObject({ kind: 'refused', reason: 'failed' })
+      expect(fx.calls.filter((c) => c.op === 'offer-upload')).toEqual([])
+    })
+  })
 })

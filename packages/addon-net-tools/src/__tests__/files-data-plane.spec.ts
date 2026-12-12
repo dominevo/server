@@ -19,6 +19,9 @@ import { CALLER_IS_ADMIN_HEADER, CALLER_USER_ID_HEADER } from '@dominevo/types'
 import type { FilesService, NetFilesUploadResult } from '../hub/files-provider.js'
 import { ALICE, BOB } from './callers.js'
 import { silentLogger } from './hub-fixture.js'
+import { type MemoryShare, memoryShare } from './memory-share-backend.js'
+import { type NodeStreamsPair, nodeStreamsPair } from './node-streams-fixture.js'
+import { offerDownloadStream, offerUploadStream } from '../reach/file-stream-offers.js'
 import { type LoopbackPeerBytes, loopbackPeerBytes } from './peer-bytes-fixture.js'
 
 const PAYLOAD = randomBytes(350_000)
@@ -37,6 +40,8 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
     throw new Error('unused')
   }
   const files: FilesService = {
+    offerDownloadStream: unused,
+    offerUploadStream: unused,
     listBrowsable: unused,
     listProtocols: unused,
     list: unused,
@@ -181,23 +186,6 @@ describe('net-files browser byte path', () => {
     expect(response.status).toBe(409)
     expect(await response.json()).toEqual({ reason: 'host-key-unknown' })
     expect(bytes.opened()).toBe(0)
-  })
-
-  it('a host reached from another node is refused by name, in both directions, before anything is asked of it', async () => {
-    const down = await mount('download', 'node-02')
-    const got = await fetch(`${down.url}/h1/s1?path=a`)
-    expect(got.status).toBe(501)
-    expect(await got.json()).toMatchObject({
-      reason: 'reach-node-bytes-unsupported',
-    })
-    const up = await mount('upload', 'node-02')
-    const put = await fetch(`${up.url}/h1/s1?path=a`, {
-      method: 'PUT',
-      body: PAYLOAD,
-    })
-    expect(put.status).toBe(501)
-    expect([...down.fake.seen, ...up.fake.seen]).toEqual([])
-    expect(bytes.offered()).toBe(0)
   })
 
   it('an upload hands the request body to the reach side, byte for byte', async () => {
@@ -380,5 +368,222 @@ describe('net-files browser byte path', () => {
     expect((await fetch(`${url}/h1?path=a`)).status).toBe(400)
     expect((await fetch(`${url}/h1/s1?path=a`, { method: 'POST' })).status).toBe(405)
     expect(fake.seen).toEqual([])
+  })
+})
+
+const BIG = randomBytes(2_000_000)
+/** Larger than every socket buffer on the path, so a node that ignored the reader would have read it all. */
+const HUGE = randomBytes(48_000_000)
+
+/** What the hub's files service does for a host another node reaches: the NODE's routine, over an in-memory stream. */
+function remoteFiles(share: MemoryShare, pair: NodeStreamsPair, logger: IScopedLogger) {
+  const calls: string[] = []
+  const unused = async () => {
+    throw new Error('unused')
+  }
+  const dial = {
+    target: { address: 'box', port: 22, pinnedSha256: 'x' },
+    signIn: { username: 'u', password: 'secret-not-for-logs' },
+  }
+  const nodeDeps = { logger, nodeId: 'node-02', nodeStreams: pair.node, backend: share.backend }
+  const files: FilesService = {
+    listBrowsable: unused,
+    listProtocols: unused,
+    list: unused,
+    rename: unused,
+    remove: unused,
+    offerFile: unused,
+    upload: unused,
+    checkFile: async ({ path }) => {
+      const stat = await share.backend.stat(dial, path)
+      return stat.kind === 'file' ? { kind: 'file' } : stat
+    },
+    reachNodeOf: async (owner, hostId) =>
+      hostId === 'h1' && owner === ALICE.userId ? 'node-02' : null,
+    offerDownloadStream: async ({ hostId, path }) => {
+      calls.push(`offer-download:${path}`)
+      const r = await offerDownloadStream(nodeDeps, { hostId, path, ...dial })
+      return r.kind === 'refused' ? r : { ...r, reachNodeId: 'node-02' }
+    },
+    offerUploadStream: async ({ hostId, path }) => {
+      calls.push(`offer-upload:${path}`)
+      const r = await offerUploadStream(nodeDeps, { hostId, path, ...dial })
+      return r.kind === 'refused' ? r : { ...r, reachNodeId: 'node-02' }
+    },
+  }
+  return { files, calls }
+}
+
+describe('net-files browser byte path, a host reached from another node', () => {
+  const servers: Server[] = []
+  afterEach(async () => {
+    for (const s of servers.splice(0)) await new Promise<void>((r) => s.close(() => r()))
+  })
+  const mount = async (
+    kind: 'download' | 'upload',
+    share: MemoryShare,
+    uploadIdleMs?: number,
+    withStreams = true,
+  ) => {
+    const pair = nodeStreamsPair('node-02')
+    const warnings: { message: string; meta: unknown; tags: unknown }[] = []
+    const logger: IScopedLogger = {
+      ...silentLogger(),
+      warn: (message, context) => {
+        warnings.push({ message, meta: context?.meta, tags: context?.tags })
+      },
+    }
+    const { files, calls } = remoteFiles(share, pair, logger)
+    const deps = {
+      files,
+      peerBytes: undefined,
+      nodeStreams: withStreams ? pair.hub : undefined,
+      ownNodeId: 'hub',
+      logger,
+      ...(uploadIdleMs === undefined ? {} : { uploadIdleMs }),
+    }
+    const { url, server } = await serve(
+      kind === 'download' ? createDownloadHandler(deps) : createUploadHandler(deps),
+    )
+    servers.push(server)
+    return { url, pair, calls, warnings }
+  }
+  const until = async (met: () => boolean): Promise<void> => {
+    const deadline = Date.now() + 5_000
+    while (!met()) {
+      if (Date.now() > deadline) throw new Error('condition never met')
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+  }
+
+  it('a download is the file byte for byte to a reader that is slow, and the node is held to its pace', async () => {
+    const share = memoryShare({ '/docs/file.bin': HUGE })
+    const { url } = await mount('download', share)
+    const response = await fetch(`${url}/h1/s1?path=%2Fdocs%2Ffile.bin`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-length')).toBe(String(HUGE.length))
+    const reader = response.body?.getReader()
+    if (reader === undefined) throw new Error('no body')
+    const chunks: Buffer[] = []
+    const first = await reader.read()
+    if (first.value !== undefined) chunks.push(Buffer.from(first.value))
+    // The reader stalls: the node must not have read the whole file ahead of it.
+    await new Promise((r) => setTimeout(r, 200))
+    expect(share.produced.total).toBeLessThan(HUGE.length / 2)
+    for (;;) {
+      const next = await reader.read()
+      if (next.done) break
+      chunks.push(Buffer.from(next.value))
+    }
+    expect(Buffer.concat(chunks).equals(HUGE)).toBe(true)
+    await until(() => share.reads.closed === 1)
+  })
+
+  it('an unreadable path is refused before any stream is minted', async () => {
+    const share = memoryShare()
+    const { url, pair, calls } = await mount('download', share)
+    const response = await fetch(`${url}/h1/s1?path=%2Fnope.bin`)
+    expect(response.status).toBe(404)
+    expect(await response.json()).toEqual({ reason: 'not-found' })
+    expect(calls).toEqual(['offer-download:/nope.bin'])
+    expect(pair.pending()).toBe(0)
+    expect(pair.opened()).toBe(0)
+    expect(share.reads.opened).toBe(0)
+  })
+
+  it('a browser that aborts the download ends the node side', async () => {
+    const share = memoryShare({ '/big.bin': BIG })
+    const { url, pair } = await mount('download', share)
+    const controller = new AbortController()
+    const response = await fetch(`${url}/h1/s1?path=%2Fbig.bin`, { signal: controller.signal })
+    const reader = response.body?.getReader()
+    await reader?.read()
+    controller.abort()
+    await until(() => share.reads.closed === 1)
+    expect(share.reads.cut).toBe(1)
+    await until(() => pair.endings.length === 1)
+  })
+
+  it('an upload hands the request body to the node, byte for byte, and answers the written count', async () => {
+    const share = memoryShare()
+    const { url, pair } = await mount('upload', share)
+    const response = await fetch(`${url}/h1/s1?path=%2Fin%2Fnew.bin`, { method: 'PUT', body: BIG })
+    expect(response.status).toBe(201)
+    expect(await response.json()).toEqual({ kind: 'written', bytes: BIG.length })
+    expect(share.files.get('/in/new.bin')?.equals(BIG)).toBe(true)
+    expect(share.writes.closed).toBe(1)
+    expect(pair.opened()).toBe(1)
+  })
+
+  it('an upload to a path that exists is refused with the node untouched and no stream minted', async () => {
+    const share = memoryShare({ '/a.txt': Buffer.from('mine') })
+    const { url, pair } = await mount('upload', share)
+    const response = await fetch(`${url}/h1/s1?path=%2Fa.txt`, { method: 'PUT', body: BIG })
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ reason: 'exists' })
+    expect(share.files.get('/a.txt')?.toString()).toBe('mine')
+    expect(pair.opened()).toBe(0)
+  })
+
+  it('a browser that goes away mid-upload ends the node side, which discards the partial file, and logs it', async () => {
+    const share = memoryShare()
+    const { url, pair, warnings } = await mount('upload', share)
+    const target = new URL(`${url}/h1/s1?path=%2Fcut.bin`)
+    const put = request({
+      host: target.hostname,
+      port: target.port,
+      path: `${target.pathname}${target.search}`,
+      method: 'PUT',
+      headers: { 'content-length': 1_000_000 },
+    })
+    put.on('error', () => undefined)
+    await new Promise<void>((resolve) => put.write(BIG.subarray(0, 200_000), () => resolve()))
+    await until(() => pair.opened() === 1)
+    put.destroy()
+    await until(() => share.writes.discarded === 1)
+    expect(share.files.has('/cut.bin')).toBe(false)
+    expect(share.writes.closed).toBe(1)
+    expect(warnings.find((w) => w.message === 'net-files: remote upload torn down')).toMatchObject({
+      tags: { hostId: 'h1', nodeId: 'node-02' },
+      meta: expect.objectContaining({ cause: 'browser-aborted' }),
+    })
+  })
+
+  it('an upload that moves no byte for the idle window is torn down', async () => {
+    const share = memoryShare()
+    const { url, pair } = await mount('upload', share, 150)
+    const target = new URL(`${url}/h1/s1?path=%2Fidle.bin`)
+    const put = request({
+      host: target.hostname,
+      port: target.port,
+      path: `${target.pathname}${target.search}`,
+      method: 'PUT',
+      headers: { 'content-length': 1_000_000 },
+    })
+    put.on('error', () => undefined)
+    await new Promise<void>((resolve) => put.write(BIG.subarray(0, 100_000), () => resolve()))
+    await until(() => pair.opened() === 1)
+    await until(() => share.writes.discarded === 1)
+    expect(share.files.has('/idle.bin')).toBe(false)
+  })
+
+  it('a hub without the node-streams facility refuses by name', async () => {
+    const share = memoryShare({ '/a.bin': Buffer.from('x') })
+    const { url, calls } = await mount('download', share, undefined, false)
+    const response = await fetch(`${url}/h1/s1?path=%2Fa.bin`)
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ reason: 'no-node-streams' })
+    expect(calls).toEqual([])
+  })
+
+  it('a download check still mints nothing for a host on another node', async () => {
+    const share = memoryShare({ '/a.bin': Buffer.from('x') })
+    const { url, pair, calls } = await mount('download', share)
+    const response = await fetch(`${url}/h1/s1?path=%2Fa.bin&check=1`)
+    expect(response.status).toBe(204)
+    const missing = await fetch(`${url}/h1/s1?path=%2Fnone.bin&check=1`)
+    expect(missing.status).toBe(404)
+    expect(pair.pending()).toBe(0)
+    expect(calls).toEqual([])
   })
 })

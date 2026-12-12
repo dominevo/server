@@ -39,7 +39,12 @@ export const IT: NetCatalog = {
     'net.refusal.notAFile': 'Non è un file',
     'net.refusal.exists': 'Esiste già un file con quel nome',
     'net.refusal.readOnly': 'Questa condivisione è in sola lettura',
-    'net.refusal.reachNodeBytes': 'Il nodo che raggiunge questo host non può trasferire file',
+    'net.refusal.noByteTransport':
+      'Il trasferimento di file non è disponibile su questo hub al momento',
+    'net.refusal.nodeOffline': 'Il nodo che raggiunge questo host è offline',
+    'net.refusal.nodeUnreachable': 'Il nodo che raggiunge questo host non ha risposto',
+    'net.refusal.nodeStreams': 'Questo hub non può aprire un canale verso un altro nodo',
+    'net.refusal.nodeStreamFailed': 'Non è stato possibile aprire la connessione con il nodo',
     'net.refusal.alreadyPinned': "Per questo host c'è già una chiave confermata",
     'net.refusal.notPresented': "L'host non presenta più quella chiave",
     'net.refusal.other': 'La richiesta è stata rifiutata',

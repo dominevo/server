@@ -4,6 +4,8 @@ import {
   type NetReachListResult,
   type NetReachOfferResult,
   type NetReachScanResult,
+  type NetReachShellOfferResult,
+  type NetReachStreamOfferResult,
   type NetReachSignIn,
   type NetReachSshTarget,
   type NetReachWrittenResult,
@@ -49,10 +51,38 @@ export interface ReachPort {
     path: string,
     ticket: PeerBytesTicket,
   ): Promise<NetReachWrittenResult>
+  /** The node opens the shell and offers it as a node stream (planning#1168). */
+  sshOfferShell(
+    nodeId: string,
+    hostId: string,
+    target: NetReachSshTarget,
+    signIn: NetReachSignIn,
+    size: { readonly cols: number; readonly rows: number },
+  ): Promise<NetReachShellOfferResult>
+  sftpOfferDownloadStream(
+    nodeId: string,
+    hostId: string,
+    target: NetReachSshTarget,
+    signIn: NetReachSignIn,
+    path: string,
+  ): Promise<NetReachStreamOfferResult>
+  sftpOfferUploadStream(
+    nodeId: string,
+    hostId: string,
+    target: NetReachSshTarget,
+    signIn: NetReachSignIn,
+    path: string,
+  ): Promise<NetReachStreamOfferResult>
+  /**
+   * True only when the registry ANSWERED and no provider of the connector is on that node.
+   * An unanswered or unreadable registry is `false`: not knowing is not offline, and the call
+   * itself then fails by name. Asked BEFORE any keychain read.
+   */
+  nodeOffline(nodeId: string): Promise<boolean>
 }
 
 /** The generated client, narrowed — never a hand-written copy of the cap. */
-export type NetReachClient = Pick<AddonApi, 'netReach'>
+export type NetReachClient = Pick<AddonApi, 'netReach' | 'capabilities'>
 
 export function createReachPort(api: NetReachClient): ReachPort {
   return {
@@ -68,5 +98,26 @@ export function createReachPort(api: NetReachClient): ReachPort {
       api.netReach.sftpRemove.mutate({ target, signIn, path }, nodePin(nodeId)),
     sftpWriteFromTicket: (nodeId, target, signIn, path, ticket) =>
       api.netReach.sftpWriteFromTicket.mutate({ target, signIn, path, ticket }, nodePin(nodeId)),
+    sshOfferShell: (nodeId, hostId, target, signIn, size) =>
+      api.netReach.sshOfferShell.mutate(
+        { hostId, target, signIn, cols: size.cols, rows: size.rows },
+        nodePin(nodeId),
+      ),
+    sftpOfferDownloadStream: (nodeId, hostId, target, signIn, path) =>
+      api.netReach.sftpOfferDownloadStream.mutate(
+        { hostId, target, signIn, path },
+        nodePin(nodeId),
+      ),
+    sftpOfferUploadStream: (nodeId, hostId, target, signIn, path) =>
+      api.netReach.sftpOfferUploadStream.mutate({ hostId, target, signIn, path }, nodePin(nodeId)),
+    nodeOffline: async (nodeId) => {
+      try {
+        const info = await api.capabilities.getCapability.query({ name: 'net-reach' })
+        if (info === null || info.perNode === undefined) return false
+        return !info.perNode.some((n) => n.nodeId === nodeId && n.providers.length > 0)
+      } catch {
+        return false
+      }
+    },
   }
 }

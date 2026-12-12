@@ -220,11 +220,15 @@
     "notAFile": "Questo non è un file",
     "exists": "Lì esiste già qualcosa con questo nome. Non è stato sovrascritto nulla.",
     "readOnly": "Questa condivisione è in sola lettura",
-    "reachNodeBytes": "I file di un host raggiunto da un altro nodo non si possono ancora scaricare né caricare",
     "alreadyPinned": "Per questo host è già confermata una chiave",
     "notPresented": "L'host non ha presentato questa chiave poco fa. Controlla di nuovo.",
     "other": "L'host ha rifiutato: {{reason}}",
-    "earlierStepFailed": "Non provato: un passaggio precedente non è riuscito"
+    "earlierStepFailed": "Non provato: un passaggio precedente non è riuscito",
+    "noByteTransport": "Il trasferimento di file non è disponibile su questo hub al momento",
+    "nodeOffline": "Il nodo che raggiunge questo host è offline",
+    "nodeUnreachable": "Il nodo che raggiunge questo host non ha risposto",
+    "nodeStreams": "Questo hub non può aprire un canale verso un altro nodo",
+    "nodeStreamFailed": "Non è stato possibile aprire la connessione con il nodo"
   },
   "connTest": {
     "title": "Prova di connessione",

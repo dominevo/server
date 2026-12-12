@@ -7,6 +7,8 @@ import type {
   NetReachListResult,
   NetReachOfferResult,
   NetReachScanResult,
+  NetReachShellOfferResult,
+  NetReachStreamOfferResult,
   NetReachSignIn,
   NetReachSshTarget,
   NetSshHostKey,
@@ -34,12 +36,23 @@ export const shareInput = (input: NetShareInput) => NetShareInputSchema.parse(in
 
 /** One call the hub made to a node's connector — what was sent, and from where. */
 export interface ReachCall {
-  readonly op: 'scan' | 'list' | 'offer' | 'rename' | 'remove' | 'write'
+  readonly op:
+    | 'scan'
+    | 'list'
+    | 'offer'
+    | 'rename'
+    | 'remove'
+    | 'write'
+    | 'shell'
+    | 'offer-download'
+    | 'offer-upload'
+    | 'node-offline'
   readonly nodeId: string
   readonly target?: NetReachSshTarget
   readonly signIn?: NetReachSignIn
   readonly path?: string
   readonly to?: string
+  readonly hostId?: string
   readonly port?: number
 }
 
@@ -63,7 +76,34 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
   const listing: { entries: readonly NetFileEntry[] } = { entries: [] }
   /** The key the "server" presents now; swap it to simulate a reinstall or an impostor. */
   const presenting = { key: keyOf('a') }
+  /** Nodes the registry reports as gone, and what a stream offer answers (a refusal, or an offer). */
+  const offline = new Set<string>()
+  const streamAnswer: {
+    shell: NetReachShellOfferResult
+    download: NetReachStreamOfferResult
+    upload: NetReachStreamOfferResult
+  } = {
+    shell: { kind: 'refused', reason: 'failed', detail: 'no shell scripted' },
+    download: { kind: 'refused', reason: 'failed', detail: 'no download scripted' },
+    upload: { kind: 'refused', reason: 'failed', detail: 'no upload scripted' },
+  }
   const reach: ReachPort = {
+    sshOfferShell: async (nodeId, hostId, target, signIn) => {
+      calls.push({ op: 'shell', nodeId, hostId, target, signIn })
+      return streamAnswer.shell
+    },
+    sftpOfferDownloadStream: async (nodeId, hostId, target, signIn, path) => {
+      calls.push({ op: 'offer-download', nodeId, hostId, target, signIn, path })
+      return streamAnswer.download
+    },
+    sftpOfferUploadStream: async (nodeId, hostId, target, signIn, path) => {
+      calls.push({ op: 'offer-upload', nodeId, hostId, target, signIn, path })
+      return streamAnswer.upload
+    },
+    nodeOffline: async (nodeId) => {
+      calls.push({ op: 'node-offline', nodeId })
+      return offline.has(nodeId)
+    },
     scanSshHostKey: async (nodeId, _address, port): Promise<NetReachScanResult> => {
       calls.push({ op: 'scan', nodeId, port })
       return { kind: 'presented', hostKey: presenting.key }
@@ -137,6 +177,9 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
     calls,
     listing,
     presenting,
+    offline,
+    streamAnswer,
+    reach,
     identitiesCell,
     knownHostsCell,
     advance: (ms: number): void => {

@@ -8,6 +8,7 @@ import type {
   NetReachSignIn,
   NetReachSshTarget,
   NetReachWrittenResult,
+  NodeStreamOffer,
   PeerBytesTicket,
 } from '@dominevo/types'
 import { type HostRegistry, shareIdentityId } from '../hosts/host-registry.js'
@@ -39,6 +40,22 @@ type RouteIntent = 'read' | 'write'
 
 export type NetFilesUploadResult = NetReachWrittenResult | NetFilesRefusal
 
+/** A node stream the hub opens for a file, or why none was minted. Nothing was transferred by a refusal. */
+export type NetFilesStreamOfferResult =
+  | {
+      readonly kind: 'offer'
+      readonly offer: NodeStreamOffer
+      readonly name: string
+      readonly size: number | null
+      readonly reachNodeId: string
+    }
+  | NetFilesRefusal
+  | {
+      readonly kind: 'refused'
+      readonly reason: 'node-offline' | 'node-unreachable'
+      readonly detail: string
+    }
+
 export type NetFilesCheckResult = { readonly kind: 'file' } | NetFilesRefusal
 
 /** The cap provider plus the one write the cap does not carry: an upload's bytes come by ticket. */
@@ -61,6 +78,24 @@ export interface FilesService extends INetFilesProvider {
     readonly shareId: string
     readonly path: string
   }): Promise<NetFilesCheckResult>
+  /**
+   * The file as a node stream, for a share reached from ANOTHER node. The node checks the file is
+   * readable first and refuses with no stream minted; a node that is offline is refused before
+   * any keychain read.
+   */
+  offerDownloadStream(input: {
+    readonly owner: string
+    readonly hostId: string
+    readonly shareId: string
+    readonly path: string
+  }): Promise<NetFilesStreamOfferResult>
+  /** The same for a NEW file written from the stream: the node checks it can be created first. */
+  offerUploadStream(input: {
+    readonly owner: string
+    readonly hostId: string
+    readonly shareId: string
+    readonly path: string
+  }): Promise<NetFilesStreamOfferResult>
   /** The node a share is reached from, or `null` for a host that is not the owner's. */
   reachNodeOf(owner: string, hostId: string): Promise<string | null>
 }
@@ -140,7 +175,60 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   const isShareRoot = (r: SftpRoute, path: string): boolean =>
     path === resolveSharePath(r.startPath, '')
 
+  /** Offline is asked BEFORE the route, so no keychain entry is read for a node that is not there. */
+  const streamOffer = async (
+    op: 'offerDownloadStream' | 'offerUploadStream',
+    input: { owner: string; hostId: string; shareId: string; path: string },
+  ): Promise<NetFilesStreamOfferResult> => {
+    const { owner, hostId, shareId, path } = input
+    const host = await registry.get(owner, hostId)
+    if (host === null) {
+      const refusal = refuse('unknown-host', 'no such host')
+      logOutcome(op, hostId, refusal)
+      return refusal
+    }
+    if (await reach.nodeOffline(host.reachNodeId)) {
+      logger.warn(`net-files: ${op} refused, the reach node is offline`, {
+        tags: { hostId, nodeId: host.reachNodeId },
+      })
+      return { kind: 'refused', reason: 'node-offline', detail: host.reachNodeId }
+    }
+    const r = await route(
+      owner,
+      hostId,
+      shareId,
+      path,
+      op === 'offerUploadStream' ? 'write' : 'read',
+    )
+    if (r.kind !== 'route') {
+      logOutcome(op, hostId, r)
+      return r
+    }
+    if (op === 'offerUploadStream' && isShareRoot(r, r.path)) {
+      const refusal = refuse('failed', 'an upload needs a file name')
+      logOutcome(op, hostId, refusal)
+      return refusal
+    }
+    try {
+      const result =
+        op === 'offerDownloadStream'
+          ? await reach.sftpOfferDownloadStream(r.reachNodeId, hostId, r.target, r.signIn, r.path)
+          : await reach.sftpOfferUploadStream(r.reachNodeId, hostId, r.target, r.signIn, r.path)
+      logOutcome(op, hostId, result)
+      return result.kind === 'refused' ? result : { ...result, reachNodeId: r.reachNodeId }
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err)
+      logger.warn(`net-files: ${op} failed, the reach node did not answer`, {
+        tags: { hostId, nodeId: r.reachNodeId },
+        meta: { detail },
+      })
+      return { kind: 'refused', reason: 'node-unreachable', detail }
+    }
+  }
+
   return {
+    offerDownloadStream: (input) => streamOffer('offerDownloadStream', input),
+    offerUploadStream: (input) => streamOffer('offerUploadStream', input),
     listProtocols: async () => shareBackends.protocols(),
     listBrowsable: async ({ caller }) =>
       (await registry.list(caller.userId)).map(

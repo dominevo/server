@@ -18,11 +18,28 @@ export interface TerminalShell {
   close(): void
 }
 
-export type TerminalShellOpen =
+/** A shell reached through a node stream can also be refused by the stream itself (`dial-failed`, `node-offline` …). */
+export interface NodeStreamShellRefusal {
+  readonly kind: 'refused'
+  readonly reason: string
+  readonly detail: string
+}
+
+/** A shell opened on THIS process: refused only by the connector's own vocabulary. */
+export type LocalShellOpen =
   | { readonly kind: 'shell'; readonly shell: TerminalShell }
   | NetReachRefusal
 
+export type TerminalShellOpen = LocalShellOpen | NodeStreamShellRefusal
+
 /** Opens a shell the way the SFTP does: the pinned host key, then the sign-in. */
+export type OpenLocalShell = (
+  target: NetReachSshTarget,
+  signIn: NetReachSignIn,
+  size: TerminalSize,
+) => Promise<LocalShellOpen>
+
+/** Opens a shell here or, through a node stream, on another node. */
 export type OpenShell = (
   target: NetReachSshTarget,
   signIn: NetReachSignIn,
@@ -31,11 +48,11 @@ export type OpenShell = (
 
 export const TERMINAL_TERM = 'xterm-256color'
 
-export const openPinnedShell: OpenShell = async (target, signIn, size) => {
+export const openPinnedShell: OpenLocalShell = async (target, signIn, size) => {
   const open = await openPinnedSsh(target, signIn)
   if (open.kind !== 'ready') return open
   const { client } = open
-  return new Promise<TerminalShellOpen>((resolve) => {
+  return new Promise<LocalShellOpen>((resolve) => {
     client.shell({ term: TERMINAL_TERM, cols: size.cols, rows: size.rows }, (err, stream) => {
       if (err !== undefined && err !== null) {
         client.end()

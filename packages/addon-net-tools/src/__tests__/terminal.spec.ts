@@ -6,14 +6,18 @@ import {
   CALLER_USERNAME_HEADER,
   type CapCaller,
   type IScopedLogger,
+  type NetReachShellOfferResult,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WebSocket, { WebSocketServer } from 'ws'
 import { createTerminalService, type TerminalService } from '../hub/terminal.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
-import type { OpenShell, TerminalSize } from '../reach/ssh-shell.js'
+import { offerShell } from '../reach/shell-offer.js'
+import type { OpenLocalShell, TerminalSize } from '../reach/ssh-shell.js'
+import type { ReachPort } from '../reach-port.js'
 import { parseClientControl } from '../shared/terminal-protocol.js'
 import { ADMIN, ALICE, BOB, hostInput, hubFixture, keyOf } from './hub-fixture.js'
+import { type NodeStreamsPair, nodeStreamsPair } from './node-streams-fixture.js'
 
 interface FakeShell {
   /** What the remote shell reads (what the browser typed). */
@@ -31,14 +35,15 @@ interface LogLine {
   readonly level: 'debug' | 'info' | 'warn' | 'error'
   readonly msg: string
   readonly meta?: unknown
+  readonly tags?: unknown
 }
 
 function spyLogger(): { logger: IScopedLogger; lines: LogLine[] } {
   const lines: LogLine[] = []
   const rec =
     (level: LogLine['level']) =>
-    (msg: string, o?: { meta?: unknown }): void => {
-      lines.push({ level, msg, meta: o?.meta })
+    (msg: string, o?: { meta?: unknown; tags?: unknown }): void => {
+      lines.push({ level, msg, meta: o?.meta, tags: o?.tags })
     }
   const logger: IScopedLogger = {
     debug: rec('debug'),
@@ -109,8 +114,9 @@ describe('terminal service', () => {
   let opened: { address: string; username: string; size: TerminalSize }[]
   /** What the fake channel's write() answers: false = the remote shell does not take the bytes. */
   let writeReturns: boolean
+  let pair: NodeStreamsPair | undefined
 
-  const fakeOpenShell: OpenShell = async (target, signIn, size) => {
+  const fakeOpenShell: OpenLocalShell = async (target, signIn, size) => {
     opened.push({ address: target.address, username: signIn.username, size })
     const stream = new PassThrough()
     const remoteIn = new PassThrough()
@@ -179,12 +185,31 @@ describe('terminal service', () => {
       maxTerminals?: number
       maxTerminalsPerUser?: number
       vault?: IdentityVault
+      /** The host is served from another node: its shell is offered as a node stream. */
+      remote?: {
+        readonly offline?: boolean
+        readonly noStreams?: boolean
+        /** What the node answers instead of offering its shell. */
+        readonly answer?: NetReachShellOfferResult
+      }
     } = {},
     seedOptions: SeedOptions = {},
   ) {
     const { fx, host } = await seed(reachNodeId, seedOptions)
     const spy = spyLogger()
-    const { vault = fx.vault, ...limits } = overrides
+    const { vault = fx.vault, remote, ...limits } = overrides
+    pair = nodeStreamsPair(reachNodeId)
+    if (remote?.offline === true) fx.offline.add(reachNodeId)
+    const reach: ReachPort = {
+      ...fx.reach,
+      // The node's own routine, over an in-memory stream: what the hub opens is what the node offered.
+      sshOfferShell: async (nodeId, hostId, target, signIn, size) =>
+        remote?.answer ??
+        offerShell(
+          { logger: spy.logger, nodeId, nodeStreams: pair?.node, openShell: fakeOpenShell },
+          { hostId, target, signIn, cols: size.cols, rows: size.rows },
+        ),
+    }
     service = createTerminalService({
       registry: fx.registry,
       vault,
@@ -192,6 +217,7 @@ describe('terminal service', () => {
       logger: spy.logger,
       ownNodeId: 'hub',
       openShell: fakeOpenShell,
+      ...(remote?.noStreams === true ? {} : { reach, nodeStreams: pair.hub }),
       ...limits,
     })
     server = createServer()
@@ -252,26 +278,131 @@ describe('terminal service', () => {
     expect(await done).toBe(1000)
     const close = lines.find((l) => l.msg === 'net-terminal: closed')
     expect(close?.meta).toMatchObject({
-      hostId: host.id,
       user: 'alice',
       reason: 'exit',
     })
+    expect(close?.tags).toEqual({ hostId: host.id, nodeId: 'hub' })
     expect(JSON.stringify(lines)).not.toContain('fixture-host-secret')
     expect(JSON.stringify(lines)).not.toContain('file-a')
     expect(shells[0]?.closed).toBe(1)
   })
 
-  it('refuses a host not reached from the hub, by name, before any connect', async () => {
-    const { host } = await start('node-02')
-    const ws = connect(`hostId=${host.id}`)
-    const frame = nextText(ws)
-    const done = closed(ws)
-    expect(await frame).toEqual({
-      type: 'error',
-      reason: 'terminal-not-available-from-node',
+  describe('a host reached from another node', () => {
+    it('names a node that is not there, before the keychain is read and before any shell is asked for', async () => {
+      const resolve = vi.fn<IdentityVault['resolve']>()
+      const fx = hubFixture()
+      const vault: IdentityVault = { ...fx.vault, resolve }
+      const { host, fx: seeded } = await start('node-02', { vault, remote: { offline: true } })
+      const ws = connect(`hostId=${host.id}`)
+      expect(await nextText(ws)).toEqual({ type: 'error', reason: 'node-offline' })
+      expect(await closed(ws)).toBe(1008)
+      expect(resolve).not.toHaveBeenCalled()
+      expect(seeded.calls.filter((c) => c.op === 'shell')).toEqual([])
+      expect(opened).toHaveLength(0)
     })
-    expect(await done).toBe(1008)
-    expect(opened).toHaveLength(0)
+
+    it('is refused by name where the hub has no node-streams facility, before any connect', async () => {
+      const { host } = await start('node-02', { remote: { noStreams: true } })
+      const ws = connect(`hostId=${host.id}`)
+      expect(await nextText(ws)).toEqual({ type: 'error', reason: 'node-streams-unavailable' })
+      expect(opened).toHaveLength(0)
+    })
+
+    it('opens the shell ON the node and relays bytes, a resize and the exit code through the real framing', async () => {
+      const { host, lines } = await start('node-02')
+      const ws = connect(`hostId=${host.id}&cols=90&rows=25`)
+      const received: Buffer[] = []
+      ws.on('message', (d, isBinary) => {
+        if (isBinary) received.push(Buffer.from(d as Buffer))
+      })
+      await opening(ws)
+      await waitFor(() => shells.length === 1)
+      // The node opened it, with the size the browser asked for.
+      expect(opened[0]).toEqual({
+        address: 'box.example.com',
+        username: 'root',
+        size: { cols: 90, rows: 25 },
+      })
+      ws.send(Buffer.from('uptime\n'), { binary: true })
+      await waitFor(() => shells[0]?.stdin.length === 1)
+      expect(shells[0]?.stdin[0]?.toString()).toBe('uptime\n')
+
+      shells[0]?.emitRemote(Buffer.from('up 3 days\n'))
+      await waitFor(() => received.length === 1)
+      expect(received[0]?.toString()).toBe('up 3 days\n')
+
+      ws.send(JSON.stringify({ type: 'resize', cols: 140, rows: 50 }))
+      await waitFor(() => shells[0]?.sizes.length === 1)
+      expect(shells[0]?.sizes[0]).toEqual({ cols: 140, rows: 50 })
+
+      const frame = nextText(ws)
+      const done = closed(ws)
+      shells[0]?.stream.emit('exit', 7)
+      shells[0]?.stream.destroy()
+      expect(await frame).toEqual({ type: 'exit', code: 7 })
+      expect(await done).toBe(1000)
+      const close = lines.find((l) => l.msg === 'net-terminal: closed')
+      expect(close?.tags).toEqual({ hostId: host.id, nodeId: 'node-02' })
+      expect(JSON.stringify(lines)).not.toContain('fixture-host-secret')
+      expect(JSON.stringify(lines)).not.toContain('up 3 days')
+      await waitFor(() => shells[0]?.closed === 1)
+    })
+
+    it('relays a refusal the node answers, and names the code of a stream the hub cannot open', async () => {
+      const refused = await start('node-02', {
+        remote: { answer: { kind: 'refused', reason: 'sign-in-failed', detail: 'bad password' } },
+      })
+      expect(await nextText(connect(`hostId=${refused.host.id}`))).toMatchObject({
+        type: 'error',
+        reason: 'sign-in-failed',
+      })
+      service.closeAll()
+      await new Promise((r) => server.close(r))
+      const gone = await start('node-02', {
+        remote: {
+          answer: {
+            kind: 'offer',
+            offer: {
+              offerId: 'never-made',
+              nodeId: 'node-02',
+              addonId: '@dominevo/addon-net-tools',
+              purpose: 'net-terminal',
+              expiresAtMs: 1,
+            },
+          },
+        },
+      })
+      expect(await nextText(connect(`hostId=${gone.host.id}`))).toMatchObject({
+        type: 'error',
+        reason: 'ticket-unknown',
+      })
+    })
+
+    it('a slow shell on the node holds back the keystrokes behind it (D447)', async () => {
+      const { host } = await start('node-02')
+      const ws = connect(`hostId=${host.id}`)
+      await opening(ws)
+      await waitFor(() => shells.length === 1)
+      writeReturns = false
+      ws.send(Buffer.from('a'), { binary: true })
+      await waitFor(() => shells[0]?.stdin.length === 1)
+      await new Promise((r) => setTimeout(r, 40))
+      ws.send(Buffer.from('b'), { binary: true })
+      await new Promise((r) => setTimeout(r, 80))
+      expect(shells[0]?.stdin).toHaveLength(1)
+      writeReturns = true
+      shells[0]?.stream.emit('drain')
+      await waitFor(() => shells[0]?.stdin.length === 2)
+    })
+
+    it('closing the socket closes the shell on the node', async () => {
+      const { host } = await start('node-02')
+      const ws = connect(`hostId=${host.id}`)
+      await opening(ws)
+      await waitFor(() => shells.length === 1)
+      ws.close()
+      await waitFor(() => shells[0]?.closed === 1)
+    })
   })
 
   it('refuses an unknown control and ends the shell', async () => {
