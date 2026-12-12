@@ -40,6 +40,12 @@ const ChangeChannelPayload = z.object({
     .optional(),
   channelMetadata: z.object({ name: z.string().optional() }).optional(),
 })
+const SpeakerAdjustPayload = z.object({
+  volume: z.number(),
+  volumeDefault: z.boolean().optional(),
+})
+/** Alexa's own default for one "volume up": one step per direction. A named amount maps ~10 volume points per IR step. */
+const VOLUME_POINTS_PER_STEP = 10
 const MutePayload = z.object({ mute: z.boolean() })
 const InputPayload = z.object({ input: z.string() })
 
@@ -166,7 +172,9 @@ async function attempt(
     })
     return errorEnvelope(c.header, 'ENDPOINT_UNREACHABLE', `the player did not accept ${what}`)
   }
-  deps.logger.info(`alexa media-player-controller: ${what}`, { tags: { deviceId: c.deviceId } })
+  deps.logger.info(`alexa media-player-controller: ${what}`, {
+    tags: { deviceId: c.deviceId },
+  })
   return success(
     c,
     options.namespace === undefined ? [] : await reportedProperties(c, options.namespace),
@@ -189,6 +197,48 @@ async function volume(c: AdapterDirectiveContext): Promise<unknown> {
         ? api.volumeUp.mutate({ deviceId: c.deviceId, steps }, alexaOrigin(c.identity))
         : api.volumeDown.mutate({ deviceId: c.deviceId, steps }, alexaOrigin(c.identity)),
     { slow: true },
+  )
+}
+
+/**
+ * `Alexa.Speaker/AdjustVolume` (defensive: the player does not publish `Alexa.Speaker`, but a
+ * link made before that may still send it): an IR player has no absolute volume, so the
+ * amount maps to steps, and `SetVolume` is refused by name.
+ */
+async function speakerAdjust(c: AdapterDirectiveContext): Promise<unknown> {
+  const payload = SpeakerAdjustPayload.safeParse(c.payload)
+  if (!payload.success || payload.data.volume === 0) {
+    return errorEnvelope(c.header, 'INVALID_DIRECTIVE', 'volume is required')
+  }
+  const steps =
+    payload.data.volumeDefault === true
+      ? 1
+      : Math.min(
+          Math.max(Math.round(Math.abs(payload.data.volume) / VOLUME_POINTS_PER_STEP), 1),
+          MEDIA_PLAYER_MAX_STEPS,
+        )
+  const api = c.deps.mediaPlayerController.ctx.api.mediaPlayer
+  const up = payload.data.volume > 0
+  return attempt(
+    c,
+    `volume ${up ? 'up' : 'down'} ${steps}`,
+    () =>
+      up
+        ? api.volumeUp.mutate({ deviceId: c.deviceId, steps }, alexaOrigin(c.identity))
+        : api.volumeDown.mutate({ deviceId: c.deviceId, steps }, alexaOrigin(c.identity)),
+    { slow: true },
+  )
+}
+
+function speakerSetVolume(c: AdapterDirectiveContext): unknown {
+  c.deps.mediaPlayerController.logger.warn(
+    'alexa media-player-controller: SetVolume refused — the player reports no absolute volume',
+    { tags: { deviceId: c.deviceId } },
+  )
+  return errorEnvelope(
+    c.header,
+    'INVALID_DIRECTIVE',
+    'this player has no absolute volume, only volume steps',
   )
 }
 
@@ -274,11 +324,8 @@ async function mute(c: AdapterDirectiveContext): Promise<unknown> {
   if (!payload.success) return errorEnvelope(c.header, 'INVALID_DIRECTIVE', 'mute is required')
   const muted = payload.data.mute
   const api = c.deps.mediaPlayerController.ctx.api.mediaPlayer
-  return attempt(
-    c,
-    `mute ${String(muted)}`,
-    () => api.setMute.mutate({ deviceId: c.deviceId, muted }, alexaOrigin(c.identity)),
-    { namespace: 'Alexa.Speaker' },
+  return attempt(c, `mute ${String(muted)}`, () =>
+    api.setMute.mutate({ deviceId: c.deviceId, muted }, alexaOrigin(c.identity)),
   )
 }
 
@@ -364,6 +411,10 @@ export async function handleMediaPlayerDirective(c: AdapterDirectiveContext): Pr
       return power(c)
     case 'Alexa.StepSpeaker/AdjustVolume':
       return volume(c)
+    case 'Alexa.Speaker/AdjustVolume':
+      return speakerAdjust(c)
+    case 'Alexa.Speaker/SetVolume':
+      return speakerSetVolume(c)
     case 'Alexa.StepSpeaker/SetMute':
     case 'Alexa.Speaker/SetMute':
       return mute(c)

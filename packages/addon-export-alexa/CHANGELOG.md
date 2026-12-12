@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An Alexa link now honours area grants, including sub-areas.
 - The Alexa account-link page follows the sign-in page's new spacing
-
+- An Alexa-exposed IR remote TV now publishes mute through StepSpeaker only (no Speaker interface), so "volume up" works; an unhandled directive is logged.
 
 ## [0.1.8] - 2026-12-05
 

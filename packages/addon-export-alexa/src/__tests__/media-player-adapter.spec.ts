@@ -133,12 +133,18 @@ describe('media-player discovery', () => {
       'Alexa',
       'Alexa.PowerController',
       'Alexa.StepSpeaker',
-      'Alexa.Speaker',
       'Alexa.ChannelController',
       'Alexa.PlaybackController',
       'Alexa.EndpointHealth',
     ])
     if (built !== null) expect(validateAlexaEndpoint(built)).toEqual([])
+  })
+
+  it('never publishes Alexa.Speaker: mute rides StepSpeaker, and a mute alone still gets it', () => {
+    expect(interfaces(IR_FEATURES)).not.toContain('Alexa.Speaker')
+    const muteOnly = interfaces([DeviceFeature.MediaPlayerPower, DeviceFeature.MediaPlayerMute])
+    expect(muteOnly).toContain('Alexa.StepSpeaker')
+    expect(muteOnly).not.toContain('Alexa.Speaker')
   })
 
   it('leaves out what the player cannot do', () => {
@@ -183,11 +189,10 @@ describe('media-player state', () => {
     expect(genericPropertiesFor('media-player', slice())).toEqual([])
   })
 
-  it('reports power off, and mute when it is known', () => {
+  it('reports power off, and no Alexa.Speaker property (the interface is not published)', () => {
     const off = genericPropertiesFor('media-player', slice({ state: 'off', isMuted: true }))
-    expect(off.map((p) => [p.name, p.value])).toEqual([
-      ['powerState', 'OFF'],
-      ['muted', true],
+    expect(off.map((p) => [p.namespace, p.name, p.value])).toEqual([
+      ['Alexa.PowerController', 'powerState', 'OFF'],
     ])
   })
 
@@ -224,6 +229,50 @@ describe('media-player directives', () => {
       },
       expect.anything(),
     )
+  })
+
+  it('Speaker/AdjustVolume with volumeDefault is one step per direction', async () => {
+    const fake = api()
+    const up = await run('Alexa.Speaker/AdjustVolume', { volume: 10, volumeDefault: true }, fake)
+    expect(up.event.header.name).toBe('Response')
+    expect(fake.mediaPlayer.volumeUp.mutate).toHaveBeenCalledWith(
+      { deviceId: 5478, steps: 1 },
+      expect.anything(),
+    )
+    await run('Alexa.Speaker/AdjustVolume', { volume: -10, volumeDefault: true }, fake)
+    expect(fake.mediaPlayer.volumeDown.mutate).toHaveBeenCalledWith(
+      { deviceId: 5478, steps: 1 },
+      expect.anything(),
+    )
+  })
+
+  it('Speaker/AdjustVolume with a named amount maps to steps, bounded', async () => {
+    const fake = api()
+    await run('Alexa.Speaker/AdjustVolume', { volume: 30, volumeDefault: false }, fake)
+    expect(fake.mediaPlayer.volumeUp.mutate).toHaveBeenLastCalledWith(
+      { deviceId: 5478, steps: 3 },
+      expect.anything(),
+    )
+    await run('Alexa.Speaker/AdjustVolume', { volume: -1000, volumeDefault: false }, fake)
+    expect(fake.mediaPlayer.volumeDown.mutate).toHaveBeenLastCalledWith(
+      { deviceId: 5478, steps: 50 },
+      expect.anything(),
+    )
+  })
+
+  it('Speaker/SetVolume is refused by name and presses nothing', async () => {
+    const fake = api()
+    const answer = await run('Alexa.Speaker/SetVolume', { volume: 20 }, fake)
+    expect(answer.event.header.name).toBe('ErrorResponse')
+    expect(answer.event.payload.type).toBe('INVALID_DIRECTIVE')
+    expect(fake.mediaPlayer.volumeUp.mutate).not.toHaveBeenCalled()
+    expect(fake.mediaPlayer.volumeDown.mutate).not.toHaveBeenCalled()
+  })
+
+  it('the adapter registry resolves the Speaker keys to the player', async () => {
+    for (const key of ['Alexa.Speaker/AdjustVolume', 'Alexa.Speaker/SetVolume']) {
+      expect(await resolveGenericDirective(directive(key, {}, api()))).not.toBeNull()
+    }
   })
 
   it('skips channels up and down', async () => {
@@ -321,10 +370,12 @@ describe('media-player answers assert only what is read back', () => {
     expect(props(answer).map((p) => p.name)).toEqual(['powerState'])
   })
 
-  it('an assumed mute is not asserted either', async () => {
+  it('a mute through StepSpeaker asserts no property', async () => {
     const fake = api()
-    fake.deviceState.getCapSlice.query.mockResolvedValue(slice({ state: 'on', isMuted: true }))
-    const answer = await run('Alexa.Speaker/SetMute', { mute: true }, fake)
+    fake.deviceState.getCapSlice.query.mockResolvedValue(
+      slice({ state: 'on', stateSource: 'reported', isMuted: true }),
+    )
+    const answer = await run('Alexa.StepSpeaker/SetMute', { mute: true }, fake)
     expect(props(answer)).toEqual([])
   })
 })

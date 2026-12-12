@@ -4,7 +4,12 @@
  *
  *   power      → `Alexa.PowerController`        (feature `media-player-power`)
  *   volume ±N  → `Alexa.StepSpeaker`            (feature `media-player-volume-step`)
- *   mute       → `Alexa.Speaker` (`muted` only) (feature `media-player-mute`)
+ *   mute       → `Alexa.StepSpeaker`            (feature `media-player-mute`; `SetMute`)
+ *
+ * `Alexa.Speaker` is never published: the player reports no absolute volume the
+ * interface could carry, and with it present Alexa sends "volume up" as
+ * `Speaker/AdjustVolume` instead of the `StepSpeaker` steps this player takes.
+ * A mute is not reported either (`StepSpeaker` has no properties).
  *   channel ±N → `Alexa.ChannelController`      (feature `media-player-channel-step`)
  *   channel N  → `Alexa.ChannelController`      (a declared `digits` source: by number or name)
  *   transport  → `Alexa.PlaybackController`     (stop / next / previous by feature; play and
@@ -112,7 +117,10 @@ export function channelSources(status: MediaPlayerStatus | null): readonly Decla
 /** The declared channel an Alexa channel number or name points at, or null. */
 export function channelOf(
   status: MediaPlayerStatus | null,
-  ask: { readonly number?: string | undefined; readonly name?: string | undefined },
+  ask: {
+    readonly number?: string | undefined
+    readonly name?: string | undefined
+  },
 ): DeclaredSource | null {
   const channels = channelSources(status)
   const number = ask.number?.trim() ?? ''
@@ -154,14 +162,13 @@ export function describeMediaPlayerCapabilities(device: AdapterDevice): readonly
   const capabilities: AlexaCapability[] = []
   if (has(DeviceFeature.MediaPlayerPower))
     capabilities.push(iface('Alexa.PowerController', 'powerState'))
-  if (has(DeviceFeature.MediaPlayerVolumeStep)) {
+  if (has(DeviceFeature.MediaPlayerVolumeStep) || has(DeviceFeature.MediaPlayerMute)) {
     capabilities.push({
       type: 'AlexaInterface',
       interface: 'Alexa.StepSpeaker',
       version: '3',
     })
   }
-  if (has(DeviceFeature.MediaPlayerMute)) capabilities.push(iface('Alexa.Speaker', 'muted'))
   if (has(DeviceFeature.MediaPlayerChannelStep) || channelSources(status).length > 0) {
     capabilities.push({
       type: 'AlexaInterface',
@@ -204,13 +211,6 @@ export function mediaPlayerProperties(slice: unknown): readonly GenericProperty[
       namespace: 'Alexa.PowerController',
       name: 'powerState',
       value: 'ON',
-    })
-  }
-  if (status.isMuted !== null) {
-    out.push({
-      namespace: 'Alexa.Speaker',
-      name: 'muted',
-      value: status.isMuted,
     })
   }
   const input = inputPairs(status).find((i) => i.source === status.source)

@@ -257,6 +257,24 @@ async function mayControlEndpoint(
   return verdict.allowed
 }
 
+function deviceIdOfEndpoint(endpointId: string): number | undefined {
+  const parsed = parseCameraEndpointId(endpointId)
+  return 'deviceId' in parsed ? parsed.deviceId : undefined
+}
+
+/** A directive nothing answered is logged: silence reads as "never happened" (D391). */
+function warnUnmatched(
+  deps: DirectiveRouterDeps,
+  key: string,
+  deviceId: number | undefined,
+  reason: string,
+): void {
+  deps.discovery.logger.warn(`alexa directive: unmatched — ${reason}, answered INVALID_DIRECTIVE`, {
+    ...(deviceId === undefined ? {} : { tags: { deviceId } }),
+    meta: { directive: key },
+  })
+}
+
 export async function dispatchDirective(
   rawBody: unknown,
   deps: DirectiveRouterDeps,
@@ -533,6 +551,7 @@ async function dispatchParsedDirective(
         // the first adapter that claims this endpoint handles it.
         const adapterDirective = await resolveGenericDirective(directiveContext)
         if (adapterDirective === null) {
+          warnUnmatched(deps, key, target.deviceId, 'no adapter claims this endpoint')
           return {
             status: 200,
             body: errorEnvelope(
@@ -605,6 +624,12 @@ async function dispatchParsedDirective(
     // Unimplemented namespaces (anything Discovery declares but isn't
     // wired above). Returns the canonical `INVALID_DIRECTIVE` error so
     // the Echo surfaces "not supported" instead of silently timing out.
+    warnUnmatched(
+      deps,
+      key,
+      endpoint === undefined ? undefined : deviceIdOfEndpoint(endpoint.endpointId),
+      'no handler for this directive',
+    )
     return { status: 200, body: notImplemented(header) }
   } catch (err: unknown) {
     return {

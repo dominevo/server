@@ -24,6 +24,8 @@ const DIRECTIVES: readonly AdapterDirective[] = [
   directive('Alexa.StepSpeaker/AdjustVolume'),
   directive('Alexa.StepSpeaker/SetMute'),
   directive('Alexa.Speaker/SetMute'),
+  directive('Alexa.Speaker/AdjustVolume'),
+  directive('Alexa.Speaker/SetVolume'),
   directive('Alexa.ChannelController/SkipChannels'),
   directive('Alexa.ChannelController/ChangeChannel'),
   directive('Alexa.PlaybackController/Play'),
