@@ -30,7 +30,7 @@ describe('media app sections', () => {
     expect(fakeHost.appSections).toEqual({
       ids: ['home', 'series', 'movies', 'videos'],
       labels: ['Home', 'Series', 'Movies', 'Videos'],
-      icons: ['house', 'tv', 'clapperboard', 'video'],
+      icons: ['house', 'monitor', 'clapperboard', 'video'],
       initial: 'home',
     })
   })

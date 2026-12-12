@@ -22,7 +22,7 @@ export interface MediaSectionSpec {
 
 export const MEDIA_SECTIONS: readonly MediaSectionSpec[] = [
   { id: 'home', path: '/', labelKey: 'media.nav.home', icon: 'house' },
-  { id: 'series', path: '/series', labelKey: 'media.nav.series', icon: 'tv' },
+  { id: 'series', path: '/series', labelKey: 'media.nav.series', icon: 'monitor' },
   { id: 'movies', path: '/movies', labelKey: 'media.nav.movies', icon: 'clapperboard' },
   { id: 'videos', path: '/videos', labelKey: 'media.nav.videos', icon: 'video' },
 ]

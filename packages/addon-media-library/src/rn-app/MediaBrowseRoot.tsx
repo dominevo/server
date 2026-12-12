@@ -1,7 +1,7 @@
 /**
  * MediaBrowseRoot — the frame of the media sections: the page under the shell's top bar (which
- * this DECLARES — title, Search, Settings) and the kit's `AppSections` (a bottom selector on a
- * phone, a side list from 720 px). Home, Series, Movies and Videos are one route; the selector
+ * this DECLARES — title, Search, Settings) and the kit's `AppSections` (the viewer's bottom
+ * section bar, width-capped on a large window). Home, Series, Movies and Videos are one route; the selector
  * switches the section without growing the stack.
  */
 import React, { useMemo, useState } from 'react'
