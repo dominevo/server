@@ -754,7 +754,7 @@ describe('group delivery is parallel, joined and keyed without the body (plannin
     ])
   })
 
-  it('members of one notifier kind go out one at a time, other kinds are not held', async () => {
+  it('members of the SAME notifier kind all start before any resolves', async () => {
     const r = rig()
     const opens: (() => void)[] = []
     for (const id of ['e1', 'e2', 'e3', 'e4', 'e5']) {
@@ -773,7 +773,7 @@ describe('group delivery is parallel, joined and keyed without the body (plannin
     )
     const pending = deliver(g, NOTIFICATION)
     await flush()
-    expect(r.sent.map((s) => s.targetId).sort()).toEqual(['e1', 'zentik'])
+    expect(r.sent.map((s) => s.targetId).sort()).toEqual(['e1', 'e2', 'e3', 'e4', 'e5', 'zentik'])
     for (const open of opens) open()
     await pending
     expect(r.sent).toHaveLength(6)

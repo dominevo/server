@@ -190,6 +190,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The TV remote now logs every key it sends and why a key was refused.
 - Core-blocks provides the ir-library capability (Flipper-IRDB and SmartIR)
 - The IR library lists the file format each source serves (flipper or smartir), so a client picks the role table from the source.
+- A notification group sends to all its members at once; each notifier queues its own deliveries.
 
 ### Removed
 
@@ -221,7 +222,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notifier group test is never skipped as already delivered, and the test panel lists every member's outcome (sent, skipped with the reason, failed with the error)
 - Wireable fields of a device carry its declared fault codes and event vocabulary as enumValues
 - A group notification reaches every member at once: one slow Echo no longer delays the others, and a retry never re-announces a member.
-
 
 ## [1.2.537] - 2026-11-01
 

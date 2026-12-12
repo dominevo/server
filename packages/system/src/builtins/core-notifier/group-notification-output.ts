@@ -82,13 +82,6 @@ export interface GroupNotificationOutputDeps {
   readonly logger: IScopedLogger
 }
 
-/**
- * The most members of one notifier kind delivered at the same time. One: an Amazon account speaks
- * through ONE serial worker lane and a call's deadline starts at enqueue, so more at once buys no
- * speed and only expires the later ones. Different kinds still run in parallel.
- */
-export const MEMBER_KIND_CONCURRENCY = 1
-
 const CANNED: Notification = {
   title: 'Dominevo',
   body: 'This is a Dominevo test notification.',
@@ -267,35 +260,21 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         isTest,
         earlier,
       )
-    // Members that do not depend on an earlier outcome go out together, so one slow notifier never
-    // delays the rest (planning#1157). Within one notifier kind at most MEMBER_KIND_CONCURRENCY at a
-    // time, in order. A fallback (`onlyIfUndelivered`) waits for them.
+    // Members that do not depend on an earlier outcome all go out together, so one slow notifier
+    // never delays the rest (planning#1157). A notifier provider owns any serialisation of its own
+    // calls; the group does not queue per kind. A fallback (`onlyIfUndelivered`) waits for them.
     const independent = members.filter((member) => member.onlyIfUndelivered === undefined)
     const byMember = new Map<GroupMember, MemberOutcome>()
-    const lanes = new Map<string, GroupMember[]>()
-    for (const member of independent) {
-      const kind = targets.get(member.targetId)?.kind ?? ''
-      lanes.set(kind, [...(lanes.get(kind) ?? []), member])
-    }
-    const worker = async (queue: GroupMember[]): Promise<void> => {
-      for (let member = queue.shift(); member !== undefined; member = queue.shift()) {
-        const settled = await Promise.allSettled([run(member, [])])
-        const result = settled[0]
-        byMember.set(
-          member,
-          result?.status === 'fulfilled'
-            ? result.value
-            : { targetId: member.targetId, status: 'failed', error: errMsg(result?.reason) },
-        )
-      }
-    }
-    await Promise.all(
-      [...lanes.values()].flatMap((queue) =>
-        Array.from({ length: Math.min(MEMBER_KIND_CONCURRENCY, queue.length) }, () =>
-          worker(queue),
-        ),
-      ),
-    )
+    const settled = await Promise.allSettled(independent.map((member) => run(member, [])))
+    independent.forEach((member, index) => {
+      const result = settled[index]
+      byMember.set(
+        member,
+        result?.status === 'fulfilled'
+          ? result.value
+          : { targetId: member.targetId, status: 'failed', error: errMsg(result?.reason) },
+      )
+    })
     const earlier: MemberOutcome[] = [...byMember.values()]
     for (const member of members) {
       if (byMember.has(member)) continue
