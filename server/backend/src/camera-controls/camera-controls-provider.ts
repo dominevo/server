@@ -277,11 +277,12 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     let linkedActions: readonly LinkedActionInfo[]
     let visible: readonly ShownDevice[]
     try {
+      // The subject first: a user that is gone or disabled sees nothing, linked actions included.
+      const subject = await deps.subject(input.caller.userId)
+      if (subject === null) throw new Error('the subject is not an enabled user')
       linkedActions = await actions().listForCamera({ deviceId: cameraId })
       const { shown } = await shownDevices(cameraId)
-      const subject = await deps.subject(input.caller.userId)
-      visible =
-        subject === null ? [] : shown.filter((d) => visibleTo(subject, input.caller.userId, d))
+      visible = shown.filter((d) => visibleTo(subject, input.caller.userId, d))
     } catch (err) {
       log('warn', cameraId, 'camera controls list failed — a source could not be read', {
         userId: input.caller.userId,

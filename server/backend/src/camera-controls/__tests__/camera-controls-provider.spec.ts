@@ -209,6 +209,14 @@ describe('camera-controls list', () => {
     expect(lock).toMatchObject({ state: { known: false }, control: null })
   })
 
+  it('a subject that is gone fails the whole list: no linked actions either', async () => {
+    const w = world({ subject: null })
+    await expect(w.provider.list({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow(
+      'camera controls are unavailable',
+    )
+    expect(w.logs.at(-1)?.tags).toEqual({ deviceId: CAMERA })
+  })
+
   it('a failed source read throws, it is not an empty list', async () => {
     const { provider, logs } = world({ devicesThrow: true })
     await expect(provider.list({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow()
