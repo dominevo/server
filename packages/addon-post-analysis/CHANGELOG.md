@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Testing a rule that notifies when a sensor stays in a state too long now sends the real "still open" notice, and a rule gated on a device reading says whether that gate currently passes, fails or could not be read
+
 ## [0.1.40] - 2026-12-12
 
 ### Changed
@@ -14,7 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification rules can gate on a device number (for example only while the rain rate is above a floor); an unreadable or stale reading never fires the rule
 - A sensor-dwell rule gated on a device number or state waits for the gate instead of spending its notice, and a new shower in a still-open window notifies again
 - The viewer's notification rule editor shows a device reading gate as a read-only summary
-- Testing a rule that notifies when a sensor stays in a state too long now sends the real "still open" notice, and a rule gated on a device reading says whether that gate currently passes, fails or could not be read
 
 ## [0.1.39] - 2026-12-11
 
