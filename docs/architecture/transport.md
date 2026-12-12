@@ -631,6 +631,25 @@ module. An agent joins by being paired from that hub (D857). An agent updates an
 only by asking the hub to bring the package to the hub's version (D840): the
 hub's installed version is what each reconnect restores.
 
+## A duplex byte session between nodes: `ctx.nodeStreams`
+
+Node-to-node traffic is the mesh (Moleculer cap calls) or a one-shot body
+(`ctx.peerBytes`, same host only). A session that carries bytes both ways between
+two nodes is a node stream, and it goes through the hub, never a direct socket
+between nodes ([D1172](../decisions/adr-1172-a-node-stream-is-a-duplex-byte-session-between-two-nodes-spliced-by-the-hub-and-opened-only-by-an-offer.md)).
+
+- Every end dials the hub. An agent that is enrolled dials only the hub (D848), so
+  no node opens a listening port for a peer, and no agent needs a route to another.
+- The hub's `$node-streams` service on each node answers one kernel action, the
+  dial instruction. A node that lacks it answers `node-unsupported` with an update
+  hint, not a failure.
+- The hub's route is the only place that terminates the WebSocket; hub-main splices
+  the two. A same-node session is refused `same-node`, because the local path is
+  the local path.
+
+Addons use `ctx.nodeStreams` only. The mechanics, the bounds and the proof are in
+[data-planes.md](data-planes.md#node-streams-between-two-nodes-ctxnodestreams).
+
 ## Rules that follow
 
 - **Everything over tRPC.** Every capability is reachable via `AddonContext.api`.

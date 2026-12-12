@@ -753,6 +753,35 @@ The restreams and the clip dial are NOT migrated. They are long-lived streams
 with richer per-request contracts; what they should give up, if anyone touches
 them, is their private copies of the token/TTL/sweep/bound machinery.
 
+## Node streams between two nodes: `ctx.nodeStreams`
+
+`ctx.peerBytes` is one body and one take, on the SAME host. A long-lived duplex
+byte session between two nodes (a terminal to a host an agent reaches) is the
+node stream ([D1172](../decisions/adr-1172-a-node-stream-is-a-duplex-byte-session-between-two-nodes-spliced-by-the-hub-and-opened-only-by-an-offer.md)).
+Use `peerBytes` for a body that is produced once and read once; use a node stream
+for a session that carries bytes both ways until one end ends it.
+
+- **An end OFFERS; the peer opens against the offer.** `nodeStreams.offer(...)` is
+  returned from a cap method the addon already gates. `nodeStreams.open(offer)`
+  asks hub-main for two one-use tickets, 15 s each, and nothing is reachable that
+  was not offered.
+- **The hub splices.** Both ends dial the hub's `/_kernel/node-stream` route from
+  their own addon process, with the ticket as a bearer token. Hub-main terminates
+  both sockets and pipes them. Bytes never ride the mesh socket.
+- **Auth is two checks, neither a client certificate on the hub port.** The dialler
+  compares the hub certificate's fingerprint, carried in the ticket, before it
+  writes a byte. The hub checks a dial proof signed with the dialling node's mesh
+  key against the leaf it recorded for that node. A forked addon asks its node's
+  main process for that signature over the UDS, and the main process signs only
+  what it delivered or what is rate-limited.
+- **Bounded and never silent.** Control frames are capped at 1 KiB, binary frames at
+  1 MiB, and the bounds table is in D1172. Every session ends with one reason and
+  is logged with `tags: { nodeId }`.
+
+Nothing outside the kernel node-streams tree and the hub route names the route or
+the `$node-streams` service:
+`scripts/check-node-stream-route-single-owner.ts` enforces it.
+
 ## Who is watching: `getLiveViewerCounts`
 
 `streamBroker.getLiveViewerCounts` answers "how many people watch this camera

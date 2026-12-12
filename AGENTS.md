@@ -110,6 +110,7 @@ change the record — do not quietly work around it.
   (or an event plus an RPC reconcile). (D8, D11)
 - **A one-shot event never gates on a fallible read.** The gate is in-memory state refreshed off the event path; a failed read changes nothing, and a read that would DESTROY work must be confirmed by a second read. (D49)
 - **An addon reaching another addon's BYTES uses `ctx.peerBytes`.** No base64 byte field on a cap method, and no private `http.createServer` plus token map. The producer offers one body and returns a one-shot ticket from a cap method it already gates; a consumer cannot address a producer. A ticket is same-host and is refused `cross-node` by name. (D613)
+- **A node-to-node byte stream uses `ctx.nodeStreams`.** An addon never opens its own socket to another node or to the hub's port: the offer, the dial and the splice are the kernel's, and the hub splices both ends. (D1172)
 - **Frames never cross a process boundary at frame-rate.** In-process via the
   `detection` group, or compressed. Cross-process media is fetched on demand,
   compressed, by handle. This OOM'd hub-main. (D9, D18)
