@@ -8,6 +8,7 @@ import { createServer as createTlsServer } from 'node:tls'
 import type { NodeStreamSession } from '@dominevo/types'
 import { NODE_STREAM_MAX_OUTSTANDING_OFFERS, NODE_STREAM_OFFER_TTL_MS } from '@dominevo/types/addon'
 import { afterEach, describe, expect, it } from 'vitest'
+import { createAddonNodeStreamsFacility } from '../../moleculer/addon-node-streams-facility.js'
 import { generateMeshCa, issueMeshLeafForNode } from '../../moleculer/mesh-mtls/mesh-ca.js'
 import { recordingLogger } from '../../node-streams/__tests__/node-stream-harness.js'
 import { startTlsWorld, type TlsWorld } from '../../node-streams/__tests__/node-stream-tls-world.js'
@@ -294,5 +295,51 @@ describe('half-close', () => {
     offerer.stream.end()
     expect((await offerer.ended).reason).toBe('closed-local')
     expect((await opener.ended).reason).toBe('closed-local')
+  })
+})
+
+describe('a process with no mesh identity', () => {
+  // Disarm: restore `dial-failed` / drop the early getProver() checks -> a wrong code, or a
+  // ticket round-trip for an end that cannot dial.
+  it('refuses offer, open and acceptDial with no-mesh-identity before any hub round-trip', async () => {
+    world = await startTlsWorld()
+    const peer = await world.facility('node-b', 'addon-x')
+    const offered = peer.nodeStreams.offer(offerArgs(() => undefined))
+    if (offered.kind !== 'offer') throw new Error('offer refused')
+    let ticketRequests = 0
+    const bare = createAddonNodeStreamsFacility({
+      addonId: 'addon-x',
+      logger: recordingLogger().logger,
+      nodeId: 'node-c',
+      getProver: () => null,
+      requestTicket: async () => {
+        ticketRequests++
+        return { status: 'refused', code: 'node-offline', detail: 'unused' }
+      },
+    })
+    expect(bare.nodeStreams.offer(offerArgs(() => undefined))).toMatchObject({
+      kind: 'refused',
+      code: 'no-mesh-identity',
+    })
+    expect(await bare.nodeStreams.open(offered.offer)).toMatchObject({
+      kind: 'refused',
+      code: 'no-mesh-identity',
+    })
+    expect(ticketRequests).toBe(0)
+    expect(
+      await bare.acceptDial({
+        offerId: 'x'.repeat(32),
+        addonId: 'addon-x',
+        sessionId: 's',
+        ticket: {
+          url: 'wss://127.0.0.1:1/_kernel/node-stream',
+          token: 't'.repeat(24),
+          hubCertSha256: [world.pin],
+          sessionId: 's',
+          expiresAtMs: Date.now() + 10_000,
+        },
+      }),
+    ).toMatchObject({ status: 'refused', code: 'no-mesh-identity' })
+    await bare.dispose()
   })
 })

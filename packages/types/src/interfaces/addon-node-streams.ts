@@ -146,6 +146,7 @@ export const NodeStreamRefusalCodeSchema = z.enum([
   'sessions-exhausted',
   'caller-required',
   'hub-identity-mismatch',
+  'no-mesh-identity',
   'dial-failed',
   'ticket-unknown',
   'ticket-used',

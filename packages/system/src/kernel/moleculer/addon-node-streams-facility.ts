@@ -153,9 +153,19 @@ export function createAddonNodeStreamsFacility(
     return { kind: 'endpoint', endpoint }
   }
 
+  const noIdentity = (op: string, purpose: string): NodeStreamOfferResult => {
+    args.logger.warn('node stream offer refused: no mesh identity', {
+      tags,
+      meta: { op, addonId: args.addonId, purpose },
+    })
+    return { kind: 'refused', code: 'no-mesh-identity', detail: NO_IDENTITY_DETAIL }
+  }
+
   const offer = (options: NodeStreamOfferOptions): NodeStreamOfferResult => {
     if (disposed)
       return { kind: 'refused', code: 'dial-failed', detail: 'the facility was disposed' }
+    // A process that cannot prove itself could never dial the offer: refuse before minting one.
+    if (getProver() === null) return noIdentity('offer', options.purpose)
     sweep()
     let outstanding = 0
     for (const entry of offers.values()) if (!entry.used) outstanding++
@@ -210,9 +220,10 @@ export function createAddonNodeStreamsFacility(
       return { kind: 'refused', code, detail }
     }
     if (disposed) return refuse('dial-failed', 'the facility was disposed')
-    if (target.expiresAtMs <= now()) return refuse('offer-expired', 'the offer has expired')
+    // Before any hub round-trip: no ticket is minted for an end that cannot dial.
     const prove = getProver()
-    if (prove === null) return refuse('dial-failed', NO_IDENTITY_DETAIL)
+    if (prove === null) return refuse('no-mesh-identity', NO_IDENTITY_DETAIL)
+    if (target.expiresAtMs <= now()) return refuse('offer-expired', 'the offer has expired')
     let reply: NodeStreamOpenReply
     try {
       reply = await args.requestTicket(target)
@@ -273,6 +284,8 @@ export function createAddonNodeStreamsFacility(
       return { status: 'refused', code, detail }
     }
     if (disposed) return refuse('offer-unknown', 'the facility was disposed')
+    const prove = getProver()
+    if (prove === null) return refuse('no-mesh-identity', NO_IDENTITY_DETAIL)
     const entry = offers.get(instruction.offerId)
     if (entry === undefined) return refuse('offer-unknown', 'no such offer')
     if (entry.expiresAtMs <= now()) {
@@ -280,8 +293,6 @@ export function createAddonNodeStreamsFacility(
       return refuse('offer-expired', 'the offer has expired')
     }
     if (entry.used) return refuse('offer-used', 'the offer was already taken')
-    const prove = getProver()
-    if (prove === null) return refuse('dial-failed', NO_IDENTITY_DETAIL)
     entry.used = true
     void serveOffer(entry, instruction, prove)
     return { status: 'dialling' }
