@@ -80,7 +80,7 @@ import type {
   RecordsTransport,
   SecretsAccess,
 } from '@dominevo/types'
-import { createDebugEmitter } from '@dominevo/types'
+import { createDebugEmitter, type NodeStreamDialInstruction } from '@dominevo/types'
 import {
   ALL_CAPABILITY_DEFINITIONS,
   createDeviceProxy,
@@ -1590,30 +1590,13 @@ export class AddonRegistryService {
   }
 
   /**
-   * Pull a forked addon's HTTP data-plane endpoints over UDS and register them so
-   * the hub can reverse-proxy `/addon/<addonId>/<prefix>/*` to the addon's own
-   * listener. Idempotent (replace-all); an addon with no data-plane registers an
-   * empty set (cleared). Called off the capabilities-changed signal — a data-plane
-   * isn't a cap, but the child is UDS-reachable and has served its endpoints by
-   * the time any of its caps register.
-   */
-  /**
-   * The UDS runner/child id an addon is reachable under. For a solo addon
-   * (no `execution.group`) this is the addon id itself; for a grouped addon
-   * it is the shared group name (`resolveRunnerId`). The single authority for
-   * "which child hosts this addon" on the parent side — every gateway /
-   * route-mount / data-plane-mount lookup routes through here so a grouped
-   * addon (`execution.group`) is never misclassified as `in-process`.
-   * Falls back to the addon id when the declaration is not yet known.
-   */
-  /**
    * Hand a `$node-streams.dial` instruction to the facility of a FORKED hub-local addon (UDS
    * `'node-streams'` addon-call, through the shared gateway). `null` when the addon does not run
    * as a hub-local child (an in-process addon is answered by its own facility first).
    */
   forwardNodeStreamDial(
     addonId: string,
-    instruction: import('@dominevo/types').NodeStreamDialInstruction,
+    instruction: NodeStreamDialInstruction,
   ): Promise<unknown> | null {
     if (this.addonCallGateway.classify(addonId).kind !== 'hub-local-child') return null
     return this.addonCallGateway.callForked(addonId, { target: 'node-streams', args: instruction })
@@ -1681,11 +1664,28 @@ export class AddonRegistryService {
     }
   }
 
+  /**
+   * The UDS runner/child id an addon is reachable under. For a solo addon
+   * (no `execution.group`) this is the addon id itself; for a grouped addon
+   * it is the shared group name (`resolveRunnerId`). The single authority for
+   * "which child hosts this addon" on the parent side — every gateway /
+   * route-mount / data-plane-mount lookup routes through here so a grouped
+   * addon (`execution.group`) is never misclassified as `in-process`.
+   * Falls back to the addon id when the declaration is not yet known.
+   */
   private childIdForAddon(addonId: string): string {
     const decl = this.addonEntries.get(addonId)?.declaration
     return decl ? resolveRunnerId(decl, addonId) : addonId
   }
 
+  /**
+   * Pull a forked addon's HTTP data-plane endpoints over UDS and register them so
+   * the hub can reverse-proxy `/addon/<addonId>/<prefix>/*` to the addon's own
+   * listener. Idempotent (replace-all); an addon with no data-plane registers an
+   * empty set (cleared). Called off the capabilities-changed signal — a data-plane
+   * isn't a cap, but the child is UDS-reachable and has served its endpoints by
+   * the time any of its caps register.
+   */
   private async mountAddonDataPlanes(addonId: string): Promise<void> {
     const registry = this.dataPlaneRegistry
     if (!registry) return
