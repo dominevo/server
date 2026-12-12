@@ -58,7 +58,8 @@ export interface ScanDeps {
    * of a source is a catalogue import, not news), and no file the library already stored (same size and
    * mtime, its old path gone) moved to this path. A folder source derives an item id from the path, so a
    * renamed file or folder, or a moved root, is a new id: the stored file rows tell it from a new file.
-   * A rescan of known files and a boot scan never appear here.
+   * A rescan of known files and a boot scan never appear here. A copy that does not keep the mtime
+   * (a plain `cp` to a new path) cannot be told from a new file and appears; `mv`, `cp -p`, `rsync -t` keep it.
    */
   readonly onFilesAppeared?: (files: readonly AppearedFile[]) => void
   /** Reads sidecar files; the real disk by default. */
