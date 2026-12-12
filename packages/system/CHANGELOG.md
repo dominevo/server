@@ -223,6 +223,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Wireable fields of a device carry its declared fault codes and event vocabulary as enumValues
 - A group notification reaches every member at once: one slow Echo no longer delays the others, and a retry never re-announces a member.
 
+
+
 ## [1.2.537] - 2026-11-01
 
 ### Changed
