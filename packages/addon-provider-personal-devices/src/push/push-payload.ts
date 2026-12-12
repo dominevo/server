@@ -104,9 +104,19 @@ function interruptionLevelOf(priority: number): 'passive' | 'active' | 'time-sen
   return priority >= 4 ? 'time-sensitive' : 'active'
 }
 
+/** The entries with only the first `keep` media kept (the live entries all stay), in their order. */
+function keepFirstMedia(items: readonly string[], keep: number): string[] {
+  let seen = 0
+  return items.filter((item) => {
+    if (isLiveEntry(item)) return true
+    seen += 1
+    return seen <= keep
+  })
+}
+
 /**
- * The plaintext in shrinking steps: the full one first, then with only the live entries (the
- * images, gif and video go first), then without any attachment, then without every action but
+ * The plaintext in shrinking steps: the full one first, then the media dropped one at a time from
+ * the tail (the first still survives longest) down to the live entries only, then without any attachment, then without every action but
  * the first, then without actions, then with a cut body. The hub never
  * falls back to sending the text in the clear.
  */
@@ -131,9 +141,13 @@ function shrinkingPlaintexts(notification: CanonicalNotification): PlainPayload[
     ...(parts.tap && tap !== undefined ? { tap } : {}),
   })
   const body = notification.body
+  const mediaCount = att.filter((item) => !isLiveEntry(item)).length
+  const mediaSteps: PlainPayload[] = []
+  for (let keep = mediaCount; keep >= 0; keep -= 1) {
+    mediaSteps.push(make({ body, att: keepFirstMedia(att, keep), act, tap: true }))
+  }
   return [
-    make({ body, att, act, tap: true }),
-    make({ body, att: att.filter(isLiveEntry), act, tap: true }),
+    ...mediaSteps,
     make({ body, att: [], act, tap: true }),
     make({ body, att: [], act: act.slice(0, 1), tap: true }),
     make({ body, att: [], act: [], tap: true }),

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- App notifications carry every event media (still, GIF, clip, other cameras), not just one image
+
 ## [0.1.6] - 2026-12-11
 
 ### Changed

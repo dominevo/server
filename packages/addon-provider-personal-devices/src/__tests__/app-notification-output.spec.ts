@@ -6,7 +6,7 @@
 import type { Notification } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { buildAppNotificationOutput } from '../notify/app-notification-output.js'
-import { DOMINEVO_APP_KIND, appTargetId } from '../notify/app-target-kind.js'
+import { appTargetId, DOMINEVO_APP_KIND } from '../notify/app-target-kind.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
 import { spyLogger } from './push-test-support.js'
 
@@ -35,18 +35,20 @@ function setup(result: PushSendResult = { status: 'sent', trimmed: false }) {
 }
 
 describe('dominevo-app notification output', () => {
-  it('declares one kind whose attachments are the image and the live grant', async () => {
+  it('declares one kind whose attachments are the still, the gif, the clip and the live grant', async () => {
     const { provider } = setup()
     const kinds = await provider.listTargetKinds({})
     expect(kinds).toHaveLength(1)
     expect(kinds[0]).toMatchObject({
       kind: DOMINEVO_APP_KIND,
       addonId: 'provider-personal-devices',
-      caps: { attachments: { mediaTypes: ['image', 'live-grant'], mode: 'url' } },
+      caps: {
+        attachments: { mediaTypes: ['image', 'gif', 'video', 'live-grant'], mode: 'url', max: 4 },
+      },
     })
   })
 
-  it('sends the prepared notification to the device of the target: image kept, the rest dropped', async () => {
+  it('sends the prepared notification to the device of the target: still, gif and clip kept, the unsupported live page dropped', async () => {
     const { provider, send } = setup()
     const out = await provider.send({
       targetId: appTargetId(31),
@@ -56,7 +58,7 @@ describe('dominevo-app notification output', () => {
     expect(send).toHaveBeenCalledTimes(1)
     const [deviceId, sent] = send.mock.calls[0] ?? []
     expect(deviceId).toBe(31)
-    expect(sent?.attachments?.map((a) => a.mediaType)).toEqual(['image'])
+    expect(sent?.attachments?.map((a) => a.mediaType)).toEqual(['image', 'gif', 'video'])
     expect(sent?.title).toBe('Front door')
   })
 

@@ -161,6 +161,54 @@ describe('buildRelayPush', () => {
     expect(await build('http://hub.test/g')).toEqual(['IMAGE:https://hub.test/snap.jpg'])
   })
 
+  it('carries still, gif and video under the prefixes the phone parses (IMAGE, GIF, VIDEO), live last', async () => {
+    const built = await buildRelayPush({
+      notification: notification({
+        attachments: [
+          { mediaType: 'image', url: 'https://hub.test/a.jpg' },
+          { mediaType: 'gif', url: 'https://hub.test/a.gif' },
+          { mediaType: 'video', url: 'https://hub.test/a.mp4' },
+          { mediaType: 'live-grant', url: 'https://hub.test/g' },
+        ],
+      }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    expect(openEnvelope(built.payload.e, key.privateKey).att).toEqual([
+      'IMAGE:https://hub.test/a.jpg',
+      'GIF:https://hub.test/a.gif',
+      'VIDEO:https://hub.test/a.mp4',
+      'LIVE_GRANT:https://hub.test/g',
+    ])
+  })
+
+  it('drops media one at a time from the tail: with room for two, still and gif stay, video goes, actions stay', async () => {
+    const pad = 'p'.repeat(750)
+    const built = await buildRelayPush({
+      notification: notification({
+        attachments: [
+          { mediaType: 'image', url: `https://hub.test/${pad}.jpg` },
+          { mediaType: 'gif', url: `https://hub.test/${pad}.gif` },
+          { mediaType: 'video', url: `https://hub.test/${pad}.mp4` },
+          { mediaType: 'live-grant', url: 'https://hub.test/g' },
+        ],
+        actions: [{ id: 'open', label: 'Open', url: 'https://hub.test/open' }],
+      }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    const opened = openEnvelope(built.payload.e, key.privateKey)
+    expect(opened.att).toEqual([
+      `IMAGE:https://hub.test/${pad}.jpg`,
+      `GIF:https://hub.test/${pad}.gif`,
+      'LIVE_GRANT:https://hub.test/g',
+    ])
+    expect(opened.act).toHaveLength(1)
+    expect(built.trimmed).toBe(true)
+  })
+
   it('under payload pressure drops the images but keeps the live entry', async () => {
     const grant = 'https://hub.test/addon/x/nc-action/live-1?exp=1&sig=a'
     const built = await buildRelayPush({
@@ -243,7 +291,10 @@ describe('buildRelayPush', () => {
     expect(Buffer.byteLength(JSON.stringify(built.payload))).toBeLessThanOrEqual(
       RELAY_PAYLOAD_BUDGET_BYTES,
     )
-    expect(openEnvelope(built.payload.e, key.privateKey).att).toBeUndefined()
+    const att = openEnvelope(built.payload.e, key.privateKey).att
+    expect(Array.isArray(att)).toBe(true)
+    expect(Array.isArray(att) && att.length > 0 && att.length < 40).toBe(true)
+    expect(Array.isArray(att) && att[0]).toBe(`IMAGE:${attachments[0]?.url}`)
     expect(openEnvelope(built.payload.e, key.privateKey).bdy).toBe('Movimento 🚪')
   })
 
