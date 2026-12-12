@@ -408,6 +408,11 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     },
     deleteRule: async ({ ruleId }) => {
       await host.rules.delete(ruleId)
+      await host.outbox.cancelRule(ruleId).catch((err: unknown) => {
+        host.logger.warn('notification rule deliveries left pending by a delete', {
+          meta: { ruleId, error: String(err) },
+        })
+      })
       return { success: true }
     },
     setRuleEnabled: async ({ ruleId, enabled }) => {

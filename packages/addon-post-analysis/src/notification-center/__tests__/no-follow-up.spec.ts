@@ -195,6 +195,21 @@ describe('legacy rows written by the removed paths still deliver', () => {
 
   async function bootWith(row: ReturnType<typeof legacyRow>): Promise<readonly NcSendInput[]> {
     const world = makeNcRecords()
+    // The row's rule exists: a row whose rule is gone is cancelled, not delivered (planning#1169).
+    world.seed('rules', {
+      id: 'rule-legacy',
+      data: {
+        name: 'Persone',
+        enabled: true,
+        delivery: 'immediate',
+        targets: [{ targetId: 'tgt-1' }],
+        conditions: { classes: ['person'] },
+        createdBy: 'admin',
+        createdAt: 1,
+        updatedAt: 1,
+        disabledTargetIds: [],
+      },
+    })
     world.seed('outbox', row)
     h = makeHarness(world)
     await h.center.start({ evaluation: true })

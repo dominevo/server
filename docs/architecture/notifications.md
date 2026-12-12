@@ -858,6 +858,15 @@ read the clock fallback minutes of such a window, not its sun times.
 The outbox then owns delivery: retry with exponential backoff (5 s doubling to
 a 300 s cap, 8 attempts), and a dead-letter row for a genuine misconfig.
 
+A retry is never silent: the first retry of a row, then at most once per five minutes per
+row, logs `outbox delivery failed - will retry` at warn with `tags: { deviceId }`, rule,
+target, attempts and error. A retry reuses the live-view grant its row already carries while
+it has at least a minute left (otherwise the dispatcher revokes it and mints one), so a relay
+that answers 500 leaves one grant per row, not eight. Deleting a rule cancels its pending
+rows (`dead`, `lastError: rule-deleted`, one log line per rule), and a rule-backed row whose
+rule is gone is cancelled at its next attempt instead of retried
+([D1171](../decisions/adr-1171-a-deleted-rule-cancels-its-pending-deliveries.md)).
+
 Failure semantics, all four deliberate — and one honesty caveat:
 
 | Situation | Result |

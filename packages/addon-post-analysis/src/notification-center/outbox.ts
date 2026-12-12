@@ -851,6 +851,12 @@ export interface NcOutboxDeps extends DurableKindDeps {
    */
   readonly targetSentOnce?: (targetId: string) => boolean
   /**
+   * `true` when the row was born of a rule that no longer exists (planning#1169). Judged at the
+   * start of every attempt: such a row is cancelled (`dead`, {@link RULE_DELETED_REASON}) and
+   * never delivered or retried. A rule list that is not loaded must answer `false` (D49).
+   */
+  readonly ruleGone?: (entry: NcOutboxEntry) => boolean
+  /**
    * Awaited at the start of every drain, before the concurrency limits are read: the owner loads
    * whatever `targetConcurrencyLimit` answers from (a cold catalog answers "unlimited"). A throw
    * is logged and the drain goes on with what is known.
@@ -864,6 +870,12 @@ export interface NcOutboxDeps extends DurableKindDeps {
 
 /** The `lastError` prefix of a row that ended after one attempt because its target is sent-once (a group). */
 export const NOT_RETRIED_SENT_ONCE = 'not retried: group target'
+/** The `lastError` of a row cancelled because its rule was deleted (planning#1169). */
+export const RULE_DELETED_REASON = 'rule-deleted'
+/** A row's retry is logged on its first retry, then at most once per this window. */
+const RETRY_LOG_EVERY_MS = 5 * 60_000
+/** Bound on the retry-log memo; past it, entries of rows no longer pending are dropped. */
+const RETRY_LOG_MAX_ENTRIES = 2048
 const DEFAULT_BACKOFF_BASE_MS = 5_000
 const DEFAULT_BACKOFF_CAP_MS = 300_000
 const DEFAULT_MAX_ATTEMPTS = 8
@@ -939,6 +951,9 @@ export class NcOutbox {
   private readonly drainBatchSize: number
   private readonly targetConcurrencyLimit: (targetId: string) => number | null
   private readonly targetSentOnce: (targetId: string) => boolean
+  private readonly ruleGone: (entry: NcOutboxEntry) => boolean
+  /** Row id -> when its last retry was logged. Evicted when the row settles. */
+  private readonly retryLoggedAt = new Map<string, number>()
   private readonly prepareDrain: (() => Promise<void>) | null
   private readonly deliveryAbandonMs: number
   private readonly deliveryDeadlineMs: number
@@ -981,6 +996,7 @@ export class NcOutbox {
     this.drainBatchSize = deps.drainBatchSize ?? DEFAULT_DRAIN_BATCH
     this.targetConcurrencyLimit = deps.targetConcurrencyLimit ?? ((): null => null)
     this.targetSentOnce = deps.targetSentOnce ?? ((): boolean => false)
+    this.ruleGone = deps.ruleGone ?? ((): boolean => false)
     this.prepareDrain = deps.prepareDrain ?? null
     this.deliveryAbandonMs = deps.deliveryAbandonMs ?? DELIVERY_ABANDON_MS
     this.deliveryDeadlineMs = deps.deliveryDeadlineMs ?? DELIVERY_DEADLINE_MS
@@ -1255,7 +1271,10 @@ export class NcOutbox {
     }
     // Out of `pending` BEFORE the write: an attempt finishing during it sees a settled row and
     // writes nothing over the discard.
-    for (const entry of dead) this.pending.delete(entry.id)
+    for (const entry of dead) {
+      this.pending.delete(entry.id)
+      this.retryLoggedAt.delete(entry.id)
+    }
     let written = 0
     try {
       for (let i = 0; i < dead.length; i += DISCARD_WRITE_CHUNK) {
@@ -1274,6 +1293,18 @@ export class NcOutbox {
       throw err
     }
     return dead.length + (await this.discardStoredPending(ruleId, reason, now))
+  }
+
+  /**
+   * A deleted rule cancels its pending rows (planning#1169): `dead`, `lastError`
+   * {@link RULE_DELETED_REASON}. One line per rule with the count, so the cancel is never silent.
+   */
+  async cancelRule(ruleId: string): Promise<number> {
+    const cancelled = await this.discardPending(ruleId, RULE_DELETED_REASON)
+    this.logger.info('rule deleted — its pending deliveries cancelled', {
+      meta: { ruleId, cancelled, reason: RULE_DELETED_REASON },
+    })
+    return cancelled
   }
 
   /**
@@ -1330,6 +1361,7 @@ export class NcOutbox {
       lastError: reason,
     }
     this.pending.delete(id)
+    this.retryLoggedAt.delete(id)
     await this.mutate(dead)
     this.logger.info('group window dropped a held delivery', {
       tags: { deviceId: entry.deviceId },
@@ -1893,6 +1925,29 @@ export class NcOutbox {
   }
 
   private async attempt(entry: NcOutboxEntry): Promise<void> {
+    if (this.ruleGone(entry)) {
+      const cancelled: NcOutboxEntry = {
+        ...entry,
+        status: 'dead',
+        updatedAt: this.now(),
+        lastError: RULE_DELETED_REASON,
+      }
+      this.pending.delete(entry.id)
+      this.retryLoggedAt.delete(entry.id)
+      await this.mutate(cancelled)
+      await this.resolveFolded(entry.id, { kind: 'dead', error: RULE_DELETED_REASON })
+      this.logger.warn('outbox entry cancelled — its rule was deleted', {
+        tags: { deviceId: entry.deviceId },
+        meta: {
+          id: entry.id,
+          ruleId: entry.ruleId,
+          targetId: entry.targetId,
+          attempts: entry.attempts,
+          reason: RULE_DELETED_REASON,
+        },
+      })
+      return
+    }
     let result: NcDeliverResult
     try {
       result = await this.deliverWithin(entry)
@@ -1937,6 +1992,7 @@ export class NcOutbox {
           : {}),
       }
       this.pending.delete(entry.id)
+      this.retryLoggedAt.delete(entry.id)
       await this.mutate(sent)
       await this.resolveFolded(entry.id, { kind: 'sent' })
       return
@@ -1957,6 +2013,7 @@ export class NcOutbox {
         lastError: error,
       }
       this.pending.delete(entry.id)
+      this.retryLoggedAt.delete(entry.id)
       await this.mutate(dead)
       await this.resolveFolded(entry.id, { kind: 'dead', error })
       this.logger.warn(
@@ -1984,6 +2041,35 @@ export class NcOutbox {
     }
     this.pending.set(entry.id, retry)
     await this.mutate(retry)
+    this.logRetry(retry)
+  }
+
+  /**
+   * A retry says so (D391): first retry of a row, then at most once per
+   * {@link RETRY_LOG_EVERY_MS}. A relay answering 500 to every push otherwise retried eight
+   * times per row with nothing but `getHistory` to show it.
+   */
+  private logRetry(row: NcOutboxEntry): void {
+    const now = this.now()
+    const last = this.retryLoggedAt.get(row.id)
+    if (last !== undefined && now - last < RETRY_LOG_EVERY_MS) return
+    if (this.retryLoggedAt.size >= RETRY_LOG_MAX_ENTRIES) {
+      for (const id of this.retryLoggedAt.keys()) {
+        if (!this.pending.has(id)) this.retryLoggedAt.delete(id)
+      }
+    }
+    this.retryLoggedAt.set(row.id, now)
+    this.logger.warn('outbox delivery failed — will retry', {
+      tags: { deviceId: row.deviceId },
+      meta: {
+        id: row.id,
+        ruleId: row.ruleId,
+        targetId: row.targetId,
+        attempts: row.attempts,
+        nextAttemptAt: row.nextAttemptAt,
+        error: row.lastError,
+      },
+    })
   }
 
   /**
@@ -2324,4 +2410,27 @@ function lastRunRow(data: Record<string, unknown>): NcLastRunRow | null {
     return null
   }
   return { ruleId, createdAt, status, deviceId }
+}
+
+/** The record kinds a stored rule (`NcRuleStore`) produces; the others come from producers or system paths. */
+const RULE_BACKED_KINDS: ReadonlySet<NcOutboxRecordKind> = new Set<NcOutboxRecordKind>([
+  'object-event',
+  'track-end',
+  'device-event',
+  'package-event',
+  'audio-event',
+  'audio-window',
+])
+
+/**
+ * Is this row a stored rule's, with that rule gone? An unloaded rule list answers `false`:
+ * not-yet-known is never "deleted" (D49, D315). Producer and system rows (timelapse, summaries,
+ * the alarm announcement, ...) carry no `NcRuleStore` id and are never judged here.
+ */
+export function isRuleBackedRowGone(
+  rules: { isLoaded(): boolean; get(ruleId: string): unknown },
+  entry: NcOutboxEntry,
+): boolean {
+  if (!RULE_BACKED_KINDS.has(entry.recordKind)) return false
+  return rules.isLoaded() && rules.get(entry.ruleId) === null
 }

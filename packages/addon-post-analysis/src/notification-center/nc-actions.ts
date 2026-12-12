@@ -1130,6 +1130,8 @@ export interface NcActionDeps {
   readonly listPrunes?: () => Promise<readonly NcPruneRecord[]>
   /** Mark every pending delivery of a rule dead (`nc.discardPending`); resolves to the count. */
   readonly discardPending?: (ruleId: string | undefined) => Promise<number>
+  /** A deleted rule cancels its pending deliveries (planning#1169); resolves to the count. */
+  readonly cancelRuleDeliveries?: (ruleId: string) => Promise<number>
   /**
    * Which device ids carry ANY of the given capability names
    * (`deviceManager.listDeviceIdsByCaps`) — the save-time device-compatibility
@@ -1857,6 +1859,13 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       const c = requireCaller(caller)
       assertRuleEditable(input.ruleId, c)
       await deps.ruleStore.delete(input.ruleId)
+      // Its pending rows stop with it. Best-effort for the same reason as the side rows below;
+      // a row that survives is cancelled at its next attempt (the outbox's `ruleGone` guard).
+      await deps.cancelRuleDeliveries?.(input.ruleId).catch((err: unknown) => {
+        deps.logger.warn('nc rule deliveries left pending by a delete', {
+          meta: { ruleId: input.ruleId, error: String(err) },
+        })
+      })
       // The AI section's lifetime is the rule's. Best-effort: a side row that
       // outlives its rule is inert (nothing reads it without a rule to fire),
       // and failing the delete over it would report the rule as still present.

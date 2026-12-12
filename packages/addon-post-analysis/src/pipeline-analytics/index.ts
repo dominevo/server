@@ -3849,6 +3849,7 @@ export default class PipelineAnalyticsAddon
       // What the deleted-device / deleted-target prune did — the banner's source.
       listPrunes: () => center.listPrunes(),
       discardPending: (ruleId) => center.discardPending(ruleId),
+      cancelRuleDeliveries: (ruleId) => center.cancelRuleDeliveries(ruleId),
       ruleStatus: {
         forRule: (rule) => center.ruleStatusFor(rule),
         forTimelapseRule: (rule) =>

@@ -864,6 +864,9 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             ...input,
           })
         },
+        revokeLiveGrant: (grantId) => {
+          this.notificationCenter?.actionTokenRegistry.revoke(grantId)
+        },
       },
       listObjectEventsSince: (since, limit) => stores.eventStore.queryObjectSince({ since, limit }),
       listRecentTracks: async (since, limit) => {

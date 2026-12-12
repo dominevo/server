@@ -158,6 +158,7 @@ import {
 import {
   type NcDeliverResult,
   NcOutbox,
+  isRuleBackedRowGone,
   type NcOutboxEnqueueInput,
   type NcOutboxEntry,
 } from './outbox.js'
@@ -1458,6 +1459,7 @@ export class NotificationCenter implements NcEventConsumer {
       targetConcurrencyLimit: (targetId) => this.dispatcher.deliveryConcurrencyLimit(targetId),
       targetSentOnce: (targetId) => this.dispatcher.isSentOnceTarget(targetId),
       prepareDrain: () => this.dispatcher.loadTargetLimits(),
+      ruleGone: (entry) => isRuleBackedRowGone(this.rules, entry),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
     })
     this.groupWindow = new NcDeliveryGroupWindow({
@@ -3978,6 +3980,11 @@ export class NotificationCenter implements NcEventConsumer {
     if (!this.evaluationActive) await this.pruneLedger.load()
     if (!this.pruneLedger.isLoaded()) throw new Error('the prune record could not be read')
     return this.pruner.listPrunes()
+  }
+
+  /** `nc.deleteRule` — the rule's pending deliveries are cancelled, not left to retry (planning#1169). */
+  cancelRuleDeliveries(ruleId: string): Promise<number> {
+    return this.outbox.cancelRule(ruleId)
   }
 
   /** `nc.discardPending` — every pending delivery of the rule (or of every rule) becomes dead. */
