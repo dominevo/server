@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.118] - 2026-12-12
+
 ### Changed
 
 - Net shares carry an optional protocol, and the hub lists the file-sharing protocols it supports
