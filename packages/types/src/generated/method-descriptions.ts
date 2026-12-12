@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1726 of 1739 methods.
+ * Coverage: 1727 of 1741 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -164,8 +164,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "calendars.setCalendarPreference": "Change the calling user's preference for one calendar.",
   "calendarSource.listCalendars": "List the calendars this source provides.",
   "calendarSource.listEvents": "List events of this source's calendars in a time window.",
-  "cameraControls.list": "The camera's linked actions and linked devices, each device with one quick control and its state.",
-  "cameraControls.run": "Run one linked action or one linked device's control, as the caller. Refusals are typed.",
   "cameraCredentials.getCredentials": "Return the camera's full credential bundle for admin consumers. Each provider implementation returns a snapshot of its persisted config — no I/O to the camera. Returns null when the device is not owned by this addon (deviceId mismatch).",
   "cameraCredentials.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "cameraGridLayout.applyDeviceSettingsPatch": "Apply a partial settings patch to one device through this capability's provider.",
@@ -889,10 +887,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "netHosts.updateHost": "Change one of the caller's own hosts; null when the id is not theirs. Changing the address or SSH port drops the pinned key.",
   "netReach.scanSshHostKey": "Read the SSH host key a server presents, then hang up before any sign-in.",
   "netReach.sftpList": "List one folder over SFTP, only if the server presents the pinned key.",
+  "netReach.sftpOfferDownloadStream": "Offer one file as a node stream (net-files-download): the path is checked to be a readable file first. Once taken, the node writes the bytes and half-closes.",
   "netReach.sftpOfferFile": "Offer one file's bytes over SFTP as a one-shot peer-bytes ticket (D613).",
+  "netReach.sftpOfferUploadStream": "Offer a place for a NEW file as a node stream (net-files-upload): the destination is opened first (refused exists otherwise). The node writes what it receives until EOF, then answers one JSON line {\"kind\":\"written\",\"bytes\":n} or a refusal on the reverse direction.",
   "netReach.sftpRemove": "Delete one file, or one EMPTY folder. Never recursive.",
   "netReach.sftpRename": "Rename or move one entry. Refused exists when the destination is taken: nothing is overwritten.",
   "netReach.sftpWriteFromTicket": "Write a new file from the body behind a peer-bytes ticket minted on THIS node's host (D613). Refused exists when the path is taken.",
+  "netReach.sshOfferShell": "Open an interactive SSH shell on this node and offer it as a node stream (net-terminal). The host key and the sign-in are settled FIRST, so their refusals come back here, before any offer exists. The stream carries terminal-relay-framing frames.",
   "networkAccess.getEndpoint": "The current public endpoint; null when not running.",
   "networkAccess.getStatus": "The status of the network access.",
   "networkAccess.listEndpoints": "Enumerate every active ingress entry. Providers that expose only a single endpoint may omit this method; callers fall back to getEndpoint() in that case.",

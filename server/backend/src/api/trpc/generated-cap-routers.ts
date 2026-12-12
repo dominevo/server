@@ -10510,6 +10510,33 @@ export function createCapRouter_netReach(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.sftpOfferFile(methodInput as any)
       }),
+    sshOfferShell: adminProcedure
+      .input(netReachCapability.methods.sshOfferShell.input.loose())
+      .output(netReachCapability.methods.sshOfferShell.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.sshOfferShell(methodInput as any)
+      }),
+    sftpOfferDownloadStream: adminProcedure
+      .input(netReachCapability.methods.sftpOfferDownloadStream.input.loose())
+      .output(netReachCapability.methods.sftpOfferDownloadStream.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.sftpOfferDownloadStream(methodInput as any)
+      }),
+    sftpOfferUploadStream: adminProcedure
+      .input(netReachCapability.methods.sftpOfferUploadStream.input.loose())
+      .output(netReachCapability.methods.sftpOfferUploadStream.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.sftpOfferUploadStream(methodInput as any)
+      }),
     sftpRename: adminProcedure
       .input(netReachCapability.methods.sftpRename.input.loose())
       .output(netReachCapability.methods.sftpRename.output)

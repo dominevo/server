@@ -218,7 +218,7 @@ Singleton or collection providers, addressed without a device.
 | `mqtt-broker` | 7 | ✓ | — | — | — | `mqtt-broker` |
 | `net-files` | 6 | — | — | — | — | `net-tools` |
 | `net-hosts` | 15 | — | — | — | — | `net-tools` |
-| `net-reach` | 6 | — | — | — | ✓ | `net-tools` |
+| `net-reach` | 9 | — | — | — | ✓ | `net-tools` |
 | `network-access` | 5 | — | — | — | — | `cloudflare-tunnel` `tailscale-client` `tailscale-ingress` |
 | `network-quality` | 3 | — | — | — | — | — |
 | `node-certificates` | 8 | — | — | — | ✓ | — |

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1357 shared schemas.**
+**1359 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6152,6 +6152,11 @@ Enum: `"password" \| "key"`
 - `{ kind: "presented"; hostKey: NetSshHostKeySchema }`
 - `{ kind: "refused"; reason: "unreachable" \| "failed"; detail: string }`
 
+### `NetReachShellOfferResultSchema`
+
+- `{ kind: "offer"; offer: { offerId: string; nodeId: string; addonId: string; purpose: string; expiresAtMs: number } }`
+- `NetReachRefusalSchema`
+
 ### `NetReachSignInSchema`
 
 - `username`: `string`
@@ -6164,6 +6169,11 @@ Enum: `"password" \| "key"`
 - `address`: `string`
 - `port`: `number`
 - `pinnedSha256`: `string`
+
+### `NetReachStreamOfferResultSchema`
+
+- `{ kind: "offer"; offer: { offerId: string; nodeId: string; addonId: string; purpose: string; expiresAtMs: number }; name: string; size: number \| null }`
+- `NetReachRefusalSchema`
 
 ### `NetReachWrittenResultSchema`
 

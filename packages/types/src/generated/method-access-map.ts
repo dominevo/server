@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1739 method paths across 239 capabilities.
+ * Coverage: 1741 method paths across 239 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -182,8 +182,6 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'calendars.setCalendarPreference': { capName: "calendars", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'calendarSource.listCalendars': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendarSource.listEvents': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
-  'cameraControls.list': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
-  'cameraControls.run': { capName: "camera-controls", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'cameraCredentials.getCredentials': { capName: "camera-credentials", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'cameraCredentials.getStatus': { capName: "camera-credentials", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'cameraGridLayout.applyDeviceSettingsPatch': { capName: "camera-grid-layout", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -917,10 +915,13 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'netHosts.updateHost': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netReach.scanSshHostKey': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpList': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.sftpOfferDownloadStream': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpOfferFile': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.sftpOfferUploadStream': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpRemove': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpRename': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpWriteFromTicket': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.sshOfferShell': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'networkAccess.getEndpoint': { capName: "network-access", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'networkAccess.getStatus': { capName: "network-access", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'networkAccess.listEndpoints': { capName: "network-access", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -954,6 +955,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'nodes.shutdownNode': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'nodes.topology': { capName: "nodes", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'nodes.undeployAddon': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'nodeStreams.open': { capName: "node-streams", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notificationOutput.discoverTargets': { capName: "notification-output", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationOutput.listTargetKinds': { capName: "notification-output", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationOutput.probeTargetConfig': { capName: "notification-output", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1801,7 +1803,6 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "button",
   "calendar-source",
   "calendars",
-  "camera-controls",
   "camera-credentials",
   "camera-grid-layout",
   "camera-pipeline-config",
@@ -1914,6 +1915,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "network-quality",
   "node-certificates",
   "node-removal-hook",
+  "node-streams",
   "nodes",
   "notification-output",
   "notification-rules",
@@ -2152,7 +2154,6 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "broker",
   "calendar-source",
   "calendars",
-  "camera-controls",
   "climate-window",
   "cluster-update",
   "composer",
@@ -2207,6 +2208,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "network-quality",
   "node-certificates",
   "node-removal-hook",
+  "node-streams",
   "nodes",
   "notification-output",
   "notification-rules",

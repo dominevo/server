@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NodeStreamOfferSchema } from '../interfaces/addon-node-streams.js'
 import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -124,6 +125,26 @@ export const NetReachWrittenResultSchema = z.union([
 ])
 export type NetReachWrittenResult = z.infer<typeof NetReachWrittenResultSchema>
 
+/** The node offers an interactive shell as a node stream; the offer is what the hub opens (planning#1168). */
+export const NetReachShellOfferResultSchema = z.union([
+  z.object({ kind: z.literal('offer'), offer: NodeStreamOfferSchema }),
+  NetReachRefusalSchema,
+])
+export type NetReachShellOfferResult = z.infer<typeof NetReachShellOfferResultSchema>
+
+/** A file's bytes (download) or a place for them (upload) offered as a node stream. */
+export const NetReachStreamOfferResultSchema = z.union([
+  z.object({
+    kind: z.literal('offer'),
+    offer: NodeStreamOfferSchema,
+    /** The file's name and size for a download; an upload carries the name it was given and `null`. */
+    name: z.string(),
+    size: z.number().int().nonnegative().nullable(),
+  }),
+  NetReachRefusalSchema,
+])
+export type NetReachStreamOfferResult = z.infer<typeof NetReachStreamOfferResultSchema>
+
 export const NetReachScanResultSchema = z.union([
   z.object({ kind: z.literal('presented'), hostKey: NetSshHostKeySchema }),
   z.object({
@@ -165,6 +186,54 @@ export const netReachCapability = {
         path: z.string(),
       }),
       NetReachOfferResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * Open an interactive SSH shell on this node and offer it as a node stream (`net-terminal`).
+     * The host key and the sign-in are settled FIRST, so their refusals come back here, before
+     * any offer exists. The stream carries `terminal-relay-framing` frames.
+     */
+    sshOfferShell: method(
+      z.object({
+        /** Only names the host in log lines (`tags.hostId`); it grants nothing. */
+        hostId: z.string().min(1),
+        target: NetReachSshTargetSchema,
+        signIn: NetReachSignInSchema,
+        cols: z.number().int().min(1).max(1000),
+        rows: z.number().int().min(1).max(1000),
+      }),
+      NetReachShellOfferResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * Offer one file as a node stream (`net-files-download`): the path is checked to be a readable
+     * file first. Once taken, the node writes the bytes and half-closes.
+     */
+    sftpOfferDownloadStream: method(
+      z.object({
+        /** Only names the host in log lines (`tags.hostId`); it grants nothing. */
+        hostId: z.string().min(1),
+        target: NetReachSshTargetSchema,
+        signIn: NetReachSignInSchema,
+        path: z.string(),
+      }),
+      NetReachStreamOfferResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * Offer a place for a NEW file as a node stream (`net-files-upload`): the destination is opened
+     * first (refused `exists` otherwise). The node writes what it receives until EOF, then answers
+     * one JSON line `{"kind":"written","bytes":n}` or a refusal on the reverse direction.
+     */
+    sftpOfferUploadStream: method(
+      z.object({
+        /** Only names the host in log lines (`tags.hostId`); it grants nothing. */
+        hostId: z.string().min(1),
+        target: NetReachSshTargetSchema,
+        signIn: NetReachSignInSchema,
+        path: z.string().min(1),
+      }),
+      NetReachStreamOfferResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
     /** Rename or move one entry. Refused `exists` when the destination is taken: nothing is overwritten. */

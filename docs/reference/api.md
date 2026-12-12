@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**239 capabilities · 1739 methods.**
+**239 capabilities · 1741 methods.**
 
 ## Method index
 
@@ -171,8 +171,6 @@
 | `calendars.importCalendarEvents` | mutation | admin | calendars |
 | `calendars.getPreferences` | query | admin | calendars |
 | `calendars.setCalendarPreference` | mutation | admin | calendars |
-| `cameraControls.list` | query | protected | camera-controls |
-| `cameraControls.run` | mutation | protected | camera-controls |
 | `cameraCredentials.getStatus` | query | protected | camera-credentials (auto) |
 | `cameraCredentials.getCredentials` | query | admin | camera-credentials |
 | `cameraGridLayout.getDeviceSettingsContribution` | query | protected | camera-grid-layout (auto) |
@@ -907,6 +905,9 @@
 | `netReach.scanSshHostKey` | mutation | admin | net-reach |
 | `netReach.sftpList` | mutation | admin | net-reach |
 | `netReach.sftpOfferFile` | mutation | admin | net-reach |
+| `netReach.sshOfferShell` | mutation | admin | net-reach |
+| `netReach.sftpOfferDownloadStream` | mutation | admin | net-reach |
+| `netReach.sftpOfferUploadStream` | mutation | admin | net-reach |
 | `netReach.sftpRename` | mutation | admin | net-reach |
 | `netReach.sftpRemove` | mutation | admin | net-reach |
 | `netReach.sftpWriteFromTicket` | mutation | admin | net-reach |
@@ -928,6 +929,7 @@
 | `nodeCertificates.forgetHub` | mutation | admin | node-certificates |
 | `nodeCertificates.installHttpsCertificate` | mutation | admin | node-certificates |
 | `nodeRemovalHook.onNodeRemoved` | mutation | admin | node-removal-hook |
+| `nodeStreams.open` | mutation | admin | node-streams |
 | `nodes.topology` | query | admin | nodes |
 | `nodes.directory` | query | admin | nodes |
 | `nodes.deployAddon` | mutation | admin | nodes |
@@ -2267,18 +2269,6 @@
 | importCalendarEvents | `calendars.importCalendarEvents` | mutation | admin | `CalendarImportEventsInputSchema` | `CalendarImportEventsResultSchema` |
 | getPreferences | `calendars.getPreferences` | query | admin | `{}` | `CalendarPreferencesSchema` |
 | setCalendarPreference | `calendars.setCalendarPreference` | mutation | admin | `CalendarSetPreferenceInputSchema` | `CalendarPreferencesSchema` |
-
-### `camera-controls` → `cameraControls.*`
-
-- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:117`
-- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
-- **Archetypes:** —
-- **Provider interface:** `ICameraControlsProvider`
-
-| Method | tRPC path | Kind | Auth | Input | Output |
-|---|---|---|---|---|---|
-| list | `cameraControls.list` | query | protected | `{ deviceId: number }` | `CameraControlsListResultSchema` |
-| run | `cameraControls.run` | mutation | protected | `{ deviceId: number; target: CameraControlTargetSchema }` | `CameraControlsRunResultSchema` |
 
 ### `camera-credentials` → `cameraCredentials.*`
 
@@ -4130,7 +4120,7 @@
 
 ### `net-reach` → `netReach.*`
 
-- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:137`
+- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:158`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `INetReachProvider`
@@ -4140,6 +4130,9 @@
 | scanSshHostKey | `netReach.scanSshHostKey` | mutation | admin | `{ address: string; port: number }` | `NetReachScanResultSchema` |
 | sftpList | `netReach.sftpList` | mutation | admin | `{ target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string }` | `NetReachListResultSchema` |
 | sftpOfferFile | `netReach.sftpOfferFile` | mutation | admin | `{ target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string }` | `NetReachOfferResultSchema` |
+| sshOfferShell | `netReach.sshOfferShell` | mutation | admin | `{ hostId: string; target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; cols: number; rows: number }` | `NetReachShellOfferResultSchema` |
+| sftpOfferDownloadStream | `netReach.sftpOfferDownloadStream` | mutation | admin | `{ hostId: string; target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string }` | `NetReachStreamOfferResultSchema` |
+| sftpOfferUploadStream | `netReach.sftpOfferUploadStream` | mutation | admin | `{ hostId: string; target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string }` | `NetReachStreamOfferResultSchema` |
 | sftpRename | `netReach.sftpRename` | mutation | admin | `{ target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; from: string; to: string }` | `NetReachDoneResultSchema` |
 | sftpRemove | `netReach.sftpRemove` | mutation | admin | `{ target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string }` | `NetReachDoneResultSchema` |
 | sftpWriteFromTicket | `netReach.sftpWriteFromTicket` | mutation | admin | `{ target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } }` | `NetReachWrittenResultSchema` |
@@ -4213,6 +4206,17 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | onNodeRemoved | `nodeRemovalHook.onNodeRemoved` | mutation | admin | `NodeRemovedInputSchema` | `NodeRemovedResultSchema` |
+
+### `node-streams` → `nodeStreams.*`
+
+- **Source:** `packages/types/src/capabilities/node-streams.cap.ts:47`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** internal
+- **Provider interface:** `INodeStreamsProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| open | `nodeStreams.open` | mutation | admin | `NodeStreamOpenInputSchema` | `NodeStreamOpenReplySchema` |
 
 ### `nodes` → `nodes.*`
 
