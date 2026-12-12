@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.89] - 2026-12-12
+
 ### Changed
 
 - The notification rule editor can gate a rule on a device reading (above, below, between, outside) in the field's unit; the tester notes an unreadable gate

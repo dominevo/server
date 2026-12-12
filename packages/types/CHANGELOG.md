@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.69] - 2026-12-12
+
 ### Changed
+
 - Notification rules can carry a numeric device gate (deviceReading), for example only while the rain rate is above a floor; an unreadable or stale reading never passes
 - Notification rules gain a deviceReading condition catalog entry: fire only while another device's number compares true
 - media-library capability: new movieDestination and lookupMovies methods

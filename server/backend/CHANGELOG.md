@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.112] - 2026-12-12
+
 ### Changed
 
 - The media-library movie destination and lookup methods are routed

@@ -7,11 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-12
+
 ### Changed
 
 - The API catalogue lists the deviceReading notification condition.
 - The API catalogue lists the new media-library movie destination and lookup methods
-
 
 ## [0.1.25] - 2026-12-11
 

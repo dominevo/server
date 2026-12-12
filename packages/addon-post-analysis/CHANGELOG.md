@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.40] - 2026-12-12
+
 ### Changed
 
 - Notification rules can gate on a device number (for example only while the rain rate is above a floor); an unreadable or stale reading never fires the rule
