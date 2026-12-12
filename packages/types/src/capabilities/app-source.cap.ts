@@ -101,6 +101,11 @@ export const AppDeclarationSchema = z.object({
   adminOnly: z.boolean(),
   /** Only these roles; `["user"]` excludes admins; absent = every role `adminOnly` allows. */
   roles: z.array(AppRoleSchema).optional(),
+  /**
+   * A feature (planning#921) a non-admin must hold for the app to be offered at all. Absent: the app
+   * root decides. A caller whose features are unknown (a token, no person) is not offered such an app.
+   */
+  requiresFeature: z.string().optional(),
   nav: z.array(AppNavSectionSchema),
   takesSharedSearch: z.boolean(),
   settings: z.object({ label: AppLabelSchema.optional(), path: z.string() }).nullable(),

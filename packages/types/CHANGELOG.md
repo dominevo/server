@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - net-files gains listProtocols and a share may carry an optional protocol (sftp)
+- net-hosts and net-files methods are per-person (net-tools.use feature, caller required); net-tools.browse, checkOffers and probePorts are removed; data planes carry the verified user id header
 
 ## [0.1.72] - 2026-12-12
 

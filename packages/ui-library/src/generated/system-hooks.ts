@@ -2393,9 +2393,6 @@ export const useNetHostsSaveIdentity: typeof trpc.netHosts.saveIdentity.useMutat
 /** Generated alias around `trpc.netHosts.removeIdentity.useMutation`. */
 export const useNetHostsRemoveIdentity: typeof trpc.netHosts.removeIdentity.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.removeIdentity.useMutation)
 
-/** Generated alias around `trpc.netHosts.checkOffers.useMutation`. */
-export const useNetHostsCheckOffers: typeof trpc.netHosts.checkOffers.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.checkOffers.useMutation)
-
 /** Generated alias around `trpc.netHosts.testConnection.useMutation`. */
 export const useNetHostsTestConnection: typeof trpc.netHosts.testConnection.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.testConnection.useMutation)
 

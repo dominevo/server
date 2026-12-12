@@ -2,7 +2,12 @@ import { z } from 'zod'
 import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-import { NetHostSystemSchema, NetShareKindSchema, NetShareProtocolSchema } from './net-hosts.cap.js'
+import {
+  NET_TOOLS_USE_FEATURE,
+  NetHostSystemSchema,
+  NetShareKindSchema,
+  NetShareProtocolSchema,
+} from './net-hosts.cap.js'
 import { NetFileEntrySchema, NetSshHostKeySchema } from './net-reach.cap.js'
 
 /**
@@ -118,50 +123,45 @@ export const NetBrowsableHostSchema = z.object({
 })
 export type NetBrowsableHost = z.infer<typeof NetBrowsableHostSchema>
 
-/** The feature a person needs to browse (D1130); writing is admin only. */
-export const NET_TOOLS_BROWSE_FEATURE = 'net-tools.browse'
+/**
+ * Every method is the caller's own business (D1170): the router injects the caller, a person
+ * needs `net-tools.use`, and the provider answers only for a host the caller owns.
+ */
+const OWN = {
+  auth: 'protected',
+  caller: 'required',
+  role: { feature: NET_TOOLS_USE_FEATURE },
+} as const
 
 export const netFilesCapability = {
   name: 'net-files',
   scope: 'system',
   mode: 'singleton',
-  features: [
-    {
-      id: NET_TOOLS_BROWSE_FEATURE,
-      app: 'viewer',
-      label: { key: 'feature.net-tools.browse', fallback: 'Network files' },
-      description: {
-        key: 'feature.net-tools.browse.description',
-        fallback: 'See the network hosts and browse and download the files on their shares.',
-      },
-      defaultRoles: ['admin', 'viewer'],
-    },
-  ],
   methods: {
-    /** The hosts and shares a person may browse — a reduced view of the registry. */
+    /** The caller's own hosts and shares — a reduced view of their registry. */
     listBrowsable: method(z.object({}), z.array(NetBrowsableHostSchema).readonly(), {
       kind: 'query',
-      role: { feature: NET_TOOLS_BROWSE_FEATURE },
+      ...OWN,
     }),
     /** The protocols a share backend serves on this hub, so a form offers only those. */
     listProtocols: method(z.object({}), z.array(NetShareProtocolSchema).readonly(), {
       kind: 'query',
-      role: { feature: NET_TOOLS_BROWSE_FEATURE },
+      ...OWN,
     }),
     /** List one folder of a share. A mutation: it opens a connection. */
     list: method(ShareAddress, NetFilesListResultSchema, {
       kind: 'mutation',
-      role: { feature: NET_TOOLS_BROWSE_FEATURE },
+      ...OWN,
     }),
     /** Offer one file's bytes as a one-shot ticket (addon to addon; a browser downloads through the data plane). */
     offerFile: method(ShareAddress, NetFilesOfferResultSchema, {
       kind: 'mutation',
-      auth: 'admin',
+      ...OWN,
     }),
-    /** Rename an entry, or move it inside its share. Never overwrites. Admin only. */
-    rename: method(ShareMove, NetFilesDoneResultSchema, { kind: 'mutation', auth: 'admin' }),
-    /** Delete one file or one empty folder. Admin only. */
-    remove: method(ShareAddress, NetFilesDoneResultSchema, { kind: 'mutation', auth: 'admin' }),
+    /** Rename an entry, or move it inside its share. Never overwrites. */
+    rename: method(ShareMove, NetFilesDoneResultSchema, { kind: 'mutation', ...OWN }),
+    /** Delete one file or one empty folder. */
+    remove: method(ShareAddress, NetFilesDoneResultSchema, { kind: 'mutation', ...OWN }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.CLUSTER },
 } as const satisfies CapabilityDefinition

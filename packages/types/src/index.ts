@@ -186,6 +186,8 @@ export {
 } from './interfaces/addon.js'
 export type * from './interfaces/addon-data-plane.js'
 export {
+  CALLER_IS_ADMIN_HEADER,
+  CALLER_USER_ID_HEADER,
   CALLER_USERNAME_HEADER,
   DATAPLANE_SECRET_HEADER,
   SHARE_VIEW_KINDS,

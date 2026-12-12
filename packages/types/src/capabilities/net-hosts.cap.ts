@@ -1,12 +1,7 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-import {
-  NetPortProbeResultSchema,
-  NetPortSchema,
-  NetSshFingerprintSchema,
-  NetSshHostKeySchema,
-} from './net-reach.cap.js'
+import { NetPortSchema, NetSshFingerprintSchema, NetSshHostKeySchema } from './net-reach.cap.js'
 
 /**
  * `net-hosts` — the host registry of Net tools (planning#966, D1156).
@@ -17,6 +12,13 @@ import {
  * lives on the hub; nothing here opens a socket — every connection is made by
  * the `net-reach` connector of `host.reachNodeId`.
  */
+
+/**
+ * The ONE permission of Net tools (planning#1139, D1170): a person may use the app, and every
+ * method and data plane behind it, only while they hold this feature. Off by default: the
+ * administrator grants it with `userManagement.setUserAccess`. An administrator always holds it.
+ */
+export const NET_TOOLS_USE_FEATURE = 'net-tools.use'
 
 export const NET_HOST_SYSTEMS = [
   'linux',
@@ -116,6 +118,8 @@ export type NetHostInput = z.input<typeof NetHostInputSchema>
 
 export const NetHostSchema = NetHostInputSchema.extend({
   id: z.string().min(1),
+  /** The user who created it. A host is private to its owner: nobody else, an administrator included, reads or uses it. */
+  ownerUserId: z.string().min(1),
   shares: z.array(NetShareSchema).readonly(),
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
@@ -127,6 +131,8 @@ export const NetIdentityMethodSchema = z.enum(['password', 'key'])
 /** An identity as anyone may see it: which secrets exist, never their value. */
 export const NetIdentitySchema = z.object({
   id: z.string().min(1),
+  /** The user who created it; private to them. */
+  ownerUserId: z.string().min(1),
   label: z.string().min(1),
   username: z.string().min(1),
   method: NetIdentityMethodSchema,
@@ -148,9 +154,11 @@ export const NetIdentityInputSchema = z.object({
 })
 export type NetIdentityInput = z.infer<typeof NetIdentityInputSchema>
 
-/** A pinned SSH host key. One per host AND port; replaced only after an admin forgot it. */
+/** A pinned SSH host key. One per host AND port; replaced only after its owner forgot it. */
 export const NetKnownHostSchema = z.object({
   hostId: z.string().min(1),
+  /** The owner of the host it vouches for: a pin never vouches across users. */
+  ownerUserId: z.string().min(1),
   address: z.string().min(1),
   port: NetPortSchema,
   hostKey: NetSshHostKeySchema,
@@ -161,7 +169,7 @@ export type NetKnownHost = z.infer<typeof NetKnownHostSchema>
 /**
  * The answer of a host-key check. `unknown` is the trust-on-first-use moment:
  * the operator reads `presented` and confirms it with `trustHostKey`. `changed`
- * is a hard stop — there is no way on except an admin forgetting the pin.
+ * is a hard stop — there is no way on except the owner forgetting the pin.
  */
 export const NetHostKeyCheckSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('pinned'), pinned: NetKnownHostSchema }),
@@ -187,13 +195,6 @@ export const NetTrustResultSchema = z.discriminatedUnion('kind', [
   }),
 ])
 export type NetTrustResult = z.infer<typeof NetTrustResultSchema>
-
-export const NET_OFFER_SERVICES = ['ssh', 'smb', 'sftp', 'nfs', 'webdav', 'ftp'] as const
-export const NetOfferSchema = z.object({
-  service: z.enum(NET_OFFER_SERVICES),
-  probe: NetPortProbeResultSchema,
-})
-export type NetOffer = z.infer<typeof NetOfferSchema>
 
 /** The three steps of a connection test, in the order they run. */
 export const NET_CONNECTION_STEPS = ['reach', 'host-key', 'sign-in'] as const
@@ -235,6 +236,17 @@ export const NetConnectionTestSchema = z.object({
 })
 export type NetConnectionTest = z.infer<typeof NetConnectionTestSchema>
 
+/**
+ * Every method of the registry is the caller's own business: the router injects the verified
+ * caller, a person needs the Net tools feature, and the provider answers only for records the
+ * caller owns.
+ */
+const OWN = {
+  auth: 'protected',
+  caller: 'required',
+  role: { feature: NET_TOOLS_USE_FEATURE },
+} as const
+
 const HostIdInput = z.object({ hostId: z.string().min(1) })
 /** A host and one of its SSH ports; no port means the host's terminal port. A pin belongs to one port. */
 const HostPortInput = z.object({
@@ -246,42 +258,64 @@ export const netHostsCapability = {
   name: 'net-hosts',
   scope: 'system',
   mode: 'singleton',
+  features: [
+    {
+      id: NET_TOOLS_USE_FEATURE,
+      app: 'viewer',
+      label: { key: 'feature.net-tools.use', fallback: 'Net tools' },
+      description: {
+        key: 'feature.net-tools.use.description',
+        fallback:
+          'Add their own hosts and keys, browse the files and open a terminal on them. Hosts are private to their owner.',
+      },
+      defaultRoles: ['admin'],
+    },
+  ],
   methods: {
+    /** The caller's own hosts. Another person's are never listed, the administrator's included. */
     listHosts: method(z.object({}), z.array(NetHostSchema).readonly(), {
       kind: 'query',
+      ...OWN,
     }),
-    getHost: method(HostIdInput, NetHostSchema.nullable(), { kind: 'query' }),
+    /** One of the caller's own hosts, or `null` for an id that is not theirs or does not exist. */
+    getHost: method(HostIdInput, NetHostSchema.nullable(), { kind: 'query', ...OWN }),
+    /** Add a host to the caller's own list; its sign-in must be one of the caller's own. */
     createHost: method(NetHostInputSchema, NetHostSchema, {
       kind: 'mutation',
-      auth: 'admin',
+      ...OWN,
     }),
+    /** Change one of the caller's own hosts; `null` when the id is not theirs. Changing the address or SSH port drops the pinned key. */
     updateHost: method(
       z.object({ hostId: z.string().min(1), host: NetHostInputSchema }),
       NetHostSchema.nullable(),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', ...OWN },
     ),
     /** Removes the host, its shares and its pinned key. */
     removeHost: method(HostIdInput, z.object({ removed: z.boolean() }), {
       kind: 'mutation',
-      auth: 'admin',
+      ...OWN,
     }),
+    /** Add a file share to one of the caller's own hosts; `null` when the host is not theirs. */
     addShare: method(
       z.object({ hostId: z.string().min(1), share: NetShareInputSchema }),
       NetShareSchema.nullable(),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', ...OWN },
     ),
+    /** Remove a share from one of the caller's own hosts. */
     removeShare: method(
       z.object({ hostId: z.string().min(1), shareId: z.string().min(1) }),
       z.object({ removed: z.boolean() }),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', ...OWN },
     ),
+    /** The caller's own saved sign-ins, as views that never carry a secret. */
     listIdentities: method(z.object({}), z.array(NetIdentitySchema).readonly(), {
       kind: 'query',
-      auth: 'admin',
+      ...OWN,
     }),
+    /** Create or edit one of the caller's own saved sign-ins; a secret left out keeps the stored one. */
     saveIdentity: method(NetIdentityInputSchema, NetIdentitySchema, {
       kind: 'mutation',
-      auth: 'admin',
+      ...OWN,
     }),
     /** Refused while a host or a share still references the identity. */
     removeIdentity: method(
@@ -294,16 +328,7 @@ export const netHostsCapability = {
           hostIds: z.array(z.string()).readonly(),
         }),
       ]),
-      { kind: 'mutation', auth: 'admin' },
-    ),
-    /** "Check what it offers": the chosen node probes the well-known service ports. */
-    checkOffers: method(
-      z.object({
-        address: z.string().min(1),
-        reachNodeId: z.string().min(1).default('hub'),
-      }),
-      z.object({ offers: z.array(NetOfferSchema).readonly() }),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', ...OWN },
     ),
     /**
      * "Test the connection" from the host's reach node: the port answers, the
@@ -320,26 +345,28 @@ export const netHostsCapability = {
         hostId: z.string().min(1).optional(),
       }),
       NetConnectionTestSchema,
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', ...OWN },
     ),
+    /** The caller's own pinned host keys. */
     listKnownHosts: method(z.object({}), z.array(NetKnownHostSchema).readonly(), {
       kind: 'query',
+      ...OWN,
     }),
     /** Ask the host for its SSH key, from its reach node, and judge it against the pin. */
     checkHostKey: method(HostPortInput, NetHostKeyCheckSchema, {
       kind: 'mutation',
-      auth: 'admin',
+      ...OWN,
     }),
     /** Pin the key the last check of this host presented — the operator's confirm. */
     trustHostKey: method(
       HostPortInput.extend({ sha256: NetSshFingerprintSchema }),
       NetTrustResultSchema,
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', ...OWN },
     ),
-    /** Forget the pinned key; the next check pins again. Admin only. */
+    /** Forget the pinned key; the next check pins again. */
     forgetHostKey: method(HostPortInput, z.object({ forgotten: z.boolean() }), {
       kind: 'mutation',
-      auth: 'admin',
+      ...OWN,
     }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.CLUSTER },

@@ -29,14 +29,6 @@ export const NetSshHostKeySchema = z.object({
 })
 export type NetSshHostKey = z.infer<typeof NetSshHostKeySchema>
 
-export const NetPortProbeResultSchema = z.object({
-  port: NetPortSchema,
-  open: z.boolean(),
-  /** Time to the TCP accept; `null` when the port did not answer. */
-  latencyMs: z.number().nonnegative().nullable(),
-})
-export type NetPortProbeResult = z.infer<typeof NetPortProbeResultSchema>
-
 /**
  * A resolved sign-in, in flight only. The hub reads it from its keychain and
  * sends it inside the mesh call; the connector never persists or logs it.
@@ -149,16 +141,6 @@ export const netReachCapability = {
   mode: 'singleton',
   internal: true,
   methods: {
-    /** TCP-connect each port from THIS node. Sends no payload. */
-    probePorts: method(
-      z.object({
-        address: z.string().min(1),
-        ports: z.array(NetPortSchema).min(1).max(64).readonly(),
-        timeoutMs: z.number().int().min(100).max(10_000).default(1500),
-      }),
-      z.object({ results: z.array(NetPortProbeResultSchema).readonly() }),
-      { kind: 'mutation', auth: 'admin' },
-    ),
     /** Read the SSH host key a server presents, then hang up before any sign-in. */
     scanSshHostKey: method(
       z.object({ address: z.string().min(1), port: NetPortSchema }),

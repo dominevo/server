@@ -20,6 +20,14 @@ export const DATAPLANE_SECRET_HEADER = 'x-dominevo-dataplane-secret'
 export const CALLER_USERNAME_HEADER = 'x-dominevo-user'
 
 /**
+ * The authenticated caller's user id, and whether the caller is an administrator ('1' or '0'),
+ * written by the hub gate under the same rules as {@link CALLER_USERNAME_HEADER}. A plane whose
+ * records belong to a user decides ownership on the id, never on a name.
+ */
+export const CALLER_USER_ID_HEADER = 'x-dominevo-user-id'
+export const CALLER_IS_ADMIN_HEADER = 'x-dominevo-user-admin'
+
+/**
  * Addon HTTP **data-plane** — a generic, framework-level mechanism for an addon
  * to serve HTTP responses of ANY shape (files with `Range`, live streams, large
  * dynamic payloads) through the **hub's own port**, with the **addon producing

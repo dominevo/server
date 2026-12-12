@@ -11,7 +11,7 @@
  * Plain data, zero Zod: a forked runner must not import the schema barrel
  * (~144MB RSS per runner — D28).
  *
- * Coverage: 42 caps, 104 methods with defaults.
+ * Coverage: 41 caps, 102 methods with defaults.
  */
 export const CAP_INPUT_DEFAULTS: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
@@ -86,13 +86,9 @@ export const CAP_INPUT_DEFAULTS: Readonly<
   },
   "net-hosts": {
     "addShare": {"share":{"__nested__":{"label":null,"startPath":"","port":null,"identityId":null,"readOnly":false}}},
-    "checkOffers": {"reachNodeId":"hub"},
     "createHost": {"system":"other","group":null,"tags":[],"reachNodeId":"hub","macAddress":null,"identityId":null,"managedIntegrationId":null,"terminal":{"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}},
     "testConnection": {"port":22,"reachNodeId":"hub","identityId":null},
     "updateHost": {"host":{"__nested__":{"system":"other","group":null,"tags":[],"reachNodeId":"hub","macAddress":null,"identityId":null,"managedIntegrationId":null,"terminal":{"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}}}},
-  },
-  "net-reach": {
-    "probePorts": {"timeoutMs":1500},
   },
   "nodes": {
     "getCapUsageGraph": {"windowSeconds":60},

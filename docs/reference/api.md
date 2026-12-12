@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**238 capabilities · 1739 methods.**
+**238 capabilities · 1737 methods.**
 
 ## Method index
 
@@ -884,26 +884,24 @@
 | `netFiles.listBrowsable` | query | protected | net-files |
 | `netFiles.listProtocols` | query | protected | net-files |
 | `netFiles.list` | mutation | protected | net-files |
-| `netFiles.offerFile` | mutation | admin | net-files |
-| `netFiles.rename` | mutation | admin | net-files |
-| `netFiles.remove` | mutation | admin | net-files |
+| `netFiles.offerFile` | mutation | protected | net-files |
+| `netFiles.rename` | mutation | protected | net-files |
+| `netFiles.remove` | mutation | protected | net-files |
 | `netHosts.listHosts` | query | protected | net-hosts |
 | `netHosts.getHost` | query | protected | net-hosts |
-| `netHosts.createHost` | mutation | admin | net-hosts |
-| `netHosts.updateHost` | mutation | admin | net-hosts |
-| `netHosts.removeHost` | mutation | admin | net-hosts |
-| `netHosts.addShare` | mutation | admin | net-hosts |
-| `netHosts.removeShare` | mutation | admin | net-hosts |
-| `netHosts.listIdentities` | query | admin | net-hosts |
-| `netHosts.saveIdentity` | mutation | admin | net-hosts |
-| `netHosts.removeIdentity` | mutation | admin | net-hosts |
-| `netHosts.checkOffers` | mutation | admin | net-hosts |
-| `netHosts.testConnection` | mutation | admin | net-hosts |
+| `netHosts.createHost` | mutation | protected | net-hosts |
+| `netHosts.updateHost` | mutation | protected | net-hosts |
+| `netHosts.removeHost` | mutation | protected | net-hosts |
+| `netHosts.addShare` | mutation | protected | net-hosts |
+| `netHosts.removeShare` | mutation | protected | net-hosts |
+| `netHosts.listIdentities` | query | protected | net-hosts |
+| `netHosts.saveIdentity` | mutation | protected | net-hosts |
+| `netHosts.removeIdentity` | mutation | protected | net-hosts |
+| `netHosts.testConnection` | mutation | protected | net-hosts |
 | `netHosts.listKnownHosts` | query | protected | net-hosts |
-| `netHosts.checkHostKey` | mutation | admin | net-hosts |
-| `netHosts.trustHostKey` | mutation | admin | net-hosts |
-| `netHosts.forgetHostKey` | mutation | admin | net-hosts |
-| `netReach.probePorts` | mutation | admin | net-reach |
+| `netHosts.checkHostKey` | mutation | protected | net-hosts |
+| `netHosts.trustHostKey` | mutation | protected | net-hosts |
+| `netHosts.forgetHostKey` | mutation | protected | net-hosts |
 | `netReach.scanSshHostKey` | mutation | admin | net-reach |
 | `netReach.sftpList` | mutation | admin | net-reach |
 | `netReach.sftpOfferFile` | mutation | admin | net-reach |
@@ -2015,7 +2013,7 @@
 
 ### `app-source` → `appSource.*`
 
-- **Source:** `packages/types/src/capabilities/app-source.cap.ts:110`
+- **Source:** `packages/types/src/capabilities/app-source.cap.ts:115`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `IAppSourceProvider`
@@ -4077,7 +4075,7 @@
 
 ### `net-files` → `netFiles.*`
 
-- **Source:** `packages/types/src/capabilities/net-files.cap.ts:124`
+- **Source:** `packages/types/src/capabilities/net-files.cap.ts:136`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetFilesProvider`
@@ -4087,13 +4085,13 @@
 | listBrowsable | `netFiles.listBrowsable` | query | protected | `{}` | `NetBrowsableHostSchema[]` |
 | listProtocols | `netFiles.listProtocols` | query | protected | `{}` | `NetShareProtocolSchema[]` |
 | list | `netFiles.list` | mutation | protected | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesListResultSchema` |
-| offerFile | `netFiles.offerFile` | mutation | admin | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesOfferResultSchema` |
-| rename | `netFiles.rename` | mutation | admin | `{ hostId: string; shareId: string; path: string; toPath: string }` | `NetFilesDoneResultSchema` |
-| remove | `netFiles.remove` | mutation | admin | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesDoneResultSchema` |
+| offerFile | `netFiles.offerFile` | mutation | protected | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesOfferResultSchema` |
+| rename | `netFiles.rename` | mutation | protected | `{ hostId: string; shareId: string; path: string; toPath: string }` | `NetFilesDoneResultSchema` |
+| remove | `netFiles.remove` | mutation | protected | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesDoneResultSchema` |
 
 ### `net-hosts` → `netHosts.*`
 
-- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:245`
+- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:257`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetHostsProvider`
@@ -4102,31 +4100,29 @@
 |---|---|---|---|---|---|
 | listHosts | `netHosts.listHosts` | query | protected | `{}` | `NetHostSchema[]` |
 | getHost | `netHosts.getHost` | query | protected | `{ hostId: string }` | `NetHostSchema \| null` |
-| createHost | `netHosts.createHost` | mutation | admin | `NetHostInputSchema` | `NetHostSchema` |
-| updateHost | `netHosts.updateHost` | mutation | admin | `{ hostId: string; host: NetHostInputSchema }` | `NetHostSchema \| null` |
-| removeHost | `netHosts.removeHost` | mutation | admin | `{ hostId: string }` | `{ removed: boolean }` |
-| addShare | `netHosts.addShare` | mutation | admin | `{ hostId: string; share: NetShareInputSchema }` | `NetShareSchema \| null` |
-| removeShare | `netHosts.removeShare` | mutation | admin | `{ hostId: string; shareId: string }` | `{ removed: boolean }` |
-| listIdentities | `netHosts.listIdentities` | query | admin | `{}` | `NetIdentitySchema[]` |
-| saveIdentity | `netHosts.saveIdentity` | mutation | admin | `NetIdentityInputSchema` | `NetIdentitySchema` |
-| removeIdentity | `netHosts.removeIdentity` | mutation | admin | `{ identityId: string }` | `{ kind: "removed" } \| { kind: "not-found" } \| { kind: "in-use"; hostIds: string[] }` |
-| checkOffers | `netHosts.checkOffers` | mutation | admin | `{ address: string; reachNodeId?: string = "hub" }` | `{ offers: NetOfferSchema[] }` |
-| testConnection | `netHosts.testConnection` | mutation | admin | `{ address: string; port?: number = 22; reachNodeId?: string = "hub"; identityId?: string \| null = null; hostId?: string }` | `NetConnectionTestSchema` |
+| createHost | `netHosts.createHost` | mutation | protected | `NetHostInputSchema` | `NetHostSchema` |
+| updateHost | `netHosts.updateHost` | mutation | protected | `{ hostId: string; host: NetHostInputSchema }` | `NetHostSchema \| null` |
+| removeHost | `netHosts.removeHost` | mutation | protected | `{ hostId: string }` | `{ removed: boolean }` |
+| addShare | `netHosts.addShare` | mutation | protected | `{ hostId: string; share: NetShareInputSchema }` | `NetShareSchema \| null` |
+| removeShare | `netHosts.removeShare` | mutation | protected | `{ hostId: string; shareId: string }` | `{ removed: boolean }` |
+| listIdentities | `netHosts.listIdentities` | query | protected | `{}` | `NetIdentitySchema[]` |
+| saveIdentity | `netHosts.saveIdentity` | mutation | protected | `NetIdentityInputSchema` | `NetIdentitySchema` |
+| removeIdentity | `netHosts.removeIdentity` | mutation | protected | `{ identityId: string }` | `{ kind: "removed" } \| { kind: "not-found" } \| { kind: "in-use"; hostIds: string[] }` |
+| testConnection | `netHosts.testConnection` | mutation | protected | `{ address: string; port?: number = 22; reachNodeId?: string = "hub"; identityId?: string \| null = null; hostId?: string }` | `NetConnectionTestSchema` |
 | listKnownHosts | `netHosts.listKnownHosts` | query | protected | `{}` | `NetKnownHostSchema[]` |
-| checkHostKey | `netHosts.checkHostKey` | mutation | admin | `{ hostId: string; port?: number }` | `NetHostKeyCheckSchema` |
-| trustHostKey | `netHosts.trustHostKey` | mutation | admin | `{ hostId: string; port?: number; sha256: string }` | `NetTrustResultSchema` |
-| forgetHostKey | `netHosts.forgetHostKey` | mutation | admin | `{ hostId: string; port?: number }` | `{ forgotten: boolean }` |
+| checkHostKey | `netHosts.checkHostKey` | mutation | protected | `{ hostId: string; port?: number }` | `NetHostKeyCheckSchema` |
+| trustHostKey | `netHosts.trustHostKey` | mutation | protected | `{ hostId: string; port?: number; sha256: string }` | `NetTrustResultSchema` |
+| forgetHostKey | `netHosts.forgetHostKey` | mutation | protected | `{ hostId: string; port?: number }` | `{ forgotten: boolean }` |
 
 ### `net-reach` → `netReach.*`
 
-- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:145`
+- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:137`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `INetReachProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| probePorts | `netReach.probePorts` | mutation | admin | `{ address: string; ports: number[]; timeoutMs?: number = 1500 }` | `{ results: NetPortProbeResultSchema[] }` |
 | scanSshHostKey | `netReach.scanSshHostKey` | mutation | admin | `{ address: string; port: number }` | `NetReachScanResultSchema` |
 | sftpList | `netReach.sftpList` | mutation | admin | `{ target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string }` | `NetReachListResultSchema` |
 | sftpOfferFile | `netReach.sftpOfferFile` | mutation | admin | `{ target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string }` | `NetReachOfferResultSchema` |

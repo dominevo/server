@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1357 shared schemas.**
+**1355 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -325,6 +325,7 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 - `reach`: `AppReachSchema`
 - `adminOnly`: `boolean`
 - `roles?`: `AppRoleSchema[]`
+- `requiresFeature?`: `string`
 - `nav`: `AppNavSectionSchema[]`
 - `takesSharedSearch`: `boolean`
 - `settings`: `{ label?: AppLabelSchema; path: string } \| null`
@@ -6067,6 +6068,7 @@ Enum: `"reach" \| "host-key" \| "sign-in"`
 - `managedIntegrationId?`: `string \| null = null`
 - `terminal?`: `NetHostTerminalSchema = {"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}`
 - `id`: `string`
+- `ownerUserId`: `string`
 - `shares`: `NetShareSchema[]`
 - `createdAt`: `number`
 - `updatedAt`: `number`
@@ -6107,6 +6109,7 @@ Enum: `"password" \| "key"`
 ### `NetIdentitySchema`
 
 - `id`: `string`
+- `ownerUserId`: `string`
 - `label`: `string`
 - `username`: `string`
 - `method`: `NetIdentityMethodSchema`
@@ -6117,21 +6120,11 @@ Enum: `"password" \| "key"`
 ### `NetKnownHostSchema`
 
 - `hostId`: `string`
+- `ownerUserId`: `string`
 - `address`: `string`
 - `port`: `number`
 - `hostKey`: `NetSshHostKeySchema`
 - `pinnedAt`: `number`
-
-### `NetOfferSchema`
-
-- `service`: `"ssh" \| "smb" \| "sftp" \| "nfs" \| "webdav" \| "ftp"`
-- `probe`: `NetPortProbeResultSchema`
-
-### `NetPortProbeResultSchema`
-
-- `port`: `number`
-- `open`: `boolean`
-- `latencyMs`: `number \| null`
 
 ### `NetReachDoneResultSchema`
 

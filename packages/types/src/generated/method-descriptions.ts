@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1717 of 1739 methods.
+ * Coverage: 1724 of 1737 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -865,19 +865,26 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "navigation.setLightOn": "Turn the on-camera fill light on / off (the OpenFullLight control — works anytime, no active stream required).",
   "navigation.stop": "Halt all motion immediately (zero drive vector).",
   "netFiles.list": "List one folder of a share. A mutation: it opens a connection.",
-  "netFiles.listBrowsable": "The hosts and shares a person may browse — a reduced view of the registry.",
+  "netFiles.listBrowsable": "The caller's own hosts and shares — a reduced view of their registry.",
   "netFiles.listProtocols": "The protocols a share backend serves on this hub, so a form offers only those.",
   "netFiles.offerFile": "Offer one file's bytes as a one-shot ticket (addon to addon; a browser downloads through the data plane).",
-  "netFiles.remove": "Delete one file or one empty folder. Admin only.",
-  "netFiles.rename": "Rename an entry, or move it inside its share. Never overwrites. Admin only.",
+  "netFiles.remove": "Delete one file or one empty folder.",
+  "netFiles.rename": "Rename an entry, or move it inside its share. Never overwrites.",
+  "netHosts.addShare": "Add a file share to one of the caller's own hosts; null when the host is not theirs.",
   "netHosts.checkHostKey": "Ask the host for its SSH key, from its reach node, and judge it against the pin.",
-  "netHosts.checkOffers": "\"Check what it offers\": the chosen node probes the well-known service ports.",
-  "netHosts.forgetHostKey": "Forget the pinned key; the next check pins again. Admin only.",
+  "netHosts.createHost": "Add a host to the caller's own list; its sign-in must be one of the caller's own.",
+  "netHosts.forgetHostKey": "Forget the pinned key; the next check pins again.",
+  "netHosts.getHost": "One of the caller's own hosts, or null for an id that is not theirs or does not exist.",
+  "netHosts.listHosts": "The caller's own hosts. Another person's are never listed, the administrator's included.",
+  "netHosts.listIdentities": "The caller's own saved sign-ins, as views that never carry a secret.",
+  "netHosts.listKnownHosts": "The caller's own pinned host keys.",
   "netHosts.removeHost": "Removes the host, its shares and its pinned key.",
   "netHosts.removeIdentity": "Refused while a host or a share still references the identity.",
+  "netHosts.removeShare": "Remove a share from one of the caller's own hosts.",
+  "netHosts.saveIdentity": "Create or edit one of the caller's own saved sign-ins; a secret left out keeps the stored one.",
   "netHosts.testConnection": "\"Test the connection\" from the host's reach node: the port answers, the server's key matches the pin, the sign-in lists the root. Works before the host is saved; hostId (an existing host) names the pin to compare. The sign-in is resolved on the hub and never leaves it in an answer.",
   "netHosts.trustHostKey": "Pin the key the last check of this host presented — the operator's confirm.",
-  "netReach.probePorts": "TCP-connect each port from THIS node. Sends no payload.",
+  "netHosts.updateHost": "Change one of the caller's own hosts; null when the id is not theirs. Changing the address or SSH port drops the pinned key.",
   "netReach.scanSshHostKey": "Read the SSH host key a server presents, then hang up before any sign-in.",
   "netReach.sftpList": "List one folder over SFTP, only if the server presents the pinned key.",
   "netReach.sftpOfferFile": "Offer one file's bytes over SFTP as a one-shot peer-bytes ticket (D613).",

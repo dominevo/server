@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks for listing the file-sharing protocols of net hosts
+- Regenerated net-hosts and net-files hooks: the check-offers hook is gone
 
 ## [0.1.55] - 2026-12-12
 

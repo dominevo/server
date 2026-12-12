@@ -1468,7 +1468,10 @@ export interface DeviceStatusContribution<TStatus> {
  * router discards it).
  */
 type ProviderMethodInput<M, TIn extends z.ZodType> = M extends { readonly caller: 'required' }
-  ? z.infer<TIn> & { readonly caller: CapCaller }
+  ? // An empty input infers as `Record<string, never>`, which `caller` cannot join: the caller IS the input.
+    string extends keyof z.infer<TIn>
+    ? { readonly caller: CapCaller }
+    : z.infer<TIn> & { readonly caller: CapCaller }
   : M extends { readonly caller: 'scoped' }
     ? z.infer<TIn> & { readonly caller?: CapCaller }
     : z.infer<TIn>
