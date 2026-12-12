@@ -53,8 +53,16 @@ export const RN_PLUGIN_HOST_MODULES = [
   '@react-native-async-storage/async-storage',
   'expo-screen-orientation',
   'react-native-volume-manager',
+  'react-native-webview',
   '@dominevo/viewer-kit',
 ] as const
+
+/**
+ * `import source from 'text-asset:<package>/<file>'` is that file's text as a string, read at build time
+ * from the plugin's own dependencies. It is how a plugin ships a browser library (a terminal emulator) as
+ * a document it hands to a WebView, with no CDN at run time.
+ */
+const TEXT_ASSET_PREFIX = 'text-asset:'
 
 export interface BuildRnPluginInput {
   /** The plugin's entry module (TSX), absolute or relative to the cwd. */
@@ -132,6 +140,21 @@ export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly
       inject: [REACT_SHIM],
       external: [...RN_PLUGIN_HOST_MODULES, ...RN_PLUGIN_HOST_MODULES.map((id) => `${id}/*`)],
       plugins: [
+        {
+          name: 'text-assets',
+          setup(b) {
+            const requireFromEntry = createRequire(resolve(input.entry))
+            b.onResolve({ filter: /^text-asset:/ }, (args) => ({
+              path: requireFromEntry.resolve(args.path.slice(TEXT_ASSET_PREFIX.length)),
+              namespace: 'text-asset',
+            }))
+            b.onLoad({ filter: /.*/, namespace: 'text-asset' }, (args) => ({
+              contents: `export default ${JSON.stringify(readFileSync(args.path, 'utf8'))}`,
+              loader: 'js',
+              watchFiles: [args.path],
+            }))
+          },
+        },
         {
           name: 'host-modules',
           setup(b) {

@@ -7,6 +7,7 @@ import { buildRnPlugin, RN_PLUGIN_HOST_MODULES } from '../build.js'
 const ENTRY = join(__dirname, 'fixtures', 'entry.tsx')
 const NO_REACT_ENTRY = join(__dirname, 'fixtures', 'no-react-import.tsx')
 const LAZY_ENTRY = join(__dirname, 'fixtures', 'lazy-entry.ts')
+const WEBVIEW_ENTRY = join(__dirname, 'fixtures', 'webview-entry.ts')
 
 describe('buildRnPlugin', () => {
   let outDir = ''
@@ -87,6 +88,45 @@ describe('buildRnPlugin', () => {
       expect(loaded).toMatchObject({ unlockAsync: orientation.unlockAsync })
     } finally {
       rmSync(lazyOut, { recursive: true, force: true })
+    }
+  })
+
+  it('lists react-native-webview as a host module and never bundles it', async () => {
+    expect(RN_PLUGIN_HOST_MODULES).toContain('react-native-webview')
+    const out = mkdtempSync(join(tmpdir(), 'rn-plugin-webview-'))
+    try {
+      await buildRnPlugin({ entry: WEBVIEW_ENTRY, outDir: out })
+      const src = readFileSync(join(out, 'index.native.js'), 'utf8')
+      const asked: string[] = []
+      const webview = { WebView: 'WebView' }
+      const mod: { exports: { loadWebView?: () => Promise<unknown> } } = {
+        exports: {},
+      }
+      new Function('require', 'module', 'exports', src)(
+        (id: string): unknown => {
+          asked.push(id)
+          return webview
+        },
+        mod,
+        mod.exports,
+      )
+      expect(await mod.exports.loadWebView?.()).toMatchObject(webview)
+      expect(asked).toContain('react-native-webview')
+      expect(src).toMatch(/require\("react-native-webview"\)/)
+    } finally {
+      rmSync(out, { recursive: true, force: true })
+    }
+  })
+
+  it('reads a text-asset import at build time as a string, with no require left', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'rn-plugin-asset-'))
+    try {
+      await buildRnPlugin({ entry: WEBVIEW_ENTRY, outDir: out })
+      const src = readFileSync(join(out, 'index.web.js'), 'utf8')
+      expect(src).toContain('.xterm')
+      expect(src).not.toMatch(/require\("text-asset:/)
+    } finally {
+      rmSync(out, { recursive: true, force: true })
     }
   })
 

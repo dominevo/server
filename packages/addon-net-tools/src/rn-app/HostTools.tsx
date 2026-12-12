@@ -1,12 +1,12 @@
 /**
- * HostDetail — one host, a pushed screen: what it is, which node reaches it, its sign-in, its confirmed SSH
- * key (with the trust flow one tap away) and its shares (add, remove). Edit and Remove sit behind the
- * toolbar; removing a host or a share asks first.
+ * HostTools — the Tools tab of an opened host: what it is, which node reaches it, its sign-in, the
+ * connection test, its confirmed SSH key (the trust flow one tap away) and its shares (add, remove).
+ * Removing a share asks first. Edit and Remove of the host itself sit in the host toolbar.
  */
 import React from 'react'
 import { DataListRow, useConfirm, useNotice } from '@dominevo/viewer-kit'
 import { ConnectionTestBlock } from './ConnectionTestBlock.js'
-import { ActionButton, Block, Fact, Muted, PushedFrame } from './NetUi.js'
+import { ActionButton, Block, Fact, Muted } from './NetUi.js'
 import { useNetActions } from './net-api.js'
 import { errorText, pinOf, reachNodeName, shortFingerprint } from './net-model.js'
 import type {
@@ -17,56 +17,25 @@ import type {
 } from './net-schemas.js'
 import { useNetT } from './use-net-t.js'
 
-export interface HostDetailProps {
+export interface HostToolsProps {
   readonly host: NetHostRow
   readonly known: readonly NetKnownHostRow[]
   readonly identities: readonly NetIdentityRow[]
   readonly directory: NetNodeDirectory | undefined
-  readonly onClose: () => void
-  readonly onEdit: () => void
   readonly onCheckKey: () => void
   readonly onAddShare: () => void
   /** The host or its shares changed on the hub. */
   readonly onChanged: () => void
-  /** The host is gone. */
-  readonly onRemoved: () => void
 }
 
-export function HostDetail(props: HostDetailProps): React.JSX.Element {
-  const {
-    host,
-    known,
-    identities,
-    directory,
-    onClose,
-    onEdit,
-    onCheckKey,
-    onAddShare,
-    onChanged,
-    onRemoved,
-  } = props
+export function HostTools(props: HostToolsProps): React.JSX.Element {
+  const { host, known, identities, directory, onCheckKey, onAddShare, onChanged } = props
   const t = useNetT()
   const actions = useNetActions()
   const confirm = useConfirm()
   const notice = useNotice()
   const pin = pinOf(host, known)
   const signIn = identities.find((i) => i.id === host.identityId)
-
-  const removeHost = async (): Promise<void> => {
-    const ok = await confirm({
-      title: t('net.host.removeTitle', { host: host.label }),
-      message: t('net.host.removeMessage'),
-      confirmLabel: t('net.remove'),
-      destructive: true,
-    })
-    if (!ok) return
-    try {
-      await actions.removeHost(host.id)
-      onRemoved()
-    } catch (err: unknown) {
-      notice({ title: t('net.removeFailed'), message: errorText(err) })
-    }
-  }
 
   const removeShare = async (shareId: string, name: string): Promise<void> => {
     const ok = await confirm({
@@ -85,21 +54,7 @@ export function HostDetail(props: HostDetailProps): React.JSX.Element {
   }
 
   return (
-    <PushedFrame
-      title={host.label}
-      subtitle={host.address}
-      onClose={onClose}
-      testID="net-host-detail"
-      actions={[
-        { id: 'edit', icon: 'pencil', label: t('net.edit'), onPress: onEdit },
-        {
-          id: 'remove',
-          icon: 'trash',
-          label: t('net.host.remove'),
-          onPress: () => void removeHost(),
-        },
-      ]}
-    >
+    <>
       <Block title={t('net.detail.about')}>
         <Fact label={t('net.host.system')} value={t(`net.system.${host.system}`)} />
         <Fact
@@ -170,6 +125,6 @@ export function HostDetail(props: HostDetailProps): React.JSX.Element {
           ))
         )}
       </Block>
-    </PushedFrame>
+    </>
   )
 }

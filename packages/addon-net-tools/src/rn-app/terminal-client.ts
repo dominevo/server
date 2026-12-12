@@ -1,0 +1,178 @@
+/**
+ * terminal-client — the client of the hub's terminal socket (`shared/terminal-protocol.ts`), pure: the
+ * socket is injected, so a spec drives every frame. Binary frames are terminal bytes both ways; text
+ * frames are JSON control (client: `resize`; hub: `exit` / `error`, always last). Nothing here draws.
+ */
+import { TerminalServerControlSchema, TERMINAL_PREFIX } from '../shared/terminal-protocol.js'
+import { refusalKey } from './net-model.js'
+
+/** The slice of a `WebSocket` the client uses (the same on React Native and in a browser). */
+export interface TerminalSocket {
+  binaryType: string
+  onopen: (() => void) | null
+  onmessage: ((event: { readonly data: unknown }) => void) | null
+  onclose: ((event: { readonly code: number }) => void) | null
+  onerror: (() => void) | null
+  send(data: string | Uint8Array): void
+  close(code?: number): void
+}
+
+export type TerminalState =
+  | { readonly kind: 'connecting' }
+  | { readonly kind: 'open' }
+  /** The shell ended (`exit`). */
+  | {
+      readonly kind: 'exited'
+      readonly code: number | null
+      readonly signal: string | null
+    }
+  /** The hub ended it and said why (`error`): the reason is its own word, kept for the catalog. */
+  | {
+      readonly kind: 'refused'
+      readonly reason: string
+      readonly detail: string | null
+    }
+  /** The socket closed with no hub frame: before it opened the hub refused the upgrade or was unreachable. */
+  | { readonly kind: 'closed'; readonly opened: boolean }
+
+export interface TerminalClientHandlers {
+  readonly onOutput: (bytes: Uint8Array) => void
+  readonly onState: (state: TerminalState) => void
+}
+
+export interface TerminalClient {
+  /** Keystrokes, already bytes. Dropped until the socket is open. */
+  send(bytes: Uint8Array): void
+  /** The terminal's size; the last one asked is sent once the socket opens. */
+  resize(cols: number, rows: number): void
+  close(): void
+}
+
+export function createTerminalClient(
+  socket: TerminalSocket,
+  handlers: TerminalClientHandlers,
+): TerminalClient {
+  let state: TerminalState = { kind: 'connecting' }
+  let size: { readonly cols: number; readonly rows: number } | null = null
+  const move = (next: TerminalState): void => {
+    state = next
+    handlers.onState(next)
+  }
+  const sendSize = (): void => {
+    if (size !== null) socket.send(JSON.stringify({ type: 'resize', ...size }))
+  }
+  socket.binaryType = 'arraybuffer'
+  socket.onopen = () => {
+    move({ kind: 'open' })
+    sendSize()
+  }
+  socket.onmessage = (event) => {
+    const data = event.data
+    if (typeof data === 'string') {
+      let raw: unknown
+      try {
+        raw = JSON.parse(data)
+      } catch {
+        return
+      }
+      const control = TerminalServerControlSchema.safeParse(raw)
+      if (!control.success) return
+      const frame = control.data
+      if (frame.type === 'exit')
+        move({
+          kind: 'exited',
+          code: frame.code ?? null,
+          signal: frame.signal ?? null,
+        })
+      else
+        move({
+          kind: 'refused',
+          reason: frame.reason,
+          detail: frame.detail ?? null,
+        })
+      return
+    }
+    if (data instanceof ArrayBuffer) handlers.onOutput(new Uint8Array(data))
+    else if (ArrayBuffer.isView(data))
+      handlers.onOutput(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
+  }
+  socket.onclose = () => {
+    // An `exit` / `error` frame is the answer; a close after it adds nothing.
+    if (state.kind === 'connecting') move({ kind: 'closed', opened: false })
+    else if (state.kind === 'open') move({ kind: 'closed', opened: true })
+  }
+  socket.onerror = () => undefined
+  return {
+    send: (bytes) => {
+      if (state.kind === 'open') socket.send(bytes)
+    },
+    resize: (cols, rows) => {
+      size = { cols, rows }
+      if (state.kind === 'open') sendSize()
+    },
+    close: () => {
+      socket.onopen = null
+      socket.onmessage = null
+      socket.onclose = null
+      socket.close(1000)
+    },
+  }
+}
+
+// ── Where the socket goes ───────────────────────────────────────────────────
+
+export interface TerminalEndpointInput {
+  readonly hubUrl: (path: string) => string
+  readonly headers: (url: string) => Record<string, string> | undefined
+  readonly hostId: string
+  readonly cols: number
+  readonly rows: number
+  readonly web: boolean
+  /** The page's own origin on the web, `null` elsewhere. */
+  readonly pageOrigin: string | null
+}
+
+export type TerminalEndpoint =
+  | {
+      readonly kind: 'ready'
+      readonly url: string
+      /** The bearer headers of a native socket; the web sends its session cookie on its own. */
+      readonly headers: Record<string, string> | undefined
+    }
+  /** On the web the socket carries the session cookie, which only reaches the hub that served the page. */
+  | { readonly kind: 'cross-origin' }
+
+function originOf(url: string): string | null {
+  return /^(https?:\/\/[^/?#]+)/.exec(url)?.[1]?.toLowerCase() ?? null
+}
+
+export function terminalEndpoint(input: TerminalEndpointInput): TerminalEndpoint {
+  const http = input.hubUrl(
+    `/addon/net-tools/${TERMINAL_PREFIX}/?hostId=${encodeURIComponent(input.hostId)}&cols=${input.cols}&rows=${input.rows}`,
+  )
+  if (input.web && originOf(http) !== (input.pageOrigin ?? '').toLowerCase())
+    return { kind: 'cross-origin' }
+  return {
+    kind: 'ready',
+    url: http.replace(/^http/i, 'ws'),
+    headers: input.web ? undefined : input.headers(http),
+  }
+}
+
+// ── What a refusal says ─────────────────────────────────────────────────────
+
+const TERMINAL_REFUSALS: Readonly<Record<string, string>> = {
+  'too-many-terminals-for-user': 'net.terminal.refusal.tooManyForUser',
+  'too-many-terminals': 'net.terminal.refusal.tooMany',
+  'ssh-not-enabled': 'net.terminal.refusal.sshOff',
+  'terminal-not-available-from-node': 'net.terminal.refusal.otherNode',
+  'idle-timeout': 'net.terminal.refusal.idle',
+  'shell-error': 'net.terminal.refusal.shellError',
+  'protocol-violation': 'net.terminal.refusal.protocol',
+  'bad-control': 'net.terminal.refusal.protocol',
+}
+
+/** The catalog key of a hub `error` reason; the file refusals (host key, sign-in, unreachable) share theirs. */
+export function terminalRefusalKey(reason: string): string {
+  return TERMINAL_REFUSALS[reason] ?? refusalKey(reason)
+}

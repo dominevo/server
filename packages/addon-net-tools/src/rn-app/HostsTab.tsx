@@ -8,7 +8,7 @@ import React, { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DataList, DataListRow, useConfirm, useNotice, type KitColumn } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
-import { HostDetail } from './HostDetail.js'
+import { HostWorkspace } from './HostWorkspace.js'
 import { HostForm } from './HostForm.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
 import { IdentityEditor } from './IdentityEditor.js'
@@ -26,6 +26,7 @@ import {
 } from './net-model.js'
 import { popRoute, pushRoute, topRoute, type RouteStack } from './net-routes.js'
 import type {
+  NetBrowsableHostRow,
   NetHostRow,
   NetIdentityRow,
   NetKnownHostRow,
@@ -52,12 +53,14 @@ export function HostsTab({
   known,
   identities,
   directory,
+  browsable,
   reloadAll,
 }: {
   readonly hosts: NetData<readonly NetHostRow[]>
   readonly known: NetData<readonly NetKnownHostRow[]>
   readonly identities: NetData<readonly NetIdentityRow[]>
   readonly directory: NetData<NetNodeDirectory>
+  readonly browsable: NetData<readonly NetBrowsableHostRow[]>
   readonly reloadAll: () => void
 }): React.JSX.Element {
   const t = useNetT()
@@ -166,11 +169,13 @@ export function HostsTab({
     if (host !== undefined) {
       if (route.kind === 'detail') {
         return (
-          <HostDetail
+          <HostWorkspace
             host={host}
+            hosts={hostList}
             known={knownList}
             identities={identityList}
             directory={directory.data}
+            browsable={browsable}
             onClose={pop}
             onEdit={() => openForm(host.id)}
             onCheckKey={() => push({ kind: 'key', hostId: host.id })}
@@ -233,7 +238,18 @@ export function HostsTab({
     <SectionRoot
       title={t('net.sections.hosts')}
       {...(loading ? {} : { subtitle: t('net.hosts.subtitle', { count: rows.length }) })}
-      actions={loading ? [] : [{ id: 'add', icon: 'plus', label: t('net.host.add'), onPress: add }]}
+      actions={
+        loading
+          ? []
+          : [
+              {
+                id: 'add',
+                icon: 'plus',
+                label: t('net.host.add'),
+                onPress: add,
+              },
+            ]
+      }
       scroll={false}
     >
       <View style={styles.fill}>

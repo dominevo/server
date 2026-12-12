@@ -1,12 +1,12 @@
 /**
- * NetPluginApp — the root of the Net tools app. It asks the hub who is signed in and offers the sections
- * that role sees (`sectionsFor`) through the kit's `AppSections`: Hosts, Files, Keys for an administrator
- * (it opens on Hosts), Files alone for anyone else. Each section draws its own `ScreenToolbar`.
+ * NetPluginApp — the root of the Net tools app. The app bar (the kit's `AppSections`) holds the general
+ * sections, Hosts and Keys (`sectionsFor`): everyone the hub lets in owns their hosts and keys (D1170).
+ * Opening a host shows its own bar, Files · Terminal · Tools (`HostWorkspace`). Each section draws its
+ * own `ScreenToolbar`.
  */
 import React, { useMemo } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
 import { AppSections, type KitAppSection } from '@dominevo/viewer-kit'
-import { FilesTab } from './FilesTab.js'
 import { HostsTab } from './HostsTab.js'
 import { KeysTab } from './KeysTab.js'
 import { BlockSkeleton, NetRefreshContext, ReadWarning } from './NetUi.js'
@@ -18,18 +18,17 @@ import {
   useNetMe,
   useNodeDirectory,
 } from './net-api.js'
-import { isAdmin, sectionsFor, type NetSectionId } from './net-model.js'
+import { sectionsFor, type NetSectionId } from './net-model.js'
 import { SCREEN_GUTTER, SPACING } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
 export function NetPluginApp(): React.JSX.Element {
   const t = useNetT()
   const me = useNetMe()
-  const admin = me.data !== undefined && isAdmin(me.data)
-  const hosts = useHosts(admin)
-  const known = useKnownHosts(admin)
-  const identities = useIdentities(admin)
-  const directory = useNodeDirectory(admin)
+  const hosts = useHosts(true)
+  const known = useKnownHosts(true)
+  const identities = useIdentities(true)
+  const directory = useNodeDirectory(true)
   const browsable = useBrowsable()
 
   const reloads = [
@@ -73,23 +72,15 @@ export function NetPluginApp(): React.JSX.Element {
             known={known}
             identities={identities}
             directory={directory}
-            reloadAll={reloadAll}
-          />
-        )
-      case 'files':
-        return (
-          <FilesTab
             browsable={browsable}
-            admin={admin}
-            hosts={hosts.data ?? []}
-            onHostKeyChanged={reloadAll}
+            reloadAll={reloadAll}
           />
         )
       case 'keys':
         return <KeysTab hosts={hosts} known={known} identities={identities} reloadAll={reloadAll} />
     }
   }
-  const sections: readonly KitAppSection[] = sectionsFor(admin).map((s) => ({
+  const sections: readonly KitAppSection[] = sectionsFor().map((s) => ({
     id: s.id,
     label: t(s.labelKey),
     icon: s.icon,
@@ -98,7 +89,7 @@ export function NetPluginApp(): React.JSX.Element {
 
   return (
     <NetRefreshContext.Provider value={reloadAll}>
-      <AppSections sections={sections} initial={admin ? 'hosts' : 'files'} stateKey="net-tools" />
+      <AppSections sections={sections} initial="hosts" stateKey="net-tools" />
     </NetRefreshContext.Provider>
   )
 }

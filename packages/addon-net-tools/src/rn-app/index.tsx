@@ -4,5 +4,5 @@
  */
 import { NetPluginApp } from './NetPluginApp.js'
 
-export const hostApi = 4
+export const hostApi = 5
 export default NetPluginApp

@@ -20,7 +20,7 @@ import {
 
 // ── Who is looking, and what they get ───────────────────────────────────────
 
-export type NetSectionId = 'hosts' | 'files' | 'keys'
+export type NetSectionId = 'hosts' | 'keys'
 
 export interface NetSection {
   readonly id: NetSectionId
@@ -29,21 +29,46 @@ export interface NetSection {
   readonly icon: string
 }
 
-const HOSTS_SECTION: NetSection = { id: 'hosts', labelKey: 'net.sections.hosts', icon: 'network' }
-const FILES_SECTION: NetSection = { id: 'files', labelKey: 'net.sections.files', icon: 'archive' }
-const KEYS_SECTION: NetSection = { id: 'keys', labelKey: 'net.sections.keys', icon: 'lock' }
+const HOSTS_SECTION: NetSection = {
+  id: 'hosts',
+  labelKey: 'net.sections.hosts',
+  icon: 'network',
+}
+const KEYS_SECTION: NetSection = {
+  id: 'keys',
+  labelKey: 'net.sections.keys',
+  icon: 'lock',
+}
 
 export function isAdmin(me: NetMe): boolean {
   return me.isAdmin === true
 }
 
 /**
- * The sections a person sees. Every hub method behind Hosts and Keys is admin-only, so a person who may
- * only browse gets Files alone (the kit draws no selector for one section): the app never offers a
- * screen whose first call the hub would refuse.
+ * The app bar: the general sections. Every person the hub lets into the app owns their hosts and keys
+ * (D1170), so everyone sees the same two; what a host offers is its own bar (`hostSections`).
  */
-export function sectionsFor(admin: boolean): readonly NetSection[] {
-  return admin ? [HOSTS_SECTION, FILES_SECTION, KEYS_SECTION] : [FILES_SECTION]
+export function sectionsFor(): readonly NetSection[] {
+  return [HOSTS_SECTION, KEYS_SECTION]
+}
+
+export type HostSectionId = 'files' | 'terminal' | 'tools'
+
+export interface HostSection {
+  readonly id: HostSectionId
+  readonly labelKey: string
+  readonly icon: string
+}
+
+const HOST_SECTIONS: readonly HostSection[] = [
+  { id: 'files', labelKey: 'net.hostbar.files', icon: 'folder' },
+  { id: 'terminal', labelKey: 'net.hostbar.terminal', icon: 'terminal' },
+  { id: 'tools', labelKey: 'net.hostbar.tools', icon: 'wrench' },
+]
+
+/** The bar of an opened host: Files, Terminal, Tools. A terminal is offered only when SSH is on for it. */
+export function hostSections(host: Pick<NetHostRow, 'terminal'>): readonly HostSection[] {
+  return HOST_SECTIONS.filter((s) => s.id !== 'terminal' || host.terminal.ssh)
 }
 
 // ── Plain helpers ───────────────────────────────────────────────────────────
@@ -69,7 +94,10 @@ export function formatSize(bytes: number | null): string | null {
 
 export function formatWhen(ms: number | null, language: string): string | null {
   if (ms === null) return null
-  return new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(ms)
+  return new Intl.DateTimeFormat(language, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(ms)
 }
 
 /** Segments of a share-relative path, without empty parts. */
@@ -309,7 +337,10 @@ export function reachNodeOptions(
   directory: NetNodeDirectory | undefined,
   current: string,
 ): readonly { readonly value: string; readonly label: string }[] {
-  const listed = (directory?.nodes ?? []).map((n) => ({ value: n.id, label: n.name }))
+  const listed = (directory?.nodes ?? []).map((n) => ({
+    value: n.id,
+    label: n.name,
+  }))
   const withHub = listed.some((o) => o.value === 'hub')
     ? listed
     : [{ value: 'hub', label: 'hub' }, ...listed]
@@ -326,7 +357,11 @@ export function identityLabel(identity: NetIdentityRow): string {
 
 export type HostKeyScreen =
   | { readonly kind: 'confirm'; readonly presented: HostKey }
-  | { readonly kind: 'changed'; readonly pinned: NetKnownHostRow; readonly presented: HostKey }
+  | {
+      readonly kind: 'changed'
+      readonly pinned: NetKnownHostRow
+      readonly presented: HostKey
+    }
   | { readonly kind: 'pinned'; readonly pinned: NetKnownHostRow }
   | { readonly kind: 'unreachable'; readonly detail: string }
 
@@ -339,7 +374,11 @@ export function hostKeyScreen(check: NetHostKeyCheckRow): HostKeyScreen {
     case 'unknown':
       return { kind: 'confirm', presented: check.presented }
     case 'changed':
-      return { kind: 'changed', pinned: check.pinned, presented: check.presented }
+      return {
+        kind: 'changed',
+        pinned: check.pinned,
+        presented: check.presented,
+      }
     case 'pinned':
       return { kind: 'pinned', pinned: check.pinned }
     case 'unreachable':
@@ -478,11 +517,19 @@ export function buildFileRows(entries: readonly NetFileEntryRow[]): readonly Fil
 /** What a listing answers as screen state: the rows, or the refusal that explains the empty space. */
 export type ListingState =
   | { readonly kind: 'listed'; readonly rows: readonly FileRow[] }
-  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string }
+  | {
+      readonly kind: 'refused'
+      readonly reason: string
+      readonly detail: string
+    }
 
 export function listingState(result: NetListResult): ListingState {
   if (result.kind === 'listed') return { kind: 'listed', rows: buildFileRows(result.entries) }
-  return { kind: 'refused', reason: result.reason, detail: result.detail ?? '' }
+  return {
+    kind: 'refused',
+    reason: result.reason,
+    detail: result.detail ?? '',
+  }
 }
 
 /** The destination of a rename or move: a bare name stays in the folder, a path moves inside the share. */
@@ -511,10 +558,19 @@ export interface FileCapabilities {
  * builds neither, so there the controls are not offered at all rather than failing when tapped.
  */
 export function fileCapabilities(input: {
-  readonly admin: boolean
+  /** The host is the caller's own: every host the app lists is (D1170). */
+  readonly owner: boolean
   readonly readOnly: boolean
   readonly web: boolean
 }): FileCapabilities {
-  const canWrite = input.admin && !input.readOnly
+  const canWrite = input.owner && !input.readOnly
   return { canWrite, canDownload: input.web, canUpload: input.web && canWrite }
+}
+
+/** The tab to show: the one asked for when the host offers it, else Files (SSH was turned off under the Terminal). */
+export function shownHostSection(
+  host: Pick<NetHostRow, 'terminal'>,
+  asked: HostSectionId,
+): HostSectionId {
+  return hostSections(host).some((s) => s.id === asked) ? asked : 'files'
 }

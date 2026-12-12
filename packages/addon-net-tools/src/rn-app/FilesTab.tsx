@@ -1,7 +1,8 @@
 /**
- * FilesTab — browse a share: pick a share, walk its folders, and (on the web build) download and upload.
- * Rename / move and delete are the admin's, on a share that is not read-only; every delete asks first. A
- * refusal names its cause; an unconfirmed or changed host key leads an admin to the trust screen.
+ * FilesTab — the Files tab of an opened host: pick one of its shares, walk its folders, and (on the web build)
+ * download and upload. Rename / move and delete work on a share that is not read-only (the host is the
+ * caller's own, D1170); every delete asks first. A refusal names its cause; an unconfirmed or changed host
+ * key leads to the trust screen.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
@@ -21,7 +22,7 @@ import { useDataTable } from '@dominevo/ui-library/headless'
 import { rowAction } from '../shared/file-view.js'
 import { FileInfoScreen } from './FileInfoScreen.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
-import { ActionButton, ReadWarning, SectionRoot } from './NetUi.js'
+import { ActionButton, ReadWarning } from './NetUi.js'
 import { PromptScreen } from './PromptScreen.js'
 import { useNetActions, type NetData } from './net-api.js'
 import {
@@ -62,16 +63,20 @@ type Listing =
 const IS_WEB = Platform.OS === 'web'
 
 export function FilesTab({
+  hostId,
   browsable,
-  admin,
+  onScreen,
   hosts,
   onHostKeyChanged,
 }: {
   readonly browsable: NetData<readonly NetBrowsableHostRow[]>
-  readonly admin: boolean
-  /** The admin's host list, to open the trust screen from a host-key refusal. */
+  /** The host whose shares are listed. */
+  readonly hostId: string
+  /** The caller's hosts, to open the trust screen from a host-key refusal. */
   readonly hosts: readonly NetHostRow[]
   readonly onHostKeyChanged: () => void
+  /** A screen of its own (info, rename, trust) is open over the list: the host chrome steps aside. */
+  readonly onScreen: (open: boolean) => void
 }): React.JSX.Element {
   const t = useNetT()
   const language = useNetLanguage()
@@ -80,7 +85,10 @@ export function FilesTab({
   const notice = useNotice()
   const hubUrl = useHubUrl()
   const headers = useAuthHeaders()
-  const choices = useMemo(() => shareChoices(browsable.data ?? []), [browsable.data])
+  const choices = useMemo(
+    () => shareChoices(browsable.data ?? []).filter((c) => c.hostId === hostId),
+    [browsable.data, hostId],
+  )
   const [selected, setSelected] = useState<string | null>(null)
   const [dir, setDir] = useState('')
   const [listing, setListing] = useState<Listing>({ kind: 'loading' })
@@ -89,8 +97,18 @@ export function FilesTab({
 
   const share: ShareChoice | undefined = choices.find((c) => shareKey(c) === selected) ?? choices[0]
   const shareId = share === undefined ? null : shareKey(share)
-  const caps = fileCapabilities({ admin, readOnly: share?.readOnly ?? true, web: IS_WEB })
+  const caps = fileCapabilities({
+    owner: true,
+    readOnly: share?.readOnly ?? true,
+    web: IS_WEB,
+  })
   const reload = useCallback((): void => setNonce((n) => n + 1), [])
+
+  const screenOpen = pushed !== null
+  useEffect(() => {
+    onScreen(screenOpen)
+    return () => onScreen(false)
+  }, [screenOpen, onScreen])
 
   // A different share starts at its root.
   useEffect(() => setDir(''), [shareId])
@@ -177,13 +195,20 @@ export function FilesTab({
   const address = (name: string) =>
     share === undefined
       ? null
-      : { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, name) }
+      : {
+          hostId: share.hostId,
+          shareId: share.shareId,
+          path: joinPath(dir, name),
+        }
 
   const download = (row: FileRow): void => {
     const target = address(row.name)
     if (target === null) return
     downloadShareFile({ hubUrl, headers }, target, row.name).catch((err: unknown) =>
-      notice({ title: t('net.file.downloadFailed'), message: errorText(err) }),
+      notice({
+        title: t('net.file.downloadFailed'),
+        message: errorText(err),
+      }),
     )
   }
 
@@ -192,18 +217,28 @@ export function FilesTab({
       async (file) => {
         if (file === null || share === undefined) return
         if (!isEntryName(file.name)) {
-          notice({ title: t('net.file.uploadFailed'), message: t('net.file.badName') })
+          notice({
+            title: t('net.file.uploadFailed'),
+            message: t('net.file.badName'),
+          })
           return
         }
         try {
           await uploadShareFile(
             { hubUrl, headers },
-            { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, file.name) },
+            {
+              hostId: share.hostId,
+              shareId: share.shareId,
+              path: joinPath(dir, file.name),
+            },
             file,
           )
           reload()
         } catch (err: unknown) {
-          notice({ title: t('net.file.uploadFailed'), message: errorText(err) })
+          notice({
+            title: t('net.file.uploadFailed'),
+            message: errorText(err),
+          })
         }
       },
       (err: unknown) => notice({ title: t('net.file.uploadFailed'), message: errorText(err) }),
@@ -223,7 +258,10 @@ export function FilesTab({
     try {
       const done = await actions.removeEntry(share.hostId, share.shareId, target.path)
       if (done.kind === 'refused') {
-        notice({ title: t('net.removeFailed'), message: t(refusalKey(done.reason)) })
+        notice({
+          title: t('net.removeFailed'),
+          message: t(refusalKey(done.reason)),
+        })
         return
       }
       reload()
@@ -287,49 +325,39 @@ export function FilesTab({
   }
 
   const loadingShares = browsable.data === undefined && browsable.error === null
-  const subtitle = share === undefined ? undefined : `${share.hostLabel} · ${share.shareLabel}`
   const crumbs = pathSegments(dir)
-  const actionsBar =
-    caps.canUpload && share !== undefined
-      ? [{ id: 'upload', icon: 'plus', label: t('net.file.upload'), onPress: upload }]
-      : []
 
   if (browsable.error !== null) {
     return (
-      <SectionRoot title={t('net.sections.files')}>
+      <View style={styles.crumbs}>
         <ReadWarning
           title={t('net.file.noAccess')}
           message={browsable.error}
           onRetry={browsable.reload}
         />
-      </SectionRoot>
+      </View>
     )
   }
   if (!loadingShares && share === undefined) {
     return (
-      <SectionRoot title={t('net.sections.files')}>
+      <View style={styles.crumbs}>
         <ReadWarning
-          title={t('net.file.noShares')}
-          message={t('net.file.noSharesHint')}
+          title={t('net.file.noHostShares')}
+          message={t('net.file.noHostSharesHint')}
           tone="warning"
         />
-      </SectionRoot>
+      </View>
     )
   }
 
   const refusal = listing.kind === 'refused' ? listing : null
   const refusedHost =
-    refusal !== null && admin && needsHostKey(refusal.reason) && share !== undefined
+    refusal !== null && needsHostKey(refusal.reason) && share !== undefined
       ? hosts.find((h) => h.id === share.hostId)
       : undefined
 
   return (
-    <SectionRoot
-      title={t('net.sections.files')}
-      {...(subtitle === undefined ? {} : { subtitle })}
-      actions={actionsBar}
-      scroll={false}
-    >
+    <View style={styles.fill}>
       <View style={styles.fill}>
         {choices.length > 1 ? (
           <SelectRow
@@ -343,9 +371,14 @@ export function FilesTab({
             onChange={setSelected}
           />
         ) : null}
-        {crumbs.length > 0 ? (
+        {crumbs.length > 0 || caps.canUpload ? (
           <View style={styles.crumbs}>
-            <ActionButton label={t('net.file.up')} onPress={() => setDir(parentOf(dir))} />
+            {crumbs.length > 0 ? (
+              <ActionButton label={t('net.file.up')} onPress={() => setDir(parentOf(dir))} />
+            ) : null}
+            {caps.canUpload ? (
+              <ActionButton label={t('net.file.upload')} icon="plus" onPress={upload} />
+            ) : null}
           </View>
         ) : null}
         {refusal !== null ? (
@@ -379,7 +412,10 @@ export function FilesTab({
                   ? 'error'
                   : 'ready'
             }
-            error={{ message: listing.kind === 'failed' ? listing.message : '', onRetry: reload }}
+            error={{
+              message: listing.kind === 'failed' ? listing.message : '',
+              onRetry: reload,
+            }}
             empty={{ icon: 'archive', title: t('net.file.empty') }}
             onRowPress={act}
             renderRow={(row: FileRow, fold) => (
@@ -428,7 +464,7 @@ export function FilesTab({
           />
         )}
       </View>
-    </SectionRoot>
+    </View>
   )
 }
 

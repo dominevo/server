@@ -20,7 +20,9 @@ import {
   reachNodeOptions,
   refusalKey,
   renameTarget,
+  hostSections,
   sectionsFor,
+  shownHostSection,
   shareChoices,
   toCreateBody,
   toIdentityBody,
@@ -29,12 +31,21 @@ import {
 import { HostKeyCheckSchema, IdentitySchema, BrowsableListSchema } from '../net-schemas.js'
 import { hostFixture, knownFixture } from './net-fixtures.js'
 
-describe('sections by role', () => {
-  it('an administrator gets Hosts, Files and Keys, in that order', () => {
-    expect(sectionsFor(true).map((s) => s.id)).toEqual(['hosts', 'files', 'keys'])
+describe('the app bar and the host bar', () => {
+  it('the app bar holds the general sections only: Hosts, Keys (files live inside a host)', () => {
+    expect(sectionsFor().map((s) => s.id)).toEqual(['hosts', 'keys'])
   })
-  it('anyone else gets Files alone: every call behind the others is admin-only', () => {
-    expect(sectionsFor(false).map((s) => s.id)).toEqual(['files'])
+  it('an opened host shows Files, Terminal, Tools, in that order', () => {
+    const host = hostFixture()
+    expect(hostSections(host).map((s) => s.id)).toEqual(['files', 'terminal', 'tools'])
+  })
+  it('a host with SSH off offers no Terminal, and a Terminal asked for falls back to Files', () => {
+    const host = hostFixture({
+      terminal: { ...hostFixture().terminal, ssh: false },
+    })
+    expect(hostSections(host).map((s) => s.id)).toEqual(['files', 'tools'])
+    expect(shownHostSection(host, 'terminal')).toBe('files')
+    expect(shownHostSection(hostFixture(), 'terminal')).toBe('terminal')
   })
 })
 
@@ -63,12 +74,17 @@ describe('host rows', () => {
   })
   it('counts repeated share kinds', () => {
     const base = hostFixture()
-    const two = hostFixture({ shares: [...base.shares, { ...base.shares[0], id: 's2' }] })
+    const two = hostFixture({
+      shares: [...base.shares, { ...base.shares[0], id: 's2' }],
+    })
     expect(offersLine(two)).toBe('ssh · sftp ×2')
   })
   it('keeps the stored node in the picker even when the directory lacks it', () => {
     const options = reachNodeOptions(
-      { nodes: [{ id: 'n1', name: 'A', isHub: false, isOnline: true }], complete: true },
+      {
+        nodes: [{ id: 'n1', name: 'A', isHub: false, isOnline: true }],
+        complete: true,
+      },
       'gone',
     )
     expect(options.map((o) => o.value)).toEqual(['hub', 'n1', 'gone'])
@@ -98,7 +114,11 @@ describe('the host draft and its bodies', () => {
     })
   })
   it('a create sends only what the form asks, no sign-in as null', () => {
-    const body = toCreateBody({ ...NEW_HOST_DRAFT, label: ' NAS ', address: ' nas.local ' })
+    const body = toCreateBody({
+      ...NEW_HOST_DRAFT,
+      label: ' NAS ',
+      address: ' nas.local ',
+    })
     expect(body).toEqual({
       label: 'NAS',
       address: 'nas.local',
@@ -166,7 +186,12 @@ describe('identities', () => {
       method: 'password',
       password: '',
     })
-    expect(body).toEqual({ id: 'i1', label: 'root', username: 'root', method: 'password' })
+    expect(body).toEqual({
+      id: 'i1',
+      label: 'root',
+      username: 'root',
+      method: 'password',
+    })
     expect('password' in body).toBe(false)
   })
   it('sends a typed secret, and only the one of the chosen method', () => {
@@ -204,8 +229,22 @@ describe('files', () => {
       system: 'nas',
       group: null,
       shares: [
-        { id: 's1', kind: 'sftp', name: 'files', label: 'Docs', readOnly: false, browsable: true },
-        { id: 's2', kind: 'nfs', name: 'x', label: null, readOnly: true, browsable: false },
+        {
+          id: 's1',
+          kind: 'sftp',
+          name: 'files',
+          label: 'Docs',
+          readOnly: false,
+          browsable: true,
+        },
+        {
+          id: 's2',
+          kind: 'nfs',
+          name: 'x',
+          label: null,
+          readOnly: true,
+          browsable: false,
+        },
       ],
     },
   ])
@@ -223,10 +262,34 @@ describe('files', () => {
   })
   it('lists folders first, each group by name regardless of case', () => {
     const rows = buildFileRows([
-      { name: 'b.txt', kind: 'file', size: 3, modifiedAt: null, permissions: null },
-      { name: 'Zeta', kind: 'folder', size: null, modifiedAt: null, permissions: null },
-      { name: 'a.txt', kind: 'file', size: null, modifiedAt: 7, permissions: null },
-      { name: 'alpha', kind: 'folder', size: null, modifiedAt: null, permissions: null },
+      {
+        name: 'b.txt',
+        kind: 'file',
+        size: 3,
+        modifiedAt: null,
+        permissions: null,
+      },
+      {
+        name: 'Zeta',
+        kind: 'folder',
+        size: null,
+        modifiedAt: null,
+        permissions: null,
+      },
+      {
+        name: 'a.txt',
+        kind: 'file',
+        size: null,
+        modifiedAt: 7,
+        permissions: null,
+      },
+      {
+        name: 'alpha',
+        kind: 'folder',
+        size: null,
+        modifiedAt: null,
+        permissions: null,
+      },
     ])
     expect(rows.map((r) => r.name)).toEqual(['alpha', 'Zeta', 'a.txt', 'b.txt'])
     expect(rows.find((r) => r.name === 'a.txt')?.size).toBeNull()
@@ -256,23 +319,23 @@ describe('files', () => {
     expect(parentOf('a/b/c')).toBe('a/b')
     expect(parentOf('a')).toBe('')
   })
-  it('writes are the administrator on a writable share; transfers are the web build', () => {
-    expect(fileCapabilities({ admin: true, readOnly: false, web: true })).toEqual({
+  it('writes are the owner on a writable share; transfers are the web build', () => {
+    expect(fileCapabilities({ owner: true, readOnly: false, web: true })).toEqual({
       canWrite: true,
       canDownload: true,
       canUpload: true,
     })
-    expect(fileCapabilities({ admin: true, readOnly: true, web: true })).toEqual({
+    expect(fileCapabilities({ owner: true, readOnly: true, web: true })).toEqual({
       canWrite: false,
       canDownload: true,
       canUpload: false,
     })
-    expect(fileCapabilities({ admin: false, readOnly: false, web: true })).toEqual({
+    expect(fileCapabilities({ owner: false, readOnly: false, web: true })).toEqual({
       canWrite: false,
       canDownload: true,
       canUpload: false,
     })
-    expect(fileCapabilities({ admin: true, readOnly: false, web: false })).toEqual({
+    expect(fileCapabilities({ owner: true, readOnly: false, web: false })).toEqual({
       canWrite: true,
       canDownload: false,
       canUpload: false,

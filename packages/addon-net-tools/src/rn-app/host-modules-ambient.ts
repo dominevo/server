@@ -1,6 +1,6 @@
 /**
  * The slice of the host's shared `react-native` module the Net tools app uses. The host provides
- * the real module at runtime (`HOST_API = 4`); these declarations only type the calls. Adding a prop
+ * the real module at runtime (`HOST_API = 5`); these declarations only type the calls. Adding a prop
  * here is the review point for "does the host module really take it".
  */
 declare module 'react-native' {
@@ -90,7 +90,10 @@ declare module 'react-native' {
     }
   }
   export interface GestureResponderEvent {
-    readonly nativeEvent: { readonly locationX: number; readonly locationY: number }
+    readonly nativeEvent: {
+      readonly locationX: number
+      readonly locationY: number
+    }
   }
   export interface PanResponderGestureState {
     readonly dx: number
@@ -225,7 +228,11 @@ declare module 'react-native' {
     readonly getItemLayout?: (
       data: ArrayLike<TItem> | null | undefined,
       index: number,
-    ) => { readonly length: number; readonly offset: number; readonly index: number }
+    ) => {
+      readonly length: number
+      readonly offset: number
+      readonly index: number
+    }
     readonly initialNumToRender?: number
     readonly maxToRenderPerBatch?: number
     readonly windowSize?: number
@@ -268,7 +275,10 @@ declare module 'react-native' {
       listener: (state: string) => void,
     ) => { readonly remove: () => void }
   }
-  export function useWindowDimensions(): { readonly width: number; readonly height: number }
+  export function useWindowDimensions(): {
+    readonly width: number
+    readonly height: number
+  }
 
   export interface PanResponderHandle {
     readonly panHandlers: GestureResponderHandlers
@@ -280,5 +290,40 @@ declare module 'react-native' {
     readonly onPanResponderMove?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
     readonly onPanResponderRelease?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
   }
-  export const PanResponder: { readonly create: (config: PanResponderConfig) => PanResponderHandle }
+  export const PanResponder: {
+    readonly create: (config: PanResponderConfig) => PanResponderHandle
+  }
+}
+
+declare module 'text-asset:*' {
+  /** The file's text, read at build time by `scripts/build-rn-plugin.ts`. */
+  const source: string
+  export default source
+}
+
+/** The host's `react-native-webview` (host API 5, native only): the terminal's xterm runs in it. */
+declare module 'react-native-webview' {
+  import type { ComponentType, RefAttributes } from 'react'
+  import type { StyleProp, ViewStyle } from 'react-native'
+
+  export interface WebViewMessageEvent {
+    readonly nativeEvent: { readonly data: string }
+  }
+  export interface WebViewHandle {
+    readonly postMessage: (message: string) => void
+  }
+  export interface WebViewProps {
+    readonly source: { readonly html: string }
+    readonly style?: StyleProp<ViewStyle>
+    readonly originWhitelist?: readonly string[]
+    readonly javaScriptEnabled?: boolean
+    readonly onMessage?: (event: WebViewMessageEvent) => void
+    readonly keyboardDisplayRequiresUserAction?: boolean
+    readonly hideKeyboardAccessoryView?: boolean
+    readonly scrollEnabled?: boolean
+    readonly bounces?: boolean
+    readonly overScrollMode?: 'never' | 'content' | 'always'
+    readonly testID?: string
+  }
+  export const WebView: ComponentType<WebViewProps & RefAttributes<WebViewHandle>>
 }

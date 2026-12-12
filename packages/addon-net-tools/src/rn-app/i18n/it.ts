@@ -208,5 +208,40 @@ export const IT: NetCatalog = {
     'net.file.removeMessage': 'Il file viene eliminato dalla condivisione.',
     'net.file.removeFolderMessage':
       'La cartella e tutto il suo contenuto vengono eliminati dalla condivisione.',
+    'net.hostbar.files': 'File',
+    'net.hostbar.terminal': 'Terminale',
+    'net.hostbar.tools': 'Strumenti',
+    'net.hostbar.label': "Sezioni dell'host",
+    'net.file.noHostShares': 'Nessuna condivisione da sfogliare su questo host',
+    'net.file.noHostSharesHint':
+      'Aggiungi una condivisione in Strumenti per sfogliarne qui i file.',
+    'net.terminal.connecting': 'Connessione...',
+    'net.terminal.connected': 'Connesso',
+    'net.terminal.exited': 'La shell è terminata',
+    'net.terminal.exitedCode': 'La shell è terminata (codice {{code}})',
+    'net.terminal.closed': 'La connessione si è chiusa',
+    'net.terminal.couldNotConnect': "Impossibile aprire il terminale sull'hub",
+    'net.terminal.reconnect': 'Riconnetti',
+    'net.terminal.crossOrigin':
+      "Sul web il terminale funziona solo in un viewer servito dall'hub che ha questo host. Apri il viewer di quell'hub, oppure usa l'app.",
+    'net.terminal.noWebView': "Il terminale richiede una versione più recente dell'app",
+    'net.terminal.refusal.tooManyForUser':
+      'Hai già aperto il massimo di shell consentito a una persona. Chiudine una e riprova.',
+    'net.terminal.refusal.tooMany': "L'hub ha troppe shell aperte in questo momento",
+    'net.terminal.refusal.sshOff': 'SSH è disattivato per questo host',
+    'net.terminal.refusal.otherNode':
+      'Questo host è raggiunto da un altro nodo, che non può ancora aprire una shell',
+    'net.terminal.refusal.idle': 'La shell si è chiusa dopo un lungo silenzio',
+    'net.terminal.refusal.shellError': 'La shell ha avuto un errore',
+    'net.terminal.refusal.protocol':
+      "La connessione del terminale ha inviato qualcosa che l'hub non capisce",
+    'net.terminal.keys': 'Tasti del terminale',
+    'net.terminal.key.esc': 'Esc',
+    'net.terminal.key.tab': 'Tab',
+    'net.terminal.key.ctrl': 'Ctrl',
+    'net.terminal.key.up': 'Su',
+    'net.terminal.key.down': 'Giù',
+    'net.terminal.key.left': 'Sinistra',
+    'net.terminal.key.right': 'Destra',
   },
 }
