@@ -151,3 +151,19 @@ describe('flipperIrTable', () => {
     expect(netflix?.payload).toMatchObject({ kind: 'raw', settings: { carrierHz: 38000 } })
   })
 })
+
+describe('parseFlipperIr header', () => {
+  const BODY =
+    'name: Power\ntype: parsed\nprotocol: NEC\naddress: 04 00 00 00\ncommand: 02 00 00 00\n'
+  it('accepts comment lines before the Filetype header', () => {
+    const text = `#\n# Invented AC Remote\n#\nFiletype: IR signals file\nVersion: 1\n#\n${BODY}`
+    expect(parseFlipperIr(text).buttons.map((b) => b.name)).toEqual(['Power'])
+  })
+  it('accepts a BOM and leading blank lines', () => {
+    const text = `\uFEFF\n\n\n\nFiletype: IR signals file\nVersion: 1\n#\n${BODY}`
+    expect(parseFlipperIr(text).buttons).toHaveLength(1)
+  })
+  it('still refuses a file without the header', () => {
+    expect(() => parseFlipperIr('# only a comment\nname: x\n')).toThrow(IrCodecError)
+  })
+})

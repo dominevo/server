@@ -241,9 +241,16 @@ export class IrLibraryService implements IIrLibraryProvider {
   readonly coverage: IIrLibraryProvider['coverage'] = ({ sourceId, fileIds, roleNames }) =>
     this.guarded(sourceId, 'coverage', async (spec) => {
       const files = await mapLimited(fileIds, COVERAGE_CONCURRENCY, async (fileId) => {
-        const parsed = await this.parsedFile(spec, fileId)
-        const { served, missing } = irLibraryCoverage(spec.format, parsed.commands, roleNames)
-        return { fileId, served, missing }
+        try {
+          const parsed = await this.parsedFile(spec, fileId)
+          const { served, missing } = irLibraryCoverage(spec.format, parsed.commands, roleNames)
+          return { fileId, served, missing }
+        } catch (err: unknown) {
+          // One unreadable file must not hide the verdict on the others.
+          if (!(err instanceof IrLibraryFailure) || err.error.reason !== 'invalid-file') throw err
+          this.logFailure(sourceId, 'coverage', err, fileId)
+          return { fileId, served: [], missing: [...roleNames] }
+        }
       })
       return { status: 'ok' as const, files }
     })
@@ -337,12 +344,13 @@ export class IrLibraryService implements IIrLibraryProvider {
     }
   }
 
-  private logFailure(sourceId: string, operation: string, err: unknown): void {
+  private logFailure(sourceId: string, operation: string, err: unknown, fileId?: string): void {
     if (!(err instanceof IrLibraryFailure)) return
     this.logger.warn('ir-library: a library read failed', {
       meta: {
         sourceId,
         operation,
+        ...(fileId === undefined ? {} : { fileId }),
         reason: err.error.reason,
         message: err.error.message,
         ...(err.error.reason === 'rate-limited' ? { retryAt: err.error.retryAt } : {}),

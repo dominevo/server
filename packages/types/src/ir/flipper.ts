@@ -98,7 +98,10 @@ function buttonOf(block: readonly string[]): FlipperButton {
 
 /** Parse a `.ir` file. Throws `IrCodecError` (`flipper-malformed`). */
 export function parseFlipperIr(text: string): FlipperIrFile {
-  const lines = text.split(/\r?\n/)
+  const all = text.replace(/^\uFEFF/, '').split(/\r?\n/)
+  // A library file may open with a BOM, blank lines and `#` comment lines before the header.
+  const start = all.findIndex((l) => l.trim() !== '' && !l.trim().startsWith('#'))
+  const lines = start < 0 ? [] : all.slice(start)
   if (fieldsOf(lines.slice(0, 3)).get('filetype') !== FILETYPE) {
     throw malformed('Not a Flipper IR signals file')
   }

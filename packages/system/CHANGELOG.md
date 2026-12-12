@@ -222,8 +222,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notifier group test is never skipped as already delivered, and the test panel lists every member's outcome (sent, skipped with the reason, failed with the error)
 - Wireable fields of a device carry its declared fault codes and event vocabulary as enumValues
 - A group notification reaches every member at once: one slow Echo no longer delays the others, and a retry never re-announces a member.
-
-
+- IR library: one unreadable file no longer fails the whole coverage check; it is reported as covering nothing and logged with its file id.
 
 ## [1.2.537] - 2026-11-01
 

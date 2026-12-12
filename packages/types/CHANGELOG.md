@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- IR library: Flipper IR files that open with comment lines (or a BOM) before the Filetype header are now read instead of rejected as not an IR file.
+
 ## [0.1.73] - 2026-12-12
 
 ### Changed

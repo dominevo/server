@@ -243,6 +243,50 @@ describe('IrLibraryService', () => {
     })
   })
 
+  it('keeps the coverage of the readable files when one file is not a library file, and names it in the log', async () => {
+    const tree = {
+      sha: 't',
+      truncated: false,
+      tree: [
+        { path: 'Gadgets/Good.ir', type: 'blob', sha: 'g' },
+        { path: 'Gadgets/Bad.ir', type: 'blob', sha: 'b' },
+      ],
+    }
+    const metas: unknown[] = []
+    const logger: IScopedLogger = {
+      ...silent(),
+      warn: (_message, ctx) => {
+        metas.push(ctx?.meta)
+      },
+    }
+    const service = new IrLibraryService({
+      fetchFn: async (input) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+        if (url.includes('/git/trees/')) return Response.json(tree)
+        return new Response(url.endsWith('Bad.ir') ? 'garbage' : INVENTED_IR)
+      },
+      now: () => 1,
+      addonId: 'invented-addon',
+      logger,
+    })
+    const covered = await service.coverage({
+      sourceId: 'flipper-irdb',
+      fileIds: ['Gadgets/Good.ir', 'Gadgets/Bad.ir'],
+      roleNames: ['volume_up'],
+    })
+    expect(covered).toEqual({
+      status: 'ok',
+      files: [
+        { fileId: 'Gadgets/Good.ir', served: ['volume_up'], missing: [] },
+        { fileId: 'Gadgets/Bad.ir', served: [], missing: ['volume_up'] },
+      ],
+    })
+    expect(metas).toContainEqual(
+      expect.objectContaining({ fileId: 'Gadgets/Bad.ir', reason: 'invalid-file' }),
+    )
+  })
+
   it('browses folders first from the cached listing and searches by name and category', async () => {
     const h = harness(ok)
     const root = await h.service.browse({ sourceId: 'flipper-irdb', path: '' })
