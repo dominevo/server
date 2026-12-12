@@ -30,13 +30,32 @@ const S_IFREG = 0o100000
 const { STATUS_CODE } = utils.sftp
 
 /**
- * A real SSH server on loopback with a freshly generated ed25519 host key and a
+ * Test-only ed25519 host key, fixed. It is NOT generated per run: ssh2's parser strips leading
+ * zero bytes of the public key, so a freshly generated key whose public key starts with 0x00
+ * (1 in 256) is rejected with "Malformed OpenSSH private key". This one parses
+ * (`ssh-server-fixture.spec.ts`). It protects nothing; it only identifies the fixture server.
+ */
+const FIXTURE_HOST_KEY = [
+  '-----BEGIN OPENSSH PRIVATE KEY-----',
+  'b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtz',
+  'c2gtZWQyNTUxOQAAACB/0FrM6qGTKYQwxHqHcjmFSJLZrc/83ptvsjPYIYkizQAA',
+  'AIgnKDT0Jyg09AAAAAtzc2gtZWQyNTUxOQAAACB/0FrM6qGTKYQwxHqHcjmFSJLZ',
+  'rc/83ptvsjPYIYkizQAAAECmXVOIaDsvAJO2tY1MTcA41QRI3z2Y/AqiI+jCj/Db',
+  '+X/QWszqoZMphDDEeodyOYVIktmtz/zem2+yM9ghiSLNAAAAAAECAwQF',
+  '-----END OPENSSH PRIVATE KEY-----',
+]
+
+export function fixtureHostKeyPem(): string {
+  return `${FIXTURE_HOST_KEY.join('\n')}\n`
+}
+
+/**
+ * A real SSH server on loopback with a fixed test-only ed25519 host key and a
  * SFTP subsystem over an in-memory tree (the fixture's own copy). Real key exchange, real
  * host-key verification, real SFTP packets.
  */
 export async function startSshFixture(initial: readonly FixtureNode[]): Promise<SshFixture> {
   let tree: readonly FixtureNode[] = [...initial]
-  const hostKey = utils.generateKeyPairSync('ed25519')
   const username = 'fixture-user'
   const password = randomBytes(18).toString('base64url')
   let attempts = 0
@@ -60,7 +79,7 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
     )
   }
 
-  const server = new Server({ hostKeys: [hostKey.private] }, (client) => {
+  const server = new Server({ hostKeys: [fixtureHostKeyPem()] }, (client) => {
     client.on('error', () => {})
     client.on('authentication', (auth) => {
       attempts += 1
