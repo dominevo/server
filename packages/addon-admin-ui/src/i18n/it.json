@@ -12879,7 +12879,8 @@
       "dwellRepeatOff": "ripetizione disattivata",
       "dwellRepeatsDone": "ripetizioni esaurite",
       "dwellGateFalseSince": "condizione falsa dalle {{since}}",
-      "dwellGateFalseSinceReopens": "condizione falsa dalle {{since}}, si riarma alle {{at}}"
+      "dwellGateFalseSinceReopens": "condizione falsa dalle {{since}}, si riarma alle {{at}}",
+      "dwellNotifyOnEnd": "avviserà anche quando rientra"
     },
     "notificationSummaries": {
       "tab_rule": "Regola",

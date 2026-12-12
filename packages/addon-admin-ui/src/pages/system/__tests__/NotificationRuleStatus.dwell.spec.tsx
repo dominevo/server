@@ -3,6 +3,7 @@
  * sentence per phase, and the component that renders an UNKNOWN answer as unknown, never as idle
  * (D315).
  */
+import { formatLocaleDateTime, formatLocaleTime } from '@dominevo/ui-library'
 import { render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -156,6 +157,45 @@ describe('dwellSensorLine', () => {
     expect(line({ ...BASE, lastReadFailed: true, phase: 'idle' })).toBe(
       'Garage: idle · last read failed',
     )
+  })
+})
+
+describe('dwellSensorLine — notified details', () => {
+  const notified = {
+    ...BASE,
+    phase: 'notified',
+    since: AT - 20 * MIN,
+    firedCount: 1,
+    lastFiredAt: AT - 10 * MIN,
+    nextRepeatAt: null,
+    gateFalseSince: null,
+    reopensAt: null,
+    notifyOnEnd: false,
+  } as const
+  const line = (sensor: NcDwellSensorStatus): string =>
+    dwellSensorLine(sensor, 'Garage', NOW, status({}))
+
+  it('no repeat left and no closed gate: "no more repeats"', () => {
+    expect(line(notified)).toMatch(/no more repeats/)
+  })
+
+  it('a repeat parked by a closed gate is NOT "no more repeats"', () => {
+    const text = line({ ...notified, gateFalseSince: AT - 5 * MIN, reopensAt: AT + 25 * MIN })
+    expect(text).not.toMatch(/no more repeats/)
+    expect(text).toMatch(/gate false since .+, re-arms at .+/)
+  })
+
+  it('says it will also notify when it clears', () => {
+    expect(line({ ...notified, notifyOnEnd: true })).toMatch(/will also notify when it clears/)
+    expect(line(notified)).not.toMatch(/when it clears/)
+  })
+
+  it('an instant more than 12 h away carries its date, a near one is a bare clock', () => {
+    const far = line({ ...notified, lastFiredAt: AT - 30 * 60 * MIN })
+    const near = line(notified)
+    const clock = formatLocaleTime(AT - 10 * MIN, { hour: '2-digit', minute: '2-digit' })
+    expect(near).toContain(`notified at ${clock}`)
+    expect(far).toContain(formatLocaleDateTime(AT - 30 * 60 * MIN))
   })
 })
 

@@ -12857,7 +12857,8 @@
       "dwellRepeatOff": "repeat off",
       "dwellRepeatsDone": "no more repeats",
       "dwellGateFalseSince": "gate false since {{since}}",
-      "dwellGateFalseSinceReopens": "gate false since {{since}}, re-arms at {{at}}"
+      "dwellGateFalseSinceReopens": "gate false since {{since}}, re-arms at {{at}}",
+      "dwellNotifyOnEnd": "will also notify when it clears"
     },
     "notificationSummaries": {
       "tab_rule": "Rule",

@@ -732,7 +732,11 @@ export function dwellSensorLine(
   now: number,
   status: NcDwellStatus,
 ): string {
-  const time = (at: number): string => formatLocaleTime(at, { hour: '2-digit', minute: '2-digit' })
+  // A clock alone is ambiguous past half a day: beyond 12 h from now the date comes with it.
+  const time = (at: number): string =>
+    Math.abs(at - now) > 12 * 60 * 60_000
+      ? formatLocaleDateTime(at)
+      : formatLocaleTime(at, { hour: '2-digit', minute: '2-digit' })
   const failedTail = sensor.phase !== 'unknown' && sensor.lastReadFailed
   const withTail = (line: string): string =>
     failedTail ? `${line} · ${i18n.t(`${DWELL_I18N}LastReadFailed`)}` : line
@@ -769,10 +773,13 @@ export function dwellSensorLine(
       ]
       if (sensor.nextRepeatAt !== null) {
         parts.push(i18n.t(`${DWELL_I18N}NextRepeat`, { at: time(sensor.nextRepeatAt) }))
-      } else if (status.repeatEverySec === undefined) {
-        parts.push(i18n.t(`${DWELL_I18N}RepeatOff`))
-      } else {
-        parts.push(i18n.t(`${DWELL_I18N}RepeatsDone`))
+      } else if (sensor.gateFalseSince === null) {
+        // A repeat parked by a closed gate is not "done": the gate part below says why.
+        parts.push(
+          status.repeatEverySec === undefined
+            ? i18n.t(`${DWELL_I18N}RepeatOff`)
+            : i18n.t(`${DWELL_I18N}RepeatsDone`),
+        )
       }
       if (sensor.gateFalseSince !== null) {
         parts.push(
@@ -786,6 +793,7 @@ export function dwellSensorLine(
               }),
         )
       }
+      if (sensor.notifyOnEnd) parts.push(i18n.t(`${DWELL_I18N}NotifyOnEnd`))
       return withTail(parts.join(' · '))
     }
   }
