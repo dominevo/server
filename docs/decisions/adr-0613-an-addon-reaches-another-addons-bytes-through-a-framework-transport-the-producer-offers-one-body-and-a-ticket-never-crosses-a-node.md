@@ -11,6 +11,8 @@ applies-to:
   - packages/addon-pipeline/src/recorder/addon/export-engine.ts
 ---
 
+> **Amended by [D1172](./adr-1172-a-node-stream-is-a-duplex-byte-session-between-two-nodes-spliced-by-the-hub-and-opened-only-by-an-offer.md), 2026-12-12.** A `peerBytes` ticket still never crosses a node and `peerBytes.open` still refuses `cross-node`. A long-lived duplex session between two nodes is now a node stream, opened against an offer and spliced by the hub.
+
 ## Context
 
 A clip export pulled the camera's bytes with `videoclips.readClipBytes`: a

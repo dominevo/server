@@ -4,12 +4,12 @@
 
 # Guards
 
-286 repository guards: 281 in `scripts/`,
+287 repository guards: 282 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (273)
+## Enforced by CI checks (274)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -197,6 +197,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-no-token-file-lookup.ts` | No tool looks for a specific token file: the `dominevo login` session is the credential. |
 | `scripts/check-no-tsc6-typecheck.ts` | TypeScript 7 (tsgo) is the only type-check engine (D832). No TS 6 type-check path comes back. |
 | `scripts/check-no-ui-optimism.ts` | The client-side optimism helpers stay removed from the UI (D1061). |
+| `scripts/check-node-stream-route-single-owner.ts` | Single-owner guard — a node stream's route and service name have ONE owner. |
 | `scripts/check-notification-tap-targets.ts` | A notification's tap URL lands on a page that PARSES it. |
 | `scripts/check-npm-orphan-packages.ts` | A published package whose source left the workspace must be DEPRECATED, not merely forgotten. |
 | `scripts/check-object-media-scope-required.ts` | an `object` media read MUST require NcEventMediaScope. |

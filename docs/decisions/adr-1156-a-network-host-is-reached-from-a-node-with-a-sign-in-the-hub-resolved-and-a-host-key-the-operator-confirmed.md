@@ -13,6 +13,8 @@ applies-to:
 
 > Amended by D1170: who may use it, and whose records these are.
 
+> **Amended by [D1172](./adr-1172-a-node-stream-is-a-duplex-byte-session-between-two-nodes-spliced-by-the-hub-and-opened-only-by-an-offer.md), 2026-12-12.** The terminal of a host reached from an agent is carried by a node stream. The sign-in still travels only inside the mesh call.
+
 ## Context
 
 Net tools keeps a list of network hosts (a NAS, a router, a server) and reaches
