@@ -7763,12 +7763,30 @@
       "loadFailed": "Impossibile caricare le integrazioni.",
       "noneTitle": "Nessuna integrazione installata",
       "noneDescription": "Installa prima un'integrazione, poi aggiungi i dispositivi da essa.",
-      "setUp": "Configura"
+      "setUp": "Configura",
+      "modeScan": "Cerca sulla rete",
+      "modeChildren": "Aggiunge i dispositivi collegati a {{name}}",
+      "modeNone": "I dispositivi si aggiungono a mano",
+      "deviceCount_one": "{{count}} dispositivo",
+      "deviceCount_other": "{{count}} dispositivi",
+      "instanceCount_one": "{{count}} integrazione",
+      "instanceCount_other": "{{count}} integrazioni",
+      "pickInstance": "Aggiungi un dispositivo a {{name}}",
+      "pickInstanceLabel": "Integrazione"
     },
     "browseIntegrations": "Sfoglia integrazioni",
     "removeFailed": {
       "title": "Impossibile rimuovere il dispositivo"
-    }
+    },
+    "byIntegration": {
+      "add": "Aggiungi",
+      "empty": "Ancora nessun dispositivo.",
+      "notSetUp": "Non ancora configurata",
+      "setUpHint": "Configura questa integrazione per aggiungere i suoi dispositivi."
+    },
+    "viewList": "Elenco",
+    "viewByIntegration": "Per integrazione",
+    "viewLabel": "Vista"
   },
   "embedPlayerPage": {
     "embedConfigError": "Errore di configurazione dell'embed:",

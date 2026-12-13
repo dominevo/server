@@ -1,12 +1,12 @@
 /**
- * add-device-targets — what the Devices page "Add device" picker offers.
+ * add-device-targets — what the Devices page "Add device" flow offers.
  *
- * An integration can take a new device when its addon is an installed
- * integration type that can add devices (`integrations.getAvailableTypes`, `canAdd`). Each such addon is
- * either already set up (one entry per instance, opened on the integration's
- * own add / scan / adopt flow) or not yet set up (offered the existing
- * integration wizard). A FIXED integration is declared by an addon and has no
- * add flow, so it is never offered.
+ * Every installed integration type (`integrations.getAvailableTypes`) is a way in. Its own
+ * `canAdd` is NOT a filter: on the server it means "another instance can be created", so a
+ * single-instance addon that is already set up reads `false` and must stay listed. What a type
+ * does next depends on how many instances it has: none → its setup wizard, one → that
+ * instance's Add device modal, several → a step to pick the instance (`addDeviceRoute`).
+ * A FIXED integration is declared by an addon and has no add flow, so it is never offered.
  *
  * Pure: no router, no React. The integration page address is `integrationPageHref`.
  */
@@ -15,8 +15,8 @@ import { integrationPageHref } from '@dominevo/types'
 export interface AddDeviceType {
   readonly addonId: string
   readonly name: string
-  /** The addon declares an add / discover / adopt flow. */
-  readonly canAdd: boolean
+  readonly description?: string
+  readonly iconUrl?: string | null
 }
 
 export interface AddDeviceInstance {
@@ -30,6 +30,8 @@ export interface AddDeviceInstance {
 export interface AddDeviceTarget {
   readonly addonId: string
   readonly name: string
+  readonly description: string
+  readonly iconUrl: string | null
   /** Set-up instances that can take a device; empty = the addon is installed but has none yet. */
   readonly instances: readonly AddDeviceInstance[]
 }
@@ -39,10 +41,11 @@ export function computeAddDeviceTargets(
   instances: readonly AddDeviceInstance[],
 ): readonly AddDeviceTarget[] {
   return types
-    .filter((type) => type.canAdd)
     .map((type) => ({
       addonId: type.addonId,
       name: type.name,
+      description: type.description ?? '',
+      iconUrl: type.iconUrl ?? null,
       instances: instances.filter(
         (i) => i.addonId === type.addonId && i.enabled && i.info?.['fixed'] !== true,
       ),
@@ -63,4 +66,64 @@ export function addDeviceUrl(addonId: string, instanceId: string): string {
 /** The existing integration wizard, opened on one addon (`?setup=`). */
 export function setupIntegrationUrl(addonId: string): string {
   return `/integrations?setup=${encodeURIComponent(addonId)}`
+}
+
+/** What the picker does once a provider is chosen. */
+export type AddDeviceRoute =
+  | { readonly kind: 'navigate'; readonly url: string }
+  | { readonly kind: 'pick-instance' }
+
+/** None → setup wizard, one → that instance's Add device modal, several → the instance step. */
+export function addDeviceRoute(target: AddDeviceTarget): AddDeviceRoute {
+  const [only, second] = target.instances
+  if (only === undefined) return { kind: 'navigate', url: setupIntegrationUrl(target.addonId) }
+  if (second === undefined) {
+    return { kind: 'navigate', url: addDeviceUrl(target.addonId, only.id) }
+  }
+  return { kind: 'pick-instance' }
+}
+
+/** What "Add device" does inside an instance; absent when the provider did not say. */
+export type AddDeviceMode = 'scan' | 'children' | 'none'
+
+/** The i18n key and default of the one-line mode description of an instance. */
+export function addDeviceModeLine(
+  mode: AddDeviceMode | undefined,
+  instanceName: string,
+): { readonly key: string; readonly fallback: string; readonly name: string } | null {
+  switch (mode) {
+    case 'scan':
+      return {
+        key: 'devices.addDevice.modeScan',
+        fallback: 'Scans the network',
+        name: instanceName,
+      }
+    case 'children':
+      return {
+        key: 'devices.addDevice.modeChildren',
+        fallback: 'Adds devices behind {{name}}',
+        name: instanceName,
+      }
+    case 'none':
+      return {
+        key: 'devices.addDevice.modeNone',
+        fallback: 'Devices are added by hand',
+        name: instanceName,
+      }
+    default:
+      return null
+  }
+}
+
+/** Devices per integration id, from the rows' resolved integration (unresolved rows count nowhere). */
+export function countDevicesByIntegration<D>(
+  devices: readonly D[],
+  integrationIdOf: (device: D) => string | null,
+): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>()
+  for (const device of devices) {
+    const id = integrationIdOf(device)
+    if (id !== null) counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  return counts
 }

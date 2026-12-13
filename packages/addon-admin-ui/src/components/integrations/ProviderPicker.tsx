@@ -28,6 +28,8 @@ export interface PickableProvider {
   readonly name: string
   readonly description: string
   readonly iconUrl?: string
+  /** A line under the tile (its state: "Set up", "2 integrations"); none by default. */
+  readonly footer?: ReactElement
 }
 
 /** The picker over a caller's providers instead of the integration types. */
@@ -104,7 +106,7 @@ export function ProviderPicker({
         key:
           provider.kind === undefined ? provider.addonId : `${provider.addonId}-${provider.kind}`,
         open: () => source.onPick(provider.addonId, provider.kind),
-        footer: null,
+        footer: provider.footer ?? null,
       }))
     }
     return (providerTypes ?? []).map((provider): PickerEntry => {
@@ -118,8 +120,9 @@ export function ProviderPicker({
         open: () => {
           const existing = provider.existingInstances[0]
           if (isUniqueExisting && existing !== undefined) {
-            onClose()
-            navigate(integrationDetailUrl(provider.addonId, existing.id))
+            // Replace the modal's own history entry: a close that goes back runs after this push
+            // and would pop the page we are opening.
+            navigate(integrationDetailUrl(provider.addonId, existing.id), { replace: true })
           } else {
             onSelect(
               provider.addonId,

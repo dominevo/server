@@ -17,7 +17,7 @@ import { devicePath } from '@dominevo/types'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Camera, AlertTriangle, Plug, Plus } from 'lucide-react'
+import { Camera, AlertTriangle, LayoutList, Layers, Plug, Plus } from 'lucide-react'
 import {
   Button,
   DeviceFleetTable,
@@ -32,6 +32,9 @@ import {
   useIntegrationsList,
   useSystem,
   useModalUrlOpenState,
+  useIntegrationsGetAvailableTypes,
+  ViewSwitch,
+  type ViewSwitchOption,
 } from '@dominevo/ui-library'
 
 import { useEventInvalidation } from '../hooks/useEventInvalidation'
@@ -40,6 +43,9 @@ import { ProviderIcon } from '../components/shared/ProviderIcon'
 import { deviceIntegrationIcon } from '../components/shared/device-integration-icon'
 import { AdminPage } from '../components/AdminPage'
 import { AddDevicePicker } from '../components/devices/AddDevicePicker'
+import { IntegrationGroups } from '../components/devices/IntegrationGroups'
+import { type DevicesView, useDevicesView } from '../components/devices/devices-view-preference'
+import { computeAddDeviceTargets } from '../lib/add-device-targets'
 import { BROWSE_INTEGRATIONS_URL } from '../lib/addon-kind-filter'
 import { splitOrphanDevices } from './devices-orphan-split'
 
@@ -83,6 +89,8 @@ export function DevicesPage(): ReactNode {
   // covers system caps. Keep the direct tRPC call until the integrations
   // surface is migrated to a capability.
   const { data: integrations } = useIntegrationsList(undefined)
+  const { data: providerTypes } = useIntegrationsGetAvailableTypes(undefined)
+  const [view, setView] = useDevicesView()
 
   // Batch-mode bulk mutations — wired to the same `deviceManager` caps the
   // per-device surfaces use. Each invalidates the deviceManager query slice on
@@ -165,6 +173,26 @@ export function DevicesPage(): ReactNode {
     [integrations],
   )
 
+  // The By integration groups claim nothing until both the providers and the integrations answered.
+  const groupTargets = useMemo(
+    () =>
+      providerTypes === undefined || integrations === undefined
+        ? null
+        : computeAddDeviceTargets(providerTypes, integrations),
+    [providerTypes, integrations],
+  )
+  const integrationIdOf = useCallback(
+    (device: DeviceItemDevice): string | null => {
+      const hit = integrationOf(device)
+      return hit.kind === 'resolved' ? hit.integration.id : null
+    },
+    [integrationOf],
+  )
+  const viewOptions: readonly ViewSwitchOption<DevicesView>[] = [
+    { id: 'list', label: t('devices.viewList', 'List'), icon: LayoutList },
+    { id: 'integration', label: t('devices.viewByIntegration', 'By integration'), icon: Layers },
+  ]
+
   const onNavigate = useCallback((deviceId: number) => navigate(devicePath(deviceId)), [navigate])
 
   return (
@@ -173,9 +201,16 @@ export function DevicesPage(): ReactNode {
       title={t('nav.devices', 'Devices')}
       // The list fills the page and scrolls inside; with orphans listed below
       // the page flows naturally instead and the outer area scrolls.
-      fill={orphanDevices.length === 0}
+      fill={orphanDevices.length === 0 && view === 'list'}
       actions={
         <>
+          <ViewSwitch
+            ariaLabel={t('devices.viewLabel', 'Layout')}
+            value={view}
+            onChange={setView}
+            options={viewOptions}
+            testId="devices-view"
+          />
           <Button variant="outline" size="sm" onClick={() => navigate(BROWSE_INTEGRATIONS_URL)}>
             <Plug className="h-3.5 w-3.5" />
             {t('devices.browseIntegrations', 'Browse integrations')}
@@ -188,22 +223,36 @@ export function DevicesPage(): ReactNode {
       }
     >
       <AddDevicePicker open={addOpen} onClose={() => setAddOpen(false)} />
-      <DeviceFleetTable
-        context="devices"
-        devices={activeDevices}
-        trpc={system.trpcClient}
-        filters={{ integrations: integrationOptions }}
-        integrationOf={integrationOf}
-        resolveIntegrationIcon={deviceIntegrationIcon}
-        resolveParent={resolveParent}
-        onNavigate={onNavigate}
-        rowOperation={removal.rowOperation}
-        batchActions={{
-          remove: removal.remove,
-          disable: disableMutation.mutate,
-          enable: enableMutation.mutate,
-        }}
-      />
+      {view === 'integration' ? (
+        <IntegrationGroups
+          targets={groupTargets}
+          devices={activeDevices}
+          integrationIdOf={integrationIdOf}
+          trpc={system.trpcClient}
+          integrationOf={integrationOf}
+          resolveIntegrationIcon={deviceIntegrationIcon}
+          resolveParent={resolveParent}
+          onNavigate={onNavigate}
+          rowOperation={removal.rowOperation}
+        />
+      ) : (
+        <DeviceFleetTable
+          context="devices"
+          devices={activeDevices}
+          trpc={system.trpcClient}
+          filters={{ integrations: integrationOptions }}
+          integrationOf={integrationOf}
+          resolveIntegrationIcon={deviceIntegrationIcon}
+          resolveParent={resolveParent}
+          onNavigate={onNavigate}
+          rowOperation={removal.rowOperation}
+          batchActions={{
+            remove: removal.remove,
+            disable: disableMutation.mutate,
+            enable: enableMutation.mutate,
+          }}
+        />
+      )}
 
       {orphanDevices.length > 0 && (
         <div className="mt-6 space-y-2">

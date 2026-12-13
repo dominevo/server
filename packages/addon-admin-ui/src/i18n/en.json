@@ -7688,12 +7688,30 @@
       "loadFailed": "Integrations could not be loaded.",
       "noneTitle": "No integration installed",
       "noneDescription": "Install an integration first, then add devices from it.",
-      "setUp": "Set up"
+      "setUp": "Set up",
+      "modeScan": "Scans the network",
+      "modeChildren": "Adds devices behind {{name}}",
+      "modeNone": "Devices are added by hand",
+      "deviceCount_one": "{{count}} device",
+      "deviceCount_other": "{{count}} devices",
+      "instanceCount_one": "{{count}} integration",
+      "instanceCount_other": "{{count}} integrations",
+      "pickInstance": "Add a device to {{name}}",
+      "pickInstanceLabel": "Integration"
     },
     "browseIntegrations": "Browse integrations",
     "removeFailed": {
       "title": "Could not remove the device"
-    }
+    },
+    "byIntegration": {
+      "add": "Add",
+      "empty": "No devices yet.",
+      "notSetUp": "Not set up yet",
+      "setUpHint": "Set this integration up to add its devices."
+    },
+    "viewList": "List",
+    "viewByIntegration": "By integration",
+    "viewLabel": "Layout"
   },
   "embedPlayerPage": {
     "embedConfigError": "Embed config error:",

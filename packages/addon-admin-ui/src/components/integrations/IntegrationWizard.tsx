@@ -314,9 +314,10 @@ export function IntegrationWizard({
         name: displayName,
         values: {},
       })
-      onClose()
+      // Replace the modal's own entry: closing it (a history back) before navigating would pop
+      // the page being opened.
       resetState()
-      navigate(`${integrationDetailUrl(addonId, result.id)}&add=1`)
+      navigate(`${integrationDetailUrl(addonId, result.id)}&add=1`, { replace: true })
     } catch {
       // Error is handled by mutation state (surfaced above the picker).
     }
@@ -397,11 +398,13 @@ export function IntegrationWizard({
 
   function finish(overrideProviderId?: string, options?: { readonly openAdd?: boolean }) {
     const targetId = overrideProviderId ?? createdProviderId ?? selectedAddonId
-    onClose()
     resetState()
     if (targetId && selectedAddonId) {
       const url = integrationDetailUrl(selectedAddonId, targetId)
-      navigate(options?.openAdd === true ? `${url}&add=1` : url)
+      // Replace the modal's own entry rather than closing it first: the close is a history back.
+      navigate(options?.openAdd === true ? `${url}&add=1` : url, { replace: true })
+    } else {
+      onClose()
     }
   }
 
@@ -544,8 +547,8 @@ export function IntegrationWizard({
                     size="sm"
                     onClick={() => {
                       const target = devicePath(redirected.deviceId)
-                      handleClose()
-                      navigate(target)
+                      resetState()
+                      navigate(target, { replace: true })
                     }}
                   >
                     {t('integrations.cameraRedirectedOpen')}

@@ -1,12 +1,19 @@
 import { integrationPageHref } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { addDeviceUrl, computeAddDeviceTargets, setupIntegrationUrl } from '../add-device-targets'
+import {
+  addDeviceModeLine,
+  addDeviceRoute,
+  addDeviceUrl,
+  computeAddDeviceTargets,
+  countDevicesByIntegration,
+  setupIntegrationUrl,
+} from '../add-device-targets'
 
 const types = [
   { addonId: 'provider-reolink', name: 'Reolink', canAdd: true },
   { addonId: 'provider-hue', name: 'Hue', canAdd: true },
   { addonId: 'notification-center', name: 'Alarm', canAdd: true },
-  { addonId: 'viewer', name: 'Viewer', canAdd: false },
+  { addonId: 'provider-onvif', name: 'ONVIF', canAdd: false },
 ]
 const inst = (id: string, addonId: string, extra: object = {}) => ({
   id,
@@ -22,15 +29,18 @@ describe('computeAddDeviceTargets', () => {
       inst('a', 'provider-reolink'),
       inst('b', 'provider-reolink', { enabled: false }),
     ])
-    expect(out.map((t) => t.name)).toEqual(['Alarm', 'Hue', 'Reolink'])
+    expect(out.map((t) => t.name)).toEqual(['Alarm', 'Hue', 'ONVIF', 'Reolink'])
     expect(out.find((t) => t.addonId === 'provider-reolink')?.instances.map((i) => i.id)).toEqual([
       'a',
     ])
     expect(out.find((t) => t.addonId === 'provider-hue')?.instances).toEqual([])
   })
 
-  it('skips a type that cannot add devices', () => {
-    expect(computeAddDeviceTargets(types, []).map((t) => t.addonId)).not.toContain('viewer')
+  it('keeps a single-instance addon that already has its instance (canAdd is "another one can be created")', () => {
+    const out = computeAddDeviceTargets(types, [inst('o', 'provider-onvif')])
+    const onvif = out.find((t) => t.addonId === 'provider-onvif')
+    expect(onvif?.instances.map((i) => i.id)).toEqual(['o'])
+    expect(out.map((t) => t.addonId)).toContain('provider-onvif')
   })
 
   it('drops an addon whose only integration is fixed', () => {
@@ -58,5 +68,47 @@ describe('urls', () => {
   })
   it('opens the wizard on the addon', () => {
     expect(setupIntegrationUrl('provider-hue')).toBe('/integrations?setup=provider-hue')
+  })
+})
+
+describe('addDeviceRoute', () => {
+  const target = (instances: readonly string[]) => ({
+    addonId: 'provider-reolink',
+    name: 'Reolink',
+    description: '',
+    iconUrl: null,
+    instances: instances.map((id) => inst(id, 'provider-reolink')),
+  })
+  it('no instance: the setup wizard', () => {
+    expect(addDeviceRoute(target([]))).toEqual({
+      kind: 'navigate',
+      url: '/integrations?setup=provider-reolink',
+    })
+  })
+  it('one instance: straight to its Add device flow', () => {
+    expect(addDeviceRoute(target(['a']))).toEqual({
+      kind: 'navigate',
+      url: addDeviceUrl('provider-reolink', 'a'),
+    })
+  })
+  it('several instances: ask which', () => {
+    expect(addDeviceRoute(target(['a', 'b']))).toEqual({ kind: 'pick-instance' })
+  })
+})
+
+describe('addDeviceModeLine', () => {
+  it('says what Add device does, and nothing when the provider did not say', () => {
+    expect(addDeviceModeLine('scan', 'Hub')?.fallback).toBe('Scans the network')
+    expect(addDeviceModeLine('children', 'Hub')?.fallback).toBe('Adds devices behind {{name}}')
+    expect(addDeviceModeLine(undefined, 'Hub')).toBeNull()
+  })
+})
+
+describe('countDevicesByIntegration', () => {
+  it('counts per resolved integration and ignores unresolved rows', () => {
+    const counts = countDevicesByIntegration(['a', 'a', 'b', 'x'], (d) => (d === 'x' ? null : d))
+    expect(counts.get('a')).toBe(2)
+    expect(counts.get('b')).toBe(1)
+    expect(counts.has('x')).toBe(false)
   })
 })
