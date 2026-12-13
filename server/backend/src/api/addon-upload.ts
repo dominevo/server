@@ -100,10 +100,15 @@ function servedHubCertPins(): readonly string[] {
   return fingerprint === null ? [] : [fingerprint]
 }
 
+/** The one logger method `buildHubHttpSource` needs, so a narrower route logger fits. */
+export interface HubSourceWarnLogger {
+  warn(message: string, context?: { readonly meta?: Record<string, unknown> }): void
+}
+
 export function buildHubHttpSource(
   buffer: Buffer,
   hubBaseUrl: string,
-  logger?: IScopedLogger,
+  logger?: HubSourceWarnLogger,
 ): Extract<AddonDeploySource, { kind: 'hub-http' }> {
   const staged = getDeployStageRegistry().stage(buffer)
   const hubCertSha256 = servedHubCertPins()

@@ -359,7 +359,7 @@ export async function bootManual(opts: BootOptions): Promise<BootedApp> {
         '$agent.deploy',
         {
           addonId: packageName,
-          source: buildHubHttpSource(bundle, await resolveClusterBaseUrl()),
+          source: buildHubHttpSource(bundle, await resolveClusterBaseUrl(), backfillLogger),
         },
         { nodeID: nodeId, timeout: AGENT_BACKFILL_RPC_TIMEOUT_MS },
       )

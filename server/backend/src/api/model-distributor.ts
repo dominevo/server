@@ -90,7 +90,7 @@ export async function distributeModelWith(
  */
 export function buildModelDistributorProvider(
   moleculer: MoleculerService | null,
-  loggingService: LoggingService,
+  loggingService: Pick<LoggingService, 'createLogger'>,
   /** The `local-network` cap's cluster address (`hub-cluster-url.ts`). */
   resolveClusterBaseUrl: ClusterBaseUrlResolver,
 ): IModelDistributorProvider {
@@ -101,7 +101,7 @@ export function buildModelDistributorProvider(
     isPresent: (entry, format) => isModelDownloaded(modelsDir, entry, format),
     fileExists: (rel) => fs.existsSync(path.join(modelsDir, rel)),
     tar: (files) => tarModelFiles(modelsDir, files),
-    stage: async (buffer) => buildHubHttpSource(buffer, await resolveClusterBaseUrl()),
+    stage: async (buffer) => buildHubHttpSource(buffer, await resolveClusterBaseUrl(), logger),
     callAgent: async (nodeId, payload) => {
       const broker = moleculer?.broker
       if (!broker) throw new Error('model-distributor: Moleculer broker unavailable')

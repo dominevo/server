@@ -11,6 +11,7 @@ import {
   serverRootDir,
   devUploadVersionDir,
 } from '../../server-root/index.js'
+import { clearHttpsListener } from '@dominevo/server/system'
 import { registerServerUploadPropagateRoute } from '../server-upload-propagate'
 import type { UploadAuthAddonRegistry, UploadAuthTokenVerifier } from '../upload-auth'
 
@@ -142,5 +143,27 @@ describe('POST /api/server-upload/propagate', () => {
       payload: { version: VERSION, nodeId: 'x' },
     })
     expect(res.statusCode).toBe(401)
+  })
+
+  it('warns when it stages an https source while the hub serves no certificate (planning#1170)', async () => {
+    clearHttpsListener()
+    seedHubUpload()
+    const warnings: string[] = []
+    registerServerUploadPropagateRoute(app, {
+      authService: stubVerifier,
+      addonRegistry: stubAddonRegistry,
+      logger: { ...silentLogger(), warn: (message) => void warnings.push(message) },
+      broker: { call: vi.fn(async () => ({ ok: true })) },
+      resolveClusterBaseUrl: async () => 'https://hub.example:4443',
+      dataDir,
+    })
+    await app.ready()
+    await app.inject({
+      method: 'POST',
+      url: '/api/server-upload/propagate',
+      headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
+      payload: { version: VERSION, nodeId: 'agent-a' },
+    })
+    expect(warnings.join(' ')).toMatch(/no certificate pin/)
   })
 })
