@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.60] - 2026-12-13
+
 ### Changed
 
 - Add-many dialogs (such as linking cameras) show a single confirm button on a phone: the Selected bar holds it and the footer is gone; Cancel is the close X
