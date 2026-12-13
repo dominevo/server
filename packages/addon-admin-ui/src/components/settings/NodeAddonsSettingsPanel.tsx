@@ -74,8 +74,9 @@ import {
 import { shapeSections, shownTab, type SectionShape } from '../../lib/settings-section-shape'
 
 import {
+  scopedSettingsWriter,
   useAddonSettingsUpdateDeviceSettings,
-  useAddonSettingsUpdateScopedSettings,
+  useCapCallExecutor,
   useAddonsList,
   useAudioAnalyzerReprobeAudioEngine,
   useDecoderReprobeHwaccel,
@@ -283,7 +284,7 @@ function splitSchemaWithValues(schemaWithValues: ConfigUISchemaWithValues): Stri
 // ---------------------------------------------------------------------------
 // Per-addon pane entry — read-only server-side payload that AddonFormPane
 // renders. Edit/dirty state is owned internally by each pane's
-// useFormSaveController; the parent only aggregates pending state via the
+// useSettingsForm; the parent only aggregates pending state via the
 // onStateChange callback (one shape per pane keyed by addonId).
 // ---------------------------------------------------------------------------
 
@@ -338,7 +339,7 @@ export function NodeAddonsSettingsPanel({
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const trpcClient = useSystem().trpcClient
-  const updateScopedMutation = useAddonSettingsUpdateScopedSettings()
+  const { execute: executeCalls } = useCapCallExecutor()
   const updateDeviceMutation = useAddonSettingsUpdateDeviceSettings()
   const reprobeHwaccelMutation = useDecoderReprobeHwaccel()
   const reprobeAudioEngineMutation = useAudioAnalyzerReprobeAudioEngine()
@@ -614,7 +615,7 @@ export function NodeAddonsSettingsPanel({
 
   // ── Build per-addon pane entries from the latest query payloads ──
   // Schema state is derived; pending edits live inside each
-  // AddonFormPane's useFormSaveController. The parent only aggregates
+  // AddonFormPane's useSettingsForm. The parent only aggregates
   // pendingKeys via the onStateChange callback.
   //
   // Last good (non-null) schema per addonId. Lets a pane survive the ~1s
@@ -669,7 +670,7 @@ export function NodeAddonsSettingsPanel({
       if (filteredSections.length === 0) continue
       // Re-build the schema-with-values shape with the same filter
       // applied. AddonFormPane uses both: the with-values shape feeds
-      // useFormSaveController's section walk for `immediate` flags;
+      // useSettingsForm's section walk for `immediate` flags;
       // serverValues is the flat overlay base.
       const filteredWithValues: ConfigUISchemaWithValues = {
         ...result,
@@ -758,20 +759,21 @@ export function NodeAddonsSettingsPanel({
       if (unowned.length > 0) {
         throw new Error(`${addonId}: no scoped setting declares ${unowned.join(', ')}`)
       }
-      const settled = await Promise.allSettled(
-        groups.map((group) =>
-          updateScopedMutation.mutateAsync({
+      // One `updateScopedSettings` per owning target, built by the engine's writer and run
+      // together; a target that fails is named, the ones that landed are stored.
+      const calls = groups.flatMap(
+        (group) =>
+          scopedSettingsWriter({
             addonId,
             cap: group.cap,
             scope: group.scope,
             ...(group.scope === 'node' ? { nodeId: effectiveNodeId } : {}),
-            patch: group.patch,
-          }),
-        ),
+          }).toCalls(group.patch).calls,
       )
+      const settled = await Promise.all(calls.map((call) => executeCalls([call]).then(([r]) => r)))
       const failed = settled.flatMap((outcome, index) => {
         const group = groups[index]
-        if (outcome.status !== 'rejected' || group === undefined) return []
+        if (outcome === undefined || outcome.status !== 'rejected' || group === undefined) return []
         const reason =
           outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)
         return [`${group.cap}/${group.scope}: ${reason}`]
@@ -785,7 +787,7 @@ export function NodeAddonsSettingsPanel({
     [
       level,
       paneEntries,
-      updateScopedMutation,
+      executeCalls,
       updateDeviceMutation,
       queryClient,
       effectiveNodeId,
@@ -1177,7 +1179,7 @@ export function NodeAddonsSettingsPanel({
  *
  * Pending state preservation: every pane is mounted unconditionally;
  * the inactive ones are hidden via `display: none`. AddonFormPane's
- * useFormSaveController would otherwise drop its overlay on each
+ * useSettingsForm would otherwise drop its overlay on each
  * tab switch. Hidden panes still report state changes through
  * onPaneStateChange so the parent's pendingByTab dot stays accurate
  * regardless of which tab is active.
@@ -1309,7 +1311,7 @@ function TabbedAddonPanes({
       <div className="space-y-2">
         {/*
          * Mount every pane; hide inactive ones via display:none so
-         * each pane's useFormSaveController overlay survives tab
+         * each pane's useSettingsForm overlay survives tab
          * switches. Without this, switching tabs would unmount the
          * inactive pane → controller resets pendingEdits → the
          * operator's typed-but-not-saved edits disappear silently.
