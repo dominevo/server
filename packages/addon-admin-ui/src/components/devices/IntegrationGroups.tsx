@@ -15,7 +15,11 @@ import {
   addDeviceModeLine,
   addDeviceUrl,
   instanceLabel,
-  type AddDeviceTarget,
+  type AddDeviceInstance,
+  type AddDeviceType,
+  computeIntegrationGroups,
+  type IntegrationGroupSpec,
+  providersWithoutInstance,
   setupIntegrationUrl,
 } from '../../lib/add-device-targets'
 import { ProviderIcon } from '../shared/ProviderIcon'
@@ -93,6 +97,7 @@ interface InstanceGroupProps extends SharedTableProps {
   readonly integrationId: string
   readonly name: string
   readonly devices: readonly DeviceItemDevice[]
+  readonly status: IntegrationGroupSpec['status']
   readonly defaultOpen: boolean
 }
 
@@ -103,6 +108,7 @@ function InstanceGroup({
   integrationId,
   name,
   devices,
+  status,
   defaultOpen,
   ...table
 }: InstanceGroupProps): ReactNode {
@@ -118,19 +124,27 @@ function InstanceGroup({
       name={instanceLabel(brand, name)}
       count={devices.length}
       modeLine={
-        line === null ? null : t(line.key, { defaultValue: line.fallback, name: line.name })
+        status === 'disabled'
+          ? t('devices.byIntegration.statusDisabled', 'Disabled')
+          : status === 'fixed'
+            ? t('devices.byIntegration.statusFixed', 'Managed by the system')
+            : line === null
+              ? null
+              : t(line.key, { defaultValue: line.fallback, name: line.name })
       }
       defaultOpen={defaultOpen}
       action={
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => navigate(addDeviceUrl(addonId, integrationId))}
-          data-testid={`devices-group-add-${integrationId}`}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          {t('devices.byIntegration.add', 'Add')}
-        </Button>
+        status !== 'active' ? null : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate(addDeviceUrl(addonId, integrationId))}
+            data-testid={`devices-group-add-${integrationId}`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t('devices.byIntegration.add', 'Add')}
+          </Button>
+        )
       }
     >
       {devices.length === 0 ? (
@@ -152,8 +166,10 @@ function InstanceGroup({
 }
 
 interface IntegrationGroupsProps extends SharedTableProps {
-  /** `null` while the integrations or provider types have not answered: nothing is claimed yet. */
-  readonly targets: readonly AddDeviceTarget[] | null
+  /** `null` while the provider types have not answered: nothing is claimed yet. */
+  readonly providerTypes: readonly AddDeviceType[] | null
+  /** `null` while the integrations list has not answered. */
+  readonly instances: readonly AddDeviceInstance[] | null
   readonly devices: readonly DeviceItemDevice[]
   /** The integration id each device resolves to, `null` when it resolves to none. */
   readonly integrationIdOf: (device: DeviceItemDevice) => string | null
@@ -165,14 +181,15 @@ interface IntegrationGroupsProps extends SharedTableProps {
  * no instance yet as collapsed groups with Set up.
  */
 export function IntegrationGroups({
-  targets,
+  providerTypes,
+  instances: allInstances,
   devices,
   integrationIdOf,
   ...table
 }: IntegrationGroupsProps): ReactNode {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  if (targets === null) {
+  if (providerTypes === null || allInstances === null) {
     return (
       <div className="space-y-2" data-testid="devices-groups-pending">
         <Skeleton className="h-12 w-full" />
@@ -180,22 +197,27 @@ export function IntegrationGroups({
       </div>
     )
   }
-  const instances = targets.flatMap((target) =>
-    target.instances.map((instance) => ({ target, instance })),
+  const devicesOf = (instanceId: string): readonly DeviceItemDevice[] =>
+    devices.filter((device) => integrationIdOf(device) === instanceId)
+  const groups = computeIntegrationGroups(
+    providerTypes,
+    allInstances,
+    (instanceId) => devicesOf(instanceId).length > 0,
   )
-  const notSetUp = targets.filter((target) => target.instances.length === 0)
-  const openByDefault = instances.length <= 3
+  const notSetUp = providersWithoutInstance(providerTypes, allInstances)
+  const openByDefault = groups.length <= 3
   return (
     <div className="space-y-2" data-testid="devices-groups">
-      {instances.map(({ target, instance }) => (
+      {groups.map((group) => (
         <InstanceGroup
-          key={instance.id}
-          addonId={target.addonId}
-          brand={target.name}
-          iconUrl={target.iconUrl}
-          integrationId={instance.id}
-          name={instance.name}
-          devices={devices.filter((device) => integrationIdOf(device) === instance.id)}
+          key={group.instance.id}
+          addonId={group.addonId}
+          brand={group.brand}
+          iconUrl={group.iconUrl}
+          integrationId={group.instance.id}
+          name={group.instance.name}
+          devices={devicesOf(group.instance.id)}
+          status={group.status}
           defaultOpen={openByDefault}
           {...table}
         />
@@ -205,7 +227,7 @@ export function IntegrationGroups({
           key={target.addonId}
           testId={`devices-group-setup-${target.addonId}`}
           addonId={target.addonId}
-          iconUrl={target.iconUrl}
+          iconUrl={target.iconUrl ?? null}
           name={target.name}
           count={null}
           modeLine={t('devices.byIntegration.notSetUp', 'Not set up yet')}

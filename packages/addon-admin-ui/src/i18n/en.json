@@ -7707,7 +7707,9 @@
       "add": "Add",
       "empty": "No devices yet.",
       "notSetUp": "Not set up yet",
-      "setUpHint": "Set this integration up to add its devices."
+      "setUpHint": "Set this integration up to add its devices.",
+      "statusDisabled": "Disabled",
+      "statusFixed": "Managed by the system"
     },
     "viewList": "List",
     "viewByIntegration": "By integration",

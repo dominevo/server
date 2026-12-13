@@ -173,14 +173,6 @@ export function DevicesPage(): ReactNode {
     [integrations],
   )
 
-  // The By integration groups claim nothing until both the providers and the integrations answered.
-  const groupTargets = useMemo(
-    () =>
-      providerTypes === undefined || integrations === undefined
-        ? null
-        : computeAddDeviceTargets(providerTypes, integrations),
-    [providerTypes, integrations],
-  )
   const integrationIdOf = useCallback(
     (device: DeviceItemDevice): string | null => {
       const hit = integrationOf(device)
@@ -192,6 +184,12 @@ export function DevicesPage(): ReactNode {
     { id: 'list', label: t('devices.viewList', 'List'), icon: LayoutList },
     { id: 'integration', label: t('devices.viewByIntegration', 'By integration'), icon: Layers },
   ]
+
+  const batchActions = {
+    remove: removal.remove,
+    disable: disableMutation.mutate,
+    enable: enableMutation.mutate,
+  }
 
   const onNavigate = useCallback((deviceId: number) => navigate(devicePath(deviceId)), [navigate])
 
@@ -225,7 +223,8 @@ export function DevicesPage(): ReactNode {
       <AddDevicePicker open={addOpen} onClose={() => setAddOpen(false)} />
       {view === 'integration' ? (
         <IntegrationGroups
-          targets={groupTargets}
+          providerTypes={providerTypes ?? null}
+          instances={integrations ?? null}
           devices={activeDevices}
           integrationIdOf={integrationIdOf}
           trpc={system.trpcClient}
@@ -246,11 +245,7 @@ export function DevicesPage(): ReactNode {
           resolveParent={resolveParent}
           onNavigate={onNavigate}
           rowOperation={removal.rowOperation}
-          batchActions={{
-            remove: removal.remove,
-            disable: disableMutation.mutate,
-            enable: enableMutation.mutate,
-          }}
+          batchActions={batchActions}
         />
       )}
 

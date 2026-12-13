@@ -58,6 +58,59 @@ export function computeAddDeviceTargets(
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** What the By integration view draws for one instance. */
+export interface IntegrationGroupSpec {
+  readonly addonId: string
+  /** The provider's display name; the addon id when the provider type is no longer installed. */
+  readonly brand: string
+  readonly iconUrl: string | null
+  readonly instance: AddDeviceInstance
+  /** `active` takes new devices; a disabled or system-managed instance only lists what it owns. */
+  readonly status: 'active' | 'disabled' | 'fixed'
+}
+
+/**
+ * One group per instance that is either active or owns a device, so a device is never filed
+ * nowhere because its instance is disabled or system-managed. Those get a status instead of Add.
+ */
+export function computeIntegrationGroups(
+  types: readonly AddDeviceType[],
+  instances: readonly AddDeviceInstance[],
+  ownsDevices: (instanceId: string) => boolean,
+): readonly IntegrationGroupSpec[] {
+  const typeOf = (addonId: string): AddDeviceType | undefined =>
+    types.find((type) => type.addonId === addonId)
+  return instances
+    .map((instance): IntegrationGroupSpec => {
+      const type = typeOf(instance.addonId)
+      return {
+        addonId: instance.addonId,
+        brand: type?.name ?? instance.addonId,
+        iconUrl: type?.iconUrl ?? null,
+        instance,
+        status: !instance.enabled
+          ? 'disabled'
+          : instance.info?.['fixed'] === true
+            ? 'fixed'
+            : 'active',
+      }
+    })
+    .filter((group) => group.status === 'active' || ownsDevices(group.instance.id))
+    .sort(
+      (a, b) => a.brand.localeCompare(b.brand) || a.instance.name.localeCompare(b.instance.name),
+    )
+}
+
+/** Installed providers with no instance at all, whatever its state: the ones to offer Set up. */
+export function providersWithoutInstance(
+  types: readonly AddDeviceType[],
+  instances: readonly AddDeviceInstance[],
+): readonly AddDeviceType[] {
+  return types
+    .filter((type) => !instances.some((instance) => instance.addonId === type.addonId))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
 /** The integration page opened on that instance's add / scan / adopt flow (`?add=1`). */
 export function addDeviceUrl(addonId: string, instanceId: string): string {
   return `${integrationPageHref(addonId, instanceId)}&add=1`

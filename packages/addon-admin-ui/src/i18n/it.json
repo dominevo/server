@@ -7782,7 +7782,9 @@
       "add": "Aggiungi",
       "empty": "Ancora nessun dispositivo.",
       "notSetUp": "Non ancora configurata",
-      "setUpHint": "Configura questa integrazione per aggiungere i suoi dispositivi."
+      "setUpHint": "Configura questa integrazione per aggiungere i suoi dispositivi.",
+      "statusDisabled": "Disattivata",
+      "statusFixed": "Gestita dal sistema"
     },
     "viewList": "Elenco",
     "viewByIntegration": "Per integrazione",

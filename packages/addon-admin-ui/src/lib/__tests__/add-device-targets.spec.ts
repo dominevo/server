@@ -1,6 +1,8 @@
 import { integrationPageHref } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
+  computeIntegrationGroups,
+  providersWithoutInstance,
   instanceLabel,
   addDeviceModeLine,
   addDeviceRoute,
@@ -134,5 +136,50 @@ describe('countDevicesByIntegration', () => {
     expect(counts.get('a')).toBe(2)
     expect(counts.get('b')).toBe(1)
     expect(counts.has('x')).toBe(false)
+  })
+})
+
+describe('computeIntegrationGroups', () => {
+  const types = [{ addonId: 'provider-reolink', name: 'Reolink' }]
+  const inst = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    addonId: 'provider-reolink',
+    name: id,
+    enabled: true,
+    ...extra,
+  })
+  const all = [
+    inst('live'),
+    inst('off', { enabled: false }),
+    inst('sys', { info: { fixed: true } }),
+    inst('empty-off', { enabled: false }),
+  ]
+
+  it('keeps a disabled or system-managed instance that owns devices, with its status', () => {
+    const groups = computeIntegrationGroups(types, all, (id) => id === 'off' || id === 'sys')
+    expect(groups.map((g) => [g.instance.id, g.status])).toEqual([
+      ['live', 'active'],
+      ['off', 'disabled'],
+      ['sys', 'fixed'],
+    ])
+  })
+
+  it('drops an inactive instance that owns nothing, and names an uninstalled provider by its addon id', () => {
+    expect(computeIntegrationGroups(types, all, () => false).map((g) => g.instance.id)).toEqual([
+      'live',
+    ])
+    const [orphan] = computeIntegrationGroups([], [inst('live')], () => false)
+    expect(orphan?.brand).toBe('provider-reolink')
+  })
+})
+
+describe('providersWithoutInstance', () => {
+  it('offers Set up only for a provider with no instance in any state', () => {
+    const types = [
+      { addonId: 'a', name: 'A' },
+      { addonId: 'b', name: 'B' },
+    ]
+    const instances = [{ id: 'i', addonId: 'a', name: 'i', enabled: false }]
+    expect(providersWithoutInstance(types, instances).map((t) => t.addonId)).toEqual(['b'])
   })
 })
