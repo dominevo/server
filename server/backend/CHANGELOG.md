@@ -7,17 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A person can now mint an API token narrowed to one capability whose methods they already reach (baseline or a held feature, never admin or device-scope); it is dropped whole if they later lose that reach.
+- New notification-buckets capability, mintable into a person's scoped token
+- Notification buckets: list no longer exposes other people's buckets or grants to non-managers
+
 ## [0.1.124] - 2026-12-13
 
 ### Added
 
 - Event media can include the camera audio for notifications (new audio kind on the stream broker capability)
-- A person can now mint an API token narrowed to one capability whose methods they already reach (baseline or a held feature, never admin or device-scope); it is dropped whole if they later lose that reach.
-- New notification-buckets capability, mintable into a person's scoped token
 
 ### Changed
-
-- Notification buckets: list no longer exposes other people's buckets or grants to non-managers
 
 ## [0.1.123] - 2026-12-13
 
@@ -32,13 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rebuilt against updated dependencies.
 ### Added
 
-
 ## [0.1.121] - 2026-12-12
 
 ### Changed
 
 - A notification group no longer goes dead when a slow member (an Alexa announcement) outlives the call: one deadline bounds the whole group, and a member still running is pending
-
 
 ## [0.1.120] - 2026-12-12
 
@@ -273,14 +273,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-
 ## [0.1.94] - 2026-12-06
 
 ### Changed
 
 - Rebuilt against updated dependencies.
 ### Changed
-
 
 ## [0.1.93] - 2026-12-06
 
@@ -734,7 +732,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A signed-in user who did not use a passkey is now told which of their passkeys are bound to a domain the hub no longer uses, and the Network page can preview which users a new public endpoint would orphan.
 
 ### Fixed
-
 
 ### Fixed
 
@@ -1200,7 +1197,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-
 ## [1.2.930] - 2026-11-21
 
 ### Changed
@@ -1240,7 +1236,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications: a notifier group delivers one notification to several notifiers, each member with its own schedule, alarm-state, fields, priority and throttle policy
 
 ### Changed
-
 
 ## [1.2.924] - 2026-11-20
 

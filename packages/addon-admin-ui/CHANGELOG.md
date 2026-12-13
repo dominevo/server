@@ -7,16 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A group delivery shows a member skipped because the recipient muted the bucket
+- The notification History page lists messages posted to a bucket from outside, with the bucket, text and priority and no camera
+
 ## [0.1.98] - 2026-12-13
 
 ### Added
 
 - The rule editor has an "Attach the audio of the event" option, with a warning when no selected target supports audio
-- A group delivery shows a member skipped because the recipient muted the bucket
 
 ### Changed
-
-- The notification History page lists messages posted to a bucket from outside, with the bucket, text and priority and no camera
 
 ## [0.1.97] - 2026-12-13
 
@@ -26,7 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.96] - 2026-12-12
 ### Added
-
 
 ### Changed
 
@@ -251,14 +252,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The climate window event can be picked in a device notification rule
 ### Changed
 
-
 ## [0.1.73] - 2026-12-06
 
 ### Changed
 
 - Rebuilt against updated dependencies.
 ### Changed
-
 
 ## [0.1.72] - 2026-12-06
 
@@ -423,7 +422,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt against updated dependencies.
 ### Changed
-
 
 ## [0.1.47] - 2026-12-03
 

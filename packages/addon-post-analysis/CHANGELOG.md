@@ -7,20 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A person may address a notification rule to a bucket they are allowed to use
+- A rule saved against a notification bucket is re-checked at send time; external bucket posts appear in the History
+- The notification History shows bucket posts on every page, and a paged History no longer steps over a post
+
 ## [0.1.48] - 2026-12-13
 
 ### Added
 
 - A notification rule can attach the audio of the event; when the audio is missing the reason is logged
-- A person may address a notification rule to a bucket they are allowed to use
 
 ### Changed
 
-- A rule saved against a notification bucket is re-checked at send time; external bucket posts appear in the History
-
 ### Fixed
-
-- The notification History shows bucket posts on every page, and a paged History no longer steps over a post
 
 ## [0.1.47] - 2026-12-12
 

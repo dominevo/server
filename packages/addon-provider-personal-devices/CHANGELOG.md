@@ -7,16 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Notification buckets: a shared target that pushes to every recipient's phones, honouring each person's mute, with a message API for outside systems
+- Notification buckets: grants and the everyone grant are restricted, names and counts are bounded, disabled users and phoneless users are skipped and logged, each post is recorded with per-recipient outcomes, per-sender rate limit
+
 ## [0.1.8] - 2026-12-13
 
 ### Added
 
 - App notifications carry up to 8 attachments including the event audio from app 0.1.83; older apps keep 4 without audio
-- Notification buckets: a shared target that pushes to every recipient's phones, honouring each person's mute, with a message API for outside systems
 
 ### Changed
-
-- Notification buckets: grants and the everyone grant are restricted, names and counts are bounded, disabled users and phoneless users are skipped and logged, each post is recorded with per-recipient outcomes, per-sender rate limit
 
 ## [0.1.7] - 2026-12-12
 
