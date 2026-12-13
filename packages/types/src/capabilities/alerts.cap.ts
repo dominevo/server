@@ -96,7 +96,7 @@ export const alertsCapability = {
         .optional(),
       z.array(AlertSchema).readonly(),
     ),
-    /** How many alerts are unread. */
+    /** How many IMPORTANT alerts are unread (the bell badge); informational and running ones are not counted. */
     getUnreadCount: method(z.void(), z.number()),
     /** Mark one alert as read. */
     markRead: method(z.object({ alertId: z.string() }), z.void(), {

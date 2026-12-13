@@ -84,7 +84,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "alarmPanel.trigger": "Force the panel into the triggered state — used by HA automations to surface external sensor events through the panel (e.g. a Reolink camera intrusion event firing the security system). Provider rejects when the panel hardware doesn't support a software-initiated trigger.",
   "alerts.dismiss": "Dismiss one alert.",
   "alerts.emit": "Raise a new alert.",
-  "alerts.getUnreadCount": "How many alerts are unread.",
+  "alerts.getUnreadCount": "How many IMPORTANT alerts are unread (the bell badge); informational and running ones are not counted.",
   "alerts.list": "List alerts, optionally only unread ones.",
   "alerts.markAllRead": "Mark every alert as read.",
   "alerts.markRead": "Mark one alert as read.",
