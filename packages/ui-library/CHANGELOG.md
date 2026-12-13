@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Device pickers and device rows ask the shared device-grouping predicates instead of comparing the container type; behaviour unchanged
 - DialogContent takes an inline prop that draws the dialog open in the page flow, for galleries and design captures
+- Live view keeps its audio after a camera reconnects
 
 ## [0.1.60] - 2026-12-13
 
