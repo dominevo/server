@@ -8,6 +8,7 @@ import React from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import {
   EmptyState,
+  Icon,
   MenuRow,
   ScreenToolbar,
   Section,
@@ -17,6 +18,7 @@ import {
   useKitTheme,
   type DataListStatusTone,
   type KitHeaderAction,
+  type KitIconComponent,
 } from '@dominevo/viewer-kit'
 import type { AdminRead } from './admin-read.js'
 import {
@@ -26,6 +28,7 @@ import {
   TILE_MIN_WIDTH,
   TYPOGRAPHY,
 } from './admin-tokens.js'
+import { BAR_GLYPH, GLYPH, type GlyphName } from './glyphs.js'
 import type { ReadState } from './read-model.js'
 import { useAdminT } from './use-admin-t.js'
 
@@ -76,10 +79,64 @@ export function usePushedScreen(onBack: () => void): void {
   })
 }
 
-/** The toolbar's refresh action. */
+/**
+ * The toolbar's refresh action: read this screen's data again. It sits behind the bar's `⋯`, under its
+ * name, because the host's bar already carries a circular-arrow button of its own (reload the app):
+ * two such glyphs side by side cannot be told apart.
+ */
 export function useRefreshAction(onPress: () => void): KitHeaderAction {
   const t = useAdminT()
-  return { id: 'refresh', icon: 'refresh', label: t('shell.refresh'), onPress }
+  return {
+    id: 'refresh',
+    icon: BAR_GLYPH.refresh,
+    label: t('shell.refresh'),
+    onPress,
+    overflow: true,
+  }
+}
+
+/** A catalog glyph as the icon component a kit settings row takes. */
+export function glyphIcon(name: GlyphName): KitIconComponent {
+  return function Glyph({ size, color }) {
+    return <Icon name={name} size={typeof size === 'number' ? size : undefined} color={color} />
+  }
+}
+
+/** The size the host draws a menu row's glyph at. */
+const ACTION_GLYPH_SIZE = 18
+
+/**
+ * A row that does something (restart, update, remove, edit): the kit's menu row with a glyph from the
+ * whole catalog, coloured the way the row colours its own.
+ */
+export function ActionRow({
+  label,
+  glyph,
+  onPress,
+  destructive = false,
+  disabled = false,
+}: {
+  readonly label: string
+  readonly glyph: GlyphName
+  readonly onPress: () => void
+  readonly destructive?: boolean
+  readonly disabled?: boolean
+}): React.JSX.Element {
+  const { colors } = useKitTheme()
+  const ink = disabled
+    ? colors.foregroundDisabled
+    : destructive
+      ? colors.danger
+      : colors.foregroundMuted
+  return (
+    <MenuRow
+      label={label}
+      onPress={onPress}
+      destructive={destructive}
+      disabled={disabled}
+      leading={<Icon name={glyph} size={ACTION_GLYPH_SIZE} color={ink} />}
+    />
+  )
 }
 
 export function BlockSkeleton({ count = 1 }: { readonly count?: number }): React.JSX.Element {
@@ -127,7 +184,11 @@ export function ReadErrorRow({
   const t = useAdminT()
   return (
     <Section>
-      <MenuRow label={t('shell.read.partFailed', { part: label })} onPress={onRetry} />
+      <ActionRow
+        label={t('shell.read.partFailed', { part: label })}
+        glyph={GLYPH.retry}
+        onPress={onRetry}
+      />
     </Section>
   )
 }

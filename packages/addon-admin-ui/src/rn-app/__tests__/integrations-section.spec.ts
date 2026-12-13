@@ -14,6 +14,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { PLUGIN_HOST_API } from '../../server/admin-native-app'
+import { rowTag, thumbAttrs } from './thumb-attrs.js'
 import {
   RAW_DESCRIPTION,
   RAW_DEVICES,
@@ -168,7 +169,7 @@ function passthrough(name: string): React.FC<Props> {
     const pressable = typeof onPress === 'function' && props.disabled !== true
     return React.createElement(
       'div',
-      { 'data-kit': name, 'data-row': words[0] ?? '' },
+      { 'data-kit': name, 'data-row': words[0] ?? '', ...thumbAttrs(props.thumbnail) },
       pressable ? pressButton(words[0] ?? '', () => void onPress(), 'press') : null,
       ` ${text} `,
       ...extras.map((extra, i) => React.createElement(React.Fragment, { key: i }, extra)),
@@ -186,6 +187,8 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
   const fixed: Readonly<Record<string, unknown>> = {
     HOST_API: PLUGIN_HOST_API,
     useKitIsAdmin: () => true,
+    useHubUrl: () => (path: string) => `hub:${path}`,
+    useAuthHeaders: () => (): Record<string, string> => ({ Authorization: 'Bearer test' }),
     useKitLanguage: () => ({ preference: 'en', resolved: 'en' }),
     useKitTheme: () => ({ colors: { warning: 'warning', foregroundMuted: 'muted' } }),
     useCapQuery: (cap: string, method: string, input: unknown, opts?: QueryOpts) => {
@@ -312,6 +315,7 @@ function sectionOf(host: FakeHost): FakeSection {
 
 interface Mounted {
   readonly text: () => string
+  readonly html: () => string
   /** The words of the one row titled `title`. */
   readonly row: (title: string) => string
   readonly has: (label: string) => boolean
@@ -349,6 +353,7 @@ function mountSection(host: FakeHost): Mounted {
   }
   return {
     text: () => container.textContent ?? '',
+    html: () => container.innerHTML,
     row: (title) => {
       const rows = [...container.querySelectorAll('[data-kit="DataListRow"]')].filter(
         (el) => el.getAttribute('data-row') === title,
@@ -415,6 +420,27 @@ describe('the Integrations list', () => {
     const { 'deviceManager.listAll': _fleet, ...rest } = LISTED
     const screen = mountSection(newHost({ answers: rest }))
     expect(screen.row('Garage recorder')).not.toMatch(/device/)
+  })
+
+  it('draws the logo of an addon that declares an icon file, asked with the session, and guesses no other', () => {
+    const addons = [
+      { manifest: { id: 'provider-cam', icon: 'assets/icon.svg' } },
+      { manifest: { id: 'provider-hub', icon: 'network' } },
+    ]
+    const html = mountSection(newHost({ answers: { ...LISTED, 'addons.list': addons } })).html()
+    const garage = rowTag(html, 'Garage recorder')
+    expect(garage).toContain('data-logo="hub:/api/addon-assets/provider-cam/assets/icon.svg"')
+    expect(garage).toContain('data-auth="Bearer test"')
+    // An icon NAME is not a file: no address is made up for it, the glyph stands in.
+    const bridge = rowTag(html, 'Éclair bridge')
+    expect(bridge).not.toContain('data-logo')
+    expect(bridge).toContain('data-glyph="plug"')
+  })
+
+  it('draws the glyph, and asks for no image, while the addon list has not answered', () => {
+    const html = mountSection(newHost({ answers: LISTED })).html()
+    expect(html).not.toContain('data-logo')
+    expect(rowTag(html, 'Garage recorder')).toContain('data-glyph="plug"')
   })
 
   it('is a skeleton until the hub answers, never an empty list', () => {

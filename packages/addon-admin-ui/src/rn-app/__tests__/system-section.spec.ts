@@ -11,6 +11,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PLUGIN_HOST_API } from '../../server/admin-native-app'
+import { rowTag, thumbAttrs } from './thumb-attrs.js'
 import {
   RAW_ADDONS,
   RAW_ADDON_UPDATES,
@@ -134,7 +135,7 @@ function passthrough(name: string): React.FC<Props> {
     const pressable = typeof onPress === 'function' && props.disabled !== true
     return React.createElement(
       'div',
-      { 'data-kit': name },
+      { 'data-kit': name, ...thumbAttrs(props.thumbnail) },
       pressable
         ? React.createElement(
             'button',
@@ -268,6 +269,8 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
     HOST_API: PLUGIN_HOST_API,
     KEEP_SECRET: { kind: 'keep' },
     useKitIsAdmin: () => true,
+    useHubUrl: () => (path: string) => `hub:${path}`,
+    useAuthHeaders: () => (): Record<string, string> => ({ Authorization: 'Bearer test' }),
     useKitLanguage: () => ({ preference: 'en', resolved: 'en' }),
     useKitTheme: () => ({
       colors: { warning: 'warning', foregroundMuted: 'muted' },
@@ -457,6 +460,7 @@ function newHost(overrides: Partial<FakeHost> = {}): FakeHost {
 
 interface Mounted {
   readonly text: () => string
+  readonly html: () => string
   readonly has: (label: string) => boolean
   readonly press: (label: string) => Promise<void>
   readonly type: (field: string, value: string) => Promise<void>
@@ -488,6 +492,7 @@ function open(host: FakeHost): Mounted {
   }
   const view: Mounted = {
     text: () => container.textContent ?? '',
+    html: () => container.innerHTML,
     has: (label) => find(label) !== null,
     press: async (label) => {
       const button = find(label)
@@ -517,11 +522,33 @@ function open(host: FakeHost): Mounted {
 const lastRead = (host: FakeHost, key: string): unknown =>
   host.reads.filter((r) => r.key === key).at(-1)?.input
 
+function manifestOf(row: unknown): object {
+  if (typeof row !== 'object' || row === null || !('manifest' in row)) return {}
+  return typeof row.manifest === 'object' && row.manifest !== null ? row.manifest : {}
+}
+
 describe('System › Addons', () => {
   it('draws skeletons while the hub has not answered, and no empty state', () => {
     const view = open(newHost({ answers: {} }))
     expect(view.text()).not.toContain('No addons installed')
     expect(view.text()).not.toContain('Pipeline')
+  })
+  it('an addon row draws the icon file its manifest declares, and the addon glyph without one', () => {
+    const [pipeline, ...others] = RAW_ADDONS
+    const withIcon = {
+      manifest: { ...manifestOf(pipeline), icon: 'assets/icon.svg' },
+      process: { pid: 4242, mode: 'forked', state: 'running' },
+      health: { phase: 'healthy', lastError: null },
+    }
+    const html = open(
+      newHost({ answers: { ...ANSWERED, 'addons.list': [withIcon, ...others] } }),
+    ).html()
+    const row = rowTag(html, 'Pipeline')
+    expect(row).toContain('data-logo="hub:/api/addon-assets/pipeline/assets/icon.svg"')
+    expect(row).toContain('data-auth="Bearer test"')
+    const plain = rowTag(html, 'Auth')
+    expect(plain).not.toContain('data-logo')
+    expect(plain).toContain('data-glyph="puzzle"')
   })
   it('a hub that answered with no addon is an empty state', () => {
     expect(open(newHost({ answers: { ...ANSWERED, 'addons.list': [] } })).text()).toContain(

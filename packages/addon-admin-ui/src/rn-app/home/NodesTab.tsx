@@ -13,6 +13,7 @@ import { useAdminT } from '../shared/use-admin-t.js'
 import type { HomeData } from './home-api.js'
 import { nodeStatus } from './health-model.js'
 import type { DirectoryNode, TopologyNode } from './home-schemas.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 
 export interface NodesTabProps {
   readonly data: HomeData
@@ -44,7 +45,7 @@ export function NodesTab({ data, onOpenNode }: NodesTabProps): React.JSX.Element
       {(directory) =>
         directory.nodes.length === 0 ? (
           <EmptyState
-            icon="network"
+            icon={BAR_GLYPH.nodes}
             title={t('home.nodes.emptyTitle')}
             body={t('home.nodes.emptyBody')}
           />
@@ -59,6 +60,7 @@ export function NodesTab({ data, onOpenNode }: NodesTabProps): React.JSX.Element
                     key={node.id}
                     title={node.name}
                     subtitle={detail?.version ?? undefined}
+                    thumbnail={{ glyph: node.isHub ? GLYPH.hub : GLYPH.node }}
                     badges={node.isHub ? [{ label: t('home.nodes.hub') }] : undefined}
                     values={loadValues(detail, t)}
                     status={rowTone(status)}

@@ -5,7 +5,9 @@
  * is not drawn: no test row for a provider that declares no test.
  */
 import React from 'react'
-import { MenuRow, Section, useConfirm, useNotice } from '@dominevo/viewer-kit'
+import { Section, useConfirm, useNotice } from '@dominevo/viewer-kit'
+import { ActionRow } from '../shared/AdminUi.js'
+import { GLYPH } from '../shared/glyphs.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import { useRestartAddon, useTestInstance } from './integrations-api.js'
 import { parseTestResult, type IntegrationRow } from './integrations-schemas.js'
@@ -91,14 +93,16 @@ export function IntegrationActions({
   return (
     <Section title={t('integrations.actions.title')}>
       {canTest ? (
-        <MenuRow
+        <ActionRow
           label={t('integrations.actions.test')}
+          glyph={GLYPH.test}
           disabled={busy}
           onPress={() => void onTest()}
         />
       ) : null}
-      <MenuRow
+      <ActionRow
         label={t('integrations.actions.restart')}
+        glyph={GLYPH.restart}
         destructive
         disabled={busy}
         onPress={() => void onRestart()}

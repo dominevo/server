@@ -150,6 +150,8 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
   const fixed: Readonly<Record<string, unknown>> = {
     HOST_API: PLUGIN_HOST_API,
     useKitIsAdmin: () => host.isAdmin,
+    useHubUrl: () => (path: string) => `hub:${path}`,
+    useAuthHeaders: () => (): Record<string, string> => ({ Authorization: 'Bearer test' }),
     useKitLanguage: () => ({ preference: 'en', resolved: 'en' }),
     useKitTheme: () => ({ colors: { warning: 'warning', foregroundMuted: 'muted' } }),
     useCapQuery: (cap: string, method: string) => fakeQuery(host, cap, method),

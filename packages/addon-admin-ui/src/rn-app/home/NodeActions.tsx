@@ -4,7 +4,9 @@
  * An action with nothing to do is not drawn: no update row without a newer version.
  */
 import React, { useEffect } from 'react'
-import { JobProgress, MenuRow, Section, useConfirm, useNotice } from '@dominevo/viewer-kit'
+import { JobProgress, Section, useConfirm, useNotice } from '@dominevo/viewer-kit'
+import { ActionRow } from '../shared/AdminUi.js'
+import { GLYPH } from '../shared/glyphs.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import { nodeRouting, useRestartServer } from './home-api.js'
 import { serverUpdateTarget } from './health-model.js'
@@ -87,14 +89,16 @@ export function NodeActions({
       )}
       <Section title={t('home.actions.title')}>
         {target === null ? null : (
-          <MenuRow
+          <ActionRow
             label={t('home.actions.updateTo', { version: target })}
+            glyph={GLYPH.update}
             disabled={busy}
             onPress={() => void onUpdate(target)}
           />
         )}
-        <MenuRow
+        <ActionRow
           label={t('home.actions.restart')}
+          glyph={GLYPH.restart}
           destructive
           disabled={busy}
           onPress={() => void onRestart()}

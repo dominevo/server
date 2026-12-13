@@ -9,7 +9,6 @@ import {
   DataListRow,
   EmptyState,
   KeyValueCard,
-  MenuRow,
   Section,
   useConfirm,
   useNotice,
@@ -17,6 +16,7 @@ import {
   type KeyValueItem,
 } from '@dominevo/viewer-kit'
 import {
+  ActionRow,
   Note,
   ReadGate,
   Screen,
@@ -42,6 +42,7 @@ import {
 import { SessionRows } from './SessionRows.js'
 import { errorText, useSetUserAccess, useSetUserAdmin, type AccessData } from './system-api.js'
 import type { GrantItem, UserSummary } from './system-schemas.js'
+import { GLYPH } from '../shared/glyphs.js'
 
 export interface UserDetailScreenProps {
   readonly userId: string
@@ -130,8 +131,9 @@ function RoleAction({ user, onChanged }: UserWriteProps): React.JSX.Element {
   }
   return (
     <Section title={t('system.user.role')}>
-      <MenuRow
+      <ActionRow
         label={t(`system.user.makeRole.${change.role}`)}
+        glyph={change.isAdmin ? GLYPH.makeAdmin : GLYPH.makeViewer}
         disabled={setAdmin.isPending || setAccess.isPending}
         onPress={() => void onPress()}
       />
@@ -187,6 +189,7 @@ function Permissions({ user, groups, grants, onChanged }: PermissionsProps): Rea
         values={[t(row.on ? 'system.user.allowed' : 'system.user.denied')]}
         badges={row.overridden ? [{ label: t('system.user.custom'), tone: 'info' }] : undefined}
         status={row.on ? 'success' : 'neutral'}
+        statusGlyph={row.on ? GLYPH.permissionOn : GLYPH.permissionOff}
         statusLabel={t(row.on ? 'system.user.allowed' : 'system.user.denied')}
         onPress={setAccess.isPending ? undefined : () => void onToggle(row, label)}
       />

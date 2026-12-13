@@ -22,7 +22,10 @@ import {
   rowTone,
   useRefreshAction,
 } from '../shared/AdminUi.js'
+import { addonAssetPath } from '../shared/addon-icons-model.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
+import { useAssetThumbnail } from '../shared/use-addon-logos.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import type { Translate } from '../i18n/index.js'
 import {
@@ -45,8 +48,20 @@ function updateBadges(row: AddonRow, t: Translate): readonly DataListRowBadge[] 
   if (row.update === null) return undefined
   const version = row.update.latestVersion
   return row.update.blocked
-    ? [{ label: t('system.addons.updateHeld', { version }), tone: 'warning' }]
-    : [{ label: t('system.addons.updateTo', { version }), tone: 'info' }]
+    ? [
+        {
+          label: t('system.addons.updateHeld', { version }),
+          tone: 'warning',
+          icon: BAR_GLYPH.locked,
+        },
+      ]
+    : [
+        {
+          label: t('system.addons.updateTo', { version }),
+          tone: 'info',
+          icon: BAR_GLYPH.update,
+        },
+      ]
 }
 
 export function AddonsTab({ tabs, data, onOpenAddon }: AddonsTabProps): React.JSX.Element {
@@ -54,6 +69,7 @@ export function AddonsTab({ tabs, data, onOpenAddon }: AddonsTabProps): React.JS
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<readonly AddonFilter[]>([])
   const refresh = useRefreshAction(data.reloadAll)
+  const thumbnail = useAssetThumbnail()
   const updates = known(data.updates.state)
   const chips: readonly FilterChipOption[] = [
     { id: 'updates', label: t('system.addons.filterUpdates') },
@@ -73,7 +89,7 @@ export function AddonsTab({ tabs, data, onOpenAddon }: AddonsTabProps): React.JS
             if (addons.length === 0) {
               return (
                 <EmptyState
-                  icon="plug"
+                  icon={BAR_GLYPH.addons}
                   title={t('system.addons.emptyTitle')}
                   body={t('system.addons.emptyBody')}
                 />
@@ -99,6 +115,7 @@ export function AddonsTab({ tabs, data, onOpenAddon }: AddonsTabProps): React.JS
                 ) : null}
                 {rows.length === 0 ? (
                   <EmptyState
+                    icon={BAR_GLYPH.search}
                     title={t('system.addons.noMatchTitle')}
                     action={{
                       label: t('system.addons.clearFilters'),
@@ -112,6 +129,12 @@ export function AddonsTab({ tabs, data, onOpenAddon }: AddonsTabProps): React.JS
                         key={row.addon.id}
                         title={row.addon.name}
                         subtitle={`${row.addon.packageName} ${row.addon.packageVersion}`}
+                        thumbnail={thumbnail(
+                          row.addon.iconAsset === null
+                            ? null
+                            : addonAssetPath(row.addon.id, row.addon.iconAsset),
+                          GLYPH.addon,
+                        )}
                         badges={updateBadges(row, t)}
                         status={rowTone(row.status)}
                         statusLabel={t(`home.status.${row.status}`)}

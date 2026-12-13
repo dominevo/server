@@ -22,7 +22,9 @@ import {
   usePushedScreen,
   useRefreshAction,
 } from '../shared/AdminUi.js'
+import { BAR_GLYPH, GLYPH, deviceKindGlyph } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
+import { useAddonLogos } from '../shared/use-addon-logos.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import type { Translate } from '../i18n/index.js'
 import { InstanceSettings } from './InstanceSettings.js'
@@ -100,6 +102,7 @@ function StatusReasonRow({
         })}
         subtitle={verdict.detail ?? undefined}
         titleLines={2}
+        thumbnail={{ glyph: problem ? GLYPH.problem : GLYPH.status }}
         status={
           verdict.status === 'failed'
             ? 'danger'
@@ -123,7 +126,7 @@ function DeviceRows({ devices }: { readonly devices: readonly DeviceRow[] }): Re
   if (devices.length === 0) {
     return (
       <EmptyState
-        icon="monitor"
+        icon={BAR_GLYPH.devices}
         title={t('integrations.devices.emptyTitle')}
         body={t('integrations.devices.emptyBody')}
       />
@@ -138,6 +141,7 @@ function DeviceRows({ devices }: { readonly devices: readonly DeviceRow[] }): Re
             key={device.id}
             title={device.name}
             subtitle={device.type}
+            thumbnail={{ glyph: deviceKindGlyph(device.type) }}
             status={device.online && !device.disabled ? 'success' : 'neutral'}
             statusLabel={t(deviceStatusKey(device))}
             values={[t(deviceStatusKey(device))]}
@@ -156,6 +160,7 @@ export function IntegrationDetailScreen({
   const t = useAdminT()
   const { resolved: language } = useKitLanguage()
   usePushedScreen(onBack)
+  const logoFor = useAddonLogos()
 
   const rows = known(data.integrations.state)
   const row = rows?.find((r) => r.id === integrationId) ?? null
@@ -175,6 +180,7 @@ export function IntegrationDetailScreen({
         <ScreenBody>
           {answered ? (
             <EmptyState
+              icon={BAR_GLYPH.integrations}
               title={t('integrations.detail.goneTitle')}
               body={t('integrations.detail.goneBody')}
               action={{
@@ -217,7 +223,20 @@ export function IntegrationDetailScreen({
       actions={[refresh]}
     >
       <ScreenBody>
-        <StatusPill status={verdict.status} label={t(`integrations.status.${verdict.status}`)} />
+        <Section>
+          <DataListRow
+            title={row.name}
+            subtitle={providerName}
+            thumbnail={logoFor(row.addonId, GLYPH.integration)}
+            trailing={
+              <StatusPill
+                status={verdict.status}
+                label={t(`integrations.status.${verdict.status}`)}
+              />
+            }
+            dimmed={!row.enabled}
+          />
+        </Section>
         <StatusReasonRow verdict={verdict} providerName={providerName} />
         <KeyValueCard
           title={t('integrations.detail.about')}

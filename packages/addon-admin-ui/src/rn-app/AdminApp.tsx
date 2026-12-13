@@ -10,6 +10,7 @@ import { ADMIN_SECTIONS, INITIAL_SECTION } from './sections/registry.js'
 import { SettingsSection } from './sections/SettingsSection.js'
 import { Screen, ScreenBody } from './shared/AdminUi.js'
 import { useAdminT } from './shared/use-admin-t.js'
+import { BAR_GLYPH } from './shared/glyphs.js'
 
 const STATE_KEY = 'admin'
 const SETTINGS = { render: () => <SettingsSection /> }
@@ -32,7 +33,7 @@ export function AdminApp(): React.JSX.Element {
       <Screen title={t('shell.adminOnly.title')}>
         <ScreenBody>
           <EmptyState
-            icon="lock"
+            icon={BAR_GLYPH.locked}
             title={t('shell.adminOnly.title')}
             body={t('shell.adminOnly.body')}
           />

@@ -39,6 +39,7 @@ import {
 import type { NodeProcess, RunnerCheck, ServerStatus, TopologyNode } from './home-schemas.js'
 import { isJobRunning } from './update-job-model.js'
 import { useNodeUpdateJob } from './use-node-update-job.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 
 export interface NodeDetailScreenProps {
   readonly nodeId: string
@@ -94,7 +95,13 @@ function runnerSubtitle(process: NodeProcess, t: Translate): string | undefined 
 function RunnerRows({ node }: { readonly node: TopologyNode }): React.JSX.Element {
   const t = useAdminT()
   if (node.processes.length === 0) {
-    return <EmptyState title={t('home.node.noRunnersTitle')} body={t('home.node.noRunnersBody')} />
+    return (
+      <EmptyState
+        icon={BAR_GLYPH.runners}
+        title={t('home.node.noRunnersTitle')}
+        body={t('home.node.noRunnersBody')}
+      />
+    )
   }
   return (
     <Section title={t('home.node.runners')}>
@@ -106,6 +113,7 @@ function RunnerRows({ node }: { readonly node: TopologyNode }): React.JSX.Elemen
             key={`${String(process.pid)}-${process.name}`}
             title={process.name}
             subtitle={runnerSubtitle(process, t)}
+            thumbnail={{ glyph: GLYPH.runner }}
             values={[
               t('home.nodes.cpuValue', { value: cpu === null ? '' : `${String(cpu)} %` }),
               bytesText(process.memoryRssBytes) ?? '',
@@ -134,6 +142,7 @@ function BootCheck({ check }: { readonly check: RunnerCheck }): React.JSX.Elemen
           title={name}
           subtitle={reasons.get(name)}
           titleLines={2}
+          thumbnail={{ glyph: GLYPH.problem }}
           status={rowTone('failed')}
           statusLabel={t('home.status.failed')}
         />
@@ -178,6 +187,7 @@ export function NodeDetailScreen({
       <Screen title={t('home.node.title')} onBack={onBack}>
         <ScreenBody>
           <EmptyState
+            icon={BAR_GLYPH.nodes}
             title={t('home.node.goneTitle')}
             body={t('home.node.goneBody')}
             action={{ label: t('home.node.backToNodes'), onPress: onBack }}

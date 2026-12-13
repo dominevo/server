@@ -12,7 +12,6 @@ import {
   EmptyState,
   JobProgress,
   KeyValueCard,
-  MenuRow,
   Section,
   SettingsSchemaForm,
   StatusPill,
@@ -21,6 +20,7 @@ import {
   type KeyValueItem,
 } from '@dominevo/viewer-kit'
 import {
+  ActionRow,
   Note,
   ReadGate,
   Screen,
@@ -30,7 +30,10 @@ import {
   useRefreshAction,
 } from '../shared/AdminUi.js'
 import { SPACING } from '../shared/admin-tokens.js'
+import { addonAssetPath } from '../shared/addon-icons-model.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
+import { useAssetThumbnail } from '../shared/use-addon-logos.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import type { Translate } from '../i18n/index.js'
 import { runnerStatus } from '../home/health-model.js'
@@ -115,13 +118,18 @@ function Placement({ placement }: { readonly placement: AddonPlacement }): React
   return (
     <>
       <Section title={t('system.addon.nodes')}>
-        <DataListRow title={t('system.addon.hub')} values={[placement.hubVersion]} />
+        <DataListRow
+          title={t('system.addon.hub')}
+          thumbnail={{ glyph: GLYPH.hub }}
+          values={[placement.hubVersion]}
+        />
         {placement.nodes.map((node) => {
           const status = runnerStatus(node.status)
           return (
             <DataListRow
               key={node.nodeId}
               title={node.nodeName}
+              thumbnail={{ glyph: GLYPH.node }}
               values={[node.version]}
               badges={
                 node.synced ? undefined : [{ label: t('system.addon.outOfSync'), tone: 'warning' }]
@@ -224,14 +232,16 @@ function AddonActions({ row, job, onJob, onDone }: AddonActionsProps): React.JSX
       ) : null}
       <Section title={t('system.addon.actions')}>
         {target === null ? null : (
-          <MenuRow
+          <ActionRow
             label={t('system.addon.updateTo', { version: target })}
+            glyph={GLYPH.update}
             disabled={busy}
             onPress={() => void onUpdate(target)}
           />
         )}
-        <MenuRow
+        <ActionRow
           label={t('system.addon.restart')}
+          glyph={GLYPH.restart}
           destructive
           disabled={busy}
           onPress={() => void onRestart()}
@@ -272,6 +282,7 @@ export function AddonDetailScreen({
   usePushedScreen(onBack)
   const [job, setJob] = useState<AddonJob | null>(null)
   const refresh = useRefreshAction(data.reloadAll)
+  const thumbnail = useAssetThumbnail()
 
   if (data.addons.state.status !== 'ready') {
     return (
@@ -293,6 +304,7 @@ export function AddonDetailScreen({
       <Screen title={t('system.addon.title')} onBack={onBack}>
         <ScreenBody>
           <EmptyState
+            icon={BAR_GLYPH.addons}
             title={t('system.addon.goneTitle')}
             body={t('system.addon.goneBody')}
             action={{ label: t('system.addon.backToAddons'), onPress: onBack }}
@@ -311,7 +323,17 @@ export function AddonDetailScreen({
       actions={[refresh]}
     >
       <ScreenBody>
-        <StatusPill status={isAddonJobRunning(job) ? 'updating' : row.status} />
+        <Section>
+          <DataListRow
+            title={addon.name}
+            subtitle={`${addon.packageName} ${addon.packageVersion}`}
+            thumbnail={thumbnail(
+              addon.iconAsset === null ? null : addonAssetPath(addon.id, addon.iconAsset),
+              GLYPH.addon,
+            )}
+            trailing={<StatusPill status={isAddonJobRunning(job) ? 'updating' : row.status} />}
+          />
+        </Section>
         <KeyValueCard title={t('system.addon.details')} items={addonItems(addon, t)} />
         {addon.lastError === null ? null : (
           <Section title={t('system.addon.lastError')} bare>

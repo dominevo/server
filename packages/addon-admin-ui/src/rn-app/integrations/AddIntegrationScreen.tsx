@@ -17,7 +17,9 @@ import {
 } from '@dominevo/viewer-kit'
 import { Note, ReadGate, Screen, ScreenBody, usePushedScreen } from '../shared/AdminUi.js'
 import { SCREEN_GUTTER, SPACING } from '../shared/admin-tokens.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
+import { useAddonLogos } from '../shared/use-addon-logos.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import { CreateIntegration } from './CreateIntegration.js'
 import { useCreateInstance, type IntegrationsData } from './integrations-api.js'
@@ -40,6 +42,7 @@ export function AddIntegrationScreen({
   const confirm = useConfirm()
   const notice = useNotice()
   const create = useCreateInstance()
+  const logoFor = useAddonLogos()
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<ProviderType | null>(null)
   usePushedScreen(picked === null ? onBack : () => setPicked(null))
@@ -99,6 +102,7 @@ export function AddIntegrationScreen({
       title={entry.type.name}
       subtitle={entry.type.description === '' ? undefined : entry.type.description}
       titleLines={2}
+      thumbnail={logoFor(entry.type.addonId, GLYPH.integration)}
       badges={[
         {
           label: t(`integrations.catalogue.mode.${entry.action}`),
@@ -125,7 +129,7 @@ export function AddIntegrationScreen({
             if (types.length === 0) {
               return (
                 <EmptyState
-                  icon="plug"
+                  icon={BAR_GLYPH.integrations}
                   title={t('integrations.catalogue.emptyTitle')}
                   body={t('integrations.catalogue.emptyBody')}
                 />
@@ -135,6 +139,7 @@ export function AddIntegrationScreen({
             if (entries.length === 0) {
               return (
                 <EmptyState
+                  icon={BAR_GLYPH.search}
                   title={t('integrations.catalogue.noMatchTitle')}
                   body={t('integrations.list.noMatchBody', { query })}
                   action={{

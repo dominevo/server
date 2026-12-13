@@ -11,6 +11,7 @@ import type { Translate } from '../i18n/index.js'
 import { secondsSince } from './access-model.js'
 import { errorText, useRevokeSession } from './system-api.js'
 import type { LoginSession } from './system-schemas.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 
 export interface SessionRowsProps {
   readonly title: string
@@ -71,9 +72,18 @@ export function SessionRows({
             key={session.id}
             title={name}
             subtitle={parts.join(' · ')}
+            thumbnail={{ glyph: GLYPH.session }}
             values={[session.method]}
             badges={
-              session.current ? [{ label: t('system.sessions.current'), tone: 'info' }] : undefined
+              session.current
+                ? [
+                    {
+                      label: t('system.sessions.current'),
+                      tone: 'info',
+                      icon: BAR_GLYPH.current,
+                    },
+                  ]
+                : undefined
             }
             menu={
               session.current
@@ -82,6 +92,7 @@ export function SessionRows({
                     {
                       id: 'revoke',
                       label: t('system.sessions.revoke'),
+                      icon: BAR_GLYPH.remove,
                       destructive: true,
                       onPress: () => void onRevoke(session, name),
                     },

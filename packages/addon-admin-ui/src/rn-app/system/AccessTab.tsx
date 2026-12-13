@@ -19,6 +19,7 @@ import { CreateUserSheet } from './CreateUserSheet.js'
 import { SessionRows } from './SessionRows.js'
 import type { AccessData } from './system-api.js'
 import type { UserSummary } from './system-schemas.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 
 export interface AccessTabProps {
   /** The section's tab strip, drawn under the toolbar. */
@@ -31,6 +32,7 @@ function userBadges(user: UserSummary, t: Translate): readonly DataListRowBadge[
   const role: DataListRowBadge = {
     label: t(`system.access.role.${roleOf(user)}`),
     tone: user.isAdmin ? 'info' : 'neutral',
+    ...(user.isAdmin ? { icon: BAR_GLYPH.admin } : {}),
   }
   return [
     role,
@@ -45,7 +47,7 @@ export function AccessTab({ tabs, data, onOpenUser }: AccessTabProps): React.JSX
   const refresh = useRefreshAction(data.reloadAll)
   const add: KitHeaderAction = {
     id: 'add-user',
-    icon: 'plus',
+    icon: BAR_GLYPH.add,
     label: t('system.newUser.title'),
     onPress: () => setCreating(true),
   }
@@ -76,6 +78,9 @@ export function AccessTab({ tabs, data, onOpenUser }: AccessTabProps): React.JSX
                     key={user.id}
                     title={user.displayName ?? user.username}
                     subtitle={user.email ?? user.username}
+                    thumbnail={{
+                      glyph: user.isAdmin ? GLYPH.admin : GLYPH.user,
+                    }}
                     badges={userBadges(user, t)}
                     dimmed={user.disabled}
                     onPress={() => onOpenUser(user.id)}
@@ -88,7 +93,7 @@ export function AccessTab({ tabs, data, onOpenUser }: AccessTabProps): React.JSX
         <ReadGate read={data.sessions} label={t('system.access.sessions')} compact skeletons={2}>
           {(sessions) =>
             sessions.length === 0 ? (
-              <EmptyState title={t('system.sessions.emptyTitle')} />
+              <EmptyState icon={BAR_GLYPH.devices} title={t('system.sessions.emptyTitle')} />
             ) : (
               <SessionRows
                 title={t('system.access.sessions')}

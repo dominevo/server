@@ -19,7 +19,9 @@ import {
 } from '@dominevo/viewer-kit'
 import { Note, ReadErrorRow, ReadGate } from '../shared/AdminUi.js'
 import { SPACING } from '../shared/admin-tokens.js'
+import { BAR_GLYPH, deviceKindGlyph } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
+import { useAddonLogos, type AddonLogoFor } from '../shared/use-addon-logos.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import type { Translate } from '../i18n/index.js'
 import type { DevicesData } from './devices-api.js'
@@ -88,6 +90,8 @@ export interface RowContext {
   /** A flat result names each child's parent; the top-level list has none to name. */
   readonly flat: boolean
   readonly onOpen: (deviceId: number) => void
+  /** The provider logo of a row; absent = the kind's glyph alone. */
+  readonly logoFor?: AddonLogoFor
 }
 
 function rowBadges(device: DeviceRow, ctx: RowContext): readonly DataListRowBadge[] | undefined {
@@ -114,9 +118,11 @@ export function DeviceRowView({
 }): React.JSX.Element {
   const status = deviceStatus(device)
   const nodes = deviceNodeLabels(device.id, ctx.nodes, ctx.nodeNames) ?? []
+  const glyph = deviceKindGlyph(device.type)
   return (
     <DataListRow
       title={device.name}
+      thumbnail={ctx.logoFor === undefined ? { glyph } : ctx.logoFor(device.addonId, glyph)}
       subtitle={device.location ?? undefined}
       values={[kindLabel(device.type), ...(nodes.length === 0 ? [] : [nodes.join(', ')])]}
       badges={rowBadges(device, ctx)}
@@ -136,13 +142,14 @@ export function DeviceList({
   const t = useAdminT()
   const nodes = known(data.nodes.state)
   const nodeNames = known(data.nodeNames.state)
+  const logoFor = useAddonLogos()
   return (
     <ReadGate read={data.devices} label={t('devices.title')} skeletons={4}>
       {(devices) => {
         if (devices.length === 0) {
           return (
             <EmptyState
-              icon="monitor"
+              icon={BAR_GLYPH.devices}
               title={t('devices.list.emptyTitle')}
               body={t('devices.list.emptyBody')}
             />
@@ -160,6 +167,7 @@ export function DeviceList({
           nodeNames,
           flat,
           onOpen,
+          logoFor,
         }
         const statusOptions = statusesPresent(devices).map((status) => ({
           id: status,
@@ -194,7 +202,7 @@ export function DeviceList({
             ) : null}
             {rows.length === 0 ? (
               <EmptyState
-                icon="search"
+                icon={BAR_GLYPH.search}
                 title={t('devices.list.noMatchTitle')}
                 body={t('devices.list.noMatchBody')}
                 action={{

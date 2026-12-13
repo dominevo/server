@@ -5,8 +5,9 @@
  * keeps the value the hub holds. Those settings are named under the row instead of being hidden.
  */
 import React, { useState } from 'react'
-import { MenuRow, Section, useNotice } from '@dominevo/viewer-kit'
-import { Note, ReadGate } from '../shared/AdminUi.js'
+import { Section, useNotice } from '@dominevo/viewer-kit'
+import { ActionRow, Note, ReadGate } from '../shared/AdminUi.js'
+import { GLYPH } from '../shared/glyphs.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import { InstanceFormSheet, type InstanceFormResult } from './InstanceFormSheet.js'
 import { editPatch, leftOut } from './instance-form-model.js'
@@ -63,9 +64,9 @@ export function InstanceSettings({
         return (
           <>
             <Section title={t('integrations.settings.title')}>
-              <MenuRow
+              <ActionRow
                 label={t('integrations.settings.edit')}
-                icon="settings"
+                glyph={GLYPH.edit}
                 onPress={() => setOpen(true)}
               />
             </Section>

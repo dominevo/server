@@ -15,7 +15,14 @@ import {
   type SelectOption,
 } from '@dominevo/viewer-kit'
 import type { AdminRead } from '../shared/admin-read.js'
-import { BlockSkeleton, Note, ReadError, Screen, useRefreshAction } from '../shared/AdminUi.js'
+import {
+  BlockSkeleton,
+  Note,
+  ReadError,
+  Screen,
+  glyphIcon,
+  useRefreshAction,
+} from '../shared/AdminUi.js'
 import { SCREEN_GUTTER, SPACING } from '../shared/admin-tokens.js'
 import { known } from '../shared/read-model.js'
 import { useAdminT } from '../shared/use-admin-t.js'
@@ -28,6 +35,10 @@ import {
 } from './logs-model.js'
 import { LOG_FOLLOW_INTERVAL_MS, useLogPage } from './system-api.js'
 import type { InstalledAddon, LogPage } from './system-schemas.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
+
+const AddonGlyph = glyphIcon(GLYPH.logSource)
+const FollowGlyph = glyphIcon(GLYPH.logFollow)
 
 /** The select's value for "every addon" (an addon id is never empty). */
 const ALL_ADDONS = ''
@@ -65,7 +76,11 @@ function LogPageView({
           level={filters.level}
           onLevelChange={onLevel}
           empty={
-            <EmptyState title={t('system.logs.emptyTitle')} body={t('system.logs.emptyBody')} />
+            <EmptyState
+              icon={BAR_GLYPH.logs}
+              title={t('system.logs.emptyTitle')}
+              body={t('system.logs.emptyBody')}
+            />
           }
         />
       </View>
@@ -101,6 +116,7 @@ export function LogsTab({ tabs, addons }: LogsTabProps): React.JSX.Element {
           }
         >
           <SelectRow
+            icon={AddonGlyph}
             label={t('system.logs.addon')}
             options={addonOptions}
             value={filters.addonId ?? ALL_ADDONS}
@@ -112,6 +128,7 @@ export function LogsTab({ tabs, addons }: LogsTabProps): React.JSX.Element {
             }
           />
           <ToggleRow
+            icon={FollowGlyph}
             label={t('system.logs.live')}
             description={t('system.logs.liveHelp', {
               seconds: LOG_FOLLOW_INTERVAL_MS / MS_PER_SECOND,
@@ -128,6 +145,7 @@ export function LogsTab({ tabs, addons }: LogsTabProps): React.JSX.Element {
         />
         {input === null ? (
           <EmptyState
+            icon={BAR_GLYPH.search}
             title={t('system.logs.deviceInvalidTitle')}
             body={t('system.logs.deviceInvalidBody')}
           />

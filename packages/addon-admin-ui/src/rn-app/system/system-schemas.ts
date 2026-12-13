@@ -4,6 +4,7 @@
  * no token, a user row has no password hash, and nothing the parsers drop is kept "just in case".
  */
 import { bool, isRecord, listOf, num, str, strings, type Parser } from '../shared/parse.js'
+import { addonIconAssetOf } from '../shared/addon-icons-model.js'
 
 // --- addons --------------------------------------------------------------------------------------
 
@@ -27,6 +28,8 @@ export interface InstalledAddon {
   readonly isProtected: boolean
   /** `null`: the hub reported no runner for it. */
   readonly process: AddonProcess | null
+  /** The icon ASSET path the addon declares, or `null`: no logo is asked for without one. */
+  readonly iconAsset: string | null
   /** `pending`, `healthy`, `failed`; `null` when the hub does not track it. */
   readonly healthPhase: string | null
   readonly lastError: string | null
@@ -57,6 +60,7 @@ function parseInstalledAddon(raw: unknown): InstalledAddon | null {
     packageVersion,
     isProtected: manifest.protected === true,
     process: parseProcess(raw.process),
+    iconAsset: addonIconAssetOf(raw),
     healthPhase: health === null ? null : str(health.phase),
     lastError: lastError === null ? null : str(lastError.message),
   }

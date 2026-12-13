@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { rowTag, thumbAttrs } from './thumb-attrs.js'
 import {
   RAW_BINDINGS,
   RAW_CAMERA,
@@ -113,12 +114,17 @@ function passthrough(name: string): React.FC<Props> {
           'data-kit': name,
           'data-press': words[0] ?? '',
           'data-dimmed': dimmed,
+          ...thumbAttrs(props.thumbnail),
           onClick: () => void onPress(),
         },
         ...body,
       )
     }
-    return React.createElement('div', { 'data-kit': name, 'data-dimmed': dimmed }, ...body)
+    return React.createElement(
+      'div',
+      { 'data-kit': name, 'data-dimmed': dimmed, ...thumbAttrs(props.thumbnail) },
+      ...body,
+    )
   }
 }
 
@@ -163,6 +169,8 @@ function fakeQuery(
 function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
   const fixed: Readonly<Record<string, unknown>> = {
     useKitIsAdmin: () => true,
+    useHubUrl: () => (path: string) => `hub:${path}`,
+    useAuthHeaders: () => (): Record<string, string> => ({ Authorization: 'Bearer test' }),
     useKitLanguage: () => ({ preference: 'en', resolved: 'en' }),
     useKitTheme: () => ({
       colors: { warning: 'warning', foregroundMuted: 'muted' },
@@ -276,6 +284,7 @@ const FAKE_RN: Readonly<Record<string, unknown>> = {
 interface Mounted {
   readonly host: FakeHost
   readonly text: () => string
+  readonly html: () => string
   readonly has: (label: string) => boolean
   readonly press: (label: string) => Promise<void>
   readonly type: (value: string) => Promise<void>
@@ -344,6 +353,7 @@ function open(answers: Answers, overrides: Partial<FakeHost> = {}): Mounted {
   return {
     host,
     text: () => container.textContent ?? '',
+    html: () => container.innerHTML,
     has: (label) => find(label) !== null,
     press: async (label) => {
       const button = find(label)
@@ -395,6 +405,17 @@ describe('the device list', () => {
     expect(app.text()).toContain('hub unreachable')
     expect(app.has('Retry')).toBe(true)
     expect(app.text()).not.toContain('No devices')
+  })
+  it('a row carries its provider logo when the addon declares one, and its kind glyph otherwise', () => {
+    const addons = [{ manifest: { id: 'provider-rtsp', icon: 'assets/icon.svg' } }]
+    const html = open({ ...ANSWERED, 'addons.list': addons }).html()
+    const door = rowTag(html, 'Front door')
+    expect(door).toContain('data-logo="hub:/api/addon-assets/provider-rtsp/assets/icon.svg"')
+    expect(door).toContain('data-auth="Bearer test"')
+    expect(door).toContain('data-glyph="camera"')
+    const boiler = rowTag(html, 'Boiler room')
+    expect(boiler).not.toContain('data-logo')
+    expect(boiler).toContain('data-glyph="box"')
   })
   it('a hub with no device is an empty state', () => {
     expect(open({ ...ANSWERED, 'deviceManager.listAll': [] }).text()).toContain('No devices')

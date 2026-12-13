@@ -5,8 +5,10 @@
  * screen names what is missing instead.
  */
 import React, { useState } from 'react'
-import { EmptyState, MenuRow, Section, useNotice } from '@dominevo/viewer-kit'
-import { Note, ReadGate, Screen, ScreenBody } from '../shared/AdminUi.js'
+import { DataListRow, EmptyState, Section, useNotice } from '@dominevo/viewer-kit'
+import { ActionRow, Note, ReadGate, Screen, ScreenBody } from '../shared/AdminUi.js'
+import { GLYPH } from '../shared/glyphs.js'
+import { useAddonLogos } from '../shared/use-addon-logos.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import { InstanceFormSheet, type InstanceFormResult } from './InstanceFormSheet.js'
 import { createValues, leftOut, type InstanceForm } from './instance-form-model.js'
@@ -40,6 +42,7 @@ export function CreateIntegration({
   const form = useInstanceForm({ addonId: type.addonId, id: null, mode: type.mode }, true)
   const create = useCreateInstance()
   const [open, setOpen] = useState(true)
+  const logoFor = useAddonLogos()
 
   const blocked = (body: string): React.JSX.Element => (
     <EmptyState
@@ -98,8 +101,9 @@ export function CreateIntegration({
     return (
       <>
         <Section>
-          <MenuRow
+          <ActionRow
             label={t('integrations.create.reopen')}
+            glyph={GLYPH.edit}
             disabled={create.isPending}
             onPress={() => setOpen(true)}
           />
@@ -135,6 +139,13 @@ export function CreateIntegration({
       onBack={onBack}
     >
       <ScreenBody>
+        <Section>
+          <DataListRow
+            title={type.name}
+            subtitle={type.addonId}
+            thumbnail={logoFor(type.addonId, GLYPH.integration)}
+          />
+        </Section>
         <ReadGate read={description} label={type.name} skeletons={2}>
           {(described) => (
             <ReadGate read={form} label={type.name} skeletons={2}>

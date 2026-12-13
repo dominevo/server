@@ -24,7 +24,9 @@ import {
 } from '../integrations/integrations-model.js'
 import { ReadGate, Screen, ScreenBody, useRefreshAction } from '../shared/AdminUi.js'
 import { SCREEN_GUTTER, SPACING } from '../shared/admin-tokens.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
+import { useAddonLogos } from '../shared/use-addon-logos.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 
 type SectionView =
@@ -41,6 +43,7 @@ export function IntegrationsSection(): React.JSX.Element {
   const [view, setView] = useState<SectionView>(LIST)
   const [query, setQuery] = useState('')
   const refresh = useRefreshAction(data.reloadAll)
+  const logoFor = useAddonLogos()
 
   if (view.kind === 'detail') {
     return (
@@ -59,7 +62,7 @@ export function IntegrationsSection(): React.JSX.Element {
 
   const add: KitHeaderAction = {
     id: 'add',
-    icon: 'plus',
+    icon: BAR_GLYPH.add,
     label: t('integrations.add'),
     onPress: () => setView({ kind: 'add' }),
   }
@@ -78,7 +81,7 @@ export function IntegrationsSection(): React.JSX.Element {
             if (rows.length === 0) {
               return (
                 <EmptyState
-                  icon="plug"
+                  icon={BAR_GLYPH.integrations}
                   title={t('integrations.list.emptyTitle')}
                   body={t('integrations.list.emptyBody')}
                   action={{
@@ -92,6 +95,7 @@ export function IntegrationsSection(): React.JSX.Element {
             if (shown.length === 0) {
               return (
                 <EmptyState
+                  icon={BAR_GLYPH.search}
                   title={t('integrations.list.noMatchTitle')}
                   body={t('integrations.list.noMatchBody', { query })}
                   action={{
@@ -112,6 +116,7 @@ export function IntegrationsSection(): React.JSX.Element {
                       key={row.id}
                       title={row.name}
                       subtitle={names.get(row.addonId) ?? row.addonId}
+                      thumbnail={logoFor(row.addonId, GLYPH.integration)}
                       values={
                         owned === null
                           ? undefined

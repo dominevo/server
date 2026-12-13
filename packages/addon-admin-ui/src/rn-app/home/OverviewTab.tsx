@@ -19,6 +19,7 @@ import {
   storageHealth,
   type HealthInputs,
 } from './health-model.js'
+import { GLYPH } from '../shared/glyphs.js'
 
 export interface OverviewTabProps {
   readonly data: HomeData
@@ -123,6 +124,7 @@ export function OverviewTab({ data, onOpenNode }: OverviewTabProps): React.JSX.E
               key={`node-${node.id}`}
               title={node.name}
               subtitle={t('home.overview.nodeOffline')}
+              thumbnail={{ glyph: GLYPH.node }}
               status={rowTone('offline')}
               statusLabel={t('home.status.offline')}
               onPress={() => onOpenNode(node.id)}
@@ -132,6 +134,7 @@ export function OverviewTab({ data, onOpenNode }: OverviewTabProps): React.JSX.E
             <DataListRow
               key={`runner-${problem.nodeId}-${problem.runner}`}
               title={problem.runner}
+              thumbnail={{ glyph: GLYPH.runner }}
               subtitle={t('home.overview.runnerProblem', {
                 node: problem.nodeName,
                 state: problem.state,
@@ -145,6 +148,7 @@ export function OverviewTab({ data, onOpenNode }: OverviewTabProps): React.JSX.E
             <DataListRow
               key={`storage-${location.id}`}
               title={location.displayName}
+              thumbnail={{ glyph: GLYPH.storage }}
               subtitle={t('home.overview.storageFree', {
                 free: bytesText(location.availableBytes) ?? '',
               })}
@@ -161,6 +165,7 @@ export function OverviewTab({ data, onOpenNode }: OverviewTabProps): React.JSX.E
             <DataListRow
               title={t('home.overview.serverUpdate', { version: serverTarget })}
               subtitle={hubNode.name}
+              thumbnail={{ glyph: GLYPH.serverUpdate }}
               status={rowTone('updating')}
               statusLabel={t('home.overview.updateAvailable')}
               onPress={() => onOpenNode(hubNode.id)}
@@ -168,7 +173,10 @@ export function OverviewTab({ data, onOpenNode }: OverviewTabProps): React.JSX.E
           )}
           {pending === null || pending.addons === 0 ? null : (
             <DataListRow
-              title={t('home.overview.addonUpdatesPending', { count: pending.addons })}
+              title={t('home.overview.addonUpdatesPending', {
+                count: pending.addons,
+              })}
+              thumbnail={{ glyph: GLYPH.addonUpdate }}
               subtitle={
                 pending.blocked === 0
                   ? undefined
