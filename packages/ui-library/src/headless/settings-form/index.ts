@@ -26,8 +26,7 @@ export {
   orderSections,
   showReadOnlyExtensionsInConfig,
 } from './device-sections'
-export { isImmediateField, useFormSaveController } from './draft'
-export type { FormSaveController, FormSaveControllerOptions } from './draft'
+export { isImmediateField } from './draft'
 export {
   diffInstanceValues,
   formStartValues,

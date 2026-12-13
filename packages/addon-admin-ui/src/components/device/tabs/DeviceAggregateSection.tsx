@@ -104,7 +104,7 @@ export function DeviceAggregateSection({
   const system = useSystem()
   const { user } = useAuth()
   const isAdmin = user?.isAdmin === true
-  // Ref for editingPaused — set by useFormSaveController, read by the query's refetchInterval.
+  // Ref for editingPaused — set by useSettingsForm, read by the query's refetchInterval.
   // Using a ref avoids circular dependency (query → hook → query).
   const editingPausedRef = useRef(false)
 

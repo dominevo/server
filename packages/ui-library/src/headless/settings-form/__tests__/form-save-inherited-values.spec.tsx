@@ -13,7 +13,7 @@
  */
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { useFormSaveController } from '../useFormSaveController'
+import { useFormSaveController } from '../draft'
 
 const SCHEMA = {
   sections: [

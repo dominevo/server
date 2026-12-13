@@ -18,6 +18,8 @@ import {
   type ScopedSettingsScope,
   dehydrateSchema,
 } from '@dominevo/types'
+import { createCapCallExecutor } from '../headless/settings-form/execute.js'
+import { scopedSettingsWriter } from '../headless/settings-form/writers.js'
 import { ConfigFormBuilder } from './config-form-builder.js'
 import { FormSaveBar } from './form-save-bar.js'
 
@@ -251,7 +253,13 @@ export function AddonScopedSettingsForm({
     setSaving(true)
     setSaveError(null)
     try {
-      await trpc.addonSettings.updateScopedSettings.mutate({ ...target, patch: pendingPatch })
+      // The write is the engine's: one `updateScopedSettings` call for the whole patch.
+      const [outcome] = await createCapCallExecutor(trpc)(
+        scopedSettingsWriter(target).toCalls(pendingPatch).calls,
+      )
+      if (outcome === undefined || outcome.status === 'rejected') {
+        throw outcome === undefined ? new Error('no result') : outcome.reason
+      }
       // Re-fetch so derived fields (e.g. `probedBest*` hints refreshed by a
       // sibling action) stay in sync. A restart-causing change makes this
       // refetch race the restart window, where `getScopedSettings` returns
