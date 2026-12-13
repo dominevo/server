@@ -757,12 +757,12 @@ with its items, labels, keywords and address. Top: Home (`/home`, also `/`), Dev
 History, Viewer. Cameras: Library, Recordings, Detection. Connections: Integrations (its Services tab
 holds what used to be the Services page), Notifications, Calendars. System: Nodes, Areas, Addons (its
 Settings tab holds the addon settings), AI, Network, Users & access, Storage & backup, Settings and
-Diagnostics (tabs Logs, Jobs, Terminal, Capabilities, API explorer). A device page opens on Overview;
+Diagnostics (tabs Logs, Terminal, Capabilities, API explorer). A device page opens on Overview;
 its Diagnostics tab gathers the console panels (Logs, REPL, Events, State). `AppLayout` iterates that table (no section is
 hard-coded), the global search and the `app-source` manifest are built from it, and a section none of
 whose items the user may see renders no header. The look of a section (header icon, one shared
-accent) is `SECTION_LOOK` in `lib/nav-accent.ts`. The expanded footer holds the Alerts and Activity
-rows and one user menu (`components/users/UserMenu.tsx`: My access, Language, Theme, Sign out);
+accent) is `SECTION_LOOK` in `lib/nav-accent.ts`. The expanded footer holds the Alerts
+row and one user menu (`components/users/UserMenu.tsx`: My access, Language, Theme, Sign out);
 the folded rail and framed mode keep their own footers. A renamed item keeps its old labels in
 `keywords`, so the search still finds it.
 
@@ -1912,8 +1912,8 @@ only after the shell's `hello`. Labels are i18n keys with an English fallback.
 The admin UI's end of the bridge is `useAppShell` (`packages/addon-admin-ui/src/hooks/useAppShell.ts`)
 over `lib/app-shell-bridge.ts`. Once `hello` arrives `AppLayout` is framed: it keeps its own sidebar, phone top bar
 and drawer but drops the footer (theme, language, account, sign out, release, my
-access) and the server name, which the shell owns, and shows Activity and Alerts as
-icon buttons in the sidebar header. Standalone, nothing is dropped. It sends `ready` on mount and `path` on every route change, routes a
+access) and the server name, which the shell owns, and shows Alerts as an
+icon button in the sidebar header. Standalone, nothing is dropped. It sends `ready` on mount and `path` on every route change, routes a
 `navigate`, and accepts a message only from its framing parent on its own origin
 (web) or from the shell's script injection (native WebView); it posts back to its
 own origin, never `*`. The `app-source` nav manifest is built

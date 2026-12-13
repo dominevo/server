@@ -2,7 +2,7 @@
  * Home (`/home`): the system-health page. Two nodes (the shell's topology), four
  * cameras (one offline, one switched off), three integrations (one crashed, one
  * disabled), two open alerts, one addon update, two storage locations (one with
- * an unknown capacity) and two running jobs. Invented data only.
+ * an unknown capacity). Invented data only.
  */
 import { defineFixtures } from './_define'
 import { iso, NOW } from './_time'
@@ -112,7 +112,7 @@ const camera = (id: number, name: string, online: boolean, disabled: boolean) =>
 
 export default defineFixtures({
   area: 'home',
-  description: 'Home: nodes, cameras, integrations, alerts, updates, storage and jobs',
+  description: 'Home: nodes, cameras, integrations, alerts, updates, storage',
   handlers: {
     'nodes.topology': HOME_TOPOLOGY,
     'pipelineOrchestrator.getPipelineAssignments': [
@@ -239,25 +239,6 @@ export default defineFixtures({
         capacity: null,
         createdAt: NOW,
         updatedAt: NOW,
-      },
-    ],
-    'jobs.list': [
-      {
-        jobId: 'job-1',
-        kind: 'backup.run',
-        producerAddonId: 'backup',
-        ownerUserId: 'system',
-        audience: 'admin',
-        titleKey: 'activity.kind.backup_run',
-        titleParams: {},
-        state: 'running',
-        failure: null,
-        progress: null,
-        cancellable: false,
-        createdAt: NOW,
-        updatedAt: NOW,
-        lastConfirmedAt: NOW,
-        finishedAt: null,
       },
     ],
   },

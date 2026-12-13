@@ -231,7 +231,6 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         keywords: [
           'Logs',
           'Log',
-          'Jobs',
           'Attività',
           'Terminal',
           'Terminale',

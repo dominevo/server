@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * System → Diagnostics: ONE page with five tabs (Logs, Jobs, Terminal, Capabilities,
+ * System → Diagnostics: ONE page with four tabs (Logs, Terminal, Capabilities,
  * API explorer) on `?tab=`. The pages it hosts keep their own parameters (`?node=`,
  * `?method=`, `?view=`), and the old addresses are not routes any more.
  */
@@ -9,7 +9,6 @@ import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../Logs', () => ({ LogsPage: () => <p>logs-content</p> }))
-vi.mock('../Jobs', () => ({ JobsPage: () => <p>jobs-content</p> }))
 vi.mock('../Capabilities', () => ({
   CapabilitiesPage: () => <p>capabilities-content</p>,
 }))
@@ -43,11 +42,16 @@ describe('DiagnosticsPage', () => {
     expect(screen.getByText('logs-content')).toBeTruthy()
   })
 
-  it('renders the five tabs', () => {
+  it('renders the four tabs', () => {
     renderAt('/system/diagnostics')
-    for (const label of ['Logs', 'Jobs', 'Terminal', 'Capabilities', 'API explorer']) {
+    for (const label of ['Logs', 'Terminal', 'Capabilities', 'API explorer']) {
       expect(screen.getByRole('tab', { name: label })).toBeTruthy()
     }
+  })
+
+  it('a stale ?tab=jobs link falls back to Logs', () => {
+    renderAt('/system/diagnostics?tab=jobs')
+    expect(screen.getByText('logs-content')).toBeTruthy()
   })
 
   it('?tab=terminal&node=hub selects Terminal and keeps the node', () => {
@@ -56,7 +60,6 @@ describe('DiagnosticsPage', () => {
   })
 
   it.each([
-    ['jobs', 'jobs-content'],
     ['capabilities', 'capabilities-content'],
     ['api-explorer', 'api-explorer-content'],
   ])('?tab=%s deep-links to its tab', (tab, content) => {

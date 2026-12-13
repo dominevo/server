@@ -62,9 +62,6 @@ vi.mock('../../components/users/ThemeMenu', () => ({
 vi.mock('../../components/ui/AlertBell', () => ({
   AlertBell: () => <div data-testid="alert-bell" />,
 }))
-vi.mock('../../components/activity/ActivityButton', () => ({
-  ActivityButton: () => <div data-testid="activity-button" />,
-}))
 vi.mock('../../components/ui/CriticalAlertsOnLoadPanel', () => ({
   CriticalAlertsOnLoadPanel: () => null,
 }))

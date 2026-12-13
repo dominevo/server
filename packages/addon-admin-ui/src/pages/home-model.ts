@@ -3,7 +3,7 @@
  * derivations each section draws from the reads the owning pages already use.
  * No React here, so every rule is specced without a render.
  */
-import type { Alert, Job, TopologyNode } from '@dominevo/types'
+import type { Alert, TopologyNode } from '@dominevo/types'
 import { resolveLocationMode } from '@dominevo/types'
 
 /** The part of a react-query result Home reads. */
@@ -168,12 +168,4 @@ export function summariseLocations(
             )
       return { id: l.id, name: l.displayName, usedPercent }
     })
-}
-
-// ── Jobs ─────────────────────────────────────────────────────────────
-
-export const HOME_JOBS_TOP = 3
-
-export function runningJobs(jobs: readonly Job[]): readonly Job[] {
-  return jobs.filter((j) => j.state === 'running')
 }

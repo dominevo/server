@@ -2,7 +2,7 @@
  * The System and Diagnostics pages' addresses — the ONE builder for a link into a Diagnostics tab.
  *
  * System (`/system/settings`, the path the sidebar's "System" entry and every existing link
- * already used) keeps only Settings. Logs, Jobs, Terminal, Capabilities and the API explorer
+ * already used) keeps only Settings. Logs, Terminal, Capabilities and the API explorer
  * are the tabs of Diagnostics (`/system/diagnostics`, `?tab=`).
  *
  * Secrets are a tab of Data (`/system/storage?tab=secrets`). Data's Records tab owns
@@ -16,13 +16,7 @@ export const PLACES_PAGE_PATH = '/system/places'
 
 export const DIAGNOSTICS_PAGE_PATH = '/system/diagnostics'
 
-export const DIAGNOSTICS_TABS = [
-  'logs',
-  'jobs',
-  'terminal',
-  'capabilities',
-  'api-explorer',
-] as const
+export const DIAGNOSTICS_TABS = ['logs', 'terminal', 'capabilities', 'api-explorer'] as const
 export type DiagnosticsTab = (typeof DIAGNOSTICS_TABS)[number]
 
 /** `/system/diagnostics?…&tab=<tab>`, keeping every other parameter of `search`. */

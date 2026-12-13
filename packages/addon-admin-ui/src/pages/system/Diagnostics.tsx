@@ -1,10 +1,9 @@
 /**
- * System → Diagnostics — Logs, Jobs, Terminal, Capabilities and the API explorer, one page
+ * System → Diagnostics — Logs, Terminal, Capabilities and the API explorer, one page
  * with a `?tab=` strip. Each hosted page keeps its own parameters: `?view=` (Logs and
  * Terminal sub-views), `?node=` (Terminal), `?method=` (API explorer).
  */
 import {
-  Activity,
   Braces,
   ScrollText,
   SlidersHorizontal,
@@ -18,7 +17,6 @@ import { INTEGRATION_HUB_OWNED_PARAMS, INTEGRATION_HUB_PAGES } from '../../lib/i
 import { type DiagnosticsTab } from '../../lib/system-page-url'
 import { ApiExplorerPage } from './ApiExplorer'
 import { CapabilitiesPage } from './Capabilities'
-import { JobsPage } from './Jobs'
 import { EVENTS_CATEGORIES_PARAM } from './LogEvents'
 import { LogsPage } from './Logs'
 import { TerminalPage } from './Terminal'
@@ -32,12 +30,6 @@ export function DiagnosticsPage() {
       icon: ScrollText,
       content: <LogsPage />,
       ownedParams: ['view', 'deviceId', EVENTS_CATEGORIES_PARAM, ...INTEGRATION_HUB_OWNED_PARAMS],
-    },
-    {
-      id: 'jobs' satisfies DiagnosticsTab,
-      label: t('nav.jobs', 'Jobs'),
-      icon: Activity,
-      content: <JobsPage />,
     },
     {
       id: 'terminal' satisfies DiagnosticsTab,

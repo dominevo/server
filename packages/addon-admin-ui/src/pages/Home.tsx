@@ -10,7 +10,7 @@
  * answered with nothing (D315, D393). Every number links to the page that owns
  * it.
  */
-import type { Alert, Job, TopologyNode } from '@dominevo/types'
+import type { Alert, TopologyNode } from '@dominevo/types'
 import {
   EmptyState,
   Progress,
@@ -22,11 +22,9 @@ import {
   useClusterTopology,
   useDeviceManagerListAll,
   useIntegrationsList,
-  useJobsList,
   useStorageListLocations,
 } from '@dominevo/ui-library'
 import {
-  Activity,
   Bell,
   Camera,
   HardDrive,
@@ -42,10 +40,8 @@ import { type ComponentType, type ReactElement, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { AdminPage } from '../components/AdminPage'
-import { jobKindLabelKey } from '../components/activity/job-model'
 import { alertAction, type UsableAlertAction } from '../components/ui/critical-alerts'
 import { CameraAssignmentsTable } from '../components/pipeline/CameraAssignmentsTable'
-import i18n from '../i18n/index'
 import { NodeCards } from './home-nodes'
 import {
   type Answer,
@@ -53,9 +49,7 @@ import {
   type IntegrationRow,
   type LocationRow,
   answerOf,
-  HOME_JOBS_TOP,
   openAlerts,
-  runningJobs,
   sortIntegrations,
   summariseCameras,
   summariseLocations,
@@ -387,45 +381,6 @@ function StorageBody(): ReactElement {
   )
 }
 
-// ── Running jobs ─────────────────────────────────────────────────────
-
-const JOBS_LIMIT = 100
-const JOBS_POLL_MS = 5_000
-
-function jobTitle(job: Job): string {
-  const kindLabel = i18n.t(jobKindLabelKey(job), { defaultValue: job.kind })
-  return i18n.exists(job.titleKey) ? i18n.t(job.titleKey, job.titleParams) : kindLabel
-}
-
-function JobsBody(): ReactElement {
-  const { t } = useTranslation()
-  const jobs = useJobsList(
-    { states: ['running'], limit: JOBS_LIMIT },
-    { refetchInterval: JOBS_POLL_MS },
-  )
-  return (
-    <Answered answer={answerOf(jobs)}>
-      {(list) => {
-        const running = runningJobs(list as readonly Job[])
-        return (
-          <>
-            <Count testId="home-jobs-count">
-              {t('home.jobs.count', '{{n}} running', { n: running.length })}
-            </Count>
-            <NamedList>
-              {running.slice(0, HOME_JOBS_TOP).map((j) => (
-                <li key={j.jobId} className={ROW}>
-                  <span>{jobTitle(j)}</span>
-                </li>
-              ))}
-            </NamedList>
-          </>
-        )
-      }}
-    </Answered>
-  )
-}
-
 // ── Cameras and pipeline ─────────────────────────────────────────────
 
 /** Every camera: where it runs, its live status and its recording, in the Pipeline page's table. */
@@ -507,18 +462,6 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
       labelFallback: 'View storage',
     },
     Body: StorageBody,
-  },
-  {
-    id: 'jobs',
-    titleKey: 'home.section.jobs',
-    titleFallback: 'Running jobs',
-    icon: Activity,
-    link: {
-      to: '/system/diagnostics?tab=jobs',
-      labelKey: 'home.link.jobs',
-      labelFallback: 'View jobs',
-    },
-    Body: JobsBody,
   },
   {
     id: 'camera-pipeline',

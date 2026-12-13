@@ -50,7 +50,6 @@ vi.mock('../../hooks/useOwnLanguage', () => ({
   }),
 }))
 vi.mock('../../components/ui/AlertBell', () => ({ AlertBell: () => null }))
-vi.mock('../../components/activity/ActivityButton', () => ({ ActivityButton: () => null }))
 vi.mock('../../components/ui/CriticalAlertsOnLoadPanel', () => ({
   CriticalAlertsOnLoadPanel: () => null,
 }))

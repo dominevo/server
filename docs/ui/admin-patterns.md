@@ -816,15 +816,14 @@ included), and the unscoped bootstrap form leaves the sign-in policy on Identity
 
 ## Diagnostics is one page with tabs; a page's sub-views are a segmented control
 
-Logs, Jobs, Terminal, Capabilities and the API explorer are the tabs of ONE page,
-`pages/system/Diagnostics.tsx`, at `/system/diagnostics` (`?tab=logs|jobs|terminal|capabilities|api-explorer`).
+Logs, Terminal, Capabilities and the API explorer are the tabs of ONE page,
+`pages/system/Diagnostics.tsx`, at `/system/diagnostics` (`?tab=logs|terminal|capabilities|api-explorer`).
 System (`/system/settings`) keeps only Settings. The old standalone addresses of those pages
 are not routes any more and redirect nowhere (D1135).
 
 | Tab | `?tab=` | Owns |
 | --- | --- | --- |
 | Logs (default) | `logs` | `?view=viewer|events|destinations|levels|diagnostics`, `deviceId`, the events category and the hub's `integration` / `section` |
-| Jobs | `jobs` | nothing |
 | Terminal | `terminal` | `?view=devices|shells`, `node` |
 | Capabilities | `capabilities` | nothing |
 | API explorer | `api-explorer` | `method` |

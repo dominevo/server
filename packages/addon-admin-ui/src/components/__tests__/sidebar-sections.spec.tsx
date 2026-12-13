@@ -1,7 +1,7 @@
 /**
  * The sidebar is DATA (planning#959): `AppLayout` renders whatever sections
  * `NAV_SECTION_SPECS` holds, hides a section none of whose items the user may
- * see, and keeps Alerts and Activity as labelled rows plus one user menu in the
+ * see, and keeps Alerts as a labelled row plus one user menu in the
  * footer. Only collaborators that fetch or portal are stubbed.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -89,11 +89,6 @@ vi.mock('../ui/AlertBell', () => ({
     <button type="button">{variant === 'sidebar' ? 'Alerts' : 'bell'}</button>
   ),
 }))
-vi.mock('../activity/ActivityButton', () => ({
-  ActivityButton: ({ variant }: { variant?: string }) => (
-    <button type="button">{variant === 'sidebar' ? 'Activity' : 'pulse'}</button>
-  ),
-}))
 vi.mock('../ui/CriticalAlertsOnLoadPanel', () => ({
   CriticalAlertsOnLoadPanel: () => null,
 }))
@@ -174,10 +169,9 @@ describe('sidebar sections are data', () => {
 })
 
 describe('sidebar footer', () => {
-  it('lists Alerts and Activity as labelled rows', () => {
+  it('lists Alerts as a labelled row', () => {
     mount()
     expect(screen.getByRole('button', { name: 'Alerts' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Activity' })).toBeTruthy()
   })
 
   it('holds My access, Language, Theme and Sign out in one user menu', () => {

@@ -12,7 +12,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   LogStream: () => <p>log-viewer</p>,
 }))
-vi.mock('../Jobs', () => ({ JobsPage: () => <p>jobs-content</p> }))
 vi.mock('../Capabilities', () => ({ CapabilitiesPage: () => <p>capabilities-content</p> }))
 vi.mock('../ApiExplorer', () => ({ ApiExplorerPage: () => <p>api-explorer-content</p> }))
 vi.mock('../LogEvents', () => ({
@@ -79,9 +78,9 @@ describe('Diagnostics inner views', () => {
 
   it('leaving Logs drops its view and the params it owns', () => {
     renderAt('/system/diagnostics?tab=logs&view=destinations&integration=file-logging')
-    const jobs = screen.getByRole('tab', { name: 'Jobs' })
-    fireEvent.mouseDown(jobs)
-    fireEvent.click(jobs)
-    expect(screen.getByTestId('where').textContent).toBe('?tab=jobs')
+    const terminal = screen.getByRole('tab', { name: 'Terminal' })
+    fireEvent.mouseDown(terminal)
+    fireEvent.click(terminal)
+    expect(screen.getByTestId('where').textContent).toBe('?tab=terminal')
   })
 })

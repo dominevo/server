@@ -17,7 +17,6 @@
     "history": "Cronologia",
     "notInstalled": "{{page}} — non installato",
     "archive": "Registrazioni",
-    "jobs": "Attività",
     "camerasSection": "Telecamere",
     "connectionsSection": "Connessioni",
     "systemSection": "Sistema",
@@ -15555,36 +15554,6 @@
     },
     "noResult": "Questo job non ha un risultato da aprire."
   },
-  "jobs": {
-    "title": "Job",
-    "subtitle": "Attività di lunga durata del sistema, di tutti gli utenti.",
-    "search": "Cerca job",
-    "groupState": "Stato",
-    "groupKind": "Tipo",
-    "groupOwner": "Proprietario",
-    "filters": "Filtri job",
-    "clearFilters": "Azzera filtri",
-    "col": {
-      "job": "Job",
-      "state": "Stato",
-      "progress": "Avanzamento",
-      "owner": "Proprietario",
-      "started": "Avviato",
-      "finished": "Terminato",
-      "actions": "Azioni"
-    },
-    "notFinished": "In corso",
-    "empty": "Nessun job.",
-    "emptyFiltered": "Nessun job corrisponde ai filtri.",
-    "loadFailed": "Impossibile caricare i job",
-    "pages": "Pagine dei job",
-    "previous": "Pagina precedente",
-    "next": "Pagina successiva",
-    "range": "{{from}}–{{to}} di {{total}}",
-    "adoption": {
-      "title": "Adozione da {{addonId}} ({{total}} trovati)"
-    }
-  },
   "permissions": {
     "summary_one": "{{count}} permesso modificato rispetto al predefinito",
     "summary_other": "{{count}} permessi modificati rispetto al predefinito",
@@ -15642,7 +15611,6 @@
       "alerts": "Avvisi",
       "updates": "Aggiornamenti hub",
       "storage": "Archiviazione",
-      "jobs": "Attività in corso",
       "cameraPipeline": "Telecamere e pipeline"
     },
     "link": {
@@ -15651,7 +15619,6 @@
       "integrations": "Vedi le integrazioni",
       "updates": "Vedi gli addon",
       "storage": "Vedi l'archiviazione",
-      "jobs": "Vedi le attività",
       "cameraPipeline": "Apri pipeline"
     },
     "nodes": {
@@ -15696,9 +15663,6 @@
       "used": "{{percent}}%",
       "unknown": "Sconosciuto",
       "none": "Nessuna posizione di archiviazione"
-    },
-    "jobs": {
-      "count": "{{n}} in corso"
     }
   },
   "notFound": {

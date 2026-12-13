@@ -1,5 +1,5 @@
 /**
- * Diagnostics (`/system/diagnostics`) hosts Logs, Jobs, Terminal, Capabilities and the API
+ * Diagnostics (`/system/diagnostics`) hosts Logs, Terminal, Capabilities and the API
  * explorer as `?tab=` tabs; System (`/system/settings`) keeps only Settings. The pages that used
  * to stand alone are gone, with no redirect. Secrets moved to Data, and its sub-view
  * param is `secretsView` because Records owns `view`.
@@ -31,14 +31,8 @@ describe('diagnosticsTabHref', () => {
 })
 
 describe('Diagnostics tabs', () => {
-  it('declares the five tabs', () => {
-    expect([...DIAGNOSTICS_TABS]).toEqual([
-      'logs',
-      'jobs',
-      'terminal',
-      'capabilities',
-      'api-explorer',
-    ])
+  it('declares the four tabs', () => {
+    expect([...DIAGNOSTICS_TABS]).toEqual(['logs', 'terminal', 'capabilities', 'api-explorer'])
   })
 
   it('the System page itself stays at the path every old link and the sidebar use', () => {

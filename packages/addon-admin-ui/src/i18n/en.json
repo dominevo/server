@@ -17,7 +17,6 @@
     "history": "History",
     "notInstalled": "{{page}} — not installed",
     "archive": "Recordings",
-    "jobs": "Jobs",
     "camerasSection": "Cameras",
     "connectionsSection": "Connections",
     "systemSection": "System",
@@ -15533,36 +15532,6 @@
     },
     "noResult": "This job has no result to open."
   },
-  "jobs": {
-    "title": "Jobs",
-    "subtitle": "Long-running work across the system, for every user.",
-    "search": "Search jobs",
-    "groupState": "State",
-    "groupKind": "Kind",
-    "groupOwner": "Owner",
-    "filters": "Job filters",
-    "clearFilters": "Clear filters",
-    "col": {
-      "job": "Job",
-      "state": "State",
-      "progress": "Progress",
-      "owner": "Owner",
-      "started": "Started",
-      "finished": "Finished",
-      "actions": "Actions"
-    },
-    "notFinished": "Not finished",
-    "empty": "No jobs yet.",
-    "emptyFiltered": "No job matches the filters.",
-    "loadFailed": "Could not load jobs",
-    "pages": "Jobs pages",
-    "previous": "Previous page",
-    "next": "Next page",
-    "range": "{{from}}–{{to}} of {{total}}",
-    "adoption": {
-      "title": "Adopting from {{addonId}} ({{total}} found)"
-    }
-  },
   "permissions": {
     "summary_one": "{{count}} permission changed from default",
     "summary_other": "{{count}} permissions changed from default",
@@ -15620,7 +15589,6 @@
       "alerts": "Alerts",
       "updates": "Hub updates",
       "storage": "Storage",
-      "jobs": "Running jobs",
       "cameraPipeline": "Cameras and pipeline"
     },
     "link": {
@@ -15629,7 +15597,6 @@
       "integrations": "View integrations",
       "updates": "View addons",
       "storage": "View storage",
-      "jobs": "View jobs",
       "cameraPipeline": "View pipeline"
     },
     "nodes": {
@@ -15674,9 +15641,6 @@
       "used": "{{percent}}%",
       "unknown": "Unknown",
       "none": "No storage locations"
-    },
-    "jobs": {
-      "count": "{{n}} running"
     }
   },
   "notFound": {

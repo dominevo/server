@@ -102,9 +102,6 @@ const LOCATIONS = [
     capacity: null,
   },
 ]
-const JOBS = [
-  { jobId: 'j1', kind: 'backup', titleKey: 'x.missing', titleParams: {}, state: 'running' },
-]
 
 function resetState(): void {
   state['topology'] = ready(NODES)
@@ -113,7 +110,6 @@ function resetState(): void {
   state['alerts'] = ready(ALERTS)
   state['updates'] = ready(UPDATES)
   state['locations'] = ready(LOCATIONS)
-  state['jobs'] = ready(JOBS)
 }
 
 vi.mock('@dominevo/ui-library', async () => {
@@ -132,7 +128,6 @@ vi.mock('@dominevo/ui-library', async () => {
     useAlertsList: () => state['alerts'],
     useAddonsListUpdates: () => state['updates'],
     useStorageListLocations: () => state['locations'],
-    useJobsList: () => state['jobs'],
   }
 })
 
@@ -215,7 +210,7 @@ describe('Home sections from answered queries', () => {
     expect(message.className).toContain('line-clamp-2')
   })
 
-  it('updates, storage and jobs show their numbers and link to the owning page', async () => {
+  it('updates and storage show their numbers and link to the owning page', async () => {
     renderHome()
     expect(
       await within(await section('updates')).findByTestId('home-updates-count'),
@@ -223,12 +218,12 @@ describe('Home sections from answered queries', () => {
     const storage = await section('storage')
     expect(within(storage).getByText('Main disk')).toBeInTheDocument()
     expect(within(storage).getByText('75%')).toBeInTheDocument()
-    const jobs = await section('jobs')
-    expect(within(jobs).getByTestId('home-jobs-count')).toHaveTextContent('1')
-    expect(within(jobs).getByRole('link', { name: /jobs/i })).toHaveAttribute(
-      'href',
-      '/system/diagnostics?tab=jobs',
-    )
+  })
+
+  it('has no running-jobs section (the jobs ledger is gone from the admin UI)', async () => {
+    renderHome()
+    await section('nodes')
+    expect(document.querySelector('[data-testid="home-section-jobs"]')).toBeNull()
   })
 
   it('storage: a location whose capacity is unknown reads unknown, never 0%', async () => {
@@ -304,12 +299,8 @@ describe('Home: pending, failed and empty are three different things', () => {
   })
 
   it('a query that failed says unavailable, never 0 or empty', async () => {
-    state['jobs'] = failed()
     state['alerts'] = failed()
     renderHome()
-    const jobs = await section('jobs')
-    expect(within(jobs).getByText(/unavailable/i)).toBeInTheDocument()
-    expect(within(jobs).queryByTestId('home-jobs-count')).not.toBeInTheDocument()
     const alerts = await section('alerts')
     expect(within(alerts).getByText(/unavailable/i)).toBeInTheDocument()
     expect(within(alerts).queryByText(/no open alerts/i)).not.toBeInTheDocument()
@@ -317,10 +308,8 @@ describe('Home: pending, failed and empty are three different things', () => {
 
   it('a query that answered with nothing says so', async () => {
     state['alerts'] = ready([])
-    state['jobs'] = ready([])
     renderHome()
     expect(within(await section('alerts')).getByText(/no open alerts/i)).toBeInTheDocument()
-    expect(within(await section('jobs')).getByTestId('home-jobs-count')).toHaveTextContent('0')
   })
 })
 

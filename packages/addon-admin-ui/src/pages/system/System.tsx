@@ -1,5 +1,5 @@
 /**
- * System — Settings. Capabilities, the API explorer, Logs, Jobs and Terminal are the tabs of
+ * System — Settings. Capabilities, the API explorer, Logs and Terminal are the tabs of
  * Diagnostics (`pages/system/Diagnostics.tsx`).
  */
 import { Settings as SettingsIcon } from 'lucide-react'

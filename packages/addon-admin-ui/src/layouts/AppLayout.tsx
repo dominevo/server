@@ -41,7 +41,6 @@ import { LanguageMenu } from '../components/users/LanguageMenu'
 import { ThemeMenu } from '../components/users/ThemeMenu'
 import { UserMenu } from '../components/users/UserMenu'
 import { useApplyUiLanguage } from '../hooks/useOwnLanguage'
-import { ActivityButton } from '../components/activity/ActivityButton'
 import { CriticalAlertsOnLoadPanel } from '../components/ui/CriticalAlertsOnLoadPanel'
 import { useAuth } from '../contexts/auth-context'
 import { useServerName } from '../hooks/use-server-name'
@@ -422,10 +421,9 @@ export function AppLayout() {
             className="h-9 flex-1 min-w-0"
           />
         )}
-        {/* Framed: the footer is the shell's, so activity and alerts sit beside the logo. */}
+        {/* Framed: the footer is the shell's, so alerts sit beside the logo. */}
         {framed && !isMobile && !compact && (
           <>
-            <ActivityButton variant="icon" panelAlign="start" />
             <AlertBell variant="icon" />
           </>
         )}
@@ -456,7 +454,6 @@ export function AppLayout() {
 
       {framed && !isMobile && compact && (
         <div className="space-y-0.5 border-b border-border p-1.5">
-          <ActivityButton variant="sidebar" compact />
           <AlertBell variant="sidebar" compact />
         </div>
       )}
@@ -532,16 +529,15 @@ export function AppLayout() {
           shell's; its account menu offers "my access" (planning#866). */}
       {!framed && (
         <>
-          {/* Footer: one quick-actions row (theme, activity, alerts, my access),
+          {/* Footer: one quick-actions row (theme, alerts, my access),
             then the signed-in user with sign out, then the release id. Folded,
-            the same four actions stack as icons so each stays reachable. */}
+            the same actions stack as icons so each stays reachable. */}
           <div
             className={`border-t border-border ${compact ? 'p-1.5 space-y-0.5' : 'p-2 space-y-1'}`}
           >
             {compact ? (
               <>
                 <ThemeMenu triggerClassName={navButtonCls(false)} />
-                <ActivityButton variant="sidebar" compact />
                 <AlertBell variant="sidebar" compact />
                 <LanguageMenu triggerClassName={navButtonCls(false)} />
                 <Button
@@ -558,7 +554,6 @@ export function AppLayout() {
             ) : (
               <div className="grid gap-0.5">
                 <AlertBell variant="sidebar" />
-                <ActivityButton variant="sidebar" />
                 <UserMenu
                   username={user?.username ?? ''}
                   triggerClassName={navButtonCls(false)}
@@ -693,7 +688,6 @@ export function AppLayout() {
                   className="h-7"
                 />
               </div>
-              <ActivityButton />
               <AlertBell />
             </header>
           )}

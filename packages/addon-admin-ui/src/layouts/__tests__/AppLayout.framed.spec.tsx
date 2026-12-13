@@ -70,9 +70,6 @@ vi.mock('../../hooks/useOwnLanguage', () => ({
 vi.mock('../../components/ui/AlertBell', () => ({
   AlertBell: () => <div data-testid="alert-bell" />,
 }))
-vi.mock('../../components/activity/ActivityButton', () => ({
-  ActivityButton: () => <div data-testid="activity-button" />,
-}))
 vi.mock('../../components/ui/CriticalAlertsOnLoadPanel', () => ({
   CriticalAlertsOnLoadPanel: () => null,
 }))
@@ -145,7 +142,6 @@ describe('AppLayout chrome in the viewer shell', () => {
     expect(header()?.querySelector('[data-testid="alert-bell"]')).toBeNull()
     sayHello(window.parent)
     expect(header()?.querySelector('[data-testid="alert-bell"]')).not.toBeNull()
-    expect(header()?.querySelector('[data-testid="activity-button"]')).not.toBeNull()
     expect(container.querySelectorAll('[data-testid="alert-bell"]')).toHaveLength(1)
   })
 
@@ -157,9 +153,8 @@ describe('AppLayout chrome in the viewer shell', () => {
     sayHello(window.parent)
     expect(screen.queryByTestId('theme-menu')).toBeNull()
     expect(screen.queryByTestId('language-menu')).toBeNull()
-    // Activity and alerts stay reachable in the folded header column.
+    // Alerts stay reachable in the folded header column.
     expect(screen.getByTestId('alert-bell')).not.toBeNull()
-    expect(screen.getByTestId('activity-button')).not.toBeNull()
   })
 
   it('phone: the drawer footer is present standalone, gone when framed; the top bar stays', () => {
