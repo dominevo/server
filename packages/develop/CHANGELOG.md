@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- build-rn-plugin treats react-native-webview as a host module (host API 5) and bundles text assets
+
 ## [0.1.10] - 2026-12-13
 
 ### Changed
