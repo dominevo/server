@@ -300,11 +300,12 @@ describe('the shell', () => {
     expect(shell.stateKey).toBe('admin')
     expect(shell.settings?.render).toBeTypeOf('function')
   })
-  it('a section that is not built yet says so instead of drawing nothing', () => {
+  it('every section is built: none draws the placeholder', () => {
     const shell = shellOf(newHost())
-    for (const id of ['system']) {
+    for (const id of ['home', 'devices', 'integrations', 'system']) {
       const section = shell.sections.find((s) => s.id === id)
-      expect(section === undefined ? '' : renderToStaticMarkup(section.render())).toContain(
+      expect(section, id).toBeDefined()
+      expect(section === undefined ? '' : renderToStaticMarkup(section.render())).not.toContain(
         'Coming soon',
       )
     }
