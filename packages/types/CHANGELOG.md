@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The client entry exports the notification bucket target id helpers
+
 ## [0.1.79] - 2026-12-13
 
 ### Added

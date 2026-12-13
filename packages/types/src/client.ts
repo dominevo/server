@@ -246,6 +246,8 @@ export {
   frameworkStoreLookup,
   installFrameworkCatalog,
 } from './i18n/framework-store.js'
+// Notification buckets (planning#1042): the target id a rule stores for a bucket.
+export { BUCKET_TARGET_KIND, bucketTargetId } from './notification/buckets.js'
 export { parseAppBridgeMessage, AppBridgeMessageSchema } from './app-bridge.js'
 export type { AppBridgeMessage, AppToShellMessage, ShellToAppMessage } from './app-bridge.js'
 export {

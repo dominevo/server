@@ -29,6 +29,7 @@ import {
 import { targetSaveContext, unlistedTargetNote } from '../form/target-ownership.js'
 import { PushedFrame } from '../PushedFrame.js'
 import { EditorNotice } from './EditorNotice.js'
+import { targetOptionOf } from './RuleFormFields.js'
 import { useAdminVerdict, useNcTargets } from './editor-data.js'
 import { FamilyEditorFrame } from './FamilyEditorFrame.js'
 import { useFamilyWrites, useNcSummaryRules } from './family-data.js'
@@ -110,10 +111,7 @@ function SummaryEditorForm({
 
   const ownTargets = useMemo(() => targetsQuery.data ?? [], [targetsQuery.data])
   const ownTargetIds = useMemo(() => ownTargets.map((target) => target.id), [ownTargets])
-  const targetOptions = useMemo(
-    () => ownTargets.map((target) => ({ id: target.id, name: target.name })),
-    [ownTargets],
-  )
+  const targetOptions = useMemo(() => ownTargets.map(targetOptionOf), [ownTargets])
 
   const dirty = !readOnly && isSummaryFormDirty(form, seed)
   const update = (patch: Partial<SummaryFormState>): void =>

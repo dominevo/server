@@ -15,6 +15,7 @@ import type { NodeDirectory } from '@dominevo/types'
 import type { NcInstalledPackageLike } from '@dominevo/types'
 import { callAddonAction, callNcAction, useNcMe, useNcRead, type NcData } from '../nc-api.js'
 import { NOTIFIERS_ADDON_ID, NcTargetInstanceListSchema, ownTargets } from '../nc-model.js'
+import { loadBucketTargets } from '../nc-bucket-targets.js'
 import { choicesFrom } from '../form/choices.js'
 import {
   NcConditionCatalogResultSchema,
@@ -298,7 +299,7 @@ export function useNcTemplatePreview(
   return queryOf(read)
 }
 
-/** The person's own notifiers as the editor's `Target` rows. */
+/** The person's own notifiers, plus the notification buckets they may post to, as the editor's `Target` rows. */
 export function useNcTargets(): QueryLike<Target[]> {
   const client = useCapClient()
   const me = useNcMe()
@@ -310,7 +311,7 @@ export function useNcTargets(): QueryLike<Target[]> {
         mine: true,
       }),
     )
-    return ownTargets(rows, userId ?? '').map(
+    const notifiers = ownTargets(rows, userId ?? '').map(
       (row): Target => ({
         id: row.id,
         name: row.name,
@@ -320,6 +321,8 @@ export function useNcTargets(): QueryLike<Target[]> {
         config: { ...row.formValues },
       }),
     )
+    // A failed bucket read fails the whole list: buckets that did not load are not "no buckets" (D315).
+    return [...notifiers, ...(await loadBucketTargets(client))]
   })
   const slice = queryOf(read)
   return me.error !== null && me.data === undefined

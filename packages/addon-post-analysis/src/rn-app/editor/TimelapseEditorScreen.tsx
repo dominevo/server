@@ -28,6 +28,7 @@ import {
 } from '../form/timelapse-source.js'
 import { PushedFrame } from '../PushedFrame.js'
 import { EditorNotice } from './EditorNotice.js'
+import { targetOptionOf } from './RuleFormFields.js'
 import { useAdminVerdict, useNcTargets } from './editor-data.js'
 import { FamilyEditorFrame } from './FamilyEditorFrame.js'
 import { useFamilyWrites, useNcTimelapseRules } from './family-data.js'
@@ -109,10 +110,7 @@ function TimelapseEditorForm({
 
   const ownTargets = useMemo(() => targetsQuery.data ?? [], [targetsQuery.data])
   const ownTargetIds = useMemo(() => ownTargets.map((target) => target.id), [ownTargets])
-  const targetOptions = useMemo(
-    () => ownTargets.map((target) => ({ id: target.id, name: target.name })),
-    [ownTargets],
-  )
+  const targetOptions = useMemo(() => ownTargets.map(targetOptionOf), [ownTargets])
 
   const dirty = !readOnly && isTimelapseFormDirty(form, seed)
   const update = (patch: Partial<TimelapseFormState>): void =>

@@ -14,9 +14,11 @@
  * the two fixed strings the target picker owns. Everything that decides
  * anything lives in the pure `*-form.ts` modules beside this file.
  */
-import { useKitTheme } from '@dominevo/viewer-kit'
+import { Icon, useKitTheme } from '@dominevo/viewer-kit'
+import { BUCKET_TARGET_KIND } from '@dominevo/types/client'
 import React from 'react'
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
+import type { Target } from '../form/nc-wire.js'
 import { useNcT } from '../use-nc-t.js'
 import type { UnlistedTargetNote } from '../form/target-ownership.js'
 import { saveBlockKey, type SaveBlockReason, type TargetsReadState } from '../form/save-gate.js'
@@ -27,6 +29,16 @@ import { RADIUS, SPACING } from '../nc-tokens.js'
 export interface RuleTargetOption {
   readonly id: string
   readonly name: string
+  /** A notification bucket's glyph, drawn before its name. */
+  readonly glyph?: string
+}
+
+/** A target as the picker lists it: a bucket carries its glyph. */
+export function targetOptionOf(tgt: Target): RuleTargetOption {
+  const glyph = tgt.kind === BUCKET_TARGET_KIND ? tgt.config['glyph'] : undefined
+  return typeof glyph === 'string'
+    ? { id: tgt.id, name: tgt.name, glyph }
+    : { id: tgt.id, name: tgt.name }
 }
 
 export interface TargetPickerProps {
@@ -159,6 +171,9 @@ export function TargetPicker({
                 </Text>
               ) : null}
             </View>
+            {tgt.glyph !== undefined ? (
+              <Icon name={tgt.glyph} size={16} color={colors.foregroundMuted} />
+            ) : null}
             <Text style={{ flex: 1, color: colors.foreground, fontSize: 15 }} numberOfLines={1}>
               {tgt.name}
             </Text>

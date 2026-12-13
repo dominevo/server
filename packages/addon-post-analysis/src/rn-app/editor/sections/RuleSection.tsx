@@ -18,7 +18,7 @@ import { useNcT } from '../../use-nc-t.js'
 
 import { SegmentedControl, type SegmentOption } from '../../ui/SegmentedControl.js'
 import { StepperRow } from '../../ui/StepperRow.js'
-import { LabeledInput, TargetPicker } from '../RuleFormFields.js'
+import { LabeledInput, TargetPicker, targetOptionOf } from '../RuleFormFields.js'
 import { editorSectionLabelKey } from '../../form/rule-editor-sections.js'
 import {
   applyDeliveryChoice,
@@ -160,10 +160,7 @@ export function RuleSection({ draft, patch, kind, rule }: RuleSectionProps) {
 
       <Section title={t('v2.nc.rules.editor.targetsLabel')}>
         <TargetPicker
-          targets={(targetsQuery.data ?? []).map((tgt) => ({
-            id: tgt.id,
-            name: tgt.name,
-          }))}
+          targets={(targetsQuery.data ?? []).map(targetOptionOf)}
           readState={targetsReadState(targetsQuery)}
           selected={form.targetIds}
           invalid={noAddressee}
