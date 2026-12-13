@@ -307,9 +307,7 @@ function identityOf(
   if (isAudienceTarget(target) || target.system) {
     return categoryPushIdentity(category, state?.customName ? { name: state.customName } : {})
   }
-  return categoryPushIdentity(category, {
-    subtitle: state?.customName ?? target.name,
-  })
+  return categoryPushIdentity(category, { subtitle: state?.customName ?? target.name })
 }
 
 /** The key a send's mute, ledger and logs sit on: the group's id, or the category's id for an audience. */

@@ -106,11 +106,7 @@ describe('dominevo-bucket instances', () => {
       ownerUserId: 'bob',
       grants: [{ userId: 'alice', level: 'receive' }],
     }
-    const private_: NotificationBucket = {
-      ...mine,
-      id: 'priv',
-      ownerUserId: 'bob',
-    }
+    const private_: NotificationBucket = { ...mine, id: 'priv', ownerUserId: 'bob' }
     const door = buildAppTargetInstances({
       logger: spyLogger(),
       registrations: async () => [],

@@ -177,11 +177,7 @@ export function buildAppTargetInstances(
     deleteInstance: async () => refuse(),
     testInstance: async ({ id }) => {
       if (id !== null && (bucketIdOfTarget(id) !== null || audienceOfTarget(id) !== null)) {
-        return {
-          success: false,
-          status: 'unsupported',
-          error: 'a bucket target is not tested',
-        }
+        return { success: false, status: 'unsupported', error: 'a bucket target is not tested' }
       }
       const deviceId = id === null ? null : deviceIdOfAppTarget(id)
       if (deviceId === null) {
@@ -201,9 +197,7 @@ export function buildAppTargetInstances(
           }
     },
   }
-  const scoped = scopeInstancesToCaller(inner, ports.logger, {
-    userScoped: true,
-  })
+  const scoped = scopeInstancesToCaller(inner, ports.logger, { userScoped: true })
   return {
     ...scoped,
     listInstances: async (input) => {

@@ -79,10 +79,7 @@ export function buildAppNotificationOutput(
     const notification: Notification = {
       ...raw,
       ...(resolved.category === undefined ? {} : { category: resolved.category }),
-      attachments: prepared.attachments.map((a) => ({
-        mediaType: a.mediaType,
-        url: a.url,
-      })),
+      attachments: prepared.attachments.map((a) => ({ mediaType: a.mediaType, url: a.url })),
     }
     const report = await buckets.deliver(resolved.target, notification)
     return {
@@ -127,10 +124,7 @@ export function buildAppNotificationOutput(
     // What the kind does not declare (gif, video, live) was dropped by `prepare`; the rest is kept.
     const notification: Notification = {
       ...raw,
-      attachments: prepared.attachments.map((a) => ({
-        mediaType: a.mediaType,
-        url: a.url,
-      })),
+      attachments: prepared.attachments.map((a) => ({ mediaType: a.mediaType, url: a.url })),
     }
     if (prepared.renderedAs.dropped.length > 0) {
       ports.logger.info('dominevo-app push: the kind does not carry some of the notification', {

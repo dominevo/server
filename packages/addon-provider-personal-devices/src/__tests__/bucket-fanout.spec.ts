@@ -14,12 +14,7 @@ import type { PushSendResult } from '../push/personal-push-service.js'
 import { BucketFanout, type BucketFanoutPorts } from '../buckets/bucket-fanout.js'
 import { spyLogger } from './push-test-support.js'
 
-const base = {
-  glyph: 'home',
-  color: '#112233',
-  createdAt: 1,
-  updatedAt: 1,
-} as const
+const base = { glyph: 'home', color: '#112233', createdAt: 1, updatedAt: 1 } as const
 const family: NotificationBucket = {
   ...base,
   id: 'fam',
@@ -45,13 +40,7 @@ const regular: NotificationBucket = {
   name: 'Regular',
 }
 
-const NOTE: Notification = {
-  title: 'Door',
-  body: 'Open',
-  format: 'text',
-  priority: 3,
-  deviceId: 7,
-}
+const NOTE: Notification = { title: 'Door', body: 'Open', format: 'text', priority: 3, deviceId: 7 }
 
 interface Setup {
   readonly fanout: BucketFanout
@@ -74,16 +63,8 @@ function setup(): Setup {
   const sent: Setup['sent'] = []
   const states = new Map<string, BucketUserState>()
   const sees: Setup['sees'] = { value: ['ann', 'bob', 'cat', 'root', 'dan'] }
-  const outcome: Setup['outcome'] = {
-    of: () => ({ status: 'sent', trimmed: false }),
-  }
-  const phones: Record<string, number[]> = {
-    ann: [1],
-    bob: [2, 3],
-    cat: [4],
-    root: [5],
-    dan: [6],
-  }
+  const outcome: Setup['outcome'] = { of: () => ({ status: 'sent', trimmed: false }) }
+  const phones: Record<string, number[]> = { ann: [1], bob: [2, 3], cat: [4], root: [5], dan: [6] }
   const disabled = new Set<string>()
   const phoneReads: Setup['phoneReads'] = { count: 0, failFor: null }
   const stateFails = new Set<string>()
@@ -132,12 +113,7 @@ function setup(): Setup {
 }
 
 function mute(s: Setup, bucketId: string, userId: string, customName: string | null = null) {
-  s.states.set(`${bucketId}:${userId}`, {
-    bucketId,
-    userId,
-    muted: true,
-    customName,
-  })
+  s.states.set(`${bucketId}:${userId}`, { bucketId, userId, muted: true, customName })
 }
 
 describe('recipients', () => {
@@ -324,15 +300,9 @@ describe('an outbox retry', () => {
 
   it('a different delivery of the same text is a new send', async () => {
     const s = setup()
-    await s.fanout.deliver(family, {
-      ...NOTE,
-      metadata: { deliveryId: 'row-1' },
-    })
+    await s.fanout.deliver(family, { ...NOTE, metadata: { deliveryId: 'row-1' } })
     s.sent.length = 0
-    await s.fanout.deliver(family, {
-      ...NOTE,
-      metadata: { deliveryId: 'row-2' },
-    })
+    await s.fanout.deliver(family, { ...NOTE, metadata: { deliveryId: 'row-2' } })
     expect(s.sent).toHaveLength(4)
   })
 })

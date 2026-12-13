@@ -15,14 +15,13 @@ import {
   deviceRemovalHookCapability,
   integrationInstancesCapability,
   notificationBucketsCapability,
-  NOTIFICATION_META_DELIVERY_ID,
   notificationOutputCapability,
   doorbellCallCapability,
   personalDeviceAppCapability,
-  legacySystemBucketRoute,
 } from '@dominevo/types'
 import { installedCatalogLookup } from '@dominevo/types/node'
 import { BucketFanout } from './buckets/bucket-fanout.js'
+import { externalPostOf } from './buckets/external-post.js'
 import { personalDeviceBucketRecordKinds } from './buckets/bucket-records.js'
 import { BucketPostStore } from './buckets/bucket-post-store.js'
 import {
@@ -161,12 +160,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       now: () => Date.now(),
       users: hubUsers,
       usersWhoSeeDevice: async (deviceId, userIds) =>
-        (
-          await this.ctx.api.auth.usersWhoSeeDevice.query({
-            deviceId,
-            userIds: [...userIds],
-          })
-        ).userIds,
+        (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
+          .userIds,
       phonesByUser: async (userIds) => {
         // One read of the registrations for the whole send, not one per recipient.
         const registered = new Set((await pushStore.list()).map((row) => row.deviceId))
@@ -194,21 +189,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       newId: () => randomUUID(),
       logger: this.ctx.logger,
       deliver: async (bucket, message) => {
-        // A post to a system bucket is a post to the audience that row stands for, in its category.
-        const route = legacySystemBucketRoute(bucket.id)
-        const report = await fanout.deliver(
-          route === null ? bucket : { audience: route.audience },
-          {
-            ...(route === null ? {} : { category: route.category }),
-            ...(message.title === undefined ? {} : { title: message.title }),
-            body: message.body,
-            format: 'text',
-            priority: message.priority ?? 3,
-            ...(message.clickUrl === undefined ? {} : { clickUrl: message.clickUrl }),
-            // One id per external post: two identical posts are two notifications, never a retry.
-            metadata: { [NOTIFICATION_META_DELIVERY_ID]: randomUUID() },
-          },
-        )
+        const post = externalPostOf(bucket, message, randomUUID())
+        const report = await fanout.deliver(post.target, post.notification)
         return { summary: report.summary, recipients: report.recipients }
       },
     })
@@ -217,9 +199,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       logger: this.ctx.logger,
       registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
       device: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({
-          deviceId,
-        })
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info === null ? null : { name: info.name, ownerUserId: info.ownerUserId ?? null }
       },
       test: async (deviceId) => {
@@ -233,10 +213,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       addonId: this.addonId,
       logger: this.ctx.logger,
       send: (deviceId, notification) => push.send(deviceId, notification),
-      buckets: {
-        get: (id) => bucketStore.get(id),
-        deliver: (b, n) => fanout.deliver(b, n),
-      },
+      buckets: { get: (id) => bucketStore.get(id), deliver: (b, n) => fanout.deliver(b, n) },
     })
     return {
       providers: [
@@ -377,9 +354,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
             }
       },
       ownerOf: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({
-          deviceId,
-        })
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info?.ownerUserId ?? null
       },
       emit: (change) => {
@@ -426,15 +401,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         return created
       },
       ownerOf: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({
-          deviceId,
-        })
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info?.ownerUserId ?? null
       },
       ownerState: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({
-          deviceId,
-        })
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         if (info === null) return { kind: 'unknown' }
         return info.ownerUserId === undefined || info.ownerUserId === null
           ? { kind: 'unowned' }
