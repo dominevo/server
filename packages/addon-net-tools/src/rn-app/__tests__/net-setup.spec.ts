@@ -105,7 +105,7 @@ describe('setupSteps — which steps a host needs', () => {
 })
 
 describe('setupSteps', () => {
-  it('a fresh host: nothing known, the sign-in and the share are the person to do', () => {
+  it('a fresh host with the Terminal on: nothing known, the sign-in is to do and there is no Shares step', () => {
     const steps = setupSteps({
       test: null,
       pinned: false,
