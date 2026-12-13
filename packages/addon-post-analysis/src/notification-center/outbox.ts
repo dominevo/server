@@ -402,6 +402,8 @@ export interface NcOutboxPayload {
   readonly mediaGif?: boolean
   /** Rule asked for an MP4 clip too (best-effort, like the gif). */
   readonly mediaClip?: boolean
+  /** Rule asked for the event's audio too (planning#1172), cut from the clip window. */
+  readonly mediaAudio?: boolean
   /** Rule asked for a live view (planning#971): the grant is minted at SEND, never frozen here. */
   readonly mediaLive?: boolean
   /** Why the last send went without the live view the rule asked for. */

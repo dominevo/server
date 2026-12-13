@@ -31,12 +31,33 @@
  * SAYS so. Shipping a gif from a second render would reintroduce exactly the
  * defect above; a missing attachment is honest, a disagreeing pair is not.
  */
-import type { EventMediaArtifact, EventMediaKind, IScopedLogger } from '@dominevo/types'
+import type {
+  EventMediaArtifact,
+  EventMediaAudioOmitted,
+  EventMediaKind,
+  IScopedLogger,
+} from '@dominevo/types'
+
+/**
+ * Why a wanted audio attachment is absent: the broker's own reasons, plus the
+ * two this consumer can name on its own (an older hub that does not know the
+ * kind, and the ring fallback, which renders no audio).
+ */
+export type EventMediaAudioAbsence =
+  | EventMediaAudioOmitted
+  | 'hub-predates-audio'
+  | 'fallback-has-no-audio'
+  | 'produce-failed'
+  | 'handle-lost'
 
 /** What one production covered and produced. */
 export interface EventMedia {
   readonly mp4: Uint8Array | null
   readonly gif: Uint8Array | null
+  /** The event's audio as `audio/mp4`; `null` when not wanted or not produced. */
+  readonly audio: Uint8Array | null
+  /** Set when audio was WANTED and is absent — never silent. */
+  readonly audioOmitted: EventMediaAudioAbsence | null
   /** How the media was obtained — on the log line, never re-derived. */
   readonly source: 'produced' | 'ring-fallback' | 'none'
   /** Offsets from the event, ms. NEGATIVE start = a real pre-roll. */
@@ -55,6 +76,8 @@ export interface EventMediaRequest {
   readonly postRollSec: number
   readonly wantMp4: boolean
   readonly wantGif: boolean
+  /** Attach the event's audio (the rule's `media.audio`). */
+  readonly wantAudio?: boolean
   /** The rule's explicit profile preference; absent lets the broker choose. */
   readonly profile?: string
   /** The rule's playback rate for the VIDEO. Absent is {@link DEFAULT_SPEED}.
@@ -82,6 +105,8 @@ export type ProduceEventMedia = (input: {
   readonly coverage: { readonly fromTs: number; readonly toTs: number }
   readonly profile: string
   readonly video: 'copy' | 'encode'
+  readonly audio?: 'copy' | 'encode'
+  readonly audioOmitted?: EventMediaAudioOmitted
 }>
 
 /** `streamBroker.fetchEventMedia`, PINNED to the artifact's own node. */
@@ -173,6 +198,8 @@ const RING_MP4_FPS = 15
 const NO_MEDIA: EventMedia = {
   mp4: null,
   gif: null,
+  audio: null,
+  audioOmitted: null,
   source: 'none',
   startOffsetMs: null,
   endOffsetMs: null,
@@ -188,10 +215,25 @@ export class EventMediaService {
    * a notification, and every branch that drops it logs why.
    */
   async cut(request: EventMediaRequest): Promise<EventMedia> {
-    if (!request.wantMp4 && !request.wantGif) return NO_MEDIA
+    const wantAudio = request.wantAudio === true
+    if (!request.wantMp4 && !request.wantGif && !wantAudio) return NO_MEDIA
     const produced = await this.produce(request)
     if (produced !== null) return produced
-    return this.fallbackToRing(request)
+    if (!request.wantMp4 && !request.wantGif) {
+      // Audio alone has no ring fallback: nothing else renders it.
+      this.deps.logger.warn('nc media: audio asked, the production failed — no audio attached', {
+        tags: { deviceId: request.deviceId },
+        meta: { reason: 'produce-failed' },
+      })
+      return { ...NO_MEDIA, audioOmitted: 'produce-failed' }
+    }
+    const fallback = await this.fallbackToRing(request)
+    if (!wantAudio) return fallback
+    this.deps.logger.info('nc media: the clip-ring fallback renders no audio', {
+      tags: { deviceId: request.deviceId },
+      meta: { reason: 'fallback-has-no-audio' },
+    })
+    return { ...fallback, audioOmitted: 'fallback-has-no-audio' }
   }
 
   // ── the production path ────────────────────────────────────────────────
@@ -202,21 +244,43 @@ export class EventMediaService {
     const kinds: EventMediaKind[] = []
     if (request.wantMp4) kinds.push('mp4')
     if (request.wantGif) kinds.push('gif')
-
-    let production: Awaited<ReturnType<ProduceEventMedia>>
-    try {
-      production = await this.deps.produce({
+    const wantAudio = request.wantAudio === true
+    if (wantAudio) kinds.push('audio')
+    const ask = (askKinds: readonly EventMediaKind[]): ReturnType<ProduceEventMedia> =>
+      this.deps.produce({
         deviceId,
         aroundMs: request.aroundMs,
         preSeconds: request.preRollSec,
         postSeconds: request.postRollSec,
-        kinds,
+        kinds: askKinds,
         gifMaxWidth: NC_GIF_MAX_WIDTH,
         gifFps: NC_GIF_FPS,
         gifSpeed: NC_GIF_SPEED,
         speed: request.speed ?? DEFAULT_SPEED,
         ...(request.profile !== undefined ? { profile: request.profile } : {}),
       })
+
+    let production: Awaited<ReturnType<ProduceEventMedia>>
+    // Set only when the audio-less retry is what served this event.
+    let hubPredatesAudio = false
+    try {
+      try {
+        production = await ask(kinds)
+      } catch (firstErr) {
+        const withoutAudio = kinds.filter((k) => k !== 'audio')
+        if (!wantAudio || withoutAudio.length === 0) throw firstErr
+        // A hub whose cap predates the `audio` kind rejects the whole call; the
+        // picture must not pay for it. One retry without audio, and say so.
+        production = await ask(withoutAudio)
+        hubPredatesAudio = true
+        log.warn('nc media: the hub did not accept the audio kind — retried without audio', {
+          tags: { deviceId },
+          meta: {
+            reason: 'hub-predates-audio',
+            error: firstErr instanceof Error ? firstErr.message : String(firstErr),
+          },
+        })
+      }
     } catch (err) {
       // Two very different causes, one branch on purpose: a hub that predates
       // the method (404) and a camera whose ring does not cover the moment both
@@ -234,7 +298,15 @@ export class EventMediaService {
 
     const mp4 = await this.redeem(deviceId, production.media, 'mp4')
     const gif = await this.redeem(deviceId, production.media, 'gif')
-    if (mp4 === null && gif === null) {
+    const audio = wantAudio ? await this.redeem(deviceId, production.media, 'audio') : null
+    const audioOmitted = wantAudio ? this.audioAbsence(production, audio, hubPredatesAudio) : null
+    if (audioOmitted !== null) {
+      log.info('nc media: audio asked and not attached', {
+        tags: { deviceId },
+        meta: { reason: audioOmitted },
+      })
+    }
+    if (mp4 === null && gif === null && audio === null) {
       log.warn('nc media: the production carried no artifact — falling back to the clip ring', {
         tags: { deviceId },
         meta: { kinds: kinds.join(','), profile: production.profile },
@@ -250,6 +322,8 @@ export class EventMediaService {
         video: production.video,
         mp4Bytes: mp4?.byteLength ?? null,
         gifBytes: gif?.byteLength ?? null,
+        audioBytes: audio?.byteLength ?? null,
+        audio: production.audio ?? null,
         // The number the operator's report was about. NEGATIVE means the media
         // starts BEFORE the event — the whole point of the exercise.
         startOffsetMs,
@@ -262,12 +336,26 @@ export class EventMediaService {
     return {
       mp4,
       gif,
+      audio,
+      audioOmitted,
       source: 'produced',
       startOffsetMs,
       endOffsetMs,
       profile: production.profile,
       video: production.video,
     }
+  }
+
+  private audioAbsence(
+    production: Awaited<ReturnType<ProduceEventMedia>>,
+    audio: Uint8Array | null,
+    hubPredatesAudio: boolean,
+  ): EventMediaAudioAbsence | null {
+    if (audio !== null) return null
+    if (hubPredatesAudio) return 'hub-predates-audio'
+    if (production.audioOmitted !== undefined) return production.audioOmitted
+    // The broker said it produced one and the bytes did not arrive.
+    return production.media.some((m) => m.kind === 'audio') ? 'handle-lost' : 'produce-failed'
   }
 
   /**
@@ -395,6 +483,8 @@ export class EventMediaService {
       return {
         mp4: mp4 !== null && mp4.byteLength > 0 ? mp4 : null,
         gif: gif !== null && gif.byteLength > 0 ? gif : null,
+        audio: null,
+        audioOmitted: null,
         source: 'ring-fallback',
         // The ring selects by wall clock around the moment, so the window it
         // covers is the one that was asked for.

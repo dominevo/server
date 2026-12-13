@@ -1841,12 +1841,18 @@ export default class PipelineAnalyticsAddon
         aroundMs: req.aroundMs,
         wantMp4: req.wantMp4,
         wantGif: req.wantGif,
+        ...(req.wantAudio === true ? { wantAudio: true } : {}),
         preRollSec: req.preRollSec,
         postRollSec: req.postRollSec,
         ...(req.profile !== undefined ? { profile: req.profile } : {}),
         ...(req.speed !== undefined ? { speed: req.speed } : {}),
       })
-      return { mp4: media.mp4, gif: media.gif }
+      return {
+        mp4: media.mp4,
+        gif: media.gif,
+        audio: media.audio,
+        audioOmitted: media.audioOmitted,
+      }
     } catch (err) {
       // A THROW here is a bug in the cut, not a camera that cannot be served —
       // it must never cost the notification, and it must never be silent.
@@ -1854,7 +1860,7 @@ export default class PipelineAnalyticsAddon
         tags: { deviceId: req.deviceId },
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
-      return { mp4: null, gif: null }
+      return { mp4: null, gif: null, audio: null, audioOmitted: null }
     }
   }
 

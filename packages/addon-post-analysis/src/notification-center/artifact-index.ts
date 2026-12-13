@@ -85,7 +85,12 @@ export const NC_GALLERY_ARTIFACT_KINDS = [
   'event-clip',
   'summary-mosaic',
 ] as const
-export const NC_POSTER_ARTIFACT_KINDS = ['timelapse-preview', 'event-still'] as const
+/**
+ * `event-audio` is filed here, not among the gallery tiles: an event's audio is
+ * a companion of its clip (planning#1172) that a notifier fetches by signed URL,
+ * never a card an operator browses, and it is not an image.
+ */
+export const NC_POSTER_ARTIFACT_KINDS = ['timelapse-preview', 'event-still', 'event-audio'] as const
 export const NC_ARTIFACT_KINDS = [
   ...NC_GALLERY_ARTIFACT_KINDS,
   ...NC_POSTER_ARTIFACT_KINDS,
@@ -95,8 +100,9 @@ export type NcArtifactKind = z.infer<typeof NcArtifactKindSchema>
 
 /** Kind a notification attachment is filed under in the gallery. */
 export function artifactKindForMediaType(
-  mediaType: 'image' | 'gif' | 'video',
-): 'event-still' | 'event-gif' | 'event-clip' {
+  mediaType: 'image' | 'gif' | 'video' | 'audio',
+): 'event-still' | 'event-gif' | 'event-clip' | 'event-audio' {
+  if (mediaType === 'audio') return 'event-audio'
   if (mediaType === 'gif') return 'event-gif'
   if (mediaType === 'video') return 'event-clip'
   return 'event-still'
@@ -107,7 +113,7 @@ export function artifactKindForMediaType(
  * has to carry a mime table — and so a GIF that degraded to a JPEG is drawn as
  * the JPEG it actually is.
  */
-export const NcArtifactMediaTypeSchema = z.enum(['image', 'gif', 'video'])
+export const NcArtifactMediaTypeSchema = z.enum(['image', 'gif', 'video', 'audio'])
 export type NcArtifactMediaType = z.infer<typeof NcArtifactMediaTypeSchema>
 
 /** The relative hub path of the authenticated bytes route for an artefact id. */
@@ -210,6 +216,7 @@ const NC_ARTIFACT_PRUNE_SCAN_LIMIT = 20_000
 export function mediaTypeForMime(mime: string): NcArtifactMediaType {
   if (mime === 'image/gif') return 'gif'
   if (mime.startsWith('video/')) return 'video'
+  if (mime.startsWith('audio/')) return 'audio'
   return 'image'
 }
 

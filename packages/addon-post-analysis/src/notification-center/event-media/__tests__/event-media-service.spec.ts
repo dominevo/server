@@ -42,11 +42,13 @@ function recorder(): { logger: IScopedLogger; lines: Line[] } {
   return { logger, lines }
 }
 
-function artifact(over: Partial<EventMediaArtifact> & { kind: 'mp4' | 'gif' }): EventMediaArtifact {
+function artifact(
+  over: Partial<EventMediaArtifact> & { kind: 'mp4' | 'gif' | 'audio' },
+): EventMediaArtifact {
   return {
     handle: `h-${over.kind}`,
     nodeId: 'agent-1',
-    mime: over.kind === 'gif' ? 'image/gif' : 'video/mp4',
+    mime: over.kind === 'gif' ? 'image/gif' : over.kind === 'audio' ? 'audio/mp4' : 'video/mp4',
     bytes: 10,
     width: 1280,
     height: 720,
@@ -260,5 +262,86 @@ describe('EventMediaService — the fallback', () => {
     const media = await service.cut(request)
     expect(media.source).toBe('none')
     expect(lines.filter((l) => l.level === 'warn').length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('EventMediaService — audio (planning#1172)', () => {
+  const withAudio = { ...request, wantAudio: true } as const
+  const production = (media: EventMediaArtifact[], extra: object = {}) => ({
+    media,
+    coverage: { fromTs: -3_100, toTs: 7_200 },
+    profile: 'mid',
+    video: 'copy' as const,
+    ...extra,
+  })
+
+  it('asks for the audio kind beside the picture and redeems it from the same production', async () => {
+    const { service, deps } = build({
+      produce: vi.fn(async () =>
+        production([artifact({ kind: 'mp4' }), artifact({ kind: 'audio' })], { audio: 'copy' }),
+      ),
+    })
+    const media = await service.cut(withAudio)
+    expect(vi.mocked(deps.produce).mock.calls[0]?.[0].kinds).toEqual(['mp4', 'gif', 'audio'])
+    expect(media.audio).not.toBeNull()
+    expect(media.audioOmitted).toBeNull()
+    expect(deps.fetch).toHaveBeenCalledWith('h-audio', 'agent-1')
+  })
+
+  it('carries the broker reason when the production names why there is no audio', async () => {
+    const { service } = build({
+      produce: vi.fn(async () =>
+        production([artifact({ kind: 'mp4' })], { audioOmitted: 'no-audio-track' }),
+      ),
+    })
+    const media = await service.cut(withAudio)
+    expect(media.audio).toBeNull()
+    expect(media.audioOmitted).toBe('no-audio-track')
+    expect(media.mp4).not.toBeNull()
+  })
+
+  it('retries ONCE without audio when the hub rejects the kind, and says so', async () => {
+    const produce = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Invalid enum value: audio'))
+      .mockResolvedValueOnce(production([artifact({ kind: 'mp4' })]))
+    const { service, lines } = build({ produce })
+    const media = await service.cut(withAudio)
+    expect(produce).toHaveBeenCalledTimes(2)
+    expect(produce.mock.calls[1]?.[0].kinds).toEqual(['mp4', 'gif'])
+    expect(media.source).toBe('produced')
+    expect(media.mp4).not.toBeNull()
+    expect(media.audioOmitted).toBe('hub-predates-audio')
+    expect(lines.some((l) => l.deviceId === 101 && /retried without audio/.test(l.msg))).toBe(true)
+  })
+
+  it('does not retry when audio was not asked', async () => {
+    const produce = vi.fn().mockRejectedValue(new Error('boom'))
+    const { service } = build({ produce })
+    await service.cut(request)
+    expect(produce).toHaveBeenCalledTimes(1)
+  })
+
+  it('records fallback-has-no-audio when the ring fallback served the picture', async () => {
+    const { service } = build({
+      produce: vi.fn(async () => {
+        throw new Error('404')
+      }),
+    })
+    const media = await service.cut(withAudio)
+    expect(media.source).toBe('ring-fallback')
+    expect(media.audio).toBeNull()
+    expect(media.audioOmitted).toBe('fallback-has-no-audio')
+  })
+
+  it('an audio-only ask that fails ships nothing and names it', async () => {
+    const { service } = build({
+      produce: vi.fn(async () => {
+        throw new Error('404')
+      }),
+    })
+    const media = await service.cut({ ...request, wantMp4: false, wantGif: false, wantAudio: true })
+    expect(media.source).toBe('none')
+    expect(media.audioOmitted).toBe('produce-failed')
   })
 })

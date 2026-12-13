@@ -84,7 +84,7 @@ export const NC_CLIP_DISPATCH_MARGIN_SEC = 10
 
 /** Does this media policy ever cut footage from the broker's clip ring? */
 function wantsFootage(media: NcMediaPolicy): boolean {
-  return media.gif === true || media.clip === true
+  return media.gif === true || media.clip === true || media.audio === true
 }
 
 /** The ask ONE rule makes, or `null` when it needs no retained footage. */

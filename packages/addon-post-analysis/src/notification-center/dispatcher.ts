@@ -195,6 +195,8 @@ export interface NcEventMediaRequest {
   readonly wantMp4: boolean
   /** Attach the gif — DERIVED from the same cut, never rendered separately. */
   readonly wantGif: boolean
+  /** Attach the event's audio, cut from the same window (planning#1172). */
+  readonly wantAudio?: boolean
   readonly preRollSec: number
   readonly postRollSec: number
   /** Absent = the cheapest assigned profile (the rule's default). */
@@ -208,6 +210,10 @@ export interface NcEventMediaRequest {
 export interface NcEventMedia {
   readonly mp4: Uint8Array | null
   readonly gif: Uint8Array | null
+  /** `audio/mp4`; null when not asked or not produced. */
+  readonly audio?: Uint8Array | null
+  /** Why audio was asked for and is absent. */
+  readonly audioOmitted?: string | null
 }
 
 /** A target holder the last catalog read could not read: its targets are unknown, not deleted. */
@@ -376,7 +382,7 @@ export interface NcNotificationInput {
  */
 export interface NcNotificationAttachment {
   /** `live-grant` is an exchange LINK (`url` only), never bytes: see `AttachmentMediaTypeSchema`. */
-  readonly mediaType: 'image' | 'gif' | 'video' | 'live-grant'
+  readonly mediaType: 'image' | 'gif' | 'video' | 'audio' | 'live-grant'
   /**
    * OPTIONAL, because an attachment may be a link the centre never held the
    * bytes of. The wire `AttachmentSchema` has always allowed url-only —
@@ -405,7 +411,7 @@ export interface NcNotificationAttachment {
  * the zone crop) and one consumer counts them for the delivered line.
  */
 export interface NcResolvedAttachment {
-  readonly mediaType: 'image' | 'gif' | 'video'
+  readonly mediaType: 'image' | 'gif' | 'video' | 'audio'
   readonly bytes: Uint8Array<ArrayBuffer>
   readonly mime: string
   readonly name: string
@@ -447,7 +453,7 @@ export interface NcFootageResult {
  * How an attachment is NAMED on the delivered line — the operator's words, not
  * the wire's: 'still' is what a phone shows as the picture.
  */
-export type NcAttachmentKindLabel = 'still' | 'gif' | 'video' | 'live'
+export type NcAttachmentKindLabel = 'still' | 'gif' | 'video' | 'audio' | 'live'
 
 /** What a recorded cut contributes to the notification: a gif derived from
  *  the cut and/or the cut itself (D682, D686). */
@@ -2742,7 +2748,11 @@ export class NcDispatcher {
    * default configuration — a notification arriving without the gif its rule
    * requested looked, in the log, exactly like a rule that never wanted one.
    */
-  private notePendingFootage(entry: NcOutboxEntry, err: unknown, what: 'gif' | 'clip'): void {
+  private notePendingFootage(
+    entry: NcOutboxEntry,
+    err: unknown,
+    what: 'gif' | 'clip' | 'audio',
+  ): void {
     this.deps.logger.warn(`${what} attachment render failed — shipping without it`, {
       tags: { deviceId: entry.payload.subject.deviceId },
       meta: {
@@ -2770,14 +2780,14 @@ export class NcDispatcher {
   private async withArtifactUrls(
     entry: NcOutboxEntry,
     attachments: ReadonlyArray<{
-      mediaType: 'image' | 'gif' | 'video'
+      mediaType: NcResolvedAttachment['mediaType']
       bytes: Uint8Array<ArrayBuffer>
       mime: string
       name: string
     }>,
   ): Promise<{
     readonly attachments: Array<{
-      mediaType: 'image' | 'gif' | 'video'
+      mediaType: NcResolvedAttachment['mediaType']
       bytes: Uint8Array<ArrayBuffer>
       mime: string
       name: string
@@ -2791,7 +2801,7 @@ export class NcDispatcher {
       return { attachments: [...attachments], artifactIds: [] }
     }
     const out: Array<{
-      mediaType: 'image' | 'gif' | 'video'
+      mediaType: NcResolvedAttachment['mediaType']
       bytes: Uint8Array<ArrayBuffer>
       mime: string
       name: string
@@ -2819,7 +2829,9 @@ export class NcDispatcher {
         const meta: NcArtifactPublishMeta = {
           ...common,
           kind,
-          ...(posterId !== null && kind !== 'event-still' ? { posterArtifactId: posterId } : {}),
+          ...(posterId !== null && kind !== 'event-still' && kind !== 'event-audio'
+            ? { posterArtifactId: posterId }
+            : {}),
         }
         const pub = await index(att.bytes, att.mime, meta).catch(() => ({
           url: null,
@@ -2844,7 +2856,7 @@ export class NcDispatcher {
    *  analyst to judge ({@link NcBuiltNotification.grouped}). */
   private async resolveAttachments(entry: NcOutboxEntry): Promise<NcResolvedAttachments> {
     const out: Array<{
-      mediaType: 'image' | 'gif' | 'video'
+      mediaType: NcResolvedAttachment['mediaType']
       bytes: Uint8Array<ArrayBuffer>
       mime: string
       name: string
@@ -3112,7 +3124,8 @@ export class NcDispatcher {
   private async renderFootage(entry: NcOutboxEntry): Promise<NcFootageResult> {
     const wantGif = entry.payload.mediaGif === true
     const wantMp4 = entry.payload.mediaClip === true
-    if ((!wantGif && !wantMp4) || this.deps.renderEventMedia === undefined) {
+    const wantAudio = entry.payload.mediaAudio === true
+    if ((!wantGif && !wantMp4 && !wantAudio) || this.deps.renderEventMedia === undefined) {
       return { attempted: false, attachments: [] }
     }
     const preRollSec = entry.payload.mediaClipPreRollSec ?? NC_CLIP_PRE_ROLL_DEFAULT_SEC
@@ -3178,11 +3191,22 @@ export class NcDispatcher {
           anchoredOn: anchor.source,
           preRollSec,
           retentionSec: this.ringRetentionSec(entry.payload.subject.deviceId),
-          wanted: [...(wantGif ? ['gif'] : []), ...(wantMp4 ? ['video'] : [])],
+          wanted: [
+            ...(wantGif ? ['gif'] : []),
+            ...(wantMp4 ? ['video'] : []),
+            ...(wantAudio ? ['audio'] : []),
+          ],
           // What happens NEXT, so the line is not read as the end of the story.
           next: this.recordedFootagePlan(entry).kinds.length > 0 ? 'recorded-cut' : 'no-clip',
         },
       })
+      if (wantAudio) {
+        // The recorded cut carries no audio: the ring is the only source.
+        this.deps.logger.info('event audio omitted', {
+          tags: { deviceId: entry.payload.subject.deviceId },
+          meta: { ruleId: entry.ruleId, eventId: entry.recordId, reason: 'ring-expired' },
+        })
+      }
       return this.cutRecordedFootage(entry, anchor, preRollSec)
     }
     const attachments: NcResolvedAttachment[] = []
@@ -3192,6 +3216,7 @@ export class NcDispatcher {
         aroundMs: anchor.atMs,
         wantGif,
         wantMp4,
+        ...(wantAudio ? { wantAudio: true } : {}),
         preRollSec,
         postRollSec: entry.payload.mediaClipPostRollSec ?? NC_CLIP_POST_ROLL_DEFAULT_SEC,
         ...(entry.payload.mediaProfile !== undefined
@@ -3219,8 +3244,27 @@ export class NcDispatcher {
           name: 'event.mp4',
         })
       }
+      // Audio LAST of the footage: the order is the shrink order — a size cut
+      // takes from the bottom (planning#1172).
+      if (media.audio !== undefined && media.audio !== null && media.audio.byteLength > 0) {
+        attachments.push({
+          mediaType: 'audio',
+          bytes: copyBytes(media.audio),
+          mime: 'audio/mp4',
+          name: 'event.m4a',
+        })
+      } else if (wantAudio) {
+        this.deps.logger.info('event audio omitted', {
+          tags: { deviceId: entry.payload.subject.deviceId },
+          meta: {
+            ruleId: entry.ruleId,
+            eventId: entry.recordId,
+            reason: media.audioOmitted ?? 'unknown',
+          },
+        })
+      }
     } catch (err) {
-      this.notePendingFootage(entry, err, wantMp4 ? 'clip' : 'gif')
+      this.notePendingFootage(entry, err, wantMp4 ? 'clip' : wantGif ? 'gif' : 'audio')
     }
     return { attempted: true, attachments }
   }
@@ -4731,6 +4775,7 @@ function droppedKinds(
   if (entry.payload.media !== 'none') wanted.push('still')
   if (entry.payload.mediaGif === true) wanted.push('gif')
   if (entry.payload.mediaClip === true) wanted.push('video')
+  if (entry.payload.mediaAudio === true) wanted.push('audio')
   if (entry.payload.mediaLive === true) wanted.push('live')
   return wanted.filter((kind) => !shipped.includes(kind))
 }
