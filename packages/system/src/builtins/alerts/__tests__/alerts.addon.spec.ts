@@ -300,6 +300,8 @@ function createFakeSettings(initial: Record<string, unknown> = {}): {
 interface ProducerWorld {
   exports: readonly { id: string; state: string }[] | 'down'
   downloads: readonly string[] | 'down'
+  /** The input of every `listExports` read, in order. */
+  exportReads?: { deviceId?: number }[]
 }
 
 /** The two producer reads the alert centre makes, answering from the spec's world. */
@@ -307,7 +309,8 @@ function producerApi(world: () => ProducerWorld) {
   return {
     recordingExport: {
       listExports: {
-        query: async () => {
+        query: async (input: { deviceId?: number }) => {
+          world().exportReads?.push(input)
           const w = world().exports
           if (w === 'down') throw new Error('recorder unreachable')
           return w
@@ -1899,6 +1902,24 @@ describe('AlertCenterAddon', () => {
       expect(
         vi.mocked(logger.warn).mock.calls.some(([m]) => String(m).includes('gave no answer')),
       ).toBe(true)
+    })
+
+    it('logs a producer that gave no answer once per alert, not on every beat', async () => {
+      await seed()
+      producers = { exports: 'down', downloads: 'down' }
+      for (const n of [0, 1, 2, 3]) await pass(n)
+      const noAnswer = vi
+        .mocked(logger.warn)
+        .mock.calls.filter(([m]) => String(m).includes('gave no answer'))
+      expect(noAnswer).toHaveLength(2)
+    })
+
+    it("asks for one camera's exports when the alert names it", async () => {
+      await seed()
+      const reads: { deviceId?: number }[] = []
+      producers = { exports: [], downloads: [], exportReads: reads }
+      await pass(0)
+      expect(reads).toEqual([{ deviceId: 1441 }])
     })
 
     it('does not ask about a card that is fresh or finished', async () => {

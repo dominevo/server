@@ -348,6 +348,7 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
 
     this.bootAt = Date.now()
     this.notRunningSince.clear()
+    this.noAnswerLogged.clear()
 
     const alertsProvider = {
       emit: (alert: Alert) => this.emitAlert(alert),
@@ -595,6 +596,8 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
   private bootAt = 0
   /** Operation alerts a producer has answered "not running" about once, and when. */
   private readonly notRunningSince = new Map<string, number>()
+  /** Alerts whose producer gave no answer and that were already logged once. */
+  private readonly noAnswerLogged = new Set<string>()
 
   private enqueue(work: () => Promise<void>): Promise<void> {
     const run = this.eventChain.then(work, work)
@@ -1150,13 +1153,17 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
     for (const id of [...this.notRunningSince.keys()]) {
       if (!live.has(id)) this.notRunningSince.delete(id)
     }
+    for (const id of [...this.noAnswerLogged]) {
+      if (!live.has(id)) this.noAnswerLogged.delete(id)
+    }
     const asker = this.operationAsker()
     const closed: string[] = []
     for (const alert of candidates) {
       const answer = await asker.ask(alert)
       if (answer !== 'not-running') {
         this.notRunningSince.delete(alert.id)
-        if (answer === 'unknown') {
+        if (answer === 'unknown' && !this.noAnswerLogged.has(alert.id)) {
+          this.noAnswerLogged.add(alert.id)
           this.ctx.logger.warn('operation alert left alone: its producer gave no answer', {
             ...this.deviceTags(alert),
             meta: { alertId: alert.id },
@@ -1210,7 +1217,7 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
   /** The producers, reached through `ctx.api` only; one read per producer per pass. */
   private operationAsker(): { ask: (alert: Alert) => Promise<OperationAnswer> } {
     const api = this.ctx.api
-    let exportRows: Promise<ReadonlyMap<string, string> | null> | null = null
+    const exportRowsByDevice = new Map<number | null, Promise<ReadonlyMap<string, string> | null>>()
     const downloadsByNode = new Map<string, Promise<ReadonlySet<string> | null>>()
     const quiet = async <T>(what: string, read: () => Promise<T>): Promise<T | null> => {
       try {
@@ -1226,11 +1233,20 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
       ask: async (alert) => {
         if (api === undefined) return 'unknown'
         if (alert.id.startsWith(EXPORT_ALERT_PREFIX)) {
-          exportRows ??= quiet('recording-export', async () => {
-            const rows = await api.recordingExport.listExports.query({})
-            return new Map(rows.map((r) => [r.id, r.state] as const))
-          })
-          const rows = await exportRows
+          // Scoped to the camera when the alert names one, so the read does not grow with all history.
+          const rawDeviceId = alert.metadata?.['deviceId']
+          const deviceId = typeof rawDeviceId === 'number' ? rawDeviceId : null
+          let reading = exportRowsByDevice.get(deviceId)
+          if (reading === undefined) {
+            reading = quiet('recording-export', async () => {
+              const rows = await api.recordingExport.listExports.query(
+                deviceId === null ? {} : { deviceId },
+              )
+              return new Map(rows.map((r) => [r.id, r.state] as const))
+            })
+            exportRowsByDevice.set(deviceId, reading)
+          }
+          const rows = await reading
           if (rows === null) return 'unknown'
           const state = rows.get(alert.id.slice(EXPORT_ALERT_PREFIX.length))
           // The recorder keeps its history: a row it does not hold is an export it does not run.
