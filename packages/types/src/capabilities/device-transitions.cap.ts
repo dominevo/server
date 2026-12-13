@@ -5,6 +5,7 @@ import {
   TransitionOutcomeSchema,
 } from '../audit/device-transition.js'
 import { DeviceType } from '../device/device-type.js'
+import { hasOwnStateType } from '../device/device-grouping.js'
 import {
   type CapabilityDefinition,
   type InferProvider,
@@ -60,7 +61,7 @@ export type TransitionsStatus = z.infer<typeof TransitionsStatusSchema>
  * Every real device type. A Container is a place, not something that changes state.
  */
 const DEVICE_TRANSITIONS_DEVICE_TYPES: readonly DeviceType[] = Object.values(DeviceType).filter(
-  (type) => type !== DeviceType.Container,
+  (type) => hasOwnStateType(type),
 )
 
 export const deviceTransitionsCapability = {

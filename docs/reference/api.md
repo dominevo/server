@@ -3004,7 +3004,7 @@
 
 ### `device-transitions` → `deviceTransitions.*`
 
-- **Source:** `packages/types/src/capabilities/device-transitions.cap.ts:66`
+- **Source:** `packages/types/src/capabilities/device-transitions.cap.ts:67`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera, light, siren, switch, sensor, climate, button, event-emitter, update, generic, notifier, script, automation, lock, cover, valve, humidifier, water-heater, fan, media-player, alarm-panel, control, presence, weather, weather-station, vacuum, lawn-mower, image, pet-feeder, pet-fountain, dishwasher, washer, dryer, gateway, heat-pump, vehicle, personal-device, energy-system, workload`
 - **Archetypes:** wrapper(defaultActive)
 - **Provider interface:** `IDeviceTransitionsProvider`

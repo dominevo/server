@@ -3,7 +3,7 @@
  * to do is the cap vocabulary's (`cap-vocabulary/`, D920); a step names the
  * vocabulary action by id (D983).
  */
-import { DeviceType } from './device-type.js'
+import { isPickable } from './device-grouping.js'
 
 /**
  * Whether a device type belongs in a command / automation action device picker.
@@ -11,5 +11,5 @@ import { DeviceType } from './device-type.js'
  * children are.
  */
 export function isDoPickerDeviceType(type: string): boolean {
-  return type !== DeviceType.Container
+  return isPickable({ type })
 }

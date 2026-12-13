@@ -1442,6 +1442,20 @@ export {
 // The device hero model (D1023): one pure builder for every hero, on every client.
 export * from './device/hero/index.js'
 export { isDoPickerDeviceType } from './device/device-do-actions.js'
+export {
+  containerIdOf,
+  declaresPrimaryChildType,
+  DIAGNOSTIC_CAPS,
+  hasFunctionCap,
+  hasOwnStateType,
+  isGroupingDevice,
+  isGroupingDeviceType,
+  isPickable,
+  isStructuralContainer,
+  isStructuralContainerType,
+  type HasDeviceType,
+  type PickableSource,
+} from './device/device-grouping.js'
 // The cap vocabulary (D920): every cap's actions and triggers, phrased. The
 // resolver is re-exported under `vocabulary…` names.
 export type {
