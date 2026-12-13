@@ -53,6 +53,7 @@ export type {
 export { blocksSave, validateField, validateKeys } from './validation'
 export type { FieldError, FieldErrorCode } from './validation'
 export type { CapCall, CapCallResults, ExecuteCalls } from './cap-call'
+export { createCapCallExecutor, routerKeyOf } from './execute'
 export {
   assignResult,
   actionCall,
