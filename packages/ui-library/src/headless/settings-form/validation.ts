@@ -12,6 +12,7 @@ export type FieldErrorCode =
   | 'above-max'
   | 'not-in-options'
   | 'too-long'
+  | 'pattern-mismatch'
 
 export interface FieldError {
   readonly code: FieldErrorCode
@@ -38,6 +39,15 @@ function optionValues(field: ConfigField): ReadonlySet<string> | null {
   return new Set(field.options.map((o) => o.value))
 }
 
+/** A pattern that does not compile is the schema author's bug, not the operator's: it never blocks. */
+function matchesPattern(pattern: string, value: string): boolean {
+  try {
+    return new RegExp(pattern).test(value)
+  } catch {
+    return true
+  }
+}
+
 /** The error of one value against its field, or `null` when it is fine. */
 export function validateField(field: ConfigField, value: unknown): FieldError | null {
   const traits = traitsOf(field)
@@ -49,12 +59,15 @@ export function validateField(field: ConfigField, value: unknown): FieldError | 
       return validateNumber(value, field.min, field.max)
     case 'slider':
       return validateNumber(value, field.min, field.max)
-    case 'text':
-      return field.maxLength !== undefined &&
-        typeof value === 'string' &&
-        value.length > field.maxLength
-        ? { code: 'too-long', limit: field.maxLength }
+    case 'text': {
+      if (typeof value !== 'string') return null
+      if (field.maxLength !== undefined && value.length > field.maxLength) {
+        return { code: 'too-long', limit: field.maxLength }
+      }
+      return field.pattern !== undefined && !matchesPattern(field.pattern, value)
+        ? { code: 'pattern-mismatch' }
         : null
+    }
     case 'select': {
       const allowed = optionValues(field)
       return allowed !== null && typeof value === 'string' && !allowed.has(value)
@@ -73,11 +86,36 @@ export function validateField(field: ConfigField, value: unknown): FieldError | 
   }
 }
 
+/**
+ * Whether an error stops Save. Only a rule the schema itself declares blocks:
+ * `required`, `min`/`max`, `maxLength`, `pattern`. A number that is not a number
+ * blocks only where a bound was declared, and a value outside a static option
+ * list is shown but never blocks (the stored value may predate the list).
+ */
+export function blocksSave(field: ConfigField, error: FieldError): boolean {
+  switch (error.code) {
+    case 'required':
+    case 'below-min':
+    case 'above-max':
+    case 'too-long':
+    case 'pattern-mismatch':
+      return true
+    case 'not-a-number':
+      return (
+        (field.type === 'number' || field.type === 'slider') &&
+        (field.min !== undefined || field.max !== undefined)
+      )
+    case 'not-in-options':
+      return false
+  }
+}
+
 /** Errors by field key, for the given keys of a flat field list (groups and sub-tabs are walked). */
 export function validateKeys(
   fields: readonly ConfigField[],
   values: Readonly<Record<string, unknown>>,
   keys: readonly string[],
+  only: 'all' | 'blocking' = 'all',
 ): Readonly<Record<string, FieldError>> {
   const wanted = new Set(keys)
   const out: Record<string, FieldError> = {}
@@ -87,7 +125,7 @@ export function validateKeys(
       else if (field.type === 'sub-tabs') field.tabs.forEach((tab) => visit(tab.fields))
       else if (wanted.has(field.key)) {
         const error = validateField(field, values[field.key])
-        if (error !== null) out[field.key] = error
+        if (error !== null && (only === 'all' || blocksSave(field, error))) out[field.key] = error
       }
     }
   }

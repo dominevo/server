@@ -40,6 +40,10 @@
       "import": "./dist/playback/index.js",
       "require": "./dist/playback/index.cjs"
     },
+    "./headless/testing": {
+      "types": "./src/headless/testing.ts",
+      "import": "./src/headless/testing.ts"
+    },
     "./testing": {
       "types": "./src/testing/select-option.ts",
       "import": "./src/testing/select-option.ts"

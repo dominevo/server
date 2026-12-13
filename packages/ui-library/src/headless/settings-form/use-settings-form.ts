@@ -26,6 +26,16 @@ export interface UseSettingsFormOptions {
   readonly deviceId?: number
   /** Resolves once the server has been re-read; the saved values stay on screen until then. */
   readonly onSaved?: () => void | Promise<unknown>
+  /**
+   * The parent owns the flush (a pane inside a panel with one Save bar): the
+   * deferred patch goes to it as is, nothing is written by the engine, and a
+   * synchronous return clears the overlay at once.
+   */
+  readonly onDeferredSave?: (patch: Readonly<Record<string, unknown>>) => void | Promise<unknown>
+  /** Same, for an immediate field. */
+  readonly onImmediateSave?: (patch: Readonly<Record<string, unknown>>) => void
+  /** Keys a Save skipped because no writer owns them (debug-level, per device on the web). */
+  readonly onDroppedKeys?: (keys: readonly string[]) => void
 }
 
 export interface ActionOutcome {
@@ -41,6 +51,8 @@ export interface SettingsFormController {
   /** key -> why a write did not land (a refused provider, a failed call). */
   readonly writeErrors: Readonly<Record<string, string>>
   readonly canSave: boolean
+  /** A Save is travelling and the server has not confirmed it yet. */
+  readonly saving: boolean
   readonly editingPaused: boolean
   change(key: string, value: unknown): void
   changeMany(patch: SettingsPatch): void
@@ -87,6 +99,11 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
 
   const onImmediateSave = useCallback(
     (patch: Record<string, unknown>): void => {
+      const parent = latest.current.onImmediateSave
+      if (parent !== undefined) {
+        parent(patch)
+        return
+      }
       for (const plan of immediatePlans(latest.current.writer, patch)) {
         void runPlan(plan).then(async (failures) => {
           recordFailures(plan, failures)
@@ -97,11 +114,13 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
     [runPlan, recordFailures],
   )
 
-  const onDeferredSave = useCallback(
+  const flushDeferred = useCallback(
     async (patch: Record<string, unknown>): Promise<void> => {
       const plan = latest.current.writer.toCalls(patch)
       const failures = new Map(await runPlan(plan))
-      for (const key of plan.dropped) failures.set(key, 'no writer for this field')
+      // A key no writer owns is skipped, as the web always did: it leaves the
+      // pending set (so Save is not pinned) and is reported, not re-pended.
+      if (plan.dropped.length > 0) latest.current.onDroppedKeys?.(plan.dropped)
       recordFailures({ ...plan, keysByCall: [...plan.keysByCall, plan.dropped] }, failures)
       // Only the keys of a writer that failed come back to the operator; what
       // landed is gone from the pending set, as before.
@@ -111,6 +130,15 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
       await latest.current.onSaved?.()
     },
     [runPlan, recordFailures],
+  )
+
+  const onDeferredSave = useCallback(
+    (patch: Record<string, unknown>): void | Promise<unknown> => {
+      const parent = latest.current.onDeferredSave
+      if (parent !== undefined) return parent(patch)
+      return flushDeferred(patch)
+    },
+    [flushDeferred],
   )
 
   const controller = useFormSaveController({
@@ -132,16 +160,20 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
     [schema, controller.values, registry, isAdmin, visibilityContext, stickyTabs],
   )
 
-  const errors = useMemo(
-    () =>
-      validateKeys(
-        (schema?.sections ?? []).flatMap((section) => section.fields),
-        controller.values,
-        controller.pendingKeys,
-      ),
-    [schema, controller.values, controller.pendingKeys],
+  const allFields = useMemo(
+    () => (schema?.sections ?? []).flatMap((section) => section.fields),
+    [schema],
   )
-  const canSave = controller.hasPendingEdits && Object.keys(errors).length === 0
+  const errors = useMemo(
+    () => validateKeys(allFields, controller.values, controller.pendingKeys),
+    [allFields, controller.values, controller.pendingKeys],
+  )
+  // Every error is shown; only a rule the schema declares stops Save.
+  const blocking = useMemo(
+    () => validateKeys(allFields, controller.values, controller.pendingKeys, 'blocking'),
+    [allFields, controller.values, controller.pendingKeys],
+  )
+  const canSave = controller.hasPendingEdits && Object.keys(blocking).length === 0
 
   const change = useCallback(
     (key: string, value: unknown): void => controller.handleChange({ [key]: value }),
@@ -190,6 +222,7 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
     errors,
     writeErrors,
     canSave,
+    saving: controller.isSaving,
     editingPaused: controller.editingPaused,
     change,
     changeMany,

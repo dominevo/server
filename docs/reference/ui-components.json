@@ -2439,6 +2439,13 @@
       "summary": "True for a D738 field whose value is stored with the model it was made for."
     },
     {
+      "name": "blocksSave",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/validation.ts",
+      "summary": "Whether an error stops Save. Only a rule the schema itself declares blocks: `required`, `min`/`max`, `maxLength`, `pattern`. A number that is not a number blocks only where a bound was declared, and a value outside a …"
+    },
+    {
       "name": "BOOLEAN_STATES",
       "kind": "constant",
       "area": "composites",
@@ -6280,13 +6287,6 @@
       "area": "hotkeys",
       "file": "packages/ui-library/src/hotkeys/combo.ts",
       "summary": "Keys a combo may name. Extend this union to support a new key."
-    },
-    {
-      "name": "DEVICE_AGGREGATE_FIXTURE",
-      "kind": "constant",
-      "area": "headless",
-      "file": "packages/ui-library/src/headless/settings-form/fixtures/device-aggregate.ts",
-      "summary": "A device aggregate as the hub serves it: two tabs, two writers, and one of each case a renderer must get right (immediate, read-only, admin-only, hidden by `showWhen`, a group, a kind a platform may not draw). Kept as…"
     },
     {
       "name": "DEVICE_EXPORT_CAP_NAME",
@@ -13228,13 +13228,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/quantity-value-input/quantity-value.ts",
       "summary": "Is `unit` one the person can pick for `quantity`?"
-    },
-    {
-      "name": "isRecord",
-      "kind": "function",
-      "area": "headless",
-      "file": "packages/ui-library/src/headless/settings-form/cap-call.ts",
-      "summary": "A write or an action as DATA: the platform's `execute` turns it into a client call."
     },
     {
       "name": "isRedactedSecret",

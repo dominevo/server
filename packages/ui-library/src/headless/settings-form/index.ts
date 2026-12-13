@@ -50,9 +50,8 @@ export type {
   PlanTab,
   PlannableSchema,
 } from './form-plan'
-export { validateField, validateKeys } from './validation'
+export { blocksSave, validateField, validateKeys } from './validation'
 export type { FieldError, FieldErrorCode } from './validation'
-export { isRecord } from './cap-call'
 export type { CapCall, CapCallResults, ExecuteCalls } from './cap-call'
 export {
   assignResult,
@@ -86,4 +85,3 @@ export type {
   SettingsFormController,
   UseSettingsFormOptions,
 } from './use-settings-form'
-export { DEVICE_AGGREGATE_FIXTURE } from './fixtures'

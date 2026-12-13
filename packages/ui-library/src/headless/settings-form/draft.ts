@@ -68,6 +68,8 @@ export interface FormSaveController {
   readonly pendingKeys: readonly string[]
   /** Whether there are any unsaved deferred edits. */
   readonly hasPendingEdits: boolean
+  /** A deferred save is travelling: saved, not yet confirmed by the server. */
+  readonly isSaving: boolean
   /** Whether polling should be paused (user is actively editing). */
   readonly editingPaused: boolean
   /** Called by FormBuilder on every field change. */
@@ -238,6 +240,7 @@ export function useFormSaveController({
     values,
     pendingKeys: Object.keys(pendingEdits),
     hasPendingEdits,
+    isSaving: Object.keys(inFlightEdits).length > 0,
     editingPaused,
     handleChange,
     handleSave,
