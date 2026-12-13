@@ -118,7 +118,7 @@
     "publish:npm": "npm publish --access public"
   },
   "dependencies": {
-    "@apocaliss92/nodelink-js": "^0.14.2"
+    "@apocaliss92/nodelink-js": "^0.14.4"
   },
   "peerDependencies": {
     "@dominevo/types": "*",

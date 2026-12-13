@@ -71,6 +71,7 @@ import {
   buildBaichuanWebhookUrl,
   resolveWebhookEndpoint,
 } from './baichuan-webhook-shared.js'
+import { readMultifocalPlan } from './multifocal-topology.js'
 import { buildCreationFormSchema, buildDiscoveryParamsFormSchema } from './creation-schema.js'
 import { createBrokerPort, EmailPushBridge } from './email-push-bridge.js'
 import { createEmailPushRemovalHook } from './email-push-removal-hook.js'
@@ -1627,14 +1628,24 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
     })
 
     if (detection.type === 'multifocal') {
-      try {
-        await detection.api.close({ reason: 'unsupported-type' })
-      } catch {
-        /* ignore */
-      }
-      throw new Error(
-        'Multi-focal cameras (autotrack / dual-lens) are not yet supported. The current build creates one device per camera; multi-focal needs per-lens device split (planned for a later slice).',
+      // A one-channel dual-lens camera (a Duo) has ONE stream: it is a plain camera.
+      // Only a camera with two readable lenses is split per lens.
+      const plan = await readMultifocalPlan(
+        detection.api,
+        detection.lensCount,
+        this.ctx.logger,
+        inputs.host || '(uid-only)',
       )
+      if (plan !== null) {
+        try {
+          await detection.api.close({ reason: 'unsupported-type' })
+        } catch {
+          /* ignore */
+        }
+        throw new Error(
+          'Multi-lens cameras (one camera per lens) are not yet supported by this build.',
+        )
+      }
     }
 
     await this.applyNvrCgiSanityCheck(detection, inputs.host || '(uid-only)')
