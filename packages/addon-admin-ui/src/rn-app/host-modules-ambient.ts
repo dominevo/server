@@ -268,6 +268,8 @@ declare module 'react-native' {
       listener: (state: string) => void,
     ) => { readonly remove: () => void }
   }
+  /** Hands an address to the system (the browser, on the web host). */
+  export const Linking: { readonly openURL: (url: string) => Promise<void> }
   export function useWindowDimensions(): { readonly width: number; readonly height: number }
 
   export interface PanResponderHandle {

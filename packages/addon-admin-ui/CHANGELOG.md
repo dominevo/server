@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add device opens a provider picker with icons, asks for the integration only when there are several, and opens on the parameters; Devices can be grouped by integration
 - Device pages, pickers and search ask the shared device-grouping predicates instead of comparing the container type; behaviour unchanged
 - Admin app: integrations, addons and devices show their logo; action rows, attention rows, nodes, users and sessions have icons; Refresh moved behind the more menu as "Refresh data"
+- Admin app: the device screen gains the web page's header, actions menu (reboot, power, restart, enable/disable, remove), live camera figures, notification mute, device info, and Logs, Events and State tabs
 
 ## [0.1.101] - 2026-12-13
 

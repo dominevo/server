@@ -100,3 +100,152 @@ export const RAW_LINKED = {
   mode: 'manual',
   devices: [{ deviceId: 201, name: 'Boiler temperature', location: null, features: [] }],
 }
+
+/** `deviceManager.getDevice` for the camera: the facts the slim list row does not carry. */
+export const RAW_CAMERA_RECORD = {
+  ...RAW_CAMERA,
+  features: ['rebootable', 'battery-operated', 'resyncable'],
+  ownerUserId: 'u1',
+  display: { icon: 'cctv' },
+  metadata: { firmware: '1.2', model: 'X1', zone: 'north', manufacturer: 'Acme', nested: { a: 1 } },
+  identifiers: {
+    ip: { value: '10.0.0.7', origin: 'derived' },
+    mac: [{ value: 'aa:bb', origin: 'reported' }],
+    unknownKind: { value: 'x', origin: 'reported' },
+  },
+}
+
+export const RAW_DEVICE_BINDINGS = {
+  deviceId: 101,
+  entries: [
+    {
+      capName: 'streaming',
+      providerAddonId: 'provider-rtsp',
+      providerNodeId: 'hub',
+      nativeAddonId: 'provider-rtsp',
+    },
+    {
+      capName: 'device-status',
+      providerAddonId: 'provider-rtsp',
+      providerNodeId: 'hub',
+      nativeAddonId: 'provider-rtsp',
+    },
+    {
+      capName: 'object-detection',
+      providerAddonId: 'pipeline',
+      providerNodeId: 'agent-1',
+      nativeAddonId: 'provider-rtsp',
+    },
+    {
+      capName: 'device-admin-link',
+      providerAddonId: 'provider-rtsp',
+      providerNodeId: 'hub',
+      nativeAddonId: 'provider-rtsp',
+    },
+  ],
+}
+
+export const RAW_INTEGRATIONS = [
+  {
+    id: 'rtsp-1',
+    addonId: 'provider-rtsp',
+    name: 'Front RTSP',
+    enabled: true,
+    processState: 'running',
+  },
+  {
+    id: 'mqtt-1',
+    addonId: 'provider-mqtt',
+    name: 'House MQTT',
+    enabled: true,
+    processState: 'running',
+  },
+]
+
+export const RAW_POWER_LINKED = {
+  linked: true,
+  switchDeviceId: 300,
+  switchName: 'Porch plug',
+  switchOn: true,
+  switchOnline: true,
+  restartInProgress: false,
+  offSeconds: 5,
+}
+
+export const RAW_STATE = {
+  battery: { level: 41.6, charging: 'solar', sleeping: false },
+  'network-link': { type: 'wifi', signal: 72, ssid: 'Home' },
+  motion: { detected: true, zones: ['a'], since: null },
+}
+
+export const RAW_IDENTITY_LINKS = {
+  status: 'answered',
+  links: [
+    {
+      id: 'l1',
+      kind: 'poe-power',
+      state: 'linked',
+      a: { addonId: 'provider-unifi', stableId: 'port-3', deviceId: 201 },
+      b: { addonId: 'provider-rtsp', stableId: 'cam-front', deviceId: 101 },
+    },
+    {
+      id: 'l2',
+      kind: 'same-device',
+      state: 'proposed',
+      a: { addonId: 'provider-rtsp', stableId: 'cam-front', deviceId: 101 },
+      b: { addonId: 'provider-onvif', stableId: 'onvif-9', deviceId: null },
+    },
+    {
+      id: 'l3',
+      kind: 'same-device',
+      state: 'dismissed',
+      a: { addonId: 'provider-rtsp', stableId: 'cam-front', deviceId: 101 },
+      b: { addonId: 'x', stableId: 'y', deviceId: null },
+    },
+  ],
+}
+
+export const RAW_METRICS = {
+  deviceId: 101,
+  detectionMode: 'on-motion',
+  configuredFps: 5,
+  actualFps: 4.8,
+  queueDepth: 0,
+  avgInferenceTimeMs: 31,
+  droppedFrames: 2,
+  phase: 'watching',
+}
+
+export const RAW_STREAM_STATS = {
+  deviceId: 101,
+  streams: {
+    main: {
+      nominalBitrateKbps: 4000,
+      observedBitrateKbps: 850,
+      peakBitrateKbps: 5200,
+      packetLossPercent: 2.5,
+      lastUpdated: 1,
+    },
+  },
+}
+
+export const RAW_LOG_PAGE = {
+  source: 'ring',
+  done: true,
+  entries: [
+    {
+      id: 'b',
+      timestamp: '2026-01-01T10:00:01Z',
+      level: 'warn',
+      message: 'stream stalled',
+      tags: { deviceId: 101 },
+    },
+    {
+      id: 'a',
+      timestamp: '2026-01-01T10:00:00Z',
+      level: 'info',
+      message: 'stream opened',
+      tags: { deviceId: 101 },
+    },
+  ],
+}

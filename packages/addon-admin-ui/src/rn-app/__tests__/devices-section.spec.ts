@@ -14,9 +14,18 @@ import { rowTag, thumbAttrs } from './thumb-attrs.js'
 import {
   RAW_BINDINGS,
   RAW_CAMERA,
+  RAW_CAMERA_RECORD,
+  RAW_DEVICE_BINDINGS,
   RAW_DEVICES,
+  RAW_IDENTITY_LINKS,
+  RAW_INTEGRATIONS,
   RAW_LINKED,
+  RAW_LOG_PAGE,
+  RAW_METRICS,
   RAW_NODE_DIRECTORY,
+  RAW_POWER_LINKED,
+  RAW_STATE,
+  RAW_STREAM_STATS,
   RAW_SWITCHES,
 } from './devices-fixtures.js'
 
@@ -55,6 +64,9 @@ interface FakeHost {
   confirms: { readonly title: string; readonly message?: string }[]
   mutations: Sent[]
   mutationError: Error | null
+  /** What a mutation answers when it does not throw. */
+  mutationAnswer: unknown
+  notices: string[]
   queries: Sent[]
   back: (() => boolean) | null
 }
@@ -182,7 +194,7 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
       mutateAsync: async (input: unknown): Promise<unknown> => {
         host.mutations.push({ key: `${cap}.${method}`, input })
         if (host.mutationError !== null) throw host.mutationError
-        return { success: true }
+        return host.mutationAnswer
       },
     }),
     useConfirm:
@@ -191,7 +203,11 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
         host.confirms.push({ title: options.title, message: options.message })
         return host.confirmAnswer
       },
-    useNotice: () => (): void => undefined,
+    useNotice:
+      () =>
+      (options: { readonly title: string }): void => {
+        host.notices.push(options.title)
+      },
     useHostBack: (handler: () => boolean): void => {
       host.back = handler
     },
@@ -204,6 +220,43 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
       host.sections = props.sections
       return null
     },
+    ScreenToolbar: (props: {
+      readonly title?: string
+      readonly subtitle?: string
+      readonly actions?: readonly {
+        readonly id: string
+        readonly label: string
+        readonly onPress: () => void
+      }[]
+    }) =>
+      React.createElement(
+        'div',
+        { 'data-kit': 'ScreenToolbar' },
+        `${props.title ?? ''} ${props.subtitle ?? ''}`,
+        (props.actions ?? []).map((action) =>
+          React.createElement(
+            'button',
+            { key: action.id, 'data-press': action.label, onClick: action.onPress },
+            `{${action.label}}`,
+          ),
+        ),
+      ),
+    SegmentedTabs: (props: {
+      readonly options: readonly { readonly id: string; readonly label: string }[]
+      readonly value: string
+      readonly onChange: (id: string) => void
+    }) =>
+      React.createElement(
+        'div',
+        { 'data-kit': 'SegmentedTabs' },
+        props.options.map((o) =>
+          React.createElement(
+            'button',
+            { key: o.id, 'data-press': `tab:${o.label}`, onClick: () => props.onChange(o.id) },
+            `(${o.label}${o.id === props.value ? '*' : ''})`,
+          ),
+        ),
+      ),
     StatusPill: (props: { readonly status: string; readonly label?: string }) =>
       React.createElement(
         'span',
@@ -303,6 +356,8 @@ function open(answers: Answers, overrides: Partial<FakeHost> = {}): Mounted {
     confirms: [],
     mutations: [],
     mutationError: null,
+    mutationAnswer: { success: true },
+    notices: [],
     queries: [],
     back: null,
     ...overrides,
@@ -608,5 +663,218 @@ describe('device actions', () => {
     await app.press('Front door')
     await app.press('toggle:Object detection')
     expect(app.host.confirms).toEqual([])
+  })
+})
+
+const DETAILED: Answers = {
+  ...ANSWERED,
+  'deviceManager.getDevice': RAW_CAMERA_RECORD,
+  'deviceManager.getBindings': RAW_DEVICE_BINDINGS,
+  'deviceManager.listIdentityLinks': RAW_IDENTITY_LINKS,
+  'integrations.list': RAW_INTEGRATIONS,
+  'powerSource.getStatus': RAW_POWER_LINKED,
+  'deviceState.getSnapshot': RAW_STATE,
+  'userManagement.listUsers': [{ id: 'u1', username: 'ann', displayName: 'Ann' }],
+  'notificationRules.listDeviceMutes': { mutedDeviceIds: [101] },
+  'pipelineOrchestrator.getPipelineAssignment': { agentNodeId: 'agent-1' },
+  'pipelineRunner.getCameraMetrics': RAW_METRICS,
+  'audioMetrics.getCurrentSnapshot': { level: { dbfs: -30 } },
+  'networkQuality.getDeviceStats': RAW_STREAM_STATS,
+  'deviceAdminLink.getAdminLink': {
+    url: 'http://10.0.0.7',
+    label: 'Open camera page',
+    target: 'device',
+    host: '10.0.0.7',
+  },
+  'logs.query': RAW_LOG_PAGE,
+}
+
+function inputsOf(app: Mounted, key: string): readonly unknown[] {
+  return app.host.queries.filter((q) => q.key === key).map((q) => q.input)
+}
+
+describe('the device header and its menu', () => {
+  it('names the integration, the owner, the battery and the network link once each is known', async () => {
+    const app = open(DETAILED)
+    await app.press('Front door')
+    const text = app.text()
+    expect(text).toContain('Front RTSP')
+    expect(text).toContain('[Owner: Ann]')
+    expect(text).toContain('[Battery 42%, charging]')
+    expect(text).toContain('[Home 72%]')
+  })
+  it('claims none of them while their reads have not answered', async () => {
+    const app = open(ANSWERED)
+    await app.press('Front door')
+    const text = app.text()
+    expect(text).not.toContain('Owner:')
+    expect(text).not.toContain('Battery')
+    expect(app.has('Reboot device')).toBe(false)
+    expect(app.has('Power off')).toBe(false)
+    expect(app.has('Restart provider-rtsp')).toBe(true)
+  })
+  it('a rebootable device with a linked switch offers reboot and the power actions; restart names the integration', async () => {
+    const app = open(DETAILED)
+    await app.press('Front door')
+    await app.press('Reboot device')
+    await app.press('Power on')
+    await app.press('Power off')
+    await app.press('Force restart')
+    await app.press('Restart Front RTSP')
+    expect(app.host.confirms.map((c) => c.title)).toEqual([
+      'Reboot Front door?',
+      'Power off Front door?',
+      'Force restart Front door?',
+      'Restart Front RTSP?',
+    ])
+    expect(app.host.mutations).toEqual([
+      { key: 'reboot.reboot', input: { deviceId: 101 } },
+      { key: 'powerSource.powerOn', input: { deviceId: 101 } },
+      { key: 'powerSource.powerOff', input: { deviceId: 101 } },
+      { key: 'powerSource.forceRestart', input: { deviceId: 101 } },
+      { key: 'addons.restartAddon', input: { addonId: 'provider-rtsp' } },
+    ])
+  })
+  it('a power command the hub refuses is said, not swallowed', async () => {
+    const app = open(DETAILED, {
+      mutationAnswer: { accepted: false, reason: 'switch-offline', message: 'Switch offline' },
+    })
+    await app.press('Front door')
+    await app.press('Power on')
+    expect(app.host.notices).toEqual(['Front door could not be powered on'])
+  })
+})
+
+describe('the device overview', () => {
+  it("a camera's live figures are asked of its pipeline node; a plain device asks none", async () => {
+    const app = open(DETAILED)
+    await app.press('Front door')
+    expect(inputsOf(app, 'pipelineRunner.getCameraMetrics')[0]).toEqual({
+      deviceId: 101,
+      nodeId: 'agent-1',
+    })
+    const text = app.text()
+    expect(text).toContain('Frame rate')
+    expect(text).toContain('Dropped frames')
+    expect(text).toContain('Stream network: main')
+    expect(text).toContain('This stream is losing packets.')
+
+    const box = open(DETAILED)
+    await box.press('Boiler room')
+    for (const key of [
+      'pipelineOrchestrator.getPipelineAssignment',
+      'pipelineRunner.getCameraMetrics',
+      'audioMetrics.getCurrentSnapshot',
+      'networkQuality.getDeviceStats',
+    ])
+      expect(inputsOf(box, key)).toEqual([])
+  })
+  it('the metrics wait for the assignment instead of guessing a node', async () => {
+    // No answer at all: the assignment read stays pending.
+    const { 'pipelineOrchestrator.getPipelineAssignment': _pending, ...unassigned } = DETAILED
+    const app = open(unassigned)
+    await app.press('Front door')
+    expect(inputsOf(app, 'pipelineRunner.getCameraMetrics')).toEqual([])
+  })
+  it('a muted device says so and its switch writes the opposite of what is shown', async () => {
+    const app = open(DETAILED)
+    await app.press('Front door')
+    expect(app.text()).toContain('Notifications muted=off')
+    await app.press('toggle:Notifications muted')
+    expect(app.host.mutations).toEqual([
+      { key: 'notificationRules.setDeviceMuted', input: { deviceId: 101, muted: false } },
+    ])
+  })
+  it('a mute list that did not answer offers no switch', async () => {
+    const app = open({ ...DETAILED, 'notificationRules.listDeviceMutes': new Error('down') })
+    await app.press('Front door')
+    expect(app.text()).toContain('State unknown')
+    await app.press('toggle:Notifications')
+    expect(app.host.mutations).toEqual([])
+  })
+  it('device info shows the hardware, the capabilities, the providers and the identity links', async () => {
+    const app = open(DETAILED)
+    await app.press('Front door')
+    const text = app.text()
+    expect(text).toContain('Manufacturer=Acme')
+    expect(text).toContain('IP address (derived)=10.0.0.7')
+    expect(text).toContain('Capabilities=Rebootable, Battery, resyncable')
+    expect(text).toContain('object-detection')
+    expect(text).toContain('[Added by another addon]')
+    expect(text).toContain('Powered by · provider-unifi')
+    expect(text).toContain('[Proposed]')
+    expect(text).not.toContain('provider-onvif · x')
+    await app.press('Boiler temperature')
+    expect(app.text()).toContain('Stable id=box-temp')
+  })
+  it('resync is offered to a resyncable device only and is sent for that device', async () => {
+    const app = open(DETAILED, { mutationAnswer: { changed: true, rebuiltChildren: 1 } })
+    await app.press('Front door')
+    await app.press('Resync with the source')
+    expect(app.host.mutations).toEqual([
+      { key: 'deviceManager.adoptionResync', input: { camDeviceId: 101 } },
+    ])
+    expect(app.host.notices).toEqual(['Re-aligned with the source: 1 child rebuilt.'])
+
+    const plain = open(ANSWERED)
+    await plain.press('Front door')
+    expect(plain.has('Resync with the source')).toBe(false)
+  })
+  it('the web interface is linked only for a device that binds one and is online', async () => {
+    const app = open(DETAILED)
+    await app.press('Front door')
+    expect(app.has('Open camera page')).toBe(true)
+
+    const unbound = open({ ...DETAILED, 'deviceManager.getBindings': { entries: [] } })
+    await unbound.press('Front door')
+    expect(inputsOf(unbound, 'deviceAdminLink.getAdminLink')).toEqual([])
+    expect(unbound.has('Open camera page')).toBe(false)
+
+    const offline = open({
+      ...DETAILED,
+      'deviceManager.listAll': [{ ...RAW_CAMERA, online: false }],
+    })
+    await offline.press('Front door')
+    expect(offline.has('Open camera page')).toBe(false)
+  })
+})
+
+describe('the device tabs', () => {
+  it("Logs asks the device's own lines, a container's by the container tag", async () => {
+    const app = open(DETAILED)
+    await app.press('Front door')
+    expect(inputsOf(app, 'logs.query')).toEqual([])
+    await app.press('tab:Logs')
+    expect(inputsOf(app, 'logs.query')[0]).toEqual({
+      level: 'info',
+      limit: 50,
+      tags: { deviceId: 101 },
+    })
+
+    const box = open(DETAILED)
+    await box.press('Boiler room')
+    await box.press('tab:Logs')
+    expect(inputsOf(box, 'logs.query')[0]).toEqual({
+      level: 'info',
+      limit: 50,
+      tags: { containerDeviceId: 200 },
+    })
+  })
+  it('State shows the snapshot, one card per capability', async () => {
+    const app = open(DETAILED)
+    await app.press('Front door')
+    await app.press('tab:State')
+    const text = app.text()
+    expect(text).toContain('battery')
+    expect(text).toContain('charging=solar')
+    expect(text).toContain('detected=true')
+    expect(text).not.toContain('Camera functions')
+  })
+  it('Events and Overview are tabs of every device', async () => {
+    const app = open(ANSWERED)
+    await app.press('Boiler room')
+    expect(app.has('tab:Overview')).toBe(true)
+    await app.press('tab:Events')
+    expect(app.text()).not.toContain('Identity')
   })
 })
