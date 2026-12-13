@@ -55,14 +55,7 @@ const DEMO_SCHEMA: ConfigUISchema = {
       columns: 2,
       fields: [
         { key: 'name', type: 'text', label: 'Name', placeholder: 'Enter name' },
-        {
-          key: 'count',
-          type: 'number',
-          label: 'Count',
-          min: 0,
-          max: 100,
-          unit: 'items',
-        },
+        { key: 'count', type: 'number', label: 'Count', min: 0, max: 100, unit: 'items' },
         { key: 'enabled', type: 'boolean', label: 'Enabled' },
         {
           key: 'mode',
@@ -315,11 +308,7 @@ export function ShowroomPage() {
           underNot={false}
           treeFull={false}
           recentKey="showroom"
-          textsOf={(kind) => ({
-            label: kind,
-            description: `A ${kind} row`,
-            example: kind,
-          })}
+          textsOf={(kind) => ({ label: kind, description: `A ${kind} row`, example: kind })}
           categoryLabelOf={(category) => category}
           reasonOf={(reason) => reason}
           onPick={(kind) => {
@@ -440,26 +429,10 @@ export function ShowroomPage() {
             ] as const
           ).map(({ variant, label, content }) => {
             const STYLES = {
-              info: {
-                border: 'border-info',
-                bg: 'bg-info/5',
-                text: 'text-info',
-              },
-              warning: {
-                border: 'border-warning',
-                bg: 'bg-warning/5',
-                text: 'text-warning',
-              },
-              success: {
-                border: 'border-success',
-                bg: 'bg-success/5',
-                text: 'text-success',
-              },
-              danger: {
-                border: 'border-danger',
-                bg: 'bg-danger/5',
-                text: 'text-danger',
-              },
+              info: { border: 'border-info', bg: 'bg-info/5', text: 'text-info' },
+              warning: { border: 'border-warning', bg: 'bg-warning/5', text: 'text-warning' },
+              success: { border: 'border-success', bg: 'bg-success/5', text: 'text-success' },
+              danger: { border: 'border-danger', bg: 'bg-danger/5', text: 'text-danger' },
             }
             const s = STYLES[variant]
             return (

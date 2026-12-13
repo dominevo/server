@@ -33,9 +33,7 @@ export function DeviceLiveInfoSection({ deviceId }: { deviceId: number }) {
   // Within a second of an event about THIS device (its state, its own pipeline
   // and broker telemetry). The subscription used to be unscoped: every camera
   // of the fleet ticking refetched this device's aggregate once a second.
-  useDeviceAggregateLiveRefresh(deviceId, {
-    enabled: Number.isFinite(deviceId),
-  })
+  useDeviceAggregateLiveRefresh(deviceId, { enabled: Number.isFinite(deviceId) })
 
   const { data: aggregateData, isLoading } = useDeviceManagerGetDeviceAggregate(
     { deviceId },

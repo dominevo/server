@@ -64,7 +64,7 @@ interface TabbedSettingsFormProps {
   readonly flattenTabs?: boolean
   /**
    * Values of fields that live in a DIFFERENT tab of the same device form,
-   * for `showWhen` only (see `FormBuilder.visibilityContext`).
+   * for `showWhen` only (see `ConfigFormBuilder` `visibilityContext`).
    */
   readonly visibilityContext?: Record<string, unknown>
   /**

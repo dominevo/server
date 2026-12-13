@@ -43,7 +43,7 @@ export function resolveLabel(value: string | undefined, t?: TranslationFn): stri
 // Props
 // ---------------------------------------------------------------------------
 
-interface FormBuilderProps {
+export interface ConfigFormBuilderProps {
   schema: ConfigUISchema | ConfigUISchemaWithValues
   values: Record<string, unknown>
   onChange: (values: Record<string, unknown>) => void
@@ -102,7 +102,7 @@ type SchemaSection = ConfigSection | ConfigSectionWithValues
  */
 function visibleSections(
   allFields: readonly ConfigField[],
-  schema: FormBuilderProps['schema'],
+  schema: ConfigFormBuilderProps['schema'],
   values: Record<string, unknown>,
 ): readonly SchemaSection[] {
   const sections: readonly SchemaSection[] = schema.sections
@@ -264,7 +264,7 @@ export function ConfigFormBuilder({
   visibilityContext,
   adaptiveSections = false,
   fieldComponent = ConfigFormField,
-}: FormBuilderProps): JSX.Element {
+}: ConfigFormBuilderProps): JSX.Element {
   // The form's own values win over the context: a key present in both is the
   // form's own field, edited here.
   const renderedValues = visibilityContext ? { ...visibilityContext, ...values } : values
