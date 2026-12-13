@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**279 units · 10471 source files · 273 units claimed by at least one document (10452 files).**
+**279 units · 10481 source files · 273 units claimed by at least one document (10462 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -53,6 +53,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-dreame` | 55 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0424-a-publisher-that-owns-a-feed-reports-its-death-a-dead-session-is-closed-never-re-published.md`, +5 more, 2 ADRs | 2026-11-26 |
 | `packages/addon-provider-hikvision` | 54 | `device-providers` | `addons/addon-provider-hikvision.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +13 more, 2 ADRs | 2026-11-26 |
 | `packages/develop` | 53 | — | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-0835-hub-credentials-and-tls-trust-live-in-develop-one-chain-pinned-ca-never-a-password.md`, `decisions/adr-0884-the-cli-session-is-the-logged-in-user.md`, +6 more | 2026-12-13 |
+| `packages/addon-admin-ui/src/rn-app` | 52 | `admin-ui` | `architecture/native-apps.md` _(covers)_, `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, +3 more | 2026-12-13 |
 | `packages/ui-library/src/hooks` | 51 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +8 more | 2026-12-10 |
 | `packages/addon-matter-broker` | 49 | `ecosystem-exports` | `addons/addon-matter-broker.md` _(covers)_, `decisions/adr-1012-a-broker-is-referenced-by-id-and-owns-nothing-of-its-users.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-09-29 |
 | `packages/addon-pipeline/src/session-decode` | 49 | `decode-and-data-planes` | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +14 more, 4 ADRs | 2026-08-29 |
@@ -61,7 +62,6 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-homematic/src/rn-app` | 46 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/addon-export-hap/src/mappers` | 44 | `ecosystem-exports` | `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-05-homekit-export-diagnosis-and-matter-plan.md`, +7 more, 9 ADRs | 2026-09-29 |
 | `packages/addon-import-alexa` | 43 | `ecosystem-exports` | `addons/addon-import-alexa.md` _(covers)_, `decisions/adr-1012-a-broker-is-referenced-by-id-and-owns-nothing-of-its-users.md`, `decisions/adr-1013-one-instance-model.md`, +5 more | — |
-| `packages/addon-admin-ui/src/rn-app` | 42 | `admin-ui` | `architecture/native-apps.md` _(covers)_, `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, +3 more | 2026-12-13 |
 | `packages/addon-provider-esphome` | 42 | `device-providers` | `addons/addon-provider-esphome.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-0952-esphome-speaks-its-native-api-from-node-through-esphome-client-one-broker-per-board.md`, +5 more | 2026-11-26 |
 | `packages/addon-provider-homeassistant` | 42 | `device-providers` | `addons/addon-provider-homeassistant.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1012-a-broker-is-referenced-by-id-and-owns-nothing-of-its-users.md`, +7 more | 2026-11-26 |
 | `packages/addon-provider-personal-devices` | 42 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1174-a-notification-bucket-is-a-shared-target-that-fans-out-and-honours-each-recipients-mute.md`, +2 more | 2026-11-26 |
