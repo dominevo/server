@@ -85,5 +85,7 @@ describe('alertLevel', () => {
   it('a finished download is informational again, a failed one is an error', () => {
     expect(alertLevel(facts({ status: 'completed', progress: 100 }))).toBe('informational')
     expect(alertLevel(facts({ status: 'failed', severity: 'error' }))).toBe('important')
+    // A failed operation is the operator's business whatever severity it was created with.
+    expect(alertLevel(facts({ status: 'failed', severity: 'info' }))).toBe('important')
   })
 })

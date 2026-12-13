@@ -940,6 +940,7 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
       } else if (progress < 0) {
         await this.mergeUpdate(stableId, {
           status: 'failed' satisfies AlertStatus,
+          severity: 'error' satisfies AlertSeverity,
           message: `Model "${modelId}" download failed`,
           updatedAt: now,
         })

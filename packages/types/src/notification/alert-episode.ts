@@ -116,7 +116,13 @@ const IMPORTANT_SEVERITIES: ReadonlySet<AlertSeverity> = new Set(['warning', 'er
  */
 export function alertLevel(alert: AlertLevelFacts): AlertLevel {
   if (alert.status === 'in-progress' && alert.progress !== undefined) return 'running'
-  if (IMPORTANT_SEVERITIES.has(alert.severity) || alert.action !== undefined) return 'important'
+  if (
+    alert.status === 'failed' ||
+    IMPORTANT_SEVERITIES.has(alert.severity) ||
+    alert.action !== undefined
+  ) {
+    return 'important'
+  }
   return 'informational'
 }
 

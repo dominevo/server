@@ -18,7 +18,7 @@ import type {
   SettingsRecord,
   QueryFilter,
 } from '@dominevo/types'
-import { createRecordsAccess } from '@dominevo/types'
+import { alertLevel, createRecordsAccess } from '@dominevo/types'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { AlertCenterAddon } from '../alerts.addon.js'
 
@@ -1116,6 +1116,25 @@ describe('AlertCenterAddon', () => {
       expect(alerts[0]!.status).toBe('completed')
       expect(alerts[0]!.progress).toBe(100)
       expect(alerts[0]!.message).toContain('completed')
+    })
+
+    it('a failed download is an error the bell announces, not a muted notification', async () => {
+      for (const progress of [45, -1]) {
+        eventBus._fire(
+          'model.download.progress',
+          makeSystemEvent('model.download.progress', { modelId: 'arcface-r100', progress }),
+        )
+        await vi.waitFor(async () => {
+          expect(await addon.listAlerts()).toHaveLength(1)
+        })
+      }
+      await vi.waitFor(async () => {
+        expect((await addon.listAlerts())[0]!.status).toBe('failed')
+      })
+      const [failed] = await addon.listAlerts()
+      expect(failed!.severity).toBe('error')
+      expect(alertLevel(failed!)).toBe('important')
+      expect(await addon.getUnreadCount()).toBe(1)
     })
 
     it('transitions to failed when progress < 0', async () => {
