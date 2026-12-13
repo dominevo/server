@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A failed device add shows the hub's reason in a banner; the network scan opens when a found device needs credentials; an integration with no instance opens its setup instead of 'Integration not found'; a hub-style integration offers 'Add a standalone camera'
+
 ## [0.1.101] - 2026-12-13
 
 ### Changed
