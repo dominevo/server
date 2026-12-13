@@ -1,9 +1,10 @@
 /**
- * planning#1042 — a rule on a system bucket row moves to the audience that row stood for, once.
+ * planning#1042 — a rule on a system bucket row moves to the audience that row stood for, once,
+ * and the move never silences a target that was delivering.
  *
- * Disarm: make `migratedId` return the id unchanged -> every case here fails; drop the write in
- * `migrateAudienceTargets` -> the "persisted" case fails; drop the de-duplication -> the "both
- * old and new" case keeps two entries.
+ * Disarm: make `migratedId` return the id unchanged -> every case fails; resolve `allOff` to
+ * "any disabled" -> the partial-disabled case fails; drop the write in the store -> the persisted
+ * case fails; drop the legacy lookup in `isRuleTargetDisabled` -> the outbox-row case fails.
  */
 import type { NcRuleInput } from '@dominevo/types'
 import {
@@ -13,7 +14,10 @@ import {
   bucketTargetId,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import {
+  makeLogRecorder,
+  makeSilentLogger,
+} from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { migrateAudienceTargets } from '../audience-migration.js'
 import { ncRecordKinds } from '../record-kinds.js'
 import { NcRuleStore } from '../rule-store.js'
@@ -23,6 +27,8 @@ const ADMIN_ROW = bucketTargetId(SYSTEM_BUCKET_IDS.admin)
 const ALARM_ROW = bucketTargetId(SYSTEM_BUCKET_IDS.alarm)
 const REGULAR_ROW = bucketTargetId(SYSTEM_BUCKET_IDS.regular)
 const GROUP = bucketTargetId('fam')
+const DEFAULT = audienceTargetId('default')
+const ADMINS = audienceTargetId('admins')
 
 function input(extra: Record<string, unknown> = {}): NcRuleInput {
   return NcRuleInputSchema.parse({
@@ -34,12 +40,12 @@ function input(extra: Record<string, unknown> = {}): NcRuleInput {
   })
 }
 
-async function storeWith(rule: NcRuleInput) {
+async function storeWith(rule: NcRuleInput, logger = makeSilentLogger()) {
   const world = makeNcRecords()
-  const open = () =>
+  const open = (log = logger) =>
     new NcRuleStore({
       kind: world.records.kind(ncRecordKinds.rules),
-      logger: makeSilentLogger(),
+      logger: log,
       newId: () => 'rule-1',
     })
   const first = open()
@@ -55,60 +61,101 @@ async function storeWith(rule: NcRuleInput) {
   }
 }
 
+const migrate = (rule: Parameters<typeof migrateAudienceTargets>[0]) => {
+  const result = migrateAudienceTargets(rule)
+  if (result === null) throw new Error('expected a migration')
+  return result
+}
+
 describe('migrateAudienceTargets', () => {
-  it('moves the system rows to their audience, keeps a group, and returns the same rule when nothing is legacy', async () => {
+  it('moves the system rows to their audience, keeps a group, and has nothing to do twice', async () => {
     const { created } = await storeWith(input())
-    const moved = migrateAudienceTargets(created)
-    expect(moved.targets.map((t) => t.targetId)).toEqual([
-      audienceTargetId('admins'),
-      audienceTargetId('default'),
-      GROUP,
-    ])
-    expect(migrateAudienceTargets(moved)).toBe(moved)
+    const done = migrate(created)
+    expect(done.rule.targets.map((t) => t.targetId)).toEqual([ADMINS, DEFAULT, GROUP])
+    expect(migrateAudienceTargets(done.rule)).toBeNull()
   })
 
-  it('two old rows that share an audience become one target, and the disabled set and overrides follow', async () => {
-    const { created: base } = await storeWith(
+  it('two old rows that share an audience become one target', async () => {
+    const { created } = await storeWith(
+      input({ targets: [{ targetId: ALARM_ROW }, { targetId: REGULAR_ROW }] }),
+    )
+    expect(migrate(created).rule.targets.map((t) => t.targetId)).toEqual([DEFAULT])
+  })
+
+  it('keeps the merged target enabled when only one of the rows it replaces was disabled', async () => {
+    const { created } = await storeWith(
+      input({ targets: [{ targetId: ALARM_ROW }, { targetId: REGULAR_ROW }] }),
+    )
+    const partial = migrate({ ...created, disabledTargetIds: [ALARM_ROW] }).rule
+    expect(partial.disabledTargetIds).toEqual([])
+    // The first row disabled, the second enabled: the order does not matter.
+    const reversed = migrate({ ...created, disabledTargetIds: [REGULAR_ROW] }).rule
+    expect(reversed.disabledTargetIds).toEqual([])
+  })
+
+  it('disables the merged target only when every row it replaces was disabled', async () => {
+    const { created } = await storeWith(
+      input({ targets: [{ targetId: ALARM_ROW }, { targetId: REGULAR_ROW }] }),
+    )
+    const all = migrate({ ...created, disabledTargetIds: [ALARM_ROW, REGULAR_ROW] }).rule
+    expect(all.disabledTargetIds).toEqual([DEFAULT])
+  })
+
+  it('keeps the override of the enabled row when two overrides collide, and names the collision', async () => {
+    const { created } = await storeWith(
       input({
         targets: [{ targetId: ALARM_ROW }, { targetId: REGULAR_ROW }],
-        targetOverrides: {
-          [ALARM_ROW]: { priority: 5 },
-          [audienceTargetId('default')]: { priority: 2 },
-        },
+        targetOverrides: { [ALARM_ROW]: { priority: 5 }, [REGULAR_ROW]: { priority: 2 } },
       }),
     )
-    const moved = migrateAudienceTargets({ ...base, disabledTargetIds: [ALARM_ROW, REGULAR_ROW] })
-    expect(moved.targets.map((t) => t.targetId)).toEqual([audienceTargetId('default')])
-    expect(moved.disabledTargetIds).toEqual([audienceTargetId('default')])
-    // The override already on the audience wins.
-    expect(moved.targetOverrides).toEqual({ [audienceTargetId('default')]: { priority: 2 } })
+    const done = migrate({ ...created, disabledTargetIds: [ALARM_ROW] })
+    expect(done.rule.targetOverrides).toEqual({ [DEFAULT]: { priority: 2 } })
+    expect(done.overrideConflicts).toEqual([DEFAULT])
+  })
+
+  it('an override already on the audience wins over one carried from a row', async () => {
+    const { created } = await storeWith(
+      input({
+        targets: [{ targetId: ALARM_ROW }],
+        targetOverrides: { [ALARM_ROW]: { priority: 5 }, [DEFAULT]: { priority: 2 } },
+      }),
+    )
+    expect(migrate(created).rule.targetOverrides).toEqual({ [DEFAULT]: { priority: 2 } })
+  })
+
+  it('says a system-event rule on the default audience now reaches admins only', async () => {
+    const { created } = await storeWith(input())
+    expect(migrate(created).narrowsSystemEvents).toBe(false)
+    expect(migrate({ ...created, delivery: 'system-event' }).narrowsSystemEvents).toBe(true)
   })
 })
 
 describe('NcRuleStore.migrateAudienceTargets', () => {
-  it('persists the move, marks nothing else, and a second run changes nothing', async () => {
-    const { first, reload } = await storeWith(input())
+  it('persists the move, keeps the rest of the row, logs one line per rule, and a second run changes nothing', async () => {
+    const recorder = makeLogRecorder()
+    const { first, reload } = await storeWith(input(), recorder.logger)
     const before = first.get('rule-1')
     await first.migrateAudienceTargets()
     const after = first.get('rule-1')
-    expect(after?.targets.map((t) => t.targetId)).toEqual([
-      audienceTargetId('admins'),
-      audienceTargetId('default'),
-      GROUP,
-    ])
-    // The marker field proves the rest of the row is untouched.
+    expect(after?.targets.map((t) => t.targetId)).toEqual([ADMINS, DEFAULT, GROUP])
+    // The marker fields prove the rest of the row is untouched.
     expect(after?.updatedAt).toBe(before?.updatedAt)
     expect(after?.name).toBe('Parcel')
-    // Persisted: a fresh store reads the new ids with no migration of its own.
+    const line = recorder.entries.find((e) => e.message.startsWith('notification rule moved'))
+    expect(line?.message).toContain(`${ALARM_ROW} -> ${DEFAULT}`)
+    expect(line?.extras?.meta).toMatchObject({ ruleId: 'rule-1' })
     const fresh = await reload()
-    expect(fresh.get('rule-1')?.targets.map((t) => t.targetId)).toEqual([
-      audienceTargetId('admins'),
-      audienceTargetId('default'),
-      GROUP,
-    ])
+    expect(fresh.get('rule-1')?.targets.map((t) => t.targetId)).toEqual([ADMINS, DEFAULT, GROUP])
     const settled = fresh.get('rule-1')
     await fresh.migrateAudienceTargets()
     expect(fresh.get('rule-1')).toBe(settled)
-    expect(fresh.get('rule-1')?.targets).toHaveLength(3)
+  })
+
+  it('a row queued on an old id is judged by the audience the operator disabled', async () => {
+    const { first } = await storeWith(input())
+    await first.migrateAudienceTargets()
+    await first.setRuleTargetEnabled('rule-1', DEFAULT, false)
+    expect(first.isRuleTargetDisabled('rule-1', ALARM_ROW)).toBe(true)
+    expect(first.isRuleTargetDisabled('rule-1', GROUP)).toBe(false)
   })
 })

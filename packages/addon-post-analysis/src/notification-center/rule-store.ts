@@ -44,6 +44,7 @@ import type {
 } from '@dominevo/types'
 import {
   isRetiredClearKey,
+  legacyAudienceTargetId,
   NcRuleSchema,
   NcSystemEventDeliverySchema,
   normalizeNcMediaPolicy,
@@ -481,9 +482,21 @@ export class NcRuleStore {
   async migrateAudienceTargets(): Promise<void> {
     let migrated = 0
     for (const rule of [...this.byId.values()]) {
-      const next = migrateAudienceTargets(rule)
-      if (next === rule) continue
+      const result = migrateAudienceTargets(rule)
+      if (result === null) continue
       migrated += 1
+      const next = result.rule
+      this.logger.info(
+        `notification rule moved to audiences: ${result.moves.map(([from, to]) => `${from} -> ${to}`).join(', ')}${
+          result.narrowsSystemEvents ? ' (system events from this rule now reach admins only)' : ''
+        }`,
+        { meta: { ruleId: rule.id } },
+      )
+      if (result.overrideConflicts.length > 0) {
+        this.logger.warn('notification rule audience migration: target overrides collided', {
+          meta: { ruleId: rule.id, audiences: result.overrideConflicts },
+        })
+      }
       try {
         await this.write(next)
       } catch (err) {
@@ -739,7 +752,13 @@ export class NcRuleStore {
   /** Hot-path read for the dispatcher: is `targetId` opted out of `ruleId`? */
   isRuleTargetDisabled(ruleId: string, targetId: string): boolean {
     const rule = this.byId.get(ruleId)
-    return rule ? rule.disabledTargetIds.includes(targetId) : false
+    if (!rule) return false
+    // An outbox row queued on an old system id is judged by the audience that id became.
+    const audience = legacyAudienceTargetId(targetId)
+    return (
+      rule.disabledTargetIds.includes(targetId) ||
+      (audience !== null && rule.disabledTargetIds.includes(audience))
+    )
   }
 
   /**
