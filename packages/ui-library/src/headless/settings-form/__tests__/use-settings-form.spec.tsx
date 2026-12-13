@@ -266,4 +266,37 @@ describe('useSettingsForm', () => {
     expect(result.current.errors['sensitivity']).toEqual({ code: 'not-in-options' })
     expect(result.current.canSave).toBe(true)
   })
+
+  it('runs with no writer and no executor when the parent owns both flushes', () => {
+    const onDeferredSave = vi.fn()
+    const { result } = renderHook(() =>
+      useSettingsForm({
+        schema: DEVICE_AGGREGATE_FIXTURE,
+        registry: REGISTRY,
+        isAdmin: true,
+        onDroppedKeys: IGNORE_DROPPED,
+        onDeferredSave,
+        onImmediateSave: vi.fn(),
+      }),
+    )
+    act(() => result.current.change('name', 'Gate'))
+    act(() => result.current.save())
+    expect(onDeferredSave).toHaveBeenCalledWith({ name: 'Gate' })
+  })
+
+  it('overlays the supplied server values instead of the schema ones', () => {
+    const { result } = renderHook(() =>
+      useSettingsForm({
+        schema: DEVICE_AGGREGATE_FIXTURE,
+        serverValues: { name: 'From the whole form', hiddenGate: 'x' },
+        registry: REGISTRY,
+        isAdmin: true,
+        onDroppedKeys: IGNORE_DROPPED,
+        onDeferredSave: vi.fn(),
+        onImmediateSave: vi.fn(),
+      }),
+    )
+    expect(result.current.values['name']).toBe('From the whole form')
+    expect(result.current.values['hiddenGate']).toBe('x')
+  })
 })
