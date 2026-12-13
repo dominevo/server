@@ -302,7 +302,7 @@ describe('the shell', () => {
   })
   it('a section that is not built yet says so instead of drawing nothing', () => {
     const shell = shellOf(newHost())
-    for (const id of ['devices', 'integrations', 'system']) {
+    for (const id of ['devices', 'integrations']) {
       const section = shell.sections.find((s) => s.id === id)
       expect(section === undefined ? '' : renderToStaticMarkup(section.render())).toContain(
         'Coming soon',
