@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**278 units · 10442 source files · 272 units claimed by at least one document (10423 files).**
+**278 units · 10445 source files · 272 units claimed by at least one document (10426 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -64,11 +64,11 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-esphome` | 42 | `device-providers` | `addons/addon-provider-esphome.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-0952-esphome-speaks-its-native-api-from-node-through-esphome-client-one-broker-per-board.md`, +5 more | 2026-11-26 |
 | `packages/addon-provider-homeassistant` | 42 | `device-providers` | `addons/addon-provider-homeassistant.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1012-a-broker-is-referenced-by-id-and-owns-nothing-of-its-users.md`, +7 more | 2026-11-26 |
 | `packages/addon-provider-personal-devices` | 42 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1174-a-notification-bucket-is-a-shared-target-that-fans-out-and-honours-each-recipients-mute.md`, +2 more | 2026-11-26 |
+| `packages/addon-net-tools/src/rn-app` | 40 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, +1 more | 2026-12-12 |
 | `packages/addon-provider-amcrest` | 39 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0615-an-amcrest-clip-catalog-gates-on-findfile-and-an-ambiguous-refusal-is-settled-by-a-control-search.md`, +9 more | 2026-11-26 |
 | `packages/addon-provider-bosch/src/home-connect` | 39 | `device-providers` | `addons/addon-provider-bosch-home-connect.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-0932-a-bosch-sign-in-is-one-field-and-homecom-is-not-a-home-connect-login.md`, +2 more | 2026-11-26 |
 | `packages/addon-provider-unifi` | 39 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1064-a-machine-an-integration-talks-to-is-a-host-a-gateway-exists-only-when-necessary.md`, +2 more | 2026-11-26 |
 | `packages/addon-provider-enpal` | 38 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
-| `packages/addon-net-tools/src/rn-app` | 37 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, +1 more | 2026-12-12 |
 | `packages/addon-provider-bosch/src/homecom` | 37 | `device-providers` | `addons/addon-provider-bosch-homecom.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-0932-a-bosch-sign-in-is-one-field-and-homecom-is-not-a-home-connect-login.md`, +4 more | 2026-11-26 |
 | `packages/types/src/notification` | 37 | `notification-center` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `design/2026-08-19-viewer-notification-rule-parity.md` _(covers)_, `architecture/notifications.md`, +32 more, 3 ADRs | 2026-11-12 |
 | `packages/ui-library/src/primitives` | 37 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md`, +4 more | 2026-12-10 |
