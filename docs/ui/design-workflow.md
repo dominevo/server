@@ -128,6 +128,47 @@ Either path works on the same file.
 - **Tokens Studio.** Load `docs/design/figma-tokens.json` as a token set;
   the aliases resolve across the three top-level sets.
 
+## Component reference
+
+Two galleries draw the library's components as frames, so Figma can capture
+them. Both mark each frame with the same attribute, and one selector reads
+either of them.
+
+### Web gallery (admin-ui)
+
+- Route `/system/design-gallery`, admins only.
+- Switches in the query string: `?theme=page|light|dark` and
+  `?width=desktop|tablet|phone`. The width switch only caps the frame. For a
+  true phone layout, use the real viewport or `ui:shots`.
+- Each variant frame carries `data-figma-name="Component / Axis=value, …"`,
+  which is also its visible label. Each component block is a frame named by
+  the component alone. The Tokens block holds colour, radius, spacing and type.
+- Coverage: the gallery reads `docs/reference/ui-components.json`. Components
+  not yet drawn are listed in
+  `packages/addon-admin-ui/src/pages/system/design-gallery/gallery-pending.json` <!-- drift-ok: the gallery lands from feat/1208-design-gallery -->,
+  a baseline that must only shrink. Menus and popovers show only their trigger.
+- Status: the gallery lands on `main` shortly, from branch
+  `feat/1208-design-gallery`. Until it does, the route does not exist on `main`.
+
+### Viewer gallery (Expo)
+
+- On the hub at `/viewer/dominevo/design-gallery`, admins only, with no
+  navigation entry.
+- Locally, run `npx expo start --web` in the viewer and open `/dev/gallery`.
+  Or make a static build: `EXPO_PUBLIC_DESIGN_GALLERY=1 npx expo export --platform web`.
+- Frames carry the same `data-figma-name`: variants as
+  `Component / Variant=…, State=…`, plus component frames and the Tokens frame.
+- testIDs use the dash form, for example `gallery-button-variant-primary-state-disabled`.
+- `?open=<block id>` opens a sheet on load.
+
+### Shared: one selector, Figma names
+
+- One selector, `[data-figma-name]`, covers both galleries. The part of the
+  name before ` / ` is the Figma component set, and each `Axis=value` pair is
+  a variant property.
+- Capture into Figma uses the Figma MCP at `https://mcp.figma.com/mcp`. Each
+  user signs into it locally (see the next section).
+
 ## Agents read approved frames through the Figma MCP
 
 This is an operator setup step, done once per person inside their own Claude
