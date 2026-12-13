@@ -19526,6 +19526,12 @@
           "doc": "Skip the width measurement."
         },
         {
+          "name": "onLayoutChange",
+          "type": "(layout: ShellLayout) => void",
+          "optional": true,
+          "doc": "Reports the layout the shell settled on, so a host follows the same decision (no second breakpoint rule)."
+        },
+        {
           "name": "fill",
           "type": "boolean",
           "optional": true,

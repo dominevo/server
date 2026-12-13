@@ -9,7 +9,7 @@
  * caller owns the draft and passes the picked items.
  */
 import { X } from 'lucide-react'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
 import { TEXT_SECTION_LABEL } from '../../lib/responsive'
@@ -54,6 +54,8 @@ export interface SelectionShellProps {
   readonly footer?: ReactNode
   /** Skip the width measurement. */
   readonly layout?: ShellLayout
+  /** Reports the layout the shell settled on, so a host follows the same decision (no second breakpoint rule). */
+  readonly onLayoutChange?: (layout: ShellLayout) => void
   /** Fill a host that has a definite height instead of capping at `min(70vh, 34rem)`. */
   readonly fill?: boolean
   readonly listLabel?: string
@@ -155,6 +157,7 @@ export function SelectionShell({
   confirmDisabled = false,
   footer,
   layout: forcedLayout,
+  onLayoutChange,
   fill = false,
   listLabel,
   testId,
@@ -162,6 +165,7 @@ export function SelectionShell({
   const t = useUiText()
   const rootRef = useRef<HTMLDivElement>(null)
   const layout = useContainerLayout(rootRef, forcedLayout)
+  useEffect(() => onLayoutChange?.(layout), [layout, onLayoutChange])
   // A pill has no room for a per-item control: such items are full rows in the strip too.
   const hasTrailing = selected.some((item) => item.trailing !== undefined)
   const [trayView, setTrayView] = useState(false)

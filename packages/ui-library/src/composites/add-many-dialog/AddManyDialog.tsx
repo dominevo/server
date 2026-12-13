@@ -21,6 +21,7 @@ import {
 } from '../../primitives/dialog'
 import type { DeviceListState } from '../device-picker/device-selection'
 import { SelectionShell } from '../selection-shell/SelectionShell'
+import type { ShellLayout } from '../selection-shell/use-container-layout'
 import type { AddManyId, AddManyItem } from './add-many-model'
 import {
   type AddManyFilter,
@@ -81,6 +82,7 @@ export function AddManyDialog<Id extends AddManyId = number>({
 }: AddManyDialogProps<Id>): ReactNode {
   const t = useUiText()
   const [picked, setPicked] = useState<readonly Id[]>([])
+  const [shellLayout, setShellLayout] = useState<ShellLayout>('wide')
 
   useEffect(() => {
     if (!open) setPicked([])
@@ -176,20 +178,24 @@ export function AddManyDialog<Id extends AddManyId = number>({
               onConfirm={confirm}
               confirmLabel={confirmLabel(picked.length)}
               confirmDisabled={picked.length === 0 || busy}
+              onLayoutChange={setShellLayout}
               listLabel={title}
             >
               {list}
             </SelectionShell>
           )}
         </DialogBody>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            {t('uiLibrary.addMany.cancel', 'Cancel')}
-          </Button>
-          <Button disabled={picked.length === 0 || busy} onClick={confirm}>
-            {confirmLabel(picked.length)}
-          </Button>
-        </DialogFooter>
+        {/* On the phone layout the shell's own bar is the only action bar; Cancel is the close X. */}
+        {shellLayout !== 'phone' && (
+          <DialogFooter>
+            <Button variant="ghost" onClick={onClose}>
+              {t('uiLibrary.addMany.cancel', 'Cancel')}
+            </Button>
+            <Button disabled={picked.length === 0 || busy} onClick={confirm}>
+              {confirmLabel(picked.length)}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )

@@ -1,10 +1,14 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { selectOption, selectOptionValues } from '../../../testing/select-option'
 import { AddManyDialog } from '../AddManyDialog'
 import { type AddManyItem, buildListing } from '../add-many-model'
 
+let coarse = false
+let fireResize: ((width: number) => void) | null = null
+
 beforeEach(() => {
+  coarse = false
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
     this.open = true
   }
@@ -12,6 +16,9 @@ beforeEach(() => {
     this.open = false
   }
   class FakeResizeObserver {
+    constructor(cb: (entries: readonly { contentRect: { width: number } }[]) => void) {
+      fireResize = (width) => cb([{ contentRect: { width } }])
+    }
     observe(): void {}
     unobserve(): void {}
     disconnect(): void {}
@@ -23,7 +30,7 @@ beforeEach(() => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
-      matches: false,
+      matches: query === '(pointer: coarse)' ? coarse : false,
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -448,5 +455,26 @@ describe('AddManyDialog filter row at every width', () => {
     fireEvent.click(within(facetList('Device type')).getAllByRole('option')[0]!)
     expect(screen.getByTestId('shell-facet-type').textContent).toBe('Device type · 1')
     expect(names().length).toBeLessThan(4)
+  })
+})
+
+describe('AddManyDialog confirm placement', () => {
+  const confirmButtons = () => screen.getAllByRole('button', { name: 'Add 0' })
+
+  it('desktop: one confirm, in the footer, next to Cancel', () => {
+    open()
+    act(() => fireResize?.(900))
+    expect(confirmButtons()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
+  })
+
+  it('phone: the shell bar holds the only confirm and the footer is not drawn', () => {
+    coarse = true
+    open()
+    act(() => fireResize?.(390))
+    expect(confirmButtons()).toHaveLength(1)
+    const bar = screen.getByTestId('selection-shell-bar')
+    expect(within(bar).getByRole('button', { name: 'Add 0' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
   })
 })
