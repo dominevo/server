@@ -103,6 +103,12 @@ if git diff --cached --name-only |
   npx tsx scripts/ui/gen-ui-catalogue.ts >/dev/null || exit 1
   git add docs/reference/ui-components.json
 fi
+# `docs/design/figma-tokens.json` is DERIVED from the same theme (and the viewer's
+# tokens.ts); docs:check refuses it stale, so regenerate it when the theme is staged.
+if git diff --cached --name-only | grep -qE '^packages/ui-library/src/tailwind/dominevo-theme\.css$|^viewer$'; then
+  npx tsx scripts/ui/gen-figma-tokens.ts >/dev/null || exit 1
+  git add docs/design/figma-tokens.json
+fi
 if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^packages/[^/]+/src/.*\.(tsx|ts|css)$'; then
   npx tsx scripts/ui/cli.ts check --staged --warn || true
 fi

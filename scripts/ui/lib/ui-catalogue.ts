@@ -414,13 +414,13 @@ export function camelKey(cssName: string): string {
   return cssName.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
 }
 
-function declarationsIn(block: string): Map<string, string> {
+export function declarationsIn(block: string): Map<string, string> {
   const out = new Map<string, string>()
   for (const m of block.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/g)) out.set(m[1], m[2].trim())
   return out
 }
 
-function blockAfter(css: string, selector: RegExp): string {
+export function blockAfter(css: string, selector: RegExp): string {
   const m = selector.exec(css)
   if (!m) return ''
   const start = css.indexOf('{', m.index)
