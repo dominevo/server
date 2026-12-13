@@ -461,6 +461,28 @@ describe('splice gates', () => {
     expect(h.ends.has(s.sessionId)).toBe(false)
   }, 30_000) // 900 ms hold + the 15 s drain bound exceed vitest's default 5 s
 
+  // Disarm: drop the progress check in armPongDeadline -> peer-lost while a live but slow
+  // consumer is still draining (its pong is queued behind the bytes it has not read yet).
+  it('keeps a session whose slow consumer is draining past the pong deadline', async () => {
+    const h = await start({
+      spliceTimings: { ...FAST, pingIntervalMs: 100, pongTimeoutMs: 150, stallMs: 10_000 },
+    })
+    const { s, opener, offerer } = await splicedPair(h)
+    let received = 0
+    // A live consumer that reads one message per 5 ms: every pong deadline passes while it
+    // is still working through bytes sent before the ping.
+    offerer.on('message', (d, bin) => {
+      if (!bin || !Buffer.isBuffer(d)) return
+      received += d.length
+      offerer.pause()
+      setTimeout(() => offerer.resume(), 5)
+    })
+    for (let i = 0; i < 200; i++) opener.send(Buffer.alloc(64 * 1024, 1))
+    await waitFor(() => received === 200 * 64 * 1024 || h.ends.has(s.sessionId), 15_000)
+    expect(h.ends.get(s.sessionId)?.reason).toBeUndefined()
+    expect(received).toBe(200 * 64 * 1024)
+  }, 30_000)
+
   // Disarm: remove the pong deadline -> never ends.
   it('ends a session whose peer stops answering pings', async () => {
     const h = await start({

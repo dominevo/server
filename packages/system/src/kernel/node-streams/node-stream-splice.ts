@@ -161,6 +161,8 @@ export function spliceNodeStreams(
   let pingTimer: NodeJS.Timeout | null = null
   let pongTimer: NodeJS.Timeout | null = null
   const awaitingPong = new Set<WebSocket>()
+  /** Ends that carried data since they last answered a ping: their pong queues behind it. */
+  const owedBytes = new Set<WebSocket>()
   let resolveEnded: (end: NodeStreamEnd) => void = () => undefined
   const ended = new Promise<NodeStreamEnd>((resolve) => {
     resolveEnded = resolve
@@ -267,6 +269,10 @@ export function spliceNodeStreams(
         if (err) finish('error')
         else resumeIfDrained(dir)
       })
+      // Both ends: the receiver's pong queues behind what was sent to it, the sender's behind
+      // what it sent that the hub has not read (it may be paused).
+      owedBytes.add(dir.to)
+      owedBytes.add(dir.from)
       if (dir.to.bufferedAmount > highWater) pauseFor(dir)
     })
     dir.from.on('error', (err) => {
@@ -279,6 +285,7 @@ export function spliceNodeStreams(
     dir.from.on('close', () => finish('closed-remote'))
     dir.from.on('pong', () => {
       awaitingPong.delete(dir.from)
+      owedBytes.delete(dir.from)
       if (awaitingPong.size === 0 && pongTimer) {
         clearTimeout(pongTimer)
         pongTimer = null
@@ -293,11 +300,19 @@ export function spliceNodeStreams(
   // while: the sender (the hub paused it) and the slow receiver (its own buffer is full, so its
   // socket is paused too). Neither can answer a ping, so while a direction is paused liveness
   // is the stall bound (`pauseFor`, 30 s), not the pong deadline: the deadline is held back.
-  const armPongDeadline = (): void => {
+  // A consumer that is draining without being paused at this instant is the same case: its
+  // pong queues behind the bytes it carried since its last pong, so while such an end is
+  // still owed those bytes the deadline is held back, bounded by the stall time since the ping.
+  const armPongDeadline = (pingedAt: number = now()): void => {
+    const hold = (): boolean => {
+      if (up.paused || down.paused) return true
+      if (now() - pingedAt >= timings.stallMs) return false
+      return [...awaitingPong].some((ws) => owedBytes.has(ws))
+    }
     pongTimer = setTimeout(() => {
       pongTimer = null
       if (finished) return
-      if (up.paused || down.paused) armPongDeadline()
+      if (hold()) armPongDeadline(pingedAt)
       else finish('peer-lost')
     }, timings.pongTimeoutMs)
   }
