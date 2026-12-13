@@ -70,8 +70,9 @@ export interface IntegrationGroupSpec {
 }
 
 /**
- * One group per instance that is either active or owns a device, so a device is never filed
- * nowhere because its instance is disabled or system-managed. Those get a status instead of Add.
+ * One group per instance that is active or owns a device, so a device is never filed nowhere
+ * because its instance is disabled or system-managed; those get a status instead of Add. A
+ * provider left with only disabled instances keeps them shown too, so it never vanishes.
  */
 export function computeIntegrationGroups(
   types: readonly AddDeviceType[],
@@ -95,7 +96,17 @@ export function computeIntegrationGroups(
             : 'active',
       }
     })
-    .filter((group) => group.status === 'active' || ownsDevices(group.instance.id))
+    .filter(
+      (group) =>
+        group.status === 'active' ||
+        ownsDevices(group.instance.id) ||
+        // A provider whose only instance is switched off is still shown, never made to vanish.
+        (group.status === 'disabled' &&
+          !instances.some(
+            (other) =>
+              other.addonId === group.addonId && other.id !== group.instance.id && other.enabled,
+          )),
+    )
     .sort(
       (a, b) => a.brand.localeCompare(b.brand) || a.instance.name.localeCompare(b.instance.name),
     )

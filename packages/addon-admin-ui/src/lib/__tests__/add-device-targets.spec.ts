@@ -164,6 +164,13 @@ describe('computeIntegrationGroups', () => {
     ])
   })
 
+  it('keeps the disabled instance of a provider that has no other enabled one, even with no devices', () => {
+    const only = [inst('parked', { enabled: false })]
+    expect(
+      computeIntegrationGroups(types, only, () => false).map((g) => [g.instance.id, g.status]),
+    ).toEqual([['parked', 'disabled']])
+  })
+
   it('drops an inactive instance that owns nothing, and names an uninstalled provider by its addon id', () => {
     expect(computeIntegrationGroups(types, all, () => false).map((g) => g.instance.id)).toEqual([
       'live',
