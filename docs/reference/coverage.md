@@ -14,13 +14,13 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**277 units · 10416 source files · 271 units claimed by at least one document (10397 files).**
+**278 units · 10427 source files · 272 units claimed by at least one document (10408 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
 | `packages/addon-waste-collections` | 1031 | — | `addons/addon-waste-collections.md` _(covers)_, `decisions/adr-0827-waste-schedules-use-vendored-hacs-python-core-full-catalog.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-10-18 |
 | `packages/addon-admin-ui/src/components` | 783 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +94 more, 3 ADRs | 2026-12-10 |
-| `scripts` | 768 | `tooling` | `architecture/benchmark.md` _(covers)_, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `architecture/notifications.md`, +170 more, 14 ADRs | 2026-12-12 |
+| `scripts` | 777 | `tooling` | `architecture/benchmark.md` _(covers)_, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `ui/design-workflow.md` _(covers)_, +171 more, 14 ADRs | 2026-12-13 |
 | `packages/ui-library/src/composites` | 758 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +69 more, 4 ADRs | 2026-12-10 |
 | `packages/system/src/builtins` | 585 | `alerts-and-health`, `auth`, `automations`, `device-model`, `device-surfaces`, `logging`, `remote-access`, `secrets`, `storage` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md`, +234 more, 21 ADRs | 2026-12-10 |
 | `packages/addon-post-analysis/src/pipeline-analytics` | 482 | `post-analysis`, `recognition` | `architecture/post-analysis.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +175 more, 27 ADRs | 2026-12-02 |
@@ -260,6 +260,7 @@ it never describes how the thing works, and it is never re-verified.
 | `server/backend/src/camera-controls` | 2 | — | `decisions/adr-1171-camera-controls-ride-the-share-view-perimeter.md` | — |
 | `server/backend/src/i18n` | 2 | — | `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md` | — |
 | `server/backend/src/ui-serving` | 2 | — | `decisions/adr-0876-the-hub-serves-the-viewer-and-admin-ui-from-a-lazy-single-flight-resolution-that-follows-the-provider.md` | — |
+| `tools` | 2 | — | `ui/design-workflow.md` _(covers)_ | 2026-12-13 |
 | `packages/addon-admin-ui/src/services` | 1 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-10 |
 | `packages/addon-admin-ui/src/types` | 1 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-10 |
 | `packages/addon-import-alexa/src/types` | 1 | `ecosystem-exports` | `addons/addon-import-alexa.md` _(covers)_, `decisions/adr-1012-a-broker-is-referenced-by-id-and-owns-nothing-of-its-users.md`, `decisions/adr-1013-one-instance-model.md` | — |

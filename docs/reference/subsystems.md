@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 10416 source files · 1738 file(s) in no subsystem.**
+**31 subsystems · 10427 source files · 1740 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -53,7 +53,7 @@ commits. A generated page may not.
 | Admin UI and the shared component library | 2113 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +191 more, 15 ADRs | 2026-12-10 | ✅ |
 | Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack | 107 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1013-one-instance-model.md`, +25 more, 7 ADRs | 2026-11-26 | ⚠️ |
 | Cloud training | 158 | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +17 more, 2 ADRs | 2026-10-14 | ✅ |
-| Benchmarks, model studio and developer tooling | 1099 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +206 more, 14 ADRs | 2026-12-12 | ⚠️ |
+| Benchmarks, model studio and developer tooling | 1108 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +207 more, 14 ADRs | 2026-12-13 | ⚠️ |
 
 ## What each subsystem is, and what is uncovered inside it
 
@@ -333,7 +333,7 @@ Everything that measures or builds Dominevo rather than running it — the bench
 
 - **Owner doc**: `docs/reference/guards.md`
 - **Code**: `packages/addon-benchmark/**`, `packages/addon-model-studio/**`, `packages/cli/**`, `packages/sdk/**`, `packages/desktop/**`, `packages/nx-plugin/**`, `scripts/**`, `e2e/**`, `packages/addon-pipeline/scripts/**`
-- **Files**: 1099 (534 claimed by some document)
+- **Files**: 1108 (543 claimed by some document)
 - **Uncovered**: `scripts` (214), `scripts/ui/shots/fixtures` (214), `scripts/lib` (30), `scripts/ui/shots/harness` (24), `packages/cli/src/commands` (13), `scripts/ui/shots/lib` (10), +20 more directories
 
 ## Claimed by no subsystem
@@ -341,4 +341,4 @@ Everything that measures or builds Dominevo rather than running it — the bench
 The taxonomy has a hole here. This list is the `--max-orphans` ratchet in
 `.github/workflows/ci.yml`; it only ever goes down.
 
-`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src` (75), `packages/addon-media-library/src/rn-app` (61), `packages/addon-post-analysis/src/rn-app/form` (51), `packages/addon-post-analysis/src/rn-app` (40), `packages/addon-post-analysis/src/rn-app/editor` (34), +95 more directories
+`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src` (75), `packages/addon-media-library/src/rn-app` (61), `packages/addon-post-analysis/src/rn-app/form` (51), `packages/addon-post-analysis/src/rn-app` (40), `packages/addon-post-analysis/src/rn-app/editor` (34), +96 more directories
