@@ -1,17 +1,12 @@
 /**
- * DeviceDetailScreen — one device: its status, who provides it and where, the devices around it
- * (parent, children, linked) and the actions an operator takes from a phone. A camera also shows its
- * function switches. A pushed screen: the section selector is hidden and Back returns to where the
- * operator came from (the list, or the device they opened this one from).
+ * DeviceDetailScreen — one device, as the web device page shows it on a phone: a header that stays
+ * (what serves it, its kind, status and badges), its actions behind the toolbar's `⋯`, and the tabs
+ * Overview, Logs, Events and State. A pushed screen: the section selector is hidden and Back returns
+ * to where the operator came from (the list, or the device they opened this one from).
  */
-import React from 'react'
-import {
-  DataListRow,
-  EmptyState,
-  KeyValueCard,
-  Section,
-  type KeyValueItem,
-} from '@dominevo/viewer-kit'
+import React, { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { EmptyState, SegmentedTabs, useKitIsAdmin, type TabOption } from '@dominevo/viewer-kit'
 import {
   ReadGate,
   Screen,
@@ -19,15 +14,41 @@ import {
   usePushedScreen,
   useRefreshAction,
 } from '../shared/AdminUi.js'
+import { SCREEN_GUTTER, SPACING } from '../shared/admin-tokens.js'
 import { known } from '../shared/read-model.js'
 import { useAdminT } from '../shared/use-admin-t.js'
-import type { Translate } from '../i18n/index.js'
-import { CameraSwitches } from './CameraSwitches.js'
-import { DeviceActions } from './DeviceActions.js'
-import { DeviceRowView, DeviceStatusPill, type RowContext } from './DeviceList.js'
+import type { RowContext } from './DeviceList.js'
 import { useCameraSwitches, useLinkedDevices, type DevicesData } from './devices-api.js'
-import { childrenByParent, deviceNodeLabels, deviceStatus, kindLabel } from './devices-model.js'
+import { childrenByParent, kindLabel } from './devices-model.js'
 import type { DeviceRow } from './devices-schemas.js'
+import { useCameraLive } from './detail/CameraStats.js'
+import {
+  useAdminLink,
+  useDeviceBindings,
+  useDeviceRecord,
+  useIdentityLinks,
+  useIntegrationRows,
+  useOwnerUsers,
+  usePowerStatus,
+  useStateSnapshot,
+  useStreamStats,
+} from './detail/detail-api.js'
+import {
+  DeviceEventsTab,
+  DeviceLogsTab,
+  DeviceStateTab,
+  hasDeviceEvents,
+} from './detail/DetailTabs.js'
+import {
+  batteryBadge,
+  networkLinkBadge,
+  ownerLabel,
+  resolveDeviceIntegration,
+  restartTargetName,
+} from './detail/device-header-model.js'
+import { DeviceHeader } from './detail/DeviceHeader.js'
+import { OverviewTab, type OverviewReads } from './detail/OverviewTab.js'
+import { useDeviceMenu } from './detail/use-device-menu.js'
 
 export interface DeviceDetailScreenProps {
   readonly deviceId: number
@@ -36,68 +57,24 @@ export interface DeviceDetailScreenProps {
   readonly onOpen: (deviceId: number) => void
 }
 
-function identityItems(
-  device: DeviceRow,
-  nodes: readonly string[] | null,
-  t: Translate,
-): readonly KeyValueItem[] {
-  const items: KeyValueItem[] = [
-    {
-      key: 'kind',
-      label: t('devices.detail.kind'),
-      value: kindLabel(device.type),
-    },
-    {
-      key: 'provider',
-      label: t('devices.detail.provider'),
-      value: device.addonId,
-      mono: true,
-    },
-  ]
-  if (device.integrationId !== null) {
-    items.push({
-      key: 'integration',
-      label: t('devices.detail.integration'),
-      value: device.integrationId,
-      mono: true,
-    })
-  }
-  // Not drawn while the bindings are unknown: a dash would read as "no node serves it".
-  if (nodes !== null && nodes.length > 0) {
-    items.push({
-      key: 'node',
-      label: t('devices.detail.node'),
-      value: nodes.join(', '),
-    })
-  }
-  if (device.location !== null) {
-    items.push({
-      key: 'location',
-      label: t('devices.detail.location'),
-      value: device.location,
-    })
-  }
-  items.push({
-    key: 'id',
-    label: t('devices.detail.id'),
-    value: String(device.id),
-    mono: true,
-  })
-  items.push({
-    key: 'stableId',
-    label: t('devices.detail.stableId'),
-    value: device.stableId,
-    mono: true,
-  })
-  if (device.alias !== null) {
-    items.push({
-      key: 'alias',
-      label: t('devices.detail.alias'),
-      value: device.alias,
-      mono: true,
-    })
-  }
-  return items
+type DetailTab = 'overview' | 'logs' | 'events' | 'state'
+/** The capability whose binding means the device has a web interface to link to. */
+const CAP_ADMIN_LINK = 'device-admin-link'
+
+/** What the header and the menu need of a device that may not be known yet. */
+const NO_DEVICE: DeviceRow = {
+  id: -1,
+  stableId: '',
+  addonId: '',
+  type: '',
+  name: '',
+  alias: null,
+  location: null,
+  integrationId: null,
+  disabled: false,
+  online: false,
+  isCamera: false,
+  parentDeviceId: null,
 }
 
 export function DeviceDetailScreen({
@@ -108,15 +85,58 @@ export function DeviceDetailScreen({
 }: DeviceDetailScreenProps): React.JSX.Element {
   const t = useAdminT()
   usePushedScreen(onBack)
+  const isAdmin = useKitIsAdmin()
+  const [tab, setTab] = useState<DetailTab>('overview')
 
   const devices = known(data.devices.state)
   const device = devices?.find((d) => d.id === deviceId) ?? null
+  const isCamera = device?.isCamera === true
+
+  const record = useDeviceRecord(deviceId)
+  const bindings = useDeviceBindings(deviceId)
+  const links = useIdentityLinks(deviceId, isAdmin)
+  const integrations = useIntegrationRows()
+  const snapshot = useStateSnapshot(deviceId, true)
+  const power = usePowerStatus(deviceId)
   const linked = useLinkedDevices(deviceId)
-  const switches = useCameraSwitches(deviceId, device?.isCamera === true)
-  const refresh = useRefreshAction(() => {
+  const switches = useCameraSwitches(deviceId, isCamera)
+  const live = useCameraLive(deviceId, isCamera)
+  const streamStats = useStreamStats(deviceId, isCamera)
+  const knownRecord = known(record.state)
+  const users = useOwnerUsers(knownRecord !== null && knownRecord.ownerUserId !== null)
+  const bindsAdminLink =
+    known(bindings.state)?.some((entry) => entry.capName === CAP_ADMIN_LINK) === true
+  const adminLink = useAdminLink(deviceId, bindsAdminLink)
+
+  const reloadAll = (): void => {
     data.reloadAll()
+    record.reload()
+    bindings.reload()
+    snapshot.reload()
+    power.reload()
     linked.reload()
-    if (device?.isCamera === true) switches.reload()
+    if (isAdmin) links.reload()
+    if (isCamera) {
+      switches.reload()
+      live.reload()
+      streamStats.reload()
+    }
+    if (bindsAdminLink) adminLink.reload()
+  }
+  const refresh = useRefreshAction(reloadAll)
+
+  const subject = device ?? NO_DEVICE
+  const integration = resolveDeviceIntegration(subject, known(integrations.state))
+  const menu = useDeviceMenu({
+    device: subject,
+    features: knownRecord?.features ?? null,
+    power: known(power.state),
+    restartTarget: restartTargetName(subject, integration),
+    onChanged: reloadAll,
+    onRemoved: () => {
+      data.reloadAll()
+      onBack()
+    },
   })
 
   if (devices === null) {
@@ -144,82 +164,67 @@ export function DeviceDetailScreen({
     )
   }
 
-  const nodes = known(data.nodes.state)
-  const nodeNames = known(data.nodeNames.state)
-  const children = childrenByParent(devices)
   const ctx: RowContext = {
     t,
     all: devices,
-    children,
-    nodes,
-    nodeNames,
+    children: childrenByParent(devices),
+    nodes: known(data.nodes.state),
+    nodeNames: known(data.nodeNames.state),
     flat: false,
     onOpen,
   }
-  const parent = devices.find((d) => d.id === device.parentDeviceId) ?? null
-  const own = children.get(device.id) ?? []
+  const reads: OverviewReads = {
+    record,
+    bindings,
+    links,
+    linked,
+    switches,
+    streamStats,
+    adminLink,
+    live,
+  }
+  const knownSnapshot = known(snapshot.state)
+  const tabs: readonly TabOption<DetailTab>[] = [
+    { id: 'overview', label: t('devices.tabs.overview') },
+    { id: 'logs', label: t('devices.tabs.logs') },
+    ...(hasDeviceEvents() ? [{ id: 'events' as const, label: t('devices.tabs.events') }] : []),
+    { id: 'state', label: t('devices.tabs.state') },
+  ]
   return (
     <Screen
       title={device.name}
       subtitle={kindLabel(device.type)}
       onBack={onBack}
-      actions={[refresh]}
+      actions={[refresh, ...menu]}
     >
-      <ScreenBody>
-        <DeviceStatusPill status={deviceStatus(device)} />
-        <KeyValueCard
-          title={t('devices.detail.identity')}
-          items={identityItems(device, deviceNodeLabels(device.id, nodes, nodeNames), t)}
-        />
-        {device.isCamera ? (
-          <CameraSwitches
-            deviceId={device.id}
-            deviceName={device.name}
-            switches={switches}
-            onChanged={data.reloadAll}
-          />
-        ) : null}
-        {parent === null ? null : (
-          <Section title={t('devices.detail.parent')}>
-            <DeviceRowView device={parent} ctx={ctx} />
-          </Section>
-        )}
-        {own.length === 0 ? null : (
-          <Section title={t('devices.detail.children')}>
-            {own.map((child) => (
-              <DeviceRowView key={child.id} device={child} ctx={ctx} />
-            ))}
-          </Section>
-        )}
-        <ReadGate read={linked} label={t('devices.detail.linked')} compact>
-          {(rows) =>
-            rows.length === 0 ? null : (
-              <Section title={t('devices.detail.linked')}>
-                {rows.map((row) => (
-                  <DataListRow
-                    key={row.deviceId}
-                    title={row.name}
-                    subtitle={row.location ?? undefined}
-                    onPress={
-                      devices.some((d) => d.id === row.deviceId)
-                        ? () => onOpen(row.deviceId)
-                        : undefined
-                    }
-                  />
-                ))}
-              </Section>
-            )
-          }
-        </ReadGate>
-        <DeviceActions
+      <View style={styles.header}>
+        <DeviceHeader
           device={device}
-          onChanged={data.reloadAll}
-          onRemoved={() => {
-            data.reloadAll()
-            onBack()
-          }}
+          displayIcon={knownRecord?.displayIcon ?? null}
+          integration={integration}
+          owner={ownerLabel(knownRecord?.ownerUserId ?? null, known(users.state))}
+          battery={batteryBadge(knownRecord?.features ?? [], knownSnapshot)}
+          network={networkLinkBadge(knownSnapshot)}
         />
-      </ScreenBody>
+        <SegmentedTabs options={tabs} value={tab} onChange={setTab} />
+      </View>
+      {tab === 'overview' ? (
+        <OverviewTab device={device} ctx={ctx} reads={reads} onChanged={reloadAll} />
+      ) : tab === 'logs' ? (
+        <DeviceLogsTab deviceId={device.id} deviceType={device.type} />
+      ) : tab === 'events' ? (
+        <DeviceEventsTab deviceId={device.id} />
+      ) : (
+        <DeviceStateTab snapshot={snapshot} />
+      )}
     </Screen>
   )
 }
+
+const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: SCREEN_GUTTER,
+    paddingTop: SPACING.md,
+    gap: SPACING.md,
+  },
+})
