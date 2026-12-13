@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { BUCKET_TARGET_KIND, bucketTargetId } from '@dominevo/types/client'
+import {
+  BUCKET_TARGET_KIND,
+  SYSTEM_BUCKET_IDS,
+  audienceTargetId,
+  bucketTargetId,
+} from '@dominevo/types/client'
 import {
   bucketNameMap,
   bucketTargetsFrom,
@@ -54,6 +59,35 @@ describe('bucket targets for the rule editor', () => {
   it('names a bucket by the person own display name when they set one', () => {
     const rows = bucketTargetsFrom([bucket('b1', 'Family', { customName: 'Home crew' })], ['b1'])
     expect(rows[0]?.name).toBe('Home crew')
+  })
+
+  it('offers the audiences usableBy lists, before the groups, and never a system bucket row', () => {
+    const rows = bucketTargetsFrom(
+      [bucket('b1', 'Family'), bucket(SYSTEM_BUCKET_IDS.alarm, 'Alarm')],
+      ['b1', SYSTEM_BUCKET_IDS.alarm],
+      [
+        audienceTargetId('device'),
+        audienceTargetId('default'),
+        audienceTargetId('admins'),
+        bucketTargetId('b1'),
+      ],
+    )
+    expect(rows.map((r) => [r.id, r.name])).toEqual([
+      [audienceTargetId('default'), 'Dominevo'],
+      [audienceTargetId('admins'), 'Admins only'],
+      [audienceTargetId('device'), 'Whoever sees the device'],
+      [bucketTargetId('b1'), 'Family'],
+    ])
+  })
+
+  it('offers no audience to a person usableBy does not offer one', () => {
+    expect(
+      bucketTargetsFrom([bucket('b1', 'Family')], ['b1'], [bucketTargetId('b1')]).map((r) => r.id),
+    ).toEqual([bucketTargetId('b1')])
+  })
+
+  it('counts an audience as a bucket target for the save gate', () => {
+    expect(selectsBucketTarget([audienceTargetId('admins')])).toBe(true)
   })
 
   it('offers nothing for an empty usable list', () => {

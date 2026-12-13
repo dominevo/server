@@ -60,6 +60,7 @@ import {
   projectRawStoredRule,
   stripStoredKeys,
 } from './rule-retired-fields.js'
+import { migrateAudienceTargets } from './audience-migration.js'
 import { staleIdsDropped, storedTags } from './rule-tags.js'
 import { ncRecordKinds, type RuleBody } from './record-kinds.js'
 import { withCurrentCommandOutcomes } from './rule-command-outcomes.js'
@@ -468,6 +469,33 @@ export class NcRuleStore {
     if (unresolved.size > 0) {
       this.logger.info('notification rules name identities the gallery does not know', {
         meta: { names: [...unresolved].join(', ') },
+      })
+    }
+  }
+
+  /**
+   * One-shot, idempotent: a rule that targets a system bucket row moves to the audience that row
+   * stood for (planning#1042). Persisted, so the editor and the stored row agree; a write that
+   * fails keeps the in-memory move (dispatch resolves either id) and is retried at the next boot.
+   */
+  async migrateAudienceTargets(): Promise<void> {
+    let migrated = 0
+    for (const rule of [...this.byId.values()]) {
+      const next = migrateAudienceTargets(rule)
+      if (next === rule) continue
+      migrated += 1
+      try {
+        await this.write(next)
+      } catch (err) {
+        this.byId.set(rule.id, next)
+        this.logger.warn('notification rule audience migration could not be stored', {
+          meta: { ruleId: rule.id, error: String(err) },
+        })
+      }
+    }
+    if (migrated > 0) {
+      this.logger.info('notification rules moved from system buckets to audiences', {
+        meta: { rules: migrated },
       })
     }
   }

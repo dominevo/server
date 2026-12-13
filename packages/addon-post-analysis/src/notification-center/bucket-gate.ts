@@ -5,7 +5,7 @@
  * after the rule was saved. A global rule (no owner) is an administrator's and passes. Anything that
  * cannot be read throws, and the dispatcher fails closed.
  */
-import { bucketIdOfTarget } from '@dominevo/types'
+import { audienceOfTarget, bucketIdOfTarget } from '@dominevo/types'
 import type { NcRule } from '@dominevo/types'
 import type { BucketGateVerdict } from './dispatcher.js'
 
@@ -20,7 +20,10 @@ export async function judgeBucketTarget(
   ruleId: string,
   targetId: string,
 ): Promise<BucketGateVerdict> {
-  if (bucketIdOfTarget(targetId) === null) return { allowed: true }
+  // An audience is gated like a group: only an owner who may address it (an administrator) passes.
+  if (bucketIdOfTarget(targetId) === null && audienceOfTarget(targetId) === null) {
+    return { allowed: true }
+  }
   const read = reads.listUsableTargetIds
   if (read === undefined) return { allowed: true }
   const rule = reads.getRule(ruleId)

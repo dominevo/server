@@ -831,6 +831,8 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
     'Aggiornamento immagine container disponibile',
   'v2.nc.rules.editor.bucketsUnavailable':
     'Non è stato possibile caricare i canali di notifica, quindi non sono elencati. Le regole che ne usano uno non si possono salvare ora.',
+  'v2.nc.rules.editor.recipients': 'Destinatari',
+  'v2.nc.rules.editor.myDevices': 'I miei dispositivi',
   'v2.nc.rules.editor.targetsLabel': 'Invia a',
   'v2.nc.rules.editor.targetsUnavailable':
     'Impossibile caricare le tue destinazioni. Torna indietro e riapri.',

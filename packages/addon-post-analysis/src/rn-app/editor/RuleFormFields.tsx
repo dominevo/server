@@ -31,14 +31,42 @@ export interface RuleTargetOption {
   readonly name: string
   /** A notification bucket's glyph, drawn before its name. */
   readonly glyph?: string
+  /** An audience or a group (a bucket target): listed under "Recipients", before the person's own devices. */
+  readonly recipient?: boolean
 }
 
 /** A target as the picker lists it: a bucket carries its glyph. */
 export function targetOptionOf(tgt: Target): RuleTargetOption {
   const glyph = tgt.kind === BUCKET_TARGET_KIND ? tgt.config['glyph'] : undefined
-  return typeof glyph === 'string'
-    ? { id: tgt.id, name: tgt.name, glyph }
+  const recipient = tgt.kind === BUCKET_TARGET_KIND
+  const base = recipient
+    ? { id: tgt.id, name: tgt.name, recipient }
     : { id: tgt.id, name: tgt.name }
+  return typeof glyph === 'string' ? { ...base, glyph } : base
+}
+
+/** Recipients (audiences, groups) first, then the person's own devices; each side keeps its order. */
+export function recipientsFirst(targets: readonly RuleTargetOption[]): readonly RuleTargetOption[] {
+  return [
+    ...targets.filter((tgt) => tgt.recipient === true),
+    ...targets.filter((tgt) => tgt.recipient !== true),
+  ]
+}
+
+/** The heading drawn above row `index`: only when the list holds recipients, and only where a side begins. */
+export function headingBefore(
+  ordered: readonly RuleTargetOption[],
+  index: number,
+): 'v2.nc.rules.editor.recipients' | 'v2.nc.rules.editor.myDevices' | null {
+  const row = ordered[index]
+  if (row === undefined || !ordered.some((tgt) => tgt.recipient === true)) return null
+  const recipient = row.recipient === true
+  if (index === 0)
+    return recipient ? 'v2.nc.rules.editor.recipients' : 'v2.nc.rules.editor.myDevices'
+  const before = ordered[index - 1]
+  return before !== undefined && (before.recipient === true) !== recipient
+    ? 'v2.nc.rules.editor.myDevices'
+    : null
 }
 
 export interface TargetPickerProps {
@@ -119,6 +147,7 @@ export function TargetPicker({
       {t('v2.nc.rules.editor.bucketsUnavailable')}
     </Text>
   ) : null
+  const ordered = recipientsFirst(targets)
   if (targets.length === 0) {
     return (
       <View>
@@ -145,49 +174,66 @@ export function TargetPicker({
           {t('v2.nc.rules.editor.pickTarget')}
         </Text>
       ) : null}
-      {targets.map((tgt, index) => {
+      {ordered.map((tgt, index) => {
         const on = selected.includes(tgt.id)
+        const heading = headingBefore(ordered, index)
         return (
-          <Pressable
-            key={tgt.id}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: on }}
-            onPress={() => onToggle(tgt.id)}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: SPACING.md,
-              paddingHorizontal: SPACING.xl,
-              paddingVertical: SPACING.lg,
-              borderBottomWidth: index === targets.length - 1 ? 0 : 1,
-              borderBottomColor: colors.borderSubtle,
-            }}
-          >
-            <View
+          <React.Fragment key={tgt.id}>
+            {heading === null ? null : (
+              <Text
+                style={{
+                  color: colors.foregroundSubtle,
+                  fontSize: 12,
+                  fontWeight: '600',
+                  paddingHorizontal: SPACING.xl,
+                  paddingTop: SPACING.lg,
+                }}
+              >
+                {t(heading)}
+              </Text>
+            )}
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              onPress={() => onToggle(tgt.id)}
               style={{
-                width: 20,
-                height: 20,
-                borderRadius: RADIUS.sm,
-                borderWidth: 1.5,
-                borderColor: on ? colors.primary : colors.border,
-                backgroundColor: on ? colors.primary : 'transparent',
+                flexDirection: 'row',
                 alignItems: 'center',
-                justifyContent: 'center',
+                gap: SPACING.md,
+                paddingHorizontal: SPACING.xl,
+                paddingVertical: SPACING.lg,
+                borderBottomWidth: index === ordered.length - 1 ? 0 : 1,
+                borderBottomColor: colors.borderSubtle,
               }}
             >
-              {on ? (
-                <Text style={{ color: colors.primaryForeground, fontSize: 12, fontWeight: '700' }}>
-                  ✓
-                </Text>
+              <View
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: RADIUS.sm,
+                  borderWidth: 1.5,
+                  borderColor: on ? colors.primary : colors.border,
+                  backgroundColor: on ? colors.primary : 'transparent',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {on ? (
+                  <Text
+                    style={{ color: colors.primaryForeground, fontSize: 12, fontWeight: '700' }}
+                  >
+                    ✓
+                  </Text>
+                ) : null}
+              </View>
+              {tgt.glyph !== undefined ? (
+                <Icon name={tgt.glyph} size={16} color={colors.foregroundMuted} />
               ) : null}
-            </View>
-            {tgt.glyph !== undefined ? (
-              <Icon name={tgt.glyph} size={16} color={colors.foregroundMuted} />
-            ) : null}
-            <Text style={{ flex: 1, color: colors.foreground, fontSize: 15 }} numberOfLines={1}>
-              {tgt.name}
-            </Text>
-          </Pressable>
+              <Text style={{ flex: 1, color: colors.foreground, fontSize: 15 }} numberOfLines={1}>
+                {tgt.name}
+              </Text>
+            </Pressable>
+          </React.Fragment>
         )
       })}
       {foreignNote}

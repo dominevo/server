@@ -4,7 +4,7 @@
  * Disarm: make the final `usable.includes` always true -> the "owner not in usableBy" case fails;
  * drop the `rule === null` branch -> the "rule not found" case throws instead of refusing.
  */
-import { bucketTargetId } from '@dominevo/types'
+import { audienceTargetId, bucketTargetId } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { judgeBucketTarget } from '../bucket-gate.js'
 
@@ -77,5 +77,30 @@ describe('judgeBucketTarget', () => {
         BUCKET,
       ),
     ).rejects.toThrow('cap down')
+  })
+})
+
+describe('judgeBucketTarget, an audience target (planning#1042)', () => {
+  const ADMINS = audienceTargetId('admins')
+  const reads = (ids: readonly string[]) => ({
+    listUsableTargetIds: async () => ids,
+    getRule: () => rule('bob'),
+  })
+
+  it('refuses a rule whose owner is not offered the audience, passes one who is', async () => {
+    expect(await judgeBucketTarget(reads([]), 'r1', ADMINS)).toMatchObject({
+      allowed: false,
+      permanent: true,
+    })
+    expect(await judgeBucketTarget(reads([ADMINS]), 'r1', ADMINS)).toEqual({ allowed: true })
+  })
+
+  it('passes a global rule', async () => {
+    const verdict = await judgeBucketTarget(
+      { listUsableTargetIds: async () => [], getRule: () => rule(undefined) },
+      'r1',
+      ADMINS,
+    )
+    expect(verdict).toEqual({ allowed: true })
   })
 })

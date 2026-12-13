@@ -6,7 +6,16 @@
  * supplies the name and glyph and also holds buckets the person only receives, which are not offered.
  */
 import { z } from 'zod'
-import { BUCKET_TARGET_KIND, bucketIdOfTarget, bucketTargetId } from '@dominevo/types/client'
+import {
+  BUCKET_TARGET_KIND,
+  NOTIFICATION_AUDIENCES,
+  NOTIFICATION_AUDIENCE_LABELS,
+  audienceOfTarget,
+  audienceTargetId,
+  bucketIdOfTarget,
+  bucketTargetId,
+  categoryOfSystemBucket,
+} from '@dominevo/types/client'
 import type { Target } from './form/nc-wire.js'
 
 /** The addon that owns the `dominevo-bucket` target kind. */
@@ -27,13 +36,34 @@ export type NcBucketList = z.infer<typeof NcBucketListSchema>
 
 export const NcUsableBucketsSchema = z.object({
   bucketIds: z.array(z.string()),
+  /** Absent from a hub that predates audiences: the picker then offers groups only. */
+  targetIds: z.array(z.string()).optional(),
 })
+
+/**
+ * The recipients a person may address, as rows: the audiences they are offered (Dominevo, Admins only, Whoever
+ * sees the device), then their groups. A system bucket row is an audience now (planning#1042) and is never listed.
+ */
 
 export function bucketTargetsFrom(
   buckets: NcBucketList['buckets'],
   usableBucketIds: readonly string[],
+  usableTargetIds: readonly string[] = [],
 ): Target[] {
-  return buckets
+  const audiences = NOTIFICATION_AUDIENCES.filter((audience) =>
+    usableTargetIds.some((id) => audienceOfTarget(id) === audience),
+  ).map(
+    (audience): Target => ({
+      id: audienceTargetId(audience),
+      name: NOTIFICATION_AUDIENCE_LABELS[audience],
+      kind: BUCKET_TARGET_KIND,
+      addonId: PERSONAL_DEVICES_ADDON_ID,
+      enabled: true,
+      config: { glyph: AUDIENCE_GLYPHS[audience] },
+    }),
+  )
+  const groups = buckets
+    .filter((bucket) => categoryOfSystemBucket(bucket.id) === null)
     .filter((bucket) => usableBucketIds.includes(bucket.id))
     .map(
       (bucket): Target => ({
@@ -45,13 +75,25 @@ export function bucketTargetsFrom(
         config: { glyph: bucket.glyph, color: bucket.color },
       }),
     )
+  return [...audiences, ...groups]
+}
+
+const AUDIENCE_GLYPHS: Readonly<Record<(typeof NOTIFICATION_AUDIENCES)[number], string>> = {
+  default: 'users',
+  admins: 'shield',
+  device: 'camera',
 }
 
 /** Bucket target id to the name the person sees for it (their own display name when set); every bucket they can see, receive-only included. */
 export function bucketNameMap(buckets: NcBucketList['buckets']): ReadonlyMap<string, string> {
-  return new Map(
-    buckets.map((bucket) => [bucketTargetId(bucket.id), bucket.customName ?? bucket.name]),
-  )
+  return new Map([
+    ...NOTIFICATION_AUDIENCES.map(
+      (audience) => [audienceTargetId(audience), NOTIFICATION_AUDIENCE_LABELS[audience]] as const,
+    ),
+    ...buckets.map(
+      (bucket) => [bucketTargetId(bucket.id), bucket.customName ?? bucket.name] as const,
+    ),
+  ])
 }
 
 /** A bucket's names from `notificationBuckets.list`. A failed read rejects: the caller falls back to what it shows without names. */
@@ -90,6 +132,7 @@ export async function loadBucketTargets(reader: NcTargetsReader): Promise<Target
   return bucketTargetsFrom(
     NcBucketListSchema.parse(list).buckets,
     NcUsableBucketsSchema.parse(usable).bucketIds,
+    NcUsableBucketsSchema.parse(usable).targetIds ?? [],
   )
 }
 
@@ -116,7 +159,7 @@ export function composeTargetList(
 
 /** Whether any of these target ids is a notification bucket. */
 export function selectsBucketTarget(targetIds: readonly string[]): boolean {
-  return targetIds.some((id) => bucketIdOfTarget(id) !== null)
+  return targetIds.some((id) => bucketIdOfTarget(id) !== null || audienceOfTarget(id) !== null)
 }
 
 /** A failed bucket read is named, never swallowed (a missing provider addon reads as "no buckets" otherwise). */
