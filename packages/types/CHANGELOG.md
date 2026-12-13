@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.81] - 2026-12-13
+
 ### Added
 
 - alertLevel sorts every alert into running, important or informational; a failed operation is always important

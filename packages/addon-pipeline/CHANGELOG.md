@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-13
+
 ### Changed
 
 - An export interrupted by a restart is re-queued with its progress card, or reported failed if it expired; the model download owner answers whether a download is still running

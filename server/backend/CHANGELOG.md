@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.130] - 2026-12-13
+
 ### Added
 
 - Exports and model downloads show as progress cards in the bell; a failed one raises an error notification, and one interrupted by a restart is closed only after its producer confirms twice that it is no longer running

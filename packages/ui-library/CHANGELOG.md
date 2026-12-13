@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.61] - 2026-12-13
+
 ### Changed
 
 - Device pickers and device rows ask the shared device-grouping predicates instead of comparing the container type; behaviour unchanged
