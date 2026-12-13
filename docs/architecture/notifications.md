@@ -1648,6 +1648,23 @@ send to it answers `success: false` with `push-lost: <reason>`.
 - A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule
   that must reach it once names one of them.
 
+## A bucket as a target — `dominevo-bucket` ([D1174](../decisions/adr-1174-a-notification-bucket-is-a-shared-target-that-fans-out-and-honours-each-recipients-mute.md))
+
+A bucket is a named audience (`notification-buckets` cap, records `notification-buckets` and
+`notification-bucket-user-state`, in `addon-provider-personal-devices`). Three system buckets are
+seeded and never overwritten, with fixed ids: **Admin** (admins receive and post), **Alarm** and
+**Regular** (everyone receives, admins post). A person creates their own buckets (name, glyph,
+colour) and shares them with grants `receive` or `manage`.
+
+- A rule reaches a bucket as the derived target `dominevo-bucket-<id>`. The instance has no owner key,
+  so only an admin lists it; a person may address it from a rule only if `usableBy` names it.
+- A send goes to every phone of every recipient the bucket reaches, who may see the camera. A user who
+  muted the bucket is skipped (logged with the phone's `deviceId`, `recipient-muted` on the member
+  outcome), alarm priority included. `SendResult.members` reports every phone.
+- The sealed push carries `bid`, `bn`, `bi` (`glyph:<name>`), `bc` (`#RRGGBB`); `thread-id` is `bid`.
+- External posts: `notificationBuckets.sendMessage`, with a token scoped to the cap, per-bucket
+  rate limit, manage right on the bucket.
+
 ## What a rule is doing right now — `nc.getRuleStatus`
 
 A discriminated union per kind, everything DERIVED and nothing stored — a

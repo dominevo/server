@@ -560,5 +560,9 @@
   "fields.doorbellCall_mode.options.call": "Call",
   "fields.doorbellCall_mode.options.notification": "Notification",
   "fields.doorbellCall_mode.options.both": "Call and notification",
-  "fields.doorbellCall_notCallable.label": "Cannot be rung as a call yet"
+  "fields.doorbellCall_notCallable.label": "Cannot be rung as a call yet",
+  "notification-bucket.not-found": "Bucket not found",
+  "notification-bucket.not-allowed": "You cannot do this with this bucket",
+  "notification-bucket.system-bucket": "A system bucket cannot be deleted or have its recipients changed",
+  "notification-bucket.rate-limited": "Too many messages to this bucket: try again in {retryAfter} s"
 }

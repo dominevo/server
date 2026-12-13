@@ -560,5 +560,9 @@
   "fields.doorbellCall_mode.options.call": "Chiamata",
   "fields.doorbellCall_mode.options.notification": "Notifica",
   "fields.doorbellCall_mode.options.both": "Chiamata e notifica",
-  "fields.doorbellCall_notCallable.label": "Non possono ancora squillare come chiamata"
+  "fields.doorbellCall_notCallable.label": "Non possono ancora squillare come chiamata",
+  "notification-bucket.not-found": "Bucket non trovato",
+  "notification-bucket.not-allowed": "Non puoi farlo con questo bucket",
+  "notification-bucket.system-bucket": "Un bucket di sistema non può essere eliminato né cambiare destinatari",
+  "notification-bucket.rate-limited": "Troppi messaggi a questo bucket: riprova tra {retryAfter} s"
 }
