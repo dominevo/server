@@ -117,4 +117,146 @@ describe('useSettingsForm', () => {
     expect(result.current.values['fps']).toBe(15)
     expect(result.current.pendingKeys).toEqual([])
   })
+
+  it('skips a key no writer owns: reported, out of pending, Save not pinned', async () => {
+    const onDroppedKeys = vi.fn()
+    const execute = vi.fn(async (calls: readonly CapCall[]) => calls.map(() => OK))
+    const { result } = renderHook(() =>
+      useSettingsForm({
+        schema: DEVICE_AGGREGATE_FIXTURE,
+        writer,
+        execute,
+        registry: REGISTRY,
+        isAdmin: true,
+        onDroppedKeys,
+      }),
+    )
+    act(() => {
+      result.current.change('ghost', 'x')
+      result.current.change('name', 'Gate')
+    })
+    act(() => result.current.save())
+    await waitFor(() => expect(result.current.pendingKeys).toEqual([]))
+    expect(onDroppedKeys).toHaveBeenCalledWith(['ghost'])
+    expect(batchChanges(execute.mock.calls[0]?.[0][0]).map((c) => c.key)).toEqual(['name'])
+    expect(result.current.canSave).toBe(false)
+    expect(result.current.writeErrors).toEqual({})
+  })
+
+  it('reports saving while the write travels', async () => {
+    let release: (() => void) | undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const execute = vi.fn(async (calls: readonly CapCall[]) => {
+      await gate
+      return calls.map(() => OK)
+    })
+    const { result } = renderHook(() =>
+      useSettingsForm({
+        schema: DEVICE_AGGREGATE_FIXTURE,
+        writer,
+        execute,
+        registry: REGISTRY,
+        isAdmin: true,
+      }),
+    )
+    expect(result.current.saving).toBe(false)
+    act(() => result.current.change('name', 'Gate'))
+    act(() => result.current.save())
+    await waitFor(() => expect(result.current.saving).toBe(true))
+    await act(async () => {
+      release?.()
+      await gate
+    })
+    await waitFor(() => expect(result.current.saving).toBe(false))
+  })
+
+  it('lets the parent own the flush: the patch goes to it, the overlay clears at once', () => {
+    const onDeferredSave = vi.fn()
+    const onImmediateSave = vi.fn()
+    const execute = vi.fn(async (calls: readonly CapCall[]) => calls.map(() => OK))
+    const { result } = renderHook(() =>
+      useSettingsForm({
+        schema: DEVICE_AGGREGATE_FIXTURE,
+        writer,
+        execute,
+        registry: REGISTRY,
+        isAdmin: true,
+        onDeferredSave,
+        onImmediateSave,
+      }),
+    )
+    act(() => {
+      result.current.change('name', 'Gate')
+      result.current.change('ledOn', false)
+    })
+    expect(onImmediateSave).toHaveBeenCalledWith({ ledOn: false })
+    act(() => result.current.save())
+    expect(onDeferredSave).toHaveBeenCalledWith({ name: 'Gate' })
+    expect(result.current.pendingKeys).toEqual([])
+    expect(result.current.saving).toBe(false)
+    expect(execute).not.toHaveBeenCalled()
+  })
+
+  it('awaits onSaved after a Save, keeping the saved value on screen until it resolves', async () => {
+    let release: (() => void) | undefined
+    const reread = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const onSaved = vi.fn(() => reread)
+    const execute = vi.fn(async (calls: readonly CapCall[]) => calls.map(() => OK))
+    const { result } = renderHook(() =>
+      useSettingsForm({
+        schema: DEVICE_AGGREGATE_FIXTURE,
+        writer,
+        execute,
+        registry: REGISTRY,
+        isAdmin: true,
+        onSaved,
+      }),
+    )
+    act(() => result.current.change('name', 'Gate'))
+    act(() => result.current.save())
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(result.current.saving).toBe(true)
+    expect(result.current.values['name']).toBe('Gate')
+    await act(async () => {
+      release?.()
+      await reread
+    })
+    await waitFor(() => expect(result.current.saving).toBe(false))
+  })
+
+  it('calls onSaved after an immediate write has landed', async () => {
+    const order: string[] = []
+    const execute = vi.fn(async (calls: readonly CapCall[]) => {
+      order.push('write')
+      return calls.map(() => OK)
+    })
+    const onSaved = vi.fn(async () => {
+      order.push('reread')
+    })
+    const { result } = renderHook(() =>
+      useSettingsForm({
+        schema: DEVICE_AGGREGATE_FIXTURE,
+        writer,
+        execute,
+        registry: REGISTRY,
+        isAdmin: true,
+        onSaved,
+      }),
+    )
+    act(() => result.current.change('ledOn', false))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(order).toEqual(['write', 'reread'])
+  })
+
+  it('does not block Save for a number outside a static option list or without bounds', () => {
+    const { result } = setup()
+    act(() => result.current.change('sensitivity', 'unlisted'))
+    expect(result.current.errors['sensitivity']).toEqual({ code: 'not-in-options' })
+    expect(result.current.canSave).toBe(true)
+  })
 })

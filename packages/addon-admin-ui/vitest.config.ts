@@ -53,6 +53,10 @@ export default defineConfig({
         replacement: path.join(repoRoot, 'packages/ui-library/src/tailwind/'),
       },
       {
+        find: '@dominevo/ui-library/headless/testing',
+        replacement: path.join(repoRoot, 'packages/ui-library/src/headless/testing.ts'),
+      },
+      {
         find: '@dominevo/ui-library/testing',
         replacement: path.join(repoRoot, 'packages/ui-library/src/testing/select-option.ts'),
       },

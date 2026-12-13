@@ -1,7 +1,9 @@
 import type { ConfigField } from '@dominevo/types'
 import { SECRET_CLEAR } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { validateField, validateKeys } from '../validation'
+import { extractValues } from '../schema'
+import { DEVICE_AGGREGATE_FIXTURE } from '../fixtures'
+import { blocksSave, validateField, validateKeys } from '../validation'
 
 const number: ConfigField = {
   type: 'number',
@@ -70,5 +72,25 @@ describe('validateKeys', () => {
     expect(validateKeys(fields, { n: 99, name: '' }, ['n'])).toEqual({
       n: { code: 'above-max', limit: 10 },
     })
+  })
+})
+
+describe('blocksSave', () => {
+  it('blocks only on rules the schema declares', () => {
+    const text: ConfigField = { type: 'text', key: 't', label: 'T', pattern: '^[a-z]+$' }
+    const error = validateField(text, 'ABC')
+    expect(error).toEqual({ code: 'pattern-mismatch' })
+    expect(error !== null && blocksSave(text, error)).toBe(true)
+    expect(validateField({ ...text, pattern: '(' }, 'ABC')).toBeNull()
+    const free: ConfigField = { type: 'number', key: 'n', label: 'N' }
+    expect(blocksSave(free, { code: 'not-a-number' })).toBe(false)
+    expect(blocksSave(number, { code: 'not-a-number' })).toBe(true)
+    expect(blocksSave(number, { code: 'not-in-options' })).toBe(false)
+  })
+
+  it('blocks no stored value of the shared fixture', () => {
+    const fields = DEVICE_AGGREGATE_FIXTURE.sections.flatMap((s) => s.fields)
+    const values = extractValues(DEVICE_AGGREGATE_FIXTURE)
+    expect(validateKeys(fields, values, Object.keys(values), 'blocking')).toEqual({})
   })
 })
