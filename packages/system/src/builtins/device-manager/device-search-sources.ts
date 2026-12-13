@@ -4,33 +4,27 @@
  * A WRAPPER cap (`camera-streams`, `snapshot`, `recording`) is a binding a
  * device HOLDS, so it counts for compatibility (`requires.caps`): a camera is its
  * camera-streams binding. It carries no wireable values and no status slice, so it
- * is dropped only where values are derived (`fieldsOf`) and where status is read.
+ * is dropped only where values are derived (`fieldsOf`) and where status is read
+ * (`readStatus`, which makes no read at all when only wrapper caps remain).
  */
-import type { CapabilityDefinition, DeviceBindingEntry } from '@dominevo/types'
-import type { SearchCapFields } from './device-search.js'
-
-/** The slice of the capability registry the search sources read. */
-export interface CapDefinitionLookup {
-  readonly getDefinition: (cap: string) => CapabilityDefinition | null | undefined
-}
+import type { DeviceBindingEntry } from '@dominevo/types'
+import type { DeviceSearchDeps, SearchCapFields } from './device-search.js'
 
 export interface SearchCapSourcesDeps {
-  readonly registry: CapDefinitionLookup | undefined
+  /** The cap's kind, `null` when the registry does not know the cap. */
+  readonly capKind: (cap: string) => string | null
   readonly bindingsBatch: (
     deviceIds: readonly number[],
   ) => Promise<ReadonlyArray<{ deviceId: number; entries: readonly DeviceBindingEntry[] }>>
-  readonly wireableEntry: (cap: string, def: CapabilityDefinition) => SearchCapFields | null
+  /** The wireable fields of a known cap. */
+  readonly wireableEntry: (cap: string) => SearchCapFields | null
+  readonly readStatus: DeviceSearchDeps['readStatus']
 }
 
-export interface SearchCapSources {
-  readonly boundCaps: (deviceIds: readonly number[]) => Promise<Map<number, readonly string[]>>
-  readonly fieldsOf: (cap: string) => SearchCapFields | null
-  /** The caps whose live status can be read: wrapper caps have no status slice. */
-  readonly statusCaps: (caps: readonly string[]) => readonly string[]
-}
+export type SearchCapSources = Pick<DeviceSearchDeps, 'boundCaps' | 'fieldsOf' | 'readStatus'>
 
 export function makeSearchCapSources(deps: SearchCapSourcesDeps): SearchCapSources {
-  const isWrapper = (cap: string): boolean => deps.registry?.getDefinition(cap)?.kind === 'wrapper'
+  const isWrapper = (cap: string): boolean => deps.capKind(cap) === 'wrapper'
   return {
     boundCaps: async (deviceIds) => {
       const out = new Map<number, readonly string[]>()
@@ -38,15 +32,16 @@ export function makeSearchCapSources(deps: SearchCapSourcesDeps): SearchCapSourc
         // A cap the registry does not know is no binding the search can judge.
         out.set(
           deviceId,
-          entries.map((e) => e.capName).filter((cap) => deps.registry?.getDefinition(cap)),
+          entries.map((e) => e.capName).filter((cap) => deps.capKind(cap) !== null),
         )
       }
       return out
     },
-    fieldsOf: (cap) => {
-      const def = deps.registry?.getDefinition(cap)
-      return def && def.kind !== 'wrapper' ? deps.wireableEntry(cap, def) : null
+    fieldsOf: (cap) =>
+      deps.capKind(cap) === null || isWrapper(cap) ? null : deps.wireableEntry(cap),
+    readStatus: async (deviceIds, caps) => {
+      const readable = caps.filter((cap) => !isWrapper(cap))
+      return deps.readStatus(deviceIds, readable)
     },
-    statusCaps: (caps) => caps.filter((cap) => !isWrapper(cap)),
   }
 }

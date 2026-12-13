@@ -587,21 +587,23 @@ export class DeviceManagerAddon extends BaseAddon {
     pctx: ProviderContext,
     input: Parameters<IDeviceManagerProvider['search']>[0],
   ): ReturnType<IDeviceManagerProvider['search']> {
+    const registry = this.capabilityRegistry
     const sources = makeSearchCapSources({
-      registry: this.capabilityRegistry,
+      capKind: (cap) => registry?.getDefinition(cap)?.kind ?? null,
       bindingsBatch: (deviceIds) => getBindingsBatch(this.bindingsDeps, { deviceIds }),
-      wireableEntry: wireableEntryForDef,
+      wireableEntry: (cap) => {
+        const def = registry?.getDefinition(cap)
+        return def ? wireableEntryForDef(cap, def) : null
+      },
+      readStatus: (deviceIds, caps) =>
+        getDeviceStatusAggregateBatch(this.aggregationDeps, { deviceIds, caps }),
     })
     return searchDevices(
       {
         listDevices: () => queries.listAll(pctx, { projection: 'slim' }),
         boundCaps: sources.boundCaps,
         fieldsOf: sources.fieldsOf,
-        readStatus: (deviceIds, caps) =>
-          getDeviceStatusAggregateBatch(this.aggregationDeps, {
-            deviceIds,
-            caps: sources.statusCaps(caps),
-          }),
+        readStatus: sources.readStatus,
         listAreas: () => areaActions.listAreas(pctx),
         integrationLabels: async () => {
           const api = this.ctx.api
