@@ -26,6 +26,7 @@ function makeCamera(ensure: () => Promise<unknown>) {
     materializeStartedAt: { value: new Map() },
     ctx: { value: { logger: { warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() } } },
     getChannel: { value: () => 0 },
+    lensAddress: { value: () => null },
     cachedStreamDescriptors: { value: undefined, writable: true },
     ensureRfc4571Server: { value: ensureRfc4571Server },
     publishOne: { value: publishOne },

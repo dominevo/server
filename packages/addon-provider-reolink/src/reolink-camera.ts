@@ -1,5 +1,9 @@
 import { stampCurrentFeatures } from './stamp-current-features.js'
-import type { EncStreamPatch, ResilientRecoveryVerdict } from '@apocaliss92/nodelink-js'
+import type {
+  EncStreamPatch,
+  NativeVideoStreamVariant,
+  ResilientRecoveryVerdict,
+} from '@apocaliss92/nodelink-js'
 import { shouldAcceptSleepPushSource } from '@apocaliss92/nodelink-js'
 import {
   ACCESSORY_LABEL,
@@ -439,6 +443,11 @@ import {
   SESSIONS_SNAPSHOT_MAX_AGE_MS,
   type SessionsSnapshot,
 } from './sessions-snapshot.js'
+import {
+  type LensAddress,
+  snapshotLensOptions,
+  videoStreamOptionsRequest,
+} from './multifocal-topology.js'
 import {
   buildCamStreamId,
   buildStreamIds,
@@ -1247,7 +1256,16 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   private getChannel(): number {
     const ch = this.config.get('channel')
     if (typeof ch === 'number' && ch >= 0) return ch
-    return DEFAULT_CHANNEL
+    return this.lensAddress()?.channel ?? DEFAULT_CHANNEL
+  }
+
+  /**
+   * Which lens of a multi-lens camera this device is, or `null` for a camera with one lens
+   * (every stream, snapshot and id then reads exactly as before multi-lens support).
+   */
+  private lensAddress(): LensAddress | null {
+    const lens = this.config.get('lens')
+    return lens === undefined ? null : lens
   }
 
   /**
@@ -4309,6 +4327,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         const buf = await api.getSnapshot(this.getChannel(), {
           streamType: 'main',
           timeoutMs,
+          ...snapshotLensOptions(this.lensAddress(), this.isHubChild()),
         })
         return buf && buf.length > 0 ? buf : null
       }
@@ -7740,7 +7759,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   // ── Stream metadata ───────────────────────────────────────────────────
 
   async getStreamSources(): Promise<readonly StreamSourceEntry[]> {
-    const streams = buildStreamIds(this.channelCount())
+    const streams = buildStreamIds(this.channelCount(), this.lensAddress()?.key)
     return streams.map(
       (s, i): StreamSourceEntry => ({
         id: s.id,
@@ -7911,6 +7930,9 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   private async buildHubRelayDescriptors(): Promise<CamStreamDescriptor[]> {
     const session = this.hubSession()
     if (session === null) return []
+    // The relay serves the channel's wide stream only: offering it under a tele lens' ids would
+    // show the wide picture as the tele one.
+    if (this.lensAddress()?.key === 'tele') return []
     const endpoint = session.relayEndpoint()
     const host = endpoint.host
     if (host.length === 0) return []
@@ -7924,7 +7946,13 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     const out: CamStreamDescriptor[] = []
     for (const profile of ['main', 'sub'] as const) {
       out.push({
-        camStreamId: buildCamStreamId('rtsp', channel, profile, channelCount),
+        camStreamId: buildCamStreamId(
+          'rtsp',
+          channel,
+          profile,
+          channelCount,
+          this.lensAddress()?.key,
+        ),
         kind: 'pull-rtsp',
         label: `Hub relay (${profile})`,
         url: `rtsp://${user}:${password}@${host}:${port}/h264Preview_0${relayChannel}_${profile}`,
@@ -7987,7 +8015,12 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     // actual channel is 3.
     const isChild = this.isHubChild()
     const ownChannel = this.getChannel()
-    const buildOptions = isChild ? { channel: ownChannel, onNvr: true } : undefined
+    const lens = this.lensAddress()
+    const lensKey = lens?.key
+    const buildOptions = videoStreamOptionsRequest({
+      lens,
+      hubChannel: isChild ? ownChannel : null,
+    })
     const readStreamOptions = async (
       current: ReolinkBaichuanApi,
     ): Promise<import('@apocaliss92/nodelink-js').ReolinkVideoStreamOptionsResult> =>
@@ -8096,8 +8129,14 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     // (UI viewer, pipeline runner, restreamer) actually demands the
     // stream. Idle hub-children = idle session table firmware-side.
     for (const s of streamOptions.nativeStreams) {
-      const fallbackChannel = isChild ? ownChannel : DEFAULT_CHANNEL
-      const id = buildCamStreamId('native', s.channel ?? fallbackChannel, s.profile, channelCount)
+      const fallbackChannel = isChild || lens !== null ? ownChannel : DEFAULT_CHANNEL
+      const id = buildCamStreamId(
+        'native',
+        s.channel ?? fallbackChannel,
+        s.profile,
+        channelCount,
+        lensKey,
+      )
       const m = s.metadata
       // Some Reolink firmwares report `videoEncType` as `"H.265"` /
       // `"H.264"` (with a dot), others as `"H265"` / `"H264"`. Strip
@@ -8142,9 +8181,15 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     ): void => {
       if (streams.length === 0) return
       const brokerKind = kind === 'rtsp' ? 'pull-rtsp' : 'pull-rtmp'
-      const fallbackChannel = isChild ? ownChannel : DEFAULT_CHANNEL
+      const fallbackChannel = isChild || lens !== null ? ownChannel : DEFAULT_CHANNEL
       for (const s of streams) {
-        const id = buildCamStreamId(kind, s.channel ?? fallbackChannel, s.profile, channelCount)
+        const id = buildCamStreamId(
+          kind,
+          s.channel ?? fallbackChannel,
+          s.profile,
+          channelCount,
+          lensKey,
+        )
         if (desired.has(id)) continue
         const m = s.metadata
         desired.set(id, {
@@ -8181,8 +8226,8 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
       netPortSnapshot: this.config.get('deviceCache')?.netPortSnapshot,
     })
     for (const s of flvServed ? streamOptions.nativeStreams : []) {
-      const channel = s.channel ?? (isChild ? ownChannel : DEFAULT_CHANNEL)
-      const id = buildCamStreamId('flv', channel, s.profile, channelCount)
+      const channel = s.channel ?? (isChild || lens !== null ? ownChannel : DEFAULT_CHANNEL)
+      const id = buildCamStreamId('flv', channel, s.profile, channelCount, lensKey)
       if (desired.has(id)) continue
       const flvUrl = this.buildFlvUrl(channel, s.profile)
       if (!flvUrl) break
@@ -8418,7 +8463,12 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
       tags: { deviceId: this.id },
       meta: { camStreamId },
     })
-    const server = await this.ensureRfc4571Server(camStreamId, parts.channel, parts.profile)
+    const server = await this.ensureRfc4571Server(
+      camStreamId,
+      parts.channel,
+      parts.profile,
+      this.lensAddress()?.variant,
+    )
     if (!server) {
       this.ctx.logger.warn('materializeStreamSocket: ensureRfc4571Server returned null', {
         tags: { deviceId: this.id, camStreamId },
@@ -8516,6 +8566,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     camStreamId: string,
     channel: number,
     profile: 'main' | 'sub' | 'ext',
+    variant?: NativeVideoStreamVariant,
   ): Promise<Rfc4571TcpServer | null> {
     // Self-healing: the lib's rfc4571 servers idle-teardown after
     // ~15s with no TCP client. If a previous `ensureRfc4571Server`
@@ -8568,6 +8619,8 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         closeApiOnTeardown: false,
         channel,
         profile,
+        // A tele lens is selected by variant; absent = the wide / only lens, as before.
+        ...(variant !== undefined ? { variant } : {}),
         host: '127.0.0.1',
         username,
         password,

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { DualLensChannelAnalysis } from '@apocaliss92/nodelink-js'
 import { createRecordingLogger } from './clip-test-logger.js'
-import { planMultifocal, readMultifocalPlan } from '../multifocal-topology.js'
+import {
+  planMultifocal,
+  readMultifocalPlan,
+  snapshotLensOptions,
+  videoStreamOptionsRequest,
+} from '../multifocal-topology.js'
 
 const NO_CAPS = {
   hasPan: false,
@@ -187,5 +192,52 @@ describe('readMultifocalPlan', () => {
   it('two readable lenses make a plan', async () => {
     const api = { getDualLensChannelInfo: async () => trackmixStandalone }
     expect((await readMultifocalPlan(api, 2, logger, 'h'))?.lenses).toHaveLength(2)
+  })
+})
+
+describe('lens addressing on the wire', () => {
+  const tele = { key: 'tele', channel: 1, variant: 'telephoto' } as const
+  const wide = { key: 'wide', channel: 0, variant: 'default' } as const
+
+  it('no lens, no hub: the library default (unchanged)', () => {
+    expect(videoStreamOptionsRequest({ lens: null, hubChannel: null })).toBeUndefined()
+  })
+
+  it('no lens, hub child: its channel behind the NVR (unchanged)', () => {
+    expect(videoStreamOptionsRequest({ lens: null, hubChannel: 3 })).toEqual({
+      channel: 3,
+      onNvr: true,
+    })
+  })
+
+  it('standalone tele reads channel 1 with the telephoto variant, not behind an NVR', () => {
+    expect(videoStreamOptionsRequest({ lens: tele, hubChannel: null })).toEqual({
+      channel: 1,
+      onNvr: false,
+      lens: 'telephoto',
+    })
+  })
+
+  it('hub tele reads the hub channel with the telephoto variant, behind the NVR', () => {
+    expect(
+      videoStreamOptionsRequest({
+        lens: { key: 'tele', channel: 3, variant: 'telephoto' },
+        hubChannel: 3,
+      }),
+    ).toEqual({ channel: 3, onNvr: true, lens: 'telephoto' })
+  })
+
+  it('the wide lens asks for the default variant on its channel', () => {
+    expect(videoStreamOptionsRequest({ lens: wide, hubChannel: null })).toEqual({
+      channel: 0,
+      onNvr: false,
+      lens: 'default',
+    })
+  })
+
+  it('a snapshot of no lens adds nothing; a tele snapshot names the variant', () => {
+    expect(snapshotLensOptions(null, false)).toEqual({})
+    expect(snapshotLensOptions(tele, false)).toEqual({ variant: 'telephoto' })
+    expect(snapshotLensOptions(tele, true)).toEqual({ variant: 'telephoto', onNvr: true })
   })
 })

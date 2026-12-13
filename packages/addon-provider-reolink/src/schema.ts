@@ -56,6 +56,13 @@ export const ReolinkDeviceTypeSchema = z.enum([
   'multifocal',
 ])
 
+/** One lens of a multi-lens camera: where it answers on the wire. */
+export const ReolinkLensConfigSchema = z.object({
+  key: z.enum(['wide', 'tele']),
+  channel: z.number().int().nonnegative(),
+  variant: z.enum(['default', 'autotrack', 'telephoto']),
+})
+
 export const ReolinkUdpDiscoveryMethodSchema = z.enum([
   'local-direct',
   'local-broadcast',
@@ -178,6 +185,11 @@ export const reolinkCameraSchema = z.object({
   channel: z.number().int().nonnegative().optional(),
   /** The NVR / Home Hub integration (D985) this camera was adopted from; absent = standalone. */
   integrationId: z.string().optional(),
+  /**
+   * Which lens of a multi-lens camera this device IS (one camera per lens).
+   * Absent = a camera with one lens, every stream and snapshot as before.
+   */
+  lens: ReolinkLensConfigSchema.optional(),
   /**
    * Cached probe results: autodetect-derived class (Slice 15) +
    * abilities/streams probe (Slice 4). NOT to be confused with the

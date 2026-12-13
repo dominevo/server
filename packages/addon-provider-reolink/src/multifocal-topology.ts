@@ -155,3 +155,50 @@ export async function readMultifocalPlan(
     return null
   }
 }
+
+// ── Addressing one lens on the wire ──────────────────────────────────────────
+
+/** Where one lens answers: the persisted `lens` of a per-lens camera. */
+export interface LensAddress {
+  readonly key: LensKey
+  readonly channel: number
+  readonly variant: NativeVideoStreamVariant
+}
+
+export interface VideoStreamOptionsRequest {
+  readonly channel: number
+  readonly onNvr: boolean
+  readonly lens?: NativeVideoStreamVariant
+}
+
+/**
+ * The argument of the library's `buildVideoStreamOptions` for one camera.
+ *
+ * - a hub child with no lens: its channel, behind an NVR (as before);
+ * - a camera with a lens: that lens's channel and variant, so the tele lens
+ *   never reads the wide streams; `onNvr` only when a hub carries it;
+ * - anything else: `undefined`, the library's own default (channel 0).
+ */
+export function videoStreamOptionsRequest(input: {
+  readonly lens: LensAddress | null
+  /** The camera's own channel when it is a hub child, else `null`. */
+  readonly hubChannel: number | null
+}): VideoStreamOptionsRequest | undefined {
+  const { lens, hubChannel } = input
+  if (lens !== null) {
+    return { channel: lens.channel, onNvr: hubChannel !== null, lens: lens.variant }
+  }
+  if (hubChannel !== null) return { channel: hubChannel, onNvr: true }
+  return undefined
+}
+
+export interface SnapshotLensOptions {
+  readonly variant?: NativeVideoStreamVariant
+  readonly onNvr?: boolean
+}
+
+/** The lens part of a `getSnapshot` call; empty for a camera with no lens. */
+export function snapshotLensOptions(lens: LensAddress | null, onNvr: boolean): SnapshotLensOptions {
+  if (lens === null) return {}
+  return { variant: lens.variant, ...(onNvr ? { onNvr: true } : {}) }
+}

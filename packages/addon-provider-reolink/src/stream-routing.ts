@@ -18,18 +18,29 @@
  *   - `native:ch0-main`, `native:ch0-sub`, `native:ch1-main`, …
  *   - `rtsp:ch0-main`, …
  */
+import type { LensKey } from './multifocal-topology.js'
+
 export type ReolinkStreamProfile = 'main' | 'sub' | 'ext'
 export type ReolinkStreamKind = 'native' | 'rtsp' | 'rtmp' | 'flv'
+
+/**
+ * Which lens of a multi-lens camera a stream belongs to. `wide` is the default
+ * lens: its ids carry no lens segment, so every id minted before multi-lens
+ * support is unchanged. Only `tele` adds a `tele-` segment before the profile.
+ */
+export type ReolinkStreamLens = LensKey
 
 export interface StreamIdParts {
   readonly kind: ReolinkStreamKind
   readonly channel: number
   readonly profile: ReolinkStreamProfile
+  /** Present only for a non-default lens (`tele`); absent means wide. */
+  readonly lens?: ReolinkStreamLens
 }
 
 const KIND_RE = /^(native|rtsp|rtmp|flv):(.+)$/
-const CH_PROFILE_RE = /^ch(\d+)-(main|sub|ext)$/
-const PROFILE_ONLY_RE = /^(main|sub|ext)$/
+const CH_PROFILE_RE = /^ch(\d+)-(?:(tele)-)?(main|sub|ext)$/
+const PROFILE_ONLY_RE = /^(?:(tele)-)?(main|sub|ext)$/
 
 /**
  * Build a camStreamId from the (kind, channel, profile) tuple. Single-channel
@@ -41,9 +52,11 @@ export function buildCamStreamId(
   channel: number,
   profile: ReolinkStreamProfile,
   channelCount: number,
+  lens: ReolinkStreamLens = 'wide',
 ): string {
-  if (channelCount > 1) return `${kind}:ch${channel}-${profile}`
-  return `${kind}:${profile}`
+  const tail = lens === 'wide' ? profile : `${lens}-${profile}`
+  if (channelCount > 1) return `${kind}:ch${channel}-${tail}`
+  return `${kind}:${tail}`
 }
 
 /**
@@ -64,7 +77,8 @@ export function parseCamStreamId(
     return {
       kind,
       channel: parseInt(ch[1]!, 10),
-      profile: ch[2] as ReolinkStreamProfile,
+      profile: ch[3] as ReolinkStreamProfile,
+      ...(ch[2] === 'tele' ? { lens: 'tele' as const } : {}),
     }
   }
   const p = PROFILE_ONLY_RE.exec(rest)
@@ -72,7 +86,8 @@ export function parseCamStreamId(
     return {
       kind,
       channel: defaultChannel,
-      profile: p[1] as ReolinkStreamProfile,
+      profile: p[2] as ReolinkStreamProfile,
+      ...(p[1] === 'tele' ? { lens: 'tele' as const } : {}),
     }
   }
   return null
@@ -122,12 +137,16 @@ function kindLabel(kind: ReolinkStreamKind): string {
  * called. `publishToBroker` ignores this — it always uses the live
  * result of `buildVideoStreamOptions()` instead.
  */
-export function buildStreamIds(channelCount: number): ReadonlyArray<{ id: string; label: string }> {
+export function buildStreamIds(
+  channelCount: number,
+  lens: ReolinkStreamLens = 'wide',
+): ReadonlyArray<{ id: string; label: string }> {
   if (channelCount <= 1) {
-    return [
-      { id: 'native:main', label: 'Native Main' },
-      { id: 'native:sub', label: 'Native Sub' },
-    ]
+    const suffix = lens === 'wide' ? '' : ` (${lens})`
+    return (['main', 'sub'] as const).map((profile) => ({
+      id: buildCamStreamId('native', 0, profile, 1, lens),
+      label: `Native ${profile === 'main' ? 'Main' : 'Sub'}${suffix}`,
+    }))
   }
   const out: Array<{ id: string; label: string }> = []
   for (let ch = 0; ch < channelCount; ch++) {
