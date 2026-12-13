@@ -16,9 +16,22 @@ export interface KeyBarPlacement {
   readonly windowShrink: number
 }
 
-/** The window height lost to the keyboard: 0 when the OS did not resize it. */
-export function windowShrink(hiddenHeight: number, currentHeight: number): number {
-  return Math.max(0, hiddenHeight - currentHeight)
+export interface WindowSize {
+  readonly w: number
+  readonly h: number
+}
+
+/**
+ * The window height lost to the keyboard: 0 when the OS did not resize it. Only a change of height at the
+ * same width counts; a changed width is a rotation, whose height change is not the keyboard's, so it counts
+ * as 0 until the keyboard hides and the baseline is taken again.
+ */
+export function windowShrink(sizes: {
+  readonly hidden: WindowSize
+  readonly current: WindowSize
+}): number {
+  if (sizes.hidden.w !== sizes.current.w) return 0
+  return Math.max(0, sizes.hidden.h - sizes.current.h)
 }
 
 /**

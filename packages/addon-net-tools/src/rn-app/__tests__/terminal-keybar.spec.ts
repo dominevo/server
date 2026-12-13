@@ -34,8 +34,19 @@ describe('where the key row sits', () => {
     expect(keyBarBottomInset({ ...base, keyboardHeight: 50, bottomGap: 200 })).toBe(0)
   })
   it('the window shrink is what the keyboard took from its hidden height, never below 0', () => {
-    expect(windowShrink(844, 508)).toBe(336)
-    expect(windowShrink(844, 844)).toBe(0)
-    expect(windowShrink(500, 844)).toBe(0)
+    const hidden = { w: 390, h: 844 }
+    expect(windowShrink({ hidden, current: { w: 390, h: 508 } })).toBe(336)
+    expect(windowShrink({ hidden, current: { w: 390, h: 844 } })).toBe(0)
+    expect(windowShrink({ hidden: { w: 390, h: 500 }, current: { w: 390, h: 844 } })).toBe(0)
+  })
+  it('a rotation is not a shrink', () => {
+    expect(windowShrink({ hidden: { w: 390, h: 844 }, current: { w: 844, h: 390 } })).toBe(0)
+  })
+  it('portrait to landscape with the keyboard up: the bar is lifted by the whole keyboard', () => {
+    const shrink = windowShrink({
+      hidden: { w: 390, h: 844 },
+      current: { w: 844, h: 390 },
+    })
+    expect(keyBarBottomInset({ ...base, keyboardHeight: 200, windowShrink: shrink })).toBe(200)
   })
 })

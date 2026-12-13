@@ -135,7 +135,7 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
   const safeArea = useSafeAreaInsets()
   const column = useRef<ViewHandle | null>(null)
   const [bottomGap, setBottomGap] = useState<number | null>(null)
-  const hiddenHeight = useRef(windowSize.height)
+  const hiddenWindow = useRef({ w: windowSize.width, h: windowSize.height })
   const ctrlRef = useRef(false)
   const client = useRef<TerminalClient | null>(null)
   const size = useRef({ cols: DEFAULT_COLS, rows: DEFAULT_ROWS })
@@ -303,12 +303,15 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
   const ended = view.kind === 'exited' || view.kind === 'refused' || view.kind === 'closed'
   const status = statusOf(view, t)
   const shownFont = fontSize ?? TERMINAL_FONT.default
-  if (keyboardHeight === 0) hiddenHeight.current = windowSize.height
+  if (keyboardHeight === 0) hiddenWindow.current = { w: windowSize.width, h: windowSize.height }
   const bottomInset = keyBarBottomInset({
     keyboardHeight,
     safeAreaBottom: safeArea.bottom,
     bottomGap,
-    windowShrink: windowShrink(hiddenHeight.current, windowSize.height),
+    windowShrink: windowShrink({
+      hidden: hiddenWindow.current,
+      current: { w: windowSize.width, h: windowSize.height },
+    }),
   })
 
   return (

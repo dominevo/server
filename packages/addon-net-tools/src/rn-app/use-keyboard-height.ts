@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react'
 import { Keyboard, Platform } from 'react-native'
 
 export function useKeyboardHeight(): number {
-  const [height, setHeight] = useState(0)
+  // A terminal opened with the keyboard already up never sees a show event: ask for its frame once.
+  const [height, setHeight] = useState(() => Keyboard.metrics?.()?.height ?? 0)
   useEffect(() => {
     const ios = Platform.OS === 'ios'
     const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) =>
