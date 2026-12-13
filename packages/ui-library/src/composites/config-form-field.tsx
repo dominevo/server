@@ -117,6 +117,7 @@ import { sanitizeInfoHtml } from './sanitize-info-html.js'
 import { TimeWindowInput } from './time-window-input/TimeWindowInput'
 import { TimezoneSelector } from './timezone-selector'
 import { WidgetSlot } from './widget-slot'
+import { isFieldVisible } from '../headless/settings-form/visibility'
 import { Selector, formatDateTimeInputValue, parseDateTimeInputValue } from '../selector'
 
 /** Probe state for a single field — exported for callers that need to track probe lifecycle externally. */
@@ -3034,45 +3035,7 @@ function MultipleFieldWrapper({
 // showWhen evaluation
 // ---------------------------------------------------------------------------
 
-/**
- * Resolve a `ConfigCondition` against the form's flat values bag and the
- * sibling-field list (used to recover schema defaults when the
- * referenced field hasn't been touched yet). Returns `true` for fields
- * with no `showWhen` — i.e. always visible — and for fields whose
- * condition is missing a recognised operator (forward-compat: a future
- * operator added to `ConfigCondition` won't accidentally hide every
- * field on older clients).
- *
- * Exported so callers (FormBuilder section renderer, future
- * sub-tab visibility checks, …) can pre-evaluate which fields would be
- * rendered without instantiating a React subtree.
- */
-export function isFieldVisible(
-  field: ConfigField,
-  values: Record<string, unknown>,
-  allFields?: readonly ConfigField[],
-): boolean {
-  if (!('showWhen' in field) || !field.showWhen) return true
-  const condition = field.showWhen
-  const rawCondVal = values[condition.field]
-  const condField = allFields?.find(
-    (f): f is ConfigField & { key: string } => 'key' in f && f.key === condition.field,
-  )
-  const condDefault = condField && 'default' in condField ? condField.default : undefined
-  const condVal = rawCondVal !== undefined ? rawCondVal : condDefault
-
-  if (condition.equals !== undefined) return condVal === condition.equals
-  if (condition.notEquals !== undefined) return condVal !== condition.notEquals
-  if (condition.in !== undefined) return condition.in.includes(condVal)
-  if (condition.notIn !== undefined) return !condition.notIn.includes(condVal)
-  if (condition.includes !== undefined) {
-    return Array.isArray(condVal) && condVal.includes(condition.includes)
-  }
-  if (condition.notIncludes !== undefined) {
-    return !Array.isArray(condVal) || !condVal.includes(condition.notIncludes)
-  }
-  return true
-}
+export { isFieldVisible }
 
 // ---------------------------------------------------------------------------
 // Main FormField component

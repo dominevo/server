@@ -56,3 +56,4 @@ export {
   removePathAt,
   visiblePathRows,
 } from './path-browser-model'
+export * from './settings-form'
