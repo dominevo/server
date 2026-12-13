@@ -25,7 +25,7 @@ function createNotification(overrides: Partial<RoutedNotification> = {}): Routed
     body: 'Test notification',
     format: 'text',
     priority: 3,
-    category: 'detection',
+    category: 'detections',
     timestamp: Date.now(),
     ...overrides,
   }
@@ -45,7 +45,7 @@ describe('NotificationService', () => {
     const ha = createMockProvider()
     service.registerLocalProvider('notifiers', notifiers)
     service.registerLocalProvider('ha', ha)
-    service.setRouting('detection', [
+    service.setRouting('detections', [
       { addonId: 'notifiers', targetId: 't1' },
       { addonId: 'ha', targetId: 't2' },
     ])
@@ -68,7 +68,7 @@ describe('NotificationService', () => {
   it('strips the consumer envelope (category / timestamp) from the cap payload', async () => {
     const provider = createMockProvider()
     service.registerLocalProvider('notifiers', provider)
-    service.setRouting('detection', [{ addonId: 'notifiers', targetId: 't1' }])
+    service.setRouting('detections', [{ addonId: 'notifiers', targetId: 't1' }])
 
     await service.notify(createNotification())
 
@@ -83,12 +83,12 @@ describe('NotificationService', () => {
     const ha = createMockProvider()
     service.registerLocalProvider('notifiers', notifiers)
     service.registerLocalProvider('ha', ha)
-    service.setRouting('motion', [
+    service.setRouting('alarm', [
       { addonId: 'notifiers', targetId: 't1' },
       { addonId: 'ha', targetId: 't2' },
     ])
 
-    await service.notify(createNotification({ category: 'motion' }))
+    await service.notify(createNotification({ category: 'alarm' }))
 
     expect((notifiers.send as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toMatchObject({
       targetId: 't1',
@@ -101,8 +101,8 @@ describe('NotificationService', () => {
   it('rate limits notifications for same category+device within interval', async () => {
     const provider = createMockProvider()
     service.registerLocalProvider('notifiers', provider)
-    service.setRouting('detection', [{ addonId: 'notifiers', targetId: 't1' }])
-    service.setRateLimit('detection', 30000)
+    service.setRouting('detections', [{ addonId: 'notifiers', targetId: 't1' }])
+    service.setRateLimit('detections', 30000)
 
     const now = Date.now()
     await service.notify(createNotification({ timestamp: now, deviceId: 1 }))
@@ -114,8 +114,8 @@ describe('NotificationService', () => {
   it('allows notifications for different devices even with rate limiting', async () => {
     const provider = createMockProvider()
     service.registerLocalProvider('notifiers', provider)
-    service.setRouting('detection', [{ addonId: 'notifiers', targetId: 't1' }])
-    service.setRateLimit('detection', 30000)
+    service.setRouting('detections', [{ addonId: 'notifiers', targetId: 't1' }])
+    service.setRateLimit('detections', 30000)
 
     const now = Date.now()
     await service.notify(createNotification({ timestamp: now, deviceId: 1 }))
@@ -129,10 +129,10 @@ describe('NotificationService', () => {
     const system = createMockProvider()
     service.registerLocalProvider('detect-addon', detect)
     service.registerLocalProvider('system-addon', system)
-    service.setRouting('detection', [{ addonId: 'detect-addon', targetId: 't1' }])
+    service.setRouting('detections', [{ addonId: 'detect-addon', targetId: 't1' }])
     service.setRouting('system', [{ addonId: 'system-addon', targetId: 't2' }])
 
-    await service.notify(createNotification({ category: 'detection' }))
+    await service.notify(createNotification({ category: 'detections' }))
     await service.notify(createNotification({ category: 'system' }))
 
     expect(detect.send).toHaveBeenCalledTimes(1)
@@ -146,7 +146,7 @@ describe('NotificationService', () => {
 
     service.registerLocalProvider('failing', failing)
     service.registerLocalProvider('working', working)
-    service.setRouting('detection', [
+    service.setRouting('detections', [
       { addonId: 'failing', targetId: 't1' },
       { addonId: 'working', targetId: 't2' },
     ])
@@ -162,7 +162,7 @@ describe('NotificationService', () => {
     service.registerLocalProvider('notifiers', provider)
     service.setRouting('*', [{ addonId: 'notifiers', targetId: 't1' }])
 
-    await service.notify(createNotification({ category: 'unknown-category' }))
+    await service.notify(createNotification({ category: 'media' }))
 
     expect(provider.send).toHaveBeenCalledTimes(1)
   })
@@ -177,15 +177,15 @@ describe('NotificationService', () => {
   })
 
   it('getRouting exposes the configured routing map', () => {
-    service.setRouting('detection', [{ addonId: 'notifiers', targetId: 't1' }])
+    service.setRouting('detections', [{ addonId: 'notifiers', targetId: 't1' }])
     const routing = service.getRouting()
-    expect(routing.get('detection')).toEqual([{ addonId: 'notifiers', targetId: 't1' }])
+    expect(routing.get('detections')).toEqual([{ addonId: 'notifiers', targetId: 't1' }])
   })
 
   it('unregisterLocalProvider removes the provider', async () => {
     const provider = createMockProvider()
     service.registerLocalProvider('notifiers', provider)
-    service.setRouting('detection', [{ addonId: 'notifiers', targetId: 't1' }])
+    service.setRouting('detections', [{ addonId: 'notifiers', targetId: 't1' }])
     service.unregisterLocalProvider('notifiers')
 
     await service.notify(createNotification())
