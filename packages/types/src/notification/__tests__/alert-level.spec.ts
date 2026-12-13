@@ -12,12 +12,14 @@ import type { AlertSeverity } from '../../capabilities/alerts.cap.js'
 import { alertLevel, type AlertLevel, type AlertLevelFacts } from '../alert-episode.js'
 
 const OPEN_ADDONS = { label: 'Open Addons', href: '/system/addons' } as const
+// The liveness handler attaches `{ label, href }` when the finding names a page.
+const LIVENESS_ACTION = { label: 'Open', href: '/devices/7' } as const
 
 const CATEGORY_CASES: readonly (readonly [string, AlertSeverity, boolean, AlertLevel])[] = [
   ['addon.crashed', 'error', false, 'important'],
-  ['addon.runner-failed', 'error', false, 'important'],
-  ['addon.runner-refused', 'error', false, 'important'],
-  ['system.runner-check', 'error', false, 'important'],
+  ['addon.runner-failed', 'error', true, 'important'],
+  ['addon.runner-refused', 'error', true, 'important'],
+  ['system.runner-check', 'error', true, 'important'],
   ['addon.error', 'error', false, 'important'],
   ['process.crashed', 'error', false, 'important'],
   ['recording.error', 'error', false, 'important'],
@@ -35,7 +37,7 @@ const CATEGORY_CASES: readonly (readonly [string, AlertSeverity, boolean, AlertL
   ['addon.uninstalled', 'info', false, 'informational'],
   ['addon.load-failed', 'error', false, 'important'],
   ['addon.unsupported-version', 'warning', false, 'important'],
-  ['system.liveness-failed', 'error', false, 'important'],
+  ['system.liveness-failed', 'error', true, 'important'],
   ['stream.offline', 'warning', false, 'important'],
   ['notification.rule-broken', 'warning', false, 'important'],
   ['backup.restored', 'info', false, 'informational'],
@@ -49,14 +51,18 @@ function facts(over: Partial<AlertLevelFacts> = {}): AlertLevelFacts {
 describe('alertLevel', () => {
   it.each(
     CATEGORY_CASES,
-  )('%s (%s, action: %s) is %s', (_category, severity, hasAction, expected) => {
-    expect(alertLevel(facts({ severity, ...(hasAction ? { action: OPEN_ADDONS } : {}) }))).toBe(
-      expected,
-    )
+  )('%s (%s, action: %s) is %s', (category, severity, hasAction, expected) => {
+    const action = category === 'system.liveness-failed' ? LIVENESS_ACTION : OPEN_ADDONS
+    expect(alertLevel(facts({ severity, ...(hasAction ? { action } : {}) }))).toBe(expected)
   })
 
   it('an info alert that carries an action is important: the operator has something to do', () => {
     expect(alertLevel(facts({ action: OPEN_ADDONS }))).toBe('important')
+  })
+
+  it('a runner-state or liveness alert stays important even if its severity were info, through its action', () => {
+    expect(alertLevel(facts({ action: OPEN_ADDONS }))).toBe('important')
+    expect(alertLevel(facts({ action: LIVENESS_ACTION }))).toBe('important')
   })
 
   it('warning, error and critical are important without an action', () => {
