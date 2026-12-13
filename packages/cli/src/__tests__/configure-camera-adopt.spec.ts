@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { adoptCameras, configureCameraScan } from '../mcp/configure-camera-adopt.js'
+import { READBACK_WAIT_MS } from '../mcp/configure-camera-landing.js'
 import { ADDRESSES, dryRunOf, gatedHub, writes } from './configure-fixtures.js'
 
 const garage = {
@@ -55,6 +56,12 @@ const base = (extra: { [path: string]: unknown } = {}): { [path: string]: unknow
   'localNetwork.getAddresses': ADDRESSES,
   ...extra,
 })
+
+/** Run a call whose read-back waits once, without waiting for real. */
+async function settled<T>(call: Promise<T>): Promise<T> {
+  await vi.advanceTimersByTimeAsync(READBACK_WAIT_MS)
+  return call
+}
 
 const id = (stableId: string): string => `provider-reolink::${stableId}`
 
@@ -165,6 +172,10 @@ describe('which needsParams are secrets', () => {
 })
 
 describe('configure_camera_adopt', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('adopts into the existing integration and reads the device back', async () => {
     const hub = gatedHub(
       base({
@@ -218,6 +229,27 @@ describe('configure_camera_adopt', () => {
     })
   })
 
+  it('reads the device list once more after a short wait: a device that registers late is adopted', async () => {
+    let reads = 0
+    const hub = gatedHub(
+      base({
+        'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
+        'deviceManager.listAll': () => {
+          reads += 1
+          return reads === 1 ? [] : [{ id: 31, name: 'Garage' }]
+        },
+      }),
+    )
+    const args = { candidateIds: [id('mac-aa')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    vi.useFakeTimers()
+    const done = await settled(adoptCameras(hub.ctx, args, dry.token))
+    expect(done).toMatchObject({
+      result: { adopted: 1, results: [{ status: 'adopted', verified: true }] },
+    })
+    expect(reads).toBe(2)
+  })
+
   it('reports each of six candidates on its own: one adopted, the rest named with a reason', async () => {
     const fail = new Error('port 9000 refused')
     let n = 0
@@ -255,7 +287,8 @@ describe('configure_camera_adopt', () => {
     )
     const args = { candidateIds: [id('hub-1')] }
     const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
-    const done = await adoptCameras(hub.ctx, args, dry.token)
+    vi.useFakeTimers()
+    const done = await settled(adoptCameras(hub.ctx, args, dry.token))
     const create = hub.calls.find((c) => c.path === 'integrationInstances.createInstance')
     expect(create?.input).toMatchObject({
       addonId: 'provider-reolink',

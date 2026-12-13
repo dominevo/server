@@ -164,12 +164,22 @@ export async function createInstanceFor(
 
 export type ReadBack = 'present' | 'absent' | 'unreadable'
 
-/** Re-read the provider's devices and say whether `deviceId` is among them. */
-export async function deviceReadBack(
-  client: HubClient,
-  addonId: string,
-  deviceId: number,
-): Promise<ReadBack> {
+/** One short wait before the single re-read: a provider may register its device a moment late. */
+export const READBACK_WAIT_MS = 750
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/** Read once; when the answer is not `present`, wait once and read ONE more time. No loop. */
+async function readTwice(read: () => Promise<ReadBack>): Promise<ReadBack> {
+  const first = await read()
+  if (first === 'present') return first
+  await pause(READBACK_WAIT_MS)
+  return read()
+}
+
+async function readDevice(client: HubClient, addonId: string, deviceId: number): Promise<ReadBack> {
   const read = await readQuery(
     client,
     'deviceManager.listAll',
@@ -180,13 +190,88 @@ export async function deviceReadBack(
   return read.value.some((d) => d.id === deviceId) ? 'present' : 'absent'
 }
 
+/** Re-read the provider's devices and say whether `deviceId` is among them. */
+export function deviceReadBack(
+  client: HubClient,
+  addonId: string,
+  deviceId: number,
+): Promise<ReadBack> {
+  return readTwice(() => readDevice(client, addonId, deviceId))
+}
+
 /** Re-read the provider's integrations and say whether `integrationId` is among them. */
-export async function integrationReadBack(
+export function integrationReadBack(
   client: HubClient,
   addonId: string,
   integrationId: string,
 ): Promise<ReadBack> {
-  const rows = await readIntegrationRows(client, addonId)
-  if (!rows.ok) return 'unreadable'
-  return rows.value.some((r) => r.id === integrationId) ? 'present' : 'absent'
+  return readTwice(async () => {
+    const rows = await readIntegrationRows(client, addonId)
+    if (!rows.ok) return 'unreadable'
+    return rows.value.some((r) => r.id === integrationId) ? 'present' : 'absent'
+  })
+}
+
+/** Config keys that identify a device of a provider, in the order they are tried. */
+const IDENTIFYING_KEYS: readonly string[] = ['host', 'address', 'ip', 'uid', 'serial', 'mac', 'url']
+
+const ExistingRowsShape = z.array(
+  z.looseObject({
+    id: z.number(),
+    name: z.string(),
+    config: z.record(z.string(), z.unknown()).optional(),
+  }),
+)
+
+export interface ExistingDevice {
+  readonly id: number
+  readonly name: string
+  readonly key: string
+  readonly value: string
+}
+
+function identity(config: {
+  readonly [key: string]: unknown
+}): { key: string; value: string } | null {
+  for (const key of IDENTIFYING_KEYS) {
+    const v = config[key]
+    if (typeof v === 'string' && v.trim() !== '') return { key, value: v.trim().toLowerCase() }
+  }
+  return null
+}
+
+/**
+ * The idempotence guard of a manual add: a device of the same provider that already has the
+ * same identifying config (host or equivalent). A config with no identifying key is never
+ * matched; an unreadable device list is a reason, never "no duplicate".
+ */
+export async function findExistingDevice(
+  client: HubClient,
+  addonId: string,
+  config: { readonly [key: string]: unknown },
+): Promise<Read<ExistingDevice | null>> {
+  const wanted = identity(config)
+  if (wanted === null) return { ok: true, value: null }
+  const read = await readQuery(
+    client,
+    'deviceManager.listAll',
+    { addonId, projection: 'full' },
+    ExistingRowsShape,
+  )
+  if (!read.ok) {
+    return {
+      ok: false,
+      reason: `could not check for an existing device: ${read.reason}`,
+    }
+  }
+  for (const d of read.value) {
+    const v = d.config?.[wanted.key]
+    if (typeof v === 'string' && v.trim().toLowerCase() === wanted.value) {
+      return {
+        ok: true,
+        value: { id: d.id, name: d.name, key: wanted.key, value: wanted.value },
+      }
+    }
+  }
+  return { ok: true, value: null }
 }

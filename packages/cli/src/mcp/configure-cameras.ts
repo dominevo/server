@@ -42,6 +42,7 @@ import {
   createInstanceFor,
   defaultInstanceName,
   deviceReadBack,
+  findExistingDevice,
   resolveLanding,
   type Landing,
 } from './configure-camera-landing.js'
@@ -413,6 +414,16 @@ export async function planAdd(client: HubClient, args: AddCameraArgs): Promise<A
   }
   const checked = formValidator(fields).safeParse(split.safe)
   if (!checked.success) return { ok: false, problems: validationProblems(checked.error) }
+  const existing = await findExistingDevice(client, args.addonId, split.safe)
+  if (!existing.ok) return { ok: false, problems: [existing.reason] }
+  if (existing.value !== null) {
+    return {
+      ok: false,
+      problems: [
+        `${args.addonId} already has "${existing.value.name}" (device ${existing.value.id}) with ${existing.value.key} ${existing.value.value}; not added twice`,
+      ],
+    }
+  }
   return {
     ok: true,
     providerName: provider.name,

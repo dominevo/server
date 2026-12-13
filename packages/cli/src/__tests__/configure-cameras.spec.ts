@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   addCamera,
   configureCameraDiscover,
   configureCameraProviders,
 } from '../mcp/configure-cameras.js'
+import { READBACK_WAIT_MS } from '../mcp/configure-camera-landing.js'
 import { ADDRESSES, asProtectedTier, dryRunOf, gatedHub, writes } from './configure-fixtures.js'
 
 const reolinkForm = {
@@ -324,10 +325,41 @@ describe('configure_camera_add', () => {
       }),
     )
     const dry = dryRunOf(await addCamera(hub.ctx, args, undefined))
-    const done = await addCamera(hub.ctx, args, dry.token)
+    vi.useFakeTimers()
+    const pending = addCamera(hub.ctx, args, dry.token)
+    await vi.advanceTimersByTimeAsync(READBACK_WAIT_MS)
+    const done = await pending
+    vi.useRealTimers()
     expect(done).toMatchObject({
       status: 'executed',
       result: { created: false, verified: false, deviceId: 42 },
     })
+  })
+
+  it('does not add a camera twice: a device with the same host is named and refused', async () => {
+    const hub = gatedHub(
+      answers({
+        'deviceManager.listAll': [{ id: 7, name: 'Garage cam', config: { host: '192.0.2.10' } }],
+        'deviceManager.createDevice': { id: 42, name: 'Garage', stableId: 's' },
+      }),
+    )
+    const out = await addCamera(hub.ctx, args, undefined)
+    expect(dryRunOf(out).token).toBeUndefined()
+    expect(JSON.stringify(out)).toContain('Garage cam')
+    expect(JSON.stringify(out)).toContain('not added twice')
+    expect(writes(hub.calls)).toHaveLength(0)
+  })
+
+  it('a failed describe (not "no provider") fails the add with the error named', async () => {
+    const hub = gatedHub(
+      answers({
+        'integrations.listByAddon': [],
+        'integrationInstances.describe': new Error('describe exploded'),
+      }),
+    )
+    const out = await addCamera(hub.ctx, args, undefined)
+    expect(dryRunOf(out).token).toBeUndefined()
+    expect(JSON.stringify(out)).toContain('describe exploded')
+    expect(writes(hub.calls)).toHaveLength(0)
   })
 })
