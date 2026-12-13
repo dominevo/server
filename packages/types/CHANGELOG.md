@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Node streams: types and bounds for a duplex byte session between nodes, opened through the hub
+- Added the internal node-streams capability (open an offered node stream) and the caller stamp it reads.
+- net-reach gains sshOfferShell, sftpOfferDownloadStream and sftpOfferUploadStream so a hub can reach a host through its node
+
 ## [0.1.76] - 2026-12-12
 
 ### Changed
 
 - A notification group member still delivering is reported as pending instead of failed
-- Node streams: types and bounds for a duplex byte session between nodes, opened through the hub
-- Added the internal node-streams capability (open an offered node stream) and the caller stamp it reads.
-- net-reach gains sshOfferShell, sftpOfferDownloadStream and sftpOfferUploadStream so a hub can reach a host through its node
 
 
 ## [0.1.75] - 2026-12-12
