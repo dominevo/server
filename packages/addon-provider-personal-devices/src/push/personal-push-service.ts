@@ -14,7 +14,12 @@ import {
 import { personalDeviceError } from '../personal-device-errors.js'
 import { AUDIO_MIN_APP_VERSION, restrictForApp } from './app-media-support.js'
 import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
-import { type CanonicalNotification, PayloadTooLargeError, buildRelayPush } from './push-payload.js'
+import {
+  type BucketPushIdentity,
+  type CanonicalNotification,
+  PayloadTooLargeError,
+  buildRelayPush,
+} from './push-payload.js'
 import type { PushRegistrationBody } from './push-record-kinds.js'
 import type { PushRegistrationStore } from './push-registration-store.js'
 import type { RelayClient } from './relay-client.js'
@@ -246,7 +251,11 @@ export class PersonalPushService {
     })
   }
 
-  async send(deviceId: number, notification: CanonicalNotification): Promise<PushSendResult> {
+  async send(
+    deviceId: number,
+    notification: CanonicalNotification,
+    bucket?: BucketPushIdentity,
+  ): Promise<PushSendResult> {
     const row = await this.ports.store.getResolved(deviceId)
     if (row === null) {
       this.ports.logger.warn('personal device push dropped: no push registration', {
@@ -278,6 +287,7 @@ export class PersonalPushService {
         publicKeyJwk: row.body.publicKeyJwk,
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,
+        ...(bucket === undefined ? {} : { bucket }),
       })
     } catch (err: unknown) {
       const reason =

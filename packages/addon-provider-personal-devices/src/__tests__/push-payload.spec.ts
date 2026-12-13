@@ -6,6 +6,7 @@ import {
   PayloadTooLargeError,
   RELAY_PAYLOAD_BUDGET_BYTES,
   buildRelayPush,
+  shrinkingPlaintexts,
 } from '../push/push-payload.js'
 import { openEnvelope, phoneKey } from './push-test-support.js'
 
@@ -374,5 +375,48 @@ describe('buildRelayPush', () => {
         threadId: 'd',
       }),
     ).rejects.toBeInstanceOf(EnvelopeKeyError)
+  })
+})
+
+describe('bucket identity in the sealed payload (planning#1042)', () => {
+  const key = phoneKey()
+  const bucket = { id: 'b-1', name: 'Family', glyph: 'home', color: '#112233' } as const
+
+  it('seals bid, bn, bi and bc, and takes the thread id from the bucket, not the tag', async () => {
+    const built = await buildRelayPush({
+      notification: notification({ title: 'Hi', tag: 'some-tag' }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+      bucket,
+    })
+    const plain = openEnvelope(built.payload.e, key.privateKey)
+    expect(plain).toMatchObject({ bid: 'b-1', bn: 'Family', bi: 'glyph:home', bc: '#112233' })
+    expect(built.payload.aps['thread-id']).toBe('b-1')
+    expect(JSON.stringify(built.payload.aps)).not.toContain('Family')
+  })
+
+  it('a push with no bucket carries none of the four keys', async () => {
+    const built = await buildRelayPush({
+      notification: notification(),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+    })
+    const plain = openEnvelope(built.payload.e, key.privateKey)
+    for (const k of ['bid', 'bn', 'bi', 'bc']) expect(plain).not.toHaveProperty(k)
+  })
+
+  it('the shrink keeps the bucket identity until its last step, which keeps only bid', () => {
+    const steps = shrinkingPlaintexts(
+      notification({ body: 'x'.repeat(900), clickUrl: 'https://hub.example.com/x' }),
+      bucket,
+    )
+    const last = steps[steps.length - 1]
+    expect(last).toMatchObject({ bid: 'b-1' })
+    for (const k of ['bn', 'bi', 'bc']) expect(last).not.toHaveProperty(k)
+    for (const earlier of steps.slice(0, -1)) {
+      expect(earlier).toMatchObject({ bid: 'b-1', bn: 'Family', bi: 'glyph:home', bc: '#112233' })
+    }
   })
 })

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AttachmentMediaType, NotificationSchema } from '@dominevo/types'
+import type { AttachmentMediaType, BucketGlyph, NotificationSchema } from '@dominevo/types'
 import type { z } from 'zod'
 import { encryptWithPublicKey } from './envelope-encryptor.js'
 import type { RelayPayload } from './relay-client.js'
@@ -22,8 +22,20 @@ interface PlainAction {
   readonly authenticationRequired?: boolean
 }
 
+/** What the phone needs to show a bucket message as the bucket: its id, the name this user sees, icon and colour. */
+export interface BucketPushIdentity {
+  readonly id: string
+  readonly name: string
+  readonly glyph: BucketGlyph
+  readonly color: string
+}
+
 /** The plaintext the phone's extension opens: the push-kit keys. */
 interface PlainPayload {
+  readonly bid?: string
+  readonly bn?: string
+  readonly bi?: string
+  readonly bc?: string
   readonly tit?: string
   readonly bdy: string
   readonly att?: readonly string[]
@@ -120,7 +132,10 @@ function keepFirstMedia(items: readonly string[], keep: number): string[] {
  * the first, then without actions, then with a cut body. The hub never
  * falls back to sending the text in the clear.
  */
-function shrinkingPlaintexts(notification: CanonicalNotification): PlainPayload[] {
+export function shrinkingPlaintexts(
+  notification: CanonicalNotification,
+  bucket?: BucketPushIdentity,
+): PlainPayload[] {
   const tit = notification.title
   const att = attachmentsOf(notification)
   const act = actionsOf(notification)
@@ -133,7 +148,13 @@ function shrinkingPlaintexts(notification: CanonicalNotification): PlainPayload[
     att: readonly string[]
     act: readonly PlainAction[]
     tap: boolean
+    /** The name, icon and colour go before the id does: the id is what files the push under its bucket. */
+    bucketLook?: boolean
   }): PlainPayload => ({
+    ...(bucket === undefined ? {} : { bid: bucket.id }),
+    ...(bucket === undefined || parts.bucketLook === false
+      ? {}
+      : { bn: bucket.name, bi: `glyph:${bucket.glyph}`, bc: bucket.color }),
     ...(tit === undefined ? {} : { tit }),
     bdy: parts.body,
     ...(parts.att.length === 0 ? {} : { att: parts.att }),
@@ -153,6 +174,9 @@ function shrinkingPlaintexts(notification: CanonicalNotification): PlainPayload[
     make({ body, att: [], act: [], tap: true }),
     make({ body: body.slice(0, 600), att: [], act: [], tap: false }),
     make({ body: body.slice(0, 200), att: [], act: [], tap: false }),
+    ...(bucket === undefined
+      ? []
+      : [make({ body: body.slice(0, 200), att: [], act: [], tap: false, bucketLook: false })]),
   ]
 }
 
@@ -194,17 +218,22 @@ export async function buildRelayPush(input: {
   readonly keyFingerprint: string
   readonly threadId: string
   readonly notificationId?: string
+  /** A bucket message: its identity is sealed, and its id is the thread. */
+  readonly bucket?: BucketPushIdentity
 }): Promise<BuiltRelayPush> {
   const { notification } = input
   const aps: Record<string, unknown> = {
     alert: { title: NEUTRAL_ALERT_TITLE },
     'mutable-content': 1,
-    'thread-id': (notification.tag ?? input.threadId).slice(0, MAX_THREAD_ID_LENGTH),
+    'thread-id': (input.bucket?.id ?? notification.tag ?? input.threadId).slice(
+      0,
+      MAX_THREAD_ID_LENGTH,
+    ),
     'interruption-level': interruptionLevelOf(notification.priority),
   }
   if (notification.sound !== undefined) aps.sound = notification.sound
   const n = input.notificationId ?? randomUUID()
-  const steps = shrinkingPlaintexts(notification)
+  const steps = shrinkingPlaintexts(notification, input.bucket)
   for (const [index, plain] of steps.entries()) {
     const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
     const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
