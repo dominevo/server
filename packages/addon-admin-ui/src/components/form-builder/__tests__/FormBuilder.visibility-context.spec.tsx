@@ -28,7 +28,8 @@ vi.mock('@dominevo/ui-library', async () => {
   }
 })
 
-import { FormBuilder } from '../FormBuilder'
+import { ConfigFormBuilder } from '@dominevo/ui-library'
+import { ADMIN_FORM_PROPS } from '../admin-form-props'
 
 const noop = () => {}
 
@@ -40,7 +41,14 @@ const motionSection: ConfigUISchema = {
       id: 'motion-wasm-settings',
       title: '',
       fields: [
-        { type: 'slider', key: 'threshold', label: 'Threshold', min: 1, max: 255, showWhen: GATE },
+        {
+          type: 'slider',
+          key: 'threshold',
+          label: 'Threshold',
+          min: 1,
+          max: 255,
+          showWhen: GATE,
+        },
         { type: 'number', key: 'minArea', label: 'Min Area', showWhen: GATE },
       ],
     },
@@ -53,7 +61,8 @@ const shownKeys = (): string[] =>
 describe('FormBuilder.visibilityContext', () => {
   it('shows the analyzer knobs when another tab says the analyzer is a motion source', () => {
     render(
-      <FormBuilder
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
         schema={motionSection}
         values={{}}
         onChange={noop}
@@ -65,7 +74,8 @@ describe('FormBuilder.visibilityContext', () => {
 
   it('hides them when the analyzer is not a motion source', () => {
     render(
-      <FormBuilder
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
         schema={motionSection}
         values={{}}
         onChange={noop}
@@ -76,7 +86,14 @@ describe('FormBuilder.visibilityContext', () => {
   })
 
   it('hides them when nothing says (an absent key is not a selection)', () => {
-    render(<FormBuilder schema={motionSection} values={{}} onChange={noop} />)
+    render(
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={motionSection}
+        values={{}}
+        onChange={noop}
+      />,
+    )
     expect(shownKeys()).toEqual([])
   })
 })

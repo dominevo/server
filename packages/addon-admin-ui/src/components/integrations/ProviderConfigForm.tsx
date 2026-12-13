@@ -1,5 +1,6 @@
 import { omitTransientConfig } from '@dominevo/types'
 import {
+  ConfigFormBuilder,
   Button,
   useAddonsCustom,
   useIntegrationInstancesTestInstance,
@@ -9,7 +10,7 @@ import { Radar } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfigUISchema } from '../../types/config-ui'
-import { FormBuilder } from '../form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { TestVerdictBanner, toTestVerdict, type TestVerdict } from './connection-test-verdict'
 
 interface ProviderConfigFormProps {
@@ -110,7 +111,8 @@ export function ProviderConfigForm({
       )}
 
       {configSchema && (
-        <FormBuilder
+        <ConfigFormBuilder
+          {...ADMIN_FORM_PROPS}
           schema={configSchema}
           values={config}
           onChange={(next) => {

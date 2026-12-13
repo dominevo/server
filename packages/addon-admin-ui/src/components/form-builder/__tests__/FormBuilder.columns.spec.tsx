@@ -17,7 +17,8 @@ vi.mock('@dominevo/ui-library', async () => {
   }
 })
 
-import { FormBuilder } from '../FormBuilder'
+import { ConfigFormBuilder } from '@dominevo/ui-library'
+import { ADMIN_FORM_PROPS } from '../admin-form-props'
 
 function schemaOf(columns: 1 | 2 | 3 | 4 | undefined): ConfigUISchema {
   return {
@@ -37,7 +38,12 @@ function schemaOf(columns: 1 | 2 | 3 | 4 | undefined): ConfigUISchema {
 
 function gridClass(columns: 1 | 2 | 3 | 4 | undefined): string {
   const { container } = render(
-    <FormBuilder schema={schemaOf(columns)} values={{}} onChange={() => {}} />,
+    <ConfigFormBuilder
+      {...ADMIN_FORM_PROPS}
+      schema={schemaOf(columns)}
+      values={{}}
+      onChange={() => {}}
+    />,
   )
   const grid = container.querySelector('.grid')
   if (!(grid instanceof HTMLElement)) throw new Error('grid not rendered')
@@ -79,7 +85,9 @@ describe('FormBuilder › section grid tiers', () => {
         },
       ],
     }
-    const { container } = render(<FormBuilder schema={schema} values={{}} onChange={() => {}} />)
+    const { container } = render(
+      <ConfigFormBuilder {...ADMIN_FORM_PROPS} schema={schema} values={{}} onChange={() => {}} />,
+    )
     expect(container.querySelector('.col-span-full')).not.toBeNull()
   })
 })

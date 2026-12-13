@@ -11,7 +11,8 @@ import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { FormBuilder } from '../FormBuilder'
+import { ConfigFormBuilder } from '@dominevo/ui-library'
+import { ADMIN_FORM_PROPS } from '../admin-form-props'
 
 const schema: ConfigUISchema = {
   sections: [
@@ -35,14 +36,22 @@ const schema: ConfigUISchema = {
 }
 
 function PairingHarness() {
-  const [values, setValues] = useState<Record<string, unknown>>({ host: '192.0.2.20' })
+  const [values, setValues] = useState<Record<string, unknown>>({
+    host: '192.0.2.20',
+  })
   const onAction = vi.fn(async () => ({
     sslCertificate: 'CERT',
     sslKey: 'KEY',
   }))
   return (
     <>
-      <FormBuilder schema={schema} values={values} onChange={setValues} onAction={onAction} />
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={schema}
+        values={values}
+        onChange={setValues}
+        onAction={onAction}
+      />
       <pre data-testid="values-json">{JSON.stringify(values)}</pre>
     </>
   )

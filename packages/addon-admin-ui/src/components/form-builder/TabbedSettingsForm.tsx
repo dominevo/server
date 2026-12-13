@@ -16,7 +16,8 @@
  */
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ConfigSectionWithValues, ConfigUISchemaWithValues } from '../../types/config-ui'
-import { FormBuilder } from './FormBuilder'
+import { ConfigFormBuilder } from '@dominevo/ui-library'
+import { ADMIN_FORM_PROPS } from './admin-form-props'
 import { FormSaveBar } from './FormSaveBar'
 import { SchemaTabBar } from './SchemaTabBar'
 import { StableTabPanel } from '../StableTabPanel'
@@ -63,7 +64,7 @@ interface TabbedSettingsFormProps {
   readonly flattenTabs?: boolean
   /**
    * Values of fields that live in a DIFFERENT tab of the same device form,
-   * for `showWhen` only (see `FormBuilder.visibilityContext`).
+   * for `showWhen` only (see `ConfigFormBuilder` `visibilityContext`).
    */
   readonly visibilityContext?: Record<string, unknown>
   /**
@@ -199,7 +200,8 @@ export function TabbedSettingsForm({
   if (leadingTabs.length === 0 && (flattenTabs || orderedTabs.length <= 1)) {
     return (
       <div className="flex flex-col gap-3">
-        <FormBuilder
+        <ConfigFormBuilder
+          {...ADMIN_FORM_PROPS}
           schema={schema}
           values={values}
           onChange={onChange}
@@ -251,7 +253,8 @@ export function TabbedSettingsForm({
         {activeLeading !== undefined ? (
           activeLeading.content
         ) : (
-          <FormBuilder
+          <ConfigFormBuilder
+            {...ADMIN_FORM_PROPS}
             schema={activeSchema}
             values={values}
             onChange={onChange}

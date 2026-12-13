@@ -71,7 +71,9 @@ title, `actions` — body is free). Optional `SectionToolbar` inside the body
 puts filters / `NodePicker` on the left and Add on the right. A setting inside
 a section is a `SettingRow` (label + control, stacking below `sm`). A
 schema-driven settings block is `ConfigFormBuilder` /
-`AddonScopedSettingsForm`, never a hand-built form — where a schema is allowed
+`AddonScopedSettingsForm`, never a hand-built form (admin pages spread
+`ADMIN_FORM_PROPS` from `components/form-builder/admin-form-props.tsx` onto it: adaptive
+section chrome plus the schedule, tags and searchable-multiselect fields) — where a schema is allowed
 to appear is in
 [`docs/architecture/ui.md`](../architecture/ui.md#where-a-settings-schema-is-allowed-to-appear-and-the-key-that-decides-it).
 Schema drives **settings and modal form fields only** — it does not generate
@@ -256,8 +258,8 @@ on blur). Enforcement and the sweep: board #675.
 
 ## A form uses the width it is given: `columns` is a maximum
 
-One module, `packages/ui-library/src/lib/form-grid.ts`, decides the grid for BOTH schema renderers
-(ui-library `ConfigFormBuilder`, admin-ui `FormBuilder`) and every span site. The grid follows the
+One module, `packages/ui-library/src/lib/form-grid.ts`, decides the grid for the one schema renderer
+(ui-library `ConfigFormBuilder`) and every span site. The grid follows the
 width of its own container, never the viewport:
 
 | Container width | `columns` unset | `2` | `3` | `4` | `1` |

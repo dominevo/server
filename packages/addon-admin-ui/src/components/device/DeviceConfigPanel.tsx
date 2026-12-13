@@ -7,12 +7,12 @@
  */
 import { useState, useEffect } from 'react'
 import { Save } from 'lucide-react'
-import { FormBuilder } from '../form-builder/FormBuilder.js'
+import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { useDeviceConfig, useUpdateDeviceConfig } from '../../hooks/useDevice.js'
 import type { ConfigUISchema } from '../../types/config-ui.js'
 import type { DeviceConfigEntry } from '../../hooks/useDevice.js'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@dominevo/ui-library'
+import { ConfigFormBuilder, Button } from '@dominevo/ui-library'
 
 // ---------------------------------------------------------------------------
 // Adapter: serialized config entries → ConfigUISchema
@@ -172,7 +172,8 @@ export function DeviceConfigPanel({
           </Button>
         </div>
       )}
-      <FormBuilder
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
         schema={schema}
         values={localValues}
         onChange={handleChange}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  ConfigFormBuilder,
   ConditionKindPicker,
   StatusBadge,
   Button,
@@ -11,7 +12,7 @@ import {
 } from '@dominevo/ui-library'
 import { CapabilityBadges } from '../components/shared/CapabilityBadges'
 import { ProviderIcon } from '../components/shared/ProviderIcon'
-import { FormBuilder } from '../components/form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../components/form-builder/admin-form-props'
 import type { ConfigUISchema } from '../types/config-ui'
 
 // ---------------------------------------------------------------------------
@@ -382,7 +383,12 @@ export function ShowroomPage() {
       {/* 8. Form Builder Demo */}
       {/* ------------------------------------------------------------------ */}
       <Section title="Form Builder Demo">
-        <FormBuilder schema={DEMO_SCHEMA} values={formValues} onChange={setFormValues} />
+        <ConfigFormBuilder
+          {...ADMIN_FORM_PROPS}
+          schema={DEMO_SCHEMA}
+          values={formValues}
+          onChange={setFormValues}
+        />
         <details className="mt-3">
           <summary className="text-caption text-foreground-subtle cursor-pointer hover:text-foreground">
             View current values

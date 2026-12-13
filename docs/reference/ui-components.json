@@ -4266,7 +4266,7 @@
       "props": [
         {
           "name": "schema",
-          "type": "ConfigUISchema",
+          "type": "ConfigUISchema | ConfigUISchemaWithValues",
           "optional": false,
           "doc": ""
         },
@@ -4323,6 +4323,24 @@
           "type": "boolean",
           "optional": true,
           "doc": "Fields only — no section border, title or description. For a parent that already frames the form (or wants a single field with no chrome)."
+        },
+        {
+          "name": "visibilityContext",
+          "type": "Record<string, unknown>",
+          "optional": true,
+          "doc": "Values owned by fields that are NOT in `schema` (another tab of the same device form). Read by `showWhen` and by nothing else: they never re"
+        },
+        {
+          "name": "adaptiveSections",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Section chrome that adapts to its content (the admin pages' rendering): a section with no visible field (or no field at all) is left out, a "
+        },
+        {
+          "name": "fieldComponent",
+          "type": "ComponentType<ConfigFormFieldProps>",
+          "optional": true,
+          "doc": "The component that draws one field, `ConfigFormField` by default. A host wraps it to take over a field kind the library does not draw itself"
         }
       ]
     },
@@ -18195,6 +18213,13 @@
       "area": "playback",
       "file": "packages/ui-library/src/playback/playback-status.ts",
       "summary": "Resolve the epoch a ±10s jog should measure from. The playhead is the primary source, but it can briefly be `null` (e.g. during a settling seek before the position reconciles). In that window fall back to the caller-s…"
+    },
+    {
+      "name": "resolveLabel",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/config-form-builder.tsx",
+      "summary": ""
     },
     {
       "name": "resolveOptionSelectSearchable",

@@ -1,5 +1,6 @@
 import { DeviceType } from '@dominevo/types'
 import {
+  ConfigFormBuilder,
   Dialog,
   DialogBody,
   DialogContent,
@@ -18,7 +19,7 @@ import { AlertTriangle, ChevronDown, Loader2, ScrollText, Wifi } from 'lucide-re
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { ConfigField, ConfigUISchema, FieldProbeResult } from '../../types/config-ui'
-import { FormBuilder } from '../form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { useProbeAll } from '../form-builder/useProbeAll'
 
 /**
@@ -130,7 +131,10 @@ export function useManualCreationAvailability(
   addonId: string,
   integrationId?: string,
 ): ManualCreationAvailability {
-  const typeQuery = useDeviceManagerProviderCreationType({ addonId, integrationId })
+  const typeQuery = useDeviceManagerProviderCreationType({
+    addonId,
+    integrationId,
+  })
   const type = typeQuery.data?.deviceType ?? null
   const schemaQuery = useDeviceManagerGetCreationSchema(
     { addonId, integrationId, type: type ?? DeviceType.Camera },
@@ -313,7 +317,8 @@ export function AddDeviceForm({ integrationId, addonId, onClose }: AddDeviceForm
             </div>
           </div>
         ) : (
-          <FormBuilder
+          <ConfigFormBuilder
+            {...ADMIN_FORM_PROPS}
             schema={schema!}
             values={formValues}
             onChange={setFormValues}
