@@ -30,6 +30,11 @@
     "reason": "documented instant"
   },
   {
+    "file": "packages/addon-admin-ui/src/rn-app/devices/CameraSwitches.tsx",
+    "anchor": "CameraSwitches/onValueChange/inline#1",
+    "reason": "documented instant"
+  },
+  {
     "file": "packages/addon-osd-manager/src/components/OsdCameraSection.tsx",
     "anchor": "OsdCameraSection/onChange/inline#1",
     "reason": "live control"
