@@ -71,13 +71,13 @@ function Switcher({
   values,
   value,
   onChange,
-  tKey,
+  catalogPrefix,
 }: {
   readonly label: string
   readonly values: readonly string[]
   readonly value: string
   readonly onChange: (next: string) => void
-  readonly tKey: string
+  readonly catalogPrefix: string
 }): ReactNode {
   const { t } = useTranslation()
   return (
@@ -87,7 +87,7 @@ function Switcher({
         <TabsList>
           {values.map((v) => (
             <TabsTrigger key={v} value={v}>
-              {t(`${tKey}.${v}`)}
+              {t(`${catalogPrefix}.${v}`)}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -113,14 +113,14 @@ export function DesignGalleryPage(): ReactNode {
             values={THEMES}
             value={theme}
             onChange={setTheme}
-            tKey="designGallery.theme"
+            catalogPrefix="designGallery.theme"
           />
           <Switcher
             label={t('designGallery.width.label')}
             values={WIDTHS}
             value={width}
             onChange={setWidth}
-            tKey="designGallery.width"
+            catalogPrefix="designGallery.width"
           />
         </div>
         <div
