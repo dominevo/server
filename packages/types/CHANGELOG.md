@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- alertLevel sorts every alert into running, important or informational; a failed operation is always important
+
 ### Changed
 
 - A viewer test push that asks for the live view now carries a live view link, like a rule notification
