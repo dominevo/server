@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A design gallery page (System → Design gallery, admins only) draws the library's components and theme tokens as named frames, ready to capture into a design tool
+
 ### Changed
 
 - A failed device add shows the hub's reason in a banner; the network scan opens when a found device needs credentials; an integration with no instance opens its setup instead of 'Integration not found'; a hub-style integration offers 'Add a standalone camera'
