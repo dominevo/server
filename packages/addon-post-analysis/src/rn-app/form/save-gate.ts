@@ -27,12 +27,17 @@ export interface TargetsQuerySlice {
   readonly isError: boolean
 }
 
+/** The target list's slice, plus whether its bucket part failed to load. */
+export interface TargetsQueryWithBuckets extends TargetsQuerySlice {
+  readonly bucketsFailed?: boolean
+}
+
 /**
  * A list that loaded without its buckets is partial: it answers for a rule of own notifiers only. A selection that
  * holds a bucket id cannot be saved against it, because the save would drop a stored bucket target.
  */
 export function targetsReadState(
-  query: TargetsQuerySlice & { readonly bucketsFailed?: boolean },
+  query: TargetsQueryWithBuckets,
   selectedTargetIds: readonly string[] = [],
 ): TargetsReadState {
   if (query.data !== undefined) {
