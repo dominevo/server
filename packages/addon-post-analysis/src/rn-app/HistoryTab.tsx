@@ -9,6 +9,7 @@
  * opens its detail (the text sent, the rule, the device, the failure). `nc.listHistory` serves only rows
  * addressed to a notifier the caller owns; nothing here filters for ownership, the hub does.
  */
+import { targetNameOf } from './nc-bucket-targets.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DataList, DataListRow, useCapClient, useKitLanguage } from '@dominevo/viewer-kit'
@@ -53,9 +54,11 @@ const NO_INPUT = {}
 
 export function HistoryTab({
   notifiers,
+  bucketNames,
   cameras,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
+  readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: NcData<readonly NcCamera[]>
 }): React.JSX.Element {
   const t = useNcT()
@@ -162,7 +165,7 @@ export function HistoryTab({
   )
 
   const targetName = (id: string): string =>
-    notifiers.data?.find((n) => n.id === id)?.name ?? t('app.history.removedDevice')
+    targetNameOf(id, notifiers.data ?? [], bucketNames, t('app.history.removedDevice'))
   const cameraName = (id: number): string =>
     cameras.data?.find((c) => c.id === id)?.name ?? String(id)
   const optionLabel = (filterId: string, value: string): string | undefined => {

@@ -8,7 +8,7 @@ import React, { useMemo } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
 import { AppSections, type KitAppSection } from '@dominevo/viewer-kit'
 import { ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
-import { useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
+import { useNcBucketNames, useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
 import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
 import { HistoryTab } from './HistoryTab.js'
 import { RulesTab } from './RulesTab.js'
@@ -22,6 +22,7 @@ export function NcPluginApp(): React.JSX.Element {
   const me = useNcMe()
   const cameras = useNcCameras()
   const rows = useNcNotifiers()
+  const bucketNames = useNcBucketNames()
 
   const reloadMe = me.reload
   const reloadCameras = cameras.reload
@@ -58,10 +59,15 @@ export function NcPluginApp(): React.JSX.Element {
   const render = (id: NcSectionId): React.ReactElement => {
     switch (id) {
       case 'history':
-        return <HistoryTab notifiers={notifiers} cameras={cameras} />
+        return <HistoryTab notifiers={notifiers} bucketNames={bucketNames} cameras={cameras} />
       case 'rules':
         return (
-          <RulesTab notifiers={notifiers} cameras={cameras} isAdmin={roleOf(meData) === 'admin'} />
+          <RulesTab
+            notifiers={notifiers}
+            bucketNames={bucketNames}
+            cameras={cameras}
+            isAdmin={roleOf(meData) === 'admin'}
+          />
         )
       case 'targets':
         return <TargetsTab notifiers={notifiers} userId={meData.id} />

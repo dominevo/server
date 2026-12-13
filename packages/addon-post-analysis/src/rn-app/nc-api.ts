@@ -4,6 +4,7 @@
  * list and the person's own notifier instances. Answers are parsed by the cap's own schemas; a malformed
  * answer is an error, never a silent empty. Every write goes through `runConfirmedWrite`.
  */
+import { loadBucketNames } from './nc-bucket-targets.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useCapClient, useConfirm, useNotice, type KitCapClient } from '@dominevo/viewer-kit'
 import { z } from 'zod'
@@ -156,6 +157,15 @@ export function useNcNotifiers(): NcData<readonly NcTargetInstance[]> {
       }),
     ),
   )
+}
+
+const NO_BUCKET_NAMES: ReadonlyMap<string, string> = new Map()
+
+/** Names of the notification buckets the person can see, for resolving a rule's target ids; empty until answered or when the read fails. */
+export function useNcBucketNames(): ReadonlyMap<string, string> {
+  const client = useCapClient()
+  const read = useNcRead('bucket-names', () => loadBucketNames(client))
+  return read.data ?? NO_BUCKET_NAMES
 }
 
 /** The notifier kinds the person can create (descriptors + their config schema), from the notifiers addon. */

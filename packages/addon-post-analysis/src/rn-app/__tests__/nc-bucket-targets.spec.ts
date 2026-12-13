@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { BUCKET_TARGET_KIND, bucketTargetId } from '@dominevo/types/client'
 import {
+  bucketNameMap,
   bucketTargetsFrom,
+  loadBucketNames,
+  targetNameOf,
   loadBucketTargets,
   PERSONAL_DEVICES_ADDON_ID,
 } from '../nc-bucket-targets.js'
@@ -69,5 +72,32 @@ describe('loading the bucket targets', () => {
       return list
     }
     await expect(loadBucketTargets({ query })).rejects.toThrow('down')
+  })
+})
+
+describe('naming a target id', () => {
+  const notifiers = [{ id: 'ntfy-1', name: 'My phone' }]
+  const names = bucketNameMap([
+    bucket('b1', 'Family'),
+    bucket('b2', 'Alarm', { customName: 'Siren', canManage: false }),
+  ])
+  it('names an own notifier first, then any bucket the person can see (receive-only too)', () => {
+    expect(targetNameOf('ntfy-1', notifiers, names, '?')).toBe('My phone')
+    expect(targetNameOf(bucketTargetId('b1'), notifiers, names, '?')).toBe('Family')
+    expect(targetNameOf(bucketTargetId('b2'), notifiers, names, '?')).toBe('Siren')
+  })
+  it('keeps the fallback shown today while names are unknown, never an empty name', () => {
+    expect(targetNameOf(bucketTargetId('b1'), notifiers, new Map(), 'Other')).toBe('Other')
+  })
+  it('reads names through list only, and rejects on a failed read', async () => {
+    const ok = await loadBucketNames({ query: async () => ({ buckets: [bucket('b1', 'Family')] }) })
+    expect(ok.get(bucketTargetId('b1'))).toBe('Family')
+    await expect(
+      loadBucketNames({
+        query: async () => {
+          throw new Error('down')
+        },
+      }),
+    ).rejects.toThrow('down')
   })
 })

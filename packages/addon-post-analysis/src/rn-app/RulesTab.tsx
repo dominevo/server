@@ -8,6 +8,7 @@
  *
  * The hub decides what the caller receives: a non-admin is served only their own rules, never a global row.
  */
+import { targetNameOf } from './nc-bucket-targets.js'
 import React, { useCallback, useMemo, useState } from 'react'
 import { StyleSheet, Switch, Text, View } from 'react-native'
 import {
@@ -69,10 +70,12 @@ type Editing = EditingRule | null
 
 export function RulesTab({
   notifiers,
+  bucketNames,
   cameras,
   isAdmin,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
+  readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: NcData<readonly NcCamera[]>
   readonly isAdmin: boolean
 }): React.JSX.Element {
@@ -152,6 +155,7 @@ export function RulesTab({
             error={events.error}
             onRetry={reload}
             notifiers={notifiers.data ?? []}
+            bucketNames={bucketNames}
             cameras={cameras.data ?? []}
             isAdmin={isAdmin}
             onOpen={(row) => setEditing({ family: row.family, ruleId: row.ruleId })}
@@ -204,6 +208,7 @@ function RulesTable({
   error,
   onRetry,
   notifiers,
+  bucketNames,
   cameras,
   isAdmin,
   onOpen,
@@ -215,6 +220,7 @@ function RulesTable({
   readonly error: string | null
   readonly onRetry: () => void
   readonly notifiers: readonly NcTargetInstance[]
+  readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: readonly NcCamera[]
   readonly isAdmin: boolean
   readonly onOpen: (row: RuleRow) => void
@@ -294,7 +300,7 @@ function RulesTable({
       case RULE_FILTER_STATE:
         return t(value === RULE_STATE_ON ? 'app.rules.stateOn' : 'app.rules.stateOff')
       case RULE_FILTER_TARGET:
-        return notifiers.find((n) => n.id === value)?.name ?? t('app.rules.targetOther')
+        return targetNameOf(value, notifiers, bucketNames, t('app.rules.targetOther'))
       case RULE_FILTER_SCOPE:
         return value.startsWith(RULE_SCOPE_CAMERA_PREFIX)
           ? (cameras.find((c) => String(c.id) === value.slice(RULE_SCOPE_CAMERA_PREFIX.length))
@@ -347,8 +353,7 @@ function RulesTable({
       ? []
       : row.ownTargetIds.map((targetId) => {
           const optedOut = row.ownOptedOut.includes(targetId)
-          const target =
-            notifiers.find((n) => n.id === targetId)?.name ?? t('app.rules.targetOther')
+          const target = targetNameOf(targetId, notifiers, bucketNames, t('app.rules.targetOther'))
           return {
             id: `notify:${targetId}`,
             label: t(optedOut ? 'app.rules.notifyMeOn' : 'app.rules.notifyMeOff', { target }),
