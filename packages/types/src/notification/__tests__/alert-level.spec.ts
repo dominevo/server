@@ -78,8 +78,8 @@ describe('alertLevel', () => {
     )
   })
 
-  it('in progress with no progress value is not a running operation', () => {
-    expect(alertLevel(facts({ status: 'in-progress' }))).toBe('informational')
+  it('in progress is running whatever the progress value says, even when absent', () => {
+    expect(alertLevel(facts({ status: 'in-progress' }))).toBe('running')
   })
 
   it('a finished download is informational again, a failed one is an error', () => {

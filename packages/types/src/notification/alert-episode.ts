@@ -108,14 +108,14 @@ const IMPORTANT_SEVERITIES: ReadonlySet<AlertSeverity> = new Set(['warning', 'er
 
 /**
  * The ONE classifier of what the bell announces (planning#1205). `running`: a
- * tracked operation in progress with a progress value (pinned at the top, never
- * counted). `important`: a warning, error or critical alert, or any alert that
- * carries an action: something the operator has to look at or do (drives the
+ * tracked operation whose status is in-progress, with or without a progress value
+ * (pinned at the top, never counted). `important`: a failed alert, a warning,
+ * error or critical alert, or any alert that carries an action: something the operator has to look at or do (drives the
  * badge and the unread count). `informational`: the rest (installed, updated,
  * restarted, restored), listed in the Notifications tab.
  */
 export function alertLevel(alert: AlertLevelFacts): AlertLevel {
-  if (alert.status === 'in-progress' && alert.progress !== undefined) return 'running'
+  if (alert.status === 'in-progress') return 'running'
   if (
     alert.status === 'failed' ||
     IMPORTANT_SEVERITIES.has(alert.severity) ||
