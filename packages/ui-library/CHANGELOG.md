@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Headless settings-form engine gains the field-kind traits table, the form plan, validation, call-descriptor writers (one device batch per Save) and useSettingsForm
 - Settings form engine: Save is blocked only by rules the schema declares, a key without a writer is skipped instead of pinning Save, and the controller reports saving
 - ConfigFormBuilder takes over the admin form builder: new props adaptiveSections, fieldComponent and visibilityContext; resolveLabel and the ConfigFormFieldProps type are exported
+- Settings forms now draw each field kind through one typed widget map and plan their sections and tabs with the shared settings-form engine; a settings write goes through its cap-call writers
 
 ## [0.1.60] - 2026-12-13
 
