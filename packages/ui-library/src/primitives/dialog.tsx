@@ -257,6 +257,12 @@ export interface DialogContentProps extends DialogHTMLAttributes<HTMLDialogEleme
   width?: 'sm' | 'md' | 'lg' | 'form' | 'xl' | 'full'
   scroll?: 'content' | 'body'
   placement?: 'center' | 'sheet-on-mobile'
+  /**
+   * Draw the dialog open in the page flow instead of as a modal in the top
+   * layer. For galleries and design captures: nothing is locked, focused or
+   * dismissed, and the content keeps its real chrome.
+   */
+  inline?: boolean
 }
 
 export type DialogPlacement = NonNullable<DialogContentProps['placement']>
@@ -264,7 +270,7 @@ export type DialogPlacement = NonNullable<DialogContentProps['placement']>
 export const DialogContent: ForwardRefExoticComponent<
   DialogContentProps & RefAttributes<HTMLDialogElement>
 > = forwardRef<HTMLDialogElement, DialogContentProps>(
-  ({ className, width, placement, scroll, children, ...props }, ref) => {
+  ({ className, width, placement, scroll, inline = false, children, ...props }, ref) => {
     const { open, setOpen, contentId } = useDialogContext()
     const t = useUiText()
     const innerRef = useRef<HTMLDialogElement>(null)
@@ -272,16 +278,16 @@ export const DialogContent: ForwardRefExoticComponent<
 
     useEffect(() => {
       const el = dialogRef.current
-      if (!el) return
+      if (!el || inline) return
       if (open && !el.open) {
         el.showModal()
         focusDialogSearch(el)
       }
       if (!open && el.open) el.close()
-    }, [open, dialogRef])
+    }, [open, inline, dialogRef])
 
     // A modal dialog does not stop the page under it from scrolling: lock it while open.
-    useEffect(() => (open ? lockBodyScroll() : undefined), [open])
+    useEffect(() => (open && !inline ? lockBodyScroll() : undefined), [open, inline])
 
     // Backdrop / outside clicks must NOT dismiss. An accidental click on the
     // dimmed chrome used to close long editors (rules, targets) and the URL
@@ -291,7 +297,12 @@ export const DialogContent: ForwardRefExoticComponent<
       <dialog
         ref={dialogRef}
         id={contentId}
-        className={cn(contentVariants({ width, placement, scroll }), className)}
+        open={inline ? true : undefined}
+        className={cn(
+          contentVariants({ width, placement, scroll }),
+          inline && '!static !m-0 !translate-x-0 !translate-y-0 !h-auto !w-full',
+          className,
+        )}
         // React re-dispatches a nested <dialog>'s non-bubbling `close` to every
         // ancestor dialog's onClose through the React tree; only a dialog's own
         // close event may close it, or dismissing a picker closes its host.

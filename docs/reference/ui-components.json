@@ -8612,6 +8612,12 @@
           "type": "'center' | 'sheet-on-mobile'",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "inline",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Draw the dialog open in the page flow instead of as a modal in the top layer. For galleries and design captures: nothing is locked, focused "
         }
       ]
     },
