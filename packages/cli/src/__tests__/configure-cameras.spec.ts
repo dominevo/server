@@ -82,6 +82,8 @@ const answers = (extra: { [path: string]: unknown } = {}): { [path: string]: unk
     },
   ],
   'deviceManager.getCreationSchema': reolinkForm,
+  'integrations.listByAddon': [{ id: 'int-reolink', name: 'Reolink - Home' }],
+  'deviceManager.listAll': [{ id: 42, name: 'Garage' }],
   'localNetwork.getAddresses': ADDRESSES,
   ...extra,
 })
@@ -191,12 +193,15 @@ describe('configure_camera_add', () => {
         addonId: 'provider-reolink',
         type: 'camera',
         config: args.config,
+        integrationId: 'int-reolink',
       },
     })
     expect(done).toMatchObject({
       status: 'executed',
       result: {
         created: true,
+        verified: true,
+        integrationId: 'int-reolink',
         deviceId: 42,
         adminUi: 'https://hub.example.test/devices/42',
         incompleteUntilSecretSet: [{ status: 'secret-required', field: 'password' }],
@@ -264,5 +269,65 @@ describe('configure_camera_add', () => {
     )
     expect(noForm).toContain('"status":"unsupported"')
     expect(noForm).toContain('support_diagnose_camera')
+  })
+
+  it('creates the integration first when the provider has none, and puts the device in it', async () => {
+    const hub = gatedHub(
+      answers({
+        'integrations.listByAddon': [],
+        'integrationInstances.describe': {
+          kinds: [{ id: 'reolink', functionCap: 'device-provider' }],
+        },
+        'integrationInstances.createInstance': { id: 'int-new' },
+        'deviceManager.createDevice': { id: 42, name: 'Garage', stableId: 's' },
+      }),
+    )
+    const dry = dryRunOf(await addCamera(hub.ctx, args, undefined))
+    expect(JSON.stringify(dry.describe)).toContain('createsIntegration')
+    await addCamera(hub.ctx, args, dry.token)
+    const sent = writes(hub.calls)
+    expect(sent.map((c) => c.path)).toEqual([
+      'integrationInstances.createInstance',
+      'deviceManager.createDevice',
+    ])
+    expect(sent[0]).toMatchObject({
+      input: { addonId: 'provider-reolink', kind: 'reolink' },
+    })
+    expect(sent[1]).toMatchObject({ input: { integrationId: 'int-new' } })
+  })
+
+  it('refuses to guess among several integrations; integrationId picks one', async () => {
+    const hub = gatedHub(
+      answers({
+        'integrations.listByAddon': [
+          { id: 'int-a', name: 'A' },
+          { id: 'int-b', name: 'B' },
+        ],
+        'deviceManager.createDevice': { id: 42, name: 'Garage', stableId: 's' },
+      }),
+    )
+    const ambiguous = await addCamera(hub.ctx, args, undefined)
+    expect(dryRunOf(ambiguous).token).toBeUndefined()
+    expect(JSON.stringify(ambiguous)).toContain('int-b')
+    const dry = dryRunOf(await addCamera(hub.ctx, { ...args, integrationId: 'int-b' }, undefined))
+    await addCamera(hub.ctx, { ...args, integrationId: 'int-b' }, dry.token)
+    expect(writes(hub.calls)[0]).toMatchObject({
+      input: { integrationId: 'int-b' },
+    })
+  })
+
+  it('does not claim a device the device list does not show', async () => {
+    const hub = gatedHub(
+      answers({
+        'deviceManager.createDevice': { id: 42, name: 'Garage', stableId: 's' },
+        'deviceManager.listAll': [],
+      }),
+    )
+    const dry = dryRunOf(await addCamera(hub.ctx, args, undefined))
+    const done = await addCamera(hub.ctx, args, dry.token)
+    expect(done).toMatchObject({
+      status: 'executed',
+      result: { created: false, verified: false, deviceId: 42 },
+    })
   })
 })

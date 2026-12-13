@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The API catalogue lists the optional live user on the test-media notification method
 - The API catalogue lists the notification category field
+- MCP: configure_camera_scan lists discovery candidates with what each needs, configure_camera_adopt adopts them into their integration and reads each device back, and configure_camera_add no longer creates a device outside an integration
 
 ## [0.1.34] - 2026-12-13
 

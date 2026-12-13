@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The generic API tool points the camera scan and adopt mutations at their curated MCP tools
+
 ## [0.1.11] - 2026-12-13
 
 ### Changed
