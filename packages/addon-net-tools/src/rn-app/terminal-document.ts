@@ -21,8 +21,39 @@ export const TERMINAL_DOC_SCRIPT = `
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
+  var fontMin = 9;
+  var fontMax = 20;
+  function refit() { try { if (fit !== null) fit.fit(); } catch (e) {} }
+  function setFont(size) {
+    if (term === null || term.options.fontSize === size) return;
+    term.options.fontSize = size;
+    refit();
+  }
+  // Two fingers scale the text; the size is applied live and reported once the fingers lift.
+  var pinch = null;
+  function span(touches) {
+    var dx = touches[0].clientX - touches[1].clientX;
+    var dy = touches[0].clientY - touches[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function pinchStart(e) {
+    if (term === null || e.touches.length !== 2) return;
+    pinch = { span: span(e.touches), base: term.options.fontSize };
+  }
+  function pinchMove(e) {
+    if (pinch === null || e.touches.length !== 2 || pinch.span === 0) return;
+    var size = Math.round(pinch.base * span(e.touches) / pinch.span);
+    setFont(Math.min(fontMax, Math.max(fontMin, size)));
+  }
+  function pinchEnd() {
+    if (pinch === null) return;
+    pinch = null;
+    post({ t: 'font', size: term.options.fontSize });
+  }
   function start(message) {
     if (term !== null) return;
+    fontMin = message.fontMin;
+    fontMax = message.fontMax;
     term = new Terminal({
       cursorBlink: true,
       fontSize: message.fontSize,
@@ -41,9 +72,12 @@ export const TERMINAL_DOC_SCRIPT = `
     term.open(document.getElementById('term'));
     term.onData(function (d) { post({ t: 'data', d: d }); });
     term.onResize(function (size) { post({ t: 'resize', cols: size.cols, rows: size.rows }); });
-    var refit = function () { try { fit.fit(); } catch (e) {} };
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(refit).observe(document.body);
     window.addEventListener('resize', refit);
+    document.addEventListener('touchstart', pinchStart);
+    document.addEventListener('touchmove', pinchMove);
+    document.addEventListener('touchend', pinchEnd);
+    document.addEventListener('touchcancel', pinchEnd);
     refit();
     post({ t: 'ready', cols: term.cols, rows: term.rows });
   }
@@ -55,6 +89,7 @@ export const TERMINAL_DOC_SCRIPT = `
     else if (message.t === 'out') term.write(bytesOf(message.b64));
     else if (message.t === 'clear') term.reset();
     else if (message.t === 'focus') term.focus();
+    else if (message.t === 'font') setFont(message.size);
   }
   // A frame answers its parent only; a WebView gets the message on window (iOS) or document (Android).
   window.addEventListener('message', function (e) {

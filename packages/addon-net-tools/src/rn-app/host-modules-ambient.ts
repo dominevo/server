@@ -4,7 +4,13 @@
  * here is the review point for "does the host module really take it".
  */
 declare module 'react-native' {
-  import type { ComponentType, ForwardRefExoticComponent, ReactNode, RefAttributes } from 'react'
+  import type {
+    ComponentType,
+    ForwardRefExoticComponent,
+    ReactNode,
+    Ref,
+    RefAttributes,
+  } from 'react'
 
   export type StyleProp<T> = T | readonly StyleProp<T>[] | null | undefined | false
   type Size = number | string
@@ -140,6 +146,13 @@ declare module 'react-native' {
     readonly pointerEvents?: 'none' | 'box-none' | 'box-only' | 'auto'
     readonly onLayout?: (e: LayoutChangeEvent) => void
     readonly onTouchStart?: () => void
+    readonly ref?: Ref<ViewHandle>
+  }
+  /** The imperative handle of a View ref. */
+  export interface ViewHandle {
+    readonly measureInWindow: (
+      callback: (x: number, y: number, width: number, height: number) => void,
+    ) => void
   }
   export interface TextProps extends AccessibilityProps {
     readonly style?: StyleProp<TextStyle>
@@ -268,6 +281,15 @@ declare module 'react-native' {
       listener: (state: string) => void,
     ) => { readonly remove: () => void }
   }
+  export interface KeyboardEvent {
+    readonly endCoordinates: { readonly height: number }
+  }
+  export const Keyboard: {
+    readonly addListener: (
+      type: 'keyboardWillShow' | 'keyboardWillHide' | 'keyboardDidShow' | 'keyboardDidHide',
+      listener: (event: KeyboardEvent) => void,
+    ) => { readonly remove: () => void }
+  }
   export function useWindowDimensions(): { readonly width: number; readonly height: number }
 
   export interface PanResponderHandle {
@@ -314,4 +336,22 @@ declare module 'react-native-webview' {
     readonly testID?: string
   }
   export const WebView: ComponentType<WebViewProps & RefAttributes<WebViewHandle>>
+}
+
+declare module '@react-native-async-storage/async-storage' {
+  interface AsyncStorageStatic {
+    readonly getItem: (key: string) => Promise<string | null>
+    readonly setItem: (key: string, value: string) => Promise<void>
+  }
+  const AsyncStorage: AsyncStorageStatic
+  export default AsyncStorage
+}
+
+declare module 'react-native-safe-area-context' {
+  export function useSafeAreaInsets(): {
+    readonly top: number
+    readonly bottom: number
+    readonly left: number
+    readonly right: number
+  }
 }

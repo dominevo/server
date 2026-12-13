@@ -5,7 +5,16 @@
  * offers Reconnect. The page stays mounted while the host bar shows another tab, so the shell survives.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type ViewHandle,
+} from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Icon, useAuthHeaders, useHubUrl, useKitTheme } from '@dominevo/viewer-kit'
 import { ActionButton, ReadWarning } from './NetUi.js'
 import { TerminalSurface, type PagePort } from './TerminalSurface.js'
@@ -35,6 +44,16 @@ import {
   utf8Bytes,
   type TerminalKeyId,
 } from './terminal-keys.js'
+import {
+  clampFontSize,
+  loadHostFontStorage,
+  readFontSize,
+  stepFontSize,
+  TERMINAL_FONT,
+  writeFontSize,
+} from './terminal-font.js'
+import { keyBarBottomInset } from './terminal-keybar.js'
+import { useKeyboardHeight } from './use-keyboard-height.js'
 import { TERMINAL_DOCUMENT } from './xterm-assets.js'
 import { useNetT } from './use-net-t.js'
 
@@ -99,6 +118,12 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
   const authHeaders = useAuthHeaders()
   const [view, setView] = useState<View_>({ kind: 'starting' })
   const [ctrl, setCtrl] = useState(false)
+  const [fontSize, setFontSize] = useState<number | null>(null)
+  const fontRef = useRef<number>(TERMINAL_FONT.default)
+  const keyboardHeight = useKeyboardHeight()
+  const safeArea = useSafeAreaInsets()
+  const column = useRef<ViewHandle | null>(null)
+  const [bottomGap, setBottomGap] = useState(0)
   const ctrlRef = useRef(false)
   const client = useRef<TerminalClient | null>(null)
   const size = useRef({ cols: DEFAULT_COLS, rows: DEFAULT_ROWS })
@@ -136,6 +161,21 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
     [port],
   )
 
+  useEffect(() => {
+    let live = true
+    loadHostFontStorage()
+      .then(readFontSize)
+      .then((stored) => {
+        if (!live) return
+        fontRef.current = stored
+        setFontSize(stored)
+        post({ t: 'font', size: stored })
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [post])
   const connect = useCallback((): void => {
     const endpoint = endpointOf(size.current.cols, size.current.rows)
     if (endpoint.kind !== 'ready') return
@@ -150,7 +190,13 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
   const onPage = (message: DocMessage): void => {
     switch (message.t) {
       case 'hello':
-        post({ t: 'init', theme, fontSize: TYPOGRAPHY.size.md })
+        post({
+          t: 'init',
+          theme,
+          fontSize: fontRef.current,
+          fontMin: TERMINAL_FONT.min,
+          fontMax: TERMINAL_FONT.max,
+        })
         return
       case 'ready':
         size.current = { cols: message.cols, rows: message.rows }
@@ -159,6 +205,10 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
       case 'resize':
         size.current = { cols: message.cols, rows: message.rows }
         client.current?.resize(message.cols, message.rows)
+        return
+      case 'font':
+        // A pinch already resized the page; keep what it settled on.
+        keepFontSize(message.size)
         return
       case 'data': {
         const typed = applySticky(ctrlRef.current, message.d)
@@ -170,6 +220,20 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
         return
       }
     }
+  }
+
+  const keepFontSize = (size: number): void => {
+    const next = clampFontSize(size)
+    fontRef.current = next
+    setFontSize(next)
+    // save-discard: a live view preference on this device (like the key row), kept at once, not a settings form
+    void loadHostFontStorage().then((storage) => writeFontSize(storage, next))
+  }
+  const changeFont = (direction: -1 | 1): void => {
+    const next = stepFontSize(fontRef.current, direction)
+    if (next === fontRef.current) return
+    keepFontSize(next)
+    post({ t: 'font', size: next })
   }
 
   const onUnavailable = useCallback(
@@ -198,6 +262,14 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
     [],
   )
 
+  /** How far the column's bottom sits above the window's: the shell chrome below it (a tab bar). */
+  const measureGap = (): void => {
+    if (keyboardHeight > 0) return
+    column.current?.measureInWindow((_x, y, _w, height) => {
+      setBottomGap(Math.max(0, Math.round(windowSize.height - (y + height))))
+    })
+  }
+
   if (crossOrigin)
     return (
       <View style={styles.pad}>
@@ -214,9 +286,20 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
   const open = view.kind === 'open'
   const ended = view.kind === 'exited' || view.kind === 'refused' || view.kind === 'closed'
   const status = statusOf(view, t)
+  const shownFont = fontSize ?? TERMINAL_FONT.default
+  const bottomInset = keyBarBottomInset({
+    keyboardHeight,
+    safeAreaBottom: safeArea.bottom,
+    bottomGap,
+  })
 
   return (
-    <View style={styles.fill} testID="net-terminal">
+    <View
+      ref={column}
+      style={[styles.fill, { paddingBottom: bottomInset }]}
+      testID="net-terminal"
+      onLayout={measureGap}
+    >
       <View style={[styles.status, { borderBottomColor: colors.border }]}>
         <Text
           style={[
@@ -229,6 +312,20 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
         >
           {status}
         </Text>
+        <View style={styles.fontControls}>
+          <FontButton
+            label={t('net.terminal.font.smaller')}
+            glyph="A-"
+            disabled={shownFont <= TERMINAL_FONT.min}
+            onPress={() => changeFont(-1)}
+          />
+          <FontButton
+            label={t('net.terminal.font.larger')}
+            glyph="A+"
+            disabled={shownFont >= TERMINAL_FONT.max}
+            onPress={() => changeFont(1)}
+          />
+        </View>
         {view.kind !== 'starting' && terminalNeedsKeyCheck(view) ? (
           <ActionButton label={t('net.key.check')} icon="info" onPress={onCheckKey} />
         ) : ended ? (
@@ -292,6 +389,39 @@ function statusOf(view: View_, t: ReturnType<typeof useNetT>): string {
   }
 }
 
+function FontButton({
+  label,
+  glyph,
+  disabled,
+  onPress,
+}: {
+  readonly label: string
+  readonly glyph: string
+  readonly disabled: boolean
+  readonly onPress: () => void
+}): React.JSX.Element {
+  const { colors } = useKitTheme()
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={[
+        styles.fontButton,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          opacity: disabled ? 0.5 : 1,
+        },
+      ]}
+    >
+      <Text style={[styles.keyText, { color: colors.foreground }]}>{glyph}</Text>
+    </Pressable>
+  )
+}
+
 function KeyButton({
   label,
   icon,
@@ -343,6 +473,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xl,
     paddingVertical: SPACING.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  fontControls: { flexDirection: 'row', gap: SPACING.md },
+  fontButton: {
+    minWidth: 40,
+    minHeight: 32,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statusText: { flexShrink: 1, fontSize: TYPOGRAPHY.size.sm },
   keys: {

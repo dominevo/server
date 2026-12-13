@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Terminal: the text is smaller by default and scalable (A-/A+ or pinch, 9-20 pt, remembered on the device), and the key row now sits above the on-screen keyboard (or inside the bottom safe area when it is closed)
+
 ## [0.1.9] - 2026-12-13
 
 ### Changed

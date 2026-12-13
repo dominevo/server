@@ -235,5 +235,7 @@ export const EN: NetCatalog = {
     'net.terminal.key.down': 'Down',
     'net.terminal.key.left': 'Left',
     'net.terminal.key.right': 'Right',
+    'net.terminal.font.smaller': 'Smaller text',
+    'net.terminal.font.larger': 'Larger text',
   },
 }
