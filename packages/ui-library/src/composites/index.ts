@@ -293,6 +293,9 @@ export {
   isFieldVisible,
   NodeMultiSelectField,
   NodeSelectField,
+  WEB_FIELD_WIDGETS,
+  type WebFieldWidget,
+  type WebWidgetMap,
 } from './config-form-field'
 export type {
   ConfirmActionButtonProps,
