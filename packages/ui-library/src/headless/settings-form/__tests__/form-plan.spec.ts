@@ -127,3 +127,51 @@ describe('planSettingsForm on the shared device fixture', () => {
     expect(plan.sections[0]?.visible).toBe(false)
   })
 })
+
+describe('planSettingsForm showWhenScope', () => {
+  // The other section's field carries the default the gate reads while the form holds no value.
+  const schema = {
+    sections: [
+      {
+        id: 'a',
+        title: 'A',
+        fields: [{ type: 'boolean' as const, key: 'on', label: 'On', default: true }],
+      },
+      {
+        id: 'b',
+        title: 'B',
+        fields: [
+          {
+            type: 'text' as const,
+            key: 'extra',
+            label: 'Extra',
+            showWhen: { field: 'on', equals: true },
+          },
+        ],
+      },
+    ],
+  }
+
+  it('reads the gate default from the section by default: another section default is not seen', () => {
+    const plan = planSettingsForm(schema, {}, { registry: REGISTRY, isAdmin: true })
+    expect(plan.sections[1]?.visible).toBe(false)
+  })
+
+  it('reads the gate default from every field of the form when asked', () => {
+    const plan = planSettingsForm(
+      schema,
+      {},
+      { registry: REGISTRY, isAdmin: true, showWhenScope: 'form' },
+    )
+    expect(plan.sections[1]?.visible).toBe(true)
+  })
+
+  it('still follows a value the form holds, in either scope', () => {
+    const off = planSettingsForm(
+      schema,
+      { on: false },
+      { registry: REGISTRY, isAdmin: true, showWhenScope: 'form' },
+    )
+    expect(off.sections[1]?.visible).toBe(false)
+  })
+})

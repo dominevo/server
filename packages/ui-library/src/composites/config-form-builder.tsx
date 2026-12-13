@@ -7,7 +7,8 @@ import type {
   ConfigField,
   FieldProbeResult,
 } from '@dominevo/types'
-import { ConfigFormField, isFieldVisible, type ConfigFormFieldProps } from './config-form-field'
+import { ConfigFormField, WEB_FIELD_WIDGETS, type ConfigFormFieldProps } from './config-form-field'
+import { planSettingsForm } from '../headless/settings-form/form-plan'
 import { DisclosureChevron } from '../primitives/disclosure-chevron'
 import type { ProbeState } from './config-form-field'
 import {
@@ -99,18 +100,29 @@ type SchemaSection = ConfigSection | ConfigSectionWithValues
  * The sections worth drawing for these values: a section whose every field is hidden by its
  * `showWhen` (a provider's section while another provider is selected) would be a bare header, so
  * it is left out. A section declared with no fields at all is the author's choice and stays.
+ * The judgement is the engine's (`planSettingsForm`), so the web and the viewer agree on it.
  */
+function planVisibility(
+  schema: ConfigFormBuilderProps['schema'],
+  values: Record<string, unknown>,
+  showWhenScope: 'section' | 'form',
+): readonly boolean[] {
+  const plan = planSettingsForm(schema, values, {
+    registry: WEB_FIELD_WIDGETS,
+    // Role gating of a field is `ConfigFormField`'s own; the plan is asked about visibility only.
+    isAdmin: true,
+    showWhenScope,
+  })
+  return plan.sections.map((section) => section.visible)
+}
+
 function visibleSections(
-  allFields: readonly ConfigField[],
   schema: ConfigFormBuilderProps['schema'],
   values: Record<string, unknown>,
 ): readonly SchemaSection[] {
   const sections: readonly SchemaSection[] = schema.sections
-  return sections.filter(
-    (section) =>
-      section.fields.length === 0 ||
-      section.fields.some((field) => isFieldVisible(field, values, allFields)),
-  )
+  const visible = planVisibility(schema, values, 'form')
+  return sections.filter((section, index) => section.fields.length === 0 || visible[index] === true)
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +141,7 @@ function SectionCard({
   onAction,
   onChangeMany,
   adaptive,
+  visible,
   FieldComponent,
 }: {
   section: SchemaSection
@@ -143,6 +156,8 @@ function SectionCard({
   onAction?: FieldActionFn
   onChangeMany: ChangeManyFn
   adaptive: boolean
+  /** Adaptive only: the engine's verdict that one of the section's own fields is visible. */
+  visible: boolean
   FieldComponent: ComponentType<ConfigFormFieldProps>
 }) {
   const [collapsed, setCollapsed] = useState(section.defaultCollapsed ?? false)
@@ -154,7 +169,7 @@ function SectionCard({
   // `showWhen`, so a section of only those still renders.
   const sectionFields: readonly ConfigField[] = section.fields
   const scopeFields = adaptive ? sectionFields : allFields
-  if (adaptive && !sectionFields.some((field) => isFieldVisible(field, values, sectionFields))) {
+  if (adaptive && !visible) {
     return null
   }
 
@@ -291,7 +306,7 @@ export function ConfigFormBuilder({
     // schemas inside ItemFormDialog (OIDC, Training Providers, …).
     return (
       <div className={FORM_SECTIONS_GAP}>
-        {visibleSections(allFields, schema, renderedValues).map((section) => (
+        {visibleSections(schema, renderedValues).map((section) => (
           <div key={section.id} className="@container" data-settings-section={section.id}>
             <FormColumnsContext.Provider value={section.columns}>
               <div className={formGridClassWithGap(section.columns)}>
@@ -320,7 +335,8 @@ export function ConfigFormBuilder({
 
   // Adaptive sections drop themselves when empty, so every declared section goes to its card;
   // the default drops them here, judged against the whole form's fields.
-  const drawn = adaptiveSections ? sections : visibleSections(allFields, schema, renderedValues)
+  const sectionVisible = adaptiveSections ? planVisibility(schema, renderedValues, 'section') : []
+  const drawn = adaptiveSections ? sections : visibleSections(schema, renderedValues)
 
   return (
     <div className={FORM_SECTIONS_GAP}>
@@ -340,6 +356,7 @@ export function ConfigFormBuilder({
           onAction={onAction}
           onChangeMany={handleChangeMany}
           adaptive={adaptiveSections}
+          visible={sectionVisible[index] === true}
           FieldComponent={FieldComponent}
         />
       ))}
