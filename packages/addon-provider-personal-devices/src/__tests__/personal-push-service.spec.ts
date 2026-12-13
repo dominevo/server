@@ -82,6 +82,7 @@ async function setup() {
   }
   const owners = new Map<number, string | null>([[DEVICE, 'alice']])
   const devices = new Map<number, string>([[DEVICE, INSTALLATION]])
+  const appVersions = new Map<number, string>([[DEVICE, '0.1.83']])
   const clock = { now: T0 }
   const testMedia = vi.fn(
     async (input: NcProduceTestMediaInput): Promise<NcProduceTestMediaResult> => ({
@@ -101,7 +102,9 @@ async function setup() {
     hubId: async () => HUB_ID,
     device: (id) => {
       const installationId = devices.get(id)
-      return installationId === undefined ? null : { deviceId: id, installationId }
+      return installationId === undefined
+        ? null
+        : { deviceId: id, installationId, appVersion: appVersions.get(id) ?? '' }
     },
     ownerOf: async (id) => owners.get(id) ?? null,
     emit: (change) => events.push(change),
@@ -116,6 +119,7 @@ async function setup() {
     relay,
     service,
     owners,
+    appVersions,
     devices,
     clock,
     testMedia,
@@ -427,6 +431,63 @@ describe('send', () => {
       reason: 'key-invalid',
     })
     expect(world.relay.send).not.toHaveBeenCalled()
+  })
+})
+
+describe('media by app version (planning#1172)', () => {
+  const media = [
+    { mediaType: 'image' as const, url: 'https://hub.test/1.jpg' },
+    { mediaType: 'gif' as const, url: 'https://hub.test/2.gif' },
+    { mediaType: 'video' as const, url: 'https://hub.test/3.mp4' },
+    { mediaType: 'audio' as const, url: 'https://hub.test/4.m4a' },
+    { mediaType: 'image' as const, url: 'https://hub.test/5.jpg' },
+    { mediaType: 'image' as const, url: 'https://hub.test/6.jpg' },
+    { mediaType: 'live-grant' as const, url: 'https://hub.test/g' },
+  ]
+  const message = { body: 'Motion', format: 'text' as const, priority: 3, attachments: media }
+
+  async function attFor(version: string): Promise<{ att: unknown; world: World }> {
+    const world = await setup()
+    world.appVersions.set(DEVICE, version)
+    await world.service.registerPush(registerInput())
+    await world.service.send(DEVICE, message)
+    const request = world.relay.send.mock.calls[0]?.[0]
+    return { att: openEnvelope(String(request?.payload.e), key.privateKey).att, world }
+  }
+
+  it('an app below 0.1.83 gets four media and no audio, and the log says what was withheld', async () => {
+    const { att, world } = await attFor('0.1.82')
+    expect(att).toEqual([
+      'IMAGE:https://hub.test/1.jpg',
+      'GIF:https://hub.test/2.gif',
+      'VIDEO:https://hub.test/3.mp4',
+      'IMAGE:https://hub.test/5.jpg',
+      'LIVE_GRANT:https://hub.test/g',
+    ])
+    const call = world.logger.info.mock.calls.find((c) => String(c[0]).includes('withheld'))
+    expect(call?.[1]).toMatchObject({
+      tags: { deviceId: DEVICE },
+      meta: { audio: 1, overflow: 1, needsApp: '0.1.83' },
+    })
+  })
+
+  it.each(['', 'dev-build'])('an app version %j counts as old', async (version) => {
+    const { att } = await attFor(version)
+    expect(JSON.stringify(att)).not.toContain('AUDIO:')
+  })
+
+  it('0.1.83 gets the audio and up to eight media, with no withheld line', async () => {
+    const { att, world } = await attFor('0.1.83')
+    expect(att).toEqual([
+      'IMAGE:https://hub.test/1.jpg',
+      'GIF:https://hub.test/2.gif',
+      'VIDEO:https://hub.test/3.mp4',
+      'AUDIO:https://hub.test/4.m4a',
+      'IMAGE:https://hub.test/5.jpg',
+      'IMAGE:https://hub.test/6.jpg',
+      'LIVE_GRANT:https://hub.test/g',
+    ])
+    expect(logged(world)).not.toContain('withheld')
   })
 })
 

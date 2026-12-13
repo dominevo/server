@@ -109,6 +109,7 @@ export class PersonalDevice
       name: this.name,
       kind: this.config.get('kind'),
       model: this.config.get('model'),
+      appVersion: this.config.get('appVersion'),
       lastReportAt: this.config.get('lastReportAt'),
     }
   }

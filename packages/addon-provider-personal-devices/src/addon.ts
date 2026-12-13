@@ -284,7 +284,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         const handle = personalDeviceRegistry.device(deviceId)
         return handle === null
           ? null
-          : { deviceId, installationId: handle.snapshot().installationId }
+          : {
+              deviceId,
+              installationId: handle.snapshot().installationId,
+              appVersion: handle.snapshot().appVersion,
+            }
       },
       ownerOf: async (deviceId) => {
         const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })

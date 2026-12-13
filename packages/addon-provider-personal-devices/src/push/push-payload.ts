@@ -156,11 +156,23 @@ function shrinkingPlaintexts(notification: CanonicalNotification): PlainPayload[
   ]
 }
 
+/** The media prefixes the first `step` shrink steps cut, in the order they were cut (tail first). */
+function cutMediaOf(notification: CanonicalNotification, step: number): string[] {
+  const media = attachmentsOf(notification).filter((item) => !isLiveEntry(item))
+  const cuts = Math.min(step, media.length)
+  return media
+    .slice(media.length - cuts)
+    .reverse()
+    .map((item) => item.slice(0, item.indexOf(':')))
+}
+
 export interface BuiltRelayPush {
   readonly payload: RelayPayload
   readonly priority: 5 | 10
   /** What was left out to fit the budget, for the log. */
   readonly trimmed: boolean
+  /** The media entries the shrink cut (prefix and position), bottom first, for the log. */
+  readonly cutMedia: readonly string[]
 }
 
 export class PayloadTooLargeError extends Error {
@@ -197,7 +209,12 @@ export async function buildRelayPush(input: {
     const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
     const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
     if (Buffer.byteLength(JSON.stringify(payload), 'utf8') <= RELAY_PAYLOAD_BUDGET_BYTES) {
-      return { payload, priority: notification.priority <= 2 ? 5 : 10, trimmed: index > 0 }
+      return {
+        payload,
+        priority: notification.priority <= 2 ? 5 : 10,
+        trimmed: index > 0,
+        cutMedia: cutMediaOf(notification, index),
+      }
     }
   }
   throw new PayloadTooLargeError()

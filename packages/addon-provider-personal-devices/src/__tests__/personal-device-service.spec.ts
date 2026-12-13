@@ -86,6 +86,7 @@ function harness(): Harness {
           name: input.name,
           kind: input.kind,
           model: input.model,
+          appVersion: input.appVersion,
           lastReportAt: device.lastReportAt,
         }),
         refreshInfo: async () => {},

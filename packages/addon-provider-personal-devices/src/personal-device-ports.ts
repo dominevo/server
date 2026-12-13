@@ -13,6 +13,8 @@ export interface PersonalDeviceSnapshot {
   readonly name: string
   readonly kind: PersonalDeviceKind
   readonly model: string
+  /** The app version of the last registration; empty when it never reported one. */
+  readonly appVersion: string
   readonly lastReportAt: number | null
 }
 

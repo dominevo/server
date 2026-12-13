@@ -209,6 +209,49 @@ describe('buildRelayPush', () => {
     expect(built.trimmed).toBe(true)
   })
 
+  it('carries audio as AUDIO:<url> after the video and cuts it first, naming the cut (planning#1172)', async () => {
+    const pad = 'p'.repeat(600)
+    const all = notification({
+      attachments: [
+        { mediaType: 'image', url: `https://hub.test/${pad}.jpg` },
+        { mediaType: 'gif', url: `https://hub.test/${pad}.gif` },
+        { mediaType: 'video', url: `https://hub.test/${pad}.mp4` },
+        { mediaType: 'audio', url: `https://hub.test/${pad}.m4a` },
+        { mediaType: 'live-grant', url: 'https://hub.test/g' },
+      ],
+    })
+    const small = await buildRelayPush({
+      notification: notification({
+        attachments: [
+          { mediaType: 'video', url: 'https://hub.test/a.mp4' },
+          { mediaType: 'audio', url: 'https://hub.test/a.m4a' },
+        ],
+      }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    expect(openEnvelope(small.payload.e, key.privateKey).att).toEqual([
+      'VIDEO:https://hub.test/a.mp4',
+      'AUDIO:https://hub.test/a.m4a',
+    ])
+    expect(small.cutMedia).toEqual([])
+    const built = await buildRelayPush({
+      notification: all,
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    const opened = openEnvelope(built.payload.e, key.privateKey).att
+    const att = Array.isArray(opened)
+      ? opened.filter((item): item is string => typeof item === 'string')
+      : []
+    expect(att.some((item) => item.startsWith('AUDIO:'))).toBe(false)
+    expect(att[0]).toMatch(/^IMAGE:/)
+    expect(att.at(-1)).toBe('LIVE_GRANT:https://hub.test/g')
+    expect(built.cutMedia[0]).toBe('AUDIO')
+  })
+
   it('under payload pressure drops the images but keeps the live entry', async () => {
     const grant = 'https://hub.test/addon/x/nc-action/live-1?exp=1&sig=a'
     const built = await buildRelayPush({

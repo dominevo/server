@@ -21,7 +21,7 @@ export function deviceIdOfAppTarget(targetId: string): number | null {
 
 /**
  * The kind descriptor. The media the notification center produced for the event, in its order
- * (still first, then the GIF, the clip, the other cameras): up to `max` of them, counted by the
+ * (still first, then the GIF, the clip, the event audio, the other cameras): up to `max` of them, counted by the
  * degrade engine WITHOUT the live entries. The push builder drops them from the tail when the
  * sealed payload is over budget, so the first still survives longest. `live-grant` is an
  * exchange link the extension posts for a watch-only page (planning#971); it takes no media slot.
@@ -35,7 +35,11 @@ export function dominevoAppTargetKind(addonId: string): TargetKind {
     configSchema: { sections: [] },
     supportsDiscovery: false,
     caps: {
-      attachments: { mediaTypes: ['image', 'gif', 'video', 'live-grant'], mode: 'url', max: 4 },
+      attachments: {
+        mediaTypes: ['image', 'gif', 'video', 'audio', 'live-grant'],
+        mode: 'url',
+        max: 8,
+      },
       actions: 3,
       actionIcons: false,
       levels: [],

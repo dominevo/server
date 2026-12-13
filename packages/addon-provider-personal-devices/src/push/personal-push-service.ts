@@ -12,6 +12,7 @@ import {
   type IScopedLogger,
 } from '@dominevo/types'
 import { personalDeviceError } from '../personal-device-errors.js'
+import { AUDIO_MIN_APP_VERSION, restrictForApp } from './app-media-support.js'
 import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
 import { type CanonicalNotification, PayloadTooLargeError, buildRelayPush } from './push-payload.js'
 import type { PushRegistrationBody } from './push-record-kinds.js'
@@ -41,6 +42,8 @@ export interface PushChange {
 export interface PushDeviceView {
   readonly deviceId: number
   readonly installationId: string
+  /** The app version of its last registration; empty when unknown (counts as an old app). */
+  readonly appVersion: string
 }
 
 export interface PersonalPushPorts {
@@ -258,10 +261,20 @@ export class PersonalPushService {
       })
       return { status: 'push-lost', reason: row.body.lostReason ?? 'unknown' }
     }
+    const restricted = restrictForApp(notification, this.ports.device(deviceId)?.appVersion ?? '')
+    if (restricted.withheld.audio > 0 || restricted.withheld.overflow > 0) {
+      this.ports.logger.info(
+        'personal device push: media withheld, the registered app is older than the one that opens it',
+        {
+          tags: { deviceId },
+          meta: { ...restricted.withheld, needsApp: AUDIO_MIN_APP_VERSION },
+        },
+      )
+    }
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
-        notification,
+        notification: restricted.notification,
         publicKeyJwk: row.body.publicKeyJwk,
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,
@@ -279,6 +292,12 @@ export class PersonalPushService {
         meta: { reason },
       })
       return { status: 'not-sendable', reason }
+    }
+    if (built.cutMedia.length > 0) {
+      this.ports.logger.info('personal device push: media cut to fit the payload budget', {
+        tags: { deviceId },
+        meta: { cut: built.cutMedia },
+      })
     }
     const outcome = await this.ports.relay.send({
       baseUrl: this.ports.relayBaseUrl,
