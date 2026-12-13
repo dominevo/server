@@ -15,6 +15,9 @@
  *     D103 reach), so a non-admin names the addon it wants (`addon:<id>`);
  *   - `preferences-self` → the caller holds it (a token so minted reaches its
  *     SUBJECT's own preferences, never anyone else's, D894);
+ *   - a capability scope for a PERSON (a grants row, D1130) → every method it
+ *     reaches is one the person reaches (baseline or a held feature, never
+ *     admin, no device-scope cap); all or nothing (`capabilityScopeReachableUnderGrants`);
  *   - a capability grant → the caller holds the SAME grant (type, target or
  *     selector, linked-device rule) with every flavour asked. Narrowing a
  *     selector is not inferred: a caller who wants a narrower device grant
@@ -25,7 +28,8 @@
  */
 import type { CredentialScope, MethodAccess, ShareViewGrant, UserScope } from '@dominevo/types'
 import { authorize, scopeSetSubject } from '@dominevo/server/system'
-import { ADMIN_SCOPE, capabilityScopesOf } from '@dominevo/types'
+import { ADMIN_SCOPE, capabilityScopesOf, grantItemsOf } from '@dominevo/types'
+import { capabilityScopeReachableUnderGrants } from './capability-scope-reach.js'
 import { DEVICE_COMMAND_PROBE } from '../api/trpc/device-access.js'
 import { filterViewableDeviceIds } from '../api/trpc/principal-visibility.js'
 import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
@@ -158,7 +162,14 @@ export function scopesWithin(
     const covered = heldCapability.some(
       (h) => h.type !== 'grants' && grantKey(h) === key && accessCovered(scope.access, h.access),
     )
-    if (!covered) return { ok: false, reason: `you do not hold ${describe(scope)}` }
+    if (covered) continue
+    const items = grantItemsOf(heldCapability)
+    if (items !== null && scope.type === 'capability') {
+      const reach = capabilityScopeReachableUnderGrants(scope, items)
+      if (reach.ok) continue
+      return { ok: false, reason: reach.reason }
+    }
+    return { ok: false, reason: `you do not hold ${describe(scope)}` }
   }
   return { ok: true }
 }
@@ -228,7 +239,16 @@ export function intersectScopes(
       held.flatMap((h) => (h.type !== 'grants' && grantKey(h) === key ? [...h.access] : [])),
     )
     const access = scope.access.filter((a) => heldAccess.has(a))
-    if (access.length > 0) out.push({ ...scope, access })
+    if (access.length > 0) {
+      out.push({ ...scope, access })
+      continue
+    }
+    // A person's capability scope survives whole or not at all: revoking a
+    // feature drops it entirely (planning#1042).
+    const items = grantItemsOf(held)
+    if (items !== null && scope.type === 'capability') {
+      if (capabilityScopeReachableUnderGrants(scope, items).ok) out.push(scope)
+    }
   }
   return out
 }

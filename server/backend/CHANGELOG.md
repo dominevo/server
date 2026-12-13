@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Event media can include the camera audio for notifications (new audio kind on the stream broker capability)
+- A person can now mint an API token narrowed to one capability whose methods they already reach (baseline or a held feature, never admin or device-scope); it is dropped whole if they later lose that reach.
 
 ## [0.1.123] - 2026-12-13
 

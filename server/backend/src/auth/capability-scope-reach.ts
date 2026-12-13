@@ -1,0 +1,61 @@
+/**
+ * Can a PERSON (a D1130 grants row) carry one capability token scope? (planning#1042)
+ *
+ * A capability scope `{type:'capability', target, access}` reaches every
+ * `METHOD_ACCESS_MAP` entry of that cap whose access is listed. A person may
+ * hand that reach to a token only when EVERY such method is one the person
+ * already reaches — role baseline, or a feature they hold — and none is
+ * `admin`. It is all or nothing: a token is never trimmed to the methods the
+ * person happens to reach.
+ *
+ * Methods of a DEVICE-scope cap (and role `device`) are refused outright: a
+ * capability row is cross-device on a device-scope cap, so such a token would
+ * reach devices the person's grants do not cover. A system-scope method that
+ * names devices is already cut by the matcher (no device row in the token).
+ *
+ * `scopesWithin` asks it at mint time, `intersectScopes` on every verify, so
+ * revoking a feature from the person empties the token.
+ */
+import type { GrantItem, UserScope } from '@dominevo/types'
+import { grantsHoldRole, METHOD_ACCESS_MAP } from '@dominevo/types'
+import { effectiveFeaturesOfItems } from '@dominevo/server/system'
+
+export type CapabilityScopeRow = Extract<UserScope, { readonly type: 'capability' }>
+
+export type CapabilityReachVerdict =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: string }
+
+export function capabilityScopeReachableUnderGrants(
+  scope: CapabilityScopeRow,
+  items: readonly GrantItem[],
+): CapabilityReachVerdict {
+  const reached = Object.entries(METHOD_ACCESS_MAP).filter(
+    ([, meta]) => meta.capName === scope.target && scope.access.includes(meta.access),
+  )
+  if (reached.length === 0) {
+    return {
+      ok: false,
+      reason: `capability '${scope.target}' has no method at [${scope.access.join(',')}] to carry`,
+    }
+  }
+  const effective = effectiveFeaturesOfItems(items)
+  for (const [path, meta] of reached) {
+    if (meta.capScope === 'device' || meta.role === 'device') {
+      return {
+        ok: false,
+        reason: `capability '${scope.target}' reaches device methods ('${path}'), which a token cannot limit to your devices — mint a share-view or device scope instead`,
+      }
+    }
+    if (!grantsHoldRole(meta.role, meta.featureId, effective)) {
+      return {
+        ok: false,
+        reason:
+          meta.role === 'feature'
+            ? `capability '${scope.target}' reaches '${path}', which needs the '${meta.featureId}' feature you do not have`
+            : `capability '${scope.target}' reaches '${path}', which is for administrators`,
+      }
+    }
+  }
+  return { ok: true }
+}
