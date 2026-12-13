@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-13
+
 ### Changed
 
 - Opening a host now shows Files, Terminal and Tools tabs; the Terminal tab runs an SSH shell with Esc, Tab, Ctrl and arrow keys on a phone, and a Check key action when the host key is the problem (needs viewer host API 5)
