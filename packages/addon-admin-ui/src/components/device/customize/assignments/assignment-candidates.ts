@@ -8,7 +8,7 @@
 import {
   type CompositionSourceRef,
   compositionSourceKey,
-  DeviceType,
+  isPickable,
   SOURCE_CAP_ACTIVE_FIELD,
   SOURCE_CAPS,
 } from '@dominevo/types'
@@ -109,7 +109,7 @@ export function candidateDetail(
 }
 
 function offered(device: CandidateDevice, input: SourceCandidatesInput): boolean {
-  if (device.id === input.hostId || device.type === DeviceType.Container) return false
+  if (device.id === input.hostId || !isPickable(device)) return false
   if (input.excludeCameras && device.isCamera) return false
   const key = compositionSourceKey({ addonId: device.addonId, stableId: device.stableId })
   return !input.assigned.has(key)

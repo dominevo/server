@@ -1,0 +1,486 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { adoptCameras, configureCameraScan } from '../mcp/configure-camera-adopt.js'
+import { READBACK_WAIT_MS } from '../mcp/configure-camera-landing.js'
+import { ADDRESSES, dryRunOf, gatedHub, writes } from './configure-fixtures.js'
+
+const garage = {
+  stableId: 'mac-aa',
+  type: 'camera',
+  suggestedName: 'Garage',
+  prefilledConfig: { host: '192.0.2.10' },
+}
+const needsKey = {
+  stableId: 'mac-bb',
+  type: 'camera',
+  suggestedName: 'Porch',
+  prefilledConfig: { host: '192.0.2.11' },
+  needsParams: ['encryptionKey', 'pairingCode'],
+}
+const owned = {
+  stableId: 'mac-cc',
+  type: 'camera',
+  suggestedName: 'Yard',
+  prefilledConfig: {},
+  alreadyOnboarded: true,
+  onboardedDeviceId: 7,
+  onboardedName: 'Yard cam',
+}
+const hubSetup = {
+  stableId: 'hub-1',
+  type: 'hub',
+  suggestedName: 'Home Hub',
+  prefilledConfig: { host: '192.0.2.20', setupIntegration: true },
+}
+
+const base = (extra: { [path: string]: unknown } = {}): { [path: string]: unknown } => ({
+  'deviceManager.discoverAllProviders': {
+    groups: [
+      {
+        addonId: 'provider-reolink',
+        label: 'Reolink',
+        candidates: [garage, needsKey, owned, hubSetup],
+        error: null,
+      },
+      {
+        addonId: 'provider-onvif',
+        label: 'ONVIF',
+        candidates: [],
+        error: 'timeout',
+      },
+    ],
+  },
+  'integrations.listByAddon': [{ id: 'int-reolink', name: 'Reolink - Home' }],
+  'integrationInstances.describe': {
+    kinds: [{ id: 'reolink', functionCap: 'device-provider' }],
+  },
+  'localNetwork.getAddresses': ADDRESSES,
+  ...extra,
+})
+
+/** Run a call whose read-back waits once, without waiting for real. */
+async function settled<T>(call: Promise<T>): Promise<T> {
+  await vi.advanceTimersByTimeAsync(READBACK_WAIT_MS)
+  return call
+}
+
+const id = (stableId: string): string => `provider-reolink::${stableId}`
+
+describe('configure_camera_scan', () => {
+  it('lists provider, landing, needs and blocked reasons; names only, never values', async () => {
+    const hub = gatedHub(base())
+    const out = await configureCameraScan(hub.ctx)
+    if (out.status !== 'ok') throw new Error('expected ok')
+    const by = (s: string) => out.candidates?.find((c) => c.stableId === s)
+    expect(by('mac-aa')).toMatchObject({
+      candidateId: id('mac-aa'),
+      provider: { addonId: 'provider-reolink', label: 'Reolink' },
+      path: 'adopt-device',
+      lands: { integrationId: 'int-reolink' },
+      selectable: true,
+      blockedReason: null,
+      needsParams: [],
+    })
+    expect(by('mac-bb')).toMatchObject({
+      needsParams: ['encryptionKey', 'pairingCode'],
+      needsSecret: true,
+    })
+    expect(by('mac-cc')).toMatchObject({ selectable: false })
+    expect(by('mac-cc')?.blockedReason).toContain('Yard cam')
+    expect(by('hub-1')).toMatchObject({
+      path: 'create-integration',
+      lands: { createsIntegration: true },
+    })
+    expect(out.providerErrors).toEqual([{ addonId: 'provider-onvif', error: 'timeout' }])
+    expect(JSON.stringify(out)).not.toContain('192.0.2.10')
+    expect(writes(hub.calls).every((c) => c.path === 'deviceManager.discoverAllProviders')).toBe(
+      true,
+    )
+  })
+})
+
+describe('which needsParams are secrets', () => {
+  const formOf = (fields: readonly { key: string; secret?: boolean }[]) => ({
+    sections: [
+      {
+        id: 's',
+        fields: fields.map((f) => ({
+          type: 'text',
+          key: f.key,
+          label: f.key,
+          ...(f.secret === true ? { secret: true } : {}),
+        })),
+      },
+    ],
+  })
+  const withNeeds = (needsParams: readonly string[], form: unknown) =>
+    gatedHub(
+      base({
+        'deviceManager.discoverAllProviders': {
+          groups: [
+            {
+              addonId: 'provider-reolink',
+              label: 'Reolink',
+              candidates: [{ ...garage, needsParams }],
+              error: null,
+            },
+          ],
+        },
+        'deviceManager.getCreationSchema': form,
+      }),
+    )
+  const scanOf = async (hub: ReturnType<typeof gatedHub>) => {
+    const out = await configureCameraScan(hub.ctx)
+    if (out.status !== 'ok') throw new Error('expected ok')
+    return out.candidates?.[0]
+  }
+
+  it('the creation schema decides: an oddly named secret is one', async () => {
+    const hub = withNeeds(['zebra'], formOf([{ key: 'zebra', secret: true }]))
+    expect(await scanOf(hub)).toMatchObject({
+      needsSecret: true,
+      needsParams: ['zebra'],
+    })
+  })
+
+  it('a name that looks like a secret but the schema says is plain is not one', async () => {
+    const hub = withNeeds(
+      ['keyframe', 'postcode'],
+      formOf([{ key: 'keyframe' }, { key: 'postcode' }]),
+    )
+    expect(await scanOf(hub)).toMatchObject({ needsSecret: false })
+  })
+
+  it('a name the form lacks falls back to the name heuristic', async () => {
+    const hub = withNeeds(['apiToken'], formOf([{ key: 'host' }]))
+    expect(await scanOf(hub)).toMatchObject({ needsSecret: true })
+  })
+
+  it('a candidate that needs a secret sends ALL its params to the admin UI', async () => {
+    const hub = withNeeds(
+      ['username', 'zebra'],
+      formOf([{ key: 'username' }, { key: 'zebra', secret: true }]),
+    )
+    const args = { candidateIds: [id('mac-aa')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    expect(JSON.stringify(dry.describe)).toContain('"status":"needs-secret"')
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    const text = JSON.stringify(done)
+    expect(text).not.toContain('manual')
+    expect(text).toContain('integrations/provider-reolink')
+    expect(text).toContain('"params":["username","zebra"]')
+  })
+})
+
+describe('configure_camera_adopt', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('adopts into the existing integration and reads the device back', async () => {
+    const hub = gatedHub(
+      base({
+        'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
+        'deviceManager.listAll': [{ id: 31, name: 'Garage' }],
+      }),
+    )
+    const args = { candidateIds: [id('mac-aa')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    expect(writes(hub.calls).every((c) => c.path === 'deviceManager.discoverAllProviders')).toBe(
+      true,
+    )
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    const adopt = hub.calls.find((c) => c.path === 'deviceManager.adoptDevice')
+    expect(adopt?.input).toMatchObject({
+      addonId: 'provider-reolink',
+      integrationId: 'int-reolink',
+    })
+    expect(done).toMatchObject({
+      status: 'executed',
+      result: {
+        adopted: 1,
+        requested: 1,
+        results: [
+          {
+            status: 'adopted',
+            deviceId: 31,
+            verified: true,
+            integrationId: 'int-reolink',
+          },
+        ],
+      },
+    })
+  })
+
+  it('says not-found-after-adopt when the device list does not show the device', async () => {
+    const hub = gatedHub(
+      base({
+        'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
+        'deviceManager.listAll': [],
+      }),
+    )
+    const args = { candidateIds: [id('mac-aa')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    expect(done).toMatchObject({
+      result: {
+        adopted: 0,
+        results: [{ status: 'not-found-after-adopt', verified: false }],
+      },
+    })
+  })
+
+  it('reads the device list once more after a short wait: a device that registers late is adopted', async () => {
+    let reads = 0
+    const hub = gatedHub(
+      base({
+        'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
+        'deviceManager.listAll': () => {
+          reads += 1
+          return reads === 1 ? [] : [{ id: 31, name: 'Garage' }]
+        },
+      }),
+    )
+    const args = { candidateIds: [id('mac-aa')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    vi.useFakeTimers()
+    const done = await settled(adoptCameras(hub.ctx, args, dry.token))
+    expect(done).toMatchObject({
+      result: { adopted: 1, results: [{ status: 'adopted', verified: true }] },
+    })
+    expect(reads).toBe(2)
+  })
+
+  it('reports each of six candidates on its own: one adopted, the rest named with a reason', async () => {
+    const fail = new Error('port 9000 refused')
+    let n = 0
+    const hub = gatedHub(
+      base({
+        'deviceManager.adoptDevice': () => {
+          n += 1
+          if (n === 1) return { id: 31, name: 'Garage' }
+          throw fail
+        },
+        'deviceManager.listAll': [{ id: 31, name: 'Garage' }],
+      }),
+    )
+    const args = {
+      candidateIds: [id('mac-aa'), id('mac-bb'), id('mac-cc'), id('mac-zz'), id('mac-aa')],
+    }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    if (done.status !== 'executed') throw new Error('expected executed')
+    const text = JSON.stringify(done.result)
+    expect(done.result).toMatchObject({ adopted: 1, requested: 5 })
+    expect(text).toContain('"status":"needs-secret"')
+    expect(text).toContain('"status":"blocked"')
+    expect(text).toContain('"status":"not-found"')
+    expect(text).toContain('port 9000 refused')
+    expect(text).toContain('"adminUi":"https://hub.example.test/integrations/provider-reolink"')
+  })
+
+  it('sets an integration candidate up with createInstance and reads the integration back', async () => {
+    const hub = gatedHub(
+      base({
+        'integrationInstances.createInstance': { id: 'int-hub' },
+        'integrations.listByAddon': [{ id: 'int-reolink', name: 'Reolink - Home' }],
+      }),
+    )
+    const args = { candidateIds: [id('hub-1')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    vi.useFakeTimers()
+    const done = await settled(adoptCameras(hub.ctx, args, dry.token))
+    const create = hub.calls.find((c) => c.path === 'integrationInstances.createInstance')
+    expect(create?.input).toMatchObject({
+      addonId: 'provider-reolink',
+      kind: 'reolink',
+      originStableId: 'hub-1',
+      values: { host: '192.0.2.20' },
+    })
+    expect(JSON.stringify(create?.input)).not.toContain('setupIntegration')
+    expect(done).toMatchObject({
+      result: {
+        adopted: 0,
+        results: [{ status: 'not-found-after-adopt', integrationId: 'int-hub' }],
+      },
+    })
+  })
+
+  it('an integration candidate is integration-created, with its integrationId, never adopted', async () => {
+    const hub = gatedHub(
+      base({
+        'integrationInstances.createInstance': { id: 'int-hub' },
+        'integrations.listByAddon': [
+          { id: 'int-reolink', name: 'Reolink - Home' },
+          { id: 'int-hub', name: 'Reolink - Home 2' },
+        ],
+      }),
+    )
+    const args = { candidateIds: [id('hub-1')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    expect(done).toMatchObject({
+      result: {
+        adopted: 0,
+        integrationsCreated: 1,
+        results: [{ status: 'integration-created', integrationId: 'int-hub', verified: true }],
+      },
+    })
+  })
+
+  it('with several integrations and no integrationId the candidate is skipped at preview, options listed', async () => {
+    const hub = gatedHub(
+      base({
+        'integrations.listByAddon': [
+          { id: 'int-a', name: 'A' },
+          { id: 'int-b', name: 'B' },
+        ],
+        'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
+        'deviceManager.listAll': [{ id: 31, name: 'Garage' }],
+      }),
+    )
+    const dry = dryRunOf(await adoptCameras(hub.ctx, { candidateIds: [id('mac-aa')] }, undefined))
+    expect(dry.token).toBeUndefined()
+    expect(dry.describe).toMatchObject({
+      willAdopt: [],
+      skipped: [{ status: 'ambiguous' }],
+    })
+    expect(JSON.stringify(dry.describe)).toContain('int-b')
+    const picked = dryRunOf(
+      await adoptCameras(
+        hub.ctx,
+        { candidateIds: [id('mac-aa')], integrationId: 'int-b' },
+        undefined,
+      ),
+    )
+    expect(picked.token).toBeDefined()
+    expect(picked.describe).toMatchObject({ willAdopt: [id('mac-aa')], skipped: [] })
+  })
+
+  it('creates the integration first when the provider has none', async () => {
+    const hub = gatedHub(
+      base({
+        'integrations.listByAddon': [],
+        'integrationInstances.createInstance': { id: 'int-new' },
+        'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
+        'deviceManager.listAll': [{ id: 31, name: 'Garage' }],
+      }),
+    )
+    const args = { candidateIds: [id('mac-aa')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    await adoptCameras(hub.ctx, args, dry.token)
+    const paths = hub.calls.filter((c) => c.method === 'POST').map((c) => c.path)
+    expect(paths.indexOf('integrationInstances.createInstance')).toBeLessThan(
+      paths.indexOf('deviceManager.adoptDevice'),
+    )
+    expect(hub.calls.find((c) => c.path === 'deviceManager.adoptDevice')?.input).toMatchObject({
+      integrationId: 'int-new',
+    })
+  })
+
+  it('a manual add goes through createDevice with the integrationId and is verified', async () => {
+    const form = {
+      sections: [
+        {
+          id: 's',
+          fields: [{ type: 'text', key: 'host', label: 'Host', required: true }],
+        },
+      ],
+    }
+    const hub = gatedHub(
+      base({
+        'addons.list': [
+          {
+            manifest: {
+              id: 'provider-reolink',
+              name: 'Reolink',
+              packageName: '@dominevo/addon-provider-reolink',
+              packageVersion: '1.0.0',
+              capabilities: ['device-provider'],
+            },
+          },
+        ],
+        'deviceManager.discoveryProviders': { providers: [] },
+        'deviceManager.getCreationSchema': form,
+        'deviceManager.createDevice': { id: 40, name: 'Hand', stableId: 's' },
+        'deviceManager.listAll': [{ id: 40, name: 'Hand' }],
+      }),
+    )
+    const args = {
+      manual: { addonId: 'provider-reolink', config: { host: '192.0.2.50' } },
+    }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    expect(hub.calls.find((c) => c.path === 'deviceManager.createDevice')?.input).toMatchObject({
+      integrationId: 'int-reolink',
+    })
+    expect(done).toMatchObject({
+      result: { adopted: 1, results: [{ status: 'adopted', verified: true }] },
+    })
+  })
+
+  it('a manual add that still needs its password says so in the preview and in the result', async () => {
+    const form = {
+      sections: [
+        {
+          id: 's',
+          fields: [
+            { type: 'text', key: 'host', label: 'Host', required: true },
+            {
+              type: 'password',
+              key: 'password',
+              label: 'Password',
+              required: true,
+            },
+          ],
+        },
+      ],
+    }
+    const hub = gatedHub(
+      base({
+        'addons.list': [
+          {
+            manifest: {
+              id: 'provider-reolink',
+              name: 'Reolink',
+              packageName: '@dominevo/addon-provider-reolink',
+              packageVersion: '1.0.0',
+              capabilities: ['device-provider'],
+            },
+          },
+        ],
+        'deviceManager.discoveryProviders': { providers: [] },
+        'deviceManager.getCreationSchema': form,
+        'deviceManager.createDevice': { id: 40, name: 'Hand', stableId: 's' },
+        'deviceManager.listAll': [{ id: 40, name: 'Hand' }],
+      }),
+    )
+    const args = {
+      manual: { addonId: 'provider-reolink', config: { host: '192.0.2.50' } },
+    }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    expect(JSON.stringify(dry.describe)).toContain('"field":"password"')
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    expect(done).toMatchObject({
+      result: {
+        results: [
+          {
+            status: 'adopted',
+            adminUi: 'https://hub.example.test/integrations/provider-reolink',
+            incompleteUntilSecretSet: [{ status: 'secret-required', field: 'password' }],
+          },
+        ],
+      },
+    })
+  })
+
+  it('refuses both inputs together and neither', async () => {
+    const hub = gatedHub(base())
+    const both = await adoptCameras(
+      hub.ctx,
+      { candidateIds: [id('mac-aa')], manual: { addonId: 'x', config: {} } },
+      undefined,
+    )
+    expect(dryRunOf(both).token).toBeUndefined()
+    expect(dryRunOf(await adoptCameras(hub.ctx, {}, undefined)).token).toBeUndefined()
+  })
+})

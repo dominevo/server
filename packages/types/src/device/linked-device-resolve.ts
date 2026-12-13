@@ -10,7 +10,8 @@
  * published `@dominevo/server` and a restart (D16), which is not what a
  * convenience button is worth.
  */
-import { DeviceType } from './device-type.js'
+import { isPickable, isStructuralContainer } from './device-grouping.js'
+import type { DeviceType } from './device-type.js'
 import {
   primaryChildPreferenceOf,
   resolveContainerPrimaryChild,
@@ -69,7 +70,7 @@ export function expandContainer(
   if (visited.has(id)) return
   const candidate = byId.get(id)
   if (!candidate) return
-  if (candidate.type !== DeviceType.Container) {
+  if (isPickable(candidate)) {
     out.add(id)
     return
   }
@@ -146,11 +147,11 @@ export function legacyAutoLinkIds(params: {
   const ids = new Set<number>()
   const expand = (id: number): void => expandContainer(id, byId, byParent, new Set(), ids)
   for (const c of candidates) {
-    if (c.type === DeviceType.Container) continue
+    if (!isPickable(c)) continue
     if (c.location !== selfLocation) continue
     if (c.parentDeviceId === selfId) continue
     const parent = c.parentDeviceId !== null ? byId.get(c.parentDeviceId) : undefined
-    if (parent !== undefined && parent.type === DeviceType.Container) {
+    if (parent !== undefined && isStructuralContainer(parent)) {
       expand(parent.id)
       continue
     }

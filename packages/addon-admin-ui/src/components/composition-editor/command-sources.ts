@@ -3,7 +3,12 @@
  * picker suggests first. A suggestion is a presentation, never a link (D356):
  * nothing here picks a device — the operator does, in the shared picker.
  */
-import { compositionSourceKey, type CompositionSourceRef, DeviceType } from '@dominevo/types'
+import {
+  compositionSourceKey,
+  type CompositionSourceRef,
+  isPickable,
+  isStructuralContainer,
+} from '@dominevo/types'
 import {
   type AssignmentCandidate,
   type CandidateDevice,
@@ -32,7 +37,7 @@ export function deviceCandidates(
   return fleet
     .filter(
       (d) =>
-        d.type !== DeviceType.Container &&
+        isPickable(d) &&
         !excluded.has(compositionSourceKey({ addonId: d.addonId, stableId: d.stableId })),
     )
     .map((d) => ({
@@ -68,7 +73,7 @@ export function entitySuggestions(
       ? undefined
       : byId.get(row.parentDeviceId)
   const related = (d: CandidateDevice): boolean => {
-    if (d.type === DeviceType.Container) return false
+    if (!isPickable(d)) return false
     if (parent !== undefined) return d.parentDeviceId === parent.id
     const place = row.location ?? ''
     return place !== '' && d.location === place
@@ -82,7 +87,7 @@ export function entitySuggestions(
     [...ids].flatMap((id): readonly (readonly [number, string])[] => {
       const owner = byId.get(id)?.parentDeviceId
       const container = owner === null || owner === undefined ? undefined : byId.get(owner)
-      return container !== undefined && container.type === DeviceType.Container
+      return container !== undefined && isStructuralContainer(container)
         ? [[id, container.name] as const]
         : []
     }),

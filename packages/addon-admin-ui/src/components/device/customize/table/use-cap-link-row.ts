@@ -4,7 +4,7 @@
  * source cap (the picker's candidates and the name of the linked one). Asked
  * once per cell; react-query serves the same answer to all of them.
  */
-import { DeviceType, type DeviceInfo } from '@dominevo/types'
+import { isPickable, type DeviceInfo } from '@dominevo/types'
 import { useCoreBlocksGetCapLinks } from '@dominevo/ui-library'
 import { useMemo } from 'react'
 import type { AssignmentCandidate, CandidateDevice } from '../assignments/assignment-candidates'
@@ -31,9 +31,7 @@ export function capLinkCandidates(
   return devices
     .filter(
       (device) =>
-        device.id !== hostId &&
-        device.type !== DeviceType.Container &&
-        (capIndex.get(device.id) ?? []).includes(cap),
+        device.id !== hostId && isPickable(device) && (capIndex.get(device.id) ?? []).includes(cap),
     )
     .map(
       (device): AssignmentCandidate => ({

@@ -33,6 +33,8 @@ describe('no configure tool accepts a secret', () => {
         'configure_camera_providers',
         'configure_camera_discover',
         'configure_camera_add',
+        'configure_camera_scan',
+        'configure_camera_adopt',
         'configure_notifiers',
         'configure_notification_targets',
         'configure_notification_target_upsert',

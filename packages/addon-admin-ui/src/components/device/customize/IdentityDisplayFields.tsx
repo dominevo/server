@@ -4,7 +4,7 @@
  * one Save does, through the identity draft.
  */
 import type { DeviceInfo } from '@dominevo/types'
-import { DeviceType, baseUnitOf, unitDimension } from '@dominevo/types'
+import { baseUnitOf, isStructuralContainer, unitDimension } from '@dominevo/types'
 import {
   Button,
   ROLE_DESCRIPTOR,
@@ -98,7 +98,7 @@ export function IdentityDisplayFields({
     label: roleDefaultIcon !== undefined ? String(roleDefaultIconKey) : builtIn.label,
   }
   const inheritedLabel =
-    role === null && device.type === DeviceType.Container
+    role === null && isStructuralContainer(device)
       ? t('deviceDisplay.inheritedContainer')
       : roleDefaultIcon !== undefined
         ? t('deviceDisplay.inheritedRoleDefault', { icon: inherited.label, role: builtIn.label })

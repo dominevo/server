@@ -134,6 +134,11 @@ const HistoryPage = lazy(() =>
 const DiagnosticsPage = lazy(() =>
   import('./pages/system/Diagnostics').then((m) => ({ default: m.DiagnosticsPage })),
 )
+const DesignGalleryPage = lazy(() =>
+  import('./pages/system/design-gallery/DesignGallery').then((m) => ({
+    default: m.DesignGalleryPage,
+  })),
+)
 const PlacesPage = lazy(() =>
   import('./pages/system/Places').then((m) => ({ default: m.PlacesPage })),
 )
@@ -449,6 +454,14 @@ export function App() {
                                     element={
                                       <ProtectedRoute requireAdmin>
                                         <DiagnosticsPage />
+                                      </ProtectedRoute>
+                                    }
+                                  />
+                                  <Route
+                                    path="/system/design-gallery"
+                                    element={
+                                      <ProtectedRoute requireAdmin>
+                                        <DesignGalleryPage />
                                       </ProtectedRoute>
                                     }
                                   />

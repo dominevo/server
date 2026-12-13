@@ -31,7 +31,13 @@
  * was sixteen notifications about a smart plug.
  */
 
-import { areaPath, DeviceType, type Area, type IScopedLogger } from '@dominevo/types'
+import {
+  areaPath,
+  DeviceType,
+  isStructuralContainerType,
+  type Area,
+  type IScopedLogger,
+} from '@dominevo/types'
 import { deviceTypePhrase, type DeviceLabelLanguage } from './device-type-label.js'
 import { shippedNcTextCatalog } from './text-catalog.js'
 
@@ -242,10 +248,9 @@ function withParentNames(
 }
 
 /** Types that add nothing a reader can use next to the name. */
-const DEVICE_LABEL_OMITTED_TYPES: ReadonlySet<string> = new Set([
-  DeviceType.Generic,
-  DeviceType.Container,
-])
+function omitsTypeLabel(type: string): boolean {
+  return type === DeviceType.Generic || isStructuralContainerType(type)
+}
 
 /**
  * `name (Type)` for a device-specific sentence.
@@ -267,7 +272,7 @@ export function deviceDisplayLabel(
   const name = deviceDisplayName(identity, deviceId)
   if (identity === undefined || name === String(deviceId)) return name
   const type = identity.type
-  if (DEVICE_LABEL_OMITTED_TYPES.has(type)) return name
+  if (omitsTypeLabel(type)) return name
   const phrase = deviceTypePhrase(type, language)
   if (phrase === null || nameEndsWithLabel(name, phrase, language)) return name
   return withTypeSuffix(name, phrase, identity.parentName)

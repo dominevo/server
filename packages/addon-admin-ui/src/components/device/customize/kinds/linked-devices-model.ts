@@ -5,7 +5,7 @@
  * only builds values the owner would accept from what it READ (D49).
  */
 import {
-  DeviceType,
+  isPickable,
   EXTENSION_SLOTS,
   type ExtensionCandidate,
   type ExtensionSlotId,
@@ -36,7 +36,7 @@ export function slotRelationOf(slotId: ExtensionSlotId, deviceType: string): Slo
   const slot = EXTENSION_SLOTS[slotId]
   if (slot.hostDeviceTypes.some((t) => t === deviceType)) return 'host'
   const acceptsAnySource = slot.descriptor.sourceCaps === 'any'
-  return acceptsAnySource && deviceType !== DeviceType.Container ? 'guest' : null
+  return acceptsAnySource && isPickable({ type: deviceType }) ? 'guest' : null
 }
 
 export type LinkedSlotValue = Extract<ExtensionSlotValue, { readonly slot: 'linked-devices' }>

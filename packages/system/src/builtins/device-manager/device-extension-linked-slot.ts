@@ -37,6 +37,8 @@ import {
   defineExtensionSlotProvider,
   DeviceType,
   type IDeviceExtensionProvider,
+  isPickable,
+  isStructuralContainer,
   StaleStampError,
 } from '@dominevo/types'
 import {
@@ -89,7 +91,7 @@ function sourceOf(deviceId: number, byId: ReadonlyMap<number, PickedDevice>): Ex
       detail: 'No device has this id any more — it links nothing until removed.',
     }
   }
-  if (device.type === DeviceType.Container) {
+  if (!isPickable(device)) {
     return {
       deviceId,
       name: device.name,
@@ -166,9 +168,7 @@ async function impliedLinks(
   const rows = new Map<number, DeviceRow>(pickedRows)
   let parents: readonly number[] = [
     deviceId,
-    ...[...pickedRows.values()]
-      .filter((r) => r.meta.type === DeviceType.Container)
-      .map((r) => r.meta.id),
+    ...[...pickedRows.values()].filter((r) => isStructuralContainer(r.meta)).map((r) => r.meta.id),
   ]
   const walked = new Set<number>()
   for (let depth = 0; depth < MAX_CONTAINER_DEPTH && parents.length > 0; depth++) {
@@ -178,7 +178,7 @@ async function impliedLinks(
     for (const children of byParent.values()) {
       for (const child of children) {
         rows.set(child.meta.id, child)
-        if (child.meta.type === DeviceType.Container && !walked.has(child.meta.id)) {
+        if (isStructuralContainer(child.meta) && !walked.has(child.meta.id)) {
           next.push(child.meta.id)
         }
       }
@@ -219,7 +219,7 @@ function candidatesFor(
   for (const device of byId.values()) {
     if (device.id === deviceId) continue
     if (device.parentDeviceId === deviceId) continue
-    if (device.type === DeviceType.Container) continue
+    if (!isPickable(device)) continue
     const suggested = location !== null && device.location === location
     const parent = device.parentDeviceId === null ? undefined : byId.get(device.parentDeviceId)
     out.push({

@@ -44,7 +44,7 @@
  * and a branch that drops work must say so.
  */
 import { randomUUID } from 'node:crypto'
-import { DeviceType, EventCategory } from '@dominevo/types'
+import { EventCategory, isStructuralContainer } from '@dominevo/types'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import type { DeviceRow } from './device-row-store.js'
@@ -114,7 +114,7 @@ export function planNullLocationFills(
     if (row.parentDeviceId === null) continue
     const hit = nearestLocatedAncestor(byId, row.parentDeviceId)
     if (hit === null) continue
-    if (hit.type !== DeviceType.Container) continue
+    if (!isStructuralContainer(hit)) continue
     // `nearestLocatedAncestor` only returns a row with a non-null location;
     // the guard narrows the type without a cast.
     if (hit.locationId === undefined || hit.locationId === null) continue
@@ -163,7 +163,7 @@ export async function resolveInheritedLocation(
     if (ancestor === null) return null
     const locationId = ancestor.meta.locationId ?? null
     if (locationId !== null) {
-      if (ancestor.meta.type !== DeviceType.Container) return null
+      if (!isStructuralContainer(ancestor.meta)) return null
       return { locationId, location: ancestor.meta.location }
     }
     cursor = ancestor.meta.parentDeviceId
@@ -188,7 +188,7 @@ export async function resolveInheritedAreaId(
     const ancestor = await rows.get(cursor)
     if (ancestor === null) return null
     const areaId = ancestor.meta.areaId ?? null
-    if (areaId !== null) return ancestor.meta.type === DeviceType.Container ? areaId : null
+    if (areaId !== null) return isStructuralContainer(ancestor.meta) ? areaId : null
     cursor = ancestor.meta.parentDeviceId
   }
   return null

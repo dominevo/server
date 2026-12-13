@@ -43,8 +43,8 @@ interface StubChild {
   readonly sourceInfo?: { readonly id: string }
 }
 
-vi.mock('@dominevo/types', () => ({
-  DeviceType: { Container: 'container' },
+vi.mock('@dominevo/types', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dominevo/types')>()),
   // No container in these specs declares a preference.
   primaryChildPreferenceOf: () => undefined,
 }))

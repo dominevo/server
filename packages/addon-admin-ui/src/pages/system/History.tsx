@@ -18,7 +18,7 @@
  */
 import { useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import { DeviceType, parseOccupancyScope, type DeviceHistorySeriesInfo } from '@dominevo/types'
+import { hasOwnStateType, parseOccupancyScope, type DeviceHistorySeriesInfo } from '@dominevo/types'
 import {
   AddonScopedSettingsForm,
   Button,
@@ -68,7 +68,6 @@ import {
 } from '../../components/history/history-page-model'
 import { SeriesPicker } from '../../components/history/SeriesPicker'
 
-const NOT_RECORDED: ReadonlySet<string> = new Set([DeviceType.Container])
 const LIST_STALE_MS = 5 * 60_000
 
 export function HistoryPage() {
@@ -326,7 +325,7 @@ function useHistoryCatalog(enabled: boolean): HistoryCatalog {
   const devicesQ = useDeviceManagerListAll({ projection: 'slim' }, { enabled })
   const { nodes } = useClusterNodes()
   const devices = useMemo(
-    () => (devicesQ.data ?? []).filter((d) => !NOT_RECORDED.has(String(d.type))),
+    () => (devicesQ.data ?? []).filter((d) => hasOwnStateType(String(d.type))),
     [devicesQ.data],
   )
   const deviceQs = useQueries({

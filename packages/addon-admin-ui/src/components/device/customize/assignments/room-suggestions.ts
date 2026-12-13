@@ -8,6 +8,7 @@
  * A suggestion is a presentation, never a write (D356): the cards add a
  * suggested device only through the pick the operator makes.
  */
+import { isStructuralContainer } from '@dominevo/types'
 import {
   partitionSuggested,
   type SuggestedPartition,
@@ -37,7 +38,7 @@ export function roomSuggestionsOf(
   for (const id of ids) {
     const parentId = byId.get(id)?.parentDeviceId
     const parent = parentId === null || parentId === undefined ? undefined : byId.get(parentId)
-    if (parent !== undefined && parent.type === 'container') containers.set(id, parent.name)
+    if (parent !== undefined && isStructuralContainer(parent)) containers.set(id, parent.name)
   }
   return { location, ids, containers }
 }

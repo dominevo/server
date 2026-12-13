@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   addCamera,
   configureCameraDiscover,
   configureCameraProviders,
 } from '../mcp/configure-cameras.js'
+import { READBACK_WAIT_MS } from '../mcp/configure-camera-landing.js'
 import { ADDRESSES, asProtectedTier, dryRunOf, gatedHub, writes } from './configure-fixtures.js'
 
 const reolinkForm = {
@@ -82,6 +83,8 @@ const answers = (extra: { [path: string]: unknown } = {}): { [path: string]: unk
     },
   ],
   'deviceManager.getCreationSchema': reolinkForm,
+  'integrations.listByAddon': [{ id: 'int-reolink', name: 'Reolink - Home' }],
+  'deviceManager.listAll': [{ id: 42, name: 'Garage' }],
   'localNetwork.getAddresses': ADDRESSES,
   ...extra,
 })
@@ -191,12 +194,15 @@ describe('configure_camera_add', () => {
         addonId: 'provider-reolink',
         type: 'camera',
         config: args.config,
+        integrationId: 'int-reolink',
       },
     })
     expect(done).toMatchObject({
       status: 'executed',
       result: {
         created: true,
+        verified: true,
+        integrationId: 'int-reolink',
         deviceId: 42,
         adminUi: 'https://hub.example.test/devices/42',
         incompleteUntilSecretSet: [{ status: 'secret-required', field: 'password' }],
@@ -264,5 +270,255 @@ describe('configure_camera_add', () => {
     )
     expect(noForm).toContain('"status":"unsupported"')
     expect(noForm).toContain('support_diagnose_camera')
+  })
+
+  it('creates the integration first when the provider has none, and puts the device in it', async () => {
+    const hub = gatedHub(
+      answers({
+        'integrations.listByAddon': [],
+        'integrationInstances.describe': {
+          kinds: [{ id: 'reolink', functionCap: 'device-provider' }],
+        },
+        'integrationInstances.createInstance': { id: 'int-new' },
+        'deviceManager.createDevice': { id: 42, name: 'Garage', stableId: 's' },
+      }),
+    )
+    const dry = dryRunOf(await addCamera(hub.ctx, args, undefined))
+    expect(JSON.stringify(dry.describe)).toContain('createsIntegration')
+    await addCamera(hub.ctx, args, dry.token)
+    const sent = writes(hub.calls)
+    expect(sent.map((c) => c.path)).toEqual([
+      'integrationInstances.createInstance',
+      'deviceManager.createDevice',
+    ])
+    expect(sent[0]).toMatchObject({
+      input: { addonId: 'provider-reolink', kind: 'reolink' },
+    })
+    expect(sent[1]).toMatchObject({ input: { integrationId: 'int-new' } })
+  })
+
+  it('refuses to guess among several integrations; integrationId picks one', async () => {
+    const hub = gatedHub(
+      answers({
+        'integrations.listByAddon': [
+          { id: 'int-a', name: 'A' },
+          { id: 'int-b', name: 'B' },
+        ],
+        'deviceManager.createDevice': { id: 42, name: 'Garage', stableId: 's' },
+      }),
+    )
+    const ambiguous = await addCamera(hub.ctx, args, undefined)
+    expect(dryRunOf(ambiguous).token).toBeUndefined()
+    expect(JSON.stringify(ambiguous)).toContain('int-b')
+    const dry = dryRunOf(await addCamera(hub.ctx, { ...args, integrationId: 'int-b' }, undefined))
+    await addCamera(hub.ctx, { ...args, integrationId: 'int-b' }, dry.token)
+    expect(writes(hub.calls)[0]).toMatchObject({
+      input: { integrationId: 'int-b' },
+    })
+  })
+
+  it('does not claim a device the device list does not show', async () => {
+    const hub = gatedHub(
+      answers({
+        'deviceManager.createDevice': { id: 42, name: 'Garage', stableId: 's' },
+        'deviceManager.listAll': [],
+      }),
+    )
+    const dry = dryRunOf(await addCamera(hub.ctx, args, undefined))
+    vi.useFakeTimers()
+    const pending = addCamera(hub.ctx, args, dry.token)
+    await vi.advanceTimersByTimeAsync(READBACK_WAIT_MS)
+    const done = await pending
+    vi.useRealTimers()
+    expect(done).toMatchObject({
+      status: 'executed',
+      result: { created: false, verified: false, deviceId: 42 },
+    })
+  })
+
+  it('does not add a camera twice: a device with the same host is named and refused', async () => {
+    const hub = gatedHub(
+      answers({
+        'deviceManager.listAll': [{ id: 7, name: 'Garage cam', config: { host: '192.0.2.10' } }],
+        'deviceManager.createDevice': { id: 42, name: 'Garage', stableId: 's' },
+      }),
+    )
+    const out = await addCamera(hub.ctx, args, undefined)
+    expect(dryRunOf(out).token).toBeUndefined()
+    expect(JSON.stringify(out)).toContain('Garage cam')
+    expect(JSON.stringify(out)).toContain('not added twice')
+    expect(writes(hub.calls)).toHaveLength(0)
+  })
+
+  describe('the duplicate guard tells units apart by the provider form', () => {
+    const channelForm = {
+      sections: [
+        {
+          id: 'c',
+          fields: [
+            { type: 'text', key: 'name', label: 'Name', required: true },
+            { type: 'text', key: 'host', label: 'Host', required: true },
+            { type: 'number', key: 'channel', label: 'Channel' },
+            { type: 'text', key: 'serial', label: 'Serial' },
+          ],
+        },
+      ],
+    }
+    const nvr = { host: '192.0.2.50' }
+    const run = async (
+      existing: readonly unknown[],
+      config: { readonly [key: string]: unknown },
+    ) => {
+      const hub = gatedHub(
+        answers({
+          'deviceManager.getCreationSchema': channelForm,
+          'deviceManager.listAll': existing,
+          'deviceManager.createDevice': { id: 99, name: 'New', stableId: 's' },
+        }),
+      )
+      const out = await addCamera(hub.ctx, { addonId: 'provider-reolink', config }, undefined)
+      return JSON.stringify(out)
+    }
+
+    it('two channels behind one host are both allowed', async () => {
+      const out = await run([{ id: 7, name: 'Ch 1', config: { ...nvr, channel: 1 } }], {
+        name: 'Ch 2',
+        ...nvr,
+        channel: 2,
+      })
+      expect(out).not.toContain('not added twice')
+      expect(out).toContain('confirm_token')
+    })
+
+    it('the same host and channel is refused, across every integration of the provider', async () => {
+      const out = await run(
+        [
+          {
+            id: 7,
+            name: 'Ch 2 elsewhere',
+            integrationId: 'int-other',
+            config: { ...nvr, channel: 2 },
+          },
+        ],
+        { name: 'Ch 2', ...nvr, channel: 2 },
+      )
+      expect(out).toContain('Ch 2 elsewhere')
+      expect(out).toContain('not added twice')
+      expect(out).toContain("all of the provider's integrations")
+    })
+
+    it('the same serial is refused even on another host', async () => {
+      const out = await run(
+        [{ id: 7, name: 'Unit', config: { host: '192.0.2.77', serial: 'ABC123' } }],
+        { name: 'Unit again', ...nvr, channel: 0, serial: 'abc123' },
+      )
+      expect(out).toContain('not added twice')
+      expect(out).toContain('serial abc123')
+    })
+
+    it('the same host added twice with no discriminator is refused (unset equals unset)', async () => {
+      const out = await run([{ id: 7, name: 'Plain', config: nvr }], { name: 'Again', ...nvr })
+      expect(out).toContain('not added twice')
+    })
+
+    it('a stored channel 0 is not an absent channel', async () => {
+      const out = await run([{ id: 7, name: 'Ch 0', config: { ...nvr, channel: 0 } }], {
+        name: 'Plain',
+        ...nvr,
+      })
+      expect(out).not.toContain('not added twice')
+    })
+
+    describe('what counts as a discriminator is read from whole key segments', () => {
+      const portForm = {
+        sections: [
+          {
+            id: 'c',
+            fields: [
+              { type: 'text', key: 'name', label: 'Name', required: true },
+              { type: 'text', key: 'host', label: 'Host', required: true },
+              { type: 'number', key: 'rtspPort', label: 'RTSP port' },
+              { type: 'text', key: 'streamUrl', label: 'Stream URL' },
+            ],
+          },
+        ],
+      }
+      const runWith = async (
+        existing: readonly unknown[],
+        config: { readonly [key: string]: unknown },
+        rtspDefault?: number,
+      ) => {
+        const form =
+          rtspDefault === undefined
+            ? portForm
+            : {
+                sections: [
+                  {
+                    id: 'c',
+                    fields: portForm.sections[0].fields.map((f) =>
+                      f.key === 'rtspPort' ? { ...f, default: rtspDefault } : f,
+                    ),
+                  },
+                ],
+              }
+        const hub = gatedHub(
+          answers({
+            'deviceManager.getCreationSchema': form,
+            'deviceManager.listAll': existing,
+            'deviceManager.createDevice': { id: 99, name: 'New', stableId: 's' },
+          }),
+        )
+        return JSON.stringify(
+          await addCamera(hub.ctx, { addonId: 'provider-reolink', config }, undefined),
+        )
+      }
+
+      it('two devices on one host differing only by rtspPort are allowed', async () => {
+        const out = await runWith([{ id: 7, name: 'A', config: { ...nvr, rtspPort: 554 } }], {
+          name: 'B',
+          ...nvr,
+          rtspPort: 8554,
+        })
+        expect(out).not.toContain('not added twice')
+      })
+
+      it('an unset port counts as the form default: stored 554 equals an unset input', async () => {
+        const out = await runWith(
+          [{ id: 7, name: 'A', config: { ...nvr, rtspPort: 554 } }],
+          { name: 'B', ...nvr },
+          554,
+        )
+        expect(out).toContain('not added twice')
+      })
+
+      it('streamUrl is an address, not a discriminator', async () => {
+        const out = await runWith(
+          [{ id: 7, name: 'A', config: { ...nvr, streamUrl: 'rtsp://a/1' } }],
+          { name: 'B', ...nvr, streamUrl: 'rtsp://a/2' },
+        )
+        expect(out).toContain('not added twice')
+      })
+    })
+
+    it('a discriminator the input leaves unset is not refused', async () => {
+      const out = await run([{ id: 7, name: 'Ch 1', config: { ...nvr, channel: 1 } }], {
+        name: 'Ch ?',
+        ...nvr,
+      })
+      expect(out).not.toContain('not added twice')
+    })
+  })
+
+  it('a failed describe (not "no provider") fails the add with the error named', async () => {
+    const hub = gatedHub(
+      answers({
+        'integrations.listByAddon': [],
+        'integrationInstances.describe': new Error('describe exploded'),
+      }),
+    )
+    const out = await addCamera(hub.ctx, args, undefined)
+    expect(dryRunOf(out).token).toBeUndefined()
+    expect(JSON.stringify(out)).toContain('describe exploded')
+    expect(writes(hub.calls)).toHaveLength(0)
   })
 })

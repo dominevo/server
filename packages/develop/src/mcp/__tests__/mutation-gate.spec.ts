@@ -50,7 +50,10 @@ describe('MutationGate — the flag', () => {
   it('refuses everything when mutations are not allowed, and never reaches dryRun or execute', async () => {
     const h = harness(false)
     const first = await runGated(h.gate, h.spec, { a: 1 }, undefined)
-    expect(first).toEqual({ status: 'refused', reason: MUTATIONS_DISABLED_REASON })
+    expect(first).toEqual({
+      status: 'refused',
+      reason: MUTATIONS_DISABLED_REASON,
+    })
     const second = await runGated(h.gate, h.spec, { a: 1 }, 'cfm_test1')
     expect(second.status).toBe('refused')
     expect(h.dryRuns).toHaveLength(0)
@@ -116,6 +119,25 @@ describe('MutationGate — dry run then confirm', () => {
     expect(h.executed).toHaveLength(0)
   })
 
+  it('says a token was evicted by a burst of dry runs, not that it expired or was replayed', async () => {
+    const h = harness()
+    const first = await runGated(h.gate, h.spec, { a: 0 }, undefined)
+    if (first.status !== 'dry-run' || !first.confirm_token) throw new Error('no token')
+    for (let i = 1; i <= MAX_OUTSTANDING_TOKENS; i++) {
+      await runGated(h.gate, h.spec, { a: i }, undefined)
+    }
+    const r = await runGated(h.gate, h.spec, { a: 0 }, first.confirm_token)
+    expect(r).toMatchObject({ status: 'refused' })
+    expect(JSON.stringify(r)).toMatch(/evicted: more than 16 pending dry runs, re-run the dry run/)
+    expect(JSON.stringify(r)).not.toMatch(/expired|already used/)
+    // a replayed token is still a replay
+    const live = await runGated(h.gate, h.spec, { a: 99 }, undefined)
+    if (live.status !== 'dry-run' || !live.confirm_token) throw new Error('no token')
+    await runGated(h.gate, h.spec, { a: 99 }, live.confirm_token)
+    const again = await runGated(h.gate, h.spec, { a: 99 }, live.confirm_token)
+    expect(JSON.stringify(again)).toMatch(/already used/)
+  })
+
   it('refuses when the arguments changed, and burns the token', async () => {
     const h = harness()
     const dry = await runGated(h.gate, h.spec, { a: 1 }, undefined)
@@ -159,7 +181,10 @@ describe('MutationGate — dry run then confirm', () => {
     const h = harness()
     const blocked: GatedToolSpec<{ a: number }> = {
       tool: 'demo_tool',
-      dryRun: async () => ({ confirmable: false, describe: { problem: 'no headroom' } }),
+      dryRun: async () => ({
+        confirmable: false,
+        describe: { problem: 'no headroom' },
+      }),
       execute: async () => {
         throw new Error('must not run')
       },
@@ -203,7 +228,10 @@ describe('canonicalJson / output', () => {
   })
 
   it('the confirm_token survives the secret scrubber (other token keys do not)', () => {
-    const out = text({ confirm_token: 'cfm_abc123', apiToken: 'zzz-secret-value-1' })
+    const out = text({
+      confirm_token: 'cfm_abc123',
+      apiToken: 'zzz-secret-value-1',
+    })
     const body = out.content[0]?.text ?? ''
     expect(body).toContain('cfm_abc123')
     expect(body).not.toContain('zzz-secret-value-1')

@@ -10,12 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A native Admin app in the viewer (administrators only): cluster overview, nodes, node detail with restart and server update. The web Admin is unchanged
+- A design gallery page (System → Design gallery, admins only) draws the library's components and theme tokens as named frames, ready to capture into a design tool
 
 ### Changed
 
 - A failed device add shows the hub's reason in a banner; the network scan opens when a found device needs credentials; an integration with no instance opens its setup instead of 'Integration not found'; a hub-style integration offers 'Add a standalone camera'
 - The bell pins running operations on top, splits Alerts from informational Notifications, and the Activity button, Jobs tab and Home jobs card are gone
 - Add device opens a provider picker with icons, asks for the integration only when there are several, and opens on the parameters; Devices can be grouped by integration
+- Device pages, pickers and search ask the shared device-grouping predicates instead of comparing the container type; behaviour unchanged
 
 ## [0.1.101] - 2026-12-13
 

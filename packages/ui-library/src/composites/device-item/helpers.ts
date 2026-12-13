@@ -20,6 +20,8 @@ import {
   type ChildLayout,
   type DeviceDisplayOverride,
   DeviceType,
+  isStructuralContainer,
+  isStructuralContainerType,
   type RoleDisplayDefault,
   type SourceInfo,
   canonicalIconKey,
@@ -183,7 +185,7 @@ export function deriveDeviceKind(
   if (device.parentDeviceId === null || device.parentDeviceId === undefined) return 'top-level'
   const parentType = context?.parentType ?? null
   if (
-    parentType === DeviceType.Container &&
+    isStructuralContainerType(parentType) &&
     context?.primaryChildId != null &&
     context.primaryChildId === device.id
   ) {
@@ -191,7 +193,7 @@ export function deriveDeviceKind(
   }
   if (device.role) return 'accessory'
   if (parentType !== null && ADOPTING_PARENT_TYPES.has(parentType)) return 'adopted'
-  if (parentType === DeviceType.Container) return 'part'
+  if (isStructuralContainerType(parentType)) return 'part'
   if (!FIRST_CLASS_TYPES.has((device.type ?? '').toLowerCase())) return 'accessory'
   return 'part'
 }
@@ -501,7 +503,7 @@ export function containerPrimaryChildId(
   >,
   children: readonly DeviceItemDevice[],
 ): number | null {
-  if (parent.type !== DeviceType.Container || children.length === 0) return null
+  if (!isStructuralContainer(parent) || children.length === 0) return null
   const primary = resolveContainerPrimary(
     children,
     parent.linkDeviceId,
@@ -595,7 +597,7 @@ export function parentRelationText(
       name,
     })
   }
-  if (kind === 'part' && parentType === DeviceType.Container) {
+  if (kind === 'part' && isStructuralContainerType(parentType)) {
     return t('uiLibrary.deviceItemHeader.partOf', 'Part of {{name}}', { name })
   }
   if (kind === 'adopted') {
@@ -631,7 +633,7 @@ export function effectiveOnline(
   device: DeviceItemDevice,
   containerChildren: readonly DeviceItemDevice[] | undefined,
 ): boolean {
-  if (device.type !== DeviceType.Container) return device.online
+  if (!isStructuralContainer(device)) return device.online
   const children = containerChildren ?? []
   if (children.length === 0) return device.online
   const primary = resolveContainerPrimary(
@@ -657,7 +659,7 @@ export function effectiveType(
   device: DeviceItemDevice,
   containerChildren: readonly DeviceItemDevice[] | undefined,
 ): string {
-  if (device.type !== DeviceType.Container) return device.type
+  if (!isStructuralContainer(device)) return device.type
   const children = containerChildren ?? []
   if (children.length === 0) return device.type
   const primary = resolveContainerPrimary(
@@ -683,7 +685,7 @@ export function effectiveIconDevice(
   device: DeviceItemDevice,
   containerChildren: readonly DeviceItemDevice[] | undefined,
 ): DeviceItemDevice {
-  if (device.type !== DeviceType.Container) return device
+  if (!isStructuralContainer(device)) return device
   // The operator's override on the CONTAINER itself outranks the primary-child
   // rule. Without this line the admin UI's icon picker wrote a value this
   // function never looked at — the child replaced the device BEFORE
