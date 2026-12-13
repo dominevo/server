@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add device opens a provider picker with icons, asks for the integration only when there are several, and opens on the parameters; Devices can be grouped by integration
 - Device pages, pickers and search ask the shared device-grouping predicates instead of comparing the container type; behaviour unchanged
 - One schema-form builder: every admin form renders through the library's ConfigFormBuilder, with no visible change
+- Device, add-on, node settings and system forms save through the shared settings-form engine; a Save is held back while a field breaks a rule its schema declares
 
 ## [0.1.101] - 2026-12-13
 
