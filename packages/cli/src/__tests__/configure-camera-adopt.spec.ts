@@ -91,6 +91,79 @@ describe('configure_camera_scan', () => {
   })
 })
 
+describe('which needsParams are secrets', () => {
+  const formOf = (fields: readonly { key: string; secret?: boolean }[]) => ({
+    sections: [
+      {
+        id: 's',
+        fields: fields.map((f) => ({
+          type: 'text',
+          key: f.key,
+          label: f.key,
+          ...(f.secret === true ? { secret: true } : {}),
+        })),
+      },
+    ],
+  })
+  const withNeeds = (needsParams: readonly string[], form: unknown) =>
+    gatedHub(
+      base({
+        'deviceManager.discoverAllProviders': {
+          groups: [
+            {
+              addonId: 'provider-reolink',
+              label: 'Reolink',
+              candidates: [{ ...garage, needsParams }],
+              error: null,
+            },
+          ],
+        },
+        'deviceManager.getCreationSchema': form,
+      }),
+    )
+  const scanOf = async (hub: ReturnType<typeof gatedHub>) => {
+    const out = await configureCameraScan(hub.ctx)
+    if (out.status !== 'ok') throw new Error('expected ok')
+    return out.candidates?.[0]
+  }
+
+  it('the creation schema decides: an oddly named secret is one', async () => {
+    const hub = withNeeds(['zebra'], formOf([{ key: 'zebra', secret: true }]))
+    expect(await scanOf(hub)).toMatchObject({
+      needsSecret: true,
+      needsParams: ['zebra'],
+    })
+  })
+
+  it('a name that looks like a secret but the schema says is plain is not one', async () => {
+    const hub = withNeeds(
+      ['keyframe', 'postcode'],
+      formOf([{ key: 'keyframe' }, { key: 'postcode' }]),
+    )
+    expect(await scanOf(hub)).toMatchObject({ needsSecret: false })
+  })
+
+  it('a name the form lacks falls back to the name heuristic', async () => {
+    const hub = withNeeds(['apiToken'], formOf([{ key: 'host' }]))
+    expect(await scanOf(hub)).toMatchObject({ needsSecret: true })
+  })
+
+  it('a candidate that needs a secret sends ALL its params to the admin UI', async () => {
+    const hub = withNeeds(
+      ['username', 'zebra'],
+      formOf([{ key: 'username' }, { key: 'zebra', secret: true }]),
+    )
+    const args = { candidateIds: [id('mac-aa')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    expect(JSON.stringify(dry.describe)).toContain('"status":"needs-secret"')
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    const text = JSON.stringify(done)
+    expect(text).not.toContain('manual')
+    expect(text).toContain('integrations/provider-reolink')
+    expect(text).toContain('"params":["username","zebra"]')
+  })
+})
+
 describe('configure_camera_adopt', () => {
   it('adopts into the existing integration and reads the device back', async () => {
     const hub = gatedHub(

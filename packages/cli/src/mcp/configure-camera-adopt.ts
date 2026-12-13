@@ -36,14 +36,16 @@ import {
   type AddCameraArgs,
 } from './configure-cameras.js'
 import {
+  formFields,
   looksLikeCredentialName,
   runGatedAdmin,
   secretRequired,
+  type FormField,
   type SecretRequired,
   withAdminHub,
   type RefusedToolResult,
 } from './configure-support.js'
-import { cap, reasonOf, type NoSessionResult } from './ops-hub.js'
+import { cap, readQuery, reasonOf, type NoSessionResult } from './ops-hub.js'
 import { text } from './tool-result.js'
 
 export const SCAN_CAMERA_TOOL = 'configure_camera_scan'
@@ -148,18 +150,21 @@ function isSetupCandidate(c: ScanCandidate): boolean {
 export type CandidateVerdict =
   | { readonly kind: 'adoptable' }
   | { readonly kind: 'blocked'; readonly reason: string }
+  /** `params` is EVERYTHING the candidate needs: the operator finishes the whole form in the admin UI. */
   | { readonly kind: 'needs-secret'; readonly params: readonly string[] }
   | { readonly kind: 'needs-params'; readonly params: readonly string[] }
 
-/** A parameter name that reads as a credential, a key or a pairing code: routed to the admin UI. */
+/** A parameter name that reads as a credential, a key or a pairing code: the fallback only. */
 const SECRET_PARAM = /key|code|pin$|psk|pairing|otp/i
 
-function isSecretParam(name: string): boolean {
+function isSecretParam(name: string, fields: readonly FormField[] | null): boolean {
+  const field = fields?.find((f) => f.key === name)
+  if (field !== undefined) return field.secret
   return looksLikeCredentialName(name) || SECRET_PARAM.test(name)
 }
 
-/** What this tool can do with a candidate as it is. */
-export function judge(c: ScanCandidate): CandidateVerdict {
+/** What this tool can do with a candidate as it is. `fields` is the provider's creation form. */
+export function judge(c: ScanCandidate, fields: readonly FormField[] | null): CandidateVerdict {
   if (c.alreadyOnboarded === true) {
     return {
       kind: 'blocked',
@@ -173,10 +178,29 @@ export function judge(c: ScanCandidate): CandidateVerdict {
     }
   }
   const needs = c.needsParams ?? []
-  const secret = needs.filter(isSecretParam)
-  if (secret.length > 0) return { kind: 'needs-secret', params: secret }
+  if (needs.some((n) => isSecretParam(n, fields))) return { kind: 'needs-secret', params: needs }
   if (needs.length > 0) return { kind: 'needs-params', params: needs }
   return { kind: 'adoptable' }
+}
+
+/** The provider's creation form per (provider, type), read once per call. */
+type FieldsFor = (item: ScannedCandidate) => Promise<readonly FormField[] | null>
+
+function fieldReader(client: HubClient): FieldsFor {
+  const cache = new Map<string, Promise<readonly FormField[] | null>>()
+  return (item) => {
+    const key = `${item.addonId}${ID_SEPARATOR}${item.candidate.type}`
+    const hit = cache.get(key)
+    if (hit !== undefined) return hit
+    const read = readQuery(
+      client,
+      'deviceManager.getCreationSchema',
+      { addonId: item.addonId, type: item.candidate.type },
+      z.unknown(),
+    ).then((r) => (r.ok ? formFields(r.value) : null))
+    cache.set(key, read)
+    return read
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -215,7 +239,7 @@ function blockedReasonOf(verdict: CandidateVerdict): string | null {
     case 'blocked':
       return verdict.reason
     case 'needs-secret':
-      return `needs ${verdict.params.join(', ')}: a secret, typed in the admin UI (this tool takes no password)`
+      return `needs ${verdict.params.join(', ')}, one of them a secret: finish it in the admin UI (this tool takes no password)`
     case 'needs-params':
       return `needs ${verdict.params.join(', ')}: add it with configure_camera_adopt manual, or in the admin UI`
   }
@@ -243,8 +267,9 @@ export async function configureCameraScan(
     const capped = cap(scan.candidates, MAX_SCAN_CANDIDATES)
     const cache = new Map<string, Landing | null>()
     const views: ScanCandidateView[] = []
+    const fieldsFor = fieldReader(client)
     for (const item of capped.items) {
-      const verdict = judge(item.candidate)
+      const verdict = judge(item.candidate, await fieldsFor(item))
       const landing = await landingOf(client, cache, item)
       const setup = isSetupCandidate(item.candidate)
       const secret = verdict.kind === 'needs-secret'
@@ -332,30 +357,37 @@ interface PlannedItem {
   readonly problem?: string
 }
 
-function planItems(
+async function planItems(
   ids: readonly string[],
   scan: readonly ScannedCandidate[],
-): readonly PlannedItem[] {
-  return ids.map((candidateId) => {
-    if (splitCandidateId(candidateId) === null) {
+  fieldsFor: FieldsFor,
+): Promise<readonly PlannedItem[]> {
+  return Promise.all(
+    ids.map(async (candidateId): Promise<PlannedItem> => {
+      if (splitCandidateId(candidateId) === null) {
+        return {
+          candidateId,
+          item: null,
+          verdict: null,
+          problem: 'not a candidate id; take the ids from configure_camera_scan',
+        }
+      }
+      const item = scan.find((s) => s.candidateId === candidateId) ?? null
+      if (item === null) {
+        return {
+          candidateId,
+          item: null,
+          verdict: null,
+          problem: 'not in the hub scan any more; run configure_camera_scan again',
+        }
+      }
       return {
         candidateId,
-        item: null,
-        verdict: null,
-        problem: 'not a candidate id; take the ids from configure_camera_scan',
+        item,
+        verdict: judge(item.candidate, await fieldsFor(item)),
       }
-    }
-    const item = scan.find((s) => s.candidateId === candidateId) ?? null
-    if (item === null) {
-      return {
-        candidateId,
-        item: null,
-        verdict: null,
-        problem: 'not in the hub scan any more; run configure_camera_scan again',
-      }
-    }
-    return { candidateId, item, verdict: judge(item.candidate) }
-  })
+    }),
+  )
 }
 
 function unactionable(plan: PlannedItem, link: string | null): AdoptItemResult | null {
@@ -381,7 +413,7 @@ function unactionable(plan: PlannedItem, link: string | null): AdoptItemResult |
       candidateId: plan.candidateId,
       status: 'needs-secret',
       params: v.params,
-      reason: `needs ${v.params.join(', ')}; type it in the admin UI (this tool takes no password)`,
+      reason: `needs ${v.params.join(', ')}, one of them a secret; finish the whole form in the admin UI (this tool takes no password)`,
       adminUi: link,
       verified: false,
     }
@@ -560,7 +592,7 @@ export function adoptCameraSpec(client: HubClient): GatedToolSpec<AdoptCameraArg
       const ids = args.candidateIds ?? []
       const scan = await scanAll(client)
       if (!scan.ok) return { confirmable: false, describe: { problems: [scan.reason] } }
-      const plans = planItems(ids, scan.candidates)
+      const plans = await planItems(ids, scan.candidates, fieldReader(client))
       const skipped: AdoptItemResult[] = []
       const lands: { [candidateId: string]: unknown } = {}
       const willAdopt: string[] = []
@@ -598,7 +630,7 @@ export function adoptCameraSpec(client: HubClient): GatedToolSpec<AdoptCameraArg
       const ids = args.candidateIds ?? []
       const scan = await scanAll(client)
       if (!scan.ok) throw new Error(scan.reason)
-      const plans = planItems(ids, scan.candidates)
+      const plans = await planItems(ids, scan.candidates, fieldReader(client))
       const names = new Map(scan.candidates.map((c) => [c.addonId, c.label]))
       const made = new Map<string, { id: string } | { reason: string }>()
       const results: AdoptItemResult[] = []
