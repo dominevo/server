@@ -6,6 +6,7 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -75,7 +76,9 @@ function renderPage(view: 'list' | 'integration') {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[window.location.pathname + window.location.search]}>
-        <DevicesPage />
+        <ConfirmDialogProvider>
+          <DevicesPage />
+        </ConfirmDialogProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -105,5 +108,13 @@ describe('Devices By integration view', () => {
     expect(
       within(screen.getByTestId('devices-group-int_sys')).getByText('Managed by the system'),
     ).toBeTruthy()
+  })
+
+  it('offers the bulk actions in a group, as the List does', () => {
+    renderPage('integration')
+    const group = screen.getByTestId('devices-group-int_live')
+    fireEvent.click(within(group).getByRole('button', { name: /select/i }))
+    fireEvent.click(within(group).getAllByRole('checkbox')[0] as HTMLElement)
+    expect(within(group).getByRole('button', { name: /disable/i })).toBeTruthy()
   })
 })

@@ -233,6 +233,7 @@ export function DevicesPage(): ReactNode {
           resolveParent={resolveParent}
           onNavigate={onNavigate}
           rowOperation={removal.rowOperation}
+          batchActions={batchActions}
         />
       ) : (
         <DeviceFleetTable
