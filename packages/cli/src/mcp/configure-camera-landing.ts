@@ -212,8 +212,19 @@ export function integrationReadBack(
   })
 }
 
-/** Config keys that identify a device of a provider, in the order they are tried. */
-const IDENTIFYING_KEYS: readonly string[] = ['host', 'address', 'ip', 'uid', 'serial', 'mac', 'url']
+/** Config keys that are unique per unit: a match on one of these alone is the same device. */
+const UNIT_KEYS: readonly string[] = ['uid', 'serial', 'mac']
+
+/** Config keys that name where a device is reached: shared by every channel or lens behind it. */
+const LOCATION_KEYS: readonly string[] = ['host', 'address', 'ip', 'url']
+
+/**
+ * A creation-form field that tells two devices at one location apart (a channel, a lens, a
+ * port, a stream or an index). Read from the provider's own form, never from a fixed list of
+ * keys that must exist: a provider whose form has none of these has no discriminator.
+ */
+const DISCRIMINATOR_NAME =
+  /^(channel|lens|port|stream|index|slot)|(channel|lens|stream)(id|index|number|no)?$/i
 
 const ExistingRowsShape = z.array(
   z.looseObject({
@@ -226,32 +237,35 @@ const ExistingRowsShape = z.array(
 export interface ExistingDevice {
   readonly id: number
   readonly name: string
-  readonly key: string
-  readonly value: string
+  /** What matched: the unit key, or the location key together with its discriminators. */
+  readonly matched: string
 }
 
-function identity(config: {
-  readonly [key: string]: unknown
-}): { key: string; value: string } | null {
-  for (const key of IDENTIFYING_KEYS) {
-    const v = config[key]
-    if (typeof v === 'string' && v.trim() !== '') return { key, value: v.trim().toLowerCase() }
-  }
+function norm(v: unknown): string | null {
+  if (typeof v === 'string') return v.trim() === '' ? null : v.trim().toLowerCase()
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
   return null
 }
 
 /**
- * The idempotence guard of a manual add: a device of the same provider that already has the
- * same identifying config (host or equivalent). A config with no identifying key is never
- * matched; an unreadable device list is a reason, never "no duplicate".
+ * The idempotence guard of a manual add: a device of the same provider (across ALL of its
+ * integrations) that is the same unit. A uid, serial or mac matches on its own. A host, address,
+ * ip or url matches only together with EVERY discriminator the provider's creation form
+ * declares; a discriminator the input leaves unset means the device is not told apart, so it
+ * is never refused. An unreadable device list is a reason, never "no duplicate".
  */
 export async function findExistingDevice(
   client: HubClient,
   addonId: string,
   config: { readonly [key: string]: unknown },
+  formKeys: readonly string[],
 ): Promise<Read<ExistingDevice | null>> {
-  const wanted = identity(config)
-  if (wanted === null) return { ok: true, value: null }
+  const unit = UNIT_KEYS.map((k) => ({ k, v: norm(config[k]) })).filter((e) => e.v !== null)
+  const location = LOCATION_KEYS.map((k) => ({ k, v: norm(config[k]) })).filter((e) => e.v !== null)
+  const discriminators = formKeys.filter((k) => DISCRIMINATOR_NAME.test(k))
+  const unsetDiscriminator = discriminators.some((k) => norm(config[k]) === null)
+  const locationCanMatch = location.length > 0 && !unsetDiscriminator
+  if (unit.length === 0 && !locationCanMatch) return { ok: true, value: null }
   const read = await readQuery(
     client,
     'deviceManager.listAll',
@@ -265,11 +279,23 @@ export async function findExistingDevice(
     }
   }
   for (const d of read.value) {
-    const v = d.config?.[wanted.key]
-    if (typeof v === 'string' && v.trim().toLowerCase() === wanted.value) {
+    const have = d.config ?? {}
+    const byUnit = unit.find((e) => norm(have[e.k]) === e.v)
+    if (byUnit !== undefined) {
+      return { ok: true, value: { id: d.id, name: d.name, matched: `${byUnit.k} ${byUnit.v}` } }
+    }
+    if (!locationCanMatch) continue
+    const byLocation = location.find((e) => norm(have[e.k]) === e.v)
+    if (byLocation === undefined) continue
+    if (discriminators.every((k) => norm(have[k]) === norm(config[k]))) {
+      const tail = discriminators.map((k) => `${k} ${norm(config[k])}`)
       return {
         ok: true,
-        value: { id: d.id, name: d.name, key: wanted.key, value: wanted.value },
+        value: {
+          id: d.id,
+          name: d.name,
+          matched: [`${byLocation.k} ${byLocation.v}`, ...tail].join(', '),
+        },
       }
     }
   }

@@ -414,13 +414,18 @@ export async function planAdd(client: HubClient, args: AddCameraArgs): Promise<A
   }
   const checked = formValidator(fields).safeParse(split.safe)
   if (!checked.success) return { ok: false, problems: validationProblems(checked.error) }
-  const existing = await findExistingDevice(client, args.addonId, split.safe)
+  const existing = await findExistingDevice(
+    client,
+    args.addonId,
+    split.safe,
+    fields.map((f) => f.key),
+  )
   if (!existing.ok) return { ok: false, problems: [existing.reason] }
   if (existing.value !== null) {
     return {
       ok: false,
       problems: [
-        `${args.addonId} already has "${existing.value.name}" (device ${existing.value.id}) with ${existing.value.key} ${existing.value.value}; not added twice`,
+        `${args.addonId} already has "${existing.value.name}" (device ${existing.value.id}) with ${existing.value.matched} (checked across all of the provider's integrations); not added twice`,
       ],
     }
   }

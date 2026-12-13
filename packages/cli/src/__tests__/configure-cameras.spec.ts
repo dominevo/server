@@ -350,6 +350,81 @@ describe('configure_camera_add', () => {
     expect(writes(hub.calls)).toHaveLength(0)
   })
 
+  describe('the duplicate guard tells units apart by the provider form', () => {
+    const channelForm = {
+      sections: [
+        {
+          id: 'c',
+          fields: [
+            { type: 'text', key: 'name', label: 'Name', required: true },
+            { type: 'text', key: 'host', label: 'Host', required: true },
+            { type: 'number', key: 'channel', label: 'Channel' },
+            { type: 'text', key: 'serial', label: 'Serial' },
+          ],
+        },
+      ],
+    }
+    const nvr = { host: '192.0.2.50' }
+    const run = async (
+      existing: readonly unknown[],
+      config: { readonly [key: string]: unknown },
+    ) => {
+      const hub = gatedHub(
+        answers({
+          'deviceManager.getCreationSchema': channelForm,
+          'deviceManager.listAll': existing,
+          'deviceManager.createDevice': { id: 99, name: 'New', stableId: 's' },
+        }),
+      )
+      const out = await addCamera(hub.ctx, { addonId: 'provider-reolink', config }, undefined)
+      return JSON.stringify(out)
+    }
+
+    it('two channels behind one host are both allowed', async () => {
+      const out = await run([{ id: 7, name: 'Ch 1', config: { ...nvr, channel: 1 } }], {
+        name: 'Ch 2',
+        ...nvr,
+        channel: 2,
+      })
+      expect(out).not.toContain('not added twice')
+      expect(out).toContain('confirm_token')
+    })
+
+    it('the same host and channel is refused, across every integration of the provider', async () => {
+      const out = await run(
+        [
+          {
+            id: 7,
+            name: 'Ch 2 elsewhere',
+            integrationId: 'int-other',
+            config: { ...nvr, channel: 2 },
+          },
+        ],
+        { name: 'Ch 2', ...nvr, channel: 2 },
+      )
+      expect(out).toContain('Ch 2 elsewhere')
+      expect(out).toContain('not added twice')
+      expect(out).toContain("all of the provider's integrations")
+    })
+
+    it('the same serial is refused even on another host', async () => {
+      const out = await run(
+        [{ id: 7, name: 'Unit', config: { host: '192.0.2.77', serial: 'ABC123' } }],
+        { name: 'Unit again', ...nvr, channel: 0, serial: 'abc123' },
+      )
+      expect(out).toContain('not added twice')
+      expect(out).toContain('serial abc123')
+    })
+
+    it('a discriminator the input leaves unset is not refused', async () => {
+      const out = await run([{ id: 7, name: 'Ch 1', config: { ...nvr, channel: 1 } }], {
+        name: 'Ch ?',
+        ...nvr,
+      })
+      expect(out).not.toContain('not added twice')
+    })
+  })
+
   it('a failed describe (not "no provider") fails the add with the error named', async () => {
     const hub = gatedHub(
       answers({
