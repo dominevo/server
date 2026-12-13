@@ -449,6 +449,13 @@ import {
   videoStreamOptionsRequest,
 } from './multifocal-topology.js'
 import {
+  type LensConnection,
+  type LensMember,
+  type LensOwner,
+  reolinkLensGroups,
+} from './lens-group.js'
+import { type LensFunction, lensOwns } from './lens-container.js'
+import {
   buildCamStreamId,
   buildStreamIds,
   parseCamStreamId,
@@ -992,7 +999,13 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         windowMs: now - stats.windowStartedAt,
       },
     })
-    this.keepAwakeStats = { windowStartedAt: now, issued: 0, succeeded: 0, failed: 0, skipped: 0 }
+    this.keepAwakeStats = {
+      windowStartedAt: now,
+      issued: 0,
+      succeeded: 0,
+      failed: 0,
+      skipped: 0,
+    }
   }
 
   private async logVideoFlowAfterWakeFailure(error: string): Promise<void> {
@@ -1268,6 +1281,74 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     return lens === undefined ? null : lens
   }
 
+  /** The container a lens camera of a STANDALONE multi-lens camera belongs to, else `null`. */
+  private lensGroupId(): string | null {
+    const group = this.config.get('lensGroup')
+    return typeof group === 'string' && group.length > 0 ? group : null
+  }
+
+  /** Does this camera own `fn`? A camera with no lens owns every function. */
+  private lensOwns(fn: LensFunction): boolean {
+    return lensOwns(this.config.get('lens'), fn)
+  }
+
+  /**
+   * The tele lens of a standalone multi-lens camera never logs in: it borrows the session the
+   * wide lens opened, the way a camera behind an NVR borrows the hub's.
+   */
+  private borrowsLensSession(): boolean {
+    return this.lensGroupId() !== null && this.lensAddress()?.key === 'tele'
+  }
+
+  /**
+   * One connection value. A lens camera reads the address and login the container published, so
+   * an edit on the container reaches the lens at the next login; every other camera reads its own.
+   */
+  private connectionValue<K extends keyof LensConnection>(key: K): LensConnection[K] {
+    const group = this.lensGroupId()
+    const published = group === null ? null : reolinkLensGroups.connectionOf(group)
+    if (published !== null) return published[key]
+    return this.config.get(key)
+  }
+
+  private readonly lensOwnerHandle: LensOwner<ReolinkBaichuanApi> = {
+    getApi: () => this.ensureApi(),
+  }
+
+  /** Join the lens group: the wide lens owns the session; both lenses receive the box's state. */
+  private attachToLensGroup(): void {
+    const group = this.lensGroupId()
+    const lens = this.lensAddress()
+    if (group === null || lens === null) return
+    this.lensMember = {
+      key: lens.key,
+      markOnline: (online) => super.markOnline(online),
+      applyHubSleepState: (sleeping) => this.applyHubSleepState(sleeping),
+    }
+    reolinkLensGroups.attach(group, this.lensMember)
+    if (lens.key === 'wide') reolinkLensGroups.setOwner(group, this.lensOwnerHandle)
+  }
+
+  private detachFromLensGroup(): void {
+    const group = this.lensGroupId()
+    if (group === null) return
+    if (this.lensMember !== null) reolinkLensGroups.detach(group, this.lensMember)
+    reolinkLensGroups.clearOwner(group, this.lensOwnerHandle)
+    this.lensMember = null
+  }
+
+  private lensMember: LensMember | null = null
+
+  override markOnline(online: boolean): void {
+    super.markOnline(online)
+    // The box answers for both lenses: only the session owner speaks for it. `lensMember` is
+    // unset while the base constructor runs, so nothing here reads the config before it exists.
+    const member = this.lensMember
+    if (!member || member.key !== 'wide') return
+    const group = this.lensGroupId()
+    if (group !== null) reolinkLensGroups.mirrorOnline(group, member, online)
+  }
+
   /**
    * `true` iff this camera is a child of a Hub. Drives the
    * connection delegation in `ensureApi` and gates the standalone
@@ -1381,7 +1462,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
    * to decide which cameras accept inbound mail + can be auto-configured.
    */
   get isEmailPushEligible(): boolean {
-    return !this.isHubChild()
+    return !this.isHubChild() && !this.borrowsLensSession()
   }
 
   /**
@@ -1469,6 +1550,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
    * for "unknown" (D49, D393).
    */
   private registerMotionCap(): void {
+    if (!this.lensOwns('motion')) return
     const motionProvider = hubMotionNativeProvider(
       this.ctx.api.deviceState,
       this.id,
@@ -1606,6 +1688,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
    */
   override async onActivate(): Promise<void> {
     this.attachToHubSession()
+    this.attachToLensGroup()
     if (this.disabled) {
       this.ctx.logger.info('Reolink camera disabled — skipping activation snapshot')
       return
@@ -2433,6 +2516,8 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     // un-spawned — and therefore without the kernel-mounted `device-ops`
     // provider ("device-ops not registered for device N"). See
     // `accessory-probe-flags.ts` for the slice-vs-cache precedence.
+    // The accessories belong to the box, not to a lens: the wide lens carries them (motion owner).
+    if (!this.lensOwns('motion')) return []
     const kinds = accessoryKindsFor(
       this.hasProbed(),
       this.getProbeFlags<ReolinkProbeFlags>(),
@@ -2557,7 +2642,10 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     } catch (err) {
       this.ctx.logger.warn('proactive action: wake did not complete in time', {
         tags: { deviceId: this.id },
-        meta: { caller, error: err instanceof Error ? err.message : String(err) },
+        meta: {
+          caller,
+          error: err instanceof Error ? err.message : String(err),
+        },
       })
       return false
     }
@@ -4409,7 +4497,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   private doorbellLastPressedAt: number | null = null
 
   private registerDoorbellIfSupported(): void {
-    if (this.doorbellRegistered) return
+    if (this.doorbellRegistered || !this.lensOwns('motion')) return
     const probe = this.getProbeFlags<ReolinkProbeFlags>()
     if (!probe.hasDoorbell) return
     this.doorbellRegistered = true
@@ -4510,7 +4598,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   }
 
   private registerIntercomIfSupported(): void {
-    if (this.intercomRegistered) return
+    if (this.intercomRegistered || !this.lensOwns('intercom')) return
     // `getProbeFlags<ReolinkProbeFlags>()` reads the `feature-probe` slice,
     // falling back to the flags the last successful probe persisted in
     // `deviceCache` until this session probes — same helper the `features`
@@ -5631,6 +5719,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
    *                  patch is encoded into a fresh `valueTable`.
    */
   private registerMotionZonesCap(): void {
+    if (!this.lensOwns('motion')) return
     const channel = this.getChannel()
     const CAP_NAME = 'motion-zones' as const
 
@@ -6907,6 +6996,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   }
 
   private registerNativeObjectDetectionCap(): void {
+    if (!this.lensOwns('motion')) return
     const CAP_NAME = 'native-object-detection' as const
 
     // Derive `supportedClasses` from the persisted `deviceCache.aiDetectTypes`.
@@ -7172,7 +7262,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
    * back to the slice. No private cache fields, no config-blob dance.
    */
   private registerPtzAutotrackIfSupported(): void {
-    if (this.ptzAutotrackRegistered) return
+    if (this.ptzAutotrackRegistered || !this.lensOwns('motion')) return
     const probe = this.getProbeFlags<ReolinkProbeFlags>()
     if (!probe.hasAutotrack) return
     this.ptzAutotrackRegistered = true
@@ -7324,6 +7414,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
 
   private registerPtzIfSupported(): void {
     if (this.ptzRegistered) return
+    if (!this.lensOwns('ptz') && !this.lensOwns('zoom') && !this.lensOwns('presets')) return
     const probe = this.getProbeFlags<ReolinkProbeFlags>()
     if (!probe.hasPtz) return
     this.ptzRegistered = true
@@ -8525,6 +8616,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     this.stopWatchdogs()
     this.keepAwake.stop()
     this.detachFromHubSession()
+    this.detachFromLensGroup()
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer)
       this.reconnectTimer = null
@@ -8785,7 +8877,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     // `handleSimpleEvent`, which is the canonical writer of the
     // `battery.sleeping` slice. A second poll on the child would
     // duplicate the work without adding signal.
-    if (this.isHubChild()) return
+    if (this.isHubChild() || this.borrowsLensSession()) return
     // 5 s. Pure passive
     // call (`api.getSleepStatus` inspects internal socket-I/O cache,
     // emits no network traffic), so a tight cadence is cheap.
@@ -9069,13 +9161,20 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
             await this.warmCapSlicesOnWake({ force: true })
           },
         },
-        { name: 'aux-accessories', run: () => this.alignAuxDevicesState('wake') },
+        {
+          name: 'aux-accessories',
+          run: () => this.alignAuxDevicesState('wake'),
+        },
         {
           name: 'settings-snapshot',
           skipIf: asleep,
           run: () => this.refreshParentSettingsSnapshot(undefined, 'scheduled'),
         },
-        { name: 'snapshot', skipIf: asleep, run: () => this.refreshSnapshotCache() },
+        {
+          name: 'snapshot',
+          skipIf: asleep,
+          run: () => this.refreshSnapshotCache(),
+        },
       ],
     })
   }
@@ -12129,6 +12228,16 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
       return session.getApi()
     }
 
+    // Tele lens of a standalone multi-lens camera — never log in; use the wide lens' session.
+    if (this.borrowsLensSession()) {
+      const group = this.lensGroupId()
+      const owner = group === null ? null : reolinkLensGroups.ownerOf(group)
+      if (owner === null) {
+        throw new Error(`ReolinkCamera ${this.id}: the wide lens of ${group} has no session yet`)
+      }
+      return owner.getApi()
+    }
+
     if (this.api) return this.api
     if (this.loginPromise) return this.loginPromise
 
@@ -12157,13 +12266,13 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
       )
     }
 
-    const host = this.config.get('host')
-    const port = this.config.get('port')
-    const username = this.config.get('username')
-    const password = this.config.get('password')
-    const transport = this.config.get('transport')
-    const uid = this.config.get('uid')
-    const udpDiscoveryMethod = this.config.get('udpDiscoveryMethod')
+    const host = this.connectionValue('host')
+    const port = this.connectionValue('port')
+    const username = this.connectionValue('username')
+    const password = this.connectionValue('password')
+    const transport = this.connectionValue('transport')
+    const uid = this.connectionValue('uid')
+    const udpDiscoveryMethod = this.connectionValue('udpDiscoveryMethod')
 
     this.ctx.logger.info('Connecting to Reolink', {
       tags: { deviceId: this.id, host: String(host) },

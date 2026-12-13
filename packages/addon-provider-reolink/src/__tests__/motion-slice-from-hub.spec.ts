@@ -32,6 +32,7 @@ function makeSubject(hub: () => Promise<Readonly<Record<string, unknown>> | null
   const setCapSlice = vi.fn()
   const subject = {
     id: ID,
+    lensOwns: () => true,
     setCapSlice,
     ctx: {
       registerNativeCap: (cap: { readonly name: string }, provider: unknown) => {

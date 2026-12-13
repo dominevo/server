@@ -56,11 +56,32 @@ export const ReolinkDeviceTypeSchema = z.enum([
   'multifocal',
 ])
 
-/** One lens of a multi-lens camera: where it answers on the wire. */
+/**
+ * Which functions of the camera one lens carries. A function nobody lists is
+ * not registered on that lens's device (the wide lens owns motion, intercom
+ * and presets; the tele lens owns zoom). Pan/tilt follows what the library
+ * reports per channel.
+ */
+export const ReolinkLensFunctionsSchema = z.object({
+  motion: z.boolean(),
+  intercom: z.boolean(),
+  presets: z.boolean(),
+  zoom: z.boolean(),
+  ptz: z.boolean(),
+})
+
+/** One lens of a multi-lens camera: where it answers on the wire, and what it carries. */
 export const ReolinkLensConfigSchema = z.object({
   key: z.enum(['wide', 'tele']),
   channel: z.number().int().nonnegative(),
   variant: z.enum(['default', 'autotrack', 'telephoto']),
+  functions: ReolinkLensFunctionsSchema.default({
+    motion: true,
+    intercom: true,
+    presets: true,
+    zoom: true,
+    ptz: true,
+  }),
 })
 
 export const ReolinkUdpDiscoveryMethodSchema = z.enum([
@@ -190,6 +211,13 @@ export const reolinkCameraSchema = z.object({
    * Absent = a camera with one lens, every stream and snapshot as before.
    */
   lens: ReolinkLensConfigSchema.optional(),
+  /**
+   * The container (stableId) a per-lens camera belongs to when the lenses of a STANDALONE
+   * multi-lens camera share one connection. The container holds the address and credentials;
+   * the wide lens logs in with them and the tele lens borrows that session. Absent for every
+   * other camera, including the lens cameras behind an NVR (their session is the hub's).
+   */
+  lensGroup: z.string().min(1).optional(),
   /**
    * Cached probe results: autodetect-derived class (Slice 15) +
    * abilities/streams probe (Slice 4). NOT to be confused with the

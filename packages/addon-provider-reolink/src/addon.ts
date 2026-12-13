@@ -71,7 +71,7 @@ import {
   buildBaichuanWebhookUrl,
   resolveWebhookEndpoint,
 } from './baichuan-webhook-shared.js'
-import { readMultifocalPlan } from './multifocal-topology.js'
+import { type MultifocalPlan, readMultifocalPlan } from './multifocal-topology.js'
 import { buildCreationFormSchema, buildDiscoveryParamsFormSchema } from './creation-schema.js'
 import { createBrokerPort, EmailPushBridge } from './email-push-bridge.js'
 import { createEmailPushRemovalHook } from './email-push-removal-hook.js'
@@ -88,6 +88,12 @@ import {
   slugifyReolinkHost,
 } from './reolink-discovery-map.js'
 import { ReolinkGatewayDevice } from './reolink-gateway-device.js'
+import {
+  LENS_CONTAINER_PRIMARY_PREFERENCE,
+  lensConfigOf,
+  ReolinkLensContainer,
+  reolinkLensContainerSchema,
+} from './lens-container.js'
 import { createReolinkHubManager, type ReolinkHubManager } from './reolink-hub-manager.js'
 import { hubGatewayNativeId, reolinkHubSessions } from './reolink-hub-session.js'
 import {
@@ -334,6 +340,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
   protected readonly deviceClasses: Partial<Record<DeviceType, DeviceConstructor<IDevice>>> = {
     [DeviceType.Camera]: ReolinkCamera,
     [DeviceType.Gateway]: ReolinkGatewayDevice,
+    [DeviceType.Container]: ReolinkLensContainer,
   }
 
   /**
@@ -545,7 +552,12 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
         tags: { deviceId: owned.deviceId },
         meta: { integrationId, host: connection.host },
       })
-      return { integrationId, deviceId: owned.deviceId, deviceName: owned.name, ...model }
+      return {
+        integrationId,
+        deviceId: owned.deviceId,
+        deviceName: owned.name,
+        ...model,
+      }
     }
     const summary = await this.createDevice({
       type: DeviceType.Camera,
@@ -562,9 +574,18 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
     })
     this.ctx.logger.info('Reolink: the camera typed into the hub form was added', {
       tags: { deviceId: summary.id },
-      meta: { integrationId, host: connection.host, model: host.model ?? null },
+      meta: {
+        integrationId,
+        host: connection.host,
+        model: host.model ?? null,
+      },
     })
-    return { integrationId, deviceId: summary.id, deviceName: summary.name, ...model }
+    return {
+      integrationId,
+      deviceId: summary.id,
+      deviceName: summary.name,
+      ...model,
+    }
   }
 
   /** The camera mailbox bridge, built once. */
@@ -1637,14 +1658,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
         inputs.host || '(uid-only)',
       )
       if (plan !== null) {
-        try {
-          await detection.api.close({ reason: 'unsupported-type' })
-        } catch {
-          /* ignore */
-        }
-        throw new Error(
-          'Multi-lens cameras (one camera per lens) are not yet supported by this build.',
-        )
+        return this.createLensContainer(name, inputs, detection, plan, origin)
       }
     }
 
@@ -1774,6 +1788,63 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
             })
           })
       },
+    }
+  }
+
+  /**
+   * A standalone camera with two readable lenses is a container with one camera per lens. The
+   * autodetect session is closed: the wide lens camera logs in with the container's connection
+   * and the tele lens camera borrows that session.
+   */
+  private async createLensContainer(
+    name: string,
+    inputs: ReturnType<typeof buildAutodetectInputs>,
+    detection: AutoDetectResult,
+    plan: MultifocalPlan,
+    origin: CreateDeviceOrigin | undefined,
+  ): Promise<CreateDeviceSpec> {
+    try {
+      await detection.api.close({ reason: 'lens-container' })
+    } catch {
+      /* ignore */
+    }
+    const host = (inputs.host || detection.hostNetworkInfo?.ip || '').trim()
+    if (!host) {
+      throw new Error('autodetect resolved the device but did not return a host address')
+    }
+    const uid = detection.uid && detection.uid.length > 0 ? detection.uid : inputs.uid
+    const parsed = reolinkLensContainerSchema.parse({
+      host,
+      port: inputs.port,
+      username: inputs.username,
+      password: inputs.password,
+      transport: detection.transport,
+      ...(uid ? { uid } : {}),
+      ...(detection.udpDiscoveryMethod ? { udpDiscoveryMethod: detection.udpDiscoveryMethod } : {}),
+      deviceCache: {
+        deviceType: detection.type,
+        channelCount: plan.lenses.length,
+        hasBattery: detection.hasBattery === true,
+        ...(detection.deviceInfo?.type ? { model: detection.deviceInfo.type } : {}),
+        ...(detection.deviceInfo?.serialNumber
+          ? { serialNumber: detection.deviceInfo.serialNumber }
+          : {}),
+        ...(detection.hostNetworkInfo?.mac ? { mac: detection.hostNetworkInfo.mac } : {}),
+      },
+      lenses: plan.lenses.map(lensConfigOf),
+    })
+    this.ctx.logger.info('multi-lens camera: creating a container with one camera per lens', {
+      tags: { host },
+      meta: { lenses: plan.lenses.map((l) => `${l.key}@ch${l.channel}`) },
+    })
+    return {
+      meta: {
+        type: DeviceType.Container,
+        name,
+        primaryChildPreference: [...LENS_CONTAINER_PRIMARY_PREFERENCE],
+        ...(origin?.integrationId !== undefined ? { integrationId: origin.integrationId } : {}),
+      },
+      config: parsed,
     }
   }
 
