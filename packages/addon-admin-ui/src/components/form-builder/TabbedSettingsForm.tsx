@@ -73,6 +73,10 @@ interface TabbedSettingsFormProps {
   readonly hideSaveBar?: boolean
   /** Custom-content tabs rendered first in the bar; the first one is the default. */
   readonly leadingTabs?: readonly LeadingSettingsTab[]
+  /** Why the pending edits cannot be saved; shown in the Save bar, which keeps Save disabled. */
+  readonly problem?: string
+  /** Operator text per field key, drawn under that field. */
+  readonly fieldErrors?: Readonly<Record<string, string>>
 }
 
 export function TabbedSettingsForm({
@@ -90,6 +94,8 @@ export function TabbedSettingsForm({
   visibilityContext,
   hideSaveBar = false,
   leadingTabs = [],
+  problem,
+  fieldErrors,
 }: TabbedSettingsFormProps) {
   // The tab strip and the section grouping are the engine's: the same plan the viewer draws.
   // Ad-hoc tab ids without a declared label fall through to the raw id; a driver must reference a
@@ -198,6 +204,7 @@ export function TabbedSettingsForm({
       onSave={() => onSave(pendingKeys)}
       onDiscard={() => onDiscard(pendingKeys)}
       saving={disabled}
+      problem={problem}
     />
   )
 
@@ -212,6 +219,7 @@ export function TabbedSettingsForm({
           onAction={onAction}
           disabled={disabled}
           visibilityContext={visibilityContext}
+          fieldErrors={fieldErrors}
         />
         {saveBar}
       </div>
@@ -265,6 +273,7 @@ export function TabbedSettingsForm({
             onAction={onAction}
             disabled={disabled}
             visibilityContext={visibilityContext}
+            fieldErrors={fieldErrors}
           />
         )}
       </StableTabPanel>

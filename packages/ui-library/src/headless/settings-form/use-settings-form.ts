@@ -58,6 +58,8 @@ export interface SettingsFormController {
   readonly values: Readonly<Record<string, unknown>>
   readonly pendingKeys: readonly string[]
   readonly errors: Readonly<Record<string, FieldError>>
+  /** The subset of `errors` that stops Save: broken rules the schema declares. */
+  readonly blockingErrors: Readonly<Record<string, FieldError>>
   /** key -> why a write did not land (a refused provider, a failed call). */
   readonly writeErrors: Readonly<Record<string, string>>
   readonly canSave: boolean
@@ -197,13 +199,34 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
   )
   const canSave = controller.hasPendingEdits && Object.keys(blocking).length === 0
 
+  // A refusal belongs to the value that was refused: editing that field retires its message.
+  const retireWriteErrors = useCallback(
+    (patch: SettingsPatch): void => {
+      setWriteErrors((prev) => {
+        const edited = Object.keys(prev).filter(
+          (key) => key in patch && !Object.is(patch[key], controller.values[key]),
+        )
+        if (edited.length === 0) return prev
+        const next = { ...prev }
+        for (const key of edited) delete next[key]
+        return next
+      })
+    },
+    [controller.values],
+  )
   const change = useCallback(
-    (key: string, value: unknown): void => controller.handleChange({ [key]: value }),
-    [controller],
+    (key: string, value: unknown): void => {
+      retireWriteErrors({ [key]: value })
+      controller.handleChange({ [key]: value })
+    },
+    [controller, retireWriteErrors],
   )
   const changeMany = useCallback(
-    (patch: SettingsPatch): void => controller.handleChange({ ...patch }),
-    [controller],
+    (patch: SettingsPatch): void => {
+      retireWriteErrors(patch)
+      controller.handleChange({ ...patch })
+    },
+    [controller, retireWriteErrors],
   )
   const save = useCallback((): void => {
     if (canSave) controller.handleSave(controller.pendingKeys)
@@ -244,6 +267,7 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
     values: controller.values,
     pendingKeys: controller.pendingKeys,
     errors,
+    blockingErrors: blocking,
     writeErrors,
     canSave,
     saving: controller.isSaving,

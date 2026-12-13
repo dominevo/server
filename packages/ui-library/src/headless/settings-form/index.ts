@@ -49,6 +49,8 @@ export type {
   PlanTab,
   PlannableSchema,
 } from './form-plan'
+export { collectFormProblems, fieldLabels } from './problems'
+export type { FormProblem } from './problems'
 export { blocksSave, validateField, validateKeys } from './validation'
 export type { FieldError, FieldErrorCode } from './validation'
 export type { CapCall, CapCallResults, ExecuteCalls } from './cap-call'

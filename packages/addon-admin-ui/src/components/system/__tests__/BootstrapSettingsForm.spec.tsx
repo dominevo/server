@@ -20,7 +20,10 @@ vi.mock('../../../hooks/use-bootstrap-form', () => ({
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, fallback?: unknown) => (typeof fallback === 'string' ? fallback : key),
+    t: (key: string, fallback?: unknown, vars?: Record<string, unknown>) =>
+      typeof fallback === 'string'
+        ? fallback.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars?.[name] ?? ''))
+        : key,
   }),
 }))
 
@@ -82,6 +85,32 @@ describe('BootstrapSettingsForm', () => {
     fireEvent.click(screen.getByRole('button', { name: /save/i }))
     expect(await screen.findByText(/Not a network address/)).toBeTruthy()
     await waitFor(() => expect(screen.getByDisplayValue('home')).toBeTruthy())
+  })
+
+  it('a required field left empty disables Save, says why in the bar and under the field, and writes nothing', () => {
+    query = {
+      data: {
+        sections: [
+          {
+            id: 'system-config-server',
+            title: 'Server',
+            fields: [
+              { type: 'text', key: 'name', label: 'Server name', required: true, value: 'Casa' },
+            ],
+          },
+        ],
+      },
+      isPending: false,
+      isError: false,
+    }
+    render(<BootstrapSettingsForm emptyMessage="none" />)
+    fireEvent.change(screen.getByDisplayValue('Casa'), { target: { value: '' } })
+    const save = screen.getByRole('button', { name: /save/i })
+    expect((save as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Server name: Required')).toBeTruthy()
+    expect(screen.getByText('Required')).toBeTruthy()
+    fireEvent.click(save)
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it('a failed read says unavailable instead of drawing defaults', () => {

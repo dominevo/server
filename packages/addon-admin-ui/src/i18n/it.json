@@ -15791,5 +15791,18 @@
       "type": "Testo",
       "typeSample": "Quel rapido volpino"
     }
+  },
+  "form": {
+    "problem": {
+      "required": "Obbligatorio",
+      "notANumber": "Deve essere un numero",
+      "belowMin": "Almeno {{limit}}",
+      "aboveMax": "Al massimo {{limit}}",
+      "tooLong": "Al massimo {{limit}} caratteri",
+      "pattern": "Formato non valido",
+      "notInOptions": "Opzione non disponibile",
+      "line": "{{label}}: {{message}}",
+      "writeFailed": "Impossibile salvare {{label}}: {{message}}"
+    }
   }
 }

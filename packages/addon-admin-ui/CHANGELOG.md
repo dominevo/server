@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device pages, pickers and search ask the shared device-grouping predicates instead of comparing the container type; behaviour unchanged
 - One schema-form builder: every admin form renders through the library's ConfigFormBuilder, with no visible change
 - Device, add-on, node settings and system forms save through the shared settings-form engine; a Save is held back while a field breaks a rule its schema declares
+- A Save blocked by a broken rule, or a write the provider refused, now says which field and why in the Save bar and under the field
 
 ## [0.1.101] - 2026-12-13
 

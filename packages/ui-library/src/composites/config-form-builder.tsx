@@ -7,7 +7,12 @@ import type {
   ConfigField,
   FieldProbeResult,
 } from '@dominevo/types'
-import { ConfigFormField, WEB_FIELD_WIDGETS, type ConfigFormFieldProps } from './config-form-field'
+import {
+  ConfigFormField,
+  FieldErrorsContext,
+  WEB_FIELD_WIDGETS,
+  type ConfigFormFieldProps,
+} from './config-form-field'
 import { planSettingsForm } from '../headless/settings-form/form-plan'
 import { DisclosureChevron } from '../primitives/disclosure-chevron'
 import type { ProbeState } from './config-form-field'
@@ -88,6 +93,11 @@ export interface ConfigFormBuilderProps {
    * back to `ConfigFormField`.
    */
   fieldComponent?: ComponentType<ConfigFormFieldProps>
+  /**
+   * Operator text per field key, drawn under that field (a broken rule, a refused write).
+   * Empty or absent changes nothing in the DOM.
+   */
+  fieldErrors?: Readonly<Record<string, string>>
 }
 
 type SchemaSection = ConfigSection | ConfigSectionWithValues
@@ -266,6 +276,45 @@ function SectionCard({
 // ---------------------------------------------------------------------------
 
 export function ConfigFormBuilder({
+  schema,
+  values,
+  onChange,
+  disabled,
+  translationFn,
+  onTestField,
+  probeResults,
+  onClearProbe,
+  onAction,
+  bare = false,
+  visibilityContext,
+  adaptiveSections = false,
+  fieldComponent = ConfigFormField,
+  fieldErrors,
+}: ConfigFormBuilderProps): JSX.Element {
+  // The provider is always mounted: toggling it with the errors would remount the form and drop
+  // the focus of the field being typed in. It draws nothing of its own.
+  return (
+    <FieldErrorsContext.Provider value={fieldErrors}>
+      <ConfigFormBuilderBody
+        schema={schema}
+        values={values}
+        onChange={onChange}
+        disabled={disabled}
+        translationFn={translationFn}
+        onTestField={onTestField}
+        probeResults={probeResults}
+        onClearProbe={onClearProbe}
+        onAction={onAction}
+        bare={bare}
+        visibilityContext={visibilityContext}
+        adaptiveSections={adaptiveSections}
+        fieldComponent={fieldComponent}
+      />
+    </FieldErrorsContext.Provider>
+  )
+}
+
+function ConfigFormBuilderBody({
   schema,
   values,
   onChange,

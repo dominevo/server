@@ -59,6 +59,7 @@ import {
 } from 'lucide-react'
 import {
   createContext,
+  type Context,
   type JSX,
   useCallback,
   useContext,
@@ -179,6 +180,13 @@ const DESC_CLASS = `text-caption text-foreground-subtle mt-0.5 break-words ${FOR
  */
 const FieldKeyContext = createContext<string | undefined>(undefined)
 
+/**
+ * Operator text per field key, drawn under the field by `FieldWrapper` (a broken rule, a refused
+ * write). Provided by `ConfigFormBuilder`'s `fieldErrors`; absent means nothing is drawn.
+ */
+export const FieldErrorsContext: Context<Readonly<Record<string, string>> | undefined> =
+  createContext<Readonly<Record<string, string>> | undefined>(undefined)
+
 function FieldWrapper({
   label,
   description,
@@ -201,6 +209,8 @@ function FieldWrapper({
   // forces an implicit column below the grid's first tier.
   const colSpanClass = formSpanClass(span, useFormColumns())
   const settingsFieldKey = useContext(FieldKeyContext)
+  const fieldErrors = useContext(FieldErrorsContext)
+  const fieldError = settingsFieldKey !== undefined ? fieldErrors?.[settingsFieldKey] : undefined
 
   const resolvedLabel = resolveLabel(label, translationFn)
   const resolvedDescription = resolveLabel(description, translationFn)
@@ -228,6 +238,11 @@ function FieldWrapper({
         </label>
       )}
       {children}
+      {fieldError !== undefined && (
+        <p role="alert" className="mt-0.5 break-words text-caption text-danger">
+          {fieldError}
+        </p>
+      )}
       {resolvedDescription && <p className={DESC_CLASS}>{resolvedDescription}</p>}
     </div>
   )

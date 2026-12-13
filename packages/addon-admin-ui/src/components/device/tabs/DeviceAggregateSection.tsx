@@ -22,6 +22,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useAuth } from '../../../contexts/auth-context'
 import { logDroppedKeys } from '../../../lib/settings-form-log'
 import type { ConfigSectionWithValues, ConfigUISchemaWithValues } from '../../../types/config-ui'
+import { useFormProblems } from '../../../lib/use-form-problems'
 import { TabbedSettingsForm, type LeadingSettingsTab } from '../../form-builder/TabbedSettingsForm'
 import { useQuickDetailSave } from '../quick-detail-save'
 import { dispatchAddonAction, findAddonActionTarget } from './addon-action-dispatch'
@@ -245,6 +246,7 @@ export function DeviceAggregateSection({
     onDroppedKeys: logDropped,
   })
   const { values: effectiveValues, pendingKeys, changeMany, save, discard } = form
+  const { problem: formProblem, fieldErrors } = useFormProblems(form)
   editingPausedRef.current = form.editingPaused
 
   const externalSave = useQuickDetailSave()
@@ -253,8 +255,7 @@ export function DeviceAggregateSection({
   exportSaveRef.current = save
   exportDiscardRef.current = discard
   const exportRegister = externalSave?.register
-  const writeErrorText = Object.values(form.writeErrors).join('; ')
-  const exportError = writeErrorText === '' ? null : writeErrorText
+  const exportError = formProblem ?? null
   const pendingKeyList = pendingKeys.join('\0')
   useEffect(() => {
     if (exportRegister === undefined) return
@@ -406,6 +407,8 @@ export function DeviceAggregateSection({
       flattenTabs={flattenSubTabs}
       leadingTabs={leadingTabs}
       visibilityContext={visibilityContext}
+      problem={formProblem}
+      fieldErrors={fieldErrors}
     />
   )
 }

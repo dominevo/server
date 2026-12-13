@@ -916,6 +916,18 @@ export function NodeAddonsSettingsPanel({
     return acc
   }, [paneEntries, paneStates])
 
+  // Why Save cannot go: every pane that holds a broken rule says so, and the panel's one Save
+  // waits for all of them. Panes are saved from the snapshot above, not through their engine
+  // Save, so this is what keeps an invalid edit from being written.
+  const saveProblem = useMemo(() => {
+    const lines: string[] = []
+    for (const entry of paneEntries) {
+      const problem = paneStates.get(entry.addonId)?.problem
+      if (problem !== undefined) lines.push(problem)
+    }
+    return lines.length === 0 ? undefined : lines.join('; ')
+  }, [paneEntries, paneStates])
+
   // Per-tab pending counter — powers the SchemaTabBar "pending" dot.
   // Map every pending key to its owning section's tab via the pane's
   // filtered schema.
@@ -1157,6 +1169,7 @@ export function NodeAddonsSettingsPanel({
           onSave={() => saveMutation.mutate()}
           onDiscard={resetLocal}
           saving={isSaving}
+          problem={saveProblem}
         />
       )}
     </div>

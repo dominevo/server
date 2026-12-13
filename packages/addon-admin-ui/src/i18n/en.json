@@ -15769,5 +15769,18 @@
       "type": "Type",
       "typeSample": "The quick brown fox"
     }
+  },
+  "form": {
+    "problem": {
+      "required": "Required",
+      "notANumber": "Must be a number",
+      "belowMin": "At least {{limit}}",
+      "aboveMax": "At most {{limit}}",
+      "tooLong": "At most {{limit}} characters",
+      "pattern": "Not in the expected format",
+      "notInOptions": "Not an available option",
+      "line": "{{label}}: {{message}}",
+      "writeFailed": "Could not save {{label}}: {{message}}"
+    }
   }
 }
