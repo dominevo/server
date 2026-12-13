@@ -496,14 +496,6 @@ export interface SecretFieldProps {
   readonly testID?: string
 }
 export declare function SecretField(props: SecretFieldProps): ReactElement
-export interface CodeBlockProps {
-  /** Text as is, or any value to show as JSON. */
-  readonly code: unknown
-  readonly copyable?: boolean
-  readonly maxHeight?: number
-  readonly testID?: string
-}
-export declare function CodeBlock(props: CodeBlockProps): ReactElement
 
 export type FormFieldKind = 'text' | 'multiline' | 'number' | 'secret'
 export interface FormFieldSpec {
