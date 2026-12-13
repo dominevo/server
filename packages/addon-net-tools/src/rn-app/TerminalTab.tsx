@@ -31,7 +31,7 @@ import {
 import {
   createTerminalClient,
   terminalEndpoint,
-  terminalNeedsKeyCheck,
+  terminalRefusalButton,
   terminalRefusalKey,
   type TerminalClient,
   type TerminalSocket,
@@ -54,6 +54,7 @@ import {
   writeFontSize,
 } from './terminal-font.js'
 import { keyBarBottomInset, windowShrink } from './terminal-keybar.js'
+import { shouldAutoReconnect } from './net-setup.js'
 import { useKeyboardHeight } from './use-keyboard-height.js'
 import { TERMINAL_DOCUMENT } from './xterm-assets.js'
 import { useNetT } from './use-net-t.js'
@@ -117,11 +118,20 @@ const NativeWebSocket: new (
 
 export interface TerminalTabProps {
   readonly host: NetHostRow
-  /** Opens the host-key check screen, the same one the Tools tab leads to. */
-  readonly onCheckKey: () => void
+  /** Opens the fingerprint screen (confirm, or the "changed" hard stop). */
+  readonly onCheckFingerprint: () => void
+  /** Opens the host's sign-in to fix it. */
+  readonly onFixSignIn: () => void
+  /** Changes when the fingerprint was confirmed or the sign-in saved: a refused shell then opens again by itself. */
+  readonly retryToken: string
 }
 
-export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.Element {
+export function TerminalTab({
+  host,
+  onCheckFingerprint,
+  onFixSignIn,
+  retryToken,
+}: TerminalTabProps): React.JSX.Element {
   const t = useNetT()
   const windowSize = useWindowDimensions()
   const { colors } = useKitTheme()
@@ -261,6 +271,15 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
     post({ t: 'clear' })
     connect()
   }
+  const refusedReason = view.kind === 'refused' ? view.reason : null
+  const lastToken = useRef(retryToken)
+  useEffect(() => {
+    const previous = lastToken.current
+    lastToken.current = retryToken
+    if (shouldAutoReconnect(refusedReason, previous, retryToken)) reconnect()
+    // Only a change of what the refusal was about reconnects; `reconnect` is re-made every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retryToken])
   const press = (id: TerminalKeyId): void => {
     client.current?.send(utf8Bytes(keySequence(id)))
     post({ t: 'focus' })
@@ -302,6 +321,7 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
   const open = view.kind === 'open'
   const ended = view.kind === 'exited' || view.kind === 'refused' || view.kind === 'closed'
   const status = statusOf(view, t)
+  const refusalButton = view.kind === 'refused' ? terminalRefusalButton(view.reason) : null
   const shownFont = fontSize ?? TERMINAL_FONT.default
   if (keyboardHeight === 0) hiddenWindow.current = { w: windowSize.width, h: windowSize.height }
   const bottomInset = keyBarBottomInset({
@@ -347,8 +367,12 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
             onPress={() => changeFont(1)}
           />
         </View>
-        {view.kind !== 'starting' && terminalNeedsKeyCheck(view) ? (
-          <ActionButton label={t('net.key.check')} icon="info" onPress={onCheckKey} />
+        {refusalButton !== null ? (
+          <ActionButton
+            label={t(refusalButton.labelKey)}
+            icon={refusalButton.icon}
+            onPress={refusalButton.fixes === 'sign-in' ? onFixSignIn : onCheckFingerprint}
+          />
         ) : ended ? (
           <ActionButton label={t('net.terminal.reconnect')} icon="refresh" onPress={reconnect} />
         ) : null}

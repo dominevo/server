@@ -4,8 +4,6 @@ import { buildFileRows, buildHostRows } from '../net-model.js'
 import {
   buildFileTable,
   buildHostTable,
-  buildKnownHostRows,
-  buildKnownHostTable,
   fileSortOf,
   orderedFileRows,
   definitionText,
@@ -94,15 +92,5 @@ describe('the files table', () => {
   it('reads an unknown column as the default sort', () => {
     expect(fileSortOf({ columnKey: 'nope', dir: 'desc' })).toEqual({ key: 'name', dir: 'asc' })
     expect(fileSortOf(null)).toEqual({ key: 'name', dir: 'asc' })
-  })
-})
-
-describe('the confirmed keys table', () => {
-  it('shows the host, the address with its port and a short fingerprint', () => {
-    const rows = buildKnownHostRows([knownFixture()], (id) => (id === 'h1' ? 'Router' : id))
-    const table = buildKnownHostTable({ host: 'Host', address: 'Address', key: 'Key' })
-    expect(definitionText(table, 'host')(rows[0]!)).toBe('Router')
-    expect(definitionText(table, 'address')(rows[0]!)).toBe('192.0.2.10:22')
-    expect(definitionText(table, 'key')(rows[0]!)).toBe('ssh-ed25519 · SHA256:abcdefgh…456789')
   })
 })

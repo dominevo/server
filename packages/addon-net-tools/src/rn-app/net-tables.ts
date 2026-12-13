@@ -6,13 +6,8 @@
 import type { KitColumn } from '@dominevo/viewer-kit'
 import type { TableDefinition, TableSortState } from '@dominevo/ui-library/headless'
 import { DEFAULT_FILE_SORT, FILE_SORT_KEYS, sortFiles, type FileSort } from '../shared/file-view.js'
-import { shortFingerprint, type FileRow, type HostRow } from './net-model.js'
-import {
-  NET_HOST_SYSTEMS,
-  type NetHostSystem,
-  type NetIdentityRow,
-  type NetKnownHostRow,
-} from './net-schemas.js'
+import { type FileRow, type HostRow } from './net-model.js'
+import { NET_HOST_SYSTEMS, type NetHostSystem, type NetIdentityRow } from './net-schemas.js'
 
 /**
  * The kit draws a display column with neither `cell` nor `text` as an EMPTY cell in the wide layout, and it
@@ -244,67 +239,6 @@ export function buildIdentityTable(labels: IdentityTableLabels): TableDefinition
         sortable: true,
         text: (r) => labels.methodName(r.method),
         value: (r) => r.method,
-      },
-    ],
-    filters: [],
-  }
-}
-
-export interface KnownHostRow {
-  readonly key: string
-  readonly known: NetKnownHostRow
-  readonly hostLabel: string
-}
-
-export function buildKnownHostRows(
-  known: readonly NetKnownHostRow[],
-  labelOf: (hostId: string) => string,
-): readonly KnownHostRow[] {
-  return known.map((k) => ({
-    key: `${k.hostId}:${String(k.port)}`,
-    known: k,
-    hostLabel: labelOf(k.hostId),
-  }))
-}
-
-export interface KnownHostTableLabels {
-  readonly host: string
-  readonly address: string
-  readonly key: string
-}
-
-export function buildKnownHostTable(labels: KnownHostTableLabels): TableDefinition<KnownHostRow> {
-  return {
-    rowKey: (row) => row.key,
-    defaultSort: { columnKey: 'host', dir: 'asc' },
-    searchFields: [
-      { id: 'host', text: (r) => r.hostLabel },
-      { id: 'address', text: (r) => r.known.address },
-    ],
-    columns: [
-      {
-        id: 'host',
-        label: labels.host,
-        mobile: 'primary',
-        sortable: true,
-        text: (r) => r.hostLabel,
-        value: (r) => r.hostLabel.toLowerCase(),
-      },
-      {
-        id: 'address',
-        label: labels.address,
-        mobile: 'detail',
-        sortable: true,
-        text: (r) => `${r.known.address}:${String(r.known.port)}`,
-        value: (r) => r.known.address,
-      },
-      {
-        id: 'key',
-        label: labels.key,
-        mobile: 'detail',
-        sortable: false,
-        text: (r) => `${r.known.hostKey.keyType} · ${shortFingerprint(r.known.hostKey.sha256)}`,
-        value: (r) => r.known.hostKey.sha256,
       },
     ],
     filters: [],

@@ -19,11 +19,14 @@ import { useNetT } from './use-net-t.js'
 
 export function IdentityEditor({
   identity,
+  usedBy = [],
   onClose,
   onSaved,
 }: {
   /** `null` = a new sign-in. */
   readonly identity: NetIdentityRow | null
+  /** The hosts that use this sign-in, said above the fields so a change is made knowing who it reaches. */
+  readonly usedBy?: readonly string[]
   readonly onClose: () => void
   readonly onSaved: (saved: NetIdentityRow) => void
 }): React.JSX.Element {
@@ -136,6 +139,9 @@ export function IdentityEditor({
             {...(keeps && identity.hasPassphrase ? { hint: t('net.identity.keepSecret') } : {})}
           />
         </>
+      )}
+      {usedBy.length === 0 ? null : (
+        <Muted text={t('net.identity.usedBy', { hosts: usedBy.join(', ') })} />
       )}
       <Muted text={t('net.identity.vaultNote')} />
       {problem === null ? null : (

@@ -4,7 +4,8 @@
  * frames are JSON control (client: `resize`; hub: `exit` / `error`, always last). Nothing here draws.
  */
 import { TerminalServerControlSchema, TERMINAL_PREFIX } from '../shared/terminal-protocol.js'
-import { needsHostKey, refusalKey } from './net-model.js'
+import { refusalKey } from './net-model.js'
+import { refusalAction } from './net-setup.js'
 
 /** The slice of a `WebSocket` the client uses (the same on React Native and in a browser). */
 export interface TerminalSocket {
@@ -177,7 +178,26 @@ export function terminalRefusalKey(reason: string): string {
   return TERMINAL_REFUSALS[reason] ?? refusalKey(reason)
 }
 
-/** A refusal about the host's key is answered by the Check key flow, not by reconnecting. */
-export function terminalNeedsKeyCheck(state: TerminalState): boolean {
-  return state.kind === 'refused' && needsHostKey(state.reason)
+/**
+ * The one action a refused shell offers: Confirm / Check fingerprint for a host-key refusal, Fix sign-in for a
+ * sign-in one. Any other refusal (node offline, too many shells, ...) has none and is only named; the plain
+ * Reconnect covers it.
+ */
+export function terminalRefusalButton(reason: string): TerminalRefusalButton | null {
+  switch (refusalAction(reason)) {
+    case 'confirm-fingerprint':
+      return { labelKey: 'net.action.confirmFingerprint', icon: 'info', fixes: 'fingerprint' }
+    case 'check-fingerprint':
+      return { labelKey: 'net.action.checkFingerprint', icon: 'info', fixes: 'fingerprint' }
+    case 'fix-sign-in':
+      return { labelKey: 'net.action.fixSignIn', icon: 'lock', fixes: 'sign-in' }
+    default:
+      return null
+  }
+}
+
+export interface TerminalRefusalButton {
+  readonly labelKey: string
+  readonly icon: string
+  readonly fixes: 'fingerprint' | 'sign-in'
 }

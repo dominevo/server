@@ -77,7 +77,7 @@ export function NetPluginApp(): React.JSX.Element {
           />
         )
       case 'keys':
-        return <KeysTab hosts={hosts} known={known} identities={identities} reloadAll={reloadAll} />
+        return <KeysTab hosts={hosts} identities={identities} />
     }
   }
   const sections: readonly KitAppSection[] = sectionsFor().map((s) => ({

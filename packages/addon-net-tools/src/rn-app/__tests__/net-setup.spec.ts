@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest'
+import {
+  identityUsers,
+  isHostReady,
+  refusalAction,
+  removableWithHost,
+  setupSteps,
+  shouldAutoReconnect,
+  terminalRetryToken,
+} from '../net-setup.js'
+import { ConnectionTestSchema, IdentitySchema } from '../net-schemas.js'
+import { hostFixture } from './net-fixtures.js'
+
+const key = { keyType: 'ssh-ed25519', sha256: 'abc' }
+function test(steps: readonly Record<string, unknown>[]) {
+  return ConnectionTestSchema.parse({
+    steps: steps.map((s) => ({ reason: null, detail: null, latencyMs: null, hostKey: null, ...s })),
+  })
+}
+const identity = (id: string) =>
+  IdentitySchema.parse({
+    id,
+    ownerUserId: 'u1',
+    label: id,
+    username: 'admin',
+    method: 'password',
+    hasPassword: true,
+    hasPrivateKey: false,
+    hasPassphrase: false,
+  })
+
+describe('setupSteps', () => {
+  it('a fresh host: nothing known, the sign-in and the share are the person to do', () => {
+    const steps = setupSteps({ test: null, pinned: false, hasSignIn: true, shareCount: 0 })
+    expect(steps.map((s) => [s.id, s.state, s.action])).toEqual([
+      ['reach', 'unknown', null],
+      ['fingerprint', 'unknown', null],
+      ['signIn', 'unknown', null],
+      ['shares', 'todo', 'add-share'],
+    ])
+  })
+  it('an unconfirmed fingerprint offers Confirm once the host answered with one', () => {
+    const t = test([
+      { step: 'reach', outcome: 'ok' },
+      { step: 'host-key', outcome: 'failed', reason: 'host-key-unknown', hostKey: key },
+      { step: 'sign-in', outcome: 'skipped', reason: 'earlier-step-failed' },
+    ])
+    const [, fp, sign] = setupSteps({ test: t, pinned: false, hasSignIn: true, shareCount: 1 })
+    expect([fp?.state, fp?.action]).toEqual(['todo', 'confirm-fingerprint'])
+    expect([sign?.state, sign?.action]).toEqual(['unknown', null])
+  })
+  it('a changed fingerprint is a hard stop that only leads to the check screen', () => {
+    const t = test([
+      { step: 'reach', outcome: 'ok' },
+      { step: 'host-key', outcome: 'failed', reason: 'host-key-changed', hostKey: key },
+    ])
+    const [, fp] = setupSteps({ test: t, pinned: true, hasSignIn: true, shareCount: 1 })
+    expect([fp?.state, fp?.action]).toEqual(['failed', 'check-fingerprint'])
+  })
+  it('a refused sign-in offers Fix sign-in; a host without one offers it too', () => {
+    const t = test([
+      { step: 'reach', outcome: 'ok' },
+      { step: 'host-key', outcome: 'ok' },
+      { step: 'sign-in', outcome: 'failed', reason: 'sign-in-failed' },
+    ])
+    expect(setupSteps({ test: t, pinned: true, hasSignIn: true, shareCount: 1 })[2]?.action).toBe(
+      'fix-sign-in',
+    )
+    expect(
+      setupSteps({ test: null, pinned: true, hasSignIn: false, shareCount: 1 })[2],
+    ).toMatchObject({
+      state: 'todo',
+      action: 'fix-sign-in',
+    })
+  })
+  it('an unreachable host offers Retry and nothing else moves', () => {
+    const t = test([
+      { step: 'reach', outcome: 'failed', reason: 'unreachable' },
+      { step: 'host-key', outcome: 'skipped', reason: 'earlier-step-failed' },
+    ])
+    const steps = setupSteps({ test: t, pinned: false, hasSignIn: true, shareCount: 1 })
+    expect(steps[0]).toMatchObject({ state: 'failed', action: 'retry' })
+    expect(steps[1]?.action).toBeNull()
+  })
+  it('ready only when all four are ok', () => {
+    const ok = test([
+      { step: 'reach', outcome: 'ok' },
+      { step: 'host-key', outcome: 'ok' },
+      { step: 'sign-in', outcome: 'ok' },
+    ])
+    expect(
+      isHostReady(setupSteps({ test: ok, pinned: true, hasSignIn: true, shareCount: 1 })),
+    ).toBe(true)
+    expect(
+      isHostReady(setupSteps({ test: ok, pinned: true, hasSignIn: true, shareCount: 0 })),
+    ).toBe(false)
+  })
+})
+
+describe('refusalAction', () => {
+  it.each([
+    ['host-key-unknown', 'confirm-fingerprint'],
+    ['host-key-changed', 'check-fingerprint'],
+    ['sign-in-failed', 'fix-sign-in'],
+    ['no-sign-in', 'fix-sign-in'],
+    ['sign-in-unavailable', 'fix-sign-in'],
+    ['unknown-share', 'add-share'],
+    ['node-offline', null],
+    ['unreachable', null],
+  ])('%s -> %s', (reason, action) => expect(refusalAction(reason)).toBe(action))
+})
+
+describe('who uses a sign-in', () => {
+  const a = hostFixture({ id: 'a', identityId: 'i1' })
+  const b = hostFixture({ id: 'b', identityId: 'i2' })
+  it('lists the hosts that use it', () => {
+    expect(identityUsers('i1', [a, b]).map((h) => h.id)).toEqual(['a'])
+  })
+  it('offers removing the sign-in with the host only when no other host uses it', () => {
+    expect(removableWithHost(a, [a, b], [identity('i1')])?.id).toBe('i1')
+    const c = hostFixture({ id: 'c', identityId: 'i1' })
+    expect(removableWithHost(a, [a, c], [identity('i1')])).toBeNull()
+    expect(
+      removableWithHost(hostFixture({ id: 'd', identityId: null }), [a], [identity('i1')]),
+    ).toBeNull()
+  })
+})
+
+describe('terminal auto reconnect', () => {
+  const before = terminalRetryToken({ fingerprint: null, identityId: 'i1', signInRevision: 0 })
+  it('retries when the fingerprint got confirmed after a fingerprint refusal', () => {
+    const after = terminalRetryToken({ fingerprint: 'abc', identityId: 'i1', signInRevision: 0 })
+    expect(shouldAutoReconnect('host-key-unknown', before, after)).toBe(true)
+  })
+  it('retries when the sign-in was saved after a sign-in refusal', () => {
+    const after = terminalRetryToken({ fingerprint: null, identityId: 'i1', signInRevision: 1 })
+    expect(shouldAutoReconnect('sign-in-failed', before, after)).toBe(true)
+  })
+  it('does not retry for another refusal, for no refusal, or when nothing changed', () => {
+    const after = terminalRetryToken({ fingerprint: 'abc', identityId: 'i1', signInRevision: 1 })
+    expect(shouldAutoReconnect('node-offline', before, after)).toBe(false)
+    expect(shouldAutoReconnect(null, before, after)).toBe(false)
+    expect(shouldAutoReconnect('host-key-unknown', before, before)).toBe(false)
+  })
+})
