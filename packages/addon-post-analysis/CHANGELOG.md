@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A viewer test push that asks for the live view now carries a live view link, like a rule notification
+- Each notification gets a category judged per event, and rules on the old Admin/Alarm/Regular rows move to the new recipient audiences at boot without losing an enabled target
 
 ## [0.1.50] - 2026-12-13
 

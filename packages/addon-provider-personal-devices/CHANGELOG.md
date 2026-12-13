@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A viewer test push that asks for the live view now carries a live view link, like a rule notification
+- App pushes take their sender, icon and thread from the notification category; a personal group's name shows as the subtitle
 
 ## [0.1.9] - 2026-12-13
 

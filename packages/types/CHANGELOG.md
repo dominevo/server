@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A viewer test push that asks for the live view now carries a live view link, like a rule notification
+### Added
+
+- A notification carries a category (alarm, detections, media, system), and the Dominevo target offers recipient audiences: everyone, admins only, whoever sees the device
 
 ## [0.1.80] - 2026-12-13
 

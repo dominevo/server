@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Ready notifications are filed under the Media category
+
 ## [0.1.41] - 2026-12-12
 
 ### Changed

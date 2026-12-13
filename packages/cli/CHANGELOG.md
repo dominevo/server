@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists the optional live user on the test-media notification method
+- The API catalogue lists the notification category field
 
 ## [0.1.34] - 2026-12-13
 
