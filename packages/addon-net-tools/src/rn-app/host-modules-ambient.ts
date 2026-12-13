@@ -4,7 +4,13 @@
  * here is the review point for "does the host module really take it".
  */
 declare module 'react-native' {
-  import type { ComponentType, ForwardRefExoticComponent, ReactNode, RefAttributes } from 'react'
+  import type {
+    ComponentType,
+    ForwardRefExoticComponent,
+    ReactNode,
+    Ref,
+    RefAttributes,
+  } from 'react'
 
   export type StyleProp<T> = T | readonly StyleProp<T>[] | null | undefined | false
   type Size = number | string
@@ -90,7 +96,10 @@ declare module 'react-native' {
     }
   }
   export interface GestureResponderEvent {
-    readonly nativeEvent: { readonly locationX: number; readonly locationY: number }
+    readonly nativeEvent: {
+      readonly locationX: number
+      readonly locationY: number
+    }
   }
   export interface PanResponderGestureState {
     readonly dx: number
@@ -140,6 +149,13 @@ declare module 'react-native' {
     readonly pointerEvents?: 'none' | 'box-none' | 'box-only' | 'auto'
     readonly onLayout?: (e: LayoutChangeEvent) => void
     readonly onTouchStart?: () => void
+    readonly ref?: Ref<ViewHandle>
+  }
+  /** The imperative handle of a View ref. */
+  export interface ViewHandle {
+    readonly measureInWindow: (
+      callback: (x: number, y: number, width: number, height: number) => void,
+    ) => void
   }
   export interface TextProps extends AccessibilityProps {
     readonly style?: StyleProp<TextStyle>
@@ -225,7 +241,11 @@ declare module 'react-native' {
     readonly getItemLayout?: (
       data: ArrayLike<TItem> | null | undefined,
       index: number,
-    ) => { readonly length: number; readonly offset: number; readonly index: number }
+    ) => {
+      readonly length: number
+      readonly offset: number
+      readonly index: number
+    }
     readonly initialNumToRender?: number
     readonly maxToRenderPerBatch?: number
     readonly windowSize?: number
@@ -268,7 +288,21 @@ declare module 'react-native' {
       listener: (state: string) => void,
     ) => { readonly remove: () => void }
   }
-  export function useWindowDimensions(): { readonly width: number; readonly height: number }
+  export interface KeyboardEvent {
+    readonly endCoordinates: { readonly height: number }
+  }
+  export const Keyboard: {
+    /** The keyboard's frame while it is up, `undefined` when hidden; absent in an older host. */
+    readonly metrics?: () => { readonly height: number } | undefined
+    readonly addListener: (
+      type: 'keyboardWillShow' | 'keyboardWillHide' | 'keyboardDidShow' | 'keyboardDidHide',
+      listener: (event: KeyboardEvent) => void,
+    ) => { readonly remove: () => void }
+  }
+  export function useWindowDimensions(): {
+    readonly width: number
+    readonly height: number
+  }
 
   export interface PanResponderHandle {
     readonly panHandlers: GestureResponderHandlers
@@ -280,7 +314,9 @@ declare module 'react-native' {
     readonly onPanResponderMove?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
     readonly onPanResponderRelease?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
   }
-  export const PanResponder: { readonly create: (config: PanResponderConfig) => PanResponderHandle }
+  export const PanResponder: {
+    readonly create: (config: PanResponderConfig) => PanResponderHandle
+  }
 }
 
 declare module 'text-asset:*' {
@@ -314,4 +350,22 @@ declare module 'react-native-webview' {
     readonly testID?: string
   }
   export const WebView: ComponentType<WebViewProps & RefAttributes<WebViewHandle>>
+}
+
+declare module '@react-native-async-storage/async-storage' {
+  interface AsyncStorageStatic {
+    readonly getItem: (key: string) => Promise<string | null>
+    readonly setItem: (key: string, value: string) => Promise<void>
+  }
+  const AsyncStorage: AsyncStorageStatic
+  export default AsyncStorage
+}
+
+declare module 'react-native-safe-area-context' {
+  export function useSafeAreaInsets(): {
+    readonly top: number
+    readonly bottom: number
+    readonly left: number
+    readonly right: number
+  }
 }

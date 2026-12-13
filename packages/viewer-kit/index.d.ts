@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 5`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the status, stat, tabs, search, log, job, form and code components. Type only: the host exports no such value. */
-export type HOST_API = 5
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 6`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Type only: the host exports no such value. */
+export type HOST_API = 6
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -248,6 +248,8 @@ export interface KitToolbarProps {
   readonly onBack?: () => void
   /** Declared order, fitted to the width. An action with `overflow: true` (API 4) switches to the two-visible rule: `plus` last of them, the rest behind `⋯`. */
   readonly actions?: readonly KitHeaderAction[]
+  /** Host API 6: the app's own logo (an `<Image>`, a `<SvgXml>`, an `<Icon>`), drawn between Back and the title. Keep it about 24-28 pt square. */
+  readonly logo?: ReactNode
 }
 /** The section toolbar at the top of the plugin's content: Back, the section's title, its actions. */
 export declare function ScreenToolbar(props: KitToolbarProps): ReactElement | null
@@ -305,240 +307,6 @@ export declare function AppSections(props: AppSectionsProps): ReactElement
 export declare function useAppSectionsHidden(hidden: boolean): void
 /** One-section apps: Settings as a toolbar action (`null` when there is nothing to open). */
 export declare function useAppSectionsSettingsAction(): KitHeaderAction | null
-
-// --- status, stats and admin surfaces (host API 5) -----------------------------------------------
-
-/** The one status vocabulary of every plugin. `unknown` is "no answer yet or no way to tell", never `offline`. */
-export declare const STATUS_KINDS: readonly ['online', 'degraded', 'failed', 'updating', 'offline', 'unknown']
-export type StatusKind = (typeof STATUS_KINDS)[number]
-/** A server word (`running`, `crashed`, `stopped`, ...) as the vocabulary; anything unrecognised, `null` and `undefined` are `unknown`. */
-export declare function toStatusKind(raw: string | null | undefined): StatusKind
-
-export interface StatusPillProps {
-  readonly status: StatusKind
-  /** Replaces the vocabulary's own word (`Online` becomes `3 nodes up`). */
-  readonly label?: string
-  readonly size?: 'sm' | 'md'
-}
-export declare function StatusPill(props: StatusPillProps): ReactElement
-
-/** A stat's value. Missing (`null`, `undefined`, a non-finite number, an empty string) draws the dash, never `0`. */
-export type StatValue = number | string | null | undefined
-export interface StatFormat {
-  /** Fraction digits of a number; trailing zeros are kept. Default: as the number is. */
-  readonly decimals?: number
-}
-export interface StatTrend {
-  /** The change since the previous reading. `null` = not known: no trend is drawn. */
-  readonly delta: number | null
-  /** Which way is good news. Default: neither. */
-  readonly goodWhen?: 'up' | 'down'
-  /** Text after the arrow (`+3 %`). Default: the signed delta. */
-  readonly label?: string
-}
-export interface StatTileProps {
-  readonly label: string
-  readonly value: StatValue
-  readonly unit?: string
-  readonly format?: StatFormat
-  readonly trend?: StatTrend
-  /** Drawn under the value (a `Sparkline`). */
-  readonly children?: ReactNode
-  readonly testID?: string
-}
-export declare function StatTile(props: StatTileProps): ReactElement
-
-export interface KeyValueItem {
-  readonly key: string
-  readonly label: string
-  readonly value: StatValue
-  readonly unit?: string
-  /** Monospace: an id, a hash, an address. */
-  readonly mono?: boolean
-}
-export interface KeyValueCardProps {
-  readonly title?: string
-  readonly items: readonly KeyValueItem[]
-  readonly testID?: string
-}
-export declare function KeyValueCard(props: KeyValueCardProps): ReactElement
-
-export type SparklineTone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'muted'
-export interface SparklineProps {
-  /** Oldest first; a missing sample is a gap, never a zero. */
-  readonly samples: readonly (number | null | undefined)[]
-  /** Spoken name of the trend. */
-  readonly label: string
-  readonly width?: number
-  readonly height?: number
-  readonly tone?: SparklineTone
-}
-export declare function Sparkline(props: SparklineProps): ReactElement
-
-export interface TabOption<T extends string = string> {
-  readonly id: T
-  readonly label: string
-  /** A small number after the label; `null` / absent draws none, never a `0` for "unknown". */
-  readonly count?: number | null
-  readonly disabled?: boolean
-}
-export interface SegmentedTabsProps<T extends string> {
-  readonly options: readonly TabOption<T>[]
-  readonly value: T
-  readonly onChange: (id: T) => void
-  /** Force scrolling on or off; default decided by the number and length of the labels. */
-  readonly scrollable?: boolean
-  readonly testID?: string
-}
-/** In-screen tabs under a section's toolbar. */
-export declare function SegmentedTabs<T extends string>(props: SegmentedTabsProps<T>): ReactElement
-
-export interface SearchFieldProps {
-  readonly value: string
-  readonly onChange: (value: string) => void
-  readonly placeholder?: string
-  readonly autoFocus?: boolean
-  readonly testID?: string
-}
-export declare function SearchField(props: SearchFieldProps): ReactElement
-
-export type ChipSelectMode = 'single' | 'multi'
-export interface FilterChipOption {
-  readonly id: string
-  readonly label: string
-  readonly disabled?: boolean
-}
-export interface FilterChipsProps {
-  readonly options: readonly FilterChipOption[]
-  readonly selected: readonly string[]
-  readonly onChange: (selected: readonly string[]) => void
-  /** Default `multi`. */
-  readonly mode?: ChipSelectMode
-  readonly testID?: string
-}
-export declare function FilterChips(props: FilterChipsProps): ReactElement
-/** Case- and accent-insensitive "does this text contain the query"; an empty query matches everything. */
-export declare function matchesQuery(text: string, query: string): boolean
-/** The selection rule of `FilterChips`: single replaces (a second press clears), multi toggles. */
-export declare function toggleChip(selected: readonly string[], id: string, mode: ChipSelectMode): readonly string[]
-
-export declare const LOG_LEVELS: readonly ['error', 'warn', 'info', 'debug']
-export type LogLevel = (typeof LOG_LEVELS)[number]
-export interface LogViewLine {
-  readonly id: string
-  /** ISO timestamp (or any text; only `HH:MM:SS` of an ISO one is shortened). */
-  readonly time: string
-  readonly level: LogLevel
-  readonly message: string
-  readonly scope?: string
-}
-export interface LogViewProps {
-  /** In time order, oldest first. */
-  readonly lines: readonly LogViewLine[]
-  /** Controlled threshold; omit for the view to keep its own (default `info`). */
-  readonly level?: LogLevel
-  readonly onLevelChange?: (level: LogLevel) => void
-  readonly query?: string
-  /** Follow the tail on mount. Default on. */
-  readonly initialFollow?: boolean
-  /** Shown when no line passes the filters. */
-  readonly empty?: ReactNode
-  readonly testID?: string
-}
-export declare function LogView(props: LogViewProps): ReactElement
-/** `minLevel` is a threshold (`warn` shows warn and error); the query matches the message and the scope. */
-export declare function filterLogLines(lines: readonly LogViewLine[], minLevel: LogLevel, query?: string): readonly LogViewLine[]
-
-/** How far through something is, or that it cannot be said. Unknown is never `0`. */
-export type KitProgress = { readonly kind: 'known'; readonly fraction: number } | { readonly kind: 'unknown' }
-export interface JobError {
-  /** The error by name (`EACCES`, `HubUnreachable`): what the operator can search for. */
-  readonly name: string
-  readonly message?: string
-}
-/** One long-running operation. It moves forward only: queued, running, then succeeded or failed; `retry` is the one way back. */
-export type JobState =
-  | { readonly kind: 'queued' }
-  | { readonly kind: 'running'; readonly progress: KitProgress }
-  | { readonly kind: 'succeeded' }
-  | { readonly kind: 'failed'; readonly error: JobError }
-export type JobEvent =
-  | { readonly type: 'start' }
-  | { readonly type: 'progress'; readonly fraction: number | null }
-  | { readonly type: 'succeed' }
-  | { readonly type: 'fail'; readonly error: JobError }
-  | { readonly type: 'retry' }
-export declare const JOB_QUEUED: JobState
-export declare function advanceJob(state: JobState, event: JobEvent): JobState
-export interface JobProgressProps {
-  /** What the job does (`Update addon-pipeline`). */
-  readonly title: string
-  readonly state: JobState
-  /** Offered on a failed job. */
-  readonly onRetry?: () => void
-  readonly testID?: string
-}
-export declare function JobProgress(props: JobProgressProps): ReactElement
-
-/** A secret in a form is a CHANGE, never a value: the stored secret never reaches the app. */
-export type SecretChange = { readonly kind: 'keep' } | { readonly kind: 'set'; readonly value: string } | { readonly kind: 'clear' }
-export declare const KEEP_SECRET: SecretChange
-/** The wire value of a change: `undefined` = leave alone, a string = replace, `null` = remove. */
-export declare function secretPayload(change: SecretChange): string | null | undefined
-export interface SecretFieldProps {
-  readonly label: string
-  /** Whether the hub holds a value. The value itself is never given to the app. */
-  readonly isSet: boolean
-  readonly change: SecretChange
-  readonly onChange: (change: SecretChange) => void
-  readonly error?: string
-  readonly disabled?: boolean
-  readonly testID?: string
-}
-export declare function SecretField(props: SecretFieldProps): ReactElement
-
-export type FormFieldKind = 'text' | 'multiline' | 'number' | 'secret'
-export interface FormFieldSpec {
-  readonly id: string
-  readonly label: string
-  /** Default `text`. */
-  readonly kind?: FormFieldKind
-  readonly required?: boolean
-  readonly placeholder?: string
-  readonly help?: string
-  /** `secret` only: whether the hub already holds a value. */
-  readonly isSet?: boolean
-  /** A message when the value is not acceptable, `null` when it is. Not run on an empty optional field. */
-  readonly validate?: (value: string) => string | null
-}
-export interface FormSheetProps {
-  readonly visible: boolean
-  readonly title: string
-  readonly fields: readonly FormFieldSpec[]
-  readonly values: Readonly<Record<string, string>>
-  readonly secrets?: Readonly<Record<string, SecretChange>>
-  readonly onChange: (id: string, value: string) => void
-  readonly onSecretChange?: (id: string, change: SecretChange) => void
-  /** Hub-side errors by field id (shown over the client-side ones). */
-  readonly serverErrors?: Readonly<Record<string, string>>
-  readonly submitLabel?: string
-  readonly busy?: boolean
-  readonly onSubmit: () => void
-  readonly onCancel: () => void
-  readonly testID?: string
-}
-/** A create / edit sheet: a local draft, one Submit, errors per field. */
-export declare function FormSheet(props: FormSheetProps): ReactElement
-
-export interface CodeBlockProps {
-  /** Text as is, or any value to show as JSON. */
-  readonly code: unknown
-  /** Default true. */
-  readonly copyable?: boolean
-  readonly maxHeight?: number
-  readonly testID?: string
-}
-export declare function CodeBlock(props: CodeBlockProps): ReactElement
 
 // --- tables ------------------------------------------------------------------------------------
 
@@ -637,6 +405,8 @@ export interface DataListThumbnail {
   readonly uri?: string
   /** Request headers for `uri` (see `useAuthHeaders`). */
   readonly headers?: Record<string, string>
+  /** Host API 6: `image/svg+xml` when the address has no `.svg` extension. An SVG (an addon logo) is drawn on iOS / Android too, with `headers`; raster and SVG are fitted whole, never cropped. */
+  readonly mediaType?: string
   /** An icon-catalog key drawn when there is no image. */
   readonly glyph?: string
 }
@@ -930,3 +700,260 @@ export interface SelectRowProps<T extends string | number> {
   readonly last?: boolean
 }
 export declare function SelectRow<T extends string | number>(props: SelectRowProps<T>): ReactElement
+
+// --- admin building blocks (host API 5; additions of host API 6 marked) -----------------------
+
+/** The one status vocabulary. `unknown` is not `offline`: no answer yet, drawn dashed and neutral. */
+export declare const STATUS_KINDS: readonly ['online', 'degraded', 'failed', 'updating', 'offline', 'unknown']
+export type StatusKind = (typeof STATUS_KINDS)[number]
+/** A server word to the vocabulary; anything unrecognised (and `null` / `undefined`) is `unknown`, never `offline`. */
+export declare function toStatusKind(raw: string | null | undefined): StatusKind
+
+export interface StatusPillProps {
+  readonly status: StatusKind
+  /** Replaces the vocabulary's own word (`Online` to `3 nodes up`). */
+  readonly label?: string
+  readonly size?: 'sm' | 'md'
+  /** Host API 6: a catalog glyph in place of the vocabulary's own (`server`, `shield`, ...). The word still carries the meaning. */
+  readonly icon?: string
+}
+export declare function StatusPill(props: StatusPillProps): ReactElement
+
+/** A stat value: a missing one (`null`, `undefined`, not finite) is drawn as a dash, never `0`. */
+export type StatValue = number | string | null | undefined
+export interface StatTrend {
+  /** The change since the previous reading. `null` = not known: no trend is drawn. */
+  readonly delta: number | null
+  /** Which way is good news. Default: neither (neutral). */
+  readonly goodWhen?: 'up' | 'down'
+  /** Text after the arrow (`+3 %`). Default: the signed delta. */
+  readonly label?: string
+}
+export interface StatTileProps {
+  readonly label: string
+  readonly value: StatValue
+  readonly unit?: string
+  readonly format?: {
+    /** Fraction digits of a number; trailing zeros are kept. Default: as the number is. */
+    readonly decimals?: number
+  }
+  readonly trend?: StatTrend
+  /** Host API 6: a glyph before the label, any key of the icon catalog. */
+  readonly icon?: string
+  /** Hosts a `Sparkline` under the number. */
+  readonly children?: ReactNode
+  readonly testID?: string
+}
+export declare function StatTile(props: StatTileProps): ReactElement
+
+export interface KeyValueItem {
+  readonly key: string
+  readonly label: string
+  readonly value: StatValue
+  readonly unit?: string
+  /** Monospace: an id, a hash, an address. */
+  readonly mono?: boolean
+  /** Host API 6: a glyph before the label, any key of the icon catalog. */
+  readonly icon?: string
+}
+export interface KeyValueCardProps {
+  readonly title?: string
+  readonly items: readonly KeyValueItem[]
+  readonly testID?: string
+}
+export declare function KeyValueCard(props: KeyValueCardProps): ReactElement
+
+export type SparklineTone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'muted'
+export interface SparklineProps {
+  /** `null` / `undefined` is a gap, never `0`. */
+  readonly samples: readonly (number | null | undefined)[]
+  /** Accessible label. */
+  readonly label: string
+  readonly width?: number
+  readonly height?: number
+  readonly tone?: SparklineTone
+}
+export declare function Sparkline(props: SparklineProps): ReactElement
+
+export interface TabOption<T extends string = string> {
+  readonly id: T
+  readonly label: string
+  /** A small number after the label; `null` / absent draws none, never a `0` for "unknown". */
+  readonly count?: number | null
+  readonly disabled?: boolean
+  /** Host API 6: a glyph before the label, any key of the icon catalog. */
+  readonly icon?: string
+}
+export interface SegmentedTabsProps<T extends string> {
+  readonly options: readonly TabOption<T>[]
+  readonly value: T
+  readonly onChange: (id: T) => void
+  /** Force scrolling on or off; default decided by the number and length of the labels. */
+  readonly scrollable?: boolean
+  readonly testID?: string
+}
+export declare function SegmentedTabs<T extends string>(props: SegmentedTabsProps<T>): ReactElement
+
+export interface SearchFieldProps {
+  readonly value: string
+  readonly onChange: (value: string) => void
+  readonly placeholder?: string
+  readonly autoFocus?: boolean
+  readonly testID?: string
+}
+export declare function SearchField(props: SearchFieldProps): ReactElement
+
+export type ChipSelectMode = 'single' | 'multi'
+export interface FilterChipOption {
+  readonly id: string
+  readonly label: string
+  readonly disabled?: boolean
+}
+export interface FilterChipsProps {
+  readonly options: readonly FilterChipOption[]
+  readonly selected: readonly string[]
+  readonly onChange: (selected: readonly string[]) => void
+  /** Default `multi`. `single` replaces and a second press clears. */
+  readonly mode?: ChipSelectMode
+  readonly testID?: string
+}
+export declare function FilterChips(props: FilterChipsProps): ReactElement
+/** Case- and accent-insensitive "does this text contain the query"; an empty query matches everything. */
+export declare function matchesQuery(text: string, query: string): boolean
+/** The selection rule of `FilterChips`. */
+export declare function toggleChip(selected: readonly string[], id: string, mode: ChipSelectMode): readonly string[]
+
+export declare const LOG_LEVELS: readonly ['error', 'warn', 'info', 'debug']
+export type LogLevel = (typeof LOG_LEVELS)[number]
+export interface LogViewLine {
+  readonly id: string
+  /** ISO timestamp (or any text; only `HH:MM:SS` of an ISO one is shortened). */
+  readonly time: string
+  readonly level: LogLevel
+  readonly message: string
+  readonly scope?: string
+}
+export interface LogViewProps {
+  /** Oldest first; the tail is the end. */
+  readonly lines: readonly LogViewLine[]
+  /** Controlled threshold; omit for the view to keep its own (default `info`). */
+  readonly level?: LogLevel
+  readonly onLevelChange?: (level: LogLevel) => void
+  readonly query?: string
+  /** Follow the tail on mount. Default on. */
+  readonly initialFollow?: boolean
+  /** Shown when no line passes the filters. */
+  readonly empty?: ReactNode
+  readonly testID?: string
+}
+export declare function LogView(props: LogViewProps): ReactElement
+/** Lines at `minLevel` or worse that contain `query`. */
+export declare function filterLogLines(lines: readonly LogViewLine[], minLevel: LogLevel, query?: string): readonly LogViewLine[]
+
+export interface JobError {
+  /** The error by name (`EACCES`, `HubUnreachable`). */
+  readonly name: string
+  readonly message?: string
+}
+export type JobProgressValue = { readonly kind: 'known'; readonly fraction: number } | { readonly kind: 'unknown' }
+export type JobState =
+  | { readonly kind: 'queued' }
+  | { readonly kind: 'running'; readonly progress: JobProgressValue }
+  | { readonly kind: 'succeeded' }
+  | { readonly kind: 'failed'; readonly error: JobError }
+export type JobEvent =
+  | { readonly type: 'start' }
+  | { readonly type: 'progress'; readonly fraction: number | null }
+  | { readonly type: 'succeed' }
+  | { readonly type: 'fail'; readonly error: JobError }
+  | { readonly type: 'retry' }
+export interface JobProgressProps {
+  /** What the job does. */
+  readonly title: string
+  readonly state: JobState
+  /** Offered on a failed job. */
+  readonly onRetry?: () => void
+  readonly testID?: string
+}
+export declare function JobProgress(props: JobProgressProps): ReactElement
+/** The initial state of a job (exported by the host as `JOB_QUEUED`). */
+export declare const JOB_QUEUED: JobState
+/** A job moves forward only (queued, running, succeeded | failed); `retry` is the one way back. */
+export declare function advanceJob(state: JobState, event: JobEvent): JobState
+
+/** A secret in a form is a CHANGE, never a value: the hub says only whether one is set. */
+export type SecretChange =
+  | { readonly kind: 'keep' }
+  | { readonly kind: 'set'; readonly value: string }
+  | { readonly kind: 'clear' }
+export declare const KEEP_SECRET: SecretChange
+/** The wire value of a change: `undefined` leaves the secret alone, a string replaces it, `null` removes it. */
+export declare function secretPayload(change: SecretChange): string | null | undefined
+export interface SecretFieldProps {
+  readonly label: string
+  /** Whether the hub holds a value. The value itself is never given to the app. */
+  readonly isSet: boolean
+  readonly change: SecretChange
+  readonly onChange: (change: SecretChange) => void
+  readonly error?: string
+  readonly disabled?: boolean
+  readonly testID?: string
+}
+export declare function SecretField(props: SecretFieldProps): ReactElement
+
+/**
+ * `text` | `multiline` | `number` | `secret` are API 5. Host API 6 adds `boolean` (a switch whose value in
+ * `values` is the string `'true'` or `'false'`, absent = off), `select` (one of `options`, stores its `value`)
+ * and `note` (read-only `text`, holds no value, never an error).
+ */
+export type FormFieldKind = 'text' | 'multiline' | 'number' | 'secret' | 'boolean' | 'select' | 'note'
+/** Host API 6: one choice of a `select` field. */
+export interface FormFieldOption {
+  readonly value: string
+  readonly label: string
+}
+export interface FormFieldSpec {
+  readonly id: string
+  readonly label: string
+  readonly kind?: FormFieldKind
+  readonly required?: boolean
+  /** For `select`: names "nothing chosen yet". */
+  readonly placeholder?: string
+  readonly help?: string
+  /** Host API 6, `select` only: the choices. */
+  readonly options?: readonly FormFieldOption[]
+  /** Host API 6, `note` only: the text drawn (`label` is not shown for a note). */
+  readonly text?: string
+  /** `secret` only: whether the hub already holds a value (the value itself is never known here). */
+  readonly isSet?: boolean
+  /** A message when the value is not acceptable, `null` when it is. Not run on an empty optional field. */
+  readonly validate?: (value: string) => string | null
+}
+export interface FormSheetProps {
+  readonly visible: boolean
+  readonly title: string
+  /** Host API 6: read-only explanatory text above the fields. */
+  readonly note?: string
+  readonly fields: readonly FormFieldSpec[]
+  readonly values: Readonly<Record<string, string>>
+  readonly secrets?: Readonly<Record<string, SecretChange>>
+  readonly onChange: (id: string, value: string) => void
+  readonly onSecretChange?: (id: string, change: SecretChange) => void
+  /** Hub-side errors by field id (shown over the client-side ones). */
+  readonly serverErrors?: Readonly<Record<string, string>>
+  readonly submitLabel?: string
+  readonly busy?: boolean
+  readonly onSubmit: () => void
+  readonly onCancel: () => void
+  readonly testID?: string
+}
+export declare function FormSheet(props: FormSheetProps): ReactElement
+
+export interface CodeBlockProps {
+  /** Text as is, or any value to show as JSON. */
+  readonly code: unknown
+  readonly copyable?: boolean
+  readonly maxHeight?: number
+  readonly testID?: string
+}
+export declare function CodeBlock(props: CodeBlockProps): ReactElement

@@ -5,6 +5,7 @@
  * testable. Messages are JSON strings; terminal bytes cross as base64.
  */
 import { z } from 'zod'
+import { TERMINAL_FONT } from './terminal-font.js'
 
 export interface TerminalTheme {
   readonly background: string
@@ -19,7 +20,12 @@ export type HostMessage =
       readonly t: 'init'
       readonly theme: TerminalTheme
       readonly fontSize: number
+      /** The bounds a pinch stays inside. */
+      readonly fontMin: number
+      readonly fontMax: number
     }
+  /** The text size changed from the app (A-/A+): the page applies it and refits, which reports the new grid. */
+  | { readonly t: 'font'; readonly size: number }
   | { readonly t: 'out'; readonly b64: string }
   | { readonly t: 'clear' }
   | { readonly t: 'focus' }
@@ -33,6 +39,11 @@ const DocMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('ready'), cols: Dimension, rows: Dimension }),
   z.object({ t: z.literal('data'), d: z.string() }),
   z.object({ t: z.literal('resize'), cols: Dimension, rows: Dimension }),
+  /** A pinch ended on this size; the app keeps it. */
+  z.object({
+    t: z.literal('font'),
+    size: z.number().int().min(TERMINAL_FONT.min).max(TERMINAL_FONT.max),
+  }),
 ])
 export type DocMessage = z.infer<typeof DocMessageSchema>
 

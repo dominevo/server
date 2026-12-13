@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createTerminalClient,
   terminalEndpoint,
-  terminalNeedsKeyCheck,
+  terminalRefusalButton,
   terminalRefusalKey,
   type TerminalSocket,
   type TerminalState,
@@ -181,17 +181,20 @@ describe('naming a refusal', () => {
     )
   })
   it('a file refusal the shell shares (host key unknown) reuses its sentence', () => {
-    expect(EN.strings[terminalRefusalKey('host-key-unknown')]).toMatch(/key/i)
+    expect(EN.strings[terminalRefusalKey('host-key-unknown')]).toMatch(/fingerprint/i)
   })
 })
 
-describe('when the terminal offers Check key', () => {
-  it('only for a refusal about the host key', () => {
-    const refused = (reason: string): TerminalState => ({ kind: 'refused', reason, detail: null })
-    expect(terminalNeedsKeyCheck(refused('host-key-unknown'))).toBe(true)
-    expect(terminalNeedsKeyCheck(refused('host-key-changed'))).toBe(true)
-    expect(terminalNeedsKeyCheck(refused('shell-error'))).toBe(false)
-    expect(terminalNeedsKeyCheck({ kind: 'closed', opened: false })).toBe(false)
-    expect(terminalNeedsKeyCheck({ kind: 'open' })).toBe(false)
+describe('the one action a refused terminal offers', () => {
+  it('Confirm or Check fingerprint for a host-key refusal, Fix sign-in for a sign-in one, none otherwise', () => {
+    expect(terminalRefusalButton('host-key-unknown')).toMatchObject({
+      labelKey: 'net.action.confirmFingerprint',
+      fixes: 'fingerprint',
+    })
+    expect(terminalRefusalButton('host-key-changed')?.labelKey).toBe('net.action.checkFingerprint')
+    expect(terminalRefusalButton('sign-in-failed')).toMatchObject({ fixes: 'sign-in' })
+    expect(terminalRefusalButton('no-sign-in')?.labelKey).toBe('net.action.fixSignIn')
+    expect(terminalRefusalButton('node-offline')).toBeNull()
+    expect(terminalRefusalButton('shell-error')).toBeNull()
   })
 })

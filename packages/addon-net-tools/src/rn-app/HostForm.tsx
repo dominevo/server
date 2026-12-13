@@ -1,14 +1,14 @@
 /**
  * HostForm — add or edit one host, a pushed screen with ONE draft and Save / Discard (Discard restores the
- * hub's state; nothing is written from a field's change). Adding creates the first SFTP
- * share on request. Changing
- * the address or the SSH port of a host whose key is confirmed warns that the key is forgotten.
+ * hub's state; nothing is written from a field's change). Adding ends with "Save and connect", which opens the
+ * new host's page where the connection is tested and finished; the form holds no test of its own. The Terminal
+ * switch and the SSH port sit together: the port also serves file connections, so it stays when the terminal is
+ * off. Changing the address or the SSH port of a host whose fingerprint is confirmed warns that it is forgotten.
  *
  * The draft lives in the caller (the section keeps it while the sign-in editor is pushed over this screen).
  */
 import React, { useState } from 'react'
 import { Section, SelectRow, ToggleRow } from '@dominevo/viewer-kit'
-import { ConnectionTestBlock } from './ConnectionTestBlock.js'
 import { ActionButton, Field, Muted, PushedFrame, ReadWarning } from './NetUi.js'
 import { useNetActions } from './net-api.js'
 import {
@@ -63,7 +63,6 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
   } = props
   const t = useNetT()
   const actions = useNetActions()
-  const [sftp, setSftp] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -79,9 +78,7 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
     setProblem(null)
     const run = async (): Promise<NetHostRow | null> => {
       if (host !== null) return actions.updateHost(toUpdateBody(host, draft))
-      const created = await actions.createHost(toCreateBody(draft))
-      if (sftp) await actions.addShare(created.id, 'files')
-      return created
+      return actions.createHost(toCreateBody(draft))
     }
     run().then(
       (saved) => {
@@ -108,7 +105,7 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
             onPress={() => (host === null || !dirty ? onClose() : onDraft(initial))}
           />
           <ActionButton
-            label={t('net.save')}
+            label={host === null ? t('net.host.saveConnect') : t('net.save')}
             tone="primary"
             disabled={!valid || (host !== null && !dirty) || busy}
             onPress={save}
@@ -163,15 +160,6 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
       </Section>
       <ActionButton label={t('net.identity.add')} icon="plus" onPress={onNewIdentity} />
       <Muted text={t('net.host.signInHint')} />
-      <ConnectionTestBlock
-        target={{
-          address: draft.address.trim(),
-          port: portOf(draft.port) ?? 22,
-          reachNodeId: draft.reachNodeId,
-          identityId: draft.identityId === NO_SIGN_IN ? null : draft.identityId,
-          ...(host === null ? {} : { hostId: host.id }),
-        }}
-      />
       {host === null ? null : (
         <>
           <Field
@@ -185,28 +173,25 @@ export function HostForm(props: HostFormProps): React.JSX.Element {
             value={draft.tags}
             onChangeText={(tags) => patch({ tags })}
           />
-          <Field
-            label={t('net.host.sshPort')}
-            numeric
-            value={draft.port}
-            onChangeText={(port) => patch({ port })}
-            {...(portBad ? { error: t('net.host.badPort') } : {})}
-          />
         </>
       )}
-      {dropsKey ? <ReadWarning title={t('net.host.dropsKey')} message="" /> : null}
       <Section>
         <ToggleRow
-          label={t('net.host.useSsh')}
+          label={t('net.host.terminal')}
           value={draft.ssh}
           onValueChange={(ssh) => patch({ ssh })}
-          last={host !== null}
+          last
         />
-        {host === null ? (
-          <ToggleRow label={t('net.host.sftpShare')} value={sftp} onValueChange={setSftp} last />
-        ) : null}
       </Section>
-      {host === null ? <Muted text={t('net.host.laterNote')} /> : null}
+      <Field
+        label={t('net.host.sshPort')}
+        numeric
+        value={draft.port}
+        onChangeText={(port) => patch({ port })}
+        hint={draft.ssh ? t('net.host.sshPortHint') : t('net.host.terminalOff')}
+        {...(portBad ? { error: t('net.host.badPort') } : {})}
+      />
+      {dropsKey ? <ReadWarning title={t('net.host.dropsKey')} message="" /> : null}
       {problem === null ? null : (
         <ReadWarning tone="danger" title={t('net.saveFailed')} message={problem} />
       )}

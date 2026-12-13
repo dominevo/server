@@ -38,29 +38,10 @@ export function isAdmin(me: NetMe): boolean {
 
 /**
  * The app bar: the general sections. Every person the hub lets into the app owns their hosts and keys
- * (D1170), so everyone sees the same two; what a host offers is its own bar (`hostSections`).
+ * (D1170), so everyone sees the same two; what a host offers is listed on its own page.
  */
 export function sectionsFor(): readonly NetSection[] {
   return [HOSTS_SECTION, KEYS_SECTION]
-}
-
-export type HostSectionId = 'files' | 'terminal' | 'tools'
-
-export interface HostSection {
-  readonly id: HostSectionId
-  readonly labelKey: string
-  readonly icon: string
-}
-
-const HOST_SECTIONS: readonly HostSection[] = [
-  { id: 'files', labelKey: 'net.hostbar.files', icon: 'folder' },
-  { id: 'terminal', labelKey: 'net.hostbar.terminal', icon: 'terminal' },
-  { id: 'tools', labelKey: 'net.hostbar.tools', icon: 'wrench' },
-]
-
-/** The bar of an opened host: Files, Terminal, Tools. A terminal is offered only when SSH is on for it. */
-export function hostSections(host: Pick<NetHostRow, 'terminal'>): readonly HostSection[] {
-  return HOST_SECTIONS.filter((s) => s.id !== 'terminal' || host.terminal.ssh)
 }
 
 // ── Plain helpers ───────────────────────────────────────────────────────────
@@ -317,7 +298,7 @@ export function toCreateBody(draft: HostDraft): Readonly<Record<string, unknown>
     system: draft.system,
     reachNodeId: draft.reachNodeId,
     identityId: draft.identityId === NO_SIGN_IN ? null : draft.identityId,
-    terminal: { ssh: draft.ssh },
+    terminal: { ssh: draft.ssh, port: portOf(draft.port) ?? 22 },
   }
 }
 
@@ -535,12 +516,4 @@ export function fileCapabilities(input: {
 }): FileCapabilities {
   const canWrite = input.owner && !input.readOnly
   return { canWrite, canDownload: input.web, canUpload: input.web && canWrite }
-}
-
-/** The tab to show: the one asked for when the host offers it, else Files (SSH was turned off under the Terminal). */
-export function shownHostSection(
-  host: Pick<NetHostRow, 'terminal'>,
-  asked: HostSectionId,
-): HostSectionId {
-  return hostSections(host).some((s) => s.id === asked) ? asked : 'files'
 }

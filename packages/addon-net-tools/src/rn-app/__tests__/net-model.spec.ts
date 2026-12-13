@@ -6,7 +6,6 @@ import {
   draftOf,
   fileCapabilities,
   hostKeyScreen,
-  hostSections,
   isDraftDirty,
   isDraftValid,
   isIdentityValid,
@@ -23,7 +22,6 @@ import {
   renameTarget,
   sectionsFor,
   shareChoices,
-  shownHostSection,
   toCreateBody,
   toIdentityBody,
   toUpdateBody,
@@ -31,21 +29,9 @@ import {
 import { HostKeyCheckSchema, IdentitySchema, BrowsableListSchema } from '../net-schemas.js'
 import { hostFixture, knownFixture } from './net-fixtures.js'
 
-describe('the app bar and the host bar', () => {
+describe('the app bar', () => {
   it('the app bar holds the general sections only: Hosts, Keys (files live inside a host)', () => {
     expect(sectionsFor().map((s) => s.id)).toEqual(['hosts', 'keys'])
-  })
-  it('an opened host shows Files, Terminal, Tools, in that order', () => {
-    const host = hostFixture()
-    expect(hostSections(host).map((s) => s.id)).toEqual(['files', 'terminal', 'tools'])
-  })
-  it('a host with SSH off offers no Terminal, and a Terminal asked for falls back to Files', () => {
-    const host = hostFixture({
-      terminal: { ...hostFixture().terminal, ssh: false },
-    })
-    expect(hostSections(host).map((s) => s.id)).toEqual(['files', 'tools'])
-    expect(shownHostSection(host, 'terminal')).toBe('files')
-    expect(shownHostSection(hostFixture(), 'terminal')).toBe('terminal')
   })
 })
 
@@ -108,6 +94,11 @@ describe('the host draft and its bodies', () => {
       futureTerminalSetting: 'kept',
     })
   })
+  it('a create sends the SSH port and the Terminal switch the form asks, no sign-in as null', () => {
+    expect(
+      toCreateBody({ ...NEW_HOST_DRAFT, label: 'a', address: 'b', port: '2222', ssh: false }),
+    ).toMatchObject({ terminal: { ssh: false, port: 2222 } })
+  })
   it('a create sends only what the form asks, no sign-in as null', () => {
     const body = toCreateBody({ ...NEW_HOST_DRAFT, label: ' NAS ', address: ' nas.local ' })
     expect(body).toEqual({
@@ -116,7 +107,7 @@ describe('the host draft and its bodies', () => {
       system: 'other',
       reachNodeId: 'hub',
       identityId: null,
-      terminal: { ssh: true },
+      terminal: { ssh: true, port: 22 },
     })
   })
   it('validates label, address and a port from 1 to 65535', () => {

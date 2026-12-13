@@ -1,30 +1,30 @@
 /**
  * HostsTab — the hosts of the registry as ONE table (the kit's `DataList` over a headless definition) with
  * search and System / Key filters, plus every screen a host leads to, pushed over the list: detail, add and
- * edit (one Save / Discard form), the host-key trust flow, a share-name prompt and the sign-in editor (so a
- * host form can create the sign-in it needs without losing its draft).
+ * edit (one Save / Discard form), the fingerprint check, the remove-host confirm and the sign-in editor (so a
+ * host form can create the sign-in it needs without losing its draft). Saving a new host opens its page.
  */
 import React, { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { DataList, DataListRow, useConfirm, useNotice, type KitColumn } from '@dominevo/viewer-kit'
+import { DataList, DataListRow, type KitColumn } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import { HostWorkspace } from './HostWorkspace.js'
 import { HostForm } from './HostForm.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
 import { IdentityEditor } from './IdentityEditor.js'
 import { SectionRoot } from './NetUi.js'
-import { PromptScreen } from './PromptScreen.js'
-import { useNetActions, type NetData } from './net-api.js'
+import { RemoveHostScreen } from './RemoveHostScreen.js'
+import { type NetData } from './net-api.js'
 import {
   buildHostRows,
   draftOf,
-  errorText,
   NEW_HOST_DRAFT,
   pinOf,
   type HostDraft,
   type HostRow,
 } from './net-model.js'
-import { popRoute, pushRoute, topRoute, type RouteStack } from './net-routes.js'
+import { popRoute, pushRoute, replaceTop, topRoute, type RouteStack } from './net-routes.js'
+import { removableWithHost } from './net-setup.js'
 import type {
   NetBrowsableHostRow,
   NetHostRow,
@@ -45,7 +45,7 @@ type HostRoute =
   | { readonly kind: 'detail'; readonly hostId: string }
   | { readonly kind: 'form'; readonly hostId: string | null }
   | { readonly kind: 'key'; readonly hostId: string }
-  | { readonly kind: 'share'; readonly hostId: string }
+  | { readonly kind: 'remove'; readonly hostId: string }
   | { readonly kind: 'identity' }
 
 export function HostsTab({
@@ -64,18 +64,19 @@ export function HostsTab({
   readonly reloadAll: () => void
 }): React.JSX.Element {
   const t = useNetT()
-  const actions = useNetActions()
-  const confirm = useConfirm()
-  const notice = useNotice()
   const [stack, setStack] = useState<RouteStack<HostRoute>>([])
   const [draft, setDraft] = useState<HostDraft>(NEW_HOST_DRAFT)
+  /** The host just created, until the hub's list carries it: its page opens at once. */
+  const [created, setCreated] = useState<NetHostRow | null>(null)
   const route = topRoute(stack)
   const pop = (): void => setStack((s) => popRoute(s))
   const push = (next: HostRoute): void => setStack((s) => pushRoute(s, next))
 
   const hostList = hosts.data ?? []
   const knownList = known.data ?? []
-  const hostById = (id: string): NetHostRow | undefined => hostList.find((h) => h.id === id)
+  const hostById = (id: string): NetHostRow | undefined =>
+    hostList.find((h) => h.id === id) ??
+    (created !== null && created.id === id ? created : undefined)
 
   const rows = useMemo(
     () => buildHostRows(hostList, knownList, directory.data),
@@ -90,7 +91,7 @@ export function HostsTab({
       offers: t('net.host.offers'),
       key: t('net.detail.hostKey'),
       filterSystem: t('net.host.system'),
-      filterKey: t('net.key.confirmed'),
+      filterKey: t('net.detail.hostKey'),
       systemName: (s) => t(`net.system.${s}`),
       keyName: (row) =>
         row.keyState === 'pinned' ? t('net.key.confirmed') : t('net.key.notConfirmed'),
@@ -113,22 +114,6 @@ export function HostsTab({
     push({ kind: 'form', hostId })
   }
 
-  const removeHost = async (row: HostRow): Promise<void> => {
-    const ok = await confirm({
-      title: t('net.host.removeTitle', { host: row.label }),
-      message: t('net.host.removeMessage'),
-      confirmLabel: t('net.remove'),
-      destructive: true,
-    })
-    if (!ok) return
-    try {
-      await actions.removeHost(row.host.id)
-      reloadAll()
-    } catch (err: unknown) {
-      notice({ title: t('net.removeFailed'), message: errorText(err) })
-    }
-  }
-
   const changed = (): void => {
     reloadAll()
   }
@@ -142,6 +127,16 @@ export function HostsTab({
   const afterSave = (): void => {
     changed()
     pop()
+  }
+  /** A new host opens on its own page, where it is tested and finished; an edit returns to where it came from. */
+  const afterCreate = (saved: NetHostRow | null): void => {
+    changed()
+    if (saved === null) {
+      pop()
+      return
+    }
+    setCreated(saved)
+    setStack((s) => replaceTop(s, { kind: 'detail', hostId: saved.id }))
   }
 
   if (route !== null && route.kind === 'identity') {
@@ -159,7 +154,7 @@ export function HostsTab({
         pinned={false}
         onNewIdentity={() => push({ kind: 'identity' })}
         onClose={pop}
-        onSaved={afterSave}
+        onSaved={afterCreate}
       />
     )
   }
@@ -178,8 +173,6 @@ export function HostsTab({
             browsable={browsable}
             onClose={pop}
             onEdit={() => openForm(host.id)}
-            onCheckKey={() => push({ kind: 'key', hostId: host.id })}
-            onAddShare={() => push({ kind: 'share', hostId: host.id })}
             onChanged={changed}
             onRemoved={afterSave}
           />
@@ -204,20 +197,11 @@ export function HostsTab({
       if (route.kind === 'key')
         return <HostKeyScreen host={host} onClose={pop} onChanged={changed} />
       return (
-        <PromptScreen
+        <RemoveHostScreen
+          host={host}
+          removableIdentity={removableWithHost(host, hostList, identityList)}
           onClose={pop}
-          request={{
-            title: t('net.share.addTitle', { host: host.label }),
-            label: t('net.share.name'),
-            initial: '',
-            hint: t('net.share.addMessage'),
-            confirmLabel: t('net.share.add'),
-            validate: (value) => (value.trim().length > 0 ? null : t('net.share.nameRequired')),
-            onSubmit: async (value) => {
-              await actions.addShare(host.id, value.trim())
-              changed()
-            },
-          }}
+          onRemoved={afterSave}
         />
       )
     }
@@ -275,7 +259,6 @@ export function HostsTab({
               thumbnail={{ glyph: 'monitor' }}
               status={row.keyState === 'pinned' ? 'success' : 'warning'}
               onPress={() => push({ kind: 'detail', hostId: row.host.id })}
-              badges={[{ label: t(`net.system.${row.system}`), muted: true }]}
               menu={[
                 {
                   id: 'edit',
@@ -294,7 +277,7 @@ export function HostsTab({
                   label: t('net.remove'),
                   icon: 'trash',
                   destructive: true,
-                  onPress: () => void removeHost(row),
+                  onPress: () => push({ kind: 'remove', hostId: row.host.id }),
                 },
               ]}
             />

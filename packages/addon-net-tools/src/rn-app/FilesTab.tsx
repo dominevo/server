@@ -1,15 +1,14 @@
 /**
- * FilesTab — the Files tab of an opened host: pick one of its shares, walk its folders, and (on the web build)
+ * FilesTab — the file browser of ONE share, opened from the host page: walk its folders and (on the web build)
  * download and upload. Rename / move and delete work on a share that is not read-only (the host is the
  * caller's own, D1170); every delete asks first. A refusal names its cause; an unconfirmed or changed host
  * key leads to the trust screen.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import {
   DataList,
   DataListRow,
-  SelectRow,
   useAuthHeaders,
   useConfirm,
   useHostBack,
@@ -33,17 +32,16 @@ import {
   isEntryName,
   joinPath,
   listingState,
-  needsHostKey,
   parentOf,
   pathSegments,
   refusalKey,
   renameTarget,
   shareChoices,
-  shareKey,
   type FileRow,
   type ListingState,
   type ShareChoice,
 } from './net-model.js'
+import { refusalAction } from './net-setup.js'
 import type { NetBrowsableHostRow, NetHostRow } from './net-schemas.js'
 import { buildFileTable, orderedFileRows, plainColumn, type FileTableLabels } from './net-tables.js'
 import { SPACING } from './net-tokens.js'
@@ -64,14 +62,27 @@ const IS_WEB = Platform.OS === 'web'
 
 export function FilesTab({
   hostId,
+  shareId,
   browsable,
   onScreen,
   hosts,
   onHostKeyChanged,
+  onFixSignIn,
+  onAddShare,
+  retryToken,
 }: {
   readonly browsable: NetData<readonly NetBrowsableHostRow[]>
-  /** The host whose shares are listed. */
+  /**
+   * The connection this view is: one share of one host. The view keeps its own folder, listing and screens, so a
+   * tab strip can keep several of them (keyed by host and share) without sharing state through the host page.
+   */
   readonly hostId: string
+  readonly shareId: string
+  /** A refusal about the sign-in leads to it; a missing share leads to adding one. */
+  readonly onFixSignIn: () => void
+  readonly onAddShare: () => void
+  /** Changes when the fingerprint was confirmed or the sign-in saved: a refused listing then loads again. */
+  readonly retryToken: string
   /** The caller's hosts, to open the trust screen from a host-key refusal. */
   readonly hosts: readonly NetHostRow[]
   readonly onHostKeyChanged: () => void
@@ -89,14 +100,12 @@ export function FilesTab({
     () => shareChoices(browsable.data ?? []).filter((c) => c.hostId === hostId),
     [browsable.data, hostId],
   )
-  const [selected, setSelected] = useState<string | null>(null)
   const [dir, setDir] = useState('')
   const [listing, setListing] = useState<Listing>({ kind: 'loading' })
   const [pushed, setPushed] = useState<Pushed | null>(null)
   const [nonce, setNonce] = useState(0)
 
-  const share: ShareChoice | undefined = choices.find((c) => shareKey(c) === selected) ?? choices[0]
-  const shareId = share === undefined ? null : shareKey(share)
+  const share: ShareChoice | undefined = choices.find((c) => c.shareId === shareId)
   const caps = fileCapabilities({ owner: true, readOnly: share?.readOnly ?? true, web: IS_WEB })
   const reload = useCallback((): void => setNonce((n) => n + 1), [])
 
@@ -106,8 +115,13 @@ export function FilesTab({
     return () => onScreen(false)
   }, [screenOpen, onScreen])
 
-  // A different share starts at its root.
-  useEffect(() => setDir(''), [shareId])
+  // What the refusal was about changed (fingerprint confirmed, sign-in saved): list again.
+  const lastToken = useRef(retryToken)
+  useEffect(() => {
+    if (lastToken.current === retryToken) return
+    lastToken.current = retryToken
+    reload()
+  }, [retryToken, reload])
 
   useEffect(() => {
     if (share === undefined) return
@@ -322,31 +336,23 @@ export function FilesTab({
           message={t('net.file.noHostSharesHint')}
           tone="warning"
         />
+        <ActionButton
+          label={t('net.action.addShare')}
+          icon="plus"
+          tone="primary"
+          onPress={onAddShare}
+        />
       </View>
     )
   }
 
   const refusal = listing.kind === 'refused' ? listing : null
-  const refusedHost =
-    refusal !== null && needsHostKey(refusal.reason) && share !== undefined
-      ? hosts.find((h) => h.id === share.hostId)
-      : undefined
+  const refusedHost = share === undefined ? undefined : hosts.find((h) => h.id === share.hostId)
+  const refusalFix = refusal === null ? null : refusalAction(refusal.reason)
 
   return (
     <View style={styles.fill}>
       <View style={styles.fill}>
-        {choices.length > 1 ? (
-          <SelectRow
-            label={t('net.file.share')}
-            value={shareId ?? ''}
-            options={choices.map((c) => ({
-              value: shareKey(c),
-              label: c.shareLabel,
-              detail: c.hostLabel,
-            }))}
-            onChange={setSelected}
-          />
-        ) : null}
         {crumbs.length > 0 || caps.canUpload ? (
           <View style={styles.crumbs}>
             {crumbs.length > 0 ? (
@@ -365,13 +371,27 @@ export function FilesTab({
               onRetry={reload}
               tone="danger"
             />
-            {refusedHost === undefined ? null : (
+            {refusalFix === 'confirm-fingerprint' || refusalFix === 'check-fingerprint' ? (
+              refusedHost === undefined ? null : (
+                <ActionButton
+                  label={t(
+                    refusalFix === 'confirm-fingerprint'
+                      ? 'net.action.confirmFingerprint'
+                      : 'net.action.checkFingerprint',
+                  )}
+                  tone="primary"
+                  onPress={() => setPushed({ kind: 'key', host: refusedHost })}
+                />
+              )
+            ) : refusalFix === 'fix-sign-in' ? (
               <ActionButton
-                label={t('net.key.check')}
+                label={t('net.action.fixSignIn')}
                 tone="primary"
-                onPress={() => setPushed({ kind: 'key', host: refusedHost })}
+                onPress={onFixSignIn}
               />
-            )}
+            ) : refusalFix === 'add-share' ? (
+              <ActionButton label={t('net.action.addShare')} tone="primary" onPress={onAddShare} />
+            ) : null}
           </View>
         ) : (
           <DataList

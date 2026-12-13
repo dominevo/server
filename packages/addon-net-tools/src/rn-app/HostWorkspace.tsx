@@ -1,24 +1,25 @@
 /**
- * HostWorkspace — one opened host, a pushed screen with its own bar: Files · Terminal · Tools. The app bar
- * (Hosts, Keys) stays hidden while it is open, Back returns to the host list, and Edit / Remove of the host
- * sit behind the toolbar. The Terminal, once opened, stays mounted under the other tabs so its shell
- * survives a look at the files.
+ * HostWorkspace — one opened host, a pushed screen with no tabs. From the top: the status (one "Ready" line, or
+ * the four steps a host still needs, each with its action), "Connections" (the terminal and one row per share),
+ * and the host's details with Edit and Remove. A connection opens as a full page with Back; the screens a fix
+ * needs (fingerprint, sign-in, add share, remove) open over it, so the page and the terminal under it keep their
+ * state. Each connection view keeps its own state and is keyed by host and connection (`connectionKey`).
  */
 import React, { useCallback, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import {
-  ScreenToolbar,
-  useAppSectionsHidden,
-  useConfirm,
-  useHostBack,
-  useNotice,
-} from '@dominevo/viewer-kit'
+import { ScreenToolbar, useAppSectionsHidden, useHostBack } from '@dominevo/viewer-kit'
 import { FilesTab } from './FilesTab.js'
-import { HostTools } from './HostTools.js'
-import { Chip } from './NetUi.js'
+import { HostConnections, connectionKey, type ConnectionRef } from './HostConnections.js'
+import { HostDetails } from './HostDetails.js'
+import { HostKeyScreen } from './HostKeyScreen.js'
+import { HostStatus } from './HostStatus.js'
+import { IdentityEditor } from './IdentityEditor.js'
+import { PromptScreen } from './PromptScreen.js'
+import { RemoveHostScreen } from './RemoveHostScreen.js'
 import { TerminalTab } from './TerminalTab.js'
 import { useNetActions, type NetData } from './net-api.js'
-import { errorText, hostSections, shownHostSection, type HostSectionId } from './net-model.js'
+import { pinOf } from './net-model.js'
+import { identityUsers, removableWithHost, terminalRetryToken } from './net-setup.js'
 import type {
   NetBrowsableHostRow,
   NetHostRow,
@@ -38,117 +39,184 @@ export interface HostWorkspaceProps {
   readonly browsable: NetData<readonly NetBrowsableHostRow[]>
   readonly onClose: () => void
   readonly onEdit: () => void
-  readonly onCheckKey: () => void
-  readonly onAddShare: () => void
-  /** The host or its shares changed on the hub. */
+  /** The host, its shares, its fingerprint or its sign-in changed on the hub. */
   readonly onChanged: () => void
   /** The host is gone. */
   readonly onRemoved: () => void
 }
 
+type Overlay =
+  | { readonly kind: 'fingerprint' }
+  | { readonly kind: 'signIn' }
+  | { readonly kind: 'share' }
+  | { readonly kind: 'remove' }
+
 export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
-  const { host, onClose, onEdit, onChanged, onRemoved } = props
+  const { host, hosts, known, identities, onClose, onEdit, onChanged, onRemoved } = props
   const t = useNetT()
   const actions = useNetActions()
-  const confirm = useConfirm()
-  const notice = useNotice()
-  const [asked, setAsked] = useState<HostSectionId>('files')
-  const [terminalOpened, setTerminalOpened] = useState(false)
-  const [screenOpen, setScreenOpen] = useState(false)
-  const onScreen = useCallback((open: boolean): void => setScreenOpen(open), [])
-  const shown = shownHostSection(host, asked)
+  const [connection, setConnection] = useState<ConnectionRef | null>(null)
+  const [overlay, setOverlay] = useState<Overlay | null>(null)
+  const [signInRevision, setSignInRevision] = useState(0)
+  const [filesScreen, setFilesScreen] = useState(false)
+  const onScreen = useCallback((open: boolean): void => setFilesScreen(open), [])
+
+  const pin = pinOf(host, known)
+  const signIn = identities.find((i) => i.id === host.identityId)
+  const retryToken = terminalRetryToken({
+    fingerprint: pin?.hostKey.sha256 ?? null,
+    identityId: host.identityId,
+    signInRevision,
+  })
 
   useAppSectionsHidden(true)
   useHostBack(() => {
-    onClose()
+    if (overlay !== null) setOverlay(null)
+    else if (connection !== null && !filesScreen) setConnection(null)
+    else if (connection === null) onClose()
     return true
   })
 
-  const open = (id: HostSectionId): void => {
-    if (id === 'terminal') setTerminalOpened(true)
-    setAsked(id)
+  const closeOverlay = (): void => setOverlay(null)
+  const fixSignIn = (): void => {
+    // A sign-in the host names but the list has not loaded yet is refetched, not replaced by the host form.
+    if (signIn === undefined) {
+      if (host.identityId === null) onEdit()
+      else onChanged()
+      return
+    }
+    setOverlay({ kind: 'signIn' })
+  }
+  const checkFingerprint = (): void => setOverlay({ kind: 'fingerprint' })
+  const addShare = (): void => setOverlay({ kind: 'share' })
+
+  if (overlay !== null && overlay.kind !== 'remove') {
+    // The connection page stays mounted under a fix, hidden, so a terminal is not lost; only the overlay shows.
+    const covered = renderConnection(false)
+    return (
+      <View style={styles.fill}>
+        {covered}
+        {overlay.kind === 'fingerprint' ? (
+          <HostKeyScreen host={host} onClose={closeOverlay} onChanged={onChanged} />
+        ) : overlay.kind === 'signIn' && signIn !== undefined ? (
+          <IdentityEditor
+            identity={signIn}
+            usedBy={identityUsers(signIn.id, hosts).map((h) => h.label)}
+            onClose={closeOverlay}
+            onSaved={() => {
+              setSignInRevision((n) => n + 1)
+              onChanged()
+              closeOverlay()
+            }}
+          />
+        ) : (
+          <PromptScreen
+            onClose={closeOverlay}
+            request={{
+              title: t('net.share.addTitle', { host: host.label }),
+              label: t('net.share.name'),
+              initial: '',
+              hint: t('net.share.addMessage'),
+              confirmLabel: t('net.share.add'),
+              validate: (value) => (value.trim().length > 0 ? null : t('net.share.nameRequired')),
+              onSubmit: async (value) => {
+                await actions.addShare(host.id, value.trim())
+                onChanged()
+              },
+            }}
+          />
+        )}
+      </View>
+    )
+  }
+  if (overlay !== null) {
+    return (
+      <RemoveHostScreen
+        host={host}
+        removableIdentity={removableWithHost(host, hosts, identities)}
+        onClose={closeOverlay}
+        onRemoved={onRemoved}
+      />
+    )
   }
 
-  const removeHost = async (): Promise<void> => {
-    const ok = await confirm({
-      title: t('net.host.removeTitle', { host: host.label }),
-      message: t('net.host.removeMessage'),
-      confirmLabel: t('net.remove'),
-      destructive: true,
-    })
-    if (!ok) return
-    try {
-      await actions.removeHost(host.id)
-      onRemoved()
-    } catch (err: unknown) {
-      notice({ title: t('net.removeFailed'), message: errorText(err) })
-    }
+  function renderConnection(shown: boolean): React.JSX.Element | null {
+    if (connection === null) return null
+    const key = connectionKey(host.id, connection)
+    const style = shown ? styles.fill : styles.hidden
+    return (
+      <View key={key} style={style} testID="net-host-connection">
+        {shown && !filesScreen ? (
+          <ScreenToolbar
+            title={
+              connection.kind === 'terminal'
+                ? t('net.hostbar.terminal')
+                : (host.shares.find((s) => s.id === connection.shareId)?.label ??
+                  host.shares.find((s) => s.id === connection.shareId)?.name ??
+                  t('net.connections.title'))
+            }
+            subtitle={host.label}
+            onBack={() => setConnection(null)}
+          />
+        ) : null}
+        {connection.kind === 'terminal' ? (
+          host.terminal.ssh ? (
+            <TerminalTab
+              host={host}
+              onCheckFingerprint={checkFingerprint}
+              onFixSignIn={fixSignIn}
+              retryToken={retryToken}
+            />
+          ) : null
+        ) : (
+          <FilesTab
+            hostId={host.id}
+            shareId={connection.shareId}
+            browsable={props.browsable}
+            hosts={hosts}
+            onHostKeyChanged={onChanged}
+            onFixSignIn={fixSignIn}
+            onAddShare={addShare}
+            retryToken={retryToken}
+            onScreen={onScreen}
+          />
+        )}
+      </View>
+    )
   }
+
+  if (connection !== null) return <View style={styles.fill}>{renderConnection(true)}</View>
 
   return (
     <View style={styles.fill} testID="net-host-workspace">
-      {screenOpen ? null : (
-        <ScreenToolbar
-          title={host.label}
-          subtitle={host.address}
-          onBack={onClose}
-          actions={[
-            {
-              id: 'edit',
-              icon: 'pencil',
-              label: t('net.edit'),
-              onPress: onEdit,
-              overflow: true,
-            },
-            {
-              id: 'remove',
-              icon: 'trash',
-              label: t('net.host.remove'),
-              onPress: () => void removeHost(),
-              overflow: true,
-            },
-          ]}
+      <ScreenToolbar title={host.label} subtitle={host.address} onBack={onClose} />
+      <ScrollView contentContainerStyle={styles.page}>
+        <HostStatus
+          host={host}
+          fingerprint={pin?.hostKey.sha256 ?? null}
+          signInRevision={signInRevision}
+          onCheckFingerprint={checkFingerprint}
+          onFixSignIn={fixSignIn}
+          onAddShare={addShare}
+          onChanged={onChanged}
         />
-      )}
-      {screenOpen ? null : (
-        <View style={styles.bar} accessibilityLabel={t('net.hostbar.label')}>
-          {hostSections(host).map((section) => (
-            <Chip
-              key={section.id}
-              label={t(section.labelKey)}
-              selected={shown === section.id}
-              onPress={() => open(section.id)}
-            />
-          ))}
-        </View>
-      )}
-      {shown === 'files' ? (
-        <FilesTab
-          hostId={host.id}
-          browsable={props.browsable}
-          hosts={props.hosts}
-          onHostKeyChanged={onChanged}
-          onScreen={onScreen}
+        <HostConnections
+          host={host}
+          onOpen={setConnection}
+          onAddShare={addShare}
+          onChanged={onChanged}
         />
-      ) : null}
-      {terminalOpened && host.terminal.ssh ? (
-        <View style={shown === 'terminal' ? styles.fill : styles.hidden}>
-          <TerminalTab host={host} onCheckKey={props.onCheckKey} />
-        </View>
-      ) : null}
-      {shown === 'tools' ? (
-        <ScrollView contentContainerStyle={styles.tools}>
-          <HostTools
-            host={host}
-            known={props.known}
-            identities={props.identities}
-            directory={props.directory}
-            onCheckKey={props.onCheckKey}
-            onAddShare={props.onAddShare}
-            onChanged={onChanged}
-          />
-        </ScrollView>
-      ) : null}
+        <HostDetails
+          host={host}
+          pin={pin}
+          signIn={signIn}
+          directory={props.directory}
+          onEditSignIn={fixSignIn}
+          onCheckFingerprint={checkFingerprint}
+          onEdit={onEdit}
+          onRemove={() => setOverlay({ kind: 'remove' })}
+        />
+      </ScrollView>
     </View>
   )
 }
@@ -156,12 +224,5 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   hidden: { display: 'none' },
-  bar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.md,
-    paddingHorizontal: SCREEN_GUTTER,
-    paddingBottom: SPACING.md,
-  },
-  tools: { padding: SCREEN_GUTTER, gap: SPACING['2xl'] },
+  page: { padding: SCREEN_GUTTER, gap: SPACING['2xl'] },
 })

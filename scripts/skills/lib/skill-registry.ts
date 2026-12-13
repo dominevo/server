@@ -104,6 +104,13 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/ui/viewer.md'],
   },
   {
+    id: 'dominevo-designer',
+    when: 'Planning a design: Figma frames, design board',
+    agents: [],
+    cursor: null,
+    docs: ['docs/ui/design-workflow.md'],
+  },
+  {
     id: 'dominevo-addon',
     when: 'A new or changed addon or manifest entry; `dominevo deploy`',
     agents: 'addon-packages',
