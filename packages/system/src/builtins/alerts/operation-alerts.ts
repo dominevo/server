@@ -15,11 +15,16 @@ import type { Alert } from '@dominevo/types'
 export const MODEL_DOWNLOAD_ALERT_PREFIX = 'model-download:'
 export const EXPORT_ALERT_PREFIX = 'export:'
 
+export interface OperationPageAction {
+  readonly label: string
+  readonly href: string
+}
+
 /** Where the operator retries or inspects a model download. */
-export const MODELS_PAGE_ACTION = {
+export const MODELS_PAGE_ACTION: OperationPageAction = {
   label: 'Open Model Studio',
   href: '/addon/model-studio',
-} as const
+}
 
 /** The reason on an operation a restart cut short. */
 export const INTERRUPTED_BY_RESTART = 'interrupted by a restart'
@@ -28,7 +33,7 @@ export const INTERRUPTED_BY_RESTART = 'interrupted by a restart'
  * How long an operation alert must have been silent (and the alert centre up) before its
  * producer is even asked: a floor so a fresh card is never judged, not a verdict.
  */
-export const OPERATION_REASSERT_GRACE_MS = 5 * 60_000
+export const OPERATION_REASSERT_GRACE_MS: number = 5 * 60_000
 
 /** What a producer says about one operation. `unknown`: it did not answer, so nothing is decided. */
 export type OperationAnswer = 'running' | 'not-running' | 'unknown'
