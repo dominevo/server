@@ -79,8 +79,13 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
 
   const closeOverlay = (): void => setOverlay(null)
   const fixSignIn = (): void => {
-    if (signIn === undefined) onEdit()
-    else setOverlay({ kind: 'signIn' })
+    // A sign-in the host names but the list has not loaded yet is refetched, not replaced by the host form.
+    if (signIn === undefined) {
+      if (host.identityId === null) onEdit()
+      else onChanged()
+      return
+    }
+    setOverlay({ kind: 'signIn' })
   }
   const checkFingerprint = (): void => setOverlay({ kind: 'fingerprint' })
   const addShare = (): void => setOverlay({ kind: 'share' })

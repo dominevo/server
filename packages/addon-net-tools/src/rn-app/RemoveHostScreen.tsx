@@ -4,7 +4,7 @@
  * sign-in. It names the host, says what goes with it and what stays.
  */
 import React, { useState } from 'react'
-import { Section, ToggleRow } from '@dominevo/viewer-kit'
+import { Section, ToggleRow, useNotice } from '@dominevo/viewer-kit'
 import { ActionButton, Muted, PushedFrame, ReadWarning } from './NetUi.js'
 import { useNetActions } from './net-api.js'
 import { errorText, identityLabel } from './net-model.js'
@@ -25,6 +25,7 @@ export function RemoveHostScreen({
 }): React.JSX.Element {
   const t = useNetT()
   const actions = useNetActions()
+  const notice = useNotice()
   const [alsoSignIn, setAlsoSignIn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -34,8 +35,14 @@ export function RemoveHostScreen({
     setProblem(null)
     const run = async (): Promise<void> => {
       await actions.removeHost(host.id)
-      if (alsoSignIn && removableIdentity !== null)
-        await actions.removeIdentity(removableIdentity.id)
+      if (alsoSignIn && removableIdentity !== null) {
+        const result = await actions.removeIdentity(removableIdentity.id)
+        // The host is gone either way; a sign-in still in use stays, and the person is told.
+        if (result.kind === 'in-use')
+          notice({ title: t('net.identity.inUse'), message: identityLabel(removableIdentity) })
+        else if (result.kind === 'not-found')
+          notice({ title: t('net.removeFailed'), message: identityLabel(removableIdentity) })
+      }
     }
     run().then(
       () => {
@@ -66,7 +73,7 @@ export function RemoveHostScreen({
         text={
           removableIdentity === null
             ? t('net.host.removeMessage')
-            : t('net.host.removeMessageSignIn', { signIn: removableIdentity.label })
+            : t('net.host.removeMessageSignIn', { signIn: identityLabel(removableIdentity) })
         }
       />
       {removableIdentity === null ? null : (

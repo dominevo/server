@@ -38,13 +38,17 @@ export interface SetupInput {
   readonly pinned: boolean
   readonly hasSignIn: boolean
   readonly shareCount: number
+  /** The Terminal (SSH) switch is on. */
+  readonly terminalOn: boolean
+  /** The host has an sftp share: it signs in over SSH too, so it needs a confirmed fingerprint. */
+  readonly hasSftpShare: boolean
 }
 
 function stepOf(test: NetConnectionTestRow | null, id: NetConnectionStepRow['step']) {
   return test?.steps.find((s) => s.step === id) ?? null
 }
 
-/** The four steps in order. A step is blocked (`unknown`, no action) while an earlier one has not passed. */
+/** The steps in order (three when SSH is not used: no fingerprint). A step is blocked (`unknown`, no action) while an earlier one has not passed. */
 export function setupSteps(input: SetupInput): readonly SetupStep[] {
   const reachStep = stepOf(input.test, 'reach')
   const keyStep = stepOf(input.test, 'host-key')
@@ -75,11 +79,14 @@ export function setupSteps(input: SetupInput): readonly SetupStep[] {
         : { id: 'signIn', state: 'unknown', action: null, reason: null }
 
   const shares: SetupStep =
-    input.shareCount > 0
+    // A host needs at least one connection: the terminal, or a share.
+    input.shareCount > 0 || input.terminalOn
       ? { id: 'shares', state: 'ok', action: null, reason: null }
       : { id: 'shares', state: 'todo', action: 'add-share', reason: null }
 
-  return [reach, fingerprint, signIn, shares]
+  // The fingerprint is an SSH fact: a host with the Terminal off and no sftp share has none to confirm.
+  const sshUsed = input.terminalOn || input.hasSftpShare
+  return sshUsed ? [reach, fingerprint, signIn, shares] : [reach, signIn, shares]
 }
 
 /** Every step passed: the host page shows one "Ready" line instead of the checklist. */
