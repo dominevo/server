@@ -416,6 +416,90 @@ describe('configure_camera_add', () => {
       expect(out).toContain('serial abc123')
     })
 
+    it('the same host added twice with no discriminator is refused (unset equals unset)', async () => {
+      const out = await run([{ id: 7, name: 'Plain', config: nvr }], { name: 'Again', ...nvr })
+      expect(out).toContain('not added twice')
+    })
+
+    it('a stored channel 0 is not an absent channel', async () => {
+      const out = await run([{ id: 7, name: 'Ch 0', config: { ...nvr, channel: 0 } }], {
+        name: 'Plain',
+        ...nvr,
+      })
+      expect(out).not.toContain('not added twice')
+    })
+
+    describe('what counts as a discriminator is read from whole key segments', () => {
+      const portForm = {
+        sections: [
+          {
+            id: 'c',
+            fields: [
+              { type: 'text', key: 'name', label: 'Name', required: true },
+              { type: 'text', key: 'host', label: 'Host', required: true },
+              { type: 'number', key: 'rtspPort', label: 'RTSP port' },
+              { type: 'text', key: 'streamUrl', label: 'Stream URL' },
+            ],
+          },
+        ],
+      }
+      const runWith = async (
+        existing: readonly unknown[],
+        config: { readonly [key: string]: unknown },
+        rtspDefault?: number,
+      ) => {
+        const form =
+          rtspDefault === undefined
+            ? portForm
+            : {
+                sections: [
+                  {
+                    id: 'c',
+                    fields: portForm.sections[0].fields.map((f) =>
+                      f.key === 'rtspPort' ? { ...f, default: rtspDefault } : f,
+                    ),
+                  },
+                ],
+              }
+        const hub = gatedHub(
+          answers({
+            'deviceManager.getCreationSchema': form,
+            'deviceManager.listAll': existing,
+            'deviceManager.createDevice': { id: 99, name: 'New', stableId: 's' },
+          }),
+        )
+        return JSON.stringify(
+          await addCamera(hub.ctx, { addonId: 'provider-reolink', config }, undefined),
+        )
+      }
+
+      it('two devices on one host differing only by rtspPort are allowed', async () => {
+        const out = await runWith([{ id: 7, name: 'A', config: { ...nvr, rtspPort: 554 } }], {
+          name: 'B',
+          ...nvr,
+          rtspPort: 8554,
+        })
+        expect(out).not.toContain('not added twice')
+      })
+
+      it('an unset port counts as the form default: stored 554 equals an unset input', async () => {
+        const out = await runWith(
+          [{ id: 7, name: 'A', config: { ...nvr, rtspPort: 554 } }],
+          { name: 'B', ...nvr },
+          554,
+        )
+        expect(out).toContain('not added twice')
+      })
+
+      it('streamUrl is an address, not a discriminator', async () => {
+        const out = await runWith(
+          [{ id: 7, name: 'A', config: { ...nvr, streamUrl: 'rtsp://a/1' } }],
+          { name: 'B', ...nvr, streamUrl: 'rtsp://a/2' },
+        )
+        expect(out).toContain('not added twice')
+      })
+    })
+
     it('a discriminator the input leaves unset is not refused', async () => {
       const out = await run([{ id: 7, name: 'Ch 1', config: { ...nvr, channel: 1 } }], {
         name: 'Ch ?',

@@ -10,6 +10,7 @@
 import type { HubClient } from '@dominevo/develop'
 import { defaultIntegrationName } from '@dominevo/types'
 import { z } from 'zod'
+import type { FormField } from './configure-support.js'
 import { readQuery, reasonOf, type Read } from './ops-hub.js'
 
 const IntegrationRowsShape = z.array(z.looseObject({ id: z.string(), name: z.string() }))
@@ -218,13 +219,39 @@ const UNIT_KEYS: readonly string[] = ['uid', 'serial', 'mac']
 /** Config keys that name where a device is reached: shared by every channel or lens behind it. */
 const LOCATION_KEYS: readonly string[] = ['host', 'address', 'ip', 'url']
 
+/** Words that, as a whole segment of a field key, tell two devices at one location apart. */
+const DISCRIMINATOR_WORDS: ReadonlySet<string> = new Set([
+  'channel',
+  'chn',
+  'lens',
+  'port',
+  'stream',
+  'index',
+  'idx',
+  'slot',
+])
+
+/** Segments that make a key an address, never a discriminator (`streamUrl` names a place). */
+const ADDRESS_WORDS: ReadonlySet<string> = new Set(['url', 'uri', 'path'])
+
+function keySegments(key: string): string[] {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter((w) => w !== '')
+    .map((w) => w.toLowerCase())
+}
+
 /**
  * A creation-form field that tells two devices at one location apart (a channel, a lens, a
- * port, a stream or an index). Read from the provider's own form, never from a fixed list of
- * keys that must exist: a provider whose form has none of these has no discriminator.
+ * port, a stream, an index or a slot), read from the provider's own form by whole key segments
+ * (`rtspPort`, `nvr_slot`, `chnNo`). The schema carries no identity marker, so the name is the
+ * only signal; a provider whose form has no such field has no discriminator.
  */
-const DISCRIMINATOR_NAME =
-  /^(channel|lens|port|stream|index|slot)|(channel|lens|stream)(id|index|number|no)?$/i
+export function isDiscriminatorKey(key: string): boolean {
+  const words = keySegments(key)
+  return words.some((w) => DISCRIMINATOR_WORDS.has(w)) && !words.some((w) => ADDRESS_WORDS.has(w))
+}
 
 const ExistingRowsShape = z.array(
   z.looseObject({
@@ -247,25 +274,35 @@ function norm(v: unknown): string | null {
   return null
 }
 
+const UNSET = '(unset)'
+
+/** The value a field effectively has: the one given, else the form's default, else unset. */
+function effective(value: unknown, field: { readonly default: unknown }): string {
+  return norm(value) ?? norm(field.default) ?? UNSET
+}
+
 /**
  * The idempotence guard of a manual add: a device of the same provider (across ALL of its
  * integrations) that is the same unit. A uid, serial or mac matches on its own. A host, address,
  * ip or url matches only together with EVERY discriminator the provider's creation form
- * declares; a discriminator the input leaves unset means the device is not told apart, so it
- * is never refused. An unreadable device list is a reason, never "no duplicate".
+ * declares, each compared by its effective value (given, else the form default, else unset);
+ * unset equals unset, so the same host added twice without a port is the same device, while two
+ * distinct channels on one host are not. An unreadable device list is a reason, never "no
+ * duplicate".
+ *
+ * The Reolink manual form carries `uid` and no channel or lens field, so a second device with
+ * the same uid is a duplicate; lenses and NVR channels come through the integration path.
  */
 export async function findExistingDevice(
   client: HubClient,
   addonId: string,
   config: { readonly [key: string]: unknown },
-  formKeys: readonly string[],
+  fields: readonly FormField[],
 ): Promise<Read<ExistingDevice | null>> {
   const unit = UNIT_KEYS.map((k) => ({ k, v: norm(config[k]) })).filter((e) => e.v !== null)
   const location = LOCATION_KEYS.map((k) => ({ k, v: norm(config[k]) })).filter((e) => e.v !== null)
-  const discriminators = formKeys.filter((k) => DISCRIMINATOR_NAME.test(k))
-  const unsetDiscriminator = discriminators.some((k) => norm(config[k]) === null)
-  const locationCanMatch = location.length > 0 && !unsetDiscriminator
-  if (unit.length === 0 && !locationCanMatch) return { ok: true, value: null }
+  const discriminators = fields.filter((f) => isDiscriminatorKey(f.key))
+  if (unit.length === 0 && location.length === 0) return { ok: true, value: null }
   const read = await readQuery(
     client,
     'deviceManager.listAll',
@@ -284,19 +321,20 @@ export async function findExistingDevice(
     if (byUnit !== undefined) {
       return { ok: true, value: { id: d.id, name: d.name, matched: `${byUnit.k} ${byUnit.v}` } }
     }
-    if (!locationCanMatch) continue
     const byLocation = location.find((e) => norm(have[e.k]) === e.v)
     if (byLocation === undefined) continue
-    if (discriminators.every((k) => norm(have[k]) === norm(config[k]))) {
-      const tail = discriminators.map((k) => `${k} ${norm(config[k])}`)
-      return {
-        ok: true,
-        value: {
-          id: d.id,
-          name: d.name,
-          matched: [`${byLocation.k} ${byLocation.v}`, ...tail].join(', '),
-        },
-      }
+    const same = discriminators.every(
+      (f) => effective(have[f.key], f) === effective(config[f.key], f),
+    )
+    if (!same) continue
+    const tail = discriminators.map((f) => `${f.key} ${effective(config[f.key], f)}`)
+    return {
+      ok: true,
+      value: {
+        id: d.id,
+        name: d.name,
+        matched: [`${byLocation.k} ${byLocation.v}`, ...tail].join(', '),
+      },
     }
   }
   return { ok: true, value: null }
