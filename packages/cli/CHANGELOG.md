@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New develop build-rn-plugin subcommand builds an addon's native viewer app bundle.
+
 ## [0.1.33] - 2026-12-13
 
 ### Changed
@@ -27,7 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- New develop build-rn-plugin subcommand builds an addon's native viewer app bundle.
 
 ## [0.1.30] - 2026-12-12
 
