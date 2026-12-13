@@ -113,28 +113,114 @@ describe('produceTestMedia', () => {
     expect(w.getSnapshot).not.toHaveBeenCalled()
   })
 
-  it('refuses live as not-supported, by name, and still makes the others', async () => {
-    const w = world()
+  it('mints a live grant for the camera and the user it is for, and still makes the others', async () => {
+    const buildLiveGrant = vi.fn(async () => ({
+      ok: true as const,
+      grantId: 'g1',
+      url: 'https://hub.example.com/live#g1',
+      expiresAt: NOW + 60_000,
+    }))
+    const w = world({ buildLiveGrant })
     const out = await produceTestMedia(w.deps, {
       cameraDeviceId: CAMERA,
       kinds: ['live', 'image'],
+      audienceUserId: 'u1',
     })
     expect(out.media).toEqual([
-      { kind: 'live', status: 'refused', reason: 'not-supported' },
+      {
+        kind: 'live',
+        status: 'produced',
+        url: 'https://hub.example.com/live#g1',
+      },
       { kind: 'image', status: 'produced', url: 'https://hub.example.com/a/1' },
     ])
-    // An expected refusal: said once, at info, never a warning.
-    expect(w.logger.info).toHaveBeenCalledTimes(1)
-    expect(w.logger.info).toHaveBeenCalledWith(expect.stringContaining('test media refused'), {
-      tags: { deviceId: CAMERA },
-      meta: { kinds: ['live'], reason: 'not-supported' },
-    })
+    expect(buildLiveGrant).toHaveBeenCalledWith(
+      expect.objectContaining({ deviceId: CAMERA, userId: 'u1' }),
+    )
     expect(w.logger.warn).not.toHaveBeenCalled()
+  })
+
+  it('opens the live grant for liveUserId when an admin asks (no audience)', async () => {
+    const buildLiveGrant = vi.fn(async () => ({
+      ok: true as const,
+      grantId: 'g1',
+      url: 'https://hub.example.com/live#g1',
+      expiresAt: NOW + 60_000,
+    }))
+    const w = world({ buildLiveGrant })
+    await produceTestMedia(w.deps, {
+      cameraDeviceId: CAMERA,
+      kinds: ['live'],
+      liveUserId: 'admin1',
+    })
+    expect(buildLiveGrant).toHaveBeenCalledWith(expect.objectContaining({ userId: 'admin1' }))
+  })
+
+  it.each([
+    ['no-public-endpoint', 'no-public-url'],
+    ['not-https', 'no-public-url'],
+  ] as const)('maps a grant refused %s onto %s', async (miss, reason) => {
+    const buildLiveGrant = vi.fn(async () => ({
+      ok: false as const,
+      reason: miss,
+    }))
+    const w = world({ buildLiveGrant })
+    const out = await produceTestMedia(w.deps, {
+      cameraDeviceId: CAMERA,
+      kinds: ['live'],
+      audienceUserId: 'u1',
+    })
+    expect(out.media).toEqual([{ kind: 'live', status: 'refused', reason }])
+  })
+
+  it('refuses live no-access when nobody is named, and not-supported without a minter', async () => {
+    const buildLiveGrant = vi.fn()
+    const w = world({ buildLiveGrant })
+    expect(
+      (
+        await produceTestMedia(w.deps, {
+          cameraDeviceId: CAMERA,
+          kinds: ['live'],
+        })
+      ).media,
+    ).toEqual([{ kind: 'live', status: 'refused', reason: 'no-access' }])
+    expect(buildLiveGrant).not.toHaveBeenCalled()
+    const bare = world()
+    expect(
+      (
+        await produceTestMedia(bare.deps, {
+          cameraDeviceId: CAMERA,
+          kinds: ['live'],
+          audienceUserId: 'u1',
+        })
+      ).media,
+    ).toEqual([{ kind: 'live', status: 'refused', reason: 'not-supported' }])
+  })
+
+  it('answers render-failed, with the camera tag, when the minter throws', async () => {
+    const w = world({
+      buildLiveGrant: async () => {
+        throw new Error('boom')
+      },
+    })
+    const out = await produceTestMedia(w.deps, {
+      cameraDeviceId: CAMERA,
+      kinds: ['live'],
+      audienceUserId: 'u1',
+    })
+    expect(out.media).toEqual([{ kind: 'live', status: 'refused', reason: 'render-failed' }])
+    expect(w.logger.warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ tags: { deviceId: CAMERA } }),
+    )
   })
 
   it('warns, with the camera tag, about a refusal nobody expects', async () => {
     const w = world({ getSnapshot: async () => null })
-    await produceTestMedia(w.deps, { cameraDeviceId: CAMERA, kinds: ['image'] })
+    await produceTestMedia(w.deps, {
+      cameraDeviceId: CAMERA,
+      kinds: ['image'],
+    })
     expect(w.logger.warn).toHaveBeenCalledWith(expect.stringContaining('test media refused'), {
       tags: { deviceId: CAMERA },
       meta: { kinds: ['image'], reason: 'no-snapshot' },
@@ -144,7 +230,10 @@ describe('produceTestMedia', () => {
 
   it('refuses every kind as producer-unavailable when the camera cannot be checked', async () => {
     const w = world({ deviceIdentity: undefined })
-    const out = await produceTestMedia(w.deps, { cameraDeviceId: CAMERA, kinds: ['image', 'gif'] })
+    const out = await produceTestMedia(w.deps, {
+      cameraDeviceId: CAMERA,
+      kinds: ['image', 'gif'],
+    })
     expect(out.media).toEqual([
       { kind: 'image', status: 'refused', reason: 'producer-unavailable' },
       { kind: 'gif', status: 'refused', reason: 'producer-unavailable' },
@@ -172,7 +261,11 @@ describe('produceTestMedia', () => {
       const h = held()
       const w = world({ getSnapshot: h.getSnapshot })
       const ask = (audienceUserId: string) =>
-        produceTestMedia(w.deps, { cameraDeviceId: CAMERA, kinds: ['image'], audienceUserId })
+        produceTestMedia(w.deps, {
+          cameraDeviceId: CAMERA,
+          kinds: ['image'],
+          audienceUserId,
+        })
       const first = ask('bob')
       expect((await ask('bob')).media).toEqual(BUSY)
       expect(w.logger.info).toHaveBeenCalledWith(expect.stringContaining('test media refused'), {
@@ -329,7 +422,10 @@ describe('produceTestMedia', () => {
       expect(w.logger.info.mock.calls).toEqual([
         [
           expect.stringContaining('test media refused'),
-          { tags: { deviceId: CAMERA }, meta: { kinds: ['image', 'video'], reason: 'no-access' } },
+          {
+            tags: { deviceId: CAMERA },
+            meta: { kinds: ['image', 'video'], reason: 'no-access' },
+          },
         ],
       ])
       expect(w.logger.warn).not.toHaveBeenCalled()

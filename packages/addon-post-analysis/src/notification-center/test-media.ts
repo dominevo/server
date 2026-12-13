@@ -26,6 +26,7 @@ import type { NotificationCenterDeps } from './center-deps.js'
 import { type NcDeviceAccess, userMayBeToldAbout } from './device-access.js'
 import { isCameraIdentity } from './device-directory.js'
 import type { NcDispatcherDeps, NcEventMedia } from './dispatcher.js'
+import type { MintLiveViewGrantResult } from './live-view-grant.js'
 
 /** How far the test clip reaches back from now, and how long it waits after. */
 export const NC_TEST_MEDIA_PRE_ROLL_SEC = 4
@@ -46,6 +47,8 @@ export interface NcTestMediaDeps {
   readonly getSnapshot?: NotificationCenterDeps['getSnapshot']
   readonly renderEventMedia?: NcDispatcherDeps['renderEventMedia']
   readonly publishArtifact?: NcDispatcherDeps['publishArtifact']
+  /** The live-view grant minter a rule delivery uses. Absent: `live` is refused `not-supported`. */
+  readonly buildLiveGrant?: NcDispatcherDeps['buildLiveGrant']
   /** How many seconds this camera's clip ring is asked to retain. 0: nothing to cut. */
   readonly ringRetentionSec: (deviceId: number) => number
   /** The asks still running, by {@link inFlightKeyOf}. Owned by the centre, one per process. */
@@ -76,6 +79,8 @@ interface NcTestMediaRun {
   readonly deps: NcTestMediaDeps
   readonly deviceId: number
   readonly kinds: readonly NcTestMediaKind[]
+  /** Whose live view a `live` kind opens, when anybody's. */
+  readonly liveUserId: string | undefined
   cut: Promise<NcEventMedia | 'render-failed'> | null
 }
 
@@ -146,12 +151,35 @@ function produceClip(kind: 'gif' | 'video'): NcTestMediaProducer {
   }
 }
 
-/** The per-kind dispatch. `live` has no producer yet: a live-page producer plugs in here. */
+/** Grant misses of a rule delivery, named as the test's own refusals. */
+const LIVE_MISS_REFUSAL: Readonly<
+  Record<Extract<MintLiveViewGrantResult, { ok: false }>['reason'], NcTestMediaRefusal>
+> = {
+  'no-public-endpoint': 'no-public-url',
+  'not-https': 'no-public-url',
+}
+
+/** The live-view link a rule notification carries, minted by the same minter for this user. */
+const produceLive: NcTestMediaProducer = async (run) => {
+  const mint = run.deps.buildLiveGrant
+  if (mint === undefined) return refused('not-supported')
+  if (run.liveUserId === undefined) return refused('no-access')
+  const grant: MintLiveViewGrantResult = await mint({
+    deviceId: run.deviceId,
+    userId: run.liveUserId,
+    notificationId: `test-${run.deps.now()}`,
+    targetId: 'test-push',
+  })
+  if (grant.ok) return { status: 'produced', url: grant.url }
+  return refused(LIVE_MISS_REFUSAL[grant.reason])
+}
+
+/** The per-kind dispatch. */
 const PRODUCERS: Readonly<Record<NcTestMediaKind, NcTestMediaProducer>> = {
   image: produceImage,
   gif: produceClip('gif'),
   video: produceClip('video'),
-  live: async () => refused('not-supported'),
+  live: produceLive,
 }
 
 /** May this non-admin user be told about the camera? The delivery's own answer, fail closed. */
@@ -256,7 +284,8 @@ async function produceUnlocked(
   const deviceId = input.cameraDeviceId
   const blocked = await refusalForAll(deps, input)
   if (blocked !== null) return refuseAll(deps, deviceId, kinds, blocked)
-  const run: NcTestMediaRun = { deps, deviceId, kinds, cut: null }
+  const liveUserId = input.liveUserId ?? input.audienceUserId
+  const run: NcTestMediaRun = { deps, deviceId, kinds, liveUserId, cut: null }
   const media: NcTestMediaItem[] = []
   for (const kind of kinds) {
     const outcome = await produceOne(run, kind)

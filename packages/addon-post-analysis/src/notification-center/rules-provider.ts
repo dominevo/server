@@ -460,11 +460,12 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     previewTemplate: async (input) => previewTemplate(host.texts, input),
     mintDeviceCommandButtons: async ({ targetId, buttons }) =>
       host.mintDeviceCommandButtons({ targetId, buttons }),
-    produceTestMedia: async ({ cameraDeviceId, kinds, audienceUserId }) =>
+    produceTestMedia: async ({ cameraDeviceId, kinds, audienceUserId, liveUserId }) =>
       host.produceTestMedia({
         cameraDeviceId,
         kinds,
         ...(audienceUserId !== undefined ? { audienceUserId } : {}),
+        ...(liveUserId !== undefined ? { liveUserId } : {}),
       }),
     getHistory: async ({ filter }) => {
       const entries = await host.outbox.queryHistory({

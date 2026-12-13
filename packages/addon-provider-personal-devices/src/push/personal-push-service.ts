@@ -248,6 +248,8 @@ export class PersonalPushService {
       cameraDeviceId: input.cameraDeviceId ?? null,
       // The media is the owner's to see or not: an admin owner needs no check.
       ...(input.caller.isAdmin ? {} : { audienceUserId: input.caller.userId }),
+      // A live view opens for the asker, admin or not.
+      liveUserId: input.caller.userId,
     })
   }
 

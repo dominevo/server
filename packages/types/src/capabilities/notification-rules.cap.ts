@@ -2170,7 +2170,10 @@ export const NcTemplateVarDescriptorSchema = z.object({
   dynamic: z
     .union([
       z.object({ prefix: z.literal('count_'), from: z.literal('classes') }),
-      z.object({ prefix: z.literal('payload_'), from: z.literal('addonEventPayload') }),
+      z.object({
+        prefix: z.literal('payload_'),
+        from: z.literal('addonEventPayload'),
+      }),
     ])
     .optional(),
 })
@@ -2251,7 +2254,7 @@ export type NcMintDeviceCommandButtonsResult = z.infer<
 
 /**
  * The media a test notification may carry: a subset of the attachment media types.
- * `live` is the watch-only live page; nothing produces one yet, so it is refused.
+ * `live` is the live-view exchange link a rule notification carries (`live-grant`).
  */
 export const NcTestMediaKindSchema = AttachmentMediaTypeSchema.extract([
   'image',
@@ -2278,7 +2281,7 @@ export const NcTestMediaRefusalSchema = z.enum([
   'render-failed',
   /** The bytes exist but the hub has no externally reachable address to link them from. */
   'no-public-url',
-  /** Nothing on the hub produces this kind (today: `live`). */
+  /** The hub cannot produce this kind here (no snapshot or ring producer, no live-grant minter). */
   'not-supported',
   /** A media test for this user (an admin's: for this camera) is still running. One at a time. */
   'busy',
@@ -2296,6 +2299,11 @@ export const NcProduceTestMediaInputSchema = z.object({
    * kind is refused `no-access`. Absent means the caller already vouches (an admin's test).
    */
   audienceUserId: z.string().min(1).optional(),
+  /**
+   * Whose live view a `live` kind opens: the asking user, admin or not. Defaults to
+   * `audienceUserId`; with neither, `live` is refused `no-access` (a grant opens somebody's view).
+   */
+  liveUserId: z.string().min(1).optional(),
 })
 export type NcProduceTestMediaInput = z.infer<typeof NcProduceTestMediaInputSchema>
 
@@ -2477,7 +2485,10 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
         label: 'Device attention resolved',
       },
       { value: 'device-command', label: 'Command given to a device' },
-      { value: 'climate-window-open', label: 'Window open while the climate runs' },
+      {
+        value: 'climate-window-open',
+        label: 'Window open while the climate runs',
+      },
       { value: 'storage-location-low', label: 'Storage location low' },
       {
         value: 'storage-location-critical',
@@ -3026,7 +3037,11 @@ export const NcHistoryEntrySchema = z.object({
       mine: z.object({ status: z.string(), reason: z.string().optional() }).nullable(),
       /** Every recipient's outcome: filled for an administrator only. */
       recipients: z.array(
-        z.object({ userId: z.string(), status: z.string(), reason: z.string().optional() }),
+        z.object({
+          userId: z.string(),
+          status: z.string(),
+          reason: z.string().optional(),
+        }),
       ),
     })
     .optional(),
@@ -3123,7 +3138,9 @@ export const NcSnoozePayloadMatchSchema = z
       const n = Object.keys(m).length
       return n >= 1 && n <= NC_SNOOZE_PAYLOAD_MATCH_MAX_KEYS
     },
-    { message: `payloadMatch needs 1 to ${NC_SNOOZE_PAYLOAD_MATCH_MAX_KEYS} keys` },
+    {
+      message: `payloadMatch needs 1 to ${NC_SNOOZE_PAYLOAD_MATCH_MAX_KEYS} keys`,
+    },
   )
 export type NcSnoozePayloadMatch = z.infer<typeof NcSnoozePayloadMatchSchema>
 
@@ -4044,8 +4061,9 @@ export const notificationRulesCapability = {
      *
      * `image` is a fresh snapshot. `gif` and `video` are one cut of the camera's clip ring
      * (4 s before now, 2 s after), so the call waits for the post-roll and the render:
-     * expect 5 to 15 s when either is asked, about 1 s for an image alone. `live` is
-     * refused `not-supported` until a live-page producer exists.
+     * expect 5 to 15 s when either is asked, about 1 s for an image alone. `live` is a one-shot
+     * live-view grant link, minted like a rule notification's (refused `no-public-url` without
+     * an https public endpoint, `no-access` without a user to open it for).
      */
     produceTestMedia: method(NcProduceTestMediaInputSchema, NcProduceTestMediaResultSchema, {
       kind: 'mutation',

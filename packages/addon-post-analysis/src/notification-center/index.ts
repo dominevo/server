@@ -2786,7 +2786,7 @@ export class NotificationCenter implements NcEventConsumer {
   /** What `produceTestMedia` reads: the delivery's own producers and access reads. */
   private testMediaDeps(): NcTestMediaDeps {
     const { deps } = this
-    const { renderEventMedia, publishArtifact } = deps.dispatcher
+    const { renderEventMedia, publishArtifact, buildLiveGrant } = deps.dispatcher
     return {
       logger: this.logger,
       now: this.now,
@@ -2799,6 +2799,7 @@ export class NotificationCenter implements NcEventConsumer {
       ...(deps.getSnapshot !== undefined ? { getSnapshot: deps.getSnapshot } : {}),
       ...(renderEventMedia !== undefined ? { renderEventMedia } : {}),
       ...(publishArtifact !== undefined ? { publishArtifact } : {}),
+      ...(buildLiveGrant !== undefined ? { buildLiveGrant } : {}),
       ringRetentionSec: (deviceId) => clipRetentionSecFor(this.clipRetentionAsks(), deviceId),
       inFlight: this.testMediaInFlight,
     }

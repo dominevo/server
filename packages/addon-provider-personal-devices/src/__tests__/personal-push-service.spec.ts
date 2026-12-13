@@ -1078,7 +1078,11 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
     })
     expect(out.media).toEqual([{ kind: 'image', status: 'attached' }])
     expect(world.testMedia).toHaveBeenCalledTimes(1)
-    expect(world.testMedia).toHaveBeenCalledWith({ cameraDeviceId: CAMERA, kinds: ['image'] })
+    expect(world.testMedia).toHaveBeenCalledWith({
+      cameraDeviceId: CAMERA,
+      kinds: ['image'],
+      liveUserId: 'root',
+    })
   })
 
   it('still sends the text when every kind is refused, or the producer does not answer', async () => {
@@ -1170,6 +1174,20 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
     })
   })
 
+  it('carries a produced live link as a live-grant attachment, like a rule notification', async () => {
+    world.testMedia.mockResolvedValueOnce({
+      media: [{ kind: 'live', status: 'produced', url: 'https://hub.test/live#g1' }],
+    })
+    const out = await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      mediaKinds: ['live'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(out.media).toEqual([{ kind: 'live', status: 'attached' }])
+    expect(sealed(0).att).toEqual(['LIVE_GRANT:https://hub.test/live#g1'])
+  })
+
   it('names the owner as the audience on the self test, and nobody on the admin test', async () => {
     await world.service.sendSelfTest({
       caller: alice,
@@ -1181,6 +1199,7 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
       cameraDeviceId: CAMERA,
       kinds: ['image'],
       audienceUserId: 'alice',
+      liveUserId: 'alice',
     })
     await world.service.sendTest({
       deviceId: DEVICE,

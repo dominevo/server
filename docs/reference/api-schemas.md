@@ -5676,6 +5676,7 @@ Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
 - `cameraDeviceId`: `number`
 - `kinds`: `NcTestMediaKindSchema[]`
 - `audienceUserId?`: `string`
+- `liveUserId?`: `string`
 
 ### `NcProduceTestMediaResultSchema`
 

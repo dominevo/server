@@ -33,6 +33,8 @@ export interface TestPushMediaAsk {
   readonly cameraDeviceId: number | null
   /** The non-admin owner the media is for; absent on the admin test. */
   readonly audienceUserId?: string
+  /** Whose live view a `live` kind opens: the asking user, admin or not. */
+  readonly liveUserId?: string
 }
 
 /** One requested kind before the send: its link, or why there is none. */
@@ -64,6 +66,7 @@ async function ask(
       cameraDeviceId,
       kinds: [...kinds],
       ...(input.audienceUserId !== undefined ? { audienceUserId: input.audienceUserId } : {}),
+      ...(input.liveUserId !== undefined ? { liveUserId: input.liveUserId } : {}),
     })
   } catch (err: unknown) {
     ports.logger.warn('test push media: the notification centre did not answer', {
@@ -90,7 +93,13 @@ export async function gatherTestMedia(
   })
   const attachments: Attachment[] = []
   for (const item of gathered) {
-    if ('url' in item) attachments.push({ mediaType: item.kind, url: item.url })
+    if ('url' in item) {
+      // The live kind rides as a rule notification's `live-grant`: an exchange link, not media.
+      attachments.push({
+        mediaType: item.kind === 'live' ? 'live-grant' : item.kind,
+        url: item.url,
+      })
+    }
   }
   return { attachments, kinds: gathered }
 }
