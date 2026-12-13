@@ -77,6 +77,8 @@ function scanHeadlessGraph(entry: string): {
           violations.push({ file, reason: `imports ${spec}` })
           continue
         }
+        // A JSON file is data: it has no imports and no DOM to walk into.
+        if (spec.endsWith('.json') && existsSync(resolve(dirname(file), spec))) continue
         const local = resolveLocal(file, spec)
         if (local === null) violations.push({ file, reason: `unresolved ${spec}` })
         else queue.push(local)

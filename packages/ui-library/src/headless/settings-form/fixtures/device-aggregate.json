@@ -1,0 +1,137 @@
+{
+  "tabs": [
+    {
+      "id": "general",
+      "label": "General",
+      "icon": "settings",
+      "order": 0
+    },
+    {
+      "id": "motion",
+      "label": "Motion",
+      "icon": "activity",
+      "order": 10
+    }
+  ],
+  "sections": [
+    {
+      "id": "basic",
+      "title": "Basic",
+      "tab": "general",
+      "fields": [
+        {
+          "type": "text",
+          "key": "name",
+          "label": "Name",
+          "required": true,
+          "writerCapName": "device-config",
+          "writerAddonId": "provider-a",
+          "value": "Front door"
+        },
+        {
+          "type": "number",
+          "key": "fps",
+          "label": "Frame rate",
+          "min": 1,
+          "max": 30,
+          "writerCapName": "device-config",
+          "writerAddonId": "provider-a",
+          "value": 15
+        },
+        {
+          "type": "boolean",
+          "key": "ledOn",
+          "label": "Status LED",
+          "immediate": true,
+          "writerCapName": "device-config",
+          "writerAddonId": "provider-a",
+          "value": true
+        },
+        {
+          "type": "text",
+          "key": "serial",
+          "label": "Serial",
+          "readonlyField": true,
+          "writerCapName": "device-config",
+          "writerAddonId": "provider-a",
+          "value": "SN-001"
+        },
+        {
+          "type": "text",
+          "key": "adminNote",
+          "label": "Admin note",
+          "minRole": "admin",
+          "writerCapName": "device-config",
+          "writerAddonId": "provider-a",
+          "value": ""
+        },
+        {
+          "type": "info",
+          "key": "hint",
+          "label": "Hint",
+          "content": "Read the manual."
+        }
+      ]
+    },
+    {
+      "id": "motion",
+      "title": "Motion",
+      "tab": "motion",
+      "fields": [
+        {
+          "type": "select",
+          "key": "sensitivity",
+          "label": "Sensitivity",
+          "options": [
+            {
+              "value": "low",
+              "label": "Low"
+            },
+            {
+              "value": "high",
+              "label": "High"
+            }
+          ],
+          "writerCapName": "motion-config",
+          "writerAddonId": "provider-b",
+          "value": "low"
+        },
+        {
+          "type": "slider",
+          "key": "threshold",
+          "label": "Threshold",
+          "min": 0,
+          "max": 100,
+          "showWhen": {
+            "field": "sensitivity",
+            "equals": "high"
+          },
+          "writerCapName": "motion-config",
+          "writerAddonId": "provider-b",
+          "value": 40
+        },
+        {
+          "type": "group",
+          "key": "advanced",
+          "label": "Advanced",
+          "fields": [
+            {
+              "type": "text",
+              "key": "zoneName",
+              "label": "Zone name",
+              "writerCapName": "motion-config",
+              "writerAddonId": "provider-b",
+              "value": "Porch"
+            }
+          ]
+        },
+        {
+          "type": "widget",
+          "key": "zones",
+          "label": "Zones",
+          "widgetId": "host/zone-editor"
+        }
+      ]
+    }
+  ]
+}

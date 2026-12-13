@@ -836,6 +836,13 @@
       "summary": "\"NPU\", \"ANE\", \"Coral\", \"CPU\" — chips and tabs."
     },
     {
+      "name": "actionCall",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/actions.ts",
+      "summary": "The call a button sends, or `null` when it cannot be sent (a device action on a form with no device). The built-in device actions (rtsp token, probe) are host handlers, not calls."
+    },
+    {
       "name": "activeShortNoun",
       "kind": "function",
       "area": "composites",
@@ -1908,6 +1915,13 @@
           "doc": "Added to the Cancel in place of `buttonClassName` (a large face keeps a compact Cancel)."
         }
       ]
+    },
+    {
+      "name": "assignResult",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/actions.ts",
+      "summary": "The form keys an action's result assigns (`assignResult`: formKey -> result key, strings only)."
     },
     {
       "name": "AudioClassificationList",
@@ -6268,6 +6282,13 @@
       "summary": "Keys a combo may name. Extend this union to support a new key."
     },
     {
+      "name": "DEVICE_AGGREGATE_FIXTURE",
+      "kind": "constant",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/fixtures/device-aggregate.ts",
+      "summary": "A device aggregate as the hub serves it: two tabs, two writers, and one of each case a renderer must get right (immediate, read-only, admin-only, hidden by `showWhen`, a group, a kind a platform may not draw). Kept as…"
+    },
+    {
       "name": "DEVICE_EXPORT_CAP_NAME",
       "kind": "constant",
       "area": "headless",
@@ -8453,6 +8474,13 @@
       "summary": "The one device → value picker: a field asks for a VALUE of a capability (or just a device), and only devices that can supply it are offered, from `deviceManager.search`. One matching value is picked with its row; seve…"
     },
     {
+      "name": "deviceWriter",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/writers.ts",
+      "summary": "A device's edits, whichever provider owns each key: ALL of them travel in ONE `updateDeviceFieldsBatch`. A provider that refuses its patch does not fail the call, it is listed; only that provider's keys come back."
+    },
+    {
       "name": "DevShell",
       "kind": "component",
       "area": "composites",
@@ -10186,6 +10214,13 @@
       "summary": "The glyphs the admin draws on FIRST PAINT, synchronously — every icon the shared device resolver (`DEVICE_TYPE_ICON` / `DEVICE_ROLE_ICON` in `@dominevo/types`) can return, which the type makes exhaustive. Everything e…"
     },
     {
+      "name": "FIELD_KIND_TRAITS",
+      "kind": "constant",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/field-kinds.ts",
+      "summary": "What each field kind IS, decided once for every platform: the traits table, and how a field resolves against what a renderer can draw."
+    },
+    {
       "name": "fieldAccepts",
       "kind": "function",
       "area": "composites",
@@ -10331,6 +10366,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/webrtc-diagnostics/session-run.ts",
       "summary": "One hub session run, as an immutable event log folded into a report."
+    },
+    {
+      "name": "findAddonActionTarget",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/actions.ts",
+      "summary": "Find the `addon-action-button` field a click came from. The form layer reports only `(action, key)`; the owning addon is on the field, so the dispatcher resolves it from the merged schema (fields nest inside groups an…"
     },
     {
       "name": "findWriter",
@@ -10715,6 +10757,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/charts/chart-data.ts",
       "summary": "`2h 14m`, `3d 4h`, `45s` — two units at most, for a legend."
+    },
+    {
+      "name": "formatSuccess",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/actions.ts",
+      "summary": "The success line of an action: `successMessage` with `{name}` filled from the result."
     },
     {
       "name": "formatTimeLabel",
@@ -12587,6 +12636,13 @@
       ]
     },
     {
+      "name": "immediatePlans",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/writers.ts",
+      "summary": "Immediate fields act at once, one call per change, outside the Save batch (the web behaviour, kept on every platform)."
+    },
+    {
       "name": "indexDeviceNames",
       "kind": "function",
       "area": "composites",
@@ -12924,6 +12980,13 @@
       "summary": "The instances of one holder whose kind serves `functionCap` (configured for it, or declaring it in `alsoServes`), optionally of one kind. A holder without `kinds` declares none, so it holds none."
     },
     {
+      "name": "instanceWriter",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/writers.ts",
+      "summary": "An integration instance: `updateInstance({ id, values })` with only what differs from the stored record. A secret left alone holds its stored view, is equal, and is omitted; one typed differs and travels; one cleared …"
+    },
+    {
       "name": "INTERFACE_SCALE",
       "kind": "constant",
       "area": "lib",
@@ -13032,6 +13095,13 @@
       "area": "lib",
       "file": "packages/ui-library/src/lib/cap-error.ts",
       "summary": "Returns `true` when `err` indicates that the requested capability has no provider bound for the device — i.e. the device legitimately does not expose this cap and the UI should stay hidden / show a friendly \"not suppo…"
+    },
+    {
+      "name": "isActionField",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/actions.ts",
+      "summary": "Whether a hydrated field is a button the engine can turn into a call."
     },
     {
       "name": "isByteUnit",
@@ -13158,6 +13228,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/quantity-value-input/quantity-value.ts",
       "summary": "Is `unit` one the person can pick for `quantity`?"
+    },
+    {
+      "name": "isRecord",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/cap-call.ts",
+      "summary": "A write or an action as DATA: the platform's `execute` turns it into a client call."
     },
     {
       "name": "isRedactedSecret",
@@ -16660,6 +16737,13 @@
       "summary": "Where a popover goes so it stays inside the viewport: below the trigger unless it does not fit there and there is more room above, and never taller than the room on the chosen side."
     },
     {
+      "name": "planSettingsForm",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/form-plan.ts",
+      "summary": "The contract both renderers draw: tabs, sections, and per-field disposition, computed once, purely. A web spec and a native spec render the SAME fixture and compare what they drew with this plan."
+    },
+    {
       "name": "playbackReducer",
       "kind": "function",
       "area": "playback",
@@ -18015,6 +18099,13 @@
       "summary": "Milliseconds a rollup bucket of a resolution covers (`1d` is nominal across DST)."
     },
     {
+      "name": "resolveActionParams",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/actions.ts",
+      "summary": "The parameters a button sends: its static ones, plus form values named by `paramsFromForm`. A keychain secret the form knows only as its view is sent AS the view (the action's owner resolves it); a pending \"Clear\" is …"
+    },
+    {
       "name": "resolveAppBrand",
       "kind": "function",
       "area": "composites",
@@ -18083,6 +18174,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/event-kind-visuals.tsx",
       "summary": "Resolve an `iconId` to a lucide component (falls back to `Tag`)."
+    },
+    {
+      "name": "resolveField",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/field-kinds.ts",
+      "summary": "The one decision per field: hidden, drawn, drawn read-only, or not drawable here. `showWhen`, `multiple`, `readonlyField` and `minRole` are judged here and nowhere else."
     },
     {
       "name": "resolveHistoryWindow",
@@ -18899,6 +18997,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/hero-scene/scene-art.tsx",
       "summary": "The scene ids that have an illustration; every other scene keeps its icon in the centre."
+    },
+    {
+      "name": "scopedSettingsWriter",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/writers.ts",
+      "summary": "An addon's scoped settings: one `updateScopedSettings` carrying the whole patch."
     },
     {
       "name": "ScopeList",
@@ -23831,6 +23936,13 @@
       "summary": "One sentence for a refusal, with the hub's own detail appended."
     },
     {
+      "name": "traitsOf",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/field-kinds.ts",
+      "summary": "What each field kind IS, decided once for every platform: the traits table, and how a field resolves against what a renderer can draw."
+    },
+    {
       "name": "translateAddonKey",
       "kind": "function",
       "area": "i18n",
@@ -24905,6 +25017,13 @@
       "summary": "The selector words in the admin's language; English without a host provider."
     },
     {
+      "name": "useSettingsForm",
+      "kind": "hook",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/use-settings-form.ts",
+      "summary": "The form controller both platforms drive: the draft overlay, the plan, the validation, and Save through writers. Fetching and the client stay with the platform: it supplies the schema and an `execute` that runs call d…"
+    },
+    {
       "name": "useStationaryOverlay",
       "kind": "hook",
       "area": "hooks",
@@ -25078,6 +25197,20 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-controls/vacuum-control.tsx",
       "summary": "VacuumInlineControl — compact, state-aware vacuum controls for a device-list row. Start / Pause / Return-to-base + battery badge."
+    },
+    {
+      "name": "validateField",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/validation.ts",
+      "summary": "The error of one value against its field, or `null` when it is fine."
+    },
+    {
+      "name": "validateKeys",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/validation.ts",
+      "summary": "Errors by field key, for the given keys of a flat field list (groups and sub-tabs are walked)."
     },
     {
       "name": "validateScopes",
