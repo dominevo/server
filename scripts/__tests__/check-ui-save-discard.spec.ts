@@ -90,13 +90,13 @@ export function Tabs() { return <T onValueChange={(id) => replace((p) => p)} /> 
     expect(hits.map((h) => h.anchor)).toEqual(['Row/onBlur/inline#1', 'Row/onInput/inline#1'])
   })
 
-  it('flags the result of a save-shaped hook called from a handler, not useFormSaveController', () => {
+  it('flags the result of a save-shaped hook called from a handler, not useSettingsForm', () => {
     const hits = findHits([
       file(`export function Row() {
   const save = useQuickDetailSave()
   const tpl = useTemplateSave()
   const boot = useSaveBootstrapForm()
-  const ctl = useFormSaveController()
+  const ctl = useSettingsForm()
   return <><a onChange={() => save(1)} /><b onChange={() => tpl(1)} />
   <c onChange={() => boot(1)} /><d onChange={() => ctl(1)} /></>
 }`),

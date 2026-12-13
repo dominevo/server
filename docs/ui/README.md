@@ -29,7 +29,7 @@ these pages are what the procedure reads.
 
 Any editable form, table or inline editor (admin-ui, ui-library, addon pages)
 keeps a dirty state and writes only on an explicit Save; Discard reverts to the
-server state. Use `FormSaveBar` (`useFormSaveController`). No mutation fires from
+server state. Use `FormSaveBar` (`useSettingsForm`). No mutation fires from
 `onBlur`, `onChange` or a per-row toggle on a settings surface.
 
 Allowed exceptions, listed explicitly: a live device control (a switch that

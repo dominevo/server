@@ -10,8 +10,7 @@
  *   - Otherwise renders SchemaTabBar + per-tab FormBuilder + panel-level
  *     FormSaveBar that accumulates pending across every tab
  *
- * Callers keep ownership of the save orchestrator (useFormSaveController
- * or equivalent) and supply the values + mutations they want the form to
+ * Callers keep ownership of the save orchestrator (`useSettingsForm`) and supply the values + mutations they want the form to
  * drive. This file is the render layer — no data fetching here.
  */
 import { useMemo, useRef, useState, type ReactNode } from 'react'

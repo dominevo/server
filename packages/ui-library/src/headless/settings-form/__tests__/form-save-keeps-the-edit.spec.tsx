@@ -19,7 +19,7 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { useFormSaveController } from '../useFormSaveController'
+import { useFormSaveController } from '../draft'
 
 const SCHEMA = {
   sections: [{ fields: [{ type: 'text', key: 'osdTimePosition' }] }],

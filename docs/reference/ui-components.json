@@ -24720,13 +24720,6 @@
       "summary": "form-grid — the ONE place a form's column grid and field spans are decided."
     },
     {
-      "name": "useFormSaveController",
-      "kind": "hook",
-      "area": "headless",
-      "file": "packages/ui-library/src/headless/settings-form/draft.ts",
-      "summary": "Shared form save controller used by both DeviceAggregateSection and NodeAddonsSettingsPanel."
-    },
-    {
       "name": "useHasLocationBinding",
       "kind": "hook",
       "area": "composites",

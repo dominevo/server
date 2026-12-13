@@ -14,7 +14,7 @@
  * reconfigures a camera: it goes through edit → review → Save.
  */
 import { describe, expect, it } from 'vitest'
-import { isImmediateField } from '../useFormSaveController'
+import { isImmediateField } from '../draft'
 
 const section = (fields: readonly unknown[], immediate?: boolean) =>
   ({ fields, ...(immediate === undefined ? {} : { immediate }) }) as never
