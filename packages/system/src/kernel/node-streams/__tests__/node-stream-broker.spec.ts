@@ -410,7 +410,7 @@ describe('splice gates', () => {
     await waitFor(() => received === 200 * 64 * 1024, 15_000)
     opener.close(1000)
     await waitFor(() => h.ends.has(s.sessionId))
-  })
+  }, 30_000) // the 15 s drain bound exceeds vitest's default 5 s
 
   // Disarm: remove the stall timer in `pauseFor` -> never ends.
   it('cuts a stalled session', async () => {
@@ -459,7 +459,7 @@ describe('splice gates', () => {
     offerer.resume()
     await waitFor(() => received === 200 * 64 * 1024, 15_000)
     expect(h.ends.has(s.sessionId)).toBe(false)
-  })
+  }, 30_000) // 900 ms hold + the 15 s drain bound exceed vitest's default 5 s
 
   // Disarm: remove the pong deadline -> never ends.
   it('ends a session whose peer stops answering pings', async () => {
