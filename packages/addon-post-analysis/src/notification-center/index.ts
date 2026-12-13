@@ -33,7 +33,8 @@ import type {
   TimelapseRule,
   Track,
 } from '@dominevo/types'
-import { bucketIdOfTarget, DETECTION_MACRO_CLASSES, ruleGroupingApplies } from '@dominevo/types'
+import { DETECTION_MACRO_CLASSES, ruleGroupingApplies } from '@dominevo/types'
+import { judgeBucketTarget } from './bucket-gate.js'
 
 /** The addon that hosts the centre and its `device-removal-hook`. */
 const NC_OWNER_ADDON_ID = 'pipeline-analytics'
@@ -1022,27 +1023,13 @@ export class NotificationCenter implements NcEventConsumer {
     return this.deviceReadings.readFresh(condition)
   }
 
-  /**
-   * A saved rule that targets a bucket is re-judged at dispatch: its owner must still be allowed to
-   * use that bucket. A global rule (no owner) is an administrator's and passes. Anything that cannot
-   * be read throws, and the dispatcher fails closed.
-   */
-  private async bucketGate(ruleId: string, targetId: string): Promise<BucketGateVerdict> {
-    if (bucketIdOfTarget(targetId) === null) return { allowed: true }
-    const read = this.deps.listUsableTargetIds
-    if (read === undefined) return { allowed: true }
-    const rule = this.rules.get(ruleId)
-    if (rule === null) {
-      return { allowed: false, reason: `rule not found: ${ruleId}`, permanent: true }
-    }
-    if (rule.ownerUserId === undefined) return { allowed: true }
-    const usable = await read(rule.ownerUserId)
-    if (usable.includes(targetId)) return { allowed: true }
-    return {
-      allowed: false,
-      reason: `the rule owner can no longer use ${targetId}`,
-      permanent: true,
-    }
+  /** A saved rule that targets a bucket is re-judged at dispatch (`judgeBucketTarget`). */
+  private bucketGate(ruleId: string, targetId: string): Promise<BucketGateVerdict> {
+    return judgeBucketTarget(
+      { listUsableTargetIds: this.deps.listUsableTargetIds, getRule: (id) => this.rules.get(id) },
+      ruleId,
+      targetId,
+    )
   }
 
   constructor(deps: NotificationCenterDeps) {

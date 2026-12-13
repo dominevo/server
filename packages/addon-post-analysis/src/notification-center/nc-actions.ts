@@ -85,9 +85,8 @@ import {
   TimelapseRuleSchema,
   servedTemplateVars,
 } from '@dominevo/types'
-import type { BucketPostView, NcHistoryEntry } from '@dominevo/types'
 import { HISTORY_QUERY_MAX_COMBINATIONS } from './outbox.js'
-import { mergeBucketPosts } from './bucket-post-history.js'
+import { withBucketPosts, type BucketPostReader } from './bucket-post-history.js'
 import type { OwnHistoryPage, OwnHistoryQuery } from './own-history.js'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
@@ -1043,13 +1042,7 @@ export interface NcActionDeps {
    * The external bucket posts the person may read (`notificationBuckets.history`), merged into the
    * delivery History. Absent or failing: the History is served without them, and says so in the log.
    */
-  readonly listBucketPosts?: (query: {
-    readonly userId: string
-    readonly all: boolean
-    readonly since?: number
-    readonly until?: number
-    readonly limit: number
-  }) => Promise<readonly BucketPostView[]>
+  readonly listBucketPosts?: BucketPostReader
   /** The delivery history narrowed to `ownTargetIds` (`NotificationCenter.listOwnHistory`); absent = nothing is served (fail-closed). */
   readonly listOwnHistory?: (
     ownTargetIds: () => Promise<readonly string[]>,
@@ -1384,32 +1377,6 @@ async function readGateOnce(
   }
 }
 
-/** The page with the caller's external bucket posts merged in; a failed read leaves the page as it was. */
-async function withBucketPosts(
-  deps: NcActionDeps,
-  caller: { readonly userId: string },
-  entries: readonly NcHistoryEntry[],
-  all: boolean,
-  query: OwnHistoryQuery,
-): Promise<readonly NcHistoryEntry[]> {
-  if (deps.listBucketPosts === undefined) return entries
-  try {
-    const posts = await deps.listBucketPosts({
-      userId: caller.userId,
-      all,
-      ...(query.since !== undefined ? { since: query.since } : {}),
-      ...(query.until !== undefined ? { until: query.until } : {}),
-      limit: query.limit,
-    })
-    return mergeBucketPosts(entries, posts, query)
-  } catch (err: unknown) {
-    deps.logger.warn('nc.listHistory: the bucket posts could not be read, served without them', {
-      meta: { userId: caller.userId, error: err instanceof Error ? err.message : String(err) },
-    })
-    return entries
-  }
-}
-
 export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
   /** One sampler per handler set: an unchecked save warns once per rule per window. */
   const deviceCompatWarnSampler = new NcDeviceCompatWarnSampler()
@@ -1728,21 +1695,28 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
           },
         )
       }
-      const entries = await withBucketPosts(deps, c, page.entries, input.allUsers === true, {
-        ...(ruleIds !== undefined ? { ruleIds } : {}),
-        ...(deviceIds !== undefined ? { deviceIds } : {}),
-        ...(statuses !== undefined ? { statuses } : {}),
-        ...(kinds !== undefined ? { kinds } : {}),
-        ...(targetIds !== undefined ? { targetIds } : {}),
-        ...(input.since !== undefined ? { since: input.since } : {}),
-        ...(input.until !== undefined ? { until: input.until } : {}),
-        ...(input.untilId !== undefined ? { untilId: input.untilId } : {}),
-        limit: input.limit,
-      })
+      const merged = await withBucketPosts(
+        deps.listBucketPosts,
+        deps.logger,
+        { userId: c.userId, all: input.allUsers === true },
+        page,
+        {
+          ...(ruleIds !== undefined ? { ruleIds } : {}),
+          ...(deviceIds !== undefined ? { deviceIds } : {}),
+          ...(statuses !== undefined ? { statuses } : {}),
+          ...(kinds !== undefined ? { kinds } : {}),
+          ...(targetIds !== undefined ? { targetIds } : {}),
+          ...(input.since !== undefined ? { since: input.since } : {}),
+          ...(input.until !== undefined ? { until: input.until } : {}),
+          ...(input.untilId !== undefined ? { untilId: input.untilId } : {}),
+          limit: input.limit,
+        },
+        'nc.listHistory',
+      )
       return {
-        entries: [...entries],
-        ...(page.truncated ? { truncated: true } : {}),
-        ...(page.resumeUntil !== undefined ? { resumeUntil: page.resumeUntil } : {}),
+        entries: [...merged.entries],
+        ...(merged.truncated ? { truncated: true } : {}),
+        ...(merged.resumeUntil !== undefined ? { resumeUntil: merged.resumeUntil } : {}),
       }
     },
     'nc.listRules': async (input, caller) => {

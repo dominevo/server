@@ -96,6 +96,10 @@ function historyNotificationText(entry: NcHistoryEntry): {
   if (se !== undefined) {
     return { title: se.title, body: se.body }
   }
+  // An external bucket post carries its own text and has no subject label.
+  if (entry.bucketPost !== undefined) {
+    return { title: entry.title ?? entry.ruleName, body: entry.body ?? '' }
+  }
   const label = entry.subject.label ?? entry.subject.className
   const zones = entry.subject.zones.length > 0 ? ` in ${entry.subject.zones.join(', ')}` : ''
   return { title: entry.ruleName, body: `${label}${zones}` }
@@ -218,16 +222,27 @@ function HistoryDeliveryDialog({
               </div>
               <div>
                 <dt className="font-medium text-foreground-subtle">
-                  {t('system.notificationHistory.rule', 'Rule')}
+                  {entry.bucketPost !== undefined
+                    ? t('system.notificationHistory.bucket', 'Bucket')
+                    : t('system.notificationHistory.rule', 'Rule')}
                 </dt>
                 <dd className="text-foreground">{entry.ruleName}</dd>
               </div>
-              <div>
-                <dt className="font-medium text-foreground-subtle">
-                  {t('system.notificationHistory.device', 'Device')}
-                </dt>
-                <dd className="text-foreground">{cameraName}</dd>
-              </div>
+              {entry.bucketPost !== undefined ? (
+                <div>
+                  <dt className="font-medium text-foreground-subtle">
+                    {t('system.notificationHistory.priority', 'Priority')}
+                  </dt>
+                  <dd className="text-foreground">{entry.bucketPost.priority}</dd>
+                </div>
+              ) : (
+                <div>
+                  <dt className="font-medium text-foreground-subtle">
+                    {t('system.notificationHistory.device', 'Device')}
+                  </dt>
+                  <dd className="text-foreground">{cameraName}</dd>
+                </div>
+              )}
               {se !== undefined ? (
                 <div className="col-span-2">
                   <dt className="font-medium text-foreground-subtle">
@@ -515,7 +530,9 @@ function historyColumns(
       header: i18n.t('system.notificationHistory.camera', 'Camera'),
       nowrap: true,
       render: (e) => (
-        <span className="text-caption text-foreground-subtle">{cameraName(e.deviceId)}</span>
+        <span className="text-caption text-foreground-subtle">
+          {e.bucketPost !== undefined ? '—' : cameraName(e.deviceId)}
+        </span>
       ),
     },
     {

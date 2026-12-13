@@ -14,6 +14,7 @@ import {
 } from './device-compat-guard.js'
 import { NcDeviceMuteStore } from './device-mute-store.js'
 import { guardPatchDevicesExclude, guardRuleDevicesExclude } from './device-scope-guard.js'
+import { withBucketPosts } from './bucket-post-history.js'
 import { buildTemplateVars, renderRowTitle } from './dispatcher.js'
 import { guardPatchGrouping, guardRuleGrouping } from './grouping-guard.js'
 import { guardPatchMedia, guardRuleMedia } from './media-guard.js'
@@ -488,7 +489,23 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
           })
         }
       }
-      return { entries: mapped }
+      // The admin History page also lists what was posted to a bucket from outside (no rule, no camera).
+      const merged = await withBucketPosts(
+        host.deps.listBucketPosts,
+        host.logger,
+        { userId: 'admin', all: true },
+        { entries: mapped, truncated: false },
+        {
+          ...(filter.ruleId !== undefined ? { ruleIds: [filter.ruleId] } : {}),
+          ...(filter.deviceId !== undefined ? { deviceIds: [filter.deviceId] } : {}),
+          ...(filter.status !== undefined ? { statuses: [filter.status] } : {}),
+          ...(filter.since !== undefined ? { since: filter.since } : {}),
+          ...(filter.until !== undefined ? { until: filter.until } : {}),
+          limit: filter.limit,
+        },
+        'getHistory',
+      )
+      return { entries: [...merged.entries] }
     },
     // ONE bounded read of the outbox, never a `getHistory` per rule — see
     // `rule-last-runs.ts`. The window is the prune window read NOW, so the

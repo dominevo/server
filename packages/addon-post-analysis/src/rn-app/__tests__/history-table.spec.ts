@@ -111,6 +111,36 @@ describe('the rows', () => {
   })
 })
 
+describe('an external bucket post row', () => {
+  const post = entry('bp', {
+    ruleId: 'bucket-post',
+    ruleName: 'Family',
+    deviceId: 0,
+    bucketPost: {
+      bucketId: 'fam',
+      bucketName: 'Family',
+      priority: 3,
+      senderUserId: 'bob',
+      mine: null,
+      recipients: [],
+    },
+  })
+
+  it('carries the bucket it belongs to, a delivery to a camera does not', () => {
+    const [p, d] = buildHistoryRows([post, entry('d')], NOW)
+    expect(p?.bucketName).toBe('Family')
+    expect(d?.bucketName).toBeUndefined()
+  })
+
+  it('is no camera: the camera filter offers 7 and never 0', () => {
+    const all = buildHistoryRows([post, entry('d')], NOW)
+    const model = deriveTableModel(definition, all, initialTableState(definition))
+    expect(
+      model.filters.find((f) => f.id === HISTORY_FILTER_CAMERA)?.options.map((o) => o.value),
+    ).toEqual(['7'])
+  })
+})
+
 describe('the History table', () => {
   it('lists the newest first', () => {
     const model = deriveTableModel(definition, rows, initialTableState(definition))

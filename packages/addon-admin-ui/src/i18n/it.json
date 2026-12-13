@@ -359,7 +359,9 @@
       "silenceThis": "Silenzia questo",
       "silenceValue": "Silenzia {{key}} = {{value}} per 24 h",
       "silenced": "Silenziato per 24 ore. Puoi terminarlo da Silenziati ora.",
-      "silenceFailed": "Impossibile aprire lo snooze."
+      "silenceFailed": "Impossibile aprire lo snooze.",
+      "bucket": "Bucket",
+      "priority": "Priorità"
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Impossibile eliminare la regola",

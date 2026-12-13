@@ -6,7 +6,7 @@
  */
 import type { BucketPostView, NcHistoryEntry } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { bucketPostToHistory, mergeBucketPosts } from '../bucket-post-history.js'
+import { bucketPostToHistory, mergeBucketPage, mergeBucketPosts } from '../bucket-post-history.js'
 
 const post = (
   id: string,
@@ -76,5 +76,49 @@ describe('bucket posts in the history', () => {
       [],
     )
     expect(mergeBucketPosts([], posts, base)).toHaveLength(1)
+  })
+})
+
+describe('a truncated page and the posts', () => {
+  const trunc = (entries: NcHistoryEntry[], resumeUntil: number) => ({
+    entries,
+    truncated: true,
+    resumeUntil,
+  })
+
+  it('a post older than the resume point is left to the next page', () => {
+    const page = mergeBucketPage(trunc([outbox('o1', 300)], 200), [post('old', 150)], base)
+    expect(page.entries.map((r) => r.id)).toEqual(['o1'])
+    expect(page.resumeUntil).toBe(200)
+  })
+
+  it('a post between the rows and the resume point is served', () => {
+    const page = mergeBucketPage(trunc([outbox('o1', 300)], 200), [post('mid', 250)], base)
+    expect(page.entries.map((r) => r.id)).toEqual(['o1', 'bucket-post:mid'])
+  })
+
+  it('rows cut by the limit pull the resume point up, so a follower cannot skip a post', () => {
+    // limit 2: o1(300), p(280) kept; o2(260) cut. Resuming from 200 would skip nothing of the posts,
+    // but resuming past the cut row would: the point moves to the oldest kept row.
+    const page = mergeBucketPage(
+      trunc([outbox('o1', 300), outbox('o2', 260)], 200),
+      [post('p', 280)],
+      {
+        limit: 2,
+      },
+    )
+    expect(page.entries.map((r) => r.id)).toEqual(['o1', 'bucket-post:p'])
+    expect(page.truncated).toBe(true)
+    expect(page.resumeUntil).toBe(280)
+  })
+
+  it('an untruncated page keeps no resume point', () => {
+    const page = mergeBucketPage(
+      { entries: [outbox('o1', 300)], truncated: false },
+      [post('p', 100)],
+      base,
+    )
+    expect(page.truncated).toBe(false)
+    expect(page.resumeUntil).toBeUndefined()
   })
 })

@@ -252,7 +252,14 @@ export function HistoryTab({
           )}
           <DetailRow label={t('app.history.col.rule')} value={opened.ruleName} />
           <DetailRow label={t('app.history.detail.device')} value={targetName(opened.targetId)} />
-          <DetailRow label={t('app.history.filterBy.camera')} value={cameraName(opened.deviceId)} />
+          {opened.bucketName === undefined ? (
+            <DetailRow
+              label={t('app.history.filterBy.camera')}
+              value={cameraName(opened.deviceId)}
+            />
+          ) : (
+            <DetailRow label={t('app.history.detail.bucket')} value={opened.bucketName} />
+          )}
           <DetailRow
             label={t('app.history.filterBy.kind')}
             value={t(`app.history.recordKind.${opened.recordKind}`)}

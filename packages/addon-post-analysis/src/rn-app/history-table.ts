@@ -71,6 +71,8 @@ export interface HistoryRow {
   readonly ruleName: string
   readonly targetId: string
   readonly deviceId: number
+  /** Set for an external bucket post: it has no camera, the bucket is what it belongs to. */
+  readonly bucketName: string | undefined
   readonly recordKind: NcHistoryEntry['recordKind']
   readonly status: NcHistoryEntry['status']
   readonly createdAt: number
@@ -91,6 +93,7 @@ export function buildHistoryRows(
     ruleName: e.ruleName,
     targetId: e.targetId,
     deviceId: e.deviceId,
+    bucketName: e.bucketPost?.bucketName,
     recordKind: e.recordKind,
     status: e.status,
     createdAt: e.createdAt,
@@ -205,7 +208,7 @@ export function buildHistoryTable(
         id: HISTORY_FILTER_CAMERA,
         kind: 'enum',
         label: labels.filterCamera,
-        values: (row) => [String(row.deviceId)],
+        values: (row) => (row.bucketName !== undefined ? [] : [String(row.deviceId)]),
         ...(options.cameras !== undefined ? { options: options.cameras } : {}),
       },
       {

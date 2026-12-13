@@ -178,7 +178,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     const buckets = new BucketService({
       store: bucketStore,
-      posts: BucketPostStore.of(records),
+      posts: BucketPostStore.of(records, this.ctx.logger),
       users: hubUsers,
       limiter: new BucketSendLimiter(),
       senderLimiter: new BucketSendLimiter({

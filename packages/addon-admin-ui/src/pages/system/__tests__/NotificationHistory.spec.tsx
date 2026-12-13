@@ -162,6 +162,36 @@ describe('NotificationHistory page', () => {
     expect(screen.getByText('target rejected')).toBeTruthy()
   })
 
+  it('shows an external bucket post by its bucket, text and no camera', async () => {
+    mockHistoryImpl = () =>
+      Promise.resolve({
+        entries: [
+          entry({
+            id: 'bucket-post:p1',
+            ruleId: 'bucket-post',
+            ruleName: 'Family',
+            deviceId: 0,
+            title: 'Dinner',
+            body: 'ready at eight',
+            bucketPost: {
+              bucketId: 'fam',
+              bucketName: 'Family',
+              priority: 3,
+              senderUserId: 'bob',
+              mine: null,
+              recipients: [],
+            },
+          }),
+        ],
+      })
+    renderPage()
+    await waitFor(() => expect(screen.getAllByText('Family').length).toBeGreaterThan(0))
+    expect(screen.getByText('Dinner')).toBeTruthy()
+    expect(screen.getByText('ready at eight')).toBeTruthy()
+    // Device 0 is no camera: no "Camera #0" fallback.
+    expect(screen.queryByText(/Camera #0/)).toBeNull()
+  })
+
   it('opens filtered on the rule the URL names, over everything the outbox keeps', async () => {
     renderPage('/notifications?tab=history&ruleId=r1')
     await waitFor(() => expect(mockGetHistory).toHaveBeenCalled())

@@ -8,7 +8,8 @@
  */
 import type { BucketPostView, NcHistoryEntry } from '@dominevo/types'
 import { bucketTargetId } from '@dominevo/types'
-import type { OwnHistoryQuery } from './own-history.js'
+import type { IScopedLogger } from '@dominevo/types'
+import type { OwnHistoryPage, OwnHistoryQuery } from './own-history.js'
 
 /** The rule id every bucket post carries in the history: it has no rule. */
 export const BUCKET_POST_RULE_ID = 'bucket-post'
@@ -65,23 +66,85 @@ function matches(row: NcHistoryEntry, query: OwnHistoryQuery): boolean {
   return true
 }
 
-/** The page with the posts merged in, newest first (a shared millisecond broken by id, descending). */
+function newestFirst(a: NcHistoryEntry, b: NcHistoryEntry): number {
+  if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0
+}
+
+/**
+ * The page with the posts merged in, newest first (a shared millisecond broken by id, descending).
+ *
+ * A page whose outbox scan stopped at its bound (`truncated`) tells the client to resume from
+ * `resumeUntil`, skipping everything between. The posts therefore join only down to that instant
+ * (older ones are the next page's), and when the merge cuts rows above it the resume point moves up
+ * to the oldest row kept: a client following `resumeUntil` never steps over a post.
+ */
+export function mergeBucketPage(
+  page: OwnHistoryPage,
+  posts: readonly BucketPostView[],
+  query: OwnHistoryQuery,
+): OwnHistoryPage {
+  const floor = page.truncated ? page.resumeUntil : undefined
+  const bounded: OwnHistoryQuery =
+    floor === undefined ? query : { ...query, since: Math.max(query.since ?? floor, floor) }
+  const rows = posts.map(bucketPostToHistory).filter((row) => matches(row, bounded))
+  if (rows.length === 0) return page
+  const all = [...page.entries, ...rows].sort(newestFirst)
+  const entries = all.slice(0, query.limit)
+  const oldest = entries[entries.length - 1]
+  const cut = all.length > entries.length
+  const resumeUntil = floor !== undefined && cut && oldest !== undefined ? oldest.createdAt : floor
+  return {
+    entries,
+    truncated: page.truncated,
+    ...(resumeUntil !== undefined ? { resumeUntil } : {}),
+  }
+}
+
+/** The entries only: {@link mergeBucketPage} for a page that cannot be truncated. */
 export function mergeBucketPosts(
   entries: readonly NcHistoryEntry[],
   posts: readonly BucketPostView[],
   query: OwnHistoryQuery,
 ): readonly NcHistoryEntry[] {
-  const rows = posts.map(bucketPostToHistory).filter((row) => matches(row, query))
-  if (rows.length === 0) return entries
-  return [...entries, ...rows]
-    .sort((a, b) =>
-      a.createdAt !== b.createdAt
-        ? b.createdAt - a.createdAt
-        : a.id < b.id
-          ? 1
-          : a.id > b.id
-            ? -1
-            : 0,
-    )
-    .slice(0, query.limit)
+  return mergeBucketPage({ entries, truncated: false }, posts, query).entries
+}
+
+/** One read of the posts a person may see (`notificationBuckets.history`). */
+export type BucketPostReader = (query: {
+  readonly userId: string
+  readonly all: boolean
+  readonly since?: number
+  readonly until?: number
+  readonly limit: number
+}) => Promise<readonly BucketPostView[]>
+
+/** The page with the posts merged in; a failed read leaves the page as it was, and says so. */
+export async function withBucketPosts(
+  read: BucketPostReader | undefined,
+  logger: IScopedLogger,
+  who: { readonly userId: string; readonly all: boolean },
+  page: OwnHistoryPage,
+  query: OwnHistoryQuery,
+  label: string,
+): Promise<OwnHistoryPage> {
+  if (read === undefined) return page
+  try {
+    const posts = await read({
+      userId: who.userId,
+      all: who.all,
+      ...(query.since !== undefined ? { since: query.since } : {}),
+      ...(query.until !== undefined ? { until: query.until } : {}),
+      limit: query.limit,
+    })
+    return mergeBucketPage(page, posts, query)
+  } catch (err: unknown) {
+    logger.warn(`${label}: the bucket posts could not be read, served without them`, {
+      meta: {
+        userId: who.userId,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    })
+    return page
+  }
 }

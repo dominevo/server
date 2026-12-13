@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rule editor has an "Attach the audio of the event" option, with a warning when no selected target supports audio
 - A group delivery shows a member skipped because the recipient muted the bucket
 
+### Changed
+
+- The notification History page lists messages posted to a bucket from outside, with the bucket, text and priority and no camera
+
 ## [0.1.97] - 2026-12-13
 
 ### Changed

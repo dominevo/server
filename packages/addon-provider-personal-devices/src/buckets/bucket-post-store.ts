@@ -2,6 +2,7 @@ import {
   type BucketPerson,
   type BucketPost,
   type BucketPostView,
+  type IScopedLogger,
   type RecordKindHandle,
   type RecordsAccess,
 } from '@dominevo/types'
@@ -9,7 +10,7 @@ import { personalDeviceBucketRecordKinds } from './bucket-records.js'
 
 const PAGE = 200
 /** The most rows one read scans: a person's history is the newest of these they appear in. */
-const SCAN_MAX = 2_000
+export const SCAN_MAX = 2_000
 
 export interface BucketPostQuery {
   readonly since?: number | undefined
@@ -24,11 +25,15 @@ export type BucketPostReader =
 
 /** The one reader and writer of the external-post history. */
 export class BucketPostStore {
-  private constructor(private readonly posts: RecordKindHandle<BucketPost>) {}
+  private constructor(
+    private readonly posts: RecordKindHandle<BucketPost>,
+    private readonly logger: IScopedLogger | undefined,
+  ) {}
 
-  static of(records: Pick<RecordsAccess, 'kind'>): BucketPostStore {
+  static of(records: Pick<RecordsAccess, 'kind'>, logger?: IScopedLogger): BucketPostStore {
     return new BucketPostStore(
       records.kind(personalDeviceBucketRecordKinds['notification-bucket-posts']),
+      logger,
     )
   }
 
@@ -58,6 +63,18 @@ export class BucketPostStore {
       }
       cursor = page.nextCursor ?? undefined
     } while (cursor !== undefined && scanned < SCAN_MAX)
+    if (cursor !== undefined) {
+      // Older rows exist that this read never looked at: the history is cut, not complete.
+      this.logger?.warn('bucket post history: the scan hit its bound, older posts were not read', {
+        meta: {
+          scanned,
+          scanMax: SCAN_MAX,
+          returned: out.length,
+          wanted: query.limit,
+          reader: reader.kind,
+        },
+      })
+    }
     return out
   }
 }

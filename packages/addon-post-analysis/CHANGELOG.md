@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A rule saved against a notification bucket is re-checked at send time; external bucket posts appear in the History
 
+### Fixed
+
+- The notification History shows bucket posts on every page, and a paged History no longer steps over a post
+
 ## [0.1.47] - 2026-12-12
 
 ### Changed

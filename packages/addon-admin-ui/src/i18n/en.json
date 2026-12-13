@@ -359,7 +359,9 @@
       "silenceThis": "Silence this",
       "silenceValue": "Silence {{key}} = {{value}} for 24 h",
       "silenced": "Silenced for 24 hours. End it from Silenced right now.",
-      "silenceFailed": "The snooze could not be opened."
+      "silenceFailed": "The snooze could not be opened.",
+      "bucket": "Bucket",
+      "priority": "Priority"
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Could not delete the rule",
