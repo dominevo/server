@@ -19,7 +19,7 @@
 // between the two sides readable in one place.
 
 import { randomUUID } from 'node:crypto'
-import { containerIdOf } from '@dominevo/types'
+import { containerIdOf } from '@dominevo/types/addon'
 import { implementedMethodsOf } from '@dominevo/types/node'
 import { DoublePressDevice } from './double-press-settings.js'
 import { withDefaultRelativeActions } from './relative-actions.js'
