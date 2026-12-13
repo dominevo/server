@@ -357,6 +357,14 @@ stores tarballs under `server-root/dev-uploads/<version>/` via
 then `applyServerUpdate` with `nodeId`. CLI: `dominevo deploy-server --all` /
 `-n <nodeId>`. Host copy of `dev-uploads` is emergency-only.
 
+**The hub-http pull verifies the hub.** The `hub-http` source carries `hubCertSha256`, the leaf
+the hub's HTTPS listener serves, sent over the authenticated mesh. The agent completes the TLS
+handshake, compares the peer leaf with it (`hubCertMatchesPins`, the comparison the node-stream
+dial makes) and only then writes the request, so the bearer never reaches another peer. An
+`https` source with no pin (a hub older than the agent) is refused by name, never pulled
+unverified. The membership question (D857) stays on the CA-signed answer, not on the HTTPS
+certificate: the agent holds no hub leaf pin before it is paired.
+
 One copy only — no probation boot, no N-1 retention, no automatic rollback
 ([D17](../decisions/adr-0017.md)). Recovery from a bad version is an explicit
 update to a known-good one.

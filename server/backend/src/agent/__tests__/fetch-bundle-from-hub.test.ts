@@ -13,7 +13,7 @@ const okFetch = (async (_url: string, init?: RequestInit) => {
 describe('fetchBundleFromHub', () => {
   it('downloads and returns the buffer when sha+bytes match', async () => {
     const out = await fetchBundleFromHub({
-      url: 'https://h/b',
+      url: 'http://h/b',
       token: 'good',
       sha256: sha,
       bytes: body.length,
@@ -24,7 +24,7 @@ describe('fetchBundleFromHub', () => {
   it('throws on http error', async () => {
     await expect(
       fetchBundleFromHub({
-        url: 'https://h/b',
+        url: 'http://h/b',
         token: 'bad',
         sha256: sha,
         bytes: body.length,
@@ -35,7 +35,7 @@ describe('fetchBundleFromHub', () => {
   it('throws on sha256 mismatch', async () => {
     await expect(
       fetchBundleFromHub({
-        url: 'https://h/b',
+        url: 'http://h/b',
         token: 'good',
         sha256: 'deadbeef',
         bytes: body.length,
@@ -46,7 +46,7 @@ describe('fetchBundleFromHub', () => {
   it('throws on byte-count mismatch', async () => {
     await expect(
       fetchBundleFromHub({
-        url: 'https://h/b',
+        url: 'http://h/b',
         token: 'good',
         sha256: sha,
         bytes: 999,

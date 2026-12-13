@@ -11,6 +11,12 @@ export type AddonDeploySource =
       readonly token: string
       readonly sha256: string
       readonly bytes: number
+      /**
+       * SHA-256 fingerprint(s) of the leaf the hub's HTTPS listener serves, sent over the
+       * authenticated mesh: the agent pins the bundle pull to them (planning#1170). Absent from a
+       * hub that predates it; an `https` pull without one is refused.
+       */
+      readonly hubCertSha256?: readonly string[]
     }
 
 export function isAddonDeploySource(v: unknown): v is AddonDeploySource {
@@ -22,7 +28,10 @@ export function isAddonDeploySource(v: unknown): v is AddonDeploySource {
       typeof o['url'] === 'string' &&
       typeof o['token'] === 'string' &&
       typeof o['sha256'] === 'string' &&
-      typeof o['bytes'] === 'number'
+      typeof o['bytes'] === 'number' &&
+      (o['hubCertSha256'] === undefined ||
+        (Array.isArray(o['hubCertSha256']) &&
+          o['hubCertSha256'].every((pin) => typeof pin === 'string')))
     )
   }
   return false

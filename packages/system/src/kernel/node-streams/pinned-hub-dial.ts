@@ -62,6 +62,16 @@ function refused(code: NodeStreamRefusalCode, detail: string): PinnedHubDialResu
 
 const normalise = (fingerprint: string): string => fingerprint.replace(/:/g, '').toUpperCase()
 
+/**
+ * Is the leaf fingerprint a peer presented one of the hub's pins. The one comparison every
+ * dial of the hub's HTTPS listener makes (node streams, the addon bundle pull).
+ */
+export function hubCertMatchesPins(seen: string | undefined, pins: readonly string[]): boolean {
+  if (seen === undefined) return false
+  const wanted = normalise(seen)
+  return pins.some((pin) => normalise(pin) === wanted)
+}
+
 /** TLS connect, no HTTP: resolves once the handshake is done. */
 function connectTls(host: string, port: number, timeoutMs: number): Promise<TLSSocket> {
   return new Promise((resolve, reject) => {
@@ -116,8 +126,7 @@ export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubD
   }
 
   const seen = socket.getPeerX509Certificate()?.fingerprint256
-  const pinned = ticket.hubCertSha256.map(normalise)
-  if (seen === undefined || !pinned.includes(normalise(seen))) {
+  if (seen === undefined || !hubCertMatchesPins(seen, ticket.hubCertSha256)) {
     socket.destroy()
     args.logger.warn('node stream dial: the peer is not the pinned hub, nothing was sent', {
       tags,

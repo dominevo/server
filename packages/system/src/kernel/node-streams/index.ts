@@ -55,7 +55,7 @@ export {
   setProcessNodeStreamMeshMaterial,
 } from './mesh-dial-identity.js'
 export type { PinnedHubDialArgs, PinnedHubDialResult } from './pinned-hub-dial.js'
-export { dialPinnedHub, NODE_STREAM_HELLO_HEADER } from './pinned-hub-dial.js'
+export { dialPinnedHub, hubCertMatchesPins, NODE_STREAM_HELLO_HEADER } from './pinned-hub-dial.js'
 export {
   NODE_STREAMS_DIAL_ACTION,
   NODE_STREAMS_HUB_NODE_ID,

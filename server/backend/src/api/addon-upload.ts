@@ -1,7 +1,7 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import type { AddonDeploySource } from '@dominevo/server/system'
+import { servedHttpsLeafFingerprint, type AddonDeploySource } from '@dominevo/server/system'
 import { describeUnmet, type IScopedLogger, type UnmetRequirement } from '@dominevo/types'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { AddonPackageService } from '../core/addon/addon-package.service'
@@ -94,6 +94,12 @@ async function resolveBaseUrlOrReason(resolve: ClusterBaseUrlResolver): Promise<
   }
 }
 
+/** The leaf the hub's HTTPS listener serves; empty when it serves none. */
+function servedHubCertPins(): readonly string[] {
+  const fingerprint = servedHttpsLeafFingerprint()
+  return fingerprint === null ? [] : [fingerprint]
+}
+
 export function buildHubHttpSource(
   buffer: Buffer,
   hubBaseUrl: string,
@@ -105,6 +111,7 @@ export function buildHubHttpSource(
     token: staged.token,
     sha256: staged.sha256,
     bytes: staged.bytes,
+    hubCertSha256: servedHubCertPins(),
   }
 }
 

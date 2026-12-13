@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An agent now verifies the hub's HTTPS certificate when it pulls an addon bundle, and refuses the pull when the hub sent no certificate pin
+
 ## [0.1.128] - 2026-12-13
 
 ### Changed
