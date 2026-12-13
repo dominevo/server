@@ -106,7 +106,7 @@ fi
 # `docs/design/figma-tokens.json` is DERIVED from the same theme (and the viewer's
 # tokens.ts); docs:check refuses it stale, so regenerate it when the theme is staged.
 if git diff --cached --name-only | grep -qE '^packages/ui-library/src/tailwind/dominevo-theme\.css$|^viewer$'; then
-  npx tsx scripts/ui/gen-figma-tokens.ts >/dev/null || exit 1
+  npx tsx scripts/ui/gen-figma-tokens.ts --staged >/dev/null || exit 1
   git add docs/design/figma-tokens.json
 fi
 if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^packages/[^/]+/src/.*\.(tsx|ts|css)$'; then

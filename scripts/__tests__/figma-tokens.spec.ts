@@ -1,7 +1,15 @@
 import * as fs from 'node:fs'
+import * as os from 'node:os'
 import * as path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildFigmaTokens, findViewerTokens, type TokenDoc } from '../ui/lib/figma-tokens.js'
+import { execFileSync } from 'node:child_process'
+import {
+  buildFigmaTokens,
+  type GitRunner,
+  pinnedViewerSha,
+  readViewerAtPin,
+  type TokenDoc,
+} from '../ui/lib/figma-tokens.js'
 import { blockAfter, declarationsIn, THEME_CSS } from '../ui/lib/ui-catalogue.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
@@ -39,6 +47,8 @@ const light: ColorTokens = {
 }
 export const RADIUS = { sm: 4, md: 6, pill: 999 } as const
 export const SPACING = { xs: 2, '2xl': 24 } as const
+export const CONTROL = { sm: 28 } as const
+export const ICON = { sm: 14 } as const
 export const TYPOGRAPHY = {
   size: { xs: 11, sm: 12 },
   weight: { regular: '500', bold: '700' },
@@ -118,7 +128,10 @@ describe('buildFigmaTokens: mobile and shared', () => {
 
 describe('the real sources', () => {
   const css = fs.readFileSync(path.join(ROOT, THEME_CSS), 'utf8')
-  const viewerFile = findViewerTokens(ROOT)
+  const sha = pinnedViewerSha(ROOT, false)
+  const pinned = sha
+    ? readViewerAtPin(sha, [path.join(ROOT, 'viewer'), path.join(ROOT, '..', '..', '..', 'viewer')])
+    : null
 
   it('carries every web @theme token by its code name', () => {
     const doc = buildFigmaTokens(css, null, null)
@@ -131,11 +144,66 @@ describe('the real sources', () => {
     for (const key of source) expect(flat.has(key), key).toBe(true)
   })
 
-  it.skipIf(viewerFile === null)('carries every viewer ColorTokens key, both modes', () => {
-    const src = fs.readFileSync(viewerFile ?? '', 'utf8')
+  it.skipIf(pinned === null)('carries every viewer ColorTokens key, both modes', () => {
+    const src = pinned?.src ?? ''
     const doc = buildFigmaTokens(css, src, null)
     const keys = [...src.matchAll(/^ {2}(\w+): string$/gm)].map((m) => m[1])
     expect(keys.length).toBeGreaterThan(30)
     for (const k of keys) expect(doc.mobile['color']?.[k]?.$extensions.mode.light, k).toBeTruthy()
+  })
+})
+
+describe('a viewer that is read must parse completely', () => {
+  const carried: TokenDoc = buildFigmaTokens(CSS, VIEWER, null)
+
+  it('fails, naming the group and the file, when the viewer is unparseable', () => {
+    expect(() =>
+      buildFigmaTokens(CSS, 'export const nothing = 1', carried, 'viewer@abc:src/theme/tokens.ts'),
+    ).toThrow(/viewer@abc:src\/theme\/tokens\.ts.*"color" group parsed to zero/)
+  })
+  it('does not fall back to the carried section when the parse is empty', () => {
+    expect(() => buildFigmaTokens(CSS, '', carried)).toThrow(/zero tokens/)
+  })
+  it('refuses a section smaller than the committed one', () => {
+    const smaller = VIEWER.replace(
+      "surfaceHover: '#292524',\n  live: '#ff0000',",
+      "live: '#ff0000',",
+    ).replace("surfaceHover: '#e7e5e4',\n  live: '#cc0000',", "live: '#cc0000',")
+    expect(smaller).not.toBe(VIEWER)
+    expect(() => buildFigmaTokens(CSS, smaller, carried)).toThrow(
+      /"color" group parsed to .* refusing to shrink/,
+    )
+  })
+})
+
+describe('the viewer is read at the pinned commit', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'viewer-pin-'))
+  const git = (...args: string[]): string =>
+    execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
+  git('init', '-q')
+  git('config', 'user.email', 't@example.com')
+  git('config', 'user.name', 't')
+  fs.mkdirSync(path.join(dir, 'src', 'theme'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'src/theme/tokens.ts'), 'PIN A')
+  git('add', '.')
+  git('commit', '-q', '-m', 'a')
+  const shaA = git('rev-parse', 'HEAD')
+  fs.writeFileSync(path.join(dir, 'src/theme/tokens.ts'), 'WORKING TREE B')
+
+  it('reads pin A, not the working tree B', () => {
+    expect(readViewerAtPin(shaA, [dir])?.src).toBe('PIN A')
+    expect(readViewerAtPin(shaA, [dir])?.label).toContain(shaA.slice(0, 10))
+  })
+  it('reports null (carried) when the object is not available locally', () => {
+    expect(readViewerAtPin('0'.repeat(40), [dir])).toBeNull()
+  })
+  it('takes the gitlink from the index when staged, from HEAD otherwise', () => {
+    const sha = 'a'.repeat(40)
+    const other = 'b'.repeat(40)
+    const fake: GitRunner = (_cwd, args) =>
+      args[0] === 'ls-files' ? `160000 ${sha} 0\tviewer\n` : `160000 commit ${other}\tviewer\n`
+    expect(pinnedViewerSha('/x', true, fake)).toBe(sha)
+    expect(pinnedViewerSha('/x', false, fake)).toBe(other)
+    expect(pinnedViewerSha('/x', false, () => null)).toBeNull()
   })
 })

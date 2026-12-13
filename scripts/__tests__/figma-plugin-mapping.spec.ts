@@ -31,6 +31,9 @@ const light: ColorTokens = {
   primary: '#e67e22',
 }
 export const RADIUS = { md: 6 } as const
+export const SPACING = { xs: 2 } as const
+export const CONTROL = { sm: 28 } as const
+export const ICON = { sm: 14 } as const
 export const TYPOGRAPHY = { size: { xs: 11 }, weight: { bold: '700' } } as const
 `
 const doc: TokenDocument = buildFigmaTokens(CSS, VIEWER, null)

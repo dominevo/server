@@ -167,18 +167,64 @@ export function buildSharedTokens(web: TokenGroups, mobile: TokenGroups): TokenG
   return shared
 }
 
+export const MOBILE_GROUPS = [
+  'color',
+  'radius',
+  'spacing',
+  'control',
+  'icon',
+  'text',
+  'font-weight',
+] as const
+
 /**
- * `viewerSrc` is null when the viewer submodule cannot be found; the committed
- * `carried.mobile` is then kept verbatim (a checkout without it regenerates the
- * same bytes).
+ * A viewer that WAS read must yield every group, and no fewer tokens than the
+ * committed section had: a regex miss must never shrink `mobile` silently.
+ */
+export function assertMobileComplete(
+  mobile: TokenGroups,
+  carried: TokenGroups | null,
+  label: string,
+): void {
+  for (const group of MOBILE_GROUPS) {
+    const found = Object.keys(mobile[group] ?? {}).length
+    const before = Object.keys(carried?.[group] ?? {}).length
+    if (found === 0) {
+      throw new Error(
+        `${label}: the "${group}" group parsed to zero tokens; the parser no longer matches the file`,
+      )
+    }
+    if (found < before) {
+      throw new Error(
+        `${label}: the "${group}" group parsed to ${found} tokens, the committed section has ${before}; refusing to shrink it`,
+      )
+    }
+  }
+}
+
+export interface ViewerSource {
+  readonly src: string
+  /** where it was read, named in a failure: `viewer@<sha>:src/theme/tokens.ts` */
+  readonly label: string
+}
+
+/**
+ * `viewer` is null when the pinned viewer commit cannot be read; the committed
+ * `carried.mobile` is then kept verbatim. A viewer that was read is parsed
+ * strictly (`assertMobileComplete`) and never falls back.
  */
 export function buildFigmaTokens(
   css: string,
   viewerSrc: string | null,
   carried: TokenDoc | null,
+  label = 'viewer tokens.ts',
 ): TokenDoc {
   const web = buildWebTokens(css)
-  const mobile = viewerSrc !== null ? buildMobileTokens(viewerSrc) : (carried?.mobile ?? {})
+  let mobile: TokenGroups = carried?.mobile ?? {}
+  if (viewerSrc !== null) {
+    mobile = buildMobileTokens(viewerSrc)
+    assertMobileComplete(mobile, carried?.mobile ?? null, label)
+  }
   return { web, mobile, shared: buildSharedTokens(web, mobile) }
 }
 
@@ -186,24 +232,61 @@ export function serialiseFigmaTokens(doc: TokenDoc): string {
   return `${JSON.stringify(doc, null, 2)}\n`
 }
 
-/** The viewer's tokens: this checkout's submodule, else the main checkout's (worktrees). */
-export function findViewerTokens(root: string): string | null {
-  const here = path.join(root, VIEWER_TOKENS_PATH)
-  if (fs.existsSync(here)) return here
+export const VIEWER_TOKENS_IN_REPO = 'src/theme/tokens.ts'
+
+export type GitRunner = (cwd: string, args: readonly string[]) => string | null
+
+export const realGit: GitRunner = (cwd, args) => {
   try {
-    const common = execFileSync(
-      'git',
-      ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-      {
-        cwd: root,
-        encoding: 'utf8',
-      },
-    ).trim()
-    const main = path.join(path.dirname(common), VIEWER_TOKENS_PATH)
-    return fs.existsSync(main) ? main : null
+    return execFileSync('git', [...args], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
   } catch {
     return null
   }
+}
+
+/**
+ * The viewer commit this server pins: the gitlink in HEAD, or, with `staged`
+ * (pre-commit), the one in the index. The working tree is never consulted.
+ */
+export function pinnedViewerSha(
+  root: string,
+  staged: boolean,
+  git: GitRunner = realGit,
+): string | null {
+  const out = staged
+    ? git(root, ['ls-files', '-s', '--', 'viewer'])
+    : git(root, ['ls-tree', 'HEAD', '--', 'viewer'])
+  const m = staged
+    ? /^160000 ([0-9a-f]{40}) /.exec(out ?? '')
+    : /^160000 commit ([0-9a-f]{40})\t/.exec(out ?? '')
+  return m ? m[1] : null
+}
+
+/** The repos that may hold the viewer objects: this checkout's, then the main checkout's. */
+export function viewerRepos(root: string, git: GitRunner = realGit): string[] {
+  const repos = [path.join(root, 'viewer')]
+  const common = git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])?.trim()
+  if (common) repos.push(path.join(path.dirname(common), 'viewer'))
+  return repos.filter((r) => fs.existsSync(r))
+}
+
+/** `src/theme/tokens.ts` AT `sha`, from the first repo that has that object. */
+export function readViewerAtPin(
+  sha: string,
+  repos: readonly string[],
+  git: GitRunner = realGit,
+): ViewerSource | null {
+  for (const repo of repos) {
+    const src = git(repo, ['show', `${sha}:${VIEWER_TOKENS_IN_REPO}`])
+    if (src !== null && src !== '') {
+      return { src, label: `viewer@${sha.slice(0, 10)}:${VIEWER_TOKENS_IN_REPO}` }
+    }
+  }
+  return null
 }
 
 function parseCarried(text: string | null): TokenDoc | null {
@@ -225,17 +308,27 @@ export interface FigmaTokensState {
   readonly text: string
   readonly current: string | null
   readonly viewerSource: 'read' | 'carried'
+  readonly viewerNote: string
 }
 
-export function regenerateFigmaTokens(root: string): FigmaTokensState {
+export function regenerateFigmaTokens(root: string, staged = false): FigmaTokensState {
   const css = fs.readFileSync(path.join(root, THEME_CSS), 'utf8')
   const file = path.join(root, FIGMA_TOKENS_PATH)
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
-  const viewerFile = findViewerTokens(root)
-  const viewerSrc = viewerFile !== null ? fs.readFileSync(viewerFile, 'utf8') : null
+  const sha = pinnedViewerSha(root, staged)
+  const viewer = sha !== null ? readViewerAtPin(sha, viewerRepos(root)) : null
+  const note =
+    viewer !== null
+      ? `read ${viewer.label}`
+      : sha !== null
+        ? `carried: the pinned viewer commit ${sha.slice(0, 10)} is not available locally`
+        : 'carried: no viewer is pinned here'
   return {
-    text: serialiseFigmaTokens(buildFigmaTokens(css, viewerSrc, parseCarried(current))),
+    text: serialiseFigmaTokens(
+      buildFigmaTokens(css, viewer?.src ?? null, parseCarried(current), viewer?.label),
+    ),
     current,
-    viewerSource: viewerSrc !== null ? 'read' : 'carried',
+    viewerSource: viewer !== null ? 'read' : 'carried',
+    viewerNote: note,
   }
 }
