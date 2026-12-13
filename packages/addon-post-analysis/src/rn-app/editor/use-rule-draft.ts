@@ -208,7 +208,7 @@ export function useRuleDraft(params: RuleDraftParams): UseRuleDraft {
   )
   const catalog = useMemo(() => catalogQuery.data ?? [], [catalogQuery.data])
   // A save while the role or the caller's own targets are unanswered is refused, never guessed.
-  const saveBlock = saveBlockReason(verdict, targetsReadState(targetsQuery))
+  const saveBlock = saveBlockReason(verdict, targetsReadState(targetsQuery, draft?.form.targetIds))
   const targetContext = useMemo(
     () =>
       targetSaveContext(

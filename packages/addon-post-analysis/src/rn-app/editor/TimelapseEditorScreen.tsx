@@ -128,7 +128,7 @@ function TimelapseEditorForm({
   // to ignore the colour.
   const shows = (problem: TimelapseFormProblem): boolean =>
     showInvalid && problems.includes(problem)
-  const blockReason = saveBlockReason(verdict, targetsReadState(targetsQuery))
+  const blockReason = saveBlockReason(verdict, targetsReadState(targetsQuery, form.targetIds))
   const unlisted =
     rule !== null
       ? unlistedTargetNote(
@@ -185,7 +185,8 @@ function TimelapseEditorForm({
         update={update}
         shows={shows}
         targets={targetOptions}
-        targetsReadState={targetsReadState(targetsQuery)}
+        targetsReadState={targetsReadState(targetsQuery, form.targetIds)}
+        bucketsUnavailable={targetsQuery.bucketsFailed}
         unlisted={unlisted}
         storedNoCaption={rule?.previewText === ''}
       />

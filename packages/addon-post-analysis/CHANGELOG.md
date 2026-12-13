@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Notifications app now offers the notification buckets you may post to when you pick where a rule delivers
 
+### Changed
+
+- The notification rule editor still lists your own notifiers when the notification buckets cannot be read, and only blocks saving a rule that targets a bucket.
+
 ### Fixed
 
 - The Notifications app shows a notification bucket's name, not its id, in the Rules and History tabs

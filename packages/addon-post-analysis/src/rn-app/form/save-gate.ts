@@ -13,6 +13,7 @@
  * A FAILED read is named before a pending one, because it will not resolve on
  * its own and the operator has to act (go back, reopen).
  */
+import { selectsBucketTarget } from '../nc-bucket-targets.js'
 import type { AdminVerdict } from './admin-verdict.js'
 
 /** How far the caller's own target list has got. */
@@ -26,8 +27,19 @@ export interface TargetsQuerySlice {
   readonly isError: boolean
 }
 
-export function targetsReadState(query: TargetsQuerySlice): TargetsReadState {
-  if (query.data !== undefined) return 'answered'
+/**
+ * A list that loaded without its buckets is partial: it answers for a rule of own notifiers only. A selection that
+ * holds a bucket id cannot be saved against it, because the save would drop a stored bucket target.
+ */
+export function targetsReadState(
+  query: TargetsQuerySlice & { readonly bucketsFailed?: boolean },
+  selectedTargetIds: readonly string[] = [],
+): TargetsReadState {
+  if (query.data !== undefined) {
+    return query.bucketsFailed === true && selectsBucketTarget(selectedTargetIds)
+      ? 'failed'
+      : 'answered'
+  }
   return query.isError ? 'failed' : 'pending'
 }
 

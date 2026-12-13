@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BUCKET_TARGET_KIND, bucketTargetId } from '@dominevo/types/client'
 import {
   bucketNameMap,
   bucketTargetsFrom,
+  composeTargetList,
+  selectsBucketTarget,
+  settleBucketTargets,
   loadBucketNames,
   targetNameOf,
   loadBucketTargets,
@@ -99,5 +102,48 @@ describe('naming a target id', () => {
         },
       }),
     ).rejects.toThrow('down')
+  })
+})
+
+describe('a failed bucket read degrades the picker, it does not empty it', () => {
+  const own = [
+    {
+      id: 'n1',
+      name: 'Phone',
+      kind: 'push',
+      addonId: 'notifiers',
+      enabled: true,
+      config: {},
+    },
+  ]
+  it('keeps the own notifiers and flags the buckets when the read failed', async () => {
+    const reader = {
+      query: async (): Promise<unknown> => {
+        throw new Error('no provider')
+      },
+    }
+    const outcome = await settleBucketTargets(reader)
+    expect(outcome).toEqual({ ok: false })
+    expect(composeTargetList(own, outcome)).toEqual({ targets: own, bucketsFailed: true })
+  })
+  it('appends the bucket rows when it succeeded', () => {
+    const rows = bucketTargetsFrom([bucket('b1', 'Family')], ['b1'])
+    const composed = composeTargetList(own, { ok: true, targets: rows })
+    expect(composed.bucketsFailed).toBe(false)
+    expect(composed.targets.map((t) => t.id)).toEqual(['n1', bucketTargetId('b1')])
+  })
+  it('names the failure instead of swallowing it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await settleBucketTargets({
+      query: async (): Promise<unknown> => {
+        throw new Error('boom')
+      },
+    })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('boom'))
+    warn.mockRestore()
+  })
+  it('recognises a bucket target id in a selection', () => {
+    expect(selectsBucketTarget(['n1', bucketTargetId('b1')])).toBe(true)
+    expect(selectsBucketTarget(['n1'])).toBe(false)
   })
 })

@@ -49,6 +49,8 @@ export interface TargetPickerProps {
    * says it failed (D315) — `isLoading` alone is false while disconnected.
    */
   readonly readState: TargetsReadState
+  /** The list loaded without its notification buckets: said above the list, which still holds the own notifiers. */
+  readonly bucketsUnavailable?: boolean
   readonly selected: readonly string[]
   readonly invalid: boolean
   readonly onToggle: (id: string) => void
@@ -71,6 +73,7 @@ export interface TargetPickerProps {
 export function TargetPicker({
   targets,
   readState,
+  bucketsUnavailable = false,
   selected,
   invalid,
   onToggle,
@@ -111,9 +114,15 @@ export function TargetPicker({
       </View>
     )
   }
+  const bucketsNote = bucketsUnavailable ? (
+    <Text style={{ color: colors.danger, fontSize: 12, padding: SPACING.xl }}>
+      {t('v2.nc.rules.editor.bucketsUnavailable')}
+    </Text>
+  ) : null
   if (targets.length === 0) {
     return (
       <View>
+        {bucketsNote}
         <Text style={{ color: colors.foregroundSubtle, fontSize: 13, padding: SPACING.xl }}>
           {t('v2.nc.rules.editor.noTargets')}
         </Text>
@@ -123,6 +132,7 @@ export function TargetPicker({
   }
   return (
     <View>
+      {bucketsNote}
       {invalid ? (
         <Text
           style={{

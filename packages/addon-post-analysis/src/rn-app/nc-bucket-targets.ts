@@ -6,7 +6,7 @@
  * supplies the name and glyph and also holds buckets the person only receives, which are not offered.
  */
 import { z } from 'zod'
-import { BUCKET_TARGET_KIND, bucketTargetId } from '@dominevo/types/client'
+import { BUCKET_TARGET_KIND, bucketIdOfTarget, bucketTargetId } from '@dominevo/types/client'
 import type { Target } from './form/nc-wire.js'
 
 /** The addon that owns the `dominevo-bucket` target kind. */
@@ -91,4 +91,46 @@ export async function loadBucketTargets(reader: NcTargetsReader): Promise<Target
     NcBucketListSchema.parse(list).buckets,
     NcUsableBucketsSchema.parse(usable).bucketIds,
   )
+}
+
+/** What the bucket read came to: the rows, or that it failed (never "no buckets"). */
+export type BucketsOutcome =
+  | { readonly ok: true; readonly targets: readonly Target[] }
+  | { readonly ok: false }
+
+export interface ComposedTargets {
+  readonly targets: Target[]
+  /** The own notifiers loaded but the buckets did not: the bucket part of the list is unavailable. */
+  readonly bucketsFailed: boolean
+}
+
+/** A failed bucket read degrades the list to the own notifiers; it never empties it (D315). */
+export function composeTargetList(
+  notifiers: readonly Target[],
+  buckets: BucketsOutcome,
+): ComposedTargets {
+  return buckets.ok
+    ? { targets: [...notifiers, ...buckets.targets], bucketsFailed: false }
+    : { targets: [...notifiers], bucketsFailed: true }
+}
+
+/** Whether any of these target ids is a notification bucket. */
+export function selectsBucketTarget(targetIds: readonly string[]): boolean {
+  return targetIds.some((id) => bucketIdOfTarget(id) !== null)
+}
+
+/** A failed bucket read is named, never swallowed (a missing provider addon reads as "no buckets" otherwise). */
+export function reportBucketReadFailure(what: string, error: unknown): void {
+  const reason = error instanceof Error ? error.message : String(error)
+  console.warn(`[nc] ${what}: the notification-buckets read failed: ${reason}`)
+}
+
+/** `loadBucketTargets`, settled: a failure is reported and returned as an outcome instead of rejecting. */
+export async function settleBucketTargets(reader: NcTargetsReader): Promise<BucketsOutcome> {
+  try {
+    return { ok: true, targets: await loadBucketTargets(reader) }
+  } catch (error) {
+    reportBucketReadFailure('rule editor targets', error)
+    return { ok: false }
+  }
 }

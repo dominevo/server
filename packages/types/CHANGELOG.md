@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notification bucket glyphs alarm and door now draw an icon
+- The client barrel also exports bucketIdOfTarget.
 
 ## [0.1.79] - 2026-12-13
 

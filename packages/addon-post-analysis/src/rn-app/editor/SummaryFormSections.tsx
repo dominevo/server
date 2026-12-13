@@ -79,6 +79,7 @@ export interface SummaryFormSectionsProps {
   readonly shows: (problem: SummaryFormProblem) => boolean
   readonly targets: readonly RuleTargetOption[]
   readonly targetsReadState: TargetsReadState
+  readonly bucketsUnavailable: boolean
   /** What to say about stored targets not in the caller's list; `undefined` = nothing, or not known. */
   readonly unlisted: UnlistedTargetNote | undefined
   /** The stored rule says "no caption at all" (`captionText: ''`). */
@@ -354,6 +355,7 @@ function DeliverySection({
   shows,
   targets,
   targetsReadState,
+  bucketsUnavailable,
   unlisted,
 }: SummaryFormSectionsProps): React.JSX.Element {
   const t = useNcT()
@@ -371,6 +373,7 @@ function DeliverySection({
         <TargetPicker
           targets={targets}
           readState={targetsReadState}
+          bucketsUnavailable={bucketsUnavailable}
           selected={form.targetIds}
           invalid={shows('targets')}
           unlisted={unlisted}

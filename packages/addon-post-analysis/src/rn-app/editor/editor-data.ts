@@ -15,7 +15,7 @@ import type { NodeDirectory } from '@dominevo/types'
 import type { NcInstalledPackageLike } from '@dominevo/types'
 import { callAddonAction, callNcAction, useNcMe, useNcRead, type NcData } from '../nc-api.js'
 import { NOTIFIERS_ADDON_ID, NcTargetInstanceListSchema, ownTargets } from '../nc-model.js'
-import { loadBucketTargets } from '../nc-bucket-targets.js'
+import { composeTargetList, settleBucketTargets } from '../nc-bucket-targets.js'
 import { choicesFrom } from '../form/choices.js'
 import {
   NcConditionCatalogResultSchema,
@@ -299,8 +299,16 @@ export function useNcTemplatePreview(
   return queryOf(read)
 }
 
-/** The person's own notifiers, plus the notification buckets they may post to, as the editor's `Target` rows. */
-export function useNcTargets(): QueryLike<Target[]> {
+/** The targets slice, plus whether the bucket part of it could not be read. */
+export interface NcTargetsQuery extends QueryLike<Target[]> {
+  readonly bucketsFailed: boolean
+}
+
+/**
+ * The person's own notifiers, plus the notification buckets they may post to, as the editor's `Target` rows.
+ * A failed bucket read keeps the notifiers and flags `bucketsFailed`; only a notifiers failure fails the list.
+ */
+export function useNcTargets(): NcTargetsQuery {
   const client = useCapClient()
   const me = useNcMe()
   const userId = me.data?.id
@@ -321,10 +329,10 @@ export function useNcTargets(): QueryLike<Target[]> {
         config: { ...row.formValues },
       }),
     )
-    // A failed bucket read fails the whole list: buckets that did not load are not "no buckets" (D315).
-    return [...notifiers, ...(await loadBucketTargets(client))]
+    return composeTargetList(notifiers, await settleBucketTargets(client))
   })
-  const slice = queryOf(read)
+  const composed = queryOfSelect(read, (answer) => answer.targets)
+  const slice: NcTargetsQuery = { ...composed, bucketsFailed: read.data?.bucketsFailed === true }
   return me.error !== null && me.data === undefined
     ? { ...slice, isError: true, isPending: false }
     : slice

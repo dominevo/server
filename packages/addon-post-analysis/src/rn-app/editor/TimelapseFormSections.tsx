@@ -70,6 +70,7 @@ export interface TimelapseFormSectionsProps {
   readonly shows: (problem: TimelapseFormProblem) => boolean
   readonly targets: readonly RuleTargetOption[]
   readonly targetsReadState: TargetsReadState
+  readonly bucketsUnavailable: boolean
   /** What to say about stored targets not in the caller's list; `undefined` = nothing, or not known. */
   readonly unlisted: UnlistedTargetNote | undefined
   /** The stored rule says "no caption at all" (`previewText: ''`). */
@@ -82,6 +83,7 @@ export function TimelapseFormSections({
   shows,
   targets,
   targetsReadState,
+  bucketsUnavailable,
   unlisted,
   storedNoCaption,
 }: TimelapseFormSectionsProps): React.JSX.Element {
@@ -284,6 +286,7 @@ export function TimelapseFormSections({
         <TargetPicker
           targets={targets}
           readState={targetsReadState}
+          bucketsUnavailable={bucketsUnavailable}
           selected={form.targetIds}
           invalid={shows('targets')}
           unlisted={unlisted}
