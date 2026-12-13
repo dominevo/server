@@ -41,7 +41,7 @@ export function makeSearchCapSources(deps: SearchCapSourcesDeps): SearchCapSourc
       deps.capKind(cap) === null || isWrapper(cap) ? null : deps.wireableEntry(cap),
     readStatus: async (deviceIds, caps) => {
       const readable = caps.filter((cap) => !isWrapper(cap))
-      return deps.readStatus(deviceIds, readable)
+      return readable.length === 0 ? {} : deps.readStatus(deviceIds, readable)
     },
   }
 }
