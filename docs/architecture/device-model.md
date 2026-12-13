@@ -1163,6 +1163,17 @@ A Container is shown by one of its children: its icon, its online state, the her
 
 Never pick by the order a provider's response listed the children in: that order is not part of any contract, and a firmware update reorders it.
 
+## Asking whether a device is a container
+
+Four questions used to share one comparison (`type === DeviceType.Container`), and some sites also counted the types that declare a primary child. Each question has a function in `packages/types/src/device/device-grouping.ts`; a site asks the one it means:
+
+- `isGroupingDevice(meta)`: a Container or a type in `CONTAINER_PRIMARY_CHILD_RULES` (heat pump, vehicle, personal device). It groups children and asks which one it stands for.
+- `isStructuralContainer(meta)` / `isStructuralContainerType(type)`: exactly `DeviceType.Container`. The location cascade, the container's own card, its children's "part of" label.
+- `isPickable(meta)`: an operator can pick it as a target. A container is picked through its children, unless it carries a function cap; battery, network-link, resync, device-admin-link and live-view-link are diagnostic (`DIAGNOSTIC_CAPS`) and do not count. A caller that has no cap list gets the type answer.
+- `hasOwnStateType(type)`: it has state worth recording and transitions to register (history, `device-transitions`). A Container is a place.
+
+`scripts/check-no-raw-container-type.ts` refuses a new raw comparison outside `packages/types/src/device/` and the providers, which create containers. The viewer keeps its own copies until it adopts these.
+
 ## How a device is named
 
 A device has one stored name. What a screen paints is a different string, from one function (`formatDeviceName` in `@dominevo/ui-library`, mirrored in the viewer at `viewer/src/data/device-name.ts`).
