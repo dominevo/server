@@ -50,11 +50,19 @@ export function loadDesignConfig(file: string): Resolved<DesignConfig> {
   }
 }
 
+/** A readable message for a viewport that is not `WxH`, or null when all are fine. */
+export function viewportProblem(viewports: readonly string[]): string | null {
+  const bad = viewports.find((v) => !/^\d+x\d+$/.test(v))
+  return bad === undefined ? null : `--viewport "${bad}" is not WIDTHxHEIGHT, e.g. 1440x900`
+}
+
 export function saveDesignConfig(file: string, config: DesignConfig): void {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, `${JSON.stringify(designConfigSchema.parse(config), null, 2)}\n`, {
     mode: 0o600,
   })
+  // `mode` applies only when the file is created: tighten one that already existed.
+  fs.chmodSync(file, 0o600)
 }
 
 /** A flag wins over the file; with neither, the error names the setup command. */

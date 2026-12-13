@@ -10,6 +10,7 @@ import {
   loadDesignConfig,
   resolveSetting,
   saveDesignConfig,
+  viewportProblem,
 } from '../design/config.js'
 
 describe('resolveSetting', () => {
@@ -53,6 +54,18 @@ describe('the config file', () => {
     fs.writeFileSync(bad, '{"defaultViewports":["wide"]}')
     const r = loadDesignConfig(bad)
     expect(r.ok ? '' : r.error).toContain('npm run design:setup')
+  })
+  it('tightens a config file that already existed with looser permissions', () => {
+    const loose = path.join(dir, 'loose.json')
+    fs.writeFileSync(loose, '{}', { mode: 0o644 })
+    saveDesignConfig(loose, { planningDir: '/p' })
+    expect(fs.statSync(loose).mode & 0o077).toBe(0)
+  })
+  it('turns a bad viewport into a readable message', () => {
+    expect(viewportProblem(['1440x900'])).toBeNull()
+    expect(viewportProblem(['1440x900', 'wide'])).toBe(
+      '--viewport "wide" is not WIDTHxHEIGHT, e.g. 1440x900',
+    )
   })
   it('expands ~ and rejects nothing else', () => {
     expect(expandPath('~/x', '/home/u')).toBe('/home/u/x')

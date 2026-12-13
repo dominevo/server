@@ -13,6 +13,7 @@ import {
   expandPath,
   loadDesignConfig,
   saveDesignConfig,
+  viewportProblem,
 } from './config.js'
 import { realProbes } from './probes.js'
 
@@ -103,6 +104,11 @@ async function main(): Promise<void> {
         )
   rl?.close()
   const defaultViewports = viewportsRaw ? viewportsRaw.split(',').map((v) => v.trim()) : undefined
+  const problem = viewportProblem(defaultViewports ?? [])
+  if (problem !== null) {
+    process.stderr.write(`design:setup: ${problem}\n`)
+    process.exit(2)
+  }
   const next: DesignConfig = {
     ...(planningDir ? { planningDir: expandPath(planningDir) } : {}),
     ...(hubUrl ? { hubUrl } : {}),
