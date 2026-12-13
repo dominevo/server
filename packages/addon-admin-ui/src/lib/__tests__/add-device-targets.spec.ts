@@ -106,6 +106,18 @@ describe('instanceLabel', () => {
     expect(instanceLabel('ONVIF', 'ONVIF')).toBe('ONVIF')
     expect(instanceLabel('Homematic', 'Homematic CCU')).toBe('Homematic CCU')
   })
+  it('matches the brand case-insensitively', () => {
+    expect(instanceLabel('Reolink', 'my REOLINK hub')).toBe('my REOLINK hub')
+  })
+  it('matches on a word boundary: Ring is not hidden inside Spring cameras', () => {
+    expect(instanceLabel('Ring', 'Spring cameras')).toBe('Ring · Spring cameras')
+    expect(instanceLabel('Ring', 'Ring doorbells')).toBe('Ring doorbells')
+  })
+  it('takes a brand with regex characters literally and shows the name alone for an empty brand', () => {
+    expect(instanceLabel('C++', 'Cabin')).toBe('C++ · Cabin')
+    expect(instanceLabel('', 'Garage Home Hub')).toBe('Garage Home Hub')
+    expect(instanceLabel('  ', 'Garage Home Hub')).toBe('Garage Home Hub')
+  })
 })
 
 describe('addDeviceModeLine', () => {

@@ -83,14 +83,19 @@ export function addDeviceRoute(target: AddDeviceTarget): AddDeviceRoute {
   return { kind: 'pick-instance' }
 }
 
-/** What "Add device" does inside an instance; absent when the provider did not say. */
-/** "Brand · Instance" so two providers' same-named instances stay apart; the brand alone when the instance carries it already. */
+/**
+ * "Brand · Instance" so two providers' same-named instances stay apart; the instance name alone
+ * when it already carries the brand as a whole word, or when there is no brand to show.
+ */
 export function instanceLabel(brand: string, instanceName: string): string {
-  return instanceName.toLowerCase().includes(brand.toLowerCase())
-    ? instanceName
-    : `${brand} · ${instanceName}`
+  const trimmed = brand.trim()
+  if (trimmed === '') return instanceName
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const carriesBrand = new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu')
+  return carriesBrand.test(instanceName) ? instanceName : `${trimmed} · ${instanceName}`
 }
 
+/** What "Add device" does inside an instance; absent when the provider did not say. */
 export type AddDeviceMode = 'scan' | 'children' | 'none'
 
 /** The i18n key and default of the one-line mode description of an instance. */
