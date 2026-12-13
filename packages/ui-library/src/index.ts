@@ -175,3 +175,4 @@ export type {
   PathListStorage,
   PathSource,
 } from './headless/path-browser-model'
+export * from './headless/settings-form'

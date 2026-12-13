@@ -2638,6 +2638,13 @@
       "summary": "Align, stack (non-compare series only) and find the shared holes."
     },
     {
+      "name": "buildVisibilityContext",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/visibility.ts",
+      "summary": "Form visibility: whether a field shows (`showWhen`), and the read-only context a tab's form may consult to decide it. Platform-free (no DOM)."
+    },
+    {
       "name": "BUILTIN_SIGNATURES",
       "kind": "constant",
       "area": "composites",
@@ -3041,6 +3048,13 @@
           "doc": "Observer of every peer connection this player creates (first connect, reconnects, re-offers), handed over right after construction and befor"
         }
       ]
+    },
+    {
+      "name": "canEditField",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Which device-aggregate sections a surface hosts, in what order, and who may edit them. Platform-free (no DOM): the Config tab, the Export tab, the Extensions card, the role check."
     },
     {
       "name": "CAP_INSTANCES_QUERY_KEY",
@@ -6254,11 +6268,39 @@
       "summary": "Keys a combo may name. Extend this union to support a new key."
     },
     {
+      "name": "DEVICE_EXPORT_CAP_NAME",
+      "kind": "constant",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "device-export aggregator helpers — shared between `DeviceDetail` (which surfaces the Export top-level tab) and `DeviceAggregateSection` (which filters export sections OUT of the default Config view and renders them wh…"
+    },
+    {
       "name": "DEVICE_EXPORT_PAGE_SIZE_KEY",
       "kind": "constant",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-export-panel.tsx",
       "summary": "Where the viewer's \"rows per page\" choice for this table is remembered."
+    },
+    {
+      "name": "DEVICE_EXPORT_TAB_ID",
+      "kind": "constant",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Which device-aggregate sections a surface hosts, in what order, and who may edit them. Platform-free (no DOM): the Config tab, the Export tab, the Extensions card, the role check."
+    },
+    {
+      "name": "DEVICE_EXPORT_TAB_LABEL",
+      "kind": "constant",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Which device-aggregate sections a surface hosts, in what order, and who may edit them. Platform-free (no DOM): the Config tab, the Export tab, the Extensions card, the role check."
+    },
+    {
+      "name": "DEVICE_EXPORT_TAB_ORDER",
+      "kind": "constant",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Mirrors the `tabs[].order` declared by every device-export addon."
     },
     {
       "name": "DEVICE_LIST_PAGE_SIZE_KEY",
@@ -8671,6 +8713,13 @@
       "summary": "A value as a 0..1 fraction of the arc."
     },
     {
+      "name": "diffInstanceValues",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/instance-values.ts",
+      "summary": "The patch of an edit: only the keys that differ from the stored values. A secret left alone still holds its stored view, so it is equal and omitted; a typed or cleared one differs."
+    },
+    {
       "name": "DisclosureChevron",
       "kind": "component",
       "area": "primitives",
@@ -9332,6 +9381,13 @@
       "summary": "Today's totals, as the system reports them; null when the system reports none of them."
     },
     {
+      "name": "enforceRoleAcl",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Which device-aggregate sections a surface hosts, in what order, and who may edit them. Platform-free (no DOM): the Config tab, the Export tab, the Extensions card, the role check."
+    },
+    {
       "name": "ensureMfHostInit",
       "kind": "function",
       "area": "lib",
@@ -9929,6 +9985,13 @@
       "summary": "Formula autocomplete (spec §3, D676 ruling 11). It offers only what the engine has: the binding names, `now`, and every builtin in `EXPRESSION_BUILTIN_NAMES` — a spec pins the signature table to that set, so a builtin…"
     },
     {
+      "name": "EXTENSIONS_PANEL_WIDGET_ID",
+      "kind": "constant",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Where the D648 Extensions card is shown (D676 ruling 4). Its only host type is the camera, and on a camera the Customize tab now carries both halves — `linked-devices` in Links, the doorbell in the Doorbell card — so …"
+    },
+    {
       "name": "ExtensionsPanel",
       "kind": "component",
       "area": "composites",
@@ -9960,6 +10023,13 @@
           "doc": "No Edit affordance on any card (`setSlot` is `auth: 'admin'`). Used by a viewer who can read `listSlots` (`protected`) but not write — never"
         }
       ]
+    },
+    {
+      "name": "extractValues",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/schema.ts",
+      "summary": "Walking a hydrated settings schema: leaf fields, their values and their writers. Platform-free (no DOM)."
     },
     {
       "name": "facetCounts",
@@ -10123,11 +10193,32 @@
       "summary": "A number slot takes numbers, a yes/no slot takes booleans; a text slot prints anything, so it takes every kind (a temperature in a sentence is the common case). An unknown kind is never offered to a typed slot."
     },
     {
+      "name": "fieldKey",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/schema.ts",
+      "summary": "Walking a hydrated settings schema: leaf fields, their values and their writers. Platform-free (no DOM)."
+    },
+    {
+      "name": "fieldMeta",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/schema.ts",
+      "summary": "Walking a hydrated settings schema: leaf fields, their values and their writers. Platform-free (no DOM)."
+    },
+    {
       "name": "fieldSpan",
       "kind": "function",
       "area": "lib",
       "file": "packages/ui-library/src/lib/form-grid.ts",
       "summary": "The span a field gets: its own `span` when set (an explicit `1` on a textarea wins), else the whole row for a full-row kind, else one track."
+    },
+    {
+      "name": "fieldValue",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/schema.ts",
+      "summary": "Walking a hydrated settings schema: leaf fields, their values and their writers. Platform-free (no DOM)."
     },
     {
       "name": "FileInput",
@@ -10240,6 +10331,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/webrtc-diagnostics/session-run.ts",
       "summary": "One hub session run, as an immutable event log folded into a report."
+    },
+    {
+      "name": "findWriter",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/schema.ts",
+      "summary": "Walking a hydrated settings schema: leaf fields, their values and their writers. Platform-free (no DOM)."
     },
     {
       "name": "firstFreeCell",
@@ -10428,6 +10526,20 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/tags/tag-model.ts",
       "summary": "A tag filter's selection after a rename (`to`) or a remove (`to: null`): the renamed tag stays selected under its new name, a removed one leaves."
+    },
+    {
+      "name": "forceReadonly",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Which device-aggregate sections a surface hosts, in what order, and who may edit them. Platform-free (no DOM): the Config tab, the Export tab, the Extensions card, the role check."
+    },
+    {
+      "name": "forceReadonlyOnSection",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Which device-aggregate sections a surface hosts, in what order, and who may edit them. Platform-free (no DOM): the Config tab, the Export tab, the Extensions card, the role check."
     },
     {
       "name": "FORM_DESCRIPTION_MEASURE",
@@ -10754,6 +10866,13 @@
       "area": "lib",
       "file": "packages/ui-library/src/lib/form-grid.ts",
       "summary": "A field's column span, clamped to the tracks its grid really has at each tier. Below 480px the grid is one column and every span is `col-span-1`: a raw `col-span-2` there forces an implicit auto-sized column that sibl…"
+    },
+    {
+      "name": "formStartValues",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/instance-values.ts",
+      "summary": "The values a record's form starts from: its `formValues` without the switch, which the record body shares and only the row's On control writes (`setInstanceEnabled`). A form that has a field of its own named like the …"
     },
     {
       "name": "formTracks",
@@ -11136,6 +11255,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-table/hardware.ts",
       "summary": "Compact cell text: `manufacturer · model`, or whichever is present, or `null` when neither is a usable string (caller renders the empty state)."
+    },
+    {
+      "name": "hasConfigTabContent",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Whether the Config top-level tab has anything to show. When the only remaining Config content was the removed Identity section, Config must leave the tab bar — an empty Config tab reads as broken. Pending aggregate an…"
     },
     {
       "name": "hasDeviceRefs",
@@ -12915,6 +13041,13 @@
       "summary": "Is this unit a byte count (binary axis and formatter)?"
     },
     {
+      "name": "isConfigTabSection",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "What the device page's default Config tab renders (no `sectionFilter`): everything EXCEPT the sections another surface hosts — a `top-tab` section (its own top-level tab), a `hero` section (under the device's hero car…"
+    },
+    {
       "name": "isConsumableDishwasherEvent",
       "kind": "function",
       "area": "composites",
@@ -12943,6 +13076,13 @@
       "summary": "Per-instance filtering for a `DataTable` (or any row list): a search box and a set of facet chips, both DERIVED from the rows the instance renders."
     },
     {
+      "name": "isDeviceExportSection",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "True when the section belongs to the device's top-level Export tab. Used to (a) hoist it there from `DeviceDetail` and (b) exclude it from the default Config tab so it doesn't render twice."
+    },
+    {
       "name": "isDeviceNameStock",
       "kind": "function",
       "area": "composites",
@@ -12957,10 +13097,17 @@
       "summary": "Whether the frame is a rule across the grid with a title, not a box."
     },
     {
+      "name": "isExtensionsPanelSection",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Which device-aggregate sections a surface hosts, in what order, and who may edit them. Platform-free (no DOM): the Config tab, the Export tab, the Extensions card, the role check."
+    },
+    {
       "name": "isFieldVisible",
       "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/config-form-field.tsx",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/visibility.ts",
       "summary": "Resolve a `ConfigCondition` against the form's flat values bag and the sibling-field list (used to recover schema defaults when the referenced field hasn't been touched yet). Returns `true` for fields with no `showWhe…"
     },
     {
@@ -12976,6 +13123,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-history/history-window.ts",
       "summary": "The time windows a history view offers, and the \"previous period\" a comparison reads. Pure: the caller supplies `now`."
+    },
+    {
+      "name": "isImmediateField",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/draft.ts",
+      "summary": "Determines whether a field should auto-save on change."
     },
     {
       "name": "isInterfaceSize",
@@ -13039,6 +13193,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/remote/layout-model.ts",
       "summary": "How a divider is drawn: a slim rule unless the group asks for a full row."
+    },
+    {
+      "name": "isStructuralField",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/schema.ts",
+      "summary": "Walking a hydrated settings schema: leaf fields, their values and their writers. Platform-free (no DOM)."
     },
     {
       "name": "isSymmetric",
@@ -15420,6 +15581,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/option-select/OptionSelect.tsx",
       "summary": ""
+    },
+    {
+      "name": "orderSections",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "Sort sections by (tab, order) so the tab bar produced downstream groups them deterministically. Used for the settings-only aggregate — live contributions have their own renderer on the Overview tab."
     },
     {
       "name": "orphanDeviceLabel",
@@ -20523,6 +20691,13 @@
       "summary": "Layout decision for the responsive A↔B switch. Pure so it can be unit-tested in isolation from the DOM. An unmeasured container (`width <= 0`) always defaults to the wide matrix so there is no first-paint flash into t…"
     },
     {
+      "name": "showReadOnlyExtensionsInConfig",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/device-sections.ts",
+      "summary": "L4 (final review, D676): the Extensions card left Config for EVERYONE, but its new home (Customize) is admin-only (ruling 1) — `deviceExtension.listSlots` is `protected`, so a non-admin used to see linked devices and …"
+    },
+    {
       "name": "showsNoCamerasHint",
       "kind": "function",
       "area": "composites",
@@ -24394,6 +24569,13 @@
       "summary": "form-grid — the ONE place a form's column grid and field spans are decided."
     },
     {
+      "name": "useFormSaveController",
+      "kind": "hook",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/draft.ts",
+      "summary": "Shared form save controller used by both DeviceAggregateSection and NodeAddonsSettingsPanel."
+    },
+    {
       "name": "useHasLocationBinding",
       "kind": "hook",
       "area": "composites",
@@ -25010,6 +25192,13 @@
       ]
     },
     {
+      "name": "valuesEqual",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/instance-values.ts",
+      "summary": "The values of an integration-instance form: what it starts from and the patch an edit sends. Platform-free (no DOM)."
+    },
+    {
       "name": "valueToAngle",
       "kind": "function",
       "area": "composites",
@@ -25315,6 +25504,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/remote/role-vocabulary.ts",
       "summary": "`it`, `it-IT` → `it`; everything else → `en`."
+    },
+    {
+      "name": "walkFields",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/schema.ts",
+      "summary": "Recursive walker — visits every leaf field reachable from a section, descending into `'group'` (carries `fields`) and `'sub-tabs'` (carries `tabs[].fields`). The hydrated value variants share the same shape as the sch…"
     },
     {
       "name": "WATER_HEATER_OFF_MODE",
