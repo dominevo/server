@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NotificationCategorySchema } from '../notification/category.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
@@ -242,6 +243,11 @@ export const NotificationSchema = z.object({
   sound: z.string().optional(),
   ttl: z.number().optional(),
   tag: z.string().optional(),
+  /**
+   * What KIND of notification this is (planning#1042): set by the source, never picked in a rule.
+   * It drives the sender identity, the grouping and the default audience. Absent means `system`.
+   */
+  category: NotificationCategorySchema.optional(),
   deviceId: z.number().optional(),
   eventId: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),

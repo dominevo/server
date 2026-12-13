@@ -72,6 +72,11 @@ describe('format-transcode', () => {
     expect(transcodeBody('x', 'text', 'text')).toBe('x')
   })
 
+  it('prepareNotification passes the category through, like the tag', () => {
+    expect(prepareNotification(caps(), note({ category: 'media' })).category).toBe('media')
+    expect(prepareNotification(caps(), note()).category).toBeUndefined()
+  })
+
   it('prepareNotification transcodes body down to a supported format', () => {
     const p = prepareNotification(
       caps({ format: ['text'] }),

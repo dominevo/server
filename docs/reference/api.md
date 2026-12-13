@@ -4261,7 +4261,7 @@
 | clusterAddonStatus | `nodes.clusterAddonStatus` | query | admin | `void` | `Record<string, ClusterAddonStatusEntrySchema>` |
 | getCapUsageGraph | `nodes.getCapUsageGraph` | query | admin | `{ windowSeconds?: number = 60 }` | `({ callerAddonId: string; providerAddonId: string; capName: string; callsPerMin: number; lastCallAtMs: number })[]` |
 | getNodeAddons | `nodes.getNodeAddons` | query | admin | `{ nodeId: string }` | `({ id: string; status: string; version?: string; packageName?: string })[]` |
-| listAddonEventKinds | `nodes.listAddonEventKinds` | query | protected | `void` | `({ kind: string; label: { key: string; en: string }; description?: { key: string; en: string }; group: string; noise: boolean; payload: { type: "object"; properties: Record<string, { type: "string" \| "number" \| "integer" \| "boolean"; description?: string }>; required?: string[] }; snoozeKey?: string; addonId: string; id: string; nodeId: string })[]` |
+| listAddonEventKinds | `nodes.listAddonEventKinds` | query | protected | `void` | `({ kind: string; label: { key: string; en: string }; description?: { key: string; en: string }; group: string; noise: boolean; payload: { type: "object"; properties: Record<string, { type: "string" \| "number" \| "integer" \| "boolean"; description?: string }>; required?: string[] }; snoozeKey?: string; category?: NotificationCategorySchema; addonId: string; id: string; nodeId: string })[]` |
 | setProcessLogLevel | `nodes.setProcessLogLevel` | mutation | admin | `{ nodeId: string; level: string }` | `{ success: boolean }` |
 | executeQuery | `nodes.executeQuery` | mutation | admin | `{ nodeId: string; addonId: string; queryName: string; params?: Record<string, unknown> }` | `unknown` |
 
@@ -4285,7 +4285,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:525`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:531`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`

@@ -32,11 +32,13 @@ export const SYSTEM_BUCKET_IDS = {
   admin: '5a7b0c1e-0000-4000-8000-000000000001',
   alarm: '5a7b0c1e-0000-4000-8000-000000000002',
   regular: '5a7b0c1e-0000-4000-8000-000000000003',
+  /** The Media category's id (planning#1042): a push for a timelapse, a digest or a ready clip files under it. */
+  media: '5a7b0c1e-0000-4000-8000-000000000004',
 } as const
 export type SystemBucketKey = keyof typeof SYSTEM_BUCKET_IDS
 
 /** The names the system buckets are seeded with: a user bucket may not take one (it would read as the system's). */
-export const SYSTEM_BUCKET_NAMES = ['Admin', 'Alarm', 'Regular'] as const
+export const SYSTEM_BUCKET_NAMES = ['Admin', 'Alarm', 'Regular', 'Media'] as const
 
 /** The default colour of a bucket made without one, as `#RRGGBB`. */
 export const BUCKET_DEFAULT_COLOR = '#3B82F6'

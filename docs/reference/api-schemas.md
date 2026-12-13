@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1375 shared schemas.**
+**1376 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6422,6 +6422,10 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `mode?`: `"navigate" \| "background"`
 - `unlock?`: `{ url: string }`
 
+### `NotificationCategorySchema`
+
+Enum: `"alarm" \| "detections" \| "media" \| "system"`
+
 ### `NotificationFormatSchema`
 
 Enum: `"text" \| "markdown" \| "html"`
@@ -6439,6 +6443,7 @@ Enum: `"text" \| "markdown" \| "html"`
 - `sound?`: `string`
 - `ttl?`: `number`
 - `tag?`: `string`
+- `category?`: `NotificationCategorySchema`
 - `deviceId?`: `number`
 - `eventId?`: `string`
 - `metadata?`: `Record<string, unknown>`

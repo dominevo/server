@@ -4281,6 +4281,7 @@ export {
   notificationBucketsCapability,
 } from './notification-buckets.cap.js'
 export * from '../notification/buckets.js'
+export * from '../notification/category.js'
 // ── Sharing ─────────────────────────────────────────────────────────
 export {
   type ISharingProvider,

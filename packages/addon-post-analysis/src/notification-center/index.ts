@@ -349,6 +349,7 @@ import {
   readNodeDisplayName as runReadNodeDisplayName,
   announceLiftAfterEvaluation as runAnnounceLiftAfterEvaluation,
 } from './live-intake.js'
+import { categoryOf } from './category-of.js'
 import type { LiveIntakeHost, NcLinkedStillsRequest, NcSensorEventInput } from './live-intake.js'
 import {
   reconcile as runReconcile,
@@ -1441,6 +1442,12 @@ export class NotificationCenter implements NcEventConsumer {
       isRuleTargetDisabled: (ruleId, targetId) => this.rules.isRuleTargetDisabled(ruleId, targetId),
       bucketGate: (ruleId, targetId) => this.bucketGate(ruleId, targetId),
       snoozeGate: (input) => this.snoozeGate(input),
+      categoryOf: (entry) =>
+        categoryOf(entry, {
+          ruleFor: (ruleId) => this.rules.get(ruleId),
+          actionStepsOf: this.actionStepsOf,
+          addonEventCategory: (id) => this.addonEventKinds.get(id)?.category,
+        }),
       // AI CONFIRM — only when a vision LLM is actually reachable from here.
       ...(confirmGate !== null
         ? {

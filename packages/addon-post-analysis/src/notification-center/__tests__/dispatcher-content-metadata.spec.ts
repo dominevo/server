@@ -72,6 +72,45 @@ describe('the content metadata of a delivery', () => {
     })
   })
 
+  it('stamps the category the centre judges on the notification it sends', async () => {
+    const sends: NcSendInput[] = []
+    const dispatcher = new NcDispatcher({
+      logger: makeSilentLogger(),
+      listTargets: async () => [
+        { id: 'tgt-1', addonId: 'x', name: 'echo', kind: 'k', enabled: true },
+      ],
+      send: async (input) => {
+        sends.push(input)
+        return { success: true }
+      },
+      getMediaForOwner: async () => [],
+      getDeviceName: async () => 'Gate',
+      now: () => 1_800_000_000_000,
+      categoryOf: (row) => (row.ruleId === 'rule-1' ? 'media' : 'system'),
+    })
+    await dispatcher.deliver(entry())
+    expect(sends[0]?.notification.category).toBe('media')
+  })
+
+  it('leaves the category off when no judge is wired', async () => {
+    const sends: NcSendInput[] = []
+    const dispatcher = new NcDispatcher({
+      logger: makeSilentLogger(),
+      listTargets: async () => [
+        { id: 'tgt-1', addonId: 'x', name: 'echo', kind: 'k', enabled: true },
+      ],
+      send: async (input) => {
+        sends.push(input)
+        return { success: true }
+      },
+      getMediaForOwner: async () => [],
+      getDeviceName: async () => 'Gate',
+      now: () => 1_800_000_000_000,
+    })
+    await dispatcher.deliver(entry())
+    expect(sends[0]?.notification.category).toBeUndefined()
+  })
+
   it('names the kind from the delivery and from what the subject holds', () => {
     expect(eventKindOf(entry({ delivery: 'track-end' }))).toBe('detection')
     expect(eventKindOf(entry({ delivery: 'device-event' }))).toBe('device-event')

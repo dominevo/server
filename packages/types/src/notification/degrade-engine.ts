@@ -22,6 +22,7 @@ import type {
   TargetKindCaps,
   TargetKindLevel,
 } from '../capabilities/notification-output.cap.js'
+import type { NotificationCategory } from './category.js'
 import { resolveFormat, transcodeBody } from './format-transcode.js'
 
 type Notification = z.infer<typeof NotificationSchema>
@@ -63,6 +64,8 @@ export interface PreparedNotification {
   readonly sound: string | null
   readonly ttl: number | null
   readonly tag: string | null
+  /** The notification's category, copied through for an adapter that renders it (planning#1042). */
+  readonly category?: NotificationCategory
   /**
    * The camera this notification is about, when it names one. Copied through so
    * a sender that drops an image can tag the log with it.
@@ -263,6 +266,7 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
     sound,
     ttl,
     tag,
+    ...(n.category !== undefined ? { category: n.category } : {}),
     ...(n.deviceId !== undefined ? { deviceId: n.deviceId } : {}),
     ...(n.delivery !== undefined ? { delivery: n.delivery } : {}),
     bodyParts,

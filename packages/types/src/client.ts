@@ -248,6 +248,14 @@ export {
 } from './i18n/framework-store.js'
 // Notification buckets (planning#1042): the target id a rule stores for a bucket.
 export { BUCKET_TARGET_KIND, bucketIdOfTarget, bucketTargetId } from './notification/buckets.js'
+export {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORY_SPECS,
+  NotificationCategorySchema,
+  categoryOfSystemBucket,
+  categoryOrSystem,
+} from './notification/category.js'
+export type { NotificationCategory, NotificationCategorySpec } from './notification/category.js'
 export { parseAppBridgeMessage, AppBridgeMessageSchema } from './app-bridge.js'
 export type { AppBridgeMessage, AppToShellMessage, ShellToAppMessage } from './app-bridge.js'
 export {

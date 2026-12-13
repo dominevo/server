@@ -30,6 +30,7 @@ export const MEDIA_LIBRARY_EVENTS = defineAddonEvents({
     group: 'addons',
     payload: ReadyPayloadSchema,
     snoozeKey: 'title',
+    category: 'media',
   },
 })
 

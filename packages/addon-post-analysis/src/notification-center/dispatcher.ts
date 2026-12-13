@@ -37,6 +37,7 @@ import {
   type NcLiveOmittedReason,
   NOTIFIER_GROUP_KIND,
   type NotificationAction,
+  type NotificationCategory,
   type NotificationField,
   resolveDeliveryParams,
   type ViewerLinkBase,
@@ -356,6 +357,8 @@ export interface NcNotificationInput {
   readonly clickUrl?: string
   readonly ttl?: number
   readonly tag?: string
+  /** What kind of notification this is, judged by the centre (planning#1042). */
+  readonly category?: NotificationCategory
   readonly deviceId?: number
   readonly eventId?: string
   /**
@@ -853,6 +856,11 @@ export interface NcDispatcherDeps {
    * function. Optional: an older wiring simply has no snoozes.
    */
   readonly snoozeGate?: (input: NcSnoozeGateInput) => Promise<string | null>
+  /**
+   * The category of the row (alarm, detections, media, system), judged per event
+   * (planning#1042). Absent = the notification carries none, which readers take as `system`.
+   */
+  readonly categoryOf?: (entry: NcOutboxEntry) => NotificationCategory
   /**
    * AI CONFIRM gate. Injected for the same reason the snooze gate is — and
    * called from a different place for a reason that matters: AFTER the
@@ -2715,6 +2723,7 @@ export class NcDispatcher {
       ...params,
       ...(delivery !== undefined ? { delivery } : {}),
       ...(clickUrl !== null && clickUrl !== undefined ? { clickUrl } : {}),
+      ...(this.deps.categoryOf !== undefined ? { category: this.deps.categoryOf(entry) } : {}),
       // No row carries a push tag (D686, D692): a notifier is one-shot.
       ...(systemEvent !== undefined
         ? systemEvent.deviceId !== undefined

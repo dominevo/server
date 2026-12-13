@@ -16,6 +16,7 @@ import { z } from 'zod'
 import { EventCategory } from '../enums/event-category.js'
 import { EVENT_CATEGORY_GROUPS, type EventCategoryGroup } from '../enums/event-category-catalog.js'
 import type { Phrase } from '../i18n/phrase.js'
+import { type NotificationCategory, NotificationCategorySchema } from '../notification/category.js'
 import type { IEventBus } from '../interfaces/event-bus.js'
 import { createEvent } from '../interfaces/event-bus.js'
 
@@ -92,6 +93,8 @@ export const AddonEventKindSchema = z.object({
   payload: AddonEventPayloadSchemaSchema,
   /** The payload property that names the SUBJECT of an event (planning#907). */
   snoozeKey: z.string().optional(),
+  /** The notification category an event of this kind is delivered under; absent means `system` (planning#1042). */
+  category: NotificationCategorySchema.optional(),
 })
 
 export interface AddonEventKind {
@@ -107,6 +110,8 @@ export interface AddonEventKind {
    * the whole rule. Must name a declared payload property.
    */
   readonly snoozeKey?: string
+  /** The notification category an event of this kind is delivered under; absent means `system`. */
+  readonly category?: NotificationCategory
 }
 
 /** Why a declaration's `snoozeKey` is refused, or null when it is fine (or absent). */
@@ -158,6 +163,8 @@ export interface AddonEventSpec<S extends z.ZodObject = z.ZodObject> {
   readonly payload: S
   /** A payload key naming the event's SUBJECT; see {@link AddonEventKind.snoozeKey}. */
   readonly snoozeKey?: string
+  /** The notification category an event of this kind is delivered under; absent means `system`. */
+  readonly category?: NotificationCategory
 }
 
 /** A declared kind: its name, the Zod payload schema that guards every emit and the wire declaration. */
@@ -197,6 +204,7 @@ export function defineAddonEvents<const T extends Readonly<Record<string, AddonE
       noise: spec.noise === true,
       payload: json,
       ...(spec.snoozeKey === undefined ? {} : { snoozeKey: spec.snoozeKey }),
+      ...(spec.category === undefined ? {} : { category: spec.category }),
     })
     if (!parsed.success) {
       const why = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
