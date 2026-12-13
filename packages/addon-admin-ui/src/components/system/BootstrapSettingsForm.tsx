@@ -17,6 +17,7 @@ import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { FormSaveBar } from '../form-builder/FormSaveBar'
 import { useBootstrapForm, useSaveBootstrapForm } from '../../hooks/use-bootstrap-form'
 import { usePageSaveSection } from '../settings/page-save'
+import { useFormProblems } from '../../lib/use-form-problems'
 import { flatFormValues } from '../../lib/config-schema-values'
 import { logDroppedKeys } from '../../lib/settings-form-log'
 import { shapeSections } from '../../lib/settings-section-shape'
@@ -110,9 +111,12 @@ function BootstrapFormBody({
     onDroppedKeys: logDropped,
   })
 
+  const { problem, fieldErrors } = useFormProblems(controller)
+
   const hosted = usePageSaveSection('bootstrap', {
     label: t('system.bootstrapForm.section', 'Server settings'),
     pendingCount: controller.pendingKeys.length,
+    problem,
     save: async () => {
       controller.save()
       await lastSave.current
@@ -136,6 +140,7 @@ function BootstrapFormBody({
         values={controller.values}
         onChange={controller.changeMany}
         disabled={save.isPending}
+        fieldErrors={fieldErrors}
       />
       {hosted ? null : (
         <FormSaveBar
@@ -143,6 +148,7 @@ function BootstrapFormBody({
           onSave={() => controller.save()}
           onDiscard={() => controller.discard()}
           saving={save.isPending}
+          problem={problem}
         />
       )}
     </div>

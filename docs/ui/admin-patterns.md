@@ -232,6 +232,11 @@ pending changes and sticks to the scroll parent.
   save per row.
 - One save sends one patch for everything pending. A failed save keeps the
   draft and names the error; it never half-applies silently.
+- A Save that cannot go says why. A form on the settings-form engine passes
+  `useFormProblems(form)` to the bar (`problem`) and to `ConfigFormBuilder`
+  (`fieldErrors`): a broken rule the schema declares, or a write the provider
+  refused, is named with the field's label in the bar and drawn under the field.
+  A field's refusal is retired when the operator edits that field.
 - Navigating away with pending edits asks before dropping them.
 - The exceptions are the ones that ARE the action: a live device control (a
   switch that turns a light on, a slider that dims it), a one-shot button

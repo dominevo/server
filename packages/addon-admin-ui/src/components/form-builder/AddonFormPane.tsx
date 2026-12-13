@@ -23,6 +23,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import type { ConfigUISchemaWithValues } from '@dominevo/types'
 import { ConfigFormBuilder, useSettingsForm, WEB_FIELD_WIDGETS } from '@dominevo/ui-library'
 import { ADMIN_FORM_PROPS } from './admin-form-props'
+import { useFormProblems } from '../../lib/use-form-problems'
 import { logDroppedKeys } from '../../lib/settings-form-log'
 
 export interface AddonFormPaneState {
@@ -31,6 +32,8 @@ export interface AddonFormPaneState {
   readonly pendingKeys: readonly string[]
   /** Pending deferred-edit values keyed by field key. */
   readonly pendingValues: Record<string, unknown>
+  /** Why this pane's pending edits cannot be saved (a broken rule, a refused write). */
+  readonly problem?: string
 }
 
 export interface AddonFormPaneHandle {
@@ -107,6 +110,8 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
       [form],
     )
 
+    const { problem, fieldErrors } = useFormProblems(form)
+
     // Notify parent on pending change via stable signature. Ref avoids
     // stale-closure on the callback identity.
     const pendingKeys = form.pendingKeys
@@ -121,8 +126,13 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
     useEffect(() => {
       const pendingValues: Record<string, unknown> = {}
       for (const k of pendingKeys) pendingValues[k] = form.values[k]
-      stateChangeRef.current({ addonId, pendingKeys, pendingValues })
-    }, [addonId, pendingKeysSignature, pendingValuesSignature])
+      stateChangeRef.current({
+        addonId,
+        pendingKeys,
+        pendingValues,
+        ...(problem !== undefined ? { problem } : {}),
+      })
+    }, [addonId, pendingKeysSignature, pendingValuesSignature, problem])
 
     const handleAction = useMemo(() => {
       if (!onAction) return undefined
@@ -137,6 +147,7 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
         onChange={form.changeMany}
         disabled={disabled}
         onAction={handleAction}
+        fieldErrors={fieldErrors}
       />
     )
   },

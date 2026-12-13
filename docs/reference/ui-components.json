@@ -3973,6 +3973,13 @@
       ]
     },
     {
+      "name": "collectFormProblems",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/problems.ts",
+      "summary": "The fields that explain why Save cannot go (broken rules) or why a write did not land (provider refusals). A broken rule wins over a write message for the same key: it is what the operator must fix first."
+    },
+    {
       "name": "colorIdForNode",
       "kind": "function",
       "area": "composites",
@@ -4341,6 +4348,12 @@
           "type": "ComponentType<ConfigFormFieldProps>",
           "optional": true,
           "doc": "The component that draws one field, `ConfigFormField` by default. A host wraps it to take over a field kind the library does not draw itself"
+        },
+        {
+          "name": "fieldErrors",
+          "type": "Readonly<Record<string, string>>",
+          "optional": true,
+          "doc": "Operator text per field key, drawn under that field (a broken rule, a refused write). Empty or absent changes nothing in the DOM."
         }
       ]
     },
@@ -10258,6 +10271,13 @@
       "area": "headless",
       "file": "packages/ui-library/src/headless/settings-form/schema.ts",
       "summary": "Walking a hydrated settings schema: leaf fields, their values and their writers. Platform-free (no DOM)."
+    },
+    {
+      "name": "fieldLabels",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/problems.ts",
+      "summary": "The label of every field key in the plan (groups and sub-tabs walked)."
     },
     {
       "name": "fieldMeta",
