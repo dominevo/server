@@ -40,7 +40,6 @@ import type {
 } from '@dominevo/types'
 import {
   isKeychainStoredField,
-  isSecretClear,
   isSecretFieldView,
   type TimeWindow,
   TimeWindowDraftSchema,
@@ -117,6 +116,7 @@ import { sanitizeInfoHtml } from './sanitize-info-html.js'
 import { TimeWindowInput } from './time-window-input/TimeWindowInput'
 import { TimezoneSelector } from './timezone-selector'
 import { WidgetSlot } from './widget-slot'
+import { resolveActionParams } from '../headless/settings-form/actions'
 import { isFieldVisible } from '../headless/settings-form/visibility'
 import { Selector, formatDateTimeInputValue, parseDateTimeInputValue } from '../selector'
 
@@ -2232,26 +2232,6 @@ function ButtonField({
 // the current form snapshot, invokes the action via the parent's
 // `onAction(action, key, input)` channel, and renders the result as a
 // `<select>` whose option labels/values are mapped per `field.mapOption`.
-
-function resolveActionParams(
-  field: {
-    paramsFromForm?: Readonly<Record<string, string>>
-    paramsStatic?: Readonly<Record<string, unknown>>
-  },
-  values: Record<string, unknown>,
-): Record<string, unknown> {
-  const params: Record<string, unknown> = { ...field.paramsStatic }
-  if (field.paramsFromForm) {
-    for (const [paramKey, formKey] of Object.entries(field.paramsFromForm)) {
-      const v = values[formKey]
-      // A keychain secret the form knows only as its view is sent AS the view:
-      // the action's owner resolves it to its own stored value (D789). A
-      // pending "Clear" is never a parameter.
-      if (v !== undefined && v !== null && v !== '' && !isSecretClear(v)) params[paramKey] = v
-    }
-  }
-  return params
-}
 
 function AddonActionSelectField({
   field,

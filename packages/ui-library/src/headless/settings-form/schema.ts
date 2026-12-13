@@ -108,3 +108,30 @@ export function findWriter(
   }
   return found
 }
+
+function isRecordLike(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * The wire boundary: a hydrated schema that arrived as JSON (a hub answer, a
+ * stored fixture). Checks the frame the engine walks — sections with an id and
+ * a field list — and refuses anything else by name. Field contents are the
+ * hub's contract (`ConfigField` crosses the cap boundary unchecked) and are not
+ * re-validated here.
+ */
+export function parseHydratedSchema(json: unknown): ConfigUISchemaWithValues {
+  if (!isRecordLike(json) || !Array.isArray(json['sections'])) {
+    throw new Error('settings schema: `sections` is not a list')
+  }
+  for (const section of json['sections']) {
+    if (
+      !isRecordLike(section) ||
+      typeof section['id'] !== 'string' ||
+      !Array.isArray(section['fields'])
+    ) {
+      throw new Error('settings schema: a section has no id or no field list')
+    }
+  }
+  return json as unknown as ConfigUISchemaWithValues
+}

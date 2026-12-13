@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - DialogContent takes an inline prop that draws the dialog open in the page flow, for galleries and design captures
 - Live view keeps its audio after a camera reconnects
 - Headless settings-form engine (field visibility, device section placement and role checks, the save controller, instance form values) now ships in the headless entry for native apps
+- Headless settings-form engine gains the field-kind traits table, the form plan, validation, call-descriptor writers (one device batch per Save) and useSettingsForm
 
 ## [0.1.60] - 2026-12-13
 
