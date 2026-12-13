@@ -123,10 +123,8 @@ export function ShareSheet({
 
   return (
     <PushedFrame
-      title={
-        share === null ? t('net.share.addTitle', { host: host.label }) : t('net.share.editTitle')
-      }
-      {...(share === null ? {} : { subtitle: share.label ?? share.name })}
+      title={share === null ? t('net.share.addTitle') : t('net.share.editTitle')}
+      subtitle={host.label}
       onClose={onClose}
       testID="net-share-sheet"
       footer={

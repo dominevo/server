@@ -34,6 +34,23 @@ export function ProtocolGlyph({
   )
 }
 
+/** A glyph with a word beside it, for a connection that is not a share (the terminal). */
+export function GlyphLabel({
+  icon,
+  text,
+}: {
+  readonly icon: string
+  readonly text: string
+}): React.JSX.Element {
+  const { colors } = useKitTheme()
+  return (
+    <View style={styles.row} accessibilityLabel={text}>
+      <Icon name={icon} size={ICON.md} color={colors.foregroundMuted} />
+      <Text style={[styles.name, { color: colors.foregroundMuted }]}>{text}</Text>
+    </View>
+  )
+}
+
 export function ProtocolChoice({
   protocol,
   selected,
@@ -46,7 +63,11 @@ export function ProtocolChoice({
   readonly onPress: () => void
 }): React.JSX.Element {
   const { colors } = useKitTheme()
-  const ink = selected ? colors.primaryForeground : colors.foreground
+  const ink = selected
+    ? colors.primaryForeground
+    : disabled
+      ? colors.foregroundMuted
+      : colors.foreground
   return (
     <Pressable
       onPress={onPress}
@@ -57,9 +78,13 @@ export function ProtocolChoice({
       style={[
         styles.choice,
         {
-          backgroundColor: selected ? colors.primary : colors.surface,
-          borderColor: selected ? colors.primary : colors.border,
-          opacity: disabled ? 0.5 : 1,
+          backgroundColor: selected
+            ? colors.primary
+            : disabled
+              ? colors.surfaceHover
+              : colors.surface,
+          borderColor: selected ? colors.primary : disabled ? colors.borderSubtle : colors.border,
+          opacity: disabled ? 0.45 : 1,
         },
       ]}
     >

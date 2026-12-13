@@ -229,6 +229,10 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   hidden: { display: 'none' },
-  protocolBar: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING.md },
+  protocolBar: {
+    paddingHorizontal: SCREEN_GUTTER,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.lg,
+  },
   page: { padding: SCREEN_GUTTER, gap: SPACING['2xl'] },
 })

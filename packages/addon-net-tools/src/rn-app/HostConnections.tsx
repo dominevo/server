@@ -7,7 +7,7 @@ import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useConfirm, useNotice } from '@dominevo/viewer-kit'
 import { ActionButton, Block, CardRow, Muted, Primary } from './NetUi.js'
-import { ProtocolGlyph } from './ProtocolGlyph.js'
+import { GlyphLabel, ProtocolGlyph } from './ProtocolGlyph.js'
 import { useNetActions } from './net-api.js'
 import { errorText } from './net-model.js'
 import type { NetHostRow, NetShareRow } from './net-schemas.js'
@@ -62,8 +62,11 @@ export function HostConnections({
     <Block title={t('net.connections.title')}>
       {host.terminal.ssh ? (
         <CardRow first onPress={() => onOpen({ kind: 'terminal' })}>
-          <Primary text={t('net.hostbar.terminal')} />
-          <Muted text={`SSH · ${String(host.terminal.port)}`} />
+          <View style={styles.head}>
+            <Primary text={t('net.hostbar.terminal')} />
+            <GlyphLabel icon="terminal" text="SSH" />
+          </View>
+          <Muted text={t('net.connections.port', { port: String(host.terminal.port) })} />
         </CardRow>
       ) : null}
       {host.shares.map((share, index) => (
