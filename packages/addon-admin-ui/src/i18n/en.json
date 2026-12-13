@@ -15739,5 +15739,35 @@
       "cancel": "Cancel",
       "confirm": "Add {{count}}"
     }
+  },
+  "designGallery": {
+    "title": "Design gallery",
+    "subtitle": "Every library component in its variants, for capture into Figma. Static fixtures only.",
+    "theme": {
+      "label": "Theme",
+      "page": "Page",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "width": {
+      "label": "Width",
+      "desktop": "Desktop",
+      "tablet": "Tablet",
+      "phone": "Phone"
+    },
+    "limit": "Not fully drawn: {{reason}}",
+    "pending": {
+      "title": "Not yet drawn ({{count}})",
+      "hint": "Library components that have no entry yet; each one is drawn by adding it to the gallery."
+    },
+    "tokens": {
+      "title": "Tokens",
+      "hint": "Colour, radius, spacing and type tokens, named as in the theme so Figma variables can be matched by name.",
+      "colour": "Colour (dark / light)",
+      "radius": "Radius",
+      "spacing": "Spacing",
+      "type": "Type",
+      "typeSample": "The quick brown fox"
+    }
   }
 }

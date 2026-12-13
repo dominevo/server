@@ -15761,5 +15761,35 @@
       "cancel": "Annulla",
       "confirm": "Aggiungi {{count}}"
     }
+  },
+  "designGallery": {
+    "title": "Galleria dei componenti",
+    "subtitle": "Ogni componente della libreria con le sue varianti, per la cattura in Figma. Solo dati statici.",
+    "theme": {
+      "label": "Tema",
+      "page": "Pagina",
+      "light": "Chiaro",
+      "dark": "Scuro"
+    },
+    "width": {
+      "label": "Larghezza",
+      "desktop": "Desktop",
+      "tablet": "Tablet",
+      "phone": "Telefono"
+    },
+    "limit": "Non disegnato per intero: {{reason}}",
+    "pending": {
+      "title": "Non ancora disegnati ({{count}})",
+      "hint": "Componenti della libreria senza voce nella galleria; si disegnano aggiungendoli alla galleria."
+    },
+    "tokens": {
+      "title": "Token",
+      "hint": "Token di colore, raggio, spaziatura e testo, con il nome del tema per abbinare le variabili di Figma.",
+      "colour": "Colore (scuro / chiaro)",
+      "radius": "Raggio",
+      "spacing": "Spaziatura",
+      "type": "Testo",
+      "typeSample": "Quel rapido volpino"
+    }
   }
 }

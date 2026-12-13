@@ -1143,3 +1143,21 @@ npm run ui:shots -- --hub https://192.168.1.50:4443 --route /addon/<id>/<page> [
 - Contact sheets (ffmpeg, skipped with a note when it is missing), one per state:
   `<route>--sheet-phone.png` (light|dark at 390, plus 360 with `--audit`) and
   `<route>--sheet-desktop.png`.
+
+## The design gallery: every library component, named for Figma
+
+`/system/design-gallery` (admin only; `packages/addon-admin-ui/src/pages/system/design-gallery/`)
+draws library components in their real variants from static fixtures, with no
+hub call. Each variant is a frame whose `data-figma-name` and visible label are
+the same `Component / Axis=value, Axis=value` string, and a Tokens block shows the
+colour, radius, spacing and type tokens by their theme names, so a capture of the
+page into Figma yields named layers and variables. `?theme=page|light|dark` and
+`?width=desktop|tablet|phone` set the switches.
+
+- **A new library component needs an entry.** The list of components is read from
+  `docs/reference/ui-components.json`; `design-gallery.spec.tsx` fails naming any
+  component with neither an entry (`entries-*.tsx`, built with `matrixEntry` /
+  `listEntry`) nor a line in `gallery-pending.json`. That file is a baseline that
+  only shrinks: drawing a component removes its line.
+- **What is exempt:** providers and the `Connected*` cards (they read live hub data).
+- **A modal is drawn open in the flow** with `DialogContent inline`.
