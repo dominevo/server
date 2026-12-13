@@ -185,6 +185,7 @@ import type { RuleDeviceOption } from './rule-device-filter'
 import {
   fieldSupportForSelection,
   selectionSupportsLiveGrant,
+  selectionSupportsMediaType,
   targetFieldsOf,
 } from './rule-form-target-settings'
 import { ruleScopeList } from './rule-scope-model'
@@ -1857,6 +1858,32 @@ function RuleFormDialog({
                       'system.notificationRules.attachAnMp4ClipAround',
                       'Attach an MP4 clip around the event',
                     )}
+                  </label>
+                  <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
+                    <Checkbox
+                      checked={form.mediaAudio}
+                      onChange={(e) => patch({ mediaAudio: e.target.checked })}
+                      className="accent-primary mt-0.5"
+                      data-testid="rule-media-audio"
+                    />
+                    <span>
+                      {t(
+                        'system.notificationRules.attachTheAudioOfTheEvent',
+                        'Attach the audio of the event',
+                      )}
+                      {form.mediaAudio &&
+                        !selectionSupportsMediaType('audio', form.targetIds, targets, kinds) && (
+                          <span
+                            className="block text-caption text-warning"
+                            data-testid="rule-media-audio-unsupported"
+                          >
+                            {t(
+                              'system.notificationRules.audioUnsupported',
+                              'None of the selected targets supports audio.',
+                            )}
+                          </span>
+                        )}
+                    </span>
                   </label>
                   <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
                     <Checkbox

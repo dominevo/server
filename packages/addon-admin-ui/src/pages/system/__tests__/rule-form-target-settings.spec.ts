@@ -13,6 +13,7 @@ import {
   fieldSupportForSelection,
   overridesForSave,
   selectionSupportsLiveGrant,
+  selectionSupportsMediaType,
   targetFieldsOf,
   writeTargetOverride,
   writeTargetParam,
@@ -167,5 +168,33 @@ describe('selectionSupportsLiveGrant (D1165)', () => {
   })
   it('one target that declares live-grant is enough', () => {
     expect(selectionSupportsLiveGrant(['n', 'a'], targets, kinds)).toBe(true)
+  })
+})
+
+describe('selectionSupportsMediaType audio (planning#1172)', () => {
+  const AUDIO_CAPS: TargetKindCaps = {
+    ...PUSH_CAPS,
+    attachments: { mediaTypes: ['image', 'audio'], mode: 'url', max: 8 },
+  }
+  const kinds: DeliveryKindRef[] = [
+    { kind: 'app', addonId: 'notifiers', caps: AUDIO_CAPS },
+    { kind: 'ntfy', addonId: 'notifiers', caps: PUSH_CAPS },
+  ]
+  const target = (id: string, kind: string): Target => ({
+    id,
+    name: id,
+    kind,
+    addonId: 'notifiers',
+    enabled: true,
+    config: {},
+  })
+  const targets = [target('a', 'app'), target('n', 'ntfy')]
+
+  it('a kind without audio is unsupported, one that declares it is enough', () => {
+    expect(selectionSupportsMediaType('audio', ['n'], targets, kinds)).toBe(false)
+    expect(selectionSupportsMediaType('audio', ['n', 'a'], targets, kinds)).toBe(true)
+  })
+  it('does not mistake audio for live-grant', () => {
+    expect(selectionSupportsMediaType('live-grant', ['a'], targets, kinds)).toBe(false)
   })
 })

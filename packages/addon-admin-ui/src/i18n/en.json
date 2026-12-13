@@ -589,7 +589,9 @@
       "noRuleTypes": "No rule types available",
       "liveViewLink": "Live view link",
       "liveViewLinkHelp": "The app opens a 10-minute live view of the camera. Only targets that support it receive it.",
-      "liveViewLinkUnsupported": "None of the selected targets supports a live view link."
+      "liveViewLinkUnsupported": "None of the selected targets supports a live view link.",
+      "attachTheAudioOfTheEvent": "Attach the audio of the event",
+      "audioUnsupported": "None of the selected targets supports audio."
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simulate an event",

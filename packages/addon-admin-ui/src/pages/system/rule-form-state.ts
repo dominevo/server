@@ -112,6 +112,8 @@ export interface NcRuleFormState {
   readonly mediaGif: boolean
   /** Also attach an MP4 clip of the same cut. */
   readonly mediaClip: boolean
+  /** `media.audio`: attach the event's audio (planning#1172). Absent = off. */
+  readonly mediaAudio: boolean
   /** `media.live`: a one-shot live-view link for the app (D1165). Absent = off. */
   readonly mediaLive: boolean
   /** Stream profile for the gif/clip; undefined = the cheapest assigned. */
@@ -419,6 +421,7 @@ export function emptyRuleForm(
     mediaShowSubjectPath: false,
     mediaGif: false,
     mediaClip: false,
+    mediaAudio: false,
     mediaLive: false,
     mediaProfile: undefined,
     mediaClipSpeed: undefined,
@@ -472,6 +475,7 @@ export function ruleToForm(rule: NcRule): NcRuleFormState {
     mediaShowSubjectPath: rule.media.showSubjectPath === true,
     mediaGif: rule.media.gif === true,
     mediaClip: rule.media.clip === true,
+    mediaAudio: rule.media.audio === true,
     mediaLive: rule.media.live === true,
     mediaProfile: rule.media.profile,
     mediaClipSpeed: rule.media.clipSpeed,

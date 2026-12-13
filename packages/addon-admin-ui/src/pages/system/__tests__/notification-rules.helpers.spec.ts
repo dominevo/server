@@ -1297,6 +1297,34 @@ describe('clip pre/post-roll survive an admin save (final review I5 follow-up)',
   })
 })
 
+describe('media.audio round-trips through the editor (planning#1172)', () => {
+  it('loads, saves and keeps the window an audio-only rule needs', () => {
+    const rule = sampleRule({
+      media: { attach: 'best', audio: true, clipPreRollSec: 5, clipPostRollSec: 8 },
+    })
+    const form = ruleToForm(rule)
+    expect(form.mediaAudio).toBe(true)
+    const input = buildRuleInput(form, rulePreservedFields(rule), CATALOG)
+    expect(input.media.audio).toBe(true)
+    expect(input.media.clipPreRollSec).toBe(5)
+  })
+
+  it('an unchecked box writes no audio key', () => {
+    const rule = sampleRule({ media: { attach: 'best', audio: true } })
+    const input = buildRuleInput(
+      { ...ruleToForm(rule), mediaAudio: false },
+      rulePreservedFields(rule),
+      CATALOG,
+    )
+    expect(input.media).not.toHaveProperty('audio')
+  })
+
+  it('the Notification tab lists the field', () => {
+    const tab = NC_RULE_TABS.find((t) => t.key === 'notification')
+    expect(tab?.fields).toContain('mediaAudio')
+  })
+})
+
 describe('D637 — family sections in the admin list', () => {
   it('lists Devices, System and Alarm beside the camera sections, with admin wording', () => {
     expect(NC_RULE_SECTIONS.map((s) => s.key)).toEqual([

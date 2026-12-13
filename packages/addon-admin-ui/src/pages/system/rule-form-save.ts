@@ -340,6 +340,7 @@ export function buildRuleInput(
             : {}),
           ...(form.mediaGif ? { gif: true } : {}),
           ...(form.mediaClip ? { clip: true } : {}),
+          ...(form.mediaAudio ? { audio: true } : {}),
           // D1165: a live-view link needs a camera subject, which `carriesMedia` is.
           ...(form.mediaLive ? { live: true } : {}),
           ...(form.mediaProfile !== undefined ? { profile: form.mediaProfile } : {}),
@@ -360,10 +361,12 @@ export function buildRuleInput(
             : {}),
           // The clip window only while footage is cut, as the viewer writes it:
           // a roll with no gif or clip is a knob nothing reads.
-          ...((form.mediaGif || form.mediaClip) && preserve?.media?.clipPreRollSec !== undefined
+          ...((form.mediaGif || form.mediaClip || form.mediaAudio) &&
+          preserve?.media?.clipPreRollSec !== undefined
             ? { clipPreRollSec: preserve.media.clipPreRollSec }
             : {}),
-          ...((form.mediaGif || form.mediaClip) && preserve?.media?.clipPostRollSec !== undefined
+          ...((form.mediaGif || form.mediaClip || form.mediaAudio) &&
+          preserve?.media?.clipPostRollSec !== undefined
             ? { clipPostRollSec: preserve.media.clipPostRollSec }
             : {}),
         },
