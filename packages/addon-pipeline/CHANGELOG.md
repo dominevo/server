@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-13
+
 ### Added
 
 - The stream broker keeps the last seconds of camera audio beside the clip and cuts it into an m4a for a notification

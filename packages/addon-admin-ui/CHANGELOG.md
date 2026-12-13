@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.98] - 2026-12-13
+
 ### Added
 
 - The rule editor has an "Attach the audio of the event" option, with a warning when no selected target supports audio
