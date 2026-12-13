@@ -74,7 +74,7 @@ vi.mock('@dominevo/ui-library', async () => {
       data: [{ manifest: { id: 'export-alexa', name: 'Alexa' } }],
     }),
     useAddonSettingsUpdateGlobalSettings: noopMutation,
-    useAddonSettingsUpdateScopedSettings: noopMutation,
+    useCapCallExecutor: () => ({ execute: async () => [], pending: false }),
     useAddonSettingsUpdateDeviceSettings: noopMutation,
     useDecoderReprobeHwaccel: noopMutation,
     useAudioAnalyzerReprobeAudioEngine: noopMutation,
