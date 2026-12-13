@@ -22,6 +22,8 @@ import { scrubSecrets, scrubValue } from './scrub.js'
 export const CONFIRM_TTL_MS: number = 5 * 60_000
 /** Outstanding dry runs kept at once; the oldest is dropped beyond this. */
 export const MAX_OUTSTANDING_TOKENS = 16
+/** Evicted token ids remembered, so a late confirm can be told it was evicted. */
+const MAX_REMEMBERED_EVICTIONS = 256
 
 export type AuditPhase = 'dry-run' | 'execute' | 'refused' | 'failed' | 'executed'
 
@@ -92,6 +94,8 @@ export const MUTATIONS_DISABLED_REASON =
 
 export class MutationGate {
   private readonly outstanding = new Map<string, Outstanding>()
+  /** Tokens dropped to make room, oldest first, bounded. */
+  private readonly evicted = new Set<string>()
   private readonly audit: AuditSink
   private readonly now: () => number
   private readonly newToken: () => string
@@ -129,6 +133,7 @@ export class MutationGate {
       const oldest = this.outstanding.keys().next()
       if (oldest.done) break
       this.outstanding.delete(oldest.value)
+      this.rememberEviction(oldest.value)
     }
     const confirmToken = this.newToken()
     const expiresAt = this.now() + this.ttlMs
@@ -146,6 +151,12 @@ export class MutationGate {
     const found = this.outstanding.get(token)
     this.outstanding.delete(token)
     if (!found) {
+      if (this.evicted.delete(token)) {
+        return {
+          ok: false,
+          reason: `confirm_token was evicted: more than ${MAX_OUTSTANDING_TOKENS} pending dry runs, re-run the dry run (call the tool again without confirm_token) and confirm each in turn`,
+        }
+      }
       return {
         ok: false,
         reason:
@@ -172,6 +183,15 @@ export class MutationGate {
       }
     }
     return { ok: true }
+  }
+
+  private rememberEviction(token: string): void {
+    this.evicted.add(token)
+    while (this.evicted.size > MAX_REMEMBERED_EVICTIONS) {
+      const oldest = this.evicted.values().next()
+      if (oldest.done) break
+      this.evicted.delete(oldest.value)
+    }
   }
 
   private sweep(): void {

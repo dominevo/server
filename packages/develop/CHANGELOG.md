@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The generic API tool points the camera scan and adopt mutations at their curated MCP tools
+- A confirm token dropped by a burst of more than 16 dry runs now says it was evicted, instead of reading as unknown or expired
 
 ## [0.1.11] - 2026-12-13
 
