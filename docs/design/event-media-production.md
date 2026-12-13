@@ -212,12 +212,16 @@ is "keep both paths forever".
 
 ## Open, and deliberately so
 
-- **The produced clip has no audio.** The AnnexB clip ring retains video
-  packets; the deleted fMP4 seam carried in-band AAC. Closing this means
-  retaining audio packets alongside and muxing a second input in
-  `renderPreBufferClip` — a broker change of moderate size, and the right one.
-  It is NOT a reason to run a second fragmenter: the window is worth more than
-  the audio, and the window is what the operator reported.
+- **The produced mp4 still has no audio track; the audio is its own artifact
+  (planning#1172, closed).** The broker keeps a second, small ring of the
+  camera's compressed audio frames beside the clip ring, stamped with the wall
+  clock so it shares the video's coverage window, and `produceEventMedia`
+  takes `kinds: ['audio']` to cut it into `audio/mp4` (AAC copied, G.711
+  transcoded to AAC, 512 KiB cap). A muted camera, a camera with no audio
+  track, Opus, a ring that no longer holds the window, a missing ffmpeg and an
+  over-budget result each come back as `audioOmitted` with a reason, and the
+  notification centre logs it with the device id. Muxing the audio INTO the
+  clip stays out of scope: the window is worth more than the audio.
 - **The pre-roll is bounded by what the ring held.** 25 s today, arming
   opportunistically. If a rule ever asks for more pre-roll than the ring can
   hold, the depth becomes a setting with the per-second cost above as its

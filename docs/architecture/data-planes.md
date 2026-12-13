@@ -359,6 +359,15 @@ measurements of everything in this block, on a reproduction of the hub's load
 (47 brokers, ~115 Mbps, 38 RTSP clients), are in
 `sessions.md` (planning repo: sessions/sessions.md) under 2026-10-15.
 
+**The broker keeps a second, audio-only ring beside the clip ring (planning#1172).**
+`StreamBroker.setClipRetention` sizes both together; the audio ring (1 MiB cap)
+holds the camera's compressed audio frames (RFC 3640 AAC depacketized from RTP,
+raw frames from a push source, G.711 as-is), filled after the mute guards and
+before any demand gate, never decoded, stamped with the wall clock so a window
+chosen from the video's `coverage` selects the same moment. Opus is refused as
+`codec-unsupported`. `event-audio-clip.ts` turns a window of it into `audio/mp4`
+through an injected ffmpeg spawn; every refusal is a typed `audioOmitted`.
+
 **The broker's `EncodedPacket` is one ACCESS UNIT — one picture — never one
 NAL.** `stream-broker/stream-broker/access-unit-assembler.ts` groups the
 depacketizer's NALs by RTP timestamp and marker bit (the marker flushes on the

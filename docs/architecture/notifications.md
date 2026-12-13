@@ -3462,6 +3462,26 @@ conclude `ring` for a window the ring has already dropped.
 Fail-closed is the contract everywhere here: a missing gif never fails a
 notification.
 
+## The event's audio (planning#1172)
+
+A rule's `media.audio` attaches the sound of the event as an `audio/mp4`
+(`event.m4a`) artifact, indexed as `event-audio`. It is cut by the same
+`produceEventMedia` call as the gif and the clip (one ask, `kinds` gains
+`'audio'`), from the broker's audio ring over the same coverage window. When it
+cannot be cut, the reason (`no-audio-track`, `muted`, `not-retained`,
+`codec-unsupported`, `no-ffmpeg`, `encode-failed`, `over-budget`, or on the
+notification centre side `ring-expired`, `hub-predates-audio`,
+`fallback-has-no-audio`, `produce-failed`, `handle-lost`) is logged as
+`event audio omitted` with `tags: { deviceId }`; the rest of the notification
+still goes out. An audio-only rule skips the mp4 mux entirely.
+
+Attachment order is still, gif, clip, audio, then linked-camera stills, so the
+phone's size shrink cuts from the bottom. A target kind that does not declare
+`audio` drops it in the degrade engine as `attachment:audio` (Pushover). The
+Dominevo app kind declares `audio` and raises its media cap from 4 to 8; an app
+registered below 0.1.83 (or with no version) is sent at most four media entries
+and no `AUDIO:` entry, with one log line naming what was withheld.
+
 ## Attachments carry bytes AND a URL
 
 Every attachment ships `{ bytes, url }` where the artifact plane can mint one:
