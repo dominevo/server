@@ -25902,6 +25902,13 @@
       "summary": "Pure helper — maps a verbatim HA condition string to a tint. Exhaustive over the known condition set with a neutral default."
     },
     {
+      "name": "WEB_FIELD_WIDGETS",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/config-form-field.tsx",
+      "summary": "The web's widget for every field kind. Typed over the engine's kinds: a kind added to `@dominevo/types` is a compile error here until a widget (or the host's custom renderer) is named for it. `FIELD_KIND_TRAITS` class…"
+    },
+    {
       "name": "WidgetMetricCard",
       "kind": "component",
       "area": "composites",

@@ -16,7 +16,7 @@
  */
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ConfigSectionWithValues, ConfigUISchemaWithValues } from '../../types/config-ui'
-import { ConfigFormBuilder } from '@dominevo/ui-library'
+import { ConfigFormBuilder, planSettingsForm, WEB_FIELD_WIDGETS } from '@dominevo/ui-library'
 import { ADMIN_FORM_PROPS } from './admin-form-props'
 import { FormSaveBar } from './FormSaveBar'
 import { SchemaTabBar } from './SchemaTabBar'
@@ -92,33 +92,38 @@ export function TabbedSettingsForm({
   hideSaveBar = false,
   leadingTabs = [],
 }: TabbedSettingsFormProps) {
-  const tabs = schema.tabs ?? []
+  // The tab strip and the section grouping are the engine's: the same plan the viewer draws.
+  // Ad-hoc tab ids without a declared label fall through to the raw id; a driver must reference a
+  // well-known tab id or declare its own in `schema.tabs` (a label is never synthesised here).
+  const plan = useMemo(
+    () =>
+      planSettingsForm(
+        schema,
+        { ...visibilityContext, ...values },
+        {
+          registry: WEB_FIELD_WIDGETS,
+          // Role gating of a field is `ConfigFormField`'s own; the plan is asked for tabs only.
+          isAdmin: true,
+        },
+      ),
+    [schema, values, visibilityContext],
+  )
 
   const sectionsByTab = useMemo(() => {
     const groups = new Map<string, ConfigSectionWithValues[]>()
-    for (const section of schema.sections) {
-      const tabId = section.tab ?? 'general'
-      const existing = groups.get(tabId) ?? []
+    plan.sections.forEach((planned, index) => {
+      const section = schema.sections[index]
+      if (section === undefined) return
+      const existing = groups.get(planned.tab) ?? []
       existing.push(section)
-      groups.set(tabId, existing)
-    }
+      groups.set(planned.tab, existing)
+    })
     return groups
-  }, [schema.sections])
+  }, [plan, schema.sections])
 
-  const declaredIds = new Set(tabs.map((t) => t.id))
   const orderedTabs = [
     ...leadingTabs.map((t) => ({ id: t.id, label: t.label })),
-    ...tabs,
-    ...[...sectionsByTab.keys()]
-      .filter((id) => !declaredIds.has(id))
-      // Ad-hoc tab ids without a declared label fall through to the raw
-      // id — drivers must either reference a well-known tab id (whose
-      // label comes from `WELL_KNOWN_TAB_MAP`) or declare their own via
-      // `schema.tabs` in the addon contribution. We don't synthesise a
-      // label from the id at render time; that produces awkward strings
-      // for camelCase / kebab-case ids and silently masks missing
-      // declarations.
-      .map((id) => ({ id, label: id, icon: 'wrench', order: 100 })),
+    ...plan.tabs.map((t) => ({ id: t.id, label: t.label })),
   ]
 
   const firstTabId = orderedTabs[0]?.id ?? 'general'
