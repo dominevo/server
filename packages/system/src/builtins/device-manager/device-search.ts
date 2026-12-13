@@ -49,7 +49,7 @@ export interface SearchCapFields {
 export interface DeviceSearchDeps {
   /** The caller's fleet (`listAll`, slim). */
   readonly listDevices: () => Promise<readonly DeviceInfo[]>
-  /** Capability names bound to each device, wrapper caps already dropped. */
+  /** Capability names bound to each device, wrapper caps included (a wrapper binding makes a device compatible). */
   readonly boundCaps: (
     deviceIds: readonly number[],
   ) => Promise<ReadonlyMap<number, readonly string[]>>

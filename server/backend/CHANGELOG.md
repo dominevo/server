@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- Camera pickers that ask for cameras by their stream binding list the cameras again
 
 ## [0.1.126] - 2026-12-13
 

@@ -74,6 +74,7 @@ import {
   wireableEntryForDef,
 } from './device-aggregation.js'
 import { searchDevices } from './device-search.js'
+import { makeSearchCapSources } from './device-search-sources.js'
 import { mergeAggregates } from './device-aggregation-merge.js'
 import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
 import {
@@ -586,32 +587,21 @@ export class DeviceManagerAddon extends BaseAddon {
     pctx: ProviderContext,
     input: Parameters<IDeviceManagerProvider['search']>[0],
   ): ReturnType<IDeviceManagerProvider['search']> {
-    const registry = this.capabilityRegistry
+    const sources = makeSearchCapSources({
+      registry: this.capabilityRegistry,
+      bindingsBatch: (deviceIds) => getBindingsBatch(this.bindingsDeps, { deviceIds }),
+      wireableEntry: wireableEntryForDef,
+    })
     return searchDevices(
       {
         listDevices: () => queries.listAll(pctx, { projection: 'slim' }),
-        boundCaps: async (deviceIds) => {
-          const batch = await getBindingsBatch(this.bindingsDeps, { deviceIds })
-          const out = new Map<number, readonly string[]>()
-          for (const { deviceId, entries } of batch) {
-            out.set(
-              deviceId,
-              entries
-                .map((e) => e.capName)
-                .filter((cap) => {
-                  const def = registry?.getDefinition(cap)
-                  return def !== undefined && def !== null && def.kind !== 'wrapper'
-                }),
-            )
-          }
-          return out
-        },
-        fieldsOf: (cap) => {
-          const def = registry?.getDefinition(cap)
-          return def ? wireableEntryForDef(cap, def) : null
-        },
+        boundCaps: sources.boundCaps,
+        fieldsOf: sources.fieldsOf,
         readStatus: (deviceIds, caps) =>
-          getDeviceStatusAggregateBatch(this.aggregationDeps, { deviceIds, caps }),
+          getDeviceStatusAggregateBatch(this.aggregationDeps, {
+            deviceIds,
+            caps: sources.statusCaps(caps),
+          }),
         listAreas: () => areaActions.listAreas(pctx),
         integrationLabels: async () => {
           const api = this.ctx.api
