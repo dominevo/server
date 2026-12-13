@@ -1937,6 +1937,7 @@ async function bootstrap() {
       {
         platformHeader: request.headers['expo-platform'],
         runtimeHeader: request.headers['expo-runtime-version'],
+        channelHeader: request.headers['expo-channel-name'],
       },
       `dominevo-${randomBytes(8).toString('hex')}`,
     )
@@ -1945,6 +1946,7 @@ async function bootstrap() {
       else viewerOtaLogger.warn(`manifest ${outcome.status}: ${outcome.reason}`)
       return reply.status(outcome.status).send()
     }
+    viewerOtaLogger.info(`manifest 200: ${outcome.note}`)
     reply.headers(outcome.headers)
     return reply.status(200).send(outcome.body)
   })
@@ -1953,7 +1955,8 @@ async function bootstrap() {
     async (request, reply) => {
       const root = await nativeUpdatesRoot()
       const { key } = request.params
-      const outcome = root === null ? null : resolveNativeAsset(root, key)
+      const outcome =
+        root === null ? null : resolveNativeAsset(root, key, request.headers['expo-channel-name'])
       if (outcome === null || outcome.kind === 'refusal') {
         viewerOtaLogger.warn(
           `asset 404: ${outcome === null ? 'viewer UI is not served' : outcome.reason}`,
