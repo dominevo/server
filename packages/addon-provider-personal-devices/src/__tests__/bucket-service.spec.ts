@@ -28,7 +28,9 @@ const ACCOUNTS = ['root', 'ann', 'bob', 'cat', 'eve', 'dan'].map((id) => ({
 }))
 
 async function setup(options: { readonly senderBurst?: number } = {}) {
-  const memory = makeInMemoryRecords('provider-personal-devices', { now: () => 1_000 })
+  const memory = makeInMemoryRecords('provider-personal-devices', {
+    now: () => 1_000,
+  })
   await memory.records.declare(personalDeviceBucketRecordKinds)
   const store = BucketStore.of(memory.records)
   await store.seedSystemBuckets(1_000)
@@ -79,7 +81,10 @@ describe('system buckets', () => {
     const { store } = await setup()
     await store.delete(SYSTEM_BUCKET_IDS.media)
     expect(await store.seedSystemBuckets(9_999)).toBe(1)
-    expect(await store.get(SYSTEM_BUCKET_IDS.media)).toMatchObject({ system: true, name: 'Media' })
+    expect(await store.get(SYSTEM_BUCKET_IDS.media)).toMatchObject({
+      system: true,
+      name: 'Media',
+    })
   })
 
   it('cannot be deleted, not even by an administrator', async () => {
@@ -109,7 +114,11 @@ describe('a user bucket', () => {
       grants: [{ userId: 'bob', level: 'receive' }],
       caller: ann,
     })
-    expect(made).toMatchObject({ ownerUserId: 'ann', system: false, canManage: true })
+    expect(made).toMatchObject({
+      ownerUserId: 'ann',
+      system: false,
+      canManage: true,
+    })
     const seen = async (c: CapCaller) =>
       (await service.list({ caller: c })).buckets.some((b) => b.id === made.id)
     expect(await seen(ann)).toBe(true)
@@ -147,7 +156,10 @@ describe('a user bucket', () => {
       caller: ann,
     })
     await expect(
-      service.delete({ id: made.id, caller: { userId: 'cat', isAdmin: false } }),
+      service.delete({
+        id: made.id,
+        caller: { userId: 'cat', isAdmin: false },
+      }),
     ).rejects.toThrow(/cannot do this/i)
     await expect(service.delete({ id: made.id, caller: ann })).resolves.toEqual({ deleted: true })
   })
@@ -168,7 +180,11 @@ describe('my state', () => {
       customName: 'Casa',
       caller: bob,
     })
-    expect(mine).toMatchObject({ muted: true, customName: 'Casa', name: 'Family' })
+    expect(mine).toMatchObject({
+      muted: true,
+      customName: 'Casa',
+      name: 'Family',
+    })
     const owner = (await service.list({ caller: ann })).buckets.find((b) => b.id === made.id)
     expect(owner).toMatchObject({ muted: false, customName: null })
     expect(await service.setMyState({ id: made.id, customName: null, caller: bob })).toMatchObject({
@@ -179,7 +195,11 @@ describe('my state', () => {
 
   it('refuses a bucket the caller cannot see', async () => {
     const { service } = await setup()
-    const made = await service.create({ name: 'F', glyph: 'home', caller: ann })
+    const made = await service.create({
+      name: 'F',
+      glyph: 'home',
+      caller: ann,
+    })
     await expect(service.setMyState({ id: made.id, muted: true, caller: eve })).rejects.toThrow(
       /not found/i,
     )
@@ -196,30 +216,58 @@ describe('sendMessage', () => {
       caller: ann,
     })
     await expect(
-      service.sendMessage({ id: made.id, message: { body: 'hi' }, caller: bob }),
+      service.sendMessage({
+        id: made.id,
+        message: { body: 'hi' },
+        caller: bob,
+      }),
     ).rejects.toThrow(/cannot do this/i)
     expect(deliver).not.toHaveBeenCalled()
     await expect(
-      service.sendMessage({ id: SYSTEM_BUCKET_IDS.regular, message: { body: 'x' }, caller: ann }),
+      service.sendMessage({
+        id: SYSTEM_BUCKET_IDS.regular,
+        message: { body: 'x' },
+        caller: ann,
+      }),
     ).rejects.toThrow(/cannot do this/i)
     await expect(
-      service.sendMessage({ id: made.id, message: { body: 'hi' }, caller: ann }),
+      service.sendMessage({
+        id: made.id,
+        message: { body: 'hi' },
+        caller: ann,
+      }),
     ).resolves.toEqual({ sent: 2, failed: 0, muted: 1, skipped: 0 })
   })
 
   it('is limited per bucket and refills with time', async () => {
     const { service, deliver, tick } = await setup()
-    const made = await service.create({ name: 'F', glyph: 'home', caller: ann })
+    const made = await service.create({
+      name: 'F',
+      glyph: 'home',
+      caller: ann,
+    })
     for (let i = 0; i < 5; i += 1) {
-      await service.sendMessage({ id: made.id, message: { body: `m${i}` }, caller: ann })
+      await service.sendMessage({
+        id: made.id,
+        message: { body: `m${i}` },
+        caller: ann,
+      })
     }
     await expect(
-      service.sendMessage({ id: made.id, message: { body: 'one more' }, caller: ann }),
+      service.sendMessage({
+        id: made.id,
+        message: { body: 'one more' },
+        caller: ann,
+      }),
     ).rejects.toThrow(/too many/i)
     expect(deliver).toHaveBeenCalledTimes(5)
     tick(7_000)
     await expect(
-      service.sendMessage({ id: made.id, message: { body: 'again' }, caller: ann }),
+      service.sendMessage({
+        id: made.id,
+        message: { body: 'again' },
+        caller: ann,
+      }),
     ).resolves.toBeDefined()
   })
 })
@@ -252,9 +300,18 @@ describe('who may share a bucket', () => {
     const { service } = await setup()
     const everyone = [{ userId: '*', level: 'receive' as const }]
     await expect(
-      service.create({ name: 'All', glyph: 'home', grants: everyone, caller: ann }),
+      service.create({
+        name: 'All',
+        glyph: 'home',
+        grants: everyone,
+        caller: ann,
+      }),
     ).rejects.toThrow(/every user/i)
-    const mine = await service.create({ name: 'Mine', glyph: 'home', caller: ann })
+    const mine = await service.create({
+      name: 'Mine',
+      glyph: 'home',
+      caller: ann,
+    })
     await expect(service.update({ id: mine.id, grants: everyone, caller: ann })).rejects.toThrow(
       /every user/i,
     )
@@ -288,7 +345,11 @@ describe('who may share a bucket', () => {
       caller: ann,
     })
     await expect(
-      service.update({ id: made.id, grants: [{ userId: 'eve', level: 'receive' }], caller: cat }),
+      service.update({
+        id: made.id,
+        grants: [{ userId: 'eve', level: 'receive' }],
+        caller: cat,
+      }),
     ).rejects.toThrow(/owner of a bucket or an administrator/i)
     expect((await service.update({ id: made.id, name: 'Kin', caller: cat })).name).toBe('Kin')
     expect(
@@ -312,9 +373,17 @@ describe('who may share a bucket', () => {
         caller: ann,
       }),
     ).rejects.toThrow(/does not exist/i)
-    const made = await service.create({ name: 'Real', glyph: 'home', caller: ann })
+    const made = await service.create({
+      name: 'Real',
+      glyph: 'home',
+      caller: ann,
+    })
     await expect(
-      service.update({ id: made.id, grants: [{ userId: 'nobody', level: 'manage' }], caller: ann }),
+      service.update({
+        id: made.id,
+        grants: [{ userId: 'nobody', level: 'manage' }],
+        caller: ann,
+      }),
     ).rejects.toThrow(/does not exist/i)
   })
 })
@@ -340,7 +409,11 @@ describe('list privacy', () => {
 
   it("does not list another person's private bucket to an administrator, but lists the system ones", async () => {
     const { service } = await setup()
-    const made = await service.create({ name: 'Private', glyph: 'home', caller: ann })
+    const made = await service.create({
+      name: 'Private',
+      glyph: 'home',
+      caller: ann,
+    })
     const ids = (await service.list({ caller: admin })).buckets.map((b) => b.id)
     expect(ids).not.toContain(made.id)
     expect(ids).toContain(SYSTEM_BUCKET_IDS.admin)
@@ -357,7 +430,11 @@ describe('system names and limits', () => {
         /reserved/i,
       )
     }
-    const made = await service.create({ name: 'Garage', glyph: 'bell', caller: ann })
+    const made = await service.create({
+      name: 'Garage',
+      glyph: 'bell',
+      caller: ann,
+    })
     await expect(service.update({ id: made.id, name: 'Admin', caller: ann })).rejects.toThrow(
       /reserved/i,
     )
@@ -386,7 +463,11 @@ describe('system names and limits', () => {
     const c = await service.create({ name: 'C', glyph: 'bell', caller: ann })
     const d = await service.create({ name: 'D', glyph: 'bell', caller: ann })
     for (const bucket of [a, b, c]) {
-      await service.sendMessage({ id: bucket.id, message: { body: 'x' }, caller: ann })
+      await service.sendMessage({
+        id: bucket.id,
+        message: { body: 'x' },
+        caller: ann,
+      })
     }
     await expect(
       service.sendMessage({ id: d.id, message: { body: 'x' }, caller: ann }),
@@ -442,10 +523,25 @@ describe('external posts in the history', () => {
 describe('usableBy for a named user', () => {
   it('resolves an administrator by the hub account, and answers nothing for an unknown or disabled user', async () => {
     const { service } = await setup()
-    const made = await service.create({ name: 'Priv', glyph: 'home', caller: ann })
+    const made = await service.create({
+      name: 'Priv',
+      glyph: 'home',
+      caller: ann,
+    })
     const forRoot = await service.usableBy({ userId: 'root' })
     expect(forRoot.bucketIds).toContain(made.id)
     expect(forRoot.bucketIds).toContain(SYSTEM_BUCKET_IDS.alarm)
+    // The audiences are administrator-authored: an administrator is offered them, a user is not.
+    expect(forRoot.targetIds).toEqual(
+      expect.arrayContaining([
+        'dominevo-audience-default',
+        'dominevo-audience-admins',
+        'dominevo-audience-device',
+      ]),
+    )
+    expect((await service.usableBy({ userId: 'bob' })).targetIds).not.toContain(
+      'dominevo-audience-default',
+    )
     expect((await service.usableBy({ userId: 'ghost' })).bucketIds).toEqual([])
   })
 })

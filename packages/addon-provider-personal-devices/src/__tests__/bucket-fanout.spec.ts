@@ -14,7 +14,12 @@ import type { PushSendResult } from '../push/personal-push-service.js'
 import { BucketFanout, type BucketFanoutPorts } from '../buckets/bucket-fanout.js'
 import { spyLogger } from './push-test-support.js'
 
-const base = { glyph: 'home', color: '#112233', createdAt: 1, updatedAt: 1 } as const
+const base = {
+  glyph: 'home',
+  color: '#112233',
+  createdAt: 1,
+  updatedAt: 1,
+} as const
 const family: NotificationBucket = {
   ...base,
   id: 'fam',
@@ -40,11 +45,20 @@ const regular: NotificationBucket = {
   name: 'Regular',
 }
 
-const NOTE: Notification = { title: 'Door', body: 'Open', format: 'text', priority: 3, deviceId: 7 }
+const NOTE: Notification = {
+  title: 'Door',
+  body: 'Open',
+  format: 'text',
+  priority: 3,
+  deviceId: 7,
+}
 
 interface Setup {
   readonly fanout: BucketFanout
-  readonly sent: { deviceId: number; identity: BucketPushIdentity | undefined }[]
+  readonly sent: {
+    deviceId: number
+    identity: BucketPushIdentity | undefined
+  }[]
   readonly logger: ReturnType<typeof spyLogger>
   readonly states: Map<string, BucketUserState>
   readonly sees: { value: readonly string[] | Error }
@@ -60,8 +74,16 @@ function setup(): Setup {
   const sent: Setup['sent'] = []
   const states = new Map<string, BucketUserState>()
   const sees: Setup['sees'] = { value: ['ann', 'bob', 'cat', 'root', 'dan'] }
-  const outcome: Setup['outcome'] = { of: () => ({ status: 'sent', trimmed: false }) }
-  const phones: Record<string, number[]> = { ann: [1], bob: [2, 3], cat: [4], root: [5], dan: [6] }
+  const outcome: Setup['outcome'] = {
+    of: () => ({ status: 'sent', trimmed: false }),
+  }
+  const phones: Record<string, number[]> = {
+    ann: [1],
+    bob: [2, 3],
+    cat: [4],
+    root: [5],
+    dan: [6],
+  }
   const disabled = new Set<string>()
   const phoneReads: Setup['phoneReads'] = { count: 0, failFor: null }
   const stateFails = new Set<string>()
@@ -110,7 +132,12 @@ function setup(): Setup {
 }
 
 function mute(s: Setup, bucketId: string, userId: string, customName: string | null = null) {
-  s.states.set(`${bucketId}:${userId}`, { bucketId, userId, muted: true, customName })
+  s.states.set(`${bucketId}:${userId}`, {
+    bucketId,
+    userId,
+    muted: true,
+    customName,
+  })
 }
 
 describe('recipients', () => {
@@ -132,7 +159,12 @@ describe('recipients', () => {
 
   it('seals the CATEGORY as the sender and the group as the subtitle, with the name this user gave it', async () => {
     const s = setup()
-    s.states.set('fam:bob', { bucketId: 'fam', userId: 'bob', muted: false, customName: 'Casa' })
+    s.states.set('fam:bob', {
+      bucketId: 'fam',
+      userId: 'bob',
+      muted: false,
+      customName: 'Casa',
+    })
     await s.fanout.deliver(family, { ...NOTE, category: 'detections' })
     const bob = s.sent.find((x) => x.deviceId === 2)
     expect(bob?.identity).toEqual({
@@ -148,7 +180,10 @@ describe('recipients', () => {
   it('a group message with no category is a system one', async () => {
     const s = setup()
     await s.fanout.deliver(family, NOTE)
-    expect(s.sent[0]?.identity).toMatchObject({ id: SYSTEM_BUCKET_IDS.admin, name: 'System' })
+    expect(s.sent[0]?.identity).toMatchObject({
+      id: SYSTEM_BUCKET_IDS.admin,
+      name: 'System',
+    })
   })
 
   it('a system bucket carries no subtitle, and with no category it is its own category', async () => {
@@ -162,8 +197,66 @@ describe('recipients', () => {
     })
     const t = setup()
     await t.fanout.deliver(regular, { ...NOTE, category: 'media' })
-    expect(t.sent[0]?.identity).toMatchObject({ id: SYSTEM_BUCKET_IDS.media, name: 'Media' })
+    expect(t.sent[0]?.identity).toMatchObject({
+      id: SYSTEM_BUCKET_IDS.media,
+      name: 'Media',
+    })
     expect(t.sent[0]?.identity).not.toHaveProperty('subtitle')
+  })
+})
+
+describe('audiences (planning#1042)', () => {
+  const ids = (s: Setup) => s.sent.map((x) => x.deviceId).sort()
+
+  it('the default audience reaches everyone for a detection and admins only for a system notification', async () => {
+    const s = setup()
+    await s.fanout.deliver({ audience: 'default' }, { ...NOTE, category: 'detections' })
+    expect(ids(s)).toEqual([1, 2, 3, 4, 5, 6])
+    const t = setup()
+    await t.fanout.deliver({ audience: 'default' }, { ...NOTE, category: 'system' })
+    expect(ids(t)).toEqual([5])
+  })
+
+  it('the admins audience reaches administrators whatever the category', async () => {
+    const s = setup()
+    await s.fanout.deliver({ audience: 'admins' }, { ...NOTE, category: 'detections' })
+    expect(ids(s)).toEqual([5])
+  })
+
+  it('whoever sees the device narrows to the people who may open the camera', async () => {
+    const s = setup()
+    s.sees.value = ['ann', 'root']
+    const out = await s.fanout.deliver({ audience: 'device' }, { ...NOTE, category: 'detections' })
+    expect(ids(s)).toEqual([1, 5])
+    expect(
+      out.recipients
+        .filter((r) => r.status === 'skipped')
+        .map((r) => r.userId)
+        .sort(),
+    ).toEqual(['bob', 'cat', 'dan'])
+  })
+
+  it('whoever sees the device with no camera falls back to administrators and says so', async () => {
+    const s = setup()
+    const { deviceId: _camera, ...noCamera } = NOTE
+    await s.fanout.deliver({ audience: 'device' }, { ...noCamera, category: 'detections' })
+    expect(ids(s)).toEqual([5])
+    expect(s.logger.info).toHaveBeenCalledWith(
+      expect.stringContaining('falls back to administrators'),
+      expect.anything(),
+    )
+  })
+
+  it('the mute of an audience send is the category row of the person, and the sender is the category', async () => {
+    const s = setup()
+    mute(s, SYSTEM_BUCKET_IDS.regular, 'bob')
+    await s.fanout.deliver({ audience: 'default' }, { ...NOTE, category: 'detections' })
+    expect(ids(s)).toEqual([1, 4, 5, 6])
+    expect(s.sent[0]?.identity).toMatchObject({
+      id: SYSTEM_BUCKET_IDS.regular,
+      name: 'Detections',
+    })
+    expect(s.sent[0]?.identity).not.toHaveProperty('subtitle')
   })
 })
 
@@ -231,9 +324,15 @@ describe('an outbox retry', () => {
 
   it('a different delivery of the same text is a new send', async () => {
     const s = setup()
-    await s.fanout.deliver(family, { ...NOTE, metadata: { deliveryId: 'row-1' } })
+    await s.fanout.deliver(family, {
+      ...NOTE,
+      metadata: { deliveryId: 'row-1' },
+    })
     s.sent.length = 0
-    await s.fanout.deliver(family, { ...NOTE, metadata: { deliveryId: 'row-2' } })
+    await s.fanout.deliver(family, {
+      ...NOTE,
+      metadata: { deliveryId: 'row-2' },
+    })
     expect(s.sent).toHaveLength(4)
   })
 })

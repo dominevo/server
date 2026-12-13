@@ -249,6 +249,14 @@ export {
 // Notification buckets (planning#1042): the target id a rule stores for a bucket.
 export { BUCKET_TARGET_KIND, bucketIdOfTarget, bucketTargetId } from './notification/buckets.js'
 export {
+  NOTIFICATION_AUDIENCES,
+  NOTIFICATION_AUDIENCE_LABELS,
+  audienceOfTarget,
+  audienceTargetId,
+  legacyAudienceTargetId,
+} from './notification/audience.js'
+export type { NotificationAudience } from './notification/audience.js'
+export {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_CATEGORY_SPECS,
   NotificationCategorySchema,

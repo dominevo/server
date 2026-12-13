@@ -1,7 +1,10 @@
 import {
   type INotificationOutputProvider,
   type NotificationBucket,
+  type RecipientTarget,
+  audienceOfTarget,
   bucketIdOfTarget,
+  legacySystemBucketRoute,
   type IScopedLogger,
   type Notification,
   type SendResult,
@@ -23,7 +26,7 @@ export interface AppNotificationOutputPorts {
   /** The bucket targets; absent when the addon contributes none. */
   readonly buckets?: {
     get(bucketId: string): Promise<NotificationBucket | null>
-    deliver(bucket: NotificationBucket, notification: Notification): Promise<BucketDeliveryReport>
+    deliver(target: RecipientTarget, notification: Notification): Promise<BucketDeliveryReport>
   }
 }
 
@@ -60,17 +63,28 @@ export function buildAppNotificationOutput(
   const bucketDescriptor = dominevoBucketTargetKind(ports.addonId)
 
   /** A bucket is one push per phone of every recipient; its members come back on the result. */
-  async function dispatchBucket(bucketId: string, raw: Notification): Promise<SendResult> {
+  async function dispatchBucket(
+    resolve: (buckets: NonNullable<AppNotificationOutputPorts['buckets']>) => Promise<{
+      readonly target: RecipientTarget
+      readonly category?: Notification['category']
+    } | null>,
+    unknown: string,
+    raw: Notification,
+  ): Promise<SendResult> {
     const buckets = ports.buckets
-    if (buckets === undefined) return { success: false, error: `Unknown bucket '${bucketId}'` }
-    const bucket = await buckets.get(bucketId)
-    if (bucket === null) return { success: false, error: `Unknown bucket '${bucketId}'` }
+    if (buckets === undefined) return { success: false, error: `Unknown bucket '${unknown}'` }
+    const resolved = await resolve(buckets)
+    if (resolved === null) return { success: false, error: `Unknown bucket '${unknown}'` }
     const prepared = prepareNotification(bucketDescriptor.caps, raw)
     const notification: Notification = {
       ...raw,
-      attachments: prepared.attachments.map((a) => ({ mediaType: a.mediaType, url: a.url })),
+      ...(resolved.category === undefined ? {} : { category: resolved.category }),
+      attachments: prepared.attachments.map((a) => ({
+        mediaType: a.mediaType,
+        url: a.url,
+      })),
     }
-    const report = await buckets.deliver(bucket, notification)
+    const report = await buckets.deliver(resolved.target, notification)
     return {
       success: report.success,
       ...(report.error === undefined ? {} : { error: report.error }),
@@ -80,15 +94,43 @@ export function buildAppNotificationOutput(
   }
 
   async function dispatch(targetId: string, raw: Notification): Promise<SendResult> {
+    const audience = audienceOfTarget(targetId)
+    if (audience !== null) {
+      return dispatchBucket(async () => ({ target: { audience } }), targetId, raw)
+    }
     const bucketId = bucketIdOfTarget(targetId)
-    if (bucketId !== null) return dispatchBucket(bucketId, raw)
+    if (bucketId !== null) {
+      // A row queued on an old system id still lands: the id stands for an audience and a category.
+      const route = legacySystemBucketRoute(bucketId)
+      if (route !== null) {
+        return dispatchBucket(
+          async () => ({
+            target: { audience: route.audience },
+            category: raw.category ?? route.category,
+          }),
+          bucketId,
+          raw,
+        )
+      }
+      return dispatchBucket(
+        async (buckets) => {
+          const bucket = await buckets.get(bucketId)
+          return bucket === null ? null : { target: bucket }
+        },
+        bucketId,
+        raw,
+      )
+    }
     const deviceId = deviceIdOfAppTarget(targetId)
     if (deviceId === null) return { success: false, error: `Unknown target '${targetId}'` }
     const prepared = prepareNotification(descriptor.caps, raw)
     // What the kind does not declare (gif, video, live) was dropped by `prepare`; the rest is kept.
     const notification: Notification = {
       ...raw,
-      attachments: prepared.attachments.map((a) => ({ mediaType: a.mediaType, url: a.url })),
+      attachments: prepared.attachments.map((a) => ({
+        mediaType: a.mediaType,
+        url: a.url,
+      })),
     }
     if (prepared.renderedAs.dropped.length > 0) {
       ports.logger.info('dominevo-app push: the kind does not carry some of the notification', {

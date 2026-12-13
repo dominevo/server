@@ -5,7 +5,13 @@ import {
   BUCKET_TARGET_KIND,
   type NotificationBucket,
   NOTIFICATION_OUTPUT_CAP,
+  NOTIFICATION_AUDIENCES,
+  NOTIFICATION_AUDIENCE_LABELS,
+  type NotificationAudience,
+  audienceOfTarget,
+  audienceTargetId,
   bucketIdOfTarget,
+  categoryOfSystemBucket,
   bucketManagedBy,
   bucketReaches,
   bucketTargetId,
@@ -85,6 +91,18 @@ export function buildAppTargetInstances(
     }
   }
 
+  /** An audience is derived, not stored: no owner key either, for the same reason as a bucket. */
+  function audienceInstance(audience: NotificationAudience): IntegrationInstance {
+    return {
+      id: audienceTargetId(audience),
+      name: NOTIFICATION_AUDIENCE_LABELS[audience],
+      configured: true,
+      enabled: true,
+      kind: BUCKET_TARGET_KIND,
+      formValues: {},
+    }
+  }
+
   /**
    * The bucket targets a caller sees. In-process (no session: the notification center resolving a
    * rule's targets) every bucket; an administrator the buckets that reach them, not another
@@ -95,10 +113,16 @@ export function buildAppTargetInstances(
   ): Promise<readonly IntegrationInstance[]> {
     if (ports.buckets === undefined) return []
     const buckets = await ports.buckets()
-    if (caller === undefined) return buckets.map(bucketInstance)
+    const audiences = NOTIFICATION_AUDIENCES.map(audienceInstance)
+    // In-process every bucket (the system rows stay as aliases of an old rule) and every audience.
+    if (caller === undefined) return [...audiences, ...buckets.map(bucketInstance)]
     const person = { userId: caller.userId, isAdmin: caller.isAdmin }
     const seen = caller.isAdmin ? bucketReaches : bucketManagedBy
-    return buckets.filter((bucket) => seen(bucket, person)).map(bucketInstance)
+    // A system row is an audience now: a picker offers the audience, never the row.
+    const groups = buckets
+      .filter((bucket) => categoryOfSystemBucket(bucket.id) === null && seen(bucket, person))
+      .map(bucketInstance)
+    return caller.isAdmin ? [...audiences, ...groups] : groups
   }
 
   async function all(): Promise<readonly IntegrationInstance[]> {
@@ -142,7 +166,7 @@ export function buildAppTargetInstances(
     instanceFormSchema: async () => ({ sections: [] }),
     listInstances: async () => all(),
     getInstance: async ({ id }) => {
-      if (bucketIdOfTarget(id) !== null) return null
+      if (bucketIdOfTarget(id) !== null || audienceOfTarget(id) !== null) return null
       const deviceId = deviceIdOfAppTarget(id)
       if (deviceId === null || !(await ports.registrations()).includes(deviceId)) return null
       return instanceOf(deviceId)
@@ -152,8 +176,12 @@ export function buildAppTargetInstances(
     setInstanceEnabled: async () => refuse(),
     deleteInstance: async () => refuse(),
     testInstance: async ({ id }) => {
-      if (id !== null && bucketIdOfTarget(id) !== null) {
-        return { success: false, status: 'unsupported', error: 'a bucket target is not tested' }
+      if (id !== null && (bucketIdOfTarget(id) !== null || audienceOfTarget(id) !== null)) {
+        return {
+          success: false,
+          status: 'unsupported',
+          error: 'a bucket target is not tested',
+        }
       }
       const deviceId = id === null ? null : deviceIdOfAppTarget(id)
       if (deviceId === null) {
@@ -173,7 +201,9 @@ export function buildAppTargetInstances(
           }
     },
   }
-  const scoped = scopeInstancesToCaller(inner, ports.logger, { userScoped: true })
+  const scoped = scopeInstancesToCaller(inner, ports.logger, {
+    userScoped: true,
+  })
   return {
     ...scoped,
     listInstances: async (input) => {
@@ -183,7 +213,9 @@ export function buildAppTargetInstances(
       return [...(await visibleBuckets(input?.caller)), ...rows]
     },
     getInstance: async (input) => {
-      if (bucketIdOfTarget(input.id) === null) return scoped.getInstance(input)
+      if (bucketIdOfTarget(input.id) === null && audienceOfTarget(input.id) === null) {
+        return scoped.getInstance(input)
+      }
       return (await visibleBuckets(input.caller)).find((i) => i.id === input.id) ?? null
     },
   }

@@ -22,6 +22,8 @@ import {
   bucketTargetId,
   bucketVisibleTo,
   isSystemBucketName,
+  NOTIFICATION_AUDIENCES,
+  audienceTargetId,
 } from '@dominevo/types'
 import { bucketError } from './bucket-errors.js'
 import type { BucketPostStore } from './bucket-post-store.js'
@@ -241,7 +243,12 @@ export class BucketService implements INotificationBucketsProvider {
     for (const bucket of await this.ports.store.list()) {
       if (bucketManagedBy(bucket, person)) ids.push(bucket.id)
     }
-    return { bucketIds: ids, targetIds: ids.map(bucketTargetId) }
+    // The audiences are administrator-authored; everyone else addresses groups and themselves.
+    const audiences = person.isAdmin ? NOTIFICATION_AUDIENCES.map(audienceTargetId) : []
+    return {
+      bucketIds: ids,
+      targetIds: [...audiences, ...ids.map(bucketTargetId)],
+    }
   }
 
   /** The external posts the caller sent or received; an administrator's `all` is every post. */

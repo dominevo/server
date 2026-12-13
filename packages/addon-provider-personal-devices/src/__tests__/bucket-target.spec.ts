@@ -9,9 +9,11 @@ import {
   type CapCaller,
   type Notification,
   type NotificationBucket,
+  type RecipientTarget,
   BUCKET_TARGET_KIND,
   SYSTEM_BUCKET_IDS,
   TARGET_OWNER_KEY,
+  audienceTargetId,
   bucketTargetId,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
@@ -46,20 +48,38 @@ function instances() {
 }
 
 describe('dominevo-bucket instances', () => {
-  it('lists a bucket as a read-only target with no owner key', async () => {
+  it('lists the audiences, and not the system bucket rows, as read-only targets with no owner key', async () => {
     const list = await instances().listInstances({ caller: admin })
-    expect(list).toHaveLength(1)
-    expect(list[0]).toMatchObject({
-      id: bucketTargetId(BUCKET.id),
-      kind: BUCKET_TARGET_KIND,
-    })
-    expect(list[0]?.formValues).not.toHaveProperty(TARGET_OWNER_KEY)
+    expect(list.map((row) => [row.id, row.name])).toEqual([
+      [audienceTargetId('default'), 'Dominevo'],
+      [audienceTargetId('admins'), 'Admins only'],
+      [audienceTargetId('device'), 'Whoever sees the device'],
+    ])
+    for (const row of list) {
+      expect(row.kind).toBe(BUCKET_TARGET_KIND)
+      expect(row.formValues).not.toHaveProperty(TARGET_OWNER_KEY)
+    }
     await expect(
       instances().deleteInstance({
-        id: bucketTargetId(BUCKET.id),
+        id: audienceTargetId('default'),
         caller: admin,
       }),
     ).rejects.toThrow()
+  })
+
+  it('offers no audience to a non-admin, resolves one for an administrator and in-process only', async () => {
+    const door = instances()
+    expect(await door.getInstance({ id: audienceTargetId('admins'), caller: alice })).toBeNull()
+    expect(await door.getInstance({ id: audienceTargetId('admins'), caller: admin })).toMatchObject(
+      { name: 'Admins only' },
+    )
+    expect(await door.getInstance({ id: audienceTargetId('device') })).not.toBeNull()
+  })
+
+  it('keeps the system bucket rows resolvable in-process, so a queued row on an old target still finds its target', async () => {
+    const door = instances()
+    expect((await door.listInstances({})).map((i) => i.id)).toContain(bucketTargetId(BUCKET.id))
+    expect(await door.getInstance({ id: bucketTargetId(BUCKET.id) })).not.toBeNull()
   })
 
   it('hides it from a non-admin: the owner key it lacks is what lists a target to a person', async () => {
@@ -86,7 +106,11 @@ describe('dominevo-bucket instances', () => {
       ownerUserId: 'bob',
       grants: [{ userId: 'alice', level: 'receive' }],
     }
-    const private_: NotificationBucket = { ...mine, id: 'priv', ownerUserId: 'bob' }
+    const private_: NotificationBucket = {
+      ...mine,
+      id: 'priv',
+      ownerUserId: 'bob',
+    }
     const door = buildAppTargetInstances({
       logger: spyLogger(),
       registrations: async () => [],
@@ -102,11 +126,15 @@ describe('dominevo-bucket instances', () => {
     }
     // The person's own notifiers screen (`mine`) stays their own targets.
     expect(await door.listInstances({ caller: alice, mine: true })).toEqual([])
-    // An administrator is not handed another person's private bucket; the system ones and their own are.
+    // An administrator is not handed another person's private bucket, nor a system row: the audiences stand for those.
     const adminIds = (await door.listInstances({ caller: admin })).map((i) => i.id)
-    expect(adminIds).toEqual([bucketTargetId(BUCKET.id)])
-    // In-process (no session): every bucket, so a rule's target can still be resolved.
-    expect((await door.listInstances({})).map((i) => i.id)).toHaveLength(5)
+    expect(adminIds).toEqual([
+      audienceTargetId('default'),
+      audienceTargetId('admins'),
+      audienceTargetId('device'),
+    ])
+    // In-process (no session): every bucket and every audience, so a rule's target can still be resolved.
+    expect((await door.listInstances({})).map((i) => i.id)).toHaveLength(8)
     expect(await door.getInstance({ id: bucketTargetId('priv'), caller: alice })).toBeNull()
     expect(await door.getInstance({ id: bucketTargetId('shared'), caller: alice })).not.toBeNull()
     expect(await door.getInstance({ id: bucketTargetId('priv') })).not.toBeNull()
@@ -133,7 +161,7 @@ describe('dominevo-bucket output', () => {
   }
 
   function output(found: NotificationBucket | null) {
-    const deliver = vi.fn(async () => report)
+    const deliver = vi.fn(async (_target: RecipientTarget, _n: Notification) => report)
     const provider = buildAppNotificationOutput({
       addonId: 'provider-personal-devices',
       logger: spyLogger(),
@@ -151,6 +179,39 @@ describe('dominevo-bucket output', () => {
     })
     expect(deliver).toHaveBeenCalledTimes(1)
     expect(result).toMatchObject({ success: true, members: report.members })
+  })
+
+  it('sends an audience target to its audience, with no stored bucket involved', async () => {
+    const { provider, deliver } = output(null)
+    await provider.send({
+      targetId: audienceTargetId('admins'),
+      notification: NOTIFICATION,
+    })
+    expect(deliver).toHaveBeenCalledWith(
+      { audience: 'admins' },
+      expect.objectContaining({ body: 'A person' }),
+    )
+  })
+
+  it('keeps the old system bucket ids working as aliases, with the category they stood for', async () => {
+    const { provider, deliver } = output(BUCKET)
+    await provider.send({
+      targetId: bucketTargetId(SYSTEM_BUCKET_IDS.admin),
+      notification: NOTIFICATION,
+    })
+    await provider.send({
+      targetId: bucketTargetId(SYSTEM_BUCKET_IDS.alarm),
+      notification: NOTIFICATION,
+    })
+    await provider.send({
+      targetId: bucketTargetId(SYSTEM_BUCKET_IDS.regular),
+      notification: { ...NOTIFICATION, category: 'media' },
+    })
+    expect(deliver.mock.calls.map(([target, n]) => [target, n.category])).toEqual([
+      [{ audience: 'admins' }, 'system'],
+      [{ audience: 'default' }, 'alarm'],
+      [{ audience: 'default' }, 'media'],
+    ])
   })
 
   it('refuses a bucket that is gone', async () => {
