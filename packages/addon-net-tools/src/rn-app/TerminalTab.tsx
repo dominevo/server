@@ -229,7 +229,7 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
         >
           {status}
         </Text>
-        {view.kind !== 'starting' && view.kind !== 'no-webview' && terminalNeedsKeyCheck(view) ? (
+        {view.kind !== 'starting' && terminalNeedsKeyCheck(view) ? (
           <ActionButton label={t('net.key.check')} icon="info" onPress={onCheckKey} />
         ) : ended ? (
           <ActionButton label={t('net.terminal.reconnect')} icon="refresh" onPress={reconnect} />
