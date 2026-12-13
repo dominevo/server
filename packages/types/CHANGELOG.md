@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - alertLevel sorts every alert into running, important or informational; a failed operation is always important
+- Device-grouping predicates (isStructuralContainer, isGroupingDevice, isPickable, hasOwnStateType) answer the container questions in one place
 
 ### Changed
 

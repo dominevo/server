@@ -197,6 +197,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub's addon bundle source now carries the fingerprint of the certificate it serves
 - A node-to-node stream whose consumer is still draining a backlog is no longer cut as peer-lost after a backpressure pause
 - The alert badge counts only important unread alerts; a failed model download is now an error
+- Container checks in location alignment, linked devices, history and log tags go through the shared device-grouping predicates; behaviour unchanged
 
 ### Removed
 

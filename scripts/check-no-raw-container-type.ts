@@ -15,9 +15,15 @@
  * `deviceType`, `parentType` …). A refusal reason or a discovery kind that
  * happens to read `'container'` is not a device type and passes.
  *
- * Allowed: the definitions (`packages/types/src/device/`) and the providers,
- * which CREATE containers and read back their own (`packages/addon-provider-*`),
- * and the one file the viewer mirrors (see `ALLOWED_PREFIXES`).
+ * Not flagged: membership forms (`new Set([DeviceType.Container])`,
+ * `.includes(...)`, a `switch` case) and record keys. A type list such as
+ * `BUILD_EXCLUDED_TYPES` passes this guard and is reviewed by hand.
+ *
+ * Allowed: the definitions (`packages/types/src/device/`), the one file the
+ * viewer mirrors, and — as a TEMPORARY blanket — every `packages/addon-provider-*`
+ * tree. Providers create containers, but many of their compares are reads; they
+ * move to the predicates with the provider rewrite (planning#1204 phase B), and
+ * this prefix narrows then (see `ALLOWED_PREFIXES`).
  * Scope: runtime source — `packages/<pkg>/src` and `server/backend/src`,
  * without specs, `__tests__` or generated code. Comment-only lines are skipped.
  * The `viewer/` submodule is not scanned; it adopts the predicates later.
