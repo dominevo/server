@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1729 of 1743 methods.
+ * Coverage: 1736 of 1750 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -929,6 +929,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "nodes.shutdownNode": "Shut a node down.",
   "nodes.topology": "List every node in the cluster with its state, resources and processes.",
   "nodes.undeployAddon": "Remove an addon from a node.",
+  "notificationBuckets.create": "Make a bucket the caller owns, optionally shared with grants.",
+  "notificationBuckets.delete": "Delete a bucket the caller manages. A system bucket is refused.",
+  "notificationBuckets.list": "The buckets the caller owns, is granted, or receives as a system bucket, with their own mute and name.",
+  "notificationBuckets.sendMessage": "Post a message to a bucket the caller manages: it reaches every recipient who has not muted it.",
+  "notificationBuckets.setMyState": "The caller's own mute and display name for one bucket they can see.",
+  "notificationBuckets.update": "Rename, change the glyph or the grants of a bucket the caller manages.",
+  "notificationBuckets.usableBy": "The bucket ids, and their notification target ids, a user may address a rule to.",
   "notificationOutput.discoverTargets": "Discover the targets (chats, devices, channels) available for a kind with the given config.",
   "notificationOutput.listTargetKinds": "List the kinds of notification target this provider can deliver to.",
   "notificationOutput.probeTargetConfig": "Check that a target configuration works before saving it.",

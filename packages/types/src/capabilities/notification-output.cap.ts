@@ -468,6 +468,8 @@ export const GroupSkipReasonSchema = z.enum([
   'content-filter',
   /** A fallback member whose primary members were delivered in this send. */
   'escalation-not-needed',
+  /** A bucket recipient who muted the bucket: skipped for that person only. */
+  'recipient-muted',
 ])
 export type GroupSkipReason = z.infer<typeof GroupSkipReasonSchema>
 

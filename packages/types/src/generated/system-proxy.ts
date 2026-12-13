@@ -54,6 +54,7 @@ import type { netHostsCapability } from '../capabilities/net-hosts.cap.js'
 import type { networkAccessCapability } from '../capabilities/network-access.cap.js'
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { nodesCapability } from '../capabilities/nodes.cap.js'
+import type { notificationBucketsCapability } from '../capabilities/notification-buckets.cap.js'
 import type { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 import type { notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
 import type { osdManagerCapability } from '../capabilities/osd-manager.cap.js'
@@ -145,6 +146,7 @@ export interface SystemProxy {
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
+  readonly notificationBuckets: Pick<InferProvider<typeof notificationBucketsCapability>, 'list' | 'create' | 'update' | 'delete' | 'setMyState' | 'sendMessage' | 'usableBy'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
@@ -852,6 +854,16 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     executeQuery: (input?: unknown) => dispatch('nodes', 'executeQuery', 'mutation', input),
   }
 
+  const notificationBucketsInterface = {
+    list: (input?: unknown) => dispatch('notificationBuckets', 'list', 'query', input),
+    create: (input?: unknown) => dispatch('notificationBuckets', 'create', 'mutation', input),
+    update: (input?: unknown) => dispatch('notificationBuckets', 'update', 'mutation', input),
+    delete: (input?: unknown) => dispatch('notificationBuckets', 'delete', 'mutation', input),
+    setMyState: (input?: unknown) => dispatch('notificationBuckets', 'setMyState', 'mutation', input),
+    sendMessage: (input?: unknown) => dispatch('notificationBuckets', 'sendMessage', 'mutation', input),
+    usableBy: (input?: unknown) => dispatch('notificationBuckets', 'usableBy', 'query', input),
+  }
+
   const notificationOutputInterface = {
     listTargetKinds: (input?: unknown) => dispatch('notificationOutput', 'listTargetKinds', 'query', input),
     discoverTargets: (input?: unknown) => dispatch('notificationOutput', 'discoverTargets', 'query', input),
@@ -1386,6 +1398,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     networkAccess: networkAccessInterface,
     networkQuality: networkQualityInterface,
     nodes: nodesInterface,
+    notificationBuckets: notificationBucketsInterface,
     notificationOutput: notificationOutputInterface,
     notificationRules: notificationRulesInterface,
     osdManager: osdManagerInterface,

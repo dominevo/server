@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**240 capabilities · 1743 methods.**
+**241 capabilities · 1750 methods.**
 
 ## Method index
 
@@ -947,6 +947,13 @@
 | `nodes.listAddonEventKinds` | query | protected | nodes |
 | `nodes.setProcessLogLevel` | mutation | admin | nodes |
 | `nodes.executeQuery` | mutation | admin | nodes |
+| `notificationBuckets.list` | query | protected | notification-buckets |
+| `notificationBuckets.create` | mutation | protected | notification-buckets |
+| `notificationBuckets.update` | mutation | protected | notification-buckets |
+| `notificationBuckets.delete` | mutation | protected | notification-buckets |
+| `notificationBuckets.setMyState` | mutation | protected | notification-buckets |
+| `notificationBuckets.sendMessage` | mutation | protected | notification-buckets |
+| `notificationBuckets.usableBy` | query | protected | notification-buckets |
 | `notificationOutput.listTargetKinds` | query | protected | notification-output |
 | `notificationOutput.discoverTargets` | query | admin | notification-output |
 | `notificationOutput.probeTargetConfig` | mutation | admin | notification-output |
@@ -4257,9 +4264,26 @@
 | setProcessLogLevel | `nodes.setProcessLogLevel` | mutation | admin | `{ nodeId: string; level: string }` | `{ success: boolean }` |
 | executeQuery | `nodes.executeQuery` | mutation | admin | `{ nodeId: string; addonId: string; queryName: string; params?: Record<string, unknown> }` | `unknown` |
 
+### `notification-buckets` → `notificationBuckets.*`
+
+- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:69`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `INotificationBucketsProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| list | `notificationBuckets.list` | query | protected | `{}` | `{ buckets: BucketViewSchema[] }` |
+| create | `notificationBuckets.create` | mutation | protected | `{ name: string; glyph: BucketGlyphSchema; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
+| update | `notificationBuckets.update` | mutation | protected | `{ id: string; name?: string; glyph?: BucketGlyphSchema; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
+| delete | `notificationBuckets.delete` | mutation | protected | `{ id: string }` | `{ deleted: true }` |
+| setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; customName?: string \| null }` | `BucketViewSchema` |
+| sendMessage | `notificationBuckets.sendMessage` | mutation | protected | `{ id: string; message: BucketMessageSchema }` | `BucketSendSummarySchema` |
+| usableBy | `notificationBuckets.usableBy` | query | protected | `{ userId?: string }` | `{ bucketIds: string[]; targetIds: string[] }` |
+
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:523`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:525`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`

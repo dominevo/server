@@ -1,0 +1,158 @@
+import { z } from 'zod'
+
+/**
+ * Notification buckets (planning#1042): a named audience a notification is addressed to, instead
+ * of one phone. A bucket is a target of the kind `dominevo-bucket`; the hub fans it out to the
+ * phones of the people who receive it. These are the shapes the `notification-buckets` cap and the
+ * provider that owns the records share.
+ */
+
+/** The closed list of icons a bucket may carry; the app maps each to its own symbol. */
+export const BUCKET_GLYPHS = [
+  'bell',
+  'shield',
+  'alarm',
+  'home',
+  'camera',
+  'door',
+  'package',
+  'car',
+  'flame',
+  'droplet',
+  'thermometer',
+  'users',
+  'star',
+  'megaphone',
+] as const
+export const BucketGlyphSchema = z.enum(BUCKET_GLYPHS)
+export type BucketGlyph = z.infer<typeof BucketGlyphSchema>
+
+/** The buckets every hub has: seeded once, never overwritten, never deleted. */
+export const SYSTEM_BUCKET_IDS = ['admin', 'alarm', 'regular'] as const
+export const SystemBucketIdSchema = z.enum(SYSTEM_BUCKET_IDS)
+export type SystemBucketId = z.infer<typeof SystemBucketIdSchema>
+
+/** What a grantee may do: `receive` gets the messages; `manage` also posts and edits the bucket. */
+export const BUCKET_GRANT_LEVELS = ['receive', 'manage'] as const
+export const BucketGrantLevelSchema = z.enum(BUCKET_GRANT_LEVELS)
+export type BucketGrantLevel = z.infer<typeof BucketGrantLevelSchema>
+
+/** `'*'` is every user. */
+export const BUCKET_EVERY_USER = '*'
+
+export const BucketGrantSchema = z.object({
+  userId: z.string().min(1),
+  level: BucketGrantLevelSchema,
+})
+export type BucketGrant = z.infer<typeof BucketGrantSchema>
+
+export const BUCKET_NAME_MAX = 60
+export const BUCKET_MAX_GRANTS = 200
+export const BUCKET_CUSTOM_NAME_MAX = 60
+export const BUCKET_MESSAGE_TITLE_MAX = 120
+export const BUCKET_MESSAGE_BODY_MAX = 1000
+
+export const BucketNameSchema = z.string().trim().min(1).max(BUCKET_NAME_MAX)
+export const BucketGrantsSchema = z.array(BucketGrantSchema).max(BUCKET_MAX_GRANTS)
+
+/** The stored bucket. `ownerUserId` is null for a system bucket. */
+export const NotificationBucketSchema = z.object({
+  id: z.string().min(1),
+  name: BucketNameSchema,
+  glyph: BucketGlyphSchema,
+  system: z.boolean(),
+  ownerUserId: z.string().nullable(),
+  grants: BucketGrantsSchema,
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type NotificationBucket = z.infer<typeof NotificationBucketSchema>
+
+/** One user's own settings of one bucket. No snooze: a muted bucket is silent for that user only. */
+export const BucketUserStateSchema = z.object({
+  bucketId: z.string().min(1),
+  userId: z.string().min(1),
+  muted: z.boolean(),
+  customName: z.string().max(BUCKET_CUSTOM_NAME_MAX).nullable(),
+})
+export type BucketUserState = z.infer<typeof BucketUserStateSchema>
+
+/** A bucket as the caller sees it: the record, their own state and what they may do with it. */
+export const BucketViewSchema = NotificationBucketSchema.extend({
+  muted: z.boolean(),
+  customName: z.string().nullable(),
+  /** The caller edits the bucket and posts to it. */
+  canManage: z.boolean(),
+})
+export type BucketView = z.infer<typeof BucketViewSchema>
+
+/** What a person or an integration posts to a bucket. */
+export const BucketMessageSchema = z.object({
+  title: z.string().max(BUCKET_MESSAGE_TITLE_MAX).optional(),
+  body: z.string().min(1).max(BUCKET_MESSAGE_BODY_MAX),
+  priority: z.number().int().min(1).max(5).optional(),
+  clickUrl: z.string().url().optional(),
+})
+export type BucketMessage = z.infer<typeof BucketMessageSchema>
+
+/** How many phones one post reached, and how many were left out and why. */
+export const BucketSendSummarySchema = z.object({
+  sent: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  muted: z.number().int().nonnegative(),
+  /** Recipients with no registered phone, or who may not see the camera. */
+  skipped: z.number().int().nonnegative(),
+})
+export type BucketSendSummary = z.infer<typeof BucketSendSummarySchema>
+
+/** The target id of a bucket in `notification-output`: derived, never stored. */
+export const BUCKET_TARGET_KIND = 'dominevo-bucket'
+const BUCKET_TARGET_PREFIX = `${BUCKET_TARGET_KIND}-`
+
+export function bucketTargetId(bucketId: string): string {
+  return `${BUCKET_TARGET_PREFIX}${bucketId}`
+}
+
+/** The bucket id a target id names, or null when it is not a bucket target. */
+export function bucketIdOfTarget(targetId: string): string | null {
+  if (!targetId.startsWith(BUCKET_TARGET_PREFIX)) return null
+  const id = targetId.slice(BUCKET_TARGET_PREFIX.length)
+  return id === '' ? null : id
+}
+
+/** Who may do what with a bucket: the one reading, shared by the provider and the target list. */
+export interface BucketPerson {
+  readonly userId: string
+  readonly isAdmin: boolean
+}
+
+function grantLevelOf(bucket: NotificationBucket, userId: string): BucketGrantLevel | null {
+  let level: BucketGrantLevel | null = null
+  for (const grant of bucket.grants) {
+    if (grant.userId !== userId && grant.userId !== BUCKET_EVERY_USER) continue
+    if (grant.level === 'manage') return 'manage'
+    level = 'receive'
+  }
+  return level
+}
+
+/**
+ * Whether a user's phones get the bucket's messages. The Admin bucket reaches administrators
+ * only; Alarm and Regular reach every user; a user bucket reaches its owner and its grantees.
+ */
+export function bucketReaches(bucket: NotificationBucket, person: BucketPerson): boolean {
+  if (bucket.system) return bucket.id === 'admin' ? person.isAdmin : true
+  return bucket.ownerUserId === person.userId || grantLevelOf(bucket, person.userId) !== null
+}
+
+/** Whether the user posts to and edits the bucket. Only administrators post to a system bucket. */
+export function bucketManagedBy(bucket: NotificationBucket, person: BucketPerson): boolean {
+  if (person.isAdmin) return true
+  if (bucket.system) return false
+  return bucket.ownerUserId === person.userId || grantLevelOf(bucket, person.userId) === 'manage'
+}
+
+/** Whether the user may see the bucket in a list: they receive it or manage it. */
+export function bucketVisibleTo(bucket: NotificationBucket, person: BucketPerson): boolean {
+  return bucketReaches(bucket, person) || bucketManagedBy(bucket, person)
+}

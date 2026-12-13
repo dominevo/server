@@ -59,6 +59,10 @@ const SKIP_REASON_LABELS: Readonly<Record<GroupSkipReason, SkipReasonLabel>> = {
     key: 'system.notificationTestPanel.skipReason.escalationNotNeeded',
     fallback: 'Not needed: the member it backs up received it',
   },
+  'recipient-muted': {
+    key: 'system.notificationTestPanel.skipReason.recipientMuted',
+    fallback: 'The person muted this bucket',
+  },
 }
 
 interface NotificationGroupMemberOutcomesProps {

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1366 shared schemas.**
+**1373 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -869,6 +869,51 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 
 - `brokerId`: `string`
 - `subscriptionId`: `string`
+
+### `BucketGlyphSchema`
+
+Enum: `"bell" \| "shield" \| "alarm" \| "home" \| "camera" \| "door" \| "package" \| "car" \| "flame" \| "droplet" \| "thermometer" \| "users" \| "star" \| "megaphone"`
+
+### `BucketGrantLevelSchema`
+
+Enum: `"receive" \| "manage"`
+
+### `BucketGrantSchema`
+
+- `userId`: `string`
+- `level`: `BucketGrantLevelSchema`
+
+### `BucketGrantsSchema`
+
+Array of `BucketGrantSchema`
+
+### `BucketMessageSchema`
+
+- `title?`: `string`
+- `body`: `string`
+- `priority?`: `number`
+- `clickUrl?`: `string`
+
+### `BucketSendSummarySchema`
+
+- `sent`: `number`
+- `failed`: `number`
+- `muted`: `number`
+- `skipped`: `number`
+
+### `BucketViewSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `glyph`: `BucketGlyphSchema`
+- `system`: `boolean`
+- `ownerUserId`: `string \| null`
+- `grants`: `BucketGrantsSchema`
+- `createdAt`: `number`
+- `updatedAt`: `number`
+- `muted`: `boolean`
+- `customName`: `string \| null`
+- `canManage`: `boolean`
 
 ### `BulkRecordSchema`
 
@@ -3316,7 +3361,7 @@ Enum: `"replace" \| "add"`
 
 ### `GroupSkipReasonSchema`
 
-Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "content-filter" \| "escalation-not-needed"`
+Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "content-filter" \| "escalation-not-needed" \| "recipient-muted"`
 
 ### `GroupStatusSchema`
 

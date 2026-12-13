@@ -935,7 +935,8 @@
         "unknownTarget": "The notifier no longer exists",
         "targetDisabled": "The notifier is disabled",
         "contentFilter": "Its content filter does not include this event",
-        "escalationNotNeeded": "Not needed: the member it backs up received it"
+        "escalationNotNeeded": "Not needed: the member it backs up received it",
+        "recipientMuted": "The person muted this bucket"
       },
       "memberPending": "Still delivering: the outcome is not known yet"
     },
