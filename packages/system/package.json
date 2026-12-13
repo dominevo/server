@@ -471,9 +471,6 @@
           },
           {
             "name": "device-extension"
-          },
-          {
-            "name": "job-source"
           }
         ]
       },

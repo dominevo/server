@@ -197,7 +197,7 @@ Singleton or collection providers, addressed without a device.
 | `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-personal-devices` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `terminal` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `calendars` `core-notifier` `core-blocks` |
 | `integrations` | 8 | — | — | — | — | — |
 | `ir-library` | 5 | — | — | — | — | `core-blocks` |
-| `job-source` | 3 | — | — | — | ✓ | `device-manager` |
+| `job-source` | 3 | — | — | — | ✓ | — |
 | `jobs` | 8 | — | — | — | — | `alert-center` |
 | `keychain` | 7 | — | — | — | ✓ | `keychain` |
 | `keychain-admin` | 13 | — | — | — | — | `keychain` |
