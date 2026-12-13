@@ -1,6 +1,6 @@
 /**
  * AddonFormPane — single-addon FormBuilder wrapper owning a
- * `useFormSaveController` instance.
+ * `useSettingsForm` instance.
  *
  * Centralises the immediate-vs-deferred-save behaviour every consumer
  * used to re-implement inline (NodeAddonsSettingsPanel + any future
@@ -21,9 +21,9 @@
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import type { ConfigUISchemaWithValues } from '@dominevo/types'
-import { ConfigFormBuilder } from '@dominevo/ui-library'
+import { ConfigFormBuilder, useSettingsForm, WEB_FIELD_WIDGETS } from '@dominevo/ui-library'
 import { ADMIN_FORM_PROPS } from './admin-form-props'
-import { useFormSaveController } from '../../hooks/useFormSaveController'
+import { logDroppedKeys } from '../../lib/settings-form-log'
 
 export interface AddonFormPaneState {
   readonly addonId: string
@@ -71,18 +71,25 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
     { addonId, schema, serverValues, onImmediateSave, onStateChange, onAction, disabled },
     ref,
   ) {
-    const controller = useFormSaveController({
+    // The parent owns both flushes: an immediate field goes to `onImmediateSave`, and a Save
+    // click on the panel calls `flush()`, which runs the engine's Save with the deferred patch
+    // handed to this ref instead of a writer (nothing is written here).
+    const flushedRef = useRef<Record<string, unknown>>({})
+    const logDropped = useMemo(() => logDroppedKeys(`addon-pane:${addonId}`), [addonId])
+    const form = useSettingsForm({
       schema,
       serverValues,
+      registry: WEB_FIELD_WIDGETS,
+      // Role gating of a field is `ConfigFormField`'s own on this surface.
+      isAdmin: true,
       onImmediateSave: useCallback(
-        (patch) => onImmediateSave(addonId, patch),
+        (patch: Readonly<Record<string, unknown>>) => onImmediateSave(addonId, { ...patch }),
         [addonId, onImmediateSave],
       ),
-      // Deferred save is orchestrated by the parent's imperative flush;
-      // the controller doesn't need a callback here.
-      onDeferredSave: useCallback(() => {
-        /* parent-driven flush */
+      onDeferredSave: useCallback((patch: Readonly<Record<string, unknown>>) => {
+        flushedRef.current = { ...patch }
       }, []),
+      onDroppedKeys: logDropped,
     })
 
     // Expose flush/discard to the parent so it can batch saves across
@@ -91,32 +98,29 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
       ref,
       () => ({
         flush: () => {
-          const patch: Record<string, unknown> = {}
-          for (const k of controller.pendingKeys) patch[k] = controller.values[k]
-          // Clear pending without firing onDeferredSave (parent owns the
-          // actual mutation). `handleDiscard` drops from the overlay only.
-          controller.handleDiscard(controller.pendingKeys)
-          return patch
+          flushedRef.current = {}
+          form.save()
+          return flushedRef.current
         },
-        discard: () => controller.resetAll(),
+        discard: () => form.discard(),
       }),
-      [controller],
+      [form],
     )
 
     // Notify parent on pending change via stable signature. Ref avoids
     // stale-closure on the callback identity.
-    const pendingKeys = controller.pendingKeys
+    const pendingKeys = form.pendingKeys
     const pendingKeysSignature = pendingKeys.join('|')
     const pendingValuesSignature = useMemo(() => {
-      return pendingKeys.map((k) => `${k}=${JSON.stringify(controller.values[k])}`).join(',')
-    }, [pendingKeys, controller.values])
+      return pendingKeys.map((k) => `${k}=${JSON.stringify(form.values[k])}`).join(',')
+    }, [pendingKeys, form.values])
     const stateChangeRef = useRef(onStateChange)
     useEffect(() => {
       stateChangeRef.current = onStateChange
     }, [onStateChange])
     useEffect(() => {
       const pendingValues: Record<string, unknown> = {}
-      for (const k of pendingKeys) pendingValues[k] = controller.values[k]
+      for (const k of pendingKeys) pendingValues[k] = form.values[k]
       stateChangeRef.current({ addonId, pendingKeys, pendingValues })
     }, [addonId, pendingKeysSignature, pendingValuesSignature])
 
@@ -129,8 +133,8 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
       <ConfigFormBuilder
         {...ADMIN_FORM_PROPS}
         schema={schema}
-        values={controller.values}
-        onChange={controller.handleChange}
+        values={form.values}
+        onChange={form.changeMany}
         disabled={disabled}
         onAction={handleAction}
       />

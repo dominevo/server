@@ -20,6 +20,11 @@ export interface UseSettingsFormOptions {
   readonly writer?: SettingsWriter
   /** Runs call descriptors on the platform's client (react-query + tRPC on the web). */
   readonly execute?: ExecuteCalls
+  /**
+   * The values the draft overlays, when they are not the schema's own inline ones: a pane that
+   * shows a slice of a form still resolves `showWhen` against the whole form's values.
+   */
+  readonly serverValues?: Readonly<Record<string, unknown>>
   readonly registry: FieldWidgetRegistry<unknown>
   readonly isAdmin: boolean
   readonly visibilityContext?: Readonly<Record<string, unknown>>
@@ -83,7 +88,11 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
   latest.current = options
   const [writeErrors, setWriteErrors] = useState<Readonly<Record<string, string>>>({})
 
-  const serverValues = useMemo(() => extractValues(schema), [schema])
+  const { serverValues: suppliedValues } = options
+  const serverValues = useMemo(
+    () => (suppliedValues !== undefined ? { ...suppliedValues } : extractValues(schema)),
+    [schema, suppliedValues],
+  )
 
   const runPlan = useCallback(async (plan: WritePlan): Promise<ReadonlyMap<string, string>> => {
     const { writer, execute } = latest.current
