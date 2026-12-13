@@ -722,6 +722,30 @@ describe('live attachment', () => {
   })
 })
 
+// ── audio attachment: the event's audio (planning#1172) ─────────────
+describe('audio attachment', () => {
+  const audio = { mediaType: 'audio' as const, url: 'https://hub.test/e.m4a' }
+  const image = { mediaType: 'image' as const, url: 'https://hub.test/a.jpg' }
+
+  it('a kind that declares only images (Pushover) drops it as attachment:audio and keeps the image', () => {
+    const out = prepareNotification(
+      caps({ attachments: { mediaTypes: ['image'], mode: 'bytes', max: 1 } }),
+      note({ attachments: [image, audio] }),
+    )
+    expect(out.attachments.map((a) => a.mediaType)).toEqual(['image'])
+    expect(out.renderedAs.dropped).toContain('attachment:audio')
+  })
+
+  it('a kind that declares audio carries it', () => {
+    const out = prepareNotification(
+      caps({ attachments: { mediaTypes: ['image', 'audio'], mode: 'url', max: 8 } }),
+      note({ attachments: [image, audio] }),
+    )
+    expect(out.attachments.map((a) => a.mediaType)).toEqual(['image', 'audio'])
+    expect(out.renderedAs.dropped).not.toContain('attachment:audio')
+  })
+})
+
 // ── live-grant attachment: an exchange link, never bytes (planning#971) ─────
 describe('live-grant attachment', () => {
   const grant = {

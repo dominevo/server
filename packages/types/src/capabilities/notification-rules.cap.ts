@@ -1509,6 +1509,14 @@ export const NcMediaPolicySchema = z.object({
    */
   clip: z.boolean().optional(),
   /**
+   * Also attach the AUDIO of the event (planning#1172): an `audio/mp4` cut from
+   * the same window as the clip, from the broker's raw-audio ring. Fail-closed:
+   * a camera with no audio track, a muted audio plane or an expired ring ships
+   * without it and the attempt records the reason. Sent only to targets that
+   * declare the `audio` attachment; absent = off.
+   */
+  audio: z.boolean().optional(),
+  /**
    * Also give the recipient a LIVE view of the camera (planning#971): a one-shot
    * exchange link a notification extension turns into a watch-only page. Sent
    * only to a target kind that declares `live-grant`, with an owner, over an

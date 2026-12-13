@@ -27,7 +27,7 @@ export const StreamFormatSchema = z.enum(['webrtc', 'hls', 'mjpeg', 'rtsp'])
 export type StreamFormat = z.infer<typeof StreamFormatSchema>
 
 /** A container `produceEventMedia` can emit. */
-export const EventMediaKindSchema = z.enum(['mp4', 'gif'])
+export const EventMediaKindSchema = z.enum(['mp4', 'gif', 'audio'])
 export type EventMediaKind = z.infer<typeof EventMediaKindSchema>
 
 /**
@@ -79,6 +79,21 @@ export const EventMediaCoverageSchema = z.object({
 export type EventMediaCoverage = z.infer<typeof EventMediaCoverageSchema>
 
 /**
+ * Why an `audio` artifact the caller asked for is NOT in `media`. Absence is
+ * never silent: a production that asked for audio and got none names the reason.
+ */
+export const EventMediaAudioOmittedSchema = z.enum([
+  'no-audio-track',
+  'muted',
+  'not-retained',
+  'codec-unsupported',
+  'no-ffmpeg',
+  'encode-failed',
+  'over-budget',
+])
+export type EventMediaAudioOmitted = z.infer<typeof EventMediaAudioOmittedSchema>
+
+/**
  * The result of ONE cut, in every container the caller asked for.
  *
  * Every artifact in `media` came out of the SAME window of the SAME rendition —
@@ -94,6 +109,10 @@ export const EventMediaProductionSchema = z.object({
   /** `copy` = the camera's own H.264, untouched. `encode` = re-encoded (H.265
    *  source, a downscale, or a playback rate other than 1). */
   video: z.enum(['copy', 'encode']),
+  /** `copy` = the camera's AAC untouched, `encode` = transcoded (G.711). Absent = no audio artifact. */
+  audio: z.enum(['copy', 'encode']).optional(),
+  /** Present when `audio` was asked for and not produced. */
+  audioOmitted: EventMediaAudioOmittedSchema.optional(),
 })
 export type EventMediaProduction = z.infer<typeof EventMediaProductionSchema>
 

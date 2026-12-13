@@ -2278,6 +2278,8 @@ export {
   EgressTranscodeSchema,
   type EventMediaArtifact,
   EventMediaArtifactSchema,
+  type EventMediaAudioOmitted,
+  EventMediaAudioOmittedSchema,
   type EventMediaCoverage,
   EventMediaCoverageSchema,
   type EventMediaKind,
