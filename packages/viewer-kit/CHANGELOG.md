@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Declares host API 6: the admin building blocks of API 5 (StatusPill, StatTile, FormSheet, LogView, ...) and the API 6 props (icon, logo, note, mediaType, boolean/select/note form fields)
+
 ## [0.1.3] - 2026-12-13
 
 ### Changed
