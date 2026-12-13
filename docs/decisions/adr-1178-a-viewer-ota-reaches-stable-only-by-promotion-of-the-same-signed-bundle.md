@@ -1,5 +1,5 @@
 ---
-id: D1177
+id: D1178
 title: A viewer OTA reaches stable only by promotion of the same signed bundle
 status: accepted
 date: 2026-12-13

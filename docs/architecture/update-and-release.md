@@ -1539,7 +1539,7 @@ reachable as `npm run publish`) is a local escape hatch, not the route.
   (an older orchestrator) serves both slots. Stable moves only through
   `viewer-pin.yml` with the `promote` input: beta is copied byte for byte into
   stable (sha256 of manifest and signature checked) and the orchestrator is
-  published. See D1177.
+  published. See D1178.
 - **`affected` (default)** publishes only packages whose own files changed — a
   change to `types` / `ui-library` republishes just that library, not its
   ~40 dependents.
