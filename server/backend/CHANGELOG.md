@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.125] - 2026-12-13
+
 ### Added
 
 - A person can now mint an API token narrowed to one capability whose methods they already reach (baseline or a held feature, never admin or device-scope); it is dropped whole if they later lose that reach.

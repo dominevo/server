@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.79] - 2026-12-13
+
 ### Added
 
 - A notification-buckets capability and the bucket shapes (system and personal buckets, grants, per-person state)
