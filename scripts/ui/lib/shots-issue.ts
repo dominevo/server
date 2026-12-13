@@ -12,8 +12,10 @@ export const BLOB_BASE = 'https://github.com/dominevo/planning/blob/main/design'
 export interface IssueArgs {
   readonly issue: number
   readonly label: string
+  readonly commit: boolean
   readonly push: boolean
   readonly comment: boolean
+  readonly replace: boolean
   readonly live: boolean
   readonly planningDir?: string
   readonly hub?: string
@@ -21,7 +23,7 @@ export interface IssueArgs {
   readonly passthrough: readonly string[]
 }
 
-const SWITCHES = new Set(['--push', '--comment', '--live'])
+const SWITCHES = new Set(['--commit', '--push', '--comment', '--live', '--replace'])
 
 export function parseIssueArgs(argv: readonly string[]): IssueArgs | string {
   const [first, ...rest] = argv
@@ -30,6 +32,8 @@ export function parseIssueArgs(argv: readonly string[]): IssueArgs | string {
   let label: string | undefined
   let planningDir: string | undefined
   let hub: string | undefined
+  let commit = false
+  let replace = false
   let push = false
   let comment = false
   let live = false
@@ -38,6 +42,8 @@ export function parseIssueArgs(argv: readonly string[]): IssueArgs | string {
     const arg = rest[i] ?? ''
     if (SWITCHES.has(arg)) {
       if (arg === '--push') push = true
+      else if (arg === '--commit') commit = true
+      else if (arg === '--replace') replace = true
       else if (arg === '--comment') comment = true
       else live = true
       continue
@@ -59,7 +65,18 @@ export function parseIssueArgs(argv: readonly string[]): IssueArgs | string {
   if (label === undefined) return '--label is required (baseline | final | …)'
   if (!/^[\w.-]+$/.test(label) || label.startsWith('.'))
     return `--label must be a plain name: ${label}`
-  return { issue: Number(first), label, push, comment, live, planningDir, hub, passthrough }
+  return {
+    issue: Number(first),
+    label,
+    commit,
+    replace,
+    push,
+    comment,
+    live,
+    planningDir,
+    hub,
+    passthrough,
+  }
 }
 
 export function targetDir(planningDir: string, issue: number, label: string): string {
@@ -92,14 +109,22 @@ export function resolveLiveHub(args: IssueArgs, config: DesignConfig): Resolved<
 }
 
 export interface Actions {
-  readonly commit: true
+  readonly commit: boolean
   readonly push: boolean
   readonly comment: boolean
 }
 
-/** Side effects beyond the local commit happen only when their flag is present. */
+/**
+ * Every side effect in the planning clone is opt-in: without `--commit` the PNGs
+ * are only written; `--push` needs a commit to push, so it implies `--commit`.
+ */
 export function actionsFor(args: IssueArgs): Actions {
-  return { commit: true, push: args.push, comment: args.comment }
+  return { commit: args.commit || args.push, push: args.push, comment: args.comment }
+}
+
+/** Files in a label directory that this tool did not produce. */
+export function foreignFiles(entries: readonly string[]): string[] {
+  return entries.filter((e) => !SHOT_NAME.test(e))
 }
 
 export interface ShotFile {

@@ -1,11 +1,13 @@
 #!/usr/bin/env tsx
 /**
  * npm run ui:shots:issue -- <issue> --label <baseline|final|…> [--planning-dir <dir>]
- *     [--live | --hub <url>] [--push] [--comment] [ui:shots args]
+ *     [--live | --hub <url>] [--commit] [--push] [--comment] [--replace] [ui:shots args]
  *
  * Runs `ui:shots` (desktop + phone, dark + light by default), copies the PNGs to
- * `<planningDir>/design/<issue>/<label>/`, commits them there, and prints the
- * issue comment. It pushes only with --push and posts only with --comment.
+ * `<planningDir>/design/<issue>/<label>/` and prints the issue comment. Every
+ * further side effect is opt-in: --commit commits in the planning clone, --push
+ * pushes (and implies --commit), --comment posts. A label directory that holds
+ * files this tool did not produce is refused unless --replace.
  * planningDir and the hub come from flags, else `~/.dominevo/design.json`
  * (`npm run design:setup`).
  */
@@ -16,6 +18,7 @@ import { designConfigPath, expandPath, loadDesignConfig, PLANNING_REPO } from '.
 import {
   actionsFor,
   commentBody,
+  foreignFiles,
   commitMessage,
   parseIssueArgs,
   parseShots,
@@ -33,14 +36,18 @@ function fail(message: string): never {
   process.exit(2)
 }
 
-function run(cmd: string, args: readonly string[], cwd: string, input?: string): void {
+function run(cmd: string, args: readonly string[], cwd: string, input?: string): boolean {
   const r = spawnSync(cmd, [...args], {
     cwd,
     stdio: input === undefined ? 'inherit' : ['pipe', 'inherit', 'inherit'],
     input,
     encoding: 'utf8',
   })
-  if (r.status !== 0) fail(`${cmd} ${args[0] ?? ''} failed`)
+  return r.status === 0
+}
+
+function must(cmd: string, args: readonly string[], cwd: string, input?: string): void {
+  if (!run(cmd, args, cwd, input)) fail(`${cmd} ${args[0] ?? ''} failed`)
 }
 
 function main(): void {
@@ -56,31 +63,57 @@ function main(): void {
   if (!fs.existsSync(path.join(planningDir, '.git')))
     fail(`${planningDir} is not a git clone of ${PLANNING_REPO}`)
 
-  const scratch = scratchDir(ROOT, args.issue, args.label)
-  run('npx', ['tsx', 'scripts/ui/shots/cli.ts', ...shotsArgv(args, loaded.value, scratch)], ROOT)
-
   const dest = targetDir(planningDir, args.issue, args.label)
-  fs.rmSync(dest, { recursive: true, force: true })
+  const foreign = fs.existsSync(dest) ? foreignFiles(fs.readdirSync(dest)) : []
+  if (foreign.length > 0 && !args.replace) {
+    fail(
+      `${dest} holds files this tool did not produce (${foreign.slice(0, 3).join(', ')}); move them or pass --replace to wipe the directory`,
+    )
+  }
+
+  const scratch = scratchDir(ROOT, args.issue, args.label)
+  must('npx', ['tsx', 'scripts/ui/shots/cli.ts', ...shotsArgv(args, loaded.value, scratch)], ROOT)
+
+  if (args.replace) fs.rmSync(dest, { recursive: true, force: true })
   fs.mkdirSync(dest, { recursive: true })
+  for (const stale of fs.readdirSync(dest)) fs.rmSync(path.join(dest, stale))
   const files = parseShots(fs.readdirSync(scratch)).map((s) => s.file)
   for (const f of files) fs.copyFileSync(path.join(scratch, f), path.join(dest, f))
+  process.stdout.write(`wrote ${files.length} file(s) to ${dest}\n`)
 
   const actions = actionsFor(args)
   const rel = path.relative(planningDir, dest)
-  run('git', ['add', '--', rel], planningDir)
-  run('git', ['commit', '-m', commitMessage(args.issue, args.label), '--', rel], planningDir)
-  if (actions.push) run('git', ['push'], planningDir)
+  const message = commitMessage(args.issue, args.label)
+  if (actions.commit) {
+    must('git', ['add', '--', rel], planningDir)
+    must('git', ['commit', '-m', message, '--', rel], planningDir)
+  } else {
+    process.stdout.write(
+      `(not committed: pass --commit)\nwould run in ${planningDir}: git add -- ${rel} && git commit -m "${message}" -- ${rel}\n`,
+    )
+  }
+  if (actions.push && !run('git', ['push'], planningDir)) {
+    process.stderr.write(
+      `ui:shots:issue: push failed; the commit is kept locally. Retry: git -C ${planningDir} push\n`,
+    )
+    process.exitCode = 1
+  }
 
   const body = commentBody(args.issue, args.label, files)
   process.stdout.write(`\n${body}`)
-  if (actions.comment)
-    run(
+  if (actions.comment) {
+    if (!actions.push) {
+      process.stdout.write(
+        '(note: the images are not pushed, so the links will not resolve until you push)\n',
+      )
+    }
+    must(
       'gh',
       ['issue', 'comment', String(args.issue), '--repo', PLANNING_REPO, '--body-file', '-'],
       ROOT,
       body,
     )
-  else process.stdout.write('(not posted: pass --comment to post this on the issue)\n')
+  } else process.stdout.write('(not posted: pass --comment to post this on the issue)\n')
   if (!actions.push) process.stdout.write('(not pushed: pass --push)\n')
 }
 

@@ -3,6 +3,7 @@ import {
   actionsFor,
   blobUrl,
   commentBody,
+  foreignFiles,
   commitMessage,
   parseIssueArgs,
   resolveLiveHub,
@@ -41,20 +42,38 @@ describe('parseIssueArgs', () => {
 })
 
 describe('flag gating', () => {
-  it('never pushes or comments unless asked', () => {
+  it('only writes files unless a flag asks for more', () => {
     expect(actionsFor(args(['12', '--label', 'baseline']))).toEqual({
-      commit: true,
+      commit: false,
       push: false,
       comment: false,
     })
-    expect(actionsFor(args(['12', '--label', 'baseline', '--push']))).toMatchObject({
-      push: true,
-      comment: false,
+    expect(actionsFor(args(['12', '--label', 'baseline', '--commit']))).toMatchObject({
+      commit: true,
+      push: false,
     })
     expect(actionsFor(args(['12', '--label', 'baseline', '--comment']))).toMatchObject({
+      commit: false,
       push: false,
       comment: true,
     })
+  })
+  it('--push implies --commit', () => {
+    expect(actionsFor(args(['12', '--label', 'baseline', '--push']))).toMatchObject({
+      commit: true,
+      push: true,
+    })
+  })
+})
+
+describe('foreignFiles', () => {
+  it('names what the tool did not produce, so a label directory is never wiped blind', () => {
+    expect(foreignFiles(['a--desktop-dark.png', 'notes.md', 'figma-export.png'])).toEqual([
+      'notes.md',
+      'figma-export.png',
+    ])
+    expect(foreignFiles(['a--phone-light.png'])).toEqual([])
+    expect(args(['1', '--label', 'a', '--replace']).replace).toBe(true)
   })
 })
 
