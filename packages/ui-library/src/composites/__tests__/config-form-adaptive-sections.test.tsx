@@ -3,17 +3,17 @@
  * `adaptiveSections` is the admin pages' section chrome; the default keeps the library's own.
  * Each case pins one difference between the two so neither can drift into the other.
  */
-import type { ConfigField, ConfigUISchema } from '@dominevo/types'
+import type { ConfigTextField, ConfigUISchema, ConfigWidgetField } from '@dominevo/types'
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { ConfigFormBuilder } from '../config-form-builder.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ConfigFormBuilder, type ConfigFormBuilderProps } from '../config-form-builder.js'
 import type { ConfigFormFieldProps } from '../config-form-field.js'
 
 afterEach(() => cleanup())
 
 const noop = () => {}
 
-const text = (key: string, extra: Partial<ConfigField> = {}): ConfigField => ({
+const text = (key: string, extra: Partial<ConfigTextField> = {}): ConfigTextField => ({
   type: 'text',
   key,
   label: key,
@@ -22,7 +22,7 @@ const text = (key: string, extra: Partial<ConfigField> = {}): ConfigField => ({
 
 function renderForm(
   schema: ConfigUISchema,
-  props: Partial<Parameters<typeof ConfigFormBuilder>[0]> = {},
+  props: Partial<ConfigFormBuilderProps> = {},
   values: Record<string, unknown> = {},
 ) {
   return render(<ConfigFormBuilder schema={schema} values={values} onChange={noop} {...props} />)
@@ -100,7 +100,7 @@ describe('ConfigFormBuilder › fieldComponent and visibilityContext', () => {
       sections: [{ id: 's', title: 'S', fields: [text('host')] }],
     }
     const Host = ({ field }: ConfigFormFieldProps) => (
-      <div data-testid="host-field">{'key' in field ? field.key : ''}</div>
+      <div data-testid="host-field">{field.key}</div>
     )
     renderForm(schema, { fieldComponent: Host })
     expect(screen.getByTestId('host-field').textContent).toBe('host')
@@ -121,5 +121,95 @@ describe('ConfigFormBuilder › fieldComponent and visibilityContext', () => {
     cleanup()
     renderForm(schema)
     expect(screen.queryByText('detail')).toBeNull()
+  })
+})
+
+const widget = (key: string): ConfigWidgetField => ({
+  type: 'widget',
+  key,
+  label: key,
+  widgetId: 'addon/stub',
+})
+
+/** Stand-in field component: a marker element, so a widget needs no registry. */
+const Marker = ({ field }: ConfigFormFieldProps) => <div data-testid={`f-${field.key}`} />
+
+describe('ConfigFormBuilder › adaptiveSections structure', () => {
+  const loneWidget: ConfigUISchema = {
+    sections: [{ id: 'w', title: 'W', fields: [widget('panel')] }],
+  }
+
+  it('mounts a lone widget straight in the card when adaptive, inside the grid otherwise', () => {
+    renderForm(loneWidget, { adaptiveSections: true, fieldComponent: Marker })
+    const card = screen.getByTestId('f-panel').parentElement
+    expect(card?.getAttribute('data-settings-section')).toBe('w')
+    cleanup()
+    renderForm(loneWidget, { fieldComponent: Marker })
+    const grid = screen.getByTestId('f-panel').parentElement
+    expect(grid?.getAttribute('data-settings-section')).toBeNull()
+  })
+
+  it('keys sections as id-index so two sections sharing an id both render', () => {
+    const twins: ConfigUISchema = {
+      sections: [
+        { id: 'dup', title: 'One', fields: [text('a')] },
+        { id: 'dup', title: 'Two', fields: [text('b')] },
+      ],
+    }
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { container } = renderForm(twins, { adaptiveSections: true })
+      expect(container.querySelectorAll('[data-settings-section="dup"]')).toHaveLength(2)
+      expect(error).not.toHaveBeenCalled()
+    } finally {
+      error.mockRestore()
+    }
+  })
+
+  it('keeps the h3 of a section with no title when not adaptive', () => {
+    const described: ConfigUISchema = {
+      sections: [{ id: 'd', title: '', description: 'About it', fields: [text('host')] }],
+    }
+    const plain = renderForm(described)
+    expect(plain.container.querySelector('h3')).not.toBeNull()
+    cleanup()
+    expect(
+      renderForm(described, { adaptiveSections: true }).container.querySelector('h3'),
+    ).toBeNull()
+  })
+})
+
+describe('ConfigFormBuilder › onChangeMany', () => {
+  it('merges into the values of the moment it resolves, not of the render that created it', () => {
+    const schema: ConfigUISchema = {
+      sections: [{ id: 's', title: 'S', fields: [text('a')] }],
+    }
+    let staleChangeMany: ConfigFormFieldProps['onChangeMany']
+    const Capture = ({ onChangeMany }: ConfigFormFieldProps) => {
+      staleChangeMany ??= onChangeMany
+      return null
+    }
+    const seen: Record<string, unknown>[] = []
+    const onChange = (next: Record<string, unknown>) => {
+      seen.push(next)
+    }
+    const view = render(
+      <ConfigFormBuilder
+        schema={schema}
+        values={{ a: 1 }}
+        onChange={onChange}
+        fieldComponent={Capture}
+      />,
+    )
+    view.rerender(
+      <ConfigFormBuilder
+        schema={schema}
+        values={{ a: 2 }}
+        onChange={onChange}
+        fieldComponent={Capture}
+      />,
+    )
+    staleChangeMany?.({ b: 1 })
+    expect(seen).toEqual([{ a: 2, b: 1 }])
   })
 })
