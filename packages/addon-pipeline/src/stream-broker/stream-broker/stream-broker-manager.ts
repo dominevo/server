@@ -158,6 +158,7 @@ import { EgressTranscodeManager, normaliseSourceCodec } from './egress-transcode
 import { EventMediaStore } from './event-media-store.js'
 import type { FfmpegHwAccelSetting, FfmpegSystemConfig } from './ffmpeg-invocation.js'
 import { FFMPEG_HW_ACCEL_SETTINGS, requireBrokerFfmpeg } from './ffmpeg-invocation.js'
+import { produceEventAudio } from './event-audio-clip.js'
 import { GIF_SPEED, gifDeriveSpeed, gifFromMp4 } from './gif-from-mp4.js'
 import {
   type ClipCoverage,
@@ -4443,12 +4444,16 @@ export class StreamBrokerManager {
     // The mp4 is produced whatever was asked for: a gif is DERIVED from it, so
     // a gif-only caller still pays the mux — and gets a gif that shares its
     // window with any video anybody else asks for later.
-    const mp4 = await this.muxClipWindow(cut, {
-      format: 'mp4',
-      maxWidth: clipWidth,
-      fps: 0,
-      speed: input.speed,
-    })
+    // ...except for an audio-only ask, which has no video to derive from.
+    const wantsPicture = input.kinds.some((k) => k !== 'audio')
+    const mp4 = wantsPicture
+      ? await this.muxClipWindow(cut, {
+          format: 'mp4',
+          maxWidth: clipWidth,
+          fps: 0,
+          speed: input.speed,
+        })
+      : new Uint8Array(0)
     const media: EventMediaArtifact[] = []
     if (input.kinds.includes('mp4')) {
       media.push({
@@ -4516,6 +4521,36 @@ export class StreamBrokerManager {
       // production simply carries one fewer artifact, which the caller sees.
     }
 
+    const audio = input.kinds.includes('audio')
+      ? await produceEventAudio({
+          deviceId: input.deviceId,
+          muted: cut.broker.isAudioMuted(),
+          hasAudioTrack: cut.broker.hasAudioTrack(),
+          format: cut.broker.getAudioClipFormat(),
+          frames: cut.broker.getAudioClipBuffer(),
+          window: cut.coverage,
+          ffmpegPath: this.ffmpegConfig.binaryPath,
+          spawnFn: spawn,
+          ...(this.logger !== undefined ? { logger: this.logger } : {}),
+        })
+      : null
+    if (audio !== null && 'bytes' in audio) {
+      media.push({
+        kind: 'audio',
+        handle: this.eventMedia.put({
+          deviceId: input.deviceId,
+          kind: 'audio',
+          mime: 'audio/mp4',
+          bytes: audio.bytes,
+        }),
+        nodeId: this.localNodeId ?? '',
+        mime: 'audio/mp4',
+        bytes: audio.bytes.byteLength,
+        width: 0,
+        height: 0,
+      })
+    }
+
     const video = this.clipVideoMode(cut, {
       format: 'mp4',
       maxWidth: clipWidth,
@@ -4549,6 +4584,8 @@ export class StreamBrokerManager {
       },
       profile: cut.profile,
       video,
+      ...(audio !== null && 'bytes' in audio ? { audio: audio.mode } : {}),
+      ...(audio !== null && 'omitted' in audio ? { audioOmitted: audio.omitted } : {}),
     }
   }
 

@@ -46,7 +46,11 @@ import {
   selectPreRollStart,
 } from '../pre-roll.js'
 import { RtmpReader } from '../rtmp/rtmp-reader.js'
-import { parseAudioSpecificConfig } from '../rtsp/audio/aac-config.js'
+import {
+  depacketizeRfc3640,
+  parseAudioSpecificConfig,
+  type Rfc3640Options,
+} from '../rtsp/audio/aac-config.js'
 import { g711TrackFor } from '../rtsp/audio/g711-silence.js'
 import type { AudioCodec } from '../rtsp/audio-rtp-decoder.js'
 import { AudioRtpDecoder, G711_SAMPLE_RATE } from '../rtsp/audio-rtp-decoder.js'
@@ -68,6 +72,7 @@ import {
 import { AudioChunkPlane } from './audio-chunk-plane.js'
 import type { AudioCodecCapApi } from './audio-codec-proxy.js'
 import { AudioCodecSession } from './audio-codec-session.js'
+import type { AudioClipFormat } from './event-audio-clip.js'
 import { EncodedRingBuffer } from './encoded-ring-buffer'
 import { backingStoreBytes, type PacketAllocator } from './owned-buffer'
 import { PacketSlabPool, holdPacket, releasePackets } from './slab-pool'
@@ -604,6 +609,17 @@ export class StreamBroker implements IStreamBroker {
   private clipRetentionSec = 0
   /** The clip ring — allocated only while `clipRetentionSec > 0`. */
   private clipBuffer: EncodedRingBuffer | null = null
+  /**
+   * The camera's raw audio frames for the same retention (planning#1172) —
+   * allocated, resized and freed WITH the clip ring, so a camera whose rules ask
+   * for no clip never holds a byte of it. Frames are stored undecoded, stamped
+   * with their arrival wall clock, and sit AFTER the mute guards.
+   */
+  private audioClipBuffer: EncodedRingBuffer | null = null
+  /** What the audio ring's frames are; `null` until the track is known. */
+  private audioClipFormat: AudioClipFormat | null = null
+  /** RFC 3640 framing of an RTSP AAC track, needed to split RTP payloads. */
+  private audioClipRfc3640: Rfc3640Options | null = null
   /** Timer for delayed suspend after last consumer leaves. */
   private suspendTimer: ReturnType<typeof setTimeout> | undefined
   /** True while the stream is suspended (ffmpeg killed, no RTSP connection). */
@@ -1567,6 +1583,7 @@ export class StreamBroker implements IStreamBroker {
     // Across an idle/redial gap the source re-bases its pts (RFC 3550), so
     // retained packets would stitch two epochs into one clip.
     this.clipBuffer?.clear()
+    this.audioClipBuffer?.clear()
 
     this.annexBAssembler.reset()
     this.encodedCallbacks.clear()
@@ -1620,7 +1637,10 @@ export class StreamBroker implements IStreamBroker {
     this.kickedDial = false
     if (this.sourceRestartObservers.size === 0) return
     const reason = `dial#${String(this.dialCount + 1)}`
-    const info: SourceRestartInfo = { urlChanged: url !== this.lastDialedUrl, kicked }
+    const info: SourceRestartInfo = {
+      urlChanged: url !== this.lastDialedUrl,
+      kicked,
+    }
     for (const observer of this.sourceRestartObservers) {
       try {
         observer(reason, info)
@@ -2226,6 +2246,7 @@ export class StreamBroker implements IStreamBroker {
     // Across an idle/redial gap the source re-bases its pts (RFC 3550), so
     // retained packets would stitch two epochs into one clip.
     this.clipBuffer?.clear()
+    this.audioClipBuffer?.clear()
     this.annexBAssembler.reset()
     this.rtspRestreamer.resetStreamState()
 
@@ -2260,10 +2281,19 @@ export class StreamBroker implements IStreamBroker {
         })
       }
       this.audioTrackInfo = null
+      this.audioClipFormat = null
+      this.audioClipRfc3640 = null
       return
     }
 
     const codec = info.codec.toLowerCase()
+    this.audioClipRfc3640 = null
+    this.audioClipFormat = {
+      codec,
+      sampleRate: info.sampleRate,
+      channels: info.channels,
+      ...(codec === 'aac' && info.extraData ? this.aacObjectType(info.extraData) : {}),
+    }
     this.audioCodec = codec.toUpperCase()
     this.audioTrackInfo = {
       codec: this.audioCodec,
@@ -2368,6 +2398,11 @@ export class StreamBroker implements IStreamBroker {
     if (packet.type === 'audio' && this.audioMuted) {
       this.dropMutedAudio('push-encoded')
       return
+    }
+
+    // Event-clip audio ring: after the mute guard, before the demand gate below.
+    if (packet.type === 'audio' && this.source?.type === 'push') {
+      this.retainAudioFrame(packet.data)
     }
 
     // Push audio: route non-native codecs (e.g. AAC) through the
@@ -3423,11 +3458,103 @@ export class StreamBroker implements IStreamBroker {
     })
     if (clamped === 0) {
       this.clipBuffer = null
+      this.audioClipBuffer = null
       return
     }
     if (this.clipBuffer) this.clipBuffer.setDuration(clamped)
     else this.clipBuffer = new EncodedRingBuffer(clamped, StreamBroker.CLIP_RING_MAX_BYTES)
+    if (this.audioClipBuffer) this.audioClipBuffer.setDuration(clamped)
+    else
+      this.audioClipBuffer = new EncodedRingBuffer(clamped, StreamBroker.AUDIO_CLIP_RING_MAX_BYTES)
   }
+
+  /** The AAC object type of an AudioSpecificConfig, when it parses. */
+  private aacObjectType(asc: Uint8Array): { objectType: number } | Record<string, never> {
+    try {
+      return { objectType: parseAudioSpecificConfig(asc).objectType }
+    } catch {
+      return {}
+    }
+  }
+
+  /** Learn what the audio ring's frames are from the camera's SDP track. */
+  private captureClipAudioFormat(audioTrack: import('../rtsp/sdp-parser.js').SdpAudioTrack): void {
+    const codec = audioTrack.codec.toLowerCase()
+    this.audioClipRfc3640 = null
+    if (codec === 'pcmu' || codec === 'pcma') {
+      this.audioClipFormat = {
+        codec,
+        sampleRate: audioTrack.clockRate,
+        channels: audioTrack.channels,
+      }
+      return
+    }
+    const cfg = this.buildAudioCodecSessionConfig(audioTrack)
+    if (cfg?.codec === 'aac' && cfg.rfc3640) {
+      this.audioClipRfc3640 = cfg.rfc3640
+      this.audioClipFormat = {
+        codec: 'aac',
+        sampleRate: cfg.sourceSampleRate,
+        channels: cfg.sourceChannels,
+        ...(cfg.extraData ? this.aacObjectType(cfg.extraData) : {}),
+      }
+      return
+    }
+    this.audioClipFormat = {
+      codec,
+      sampleRate: audioTrack.clockRate,
+      channels: audioTrack.channels,
+    }
+  }
+
+  /** Retained audio frames (arrival wall clock in `pts`), oldest first. */
+  getAudioClipBuffer(): readonly EncodedPacket[] {
+    return this.audioClipBuffer?.getAllPackets() ?? []
+  }
+
+  /** What {@link getAudioClipBuffer}'s frames are, or `null` when unknown. */
+  getAudioClipFormat(): AudioClipFormat | null {
+    return this.audioClipFormat
+  }
+
+  /**
+   * Keep one raw audio frame for an event clip. Called after the mute guards and
+   * BEFORE any demand gate: the ring must fill with nobody listening, and it
+   * decodes nothing. Opus and unknown codecs are not retained (named
+   * `codec-unsupported` when asked for).
+   */
+  private retainAudioFrame(data: Uint8Array): void {
+    const format = this.audioClipFormat
+    if (!this.audioClipBuffer || format === null) return
+    if (format.codec !== 'aac' && format.codec !== 'pcmu' && format.codec !== 'pcma') return
+    if (data.length === 0) return
+    const now = Date.now()
+    this.audioClipBuffer.push({
+      type: 'audio',
+      data: Buffer.from(data),
+      pts: now,
+      dts: now,
+      keyframe: false,
+      codec: format.codec,
+    })
+  }
+
+  /** Retain the audio of one RTSP RTP packet (payload after the 12-byte header). */
+  private retainAudioRtp(rtpData: Buffer): void {
+    const format = this.audioClipFormat
+    if (!this.audioClipBuffer || format === null || rtpData.length <= 12) return
+    const payload = rtpData.subarray(12)
+    if (format.codec === 'aac') {
+      if (this.audioClipRfc3640 === null) return
+      for (const unit of depacketizeRfc3640(payload, this.audioClipRfc3640)) {
+        this.retainAudioFrame(unit)
+      }
+      return
+    }
+    this.retainAudioFrame(payload)
+  }
+
+  private static readonly AUDIO_CLIP_RING_MAX_BYTES = 1024 * 1024
 
   /**
    * Seconds this stream's clip ring is currently holding. `0` = no ring.
@@ -3940,6 +4067,7 @@ export class StreamBroker implements IStreamBroker {
           channels: effectiveChannels,
           supported,
         }
+        this.captureClipAudioFormat(audioTrack)
       },
 
       onAudioRtp: (rtpData) => {
@@ -3957,6 +4085,7 @@ export class StreamBroker implements IStreamBroker {
           this.dropMutedAudio('rtsp-audio-rtp')
           return
         }
+        this.retainAudioRtp(rtpData)
         this.audioRtpSeen++
         if (this.audioRtpSeen === 1 || this.audioRtpSeen === 50) {
           this.logger?.info('audio: rtp packet received', {

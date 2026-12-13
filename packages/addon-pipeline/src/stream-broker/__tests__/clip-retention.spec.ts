@@ -95,4 +95,64 @@ describe('clip retention', () => {
     await broker.stop()
     expect(broker.getClipBuffer()).toHaveLength(0)
   })
+
+  describe('the audio ring (planning#1172)', () => {
+    const pushSource: StreamSource = { type: 'push', url: '', videoCodec: 'h264' }
+    function audio(codec: string, byte: number): EncodedPacket {
+      return {
+        type: 'audio',
+        data: Buffer.from([byte, byte, byte]),
+        pts: 0,
+        dts: 0,
+        keyframe: false,
+        codec,
+      }
+    }
+
+    it('retains raw audio frames beside the clip ring, with nobody listening', async () => {
+      const broker = await brokerOn(pushSource)
+      broker.pushAudioInfo({ codec: 'pcmu', sampleRate: 8000, channels: 1 })
+      broker.setClipRetention(10)
+      broker.pushEncodedPacket(audio('pcmu', 1))
+      broker.pushEncodedPacket(audio('pcmu', 2))
+      expect(broker.getAudioClipBuffer()).toHaveLength(2)
+      expect(broker.getAudioClipFormat()).toMatchObject({ codec: 'pcmu', sampleRate: 8000 })
+      // stamped with the arrival wall clock, so it lines up with a video window
+      expect(Math.abs(broker.getAudioClipBuffer()[0]!.pts - Date.now())).toBeLessThan(2000)
+      await broker.stop()
+    })
+
+    it('ignores audio the broker is muting', async () => {
+      const broker = await brokerOn(pushSource)
+      broker.pushAudioInfo({ codec: 'pcmu', sampleRate: 8000, channels: 1 })
+      broker.setClipRetention(10)
+      broker.setAudioMuted(true)
+      broker.pushEncodedPacket(audio('pcmu', 1))
+      expect(broker.getAudioClipBuffer()).toHaveLength(0)
+      await broker.stop()
+    })
+
+    it('holds no audio before retention is asked, and frees it with the clip ring', async () => {
+      const broker = await brokerOn(pushSource)
+      broker.pushAudioInfo({ codec: 'pcmu', sampleRate: 8000, channels: 1 })
+      broker.pushEncodedPacket(audio('pcmu', 1))
+      expect(broker.getAudioClipBuffer()).toHaveLength(0)
+      broker.setClipRetention(10)
+      broker.pushEncodedPacket(audio('pcmu', 2))
+      expect(broker.getAudioClipBuffer()).toHaveLength(1)
+      broker.setClipRetention(0)
+      expect(broker.getAudioClipBuffer()).toHaveLength(0)
+      await broker.stop()
+    })
+
+    it('does not retain Opus, which an mp4 clip cannot carry', async () => {
+      const broker = await brokerOn(pushSource)
+      broker.pushAudioInfo({ codec: 'opus', sampleRate: 48000, channels: 2 })
+      broker.setClipRetention(10)
+      broker.pushEncodedPacket(audio('opus', 1))
+      expect(broker.getAudioClipBuffer()).toHaveLength(0)
+      expect(broker.getAudioClipFormat()?.codec).toBe('opus')
+      await broker.stop()
+    })
+  })
 })

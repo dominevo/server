@@ -306,3 +306,38 @@ describe('EventMediaStore', () => {
     expect(store.size).toBe(1)
   })
 })
+
+describe('the audio kind on the production contract', () => {
+  it('accepts an audio artifact, its mode, and a named omission', async () => {
+    const { EventMediaProductionSchema, EventMediaAudioOmittedSchema } = await import(
+      '@dominevo/types'
+    )
+    const base = {
+      media: [
+        {
+          kind: 'audio',
+          handle: 'h',
+          nodeId: 'n',
+          mime: 'audio/mp4',
+          bytes: 10,
+          width: 0,
+          height: 0,
+        },
+      ],
+      coverage: { fromTs: 1, toTs: 2, packets: 3 },
+      profile: 'mid',
+      video: 'copy',
+      audio: 'copy',
+    }
+    expect(EventMediaProductionSchema.safeParse(base).success).toBe(true)
+    expect(
+      EventMediaProductionSchema.safeParse({
+        ...base,
+        media: [],
+        audio: undefined,
+        audioOmitted: 'muted',
+      }).success,
+    ).toBe(true)
+    expect(EventMediaAudioOmittedSchema.options).toHaveLength(7)
+  })
+})
