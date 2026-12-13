@@ -1043,6 +1043,7 @@
   "pipelineExecutor.cacheFrameInPool": "protected",
   "pipelineExecutor.deleteModel": "protected",
   "pipelineExecutor.downloadModel": "protected",
+  "pipelineExecutor.getActiveModelDownloads": "protected",
   "pipelineExecutor.getAddonModels": "protected",
   "pipelineExecutor.getAudioCapabilities": "protected",
   "pipelineExecutor.getAvailableEngines": "protected",

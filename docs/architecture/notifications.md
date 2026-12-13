@@ -5168,11 +5168,16 @@ operations and counts only important alerts (`alertLevel`, D1175). The model dow
 links to Model Studio and drops the link on completion.
 
 - The producer owns the operation. After a restart the recorder re-asserts a re-queued
-  export (a progress tick at 0) and reports an abandoned one failed. Five minutes after
-  the alert centre boots, `sweepInterruptedOperations` closes every operation alert
-  still in progress and untouched since the boot as an error, "interrupted by a restart",
-  logged per alert with the camera's `deviceId` when known. Each candidate is read again
-  inside the write; a failed read closes nothing (D49).
+  export (a progress tick at 0) and reports an abandoned one failed. On every 30 s
+  reconcile beat `sweepInterruptedOperations` looks at operation alerts still in progress
+  and silent for five minutes (a floor, not a verdict) and ASKS THE PRODUCER through
+  `ctx.api`: `recordingExport.listExports` for `export:<id>`,
+  `pipelineExecutor.getActiveModelDownloads` (routed by the `nodeId` the alert keeps) for
+  `model-download:<id>`. Only a producer that ANSWERED "not running", twice, one beat
+  apart, closes the alert as an error, "interrupted by a restart", logged per alert with
+  the camera's `deviceId` when known. "Running" forgets the pending first answer; an
+  unreachable producer, a failed read or no answer changes nothing and is logged:
+  unknown is never dead (D49). Each candidate is read again inside the write.
 - Adoption is not an alert: the device-manager engine keeps its jobs in memory for the
   adoption page (`adoptionStartJob` / `adoptionListJobs` / `adoptionCancelJob`) and
   registers nowhere. The `jobs` / `job-source` capabilities have no producer and go with

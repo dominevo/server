@@ -1609,7 +1609,13 @@ export interface EventCatalog {
   }
   /** Capability binding changed for a node — kernels update their preferred-provider registry. */
   'capability.binding-changed': CapabilityBindingChangedPayload
-  'model.download.progress': { modelId: string; progress: number; totalMB?: number }
+  'model.download.progress': {
+    modelId: string
+    progress: number
+    totalMB?: number
+    /** The node running the download: who the alert centre asks whether it still runs. */
+    nodeId?: string
+  }
 
   // ── Agent ───────────────────────────────────────────────────────────────
   'agent.online': { agentId: string; nodeName?: string }

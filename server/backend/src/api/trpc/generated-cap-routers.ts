@@ -12779,6 +12779,15 @@ export function createCapRouter_pipelineExecutor(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getEngineProvisioning(methodInput as any)
       }),
+    getActiveModelDownloads: protectedProcedure
+      .input(pipelineExecutorCapability.methods.getActiveModelDownloads.input.loose())
+      .output(pipelineExecutorCapability.methods.getActiveModelDownloads.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-executor', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getActiveModelDownloads(methodInput as any)
+      }),
     getVideoPipelineSteps: protectedProcedure
       .input(z.object({ nodeId: z.string().optional() }).optional())
       .output(pipelineExecutorCapability.methods.getVideoPipelineSteps.output)

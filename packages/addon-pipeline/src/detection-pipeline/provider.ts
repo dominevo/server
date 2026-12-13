@@ -2084,6 +2084,9 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     return this.detectionConfigSchemaSource?.() ?? null
   }
 
+  /** modelId → downloads in flight on this node (a count: two formats of one model overlap). */
+  private readonly activeModelDownloads = new Map<string, number>()
+
   async downloadModel(input: {
     modelId: string
     format: ModelFormat
@@ -2115,7 +2118,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
         timestamp: new Date(),
         source,
         category: EventCategory.ModelDownloadProgress,
-        data: { modelId, progress, totalMB: formatEntry.sizeMB },
+        data: { modelId, progress, totalMB: formatEntry.sizeMB, nodeId: this.localProbeNodeId() },
       })
     }
 
@@ -2130,6 +2133,8 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       }
     }
 
+    // Registered BEFORE the first tick: whoever sees the card can already ask whether it runs.
+    this.activeModelDownloads.set(modelId, (this.activeModelDownloads.get(modelId) ?? 0) + 1)
     emitProgress(0)
 
     const startMs = Date.now()
@@ -2154,7 +2159,16 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       })
       emitProgress(-1)
       throw err
+    } finally {
+      const left = (this.activeModelDownloads.get(modelId) ?? 1) - 1
+      if (left <= 0) this.activeModelDownloads.delete(modelId)
+      else this.activeModelDownloads.set(modelId, left)
     }
+  }
+
+  /** The downloads running on this node now (in-memory; never throws). */
+  async getActiveModelDownloads(_input: { nodeId: string }): Promise<{ modelIds: string[] }> {
+    return { modelIds: [...this.activeModelDownloads.keys()] }
   }
 
   async deleteModel(input: {

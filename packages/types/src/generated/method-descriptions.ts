@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1737 of 1751 methods.
+ * Coverage: 1738 of 1752 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1117,6 +1117,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineExecutor.cacheFrameInPool": "Cache a raw frame inside the Python inference pool's memory. Returns a numeric frameId that inferCached references — subsequent calls send only 5 bytes through the pipe instead of 1.2MB raw data, eliminating the pipe transfer bottleneck.",
   "pipelineExecutor.deleteModel": "Delete a downloaded model in the given format from an addon.",
   "pipelineExecutor.downloadModel": "Download a model in the given format for an addon.",
+  "pipelineExecutor.getActiveModelDownloads": "The model downloads this node is running RIGHT NOW. nodeId is the ROUTING key (stripped by the generated router). The alert centre asks it before it closes a download card as interrupted: only the node doing the work can say it stopped. An in-memory read that never throws; a read that FAILS rejects and means \"unknown\".",
   "pipelineExecutor.getAddonModels": "List the models an addon offers and whether each is downloaded.",
   "pipelineExecutor.getAudioCapabilities": "What audio classification this executor supports.",
   "pipelineExecutor.getAvailableEngines": "List the inference engines this executor can run pipelines on.",

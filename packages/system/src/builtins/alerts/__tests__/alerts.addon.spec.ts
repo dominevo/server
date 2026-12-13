@@ -297,14 +297,46 @@ function createFakeSettings(initial: Record<string, unknown> = {}): {
   }
 }
 
+interface ProducerWorld {
+  exports: readonly { id: string; state: string }[] | 'down'
+  downloads: readonly string[] | 'down'
+}
+
+/** The two producer reads the alert centre makes, answering from the spec's world. */
+function producerApi(world: () => ProducerWorld) {
+  return {
+    recordingExport: {
+      listExports: {
+        query: async () => {
+          const w = world().exports
+          if (w === 'down') throw new Error('recorder unreachable')
+          return w
+        },
+      },
+    },
+    pipelineExecutor: {
+      getActiveModelDownloads: {
+        query: async () => {
+          const w = world().downloads
+          if (w === 'down') throw new Error('node offline')
+          return { modelIds: [...w] }
+        },
+      },
+    },
+  }
+}
+
 describe('AlertCenterAddon', () => {
   let addon: AlertCenterAddon
   let backend: ReturnType<typeof createMockSettingsBackend>
   let eventBus: MockEventBus
   let logger: IScopedLogger
   let recordsWorld: ReturnType<typeof makeRecordsWorld>
+  /** What the producers answer through `ctx.api`; `'down'` rejects the read. */
+  let producers: ProducerWorld
 
   beforeEach(async () => {
+    producers = { exports: [], downloads: [] }
     addon = new AlertCenterAddon()
     backend = createMockSettingsBackend()
     eventBus = createMockEventBus()
@@ -318,7 +350,7 @@ describe('AlertCenterAddon', () => {
     })
 
     const context = {
-      api: { settingsStore: wrapAsTrpc(backend) },
+      api: { settingsStore: wrapAsTrpc(backend), ...producerApi(() => producers) },
       records,
       eventBus,
       logger,
@@ -1786,7 +1818,8 @@ describe('AlertCenterAddon', () => {
     })
   })
 
-  describe('an operation a restart interrupted does not stay in progress forever', () => {
+  describe('an operation whose producer says it stopped does not stay in progress forever', () => {
+    const LATER = 10 * 60_000
     const exportProgress = (exportId: string, deviceId?: number) =>
       eventBus._fire(
         'recording.export.progress',
@@ -1799,76 +1832,98 @@ describe('AlertCenterAddon', () => {
     const download = (modelId: string, progress: number) =>
       eventBus._fire(
         'model.download.progress',
-        makeSystemEvent('model.download.progress', { modelId, progress }),
+        makeSystemEvent('model.download.progress', { modelId, progress, nodeId: 'hub' }),
       )
     const byId = async (id: string) => (await addon.listAlerts()).find((a) => a.id === id)
-
-    it('closes what its producer did not re-assert, as an error saying why', async () => {
-      exportProgress('lost', 1441)
-      download('m-lost', 40)
+    const seed = async () => {
+      exportProgress('x1', 1441)
+      download('m1', 40)
       await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(2))
-      const bootAt = Date.now() + 1000
+    }
+    const pass = (n: number) => addon.sweepInterruptedOperations(Date.now() + LATER + n * 30_000)
 
-      const swept = await addon.sweepInterruptedOperations(bootAt)
+    it('closes only after the producer said not-running on two passes, as an error with the reason', async () => {
+      await seed()
+      producers = { exports: [], downloads: [] }
 
-      expect([...swept].sort()).toEqual(['export:lost', 'model-download:m-lost'])
-      const lost = await byId('export:lost')
+      expect(await pass(0)).toEqual([])
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
+
+      expect([...(await pass(1))].sort()).toEqual(['export:x1', 'model-download:m1'])
+      const lost = await byId('export:x1')
       expect(lost!.status).toBe('failed')
       expect(lost!.severity).toBe('error')
       expect(lost!.message).toContain('interrupted by a restart')
       expect(alertLevel(lost!)).toBe('important')
       const raised = eventBus._emitted.filter(
-        (e) => e.category === 'alert.episode' && e.data['alertId'] === 'export:lost',
+        (e) => e.category === 'alert.episode' && e.data['alertId'] === 'export:x1',
       )
       expect(raised.map((e) => e.data['phase'])).toEqual(['raised'])
-      // Every swept alert is logged, with the camera when the alert knows it.
-      const warns = vi.mocked(logger.warn).mock.calls
-      const line = warns.find(([m]) => String(m).includes('interrupted'))
-      expect(line).toBeDefined()
       expect(
-        warns.some(([m, o]) => String(m).includes('interrupted') && o?.tags?.deviceId === 1441),
+        vi
+          .mocked(logger.warn)
+          .mock.calls.some(
+            ([m, o]) => String(m).includes('interrupted') && o?.tags?.deviceId === 1441,
+          ),
       ).toBe(true)
     })
 
-    it('leaves alone what its producer re-asserted after the boot', async () => {
-      exportProgress('alive', 7)
-      download('m-alive', 20)
-      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(2))
-      const bootAt = Date.now()
-      await new Promise((r) => setTimeout(r, 5))
-      exportProgress('alive', 7)
-      download('m-alive', 30)
-      await vi.waitFor(async () =>
-        expect((await byId('export:alive'))!.updatedAt).toBeGreaterThan(bootAt),
-      )
-      await vi.waitFor(async () =>
-        expect((await byId('model-download:m-alive'))!.updatedAt).toBeGreaterThan(bootAt),
-      )
-
-      expect(await addon.sweepInterruptedOperations(bootAt)).toEqual([])
-      expect((await byId('export:alive'))!.status).toBe('in-progress')
-      expect((await byId('model-download:m-alive'))!.status).toBe('in-progress')
+    it('leaves a slow producer alone: silent for over five minutes, but the producer says it runs', async () => {
+      await seed()
+      producers = { exports: [{ id: 'x1', state: 'rendering' }], downloads: ['m1'] }
+      expect(await pass(0)).toEqual([])
+      expect(await pass(1)).toEqual([])
+      expect(await pass(2)).toEqual([])
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
+      expect((await byId('model-download:m1'))!.status).toBe('in-progress')
     })
 
-    it('never touches a finished alert', async () => {
-      download('m-done', 20)
-      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
-      download('m-done', 100)
+    it('leaves it alone when the producer says not-running once and then running', async () => {
+      await seed()
+      producers = { exports: [], downloads: [] }
+      expect(await pass(0)).toEqual([])
+      producers = { exports: [{ id: 'x1', state: 'queued' }], downloads: ['m1'] }
+      expect(await pass(1)).toEqual([])
+      producers = { exports: [], downloads: [] }
+      // The earlier answer was forgotten: one fresh not-running is still only a first answer.
+      expect(await pass(2)).toEqual([])
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
+    })
+
+    it('leaves it alone, and says so, when the producer is unreachable', async () => {
+      await seed()
+      producers = { exports: 'down', downloads: 'down' }
+      for (const n of [0, 1, 2]) expect(await pass(n)).toEqual([])
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
+      expect((await byId('model-download:m1'))!.status).toBe('in-progress')
+      expect(
+        vi.mocked(logger.warn).mock.calls.some(([m]) => String(m).includes('gave no answer')),
+      ).toBe(true)
+    })
+
+    it('does not ask about a card that is fresh or finished', async () => {
+      await seed()
+      download('m2', 20)
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(3))
+      download('m2', 100)
       await vi.waitFor(async () =>
-        expect((await byId('model-download:m-done'))!.status).toBe('completed'),
+        expect((await byId('model-download:m2'))!.status).toBe('completed'),
       )
+      producers = { exports: [], downloads: [] }
+      // Inside the grace: even two "not running" answers decide nothing.
       expect(await addon.sweepInterruptedOperations(Date.now() + 1000)).toEqual([])
-      expect((await byId('model-download:m-done'))!.status).toBe('completed')
+      expect(await addon.sweepInterruptedOperations(Date.now() + 2000)).toEqual([])
+      expect((await byId('model-download:m2'))!.status).toBe('completed')
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
     })
   })
 
-  describe('the restart sweep runs on the reconcile beat, after the producers had their say', () => {
-    it('closes an interrupted operation once the grace is over, and not before', async () => {
-      // An alert left in progress by the previous process: written before this boot.
+  describe('the interrupted-operation pass runs on the reconcile beat', () => {
+    it('closes a stopped operation once the grace is over and the producer confirmed twice', async () => {
       const before = Date.now()
       eventBus._fire(
         'model.download.progress',
-        makeSystemEvent('model.download.progress', { modelId: 'old', progress: 10 }),
+        makeSystemEvent('model.download.progress', { modelId: 'old', progress: 10, nodeId: 'hub' }),
       )
       await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
       await addon.shutdown()
@@ -1881,11 +1936,10 @@ describe('AlertCenterAddon', () => {
           secrets: null,
         })
         const rebooted = new AlertCenterAddon()
-        const bus = createMockEventBus()
         await rebooted.initialize({
-          api: { settingsStore: wrapAsTrpc(backend) },
+          api: { settingsStore: wrapAsTrpc(backend), ...producerApi(() => producers) },
           records,
-          eventBus: bus,
+          eventBus: createMockEventBus(),
           logger,
           addonConfig: {},
           kernel: {},
@@ -1895,7 +1949,7 @@ describe('AlertCenterAddon', () => {
         await vi.advanceTimersByTimeAsync(60_000)
         expect((await rebooted.listAlerts())[0]!.status).toBe('in-progress')
 
-        await vi.advanceTimersByTimeAsync(5 * 60_000)
+        await vi.advanceTimersByTimeAsync(6 * 60_000)
         await vi.waitFor(async () =>
           expect((await rebooted.listAlerts())[0]!.status).toBe('failed'),
         )

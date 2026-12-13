@@ -39,12 +39,13 @@ import {
 } from './cluster-state-alerts.js'
 import { alertCenterRecordKinds } from './record-kinds.js'
 import {
+  EXPORT_ALERT_PREFIX,
   exportAlertId,
   interruptedMessage,
-  isInterruptedOperation,
+  isOperationCandidate,
+  type OperationAnswer,
   modelDownloadAlertId,
   MODELS_PAGE_ACTION,
-  OPERATION_REASSERT_GRACE_MS,
 } from './operation-alerts.js'
 import { randomUUID } from 'node:crypto'
 import { jobRecordKinds } from './jobs/job-records.js'
@@ -346,7 +347,7 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
     }
 
     this.bootAt = Date.now()
-    this.operationSweepDone = false
+    this.notRunningSince.clear()
 
     const alertsProvider = {
       emit: (alert: Alert) => this.emitAlert(alert),
@@ -592,7 +593,8 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
   private clusterReconcileTimer: ReturnType<typeof setInterval> | null = null
   /** When this process started; an operation alert not touched since was not re-asserted. */
   private bootAt = 0
-  private operationSweepDone = false
+  /** Operation alerts a producer has answered "not running" about once, and when. */
+  private readonly notRunningSince = new Map<string, number>()
 
   private enqueue(work: () => Promise<void>): Promise<void> {
     const run = this.eventChain.then(work, work)
@@ -998,7 +1000,10 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
         createdAt: Date.now(),
         updatedAt: Date.now(),
         source: event.source ? { type: event.source.type, id: String(event.source.id) } : undefined,
-        metadata: { modelId },
+        metadata: {
+          modelId,
+          ...(typeof data.nodeId === 'string' ? { nodeId: data.nodeId } : {}),
+        },
       }
 
       await this.persistAlert(alert)
@@ -1109,66 +1114,146 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
     this.emitAlertUpdatedEvent(stableId, { status: 'failed' })
   }
 
-  /** The timer's door: nothing is closed before the producers had their say, and a failed pass retries. */
+  /** The timer's door: one pass per beat; a failed pass changes nothing and the next beat asks again. */
   private async sweepOperationsAfterGrace(): Promise<void> {
-    if (this.operationSweepDone) return
-    if (Date.now() - this.bootAt < OPERATION_REASSERT_GRACE_MS) return
     try {
-      await this.sweepInterruptedOperations(this.bootAt)
-      this.operationSweepDone = true
+      await this.sweepInterruptedOperations()
     } catch (err) {
-      // A read that failed decides nothing (D49): nothing was closed, the next tick asks again.
-      this.ctx.logger.warn('operation alerts: interrupted-operation sweep failed', {
+      // A read that failed decides nothing (D49): nothing was closed.
+      this.ctx.logger.warn('operation alerts: interrupted-operation pass failed', {
         meta: { error: errMsg(err) },
       })
     }
   }
 
   /**
-   * Close the in-progress operation alerts the producer did not re-assert since `bootAt`
-   * (a hub restart took the operation with it): each becomes an error that says why.
-   *
-   * The list is a candidate set only. Each candidate is read again inside the write, and
-   * closed only if it is still in progress and still untouched since the boot — a producer
-   * that spoke in between wins. Returns the ids it closed.
+   * One pass over the in-progress operation alerts that have been silent for the grace: ask
+   * each one's producer (through `ctx.api`) whether the work still runs. An alert is closed as
+   * an error, "interrupted by a restart", only when the producer ANSWERED "not running" on two
+   * passes in a row (D49: a read that destroys work is confirmed by a second read, a tick
+   * later). A producer that is unreachable, fails, or has no answer is "unknown": nothing is
+   * changed, the pending first answer is forgotten, and the line is logged. Returns the ids
+   * closed by this pass.
    */
-  async sweepInterruptedOperations(bootAt: number): Promise<readonly string[]> {
+  async sweepInterruptedOperations(now: number = Date.now()): Promise<readonly string[]> {
     const store = this.alertStore
     if (store === null) return []
     const rows = await store.list({ limit: 10_000 })
-    const candidates: string[] = []
+    const candidates: Alert[] = []
     for (const row of rows) {
       const parsed = AlertSchema.safeParse({ id: row.id, ...row.data })
-      if (parsed.success && isInterruptedOperation(parsed.data, bootAt)) candidates.push(row.id)
+      if (parsed.success && isOperationCandidate(parsed.data, this.bootAt, now)) {
+        candidates.push(parsed.data)
+      }
     }
+    const live = new Set(candidates.map((a) => a.id))
+    for (const id of [...this.notRunningSince.keys()]) {
+      if (!live.has(id)) this.notRunningSince.delete(id)
+    }
+    const asker = this.operationAsker()
     const closed: string[] = []
-    for (const id of candidates) {
-      const didClose = await this.serializedWrite(async () => {
-        const fresh = await store.getData(id)
-        const parsed = fresh === null ? null : AlertSchema.safeParse({ id, ...fresh })
-        if (parsed === null || !parsed.success || !isInterruptedOperation(parsed.data, bootAt)) {
-          return false
+    for (const alert of candidates) {
+      const answer = await asker.ask(alert)
+      if (answer !== 'not-running') {
+        this.notRunningSince.delete(alert.id)
+        if (answer === 'unknown') {
+          this.ctx.logger.warn('operation alert left alone: its producer gave no answer', {
+            ...this.deviceTags(alert),
+            meta: { alertId: alert.id },
+          })
         }
-        const message = interruptedMessage(parsed.data)
-        await this.mergeUpdateNow(id, {
-          status: 'failed' satisfies AlertStatus,
-          severity: 'error' satisfies AlertSeverity,
-          message,
-          updatedAt: Date.now(),
-        })
-        const deviceId = parsed.data.metadata?.['deviceId']
-        this.ctx.logger.warn('operation alert closed: interrupted by a restart', {
-          ...(typeof deviceId === 'number' ? { tags: { deviceId } } : {}),
-          meta: { alertId: id, message },
-        })
-        return true
-      })
-      if (didClose) {
-        this.emitAlertUpdatedEvent(id, { status: 'failed' })
-        closed.push(id)
+        continue
+      }
+      const first = this.notRunningSince.get(alert.id)
+      if (first === undefined || first >= now) {
+        this.notRunningSince.set(alert.id, now)
+        continue
+      }
+      if (await this.closeInterrupted(alert.id)) {
+        this.notRunningSince.delete(alert.id)
+        closed.push(alert.id)
       }
     }
     return closed
+  }
+
+  private deviceTags(alert: Alert): { tags?: { deviceId: number } } {
+    const deviceId = alert.metadata?.['deviceId']
+    return typeof deviceId === 'number' ? { tags: { deviceId } } : {}
+  }
+
+  /** Close one alert, still `in-progress` when the write runs, as an interrupted operation. */
+  private async closeInterrupted(id: string): Promise<boolean> {
+    const store = this.alertStore
+    if (store === null) return false
+    const closedAlert = await this.serializedWrite(async () => {
+      const fresh = await store.getData(id)
+      const parsed = fresh === null ? null : AlertSchema.safeParse({ id, ...fresh })
+      if (parsed === null || !parsed.success || parsed.data.status !== 'in-progress') return null
+      await this.mergeUpdateNow(id, {
+        status: 'failed' satisfies AlertStatus,
+        severity: 'error' satisfies AlertSeverity,
+        message: interruptedMessage(parsed.data),
+        updatedAt: Date.now(),
+      })
+      return parsed.data
+    })
+    if (closedAlert === null) return false
+    this.ctx.logger.warn('operation alert closed: interrupted by a restart', {
+      ...this.deviceTags(closedAlert),
+      meta: { alertId: id },
+    })
+    this.emitAlertUpdatedEvent(id, { status: 'failed' })
+    return true
+  }
+
+  /** The producers, reached through `ctx.api` only; one read per producer per pass. */
+  private operationAsker(): { ask: (alert: Alert) => Promise<OperationAnswer> } {
+    const api = this.ctx.api
+    let exportRows: Promise<ReadonlyMap<string, string> | null> | null = null
+    const downloadsByNode = new Map<string, Promise<ReadonlySet<string> | null>>()
+    const quiet = async <T>(what: string, read: () => Promise<T>): Promise<T | null> => {
+      try {
+        return await read()
+      } catch (err) {
+        this.ctx.logger.warn(`operation alerts: ${what} read failed`, {
+          meta: { error: errMsg(err) },
+        })
+        return null
+      }
+    }
+    return {
+      ask: async (alert) => {
+        if (api === undefined) return 'unknown'
+        if (alert.id.startsWith(EXPORT_ALERT_PREFIX)) {
+          exportRows ??= quiet('recording-export', async () => {
+            const rows = await api.recordingExport.listExports.query({})
+            return new Map(rows.map((r) => [r.id, r.state] as const))
+          })
+          const rows = await exportRows
+          if (rows === null) return 'unknown'
+          const state = rows.get(alert.id.slice(EXPORT_ALERT_PREFIX.length))
+          // The recorder keeps its history: a row it does not hold is an export it does not run.
+          return state === 'queued' || state === 'rendering' ? 'running' : 'not-running'
+        }
+        const nodeId = alert.metadata?.['nodeId']
+        const modelId = alert.metadata?.['modelId']
+        if (typeof nodeId !== 'string' || typeof modelId !== 'string') return 'unknown'
+        let reading = downloadsByNode.get(nodeId)
+        if (reading === undefined) {
+          reading = quiet('model-download', async () => {
+            const { modelIds } = await api.pipelineExecutor.getActiveModelDownloads.query({
+              nodeId,
+            })
+            return new Set(modelIds)
+          })
+          downloadsByNode.set(nodeId, reading)
+        }
+        const active = await reading
+        if (active === null) return 'unknown'
+        return active.has(modelId) ? 'running' : 'not-running'
+      },
+    }
   }
 
   /**

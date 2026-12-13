@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**241 capabilities · 1751 methods.**
+**241 capabilities · 1752 methods.**
 
 ## Method index
 
@@ -1135,6 +1135,7 @@
 | `pipelineExecutor.getAvailableEngines` | query | protected | pipeline-executor |
 | `pipelineExecutor.getSelectedEngine` | query | protected | pipeline-executor |
 | `pipelineExecutor.getEngineProvisioning` | query | protected | pipeline-executor |
+| `pipelineExecutor.getActiveModelDownloads` | query | protected | pipeline-executor |
 | `pipelineExecutor.getVideoPipelineSteps` | query | protected | pipeline-executor |
 | `pipelineExecutor.setVideoPipelineSteps` | mutation | admin | pipeline-executor |
 | `pipelineExecutor.getInferenceDeviceHealth` | query | protected | pipeline-executor |
@@ -4599,6 +4600,7 @@
 | getAvailableEngines | `pipelineExecutor.getAvailableEngines` | query | protected | `void` | `PipelineEngineChoiceSchema[]` |
 | getSelectedEngine | `pipelineExecutor.getSelectedEngine` | query | protected | `void` | `PipelineEngineChoiceSchema` |
 | getEngineProvisioning | `pipelineExecutor.getEngineProvisioning` | query | protected | `{ nodeId: string }` | `{ runtimeId: "onnx" \| "openvino" \| "coreml" \| "edgetpu" \| null; device: string \| null; state: "idle" \| "installing" \| "verifying" \| "ready" \| "failed"; progress?: number; error?: string; nextRetryAt?: number; configIssues?: string[] }` |
+| getActiveModelDownloads | `pipelineExecutor.getActiveModelDownloads` | query | protected | `{ nodeId: string }` | `{ modelIds: string[] }` |
 | getVideoPipelineSteps | `pipelineExecutor.getVideoPipelineSteps` | query | protected | `void` | `Record<string, { modelId: string; settings: Record<string, unknown> }>` |
 | setVideoPipelineSteps | `pipelineExecutor.setVideoPipelineSteps` | mutation | admin | `{ steps: Record<string, { modelId: string; settings: Record<string, unknown> }> }` | `{ success: true }` |
 | getInferenceDeviceHealth | `pipelineExecutor.getInferenceDeviceHealth` | query | protected | `{ nodeId: string }` | `{ unhealthy: ({ deviceKey: string; state: "failed" \| "backoff"; since: number; deaths: number; lastError: string; absentReason?: "no-gpu-device" })[] }` |

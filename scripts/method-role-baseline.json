@@ -1121,6 +1121,7 @@
   "pipelineExecutor.cacheFrameInPool": "admin",
   "pipelineExecutor.deleteModel": "admin",
   "pipelineExecutor.downloadModel": "admin",
+  "pipelineExecutor.getActiveModelDownloads": "admin",
   "pipelineExecutor.getAddonModels": "admin",
   "pipelineExecutor.getAudioCapabilities": "admin",
   "pipelineExecutor.getAvailableEngines": "admin",

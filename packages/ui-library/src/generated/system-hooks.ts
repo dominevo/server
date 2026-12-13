@@ -3047,6 +3047,9 @@ export const usePipelineExecutorGetSelectedEngine: typeof trpc.pipelineExecutor.
 /** Generated alias around `trpc.pipelineExecutor.getEngineProvisioning.useQuery`. */
 export const usePipelineExecutorGetEngineProvisioning: typeof trpc.pipelineExecutor.getEngineProvisioning.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineExecutor.getEngineProvisioning.useQuery)
 
+/** Generated alias around `trpc.pipelineExecutor.getActiveModelDownloads.useQuery`. */
+export const usePipelineExecutorGetActiveModelDownloads: typeof trpc.pipelineExecutor.getActiveModelDownloads.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineExecutor.getActiveModelDownloads.useQuery)
+
 /** Generated alias around `trpc.pipelineExecutor.getVideoPipelineSteps.useQuery`. */
 export const usePipelineExecutorGetVideoPipelineSteps: typeof trpc.pipelineExecutor.getVideoPipelineSteps.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineExecutor.getVideoPipelineSteps.useQuery)
 

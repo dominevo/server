@@ -4,9 +4,11 @@
  * bell announces). A model download is `model-download:<modelId>`, a tracked export is
  * `export:<exportId>`.
  *
- * The producer owns the operation. After a restart it re-asserts what it still runs (a
- * progress tick); what it does not is closed here, once the producers have had time to
- * speak, as an error that names the cause.
+ * The producer owns the operation, so only the producer can say it stopped. An alert left
+ * `in-progress` is a candidate, never a verdict: the alert centre asks the producer (through
+ * `ctx.api`) and closes the alert as interrupted only when the producer ANSWERED that the
+ * work is not running, twice, on two passes (D49). An unreachable producer, a failed read
+ * or a missing answer is "unknown", and unknown is never dead.
  */
 import type { Alert } from '@dominevo/types'
 
@@ -23,11 +25,13 @@ export const MODELS_PAGE_ACTION = {
 export const INTERRUPTED_BY_RESTART = 'interrupted by a restart'
 
 /**
- * How long after the alert centre starts its producers get to re-assert a live operation
- * before the rest is closed. A recorder re-queues its exports at its own boot, which can
- * trail the hub's by a minute or more.
+ * How long an operation alert must have been silent (and the alert centre up) before its
+ * producer is even asked: a floor so a fresh card is never judged, not a verdict.
  */
 export const OPERATION_REASSERT_GRACE_MS = 5 * 60_000
+
+/** What a producer says about one operation. `unknown`: it did not answer, so nothing is decided. */
+export type OperationAnswer = 'running' | 'not-running' | 'unknown'
 
 export function exportAlertId(exportId: string): string {
   return `${EXPORT_ALERT_PREFIX}${exportId}`
@@ -42,15 +46,20 @@ export function isOperationAlertId(id: string): boolean {
 }
 
 /**
- * An operation alert still `in-progress` that nothing has touched since the process booted:
- * its producer did not re-assert it. Judged on a row read, and re-judged on a second read
- * before anything is written (D49).
+ * An operation alert still `in-progress` and silent for the whole grace, with the alert
+ * centre up for as long: worth asking its producer about. Nothing more is decided here.
  */
-export function isInterruptedOperation(
+export function isOperationCandidate(
   alert: Pick<Alert, 'id' | 'status' | 'updatedAt'>,
   bootAt: number,
+  now: number,
 ): boolean {
-  return isOperationAlertId(alert.id) && alert.status === 'in-progress' && alert.updatedAt < bootAt
+  return (
+    isOperationAlertId(alert.id) &&
+    alert.status === 'in-progress' &&
+    now - alert.updatedAt >= OPERATION_REASSERT_GRACE_MS &&
+    now - bootAt >= OPERATION_REASSERT_GRACE_MS
+  )
 }
 
 /** What the closed alert tells the operator. */

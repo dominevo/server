@@ -39,11 +39,15 @@ completion, because an alert that carries an action is important.
 
 The producer owns the operation. After a restart it re-asserts what it still
 runs (the recorder reports a re-queued export live and reports an abandoned one
-failed); once the producers have had their grace the alert centre closes every
-operation alert still in progress and untouched since its boot, as an error
-saying "interrupted by a restart". The list is a candidate set: each candidate
-is read again inside the write and closed only if it is still in progress and
-still untouched, and a failed read closes nothing (D49).
+failed). A card's silence proves nothing, so the alert centre never infers death
+from the alert: once an in-progress operation alert has been silent for five minutes
+(a floor) it asks the producer through `ctx.api` (`recordingExport.listExports`,
+`pipelineExecutor.getActiveModelDownloads`) on every reconcile beat. It closes the
+alert as an error saying "interrupted by a restart" only when the producer ANSWERED
+that the operation is not running, twice, one beat apart; "running" forgets the first
+answer, and an unreachable producer or a failed read changes nothing and is logged
+(unknown is never dead). Each closing is read again inside the write and applies only
+to a still in-progress alert (D49).
 
 Adoption is not an alert: it is a page-local progress indicator the engine keeps
 in memory (`adoptionStartJob` / `adoptionListJobs` / `adoptionCancelJob`), and it
@@ -54,7 +58,7 @@ registers nowhere.
 The `jobs` and `job-source` capabilities and `EventCategory.JobChanged` have no
 producer left; they are removed once the viewer stops reading them. Until then
 the ledger is simply empty. An operation whose producer dies WITHOUT a restart of
-the alert centre (a runner crash alone) is not swept: only the boot is judged. A
+the alert centre (a runner crash alone) is swept the same way, once its producer answers that it is not running. A
 new long operation joins by emitting progress, completion and failure events and
 mapping them to an alert id in the alert centre.
 

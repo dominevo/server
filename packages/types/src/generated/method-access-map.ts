@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1751 method paths across 241 capabilities.
+ * Coverage: 1752 method paths across 241 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1146,6 +1146,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineExecutor.cacheFrameInPool': { capName: "pipeline-executor", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineExecutor.deleteModel': { capName: "pipeline-executor", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'pipelineExecutor.downloadModel': { capName: "pipeline-executor", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'pipelineExecutor.getActiveModelDownloads': { capName: "pipeline-executor", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineExecutor.getAddonModels': { capName: "pipeline-executor", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineExecutor.getAudioCapabilities': { capName: "pipeline-executor", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineExecutor.getAvailableEngines': { capName: "pipeline-executor", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
