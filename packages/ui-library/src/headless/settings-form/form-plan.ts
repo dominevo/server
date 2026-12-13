@@ -21,6 +21,11 @@ export interface PlanContext {
   readonly visibilityContext?: Readonly<Record<string, unknown>>
   /** Tab ids this form has carried before: a slow provider dropping its tab must not move the operator. */
   readonly stickyTabs?: readonly string[]
+  /**
+   * Which fields a `showWhen` resolves against: the section's own (default) or every field of
+   * the form, for a schema whose sections gate on one another's keys.
+   */
+  readonly showWhenScope?: 'section' | 'form'
 }
 
 export interface PlanField {
@@ -69,11 +74,12 @@ function planFields(
   fields: readonly ConfigField[],
   values: Readonly<Record<string, unknown>>,
   ctx: PlanContext,
+  scope: readonly ConfigField[] = fields,
 ): readonly PlanField[] {
   return fields.map((field) => {
     const disposition = resolveField(field, {
       values,
-      allFields: fields,
+      allFields: scope,
       registry: ctx.registry,
       isAdmin: ctx.isAdmin,
     })
@@ -110,8 +116,15 @@ export function planSettingsForm(
   ctx: PlanContext,
 ): FormPlan {
   const visibilityValues = { ...ctx.visibilityContext, ...values }
+  const formFields: readonly ConfigField[] =
+    ctx.showWhenScope === 'form' ? schema.sections.flatMap((section) => section.fields) : []
   const sections = schema.sections.map((section): PlanSection => {
-    const fields = planFields(section.fields, visibilityValues, ctx)
+    const fields = planFields(
+      section.fields,
+      visibilityValues,
+      ctx,
+      ctx.showWhenScope === 'form' ? formFields : section.fields,
+    )
     return {
       id: section.id,
       title: section.title,
