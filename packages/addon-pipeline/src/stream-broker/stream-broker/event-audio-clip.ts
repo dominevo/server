@@ -20,6 +20,22 @@ import type { ChildProcess, spawn as nodeSpawn } from 'node:child_process'
 import type { EncodedPacket, EventMediaAudioOmitted, IScopedLogger } from '@dominevo/types'
 
 /** An event audio artifact above this is not worth the push budget. */
+/** Worst-case retained audio rate: AAC up to about 32 kB/s (G.711 is 8 kB/s). */
+export const AUDIO_RING_BYTES_PER_SEC = 32_000
+const AUDIO_RING_HEADROOM = 1.5
+const AUDIO_RING_FLOOR_BYTES = 64 * 1024
+/** The safety ceiling, whatever retention is asked. */
+export const AUDIO_RING_CEILING_BYTES = 4 * 1024 * 1024
+
+/**
+ * The audio ring's byte budget for `seconds` of retention: the worst-case bitrate times the
+ * retention with headroom, so the ASKED seconds survive for G.711 and AAC, bounded above.
+ */
+export function audioRingMaxBytes(seconds: number): number {
+  const wanted = Math.ceil(seconds * AUDIO_RING_BYTES_PER_SEC * AUDIO_RING_HEADROOM)
+  return Math.min(AUDIO_RING_CEILING_BYTES, Math.max(AUDIO_RING_FLOOR_BYTES, wanted))
+}
+
 export const EVENT_AUDIO_MAX_BYTES = 512 * 1024
 
 /** A transcode that has not finished by now will not finish inside the drain. */
@@ -57,6 +73,21 @@ export interface ProduceEventAudioInput {
   readonly ffmpegPath: string | null
   readonly spawnFn: typeof nodeSpawn
   readonly logger?: IScopedLogger
+}
+
+/**
+ * The wall-clock window of the video cut, in the audio ring's clock. `windowCoverage` pins the
+ * NEWEST video packet to the cut's `nowMs`; the audio frames carry their true arrival time, so
+ * when the newest video packet arrived `lag` ms before `nowMs` (a stalled camera) the window
+ * shifts back by that lag, or the audio would belong to a later moment than the picture.
+ */
+export function audioWindowOf(
+  coverage: AudioWindow,
+  nowMs: number,
+  newestVideoArrivalMs: number | null,
+): AudioWindow {
+  const lag = newestVideoArrivalMs === null ? 0 : Math.max(0, nowMs - newestVideoArrivalMs)
+  return { fromTs: coverage.fromTs - lag, toTs: coverage.toTs - lag }
 }
 
 /** The frames whose arrival time falls inside the video's coverage. */

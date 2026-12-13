@@ -21,7 +21,7 @@ import { backingStoreBytes, detachFromPool } from './owned-buffer.js'
 export class EncodedRingBuffer {
   private readonly packets: EncodedPacket[] = []
   private maxDurationMs: number
-  private readonly maxBytes: number
+  private maxBytes: number
   private bytes = 0
   private clampedByBytes = false
 
@@ -44,6 +44,12 @@ export class EncodedRingBuffer {
   /** Update the buffer duration (in seconds). Evicts old packets immediately. */
   setDuration(seconds: number): void {
     this.maxDurationMs = seconds * 1000
+    this.evict()
+  }
+
+  /** Update the memory budget (`0` = unbounded). Evicts immediately when it shrank. */
+  setMaxBytes(maxBytes: number): void {
+    this.maxBytes = Math.max(0, maxBytes)
     this.evict()
   }
 

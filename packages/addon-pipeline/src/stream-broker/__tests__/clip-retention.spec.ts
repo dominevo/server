@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { EncodedPacket, IScopedLogger, StreamSource } from '@dominevo/types'
 import { StreamBroker } from '../stream-broker/stream-broker'
+import { AUDIO_RING_CEILING_BYTES, audioRingMaxBytes } from '../stream-broker/event-audio-clip'
 
 /**
  * Clip retention — the ring `renderPreBufferClip` cuts from.
@@ -142,6 +143,92 @@ describe('clip retention', () => {
       expect(broker.getAudioClipBuffer()).toHaveLength(1)
       broker.setClipRetention(0)
       expect(broker.getAudioClipBuffer()).toHaveLength(0)
+      await broker.stop()
+    })
+
+    it('cuts an RTP packet at its real header: CSRC, extension and padding (planning#1172)', async () => {
+      const broker = await brokerOn(pushSource)
+      broker.pushAudioInfo({ codec: 'pcmu', sampleRate: 8000, channels: 1 })
+      broker.setClipRetention(10)
+      const payload = [0xaa, 0xbb, 0xcc, 0xdd]
+      const rtp = Buffer.from([
+        0xb2, // V=2, P=1, X=1, CC=2
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0, // sequence, timestamp, ssrc
+        0x11,
+        0x11,
+        0x11,
+        0x11,
+        0x11,
+        0x11,
+        0x11,
+        0x11, // 2 CSRC
+        0xbe,
+        0xde,
+        0x00,
+        0x01,
+        0x22,
+        0x22,
+        0x22,
+        0x22, // extension, 1 word
+        ...payload,
+        0,
+        0,
+        3, // 3 bytes of padding
+      ])
+      broker.retainAudioRtp(rtp)
+      const frames = broker.getAudioClipBuffer()
+      expect(frames).toHaveLength(1)
+      expect([...frames[0]!.data]).toEqual(payload)
+      await broker.stop()
+    })
+
+    it('sizes the audio ring from the retention and a bitrate bound, not a flat cap (planning#1172)', async () => {
+      const broker = await brokerOn(pushSource)
+      broker.pushAudioInfo({ codec: 'pcmu', sampleRate: 8000, channels: 1 })
+      broker.setClipRetention(5)
+      // 5 s of G.711 (8 kB/s) is 40 kB: all of it survives
+      for (let i = 0; i < 250; i += 1) {
+        broker.pushEncodedPacket({ ...audio('pcmu', 1), data: Buffer.alloc(160, 1) })
+      }
+      expect(broker.getAudioClipBuffer()).toHaveLength(250)
+      // far more than 5 s of any audio codec is not kept: the budget follows the seconds
+      for (let i = 0; i < 4000; i += 1) {
+        broker.pushEncodedPacket({ ...audio('pcmu', 2), data: Buffer.alloc(1000, 2) })
+      }
+      const bytes = broker.getAudioClipBuffer().reduce((n, p) => n + p.data.length, 0)
+      expect(bytes).toBeLessThanOrEqual(audioRingMaxBytes(5))
+      expect(audioRingMaxBytes(5)).toBeLessThan(512 * 1024)
+      expect(audioRingMaxBytes(30)).toBeGreaterThanOrEqual(30 * 32_000)
+      expect(audioRingMaxBytes(600)).toBe(AUDIO_RING_CEILING_BYTES)
+      await broker.stop()
+    })
+
+    it('stamps when the newest clip video packet arrived, on the audio ring clock (planning#1172)', async () => {
+      const broker = await brokerOn(pushSource)
+      broker.setClipRetention(10)
+      expect(broker.getClipVideoArrivalMs()).toBeNull()
+      broker.pushEncodedPacket({
+        type: 'video',
+        data: Buffer.from([0, 0, 0, 1, 0x65]),
+        pts: 123,
+        dts: 123,
+        keyframe: true,
+        codec: 'h264',
+      })
+      // video pts is the stream timeline; the arrival stamp is wall clock like the audio frames
+      expect(Math.abs((broker.getClipVideoArrivalMs() ?? 0) - Date.now())).toBeLessThan(2000)
+      broker.setClipRetention(0)
+      expect(broker.getClipVideoArrivalMs()).toBeNull()
       await broker.stop()
     })
 

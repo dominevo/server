@@ -158,7 +158,7 @@ import { EgressTranscodeManager, normaliseSourceCodec } from './egress-transcode
 import { EventMediaStore } from './event-media-store.js'
 import type { FfmpegHwAccelSetting, FfmpegSystemConfig } from './ffmpeg-invocation.js'
 import { FFMPEG_HW_ACCEL_SETTINGS, requireBrokerFfmpeg } from './ffmpeg-invocation.js'
-import { produceEventAudio } from './event-audio-clip.js'
+import { audioWindowOf, produceEventAudio } from './event-audio-clip.js'
 import { GIF_SPEED, gifDeriveSpeed, gifFromMp4 } from './gif-from-mp4.js'
 import {
   type ClipCoverage,
@@ -817,6 +817,8 @@ interface ClipWindowCut {
   readonly profile: CamProfile
   readonly window: readonly EncodedPacket[]
   readonly coverage: ClipCoverage
+  /** The clock `coverage` was pinned to (the newest video packet counts as this instant). */
+  readonly nowMs: number
   readonly broker: StreamBroker
   /** 0 when the rendition publishes no resolution — refuses the copy branch. */
   readonly sourceWidth: number
@@ -4528,7 +4530,7 @@ export class StreamBrokerManager {
           hasAudioTrack: cut.broker.hasAudioTrack(),
           format: cut.broker.getAudioClipFormat(),
           frames: cut.broker.getAudioClipBuffer(),
-          window: cut.coverage,
+          window: audioWindowOf(cut.coverage, cut.nowMs, cut.broker.getClipVideoArrivalMs()),
           ffmpegPath: this.ffmpegConfig.binaryPath,
           spawnFn: spawn,
           ...(this.logger !== undefined ? { logger: this.logger } : {}),
@@ -4659,6 +4661,7 @@ export class StreamBrokerManager {
     let profile: CamProfile | null = null
     let window: readonly EncodedPacket[] = []
     let coverage = { fromTs: input.aroundMs, toTs: input.aroundMs }
+    let coverageNowMs = Date.now()
     for (const candidate of candidates) {
       const broker = this.brokerFor(input.deviceId, map[candidate])
       if (!broker) continue
@@ -4675,6 +4678,7 @@ export class StreamBrokerManager {
         profile = candidate
         window = found
         coverage = windowCoverage(packets, found, nowMs)
+        coverageNowMs = nowMs
         break
       }
     }
@@ -4697,6 +4701,7 @@ export class StreamBrokerManager {
       profile,
       window,
       coverage,
+      nowMs: coverageNowMs,
       broker,
       // Absent (an unpublished resolution) means 0, which REFUSES the copy
       // branch rather than guessing at a geometry.

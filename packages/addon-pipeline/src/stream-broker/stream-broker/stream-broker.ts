@@ -69,10 +69,11 @@ import {
   type PrimeBurstBound,
   RtspRestreamer,
 } from '../rtsp/rtsp-restreamer.js'
+import { rtpPayloadOf } from './rtp-payload.js'
 import { AudioChunkPlane } from './audio-chunk-plane.js'
 import type { AudioCodecCapApi } from './audio-codec-proxy.js'
 import { AudioCodecSession } from './audio-codec-session.js'
-import type { AudioClipFormat } from './event-audio-clip.js'
+import { type AudioClipFormat, audioRingMaxBytes } from './event-audio-clip.js'
 import { EncodedRingBuffer } from './encoded-ring-buffer'
 import { backingStoreBytes, type PacketAllocator } from './owned-buffer'
 import { PacketSlabPool, holdPacket, releasePackets } from './slab-pool'
@@ -616,6 +617,8 @@ export class StreamBroker implements IStreamBroker {
    * with their arrival wall clock, and sit AFTER the mute guards.
    */
   private audioClipBuffer: EncodedRingBuffer | null = null
+  /** Wall clock the newest clip-ring video packet arrived at (the audio ring's clock). */
+  private clipVideoArrivalMs: number | null = null
   /** What the audio ring's frames are; `null` until the track is known. */
   private audioClipFormat: AudioClipFormat | null = null
   /** RFC 3640 framing of an RTSP AAC track, needed to split RTP payloads. */
@@ -2458,6 +2461,7 @@ export class StreamBroker implements IStreamBroker {
     // seconds-of-media accounting is not silently spent on a still image.
     if (packet.type === 'video' && this.clipBuffer && packet.isPlaceholder !== true) {
       this.clipBuffer.push(packet)
+      this.clipVideoArrivalMs = Date.now()
     }
 
     this.fanOutEncoded(packet)
@@ -3459,13 +3463,16 @@ export class StreamBroker implements IStreamBroker {
     if (clamped === 0) {
       this.clipBuffer = null
       this.audioClipBuffer = null
+      this.clipVideoArrivalMs = null
       return
     }
     if (this.clipBuffer) this.clipBuffer.setDuration(clamped)
     else this.clipBuffer = new EncodedRingBuffer(clamped, StreamBroker.CLIP_RING_MAX_BYTES)
-    if (this.audioClipBuffer) this.audioClipBuffer.setDuration(clamped)
-    else
-      this.audioClipBuffer = new EncodedRingBuffer(clamped, StreamBroker.AUDIO_CLIP_RING_MAX_BYTES)
+    const audioCap = audioRingMaxBytes(clamped)
+    if (this.audioClipBuffer) {
+      this.audioClipBuffer.setDuration(clamped)
+      this.audioClipBuffer.setMaxBytes(audioCap)
+    } else this.audioClipBuffer = new EncodedRingBuffer(clamped, audioCap)
   }
 
   /** The AAC object type of an AudioSpecificConfig, when it parses. */
@@ -3512,6 +3519,11 @@ export class StreamBroker implements IStreamBroker {
     return this.audioClipBuffer?.getAllPackets() ?? []
   }
 
+  /** When the newest retained video packet arrived, or `null` before any did. */
+  getClipVideoArrivalMs(): number | null {
+    return this.clipVideoArrivalMs
+  }
+
   /** What {@link getAudioClipBuffer}'s frames are, or `null` when unknown. */
   getAudioClipFormat(): AudioClipFormat | null {
     return this.audioClipFormat
@@ -3539,11 +3551,15 @@ export class StreamBroker implements IStreamBroker {
     })
   }
 
-  /** Retain the audio of one RTSP RTP packet (payload after the 12-byte header). */
-  private retainAudioRtp(rtpData: Buffer): void {
+  /**
+   * Retain the audio of one RTSP RTP packet: its payload past the real header (CSRC list,
+   * extension) and short of any padding. Called from the RTP callback; exposed for the spec.
+   */
+  retainAudioRtp(rtpData: Buffer): void {
     const format = this.audioClipFormat
-    if (!this.audioClipBuffer || format === null || rtpData.length <= 12) return
-    const payload = rtpData.subarray(12)
+    if (!this.audioClipBuffer || format === null) return
+    const payload = rtpPayloadOf(rtpData)
+    if (payload === null) return
     if (format.codec === 'aac') {
       if (this.audioClipRfc3640 === null) return
       for (const unit of depacketizeRfc3640(payload, this.audioClipRfc3640)) {
@@ -3553,8 +3569,6 @@ export class StreamBroker implements IStreamBroker {
     }
     this.retainAudioFrame(payload)
   }
-
-  private static readonly AUDIO_CLIP_RING_MAX_BYTES = 1024 * 1024
 
   /**
    * Seconds this stream's clip ring is currently holding. `0` = no ring.

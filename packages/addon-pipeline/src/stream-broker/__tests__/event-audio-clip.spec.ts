@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type AudioClipFormat,
   EVENT_AUDIO_MAX_BYTES,
+  audioWindowOf,
   eventAudioFfmpegPlan,
   produceEventAudio,
   selectAudioWindow,
@@ -161,6 +162,34 @@ describe('produceEventAudio', () => {
     })
     expect(await produceEventAudio({ ...base, spawnFn })).toEqual({
       omitted: 'over-budget',
+    })
+  })
+})
+
+describe('audioWindowOf (planning#1172)', () => {
+  it('is the coverage itself when the newest video packet arrived at the cut instant', () => {
+    expect(audioWindowOf({ fromTs: 1000, toTs: 9000 }, 10_000, 10_000)).toEqual({
+      fromTs: 1000,
+      toTs: 9000,
+    })
+    expect(audioWindowOf({ fromTs: 1000, toTs: 9000 }, 10_000, null)).toEqual({
+      fromTs: 1000,
+      toTs: 9000,
+    })
+  })
+
+  it('shifts back by how long the video had been silent, so audio matches the picture', () => {
+    // coverage pins the newest video packet to now, but it arrived 4 s ago
+    expect(audioWindowOf({ fromTs: 1000, toTs: 9000 }, 10_000, 6000)).toEqual({
+      fromTs: -3000,
+      toTs: 5000,
+    })
+  })
+
+  it('never shifts forward for an arrival stamped after the cut', () => {
+    expect(audioWindowOf({ fromTs: 1000, toTs: 9000 }, 10_000, 10_500)).toEqual({
+      fromTs: 1000,
+      toTs: 9000,
     })
   })
 })
