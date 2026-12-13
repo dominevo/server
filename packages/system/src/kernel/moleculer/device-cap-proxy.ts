@@ -19,6 +19,7 @@
 // between the two sides readable in one place.
 
 import { randomUUID } from 'node:crypto'
+import { containerIdOf } from '@dominevo/types'
 import { implementedMethodsOf } from '@dominevo/types/node'
 import { DoublePressDevice } from './double-press-settings.js'
 import { withDefaultRelativeActions } from './relative-actions.js'
@@ -722,8 +723,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // `parentDeviceId` / `DeviceType.Container` structure.
       logger: ((): import('@dominevo/types').IScopedLogger => {
         const base = opts.logger.child(stableId)
-        const containerDeviceId =
-          parentDeviceId ?? (deviceMeta?.type === DeviceType.Container ? id : null)
+        const containerDeviceId = containerIdOf(deviceMeta, id, parentDeviceId)
         return base.withTags(
           containerDeviceId !== null ? { deviceId: id, containerDeviceId } : { deviceId: id },
         )

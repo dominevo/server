@@ -64,7 +64,7 @@ import type {
   LinkedDevice,
   LinkedDevicesMode,
 } from '@dominevo/types'
-import { DeviceType, StaleStampError } from '@dominevo/types'
+import { isPickable, StaleStampError } from '@dominevo/types'
 import { DEVICE_BLOB_SAVES } from '../shared/serialise-per-key.js'
 // The pure linked-set rules live in `@dominevo/types` so the hub's boot
 // backfill and the admin UI's per-room rebuild share ONE definition of what a
@@ -416,7 +416,7 @@ export function refusedLinkedPicks(params: LinkedPicksInput): readonly LinkedPic
     }
     const device = params.fleet.get(deviceId)
     if (device === undefined) out.push({ deviceId, reason: 'unknown' })
-    else if (device.type === DeviceType.Container) out.push({ deviceId, reason: 'container' })
+    else if (!isPickable(device)) out.push({ deviceId, reason: 'container' })
   }
   return out
 }
