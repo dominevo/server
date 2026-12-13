@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A native Admin app in the viewer (administrators only): cluster overview, nodes, node detail with restart and server update. The web Admin is unchanged
+- A native Admin app in the viewer (administrators only): Home (cluster overview, nodes, node detail with restart and server update), Devices (list, detail, enable, disable, remove, camera switches), Integrations (instances, test, edit, add) and System (addons with updates, logs, users and sessions). The web Admin is unchanged
 - A design gallery page (System → Design gallery, admins only) draws the library's components and theme tokens as named frames, ready to capture into a design tool
 
 ### Changed
