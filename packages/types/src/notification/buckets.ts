@@ -28,9 +28,16 @@ export const BucketGlyphSchema = z.enum(BUCKET_GLYPHS)
 export type BucketGlyph = z.infer<typeof BucketGlyphSchema>
 
 /** The buckets every hub has: seeded once, never overwritten, never deleted. */
-export const SYSTEM_BUCKET_IDS = ['admin', 'alarm', 'regular'] as const
-export const SystemBucketIdSchema = z.enum(SYSTEM_BUCKET_IDS)
-export type SystemBucketId = z.infer<typeof SystemBucketIdSchema>
+export const SYSTEM_BUCKET_IDS = {
+  admin: '5a7b0c1e-0000-4000-8000-000000000001',
+  alarm: '5a7b0c1e-0000-4000-8000-000000000002',
+  regular: '5a7b0c1e-0000-4000-8000-000000000003',
+} as const
+export type SystemBucketKey = keyof typeof SYSTEM_BUCKET_IDS
+
+/** The default colour of a bucket made without one, as `#RRGGBB`. */
+export const BUCKET_DEFAULT_COLOR = '#3B82F6'
+export const BucketColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
 /** What a grantee may do: `receive` gets the messages; `manage` also posts and edits the bucket. */
 export const BUCKET_GRANT_LEVELS = ['receive', 'manage'] as const
@@ -60,6 +67,7 @@ export const NotificationBucketSchema = z.object({
   id: z.string().min(1),
   name: BucketNameSchema,
   glyph: BucketGlyphSchema,
+  color: BucketColorSchema,
   system: z.boolean(),
   ownerUserId: z.string().nullable(),
   grants: BucketGrantsSchema,
@@ -141,7 +149,7 @@ function grantLevelOf(bucket: NotificationBucket, userId: string): BucketGrantLe
  * only; Alarm and Regular reach every user; a user bucket reaches its owner and its grantees.
  */
 export function bucketReaches(bucket: NotificationBucket, person: BucketPerson): boolean {
-  if (bucket.system) return bucket.id === 'admin' ? person.isAdmin : true
+  if (bucket.system) return bucket.id === SYSTEM_BUCKET_IDS.admin ? person.isAdmin : true
   return bucket.ownerUserId === person.userId || grantLevelOf(bucket, person.userId) !== null
 }
 

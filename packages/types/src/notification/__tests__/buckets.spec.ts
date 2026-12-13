@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   type NotificationBucket,
+  SYSTEM_BUCKET_IDS,
   bucketIdOfTarget,
   bucketManagedBy,
   bucketReaches,
@@ -8,20 +9,24 @@ import {
   bucketVisibleTo,
 } from '../buckets.js'
 
-const base = { glyph: 'bell', createdAt: 1, updatedAt: 1 } as const
+const base = { glyph: 'bell', color: '#112233', createdAt: 1, updatedAt: 1 } as const
 const admin = { userId: 'a', isAdmin: true }
 const ann = { userId: 'ann', isAdmin: false }
 const bob = { userId: 'bob', isAdmin: false }
 
 const adminBucket: NotificationBucket = {
   ...base,
-  id: 'admin',
+  id: SYSTEM_BUCKET_IDS.admin,
   name: 'Admin',
   system: true,
   ownerUserId: null,
   grants: [],
 }
-const regular: NotificationBucket = { ...adminBucket, id: 'regular', name: 'Regular' }
+const regular: NotificationBucket = {
+  ...adminBucket,
+  id: SYSTEM_BUCKET_IDS.regular,
+  name: 'Regular',
+}
 const mine: NotificationBucket = {
   ...base,
   id: 'b1',

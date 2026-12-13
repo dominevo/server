@@ -906,6 +906,7 @@ Array of `BucketGrantSchema`
 - `id`: `string`
 - `name`: `string`
 - `glyph`: `BucketGlyphSchema`
+- `color`: `string`
 - `system`: `boolean`
 - `ownerUserId`: `string \| null`
 - `grants`: `BucketGrantsSchema`

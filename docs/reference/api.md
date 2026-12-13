@@ -4266,7 +4266,7 @@
 
 ### `notification-buckets` → `notificationBuckets.*`
 
-- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:69`
+- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:73`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationBucketsProvider`
@@ -4274,8 +4274,8 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | list | `notificationBuckets.list` | query | protected | `{}` | `{ buckets: BucketViewSchema[] }` |
-| create | `notificationBuckets.create` | mutation | protected | `{ name: string; glyph: BucketGlyphSchema; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
-| update | `notificationBuckets.update` | mutation | protected | `{ id: string; name?: string; glyph?: BucketGlyphSchema; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
+| create | `notificationBuckets.create` | mutation | protected | `{ name: string; glyph: BucketGlyphSchema; color?: string; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
+| update | `notificationBuckets.update` | mutation | protected | `{ id: string; name?: string; glyph?: BucketGlyphSchema; color?: string; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
 | delete | `notificationBuckets.delete` | mutation | protected | `{ id: string }` | `{ deleted: true }` |
 | setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; customName?: string \| null }` | `BucketViewSchema` |
 | sendMessage | `notificationBuckets.sendMessage` | mutation | protected | `{ id: string; message: BucketMessageSchema }` | `BucketSendSummarySchema` |

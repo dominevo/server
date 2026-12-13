@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  BucketColorSchema,
   BucketGlyphSchema,
   BucketGrantsSchema,
   BucketMessageSchema,
@@ -23,6 +24,8 @@ export const NotificationBucketIdInputSchema = z.object({ id: z.string().min(1) 
 export const NotificationBucketCreateInputSchema = z.object({
   name: BucketNameSchema,
   glyph: BucketGlyphSchema,
+  /** `#RRGGBB`; absent = the default colour. */
+  color: BucketColorSchema.optional(),
   grants: BucketGrantsSchema.optional(),
 })
 export type NotificationBucketCreateInput = z.infer<typeof NotificationBucketCreateInputSchema>
@@ -31,6 +34,7 @@ export const NotificationBucketUpdateInputSchema = z.object({
   id: z.string().min(1),
   name: BucketNameSchema.optional(),
   glyph: BucketGlyphSchema.optional(),
+  color: BucketColorSchema.optional(),
   /** Replaces the whole list; absent keeps it. A system bucket's grants are never changed. */
   grants: BucketGrantsSchema.optional(),
 })

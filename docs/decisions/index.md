@@ -4,7 +4,7 @@
 
 # Decisions
 
-1136 architecture decision records. One file per decision, never
+1137 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1151,6 +1151,7 @@ that rots.
 | D1171 | [A notification's camera controls ride a control flag on the share-view perimeter, never the app session](adr-1171-camera-controls-ride-the-share-view-perimeter.md) | ✅ accepted | 2026-12-12 |
 | D1172 | [A node stream is a duplex byte session between two nodes, spliced by the hub and opened only against an offer](adr-1172-a-node-stream-is-a-duplex-byte-session-between-two-nodes-spliced-by-the-hub-and-opened-only-by-an-offer.md) | ✅ accepted | 2026-12-12 |
 | D1173 | [A deleted rule cancels its pending deliveries, and a retry reuses its live grant](adr-1173-a-deleted-rule-cancels-its-pending-deliveries.md) | 💭 proposed | 2026-12-12 |
+| D1174 | [A notification bucket is a shared target that fans out, and each recipient's mute wins](adr-1174-a-notification-bucket-is-a-shared-target-that-fans-out-and-honours-each-recipients-mute.md) | 💭 proposed | 2026-12-13 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

@@ -4274,6 +4274,10 @@ export {
 export {
   type INotificationBucketsProvider,
   NOTIFICATION_BUCKET_ERROR_CODES,
+  type NotificationBucketCreateInput,
+  type NotificationBucketSendMessageInput,
+  type NotificationBucketSetMyStateInput,
+  type NotificationBucketUpdateInput,
   notificationBucketsCapability,
 } from './notification-buckets.cap.js'
 export * from '../notification/buckets.js'
