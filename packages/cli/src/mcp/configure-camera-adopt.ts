@@ -320,6 +320,8 @@ export interface AdoptCameraArgs {
 
 export type AdoptStatus =
   | 'adopted'
+  /** An integration candidate was set up: the integration exists, its devices are adopted next. */
+  | 'integration-created'
   | 'failed'
   | 'not-found-after-adopt'
   | 'needs-secret'
@@ -345,7 +347,10 @@ export interface AdoptItemResult {
 }
 
 export interface AdoptCameraResult {
+  /** Devices read back from the hub. */
   readonly adopted: number
+  /** Integrations read back from the hub. */
+  readonly integrationsCreated?: number
   readonly requested: number
   readonly results: readonly AdoptItemResult[]
 }
@@ -474,7 +479,7 @@ async function adoptOne(
     const seen = await integrationReadBack(client, addonId, created.id)
     return {
       candidateId: plan.candidateId,
-      status: seen === 'present' ? 'adopted' : 'not-found-after-adopt',
+      status: seen === 'present' ? 'integration-created' : 'not-found-after-adopt',
       integrationId: created.id,
       verified: seen === 'present',
       ...(seen === 'present'
@@ -644,6 +649,7 @@ export function adoptCameraSpec(client: HubClient): GatedToolSpec<AdoptCameraArg
       }
       return {
         adopted: results.filter((r) => r.status === 'adopted').length,
+        integrationsCreated: results.filter((r) => r.status === 'integration-created').length,
         requested: ids.length,
         results,
       }
@@ -754,7 +760,7 @@ export function registerCameraAdoptTools(server: McpServer, ctx: McpContext): vo
 
   server.tool(
     ADOPT_CAMERA_TOOL,
-    'Add cameras: `candidateIds` from configure_camera_scan (a discovered device is adopted, an integration candidate is set up), or `manual` {addonId, config} for a camera typed by hand. Each lands in its provider\'s integration (created when the provider has none; `integrationId` picks one when it has several). Two steps: call without confirm_token for a preview and a one-shot token, then again with the SAME arguments and that token. The answer lists every candidate as adopted / failed (with the hub\'s reason) / not-found-after-adopt; "adopted" is said only for a device read back from the hub. No password is accepted: a candidate that needs one is `needs-secret` with the admin-UI page.',
+    'Add cameras: `candidateIds` from configure_camera_scan (a discovered device is adopted, an integration candidate is set up), or `manual` {addonId, config} for a camera typed by hand. Each lands in its provider\'s integration (created when the provider has none; `integrationId` picks one when it has several). Two steps: call without confirm_token for a preview and a one-shot token, then again with the SAME arguments and that token. The answer lists every candidate as adopted (a device) / integration-created (an integration) / failed (with the hub\'s reason) / not-found-after-adopt; "adopted" is said only for a device read back from the hub. No password is accepted: a candidate that needs one is `needs-secret` with the admin-UI page.',
     {
       candidateIds: z.array(z.string().min(1)).min(1).max(50).optional(),
       manual: z

@@ -305,6 +305,28 @@ describe('configure_camera_adopt', () => {
     })
   })
 
+  it('an integration candidate is integration-created, with its integrationId, never adopted', async () => {
+    const hub = gatedHub(
+      base({
+        'integrationInstances.createInstance': { id: 'int-hub' },
+        'integrations.listByAddon': [
+          { id: 'int-reolink', name: 'Reolink - Home' },
+          { id: 'int-hub', name: 'Reolink - Home 2' },
+        ],
+      }),
+    )
+    const args = { candidateIds: [id('hub-1')] }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    expect(done).toMatchObject({
+      result: {
+        adopted: 0,
+        integrationsCreated: 1,
+        results: [{ status: 'integration-created', integrationId: 'int-hub', verified: true }],
+      },
+    })
+  })
+
   it('creates the integration first when the provider has none', async () => {
     const hub = gatedHub(
       base({
