@@ -101,13 +101,14 @@ describe('an instance form read for a phone sheet', () => {
     expect(shown('false')).toContain('proxy')
     expect(shown('true')).not.toContain('proxy')
   })
-  it('a switch shows on only for true: a missing value is off, never on', () => {
+  it('a switch shows on or off for a value, and nothing when there is none', () => {
     const form = formOf({
       sections: [{ id: 's', fields: [{ type: 'boolean', key: 'b', label: 'B' }] }],
     })
-    expect(initialText(form, {})).toEqual({ b: 'false' })
+    expect(initialText(form, {})).toEqual({ b: '' })
     expect(initialText(form, { b: true })).toEqual({ b: 'true' })
-    expect(initialText(form, { b: 'yes' })).toEqual({ b: 'false' })
+    expect(initialText(form, { b: false })).toEqual({ b: 'false' })
+    expect(initialText(form, { b: 'yes' })).toEqual({ b: '' })
     expect(initialText(FORM, {})).toMatchObject({
       secure: 'true',
       transport: 'tcp',
@@ -150,7 +151,7 @@ describe('an instance form read for a phone sheet', () => {
     expect(choiceProblem(field('secure'), 'true')).toBeNull()
     expect(choiceProblem(field('secure'), 'false')).toBeNull()
     expect(choiceProblem(field('secure'), 'yes')).toBe('notABoolean')
-    expect(choiceProblem(field('secure'), '')).toBe('notABoolean')
+    expect(choiceProblem(field('secure'), '')).toBeNull()
     expect(choiceProblem(field('transport'), 'udp')).toBeNull()
     expect(choiceProblem(field('transport'), '')).toBeNull()
     expect(choiceProblem(field('transport'), 'sctp')).toBe('notAChoice')
@@ -213,6 +214,31 @@ describe('what a save sends', () => {
       transport: 'udp',
     })
     expect(editPatch(draft({ text: { ...text, secure: 'true', transport: 'tcp' } }))).toEqual({})
+  })
+  it('a create sends no value for a switch that has none: the provider default applies', () => {
+    const form = formOf({
+      sections: [
+        {
+          id: 's',
+          fields: [
+            { type: 'boolean', key: 'b', label: 'B' },
+            { type: 'boolean', key: 'off', label: 'Off', default: false },
+          ],
+        },
+      ],
+    })
+    const text = initialText(form, {})
+    expect(createValues(draft({ form, stored: {}, text }))).toEqual({ off: false })
+    expect(createValues(draft({ form, stored: {}, text: { ...text, b: 'true' } }))).toEqual({
+      b: true,
+      off: false,
+    })
+  })
+  it('an emptied switch sends nothing; an emptied choice is sent empty, as the web form sends it', () => {
+    const text = { ...initialText(FORM, STORED), secure: '', transport: '' }
+    expect(editPatch(draft({ text }))).toEqual({ transport: '' })
+    expect(createValues(draft({ stored: {}, text }))).not.toHaveProperty('transport')
+    expect(createValues(draft({ stored: {}, text }))).not.toHaveProperty('secure')
   })
   it('a secret is replaced, cleared or kept, never echoed', () => {
     expect(editPatch(draft({ secrets: { password: { kind: 'set', value: 'new' } } }))).toEqual({

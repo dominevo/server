@@ -201,9 +201,13 @@ function asText(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
 }
 
-/** A switch is on only for `true` (or its text); anything else, absent included, is off. */
+/**
+ * A switch's text: on or off when there is a value, empty when there is none. An absent value is not
+ * "off": a create that sent `false` for it would override the provider's own default.
+ */
 function switchText(value: unknown): string {
-  return value === true || value === BOOLEAN_ON ? BOOLEAN_ON : BOOLEAN_OFF
+  if (value === true || value === BOOLEAN_ON) return BOOLEAN_ON
+  return value === false || value === BOOLEAN_OFF ? BOOLEAN_OFF : ''
 }
 
 /** What each drawn, non-secret field shows before any edit: the stored value, else what the form served. */
@@ -288,13 +292,14 @@ export type ChoiceProblem = 'notABoolean' | 'notAChoice'
 
 /**
  * A host that knows the `boolean` and `select` kinds can only produce an acceptable text; a host
- * that draws them as free text cannot be trusted to. An empty choice is "nothing chosen", not a problem.
+ * that draws them as free text cannot be trusted to. An empty text is "nothing chosen", not a problem.
  */
 export function choiceProblem(field: DrawnField, text: string): ChoiceProblem | null {
+  if (text === '') return null
   if (field.kind === 'boolean') {
     return text === BOOLEAN_ON || text === BOOLEAN_OFF ? null : 'notABoolean'
   }
-  if (field.kind !== 'select' || text === '') return null
+  if (field.kind !== 'select') return null
   return field.choices.some((choice) => choice.value === text) ? null : 'notAChoice'
 }
 
@@ -337,7 +342,8 @@ export function createValues(draft: FormDraft): Readonly<Record<string, unknown>
 
 /**
  * What an edit sends: only the fields whose text differs from what was shown, and the secrets that
- * were replaced or cleared. A field the sheet does not draw is never in the patch, so it keeps what
+ * were replaced or cleared. A choice emptied back to its placeholder is sent as the empty text, as the
+ * web form sends it; an emptied number is `null`. A field the sheet does not draw is never in the patch, so it keeps what
  * the hub holds.
  */
 export function editPatch(draft: FormDraft): Readonly<Record<string, unknown>> {
@@ -350,7 +356,10 @@ export function editPatch(draft: FormDraft): Readonly<Record<string, unknown>> {
       continue
     }
     const text = draft.text[field.key] ?? ''
-    if (text !== (before[field.key] ?? '')) out[field.key] = wireValue(field, text)
+    if (text === (before[field.key] ?? '')) continue
+    // A switch has no "unset": an emptied one sends nothing, so the hub keeps what it holds.
+    if (field.kind === 'boolean' && text === '') continue
+    out[field.key] = wireValue(field, text)
   }
   return out
 }

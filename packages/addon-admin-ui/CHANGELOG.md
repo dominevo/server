@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin app: integrations, addons and devices show their logo; action rows, attention rows, nodes, users and sessions have icons; Refresh moved behind the more menu as "Refresh data"
 - Admin app: the device screen gains the web page's header, actions menu (reboot, power, restart, enable/disable, remove), live camera figures, notification mute, device info, and Logs, Events and State tabs
 - Admin app: provider logos in the integration and device toolbars, SVG logos drawn on phones, icons on tabs, tiles and detail rows, and switch and choice fields in the integration form
+- Admin app: creating an integration no longer sends false for a switch that has no value, and an emptied switch is left unchanged on save
 
 ## [0.1.101] - 2026-12-13
 
