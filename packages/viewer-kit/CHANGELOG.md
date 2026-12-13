@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Type declarations for the host API 5 admin surfaces (StatusPill, StatTile, KeyValueCard, SegmentedTabs, LogView, JobProgress, SecretField, FormSheet and friends)
+
 ## [0.1.3] - 2026-12-13
 
 ### Changed
