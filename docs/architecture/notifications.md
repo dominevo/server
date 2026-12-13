@@ -5157,24 +5157,26 @@ buttons are rebound; old rows are deleted after a verified second read).
 `scripts/check-nc-no-executor.ts` keeps a step vocabulary, an executor and the
 sequences record kind out of the centre.
 
-## Jobs: the ledger of long-running work ([D1105](../decisions/adr-1105-a-long-running-operation-is-a-job-in-one-per-user-ledger.md), 2026-11-26)
+## Long operations are progressive alerts ([D1177](../decisions/adr-1177-a-long-operation-is-a-progressive-alert.md), 2026-12-13; supersedes D1105)
 
-The alert-center addon also hosts the `jobs` capability (`packages/system/src/builtins/alerts/jobs/`),
-separate from `alerts`: own record kinds `jobs` and `job-dismissals`. A producer
-declares `job-source` (`getJobs`, `cancelJob`, `resolveResult`), registers a job
-and reports state and progress; the first producer is the device-manager adoption
-engine (`unit: 'candidates'`, result link to the integration page).
+A long operation is one alert with a stable id, in progress while it runs:
+`model-download:<modelId>` and `export:<exportId>`, fed by the events the producer
+already emits (`model.download.progress`, `recording.export.progress|completed|failed`).
+It ends `completed` (informational, in the Notifications tab) or `failed` (error: the
+bell announces it and Notification Center sends `alert-error`). The bell pins running
+operations and counts only important alerts (`alertLevel`, D1175). The model download
+links to Model Studio and drops the link on completion.
 
-- A job has an owner and an audience. The owner sees it; an admin also sees an
-  `audience: 'admins'` job (automatic work, owner `system`). Nobody sees another
-  user's owner job.
-- `subject` carries `deviceId`, `nodeId` and `entity { kind, id }`; `jobs.list`
-  takes `states`, `includeDismissed`, `entity` and `limit`.
-- The `jobs.changed` event is a hint; read `list` / `get` / `getSummary`.
-- Reconcile asks the producer on its ready-state and for a stale job; a job is
-  marked `failed / interrupted` only after two reads agree.
-- Retention: `jobsRetentionDays` (30) and `jobsMaxPerOwner` (200), listed on the
-  retention page; running jobs are never pruned.
+- The producer owns the operation. After a restart the recorder re-asserts a re-queued
+  export (a progress tick at 0) and reports an abandoned one failed. Five minutes after
+  the alert centre boots, `sweepInterruptedOperations` closes every operation alert
+  still in progress and untouched since the boot as an error, "interrupted by a restart",
+  logged per alert with the camera's `deviceId` when known. Each candidate is read again
+  inside the write; a failed read closes nothing (D49).
+- Adoption is not an alert: the device-manager engine keeps its jobs in memory for the
+  adoption page (`adoptionStartJob` / `adoptionListJobs` / `adoptionCancelJob`) and
+  registers nowhere. The `jobs` / `job-source` capabilities have no producer and go with
+  the viewer's next release.
 
 ## An addon declares its own event kinds ([D1117](../decisions/adr-1117-an-addon-declares-its-own-event-kinds-and-they-ride-the-existing-handshake.md), 2026-12-01)
 
