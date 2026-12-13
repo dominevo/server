@@ -29,6 +29,7 @@ import {
   addDeviceUrl,
   computeAddDeviceTargets,
   countDevicesByIntegration,
+  instanceLabel,
   type AddDeviceTarget,
 } from '../../lib/add-device-targets'
 import { ProviderPicker } from '../integrations/ProviderPicker'
@@ -43,10 +44,12 @@ interface AddDevicePickerProps {
 function InstanceRowBody({
   addonId,
   instanceId,
+  brand,
   name,
   deviceCount,
 }: {
   readonly addonId: string
+  readonly brand: string
   readonly instanceId: string
   readonly name: string
   readonly deviceCount: number | null
@@ -57,7 +60,7 @@ function InstanceRowBody({
   return (
     <span className="flex items-center justify-between gap-3">
       <span className="min-w-0">
-        <span className="block truncate">{name}</span>
+        <span className="block truncate">{instanceLabel(brand, name)}</span>
         {line !== null && (
           <span className="block truncate text-caption text-foreground-subtle">
             {t(line.key, { defaultValue: line.fallback, name: line.name })}
@@ -226,6 +229,7 @@ export function AddDevicePicker({ open, onClose }: AddDevicePickerProps): ReactN
                       <InstanceRowBody
                         addonId={picked.addonId}
                         instanceId={option.value}
+                        brand={picked.name}
                         name={option.label}
                         deviceCount={counts === null ? null : (counts.get(option.value) ?? 0)}
                       />

@@ -99,7 +99,7 @@ export default defineFixtures({
       i.id === 'int_hub'
         ? instance('int_hub', 'Garage Home Hub', 'hub', 'children')
         : i.id === 'int_ccu'
-          ? instance('int_ccu', 'Homematic CCU', 'ccu', 'scan')
+          ? instance('int_ccu', 'Homematic CCU', 'ccu', 'children')
           : instance('int_cams', 'Standalone cameras', 'standalone', 'scan'),
     'integrationInstances.describe': {
       kinds: [],

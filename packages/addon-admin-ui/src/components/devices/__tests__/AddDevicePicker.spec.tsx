@@ -123,7 +123,7 @@ describe('AddDevicePicker lands where the operator chose', () => {
     ]
     await openPickerAndPick('provider-reolink')
     expect(where.current).toBe('/devices?dlg=add-device&provider=provider-reolink')
-    fireEvent.click(await screen.findByText('Standalone cameras'))
+    fireEvent.click(await screen.findByText('Reolink · Standalone cameras'))
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 100))
     })

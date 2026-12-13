@@ -84,6 +84,13 @@ export function addDeviceRoute(target: AddDeviceTarget): AddDeviceRoute {
 }
 
 /** What "Add device" does inside an instance; absent when the provider did not say. */
+/** "Brand · Instance" so two providers' same-named instances stay apart; the brand alone when the instance carries it already. */
+export function instanceLabel(brand: string, instanceName: string): string {
+  return instanceName.toLowerCase().includes(brand.toLowerCase())
+    ? instanceName
+    : `${brand} · ${instanceName}`
+}
+
 export type AddDeviceMode = 'scan' | 'children' | 'none'
 
 /** The i18n key and default of the one-line mode description of an instance. */

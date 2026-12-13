@@ -1,6 +1,7 @@
 import { integrationPageHref } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
+  instanceLabel,
   addDeviceModeLine,
   addDeviceRoute,
   addDeviceUrl,
@@ -93,6 +94,17 @@ describe('addDeviceRoute', () => {
   })
   it('several instances: ask which', () => {
     expect(addDeviceRoute(target(['a', 'b']))).toEqual({ kind: 'pick-instance' })
+  })
+})
+
+describe('instanceLabel', () => {
+  it('puts the brand before an instance name that does not carry it', () => {
+    expect(instanceLabel('Reolink', 'Garage Home Hub')).toBe('Reolink · Garage Home Hub')
+    expect(instanceLabel('Reolink', 'Standalone cameras')).toBe('Reolink · Standalone cameras')
+  })
+  it('does not repeat the brand an instance already names', () => {
+    expect(instanceLabel('ONVIF', 'ONVIF')).toBe('ONVIF')
+    expect(instanceLabel('Homematic', 'Homematic CCU')).toBe('Homematic CCU')
   })
 })
 

@@ -14,6 +14,7 @@ import { useInstanceAddDeviceMode } from '../../hooks/use-instance-add-device-mo
 import {
   addDeviceModeLine,
   addDeviceUrl,
+  instanceLabel,
   type AddDeviceTarget,
   setupIntegrationUrl,
 } from '../../lib/add-device-targets'
@@ -87,6 +88,7 @@ function GroupFrame({
 
 interface InstanceGroupProps extends SharedTableProps {
   readonly addonId: string
+  readonly brand: string
   readonly iconUrl: string | null
   readonly integrationId: string
   readonly name: string
@@ -96,6 +98,7 @@ interface InstanceGroupProps extends SharedTableProps {
 
 function InstanceGroup({
   addonId,
+  brand,
   iconUrl,
   integrationId,
   name,
@@ -112,7 +115,7 @@ function InstanceGroup({
       testId={`devices-group-${integrationId}`}
       addonId={addonId}
       iconUrl={iconUrl}
-      name={name}
+      name={instanceLabel(brand, name)}
       count={devices.length}
       modeLine={
         line === null ? null : t(line.key, { defaultValue: line.fallback, name: line.name })
@@ -188,6 +191,7 @@ export function IntegrationGroups({
         <InstanceGroup
           key={instance.id}
           addonId={target.addonId}
+          brand={target.name}
           iconUrl={target.iconUrl}
           integrationId={instance.id}
           name={instance.name}
