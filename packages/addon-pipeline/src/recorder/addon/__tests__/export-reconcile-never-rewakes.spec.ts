@@ -61,6 +61,7 @@ async function reconcile(record: ExportRecord): Promise<{
     state,
     engine: { enqueue: (id) => void requeued.push(id) },
     now: () => NOW,
+    emit: vi.fn(),
     logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
   })
   return { requeued, rec: await getExportRecord(state, record.id) }

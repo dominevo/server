@@ -130,7 +130,7 @@ describe('ExportEngine', () => {
     expect(rec.progressPct).toBe(100)
     expect(emit).toHaveBeenCalledWith(
       EventCategory.RecordingExportProgress,
-      expect.objectContaining({ exportId: 'e1', progressPct: 50 }),
+      expect.objectContaining({ exportId: 'e1', progressPct: 50, deviceId: 101 }),
     )
     expect(emit).toHaveBeenCalledWith(
       EventCategory.RecordingExportCompleted,
@@ -141,6 +141,7 @@ describe('ExportEngine', () => {
   it('marks failed and removes the partial on non-zero exit', async () => {
     const state = await makeExportsState()
     await upsertExport(state, makeRecord({ id: 'e2' }))
+    const emit = vi.fn()
     const removeFile = vi.fn(async () => {})
     const engine = new ExportEngine({
       resolveFfmpeg: async () => '/deps/ffmpeg-pinned',
@@ -155,12 +156,17 @@ describe('ExportEngine', () => {
       outPath: () => '/o/e2.mp4',
       statBytes: async () => 0,
       removeFile,
-      emit: vi.fn(),
+      emit,
     })
     engine.enqueue('e2')
     const rec = await waitForState(state, 'e2', 'failed')
     expect(rec.error).toContain('ffmpeg exited 1')
     expect(removeFile).toHaveBeenCalledWith('/o/e2.mp4')
+    // The bell names the camera a failed export was about (every line carries its deviceId).
+    expect(emit).toHaveBeenCalledWith(
+      EventCategory.RecordingExportFailed,
+      expect.objectContaining({ exportId: 'e2', deviceId: 101 }),
+    )
   })
 
   it('fails fast when no footage covers the range', async () => {

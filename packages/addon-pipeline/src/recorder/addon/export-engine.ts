@@ -1152,6 +1152,7 @@ export class ExportEngine {
             this.deps.emit(EventCategory.RecordingExportProgress, {
               exportId: id,
               progressPct: pct,
+              deviceId,
             })
           }
         }
@@ -1294,6 +1295,7 @@ export class ExportEngine {
     this.deps.emit(EventCategory.RecordingExportFailed, {
       exportId: id,
       error,
+      ...(current !== null ? { deviceId: current.deviceId } : {}),
     })
   }
 }

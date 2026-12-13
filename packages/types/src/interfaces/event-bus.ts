@@ -1246,7 +1246,7 @@ export interface EventCatalog {
   }
   'recording.policy.fallback': { deviceId: number; reason: string }
   'recording.retention.completed': { deletedCount?: number; freedMB?: number }
-  'recording.export.progress': { exportId: string; progressPct: number }
+  'recording.export.progress': { exportId: string; progressPct: number; deviceId?: number }
   'recording.export.completed': {
     exportId: string
     fileBytes: number
@@ -1254,7 +1254,7 @@ export interface EventCatalog {
     title?: string
     notifyTargetIds?: readonly string[]
   }
-  'recording.export.failed': { exportId: string; error: string }
+  'recording.export.failed': { exportId: string; error: string; deviceId?: number }
 
   // ── Detection & analysis ────────────────────────────────────────────────
   'detection.event': { deviceId: number; detections?: unknown[]; [key: string]: unknown }

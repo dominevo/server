@@ -2807,6 +2807,7 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
         state: this.exportsStore(),
         engine,
         now: () => Date.now(),
+        emit: (category, data) => this.emitExportEvent(category, data),
         logger: this.ctx.logger.child('export'),
       })
     } catch (err: unknown) {
