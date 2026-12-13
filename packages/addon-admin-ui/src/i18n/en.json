@@ -6762,7 +6762,11 @@
       "urgent": "Urgent",
       "alertsUnread": "Alerts ({{count}})",
       "showRead_one": "Show {{count}} read alert",
-      "showRead_other": "Show {{count}} read alerts"
+      "showRead_other": "Show {{count}} read alerts",
+      "tabsLabel": "Alert levels",
+      "notifications": "Notifications",
+      "noNotifications": "No notifications",
+      "noUnreadNotifications": "No unread notifications"
     },
     "criticalAlertsPanel": {
       "title": "Urgent alerts",

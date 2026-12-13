@@ -6837,7 +6837,11 @@
       "urgent": "Urgente",
       "alertsUnread": "Avvisi ({{count}})",
       "showRead_one": "Mostra {{count}} avviso letto",
-      "showRead_other": "Mostra {{count}} avvisi letti"
+      "showRead_other": "Mostra {{count}} avvisi letti",
+      "tabsLabel": "Livelli degli avvisi",
+      "notifications": "Notifiche",
+      "noNotifications": "Nessuna notifica",
+      "noUnreadNotifications": "Nessuna notifica non letta"
     },
     "criticalAlertsPanel": {
       "title": "Avvisi urgenti",

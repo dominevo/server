@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { computeAlertPanelStyle } from './alert-bell-placement'
-import type { Alert } from '@dominevo/types'
+import { alertLevel, type Alert } from '@dominevo/types'
 import {
   ScrollText,
   Check,
@@ -26,6 +26,10 @@ import {
   useLiveEvent,
   Button,
   Checkbox,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n/index'
@@ -115,8 +119,11 @@ function AlertCard({
   alert,
   onMarkRead,
   onDismiss,
+  muted = false,
 }: {
   readonly alert: Alert
+  /** Informational entries (the Notifications tab) are drawn quieter than alerts. */
+  readonly muted?: boolean
   readonly onMarkRead: (id: string) => void
   readonly onDismiss: (id: string) => void
 }) {
@@ -126,8 +133,8 @@ function AlertCard({
   const action = alertAction(alert)
   const status = alert.status in STATUS_COLORS ? alert.status : 'active'
   const Icon = SEVERITY_ICONS[severity]
-  const iconColor = SEVERITY_COLORS[severity]
-  const borderColor = STATUS_COLORS[status]
+  const iconColor = muted ? 'text-foreground-subtle' : SEVERITY_COLORS[severity]
+  const borderColor = muted ? 'border-l-border-subtle' : STATUS_COLORS[status]
   const { nodes } = useClusterNodes()
   const nodeId = alertNodeId(alert)
   const matched = nodeId === undefined ? undefined : nodes.find((n) => n.id === nodeId)
@@ -143,11 +150,13 @@ function AlertCard({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
           <span
-            className={`text-caption font-semibold ${alert.read ? 'text-foreground-subtle' : 'text-foreground'}`}
+            className={`text-caption font-semibold ${alert.read || muted ? 'text-foreground-subtle' : 'text-foreground'}`}
           >
             {alert.title}
           </span>
-          {!alert.read && <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />}
+          {!alert.read && !muted && (
+            <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
+          )}
         </div>
         {nodeLabel !== undefined && (
           <div className="text-foreground-subtle text-caption mt-0.5 truncate">{nodeLabel}</div>
@@ -215,10 +224,14 @@ function AlertCard({
 
 // ── AlertBell component ─────────────────────────────────────────────
 
+/** The bell's two lists: what needs the operator, and what merely happened. */
+type BellTab = 'alerts' | 'notifications'
+
 export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps = {}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [showRead, setShowRead] = useState(false)
+  const [tab, setTab] = useState<BellTab>('alerts')
   const panelRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const queryClient = useQueryClient()
@@ -234,7 +247,15 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
     },
   )
 
-  const alerts = (showRead ? rawAlerts : rawAlerts.filter((a: Alert) => !a.read)) as Alert[]
+  // Running operations are pinned whatever their read state; the rest is
+  // split by `alertLevel` into the Alerts and Notifications tabs.
+  const runningAlerts = (rawAlerts as Alert[]).filter((a) => alertLevel(a) === 'running')
+  const settled = (rawAlerts as Alert[]).filter((a) => alertLevel(a) !== 'running')
+  const alerts = showRead ? settled : settled.filter((a) => !a.read)
+  const importantTotal = settled.filter((a) => alertLevel(a) === 'important').length
+  const informationalTotal = settled.length - importantTotal
+  const importantAlerts = alerts.filter((a) => alertLevel(a) === 'important')
+  const informationalAlerts = alerts.filter((a) => alertLevel(a) === 'informational')
   const readCount = rawAlerts.filter((a: Alert) => a.read).length
 
   const invalidateAlerts = () => {
@@ -302,10 +323,9 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
     setOpen(false)
   }, [markAllReadMutation])
 
-  const urgentAlerts = alerts.filter(isUnreadCriticalAlert)
+  const urgentAlerts = importantAlerts.filter(isUnreadCriticalAlert)
   const urgentIds = new Set(urgentAlerts.map((a) => a.id))
-  const inProgressAlerts = alerts.filter((a) => a.status === 'in-progress' && !urgentIds.has(a.id))
-  const otherAlerts = alerts.filter((a) => a.status !== 'in-progress' && !urgentIds.has(a.id))
+  const otherAlerts = importantAlerts.filter((a) => !urgentIds.has(a.id))
 
   // Compute a viewport-aware fixed position for the dropdown.
   //
@@ -429,43 +449,87 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
               </div>
             </div>
 
-            {/* Content */}
-            <div className="flex-1 overflow-y-auto">
-              {isLoading && (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-4 w-4 animate-spin text-foreground-subtle" />
-                </div>
-              )}
-
-              {!isLoading && alerts.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-8 text-foreground-subtle">
-                  <ScrollText className="h-6 w-6 mb-2 opacity-40" />
-                  <span className="text-caption">
-                    {rawAlerts.length > 0
-                      ? t('ui.alertBell.noUnreadAlerts', 'No unread alerts')
-                      : t('ui.alertBell.noAlerts', 'No alerts')}
+            {/* Running operations stay pinned above the tabs */}
+            {runningAlerts.length > 0 && (
+              <div className="shrink-0 max-h-40 overflow-y-auto border-b border-border">
+                <div className="px-3 py-1.5 bg-surface-hover/50">
+                  <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle">
+                    {t('ui.alertBell.inProgress', 'In Progress')}
                   </span>
-                  {rawAlerts.length > 0 && !showRead && (
-                    <Button
-                      variant="unstyled"
-                      type="button"
-                      onClick={() => setShowRead(true)}
-                      className="text-caption text-primary-text mt-1 hover:underline"
-                    >
-                      {t('ui.alertBell.showRead', { count: readCount })}
-                    </Button>
+                </div>
+                {runningAlerts.map((alert) => (
+                  <AlertCard
+                    key={alert.id}
+                    alert={alert}
+                    onMarkRead={handleMarkRead}
+                    onDismiss={handleDismiss}
+                  />
+                ))}
+              </div>
+            )}
+
+            <Tabs
+              value={tab}
+              onValueChange={(next) =>
+                setTab(next === 'notifications' ? 'notifications' : 'alerts')
+              }
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <TabsList aria-label={t('ui.alertBell.tabsLabel', 'Alert levels')}>
+                <TabsTrigger value="alerts">{t('ui.alertBell.alerts', 'Alerts')}</TabsTrigger>
+                <TabsTrigger value="notifications">
+                  {t('ui.alertBell.notifications', 'Notifications')}
+                </TabsTrigger>
+              </TabsList>
+
+              <div className="flex-1 overflow-y-auto">
+                {isLoading && (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-4 w-4 animate-spin text-foreground-subtle" />
+                  </div>
+                )}
+
+                <TabsContent value="alerts" className="pt-0">
+                  {!isLoading && importantAlerts.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-8 text-foreground-subtle">
+                      <ScrollText className="h-6 w-6 mb-2 opacity-40" />
+                      <span className="text-caption">
+                        {importantTotal > 0
+                          ? t('ui.alertBell.noUnreadAlerts', 'No unread alerts')
+                          : t('ui.alertBell.noAlerts', 'No alerts')}
+                      </span>
+                      {importantTotal > 0 && !showRead && (
+                        <Button
+                          variant="unstyled"
+                          type="button"
+                          onClick={() => setShowRead(true)}
+                          className="text-caption text-primary-text mt-1 hover:underline"
+                        >
+                          {t('ui.alertBell.showRead', { count: readCount })}
+                        </Button>
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
 
-              {urgentAlerts.length > 0 && (
-                <div className="border-b border-border">
-                  <div className="px-3 py-1.5 bg-danger/5">
-                    <span className="text-caption font-semibold uppercase tracking-widest text-danger">
-                      {t('ui.alertBell.urgent', 'Urgent')}
-                    </span>
-                  </div>
-                  {urgentAlerts.map((alert) => (
+                  {urgentAlerts.length > 0 && (
+                    <div className="border-b border-border">
+                      <div className="px-3 py-1.5 bg-danger/5">
+                        <span className="text-caption font-semibold uppercase tracking-widest text-danger">
+                          {t('ui.alertBell.urgent', 'Urgent')}
+                        </span>
+                      </div>
+                      {urgentAlerts.map((alert) => (
+                        <AlertCard
+                          key={alert.id}
+                          alert={alert}
+                          onMarkRead={handleMarkRead}
+                          onDismiss={handleDismiss}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {otherAlerts.map((alert) => (
                     <AlertCard
                       key={alert.id}
                       alert={alert}
@@ -473,38 +537,31 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
                       onDismiss={handleDismiss}
                     />
                   ))}
-                </div>
-              )}
+                </TabsContent>
 
-              {/* In-progress section */}
-              {inProgressAlerts.length > 0 && (
-                <div className="border-b border-border">
-                  <div className="px-3 py-1.5 bg-surface-hover/50">
-                    <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle">
-                      {t('ui.alertBell.inProgress', 'In Progress')}
-                    </span>
-                  </div>
-                  {inProgressAlerts.map((alert) => (
+                <TabsContent value="notifications" className="pt-0">
+                  {!isLoading && informationalAlerts.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-8 text-foreground-subtle">
+                      <ScrollText className="h-6 w-6 mb-2 opacity-40" />
+                      <span className="text-caption">
+                        {informationalTotal > 0
+                          ? t('ui.alertBell.noUnreadNotifications', 'No unread notifications')
+                          : t('ui.alertBell.noNotifications', 'No notifications')}
+                      </span>
+                    </div>
+                  )}
+                  {informationalAlerts.map((alert) => (
                     <AlertCard
                       key={alert.id}
                       alert={alert}
+                      muted
                       onMarkRead={handleMarkRead}
                       onDismiss={handleDismiss}
                     />
                   ))}
-                </div>
-              )}
-
-              {/* Other alerts */}
-              {otherAlerts.map((alert) => (
-                <AlertCard
-                  key={alert.id}
-                  alert={alert}
-                  onMarkRead={handleMarkRead}
-                  onDismiss={handleDismiss}
-                />
-              ))}
-            </div>
+                </TabsContent>
+              </div>
+            </Tabs>
           </div>,
           document.body,
         )}
