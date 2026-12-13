@@ -260,6 +260,7 @@ Wiring points are silent when missed: follow the skill, do not improvise.
 | Any UI — admin-ui, ui-library, an addon page or widget, the viewer — load FIRST | `dominevo-ui` |
 | … then, for admin-ui / ui-library / addon pages | `dominevo-ui-admin` |
 | … or, for the viewer app and its embed player | `dominevo-ui-viewer` |
+| Planning a design: Figma frames, design board | `dominevo-designer` |
 | A new or changed addon or manifest entry; `dominevo deploy` | `dominevo-addon` |
 | A new or changed `*.cap.ts`; picking a provider | `dominevo-capability` |
 | A change to `server/backend`, `system`, `types` or `sdk`: test, build, ship | `dominevo-server-change` |
