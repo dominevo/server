@@ -73,3 +73,14 @@ export function utf8Bytes(text: string): Uint8Array {
   }
   return Uint8Array.from(out)
 }
+
+/**
+ * The shortest window side from which the viewer treats a screen as a tablet or desktop (its
+ * `TABLET_MIN_SIDE`). A plugin cannot import the viewer's constant, so the number is mirrored here.
+ */
+const WIDE_MIN_SIDE = 768
+
+/** The key row stands in for a soft keyboard: a phone (either orientation) shows it, a wide window has a real one. */
+export function keyRowShown(window: { readonly width: number; readonly height: number }): boolean {
+  return Math.min(window.width, window.height) < WIDE_MIN_SIDE
+}

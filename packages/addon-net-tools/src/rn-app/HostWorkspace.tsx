@@ -133,7 +133,7 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
       ) : null}
       {terminalOpened && host.terminal.ssh ? (
         <View style={shown === 'terminal' ? styles.fill : styles.hidden}>
-          <TerminalTab host={host} />
+          <TerminalTab host={host} onCheckKey={props.onCheckKey} />
         </View>
       ) : null}
       {shown === 'tools' ? (

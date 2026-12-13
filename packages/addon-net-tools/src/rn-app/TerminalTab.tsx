@@ -5,7 +5,7 @@
  * offers Reconnect. The page stays mounted while the host bar shows another tab, so the shell survives.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Icon, useAuthHeaders, useHubUrl, useKitTheme } from '@dominevo/viewer-kit'
 import { ActionButton, ReadWarning } from './NetUi.js'
 import { TerminalSurface, type PagePort } from './TerminalSurface.js'
@@ -21,6 +21,7 @@ import {
 import {
   createTerminalClient,
   terminalEndpoint,
+  terminalNeedsKeyCheck,
   terminalRefusalKey,
   type TerminalClient,
   type TerminalSocket,
@@ -28,6 +29,7 @@ import {
 } from './terminal-client.js'
 import {
   applySticky,
+  keyRowShown,
   keySequence,
   TERMINAL_KEY_ROW,
   utf8Bytes,
@@ -83,8 +85,15 @@ const NativeWebSocket: new (
   options: { readonly headers: Record<string, string> },
 ) => WebSocket = WebSocket
 
-export function TerminalTab({ host }: { readonly host: NetHostRow }): React.JSX.Element {
+export interface TerminalTabProps {
+  readonly host: NetHostRow
+  /** Opens the host-key check screen, the same one the Tools tab leads to. */
+  readonly onCheckKey: () => void
+}
+
+export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.Element {
   const t = useNetT()
+  const window = useWindowDimensions()
   const { colors } = useKitTheme()
   const hubUrl = useHubUrl()
   const authHeaders = useAuthHeaders()
@@ -220,7 +229,9 @@ export function TerminalTab({ host }: { readonly host: NetHostRow }): React.JSX.
         >
           {status}
         </Text>
-        {ended ? (
+        {terminalNeedsKeyCheck(view) ? (
+          <ActionButton label={t('net.key.check')} icon="info" onPress={onCheckKey} />
+        ) : ended ? (
           <ActionButton label={t('net.terminal.reconnect')} icon="refresh" onPress={reconnect} />
         ) : null}
       </View>
@@ -230,26 +241,31 @@ export function TerminalTab({ host }: { readonly host: NetHostRow }): React.JSX.
         onMessage={onPage}
         onUnavailable={onUnavailable}
       />
-      <View
-        style={[styles.keys, { borderTopColor: colors.border, backgroundColor: colors.background }]}
-        accessibilityLabel={t('net.terminal.keys')}
-      >
-        {TERMINAL_KEY_ROW.map((id) => (
+      {keyRowShown(window) ? (
+        <View
+          style={[
+            styles.keys,
+            { borderTopColor: colors.border, backgroundColor: colors.background },
+          ]}
+          accessibilityLabel={t('net.terminal.keys')}
+        >
+          {TERMINAL_KEY_ROW.map((id) => (
+            <KeyButton
+              key={id}
+              label={t(`net.terminal.key.${id}`)}
+              {...(KEY_ICONS[id] === undefined ? {} : { icon: KEY_ICONS[id] })}
+              disabled={!open}
+              onPress={() => press(id)}
+            />
+          ))}
           <KeyButton
-            key={id}
-            label={t(`net.terminal.key.${id}`)}
-            {...(KEY_ICONS[id] === undefined ? {} : { icon: KEY_ICONS[id] })}
+            label={t('net.terminal.key.ctrl')}
+            selected={ctrl}
             disabled={!open}
-            onPress={() => press(id)}
+            onPress={toggleCtrl}
           />
-        ))}
-        <KeyButton
-          label={t('net.terminal.key.ctrl')}
-          selected={ctrl}
-          disabled={!open}
-          onPress={toggleCtrl}
-        />
-      </View>
+        </View>
+      ) : null}
     </View>
   )
 }

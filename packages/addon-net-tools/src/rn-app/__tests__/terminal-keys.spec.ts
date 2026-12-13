@@ -4,6 +4,7 @@ import {
   applySticky,
   controlOf,
   keySequence,
+  keyRowShown,
   TERMINAL_KEY_ROW,
   utf8Bytes,
 } from '../terminal-keys.js'
@@ -56,5 +57,17 @@ describe('keystroke bytes', () => {
     expect(Array.from(utf8Bytes('è'))).toEqual([0xc3, 0xa8])
     expect(Array.from(utf8Bytes('€'))).toEqual([0xe2, 0x82, 0xac])
     expect(Array.from(utf8Bytes('😀'))).toEqual([0xf0, 0x9f, 0x98, 0x80])
+  })
+})
+
+describe('where the key row shows', () => {
+  it('a phone shows it, portrait or landscape', () => {
+    expect(keyRowShown({ width: 390, height: 844 })).toBe(true)
+    expect(keyRowShown({ width: 844, height: 390 })).toBe(true)
+  })
+  it('a tablet or desktop window (shortest side 768 and up) does not', () => {
+    expect(keyRowShown({ width: 1440, height: 900 })).toBe(false)
+    expect(keyRowShown({ width: 768, height: 1024 })).toBe(false)
+    expect(keyRowShown({ width: 767, height: 1024 })).toBe(true)
   })
 })

@@ -4,7 +4,7 @@
  * frames are JSON control (client: `resize`; hub: `exit` / `error`, always last). Nothing here draws.
  */
 import { TerminalServerControlSchema, TERMINAL_PREFIX } from '../shared/terminal-protocol.js'
-import { refusalKey } from './net-model.js'
+import { needsHostKey, refusalKey } from './net-model.js'
 
 /** The slice of a `WebSocket` the client uses (the same on React Native and in a browser). */
 export interface TerminalSocket {
@@ -175,4 +175,9 @@ const TERMINAL_REFUSALS: Readonly<Record<string, string>> = {
 /** The catalog key of a hub `error` reason; the file refusals (host key, sign-in, unreachable) share theirs. */
 export function terminalRefusalKey(reason: string): string {
   return TERMINAL_REFUSALS[reason] ?? refusalKey(reason)
+}
+
+/** A refusal about the host's key is answered by the Check key flow, not by reconnecting. */
+export function terminalNeedsKeyCheck(state: TerminalState): boolean {
+  return state.kind === 'refused' && needsHostKey(state.reason)
 }

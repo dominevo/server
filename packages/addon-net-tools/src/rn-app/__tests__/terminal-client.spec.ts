@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createTerminalClient,
   terminalEndpoint,
+  terminalNeedsKeyCheck,
   terminalRefusalKey,
   type TerminalSocket,
   type TerminalState,
@@ -181,5 +182,16 @@ describe('naming a refusal', () => {
   })
   it('a file refusal the shell shares (host key unknown) reuses its sentence', () => {
     expect(EN.strings[terminalRefusalKey('host-key-unknown')]).toMatch(/key/i)
+  })
+})
+
+describe('when the terminal offers Check key', () => {
+  it('only for a refusal about the host key', () => {
+    const refused = (reason: string): TerminalState => ({ kind: 'refused', reason, detail: null })
+    expect(terminalNeedsKeyCheck(refused('host-key-unknown'))).toBe(true)
+    expect(terminalNeedsKeyCheck(refused('host-key-changed'))).toBe(true)
+    expect(terminalNeedsKeyCheck(refused('shell-error'))).toBe(false)
+    expect(terminalNeedsKeyCheck({ kind: 'closed', opened: false })).toBe(false)
+    expect(terminalNeedsKeyCheck({ kind: 'open' })).toBe(false)
   })
 })
