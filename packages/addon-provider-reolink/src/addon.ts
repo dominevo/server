@@ -552,12 +552,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
         tags: { deviceId: owned.deviceId },
         meta: { integrationId, host: connection.host },
       })
-      return {
-        integrationId,
-        deviceId: owned.deviceId,
-        deviceName: owned.name,
-        ...model,
-      }
+      return { integrationId, deviceId: owned.deviceId, deviceName: owned.name, ...model }
     }
     const summary = await this.createDevice({
       type: DeviceType.Camera,
@@ -574,18 +569,9 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
     })
     this.ctx.logger.info('Reolink: the camera typed into the hub form was added', {
       tags: { deviceId: summary.id },
-      meta: {
-        integrationId,
-        host: connection.host,
-        model: host.model ?? null,
-      },
+      meta: { integrationId, host: connection.host, model: host.model ?? null },
     })
-    return {
-      integrationId,
-      deviceId: summary.id,
-      deviceName: summary.name,
-      ...model,
-    }
+    return { integrationId, deviceId: summary.id, deviceName: summary.name, ...model }
   }
 
   /** The camera mailbox bridge, built once. */

@@ -999,13 +999,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         windowMs: now - stats.windowStartedAt,
       },
     })
-    this.keepAwakeStats = {
-      windowStartedAt: now,
-      issued: 0,
-      succeeded: 0,
-      failed: 0,
-      skipped: 0,
-    }
+    this.keepAwakeStats = { windowStartedAt: now, issued: 0, succeeded: 0, failed: 0, skipped: 0 }
   }
 
   private async logVideoFlowAfterWakeFailure(error: string): Promise<void> {
@@ -2644,10 +2638,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     } catch (err) {
       this.ctx.logger.warn('proactive action: wake did not complete in time', {
         tags: { deviceId: this.id },
-        meta: {
-          caller,
-          error: err instanceof Error ? err.message : String(err),
-        },
+        meta: { caller, error: err instanceof Error ? err.message : String(err) },
       })
       return false
     }
@@ -9163,20 +9154,13 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
             await this.warmCapSlicesOnWake({ force: true })
           },
         },
-        {
-          name: 'aux-accessories',
-          run: () => this.alignAuxDevicesState('wake'),
-        },
+        { name: 'aux-accessories', run: () => this.alignAuxDevicesState('wake') },
         {
           name: 'settings-snapshot',
           skipIf: asleep,
           run: () => this.refreshParentSettingsSnapshot(undefined, 'scheduled'),
         },
-        {
-          name: 'snapshot',
-          skipIf: asleep,
-          run: () => this.refreshSnapshotCache(),
-        },
+        { name: 'snapshot', skipIf: asleep, run: () => this.refreshSnapshotCache() },
       ],
     })
   }
