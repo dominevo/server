@@ -1,5 +1,5 @@
 ---
-id: D1175
+id: D1176
 title: A multi-lens camera is a container with one camera per lens
 status: accepted
 date: 2026-12-13

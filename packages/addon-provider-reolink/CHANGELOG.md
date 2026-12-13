@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A dual-lens TrackMix (standalone or behind a Home Hub/NVR) appears as one container with a Wide and a Tele camera; single-channel dual-lens cameras stay one camera
+
 ### Changed
 
 - A system backup no longer carries the clip playback scratch and thumbnails (clip-media/, clip-thumbs/).

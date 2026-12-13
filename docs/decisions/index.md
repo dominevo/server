@@ -1152,8 +1152,8 @@ that rots.
 | D1172 | [A node stream is a duplex byte session between two nodes, spliced by the hub and opened only against an offer](adr-1172-a-node-stream-is-a-duplex-byte-session-between-two-nodes-spliced-by-the-hub-and-opened-only-by-an-offer.md) | ✅ accepted | 2026-12-12 |
 | D1173 | [A deleted rule cancels its pending deliveries, and a retry reuses its live grant](adr-1173-a-deleted-rule-cancels-its-pending-deliveries.md) | 💭 proposed | 2026-12-12 |
 | D1174 | [A notification bucket is a shared target that fans out, and each recipient's mute wins](adr-1174-a-notification-bucket-is-a-shared-target-that-fans-out-and-honours-each-recipients-mute.md) | 💭 proposed | 2026-12-13 |
-| D1175 | [A multi-lens camera is a container with one camera per lens](adr-1175-a-multi-lens-camera-is-a-container-with-one-camera-per-lens.md) | ✅ accepted | 2026-12-13 |
 | D1175 | [The bell announces what needs the operator; informational alerts live in a second tab](adr-1175-the-bell-announces-what-needs-the-operator-informational-alerts-live-in-a-second-tab.md) | ✅ accepted | 2026-12-13 |
+| D1176 | [A multi-lens camera is a container with one camera per lens](adr-1176-a-multi-lens-camera-is-a-container-with-one-camera-per-lens.md) | ✅ accepted | 2026-12-13 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
