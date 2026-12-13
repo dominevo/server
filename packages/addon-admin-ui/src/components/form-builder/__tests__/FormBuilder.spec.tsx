@@ -33,7 +33,8 @@ vi.mock('@dominevo/ui-library', async () => {
 })
 
 // Import AFTER the mock is declared.
-import { FormBuilder } from '../FormBuilder'
+import { ConfigFormBuilder } from '@dominevo/ui-library'
+import { ADMIN_FORM_PROPS } from '../admin-form-props'
 
 const noop = () => {}
 
@@ -82,7 +83,12 @@ function twoFieldSection(): ConfigUISchema {
 describe('FormBuilder › SectionCard', () => {
   it('single-widget section: field is NOT wrapped in a grid div', () => {
     const { container } = render(
-      <FormBuilder schema={widgetSection()} values={{}} onChange={noop} />,
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={widgetSection()}
+        values={{}}
+        onChange={noop}
+      />,
     )
 
     // Find the rendered form-field stub for the widget
@@ -97,7 +103,12 @@ describe('FormBuilder › SectionCard', () => {
 
   it('single-widget section: the section card container (border/padding) is still present', () => {
     const { container } = render(
-      <FormBuilder schema={widgetSection()} values={{}} onChange={noop} />,
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={widgetSection()}
+        values={{}}
+        onChange={noop}
+      />,
     )
 
     // The outer @container div that provides the card chrome must exist
@@ -107,7 +118,12 @@ describe('FormBuilder › SectionCard', () => {
 
   it('multi-field section: fields are wrapped in the grid div', () => {
     const { container } = render(
-      <FormBuilder schema={twoFieldSection()} values={{}} onChange={noop} />,
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={twoFieldSection()}
+        values={{}}
+        onChange={noop}
+      />,
     )
 
     const fields = container.querySelectorAll('[data-testid="form-field"]')
@@ -120,7 +136,12 @@ describe('FormBuilder › SectionCard', () => {
 
   it('single-widget section: section header is hidden (widget owns its own title)', () => {
     const { queryByText } = render(
-      <FormBuilder schema={widgetSection()} values={{}} onChange={noop} />,
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={widgetSection()}
+        values={{}}
+        onChange={noop}
+      />,
     )
     // The section title "Recording" must not appear — the widget is chromeless.
     expect(queryByText('Recording')).toBeNull()
@@ -145,7 +166,14 @@ describe('FormBuilder › OptionSelect wiring', () => {
         },
       ],
     }
-    render(<FormBuilder schema={schema} values={{ channels: ['Rai 1'] }} onChange={noop} />)
+    render(
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={schema}
+        values={{ channels: ['Rai 1'] }}
+        onChange={noop}
+      />,
+    )
     expect(screen.getByTestId('config-tags-channels')).toBeTruthy()
     expect(screen.getByRole('combobox')).toBeTruthy()
     expect(screen.getByText('Rai 1')).toBeTruthy()
@@ -172,7 +200,14 @@ describe('FormBuilder › OptionSelect wiring', () => {
         },
       ],
     }
-    render(<FormBuilder schema={schema} values={{ devices: ['0'] }} onChange={noop} />)
+    render(
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={schema}
+        values={{ devices: ['0'] }}
+        onChange={noop}
+      />,
+    )
     expect(screen.getByTestId('config-multiselect-devices')).toBeTruthy()
     expect(screen.getByRole('combobox')).toBeTruthy()
     expect(screen.getByText('Device 0')).toBeTruthy()
@@ -199,7 +234,12 @@ describe('FormBuilder › OptionSelect wiring', () => {
       ],
     }
     const { container } = render(
-      <FormBuilder schema={schema} values={{ flags: [] }} onChange={noop} />,
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={schema}
+        values={{ flags: [] }}
+        onChange={noop}
+      />,
     )
     expect(container.querySelector('[data-testid="config-multiselect-flags"]')).toBeNull()
     expect(
@@ -256,7 +296,12 @@ describe('FormBuilder › a section with nothing to show is not drawn', () => {
 
   it('an accordion whose every field is hidden renders no frame and no heading', () => {
     const { container, queryByText } = render(
-      <FormBuilder schema={accordionOfActions()} values={{ mode: 'public' }} onChange={noop} />,
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={accordionOfActions()}
+        values={{ mode: 'public' }}
+        onChange={noop}
+      />,
     )
     expect(queryByText('Custom only')).toBeNull()
     expect(container.querySelector('[data-settings-section="custom-only"]')).toBeNull()
@@ -264,10 +309,20 @@ describe('FormBuilder › a section with nothing to show is not drawn', () => {
 
   it('the same section appears as soon as the gating value flips', () => {
     const { rerender, queryByText } = render(
-      <FormBuilder schema={accordionOfActions()} values={{ mode: 'public' }} onChange={noop} />,
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={accordionOfActions()}
+        values={{ mode: 'public' }}
+        onChange={noop}
+      />,
     )
     rerender(
-      <FormBuilder schema={accordionOfActions()} values={{ mode: 'custom' }} onChange={noop} />,
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={accordionOfActions()}
+        values={{ mode: 'custom' }}
+        onChange={noop}
+      />,
     )
     expect(queryByText('Custom only')).not.toBeNull()
   })
@@ -286,7 +341,9 @@ describe('FormBuilder › a section with nothing to show is not drawn', () => {
         },
       ],
     }
-    const { container } = render(<FormBuilder schema={schema} values={{}} onChange={noop} />)
+    const { container } = render(
+      <ConfigFormBuilder {...ADMIN_FORM_PROPS} schema={schema} values={{}} onChange={noop} />,
+    )
     expect(container.querySelector('[data-testid="form-field"][data-key="name"]')).not.toBeNull()
   })
 })

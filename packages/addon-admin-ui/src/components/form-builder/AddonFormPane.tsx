@@ -21,7 +21,8 @@
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import type { ConfigUISchemaWithValues } from '@dominevo/types'
-import { FormBuilder } from './FormBuilder'
+import { ConfigFormBuilder } from '@dominevo/ui-library'
+import { ADMIN_FORM_PROPS } from './admin-form-props'
 import { useFormSaveController } from '../../hooks/useFormSaveController'
 
 export interface AddonFormPaneState {
@@ -125,7 +126,8 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
     }, [addonId, onAction])
 
     return (
-      <FormBuilder
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
         schema={schema}
         values={controller.values}
         onChange={controller.handleChange}

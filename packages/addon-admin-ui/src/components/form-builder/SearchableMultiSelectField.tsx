@@ -1,6 +1,6 @@
 import type { ConfigMultiSelectField, ConfigOption } from '@dominevo/types'
 import { OptionSelect, type OptionSelectOption } from '@dominevo/ui-library'
-import { resolveLabel, type TranslationFn } from './FormBuilder'
+import { resolveLabel, type TranslationFn } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 
 export { INPUT_SHELL, SelectedChip } from '@dominevo/ui-library'

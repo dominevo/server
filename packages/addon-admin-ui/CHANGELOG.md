@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The bell pins running operations on top, splits Alerts from informational Notifications, and the Activity button, Jobs tab and Home jobs card are gone
 - Add device opens a provider picker with icons, asks for the integration only when there are several, and opens on the parameters; Devices can be grouped by integration
 - Device pages, pickers and search ask the shared device-grouping predicates instead of comparing the container type; behaviour unchanged
+- One schema-form builder: every admin form renders through the library's ConfigFormBuilder, with no visible change
 
 ## [0.1.101] - 2026-12-13
 
