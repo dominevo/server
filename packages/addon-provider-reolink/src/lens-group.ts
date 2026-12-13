@@ -108,7 +108,8 @@ export class LensGroups<Api> {
       entry !== undefined &&
       entry.connection === null &&
       entry.owner === null &&
-      entry.members.size === 0
+      entry.members.size === 0 &&
+      entry.observers.size === 0
     ) {
       this.groups.delete(groupId)
     }

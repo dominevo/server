@@ -171,3 +171,18 @@ describe('LensGroups — the box state, the container and the events', () => {
     expect(isLensRoutedEvent('battery')).toBe(false)
   })
 })
+
+describe('LensGroups — an entry with only an observer is kept', () => {
+  it('survives both lenses detaching, and still reaches the container on reattach', () => {
+    const groups = new LensGroups<object>()
+    const observer = { markOnline: vi.fn(), applyHubSleepState: vi.fn() }
+    groups.addObserver('g', observer)
+    const first = member('wide')
+    groups.attach('g', first)
+    groups.detach('g', first)
+    const second = member('wide')
+    groups.attach('g', second)
+    groups.mirrorSleep('g', second, true)
+    expect(observer.applyHubSleepState).toHaveBeenCalledExactlyOnceWith(true)
+  })
+})
