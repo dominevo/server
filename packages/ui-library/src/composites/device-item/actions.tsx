@@ -25,7 +25,7 @@ import { useDeviceLabel } from '../device-name'
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Activity, Gamepad2 } from 'lucide-react'
-import { DeviceType, primaryChildPreferenceOf } from '@dominevo/types'
+import { DeviceType, isStructuralContainer, primaryChildPreferenceOf } from '@dominevo/types'
 import type { UseDeviceProxyTrpc } from '../../hooks/use-device-proxy'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { readMotionTrigger } from '../../hooks/motion-trigger-reading'
@@ -118,7 +118,7 @@ export function DeviceItemActions({
   //    `device.linkDeviceId`) and render that child's type-specific inline
   //    control bound to the CHILD's numeric id. A container with no resolvable
   //    primary child renders nothing (degrades gracefully).
-  if (device.type === DeviceType.Container) {
+  if (isStructuralContainer(device)) {
     const primary = resolveContainerPrimary(
       containerChildren,
       device.linkDeviceId,

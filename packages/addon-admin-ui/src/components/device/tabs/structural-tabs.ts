@@ -3,7 +3,7 @@
  * settings schema — extracted from `DeviceDetail.tsx` (D676) so the table and
  * its filters are one pure function a spec can pin.
  */
-import { DeviceType } from '@dominevo/types'
+import { DeviceType, hasOwnStateType } from '@dominevo/types'
 import { CUSTOMIZE_TAB_ID } from '../../../lib/customization-routes'
 import i18n from '../../../i18n/index'
 
@@ -91,15 +91,13 @@ const STRUCTURAL_TABS_ALL = [
 ] as const
 
 /** Device types device-history never records (D850): not a real device. */
-const NOT_RECORDED_TYPES: ReadonlySet<string> = new Set([DeviceType.Container])
-
 export function structuralTabsFor(
   deviceType: string | undefined,
   isAdmin: boolean,
   hasHistory: boolean,
 ): readonly StructuralTab[] {
   const isCamera = deviceType === DeviceType.Camera
-  const recorded = hasHistory && (deviceType === undefined || !NOT_RECORDED_TYPES.has(deviceType))
+  const recorded = hasHistory && (deviceType === undefined || hasOwnStateType(deviceType))
   return STRUCTURAL_TABS_ALL.filter(
     (t) =>
       (isCamera || !t.cameraOnly) &&

@@ -2,6 +2,7 @@ import {
   type ConfigSection,
   DeviceFeature,
   DeviceType,
+  isStructuralContainerType,
   type PowerSourceActionResult,
   primaryChildPreferenceOf,
   WELL_KNOWN_TAB_MAP,
@@ -367,7 +368,7 @@ export function DeviceDetailPage() {
   // the container so the operator never has to drill into the child to reach
   // them. Drives the Children section visibility in the Overview tab too.
   const { data: childrenData } = useDeviceChildren(isValidDeviceId ? deviceId : 0)
-  const isContainer = deviceTypeStr === DeviceType.Container
+  const isContainer = isStructuralContainerType(deviceTypeStr)
   const containerChildren: readonly ContainerChild[] = useMemo(
     () =>
       (childrenData ?? []).map((c) => ({
@@ -1486,7 +1487,9 @@ export function DeviceDetailPage() {
                       {activeShortcut === 'logs' && (
                         <LogsPanelContent
                           deviceId={deviceId}
-                          containerDeviceId={deviceTypeStr === 'container' ? deviceId : undefined}
+                          containerDeviceId={
+                            isStructuralContainerType(deviceTypeStr) ? deviceId : undefined
+                          }
                         />
                       )}
                       {activeShortcut === 'repl' && <ReplPanelContent deviceId={deviceId} />}

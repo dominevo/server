@@ -28,7 +28,7 @@ import {
   type ContainerChild,
   type PrimaryChildOption,
 } from '@dominevo/ui-library'
-import { DeviceType, primaryChildPreferenceOf } from '@dominevo/types'
+import { isStructuralContainerType, primaryChildPreferenceOf } from '@dominevo/types'
 import { useDevice, useDeviceChildren } from '../../../../hooks/useDevice'
 import { InfoRow } from './overview-primitives'
 import { useTranslation } from 'react-i18next'
@@ -56,7 +56,7 @@ export function PrimaryChildRow({ deviceId }: { readonly deviceId: number }) {
   // primary-child override.
   if (device === undefined || device === null) return null
   const deviceType = String((device as { type?: unknown }).type ?? '')
-  if (deviceType !== DeviceType.Container) return null
+  if (!isStructuralContainerType(deviceType)) return null
 
   // Inside the container's own list a child drops the container's name (D356
   // names children after it); the full name stays on every other surface.

@@ -1,8 +1,8 @@
 import {
   type ConfigOption,
-  CONTAINER_PRIMARY_CHILD_RULES,
   type DeviceSelectFilter,
-  DeviceType,
+  isGroupingDevice,
+  isStructuralContainer,
   primaryChildPreferenceOf,
   resolveContainerPrimaryChild,
 } from '@dominevo/types'
@@ -189,19 +189,6 @@ function hasLocation(device: SuggestionFleetDevice, location: string): boolean {
   return device.location === location
 }
 
-function declaresPrimary(type: string): boolean {
-  return CONTAINER_PRIMARY_CHILD_RULES.some((rule) => rule.deviceType === type)
-}
-
-function isStructuralContainer(device: SuggestionFleetDevice | undefined): boolean {
-  return device !== undefined && device.type === DeviceType.Container
-}
-
-/** A container, or a device type that names its own primary child. */
-function groupsChildren(device: SuggestionFleetDevice | undefined): boolean {
-  return device !== undefined && (isStructuralContainer(device) || declaresPrimary(device.type))
-}
-
 /** The child a container stands for — the shared resolver, keyed as the server keys it. */
 function primaryChildId(
   container: SuggestionFleetDevice,
@@ -254,7 +241,7 @@ export function sameLocationSuggestions(
   const containersInRoom = new Set<number>()
   const out = new Set<number>()
   for (const d of fleet) {
-    if (groupsChildren(d)) {
+    if (isGroupingDevice(d)) {
       if (hasLocation(d, location)) containersInRoom.add(d.id)
       continue
     }
@@ -263,7 +250,7 @@ export function sameLocationSuggestions(
       d.parentDeviceId === null || d.parentDeviceId === undefined
         ? undefined
         : byId.get(d.parentDeviceId)
-    if (parent !== undefined && groupsChildren(parent)) containersInRoom.add(parent.id)
+    if (parent !== undefined && isGroupingDevice(parent)) containersInRoom.add(parent.id)
     else out.add(d.id)
   }
   for (const containerId of containersInRoom) {
