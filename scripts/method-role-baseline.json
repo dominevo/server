@@ -890,6 +890,7 @@
   "netHosts.testConnection": "feature:net-tools.use",
   "netHosts.trustHostKey": "feature:net-tools.use",
   "netHosts.updateHost": "feature:net-tools.use",
+  "netHosts.updateShare": "feature:net-tools.use",
   "netReach.scanSshHostKey": "admin",
   "netReach.sftpList": "admin",
   "netReach.sftpOfferDownloadStream": "admin",

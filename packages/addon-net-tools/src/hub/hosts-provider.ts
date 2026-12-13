@@ -72,6 +72,10 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
       await requireOwnIdentity(caller.userId, share.identityId ?? null)
       return registry.addShare(caller.userId, hostId, share)
     },
+    updateShare: async ({ caller, hostId, shareId, share }) => {
+      await requireOwnIdentity(caller.userId, share.identityId ?? null)
+      return registry.updateShare(caller.userId, hostId, shareId, share)
+    },
     removeShare: async ({ caller, hostId, shareId }) => ({
       removed: await registry.removeShare(caller.userId, hostId, shareId),
     }),

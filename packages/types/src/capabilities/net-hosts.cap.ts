@@ -32,24 +32,18 @@ export const NET_HOST_SYSTEMS = [
 ] as const
 export const NetHostSystemSchema = z.enum(NET_HOST_SYSTEMS)
 
-export const NET_SHARE_KINDS = ['smb', 'sftp', 'webdav', 'nfs', 'ftp', 'ftps'] as const
-export const NetShareKindSchema = z.enum(NET_SHARE_KINDS)
-export type NetShareKind = z.infer<typeof NetShareKindSchema>
-
 /**
- * The wire protocols a share backend serves (planning#1142). It starts with
- * `sftp`; a later backend adds its id here. A share kind is what the operator
- * picked; the protocol is what actually carries the bytes.
+ * The wire protocols a share can speak (planning#1142, row 22). ONE field: what the operator
+ * picked is what carries the bytes. Which of them a backend serves is `net-files.listProtocols`
+ * (today `sftp`); the rest are stored and shown disabled until a backend lands.
  */
-export const NET_SHARE_PROTOCOLS = ['sftp'] as const
+export const NET_SHARE_PROTOCOLS = ['smb', 'sftp', 'webdav', 'nfs', 'ftp', 'ftps'] as const
 export const NetShareProtocolSchema = z.enum(NET_SHARE_PROTOCOLS)
 export type NetShareProtocol = z.infer<typeof NetShareProtocolSchema>
 
 /** What a share needs from the operator. The address and the sign-in come from its host. */
 export const NetShareInputSchema = z.object({
-  kind: NetShareKindSchema,
-  /** The backend that carries it. Absent on a share stored before backends existed: reads as `sftp`. */
-  protocol: NetShareProtocolSchema.optional(),
+  protocol: NetShareProtocolSchema,
   /** The share name (SMB), export (NFS) or a free name for path-rooted kinds. */
   name: z.string().min(1),
   label: z.string().nullable().default(null),
@@ -298,6 +292,19 @@ export const netHostsCapability = {
     /** Add a file share to one of the caller's own hosts; `null` when the host is not theirs. */
     addShare: method(
       z.object({ hostId: z.string().min(1), share: NetShareInputSchema }),
+      NetShareSchema.nullable(),
+      { kind: 'mutation', ...OWN },
+    ),
+    /**
+     * Replace one share of one of the caller's own hosts (same validation as `addShare`); the id is
+     * kept. `null` when the host or the share is not theirs.
+     */
+    updateShare: method(
+      z.object({
+        hostId: z.string().min(1),
+        shareId: z.string().min(1),
+        share: NetShareInputSchema,
+      }),
       NetShareSchema.nullable(),
       { kind: 'mutation', ...OWN },
     ),

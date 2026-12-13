@@ -83,7 +83,7 @@ export function AddHostDialog({ open, onClose, onCreated }: AddHostDialogProps):
         terminal: { ssh: useSsh },
       })
       if (useSftp) {
-        await addShare.mutateAsync({ hostId: host.id, share: { kind: 'sftp', name: 'files' } })
+        await addShare.mutateAsync({ hostId: host.id, share: { protocol: 'sftp', name: 'files' } })
       }
       onCreated(host)
     } catch (error) {

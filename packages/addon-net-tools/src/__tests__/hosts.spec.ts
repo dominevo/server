@@ -44,7 +44,7 @@ describe('net-hosts registry', () => {
     )
     const share = await fx.hosts.addShare({
       hostId: host.id,
-      share: shareInput({ kind: 'sftp', name: 'home' }),
+      share: shareInput({ protocol: 'sftp', name: 'home' }),
     })
     fx.advance(500)
     const updated = await fx.hosts.updateHost({
@@ -132,7 +132,7 @@ describe('net-hosts registry', () => {
     )
     await fx.hosts.addShare({
       hostId: host.id,
-      share: shareInput({ kind: 'sftp', name: 'backup', identityId: other.id }),
+      share: shareInput({ protocol: 'sftp', name: 'backup', identityId: other.id }),
     })
     expect(await fx.hosts.removeIdentity({ identityId: identity.id })).toEqual({
       kind: 'in-use',

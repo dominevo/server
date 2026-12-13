@@ -158,7 +158,7 @@ export function HostSettingsDialog({
       if (name === null) return
       setProblem(null)
       addShare
-        .mutateAsync({ hostId: host.id, share: { kind: 'sftp', name: name.trim() } })
+        .mutateAsync({ hostId: host.id, share: { protocol: 'sftp', name: name.trim() } })
         .then(onChanged)
         .catch((error: unknown) => setProblem(messageOf(error)))
     })
@@ -324,7 +324,7 @@ export function HostSettingsDialog({
                     <span className="min-w-0 flex-1 truncate text-sm text-foreground">
                       {share.label ?? share.name}
                     </span>
-                    <Badge variant="default">{share.kind.toUpperCase()}</Badge>
+                    <Badge variant="default">{share.protocol.toUpperCase()}</Badge>
                     {share.readOnly ? <Badge variant="default">{t('share.readOnly')}</Badge> : null}
                     <IconButton
                       icon={Trash2}

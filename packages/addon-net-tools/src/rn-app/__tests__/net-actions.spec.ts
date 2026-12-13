@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { KitCapClient } from '@dominevo/viewer-kit'
 import { makeNetActions } from '../net-actions.js'
+import { newShareDraft, toShareBody } from '../net-share.js'
 import { hostFixture } from './net-fixtures.js'
 
 interface Call {
@@ -51,10 +52,46 @@ describe('the writers', () => {
     ])
     expect(calls[2]?.input).toEqual({ hostId: 'h1', shareId: 's1', path: 'a/x', toPath: 'a/y' })
   })
-  it('adds an SFTP share by name', async () => {
+  it('adds a share with every field the sheet holds, the start folder included', async () => {
     const { client, calls } = fakeClient(() => ({}))
-    await makeNetActions(client).addShare('h1', 'files')
-    expect(calls[0]?.input).toEqual({ hostId: 'h1', share: { kind: 'sftp', name: 'files' } })
+    const share = toShareBody({
+      protocol: 'sftp',
+      name: 'files',
+      label: 'Docs',
+      startPath: '/volume1/docs',
+      port: '2200',
+      identityId: 'i1',
+      readOnly: true,
+    })
+    await makeNetActions(client).addShare('h1', share)
+    expect(calls[0]).toMatchObject({ cap: 'netHosts', method: 'addShare', kind: 'mutate' })
+    expect(calls[0]?.input).toEqual({
+      hostId: 'h1',
+      share: {
+        protocol: 'sftp',
+        name: 'files',
+        label: 'Docs',
+        startPath: '/volume1/docs',
+        port: 2200,
+        identityId: 'i1',
+        readOnly: true,
+      },
+    })
+  })
+  it('edits a share through updateShare with the same body', async () => {
+    const { client, calls } = fakeClient(() => ({}))
+    const share = toShareBody({
+      ...newShareDraft(hostFixture(), ['sftp']),
+      name: 'files',
+      startPath: '/a',
+    })
+    await makeNetActions(client).updateShare('h1', 's1', share)
+    expect(calls[0]).toMatchObject({ cap: 'netHosts', method: 'updateShare', kind: 'mutate' })
+    expect(calls[0]?.input).toMatchObject({
+      hostId: 'h1',
+      shareId: 's1',
+      share: { protocol: 'sftp', name: 'files', startPath: '/a' },
+    })
   })
   it('a malformed answer is an error, not an empty success', async () => {
     const { client } = fakeClient(() => ({ removed: 'yes' }))

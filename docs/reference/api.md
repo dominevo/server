@@ -895,6 +895,7 @@
 | `netHosts.updateHost` | mutation | protected | net-hosts |
 | `netHosts.removeHost` | mutation | protected | net-hosts |
 | `netHosts.addShare` | mutation | protected | net-hosts |
+| `netHosts.updateShare` | mutation | protected | net-hosts |
 | `netHosts.removeShare` | mutation | protected | net-hosts |
 | `netHosts.listIdentities` | query | protected | net-hosts |
 | `netHosts.saveIdentity` | mutation | protected | net-hosts |
@@ -4102,7 +4103,7 @@
 
 ### `net-files` → `netFiles.*`
 
-- **Source:** `packages/types/src/capabilities/net-files.cap.ts:136`
+- **Source:** `packages/types/src/capabilities/net-files.cap.ts:135`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetFilesProvider`
@@ -4118,7 +4119,7 @@
 
 ### `net-hosts` → `netHosts.*`
 
-- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:257`
+- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:251`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetHostsProvider`
@@ -4131,6 +4132,7 @@
 | updateHost | `netHosts.updateHost` | mutation | protected | `{ hostId: string; host: NetHostInputSchema }` | `NetHostSchema \| null` |
 | removeHost | `netHosts.removeHost` | mutation | protected | `{ hostId: string }` | `{ removed: boolean }` |
 | addShare | `netHosts.addShare` | mutation | protected | `{ hostId: string; share: NetShareInputSchema }` | `NetShareSchema \| null` |
+| updateShare | `netHosts.updateShare` | mutation | protected | `{ hostId: string; shareId: string; share: NetShareInputSchema }` | `NetShareSchema \| null` |
 | removeShare | `netHosts.removeShare` | mutation | protected | `{ hostId: string; shareId: string }` | `{ removed: boolean }` |
 | listIdentities | `netHosts.listIdentities` | query | protected | `{}` | `NetIdentitySchema[]` |
 | saveIdentity | `netHosts.saveIdentity` | mutation | protected | `NetIdentityInputSchema` | `NetIdentitySchema` |

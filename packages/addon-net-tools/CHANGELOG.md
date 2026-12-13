@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Terminal: the text is smaller by default and scalable (A-/A+ or pinch, 9-20 pt, remembered on the device), and the key row now sits above the on-screen keyboard (or inside the bottom safe area when it is closed)
 - Hosts: a Connections list (terminal and one row per share), a Ready/checklist status with inline fingerprint and sign-in actions, Save and connect, a Terminal switch with the SSH port, Sign-ins with Used by, and an optional sign-in removal with the host; the terminal reconnects by itself once the fingerprint is confirmed
+- A file connection has one protocol field (migrated from the old kind and protocol), is added and edited in one sheet with the protocol selector on top, and keeps its start folder; each protocol has its own glyph
 
 ## [0.1.9] - 2026-12-13
 

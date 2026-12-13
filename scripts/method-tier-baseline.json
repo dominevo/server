@@ -821,6 +821,7 @@
   "netHosts.testConnection": "protected",
   "netHosts.trustHostKey": "protected",
   "netHosts.updateHost": "protected",
+  "netHosts.updateShare": "protected",
   "netReach.scanSshHostKey": "admin",
   "netReach.sftpList": "admin",
   "netReach.sftpOfferDownloadStream": "admin",
