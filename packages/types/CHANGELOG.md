@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.80] - 2026-12-13
+
 ### Added
 
 - The client entry exports the notification bucket target id helpers
+
 ### Changed
 
 - Notification bucket glyphs alarm and door now draw an icon

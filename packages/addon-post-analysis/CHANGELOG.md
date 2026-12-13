@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-13
+
 ### Added
 
 - The Notifications app now offers the notification buckets you may post to when you pick where a rule delivers
