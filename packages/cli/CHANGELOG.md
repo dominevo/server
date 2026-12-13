@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the new event-audio media options
+
 ## [0.1.32] - 2026-12-13
 
 ### Changed

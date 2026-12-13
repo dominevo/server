@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Event media can carry an audio kind, with typed reasons when it is omitted, and a rule can ask for the event audio
+
 ## [0.1.77] - 2026-12-13
 
 ### Added
@@ -18,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.76] - 2026-12-12
 ### Added
 
-- Event media can carry an audio kind, with typed reasons when it is omitted, and a rule can ask for the event audio
 
 ### Changed
 
