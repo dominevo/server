@@ -31,6 +31,7 @@ function setup(
       execute,
       registry: REGISTRY,
       isAdmin: true,
+      onDroppedKeys: IGNORE_DROPPED,
       onSaved,
     }),
   )
@@ -41,6 +42,8 @@ function batchChanges(call: CapCall | undefined): readonly { key: string }[] {
   const changes = call?.input['changes']
   return Array.isArray(changes) ? changes : []
 }
+
+const IGNORE_DROPPED = (): void => undefined
 
 describe('useSettingsForm', () => {
   it('saves 3 edits across 2 writers as exactly one batch call', async () => {
@@ -159,6 +162,7 @@ describe('useSettingsForm', () => {
         execute,
         registry: REGISTRY,
         isAdmin: true,
+        onDroppedKeys: IGNORE_DROPPED,
       }),
     )
     expect(result.current.saving).toBe(false)
@@ -183,6 +187,7 @@ describe('useSettingsForm', () => {
         execute,
         registry: REGISTRY,
         isAdmin: true,
+        onDroppedKeys: IGNORE_DROPPED,
         onDeferredSave,
         onImmediateSave,
       }),
@@ -199,7 +204,7 @@ describe('useSettingsForm', () => {
     expect(execute).not.toHaveBeenCalled()
   })
 
-  it('awaits onSaved after a Save, keeping the saved value on screen until it resolves', async () => {
+  it('keeps saving true and the saved value on screen until onSaved resolves', async () => {
     let release: (() => void) | undefined
     const reread = new Promise<void>((resolve) => {
       release = resolve
@@ -213,6 +218,7 @@ describe('useSettingsForm', () => {
         execute,
         registry: REGISTRY,
         isAdmin: true,
+        onDroppedKeys: IGNORE_DROPPED,
         onSaved,
       }),
     )
@@ -245,6 +251,7 @@ describe('useSettingsForm', () => {
         execute,
         registry: REGISTRY,
         isAdmin: true,
+        onDroppedKeys: IGNORE_DROPPED,
         onSaved,
       }),
     )
@@ -253,7 +260,7 @@ describe('useSettingsForm', () => {
     expect(order).toEqual(['write', 'reread'])
   })
 
-  it('does not block Save for a number outside a static option list or without bounds', () => {
+  it('shows a not-in-options error for a value outside the options without blocking Save', () => {
     const { result } = setup()
     act(() => result.current.change('sensitivity', 'unlisted'))
     expect(result.current.errors['sensitivity']).toEqual({ code: 'not-in-options' })

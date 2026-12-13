@@ -5525,6 +5525,13 @@
       "summary": "Register an addon's bundled JSON under its namespace and return the hooks its components use. The bundles are only the INITIAL content of the registry: a later hub-served bundle replaces them through `registerAddonBun…"
     },
     {
+      "name": "createCapCallExecutor",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/execute.ts",
+      "summary": "Runs calls one after the other and reports each outcome; a failed call never rejects the batch."
+    },
+    {
       "name": "createSharedContext",
       "kind": "function",
       "area": "lib",
@@ -18649,6 +18656,13 @@
       "summary": "`<BrowserRouter basename>`: the mount without its trailing slash."
     },
     {
+      "name": "routerKeyOf",
+      "kind": "function",
+      "area": "headless",
+      "file": "packages/ui-library/src/headless/settings-form/execute.ts",
+      "summary": "`device-manager` -> `deviceManager`, the router key of a capability name."
+    },
+    {
       "name": "rowButtons",
       "kind": "function",
       "area": "composites",
@@ -24263,6 +24277,13 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-capability-presence.ts",
       "summary": "Ask the hub's capability registry whether `capabilityName` has a provider."
+    },
+    {
+      "name": "useCapCallExecutor",
+      "kind": "hook",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/use-cap-call-executor.ts",
+      "summary": "The web's `execute` for `useSettingsForm`: call descriptors over the hub's tRPC client."
     },
     {
       "name": "useCardCommon",

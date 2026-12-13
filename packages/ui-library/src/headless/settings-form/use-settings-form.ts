@@ -16,9 +16,10 @@ import { immediatePlans, type SettingsPatch, type SettingsWriter, type WritePlan
 
 export interface UseSettingsFormOptions {
   readonly schema: ConfigUISchemaWithValues | null
-  readonly writer: SettingsWriter
+  /** Where edits go. Absent only when the parent owns both flushes (`onDeferredSave` and `onImmediateSave`). */
+  readonly writer?: SettingsWriter
   /** Runs call descriptors on the platform's client (react-query + tRPC on the web). */
-  readonly execute: ExecuteCalls
+  readonly execute?: ExecuteCalls
   readonly registry: FieldWidgetRegistry<unknown>
   readonly isAdmin: boolean
   readonly visibilityContext?: Readonly<Record<string, unknown>>
@@ -34,8 +35,12 @@ export interface UseSettingsFormOptions {
   readonly onDeferredSave?: (patch: Readonly<Record<string, unknown>>) => void | Promise<unknown>
   /** Same, for an immediate field. */
   readonly onImmediateSave?: (patch: Readonly<Record<string, unknown>>) => void
-  /** Keys a Save skipped because no writer owns them (debug-level, per device on the web). */
-  readonly onDroppedKeys?: (keys: readonly string[]) => void
+  /**
+   * Keys a Save skipped because no writer owns them. Required: a skipped key is a
+   * configuration mistake somebody must be able to see, so every caller says where it goes
+   * (the web logs it at debug level).
+   */
+  readonly onDroppedKeys: (keys: readonly string[]) => void
 }
 
 export interface ActionOutcome {
@@ -61,6 +66,9 @@ export interface SettingsFormController {
   runAction(field: ActionField, promptValue?: string): Promise<ActionOutcome>
 }
 
+const MISSING_WRITER =
+  'useSettingsForm: a writer and execute are needed unless the parent owns the flush'
+
 async function settle(execute: ExecuteCalls, calls: readonly CapCall[]): Promise<CapCallResults> {
   try {
     return await execute(calls)
@@ -80,6 +88,7 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
   const runPlan = useCallback(async (plan: WritePlan): Promise<ReadonlyMap<string, string>> => {
     const { writer, execute } = latest.current
     if (plan.calls.length === 0) return new Map()
+    if (writer === undefined || execute === undefined) throw new Error(MISSING_WRITER)
     return writer.readFailures(plan, await settle(execute, plan.calls))
   }, [])
 
@@ -104,7 +113,9 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
         parent(patch)
         return
       }
-      for (const plan of immediatePlans(latest.current.writer, patch)) {
+      const { writer } = latest.current
+      if (writer === undefined) throw new Error(MISSING_WRITER)
+      for (const plan of immediatePlans(writer, patch)) {
         void runPlan(plan).then(async (failures) => {
           recordFailures(plan, failures)
           await latest.current.onSaved?.()
@@ -116,11 +127,13 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
 
   const flushDeferred = useCallback(
     async (patch: Record<string, unknown>): Promise<void> => {
-      const plan = latest.current.writer.toCalls(patch)
+      const { writer } = latest.current
+      if (writer === undefined) throw new Error(MISSING_WRITER)
+      const plan = writer.toCalls(patch)
       const failures = new Map(await runPlan(plan))
       // A key no writer owns is skipped, as the web always did: it leaves the
       // pending set (so Save is not pinned) and is reported, not re-pended.
-      if (plan.dropped.length > 0) latest.current.onDroppedKeys?.(plan.dropped)
+      if (plan.dropped.length > 0) latest.current.onDroppedKeys(plan.dropped)
       recordFailures({ ...plan, keysByCall: [...plan.keysByCall, plan.dropped] }, failures)
       // Only the keys of a writer that failed come back to the operator; what
       // landed is gone from the pending set, as before.
@@ -199,7 +212,9 @@ export function useSettingsForm(options: UseSettingsFormOptions): SettingsFormCo
         ...(promptValue !== undefined ? { promptValue } : {}),
       })
       if (call === null) throw new Error(`action ${field.action} needs a device`)
-      const [outcome] = await settle(latest.current.execute, [call])
+      const { execute } = latest.current
+      if (execute === undefined) throw new Error(MISSING_WRITER)
+      const [outcome] = await settle(execute, [call])
       if (outcome === undefined || outcome.status === 'rejected') {
         throw new Error(outcome === undefined ? 'no result' : reasonText(outcome.reason))
       }
