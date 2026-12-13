@@ -89,7 +89,10 @@ export const TERMINAL_DOC_SCRIPT = `
     else if (message.t === 'out') term.write(bytesOf(message.b64));
     else if (message.t === 'clear') term.reset();
     else if (message.t === 'focus') term.focus();
-    else if (message.t === 'font') setFont(message.size);
+    else if (message.t === 'font') {
+      if (typeof message.size !== 'number' || !isFinite(message.size)) return;
+      setFont(Math.min(fontMax, Math.max(fontMin, Math.round(message.size))));
+    }
   }
   // A frame answers its parent only; a WebView gets the message on window (iOS) or document (Android).
   window.addEventListener('message', function (e) {

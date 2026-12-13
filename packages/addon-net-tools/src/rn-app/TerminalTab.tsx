@@ -15,7 +15,8 @@ import {
   type ViewHandle,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Icon, useAuthHeaders, useHubUrl, useKitTheme } from '@dominevo/viewer-kit'
+import { Icon, logger, useAuthHeaders, useHubUrl, useKitTheme } from '@dominevo/viewer-kit'
+import { errorText } from './net-model.js'
 import { ActionButton, ReadWarning } from './NetUi.js'
 import { TerminalSurface, type PagePort } from './TerminalSurface.js'
 import type { NetHostRow } from './net-schemas.js'
@@ -52,12 +53,22 @@ import {
   TERMINAL_FONT,
   writeFontSize,
 } from './terminal-font.js'
-import { keyBarBottomInset } from './terminal-keybar.js'
+import { keyBarBottomInset, windowShrink } from './terminal-keybar.js'
 import { useKeyboardHeight } from './use-keyboard-height.js'
 import { TERMINAL_DOCUMENT } from './xterm-assets.js'
 import { useNetT } from './use-net-t.js'
 
 const IS_WEB = Platform.OS === 'web'
+
+function logFontStorage(action: 'read' | 'write', error: unknown): void {
+  logger.warn(
+    'net-tools.terminal',
+    `terminal font size could not be ${action === 'read' ? 'loaded' : 'saved'}`,
+    {
+      error: errorText(error),
+    },
+  )
+}
 const DEFAULT_COLS = 80
 const DEFAULT_ROWS = 24
 const KEY_ICONS: Readonly<Partial<Record<TerminalKeyId, string>>> = {
@@ -123,7 +134,8 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
   const keyboardHeight = useKeyboardHeight()
   const safeArea = useSafeAreaInsets()
   const column = useRef<ViewHandle | null>(null)
-  const [bottomGap, setBottomGap] = useState(0)
+  const [bottomGap, setBottomGap] = useState<number | null>(null)
+  const hiddenHeight = useRef(windowSize.height)
   const ctrlRef = useRef(false)
   const client = useRef<TerminalClient | null>(null)
   const size = useRef({ cols: DEFAULT_COLS, rows: DEFAULT_ROWS })
@@ -164,14 +176,17 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
   useEffect(() => {
     let live = true
     loadHostFontStorage()
-      .then(readFontSize)
+      .then((storage) => {
+        if (storage === null) logFontStorage('read', 'storage unavailable in this build')
+        return readFontSize(storage, logFontStorage)
+      })
       .then((stored) => {
         if (!live) return
         fontRef.current = stored
         setFontSize(stored)
         post({ t: 'font', size: stored })
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => logFontStorage('read', error))
     return () => {
       live = false
     }
@@ -227,7 +242,9 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
     fontRef.current = next
     setFontSize(next)
     // save-discard: a live view preference on this device (like the key row), kept at once, not a settings form
-    void loadHostFontStorage().then((storage) => writeFontSize(storage, next))
+    void loadHostFontStorage()
+      .then((storage) => writeFontSize(storage, next, logFontStorage))
+      .catch((error: unknown) => logFontStorage('write', error))
   }
   const changeFont = (direction: -1 | 1): void => {
     const next = stepFontSize(fontRef.current, direction)
@@ -264,7 +281,6 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
 
   /** How far the column's bottom sits above the window's: the shell chrome below it (a tab bar). */
   const measureGap = (): void => {
-    if (keyboardHeight > 0) return
     column.current?.measureInWindow((_x, y, _w, height) => {
       setBottomGap(Math.max(0, Math.round(windowSize.height - (y + height))))
     })
@@ -287,10 +303,12 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
   const ended = view.kind === 'exited' || view.kind === 'refused' || view.kind === 'closed'
   const status = statusOf(view, t)
   const shownFont = fontSize ?? TERMINAL_FONT.default
+  if (keyboardHeight === 0) hiddenHeight.current = windowSize.height
   const bottomInset = keyBarBottomInset({
     keyboardHeight,
     safeAreaBottom: safeArea.bottom,
     bottomGap,
+    windowShrink: windowShrink(hiddenHeight.current, windowSize.height),
   })
 
   return (
@@ -342,7 +360,10 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
         <View
           style={[
             styles.keys,
-            { borderTopColor: colors.border, backgroundColor: colors.background },
+            {
+              borderTopColor: colors.border,
+              backgroundColor: colors.background,
+            },
           ]}
           accessibilityLabel={t('net.terminal.keys')}
         >

@@ -33,23 +33,35 @@ export interface FontStorage {
   readonly setItem: (key: string, value: string) => Promise<void>
 }
 
+/** Called with the failure when storage cannot be read or written; the size still falls back, never throws. */
+export type FontStorageFailure = (action: 'read' | 'write', error: unknown) => void
+
 /** Unreadable storage is "the default", never a throw. */
-export async function readFontSize(storage: FontStorage | null): Promise<number> {
+export async function readFontSize(
+  storage: FontStorage | null,
+  onFailure?: FontStorageFailure,
+): Promise<number> {
   if (storage === null) return TERMINAL_FONT.default
   try {
     return parseFontSize(await storage.getItem(TERMINAL_FONT_STORAGE_KEY))
-  } catch {
+  } catch (error) {
+    onFailure?.('read', error)
     return TERMINAL_FONT.default
   }
 }
 
 /** Resolves `false` when the size could not be kept (no storage, or it refused). */
-export async function writeFontSize(storage: FontStorage | null, size: number): Promise<boolean> {
+export async function writeFontSize(
+  storage: FontStorage | null,
+  size: number,
+  onFailure?: FontStorageFailure,
+): Promise<boolean> {
   if (storage === null) return false
   try {
     await storage.setItem(TERMINAL_FONT_STORAGE_KEY, String(clampFontSize(size)))
     return true
-  } catch {
+  } catch (error) {
+    onFailure?.('write', error)
     return false
   }
 }

@@ -68,8 +68,11 @@ describe('keeping the size on the device', () => {
       getItem: () => Promise.reject(new Error('x')),
       setItem: () => Promise.reject(new Error('x')),
     }
-    expect(await readFontSize(broken)).toBe(TERMINAL_FONT.default)
-    expect(await writeFontSize(broken, 12)).toBe(false)
+    const failures: string[] = []
+    const log = (action: string): void => void failures.push(action)
+    expect(await readFontSize(broken, log)).toBe(TERMINAL_FONT.default)
+    expect(await writeFontSize(broken, 12, log)).toBe(false)
+    expect(failures).toEqual(['read', 'write'])
   })
   it('the A-/A+ labels exist in both languages', () => {
     for (const id of ['smaller', 'larger']) {

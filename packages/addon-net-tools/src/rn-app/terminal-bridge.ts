@@ -5,6 +5,7 @@
  * testable. Messages are JSON strings; terminal bytes cross as base64.
  */
 import { z } from 'zod'
+import { TERMINAL_FONT } from './terminal-font.js'
 
 export interface TerminalTheme {
   readonly background: string
@@ -39,7 +40,10 @@ const DocMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('data'), d: z.string() }),
   z.object({ t: z.literal('resize'), cols: Dimension, rows: Dimension }),
   /** A pinch ended on this size; the app keeps it. */
-  z.object({ t: z.literal('font'), size: Dimension }),
+  z.object({
+    t: z.literal('font'),
+    size: z.number().int().min(TERMINAL_FONT.min).max(TERMINAL_FONT.max),
+  }),
 ])
 export type DocMessage = z.infer<typeof DocMessageSchema>
 

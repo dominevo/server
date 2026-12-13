@@ -1,6 +1,6 @@
 /**
- * use-keyboard-height — the soft keyboard's height over the window (0 when closed). Only iOS overlays the
- * app with it; Android resizes the window itself, so the screen needs no extra lift there and gets 0.
+ * use-keyboard-height — the soft keyboard's height (0 when closed), on both platforms. Whether the OS also
+ * shrank the window is not assumed here: `terminal-keybar` subtracts the measured window shrink.
  */
 import { useEffect, useState } from 'react'
 import { Keyboard, Platform } from 'react-native'
@@ -8,9 +8,13 @@ import { Keyboard, Platform } from 'react-native'
 export function useKeyboardHeight(): number {
   const [height, setHeight] = useState(0)
   useEffect(() => {
-    if (Platform.OS !== 'ios') return undefined
-    const show = Keyboard.addListener('keyboardWillShow', (e) => setHeight(e.endCoordinates.height))
-    const hide = Keyboard.addListener('keyboardWillHide', () => setHeight(0))
+    const ios = Platform.OS === 'ios'
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) =>
+      setHeight(e.endCoordinates.height),
+    )
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setHeight(0),
+    )
     return () => {
       show.remove()
       hide.remove()

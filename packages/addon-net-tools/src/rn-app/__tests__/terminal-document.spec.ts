@@ -82,7 +82,10 @@ function runPage(): {
         // A real fit recomputes the grid from the cell size, so a new font size changes it.
         fit(): void {
           if (current === null) return
-          onResize({ cols: Math.floor(900 / current.options.fontSize), rows: 30 })
+          onResize({
+            cols: Math.floor(900 / current.options.fontSize),
+            rows: 30,
+          })
         }
       },
     },
@@ -134,6 +137,16 @@ describe('the page script', () => {
     expect(page.fontSize()).toBe(10)
     expect(page.posted.at(-1)).toEqual({ t: 'resize', cols: 90, rows: 30 })
   })
+  it('clamps a font message to the bounds and ignores one that is not a number', () => {
+    const page = runPage()
+    page.host({ t: 'init', theme, fontSize: 14, fontMin: 9, fontMax: 20 })
+    page.host({ t: 'font', size: 400 })
+    expect(page.fontSize()).toBe(20)
+    page.host({ t: 'font', size: 'x' })
+    expect(page.fontSize()).toBe(20)
+    page.host({ t: 'font', size: 1 })
+    expect(page.fontSize()).toBe(9)
+  })
   it('a pinch scales the text inside the bounds and reports the size when the fingers lift', () => {
     const page = runPage()
     page.host({ t: 'init', theme, fontSize: 10, fontMin: 9, fontMax: 20 })
@@ -168,7 +181,12 @@ describe('the bridge messages', () => {
       d: 'x',
     })
     expect(parseDocMessage('{"t":"resize","cols":0,"rows":5}')).toBeNull()
-    expect(parseDocMessage('{"t":"font","size":12}')).toEqual({ t: 'font', size: 12 })
+    expect(parseDocMessage('{"t":"font","size":12}')).toEqual({
+      t: 'font',
+      size: 12,
+    })
+    expect(parseDocMessage('{"t":"font","size":400}')).toBeNull()
+    expect(parseDocMessage('{"t":"font","size":3}')).toBeNull()
     expect(parseDocMessage('{"t":"eval","code":"x"}')).toBeNull()
     expect(parseDocMessage('nope')).toBeNull()
     expect(parseDocMessage(42)).toBeNull()
