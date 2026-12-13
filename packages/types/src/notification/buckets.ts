@@ -35,6 +35,9 @@ export const SYSTEM_BUCKET_IDS = {
 } as const
 export type SystemBucketKey = keyof typeof SYSTEM_BUCKET_IDS
 
+/** The names the system buckets are seeded with: a user bucket may not take one (it would read as the system's). */
+export const SYSTEM_BUCKET_NAMES = ['Admin', 'Alarm', 'Regular'] as const
+
 /** The default colour of a bucket made without one, as `#RRGGBB`. */
 export const BUCKET_DEFAULT_COLOR = '#3B82F6'
 export const BucketColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/)
@@ -54,6 +57,8 @@ export const BucketGrantSchema = z.object({
 export type BucketGrant = z.infer<typeof BucketGrantSchema>
 
 export const BUCKET_NAME_MAX = 60
+/** How many user buckets one person may own; an administrator is exempt. */
+export const BUCKET_MAX_PER_OWNER = 50
 export const BUCKET_MAX_GRANTS = 200
 export const BUCKET_CUSTOM_NAME_MAX = 60
 export const BUCKET_MESSAGE_TITLE_MAX = 120
@@ -94,12 +99,32 @@ export const BucketViewSchema = NotificationBucketSchema.extend({
 })
 export type BucketView = z.infer<typeof BucketViewSchema>
 
+/**
+ * The tap link of a posted message: `https:` only. A message is posted by an integration holding
+ * a bearer token, so a scheme the phone would open (`javascript:`, `intent:`, `file:`, `data:`, an
+ * app's own scheme, plain `http:`) is refused rather than trusted.
+ */
+export const BucketClickUrlSchema = z
+  .string()
+  .max(2048)
+  .refine(
+    (value) => {
+      try {
+        return new URL(value).protocol === 'https:'
+      } catch {
+        return false
+      }
+    },
+    { message: 'the click url must be an https: link' },
+  )
+
 /** What a person or an integration posts to a bucket. */
 export const BucketMessageSchema = z.object({
   title: z.string().max(BUCKET_MESSAGE_TITLE_MAX).optional(),
   body: z.string().min(1).max(BUCKET_MESSAGE_BODY_MAX),
+  /** 1 (lowest) to 5; any poster may use any of them, like the push services this mirrors. */
   priority: z.number().int().min(1).max(5).optional(),
-  clickUrl: z.string().url().optional(),
+  clickUrl: BucketClickUrlSchema.optional(),
 })
 export type BucketMessage = z.infer<typeof BucketMessageSchema>
 
@@ -112,6 +137,45 @@ export const BucketSendSummarySchema = z.object({
   skipped: z.number().int().nonnegative(),
 })
 export type BucketSendSummary = z.infer<typeof BucketSendSummarySchema>
+
+/** What happened to one recipient of a post. */
+export const BUCKET_RECIPIENT_STATUSES = ['sent', 'failed', 'muted', 'skipped'] as const
+export const BucketRecipientOutcomeSchema = z.object({
+  userId: z.string().min(1),
+  status: z.enum(BUCKET_RECIPIENT_STATUSES),
+  /** Why a recipient was skipped or failed: `no-phone`, `disabled-user`, `cannot-see-camera`, a push error. */
+  reason: z.string().optional(),
+})
+export type BucketRecipientOutcome = z.infer<typeof BucketRecipientOutcomeSchema>
+
+/** One external post, as the provider keeps it for the notification history. */
+export const BucketPostSchema = z.object({
+  id: z.string().min(1),
+  bucketId: z.string().min(1),
+  bucketName: z.string(),
+  senderUserId: z.string().min(1),
+  title: z.string().optional(),
+  body: z.string(),
+  priority: z.number().int().min(1).max(5),
+  createdAt: z.number(),
+  recipients: z.array(BucketRecipientOutcomeSchema),
+})
+export type BucketPost = z.infer<typeof BucketPostSchema>
+
+/** A post as one person reads it: their own outcome, and every recipient's for an administrator. */
+export const BucketPostViewSchema = BucketPostSchema.omit({ recipients: true }).extend({
+  /** The caller's own outcome; null for the sender or an administrator who was not a recipient. */
+  mine: BucketRecipientOutcomeSchema.nullable(),
+  /** Every recipient: filled for an administrator, empty for anyone else. */
+  recipients: z.array(BucketRecipientOutcomeSchema),
+})
+export type BucketPostView = z.infer<typeof BucketPostViewSchema>
+
+/** Whether a name is one of the system buckets', ignoring case and edge spaces: a user bucket may not take it. */
+export function isSystemBucketName(name: string, systemNames: readonly string[]): boolean {
+  const wanted = name.trim().toLowerCase()
+  return systemNames.some((system) => system.trim().toLowerCase() === wanted)
+}
 
 /** The target id of a bucket in `notification-output`: derived, never stored. */
 export const BUCKET_TARGET_KIND = 'dominevo-bucket'

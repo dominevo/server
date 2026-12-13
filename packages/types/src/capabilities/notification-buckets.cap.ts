@@ -5,6 +5,7 @@ import {
   BucketGrantsSchema,
   BucketMessageSchema,
   BucketNameSchema,
+  BucketPostViewSchema,
   BucketSendSummarySchema,
   BucketViewSchema,
   BUCKET_CUSTOM_NAME_MAX,
@@ -63,11 +64,31 @@ export const NotificationBucketUsableInputSchema = z.object({
   userId: z.string().min(1).optional(),
 })
 
+export const NotificationBucketHistoryInputSchema = z.object({
+  /** Another user's id; honoured for an administrator or an in-process caller only. */
+  userId: z.string().min(1).optional(),
+  /** Every user's posts: an administrator or an in-process caller only. */
+  all: z.boolean().optional(),
+  since: z.number().optional(),
+  until: z.number().optional(),
+  limit: z.number().int().min(1).max(200).default(100),
+})
+
 export const NOTIFICATION_BUCKET_ERROR_CODES = [
   'not-found',
   'not-allowed',
   'system-bucket',
   'rate-limited',
+  /** A grant to every user (`'*'`) is for an administrator. */
+  'everyone-admin-only',
+  /** Only the owner or an administrator changes who a bucket is shared with. */
+  'grants-owner-only',
+  /** A grant names a user who does not exist. */
+  'unknown-user',
+  /** A user bucket cannot be named like a system one. */
+  'name-reserved',
+  /** The owner already has the most buckets one person may own. */
+  'too-many-buckets',
 ] as const
 
 export const notificationBucketsCapability = {
@@ -75,7 +96,11 @@ export const notificationBucketsCapability = {
   scope: 'system',
   mode: 'singleton',
   methods: {
-    /** The buckets the caller owns, is granted, or receives as a system bucket, with their own mute and name. */
+    /**
+     * The buckets the caller owns, is granted, or receives as a system bucket (an administrator
+     * too: another person's private bucket is not listed), with their own mute and name. The
+     * grants are carried only when the caller manages the bucket; otherwise just their own.
+     */
     list: method(z.object({}), z.object({ buckets: z.array(BucketViewSchema) }), {
       role: 'baseline',
       auth: 'protected',
@@ -90,7 +115,10 @@ export const notificationBucketsCapability = {
       access: 'create',
       caller: 'required',
     }),
-    /** Rename, change the glyph or the grants of a bucket the caller manages. */
+    /**
+     * Rename, change the glyph or colour of a bucket the caller manages. Only its owner or an
+     * administrator changes the grants, and a grant to every user (`'*'`) is for an administrator.
+     */
     update: method(NotificationBucketUpdateInputSchema, BucketViewSchema, {
       role: 'baseline',
       auth: 'protected',
@@ -98,7 +126,7 @@ export const notificationBucketsCapability = {
       access: 'create',
       caller: 'required',
     }),
-    /** Delete a bucket the caller manages. A system bucket is refused. */
+    /** Delete a bucket. Only its owner or an administrator may; a system bucket is refused. */
     delete: method(NotificationBucketIdInputSchema, z.object({ deleted: z.literal(true) }), {
       role: 'baseline',
       auth: 'protected',
@@ -122,6 +150,21 @@ export const notificationBucketsCapability = {
       access: 'create',
       caller: 'required',
     }),
+    /**
+     * The external posts the caller may read: the ones they sent or received, with their own
+     * outcome; every post and every recipient's outcome for an administrator.
+     */
+    history: method(
+      NotificationBucketHistoryInputSchema,
+      z.object({ posts: z.array(BucketPostViewSchema) }),
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'query',
+        caller: 'required',
+        systemCaller: true,
+      },
+    ),
     /** The bucket ids, and their notification target ids, a user may address a rule to. */
     usableBy: method(
       NotificationBucketUsableInputSchema,

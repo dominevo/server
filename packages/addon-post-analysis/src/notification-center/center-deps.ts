@@ -141,6 +141,11 @@ export interface NotificationCenterDeps {
    */
   readonly getDeviceAccess?: (deviceId: number) => Promise<NcDeviceAccess | null>
   /**
+   * The bucket target ids a person may post to (`notificationBuckets.usableBy`), read fresh at
+   * dispatch so a revoked grant stops a saved rule. Absent: buckets are not re-checked.
+   */
+  readonly listUsableTargetIds?: (userId: string) => Promise<readonly string[]>
+  /**
    * The ids of the notification targets shared with a user (planning#946). Read fresh per fire:
    * a revoked share must stop the fan-out at once. Absent on an older wiring: only owned targets.
    */

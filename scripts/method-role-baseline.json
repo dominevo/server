@@ -935,6 +935,7 @@
   "nodes.undeployAddon": "admin",
   "notificationBuckets.create": "baseline",
   "notificationBuckets.delete": "baseline",
+  "notificationBuckets.history": "baseline",
   "notificationBuckets.list": "baseline",
   "notificationBuckets.sendMessage": "baseline",
   "notificationBuckets.setMyState": "baseline",

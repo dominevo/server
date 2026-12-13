@@ -49,6 +49,10 @@ interface Setup {
   readonly states: Map<string, BucketUserState>
   readonly sees: { value: readonly string[] | Error }
   readonly outcome: { of: (deviceId: number) => PushSendResult }
+  readonly disabled: Set<string>
+  readonly phoneReads: { count: number; failFor: string | null }
+  readonly stateFails: Set<string>
+  readonly phones: Record<string, number[]>
 }
 
 function setup(): Setup {
@@ -58,29 +62,51 @@ function setup(): Setup {
   const sees: Setup['sees'] = { value: ['ann', 'bob', 'cat', 'root', 'dan'] }
   const outcome: Setup['outcome'] = { of: () => ({ status: 'sent', trimmed: false }) }
   const phones: Record<string, number[]> = { ann: [1], bob: [2, 3], cat: [4], root: [5], dan: [6] }
+  const disabled = new Set<string>()
+  const phoneReads: Setup['phoneReads'] = { count: 0, failFor: null }
+  const stateFails = new Set<string>()
   const ports: BucketFanoutPorts = {
     logger,
     now: () => 1_000,
-    users: async () => [
-      { id: 'ann', isAdmin: false },
-      { id: 'bob', isAdmin: false },
-      { id: 'cat', isAdmin: false },
-      { id: 'dan', isAdmin: false },
-      { id: 'root', isAdmin: true },
-    ],
+    users: async () =>
+      [
+        { id: 'ann', isAdmin: false },
+        { id: 'bob', isAdmin: false },
+        { id: 'cat', isAdmin: false },
+        { id: 'dan', isAdmin: false },
+        { id: 'root', isAdmin: true },
+      ].map((user) => ({ ...user, disabled: disabled.has(user.id) })),
     usersWhoSeeDevice: async (_deviceId, ids) => {
       if (sees.value instanceof Error) throw sees.value
       const allowed = sees.value
       return ids.filter((id) => allowed.includes(id))
     },
-    phonesOf: async (userId) => phones[userId] ?? [],
-    stateOf: async (bucketId, userId) => states.get(`${bucketId}:${userId}`) ?? null,
+    phonesByUser: async (userIds) => {
+      phoneReads.count += 1
+      if (phoneReads.failFor !== null) throw new Error(`registrations down: ${phoneReads.failFor}`)
+      return new Map(userIds.map((id) => [id, phones[id] ?? []]))
+    },
+    stateOf: async (bucketId, userId) => {
+      if (stateFails.has(userId)) throw new Error('state store down')
+      return states.get(`${bucketId}:${userId}`) ?? null
+    },
     send: async (deviceId, _n, identity) => {
       sent.push({ deviceId, identity })
       return outcome.of(deviceId)
     },
   }
-  return { sent, logger, states, sees, outcome, fanout: new BucketFanout(ports) }
+  return {
+    sent,
+    logger,
+    states,
+    sees,
+    outcome,
+    disabled,
+    phoneReads,
+    stateFails,
+    phones,
+    fanout: new BucketFanout(ports),
+  }
 }
 
 function mute(s: Setup, bucketId: string, userId: string, customName: string | null = null) {
@@ -182,5 +208,71 @@ describe('an outbox retry', () => {
     s.sent.length = 0
     await s.fanout.deliver(family, { ...NOTE, metadata: { deliveryId: 'row-2' } })
     expect(s.sent).toHaveLength(4)
+  })
+})
+
+describe('disabled users', () => {
+  it('a disabled user gets nothing, and the skip is logged with the camera tag', async () => {
+    const s = setup()
+    s.disabled.add('bob')
+    const out = await s.fanout.deliver(regular, NOTE)
+    expect(s.sent.map((x) => x.deviceId).sort()).toEqual([1, 4, 5, 6])
+    expect(out.recipients.find((r) => r.userId === 'bob')).toEqual({
+      userId: 'bob',
+      status: 'skipped',
+      reason: 'disabled-user',
+    })
+    expect(s.logger.info).toHaveBeenCalledWith(
+      expect.stringMatching(/disabled/i),
+      expect.objectContaining({ tags: { deviceId: 7 } }),
+    )
+  })
+})
+
+describe('reads that fail', () => {
+  it('a failed registrations read answers success:false with a typed error, never a rejection', async () => {
+    const s = setup()
+    s.phoneReads.failFor = 'all'
+    const out = await s.fanout.deliver(family, NOTE)
+    expect(out.success).toBe(false)
+    expect(out.error).toMatch(/could not be resolved.*registrations down/)
+    expect(s.sent).toEqual([])
+  })
+
+  it("one recipient's unreadable settings fails only their part and the rest still go out", async () => {
+    const s = setup()
+    s.stateFails.add('bob')
+    const out = await s.fanout.deliver(family, NOTE)
+    expect(out.success).toBe(false)
+    expect(s.sent.map((x) => x.deviceId).sort()).toEqual([1, 4])
+    expect(out.recipients.find((r) => r.userId === 'bob')).toMatchObject({
+      status: 'failed',
+      reason: 'settings-unreadable',
+    })
+  })
+
+  it('reads the phone registrations once per send, not once per user', async () => {
+    const s = setup()
+    await s.fanout.deliver(regular, NOTE)
+    expect(s.phoneReads.count).toBe(1)
+  })
+
+  it('logs a recipient with no registered phone, with the camera tag, and counts them skipped', async () => {
+    const s = setup()
+    s.phones['dan'] = []
+    const out = await s.fanout.deliver(regular, NOTE)
+    expect(out.recipients.find((r) => r.userId === 'dan')).toEqual({
+      userId: 'dan',
+      status: 'skipped',
+      reason: 'no-phone',
+    })
+    expect(out.summary.skipped).toBe(1)
+    expect(s.logger.info).toHaveBeenCalledWith(
+      expect.stringMatching(/no registered phone/i),
+      expect.objectContaining({
+        tags: { deviceId: 7 },
+        meta: expect.objectContaining({ userId: 'dan' }),
+      }),
+    )
   })
 })

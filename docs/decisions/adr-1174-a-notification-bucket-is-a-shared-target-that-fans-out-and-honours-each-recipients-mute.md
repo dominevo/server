@@ -37,9 +37,38 @@ addresses a bucket from a rule only if `notification-buckets.usableBy` lists it 
 ## Consequences
 
 A rule that targets both a person's phone and a bucket they belong to pushes twice: accepted, no
-dedupe. The delivered ledger is lost on restart (at worst one duplicate). Posts made through
-`sendMessage` are not yet in the notification History (it is derived from rule deliveries): a later
-change adds an NC-side write.
+dedupe. The delivered ledger is lost on restart (at worst one duplicate). Delivery to
+a recipient that is disabled, cannot see the camera or has no phone is skipped and logged, never
+silent.
+
+## Rules of the hand-off (operator, 2026-12-13)
+
+- A grant to `*` (everyone) is set by an administrator only (`everyone-admin-only`); a manage grantee
+  may post and rename or recolour, never change the grants (`grants-owner-only`: owner or admin).
+- Grant user ids must exist (`unknown-user`); a user bucket may not take a system bucket's name
+  (`name-reserved`); a non-admin owns at most 50 buckets (`too-many-buckets`).
+- `list` returns a bucket's grants only to who manages it, otherwise the caller's own grant; an
+  administrator's list is restricted to owned, granted, reached and system buckets. The picker lists
+  the buckets `usableBy` names, on an instance that still carries no owner key.
+- `clickUrl` is https only. Any poster uses priority 1..5. Posts are rate-limited per sender (burst
+  20, one token per 3 s) on top of the per-bucket limit.
+- A rule saved against a bucket is re-judged at dispatch: if its owner can no longer use the bucket,
+  the row dead-letters with a logged reason; an unreadable answer holds it for a retry (fail closed).
+
+## The History of external posts
+
+Every `sendMessage` writes one record (kind `notification-bucket-posts`, class audit, 30 days): bucket
+id and name, sender, title, body, priority, time and each recipient's outcome (`sent`, `failed`,
+`muted`, `skipped` with a reason). `notificationBuckets.history` serves it: a person reads the posts
+they sent or received with their own outcome, an administrator reads every post with every
+recipient. `nc.listHistory` merges it, newest first, into the delivery History as a `system-event`
+row (`ruleId` `bucket-post`, `deviceId` 0, `bucketPost` block), through `ctx.api` only; a failed read
+serves the page without posts and logs it.
+
+## Consequences (open)
+
+Not yet shown: the admin cap read `notificationRules.getHistory` and the viewer's own-notifiers editor
+(`mine: true`) do not carry bucket posts or buckets.
 
 ## Enforcement
 

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1373 shared schemas.**
+**1375 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -893,6 +893,25 @@ Array of `BucketGrantSchema`
 - `body`: `string`
 - `priority?`: `number`
 - `clickUrl?`: `string`
+
+### `BucketPostViewSchema`
+
+- `id`: `string`
+- `bucketId`: `string`
+- `bucketName`: `string`
+- `senderUserId`: `string`
+- `title?`: `string`
+- `body`: `string`
+- `priority`: `number`
+- `createdAt`: `number`
+- `mine`: `BucketRecipientOutcomeSchema \| null`
+- `recipients`: `BucketRecipientOutcomeSchema[]`
+
+### `BucketRecipientOutcomeSchema`
+
+- `userId`: `string`
+- `status`: `"sent" \| "failed" \| "muted" \| "skipped"`
+- `reason?`: `string`
 
 ### `BucketSendSummarySchema`
 
@@ -5562,6 +5581,7 @@ Enum: `"gt" \| "gte" \| "lt" \| "lte" \| "between" \| "outside"`
 - `artifactIds?`: `string[]`
 - `groupedInto?`: `string`
 - `liveOmitted?`: `NcLiveOmittedReasonSchema`
+- `bucketPost?`: `{ bucketId: string; bucketName: string; priority: number; senderUserId: string; mine: { status: string; reason?: string } \| null; recipients: ({ userId: string; status: string; reason?: string })[] }`
 
 ### `NcHistoryFilterSchema`
 

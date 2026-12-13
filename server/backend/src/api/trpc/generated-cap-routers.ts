@@ -10995,6 +10995,15 @@ export function createCapRouter_notificationBuckets(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.sendMessage(methodInput as any)
       }),
+    history: protectedProcedure
+      .input(notificationBucketsCapability.methods.history.input.loose())
+      .output(notificationBucketsCapability.methods.history.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-buckets', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.history(methodInput as any)
+      }),
     usableBy: protectedProcedure
       .input(notificationBucketsCapability.methods.usableBy.input.loose())
       .output(notificationBucketsCapability.methods.usableBy.output)

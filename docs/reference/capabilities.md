@@ -225,7 +225,7 @@ Singleton or collection providers, addressed without a device.
 | `node-removal-hook` | 1 | — | — | — | ✓ | `ai` `model-studio` `pipeline-orchestrator` `storage-orchestrator` |
 | `node-streams` | 1 | — | — | — | ✓ | — |
 | `nodes` | 15 | — | — | — | — | — |
-| `notification-buckets` | 7 | — | — | — | — | `provider-personal-devices` |
+| `notification-buckets` | 8 | — | — | — | — | `provider-personal-devices` |
 | `notification-output` | 5 | — | — | — | — | `import-alexa` `notifiers` `provider-homeassistant` `provider-personal-devices` `core-notifier` |
 | `notification-rules` | 31 | — | — | — | — | `pipeline-analytics` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |

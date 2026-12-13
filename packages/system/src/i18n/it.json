@@ -564,5 +564,10 @@
   "notification-bucket.not-found": "Bucket non trovato",
   "notification-bucket.not-allowed": "Non puoi farlo con questo bucket",
   "notification-bucket.system-bucket": "Un bucket di sistema non può essere eliminato né cambiare destinatari",
-  "notification-bucket.rate-limited": "Troppi messaggi a questo bucket: riprova tra {retryAfter} s"
+  "notification-bucket.rate-limited": "Troppi messaggi a questo bucket: riprova tra {retryAfter} s",
+  "notification-bucket.everyone-admin-only": "Solo un amministratore può condividere un bucket con tutti gli utenti",
+  "notification-bucket.grants-owner-only": "Solo il proprietario di un bucket o un amministratore può cambiare con chi è condiviso",
+  "notification-bucket.unknown-user": "Una condivisione indica un utente che non esiste",
+  "notification-bucket.name-reserved": "Questo nome è riservato a un bucket di sistema",
+  "notification-bucket.too-many-buckets": "Possiedi già il massimo di bucket consentito a una persona"
 }

@@ -23,7 +23,12 @@ import {
 import { installedCatalogLookup } from '@dominevo/types/node'
 import { BucketFanout } from './buckets/bucket-fanout.js'
 import { personalDeviceBucketRecordKinds } from './buckets/bucket-records.js'
-import { BucketSendLimiter } from './buckets/bucket-send-limiter.js'
+import { BucketPostStore } from './buckets/bucket-post-store.js'
+import {
+  BucketSendLimiter,
+  SENDER_SEND_BURST,
+  SENDER_SEND_REFILL_MS,
+} from './buckets/bucket-send-limiter.js'
 import { BucketService } from './buckets/bucket-service.js'
 import { BucketStore } from './buckets/bucket-store.js'
 import { CallPushSender } from './call/call-push-sender.js'
@@ -144,44 +149,57 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     const bucketStore = BucketStore.of(records)
     await bucketStore.seedSystemBuckets(Date.now())
+    const hubUsers = async () =>
+      (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
+        id: user.id,
+        isAdmin: user.isAdmin,
+        disabled: user.disabled,
+      }))
     const fanout = new BucketFanout({
       logger: this.ctx.logger,
       now: () => Date.now(),
-      users: async () =>
-        (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
-          id: user.id,
-          isAdmin: user.isAdmin,
-        })),
+      users: hubUsers,
       usersWhoSeeDevice: async (deviceId, userIds) =>
         (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
           .userIds,
-      phonesOf: async (userId) => {
+      phonesByUser: async (userIds) => {
+        // One read of the registrations for the whole send, not one per recipient.
         const registered = new Set((await pushStore.list()).map((row) => row.deviceId))
-        return this.phones()
-          .filter((phone) => phone.userId === userId && registered.has(phone.deviceId))
-          .map((phone) => phone.deviceId)
+        const wanted = new Set(userIds)
+        const out = new Map<string, number[]>()
+        for (const phone of this.phones()) {
+          if (!registered.has(phone.deviceId) || !wanted.has(phone.userId)) continue
+          out.set(phone.userId, [...(out.get(phone.userId) ?? []), phone.deviceId])
+        }
+        return out
       },
       stateOf: (bucketId, userId) => bucketStore.getState(bucketId, userId),
       send: (deviceId, notification, identity) => push.send(deviceId, notification, identity),
     })
     const buckets = new BucketService({
       store: bucketStore,
+      posts: BucketPostStore.of(records),
+      users: hubUsers,
       limiter: new BucketSendLimiter(),
+      senderLimiter: new BucketSendLimiter({
+        burst: SENDER_SEND_BURST,
+        refillMs: SENDER_SEND_REFILL_MS,
+      }),
       now: () => Date.now(),
       newId: () => randomUUID(),
       logger: this.ctx.logger,
-      deliver: async (bucket, message) =>
-        (
-          await fanout.deliver(bucket, {
-            ...(message.title === undefined ? {} : { title: message.title }),
-            body: message.body,
-            format: 'text',
-            priority: message.priority ?? 3,
-            ...(message.clickUrl === undefined ? {} : { clickUrl: message.clickUrl }),
-            // One id per external post: two identical posts are two notifications, never a retry.
-            metadata: { [NOTIFICATION_META_DELIVERY_ID]: randomUUID() },
-          })
-        ).summary,
+      deliver: async (bucket, message) => {
+        const report = await fanout.deliver(bucket, {
+          ...(message.title === undefined ? {} : { title: message.title }),
+          body: message.body,
+          format: 'text',
+          priority: message.priority ?? 3,
+          ...(message.clickUrl === undefined ? {} : { clickUrl: message.clickUrl }),
+          // One id per external post: two identical posts are two notifications, never a retry.
+          metadata: { [NOTIFICATION_META_DELIVERY_ID]: randomUUID() },
+        })
+        return { summary: report.summary, recipients: report.recipients }
+      },
     })
     const appTargets = buildAppTargetInstances({
       buckets: () => bucketStore.list(),

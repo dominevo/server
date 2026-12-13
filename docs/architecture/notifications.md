@@ -1662,8 +1662,15 @@ colour) and shares them with grants `receive` or `manage`.
   muted the bucket is skipped (logged with the phone's `deviceId`, `recipient-muted` on the member
   outcome), alarm priority included. `SendResult.members` reports every phone.
 - The sealed push carries `bid`, `bn`, `bi` (`glyph:<name>`), `bc` (`#RRGGBB`); `thread-id` is `bid`.
-- External posts: `notificationBuckets.sendMessage`, with a token scoped to the cap, per-bucket
-  rate limit, manage right on the bucket.
+- External posts: `notificationBuckets.sendMessage`, with a token scoped to the cap, per-bucket and
+  per-sender rate limits, manage right on the bucket, `clickUrl` https only.
+- Only the owner or an admin changes a bucket's grants; a grant to `*` is admin-only; a non-admin owns
+  at most 50 buckets; `list` shows grants only to who manages the bucket.
+- A rule saved against a bucket is re-judged at dispatch (`bucketGate`): its owner must still be able
+  to use it, else a permanent dead-letter with a logged reason; an unreadable answer is retried.
+- Each post is recorded (`notification-bucket-posts`, 30 days) with each recipient's outcome and shown
+  in `nc.listHistory` as a `system-event` row (`ruleId` `bucket-post`, `bucketPost` block): a person
+  sees what they sent or received, an admin everything.
 
 ## What a rule is doing right now — `nc.getRuleStatus`
 

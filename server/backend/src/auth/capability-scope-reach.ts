@@ -26,8 +26,10 @@ import { effectiveFeaturesOfItems } from '@dominevo/server/system'
  * subject's LIVE grants row. A token carries no grants row, so a method that
  * filters on one (`addon-pages`, `apps`) would list what the person's session
  * hides. `notification-buckets` (#1042): every method keys on `caller.userId`; `list` answers only
- * the buckets the caller owns, is granted, or receives as a system bucket, and a bucket the caller
- * cannot see is `not-found`, so a token holds no more than the person's session does.
+ * the buckets the caller owns, is granted, or receives as a system bucket, for an administrator as
+ * for anyone (another person's private bucket is never listed), and the grants list is shown only to
+ * who manages the bucket. A bucket the caller cannot see is `not-found`, so a token holds no more
+ * than the person's session does.
  */
 export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set(['notification-buckets'])
 

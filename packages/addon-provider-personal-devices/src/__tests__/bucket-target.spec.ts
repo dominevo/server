@@ -66,6 +66,52 @@ describe('dominevo-bucket instances', () => {
     expect(await instances().listInstances({ caller: alice })).toEqual([])
   })
 
+  it('lists to a non-admin the buckets they manage (owner or manage grant), never one they only receive or do not know', async () => {
+    const mine: NotificationBucket = {
+      ...BUCKET,
+      id: 'fam',
+      name: 'Family',
+      system: false,
+      ownerUserId: 'alice',
+    }
+    const shared: NotificationBucket = {
+      ...mine,
+      id: 'shared',
+      ownerUserId: 'bob',
+      grants: [{ userId: 'alice', level: 'manage' }],
+    }
+    const receiveOnly: NotificationBucket = {
+      ...mine,
+      id: 'recv',
+      ownerUserId: 'bob',
+      grants: [{ userId: 'alice', level: 'receive' }],
+    }
+    const private_: NotificationBucket = { ...mine, id: 'priv', ownerUserId: 'bob' }
+    const door = buildAppTargetInstances({
+      logger: spyLogger(),
+      registrations: async () => [],
+      device: async () => null,
+      test: async () => ({ success: true }),
+      buckets: async () => [BUCKET, mine, shared, receiveOnly, private_],
+    })
+    const ids = (await door.listInstances({ caller: alice })).map((i) => i.id).sort()
+    expect(ids).toEqual([bucketTargetId('fam'), bucketTargetId('shared')].sort())
+    // The instance still carries no owner key: a personal snooze must not silence it for everyone.
+    for (const row of await door.listInstances({ caller: alice })) {
+      expect(row.formValues).not.toHaveProperty(TARGET_OWNER_KEY)
+    }
+    // The person's own notifiers screen (`mine`) stays their own targets.
+    expect(await door.listInstances({ caller: alice, mine: true })).toEqual([])
+    // An administrator is not handed another person's private bucket; the system ones and their own are.
+    const adminIds = (await door.listInstances({ caller: admin })).map((i) => i.id)
+    expect(adminIds).toEqual([bucketTargetId(BUCKET.id)])
+    // In-process (no session): every bucket, so a rule's target can still be resolved.
+    expect((await door.listInstances({})).map((i) => i.id)).toHaveLength(5)
+    expect(await door.getInstance({ id: bucketTargetId('priv'), caller: alice })).toBeNull()
+    expect(await door.getInstance({ id: bucketTargetId('shared'), caller: alice })).not.toBeNull()
+    expect(await door.getInstance({ id: bucketTargetId('priv') })).not.toBeNull()
+  })
+
   it('names the kind in describe', async () => {
     const d = await instances().describe()
     expect(d.kinds?.map((k) => k.id)).toContain(BUCKET_TARGET_KIND)
@@ -83,6 +129,7 @@ describe('dominevo-bucket output', () => {
     success: true,
     members: [{ targetId: 'dominevo-app-7', status: 'sent' }],
     summary: { sent: 1, failed: 0, muted: 0, skipped: 0 },
+    recipients: [{ userId: 'u1', status: 'sent' }],
   }
 
   function output(found: NotificationBucket | null) {

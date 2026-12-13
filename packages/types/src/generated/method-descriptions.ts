@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1736 of 1750 methods.
+ * Coverage: 1737 of 1751 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -930,11 +930,12 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "nodes.topology": "List every node in the cluster with its state, resources and processes.",
   "nodes.undeployAddon": "Remove an addon from a node.",
   "notificationBuckets.create": "Make a bucket the caller owns, optionally shared with grants.",
-  "notificationBuckets.delete": "Delete a bucket the caller manages. A system bucket is refused.",
-  "notificationBuckets.list": "The buckets the caller owns, is granted, or receives as a system bucket, with their own mute and name.",
+  "notificationBuckets.delete": "Delete a bucket. Only its owner or an administrator may; a system bucket is refused.",
+  "notificationBuckets.history": "The external posts the caller may read: the ones they sent or received, with their own outcome; every post and every recipient's outcome for an administrator.",
+  "notificationBuckets.list": "The buckets the caller owns, is granted, or receives as a system bucket (an administrator too: another person's private bucket is not listed), with their own mute and name. The grants are carried only when the caller manages the bucket; otherwise just their own.",
   "notificationBuckets.sendMessage": "Post a message to a bucket the caller manages: it reaches every recipient who has not muted it.",
   "notificationBuckets.setMyState": "The caller's own mute and display name for one bucket they can see.",
-  "notificationBuckets.update": "Rename, change the glyph or the grants of a bucket the caller manages.",
+  "notificationBuckets.update": "Rename, change the glyph or colour of a bucket the caller manages. Only its owner or an administrator changes the grants, and a grant to every user ('*') is for an administrator.",
   "notificationBuckets.usableBy": "The bucket ids, and their notification target ids, a user may address a rule to.",
   "notificationOutput.discoverTargets": "Discover the targets (chats, devices, channels) available for a kind with the given config.",
   "notificationOutput.listTargetKinds": "List the kinds of notification target this provider can deliver to.",

@@ -3011,6 +3011,25 @@ export const NcHistoryEntrySchema = z.object({
   groupedInto: z.string().min(1).optional(),
   /** The rule asked for a live view and this delivery went without it: why. */
   liveOmitted: NcLiveOmittedReasonSchema.optional(),
+  /**
+   * Set on a row that is NOT a rule delivery: a message posted to a notification bucket from
+   * outside (`notification-buckets.sendMessage`, planning#1042). It has no rule and no device
+   * (`ruleId` is `bucket-post`, `deviceId` 0); `targetId` is the bucket's target.
+   */
+  bucketPost: z
+    .object({
+      bucketId: z.string(),
+      bucketName: z.string(),
+      priority: z.number().int(),
+      senderUserId: z.string(),
+      /** The reader's own outcome, or null when they only sent it. */
+      mine: z.object({ status: z.string(), reason: z.string().optional() }).nullable(),
+      /** Every recipient's outcome: filled for an administrator only. */
+      recipients: z.array(
+        z.object({ userId: z.string(), status: z.string(), reason: z.string().optional() }),
+      ),
+    })
+    .optional(),
 })
 export type NcHistoryEntry = z.infer<typeof NcHistoryEntrySchema>
 

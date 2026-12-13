@@ -564,5 +564,10 @@
   "notification-bucket.not-found": "Bucket not found",
   "notification-bucket.not-allowed": "You cannot do this with this bucket",
   "notification-bucket.system-bucket": "A system bucket cannot be deleted or have its recipients changed",
-  "notification-bucket.rate-limited": "Too many messages to this bucket: try again in {retryAfter} s"
+  "notification-bucket.rate-limited": "Too many messages to this bucket: try again in {retryAfter} s",
+  "notification-bucket.everyone-admin-only": "Only an administrator can share a bucket with every user",
+  "notification-bucket.grants-owner-only": "Only the owner of a bucket or an administrator can change who it is shared with",
+  "notification-bucket.unknown-user": "A grant names a user who does not exist",
+  "notification-bucket.name-reserved": "This name is reserved for a system bucket",
+  "notification-bucket.too-many-buckets": "You already own the most buckets one person can have"
 }

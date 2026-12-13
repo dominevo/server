@@ -142,6 +142,8 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           deviceId,
         ),
       // Targets other users shared with a user: fresh per fire (planning#946).
+      listUsableTargetIds: async (userId: string) =>
+        (await api.notificationBuckets.usableBy.query({ userId })).targetIds,
       getSharedTargetIds: (userId: string) =>
         api.sharing.resourcesSharedWith.query({ userId, kind: 'notification-target' }),
       usersWhoSeeDevice: async (deviceId: number, userIds: readonly string[]) =>

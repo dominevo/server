@@ -1,5 +1,6 @@
 import {
   type BucketPerson,
+  type BucketRecipientOutcome,
   type BucketSendSummary,
   type GroupMemberOutcome,
   type IScopedLogger,
@@ -17,6 +18,8 @@ import { BucketDeliveredLedger, bucketNotificationKey } from './bucket-delivered
 export interface BucketFanoutUser {
   readonly id: string
   readonly isAdmin: boolean
+  /** A disabled account is never pushed to. */
+  readonly disabled: boolean
 }
 
 export interface BucketFanoutPorts {
@@ -26,8 +29,8 @@ export interface BucketFanoutPorts {
   users(): Promise<readonly BucketFanoutUser[]>
   /** Which of `userIds` may open the camera (`auth.usersWhoSeeDevice`). */
   usersWhoSeeDevice(deviceId: number, userIds: readonly string[]): Promise<readonly string[]>
-  /** The device ids of a user's registered phones. */
-  phonesOf(userId: string): Promise<readonly number[]>
+  /** The device ids of the registered phones of each of `userIds`; one read of the registrations per send. */
+  phonesByUser(userIds: readonly string[]): Promise<ReadonlyMap<string, readonly number[]>>
   stateOf(bucketId: string, userId: string): Promise<BucketUserState | null>
   send(
     deviceId: number,
@@ -41,6 +44,8 @@ export interface BucketDeliveryReport {
   readonly error?: string
   readonly members: readonly GroupMemberOutcome[]
   readonly summary: BucketSendSummary
+  /** What happened to each person the bucket reached: the notification history keeps it. */
+  readonly recipients: readonly BucketRecipientOutcome[]
 }
 
 function pushError(result: PushSendResult): string | null {
@@ -79,11 +84,17 @@ export class BucketFanout {
   ): Promise<BucketDeliveryReport> {
     const { logger } = this.ports
     const key = bucketNotificationKey(notification)
+    const tags =
+      notification.deviceId === undefined ? undefined : { deviceId: notification.deviceId }
     let recipients: readonly string[]
+    let phones: ReadonlyMap<string, readonly number[]>
+    const outcomes: BucketRecipientOutcome[] = []
     try {
-      recipients = await this.recipientsOf(bucket, notification)
+      recipients = await this.recipientsOf(bucket, notification, outcomes)
+      phones = await this.ports.phonesByUser(recipients)
     } catch (err: unknown) {
       logger.warn('bucket send failed: the recipients could not be resolved', {
+        ...(tags === undefined ? {} : { tags }),
         meta: { bucketId: bucket.id, error: errMsg(err) },
       })
       return {
@@ -91,30 +102,63 @@ export class BucketFanout {
         error: `the recipients of the bucket could not be resolved: ${errMsg(err)}`,
         members: [],
         summary: { sent: 0, failed: 0, muted: 0, skipped: 0 },
+        recipients: outcomes,
       }
     }
     const members: GroupMemberOutcome[] = []
-    let skipped = 0
+    const byUser = new Map<string, GroupMemberOutcome[]>()
+    let skipped = outcomes.length
     const work: Promise<void>[] = []
     for (const userId of recipients) {
-      const phones = await this.ports.phonesOf(userId)
-      if (phones.length === 0) {
+      const userPhones = phones.get(userId) ?? []
+      if (userPhones.length === 0) {
         skipped += 1
+        outcomes.push({ userId, status: 'skipped', reason: 'no-phone' })
+        logger.info('bucket send skipped: the recipient has no registered phone', {
+          ...(tags === undefined ? {} : { tags }),
+          meta: { bucketId: bucket.id, userId },
+        })
         continue
       }
-      const state = await this.ports.stateOf(bucket.id, userId)
-      for (const deviceId of phones) {
+      let state: BucketUserState | null
+      try {
+        state = await this.ports.stateOf(bucket.id, userId)
+      } catch (err: unknown) {
+        logger.warn('bucket send failed for a recipient: their settings could not be read', {
+          ...(tags === undefined ? {} : { tags }),
+          meta: { bucketId: bucket.id, userId, error: errMsg(err) },
+        })
+        const failed: GroupMemberOutcome = {
+          targetId: appTargetId(userPhones[0] ?? 0),
+          status: 'failed',
+          error: `settings of the bucket could not be read: ${errMsg(err)}`,
+        }
+        members.push(failed)
+        outcomes.push({
+          userId,
+          status: 'failed',
+          reason: 'settings-unreadable',
+        })
+        continue
+      }
+      const mine: GroupMemberOutcome[] = []
+      byUser.set(userId, mine)
+      for (const deviceId of userPhones) {
         const targetId = appTargetId(deviceId)
         if (state?.muted === true) {
           logger.info('bucket send skipped: the recipient muted the bucket', {
             tags: { deviceId },
             meta: { bucketId: bucket.id, userId },
           })
-          members.push({ targetId, status: 'skipped', reason: 'recipient-muted' })
+          mine.push({ targetId, status: 'skipped', reason: 'recipient-muted' })
           continue
         }
         if (this.ledger.was(bucket.id, key, deviceId)) {
-          members.push({ targetId, status: 'skipped', reason: 'already-delivered' })
+          mine.push({
+            targetId,
+            status: 'skipped',
+            reason: 'already-delivered',
+          })
           continue
         }
         const identity: BucketPushIdentity = {
@@ -123,10 +167,14 @@ export class BucketFanout {
           glyph: bucket.glyph,
           color: bucket.color,
         }
-        work.push(this.pushTo(bucket, key, deviceId, notification, identity, members))
+        work.push(this.pushTo(bucket, key, deviceId, notification, identity, mine))
       }
     }
     await Promise.all(work)
+    for (const [userId, mine] of byUser) {
+      members.push(...mine)
+      outcomes.push(outcomeOf(userId, mine))
+    }
     const sent = members.filter((m) => m.status === 'sent').length
     const failed = members.filter((m) => m.status === 'failed')
     const muted = members.filter(
@@ -134,11 +182,17 @@ export class BucketFanout {
     ).length
     if (sent + failed.length + muted === 0) {
       logger.info('bucket send reached no phone: no recipient has a registered phone', {
+        ...(tags === undefined ? {} : { tags }),
         meta: { bucketId: bucket.id, recipients: recipients.length },
       })
     }
-    const summary: BucketSendSummary = { sent, failed: failed.length, muted, skipped }
-    if (failed.length === 0) return { success: true, members, summary }
+    const summary: BucketSendSummary = {
+      sent,
+      failed: failed.length,
+      muted,
+      skipped,
+    }
+    if (failed.length === 0) return { success: true, members, summary, recipients: outcomes }
     return {
       success: false,
       error: `bucket delivery failed for ${failed.length} phone(s): ${failed
@@ -146,6 +200,7 @@ export class BucketFanout {
         .join('; ')}`,
       members,
       summary,
+      recipients: outcomes,
     }
   }
 
@@ -175,25 +230,67 @@ export class BucketFanout {
     }
   }
 
-  /** Who the bucket reaches, narrowed to who may see the camera. Throws when either read fails. */
+  /**
+   * Who the bucket reaches, narrowed to who may see the camera and is not disabled. A person left
+   * out is said in `left`. Throws when a read fails.
+   */
   private async recipientsOf(
     bucket: NotificationBucket,
     notification: Notification,
+    left: BucketRecipientOutcome[],
   ): Promise<readonly string[]> {
+    const tags =
+      notification.deviceId === undefined ? undefined : { deviceId: notification.deviceId }
     const reached: string[] = []
     for (const user of await this.ports.users()) {
       const person: BucketPerson = { userId: user.id, isAdmin: user.isAdmin }
-      if (bucketReaches(bucket, person)) reached.push(user.id)
+      if (!bucketReaches(bucket, person)) continue
+      if (user.disabled) {
+        this.ports.logger.info('bucket send skipped: the recipient account is disabled', {
+          ...(tags === undefined ? {} : { tags }),
+          meta: { bucketId: bucket.id, userId: user.id },
+        })
+        left.push({
+          userId: user.id,
+          status: 'skipped',
+          reason: 'disabled-user',
+        })
+        continue
+      }
+      reached.push(user.id)
     }
     if (notification.deviceId === undefined || reached.length === 0) return reached
     const seeing = new Set(await this.ports.usersWhoSeeDevice(notification.deviceId, reached))
     const out = reached.filter((id) => seeing.has(id))
+    for (const id of reached) {
+      if (!seeing.has(id))
+        left.push({
+          userId: id,
+          status: 'skipped',
+          reason: 'cannot-see-camera',
+        })
+    }
     if (out.length < reached.length) {
       this.ports.logger.info('bucket send narrowed to the people who can see the camera', {
         tags: { deviceId: notification.deviceId },
-        meta: { bucketId: bucket.id, reached: reached.length, kept: out.length },
+        meta: {
+          bucketId: bucket.id,
+          reached: reached.length,
+          kept: out.length,
+        },
       })
     }
     return out
   }
+}
+
+/** One person's outcome from the outcomes of their phones: any phone reached is `sent`. */
+function outcomeOf(userId: string, phones: readonly GroupMemberOutcome[]): BucketRecipientOutcome {
+  if (phones.some((m) => m.status === 'sent')) return { userId, status: 'sent' }
+  const failure = phones.find((m) => m.status === 'failed')
+  if (failure?.status === 'failed') return { userId, status: 'failed', reason: failure.error }
+  if (phones.some((m) => m.status === 'skipped' && m.reason === 'recipient-muted')) {
+    return { userId, status: 'muted' }
+  }
+  return { userId, status: 'skipped', reason: 'already-delivered' }
 }

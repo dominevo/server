@@ -2,6 +2,15 @@
 export const BUCKET_SEND_BURST = 5
 /** One more message is allowed every this many ms. */
 export const BUCKET_SEND_REFILL_MS = 6_000
+/** How many messages one sender may post, across every bucket, in a row. */
+export const SENDER_SEND_BURST = 20
+/** One more message is allowed to a sender every this many ms. */
+export const SENDER_SEND_REFILL_MS = 3_000
+
+export interface BucketSendLimits {
+  readonly burst: number
+  readonly refillMs: number
+}
 
 /** `retryAfterMs` is how long until the next post is allowed. */
 export type BucketSendAdmission =
@@ -14,20 +23,34 @@ interface Tokens {
 }
 
 /**
- * A token bucket per notification bucket for `sendMessage`: an integration with a leaked token
- * cannot flood every phone of a bucket. Keyed by the bucket, not the caller, because the phones
- * are what the limit protects. In memory: a restart gives the burst back.
+ * A token bucket per key for `sendMessage`: an integration with a leaked token cannot flood the
+ * phones. One instance is keyed by the notification bucket (the phones are what the limit
+ * protects), another by the sender (one token cannot spread its flood over many buckets). In
+ * memory: a restart gives the burst back.
  */
 export class BucketSendLimiter {
   private readonly buckets = new Map<string, Tokens>()
 
+  constructor(
+    private readonly limits: BucketSendLimits = {
+      burst: BUCKET_SEND_BURST,
+      refillMs: BUCKET_SEND_REFILL_MS,
+    },
+  ) {}
+
   admit(bucketId: string, now: number): BucketSendAdmission {
-    const previous = this.buckets.get(bucketId) ?? { tokens: BUCKET_SEND_BURST, at: now }
+    const previous = this.buckets.get(bucketId) ?? {
+      tokens: this.limits.burst,
+      at: now,
+    }
     const elapsed = Math.max(0, now - previous.at)
-    const tokens = Math.min(BUCKET_SEND_BURST, previous.tokens + elapsed / BUCKET_SEND_REFILL_MS)
+    const tokens = Math.min(this.limits.burst, previous.tokens + elapsed / this.limits.refillMs)
     if (tokens < 1) {
       this.buckets.set(bucketId, { tokens, at: now })
-      return { allowed: false, retryAfterMs: Math.ceil((1 - tokens) * BUCKET_SEND_REFILL_MS) }
+      return {
+        allowed: false,
+        retryAfterMs: Math.ceil((1 - tokens) * this.limits.refillMs),
+      }
     }
     this.buckets.set(bucketId, { tokens: tokens - 1, at: now })
     return { allowed: true }

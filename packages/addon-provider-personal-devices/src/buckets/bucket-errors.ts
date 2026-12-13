@@ -25,5 +25,35 @@ export function bucketError(code: BucketErrorCode, retryAfterSec = 0): Error {
         { retryAfter: retryAfterSec },
         `Too many messages to this bucket: try again in ${retryAfterSec} s`,
       )
+    case 'everyone-admin-only':
+      return userError(
+        'notification-bucket.everyone-admin-only',
+        undefined,
+        'Only an administrator can share a bucket with every user',
+      )
+    case 'grants-owner-only':
+      return userError(
+        'notification-bucket.grants-owner-only',
+        undefined,
+        'Only the owner of a bucket or an administrator can change who it is shared with',
+      )
+    case 'unknown-user':
+      return userError(
+        'notification-bucket.unknown-user',
+        undefined,
+        'A grant names a user who does not exist',
+      )
+    case 'name-reserved':
+      return userError(
+        'notification-bucket.name-reserved',
+        undefined,
+        'This name is reserved for a system bucket',
+      )
+    case 'too-many-buckets':
+      return userError(
+        'notification-bucket.too-many-buckets',
+        undefined,
+        'You already own the most buckets one person can have',
+      )
   }
 }

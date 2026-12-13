@@ -2504,6 +2504,9 @@ export const useNotificationBucketsSetMyState: typeof trpc.notificationBuckets.s
 /** Generated alias around `trpc.notificationBuckets.sendMessage.useMutation`. */
 export const useNotificationBucketsSendMessage: typeof trpc.notificationBuckets.sendMessage.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.sendMessage.useMutation)
 
+/** Generated alias around `trpc.notificationBuckets.history.useQuery`. */
+export const useNotificationBucketsHistory: typeof trpc.notificationBuckets.history.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.history.useQuery)
+
 /** Generated alias around `trpc.notificationBuckets.usableBy.useQuery`. */
 export const useNotificationBucketsUsableBy: typeof trpc.notificationBuckets.usableBy.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.usableBy.useQuery)
 

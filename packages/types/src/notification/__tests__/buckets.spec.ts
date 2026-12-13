@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BucketMessageSchema,
   type NotificationBucket,
   SYSTEM_BUCKET_IDS,
   bucketIdOfTarget,
@@ -75,5 +76,25 @@ describe('bucket rights', () => {
     expect(bucketIdOfTarget(bucketTargetId('b1'))).toBe('b1')
     expect(bucketIdOfTarget('dominevo-app-5')).toBeNull()
     expect(bucketIdOfTarget('dominevo-bucket-')).toBeNull()
+  })
+})
+
+describe('a posted message click url', () => {
+  const accepted = (clickUrl: string) =>
+    BucketMessageSchema.safeParse({ body: 'x', clickUrl }).success
+
+  it('is https only', () => {
+    expect(accepted('https://example.com/door')).toBe(true)
+    for (const bad of [
+      'javascript:alert(1)',
+      'intent://scan#Intent;scheme=zxing;end',
+      'file:///etc/passwd',
+      'data:text/html,<script>1</script>',
+      'http://example.com',
+      'myapp://open',
+      'not a url',
+    ]) {
+      expect(accepted(bad)).toBe(false)
+    }
   })
 })

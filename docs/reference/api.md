@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**241 capabilities · 1750 methods.**
+**241 capabilities · 1751 methods.**
 
 ## Method index
 
@@ -953,6 +953,7 @@
 | `notificationBuckets.delete` | mutation | protected | notification-buckets |
 | `notificationBuckets.setMyState` | mutation | protected | notification-buckets |
 | `notificationBuckets.sendMessage` | mutation | protected | notification-buckets |
+| `notificationBuckets.history` | query | protected | notification-buckets |
 | `notificationBuckets.usableBy` | query | protected | notification-buckets |
 | `notificationOutput.listTargetKinds` | query | protected | notification-output |
 | `notificationOutput.discoverTargets` | query | admin | notification-output |
@@ -4266,7 +4267,7 @@
 
 ### `notification-buckets` → `notificationBuckets.*`
 
-- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:73`
+- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:94`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationBucketsProvider`
@@ -4279,6 +4280,7 @@
 | delete | `notificationBuckets.delete` | mutation | protected | `{ id: string }` | `{ deleted: true }` |
 | setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; customName?: string \| null }` | `BucketViewSchema` |
 | sendMessage | `notificationBuckets.sendMessage` | mutation | protected | `{ id: string; message: BucketMessageSchema }` | `BucketSendSummarySchema` |
+| history | `notificationBuckets.history` | query | protected | `{ userId?: string; all?: boolean; since?: number; until?: number; limit?: number = 100 }` | `{ posts: BucketPostViewSchema[] }` |
 | usableBy | `notificationBuckets.usableBy` | query | protected | `{ userId?: string }` | `{ bucketIds: string[]; targetIds: string[] }` |
 
 ### `notification-output` → `notificationOutput.*`
@@ -4298,7 +4300,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3779`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3798`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`

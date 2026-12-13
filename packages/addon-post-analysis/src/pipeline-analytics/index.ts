@@ -3777,6 +3777,16 @@ export default class PipelineAnalyticsAddon
       },
       // A bucket is a shared target no person owns; the cap answers which ones this person may use.
       // A cap that is absent or fails answers nothing, so a person is held to their own targets.
+      listBucketPosts: async ({ userId, all, since, until, limit }) =>
+        (
+          await api.notificationBuckets.history.query({
+            userId,
+            ...(all ? { all: true } : {}),
+            ...(since !== undefined ? { since } : {}),
+            ...(until !== undefined ? { until } : {}),
+            limit: Math.min(limit, 200),
+          })
+        ).posts,
       listCallerUsableTargetIds: async (userId) => {
         try {
           return (await api.notificationBuckets.usableBy.query({ userId })).targetIds

@@ -865,6 +865,7 @@
   "nodeStreams.open": "admin",
   "notificationBuckets.create": "protected",
   "notificationBuckets.delete": "protected",
+  "notificationBuckets.history": "protected",
   "notificationBuckets.list": "protected",
   "notificationBuckets.sendMessage": "protected",
   "notificationBuckets.setMyState": "protected",

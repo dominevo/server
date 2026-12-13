@@ -6,7 +6,10 @@ import {
   type NotificationBucket,
   NOTIFICATION_OUTPUT_CAP,
   bucketIdOfTarget,
+  bucketManagedBy,
+  bucketReaches,
   bucketTargetId,
+  type CapCaller,
   TARGET_OWNER_KEY,
   scopeInstancesToCaller,
 } from '@dominevo/types'
@@ -66,7 +69,11 @@ export function buildAppTargetInstances(
     }
   }
 
-  /** A bucket target has NO owner key: it is a shared target, so only an admin lists it here. */
+  /**
+   * A bucket target has NO owner key, on purpose: an owner's personal snooze keys on the owner of
+   * a target and would silence the bucket for everyone. Who may SEE it in a picker is decided in
+   * `visibleBuckets`, never by an owner stamp.
+   */
   function bucketInstance(bucket: NotificationBucket): IntegrationInstance {
     return {
       id: bucketTargetId(bucket.id),
@@ -78,12 +85,24 @@ export function buildAppTargetInstances(
     }
   }
 
-  async function allBuckets(): Promise<readonly IntegrationInstance[]> {
-    return ports.buckets === undefined ? [] : (await ports.buckets()).map(bucketInstance)
+  /**
+   * The bucket targets a caller sees. In-process (no session: the notification center resolving a
+   * rule's targets) every bucket; an administrator the buckets that reach them, not another
+   * person's private one; anyone else the buckets they manage, which is what they may address.
+   */
+  async function visibleBuckets(
+    caller: CapCaller | undefined,
+  ): Promise<readonly IntegrationInstance[]> {
+    if (ports.buckets === undefined) return []
+    const buckets = await ports.buckets()
+    if (caller === undefined) return buckets.map(bucketInstance)
+    const person = { userId: caller.userId, isAdmin: caller.isAdmin }
+    const seen = caller.isAdmin ? bucketReaches : bucketManagedBy
+    return buckets.filter((bucket) => seen(bucket, person)).map(bucketInstance)
   }
 
   async function all(): Promise<readonly IntegrationInstance[]> {
-    const out: IntegrationInstance[] = [...(await allBuckets())]
+    const out: IntegrationInstance[] = []
     for (const deviceId of await ports.registrations()) {
       const instance = await instanceOf(deviceId)
       if (instance !== null) out.push(instance)
@@ -123,10 +142,7 @@ export function buildAppTargetInstances(
     instanceFormSchema: async () => ({ sections: [] }),
     listInstances: async () => all(),
     getInstance: async ({ id }) => {
-      const bucketId = bucketIdOfTarget(id)
-      if (bucketId !== null) {
-        return (await allBuckets()).find((i) => i.id === id) ?? null
-      }
+      if (bucketIdOfTarget(id) !== null) return null
       const deviceId = deviceIdOfAppTarget(id)
       if (deviceId === null || !(await ports.registrations()).includes(deviceId)) return null
       return instanceOf(deviceId)
@@ -157,5 +173,18 @@ export function buildAppTargetInstances(
           }
     },
   }
-  return scopeInstancesToCaller(inner, ports.logger, { userScoped: true })
+  const scoped = scopeInstancesToCaller(inner, ports.logger, { userScoped: true })
+  return {
+    ...scoped,
+    listInstances: async (input) => {
+      const rows = await scoped.listInstances(input)
+      // `mine` is the person's own notifiers screen: a bucket is shared, never theirs.
+      if (input?.['mine'] === true) return rows
+      return [...(await visibleBuckets(input?.caller)), ...rows]
+    },
+    getInstance: async (input) => {
+      if (bucketIdOfTarget(input.id) === null) return scoped.getInstance(input)
+      return (await visibleBuckets(input.caller)).find((i) => i.id === input.id) ?? null
+    },
+  }
 }
