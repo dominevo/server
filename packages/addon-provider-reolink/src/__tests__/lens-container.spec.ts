@@ -3,13 +3,14 @@ import {
   LENS_CONTAINER_PRIMARY_PREFERENCE,
   lensChildConfigs,
   lensConfigOf,
+  lensGroupOf,
   lensOwns,
   orphanedLensContainers,
   planLensGroupRemoval,
   type LensDeviceRef,
   reolinkLensContainerSchema,
 } from '../lens-container.js'
-import { hubLensPlan, type LensPlan } from '../multifocal-topology.js'
+import { hubLensPlan, type LensPlan, motionLensOf } from '../multifocal-topology.js'
 
 const wide: LensPlan = {
   key: 'wide',
@@ -158,10 +159,40 @@ describe('releasing a lens group', () => {
     expect(planLensGroupRemoval(devices, 9)).toEqual([9])
   })
 
-  it('names a container with no lens left', () => {
-    expect(orphanedLensContainers(devices)).toEqual([])
-    expect(
-      orphanedLensContainers(devices.filter((d) => d.kind !== 'camera' || d.id === 9)),
-    ).toEqual([1])
+  it('names the released group container when no lens of it is left', () => {
+    const lensless = devices.filter((d) => d.kind !== 'camera' || d.id === 9)
+    expect(orphanedLensContainers(devices, 'g')).toEqual([])
+    expect(orphanedLensContainers(lensless, 'g')).toEqual([1])
+  })
+
+  it('never sweeps another group: a container still booting its lenses survives', () => {
+    const other: readonly LensDeviceRef[] = [
+      ...devices.filter((d) => d.kind !== 'camera' || d.id === 9),
+      { id: 50, stableId: 'other', kind: 'container' },
+    ]
+    expect(orphanedLensContainers(other, 'g')).toEqual([1])
+  })
+
+  it('finds the group of a lens, a container, and none for a plain camera', () => {
+    expect(lensGroupOf(devices, 3)).toBe('g')
+    expect(lensGroupOf(devices, 1)).toBe('g')
+    expect(lensGroupOf(devices, 9)).toBeUndefined()
+  })
+})
+
+describe('the lens that owns motion has one source', () => {
+  it('the hub plan names, as its motion lens, the lens whose flags own motion', () => {
+    const plan = hubLensPlan(3)
+    const owner = plan.lenses.find((l) => lensOwns(lensConfigOf(l), 'motion'))
+    expect(plan.motionLens).toBe(owner?.key)
+  })
+
+  it('follows the flags: moving motion to the tele lens moves the motion lens with it', () => {
+    const flipped = hubLensPlan(3).lenses.map((l) => ({ ...l, motion: l.key === 'tele' }))
+    expect(motionLensOf(flipped)).toBe('tele')
+  })
+
+  it('keeps the wide lens when no lens is flagged', () => {
+    expect(motionLensOf(hubLensPlan(3).lenses.map((l) => ({ ...l, motion: false })))).toBe('wide')
   })
 })

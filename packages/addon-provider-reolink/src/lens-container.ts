@@ -209,10 +209,26 @@ export function planLensGroupRemoval(
   return [...new Set([...lenses, ...container].map((d) => d.id).concat(deviceId))]
 }
 
-/** Containers with no lens camera left: nothing to show, so they are removed. */
-export function orphanedLensContainers(devices: readonly LensDeviceRef[]): readonly number[] {
-  const groups = new Set(
-    devices.flatMap((d) => (d.kind === 'camera' && d.lensGroup !== undefined ? [d.lensGroup] : [])),
-  )
-  return devices.filter((d) => d.kind === 'container' && !groups.has(d.stableId)).map((d) => d.id)
+/** The lens group a device belongs to (a container IS its group); undefined for any other device. */
+export function lensGroupOf(
+  devices: readonly LensDeviceRef[],
+  deviceId: number,
+): string | undefined {
+  const target = devices.find((d) => d.id === deviceId)
+  if (target === undefined) return undefined
+  return target.kind === 'container' ? target.stableId : target.lensGroup
+}
+
+/**
+ * The container of ONE group when no lens camera of it is left: nothing to show, so it is
+ * removed. Scoped to the released group — another group's container, even one still booting
+ * its lenses, is never this sweep's business.
+ */
+export function orphanedLensContainers(
+  devices: readonly LensDeviceRef[],
+  group: string,
+): readonly number[] {
+  const hasLens = devices.some((d) => d.kind === 'camera' && d.lensGroup === group)
+  if (hasLens) return []
+  return devices.filter((d) => d.kind === 'container' && d.stableId === group).map((d) => d.id)
 }

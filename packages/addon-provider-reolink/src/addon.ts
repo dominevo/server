@@ -71,7 +71,7 @@ import {
   buildBaichuanWebhookUrl,
   resolveWebhookEndpoint,
 } from './baichuan-webhook-shared.js'
-import { hubLensPlan, type MultifocalPlan, readMultifocalPlan } from './multifocal-topology.js'
+import { type MultifocalPlan, readMultifocalPlan } from './multifocal-topology.js'
 import { buildCreationFormSchema, buildDiscoveryParamsFormSchema } from './creation-schema.js'
 import { createBrokerPort, EmailPushBridge } from './email-push-bridge.js'
 import { createEmailPushRemovalHook } from './email-push-removal-hook.js'
@@ -90,15 +90,13 @@ import {
 import { ReolinkGatewayDevice } from './reolink-gateway-device.js'
 import {
   LENS_CONTAINER_PRIMARY_PREFERENCE,
-  type LensDeviceRef,
   lensConfigOf,
-  orphanedLensContainers,
-  planLensGroupRemoval,
   ReolinkLensContainer,
   reolinkLensContainerSchema,
 } from './lens-container.js'
+import { adoptLensContainer, type LensAdoptionInput, releaseLensDevice } from './lens-adoption.js'
 import { createReolinkHubManager, type ReolinkHubManager } from './reolink-hub-manager.js'
-import { type HubChannel, hubGatewayNativeId, reolinkHubSessions } from './reolink-hub-session.js'
+import { hubGatewayNativeId, reolinkHubSessions } from './reolink-hub-session.js'
 import {
   buildReolinkInstances,
   integrationIsHub,
@@ -1788,85 +1786,28 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
     }
   }
 
-  /**
-   * One channel, two lenses, behind a hub: a container with one camera per lens. The library
-   * analysis is not reachable through a hub, so the documented default layout is applied, and
-   * the record says so.
-   */
-  private async adoptLensContainer(input: {
-    readonly stableId: string
-    readonly integrationId: string
-    readonly channel: HubChannel
-    readonly connection: ReolinkHubConnection
-    readonly name: string
-    readonly deviceCache: z.infer<typeof reolinkCameraSchema>['deviceCache']
-  }): Promise<{ readonly deviceId: number; readonly accessoryDeviceIds: readonly number[] }> {
+  /** One channel, two lenses, behind a hub: see `adoptLensContainer` in `lens-adoption.ts`. */
+  private async adoptLensContainer(
+    input: LensAdoptionInput,
+  ): Promise<{ readonly deviceId: number; readonly accessoryDeviceIds: readonly number[] }> {
     const devices = this.ctx.kernel.devices
     if (!devices) throw new Error('reolink adopt: kernel.devices unavailable')
-    const { channel, connection, integrationId } = input
-    const plan = hubLensPlan(channel.channel)
-    const container = await devices.create(
-      input.stableId,
-      ReolinkLensContainer,
-      reolinkLensContainerSchema.parse({
-        host: connection.host,
-        port: connection.port,
-        username: connection.username,
-        transport: connection.transport,
-        ...(channel.uid ? { uid: channel.uid } : {}),
-        integrationId,
-        channel: channel.channel,
-        deviceCache: input.deviceCache,
-        lenses: plan.lenses.map(lensConfigOf),
-      }),
-      null,
-      {
-        type: DeviceType.Container,
-        name: input.name,
-        integrationId,
-        primaryChildPreference: [...LENS_CONTAINER_PRIMARY_PREFERENCE],
-      },
-    )
-    if (plan.defaulted === true) {
-      this.ctx.logger.info(
-        'multi-lens camera behind a hub: the library gives no lens analysis here — default layout applied (motion on the wide lens, zoom and pan/tilt on the tele lens)',
-        {
-          tags: { deviceId: container.id },
-          meta: { integrationId, channel: channel.channel, motionLens: plan.motionLens },
-        },
-      )
-    }
-    const lensCameras = await devices.getChildren(container.id)
-    return { deviceId: container.id, accessoryDeviceIds: lensCameras.map((c) => c.id) }
+    return adoptLensContainer({ devices, logger: this.ctx.logger }, input)
   }
 
-  /**
-   * Release a device. A lens camera or a container takes its whole group (every lens and the
-   * container); a container left with no lens is removed too. Anything else removes itself.
-   */
+  /** Release a device; a lens or a container takes its whole group (`lens-adoption.ts`). */
   private async releaseDevice(id: number): Promise<void> {
     const devices = this.ctx.kernel.devices
     if (!devices) return
-    const refs = (): readonly LensDeviceRef[] =>
-      (this.ctx.kernel.deviceRegistry?.getAllForAddon(this.addonId) ?? []).flatMap(
-        (d): LensDeviceRef[] => {
-          if (d instanceof ReolinkLensContainer) {
-            return [{ id: d.id, stableId: d.stableId, kind: 'container' }]
-          }
-          if (d instanceof ReolinkCamera) {
-            const group = d.config.get('lensGroup')
-            return [{ id: d.id, stableId: d.stableId, kind: 'camera', lensGroup: group }]
-          }
-          return []
-        },
-      )
-    for (const removeId of planLensGroupRemoval(refs(), id)) await devices.remove(removeId)
-    for (const orphan of orphanedLensContainers(refs())) {
-      this.ctx.logger.info('lens container has no lens left — removed', {
-        tags: { deviceId: orphan },
-      })
-      await devices.remove(orphan)
-    }
+    await releaseLensDevice(
+      {
+        devices,
+        registry: this.ctx.kernel.deviceRegistry ?? null,
+        addonId: this.addonId,
+        logger: this.ctx.logger,
+      },
+      id,
+    )
   }
 
   /**
