@@ -38,15 +38,17 @@ function lensCamera(config: Record<string, unknown>, extra: Record<string, unkno
   const camera: ReolinkCamera = Object.create(ReolinkCamera.prototype)
   Object.defineProperties(camera, {
     id: { value: 7 },
-    ctx: { value: { logger } },
-    disabled: { value: false, writable: true },
+    ctx: { value: { logger }, configurable: true },
+    disabled: { value: false, writable: true, configurable: true },
     config: { value: { get: (k: string) => config[k] } },
     lensMember: { value: null, writable: true },
     lensOwnerHandle: { value: { getApi: async () => session } },
   })
   Object.defineProperties(
     camera,
-    Object.fromEntries(Object.entries(extra).map(([k, value]) => [k, { value, writable: true }])),
+    Object.fromEntries(
+      Object.entries(extra).map(([k, value]) => [k, { value, writable: true, configurable: true }]),
+    ),
   )
   return camera
 }
@@ -244,8 +246,51 @@ describe('behind a hub: only the lens that owns motion takes the hub pushes', ()
 })
 
 describe('registration follows lens ownership', () => {
-  it('the tele lens exposes no accessories', () => {
-    const tele = lensCamera(standalone(teleLens, 'reg'))
+  const registerNativeCap = vi.fn()
+  const withCaps = (config: Record<string, unknown>) =>
+    lensCamera(config, {
+      ctx: { logger, registerNativeCap, api: { deviceState: {} } },
+      ptzRegistered: false,
+      getProbeFlags: () => ({ hasPtz: true }),
+    })
+  const noFunctions = lensConfigOf({
+    key: 'wide',
+    channel: 0,
+    variant: 'default',
+    motion: false,
+    intercom: false,
+    presets: false,
+    zoom: false,
+    ptz: false,
+  } satisfies LensPlan)
+
+  it('the tele lens registers no motion and no accessories', () => {
+    const tele = withCaps(standalone(teleLens, 'reg'))
+    tele['registerMotionCap']()
+    expect(registerNativeCap).not.toHaveBeenCalled()
     expect(tele.getAccessoryChildren()).toEqual([])
+  })
+
+  it('the wide lens, which owns motion, does register it', () => {
+    const wide = withCaps(standalone(wideLens, 'reg'))
+    wide['registerMotionCap']()
+    expect(registerNativeCap).toHaveBeenCalledOnce()
+  })
+
+  it('a lens with no ptz, zoom or presets registers no PTZ even on a PTZ-capable camera', () => {
+    const lens = withCaps(standalone(noFunctions, 'reg'))
+    lens['registerPtzIfSupported']()
+    expect(lens['ptzRegistered']).toBe(false)
+    expect(registerNativeCap).not.toHaveBeenCalled()
+  })
+
+  it('the tele lens (zoom, ptz) passes the gate and goes on to read the probe', () => {
+    const probe = vi.fn(() => ({ hasPtz: false }))
+    const tele = lensCamera(standalone(teleLens, 'reg'), {
+      ptzRegistered: false,
+      getProbeFlags: probe,
+    })
+    tele['registerPtzIfSupported']()
+    expect(probe).toHaveBeenCalledOnce()
   })
 })
