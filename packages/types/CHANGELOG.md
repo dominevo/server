@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.77] - 2026-12-13
+
 ### Added
 
 - Node streams: types and bounds for a duplex byte session between nodes, opened through the hub

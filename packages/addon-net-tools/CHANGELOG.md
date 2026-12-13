@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-13
+
 ### Changed
 
 - A terminal or file transfer to a host reached from another node now runs through that node instead of being refused
