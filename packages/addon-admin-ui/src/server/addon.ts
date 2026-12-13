@@ -8,11 +8,18 @@ import type {
 } from '@dominevo/types'
 import { BaseAddon, adminUiCapability, appSourceCapability } from '@dominevo/types'
 import { buildAdminApp } from './admin-app'
+import { buildAdminNativeApp } from './admin-native-app'
+import { readPluginVersion } from './plugin-version'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 function resolveAdminUiDistDir(): string {
   return path.resolve(__dirname, '..')
+}
+
+/** The package root (`dist/server/..`): the `rn-plugin` asset paths are relative to it. */
+function resolvePackageDir(): string {
+  return path.resolve(__dirname, '../..')
 }
 
 /**
@@ -46,7 +53,10 @@ export class AdminUIAddon extends BaseAddon {
       getVersion: async () => ({ version: __APP_VERSION__ }),
     }
     const appSource: IAppSourceProvider = {
-      listApps: async () => [buildAdminApp(await this.readAddonPages())],
+      listApps: async () => [
+        buildAdminApp(await this.readAddonPages()),
+        ...buildAdminNativeApp(readPluginVersion(resolvePackageDir())),
+      ],
     }
     return [
       { capability: adminUiCapability, provider },
