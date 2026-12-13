@@ -210,7 +210,7 @@ export declare function useHostBack(handler: () => boolean): void
 /** Call from a screen that must not reopen by itself after an app switch. */
 export declare function useNonRestorableRoute(): void
 
-/** A glyph name: a header glyph (`search`, `settings`, `filter`, `refresh`, `heart`, `star`, `plus`, `pencil`, `share`, `download`, `trash`, `info`, `check`, `close`, `more`) or an app glyph name. An unknown name draws a neutral glyph. */
+/** A glyph name: a header glyph (`search`, `settings`, `filter`, `refresh`, `heart`, `star`, `plus`, `pencil`, `share`, `download`, `trash`, `info`, `check`, `close`, `more`) or an app glyph name. An unknown name draws nothing (the slot stays empty). */
 export type KitIconName = string
 
 /** An icon component (a lucide icon in the viewer). Prefer a `KitIconName`. */

@@ -52,9 +52,16 @@ export interface IconEntry {
 
 const KEY_SET: ReadonlySet<string> = new Set<string>(ICON_KEYS)
 
+/** Notification-bucket glyph names (a wire contract the app maps itself) that are not catalog keys. */
+const BUCKET_GLYPH_ALIASES: Readonly<Record<string, IconKey>> = {
+  alarm: 'siren',
+  door: 'door-closed',
+}
+
 const ALIAS_TO_KEY: ReadonlyMap<string, IconKey> = new Map<string, IconKey>([
   ...Object.entries(ICON_ALIASES),
   ...Object.entries(LEGACY_ICON_ALIASES),
+  ...Object.entries(BUCKET_GLYPH_ALIASES),
 ])
 
 /** Is this a canonical key of the catalog? (An alias is not — see {@link canonicalIconKey}.) */
