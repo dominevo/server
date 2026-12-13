@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Exports and model downloads show as progress cards in the bell; a failed one raises an error notification, and one interrupted by a restart is closed only after its producer confirms twice that it is no longer running
+- The hub serves native viewer OTA updates from separate beta and stable tracks, picked by the app's channel; stable moves only by promotion of the same signed bundle
 
 ### Changed
 
