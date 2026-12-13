@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API method catalogue groups the node-stream methods under System
 
 ## [0.1.96] - 2026-12-12
+### Added
+
+- The rule editor has an "Attach the audio of the event" option, with a warning when no selected target supports audio
 
 ### Changed
 

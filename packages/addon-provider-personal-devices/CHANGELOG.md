@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- App notifications carry up to 8 attachments including the event audio from app 0.1.83; older apps keep 4 without audio
+
 ## [0.1.7] - 2026-12-12
 
 ### Changed

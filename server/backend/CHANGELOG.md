@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Added
+
+- Event media can include the camera audio for notifications (new audio kind on the stream broker capability)
 
 ## [0.1.121] - 2026-12-12
 
