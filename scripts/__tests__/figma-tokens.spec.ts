@@ -207,3 +207,39 @@ describe('the viewer is read at the pinned commit', () => {
     expect(pinnedViewerSha('/x', false, () => null)).toBeNull()
   })
 })
+
+describe('the generated mobile colour comes from the pin, not the working tree', () => {
+  const tokensAt = (colour: string): string => `
+const dark: ColorTokens = {
+  primary: '${colour}',
+}
+const light: ColorTokens = {
+  primary: '${colour}',
+}
+export const RADIUS = { md: 6 } as const
+export const SPACING = { xs: 2 } as const
+export const CONTROL = { sm: 28 } as const
+export const ICON = { sm: 14 } as const
+export const TYPOGRAPHY = { size: { xs: 11 }, weight: { bold: '700' } } as const
+`
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'viewer-pin-colour-'))
+  const git = (...args: string[]): string =>
+    execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
+  git('init', '-q')
+  git('config', 'user.email', 't@example.com')
+  git('config', 'user.name', 't')
+  fs.mkdirSync(path.join(dir, 'src', 'theme'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'src/theme/tokens.ts'), tokensAt('#aaaaaa'))
+  git('add', '.')
+  git('commit', '-q', '-m', 'A')
+  const pin = git('rev-parse', 'HEAD')
+  fs.writeFileSync(path.join(dir, 'src/theme/tokens.ts'), tokensAt('#bbbbbb'))
+
+  it('pins A (colour X) while the working tree holds colour Y', () => {
+    const viewer = readViewerAtPin(pin, [dir])
+    expect(viewer).not.toBeNull()
+    const doc = buildFigmaTokens(CSS, viewer?.src ?? null, null, viewer?.label)
+    expect(doc.mobile['color']?.['primary']?.$value).toBe('#aaaaaa')
+    expect(fs.readFileSync(path.join(dir, 'src/theme/tokens.ts'), 'utf8')).toContain('#bbbbbb')
+  })
+})
