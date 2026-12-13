@@ -6,9 +6,9 @@
  * is adopted.
  */
 import { DeviceType } from '@dominevo/types'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
@@ -134,7 +134,13 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
 
 import { AddDeviceModal, type PairingTab } from '../AddDeviceModal'
 
+function LocationProbe() {
+  const location = useLocation()
+  return <p data-testid="location">{location.pathname + location.search}</p>
+}
+
 type ModalProps = {
+  childrenOnly?: boolean
   scanFailure?: string
   kind?: 'device-adoption' | 'device-provider'
   canScan?: boolean | null
@@ -152,8 +158,10 @@ function modalTree(props: ModalProps) {
         canScan={props.canScan === undefined ? true : props.canScan}
         {...(props.scanFailure !== undefined ? { scanFailure: props.scanFailure } : {})}
         onClose={vi.fn()}
+        {...(props.childrenOnly === true ? { childrenOnly: true } : {})}
         {...(props.pairing !== undefined ? { pairing: props.pairing } : {})}
       />
+      <LocationProbe />
     </MemoryRouter>
   )
 }
@@ -439,6 +447,36 @@ describe('AddDeviceModal', () => {
     await waitFor(() => expect(screen.getByText('board refused the key')).toBeTruthy())
     expect(screen.queryByText(/^added$/i)).toBeNull()
     expect(state.adopt.mock.calls[0]?.[0]).toMatchObject({ integrationId: 'int_1' })
+  })
+
+  /**
+   * REGRESSION (planning#1206 #2). The failure was drawn at the top of the scrolling body,
+   * out of view once the list was long: "nothing happens". It is drawn in its own banner.
+   */
+  it('shows an adopt failure in a banner of its own, outside the scan controls', async () => {
+    state.scan = [hit('esp-new', '192.0.2.12')]
+    state.adopt.mockRejectedValueOnce(new Error('Password is required'))
+    renderModal({ kind: 'device-adoption', canScan: true })
+    fireEvent.click(screen.getByRole('button', { name: /^add$/i }))
+    const banner = await screen.findByTestId('adopt-error')
+    expect(within(banner).getByText('Password is required')).toBeTruthy()
+    expect(
+      within(screen.getByTestId('scan-controls')).queryByText('Password is required'),
+    ).toBeNull()
+  })
+
+  it('opens the scan block when a found device needs credentials', () => {
+    state.scan = [hit('esp-enc', '192.0.2.13', { needsParams: ['password'] })]
+    renderModal({ kind: 'device-adoption', canScan: true })
+    expect(screen.getByTestId('scan-subnets')).toBeTruthy()
+  })
+
+  it('an integration that adopts only its own children says so and offers a standalone camera', () => {
+    state.creationType = null
+    renderModal({ kind: 'device-provider', canScan: false, childrenOnly: true })
+    expect(screen.getByText(/only the devices behind it/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /standalone/i }))
+    expect(screen.getByTestId('location').textContent).toBe('/integrations?setup=provider-esphome')
   })
 
   it('draws neither surface until the scan answer is in, so nothing remounts', () => {

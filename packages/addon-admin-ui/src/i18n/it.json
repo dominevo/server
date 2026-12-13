@@ -2199,7 +2199,9 @@
       "openDevice": "Apri il dispositivo",
       "proposalsFailed": "Non è stato possibile leggere i dispositivi trovati in background. Avvia una scansione per riprovare.",
       "devicesFailed": "Non è stato possibile leggere l'elenco dei dispositivi dell'hub, quindi Aggiungi non è disponibile. Riapri questa finestra per riprovare.",
-      "scanSection": "Scansione di rete"
+      "scanSection": "Scansione di rete",
+      "childrenOnly": "Questa integrazione aggiunge solo i dispositivi collegati. Una telecamera singola è una integrazione a sé.",
+      "addStandalone": "Aggiungi una telecamera singola"
     },
     "discoveryProposals": {
       "title": "Trovati in background",

@@ -47,7 +47,8 @@ import {
 } from 'lucide-react'
 import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { setupIntegrationUrl } from '../lib/add-device-targets'
 import { AddDeviceModal } from '../components/integrations/AddDeviceModal'
 import { useAdminDeviceRemoval } from '../hooks/useAdminDeviceRemoval'
 import { MatterPairingPanel } from '../components/integrations/MatterPairingPanel'
@@ -177,22 +178,23 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
     { addonId, id: integrationId },
     { retry: false, enabled: holdsInstances && integrationId !== '' },
   )
-  const { canScan, scanFailure } = useMemo<{
+  const { canScan, scanFailure, childrenOnly } = useMemo<{
     canScan: boolean | null
     scanFailure: string | null
+    childrenOnly: boolean
   }>(() => {
     if (
       discoveryPending ||
       holdersPending ||
       (holdsInstances && (description.isPending || instance.isPending))
     ) {
-      return { canScan: null, scanFailure: null }
+      return { canScan: null, scanFailure: null, childrenOnly: false }
     }
     const isProvider = (discoveryProvidersData?.providers ?? []).some(
       (p) => p.addonId === integration?.addonId,
     )
-    if (!isProvider) return { canScan: false, scanFailure: null }
-    if (!holdsInstances) return { canScan: true, scanFailure: null }
+    if (!isProvider) return { canScan: false, scanFailure: null, childrenOnly: false }
+    if (!holdsInstances) return { canScan: true, scanFailure: null, childrenOnly: false }
     const failed = description.isError
       ? description.error
       : instance.isError
@@ -200,13 +202,17 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
         : null
     if (description.isError || instance.isError) {
       const reason = failed instanceof Error ? failed.message : ''
-      return { canScan: false, scanFailure: reason.length > 0 ? reason : 'unknown error' }
+      return {
+        canScan: false,
+        scanFailure: reason.length > 0 ? reason : 'unknown error',
+        childrenOnly: false,
+      }
     }
     // An instance that serves no `addDevice` gets the server's own default from the description.
     const mode =
       instance.data?.addDevice ??
       (description.data !== undefined ? defaultAddDeviceMode(description.data) : 'none')
-    return { canScan: mode === 'scan', scanFailure: null }
+    return { canScan: mode === 'scan', scanFailure: null, childrenOnly: mode === 'children' }
   }, [
     discoveryPending,
     holdersPending,
@@ -441,6 +447,15 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
   const topLevelCountLabel = topLevelCount ?? '…'
 
   if (isLoading || integrations === undefined) return <DetailSkeleton />
+
+  // An addon with no instance has no page to show: an installed integration type is set up
+  // through the wizard (`/integrations?setup=`), whichever link brought the operator here.
+  if (instances.length === 0) {
+    if (!typesReady) return <DetailSkeleton />
+    if ((availableTypes ?? []).some((a) => a.addonId === addonId)) {
+      return <Navigate to={setupIntegrationUrl(addonId)} replace />
+    }
+  }
 
   const addonTitle =
     (availableTypes ?? []).find((a) => a.addonId === addonId)?.name ?? integration?.name ?? addonId
@@ -699,6 +714,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           kind={integrationKind}
           canScan={canScan}
           scanFailure={scanFailure}
+          childrenOnly={childrenOnly}
           {...(isMatter
             ? {
                 pairing: {

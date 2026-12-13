@@ -2199,7 +2199,9 @@
       "openDevice": "Open device",
       "proposalsFailed": "The devices found in the background could not be read. Scan now to look again.",
       "devicesFailed": "The hub's device list could not be read, so Add is unavailable. Reopen this window to try again.",
-      "scanSection": "Network scan"
+      "scanSection": "Network scan",
+      "childrenOnly": "This integration adds only the devices behind it. A standalone camera is its own integration.",
+      "addStandalone": "Add a standalone camera"
     },
     "discoveryProposals": {
       "title": "Found in the background",

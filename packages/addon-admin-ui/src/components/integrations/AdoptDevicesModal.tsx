@@ -40,7 +40,12 @@ import { AdoptedMark } from './AdoptedMark'
 import { AdoptJobProgress } from './AdoptJobProgress'
 import { candidateDistinguisher, orderCandidatesAsTree } from './adopt-candidate-rows'
 import { candidateSearchText } from './adopt-candidate-search'
-import { CandidateParamsStep, RowAddButton, ScanControls } from './NetworkCandidatesPanel'
+import {
+  AdoptErrorBanner,
+  CandidateParamsStep,
+  RowAddButton,
+  ScanControls,
+} from './NetworkCandidatesPanel'
 import { type NetworkRow, useNetworkScan } from './use-network-scan'
 
 // The reserved, universal default granularity. A provider that declares no
@@ -792,6 +797,8 @@ export function AdoptDevicesPanel({
           />
         </div>
       </div>
+
+      <AdoptErrorBanner error={scan.error} />
 
       {/* Error banner */}
       {submitError && (

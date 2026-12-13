@@ -21,7 +21,7 @@ import {
   useDeviceManagerProviderCreationType,
 } from '@dominevo/ui-library'
 import { AlertTriangle, ArrowLeft, Download, Loader2, Radar } from 'lucide-react'
-import { type ReactElement, useCallback, useMemo, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfigUISchema } from '../../types/config-ui'
 import { FormBuilder } from '../form-builder/FormBuilder'
@@ -140,6 +140,7 @@ export function NetworkCandidatesPanel({
           ))}
         </div>
       </DialogBody>
+      <AdoptErrorBanner error={error} />
       <DialogFooter>
         <Button variant="outline" size="sm" onClick={onClose}>
           {t('integrations.close', 'Close')}
@@ -163,6 +164,11 @@ export function ScanControls({
 }): ReactElement {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
+  // A found device that cannot be added without credentials: the scan form holds them, so it opens.
+  const needsCredentials = scan.rows.some((r) => r.hit !== null && r.needsParams.length > 0)
+  useEffect(() => {
+    if (needsCredentials) setExpanded(true)
+  }, [needsCredentials])
   const status = scan.scanning
     ? t('integrations.addDeviceModal.scanning', 'Scanning the local network…')
     : listed > 0
@@ -236,7 +242,23 @@ export function ScanControls({
           )}
         />
       )}
-      {scan.error !== null && <ErrorLine text={scan.error} />}
+    </div>
+  )
+}
+
+/**
+ * What went wrong adding a found device, in a band of its own below the scrolling list: drawn inside
+ * the list it scrolled out of view and an adopt that failed read as "nothing happened".
+ */
+export function AdoptErrorBanner({
+  error,
+}: {
+  readonly error: string | null
+}): ReactElement | null {
+  if (error === null) return null
+  return (
+    <div className="shrink-0 px-3 pb-2" data-testid="adopt-error" role="alert">
+      <ErrorLine text={error} />
     </div>
   )
 }

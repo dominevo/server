@@ -10,6 +10,7 @@
  * settings form. A tab that would be the only one is not drawn as a tab.
  */
 import {
+  Button,
   Dialog,
   DialogBody,
   DialogContent,
@@ -24,6 +25,8 @@ import {
 import { Loader2 } from 'lucide-react'
 import { type ReactElement, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import { setupIntegrationUrl } from '../../lib/add-device-targets'
 import { AddDeviceForm, useManualCreationAvailability } from './AddDeviceDialog'
 import { AdoptDevicesPanel } from './AdoptDevicesModal'
 import { NetworkCandidatesPanel } from './NetworkCandidatesPanel'
@@ -58,6 +61,30 @@ interface AddDeviceModalProps {
   readonly onClose: () => void
   /** The integration commissions devices from a pairing code: one more tab. */
   readonly pairing?: PairingTab
+  /**
+   * The integration adopts only the devices behind it (an NVR or hub): it cannot take a standalone
+   * device, so the modal says so and points at the way to add one.
+   */
+  readonly childrenOnly?: boolean
+}
+
+/** Why this integration cannot take a standalone device, and the way to add one anyway. */
+function ChildrenOnlyNotice({ addonId }: { readonly addonId: string }): ReactElement {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  return (
+    <div className="shrink-0 space-y-2 px-3 pb-3 pt-2" data-testid="children-only-notice">
+      <p className="text-xs text-foreground-subtle">
+        {t(
+          'integrations.addDeviceModal.childrenOnly',
+          'This integration adds only the devices behind it. A standalone camera is its own integration.',
+        )}
+      </p>
+      <Button variant="outline" size="sm" onClick={() => navigate(setupIntegrationUrl(addonId))}>
+        {t('integrations.addDeviceModal.addStandalone', 'Add a standalone camera')}
+      </Button>
+    </div>
+  )
 }
 
 function toTabId(value: string): TabId {
@@ -86,6 +113,7 @@ export function AddDeviceModal({
   scanFailure = null,
   onClose,
   pairing,
+  childrenOnly = false,
 }: AddDeviceModalProps): ReactElement {
   const { t } = useTranslation()
   const manual = useManualCreationAvailability(addonId, integrationId)
@@ -122,6 +150,15 @@ export function AddDeviceModal({
   ) : (
     <NetworkCandidatesPanel addonId={addonId} integrationId={integrationId} onClose={onClose} />
   )
+  const withNotice = (content: ReactElement): ReactElement =>
+    childrenOnly ? (
+      <>
+        <ChildrenOnlyNotice addonId={addonId} />
+        {content}
+      </>
+    ) : (
+      content
+    )
   const form = <AddDeviceForm integrationId={integrationId} addonId={addonId} onClose={onClose} />
 
   const body = (): ReactElement => {
@@ -147,7 +184,7 @@ export function AddDeviceModal({
           </TabsList>
           {hasNetwork && (
             <TabsContent value="network" className={TAB_CHAIN}>
-              {network}
+              {withNotice(network)}
             </TabsContent>
           )}
           {hasManual && (
@@ -172,12 +209,19 @@ export function AddDeviceModal({
     if (pairing !== undefined && !hasNetwork && !hasManual) {
       return pairing.render({ onPaired: () => setPicked('network') })
     }
-    if (hasNetwork) return network
+    if (hasNetwork) return withNotice(network)
     if (hasManual) return form
     if (manual === 'loading') {
       return (
         <DialogBody>
           <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary-text" />
+        </DialogBody>
+      )
+    }
+    if (childrenOnly) {
+      return (
+        <DialogBody>
+          <ChildrenOnlyNotice addonId={addonId} />
         </DialogBody>
       )
     }
