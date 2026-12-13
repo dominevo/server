@@ -11,6 +11,7 @@ import { OverviewTab } from '../home/OverviewTab.js'
 import { useHomeData } from '../home/home-api.js'
 import { Screen, ScreenBody, useRefreshAction } from '../shared/AdminUi.js'
 import { SCREEN_GUTTER, SPACING } from '../shared/admin-tokens.js'
+import { TAB_GLYPH } from '../shared/glyphs.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 
 type HomeTab = 'overview' | 'nodes'
@@ -27,8 +28,12 @@ export function HomeSection(): React.JSX.Element {
   }
 
   const tabs: readonly TabOption<HomeTab>[] = [
-    { id: 'overview', label: t('home.tabs.overview') },
-    { id: 'nodes', label: t('home.tabs.nodes') },
+    {
+      id: 'overview',
+      label: t('home.tabs.overview'),
+      icon: TAB_GLYPH.overview,
+    },
+    { id: 'nodes', label: t('home.tabs.nodes'), icon: TAB_GLYPH.nodes },
   ]
   return (
     <Screen title={t('home.title')} actions={[refresh]}>

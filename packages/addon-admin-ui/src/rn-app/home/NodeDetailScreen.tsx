@@ -39,7 +39,7 @@ import {
 import type { NodeProcess, RunnerCheck, ServerStatus, TopologyNode } from './home-schemas.js'
 import { isJobRunning } from './update-job-model.js'
 import { useNodeUpdateJob } from './use-node-update-job.js'
-import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
+import { BAR_GLYPH, FIELD_GLYPH, GLYPH, STAT_GLYPH } from '../shared/glyphs.js'
 
 export interface NodeDetailScreenProps {
   readonly nodeId: string
@@ -57,8 +57,15 @@ function serverItems(status: ServerStatus, t: Translate): readonly KeyValueItem[
       label: t('home.node.runningVersion'),
       value: status.runningVersion,
       mono: true,
+      icon: FIELD_GLYPH.version,
     },
-    { key: 'latest', label: t('home.node.latestVersion'), value: status.latestVersion, mono: true },
+    {
+      key: 'latest',
+      label: t('home.node.latestVersion'),
+      value: status.latestVersion,
+      mono: true,
+      icon: FIELD_GLYPH.latestVersion,
+    },
   ]
   if (status.pendingVersion !== null) {
     items.push({
@@ -66,6 +73,7 @@ function serverItems(status: ServerStatus, t: Translate): readonly KeyValueItem[
       label: t('home.node.stagedVersion'),
       value: status.pendingVersion,
       mono: true,
+      icon: FIELD_GLYPH.stagedVersion,
     })
   }
   return items
@@ -73,14 +81,31 @@ function serverItems(status: ServerStatus, t: Translate): readonly KeyValueItem[
 
 function machineItems(node: TopologyNode, t: Translate): readonly KeyValueItem[] {
   return [
-    { key: 'hostname', label: t('home.node.hostname'), value: node.hostname, mono: true },
-    { key: 'platform', label: t('home.node.platform'), value: `${node.platform} ${node.arch}` },
-    { key: 'cpu', label: t('home.node.cpuModel'), value: node.cpuModel },
+    {
+      key: 'hostname',
+      label: t('home.node.hostname'),
+      value: node.hostname,
+      mono: true,
+      icon: FIELD_GLYPH.hostname,
+    },
+    {
+      key: 'platform',
+      label: t('home.node.platform'),
+      value: `${node.platform} ${node.arch}`,
+      icon: FIELD_GLYPH.platform,
+    },
+    {
+      key: 'cpu',
+      label: t('home.node.cpuModel'),
+      value: node.cpuModel,
+      icon: FIELD_GLYPH.cpu,
+    },
     {
       key: 'addresses',
       label: t('home.node.addresses'),
       value: node.localIps.join(', '),
       mono: true,
+      icon: FIELD_GLYPH.addresses,
     },
   ]
 }
@@ -242,6 +267,7 @@ export function NodeDetailScreen({
                     <TileSlot>
                       <StatTile
                         label={t('home.node.cpu')}
+                        icon={STAT_GLYPH.cpu}
                         value={wholePercent(found.cpuPercent)}
                         unit="%"
                       />
@@ -249,16 +275,22 @@ export function NodeDetailScreen({
                     <TileSlot>
                       <StatTile
                         label={t('home.node.memory')}
+                        icon={STAT_GLYPH.memory}
                         value={wholePercent(found.memoryPercent)}
                         unit="%"
                       />
                     </TileSlot>
                     <TileSlot>
-                      <StatTile label={t('home.node.cores')} value={found.cpuCores} />
+                      <StatTile
+                        label={t('home.node.cores')}
+                        value={found.cpuCores}
+                        icon={STAT_GLYPH.cores}
+                      />
                     </TileSlot>
                     <TileSlot>
                       <StatTile
                         label={t('home.node.memoryTotal')}
+                        icon={STAT_GLYPH.memory}
                         value={memory?.value}
                         unit={memory?.unit}
                       />

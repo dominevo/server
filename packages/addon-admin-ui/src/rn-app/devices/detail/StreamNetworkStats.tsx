@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react'
 import { Section, Sparkline, StatTile } from '@dominevo/viewer-kit'
 import type { AdminRead } from '../../shared/admin-read.js'
 import { Note, TileRow, TileSlot } from '../../shared/AdminUi.js'
+import { STAT_GLYPH } from '../../shared/glyphs.js'
 import { known } from '../../shared/read-model.js'
 import { useAdminT } from '../../shared/use-admin-t.js'
 import type { StreamStats } from './detail-schemas.js'
@@ -22,16 +23,18 @@ const NO_HISTORY: SampleHistory = {}
 function BitrateTile({
   label,
   kbps,
+  icon,
   children,
 }: {
   readonly label: string
   readonly kbps: number | null
+  readonly icon: string
   readonly children?: React.ReactNode
 }): React.JSX.Element {
   const quantity = bitrateQuantity(kbps)
   return (
     <TileSlot>
-      <StatTile label={label} value={quantity?.value} unit={quantity?.unit}>
+      <StatTile label={label} value={quantity?.value} unit={quantity?.unit} icon={icon}>
         {children}
       </StatTile>
     </TileSlot>
@@ -60,17 +63,30 @@ export function StreamNetworkStats({ stats }: StreamNetworkStatsProps): React.JS
           bare
         >
           <TileRow>
-            <BitrateTile label={t('devices.network.observed')} kbps={stream.observedBitrateKbps}>
+            <BitrateTile
+              label={t('devices.network.observed')}
+              kbps={stream.observedBitrateKbps}
+              icon={STAT_GLYPH.bitrate}
+            >
               <Sparkline
                 samples={history[stream.streamId] ?? []}
                 label={t('devices.network.trend', { stream: stream.streamId })}
               />
             </BitrateTile>
-            <BitrateTile label={t('devices.network.nominal')} kbps={stream.nominalBitrateKbps} />
-            <BitrateTile label={t('devices.network.peak')} kbps={stream.peakBitrateKbps} />
+            <BitrateTile
+              label={t('devices.network.nominal')}
+              kbps={stream.nominalBitrateKbps}
+              icon={STAT_GLYPH.nominalBitrate}
+            />
+            <BitrateTile
+              label={t('devices.network.peak')}
+              kbps={stream.peakBitrateKbps}
+              icon={STAT_GLYPH.peakBitrate}
+            />
             <TileSlot>
               <StatTile
                 label={t('devices.network.packetLoss')}
+                icon={STAT_GLYPH.packetLoss}
                 value={stream.packetLossPercent}
                 unit="%"
                 format={{ decimals: 1 }}

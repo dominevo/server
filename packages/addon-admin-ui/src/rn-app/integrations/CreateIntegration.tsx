@@ -7,7 +7,7 @@
 import React, { useState } from 'react'
 import { DataListRow, EmptyState, Section, useNotice } from '@dominevo/viewer-kit'
 import { ActionRow, Note, ReadGate, Screen, ScreenBody } from '../shared/AdminUi.js'
-import { GLYPH } from '../shared/glyphs.js'
+import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 import { useAddonLogos } from '../shared/use-addon-logos.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import { InstanceFormSheet, type InstanceFormResult } from './InstanceFormSheet.js'
@@ -46,6 +46,7 @@ export function CreateIntegration({
 
   const blocked = (body: string): React.JSX.Element => (
     <EmptyState
+      icon={BAR_GLYPH.integrations}
       title={t('integrations.create.blockedTitle', { provider: type.name })}
       body={body}
       action={{
@@ -98,6 +99,13 @@ export function CreateIntegration({
         }),
       )
     }
+    const leftOutText =
+      missing.all.length === 0
+        ? undefined
+        : t('integrations.settings.leftOut', {
+            count: missing.all.length,
+            labels: missing.all.map((f) => f.label).join(', '),
+          })
     return (
       <>
         <Section>
@@ -108,20 +116,14 @@ export function CreateIntegration({
             onPress={() => setOpen(true)}
           />
         </Section>
-        {missing.all.length === 0 ? null : (
-          <Note>
-            {t('integrations.settings.leftOut', {
-              count: missing.all.length,
-              labels: missing.all.map((f) => f.label).join(', '),
-            })}
-          </Note>
-        )}
+        {leftOutText === undefined ? null : <Note>{leftOutText}</Note>}
         {open ? (
           <InstanceFormSheet
             title={t('integrations.create.title', { provider: type.name })}
             form={schema}
             stored={NO_VALUES}
             name={name}
+            note={leftOutText}
             submitLabel={t('integrations.create.submit')}
             busy={create.isPending}
             onSubmit={(result) => void submit(kind.kind, result)}

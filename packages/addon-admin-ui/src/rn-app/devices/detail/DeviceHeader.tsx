@@ -5,6 +5,7 @@
  */
 import React from 'react'
 import { DataListRow, type DataListRowBadge } from '@dominevo/viewer-kit'
+import { BAR_GLYPH, WIDE_GLYPH } from '../../shared/glyphs.js'
 import { useAdminT } from '../../shared/use-admin-t.js'
 import type { Translate } from '../../i18n/index.js'
 import { DeviceStatusPill } from '../DeviceList.js'
@@ -40,6 +41,12 @@ function batteryText(battery: BatteryBadge, t: Translate): string {
     : level
 }
 
+/** The battery badge's glyph: charging wins over low, low over plain. */
+function batteryGlyph(battery: BatteryBadge, low: boolean): string {
+  if (battery.charging === 'dc' || battery.charging === 'solar') return WIDE_GLYPH.batteryCharging
+  return low ? WIDE_GLYPH.batteryLow : WIDE_GLYPH.battery
+}
+
 function networkText(network: NetworkLinkBadge, t: Translate): string {
   const name = network.ssid ?? t(`devices.header.network.${network.type}`)
   return network.signal === null
@@ -55,15 +62,21 @@ function headerBadges(
   t: Translate,
 ): readonly DataListRowBadge[] | undefined {
   const badges: DataListRowBadge[] = []
-  if (owner !== null) badges.push({ label: t('devices.header.owner', { owner }), tone: 'info' })
+  if (owner !== null)
+    badges.push({
+      label: t('devices.header.owner', { owner }),
+      tone: 'info',
+      icon: WIDE_GLYPH.person,
+    })
   if (battery !== null) {
     const low = battery.level !== null && battery.level < LOW_BATTERY_PERCENT
     badges.push({
       label: batteryText(battery, t),
       tone: low ? 'warning' : 'neutral',
+      icon: batteryGlyph(battery, low),
     })
   }
-  if (network !== null) badges.push({ label: networkText(network, t), icon: 'network' })
+  if (network !== null) badges.push({ label: networkText(network, t), icon: BAR_GLYPH.network })
   return badges.length === 0 ? undefined : badges
 }
 

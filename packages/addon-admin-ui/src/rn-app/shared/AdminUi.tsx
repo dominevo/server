@@ -51,17 +51,26 @@ export function Screen({
   subtitle,
   onBack,
   actions,
+  logo,
   children,
 }: {
   readonly title: string
   readonly subtitle?: string
   readonly onBack?: () => void
   readonly actions?: readonly KitHeaderAction[]
+  /** The logo of what the screen is about (`useToolbarLogo`), between Back and the title. */
+  readonly logo?: React.ReactNode
   readonly children: React.ReactNode
 }): React.JSX.Element {
   return (
     <View style={styles.fill}>
-      <ScreenToolbar title={title} subtitle={subtitle} onBack={onBack} actions={actions} />
+      <ScreenToolbar
+        title={title}
+        subtitle={subtitle}
+        onBack={onBack}
+        actions={actions}
+        logo={logo}
+      />
       {children}
     </View>
   )
@@ -280,7 +289,11 @@ export function ComingSoon({ title }: { readonly title: string }): React.JSX.Ele
   return (
     <Screen title={title}>
       <ScreenBody>
-        <EmptyState title={t('shell.comingSoon.title')} body={t('shell.comingSoon.body')} />
+        <EmptyState
+          icon={BAR_GLYPH.building}
+          title={t('shell.comingSoon.title')}
+          body={t('shell.comingSoon.body')}
+        />
       </ScreenBody>
     </Screen>
   )

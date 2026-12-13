@@ -30,7 +30,7 @@ import {
   useRefreshAction,
 } from '../shared/AdminUi.js'
 import { SPACING } from '../shared/admin-tokens.js'
-import { addonAssetPath } from '../shared/addon-icons-model.js'
+import { addonIconRef } from '../shared/addon-icons-model.js'
 import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
 import { useAssetThumbnail } from '../shared/use-addon-logos.js'
@@ -328,7 +328,7 @@ export function AddonDetailScreen({
             title={addon.name}
             subtitle={`${addon.packageName} ${addon.packageVersion}`}
             thumbnail={thumbnail(
-              addon.iconAsset === null ? null : addonAssetPath(addon.id, addon.iconAsset),
+              addon.iconAsset === null ? null : addonIconRef(addon.id, addon.iconAsset),
               GLYPH.addon,
             )}
             trailing={<StatusPill status={isAddonJobRunning(job) ? 'updating' : row.status} />}

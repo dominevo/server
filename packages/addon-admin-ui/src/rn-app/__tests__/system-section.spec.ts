@@ -11,7 +11,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PLUGIN_HOST_API } from '../../server/admin-native-app'
-import { rowTag, thumbAttrs } from './thumb-attrs.js'
+import { FAKE_EXPO_IMAGE, rowTag, thumbAttrs } from './thumb-attrs.js'
 import {
   RAW_ADDONS,
   RAW_ADDON_UPDATES,
@@ -416,6 +416,7 @@ function loadPlugin(host: FakeHost): PluginModule {
   const modules: Readonly<Record<string, unknown>> = {
     react: React,
     'react-native': FAKE_RN,
+    'expo-image': FAKE_EXPO_IMAGE,
     '@dominevo/viewer-kit': fakeKit(host),
   }
   const module: { exports: unknown } = { exports: {} }

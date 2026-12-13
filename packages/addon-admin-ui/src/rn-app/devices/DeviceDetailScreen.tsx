@@ -15,7 +15,9 @@ import {
   useRefreshAction,
 } from '../shared/AdminUi.js'
 import { SCREEN_GUTTER, SPACING } from '../shared/admin-tokens.js'
+import { BAR_GLYPH, TAB_GLYPH } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
+import { useToolbarLogo } from '../shared/ToolbarLogo.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import type { RowContext } from './DeviceList.js'
 import { useCameraSwitches, useLinkedDevices, type DevicesData } from './devices-api.js'
@@ -124,6 +126,7 @@ export function DeviceDetailScreen({
     if (bindsAdminLink) adminLink.reload()
   }
   const refresh = useRefreshAction(reloadAll)
+  const logo = useToolbarLogo(device?.addonId)
 
   const subject = device ?? NO_DEVICE
   const integration = resolveDeviceIntegration(subject, known(integrations.state))
@@ -155,6 +158,7 @@ export function DeviceDetailScreen({
       <Screen title={t('devices.detail.title')} onBack={onBack}>
         <ScreenBody>
           <EmptyState
+            icon={BAR_GLYPH.devices}
             title={t('devices.detail.goneTitle')}
             body={t('devices.detail.goneBody')}
             action={{ label: t('devices.detail.back'), onPress: onBack }}
@@ -185,10 +189,22 @@ export function DeviceDetailScreen({
   }
   const knownSnapshot = known(snapshot.state)
   const tabs: readonly TabOption<DetailTab>[] = [
-    { id: 'overview', label: t('devices.tabs.overview') },
-    { id: 'logs', label: t('devices.tabs.logs') },
-    ...(hasDeviceEvents() ? [{ id: 'events' as const, label: t('devices.tabs.events') }] : []),
-    { id: 'state', label: t('devices.tabs.state') },
+    {
+      id: 'overview',
+      label: t('devices.tabs.overview'),
+      icon: TAB_GLYPH.overview,
+    },
+    { id: 'logs', label: t('devices.tabs.logs'), icon: TAB_GLYPH.logs },
+    ...(hasDeviceEvents()
+      ? [
+          {
+            id: 'events' as const,
+            label: t('devices.tabs.events'),
+            icon: TAB_GLYPH.events,
+          },
+        ]
+      : []),
+    { id: 'state', label: t('devices.tabs.state'), icon: TAB_GLYPH.state },
   ]
   return (
     <Screen
@@ -196,6 +212,7 @@ export function DeviceDetailScreen({
       subtitle={kindLabel(device.type)}
       onBack={onBack}
       actions={[refresh, ...menu]}
+      logo={logo}
     >
       <View style={styles.header}>
         <DeviceHeader

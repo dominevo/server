@@ -22,7 +22,7 @@ import {
   rowTone,
   useRefreshAction,
 } from '../shared/AdminUi.js'
-import { addonAssetPath } from '../shared/addon-icons-model.js'
+import { addonIconRef } from '../shared/addon-icons-model.js'
 import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
 import { useAssetThumbnail } from '../shared/use-addon-logos.js'
@@ -132,7 +132,7 @@ export function AddonsTab({ tabs, data, onOpenAddon }: AddonsTabProps): React.JS
                         thumbnail={thumbnail(
                           row.addon.iconAsset === null
                             ? null
-                            : addonAssetPath(row.addon.id, row.addon.iconAsset),
+                            : addonIconRef(row.addon.id, row.addon.iconAsset),
                           GLYPH.addon,
                         )}
                         badges={updateBadges(row, t)}

@@ -46,20 +46,48 @@ export function addonAssetPath(addonId: string, asset: string): string {
   return `${ASSET_ROUTE}/${encodeURIComponent(addonId)}/${path}`
 }
 
+/** The media type the host is told for an SVG asset, so it never has to guess one from the address. */
+export const SVG_MEDIA_TYPE = 'image/svg+xml'
+
+const SVG_EXTENSION = /\.svg$/i
+
 /**
- * The hub path of the logo a hint names, or `null` when no declared icon matches. The hint is an addon
- * id; a bare provider name (`reolink`) also resolves to its `provider-<name>` addon, but only when that
- * addon is known and declares an icon.
+ * The media type of a declared icon asset, by the extension its manifest declares: an SVG is named,
+ * because the host's native image decoder cannot draw one and must be told; a raster is `null`, the
+ * host's default. The address the asset is served at plays no part in the decision.
  */
-export function resolveAddonIconPath(
+export function addonIconMediaType(asset: string): string | null {
+  return SVG_EXTENSION.test(asset) ? SVG_MEDIA_TYPE : null
+}
+
+/** One addon logo: where the hub serves it, and the media type it must be drawn as (`null` = raster). */
+export interface AddonIconRef {
+  readonly path: string
+  readonly mediaType: string | null
+}
+
+/** The logo of an addon whose declared icon asset is known. */
+export function addonIconRef(addonId: string, asset: string): AddonIconRef {
+  return {
+    path: addonAssetPath(addonId, asset),
+    mediaType: addonIconMediaType(asset),
+  }
+}
+
+/**
+ * The logo a hint names, or `null` when no declared icon matches. The hint is an addon id; a bare
+ * provider name (`reolink`) also resolves to its `provider-<name>` addon, but only when that addon is
+ * known and declares an icon.
+ */
+export function resolveAddonIcon(
   icons: AddonIconMap,
   hint: string | null | undefined,
-): string | null {
+): AddonIconRef | null {
   if (hint === null || hint === undefined || hint === '') return null
   const candidates = hint.startsWith(PROVIDER_PREFIX) ? [hint] : [hint, `${PROVIDER_PREFIX}${hint}`]
   for (const id of candidates) {
     const icon = icons.get(id)
-    if (icon !== undefined) return addonAssetPath(id, icon)
+    if (icon !== undefined) return addonIconRef(id, icon)
   }
   return null
 }

@@ -7,6 +7,7 @@ import React, { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { SegmentedTabs, type TabOption } from '@dominevo/viewer-kit'
 import { SCREEN_GUTTER, SPACING } from '../shared/admin-tokens.js'
+import { TAB_GLYPH } from '../shared/glyphs.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import { AccessTab } from '../system/AccessTab.js'
 import { AddonDetailScreen } from '../system/AddonDetailScreen.js'
@@ -37,9 +38,9 @@ export function SystemSection(): React.JSX.Element {
   }
 
   const options: readonly TabOption<SystemTab>[] = [
-    { id: 'addons', label: t('system.tabs.addons') },
-    { id: 'logs', label: t('system.tabs.logs') },
-    { id: 'access', label: t('system.tabs.access') },
+    { id: 'addons', label: t('system.tabs.addons'), icon: TAB_GLYPH.addons },
+    { id: 'logs', label: t('system.tabs.logs'), icon: TAB_GLYPH.logs },
+    { id: 'access', label: t('system.tabs.access'), icon: TAB_GLYPH.access },
   ]
   const tabs = (
     <View style={styles.tabs}>

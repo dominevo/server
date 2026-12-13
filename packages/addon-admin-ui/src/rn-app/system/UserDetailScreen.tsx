@@ -42,7 +42,7 @@ import {
 import { SessionRows } from './SessionRows.js'
 import { errorText, useSetUserAccess, useSetUserAdmin, type AccessData } from './system-api.js'
 import type { GrantItem, UserSummary } from './system-schemas.js'
-import { GLYPH } from '../shared/glyphs.js'
+import { GLYPH, WIDE_GLYPH } from '../shared/glyphs.js'
 
 export interface UserDetailScreenProps {
   readonly userId: string
@@ -293,6 +293,7 @@ export function UserDetailScreen({
           {() =>
             user === null ? (
               <EmptyState
+                icon={WIDE_GLYPH.person}
                 title={t('system.user.goneTitle')}
                 action={{
                   label: t('system.user.backToAccess'),

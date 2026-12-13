@@ -8,7 +8,11 @@ import {
   BAR_GLYPH,
   BAR_GLYPH_NAMES,
   DEVICE_KIND_GLYPH,
+  FIELD_GLYPH,
   GLYPH,
+  STAT_GLYPH,
+  TAB_GLYPH,
+  WIDE_GLYPH,
   deviceKindGlyph,
 } from '../shared/glyphs.js'
 
@@ -16,6 +20,17 @@ describe('the glyph names', () => {
   it('every catalog glyph is a key of the icon catalog', () => {
     const unknown = Object.values(GLYPH).filter((name) => !isIconKey(name))
     expect(unknown).toEqual([])
+  })
+
+  it('every tab, stat, field and wide glyph is a key of the icon catalog', () => {
+    const names = [TAB_GLYPH, STAT_GLYPH, FIELD_GLYPH, WIDE_GLYPH].flatMap((table) =>
+      Object.values(table),
+    )
+    expect(names.filter((name) => !isIconKey(name))).toEqual([])
+  })
+
+  it('a wide glyph is one an API 5 bar cannot draw: a name it can belongs in BAR_GLYPH', () => {
+    expect(Object.values(WIDE_GLYPH).filter((name) => BAR_GLYPH_NAMES.includes(name))).toEqual([])
   })
 
   it('every bar glyph is one the host bar resolves', () => {

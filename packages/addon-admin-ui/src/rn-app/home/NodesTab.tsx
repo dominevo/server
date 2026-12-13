@@ -61,7 +61,9 @@ export function NodesTab({ data, onOpenNode }: NodesTabProps): React.JSX.Element
                     title={node.name}
                     subtitle={detail?.version ?? undefined}
                     thumbnail={{ glyph: node.isHub ? GLYPH.hub : GLYPH.node }}
-                    badges={node.isHub ? [{ label: t('home.nodes.hub') }] : undefined}
+                    badges={
+                      node.isHub ? [{ label: t('home.nodes.hub'), icon: BAR_GLYPH.hub }] : undefined
+                    }
                     values={loadValues(detail, t)}
                     status={rowTone(status)}
                     statusLabel={t(`home.status.${status}`)}

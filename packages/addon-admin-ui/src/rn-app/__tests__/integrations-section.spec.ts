@@ -14,7 +14,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { PLUGIN_HOST_API } from '../../server/admin-native-app'
-import { rowTag, thumbAttrs } from './thumb-attrs.js'
+import { FAKE_EXPO_IMAGE, rowTag, thumbAttrs } from './thumb-attrs.js'
 import {
   RAW_DESCRIPTION,
   RAW_DEVICES,
@@ -59,7 +59,16 @@ interface FakeShell {
 }
 interface FakeSheet {
   readonly title: string
-  readonly fields: readonly { readonly id: string; readonly label: string }[]
+  readonly note?: string
+  readonly fields: readonly {
+    readonly id: string
+    readonly label: string
+    readonly kind?: string
+    readonly options?: readonly {
+      readonly value: string
+      readonly label: string
+    }[]
+  }[]
   readonly values: Readonly<Record<string, string>>
   readonly onChange: (id: string, value: string) => void
   readonly onSecretChange: (id: string, change: SecretChange) => void
@@ -155,6 +164,7 @@ function passthrough(name: string): React.FC<Props> {
     ].join(' | ')
     const extras: React.ReactNode[] = []
     if (React.isValidElement(props.trailing)) extras.push(props.trailing)
+    if (React.isValidElement(props.logo)) extras.push(props.logo)
     if (isPressAction(props.action))
       extras.push(pressButton(props.action.label, props.action.onPress, 'action'))
     if (Array.isArray(props.actions)) {
@@ -300,6 +310,7 @@ function sectionOf(host: FakeHost): FakeSection {
   const modules: Readonly<Record<string, unknown>> = {
     react: React,
     'react-native': FAKE_RN,
+    'expo-image': FAKE_EXPO_IMAGE,
     '@dominevo/viewer-kit': fakeKit(host),
   }
   const module: { exports: unknown } = { exports: {} }
@@ -431,10 +442,35 @@ describe('the Integrations list', () => {
     const garage = rowTag(html, 'Garage recorder')
     expect(garage).toContain('data-logo="hub:/api/addon-assets/provider-cam/assets/icon.svg"')
     expect(garage).toContain('data-auth="Bearer test"')
+    // An SVG is named as one: a phone's image decoder draws it only when told.
+    expect(garage).toContain('data-media="image/svg+xml"')
     // An icon NAME is not a file: no address is made up for it, the glyph stands in.
     const bridge = rowTag(html, 'Éclair bridge')
     expect(bridge).not.toContain('data-logo')
     expect(bridge).toContain('data-glyph="plug"')
+  })
+
+  it('a raster logo is left to the host default: no media type is named', () => {
+    const addons = [{ manifest: { id: 'provider-cam', icon: 'assets/icon.png' } }]
+    const html = mountSection(newHost({ answers: { ...LISTED, 'addons.list': addons } })).html()
+    const garage = rowTag(html, 'Garage recorder')
+    expect(garage).toContain('data-logo="hub:/api/addon-assets/provider-cam/assets/icon.png"')
+    expect(garage).not.toContain('data-media')
+  })
+
+  it('the detail toolbar carries the same logo, asked with the session; none when none is declared', async () => {
+    const addons = [{ manifest: { id: 'provider-cam', icon: 'assets/icon.svg' } }]
+    const screen = mountSection(newHost({ answers: { ...ANSWERED, 'addons.list': addons } }))
+    expect(screen.html()).not.toContain('data-toolbar-logo')
+    await screen.press('Garage recorder')
+    expect(screen.html()).toContain(
+      'data-toolbar-logo="hub:/api/addon-assets/provider-cam/assets/icon.svg"',
+    )
+    expect(screen.html()).toContain('data-toolbar-auth="Bearer test"')
+    expect(screen.html()).toContain('data-fit="contain"')
+    const plain = mountSection(newHost({ answers: ANSWERED }))
+    await plain.press('Garage recorder')
+    expect(plain.html()).not.toContain('data-toolbar-logo')
   })
 
   it('draws the glyph, and asks for no image, while the addon list has not answered', () => {
@@ -573,16 +609,30 @@ describe('one integration', () => {
     const host = newHost({ answers: ANSWERED })
     const screen = mountSection(host)
     await screen.press('Garage recorder')
-    // The boolean is a setting the sheet cannot draw: it is named, not hidden.
-    expect(screen.text()).toContain('1 setting of this integration is not in this app: Use TLS.')
+    // The tag list is a setting the sheet cannot draw: it is named, not hidden.
+    expect(screen.text()).toContain('1 setting of this integration is not in this app: Labels.')
     await screen.press('Edit settings')
     expect(host.sheet?.fields.map((f) => f.label)).toEqual([
       'Name',
       'Host',
       'Port',
       'Password',
+      'Use TLS',
+      'Transport',
       'Notes',
       'Token',
+    ])
+    // The sheet says what it leaves out, and draws the switch and the choice as what they are.
+    expect(host.sheet?.note).toBe('1 setting of this integration is not in this app: Labels.')
+    expect(host.sheet?.fields.find((f) => f.id === 'secure')?.kind).toBe('boolean')
+    expect(host.sheet?.values.secure).toBe('true')
+    const transport = host.sheet?.fields.find((f) => f.id === 'transport')
+    expect([transport?.kind, transport?.options]).toEqual([
+      'select',
+      [
+        { value: 'tcp', label: 'TCP' },
+        { value: 'udp', label: 'UDP' },
+      ],
     ])
     await screen.inSheet((sheet) => sheet.onChange('host', '10.0.0.9'))
     await screen.inSheet((sheet) => sheet.onSecretChange('password', { kind: 'set', value: 'new' }))
@@ -678,7 +728,13 @@ describe('adding an integration', () => {
       {
         addonId: 'provider-cam',
         name: 'Cameras',
-        values: { host: '10.0.0.7', port: 443, password: 'pw' },
+        values: {
+          host: '10.0.0.7',
+          port: 443,
+          password: 'pw',
+          secure: true,
+          transport: 'tcp',
+        },
       },
     ])
     // The created integration is on screen, not a closed sheet over nothing.
@@ -717,11 +773,10 @@ describe('adding an integration', () => {
           title: 'S',
           fields: [
             {
-              type: 'select',
+              type: 'device-select',
               key: 'region',
               label: 'Region',
               required: true,
-              options: [{ value: 'eu', label: 'EU' }],
             },
           ],
         },

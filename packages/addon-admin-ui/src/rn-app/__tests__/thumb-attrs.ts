@@ -1,10 +1,20 @@
 /**
  * What a fake kit row keeps of its `thumbnail`, as attributes a spec can read: the image address, the
- * `Authorization` header it would be asked with, and the glyph drawn when there is no image.
+ * `Authorization` header it would be asked with, the media type it is named as, and the glyph drawn
+ * when there is no image. And the fake `expo-image` module, which keeps the same of a toolbar logo.
  */
-type ThumbAttrs = Readonly<Record<'data-logo' | 'data-auth' | 'data-glyph', string | undefined>>
+import React from 'react'
 
-const NONE: ThumbAttrs = { 'data-logo': undefined, 'data-auth': undefined, 'data-glyph': undefined }
+type ThumbAttrs = Readonly<
+  Record<'data-logo' | 'data-auth' | 'data-media' | 'data-glyph', string | undefined>
+>
+
+const NONE: ThumbAttrs = {
+  'data-logo': undefined,
+  'data-auth': undefined,
+  'data-media': undefined,
+  'data-glyph': undefined,
+}
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
@@ -20,6 +30,7 @@ export function thumbAttrs(thumbnail: unknown): ThumbAttrs {
     'data-logo': 'uri' in thumbnail ? text(thumbnail.uri) : undefined,
     'data-auth':
       headers !== null && 'Authorization' in headers ? text(headers.Authorization) : undefined,
+    'data-media': 'mediaType' in thumbnail ? text(thumbnail.mediaType) : undefined,
     'data-glyph': 'glyph' in thumbnail ? text(thumbnail.glyph) : undefined,
   }
 }
@@ -32,4 +43,22 @@ export function rowTag(html: string, title: string): string {
   if (start < 0) throw new Error(`"${title}" is not inside a row`)
   const open = html.lastIndexOf('<', start)
   return html.slice(open, html.indexOf('>', start) + 1)
+}
+
+interface FakeImageProps {
+  readonly source: {
+    readonly uri: string
+    readonly headers?: Readonly<Record<string, string>>
+  }
+  readonly contentFit?: string
+}
+
+/** The host's `expo-image`, as far as the app uses it: the image a toolbar logo is drawn with. */
+export const FAKE_EXPO_IMAGE: Readonly<Record<string, unknown>> = {
+  Image: (props: FakeImageProps): React.ReactElement =>
+    React.createElement('img', {
+      'data-toolbar-logo': props.source.uri,
+      'data-toolbar-auth': props.source.headers?.Authorization,
+      'data-fit': props.contentFit,
+    }),
 }

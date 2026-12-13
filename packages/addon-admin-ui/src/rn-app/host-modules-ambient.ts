@@ -284,3 +284,26 @@ declare module 'react-native' {
   }
   export const PanResponder: { readonly create: (config: PanResponderConfig) => PanResponderHandle }
 }
+
+/**
+ * The slice of the host's shared `expo-image` module the Admin app uses: one image, fitted whole. It
+ * decodes SVG on iOS and Android and sends the request headers on every platform.
+ */
+declare module 'expo-image' {
+  import type { ComponentType } from 'react'
+  import type { ImageStyle, StyleProp } from 'react-native'
+
+  export interface ImageSource {
+    readonly uri: string
+    readonly headers?: Readonly<Record<string, string>>
+  }
+  export interface ImageProps {
+    readonly source: ImageSource
+    readonly style?: StyleProp<ImageStyle>
+    readonly contentFit?: 'contain' | 'cover'
+    readonly accessibilityLabel?: string
+    readonly onError?: () => void
+    readonly testID?: string
+  }
+  export const Image: ComponentType<ImageProps>
+}

@@ -14,6 +14,7 @@ import {
 } from '@dominevo/viewer-kit'
 import type { AdminRead } from '../../shared/admin-read.js'
 import { ReadGate } from '../../shared/AdminUi.js'
+import { FIELD_GLYPH } from '../../shared/glyphs.js'
 import { known } from '../../shared/read-model.js'
 import { useAdminT } from '../../shared/use-admin-t.js'
 import type { Translate } from '../../i18n/index.js'
@@ -52,12 +53,14 @@ function identityItems(
       key: 'kind',
       label: t('devices.detail.kind'),
       value: kindLabel(device.type),
+      icon: FIELD_GLYPH.kind,
     },
     {
       key: 'provider',
       label: t('devices.detail.provider'),
       value: device.addonId,
       mono: true,
+      icon: FIELD_GLYPH.provider,
     },
   ]
   if (device.integrationId !== null) {
@@ -66,6 +69,7 @@ function identityItems(
       label: t('devices.detail.integration'),
       value: device.integrationId,
       mono: true,
+      icon: FIELD_GLYPH.integration,
     })
   }
   // Not drawn while the bindings are unknown: a dash would read as "no node serves it".
@@ -74,6 +78,7 @@ function identityItems(
       key: 'node',
       label: t('devices.detail.node'),
       value: nodes.join(', '),
+      icon: FIELD_GLYPH.node,
     })
   }
   if (device.location !== null) {
@@ -81,6 +86,7 @@ function identityItems(
       key: 'location',
       label: t('devices.detail.location'),
       value: device.location,
+      icon: FIELD_GLYPH.location,
     })
   }
   items.push({
@@ -88,12 +94,14 @@ function identityItems(
     label: t('devices.detail.id'),
     value: String(device.id),
     mono: true,
+    icon: FIELD_GLYPH.id,
   })
   items.push({
     key: 'stableId',
     label: t('devices.detail.stableId'),
     value: device.stableId,
     mono: true,
+    icon: FIELD_GLYPH.stableId,
   })
   if (device.alias !== null) {
     items.push({
@@ -101,6 +109,7 @@ function identityItems(
       label: t('devices.detail.alias'),
       value: device.alias,
       mono: true,
+      icon: FIELD_GLYPH.alias,
     })
   }
   return items

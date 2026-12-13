@@ -2,13 +2,15 @@
  * InstanceFormSheet — the sheet an integration's settings are typed in, for a create and for an edit:
  * the name, then the fields of the provider's form a phone can draw. The draft lives here until
  * Submit; Cancel drops it. A secret is drawn as a `SecretField`: set or not set, replace, remove,
- * never the stored value.
+ * never the stored value. A switch and a closed choice are the kit's `boolean` and `select` kinds
+ * (host API 6); what the sheet leaves out is said in its note.
  */
 import React, { useMemo, useState } from 'react'
 import { FormSheet, type FormFieldSpec, type SecretChange } from '@dominevo/viewer-kit'
 import { useAdminT } from '../shared/use-admin-t.js'
 import type { Translate } from '../i18n/index.js'
 import {
+  choiceProblem,
   initialText,
   numberProblem,
   secretIsSet,
@@ -33,6 +35,8 @@ export interface InstanceFormSheetProps {
   /** The stored values of the instance being edited; empty for a create. */
   readonly stored: StoredValues
   readonly name: string
+  /** What the sheet leaves out, said above its fields; absent when it draws the whole form. */
+  readonly note?: string
   readonly submitLabel: string
   readonly busy: boolean
   readonly onSubmit: (result: InstanceFormResult) => void
@@ -40,6 +44,15 @@ export interface InstanceFormSheetProps {
 }
 
 function validatorOf(field: DrawnField, t: Translate): FormFieldSpec['validate'] {
+  if (field.kind === 'boolean' || field.kind === 'select') {
+    return (value) => {
+      const problem = choiceProblem(field, value)
+      if (problem === null) return null
+      return t(`integrations.settings.${problem}`, {
+        choices: field.choices.map((choice) => choice.value).join(', '),
+      })
+    }
+  }
   if (field.kind !== 'number') return undefined
   return (value) => {
     const problem = numberProblem(field, value)
@@ -59,6 +72,7 @@ function specOf(field: DrawnField, stored: StoredValues, t: Translate): FormFiel
     required: field.required,
     placeholder: field.placeholder ?? undefined,
     help: field.help ?? undefined,
+    options: field.kind === 'select' ? field.choices : undefined,
     isSet: field.kind === 'secret' ? secretIsSet(stored, field.key) : undefined,
     validate: validatorOf(field, t),
   }
@@ -69,6 +83,7 @@ export function InstanceFormSheet({
   form,
   stored,
   name,
+  note,
   submitLabel,
   busy,
   onSubmit,
@@ -96,6 +111,7 @@ export function InstanceFormSheet({
     <FormSheet
       visible
       title={title}
+      note={note}
       fields={fields}
       values={values}
       secrets={secrets}

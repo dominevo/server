@@ -22,8 +22,9 @@ import {
   usePushedScreen,
   useRefreshAction,
 } from '../shared/AdminUi.js'
-import { BAR_GLYPH, GLYPH, deviceKindGlyph } from '../shared/glyphs.js'
+import { BAR_GLYPH, FIELD_GLYPH, GLYPH, deviceKindGlyph } from '../shared/glyphs.js'
 import { known } from '../shared/read-model.js'
+import { useToolbarLogo } from '../shared/ToolbarLogo.js'
 import { useAddonLogos } from '../shared/use-addon-logos.js'
 import { useAdminT } from '../shared/use-admin-t.js'
 import type { Translate } from '../i18n/index.js'
@@ -60,17 +61,20 @@ function aboutItems(
       key: 'provider',
       label: t('integrations.detail.provider'),
       value: providerName,
+      icon: FIELD_GLYPH.provider,
     },
     {
       key: 'addon',
       label: t('integrations.detail.addon'),
       value: row.addonId,
       mono: true,
+      icon: FIELD_GLYPH.addon,
     },
     {
       key: 'devices',
       label: t('integrations.detail.deviceCount'),
       value: deviceCount,
+      icon: FIELD_GLYPH.devices,
     },
   ]
   if (instance !== null && instance.lastCheckedAt !== null) {
@@ -78,6 +82,7 @@ function aboutItems(
       key: 'checked',
       label: t('integrations.detail.lastChecked'),
       value: new Date(instance.lastCheckedAt).toLocaleString(language),
+      icon: FIELD_GLYPH.checked,
     })
   }
   return items
@@ -164,6 +169,7 @@ export function IntegrationDetailScreen({
 
   const rows = known(data.integrations.state)
   const row = rows?.find((r) => r.id === integrationId) ?? null
+  const logo = useToolbarLogo(row?.addonId)
   // The provider answers for its instances only while its addon runs.
   const providerUp = row !== null && row.processState === RUNNING
   const instance = useInstance(row?.addonId ?? '', integrationId, providerUp)
@@ -221,6 +227,7 @@ export function IntegrationDetailScreen({
       subtitle={row.fixed ? t('integrations.detail.builtin') : providerName}
       onBack={onBack}
       actions={[refresh]}
+      logo={logo}
     >
       <ScreenBody>
         <Section>

@@ -202,6 +202,17 @@ export const RAW_FORM = {
           required: true,
         },
         { type: 'boolean', key: 'secure', label: 'Use TLS', default: true },
+        {
+          type: 'select',
+          key: 'transport',
+          label: 'Transport',
+          default: 'tcp',
+          options: [
+            { value: 'tcp', label: 'TCP' },
+            { value: 'udp', label: 'UDP' },
+          ],
+        },
+        { type: 'tags', key: 'labels', label: 'Labels' },
         { type: 'separator' },
         {
           type: 'group',

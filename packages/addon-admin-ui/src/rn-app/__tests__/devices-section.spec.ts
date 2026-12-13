@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { rowTag, thumbAttrs } from './thumb-attrs.js'
+import { FAKE_EXPO_IMAGE, rowTag, thumbAttrs } from './thumb-attrs.js'
 import {
   RAW_BINDINGS,
   RAW_CAMERA,
@@ -223,6 +223,7 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
     ScreenToolbar: (props: {
       readonly title?: string
       readonly subtitle?: string
+      readonly logo?: React.ReactNode
       readonly actions?: readonly {
         readonly id: string
         readonly label: string
@@ -233,6 +234,7 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
         'div',
         { 'data-kit': 'ScreenToolbar' },
         `${props.title ?? ''} ${props.subtitle ?? ''}`,
+        props.logo,
         (props.actions ?? []).map((action) =>
           React.createElement(
             'button',
@@ -365,6 +367,7 @@ function open(answers: Answers, overrides: Partial<FakeHost> = {}): Mounted {
   const modules: Readonly<Record<string, unknown>> = {
     react: React,
     'react-native': FAKE_RN,
+    'expo-image': FAKE_EXPO_IMAGE,
     '@dominevo/viewer-kit': fakeKit(host),
   }
   const module: { exports: { default?: React.ComponentType } } = {
@@ -471,6 +474,19 @@ describe('the device list', () => {
     const boiler = rowTag(html, 'Boiler room')
     expect(boiler).not.toContain('data-logo')
     expect(boiler).toContain('data-glyph="box"')
+  })
+  it('the device page carries the provider logo in its toolbar; none when the addon declares none', async () => {
+    const addons = [{ manifest: { id: 'provider-rtsp', icon: 'assets/icon.svg' } }]
+    const app = open({ ...ANSWERED, 'addons.list': addons })
+    expect(app.html()).not.toContain('data-toolbar-logo')
+    await app.press('Front door')
+    expect(app.html()).toContain(
+      'data-toolbar-logo="hub:/api/addon-assets/provider-rtsp/assets/icon.svg"',
+    )
+    expect(app.html()).toContain('data-toolbar-auth="Bearer test"')
+    const plain = open(ANSWERED)
+    await plain.press('Front door')
+    expect(plain.html()).not.toContain('data-toolbar-logo')
   })
   it('a hub with no device is an empty state', () => {
     expect(open({ ...ANSWERED, 'deviceManager.listAll': [] }).text()).toContain('No devices')

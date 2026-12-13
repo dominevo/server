@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   SECRET_CLEAR,
+  choiceProblem,
   createValues,
   editPatch,
   initialText,
@@ -34,18 +35,20 @@ function draft(over: Partial<FormDraft> = {}): FormDraft {
 }
 
 describe('an instance form read for a phone sheet', () => {
-  it('draws text, numbers, long text and secrets, groups included', () => {
+  it('draws text, numbers, long text, secrets, switches and closed choices, groups included', () => {
     expect(FORM.fields.map((f) => [f.key, f.kind])).toEqual([
       ['host', 'text'],
       ['port', 'number'],
       ['password', 'secret'],
+      ['secure', 'boolean'],
+      ['transport', 'select'],
       ['notes', 'multiline'],
       ['token', 'secret'],
       ['proxy', 'text'],
     ])
   })
   it('counts an input it cannot draw instead of dropping it, and ignores a separator', () => {
-    expect(FORM.undrawn.map((f) => f.key)).toEqual(['secure'])
+    expect(FORM.undrawn.map((f) => f.key)).toEqual(['labels'])
   })
   it('an answer that is not a form is refused, a form with no field is a form', () => {
     expect(parseInstanceForm({ sections: 'x' })).toBeNull()
@@ -89,17 +92,85 @@ describe('an instance form read for a phone sheet', () => {
       visibleFields(FORM, stored, {}).map((f) => f.key)
     expect(keys(STORED)).not.toContain('proxy')
     expect(keys({ ...STORED, secure: false })).toContain('proxy')
-    // The create form: the undrawn switch holds its default (true).
+    // The create form: the switch holds its default (true).
     expect(keys({})).not.toContain('proxy')
   })
+  it('a switch flipped in the sheet shows and hides the fields that depend on it', () => {
+    const shown = (secure: string): string[] =>
+      visibleFields(FORM, STORED, { ...initialText(FORM, STORED), secure }).map((f) => f.key)
+    expect(shown('false')).toContain('proxy')
+    expect(shown('true')).not.toContain('proxy')
+  })
+  it('a switch shows on only for true: a missing value is off, never on', () => {
+    const form = formOf({
+      sections: [{ id: 's', fields: [{ type: 'boolean', key: 'b', label: 'B' }] }],
+    })
+    expect(initialText(form, {})).toEqual({ b: 'false' })
+    expect(initialText(form, { b: true })).toEqual({ b: 'true' })
+    expect(initialText(form, { b: 'yes' })).toEqual({ b: 'false' })
+    expect(initialText(FORM, {})).toMatchObject({
+      secure: 'true',
+      transport: 'tcp',
+    })
+  })
+  it('a choice is drawn only when its options are closed and whole', () => {
+    const select = (extra: Record<string, unknown>): InstanceForm =>
+      formOf({
+        sections: [
+          {
+            id: 's',
+            fields: [{ type: 'select', key: 'k', label: 'K', ...extra }],
+          },
+        ],
+      })
+    const options = [{ value: 'a', label: 'A' }, { value: 'b' }]
+    expect(select({ options }).fields[0]?.choices).toEqual([
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'b' },
+    ])
+    for (const extra of [
+      {},
+      { options: [] },
+      { options: [{ label: 'no value' }] },
+      { options, optionsFrom: 'catalog' },
+      { options, discoverOptions: { kind: 'x' } },
+      { options, dependsOn: { other: 1 } },
+      { options, disabled: true },
+    ]) {
+      const form = select(extra)
+      expect([extra, form.fields.length, form.undrawn.map((f) => f.key)]).toEqual([extra, 0, ['k']])
+    }
+  })
+  it('a switch or a choice typed as free text by an older host is checked', () => {
+    const field = (key: string): (typeof FORM.fields)[number] => {
+      const found = FORM.fields.find((f) => f.key === key)
+      if (found === undefined) throw new Error(`no ${key} field`)
+      return found
+    }
+    expect(choiceProblem(field('secure'), 'true')).toBeNull()
+    expect(choiceProblem(field('secure'), 'false')).toBeNull()
+    expect(choiceProblem(field('secure'), 'yes')).toBe('notABoolean')
+    expect(choiceProblem(field('secure'), '')).toBe('notABoolean')
+    expect(choiceProblem(field('transport'), 'udp')).toBeNull()
+    expect(choiceProblem(field('transport'), '')).toBeNull()
+    expect(choiceProblem(field('transport'), 'sctp')).toBe('notAChoice')
+    expect(choiceProblem(field('host'), 'anything')).toBeNull()
+  })
   it('an undrawn input blocks a create only when it is required and holds nothing', () => {
-    expect(leftOut(FORM, {}, {}).all.map((f) => f.label)).toEqual(['Use TLS'])
+    expect(leftOut(FORM, {}, {}).all.map((f) => f.label)).toEqual(['Labels'])
     expect(leftOut(FORM, {}, {}).blocking).toEqual([])
     const needy = formOf({
       sections: [
         {
           id: 's',
-          fields: [{ type: 'select', key: 'region', label: 'Region', required: true }],
+          fields: [
+            {
+              type: 'device-select',
+              key: 'region',
+              label: 'Region',
+              required: true,
+            },
+          ],
         },
       ],
     })
@@ -131,6 +202,18 @@ describe('what a save sends', () => {
       notes: 'north wall',
     })
   })
+  it('a switch is sent as a boolean and a choice as its value, only when changed', () => {
+    const text = {
+      ...initialText(FORM, STORED),
+      secure: 'false',
+      transport: 'udp',
+    }
+    expect(editPatch(draft({ text }))).toEqual({
+      secure: false,
+      transport: 'udp',
+    })
+    expect(editPatch(draft({ text: { ...text, secure: 'true', transport: 'tcp' } }))).toEqual({})
+  })
   it('a secret is replaced, cleared or kept, never echoed', () => {
     expect(editPatch(draft({ secrets: { password: { kind: 'set', value: 'new' } } }))).toEqual({
       password: 'new',
@@ -152,6 +235,8 @@ describe('what a save sends', () => {
       host: 'cam.local',
       port: 443,
       password: 'pw',
+      secure: true,
+      transport: 'tcp',
     })
   })
   it('a hidden field is never sent', () => {

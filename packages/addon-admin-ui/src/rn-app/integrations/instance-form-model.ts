@@ -1,15 +1,29 @@
 /**
  * instance-form-model — an instance form as the hub serves it (`integrationInstances.instanceFormSchema`)
- * read into the fields a phone sheet can draw, pure. The sheet draws text, long text, numbers and
- * secrets; every other input of the form is counted as `undrawn`, so a screen can say what it leaves
- * out instead of pretending the form is complete.
+ * read into the fields a phone sheet can draw, pure. The sheet draws text, long text, numbers,
+ * secrets, switches and closed choices; every other input of the form is counted as `undrawn`, so a
+ * screen can say what it leaves out instead of pretending the form is complete.
+ *
+ * A switch and a choice are host API 6 field kinds. An older host draws an unknown kind as free text,
+ * so both carry a check of the typed text (`choiceProblem`): what is sent is always a boolean, or one
+ * of the options.
  *
  * A secret never has a value here: the hub serves a view of it (set or not), and a save sends a typed
  * replacement, a clear instruction, or nothing at all.
  */
 import { isRecord, num, str } from '../shared/parse.js'
 
-export type DrawnKind = 'text' | 'multiline' | 'number' | 'secret'
+export type DrawnKind = 'text' | 'multiline' | 'number' | 'secret' | 'boolean' | 'select'
+
+/** One choice of a `select` field. */
+export interface FieldChoice {
+  readonly value: string
+  readonly label: string
+}
+
+/** The text a switch holds in the sheet's values (the kit's `boolean` kind). */
+export const BOOLEAN_ON = 'true'
+export const BOOLEAN_OFF = 'false'
 
 /** A sibling's value a field depends on to be shown. */
 export interface FieldCondition {
@@ -29,12 +43,14 @@ export interface DrawnField {
   readonly help: string | null
   readonly min: number | null
   readonly max: number | null
+  /** The choices of a `select`; empty for every other kind. */
+  readonly choices: readonly FieldChoice[]
   /** What the form shows before any edit: the served value, else the default. Never set for a secret. */
   readonly served: unknown
   readonly showWhen: FieldCondition | null
 }
 
-/** An input of the form the sheet cannot draw (a switch, a choice, a picker). */
+/** An input of the form the sheet cannot draw (a picker, a list, a choice fetched from the provider). */
 export interface UndrawnField {
   readonly key: string
   readonly label: string
@@ -87,11 +103,36 @@ function parseCondition(raw: unknown): FieldCondition | null {
   }
 }
 
-function drawnKind(type: string, secret: boolean): DrawnKind | null {
+/** The keys that make a select's options depend on something the sheet does not have. */
+const DYNAMIC_OPTION_KEYS = ['optionsFrom', 'discoverOptions', 'dependsOn'] as const
+
+/**
+ * The choices of a select the sheet can draw whole: every option a `{ value, label }` of text, at
+ * least one, and none of them fetched or derived. Anything else is `null`: the field is left out.
+ */
+function closedChoices(raw: Readonly<Record<string, unknown>>): readonly FieldChoice[] | null {
+  if (DYNAMIC_OPTION_KEYS.some((key) => raw[key] !== undefined)) return null
+  if (!Array.isArray(raw.options) || raw.options.length === 0) return null
+  const choices: FieldChoice[] = []
+  for (const option of raw.options) {
+    const value = isRecord(option) ? str(option.value) : null
+    if (value === null || !isRecord(option)) return null
+    choices.push({ value, label: str(option.label) ?? value })
+  }
+  return choices
+}
+
+function drawnKind(
+  type: string,
+  secret: boolean,
+  choices: readonly FieldChoice[] | null,
+): DrawnKind | null {
   if (type === 'password' || (secret && (type === 'text' || type === 'textarea'))) return 'secret'
   if (type === 'text') return 'text'
   if (type === 'textarea') return 'multiline'
-  return type === 'number' ? 'number' : null
+  if (type === 'number') return 'number'
+  if (type === 'boolean') return 'boolean'
+  return type === 'select' && choices !== null ? 'select' : null
 }
 
 /** A group's own fields, or the fields of every tab of a tabbed group. */
@@ -121,7 +162,8 @@ function collect(raw: unknown, into: Collected): boolean {
   const label = str(raw.label) ?? key
   const required = raw.required === true
   const showWhen = parseCondition(raw.showWhen)
-  const kind = raw.disabled === true ? null : drawnKind(type, raw.secret === true)
+  const choices = type === 'select' ? closedChoices(raw) : null
+  const kind = raw.disabled === true ? null : drawnKind(type, raw.secret === true, choices)
   const served = 'value' in raw && raw.value !== undefined ? raw.value : raw.default
   if (kind === null) {
     into.undrawn.push({ key, label, required, served, showWhen })
@@ -136,6 +178,7 @@ function collect(raw: unknown, into: Collected): boolean {
     help: str(raw.description),
     min: num(raw.min),
     max: num(raw.max),
+    choices: kind === 'select' && choices !== null ? choices : [],
     served: kind === 'secret' ? undefined : served,
     showWhen,
   })
@@ -158,12 +201,18 @@ function asText(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
 }
 
+/** A switch is on only for `true` (or its text); anything else, absent included, is off. */
+function switchText(value: unknown): string {
+  return value === true || value === BOOLEAN_ON ? BOOLEAN_ON : BOOLEAN_OFF
+}
+
 /** What each drawn, non-secret field shows before any edit: the stored value, else what the form served. */
 export function initialText(form: InstanceForm, stored: StoredValues): TextValues {
   const out: Record<string, string> = {}
   for (const field of form.fields) {
     if (field.kind === 'secret') continue
-    out[field.key] = asText(field.key in stored ? stored[field.key] : field.served)
+    const value = field.key in stored ? stored[field.key] : field.served
+    out[field.key] = field.kind === 'boolean' ? switchText(value) : asText(value)
   }
   return out
 }
@@ -234,7 +283,23 @@ export function numberProblem(field: DrawnField, text: string): NumberProblem | 
   return field.max !== null && value > field.max ? 'tooLarge' : null
 }
 
+/** A message key when a switch's or a choice's text is not one it can hold, `null` when it is. */
+export type ChoiceProblem = 'notABoolean' | 'notAChoice'
+
+/**
+ * A host that knows the `boolean` and `select` kinds can only produce an acceptable text; a host
+ * that draws them as free text cannot be trusted to. An empty choice is "nothing chosen", not a problem.
+ */
+export function choiceProblem(field: DrawnField, text: string): ChoiceProblem | null {
+  if (field.kind === 'boolean') {
+    return text === BOOLEAN_ON || text === BOOLEAN_OFF ? null : 'notABoolean'
+  }
+  if (field.kind !== 'select' || text === '') return null
+  return field.choices.some((choice) => choice.value === text) ? null : 'notAChoice'
+}
+
 function wireValue(field: DrawnField, text: string): unknown {
+  if (field.kind === 'boolean') return text === BOOLEAN_ON
   if (field.kind !== 'number') return text
   return text.trim() === '' ? null : Number(text.trim().replace(',', '.'))
 }

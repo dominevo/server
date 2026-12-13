@@ -8,6 +8,7 @@ import React from 'react'
 import { Section, StatTile } from '@dominevo/viewer-kit'
 import type { AdminRead } from '../../shared/admin-read.js'
 import { TileRow, TileSlot } from '../../shared/AdminUi.js'
+import { STAT_GLYPH } from '../../shared/glyphs.js'
 import { known } from '../../shared/read-model.js'
 import { useAdminT } from '../../shared/use-admin-t.js'
 import { useAudioLevel, useCameraMetrics, usePipelineAssignment } from './detail-api.js'
@@ -47,12 +48,14 @@ export function CameraHero({ live }: { readonly live: CameraLive }): React.JSX.E
       <TileSlot>
         <StatTile
           label={t('devices.stats.phase')}
+          icon={STAT_GLYPH.phase}
           value={phase === null ? null : t(`devices.stats.phase.${phase}`, { defaultValue: phase })}
         />
       </TileSlot>
       <TileSlot>
         <StatTile
           label={t('devices.stats.fps')}
+          icon={STAT_GLYPH.fps}
           value={metrics?.actualFps}
           unit="fps"
           format={{ decimals: 1 }}
@@ -61,6 +64,7 @@ export function CameraHero({ live }: { readonly live: CameraLive }): React.JSX.E
       <TileSlot>
         <StatTile
           label={t('devices.stats.inference')}
+          icon={STAT_GLYPH.inference}
           value={metrics?.avgInferenceTimeMs}
           unit="ms"
           format={{ decimals: 0 }}
@@ -69,6 +73,7 @@ export function CameraHero({ live }: { readonly live: CameraLive }): React.JSX.E
       <TileSlot>
         <StatTile
           label={t('devices.stats.audio')}
+          icon={STAT_GLYPH.audio}
           value={audio?.dbfs}
           unit="dBFS"
           format={{ decimals: 1 }}
@@ -90,16 +95,33 @@ export function CameraQuickStats({
     <Section title={t('devices.stats.title')} bare>
       <TileRow>
         <TileSlot>
-          <StatTile label={t('devices.stats.mode')} value={metrics.detectionMode} />
+          <StatTile
+            label={t('devices.stats.mode')}
+            value={metrics.detectionMode}
+            icon={STAT_GLYPH.mode}
+          />
         </TileSlot>
         <TileSlot>
-          <StatTile label={t('devices.stats.targetFps')} value={metrics.configuredFps} unit="fps" />
+          <StatTile
+            label={t('devices.stats.targetFps')}
+            value={metrics.configuredFps}
+            unit="fps"
+            icon={STAT_GLYPH.targetFps}
+          />
         </TileSlot>
         <TileSlot>
-          <StatTile label={t('devices.stats.queue')} value={metrics.queueDepth} />
+          <StatTile
+            label={t('devices.stats.queue')}
+            value={metrics.queueDepth}
+            icon={STAT_GLYPH.queue}
+          />
         </TileSlot>
         <TileSlot>
-          <StatTile label={t('devices.stats.dropped')} value={metrics.droppedFrames} />
+          <StatTile
+            label={t('devices.stats.dropped')}
+            value={metrics.droppedFrames}
+            icon={STAT_GLYPH.dropped}
+          />
         </TileSlot>
       </TileRow>
     </Section>

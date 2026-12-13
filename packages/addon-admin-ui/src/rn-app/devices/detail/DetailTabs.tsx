@@ -9,6 +9,7 @@ import { CodeBlock, DeviceEvents, EmptyState, KeyValueCard, LogView } from '@dom
 import type { AdminRead } from '../../shared/admin-read.js'
 import { BlockSkeleton, ReadError, ReadGate, ScreenBody } from '../../shared/AdminUi.js'
 import { SCREEN_GUTTER, SPACING } from '../../shared/admin-tokens.js'
+import { BAR_GLYPH } from '../../shared/glyphs.js'
 import { useAdminT } from '../../shared/use-admin-t.js'
 import { logLinesOf } from '../../system/logs-model.js'
 import type { SystemLogLevel } from '../../system/system-schemas.js'
@@ -49,7 +50,11 @@ export function DeviceLogsTab({ deviceId, deviceType }: DeviceLogsTabProps): Rea
           level={level}
           onLevelChange={setLevel}
           empty={
-            <EmptyState title={t('devices.logs.emptyTitle')} body={t('devices.logs.emptyBody')} />
+            <EmptyState
+              icon={BAR_GLYPH.logs}
+              title={t('devices.logs.emptyTitle')}
+              body={t('devices.logs.emptyBody')}
+            />
           }
         />
       )}
@@ -79,6 +84,7 @@ export function DeviceStateTab({ snapshot }: DeviceStateTabProps): React.JSX.Ele
           if (sections.length === 0)
             return (
               <EmptyState
+                icon={BAR_GLYPH.state}
                 title={t('devices.state.emptyTitle')}
                 body={t('devices.state.emptyBody')}
               />

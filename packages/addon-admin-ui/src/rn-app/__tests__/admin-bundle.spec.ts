@@ -13,6 +13,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PLUGIN_HOST_API } from '../../server/admin-native-app'
+import { FAKE_EXPO_IMAGE } from './thumb-attrs.js'
 import { RAW_AGENT, RAW_DIRECTORY, RAW_HUB, RAW_LOCATIONS, RAW_STATUS } from './fixtures.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -218,6 +219,7 @@ function mount(host: FakeHost): PluginModule {
   const modules: Readonly<Record<string, unknown>> = {
     react: React,
     'react-native': FAKE_RN,
+    'expo-image': FAKE_EXPO_IMAGE,
     '@dominevo/viewer-kit': fakeKit(host),
   }
   const module: { exports: unknown } = { exports: {} }
@@ -276,7 +278,9 @@ const ANSWERED: Answers = {
 describe('the Admin app bundle', () => {
   it('requires only host modules and bundles no schema library', () => {
     const ids = [...native().matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1])
-    expect(new Set(ids)).toEqual(new Set(['react', 'react-native', '@dominevo/viewer-kit']))
+    expect(new Set(ids)).toEqual(
+      new Set(['react', 'react-native', 'expo-image', '@dominevo/viewer-kit']),
+    )
     expect(native()).not.toMatch(/ZodError|ZodType/)
   })
   it('has no let/const for Hermes', () => {

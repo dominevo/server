@@ -61,6 +61,13 @@ export function InstanceSettings({
     <ReadGate read={form} label={t('integrations.settings.title')} compact>
       {(schema) => {
         const missing = leftOut(schema, instance.formValues, {}).all
+        const leftOutText =
+          missing.length === 0
+            ? undefined
+            : t('integrations.settings.leftOut', {
+                count: missing.length,
+                labels: missing.map((f) => f.label).join(', '),
+              })
         return (
           <>
             <Section title={t('integrations.settings.title')}>
@@ -70,14 +77,7 @@ export function InstanceSettings({
                 onPress={() => setOpen(true)}
               />
             </Section>
-            {missing.length === 0 ? null : (
-              <Note>
-                {t('integrations.settings.leftOut', {
-                  count: missing.length,
-                  labels: missing.map((f) => f.label).join(', '),
-                })}
-              </Note>
-            )}
+            {leftOutText === undefined ? null : <Note>{leftOutText}</Note>}
             {open ? (
               <InstanceFormSheet
                 title={t('integrations.settings.sheetTitle', {
@@ -86,6 +86,7 @@ export function InstanceSettings({
                 form={schema}
                 stored={instance.formValues}
                 name={row.name}
+                note={leftOutText}
                 submitLabel={t('integrations.settings.save')}
                 busy={update.isPending}
                 onSubmit={(result) => void onSubmit(result)}

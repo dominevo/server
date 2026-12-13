@@ -19,7 +19,7 @@ import {
   storageHealth,
   type HealthInputs,
 } from './health-model.js'
-import { GLYPH } from '../shared/glyphs.js'
+import { GLYPH, STAT_GLYPH } from '../shared/glyphs.js'
 
 export interface OverviewTabProps {
   readonly data: HomeData
@@ -64,6 +64,7 @@ export function OverviewTab({ data, onOpenNode }: OverviewTabProps): React.JSX.E
               return (
                 <StatTile
                   label={t('home.overview.nodesOnline')}
+                  icon={STAT_GLYPH.nodes}
                   value={`${String(counts.online)} / ${String(counts.total)}`}
                 />
               )
@@ -77,6 +78,7 @@ export function OverviewTab({ data, onOpenNode }: OverviewTabProps): React.JSX.E
               return (
                 <StatTile
                   label={t('home.overview.runnersRunning')}
+                  icon={STAT_GLYPH.runners}
                   value={`${String(health.running)} / ${String(health.total)}`}
                 />
               )
@@ -90,6 +92,7 @@ export function OverviewTab({ data, onOpenNode }: OverviewTabProps): React.JSX.E
               return (
                 <StatTile
                   label={t('home.overview.storageFullest')}
+                  icon={STAT_GLYPH.storage}
                   value={fullest === undefined ? null : Math.round(fullest.usedFraction * PERCENT)}
                   unit="%"
                 />
@@ -102,6 +105,7 @@ export function OverviewTab({ data, onOpenNode }: OverviewTabProps): React.JSX.E
             {(list) => (
               <StatTile
                 label={t('home.overview.addonUpdates')}
+                icon={STAT_GLYPH.updates}
                 value={pendingUpdates(list).addons}
               />
             )}

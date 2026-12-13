@@ -3,11 +3,16 @@
  * catalog (lucide names); the host draws nothing for a name it does not know, so a spec holds every
  * name here against the catalog.
  *
- * Two host resolvers exist and they do not know the same names:
+ * Which names a host knows depends on where the name is drawn and on the host's API:
  * - `GLYPH` is drawn through the kit's `Icon`, a row's `thumbnail.glyph` or its `statusGlyph`: the
- *   whole catalog.
- * - `BAR_GLYPH` is for a toolbar action, an empty state, a badge and a row-menu item: only the bar
- *   glyphs and the app glyph set. A name outside that set draws the host's neutral glyph there.
+ *   whole catalog, on every host.
+ * - `BAR_GLYPH` is for a toolbar action, an empty state, a badge and a row-menu item. A host of API 5
+ *   resolves only the bar glyphs and the app glyph set there (any other name is its neutral glyph), so
+ *   these names stay inside that set and draw the same on every host.
+ * - `TAB_GLYPH`, `STAT_GLYPH` and `FIELD_GLYPH` go to props a host of API 6 added (`icon` on a tab, a
+ *   stat tile, a key-value row): the whole catalog. An older host ignores the prop.
+ * - `WIDE_GLYPH` is for a badge or an empty state whose right glyph is outside the bar set: the whole
+ *   catalog on a host of API 6, the neutral glyph on an older one.
  */
 
 export const GLYPH = {
@@ -54,6 +59,74 @@ export const BAR_GLYPH = {
   current: 'check',
   update: 'download',
   admin: 'lock',
+  state: 'database',
+  hub: 'home',
+  building: 'hammer',
+  network: 'network',
+} as const
+
+/** The glyph of each tab of the app's tab strips. */
+export const TAB_GLYPH = {
+  overview: 'layout-dashboard',
+  logs: 'scroll-text',
+  events: 'bell',
+  state: 'database',
+  nodes: 'server',
+  addons: 'puzzle',
+  access: 'users',
+} as const
+
+/** The glyph before a stat tile's label. */
+export const STAT_GLYPH = {
+  phase: 'activity',
+  fps: 'gauge',
+  inference: 'brain',
+  audio: 'audio-lines',
+  mode: 'scan-search',
+  targetFps: 'target',
+  queue: 'layers',
+  dropped: 'circle-slash',
+  bitrate: 'activity',
+  nominalBitrate: 'gauge',
+  peakBitrate: 'trending-up',
+  packetLoss: 'triangle-alert',
+  nodes: 'server',
+  runners: 'cpu',
+  storage: 'hard-drive',
+  updates: 'package',
+  cpu: 'cpu',
+  memory: 'memory-stick',
+  cores: 'microchip',
+} as const
+
+/** The glyph before a key-value row's label. */
+export const FIELD_GLYPH = {
+  kind: 'shapes',
+  provider: 'plug',
+  integration: 'cable',
+  addon: 'puzzle',
+  node: 'server',
+  location: 'map-pin',
+  id: 'hash',
+  stableId: 'key-round',
+  alias: 'tag',
+  devices: 'monitor-smartphone',
+  checked: 'clock',
+  version: 'tag',
+  latestVersion: 'circle-arrow-up',
+  stagedVersion: 'package',
+  hostname: 'server',
+  platform: 'monitor',
+  cpu: 'cpu',
+  addresses: 'network',
+} as const
+
+export const WIDE_GLYPH = {
+  people: 'users',
+  person: 'user',
+  battery: 'battery',
+  batteryLow: 'battery-low',
+  batteryCharging: 'battery-charging',
 } as const
 
 /** The names `BAR_GLYPH` may use: the host bar's own glyphs, then its app glyph set. */

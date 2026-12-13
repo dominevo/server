@@ -19,7 +19,7 @@ import { CreateUserSheet } from './CreateUserSheet.js'
 import { SessionRows } from './SessionRows.js'
 import type { AccessData } from './system-api.js'
 import type { UserSummary } from './system-schemas.js'
-import { BAR_GLYPH, GLYPH } from '../shared/glyphs.js'
+import { BAR_GLYPH, GLYPH, WIDE_GLYPH } from '../shared/glyphs.js'
 
 export interface AccessTabProps {
   /** The section's tab strip, drawn under the toolbar. */
@@ -65,6 +65,7 @@ export function AccessTab({ tabs, data, onOpenUser }: AccessTabProps): React.JSX
           {(list) =>
             list.length === 0 ? (
               <EmptyState
+                icon={WIDE_GLYPH.people}
                 title={t('system.access.noUsersTitle')}
                 action={{
                   label: t('system.newUser.title'),
