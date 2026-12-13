@@ -16,7 +16,10 @@ import { z } from 'zod'
 import { EventCategory } from '../enums/event-category.js'
 import { EVENT_CATEGORY_GROUPS, type EventCategoryGroup } from '../enums/event-category-catalog.js'
 import type { Phrase } from '../i18n/phrase.js'
-import { type NotificationCategory, NotificationCategorySchema } from '../notification/category.js'
+import {
+  type NotificationCategory,
+  NotificationCategorySchema,
+} from '../notification/category-values.js'
 import type { IEventBus } from '../interfaces/event-bus.js'
 import { createEvent } from '../interfaces/event-bus.js'
 
