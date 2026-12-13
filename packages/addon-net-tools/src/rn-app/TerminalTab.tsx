@@ -93,7 +93,7 @@ export interface TerminalTabProps {
 
 export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.Element {
   const t = useNetT()
-  const window = useWindowDimensions()
+  const windowSize = useWindowDimensions()
   const { colors } = useKitTheme()
   const hubUrl = useHubUrl()
   const authHeaders = useAuthHeaders()
@@ -229,7 +229,7 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
         >
           {status}
         </Text>
-        {terminalNeedsKeyCheck(view) ? (
+        {view.kind !== 'starting' && view.kind !== 'no-webview' && terminalNeedsKeyCheck(view) ? (
           <ActionButton label={t('net.key.check')} icon="info" onPress={onCheckKey} />
         ) : ended ? (
           <ActionButton label={t('net.terminal.reconnect')} icon="refresh" onPress={reconnect} />
@@ -241,7 +241,7 @@ export function TerminalTab({ host, onCheckKey }: TerminalTabProps): React.JSX.E
         onMessage={onPage}
         onUnavailable={onUnavailable}
       />
-      {keyRowShown(window) ? (
+      {keyRowShown(windowSize) ? (
         <View
           style={[
             styles.keys,
