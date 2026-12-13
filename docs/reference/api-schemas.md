@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1365 shared schemas.**
+**1366 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2665,6 +2665,10 @@ Enum: `"motion" \| "object" \| "audio"`
 - `width`: `number`
 - `height`: `number`
 
+### `EventMediaAudioOmittedSchema`
+
+Enum: `"no-audio-track" \| "muted" \| "not-retained" \| "codec-unsupported" \| "no-ffmpeg" \| "encode-failed" \| "over-budget"`
+
 ### `EventMediaCoverageSchema`
 
 - `fromTs`: `number`
@@ -2673,7 +2677,7 @@ Enum: `"motion" \| "object" \| "audio"`
 
 ### `EventMediaKindSchema`
 
-Enum: `"mp4" \| "gif"`
+Enum: `"mp4" \| "gif" \| "audio"`
 
 ### `EventMediaProductionSchema`
 
@@ -2681,6 +2685,8 @@ Enum: `"mp4" \| "gif"`
 - `coverage`: `EventMediaCoverageSchema`
 - `profile`: `CamProfileSchema`
 - `video`: `"copy" \| "encode"`
+- `audio?`: `"copy" \| "encode"`
+- `audioOmitted?`: `EventMediaAudioOmittedSchema`
 
 ### `EventVocabularyEntrySchema`
 
@@ -5567,6 +5573,7 @@ Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
 - `zoneCrop?`: `boolean`
 - `gif?`: `boolean`
 - `clip?`: `boolean`
+- `audio?`: `boolean`
 - `live?`: `boolean`
 - `clipPreRollSec?`: `number`
 - `clipPostRollSec?`: `number`
