@@ -105,7 +105,7 @@ export function planMultifocal(
         cap.tilt.includes(info.channel),
     }
   })
-  return { lenses, sharedChannel, motionLens: motionOwner ?? 'wide' }
+  return { lenses, sharedChannel, motionLens: motionLensOf(lenses) }
 }
 
 /** The one library call the plan needs: a test hands a fake of exactly this. */
@@ -206,6 +206,15 @@ export function snapshotLensOptions(lens: LensAddress | null, onNvr: boolean): S
 }
 
 /**
+ * The lens that owns motion, read from the lens flags themselves so a plan has ONE source: hub
+ * attach and event routing follow `lensOwns('motion')`, which is these same flags. With no
+ * flagged lens the wide lens keeps it.
+ */
+export function motionLensOf(lenses: readonly LensPlan[]): LensKey {
+  return lenses.find((l) => l.motion)?.key ?? 'wide'
+}
+
+/**
  * The lenses of a multi-lens camera behind a hub. The hub exposes ONE channel for the camera, so
  * both lenses answer on it and are told apart by the stream variant. The library analysis is not
  * reachable through a hub, so the split follows the layout the library documents: the wide lens
@@ -234,5 +243,5 @@ export function hubLensPlan(channel: number): MultifocalPlan {
       ptz: true,
     },
   ]
-  return { lenses, sharedChannel: true, motionLens: 'wide', defaulted: true }
+  return { lenses, sharedChannel: true, motionLens: motionLensOf(lenses), defaulted: true }
 }
