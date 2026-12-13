@@ -3775,6 +3775,19 @@ export default class PipelineAnalyticsAddon
         const { targets } = await listNotificationTargets(api)
         return targets.filter((t) => t.ownerUserId === userId).map((t) => t.id)
       },
+      // A bucket is a shared target no person owns; the cap answers which ones this person may use.
+      // A cap that is absent or fails answers nothing, so a person is held to their own targets.
+      listCallerUsableTargetIds: async (userId) => {
+        try {
+          return (await api.notificationBuckets.usableBy.query({ userId })).targetIds
+        } catch (err: unknown) {
+          this.ctx.logger.warn(
+            'notification buckets: usableBy failed, only own targets are allowed',
+            { meta: { userId, error: err instanceof Error ? err.message : String(err) } },
+          )
+          return []
+        }
+      },
       // The save-time device-compatibility guard's ONE capability read
       // (`device-compat-guard.ts`, operator ruling 2026-10-01) — the SAME
       // call the cap-provider route (`buildProvider`, `notification-center/

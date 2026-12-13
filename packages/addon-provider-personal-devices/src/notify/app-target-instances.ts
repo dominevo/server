@@ -2,7 +2,11 @@ import {
   type IIntegrationInstancesProvider,
   type IntegrationInstance,
   type IScopedLogger,
+  BUCKET_TARGET_KIND,
+  type NotificationBucket,
   NOTIFICATION_OUTPUT_CAP,
+  bucketIdOfTarget,
+  bucketTargetId,
   TARGET_OWNER_KEY,
   scopeInstancesToCaller,
 } from '@dominevo/types'
@@ -24,6 +28,8 @@ export interface AppTargetInstancePorts {
   } | null>
   /** One test push to the device behind a target. */
   test(deviceId: number): Promise<{ readonly success: boolean; readonly error?: string }>
+  /** Every bucket. Absent when the addon contributes no bucket targets. */
+  buckets?(): Promise<readonly NotificationBucket[]>
 }
 
 function refuse(): never {
@@ -60,8 +66,24 @@ export function buildAppTargetInstances(
     }
   }
 
+  /** A bucket target has NO owner key: it is a shared target, so only an admin lists it here. */
+  function bucketInstance(bucket: NotificationBucket): IntegrationInstance {
+    return {
+      id: bucketTargetId(bucket.id),
+      name: bucket.name,
+      configured: true,
+      enabled: true,
+      kind: BUCKET_TARGET_KIND,
+      formValues: {},
+    }
+  }
+
+  async function allBuckets(): Promise<readonly IntegrationInstance[]> {
+    return ports.buckets === undefined ? [] : (await ports.buckets()).map(bucketInstance)
+  }
+
   async function all(): Promise<readonly IntegrationInstance[]> {
-    const out: IntegrationInstance[] = []
+    const out: IntegrationInstance[] = [...(await allBuckets())]
     for (const deviceId of await ports.registrations()) {
       const instance = await instanceOf(deviceId)
       if (instance !== null) out.push(instance)
@@ -84,11 +106,27 @@ export function buildAppTargetInstances(
           canTest: true,
           creatable: false,
         },
+        ...(ports.buckets === undefined
+          ? []
+          : [
+              {
+                id: BUCKET_TARGET_KIND,
+                label: 'Notification bucket',
+                functionCap: NOTIFICATION_OUTPUT_CAP,
+                role: 'services' as const,
+                canTest: false,
+                creatable: false,
+              },
+            ]),
       ],
     }),
     instanceFormSchema: async () => ({ sections: [] }),
     listInstances: async () => all(),
     getInstance: async ({ id }) => {
+      const bucketId = bucketIdOfTarget(id)
+      if (bucketId !== null) {
+        return (await allBuckets()).find((i) => i.id === id) ?? null
+      }
       const deviceId = deviceIdOfAppTarget(id)
       if (deviceId === null || !(await ports.registrations()).includes(deviceId)) return null
       return instanceOf(deviceId)
@@ -98,6 +136,9 @@ export function buildAppTargetInstances(
     setInstanceEnabled: async () => refuse(),
     deleteInstance: async () => refuse(),
     testInstance: async ({ id }) => {
+      if (id !== null && bucketIdOfTarget(id) !== null) {
+        return { success: false, status: 'unsupported', error: 'a bucket target is not tested' }
+      }
       const deviceId = id === null ? null : deviceIdOfAppTarget(id)
       if (deviceId === null) {
         return {

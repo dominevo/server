@@ -1,18 +1,30 @@
 import {
   type INotificationOutputProvider,
+  type NotificationBucket,
+  bucketIdOfTarget,
   type IScopedLogger,
   type Notification,
   type SendResult,
   prepareNotification,
 } from '@dominevo/types'
+import type { BucketDeliveryReport } from '../buckets/bucket-fanout.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
-import { deviceIdOfAppTarget, dominevoAppTargetKind } from './app-target-kind.js'
+import {
+  deviceIdOfAppTarget,
+  dominevoAppTargetKind,
+  dominevoBucketTargetKind,
+} from './app-target-kind.js'
 
 /** What the provider needs of the push service. */
 export interface AppNotificationOutputPorts {
   readonly addonId: string
   readonly logger: IScopedLogger
   send(deviceId: number, notification: Notification): Promise<PushSendResult>
+  /** The bucket targets; absent when the addon contributes none. */
+  readonly buckets?: {
+    get(bucketId: string): Promise<NotificationBucket | null>
+    deliver(bucket: NotificationBucket, notification: Notification): Promise<BucketDeliveryReport>
+  }
 }
 
 export const APP_TARGET_TEST_NOTIFICATION: Notification = {
@@ -45,8 +57,31 @@ export function buildAppNotificationOutput(
   ports: AppNotificationOutputPorts,
 ): INotificationOutputProvider {
   const descriptor = dominevoAppTargetKind(ports.addonId)
+  const bucketDescriptor = dominevoBucketTargetKind(ports.addonId)
+
+  /** A bucket is one push per phone of every recipient; its members come back on the result. */
+  async function dispatchBucket(bucketId: string, raw: Notification): Promise<SendResult> {
+    const buckets = ports.buckets
+    if (buckets === undefined) return { success: false, error: `Unknown bucket '${bucketId}'` }
+    const bucket = await buckets.get(bucketId)
+    if (bucket === null) return { success: false, error: `Unknown bucket '${bucketId}'` }
+    const prepared = prepareNotification(bucketDescriptor.caps, raw)
+    const notification: Notification = {
+      ...raw,
+      attachments: prepared.attachments.map((a) => ({ mediaType: a.mediaType, url: a.url })),
+    }
+    const report = await buckets.deliver(bucket, notification)
+    return {
+      success: report.success,
+      ...(report.error === undefined ? {} : { error: report.error }),
+      members: [...report.members],
+      renderedAs: prepared.renderedAs,
+    }
+  }
 
   async function dispatch(targetId: string, raw: Notification): Promise<SendResult> {
+    const bucketId = bucketIdOfTarget(targetId)
+    if (bucketId !== null) return dispatchBucket(bucketId, raw)
     const deviceId = deviceIdOfAppTarget(targetId)
     if (deviceId === null) return { success: false, error: `Unknown target '${targetId}'` }
     const prepared = prepareNotification(descriptor.caps, raw)
@@ -78,7 +113,8 @@ export function buildAppNotificationOutput(
   }
 
   return {
-    listTargetKinds: async () => [descriptor],
+    listTargetKinds: async () =>
+      ports.buckets === undefined ? [descriptor] : [descriptor, bucketDescriptor],
     discoverTargets: async () => [],
     probeTargetConfig: async ({ kind }) => ({
       ok: false,

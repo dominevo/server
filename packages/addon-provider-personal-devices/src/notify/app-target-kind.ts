@@ -1,4 +1,4 @@
-import type { TargetKind } from '@dominevo/types'
+import { BUCKET_TARGET_KIND, type TargetKind } from '@dominevo/types'
 
 /** The one notification target kind this addon contributes: the Dominevo app on a registered phone. */
 export const DOMINEVO_APP_KIND = 'dominevo-app'
@@ -34,20 +34,32 @@ export function dominevoAppTargetKind(addonId: string): TargetKind {
     addonId,
     configSchema: { sections: [] },
     supportsDiscovery: false,
-    caps: {
-      attachments: {
-        mediaTypes: ['image', 'gif', 'video', 'audio', 'live-grant'],
-        mode: 'url',
-        max: 8,
-      },
-      actions: 3,
-      actionIcons: false,
-      levels: [],
-      format: ['text'],
-      clickUrl: true,
-      sound: false,
-      ttl: false,
-      bodyMaxLen: 1000,
-    },
+    caps: APP_KIND_CAPS,
   }
+}
+
+/** The `dominevo-bucket` kind: the same push, so the same capabilities, to a group of people. */
+export function dominevoBucketTargetKind(addonId: string): TargetKind {
+  return {
+    ...dominevoAppTargetKind(addonId),
+    kind: BUCKET_TARGET_KIND,
+    label: 'Notification bucket',
+    icon: 'users',
+  }
+}
+
+const APP_KIND_CAPS: TargetKind['caps'] = {
+  attachments: {
+    mediaTypes: ['image', 'gif', 'video', 'audio', 'live-grant'],
+    mode: 'url',
+    max: 8,
+  },
+  actions: 3,
+  actionIcons: false,
+  levels: [],
+  format: ['text'],
+  clickUrl: true,
+  sound: false,
+  ttl: false,
+  bodyMaxLen: 1000,
 }

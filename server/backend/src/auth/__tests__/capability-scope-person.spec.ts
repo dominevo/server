@@ -88,6 +88,12 @@ describe('the closed allowlist', () => {
     }
   })
 
+  it('mints notification-buckets at every access with the shipped list (planning#1042)', () => {
+    for (const access of ['view', 'create', 'delete'] as const) {
+      expect(within([cap('notification-buckets', [access])], person(ALL)).ok).toBe(true)
+    }
+  })
+
   it('a listed cap passes; the same cap off the list is refused', () => {
     expect(within([cap('apps', ['view'])], person(ALL), undefined, new Set(['apps'])).ok).toBe(true)
     expect(within([cap('apps', ['view'])], person(ALL), undefined, new Set()).ok).toBe(false)

@@ -64,6 +64,9 @@
           },
           {
             "name": "notification-output"
+          },
+          {
+            "name": "notification-buckets"
           }
         ]
       }

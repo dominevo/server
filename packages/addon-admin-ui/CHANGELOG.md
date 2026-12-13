@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The rule editor has an "Attach the audio of the event" option, with a warning when no selected target supports audio
+- A group delivery shows a member skipped because the recipient muted the bucket
 
 ## [0.1.97] - 2026-12-13
 

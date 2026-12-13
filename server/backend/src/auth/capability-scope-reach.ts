@@ -25,9 +25,11 @@ import { effectiveFeaturesOfItems } from '@dominevo/server/system'
  * methods keys on the caller's own `userId` or filters its answer by the
  * subject's LIVE grants row. A token carries no grants row, so a method that
  * filters on one (`addon-pages`, `apps`) would list what the person's session
- * hides. Empty today; #1042 phase 1 adds `notification-buckets`.
+ * hides. `notification-buckets` (#1042): every method keys on `caller.userId`; `list` answers only
+ * the buckets the caller owns, is granted, or receives as a system bucket, and a bucket the caller
+ * cannot see is `not-found`, so a token holds no more than the person's session does.
  */
-export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set()
+export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set(['notification-buckets'])
 
 export type CapabilityScopeRow = Extract<UserScope, { readonly type: 'capability' }>
 

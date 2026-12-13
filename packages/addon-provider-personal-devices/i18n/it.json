@@ -3,5 +3,9 @@
   "manifest.provider-personal-devices.description": "Telefoni, tablet, e-reader e orologi che l'app Dominevo registra a nome dell'utente connesso e di cui riporta posizione, batteria e rete",
   "call.doorbellTitle": "Campanello",
   "call.pressBody": "Qualcuno è alla porta",
-  "call.missedBody": "Chiamata persa dal campanello"
+  "call.missedBody": "Chiamata persa dal campanello",
+  "notification-bucket.not-found": "Bucket non trovato",
+  "notification-bucket.not-allowed": "Non puoi farlo con questo bucket",
+  "notification-bucket.system-bucket": "Un bucket di sistema non può essere eliminato né cambiare destinatari",
+  "notification-bucket.rate-limited": "Troppi messaggi a questo bucket: riprova tra {retryAfter} s"
 }

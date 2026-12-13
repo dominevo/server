@@ -1031,6 +1031,12 @@ export interface NcActionDeps {
   }) => Promise<readonly NcTrackGroup[]>
   /** The `targetId`s the given user owns (from the notifiers target catalog). */
   readonly listCallerTargetIds: (userId: string) => Promise<readonly string[]>
+  /**
+   * The shared targets (notification buckets) the user may address a rule to without owning them
+   * (`notification-buckets.usableBy`). Only the save-time ownership check reads it: history stays
+   * narrowed to targets the user OWNS. Absent = a person may address only their own targets.
+   */
+  readonly listCallerUsableTargetIds?: (userId: string) => Promise<readonly string[]>
   /** The delivery history narrowed to `ownTargetIds` (`NotificationCenter.listOwnHistory`); absent = nothing is served (fail-closed). */
   readonly listOwnHistory?: (
     ownTargetIds: () => Promise<readonly string[]>,
@@ -1636,6 +1642,9 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
   ): Promise<void> => {
     if (caller.isAdmin) return
     const owned = new Set(await deps.listCallerTargetIds(caller.userId))
+    if (targetIds.some((id) => !owned.has(id)) && deps.listCallerUsableTargetIds !== undefined) {
+      for (const id of await deps.listCallerUsableTargetIds(caller.userId)) owned.add(id)
+    }
     for (const id of targetIds) {
       if (!owned.has(id)) throw new Error(`forbidden: target not owned: ${id}`)
     }

@@ -14,11 +14,18 @@ import {
   createEvent,
   deviceRemovalHookCapability,
   integrationInstancesCapability,
+  notificationBucketsCapability,
+  NOTIFICATION_META_DELIVERY_ID,
   notificationOutputCapability,
   doorbellCallCapability,
   personalDeviceAppCapability,
 } from '@dominevo/types'
 import { installedCatalogLookup } from '@dominevo/types/node'
+import { BucketFanout } from './buckets/bucket-fanout.js'
+import { personalDeviceBucketRecordKinds } from './buckets/bucket-records.js'
+import { BucketSendLimiter } from './buckets/bucket-send-limiter.js'
+import { BucketService } from './buckets/bucket-service.js'
+import { BucketStore } from './buckets/bucket-store.js'
 import { CallPushSender } from './call/call-push-sender.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
@@ -78,6 +85,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     }
     await records.declare(personalDevicePushRecordKinds)
     await records.declare(personalDevicePushHubRecordKinds)
+    await records.declare(personalDeviceBucketRecordKinds)
     const service = new PersonalDeviceService(this.buildPorts())
     this.service = service
     const pushStore = PushRegistrationStore.of(records)
@@ -134,7 +142,49 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         }))
       },
     })
+    const bucketStore = BucketStore.of(records)
+    await bucketStore.seedSystemBuckets(Date.now())
+    const fanout = new BucketFanout({
+      logger: this.ctx.logger,
+      now: () => Date.now(),
+      users: async () =>
+        (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
+          id: user.id,
+          isAdmin: user.isAdmin,
+        })),
+      usersWhoSeeDevice: async (deviceId, userIds) =>
+        (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
+          .userIds,
+      phonesOf: async (userId) => {
+        const registered = new Set((await pushStore.list()).map((row) => row.deviceId))
+        return this.phones()
+          .filter((phone) => phone.userId === userId && registered.has(phone.deviceId))
+          .map((phone) => phone.deviceId)
+      },
+      stateOf: (bucketId, userId) => bucketStore.getState(bucketId, userId),
+      send: (deviceId, notification, identity) => push.send(deviceId, notification, identity),
+    })
+    const buckets = new BucketService({
+      store: bucketStore,
+      limiter: new BucketSendLimiter(),
+      now: () => Date.now(),
+      newId: () => randomUUID(),
+      logger: this.ctx.logger,
+      deliver: async (bucket, message) =>
+        (
+          await fanout.deliver(bucket, {
+            ...(message.title === undefined ? {} : { title: message.title }),
+            body: message.body,
+            format: 'text',
+            priority: message.priority ?? 3,
+            ...(message.clickUrl === undefined ? {} : { clickUrl: message.clickUrl }),
+            // One id per external post: two identical posts are two notifications, never a retry.
+            metadata: { [NOTIFICATION_META_DELIVERY_ID]: randomUUID() },
+          })
+        ).summary,
+    })
     const appTargets = buildAppTargetInstances({
+      buckets: () => bucketStore.list(),
       logger: this.ctx.logger,
       registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
       device: async (deviceId) => {
@@ -152,12 +202,14 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       addonId: this.addonId,
       logger: this.ctx.logger,
       send: (deviceId, notification) => push.send(deviceId, notification),
+      buckets: { get: (id) => bucketStore.get(id), deliver: (b, n) => fanout.deliver(b, n) },
     })
     return {
       providers: [
         ...regs,
         { capability: integrationInstancesCapability, provider: appTargets },
         { capability: notificationOutputCapability, provider: appOutput },
+        { capability: notificationBucketsCapability, provider: buckets },
         { capability: personalDeviceAppCapability, provider: app },
         { capability: deviceRemovalHookCapability, provider: removalHook },
         { capability: doorbellCallCapability, provider: doorbellCall },

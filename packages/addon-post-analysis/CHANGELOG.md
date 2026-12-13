@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A notification rule can attach the audio of the event; when the audio is missing the reason is logged
+- A person may address a notification rule to a bucket they are allowed to use
 
 ## [0.1.47] - 2026-12-12
 
