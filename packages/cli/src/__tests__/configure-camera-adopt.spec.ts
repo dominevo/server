@@ -327,6 +327,35 @@ describe('configure_camera_adopt', () => {
     })
   })
 
+  it('with several integrations and no integrationId the candidate is skipped at preview, options listed', async () => {
+    const hub = gatedHub(
+      base({
+        'integrations.listByAddon': [
+          { id: 'int-a', name: 'A' },
+          { id: 'int-b', name: 'B' },
+        ],
+        'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
+        'deviceManager.listAll': [{ id: 31, name: 'Garage' }],
+      }),
+    )
+    const dry = dryRunOf(await adoptCameras(hub.ctx, { candidateIds: [id('mac-aa')] }, undefined))
+    expect(dry.token).toBeUndefined()
+    expect(dry.describe).toMatchObject({
+      willAdopt: [],
+      skipped: [{ status: 'ambiguous' }],
+    })
+    expect(JSON.stringify(dry.describe)).toContain('int-b')
+    const picked = dryRunOf(
+      await adoptCameras(
+        hub.ctx,
+        { candidateIds: [id('mac-aa')], integrationId: 'int-b' },
+        undefined,
+      ),
+    )
+    expect(picked.token).toBeDefined()
+    expect(picked.describe).toMatchObject({ willAdopt: [id('mac-aa')], skipped: [] })
+  })
+
   it('creates the integration first when the provider has none', async () => {
     const hub = gatedHub(
       base({

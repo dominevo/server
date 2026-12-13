@@ -608,13 +608,22 @@ export function adoptCameraSpec(client: HubClient): GatedToolSpec<AdoptCameraArg
           if (skip !== null) skipped.push(skip)
           continue
         }
-        willAdopt.push(plan.candidateId)
         const landing = isSetupCandidate(plan.item.candidate)
           ? ({
               ok: true,
               value: { kind: 'new-instance', instanceKind: undefined },
             } as const)
           : await resolveLanding(client, plan.item.addonId, args.integrationId)
+        if (landing.ok && landing.value.kind === 'choose') {
+          skipped.push({
+            candidateId: plan.candidateId,
+            status: 'ambiguous',
+            reason: landingProblem(landing.value) ?? '',
+            verified: false,
+          })
+          continue
+        }
+        willAdopt.push(plan.candidateId)
         lands[plan.candidateId] = landing.ok
           ? describeLanding(landing.value)
           : { problem: landing.reason }
