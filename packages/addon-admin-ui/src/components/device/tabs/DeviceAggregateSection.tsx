@@ -3,23 +3,24 @@ import { makeSourceBrokerId } from '@dominevo/types'
 import {
   enforceRoleAcl,
   forceReadonlyOnSection,
-  extractValues,
-  findWriter,
+  deviceWriter,
   orderSections,
   useDeviceManagerGetDevice,
   useDeviceManagerGetDeviceAggregate,
   useDeviceManagerRunDeviceAction,
   useDeviceManagerTestCreationField,
-  useDeviceManagerUpdateDeviceFieldsBatch,
   useStreamBrokerProbeStream,
   useStreamBrokerRegenerateRtspToken,
+  useCapCallExecutor,
+  useSettingsForm,
   useSystem,
+  WEB_FIELD_WIDGETS,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useAuth } from '../../../contexts/auth-context'
-import { useFormSaveController } from '../../../hooks/useFormSaveController'
+import { logDroppedKeys } from '../../../lib/settings-form-log'
 import type { ConfigSectionWithValues, ConfigUISchemaWithValues } from '../../../types/config-ui'
 import { TabbedSettingsForm, type LeadingSettingsTab } from '../../form-builder/TabbedSettingsForm'
 import { useQuickDetailSave } from '../quick-detail-save'
@@ -39,13 +40,6 @@ import { useTranslation } from 'react-i18next'
  * `deviceManager.updateDeviceFieldsBatch` so each provider owns its own
  * storage without the frontend having to know about any of them.
  */
-
-interface Changeset {
-  readonly writerCapName: string
-  readonly writerAddonId: string
-  readonly key: string
-  readonly value: unknown
-}
 
 interface DeviceAggregateSectionProps {
   readonly deviceId: number
@@ -215,117 +209,52 @@ export function DeviceAggregateSection({
   )
   const ordered = useMemo(() => orderSections(merged), [merged])
   const enforced = useMemo(() => enforceRoleAcl(ordered, isAdmin), [ordered, isAdmin])
-  const formValues = useMemo(() => extractValues(enforced), [enforced])
 
   const regenerateTokenMutation = useStreamBrokerRegenerateRtspToken()
   const probeStreamMutation = useStreamBrokerProbeStream()
   const testProbeMutation = useDeviceManagerTestCreationField()
   const runDeviceActionTrpc = useDeviceManagerRunDeviceAction()
-  const batchMutationTrpc = useDeviceManagerUpdateDeviceFieldsBatch({
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: [['deviceManager', 'getDeviceAggregate']],
-      })
-    },
-  })
-  const batchMutation = {
-    isPending: batchMutationTrpc.isPending,
-    mutate: (changes: readonly Changeset[]) => {
-      batchMutationTrpc.mutate({ deviceId, changes: [...changes] })
-    },
-  }
 
-  // ── Shared form save controller ──────────────────────────────────
+  // ── Shared settings form ─────────────────────────────────────────
   //
   // Immediate fields (field/section `immediate: true`) auto-save; every
   // other field accumulates in pendingEdits and is flushed via the Save
   // button. See `isImmediateField` for the precedence rules.
-  const immediateSave = useCallback(
-    (patch: Record<string, unknown>) => {
-      const changes = Object.entries(patch)
-        .map(([key, value]) => {
-          const writer = findWriter(enforced, key)
-          return writer
-            ? {
-                writerCapName: writer.capName,
-                writerAddonId: writer.addonId,
-                key,
-                value,
-              }
-            : null
-        })
-        .filter((c): c is Changeset => c !== null)
-      if (changes.length > 0) batchMutation.mutate(changes)
-    },
-    [enforced, batchMutation],
-  )
-  // Unlike `immediateSave`, this one REPORTS when the write has landed: it
-  // resolves after the mutation settles AND the aggregate has been re-read, so
-  // `useFormSaveController` can keep the operator's value on screen for the
-  // whole trip. On a Reolink battery camera that trip is a wake, a set and a
-  // read-back — seconds — and the field used to snap back to the old value the
-  // instant Save was clicked.
-  const deferredSave = useCallback(
-    async (patch: Record<string, unknown>) => {
-      const changes = Object.entries(patch)
-        .map(([key, value]) => {
-          const writer = findWriter(enforced, key)
-          return writer
-            ? {
-                writerCapName: writer.capName,
-                writerAddonId: writer.addonId,
-                key,
-                value,
-              }
-            : null
-        })
-        .filter((c): c is Changeset => c !== null)
-      if (changes.length === 0) return
-      try {
-        const result = await batchMutationTrpc.mutateAsync({
-          deviceId,
-          changes,
-        })
-        // A provider that refused its patch does not fail the call — it is
-        // listed. Dropping that list made a refused save indistinguishable
-        // from a revert; throwing hands the edit back to the operator.
-        if (result.failures.length > 0) {
-          throw new Error(result.failures.map((f) => f.error).join('; '))
-        }
-      } finally {
-        await queryClient.invalidateQueries({
-          queryKey: [['deviceManager', 'getDeviceAggregate']],
-        })
-      }
-    },
-    [enforced, batchMutationTrpc, deviceId, queryClient],
-  )
-  const formController = useFormSaveController({
+  //
+  // Every edit travels in ONE `updateDeviceFieldsBatch` (`deviceWriter`). A Save reports
+  // when the write has landed: the engine awaits `onSaved` (the aggregate re-read), so the
+  // operator's value stays on screen for the whole trip. On a Reolink battery camera that
+  // trip is a wake, a set and a read-back — seconds — and the field used to snap back to the
+  // old value the instant Save was clicked. A provider that refused its patch does not fail
+  // the call, it is listed, and only its keys come back to the operator.
+  const { execute, pending: writePending } = useCapCallExecutor()
+  const writer = useMemo(() => deviceWriter(enforced, deviceId), [enforced, deviceId])
+  const logDropped = useMemo(() => logDroppedKeys('device-aggregate'), [])
+  const form = useSettingsForm({
     schema: enforced,
-    serverValues: formValues,
-    onImmediateSave: immediateSave,
-    onDeferredSave: deferredSave,
+    writer,
+    execute,
+    registry: WEB_FIELD_WIDGETS,
+    isAdmin,
+    visibilityContext,
+    deviceId,
+    onSaved: () =>
+      queryClient.invalidateQueries({
+        queryKey: [['deviceManager', 'getDeviceAggregate']],
+      }),
+    onDroppedKeys: logDropped,
   })
-  const {
-    values: effectiveValues,
-    pendingKeys,
-    handleChange,
-    handleSave,
-    handleDiscard,
-  } = formController
-  editingPausedRef.current = formController.editingPaused
+  const { values: effectiveValues, pendingKeys, changeMany, save, discard } = form
+  editingPausedRef.current = form.editingPaused
 
   const externalSave = useQuickDetailSave()
-  const exportSaveRef = useRef(handleSave)
-  const exportDiscardRef = useRef(handleDiscard)
-  exportSaveRef.current = handleSave
-  exportDiscardRef.current = handleDiscard
+  const exportSaveRef = useRef(save)
+  const exportDiscardRef = useRef(discard)
+  exportSaveRef.current = save
+  exportDiscardRef.current = discard
   const exportRegister = externalSave?.register
-  const exportError = batchMutationTrpc.isError
-    ? batchMutationTrpc.error instanceof Error
-      ? batchMutationTrpc.error.message
-      : String(batchMutationTrpc.error)
-    : null
+  const writeErrorText = Object.values(form.writeErrors).join('; ')
+  const exportError = writeErrorText === '' ? null : writeErrorText
   const pendingKeyList = pendingKeys.join('\0')
   useEffect(() => {
     if (exportRegister === undefined) return
@@ -333,15 +262,15 @@ export function DeviceAggregateSection({
     return exportRegister({
       id: 'export',
       dirty: keys.length > 0,
-      saving: batchMutationTrpc.isPending,
+      saving: writePending || form.saving,
       error: exportError,
       save: () => {
-        exportSaveRef.current(keys)
+        exportSaveRef.current()
         return Promise.resolve()
       },
-      discard: () => exportDiscardRef.current(keys),
+      discard: () => exportDiscardRef.current(),
     })
-  }, [exportRegister, pendingKeyList, batchMutationTrpc.isPending, exportError])
+  }, [exportRegister, pendingKeyList, writePending, form.saving, exportError])
 
   const hasLeadingTabs = leadingTabs !== undefined && leadingTabs.length > 0
   if (isSettingsLoading && !hasLeadingTabs) {
@@ -466,12 +395,12 @@ export function DeviceAggregateSection({
       schema={enforced ?? EMPTY_SCHEMA}
       values={effectiveValues}
       pendingKeys={pendingKeys}
-      onChange={handleChange}
+      onChange={changeMany}
       onAction={handleAction}
-      onSave={handleSave}
-      onDiscard={handleDiscard}
+      onSave={save}
+      onDiscard={discard}
       hideSaveBar={externalSave !== null}
-      disabled={batchMutation.isPending}
+      disabled={writePending || form.saving}
       activeSubTab={activeSubTab}
       onSubTabChange={onSubTabChange}
       flattenTabs={flattenSubTabs}
