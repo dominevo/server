@@ -259,7 +259,6 @@ export function HostsTab({
               thumbnail={{ glyph: 'monitor' }}
               status={row.keyState === 'pinned' ? 'success' : 'warning'}
               onPress={() => push({ kind: 'detail', hostId: row.host.id })}
-              badges={[{ label: t(`net.system.${row.system}`), muted: true }]}
               menu={[
                 {
                   id: 'edit',

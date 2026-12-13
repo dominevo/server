@@ -79,14 +79,17 @@ export function setupSteps(input: SetupInput): readonly SetupStep[] {
         : { id: 'signIn', state: 'unknown', action: null, reason: null }
 
   const shares: SetupStep =
-    // A host needs at least one connection: the terminal, or a share.
-    input.shareCount > 0 || input.terminalOn
+    // A host needs at least one connection: the terminal, or a share. Shares only count as a step when they are
+    // missing (todo) or present (ok); with the Terminal on and none added the step does not exist.
+    input.shareCount > 0
       ? { id: 'shares', state: 'ok', action: null, reason: null }
       : { id: 'shares', state: 'todo', action: 'add-share', reason: null }
 
   // The fingerprint is an SSH fact: a host with the Terminal off and no sftp share has none to confirm.
   const sshUsed = input.terminalOn || input.hasSftpShare
-  return sshUsed ? [reach, fingerprint, signIn, shares] : [reach, signIn, shares]
+  const sharesRequired = input.shareCount > 0 || !input.terminalOn
+  const all = sshUsed ? [reach, fingerprint, signIn, shares] : [reach, signIn, shares]
+  return sharesRequired ? all : all.filter((step) => step.id !== 'shares')
 }
 
 /** Every step passed: the host page shows one "Ready" line instead of the checklist. */

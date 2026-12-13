@@ -1,6 +1,7 @@
 /**
- * HostDetails — the facts of a host page, each with the one action that changes it: the sign-in (Edit), the
- * fingerprint (Check), the system and SSH port, the node that reaches it, and Edit host / Remove host.
+ * HostDetails — the facts of a host page. Values only: adding a sign-in or confirming a fingerprint is the Status
+ * block's action. A row keeps one compact affordance only when its value exists (Edit the sign-in, Check a confirmed
+ * fingerprint — where it is checked again or forgotten), plus Edit host and Remove host.
  */
 import React from 'react'
 import { ActionButton, Block, CardRow, Fact } from './NetUi.js'
@@ -41,11 +42,9 @@ export function HostDetails({
             label={t('net.host.signIn')}
             value={signIn === undefined ? t('net.host.noSignIn') : signIn.label}
           />
-          <ActionButton
-            label={signIn === undefined ? t('net.action.addSignIn') : t('net.edit')}
-            icon="pencil"
-            onPress={onEditSignIn}
-          />
+          {signIn === undefined ? null : (
+            <ActionButton label={t('net.edit')} icon="pencil" onPress={onEditSignIn} />
+          )}
         </CardRow>
         <CardRow>
           <Fact
@@ -56,7 +55,9 @@ export function HostDetails({
                 : `${pin.hostKey.keyType} · ${shortFingerprint(pin.hostKey.sha256)}`
             }
           />
-          <ActionButton label={t('net.key.check')} icon="info" onPress={onCheckFingerprint} />
+          {pin === null ? null : (
+            <ActionButton label={t('net.key.check')} icon="info" onPress={onCheckFingerprint} />
+          )}
         </CardRow>
         <CardRow>
           <Fact

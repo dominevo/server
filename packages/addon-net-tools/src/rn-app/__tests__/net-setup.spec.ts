@@ -70,6 +70,26 @@ describe('setupSteps — which steps a host needs', () => {
     expect(isHostReady(steps)).toBe(false)
     expect(steps.find((s) => s.id === 'shares')?.action).toBe('add-share')
   })
+  it('a terminal host with no shares has no Shares step; with a share it shows as ok', () => {
+    const none = setupSteps({
+      test: okTest,
+      pinned: true,
+      hasSignIn: true,
+      shareCount: 0,
+      terminalOn: true,
+      hasSftpShare: false,
+    })
+    expect(none.map((s) => s.id)).not.toContain('shares')
+    const one = setupSteps({
+      test: okTest,
+      pinned: true,
+      hasSignIn: true,
+      shareCount: 1,
+      terminalOn: true,
+      hasSftpShare: false,
+    })
+    expect(one.find((s) => s.id === 'shares')?.state).toBe('ok')
+  })
   it('an sftp share keeps the fingerprint step even with the Terminal off', () => {
     const steps = setupSteps({
       test: okTest,
@@ -98,7 +118,6 @@ describe('setupSteps', () => {
       ['reach', 'unknown', null],
       ['fingerprint', 'unknown', null],
       ['signIn', 'unknown', null],
-      ['shares', 'ok', null],
     ])
   })
   it('an unconfirmed fingerprint offers Confirm once the host answered with one', () => {
