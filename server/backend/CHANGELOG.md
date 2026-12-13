@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub also warns when a server update, a model or a boot back-fill is staged for an agent without a certificate pin
+
 ## [0.1.129] - 2026-12-13
 
 ### Changed
