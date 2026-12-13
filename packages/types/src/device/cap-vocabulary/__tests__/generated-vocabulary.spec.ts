@@ -108,6 +108,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'camera-controls',
   // planning#1168: the node-streams ticket broker.
   'node-streams',
+  // planning#1042 (D1174): notification buckets, a shared push target.
+  'notification-buckets',
   'weather-station',
   'error',
   'tags',
