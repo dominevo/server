@@ -362,7 +362,9 @@ the hub's HTTPS listener serves, sent over the authenticated mesh. The agent com
 handshake, compares the peer leaf with it (`hubCertMatchesPins`, the comparison the node-stream
 dial makes) and only then writes the request, so the bearer never reaches another peer. An
 `https` source with no pin (a hub older than the agent) is refused by name, never pulled
-unverified. The membership question (D857) stays on the CA-signed answer, not on the HTTPS
+unverified. A plain-`http` source (the hub's LAN HTTP sibling) is unpinned, as before. The
+`internal` role address must reach the hub's own listener: a TLS-terminating proxy in front of it
+presents another leaf and now fails the pin. The membership question (D857) stays on the CA-signed answer, not on the HTTPS
 certificate: the agent holds no hub leaf pin before it is paired.
 
 One copy only — no probation boot, no N-1 retention, no automatic rollback

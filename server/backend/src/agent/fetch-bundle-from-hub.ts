@@ -29,6 +29,22 @@ export class HubIdentityUnverifiableError extends Error {
   }
 }
 
+/** The peer answered the TLS handshake with a leaf that is not one of the hub's pins. */
+export class HubIdentityMismatchError extends Error {
+  constructor() {
+    super(
+      'bundle pull refused: the peer is not the pinned hub (its certificate is not the one the hub sent)',
+    )
+    this.name = 'HubIdentityMismatchError'
+  }
+}
+
+/** undici wraps a connector's error as `TypeError: fetch failed` with the real one in `cause`. */
+function unwrapPinError(err: unknown): unknown {
+  const cause: unknown = err instanceof Error ? err.cause : undefined
+  return cause instanceof HubIdentityMismatchError ? cause : err
+}
+
 /**
  * An undici connector that completes the TLS handshake and then requires the peer leaf to be one
  * of the hub's pins BEFORE any HTTP byte (so before the bearer) is written. Chain validation is
@@ -47,7 +63,7 @@ function pinnedHubConnector(pins: readonly string[]): buildConnector.connector {
         socket instanceof TLSSocket ? socket.getPeerX509Certificate()?.fingerprint256 : undefined
       if (!hubCertMatchesPins(seen, pins)) {
         socket.destroy()
-        callback(new HubIdentityUnverifiableError('the peer is not the pinned hub'), null)
+        callback(new HubIdentityMismatchError(), null)
         return
       }
       callback(null, socket)
@@ -64,7 +80,9 @@ function pinnedHubConnector(pins: readonly string[]): buildConnector.connector {
  */
 export async function fetchBundleFromHub(opts: FetchBundleOpts): Promise<Buffer> {
   const pins = opts.hubCertSha256 ?? []
-  if (new URL(opts.url).protocol === 'https:' && pins.length === 0) {
+  // A plain-http source (the hub's LAN HTTP sibling) has no TLS identity to check: unpinned, as before.
+  const isHttps = new URL(opts.url).protocol === 'https:'
+  if (isHttps && pins.length === 0) {
     throw new HubIdentityUnverifiableError(
       'the hub sent no certificate pin with the bundle source (a hub older than this agent, or one serving no HTTPS leaf)',
     )
@@ -74,12 +92,17 @@ export async function fetchBundleFromHub(opts: FetchBundleOpts): Promise<Buffer>
   // "TypeError: terminated", silently breaking the pull. The hub also opts the
   // route out of compression; this is the client-side belt-and-suspenders.
   const authHeader = { Authorization: `Bearer ${opts.token}`, 'accept-encoding': 'identity' }
-  const res: ResponseLike = opts.fetchImpl
-    ? await opts.fetchImpl(opts.url, { headers: authHeader })
-    : await undicicFetch(opts.url, {
-        headers: authHeader,
-        dispatcher: new Agent({ connect: pinnedHubConnector(pins) }),
-      })
+  let res: ResponseLike
+  try {
+    res = opts.fetchImpl
+      ? await opts.fetchImpl(opts.url, { headers: authHeader })
+      : await undicicFetch(opts.url, {
+          headers: authHeader,
+          dispatcher: isHttps ? new Agent({ connect: pinnedHubConnector(pins) }) : new Agent(),
+        })
+  } catch (err) {
+    throw unwrapPinError(err)
+  }
   if (!res.ok) {
     throw new Error(`bundle fetch failed: HTTP ${res.status}`)
   }

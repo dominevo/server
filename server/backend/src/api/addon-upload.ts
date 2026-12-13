@@ -103,15 +103,23 @@ function servedHubCertPins(): readonly string[] {
 export function buildHubHttpSource(
   buffer: Buffer,
   hubBaseUrl: string,
+  logger?: IScopedLogger,
 ): Extract<AddonDeploySource, { kind: 'hub-http' }> {
   const staged = getDeployStageRegistry().stage(buffer)
+  const hubCertSha256 = servedHubCertPins()
+  if (hubCertSha256.length === 0 && hubBaseUrl.startsWith('https:')) {
+    logger?.warn(
+      'hub-http source built with no certificate pin: an agent will refuse this https pull (the hub serves no HTTPS leaf)',
+      { meta: { hubBaseUrl } },
+    )
+  }
   return {
     kind: 'hub-http',
     url: `${hubBaseUrl.replace(/\/$/, '')}/api/addons/deploy-bundle/${staged.id}`,
     token: staged.token,
     sha256: staged.sha256,
     bytes: staged.bytes,
-    hubCertSha256: servedHubCertPins(),
+    hubCertSha256,
   }
 }
 
@@ -381,7 +389,7 @@ async function propagateToAgents(
         logger,
         nodeId,
         packageName,
-        source: buildHubHttpSource(buffer, hubBaseUrl.baseUrl),
+        source: buildHubHttpSource(buffer, hubBaseUrl.baseUrl, logger),
         ...(deliveryLedger === undefined ? {} : { deliveryLedger }),
       }),
     )
@@ -613,7 +621,7 @@ async function deployToAgent(
     logger,
     nodeId,
     packageName: addonId,
-    source: buildHubHttpSource(buffer, hubBaseUrl.baseUrl),
+    source: buildHubHttpSource(buffer, hubBaseUrl.baseUrl, logger),
     ...(deliveryLedger === undefined ? {} : { deliveryLedger }),
   })
   if (!result.success) {
