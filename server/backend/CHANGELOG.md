@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Exports and model downloads show as progress cards in the bell; a failed one raises an error notification, and one interrupted by a restart is closed only after its producer confirms twice that it is no longer running
+
 ### Changed
 
 - The hub also warns when a server update, a model or a boot back-fill is staged for an agent without a certificate pin
