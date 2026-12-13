@@ -22,6 +22,7 @@ these pages are what the procedure reads.
 | [need-x-use-y.md](need-x-use-y.md) | "I need X" → the component, in each client. `npm run ui:find` searches this table |
 | [admin-patterns.md](admin-patterns.md) | Admin-ui and addon pages: Module Federation and addon-page CSS, `AdminPage`, `AdminTabs`, `InstancesTable`, tables, tall dialogs, System tabs, destructive changes |
 | [viewer.md](viewer.md) | The viewer (React Native) kit, `tokens.ts`, sheets, the embed player, i18n, and the co-design rule |
+| [design-workflow.md](design-workflow.md) | Planning a UI change in Figma: the board stages, first-time setup on your machine, the token export and Figma plugin, design snapshots on an issue |
 | [anti-patterns.md](anti-patterns.md) | The drift that exists today, measured, and what replaces each shape |
 
 ## Edits save on request (planning#675)
