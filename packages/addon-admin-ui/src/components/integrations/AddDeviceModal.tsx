@@ -121,9 +121,11 @@ export function AddDeviceModal({
   const hasNetwork = kind === 'device-adoption' || canScan === true || scanFailure !== null
   const hasManual = manual === 'available'
   const [picked, setPicked] = useState<TabId | null>(null)
-  // A pairing integration opens on its pairing tab: that is where its devices come from first.
+  // A pairing integration opens on its pairing tab; otherwise the typed parameters come first and
+  // are the default, the network scan second (an adoption-only instance opens on its list).
   const active: TabId =
-    picked ?? (pairing !== undefined ? 'pairing' : hasNetwork ? 'network' : 'manual')
+    picked ??
+    (pairing !== undefined ? 'pairing' : hasManual ? 'manual' : hasNetwork ? 'network' : 'manual')
   const tabCount = [hasNetwork, hasManual, pairing !== undefined].filter(Boolean).length
 
   // An adoption integration lists its candidates through the adopt surface, whole.
@@ -169,27 +171,27 @@ export function AddDeviceModal({
         // clips the test logs and the footer off its bottom.
         <Tabs value={active} onValueChange={(v) => setPicked(toTabId(v))} className={TAB_CHAIN}>
           <TabsList className="shrink-0">
+            {hasManual && (
+              <TabsTrigger value="manual">
+                {t('integrations.addDeviceModal.tabManual', 'Enter parameters')}
+              </TabsTrigger>
+            )}
             {hasNetwork && (
               <TabsTrigger value="network">
                 {pairing?.networkLabel ??
                   t('integrations.addDeviceModal.tabNetwork', 'Found on the network')}
               </TabsTrigger>
             )}
-            {hasManual && (
-              <TabsTrigger value="manual">
-                {t('integrations.addDeviceModal.tabManual', 'Enter parameters')}
-              </TabsTrigger>
-            )}
             {pairing !== undefined && <TabsTrigger value="pairing">{pairing.label}</TabsTrigger>}
           </TabsList>
-          {hasNetwork && (
-            <TabsContent value="network" className={TAB_CHAIN}>
-              {withNotice(network)}
-            </TabsContent>
-          )}
           {hasManual && (
             <TabsContent value="manual" className={TAB_CHAIN}>
               {form}
+            </TabsContent>
+          )}
+          {hasNetwork && (
+            <TabsContent value="network" className={TAB_CHAIN}>
+              {withNotice(network)}
             </TabsContent>
           )}
           {/* Hidden, not unmounted: a commission in flight survives a tab switch. */}

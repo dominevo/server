@@ -166,7 +166,7 @@ function modalTree(props: ModalProps) {
   )
 }
 
-function renderModal(props: ModalProps = {}) {
+function renderModalAtDefault(props: ModalProps = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -175,6 +175,14 @@ function renderModal(props: ModalProps = {}) {
   )
   const utils = render(wrap(props))
   return { ...utils, update: (next: ModalProps) => utils.rerender(wrap(next)) }
+}
+
+/** The network list is the second tab now: most specs here are about it, so they open it. */
+function renderModal(props: ModalProps = {}) {
+  const utils = renderModalAtDefault(props)
+  const network = screen.queryByRole('tab', { name: 'Found on the network' })
+  if (network !== null && props.pairing === undefined) fireEvent.click(network)
+  return utils
 }
 
 const adoptionEntry = (id: string, name: string) => ({
@@ -220,6 +228,22 @@ describe('AddDeviceModal', () => {
     renderModal()
     expect(screen.getByRole('tab', { name: 'Found on the network' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Enter parameters' })).toBeTruthy()
+  })
+
+  it('lists Enter parameters first and opens on it, the network scan second', () => {
+    renderModalAtDefault()
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
+    expect(tabs).toEqual(['Enter parameters', 'Found on the network'])
+    expect(
+      screen.getByRole('tab', { name: 'Enter parameters' }).getAttribute('aria-selected'),
+    ).toBe('true')
+    expect(screen.queryByRole('button', { name: 'Scan now' })).toBeNull()
+  })
+
+  it('opens on the network list when the instance has no manual form', () => {
+    state.creationType = null
+    renderModal()
+    expect(screen.getByRole('button', { name: 'Scan now' })).toBeTruthy()
   })
 
   describe('pairing tab', () => {
