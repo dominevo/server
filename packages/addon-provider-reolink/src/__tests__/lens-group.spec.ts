@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type LensConnection, type LensMember, LensGroups } from '../lens-group.js'
+import {
+  isLensRoutedEvent,
+  type LensConnection,
+  type LensMember,
+  LensGroups,
+} from '../lens-group.js'
 
 const connection: LensConnection = {
   host: '192.0.2.10',
@@ -15,7 +20,17 @@ function member(key: 'wide' | 'tele'): LensMember & {
 } {
   const online = vi.fn()
   const sleep = vi.fn()
-  return { key, markOnline: online, applyHubSleepState: sleep, online, sleep }
+  return {
+    key,
+    ownsMotion: key === 'wide',
+    switchedOff: false,
+    markOnline: online,
+    applyHubSleepState: sleep,
+    handleSimpleEvent: vi.fn(),
+    sessionReady: vi.fn(),
+    online,
+    sleep,
+  }
 }
 
 describe('LensGroups — the one connection of a multi-lens camera', () => {
@@ -108,5 +123,51 @@ describe('LensGroups — the one connection of a multi-lens camera', () => {
     expect(groups.connectionOf('g')?.host).toBe('192.0.2.99')
     groups.dropConnection('g', second)
     expect(groups.connectionOf('g')).toBeNull()
+  })
+})
+
+describe('LensGroups — the box state, the container and the events', () => {
+  it('the container follows what the speaking lens mirrors', () => {
+    const groups = new LensGroups<object>()
+    const wide = member('wide')
+    const observer = { markOnline: vi.fn(), applyHubSleepState: vi.fn() }
+    groups.attach('g', wide)
+    groups.addObserver('g', observer)
+    groups.mirrorOnline('g', wide, true)
+    groups.mirrorSleep('g', wide, true)
+    expect(observer.markOnline).toHaveBeenCalledExactlyOnceWith(true)
+    expect(observer.applyHubSleepState).toHaveBeenCalledExactlyOnceWith(true)
+    groups.removeObserver('g', observer)
+    groups.mirrorOnline('g', wide, false)
+    expect(observer.markOnline).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the other lenses, never the origin, that the session is up', () => {
+    const groups = new LensGroups<object>()
+    const wide = member('wide')
+    const tele = member('tele')
+    groups.attach('g', wide)
+    groups.attach('g', tele)
+    groups.announceSession('g', wide)
+    expect(tele.sessionReady).toHaveBeenCalledOnce()
+    expect(wide.sessionReady).not.toHaveBeenCalled()
+  })
+
+  it('finds the other lens that owns motion', () => {
+    const groups = new LensGroups<object>()
+    const wide = member('wide')
+    const tele = member('tele')
+    groups.attach('g', wide)
+    groups.attach('g', tele)
+    expect(groups.motionOwnerOf('g', tele)).toBe(wide)
+    expect(groups.motionOwnerOf('g', wide)).toBeNull()
+  })
+
+  it('routes detections, not connectivity, to the lens that owns motion', () => {
+    expect(isLensRoutedEvent('motion')).toBe(true)
+    expect(isLensRoutedEvent('people')).toBe(true)
+    expect(isLensRoutedEvent('sleeping')).toBe(false)
+    expect(isLensRoutedEvent('online')).toBe(false)
+    expect(isLensRoutedEvent('battery')).toBe(false)
   })
 })

@@ -90,12 +90,15 @@ import {
 import { ReolinkGatewayDevice } from './reolink-gateway-device.js'
 import {
   LENS_CONTAINER_PRIMARY_PREFERENCE,
+  type LensDeviceRef,
   lensConfigOf,
+  orphanedLensContainers,
+  planLensGroupRemoval,
   ReolinkLensContainer,
   reolinkLensContainerSchema,
 } from './lens-container.js'
 import { createReolinkHubManager, type ReolinkHubManager } from './reolink-hub-manager.js'
-import { hubGatewayNativeId, reolinkHubSessions } from './reolink-hub-session.js'
+import { type HubChannel, hubGatewayNativeId, reolinkHubSessions } from './reolink-hub-session.js'
 import {
   buildReolinkInstances,
   integrationIsHub,
@@ -827,34 +830,14 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
         }
         const stableId = `${integrationId}-${channel.childNativeId}`
         if (channel.isMultifocal) {
-          // One channel, two lenses (hub-attached): a container with one camera per lens.
-          const container = await devices.create(
+          return this.adoptLensContainer({
             stableId,
-            ReolinkLensContainer,
-            reolinkLensContainerSchema.parse({
-              host: connection.host,
-              port: connection.port,
-              username: connection.username,
-              transport: connection.transport,
-              ...(channel.uid ? { uid: channel.uid } : {}),
-              integrationId,
-              channel: channel.channel,
-              deviceCache: config.deviceCache,
-              lenses: hubLensPlan(channel.channel).map(lensConfigOf),
-            }),
-            null,
-            {
-              type: DeviceType.Container,
-              name,
-              integrationId,
-              primaryChildPreference: [...LENS_CONTAINER_PRIMARY_PREFERENCE],
-            },
-          )
-          const lensCameras = await devices.getChildren(container.id)
-          return {
-            deviceId: container.id,
-            accessoryDeviceIds: lensCameras.map((c) => c.id),
-          }
+            integrationId,
+            channel,
+            connection,
+            name,
+            deviceCache: config.deviceCache,
+          })
         }
         const device = await devices.create(stableId, ReolinkCamera, config, null, {
           type: DeviceType.Camera,
@@ -890,9 +873,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
         )
         return { deviceId: device.id }
       },
-      removeDevice: async (id) => {
-        await this.ctx.kernel.devices?.remove(id)
-      },
+      removeDevice: (id) => this.releaseDevice(id),
       findDeviceConfig: async (id) => {
         const devices = this.ctx.kernel.devices
         if (!devices) return null
@@ -1804,6 +1785,87 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
             })
           })
       },
+    }
+  }
+
+  /**
+   * One channel, two lenses, behind a hub: a container with one camera per lens. The library
+   * analysis is not reachable through a hub, so the documented default layout is applied, and
+   * the record says so.
+   */
+  private async adoptLensContainer(input: {
+    readonly stableId: string
+    readonly integrationId: string
+    readonly channel: HubChannel
+    readonly connection: ReolinkHubConnection
+    readonly name: string
+    readonly deviceCache: z.infer<typeof reolinkCameraSchema>['deviceCache']
+  }): Promise<{ readonly deviceId: number; readonly accessoryDeviceIds: readonly number[] }> {
+    const devices = this.ctx.kernel.devices
+    if (!devices) throw new Error('reolink adopt: kernel.devices unavailable')
+    const { channel, connection, integrationId } = input
+    const plan = hubLensPlan(channel.channel)
+    const container = await devices.create(
+      input.stableId,
+      ReolinkLensContainer,
+      reolinkLensContainerSchema.parse({
+        host: connection.host,
+        port: connection.port,
+        username: connection.username,
+        transport: connection.transport,
+        ...(channel.uid ? { uid: channel.uid } : {}),
+        integrationId,
+        channel: channel.channel,
+        deviceCache: input.deviceCache,
+        lenses: plan.lenses.map(lensConfigOf),
+      }),
+      null,
+      {
+        type: DeviceType.Container,
+        name: input.name,
+        integrationId,
+        primaryChildPreference: [...LENS_CONTAINER_PRIMARY_PREFERENCE],
+      },
+    )
+    if (plan.defaulted === true) {
+      this.ctx.logger.info(
+        'multi-lens camera behind a hub: the library gives no lens analysis here — default layout applied (motion on the wide lens, zoom and pan/tilt on the tele lens)',
+        {
+          tags: { deviceId: container.id },
+          meta: { integrationId, channel: channel.channel, motionLens: plan.motionLens },
+        },
+      )
+    }
+    const lensCameras = await devices.getChildren(container.id)
+    return { deviceId: container.id, accessoryDeviceIds: lensCameras.map((c) => c.id) }
+  }
+
+  /**
+   * Release a device. A lens camera or a container takes its whole group (every lens and the
+   * container); a container left with no lens is removed too. Anything else removes itself.
+   */
+  private async releaseDevice(id: number): Promise<void> {
+    const devices = this.ctx.kernel.devices
+    if (!devices) return
+    const refs = (): readonly LensDeviceRef[] =>
+      (this.ctx.kernel.deviceRegistry?.getAllForAddon(this.addonId) ?? []).flatMap(
+        (d): LensDeviceRef[] => {
+          if (d instanceof ReolinkLensContainer) {
+            return [{ id: d.id, stableId: d.stableId, kind: 'container' }]
+          }
+          if (d instanceof ReolinkCamera) {
+            const group = d.config.get('lensGroup')
+            return [{ id: d.id, stableId: d.stableId, kind: 'camera', lensGroup: group }]
+          }
+          return []
+        },
+      )
+    for (const removeId of planLensGroupRemoval(refs(), id)) await devices.remove(removeId)
+    for (const orphan of orphanedLensContainers(refs())) {
+      this.ctx.logger.info('lens container has no lens left — removed', {
+        tags: { deviceId: orphan },
+      })
+      await devices.remove(orphan)
     }
   }
 

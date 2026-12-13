@@ -15,7 +15,7 @@ import {
   DeviceType,
 } from '@dominevo/types'
 import { z } from 'zod'
-import { type LensConnection, reolinkLensGroups } from './lens-group.js'
+import { type LensConnection, type LensObserver, reolinkLensGroups } from './lens-group.js'
 import type { LensKey, LensPlan } from './multifocal-topology.js'
 import { ReolinkCamera } from './reolink-camera.js'
 import { type ReolinkCameraConfig, ReolinkLensConfigSchema, reolinkCameraSchema } from './schema.js'
@@ -89,8 +89,11 @@ export interface LensChildConfig {
  * One camera config per lens, in lens order (wide first). The suffix is the lens key, so the
  * stable id of a lens never changes: a re-sync finds the same row and keeps it.
  *
- * Standalone: each lens carries the connection so it restores on its own. Behind a hub: each
- * lens is a hub child of the channel (integration + channel + uid), with no address or password.
+ * No lens stores a password. A standalone lens reads the connection from its container (the
+ * lens group) at login, so the secret lives in ONE place, the container's own keychain-backed
+ * config, and a password edit reaches both lenses. A lens still carries the non-secret host and
+ * username so its row is valid before the container has published. Behind a hub each lens is a
+ * hub child of the channel (integration + channel + uid), with no address login at all.
  */
 export function lensChildConfigs(
   container: ReolinkLensContainerConfig,
@@ -106,7 +109,6 @@ export function lensChildConfigs(
       port: container.port,
       username: container.username,
       transport: container.transport,
-      ...(behindHub ? {} : { password: container.password }),
       ...(container.uid !== undefined ? { uid: container.uid } : {}),
       ...(container.udpDiscoveryMethod !== undefined
         ? { udpDiscoveryMethod: container.udpDiscoveryMethod }
@@ -138,6 +140,21 @@ export class ReolinkLensContainer extends BaseDevice<typeof reolinkLensContainer
     if (this.config.get('integrationId') === undefined) {
       reolinkLensGroups.publishConnection(this.stableId, this.readConnection)
     }
+    reolinkLensGroups.addObserver(this.stableId, this.lensObserver)
+  }
+
+  /**
+   * The box is asleep when its lenses say so. The container carries no battery slice of its own
+   * (the lens cameras do), so this is the live in-process reading, never a persisted claim.
+   */
+  sleeping = false
+
+  /** The container follows the speaking lens: online through the device status, sleep in memory. */
+  private readonly lensObserver: LensObserver = {
+    markOnline: (online) => this.markOnline(online),
+    applyHubSleepState: (sleeping) => {
+      this.sleeping = sleeping
+    },
   }
 
   /** One camera per lens; the same rows on every boot. */
@@ -160,6 +177,42 @@ export class ReolinkLensContainer extends BaseDevice<typeof reolinkLensContainer
 
   override async removeDevice(): Promise<void> {
     reolinkLensGroups.dropConnection(this.stableId, this.readConnection)
+    reolinkLensGroups.removeObserver(this.stableId, this.lensObserver)
     await super.removeDevice()
   }
+}
+
+/** A device the addon owns, reduced to what removing a lens group needs. */
+export interface LensDeviceRef {
+  readonly id: number
+  readonly stableId: string
+  readonly kind: 'container' | 'camera'
+  /** The container stableId a lens camera belongs to. */
+  readonly lensGroup?: string | undefined
+}
+
+/**
+ * What to remove when `deviceId` is released: a lens camera or a container takes its whole
+ * group with it (lens cameras first, then the container), so no lens is left without its box
+ * and no container without lenses. Any other device removes only itself.
+ */
+export function planLensGroupRemoval(
+  devices: readonly LensDeviceRef[],
+  deviceId: number,
+): readonly number[] {
+  const target = devices.find((d) => d.id === deviceId)
+  if (target === undefined) return [deviceId]
+  const group = target.kind === 'container' ? target.stableId : target.lensGroup
+  if (group === undefined) return [deviceId]
+  const lenses = devices.filter((d) => d.kind === 'camera' && d.lensGroup === group)
+  const container = devices.filter((d) => d.kind === 'container' && d.stableId === group)
+  return [...new Set([...lenses, ...container].map((d) => d.id).concat(deviceId))]
+}
+
+/** Containers with no lens camera left: nothing to show, so they are removed. */
+export function orphanedLensContainers(devices: readonly LensDeviceRef[]): readonly number[] {
+  const groups = new Set(
+    devices.flatMap((d) => (d.kind === 'camera' && d.lensGroup !== undefined ? [d.lensGroup] : [])),
+  )
+  return devices.filter((d) => d.kind === 'container' && !groups.has(d.stableId)).map((d) => d.id)
 }

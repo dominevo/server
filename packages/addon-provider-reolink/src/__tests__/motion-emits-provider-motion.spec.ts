@@ -30,6 +30,8 @@ function makeSubject(): {
     consecutiveStaleHealthChecks: 0,
     nextEventHealthCheckAt: 0,
     markPassiveContact: vi.fn(),
+    // A standalone camera with no lens group: nothing is handed on.
+    routeEventToMotionLens: () => false,
     // The sleep-push gate reads the operator preference; an unset key is the
     // `auto` default, and a native push (no `source`) passes it either way.
     config: { get: (_key: string): unknown => undefined },

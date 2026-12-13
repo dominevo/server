@@ -22,7 +22,7 @@ describe('reolink-camera passes the lens through', () => {
 
   it('mints every catalog id with the lens key', () => {
     const calls = source.match(/buildCamStreamId\((?:[^()]|\(\))*\)/gs) ?? []
-    const catalog = calls.filter((c) => /'(native|flv)'|kind,|'rtsp', channel/.test(c))
+    const catalog = calls.filter((c) => /'(native|flv)'|kind,|'rtsp',\s*channel/.test(c))
     expect(catalog.length).toBeGreaterThanOrEqual(4)
     for (const call of catalog) expect(call).toMatch(/lensKey|lensAddress\(\)\?\.key/)
   })

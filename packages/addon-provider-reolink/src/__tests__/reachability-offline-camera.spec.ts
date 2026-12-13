@@ -43,6 +43,7 @@ function makeSubject(opts: { online: boolean; isBattery?: boolean; hubChild?: bo
       reset: vi.fn(),
     },
     isHubChild: () => opts.hubChild ?? false,
+    routeEventToMotionLens: () => false,
     // The real gates, so the spec exercises the camera's own decision.
     ownsReachability: ReolinkCamera.prototype['ownsReachability'],
     noteUnreachable: ReolinkCamera.prototype['noteUnreachable'],

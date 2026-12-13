@@ -445,13 +445,16 @@ import {
 } from './sessions-snapshot.js'
 import {
   type LensAddress,
+  type LensKey,
   snapshotLensOptions,
   videoStreamOptionsRequest,
 } from './multifocal-topology.js'
 import {
+  isLensRoutedEvent,
   type LensConnection,
   type LensMember,
   type LensOwner,
+  LensSessionUnavailableError,
   reolinkLensGroups,
 } from './lens-group.js'
 import { type LensFunction, lensOwns } from './lens-container.js'
@@ -1275,7 +1278,12 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     return lens === undefined ? null : lens
   }
 
-  /** The container a lens camera of a STANDALONE multi-lens camera belongs to, else `null`. */
+  /**
+   * The lens group (the container's stableId) this lens camera belongs to, else `null`. Set on
+   * the lens cameras of a standalone multi-lens camera AND of one behind a hub: the group is
+   * where the lenses share the box's online / sleep state and where an event finds the lens
+   * that owns it. Only a standalone group also carries the connection.
+   */
   private lensGroupId(): string | null {
     const group = this.config.get('lensGroup')
     return typeof group === 'string' && group.length > 0 ? group : null
@@ -1287,40 +1295,70 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   }
 
   /**
-   * The tele lens of a standalone multi-lens camera never logs in: it borrows the session the
-   * wide lens opened, the way a camera behind an NVR borrows the hub's.
+   * The tele lens of a STANDALONE multi-lens camera never logs in: it borrows the session the
+   * wide lens opened, the way a camera behind an NVR borrows the hub's. Behind a hub the session
+   * is the hub's for both lenses, so nothing is borrowed from a sibling.
    */
   private borrowsLensSession(): boolean {
-    return this.lensGroupId() !== null && this.lensAddress()?.key === 'tele'
+    return this.lensGroupId() !== null && this.lensAddress()?.key === 'tele' && !this.isHubChild()
   }
 
   /**
-   * One connection value. A lens camera reads the address and login the container published, so
-   * an edit on the container reaches the lens at the next login; every other camera reads its own.
+   * The lens that speaks for the box: the one that holds the session (standalone: the wide lens
+   * logs in) or receives the hub's pushes (behind a hub: the lens that owns motion). Only it
+   * mirrors online / sleep state to the others.
+   */
+  private speaksForLensGroup(): boolean {
+    const lens = this.lensAddress()
+    if (lens === null || this.lensGroupId() === null) return false
+    return this.isHubChild() ? this.lensOwns('motion') : lens.key === 'wide'
+  }
+
+  /**
+   * One connection value. A standalone lens camera reads the address and login its container
+   * published, so an edit on the container reaches the lens at the next login and no lens
+   * stores a password; every other camera reads its own.
    */
   private connectionValue<K extends keyof LensConnection>(key: K): LensConnection[K] {
     const group = this.lensGroupId()
-    const published = group === null ? null : reolinkLensGroups.connectionOf(group)
-    if (published !== null) return published[key]
-    return this.config.get(key)
+    if (group === null || this.isHubChild()) return this.config.get(key)
+    const published = reolinkLensGroups.connectionOf(group)
+    if (published === null) {
+      throw new LensSessionUnavailableError(
+        'container-starting',
+        `ReolinkCamera ${this.id}: waiting for its container (${group}) to publish the connection`,
+      )
+    }
+    return published[key]
   }
 
   private readonly lensOwnerHandle: LensOwner<ReolinkBaichuanApi> = {
     getApi: () => this.ensureApi(),
   }
 
-  /** Join the lens group: the wide lens owns the session; both lenses receive the box's state. */
+  /** What the other lenses see of this one. */
+  private buildLensMember(key: LensKey): LensMember {
+    return {
+      key,
+      ownsMotion: this.lensOwns('motion'),
+      switchedOff: this.disabled,
+      markOnline: (online) => super.markOnline(online),
+      applyHubSleepState: (sleeping) => this.applyHubSleepState(sleeping),
+      handleSimpleEvent: (event) => this.handleSimpleEvent(event),
+      sessionReady: () => this.onLensSessionReady(),
+    }
+  }
+
+  /** Join the lens group: the speaker holds the session; every lens receives the box's state. */
   private attachToLensGroup(): void {
     const group = this.lensGroupId()
     const lens = this.lensAddress()
     if (group === null || lens === null) return
-    this.lensMember = {
-      key: lens.key,
-      markOnline: (online) => super.markOnline(online),
-      applyHubSleepState: (sleeping) => this.applyHubSleepState(sleeping),
-    }
+    this.lensMember = this.buildLensMember(lens.key)
     reolinkLensGroups.attach(group, this.lensMember)
-    if (lens.key === 'wide') reolinkLensGroups.setOwner(group, this.lensOwnerHandle)
+    if (!this.isHubChild() && lens.key === 'wide') {
+      reolinkLensGroups.setOwner(group, this.lensOwnerHandle)
+    }
   }
 
   private detachFromLensGroup(): void {
@@ -1333,14 +1371,70 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
 
   private lensMember: LensMember | null = null
 
+  /** The session owner just logged in: the lenses that waited for it proceed (no timers). */
+  private announceLensSession(): void {
+    const group = this.lensGroupId()
+    const member = this.lensMember
+    if (group === null || !member || !this.speaksForLensGroup()) return
+    reolinkLensGroups.announceSession(group, member)
+  }
+
+  /** The wide lens' session is up: re-run the probe this lens could not run without it. */
+  private onLensSessionReady(): void {
+    if (this.removed) return
+    this.ctx.logger.info('lens session ready — probing', { tags: { deviceId: this.id } })
+    void this.reprobe().catch((err: unknown) => {
+      this.ctx.logger.warn('lens probe after session-ready failed', {
+        tags: { deviceId: this.id },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+    })
+  }
+
+  /** The speaking lens tells the other lenses (and the container) the box's online state. */
+  private mirrorLensOnline(online: boolean): void {
+    const group = this.lensGroupId()
+    const member = this.lensMember
+    if (group === null || !member || !this.speaksForLensGroup()) return
+    reolinkLensGroups.mirrorOnline(group, member, online)
+  }
+
+  /** The speaking lens tells the other lenses (and the container) the box's sleep state. */
+  private mirrorLensSleep(sleeping: boolean): void {
+    const group = this.lensGroupId()
+    const member = this.lensMember
+    if (group === null || !member || !this.speaksForLensGroup()) return
+    reolinkLensGroups.mirrorSleep(group, member, sleeping)
+  }
+
+  /**
+   * A detection that reached a lens that does not own motion goes to the one that does, never to
+   * both. Returns `true` when the event was handed on or dropped here.
+   */
+  private routeEventToMotionLens(
+    event: import('@apocaliss92/nodelink-js').ReolinkSimpleEvent,
+  ): boolean {
+    const group = this.lensGroupId()
+    const member = this.lensMember
+    if (group === null || !member || member.ownsMotion || !isLensRoutedEvent(event.type)) {
+      return false
+    }
+    const owner = reolinkLensGroups.motionOwnerOf(group, member)
+    if (owner === null) {
+      this.ctx.logger.debug('lens event dropped — no lens owns motion yet', {
+        tags: { deviceId: this.id },
+        meta: { type: event.type },
+      })
+      return true
+    }
+    owner.handleSimpleEvent(event)
+    return true
+  }
+
   override markOnline(online: boolean): void {
     super.markOnline(online)
-    // The box answers for both lenses: only the session owner speaks for it. `lensMember` is
-    // unset while the base constructor runs, so nothing here reads the config before it exists.
-    const member = this.lensMember
-    if (!member || member.key !== 'wide') return
-    const group = this.lensGroupId()
-    if (group !== null) reolinkLensGroups.mirrorOnline(group, member, online)
+    // `lensMember` is unset while the base constructor runs, so nothing reads the config early.
+    this.mirrorLensOnline(online)
   }
 
   /**
@@ -1438,9 +1532,9 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   /** Tell the NVR session this camera exists, so a push for its channel is routable at once. */
   private attachToHubSession(): void {
     const integrationId = this.hubIntegrationId()
-    // Both lenses of a camera behind a hub share one channel: the wide lens receives the push,
-    // and the tele lens takes the box's state from it through the lens group.
-    if (integrationId !== null && this.isHubChild() && this.lensAddress()?.key !== 'tele') {
+    // Both lenses of a camera behind a hub share one channel: the lens that owns motion receives
+    // the push, and the other lens takes the box's state from it through the lens group.
+    if (integrationId !== null && this.isHubChild() && this.lensOwns('motion')) {
       reolinkHubSessions.attach(integrationId, this.hubChildHandle)
     }
   }
@@ -3803,6 +3897,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
       tags: { deviceId: this.id },
       meta: { sleeping: next, source },
     })
+    this.mirrorLensSleep(next)
     return true
   }
 
@@ -7983,10 +8078,18 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   private buildFlvUrl(channel: number, profile: ReolinkStreamProfile): string | null {
     // A hub child never carries its own address or credentials; whatever is stored is ignored.
     if (this.isHubChild()) return null
-    const host = this.config.get('host')
+    const group = this.lensGroupId()
+    const connection = group === null ? null : reolinkLensGroups.connectionOf(group)
+    // A lens camera stores no password: without the container's connection there is no URL.
+    if (group !== null && connection === null) return null
+    const host = connection?.host ?? this.config.get('host')
     if (typeof host !== 'string' || host.length === 0) return null
-    const user = encodeURIComponent(String(this.config.get('username') ?? ''))
-    const password = encodeURIComponent(String(this.config.get('password') ?? ''))
+    const user = encodeURIComponent(
+      String(connection?.username ?? this.config.get('username') ?? ''),
+    )
+    const password = encodeURIComponent(
+      String(connection?.password ?? this.config.get('password') ?? ''),
+    )
     return `http://${host}/flv?port=1935&app=bcs&stream=channel${channel}_${profile}.bcs&user=${user}&password=${password}`
   }
 
@@ -12217,9 +12320,19 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     // Tele lens of a standalone multi-lens camera — never log in; use the wide lens' session.
     if (this.borrowsLensSession()) {
       const group = this.lensGroupId()
-      const owner = group === null ? null : reolinkLensGroups.ownerOf(group)
+      if (group === null) throw new Error('unreachable: a borrowing lens has a group')
+      if (reolinkLensGroups.memberOf(group, 'wide')?.switchedOff === true) {
+        throw new LensSessionUnavailableError(
+          'wide-switched-off',
+          `ReolinkCamera ${this.id}: the wide lens is switched off, so this lens has no session`,
+        )
+      }
+      const owner = reolinkLensGroups.ownerOf(group)
       if (owner === null) {
-        throw new Error(`ReolinkCamera ${this.id}: the wide lens of ${group} has no session yet`)
+        throw new LensSessionUnavailableError(
+          'wide-starting',
+          `ReolinkCamera ${this.id}: waiting for the wide lens to open the session`,
+        )
       }
       return owner.getApi()
     }
@@ -12351,6 +12464,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
       this.api = api
       this.loginPromise = null
       this.loginCount += 1
+      this.announceLensSession()
       if (this.lastSessionDropReason !== null) {
         this.ctx.logger.info('Baichuan session re-logged-in', {
           tags: { deviceId: this.id },
@@ -12548,6 +12662,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     event: import('@apocaliss92/nodelink-js').ReolinkSimpleEvent,
     routedMotionSensor: ReolinkMotionSensor | null = null,
   ): void {
+    if (this.routeEventToMotionLens(event)) return
     // Slice 10: stamp the watchdog so it knows the subscription is live.
     this.lastEventAt = Date.now()
     // MD vs PIR — taken first, so this push consumes the raw notification it

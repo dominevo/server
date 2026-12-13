@@ -45,6 +45,8 @@ export interface MultifocalPlan {
   readonly sharedChannel: boolean
   /** The lens that receives the camera's native motion / AI events. */
   readonly motionLens: LensKey
+  /** The library gave no analysis (behind a hub): the documented default layout was applied. */
+  readonly defaulted?: true
 }
 
 function lensKeyOf(lensType: 'wide' | 'telephoto' | undefined): LensKey | null {
@@ -209,8 +211,8 @@ export function snapshotLensOptions(lens: LensAddress | null, onNvr: boolean): S
  * reachable through a hub, so the split follows the layout the library documents: the wide lens
  * owns motion, intercom and presets, the tele lens owns zoom and pan/tilt.
  */
-export function hubLensPlan(channel: number): readonly LensPlan[] {
-  return [
+export function hubLensPlan(channel: number): MultifocalPlan {
+  const lenses: readonly LensPlan[] = [
     {
       key: 'wide',
       channel,
@@ -232,4 +234,5 @@ export function hubLensPlan(channel: number): readonly LensPlan[] {
       ptz: true,
     },
   ]
+  return { lenses, sharedChannel: true, motionLens: 'wide', defaulted: true }
 }

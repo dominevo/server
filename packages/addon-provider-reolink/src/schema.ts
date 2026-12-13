@@ -212,10 +212,11 @@ export const reolinkCameraSchema = z.object({
    */
   lens: ReolinkLensConfigSchema.optional(),
   /**
-   * The container (stableId) a per-lens camera belongs to when the lenses of a STANDALONE
-   * multi-lens camera share one connection. The container holds the address and credentials;
-   * the wide lens logs in with them and the tele lens borrows that session. Absent for every
-   * other camera, including the lens cameras behind an NVR (their session is the hub's).
+   * The container (stableId) a per-lens camera belongs to. Set for every lens: standalone
+   * (the container also publishes the connection; the wide lens logs in with it and the tele
+   * lens borrows that session) and behind an NVR (the hub owns the session; the group only
+   * mirrors online/sleep and routes detections to the lens that owns motion). Absent for a
+   * camera with one lens.
    */
   lensGroup: z.string().min(1).optional(),
   /**

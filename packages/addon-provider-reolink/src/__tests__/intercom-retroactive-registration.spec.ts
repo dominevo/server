@@ -92,6 +92,6 @@ describe('Reolink intercom: registration helper is idempotent (safe to call twic
       cameraSource.indexOf('private registerIntercomIfSupported(): void {'),
     )
     const firstStatement = helper.slice(0, helper.indexOf('\n', helper.indexOf('{') + 1) + 200)
-    expect(firstStatement).toContain('if (this.intercomRegistered) return')
+    expect(firstStatement).toMatch(/if \(this\.intercomRegistered\b.*\) return/)
   })
 })

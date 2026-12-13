@@ -4,6 +4,9 @@ import {
   lensChildConfigs,
   lensConfigOf,
   lensOwns,
+  orphanedLensContainers,
+  planLensGroupRemoval,
+  type LensDeviceRef,
   reolinkLensContainerSchema,
 } from '../lens-container.js'
 import { hubLensPlan, type LensPlan } from '../multifocal-topology.js'
@@ -74,13 +77,17 @@ describe('lensChildConfigs', () => {
     expect(LENS_CONTAINER_PRIMARY_PREFERENCE).toEqual(['wide', 'tele'])
   })
 
+  it('no lens stores a password: the connection is read from the container', () => {
+    expect(children.every((c) => c.config.password === undefined)).toBe(true)
+  })
+
   it('every child belongs to the group and carries its own lens block', () => {
     expect(children.every((c) => c.config.lensGroup === 'mac-aabb')).toBe(true)
     expect(children[1]?.config.lens?.channel).toBe(1)
     expect(children[0]?.config.lens?.channel).toBe(0)
   })
 
-  it('a child carries the connection so it restores without the container', () => {
+  it('a child carries the non-secret address so its row is valid before the container publishes', () => {
     expect(children[0]?.config.host).toBe('192.0.2.20')
     expect(children[1]?.config.username).toBe('admin')
   })
@@ -103,19 +110,19 @@ describe('a multi-lens camera behind a hub', () => {
     uid: 'UID123',
     integrationId: 'hub-1',
     channel: 3,
-    lenses: hubLensPlan(3).map(lensConfigOf),
+    lenses: hubLensPlan(3).lenses.map(lensConfigOf),
   })
   const children = lensChildConfigs(hubContainer, 'hub-1-ch3')
 
   it('both lenses answer on the hub channel, told apart by variant', () => {
-    expect(hubLensPlan(3).map((l) => [l.key, l.channel, l.variant])).toEqual([
+    expect(hubLensPlan(3).lenses.map((l) => [l.key, l.channel, l.variant])).toEqual([
       ['wide', 3, 'default'],
       ['tele', 3, 'telephoto'],
     ])
   })
 
   it('the wide lens carries motion, intercom and presets; the tele lens zoom and pan/tilt', () => {
-    const [w, t] = hubLensPlan(3)
+    const [w, t] = hubLensPlan(3).lenses
     expect([w?.motion, w?.intercom, w?.presets, w?.zoom]).toEqual([true, true, true, false])
     expect([t?.motion, t?.zoom, t?.ptz]).toEqual([false, true, true])
   })
@@ -128,5 +135,33 @@ describe('a multi-lens camera behind a hub', () => {
       expect(child.config.password).toBeUndefined()
     }
     expect(children[1]?.config.lens?.variant).toBe('telephoto')
+  })
+})
+
+describe('releasing a lens group', () => {
+  const devices: readonly LensDeviceRef[] = [
+    { id: 1, stableId: 'g', kind: 'container' },
+    { id: 2, stableId: 'g-wide', kind: 'camera', lensGroup: 'g' },
+    { id: 3, stableId: 'g-tele', kind: 'camera', lensGroup: 'g' },
+    { id: 9, stableId: 'plain', kind: 'camera' },
+  ]
+
+  it('releasing one lens removes both lenses and the container', () => {
+    expect([...planLensGroupRemoval(devices, 3)].sort()).toEqual([1, 2, 3])
+  })
+
+  it('releasing the container removes the lenses too', () => {
+    expect([...planLensGroupRemoval(devices, 1)].sort()).toEqual([1, 2, 3])
+  })
+
+  it('a plain camera removes only itself', () => {
+    expect(planLensGroupRemoval(devices, 9)).toEqual([9])
+  })
+
+  it('names a container with no lens left', () => {
+    expect(orphanedLensContainers(devices)).toEqual([])
+    expect(
+      orphanedLensContainers(devices.filter((d) => d.kind !== 'camera' || d.id === 9)),
+    ).toEqual([1])
   })
 })
