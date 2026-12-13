@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import type { AttachmentMediaType, BucketGlyph, NotificationSchema } from '@dominevo/types'
+import {
+  type AttachmentMediaType,
+  type BucketGlyph,
+  NOTIFICATION_CATEGORY_SPECS,
+  type NotificationCategory,
+  type NotificationSchema,
+} from '@dominevo/types'
 import type { z } from 'zod'
 import { encryptWithPublicKey } from './envelope-encryptor.js'
 import type { RelayPayload } from './relay-client.js'
@@ -22,12 +28,32 @@ interface PlainAction {
   readonly authenticationRequired?: boolean
 }
 
-/** What the phone needs to show a bucket message as the bucket: its id, the name this user sees, icon and colour. */
+/**
+ * What the phone needs to file a push under its sender: the category's id (a system bucket id, so
+ * the shipped extension keeps working), the name this user sees, icon and colour. A push to a
+ * personal group also names the group as the subtitle (planning#1042).
+ */
 export interface BucketPushIdentity {
   readonly id: string
   readonly name: string
   readonly glyph: BucketGlyph
   readonly color: string
+  readonly subtitle?: string
+}
+
+/** The sender identity of a category, with an optional group subtitle and a name this user gave it. */
+export function categoryPushIdentity(
+  category: NotificationCategory,
+  options: { readonly subtitle?: string; readonly name?: string } = {},
+): BucketPushIdentity {
+  const spec = NOTIFICATION_CATEGORY_SPECS[category]
+  return {
+    id: spec.id,
+    name: options.name ?? spec.label,
+    glyph: spec.glyph,
+    color: spec.color,
+    ...(options.subtitle === undefined ? {} : { subtitle: options.subtitle }),
+  }
 }
 
 /** The plaintext the phone's extension opens: the push-kit keys. */
@@ -36,6 +62,8 @@ interface PlainPayload {
   readonly bn?: string
   readonly bi?: string
   readonly bc?: string
+  /** The group the message was sent to, shown under the sender. */
+  readonly sub?: string
   readonly tit?: string
   readonly bdy: string
   readonly att?: readonly string[]
@@ -154,7 +182,12 @@ export function shrinkingPlaintexts(
     ...(bucket === undefined ? {} : { bid: bucket.id }),
     ...(bucket === undefined || parts.bucketLook === false
       ? {}
-      : { bn: bucket.name, bi: `glyph:${bucket.glyph}`, bc: bucket.color }),
+      : {
+          bn: bucket.name,
+          bi: `glyph:${bucket.glyph}`,
+          bc: bucket.color,
+          ...(bucket.subtitle === undefined ? {} : { sub: bucket.subtitle }),
+        }),
     ...(tit === undefined ? {} : { tit }),
     bdy: parts.body,
     ...(parts.att.length === 0 ? {} : { att: parts.att }),

@@ -8,11 +8,13 @@ import {
   type NotificationBucket,
   type BucketUserState,
   bucketReaches,
+  categoryOfSystemBucket,
+  categoryOrSystem,
   errMsg,
 } from '@dominevo/types'
 import { appTargetId } from '../notify/app-target-kind.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
-import type { BucketPushIdentity } from '../push/push-payload.js'
+import { type BucketPushIdentity, categoryPushIdentity } from '../push/push-payload.js'
 import { BucketDeliveredLedger, bucketNotificationKey } from './bucket-delivered-ledger.js'
 
 export interface BucketFanoutUser {
@@ -161,12 +163,7 @@ export class BucketFanout {
           })
           continue
         }
-        const identity: BucketPushIdentity = {
-          id: bucket.id,
-          name: state?.customName ?? bucket.name,
-          glyph: bucket.glyph,
-          color: bucket.color,
-        }
+        const identity = identityOf(bucket, notification, state)
         work.push(this.pushTo(bucket, key, deviceId, notification, identity, mine))
       }
     }
@@ -282,6 +279,26 @@ export class BucketFanout {
     }
     return out
   }
+}
+
+/**
+ * Who the push says it is from: the CATEGORY (planning#1042). A message with no category from a
+ * system bucket is that bucket's own category; any other is a system message. A personal group
+ * names itself as the subtitle, under the name this user gave it; a system bucket has no subtitle.
+ */
+function identityOf(
+  bucket: NotificationBucket,
+  notification: Notification,
+  state: BucketUserState | null,
+): BucketPushIdentity {
+  const category =
+    notification.category ??
+    (bucket.system ? categoryOfSystemBucket(bucket.id) : null) ??
+    categoryOrSystem(undefined)
+  if (bucket.system) {
+    return categoryPushIdentity(category, state?.customName ? { name: state.customName } : {})
+  }
+  return categoryPushIdentity(category, { subtitle: state?.customName ?? bucket.name })
 }
 
 /** One person's outcome from the outcomes of their phones: any phone reached is `sent`. */

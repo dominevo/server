@@ -75,6 +75,13 @@ describe('system buckets', () => {
     expect((await store.get(SYSTEM_BUCKET_IDS.regular))?.name).toBe('Edited')
   })
 
+  it('a hub seeded before the Media category gets its row on the next seed, and nothing else changes', async () => {
+    const { store } = await setup()
+    await store.delete(SYSTEM_BUCKET_IDS.media)
+    expect(await store.seedSystemBuckets(9_999)).toBe(1)
+    expect(await store.get(SYSTEM_BUCKET_IDS.media)).toMatchObject({ system: true, name: 'Media' })
+  })
+
   it('cannot be deleted, not even by an administrator', async () => {
     const { service } = await setup()
     await expect(service.delete({ id: SYSTEM_BUCKET_IDS.alarm, caller: admin })).rejects.toThrow(
@@ -86,7 +93,9 @@ describe('system buckets', () => {
     const { service } = await setup()
     const ids = (c: CapCaller) =>
       service.list({ caller: c }).then((r) => r.buckets.map((b) => b.id).sort())
-    expect(await ids(ann)).toEqual([SYSTEM_BUCKET_IDS.alarm, SYSTEM_BUCKET_IDS.regular].sort())
+    expect(await ids(ann)).toEqual(
+      [SYSTEM_BUCKET_IDS.alarm, SYSTEM_BUCKET_IDS.regular, SYSTEM_BUCKET_IDS.media].sort(),
+    )
     expect(await ids(admin)).toContain(SYSTEM_BUCKET_IDS.admin)
   })
 })

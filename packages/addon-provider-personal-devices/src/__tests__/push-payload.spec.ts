@@ -396,6 +396,29 @@ describe('bucket identity in the sealed payload (planning#1042)', () => {
     expect(JSON.stringify(built.payload.aps)).not.toContain('Family')
   })
 
+  it('seals the group name as the subtitle, and the shrink drops it with the look', async () => {
+    const withSub = { ...bucket, subtitle: 'Family' }
+    const built = await buildRelayPush({
+      notification: notification({ title: 'Hi' }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+      bucket: withSub,
+    })
+    expect(openEnvelope(built.payload.e, key.privateKey)).toMatchObject({ sub: 'Family' })
+    const steps = shrinkingPlaintexts(notification({ body: 'x'.repeat(900) }), withSub)
+    expect(steps[steps.length - 1]).not.toHaveProperty('sub')
+    expect(steps[0]).toMatchObject({ sub: 'Family' })
+    const plain = await buildRelayPush({
+      notification: notification(),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+      bucket,
+    })
+    expect(openEnvelope(plain.payload.e, key.privateKey)).not.toHaveProperty('sub')
+  })
+
   it('a push with no bucket carries none of the four keys', async () => {
     const built = await buildRelayPush({
       notification: notification(),

@@ -16,6 +16,7 @@ import { AUDIO_MIN_APP_VERSION, restrictForApp } from './app-media-support.js'
 import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
 import {
   type BucketPushIdentity,
+  categoryPushIdentity,
   type CanonicalNotification,
   PayloadTooLargeError,
   buildRelayPush,
@@ -282,6 +283,12 @@ export class PersonalPushService {
         },
       )
     }
+    // A per-phone push says what KIND it is the same way a bucket push does.
+    const identity =
+      bucket ??
+      (restricted.notification.category === undefined
+        ? undefined
+        : categoryPushIdentity(restricted.notification.category))
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
@@ -289,7 +296,7 @@ export class PersonalPushService {
         publicKeyJwk: row.body.publicKeyJwk,
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,
-        ...(bucket === undefined ? {} : { bucket }),
+        ...(identity === undefined ? {} : { bucket: identity }),
       })
     } catch (err: unknown) {
       const reason =

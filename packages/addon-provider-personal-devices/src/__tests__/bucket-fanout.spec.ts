@@ -130,13 +130,40 @@ describe('recipients', () => {
     expect(r.sent.map((x) => x.deviceId).sort()).toEqual([1, 2, 3, 4, 5, 6])
   })
 
-  it('seals the bucket identity, with the name this user gave it', async () => {
+  it('seals the CATEGORY as the sender and the group as the subtitle, with the name this user gave it', async () => {
     const s = setup()
     s.states.set('fam:bob', { bucketId: 'fam', userId: 'bob', muted: false, customName: 'Casa' })
-    await s.fanout.deliver(family, NOTE)
+    await s.fanout.deliver(family, { ...NOTE, category: 'detections' })
     const bob = s.sent.find((x) => x.deviceId === 2)
-    expect(bob?.identity).toEqual({ id: 'fam', name: 'Casa', glyph: 'home', color: '#112233' })
-    expect(s.sent.find((x) => x.deviceId === 1)?.identity?.name).toBe('Family')
+    expect(bob?.identity).toEqual({
+      id: SYSTEM_BUCKET_IDS.regular,
+      name: 'Detections',
+      glyph: 'camera',
+      color: '#3B82F6',
+      subtitle: 'Casa',
+    })
+    expect(s.sent.find((x) => x.deviceId === 1)?.identity?.subtitle).toBe('Family')
+  })
+
+  it('a group message with no category is a system one', async () => {
+    const s = setup()
+    await s.fanout.deliver(family, NOTE)
+    expect(s.sent[0]?.identity).toMatchObject({ id: SYSTEM_BUCKET_IDS.admin, name: 'System' })
+  })
+
+  it('a system bucket carries no subtitle, and with no category it is its own category', async () => {
+    const s = setup()
+    await s.fanout.deliver({ ...regular, id: SYSTEM_BUCKET_IDS.alarm, name: 'Alarm' }, NOTE)
+    expect(s.sent[0]?.identity).toEqual({
+      id: SYSTEM_BUCKET_IDS.alarm,
+      name: 'Alarm',
+      glyph: 'alarm',
+      color: '#DC2626',
+    })
+    const t = setup()
+    await t.fanout.deliver(regular, { ...NOTE, category: 'media' })
+    expect(t.sent[0]?.identity).toMatchObject({ id: SYSTEM_BUCKET_IDS.media, name: 'Media' })
+    expect(t.sent[0]?.identity).not.toHaveProperty('subtitle')
   })
 })
 

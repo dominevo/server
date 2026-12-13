@@ -19,6 +19,7 @@ const SYSTEM_BUCKETS: readonly {
   { id: SYSTEM_BUCKET_IDS.admin, name: 'Admin', glyph: 'shield', color: '#6B7280' },
   { id: SYSTEM_BUCKET_IDS.alarm, name: 'Alarm', glyph: 'alarm', color: '#DC2626' },
   { id: SYSTEM_BUCKET_IDS.regular, name: 'Regular', glyph: 'bell', color: BUCKET_DEFAULT_COLOR },
+  { id: SYSTEM_BUCKET_IDS.media, name: 'Media', glyph: 'package', color: '#8B5CF6' },
 ]
 
 function stateId(bucketId: string, userId: string): string {
