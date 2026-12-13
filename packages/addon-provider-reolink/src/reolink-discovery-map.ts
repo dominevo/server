@@ -157,6 +157,9 @@ export function mapReolinkDiscoveryToCandidates(
       ]
     }
     const match = findOnboardedMatch(d, onboarded)
+    // A camera adopted without credentials fails at login ("Password is required"), so the
+    // candidate names the creation keys the admin must ask for before it adopts.
+    const needsParams = [...(username ? [] : ['username']), ...(password ? [] : ['password'])]
     return [
       {
         stableId: `host-${slugifyReolinkHost(d.host)}`,
@@ -170,6 +173,7 @@ export function mapReolinkDiscoveryToCandidates(
           ...(username ? { username } : {}),
           ...(password ? { password } : {}),
         },
+        ...(needsParams.length > 0 ? { needsParams } : {}),
         ...(match !== undefined
           ? {
               alreadyOnboarded: true,

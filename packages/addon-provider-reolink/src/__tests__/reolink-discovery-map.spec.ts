@@ -37,7 +37,29 @@ describe('mapReolinkDiscoveryToCandidates', () => {
         host: '192.168.10.50',
         transport: 'auto',
       },
+      needsParams: ['username', 'password'],
     })
+  })
+
+  /**
+   * REGRESSION (planning#1206 #2). A scan without credentials produced a candidate whose
+   * Adopt sent an empty password: the hub logged "Password is required" and the admin
+   * showed nothing. The candidate must say which creation keys it cannot be adopted without.
+   */
+  it('asks for the password when the scan carried none', () => {
+    const [candidate] = mapReolinkDiscoveryToCandidates(
+      [cam({ host: '192.168.10.50', model: 'RLC-810A' })],
+      { username: 'admin' },
+    )
+    expect(candidate?.needsParams).toEqual(['password'])
+  })
+
+  it('asks for nothing when the scan form supplied both credentials', () => {
+    const [candidate] = mapReolinkDiscoveryToCandidates(
+      [cam({ host: '192.168.10.50', model: 'RLC-810A' })],
+      { username: 'admin', password: 'secret' },
+    )
+    expect(candidate?.needsParams).toBeUndefined()
   })
 
   /**
