@@ -98,6 +98,28 @@ export function alertEpisodeRank(alert: AnnouncedAlertFacts): number {
   return alert.severity === 'warning' && alert.category === DEVICE_ERROR_ALERT_CATEGORY ? 1 : 0
 }
 
+/** How the bell treats an alert: pinned while it runs, announced, or merely recorded. */
+export type AlertLevel = 'running' | 'important' | 'informational'
+
+/** What decides an alert's level. */
+export type AlertLevelFacts = Pick<Alert, 'severity' | 'status' | 'action' | 'progress'>
+
+const IMPORTANT_SEVERITIES: ReadonlySet<AlertSeverity> = new Set(['warning', 'error', 'critical'])
+
+/**
+ * The ONE classifier of what the bell announces (planning#1205). `running`: a
+ * tracked operation in progress with a progress value (pinned at the top, never
+ * counted). `important`: a warning, error or critical alert, or any alert that
+ * carries an action: something the operator has to look at or do (drives the
+ * badge and the unread count). `informational`: the rest (installed, updated,
+ * restarted, restored), listed in the Notifications tab.
+ */
+export function alertLevel(alert: AlertLevelFacts): AlertLevel {
+  if (alert.status === 'in-progress' && alert.progress !== undefined) return 'running'
+  if (IMPORTANT_SEVERITIES.has(alert.severity) || alert.action !== undefined) return 'important'
+  return 'informational'
+}
+
 /** Is an episode of this alert announced on the bus and reconciled from the store? */
 export function isAnnouncedAlertEpisode(alert: AnnouncedAlertFacts): boolean {
   return alertEpisodeRank(alert) > 0

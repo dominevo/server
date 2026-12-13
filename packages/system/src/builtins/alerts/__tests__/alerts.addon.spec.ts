@@ -1271,6 +1271,21 @@ describe('AlertCenterAddon', () => {
       expect(target!.read).toBe(true)
     })
 
+    it('getUnreadCount counts only the important alerts, never the informational ones', async () => {
+      eventBus._fire(
+        'addon.installed',
+        makeSystemEvent('addon.installed', { addonId: 'new-addon' }),
+      )
+      eventBus._fire('agent.offline', makeSystemEvent('agent.offline', { nodeId: 'mode-x' }))
+      await vi.waitFor(async () => {
+        expect(await addon.listAlerts()).toHaveLength(2)
+      })
+      expect(
+        (await addon.listAlerts({ unreadOnly: true })).map((a) => a.severity).toSorted(),
+      ).toEqual(['info', 'warning'])
+      expect(await addon.getUnreadCount()).toBe(1)
+    })
+
     it('getUnreadCount returns correct count', async () => {
       expect(await addon.getUnreadCount()).toBe(0)
 

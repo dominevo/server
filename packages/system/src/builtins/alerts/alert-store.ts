@@ -72,11 +72,6 @@ export class AlertStore {
     return out.slice(0, limit)
   }
 
-  async countUnread(): Promise<number> {
-    const rows = await this.list({ unreadOnly: true, limit: 10_000 })
-    return rows.length
-  }
-
   async countAll(): Promise<number> {
     const kind = this.kind
     if (kind !== null) {

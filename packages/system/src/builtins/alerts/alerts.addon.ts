@@ -3,6 +3,7 @@ import {
   AlertSchema,
   alertEpisodeId,
   alertEpisodePayload,
+  alertLevel,
   alertsCapability,
   BaseAddon,
   jobsCapability,
@@ -51,12 +52,12 @@ import { jobsRetentionKnobs, resolveJobRetention } from './jobs/jobs-retention-k
 // reuses `addon.updated`, every device adoption) belongs in the event
 // stream / Notification Center rules — not the bell.
 
-interface CategoryMapping {
+export interface CategoryMapping {
   readonly severity: AlertSeverity
   readonly titleTemplate: string
 }
 
-const CATEGORY_MAPPINGS: Readonly<Record<string, CategoryMapping>> = {
+export const CATEGORY_MAPPINGS: Readonly<Record<string, CategoryMapping>> = {
   // ── Crashes / hard faults ─────────────────────────────────────────
   'addon.crashed': { severity: 'error', titleTemplate: 'Addon crashed' },
   'addon.runner-failed': { severity: 'error', titleTemplate: 'Addon crash loop' },
@@ -531,7 +532,10 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
   async getUnreadCount(): Promise<number> {
     const store = this.alertStore
     if (store === null) return 0
-    return store.countUnread()
+    // The badge announces what needs the operator: informational alerts and
+    // running operations never count (`alertLevel`, planning#1205).
+    const unread = await store.list({ unreadOnly: true, limit: 10_000 })
+    return unread.map(parseAlert).filter((a) => alertLevel(a) === 'important').length
   }
 
   async markRead(alertId: string): Promise<void> {
