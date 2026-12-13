@@ -52,3 +52,14 @@ describe('multi-lens creation', () => {
     expect(addon).toContain('primaryChildPreference')
   })
 })
+
+describe('multi-lens behind a hub', () => {
+  it('a channel the hub marks multifocal is adopted as a container', () => {
+    expect(addon).toMatch(/channel\.isMultifocal[\s\S]{0,400}ReolinkLensContainer/)
+    expect(addon).toContain('hubLensPlan(channel.channel)')
+  })
+
+  it('the tele lens never claims the hub channel slot: the wide lens receives the push', () => {
+    expect(body(camera, 'private attachToHubSession()')).toMatch(/key !== 'tele'/)
+  })
+})

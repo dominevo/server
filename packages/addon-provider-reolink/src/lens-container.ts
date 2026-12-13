@@ -35,7 +35,12 @@ export const reolinkLensContainerSchema = reolinkCameraSchema
     udpDiscoveryMethod: true,
     deviceCache: true,
   })
-  .extend({ lenses: z.array(ReolinkLensConfigSchema).min(2) })
+  .extend({
+    lenses: z.array(ReolinkLensConfigSchema).min(2),
+    /** Set when the camera sits behind a hub: both lenses are hub children of this channel. */
+    integrationId: z.string().min(1).optional(),
+    channel: z.number().int().nonnegative().optional(),
+  })
 export type ReolinkLensContainerConfig = z.infer<typeof reolinkLensContainerSchema>
 
 /** The container stands for its wide lens, and for the tele one only when there is no wide. */
@@ -74,24 +79,25 @@ export function lensOwns(lens: ReolinkLensConfig | undefined, fn: LensFunction):
 export interface LensChildConfig {
   readonly suffix: LensKey
   readonly label: string
-  readonly config: Pick<
-    ReolinkCameraConfig,
-    'host' | 'port' | 'username' | 'password' | 'transport' | 'uid' | 'udpDiscoveryMethod'
-  > &
-    Pick<ReolinkCameraConfig, 'deviceCache'> & {
-      readonly lens: ReolinkLensConfig
-      readonly lensGroup: string
-    }
+  readonly config: Partial<ReolinkCameraConfig> & {
+    readonly lens: ReolinkLensConfig
+    readonly lensGroup: string
+  }
 }
 
 /**
  * One camera config per lens, in lens order (wide first). The suffix is the lens key, so the
  * stable id of a lens never changes: a re-sync finds the same row and keeps it.
+ *
+ * Standalone: each lens carries the connection so it restores on its own. Behind a hub: each
+ * lens is a hub child of the channel (integration + channel + uid), with no address or password.
  */
 export function lensChildConfigs(
   container: ReolinkLensContainerConfig,
   groupId: string,
 ): readonly LensChildConfig[] {
+  const { integrationId, channel } = container
+  const behindHub = integrationId !== undefined && channel !== undefined
   return container.lenses.map((lens) => ({
     suffix: lens.key,
     label: LENS_LABEL[lens.key],
@@ -99,13 +105,14 @@ export function lensChildConfigs(
       host: container.host,
       port: container.port,
       username: container.username,
-      password: container.password,
       transport: container.transport,
+      ...(behindHub ? {} : { password: container.password }),
       ...(container.uid !== undefined ? { uid: container.uid } : {}),
       ...(container.udpDiscoveryMethod !== undefined
         ? { udpDiscoveryMethod: container.udpDiscoveryMethod }
         : {}),
       ...(container.deviceCache !== undefined ? { deviceCache: container.deviceCache } : {}),
+      ...(behindHub ? { integrationId, channel } : {}),
       lens,
       lensGroup: groupId,
     },
@@ -127,7 +134,10 @@ export class ReolinkLensContainer extends BaseDevice<typeof reolinkLensContainer
 
   constructor(ctx: DeviceContext) {
     super(ctx, reolinkLensContainerSchema, { type: DeviceType.Container })
-    reolinkLensGroups.publishConnection(this.stableId, this.readConnection)
+    // Behind a hub the session is the hub's; the container publishes a connection only when it owns one.
+    if (this.config.get('integrationId') === undefined) {
+      reolinkLensGroups.publishConnection(this.stableId, this.readConnection)
+    }
   }
 
   /** One camera per lens; the same rows on every boot. */

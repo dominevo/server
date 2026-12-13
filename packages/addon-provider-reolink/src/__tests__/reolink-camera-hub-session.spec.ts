@@ -21,6 +21,7 @@ interface Subject {
   readonly online: boolean
   readonly config: { get: (key: string) => unknown }
   readonly isHubChild: () => boolean
+  readonly lensAddress: () => unknown
   readonly hubIntegrationId: () => string | null
   readonly hubSession: () => ReturnType<typeof reolinkHubSessions.get>
   readonly hubChildHandle: unknown
@@ -37,6 +38,7 @@ function makeSubject(config: Record<string, unknown>): Subject {
     online: true,
     config: { get: (key) => config[key] },
     isHubChild: ReolinkCamera.prototype['isHubChild'],
+    lensAddress: ReolinkCamera.prototype['lensAddress'],
     hubIntegrationId: ReolinkCamera.prototype['hubIntegrationId'],
     hubSession: ReolinkCamera.prototype['hubSession'],
     hubChildHandle: ReolinkCamera.prototype['buildHubChildHandle'].call({

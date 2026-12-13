@@ -71,7 +71,7 @@ import {
   buildBaichuanWebhookUrl,
   resolveWebhookEndpoint,
 } from './baichuan-webhook-shared.js'
-import { type MultifocalPlan, readMultifocalPlan } from './multifocal-topology.js'
+import { hubLensPlan, type MultifocalPlan, readMultifocalPlan } from './multifocal-topology.js'
 import { buildCreationFormSchema, buildDiscoveryParamsFormSchema } from './creation-schema.js'
 import { createBrokerPort, EmailPushBridge } from './email-push-bridge.js'
 import { createEmailPushRemovalHook } from './email-push-removal-hook.js'
@@ -840,6 +840,36 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
           },
         }
         const stableId = `${integrationId}-${channel.childNativeId}`
+        if (channel.isMultifocal) {
+          // One channel, two lenses (hub-attached): a container with one camera per lens.
+          const container = await devices.create(
+            stableId,
+            ReolinkLensContainer,
+            reolinkLensContainerSchema.parse({
+              host: connection.host,
+              port: connection.port,
+              username: connection.username,
+              transport: connection.transport,
+              ...(channel.uid ? { uid: channel.uid } : {}),
+              integrationId,
+              channel: channel.channel,
+              deviceCache: config.deviceCache,
+              lenses: hubLensPlan(channel.channel).map(lensConfigOf),
+            }),
+            null,
+            {
+              type: DeviceType.Container,
+              name,
+              integrationId,
+              primaryChildPreference: [...LENS_CONTAINER_PRIMARY_PREFERENCE],
+            },
+          )
+          const lensCameras = await devices.getChildren(container.id)
+          return {
+            deviceId: container.id,
+            accessoryDeviceIds: lensCameras.map((c) => c.id),
+          }
+        }
         const device = await devices.create(stableId, ReolinkCamera, config, null, {
           type: DeviceType.Camera,
           name,

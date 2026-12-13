@@ -202,3 +202,34 @@ export function snapshotLensOptions(lens: LensAddress | null, onNvr: boolean): S
   if (lens === null) return {}
   return { variant: lens.variant, ...(onNvr ? { onNvr: true } : {}) }
 }
+
+/**
+ * The lenses of a multi-lens camera behind a hub. The hub exposes ONE channel for the camera, so
+ * both lenses answer on it and are told apart by the stream variant. The library analysis is not
+ * reachable through a hub, so the split follows the layout the library documents: the wide lens
+ * owns motion, intercom and presets, the tele lens owns zoom and pan/tilt.
+ */
+export function hubLensPlan(channel: number): readonly LensPlan[] {
+  return [
+    {
+      key: 'wide',
+      channel,
+      variant: 'default',
+      motion: true,
+      intercom: true,
+      presets: true,
+      zoom: false,
+      ptz: false,
+    },
+    {
+      key: 'tele',
+      channel,
+      variant: 'telephoto',
+      motion: false,
+      intercom: false,
+      presets: false,
+      zoom: true,
+      ptz: true,
+    },
+  ]
+}

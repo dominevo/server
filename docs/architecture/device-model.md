@@ -1235,6 +1235,16 @@ Matter lives in `packages/addon-matter-broker`; the Zigbee mesh in `packages/add
 - Device pictures are fetched once, from the zigbee2mqtt.io devices path only (no redirects, PNG, at most 512 KiB, at most 400 files, 3 concurrent, 10-minute retry). They are cached in `<dataDir>/device-images` and served at `/addon/provider-zigbee-z2m/z2m-images/<key>.png` (authenticated).
 - Links between nodes come only from a Scan (networkmap) and are held in memory.
 
+## A multi-lens camera ([D1175](../decisions/adr-1175-a-multi-lens-camera-is-a-container-with-one-camera-per-lens.md))
+
+A Reolink camera whose library analysis reports two or more lenses (a TrackMix type) is a
+Container with one Camera child per lens, `<id>-wide` and `<id>-tele`, named
+`<container> · Wide` and `<container> · Tele`. A one-channel dual-lens camera (a Duo) is a plain
+camera. The wide lens owns the session, motion and AI events, accessories, intercom and
+presets; the tele lens borrows the session and owns zoom and pan/tilt. Behind a hub both lenses
+share the hub channel and differ by stream variant. Stream ids carry a `tele-` segment for the
+tele lens only.
+
 ## Reading further
 
 - Aggregation is binding-driven: [D12](../decisions/adr-0012.md)

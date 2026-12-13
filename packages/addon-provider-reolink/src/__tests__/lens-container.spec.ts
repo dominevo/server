@@ -6,7 +6,7 @@ import {
   lensOwns,
   reolinkLensContainerSchema,
 } from '../lens-container.js'
-import type { LensPlan } from '../multifocal-topology.js'
+import { hubLensPlan, type LensPlan } from '../multifocal-topology.js'
 
 const wide: LensPlan = {
   key: 'wide',
@@ -93,5 +93,40 @@ describe('lensChildConfigs', () => {
     expect(lensChildConfigs(container, 'mac-aabb').map((c) => c.suffix)).toEqual(
       children.map((c) => c.suffix),
     )
+  })
+})
+
+describe('a multi-lens camera behind a hub', () => {
+  const hubContainer = reolinkLensContainerSchema.parse({
+    host: '192.0.2.30',
+    username: 'admin',
+    uid: 'UID123',
+    integrationId: 'hub-1',
+    channel: 3,
+    lenses: hubLensPlan(3).map(lensConfigOf),
+  })
+  const children = lensChildConfigs(hubContainer, 'hub-1-ch3')
+
+  it('both lenses answer on the hub channel, told apart by variant', () => {
+    expect(hubLensPlan(3).map((l) => [l.key, l.channel, l.variant])).toEqual([
+      ['wide', 3, 'default'],
+      ['tele', 3, 'telephoto'],
+    ])
+  })
+
+  it('the wide lens carries motion, intercom and presets; the tele lens zoom and pan/tilt', () => {
+    const [w, t] = hubLensPlan(3)
+    expect([w?.motion, w?.intercom, w?.presets, w?.zoom]).toEqual([true, true, true, false])
+    expect([t?.motion, t?.zoom, t?.ptz]).toEqual([false, true, true])
+  })
+
+  it('each lens is a hub child on that channel, with no stored password', () => {
+    for (const child of children) {
+      expect(child.config.integrationId).toBe('hub-1')
+      expect(child.config.channel).toBe(3)
+      expect(child.config.uid).toBe('UID123')
+      expect(child.config.password).toBeUndefined()
+    }
+    expect(children[1]?.config.lens?.variant).toBe('telephoto')
   })
 })

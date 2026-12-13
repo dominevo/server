@@ -1444,7 +1444,9 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   /** Tell the NVR session this camera exists, so a push for its channel is routable at once. */
   private attachToHubSession(): void {
     const integrationId = this.hubIntegrationId()
-    if (integrationId !== null && this.isHubChild()) {
+    // Both lenses of a camera behind a hub share one channel: the wide lens receives the push,
+    // and the tele lens takes the box's state from it through the lens group.
+    if (integrationId !== null && this.isHubChild() && this.lensAddress()?.key !== 'tele') {
       reolinkHubSessions.attach(integrationId, this.hubChildHandle)
     }
   }
