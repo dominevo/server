@@ -38,6 +38,14 @@ import {
   type RestartCompletion,
 } from './cluster-state-alerts.js'
 import { alertCenterRecordKinds } from './record-kinds.js'
+import {
+  exportAlertId,
+  interruptedMessage,
+  isInterruptedOperation,
+  modelDownloadAlertId,
+  MODELS_PAGE_ACTION,
+  OPERATION_REASSERT_GRACE_MS,
+} from './operation-alerts.js'
 import { randomUUID } from 'node:crypto'
 import { jobRecordKinds } from './jobs/job-records.js'
 import { JobStore } from './jobs/job-store.js'
@@ -113,6 +121,10 @@ export const CATEGORY_MAPPINGS: Readonly<Record<string, CategoryMapping>> = {
  * {@link CATEGORY_MAPPINGS}.
  */
 const SILENT_TRACKED_CATEGORIES: readonly string[] = [
+  // A tracked export is a progressive alert, `export:<exportId>` (planning#1205).
+  'recording.export.progress',
+  'recording.export.completed',
+  'recording.export.failed',
   // A runner reaching `running` closes its runner alert (D877).
   'process.state-changed',
   'addon.load-recovered',
@@ -333,6 +345,9 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
       throw new Error('alert-center needs ctx.records or settings-store on the hub')
     }
 
+    this.bootAt = Date.now()
+    this.operationSweepDone = false
+
     const alertsProvider = {
       emit: (alert: Alert) => this.emitAlert(alert),
       update: (input: { alertId: string; patch: Partial<Alert> }) =>
@@ -400,6 +415,7 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
     void this.enqueue(() => this.reconcileClusterAlerts())
     this.clusterReconcileTimer = setInterval(() => {
       void this.enqueue(() => this.reconcileClusterAlerts())
+      void this.enqueue(() => this.sweepOperationsAfterGrace())
     }, CLUSTER_STATE_RECONCILE_MS)
     if (typeof this.clusterReconcileTimer.unref === 'function') this.clusterReconcileTimer.unref()
 
@@ -574,6 +590,9 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
   private restartCompletions: readonly RestartCompletion[] = []
 
   private clusterReconcileTimer: ReturnType<typeof setInterval> | null = null
+  /** When this process started; an operation alert not touched since was not re-asserted. */
+  private bootAt = 0
+  private operationSweepDone = false
 
   private enqueue(work: () => Promise<void>): Promise<void> {
     const run = this.eventChain.then(work, work)
@@ -593,6 +612,15 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
         // rate limiting does not apply here — the merger itself is the
         // collapse mechanism.
         await this.handleModelDownload(event)
+        return
+      }
+
+      if (
+        category === EventCategory.RecordingExportProgress ||
+        category === EventCategory.RecordingExportCompleted ||
+        category === EventCategory.RecordingExportFailed
+      ) {
+        await this.handleExportEvent(category, event)
         return
       }
 
@@ -919,7 +947,7 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
     const data = event.data
     const modelId = (data.modelId as string | undefined) ?? 'unknown'
     const progress = (data.progress as number | undefined) ?? 0
-    const stableId = `model-download:${modelId}`
+    const stableId = modelDownloadAlertId(modelId)
 
     const store = this.alertStore
     if (store === null) return
@@ -934,6 +962,8 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
           status: 'completed' satisfies AlertStatus,
           progress: 100,
           message: `Model "${modelId}" download completed`,
+          // A finished download leaves nothing to do: no link, so it stays informational.
+          action: undefined,
           updatedAt: now,
         })
         this.emitAlertUpdatedEvent(stableId, { status: 'completed', progress: 100 })
@@ -963,6 +993,7 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
         message: `Downloading model "${modelId}" — ${String(Math.round(progress))}%`,
         status: 'in-progress',
         progress,
+        action: MODELS_PAGE_ACTION,
         read: false,
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -973,6 +1004,171 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
       await this.persistAlert(alert)
       this.emitAlertCreatedEvent(alert)
     }
+  }
+
+  /**
+   * A tracked export is one progressive alert, `export:<exportId>` (planning#1205): in progress
+   * while it renders, informational once it is ready, an error the bell announces when it fails.
+   * The recorder owns the export; this only reflects what it reports.
+   */
+  private async handleExportEvent(category: string, event: SystemEvent): Promise<void> {
+    const store = this.alertStore
+    if (store === null) return
+    const exportId = event.data['exportId']
+    if (typeof exportId !== 'string' || exportId.length === 0) return
+    const stableId = exportAlertId(exportId)
+    const deviceIdRaw = event.data['deviceId']
+    const deviceId = typeof deviceIdRaw === 'number' ? deviceIdRaw : undefined
+    const label = deviceId !== undefined ? deviceLabelFromEventData({ deviceId }) : null
+    const subject = label === null ? 'Export' : `Export of ${label}`
+    const existing = await this.readAlertRaw(stableId)
+    const status = existing?.status
+    const now = Date.now()
+    const base = {
+      id: stableId,
+      category: EventCategory.RecordingExportProgress,
+      title: 'Recording export',
+      read: false,
+      createdAt: now,
+      updatedAt: now,
+      source: event.source ? { type: event.source.type, id: String(event.source.id) } : undefined,
+      metadata: { exportId, ...(deviceId !== undefined ? { deviceId } : {}) },
+    } satisfies Partial<Alert>
+
+    if (category === EventCategory.RecordingExportProgress) {
+      const raw = event.data['progressPct']
+      const progress = typeof raw === 'number' ? raw : 0
+      const message = `${subject} — ${String(Math.round(progress))}%`
+      if (status === 'in-progress') {
+        await this.mergeUpdate(stableId, { progress, message, updatedAt: now })
+        this.emitAlertUpdatedEvent(stableId, { progress })
+        return
+      }
+      // A re-queued export reports again after a failure: it runs again, as a new episode.
+      if (existing === null || status === 'failed') {
+        const alert: Alert = {
+          ...base,
+          severity: 'info',
+          message,
+          status: 'in-progress',
+          progress,
+        }
+        await this.persistAlert(alert)
+        this.emitAlertCreatedEvent(alert)
+      }
+      // A late tick after the export finished or was dismissed changes nothing.
+      return
+    }
+
+    if (category === EventCategory.RecordingExportCompleted) {
+      if (status === 'completed' || status === 'failed' || status === 'dismissed') return
+      const title = event.data['title']
+      const what = typeof title === 'string' && title.length > 0 ? `"${title}"` : subject
+      const message = `${what} ready`
+      if (existing === null) {
+        const alert: Alert = {
+          ...base,
+          severity: 'info',
+          message,
+          status: 'completed',
+          progress: 100,
+        }
+        await this.persistAlert(alert)
+        this.emitAlertCreatedEvent(alert)
+        return
+      }
+      await this.mergeUpdate(stableId, {
+        status: 'completed' satisfies AlertStatus,
+        progress: 100,
+        message,
+        updatedAt: now,
+      })
+      this.emitAlertUpdatedEvent(stableId, { status: 'completed', progress: 100 })
+      return
+    }
+
+    // RecordingExportFailed
+    if (status === 'completed' || status === 'dismissed') return
+    const reason = event.data['error']
+    const message =
+      typeof reason === 'string' && reason.length > 0
+        ? `${subject} failed: ${reason}`
+        : `${subject} failed`
+    if (existing === null) {
+      const alert: Alert = { ...base, severity: 'error', message, status: 'failed' }
+      await this.persistAlert(alert)
+      this.emitAlertCreatedEvent(alert)
+      return
+    }
+    await this.mergeUpdate(stableId, {
+      status: 'failed' satisfies AlertStatus,
+      severity: 'error' satisfies AlertSeverity,
+      message,
+      updatedAt: now,
+    })
+    this.emitAlertUpdatedEvent(stableId, { status: 'failed' })
+  }
+
+  /** The timer's door: nothing is closed before the producers had their say, and a failed pass retries. */
+  private async sweepOperationsAfterGrace(): Promise<void> {
+    if (this.operationSweepDone) return
+    if (Date.now() - this.bootAt < OPERATION_REASSERT_GRACE_MS) return
+    try {
+      await this.sweepInterruptedOperations(this.bootAt)
+      this.operationSweepDone = true
+    } catch (err) {
+      // A read that failed decides nothing (D49): nothing was closed, the next tick asks again.
+      this.ctx.logger.warn('operation alerts: interrupted-operation sweep failed', {
+        meta: { error: errMsg(err) },
+      })
+    }
+  }
+
+  /**
+   * Close the in-progress operation alerts the producer did not re-assert since `bootAt`
+   * (a hub restart took the operation with it): each becomes an error that says why.
+   *
+   * The list is a candidate set only. Each candidate is read again inside the write, and
+   * closed only if it is still in progress and still untouched since the boot — a producer
+   * that spoke in between wins. Returns the ids it closed.
+   */
+  async sweepInterruptedOperations(bootAt: number): Promise<readonly string[]> {
+    const store = this.alertStore
+    if (store === null) return []
+    const rows = await store.list({ limit: 10_000 })
+    const candidates: string[] = []
+    for (const row of rows) {
+      const parsed = AlertSchema.safeParse({ id: row.id, ...row.data })
+      if (parsed.success && isInterruptedOperation(parsed.data, bootAt)) candidates.push(row.id)
+    }
+    const closed: string[] = []
+    for (const id of candidates) {
+      const didClose = await this.serializedWrite(async () => {
+        const fresh = await store.getData(id)
+        const parsed = fresh === null ? null : AlertSchema.safeParse({ id, ...fresh })
+        if (parsed === null || !parsed.success || !isInterruptedOperation(parsed.data, bootAt)) {
+          return false
+        }
+        const message = interruptedMessage(parsed.data)
+        await this.mergeUpdateNow(id, {
+          status: 'failed' satisfies AlertStatus,
+          severity: 'error' satisfies AlertSeverity,
+          message,
+          updatedAt: Date.now(),
+        })
+        const deviceId = parsed.data.metadata?.['deviceId']
+        this.ctx.logger.warn('operation alert closed: interrupted by a restart', {
+          ...(typeof deviceId === 'number' ? { tags: { deviceId } } : {}),
+          meta: { alertId: id, message },
+        })
+        return true
+      })
+      if (didClose) {
+        this.emitAlertUpdatedEvent(id, { status: 'failed' })
+        closed.push(id)
+      }
+    }
+    return closed
   }
 
   /**
