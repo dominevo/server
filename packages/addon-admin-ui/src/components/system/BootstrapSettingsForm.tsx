@@ -12,7 +12,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfigUISchemaWithValues } from '@dominevo/types'
-import { FormBuilder } from '../form-builder/FormBuilder'
+import { ConfigFormBuilder } from '@dominevo/ui-library'
+import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { FormSaveBar } from '../form-builder/FormSaveBar'
 import { useBootstrapForm, useSaveBootstrapForm } from '../../hooks/use-bootstrap-form'
 import { useFormSaveController } from '../../hooks/useFormSaveController'
@@ -124,7 +125,8 @@ function BootstrapFormBody({
           {error}
         </div>
       )}
-      <FormBuilder
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
         schema={schema}
         values={controller.values}
         onChange={controller.handleChange}

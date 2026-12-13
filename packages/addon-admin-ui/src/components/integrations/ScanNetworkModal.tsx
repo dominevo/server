@@ -17,6 +17,7 @@
  * `pickMode="fill"`, hands its prefilled config to `onSetupIntegration`.
  */
 import {
+  ConfigFormBuilder,
   Button,
   Checkbox,
   Dialog,
@@ -35,7 +36,7 @@ import { AlertTriangle, Check, Download, Loader2, Radar, RefreshCw } from 'lucid
 import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfigUISchema } from '../../types/config-ui'
-import { FormBuilder } from '../form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { ProviderIcon } from '../shared/ProviderIcon'
 import {
   integrationSetupSeed,
@@ -493,7 +494,14 @@ function ScopedScan({
 
   return (
     <div className="space-y-4">
-      {paramsSchema && <FormBuilder schema={paramsSchema} values={params} onChange={setParams} />}
+      {paramsSchema && (
+        <ConfigFormBuilder
+          {...ADMIN_FORM_PROPS}
+          schema={paramsSchema}
+          values={params}
+          onChange={setParams}
+        />
+      )}
 
       <Button onClick={runScan} disabled={scan.isPending}>
         {scan.isPending ? (

@@ -3530,3 +3530,4 @@ export function FormField(props: FormFieldProps): JSX.Element | null {
 // `ConfigFormField` name is the stable canonical export, but `FormField`
 // is exported here to ease the migration without renaming every call site.
 export { FormField as ConfigFormField }
+export type { FormFieldProps as ConfigFormFieldProps }

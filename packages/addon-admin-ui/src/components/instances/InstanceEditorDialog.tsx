@@ -42,7 +42,7 @@ import { useTranslation } from 'react-i18next'
 import { fillBrokerConnectPath, startServerNavigation } from '../../lib/broker-oauth-popup'
 import type { ConfigUISchema } from '../../types/config-ui'
 import { BrokerSignInPanel } from '../brokers/BrokerSignInPanel'
-import { FormBuilder } from '../form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import {
   TestVerdictBanner,
   toTestVerdict,
@@ -523,7 +523,8 @@ export function InstanceEditorDialog({
             {lead}
           </InstanceLeadDraftContext.Provider>
         ) : null}
-        <FormBuilder
+        <ConfigFormBuilder
+          {...ADMIN_FORM_PROPS}
           schema={
             many
               ? withoutFields(identitySchema, [

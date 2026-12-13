@@ -17,8 +17,9 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConfigUISchemaWithValues } from '../../../types/config-ui'
 
-vi.mock('../FormBuilder', () => ({
-  FormBuilder: ({ schema }: { readonly schema: ConfigUISchemaWithValues }) => (
+vi.mock('@dominevo/ui-library', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  ConfigFormBuilder: ({ schema }: { readonly schema: ConfigUISchemaWithValues }) => (
     <div data-testid="form-builder">
       {schema.sections.map((s) => (
         <div key={s.id} data-testid="section" data-title={s.title} data-id={s.id} />
@@ -44,7 +45,12 @@ const noop = () => {}
 function twoTabSchema(): ConfigUISchemaWithValues {
   return {
     tabs: [
-      { id: 'detection-pipeline', label: 'Detection pipeline', icon: 'wrench', order: 0 },
+      {
+        id: 'detection-pipeline',
+        label: 'Detection pipeline',
+        icon: 'wrench',
+        order: 0,
+      },
       { id: 'zones', label: 'Detection', icon: 'wrench', order: 1 },
     ],
     sections: [
@@ -112,7 +118,12 @@ describe('TabbedSettingsForm — flattenTabs', () => {
   describe('a requested tab that disappears for a beat', () => {
     function schemaWith(tabIds: readonly string[]): ConfigUISchemaWithValues {
       return {
-        tabs: tabIds.map((id, i) => ({ id, label: id, icon: 'wrench', order: i })),
+        tabs: tabIds.map((id, i) => ({
+          id,
+          label: id,
+          icon: 'wrench',
+          order: i,
+        })),
         sections: tabIds.map((id) => ({
           id: `sec-${id}`,
           title: id,

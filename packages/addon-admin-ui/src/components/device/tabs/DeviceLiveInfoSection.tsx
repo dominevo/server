@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { Loader2, Activity } from 'lucide-react'
 
-import { useDeviceManagerGetDeviceAggregate } from '@dominevo/ui-library'
+import { ConfigFormBuilder, useDeviceManagerGetDeviceAggregate } from '@dominevo/ui-library'
 import { useDeviceAggregateLiveRefresh } from '../../../hooks/use-device-live-refresh'
-import { FormBuilder } from '../../form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../../form-builder/admin-form-props'
 import type {
   ConfigUISchemaWithValues,
   ConfigSectionWithValues,
@@ -33,7 +33,9 @@ export function DeviceLiveInfoSection({ deviceId }: { deviceId: number }) {
   // Within a second of an event about THIS device (its state, its own pipeline
   // and broker telemetry). The subscription used to be unscoped: every camera
   // of the fleet ticking refetched this device's aggregate once a second.
-  useDeviceAggregateLiveRefresh(deviceId, { enabled: Number.isFinite(deviceId) })
+  useDeviceAggregateLiveRefresh(deviceId, {
+    enabled: Number.isFinite(deviceId),
+  })
 
   const { data: aggregateData, isLoading } = useDeviceManagerGetDeviceAggregate(
     { deviceId },
@@ -82,7 +84,13 @@ export function DeviceLiveInfoSection({ deviceId }: { deviceId: number }) {
         </h2>
       </div>
       <div className="p-4">
-        <FormBuilder schema={readonlySchema} values={values} onChange={() => {}} disabled />
+        <ConfigFormBuilder
+          {...ADMIN_FORM_PROPS}
+          schema={readonlySchema}
+          values={values}
+          onChange={() => {}}
+          disabled
+        />
       </div>
     </div>
   )

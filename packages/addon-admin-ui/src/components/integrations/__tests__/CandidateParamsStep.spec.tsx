@@ -17,8 +17,8 @@ vi.mock('@dominevo/ui-library', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   useDeviceManagerProviderCreationType: () => q.type,
   useDeviceManagerGetCreationSchema: () => q.schema,
+  ConfigFormBuilder: () => <div>form</div>,
 }))
-vi.mock('../../form-builder/FormBuilder', () => ({ FormBuilder: () => <div>form</div> }))
 
 import { CandidateParamsStep } from '../NetworkCandidatesPanel'
 
@@ -78,7 +78,11 @@ describe('CandidateParamsStep states', () => {
   })
 
   it('error: the query message, no spinner, Add disabled', () => {
-    q.type = { isSuccess: false, data: undefined, error: new Error('type boom') }
+    q.type = {
+      isSuccess: false,
+      data: undefined,
+      error: new Error('type boom'),
+    }
     const { container } = renderStep()
     expect(screen.getByText('type boom')).toBeTruthy()
     expect(container.querySelector('.animate-spin')).toBeNull()

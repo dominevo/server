@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  ConfigFormBuilder,
   ConditionKindPicker,
   StatusBadge,
   Button,
@@ -11,7 +12,7 @@ import {
 } from '@dominevo/ui-library'
 import { CapabilityBadges } from '../components/shared/CapabilityBadges'
 import { ProviderIcon } from '../components/shared/ProviderIcon'
-import { FormBuilder } from '../components/form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../components/form-builder/admin-form-props'
 import type { ConfigUISchema } from '../types/config-ui'
 
 // ---------------------------------------------------------------------------
@@ -54,7 +55,14 @@ const DEMO_SCHEMA: ConfigUISchema = {
       columns: 2,
       fields: [
         { key: 'name', type: 'text', label: 'Name', placeholder: 'Enter name' },
-        { key: 'count', type: 'number', label: 'Count', min: 0, max: 100, unit: 'items' },
+        {
+          key: 'count',
+          type: 'number',
+          label: 'Count',
+          min: 0,
+          max: 100,
+          unit: 'items',
+        },
         { key: 'enabled', type: 'boolean', label: 'Enabled' },
         {
           key: 'mode',
@@ -307,7 +315,11 @@ export function ShowroomPage() {
           underNot={false}
           treeFull={false}
           recentKey="showroom"
-          textsOf={(kind) => ({ label: kind, description: `A ${kind} row`, example: kind })}
+          textsOf={(kind) => ({
+            label: kind,
+            description: `A ${kind} row`,
+            example: kind,
+          })}
           categoryLabelOf={(category) => category}
           reasonOf={(reason) => reason}
           onPick={(kind) => {
@@ -382,7 +394,12 @@ export function ShowroomPage() {
       {/* 8. Form Builder Demo */}
       {/* ------------------------------------------------------------------ */}
       <Section title="Form Builder Demo">
-        <FormBuilder schema={DEMO_SCHEMA} values={formValues} onChange={setFormValues} />
+        <ConfigFormBuilder
+          {...ADMIN_FORM_PROPS}
+          schema={DEMO_SCHEMA}
+          values={formValues}
+          onChange={setFormValues}
+        />
         <details className="mt-3">
           <summary className="text-caption text-foreground-subtle cursor-pointer hover:text-foreground">
             View current values
@@ -423,10 +440,26 @@ export function ShowroomPage() {
             ] as const
           ).map(({ variant, label, content }) => {
             const STYLES = {
-              info: { border: 'border-info', bg: 'bg-info/5', text: 'text-info' },
-              warning: { border: 'border-warning', bg: 'bg-warning/5', text: 'text-warning' },
-              success: { border: 'border-success', bg: 'bg-success/5', text: 'text-success' },
-              danger: { border: 'border-danger', bg: 'bg-danger/5', text: 'text-danger' },
+              info: {
+                border: 'border-info',
+                bg: 'bg-info/5',
+                text: 'text-info',
+              },
+              warning: {
+                border: 'border-warning',
+                bg: 'bg-warning/5',
+                text: 'text-warning',
+              },
+              success: {
+                border: 'border-success',
+                bg: 'bg-success/5',
+                text: 'text-success',
+              },
+              danger: {
+                border: 'border-danger',
+                bg: 'bg-danger/5',
+                text: 'text-danger',
+              },
             }
             const s = STYLES[variant]
             return (

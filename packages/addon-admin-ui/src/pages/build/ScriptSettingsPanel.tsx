@@ -17,6 +17,7 @@
 
 import type { ConfigUISchemaWithValues } from '@dominevo/types'
 import {
+  ConfigFormBuilder,
   Button,
   useCoreBlocksGet,
   useCoreBlocksGetBlockSettings,
@@ -27,7 +28,7 @@ import {
 } from '@dominevo/ui-library'
 import { Loader2 } from 'lucide-react'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { FormBuilder } from '../../components/form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../../components/form-builder/admin-form-props'
 import { Trans, useTranslation } from 'react-i18next'
 import i18n from '../../i18n/index'
 
@@ -261,7 +262,13 @@ export function ScriptSettingsPanel({ blockId }: ScriptSettingsPanelProps): Reac
           {t('build.scriptSettingsPanel.saveSettings', 'Save settings')}
         </Button>
       </div>
-      <FormBuilder schema={hydrated} values={values} onChange={onChange} onAction={onAction} />
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
+        schema={hydrated}
+        values={values}
+        onChange={onChange}
+        onAction={onAction}
+      />
       {error !== null ? (
         <p className="text-xs text-danger" data-testid="script-settings-save-error">
           {error}

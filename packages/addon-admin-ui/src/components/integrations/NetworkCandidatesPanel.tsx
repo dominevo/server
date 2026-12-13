@@ -12,6 +12,7 @@
 import type { DiscoveredChildDevice } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
 import {
+  ConfigFormBuilder,
   Button,
   CollapsibleCard,
   DialogBody,
@@ -24,7 +25,7 @@ import { AlertTriangle, ArrowLeft, Download, Loader2, Radar } from 'lucide-react
 import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfigUISchema } from '../../types/config-ui'
-import { FormBuilder } from '../form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { AdoptedMark } from './AdoptedMark'
 import { ScanSubnetEditor } from './ScanSubnetEditor'
 import { type NetworkRow, type NetworkScan, useNetworkScan } from './use-network-scan'
@@ -212,7 +213,8 @@ export function ScanControls({
         <div className="space-y-3">
           <ScanSubnetEditor />
           {scan.scanParamsSchema && (
-            <FormBuilder
+            <ConfigFormBuilder
+              {...ADMIN_FORM_PROPS}
               schema={scan.scanParamsSchema}
               values={scan.scanParams}
               onChange={scan.setScanParams}
@@ -396,7 +398,12 @@ export function CandidateParamsStep({
   const noType = typeQuery.isSuccess && type === null
   const ready = schema !== null
   const stateBody = ready ? (
-    <FormBuilder schema={schema} values={current} onChange={setValues} />
+    <ConfigFormBuilder
+      {...ADMIN_FORM_PROPS}
+      schema={schema}
+      values={current}
+      onChange={setValues}
+    />
   ) : failure ? (
     <ErrorLine text={errorText(failure)} />
   ) : noType ? (
