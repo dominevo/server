@@ -195,6 +195,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Node streams: the hub-side broker and splice for a duplex byte session between nodes
 - Nodes answer a hub instruction to dial a node stream ($node-streams.dial); the hub stamps the sending node on node-streams calls from an agent.
 - The hub's addon bundle source now carries the fingerprint of the certificate it serves
+- A node-to-node stream whose consumer is still draining a backlog is no longer cut as peer-lost after a backpressure pause
 
 ### Removed
 
@@ -227,11 +228,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Wireable fields of a device carry its declared fault codes and event vocabulary as enumValues
 - A group notification reaches every member at once: one slow Echo no longer delays the others, and a retry never re-announces a member.
 - IR library: one unreadable file no longer fails the whole coverage check; it is reported as covering nothing and logged with its file id.
-
-
-
-
-
 
 ## [1.2.537] - 2026-11-01
 
