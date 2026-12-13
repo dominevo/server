@@ -3,6 +3,7 @@
  * `localStorage`, default `list`. A blocked store keeps the choice for this page only.
  */
 import { useCallback, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 export const DEVICES_VIEW_STORAGE_KEY = 'dominevo.admin.devices.view'
 
@@ -37,21 +38,33 @@ export function writeDevicesView(
   }
 }
 
-/** `?view=` wins over the remembered choice, so a link opens the view it names. */
-function viewFromUrl(): DevicesView | null {
-  try {
-    const raw = new URLSearchParams(window.location.search).get('view')
-    return raw === 'integration' || raw === 'list' ? raw : null
-  } catch {
-    return null
-  }
+function parseView(raw: string | null): DevicesView | null {
+  return raw === 'integration' || raw === 'list' ? raw : null
 }
 
+/**
+ * `?view=` wins over the remembered choice, so a link opens the view it names. Choosing a view
+ * writes it to the URL (replaced, through the router) as well as to storage, so a reload or a
+ * shared link keeps it.
+ */
 export function useDevicesView(): readonly [DevicesView, (next: DevicesView) => void] {
-  const [view, setView] = useState<DevicesView>(() => viewFromUrl() ?? readDevicesView())
-  const update = useCallback((next: DevicesView): void => {
-    setView(next)
-    writeDevicesView(next)
-  }, [])
+  const [params, setParams] = useSearchParams()
+  const [remembered, setRemembered] = useState<DevicesView>(() => readDevicesView())
+  const view = parseView(params.get('view')) ?? remembered
+  const update = useCallback(
+    (next: DevicesView): void => {
+      setRemembered(next)
+      writeDevicesView(next)
+      setParams(
+        (current) => {
+          const merged = new URLSearchParams(current)
+          merged.set('view', next)
+          return merged
+        },
+        { replace: true },
+      )
+    },
+    [setParams],
+  )
   return [view, update] as const
 }
