@@ -209,4 +209,16 @@ describe('hub child settings schema', () => {
     expect(ids).toEqual(expect.arrayContaining(['connection', 'network-ports', 'time-ntp']))
     expect(ids).not.toContain('hub')
   })
+
+  it('a standalone lens shows no connection: the container owns the address and password', () => {
+    const schema = build({
+      lensGroup: 'mac-aabb',
+      host: '192.168.1.50',
+      password: 'must-not-surface',
+    })
+    expect(sectionIds(schema)).not.toContain('connection')
+    const keys = fieldKeys(schema)
+    for (const gone of ['host', 'port', 'username', 'password']) expect(keys).not.toContain(gone)
+    expect(JSON.stringify(schema)).not.toContain('must-not-surface')
+  })
 })

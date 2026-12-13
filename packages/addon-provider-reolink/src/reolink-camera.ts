@@ -11177,6 +11177,10 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     }
     const hubChild = this.isHubChild()
     const hubSession = this.hubSession()
+    // A standalone lens has no connection of its own: the container holds the address and the
+    // credentials, so the form shows none (nothing is copied here, and nothing can be echoed
+    // back into a patch).
+    const lensOwnsNoConnection = !hubChild && this.lensGroupId() !== null
     const shownSchema: ConfigUISchema = hubChild
       ? {
           ...schema,
@@ -11185,7 +11189,9 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
             hubSession?.channelSnapshot() ?? EMPTY_HUB_CHANNEL_SNAPSHOT,
           ),
         }
-      : schema
+      : lensOwnsNoConnection
+        ? { ...schema, sections: schema.sections.filter((sec) => sec.id !== 'connection') }
+        : schema
     const emailSnap = cache?.emailConfigSnapshot
     const values: Record<string, unknown> = {
       // A hub child's address and credentials are the integration's: never hydrated, so they
@@ -11195,12 +11201,14 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
             hubName: hubSession?.name ?? this.hubIntegrationId() ?? '',
             channel: this.config.get('channel'),
           }
-        : {
-            host: this.config.get('host'),
-            port: this.config.get('port'),
-            username: this.config.get('username'),
-            password: this.config.get('password'),
-          }),
+        : lensOwnsNoConnection
+          ? {}
+          : {
+              host: this.config.get('host'),
+              port: this.config.get('port'),
+              username: this.config.get('username'),
+              password: this.config.get('password'),
+            }),
       // Email/SMTP — camera-side config, shown live from the snapshot. The password is a keychain
       // secret stored per device when written (the form shows set / not set; blank = keep).
       emailSmtpServer: emailSnap?.smtpServer ?? '',
