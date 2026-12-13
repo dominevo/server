@@ -164,6 +164,15 @@ export function AddDeviceModal({
   const form = <AddDeviceForm integrationId={integrationId} addonId={addonId} onClose={onClose} />
 
   const body = (): ReactElement => {
+    // Which tabs exist is not known until the provider has said whether it has a creation form:
+    // no default is picked and no panel (a scan starts on mount) is drawn before that.
+    if (manual === 'loading') {
+      return (
+        <DialogBody>
+          <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary-text" />
+        </DialogBody>
+      )
+    }
     if (tabCount > 1) {
       return (
         // Every wrapper between the dialog and a panel's DialogBody stays a
@@ -213,13 +222,6 @@ export function AddDeviceModal({
     }
     if (hasNetwork) return withNotice(network)
     if (hasManual) return form
-    if (manual === 'loading') {
-      return (
-        <DialogBody>
-          <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary-text" />
-        </DialogBody>
-      )
-    }
     if (childrenOnly) {
       return (
         <DialogBody>

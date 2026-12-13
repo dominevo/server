@@ -41,6 +41,10 @@ const state = vi.hoisted(() => ({
   proposalsAnswer: 'answered' as 'pending' | 'answered' | 'failed',
   devicesAnswer: 'answered' as 'pending' | 'answered' | 'failed',
   adopt: vi.fn().mockResolvedValue({}),
+  /** Whether the provider's creation type has answered. */
+  creationAnswer: 'answered' as 'pending' | 'answered',
+  /** Renders of the network scan panel's discover hook: zero means the panel never mounted. */
+  discoverRenders: 0,
 }))
 
 const hit = (stableId: string, host: string, extra: Record<string, unknown> = {}) => ({
@@ -64,9 +68,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
               ? null
               : state.creationType,
         },
-        isLoading: false,
+        isLoading: state.creationAnswer === 'pending',
         isError: false,
-        isSuccess: true,
+        isSuccess: state.creationAnswer === 'answered',
       }
     ),
     useDeviceManagerGetCreationSchema: () => ({
@@ -88,12 +92,15 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       mutateAsync: vi.fn(),
       isPending: false,
     }),
-    useDeviceManagerDiscoverProvider: () => ({
-      mutate: vi.fn(),
-      isPending: false,
-      isError: false,
-      data: { candidates: state.scan },
-    }),
+    useDeviceManagerDiscoverProvider: () => (
+      state.discoverRenders++,
+      {
+        mutate: vi.fn(),
+        isPending: false,
+        isError: false,
+        data: { candidates: state.scan },
+      }
+    ),
     useDeviceManagerProviderDiscoveryParamsSchema: () => ({
       data: null,
       isLoading: false,
@@ -221,6 +228,8 @@ describe('AddDeviceModal', () => {
     state.devices = []
     state.proposalsAnswer = 'answered'
     state.devicesAnswer = 'answered'
+    state.creationAnswer = 'answered'
+    state.discoverRenders = 0
     state.adopt.mockClear()
   })
 
@@ -228,6 +237,23 @@ describe('AddDeviceModal', () => {
     renderModal()
     expect(screen.getByRole('tab', { name: 'Found on the network' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Enter parameters' })).toBeTruthy()
+  })
+
+  it('draws no tab and mounts no panel while the creation form is still being asked', () => {
+    state.creationAnswer = 'pending'
+    const { update } = renderModalAtDefault()
+    expect(screen.queryByRole('tab')).toBeNull()
+    // The network panel never mounted, so no scan could have started behind the question.
+    expect(state.discoverRenders).toBe(0)
+    state.creationAnswer = 'answered'
+    update({})
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Enter parameters',
+      'Found on the network',
+    ])
+    expect(
+      screen.getByRole('tab', { name: 'Enter parameters' }).getAttribute('aria-selected'),
+    ).toBe('true')
   })
 
   it('lists Enter parameters first and opens on it, the network scan second', () => {
