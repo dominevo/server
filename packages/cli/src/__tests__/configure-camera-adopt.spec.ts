@@ -261,6 +261,61 @@ describe('configure_camera_adopt', () => {
     })
   })
 
+  it('a manual add that still needs its password says so in the preview and in the result', async () => {
+    const form = {
+      sections: [
+        {
+          id: 's',
+          fields: [
+            { type: 'text', key: 'host', label: 'Host', required: true },
+            {
+              type: 'password',
+              key: 'password',
+              label: 'Password',
+              required: true,
+            },
+          ],
+        },
+      ],
+    }
+    const hub = gatedHub(
+      base({
+        'addons.list': [
+          {
+            manifest: {
+              id: 'provider-reolink',
+              name: 'Reolink',
+              packageName: '@dominevo/addon-provider-reolink',
+              packageVersion: '1.0.0',
+              capabilities: ['device-provider'],
+            },
+          },
+        ],
+        'deviceManager.discoveryProviders': { providers: [] },
+        'deviceManager.getCreationSchema': form,
+        'deviceManager.createDevice': { id: 40, name: 'Hand', stableId: 's' },
+        'deviceManager.listAll': [{ id: 40, name: 'Hand' }],
+      }),
+    )
+    const args = {
+      manual: { addonId: 'provider-reolink', config: { host: '192.0.2.50' } },
+    }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    expect(JSON.stringify(dry.describe)).toContain('"field":"password"')
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    expect(done).toMatchObject({
+      result: {
+        results: [
+          {
+            status: 'adopted',
+            adminUi: 'https://hub.example.test/integrations/provider-reolink',
+            incompleteUntilSecretSet: [{ status: 'secret-required', field: 'password' }],
+          },
+        ],
+      },
+    })
+  })
+
   it('refuses both inputs together and neither', async () => {
     const hub = gatedHub(base())
     const both = await adoptCameras(

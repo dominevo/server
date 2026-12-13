@@ -38,6 +38,8 @@ import {
 import {
   looksLikeCredentialName,
   runGatedAdmin,
+  secretRequired,
+  type SecretRequired,
   withAdminHub,
   type RefusedToolResult,
 } from './configure-support.js'
@@ -313,6 +315,8 @@ export interface AdoptItemResult {
   /** The admin-UI page where the operator finishes a candidate that needs a secret. */
   readonly adminUi?: string | null
   readonly params?: readonly string[]
+  /** Secrets the device still lacks: it exists but cannot connect until the operator types them. */
+  readonly incompleteUntilSecretSet?: readonly SecretRequired[]
 }
 
 export interface AdoptCameraResult {
@@ -635,6 +639,7 @@ async function manualDryRun(
   if (!landing.ok) return { confirmable: false, describe: { problems: [landing.reason] } }
   const problem = landingProblem(landing.value)
   if (problem !== null) return { confirmable: false, describe: { problems: [problem] } }
+  const link = await providerPage(client, args.addonId)
   return {
     confirmable: true,
     describe: {
@@ -642,6 +647,7 @@ async function manualDryRun(
       provider: args.addonId,
       lands: describeLanding(landing.value),
       config: plan.safe,
+      incompleteUntilSecretSet: plan.secretNeeds.map((f) => secretRequired(f, link)),
     },
   }
 }
@@ -671,6 +677,8 @@ async function manualExecute(
     }
   }
   const out = await manualAdd(client, args, plan.providerName, plan.safe, landing.value)
+  const link = await providerPage(client, args.addonId)
+  const needs = plan.secretNeeds.map((f) => secretRequired(f, link))
   const status: AdoptStatus = out.created
     ? 'adopted'
     : out.deviceId !== undefined
@@ -688,6 +696,7 @@ async function manualExecute(
         integrationId: out.integrationId,
         verified: out.verified,
         ...(out.error !== undefined ? { reason: out.error } : {}),
+        ...(needs.length > 0 ? { adminUi: link, incompleteUntilSecretSet: needs } : {}),
       },
     ],
   }
