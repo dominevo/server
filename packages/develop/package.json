@@ -51,6 +51,7 @@
     "node": ">=24"
   },
   "devDependencies": {
+    "@types/babel__core": "^7.20.5",
     "@types/multicast-dns": "^7.2.4",
     "@types/node": "^24",
     "typescript": "~6.0.3",
