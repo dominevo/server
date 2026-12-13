@@ -10,7 +10,22 @@ import type { CredentialScope, GrantItem, UserScope } from '@dominevo/types'
 import { ADMIN_SCOPE } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installPolicy, removePolicy } from '../../__tests__/feature-policy-fixture.js'
-import { intersectScopes, scopesWithin } from '../scope-escalation.js'
+import { intersectScopes, scopesWithin as within } from '../scope-escalation.js'
+
+// The shipped list is empty; the reach rules run with a list naming the caps tried.
+const LISTED: ReadonlySet<string> = new Set([
+  'apps',
+  'actions',
+  'face-gallery',
+  'no-such-cap',
+  'accessories',
+])
+const scopesWithin = (
+  requested: readonly CredentialScope[],
+  held: readonly CredentialScope[],
+): ReturnType<typeof within> => within(requested, held, undefined, LISTED)
+const recut = (token: readonly CredentialScope[], held: readonly UserScope[]): CredentialScope[] =>
+  intersectScopes(token, held, undefined, LISTED)
 
 const ALL: GrantItem = { kind: 'all-devices' }
 const FACES: GrantItem = { kind: 'feature', featureId: 'analytics.faces', effect: 'grant' }
@@ -64,16 +79,37 @@ describe('person mints a one-capability token', () => {
   })
 })
 
+describe('the closed allowlist', () => {
+  it('refuses apps and addon-pages at mint with the shipped list', () => {
+    for (const target of ['apps', 'addon-pages']) {
+      const v = within([cap(target, ['view'])], person(ALL))
+      expect(v.ok).toBe(false)
+      if (!v.ok) expect(v.reason).toContain('not one a person may narrow')
+    }
+  })
+
+  it('a listed cap passes; the same cap off the list is refused', () => {
+    expect(within([cap('apps', ['view'])], person(ALL), undefined, new Set(['apps'])).ok).toBe(true)
+    expect(within([cap('apps', ['view'])], person(ALL), undefined, new Set()).ok).toBe(false)
+  })
+
+  it('verify drops a scope whose cap left the list', () => {
+    const scope = cap('apps', ['view'])
+    expect(intersectScopes([scope], person(ALL), undefined, new Set(['apps']))).toEqual([scope])
+    expect(intersectScopes([scope], person(ALL), undefined, new Set())).toEqual([])
+  })
+})
+
 describe('verify re-cuts the token to the person', () => {
   it('keeps the scope while reachable, drops it entirely once the feature is revoked', () => {
     const scope = cap('face-gallery', ['create'])
-    expect(intersectScopes([scope], person(ALL, FACES))).toEqual([scope])
-    expect(intersectScopes([scope], person(ALL))).toEqual([])
+    expect(recut([scope], person(ALL, FACES))).toEqual([scope])
+    expect(recut([scope], person(ALL))).toEqual([])
   })
 
   it('keeps a baseline cap scope and drops an admin-reaching one', () => {
-    expect(intersectScopes([cap('apps', ['view'])], person(ALL))).toHaveLength(1)
-    expect(intersectScopes([cap('actions', ['view'])], person(ALL))).toEqual([])
+    expect(recut([cap('apps', ['view'])], person(ALL))).toHaveLength(1)
+    expect(recut([cap('actions', ['view'])], person(ALL))).toEqual([])
   })
 })
 

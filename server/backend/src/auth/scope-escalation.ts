@@ -17,7 +17,8 @@
  *     SUBJECT's own preferences, never anyone else's, D894);
  *   - a capability scope for a PERSON (a grants row, D1130) → every method it
  *     reaches is one the person reaches (baseline or a held feature, never
- *     admin, no device-scope cap); all or nothing (`capabilityScopeReachableUnderGrants`);
+ *     admin, no device-scope cap), and the cap is on `PERSON_MINTABLE_CAPABILITIES`;
+ *     all or nothing (`capabilityScopeReachableUnderGrants`);
  *   - a capability grant → the caller holds the SAME grant (type, target or
  *     selector, linked-device rule) with every flavour asked. Narrowing a
  *     selector is not inferred: a caller who wants a narrower device grant
@@ -29,7 +30,10 @@
 import type { CredentialScope, MethodAccess, ShareViewGrant, UserScope } from '@dominevo/types'
 import { authorize, scopeSetSubject } from '@dominevo/server/system'
 import { ADMIN_SCOPE, capabilityScopesOf, grantItemsOf } from '@dominevo/types'
-import { capabilityScopeReachableUnderGrants } from './capability-scope-reach.js'
+import {
+  capabilityScopeReachableUnderGrants,
+  PERSON_MINTABLE_CAPABILITIES,
+} from './capability-scope-reach.js'
 import { DEVICE_COMMAND_PROBE } from '../api/trpc/device-access.js'
 import { filterViewableDeviceIds } from '../api/trpc/principal-visibility.js'
 import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
@@ -104,6 +108,7 @@ export function scopesWithin(
   requested: readonly CredentialScope[],
   held: readonly CredentialScope[],
   lookup?: DeviceScopeLookup,
+  mintable: ReadonlySet<string> = PERSON_MINTABLE_CAPABILITIES,
 ): EscalationVerdict {
   if (authorize(scopeSetSubject(held), { kind: 'admin-scope' }).ok) return { ok: true }
   const heldCapability = capabilityScopesOf(held)
@@ -165,7 +170,7 @@ export function scopesWithin(
     if (covered) continue
     const items = grantItemsOf(heldCapability)
     if (items !== null && scope.type === 'capability') {
-      const reach = capabilityScopeReachableUnderGrants(scope, items)
+      const reach = capabilityScopeReachableUnderGrants(scope, items, mintable)
       if (reach.ok) continue
       return { ok: false, reason: reach.reason }
     }
@@ -211,6 +216,7 @@ export function intersectScopes(
   token: readonly CredentialScope[],
   held: readonly UserScope[],
   lookup?: DeviceScopeLookup,
+  mintable: ReadonlySet<string> = PERSON_MINTABLE_CAPABILITIES,
 ): CredentialScope[] {
   const out: CredentialScope[] = []
   for (const scope of token) {
@@ -247,7 +253,7 @@ export function intersectScopes(
     // feature drops it entirely (planning#1042).
     const items = grantItemsOf(held)
     if (items !== null && scope.type === 'capability') {
-      if (capabilityScopeReachableUnderGrants(scope, items).ok) out.push(scope)
+      if (capabilityScopeReachableUnderGrants(scope, items, mintable).ok) out.push(scope)
     }
   }
   return out

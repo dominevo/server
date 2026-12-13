@@ -20,6 +20,15 @@ import type { GrantItem, UserScope } from '@dominevo/types'
 import { grantsHoldRole, METHOD_ACCESS_MAP } from '@dominevo/types'
 import { effectiveFeaturesOfItems } from '@dominevo/server/system'
 
+/**
+ * The caps a person may narrow a token to. A cap joins ONLY if every one of its
+ * methods keys on the caller's own `userId` or filters its answer by the
+ * subject's LIVE grants row. A token carries no grants row, so a method that
+ * filters on one (`addon-pages`, `apps`) would list what the person's session
+ * hides. Empty today; #1042 phase 1 adds `notification-buckets`.
+ */
+export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set()
+
 export type CapabilityScopeRow = Extract<UserScope, { readonly type: 'capability' }>
 
 export type CapabilityReachVerdict =
@@ -29,7 +38,14 @@ export type CapabilityReachVerdict =
 export function capabilityScopeReachableUnderGrants(
   scope: CapabilityScopeRow,
   items: readonly GrantItem[],
+  mintable: ReadonlySet<string> = PERSON_MINTABLE_CAPABILITIES,
 ): CapabilityReachVerdict {
+  if (!mintable.has(scope.target)) {
+    return {
+      ok: false,
+      reason: `capability '${scope.target}' is not one a person may narrow a token to`,
+    }
+  }
   const reached = Object.entries(METHOD_ACCESS_MAP).filter(
     ([, meta]) => meta.capName === scope.target && scope.access.includes(meta.access),
   )
