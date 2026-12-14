@@ -672,9 +672,15 @@ export class AgentRegistryService {
 
     const historyRemoved = historyOutcome === 'removed'
     const stillListed = this.isNodeKnown(nodeId)
+    // A forget of an offline node that left no row still cleans its data (#265): say so, or
+    // "not forgotten" reads as "nothing happened" while the leftovers are being purged.
+    const leftoversOnly = !historyRemoved && !registryRemoved && !wasOnline
     const message =
       describeForgetOutcome(nodeId, historyOutcome, registryRemoved, stillListed) +
-      describeRevocation(certificates)
+      describeRevocation(certificates) +
+      (leftoversOnly
+        ? ` Data the node left behind (benchmark results, history, open alerts) is being removed.`
+        : '')
     this.logger?.info('forget cluster node', {
       tags: { nodeId },
       meta: { historyOutcome, historyRemoved, registryRemoved, stillListed },
