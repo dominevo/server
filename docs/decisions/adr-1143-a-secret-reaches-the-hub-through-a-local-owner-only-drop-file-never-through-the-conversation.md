@@ -90,3 +90,11 @@ call log, the code-and-status-only rejection, the sweep, the signal cleanup, the
 no-follow read, the link refusal and the sanitised header; and
 `packages/types/src/addon/__tests__/record-integration-instances.spec.ts` for the
 keychain marker on the instance door.
+
+## Amended
+
+[D1179](adr-1179-a-camera-password-reaches-the-hub-at-creation-through-the-local-drop-file-and-one-confirmation-covers-a-batch.md)
+extends the drop to a device that does not exist yet ("instances only" becomes
+instances and device creation), makes it TLS-only, and adds a probe that shows
+the provider's text after a literal scrub. A secret of an existing device is
+still admin-UI only.
