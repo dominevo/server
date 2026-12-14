@@ -505,11 +505,14 @@ const COSMETIC_KEYS: ReadonlySet<string> = new Set([
   'channelnum',
   'enabled',
 ])
-const COSMETIC_PREFIXES: readonly string[] = ['poll', 'interval', 'enable']
+/** A poll or interval cadence; an `enable*` switch is NOT a prefix — it can turn on a cloud or relay path. */
+const COSMETIC_PREFIXES: readonly string[] = ['poll', 'interval']
+/** A cadence key that names an address is still routing. */
+const ADDRESS_WORD = /url|uri|host|addr|port|path|endpoint|server/
 
 /**
- * The ONLY keys a scanned candidate's `params` may set: a name, the login name, the channel, polling and
- * enable switches that are not transport security. Everything else (an address, a port, a UID, a region, a
+ * The ONLY keys a scanned candidate's `params` may set: a name, the login name, the channel, `enabled` and
+ * a polling cadence that names no address. Everything else (an address, a port, a UID, a region, a
  * callback, an https or self-signed switch, whatever a provider adds next) decides where the password goes
  * or how it travels, so an allow-list, never a list of names (D1179). The key is normalised: lowercase,
  * punctuation stripped.
@@ -517,7 +520,8 @@ const COSMETIC_PREFIXES: readonly string[] = ['poll', 'interval', 'enable']
 export function isCandidateSettableParam(key: string): boolean {
   const name = key.toLowerCase().replace(/[^a-z0-9]/g, '')
   if (TRANSPORT_SECURITY.test(name)) return false
-  return COSMETIC_KEYS.has(name) || COSMETIC_PREFIXES.some((p) => name.startsWith(p))
+  if (COSMETIC_KEYS.has(name)) return true
+  return COSMETIC_PREFIXES.some((p) => name.startsWith(p)) && !ADDRESS_WORD.test(name)
 }
 
 /** The keys of `params` a candidate may not carry: a prefilled one, or anything off the allow-list. Secrets are reported elsewhere. */
@@ -533,7 +537,7 @@ export function refusedParamKeys(
 }
 
 export function overrideReason(keys: readonly string[]): string {
-  return `params ${keys.join(', ')} are refused for a scanned camera: a candidate keeps the values the scan gave it and takes only a name, the login name, the channel and polling or enable switches, so a password can only go where the scan pointed. Add the camera with manual to use another address or setting; the operator confirms the address there.`
+  return `params ${keys.join(', ')} are refused for a scanned camera: a candidate keeps the values the scan gave it and takes only a name, the login name, the channel, enabled and a polling cadence, so a password can only go where the scan pointed. Add the camera with manual to use another address or setting; the operator confirms the address there.`
 }
 
 async function planItems(

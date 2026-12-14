@@ -74,9 +74,11 @@ values) and `configure_camera_probe`.
 drop is bound to the provider and field, and the address it is sent to is
 bound too: a scanned candidate keeps the values the scan gave it, so `params`
 may set ONLY an allow-list of cosmetic or identity keys: name or displayName,
-username or user, channel (channelId, channelNum), poll* and interval*, and
-enable*/enabled switches that are not transport security (https, tls, ssl,
-allowSelfSigned, verify* and transport are never settable). Every other key is
+username or user, channel (channelId, channelNum), `enabled`, and a poll* or
+interval* cadence that names no address (url, host, port, path, endpoint,
+server). There is no enable* prefix: a switch can turn on a cloud or relay path.
+Transport security (https, tls, ssl, allowSelfSigned, verify*, transport) is
+never settable. Every other key is
 refused, whether or not the scan prefilled it or the form has it: a denylist of
 routing names (host, port, uid, region, a callback, a base path) rots with every
 provider, and an allow-list does not. The refusal names the keys and sends the

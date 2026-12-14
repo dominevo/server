@@ -115,9 +115,10 @@ own secrets), D798 (an addon reads its own settings resolved).
   in either hex case); HTML entities (`&amp;` `&quot;` `&apos;` `&#39;`, any
   numeric decimal or hex `&#NN;` / `&#xHH;`); and base64 (standard and URL-safe).
   A scanned candidate's `params` may set ONLY an allow-list: name or
-  displayName, username or user, channel (channelId, channelNum), poll* and
-  interval*, and enable*/enabled switches that are not transport security
-  (https, tls, ssl, allowSelfSigned, verify*, transport are never settable).
+  displayName, username or user, channel (channelId, channelNum), `enabled`,
+  and a poll*/interval* cadence that names no address. No enable* prefix (a
+  switch can turn on a cloud or relay path); transport security (https, tls,
+  ssl, allowSelfSigned, verify*, transport) is never settable.
   Every other key is refused, prefilled or not, and the refusal says to add
   the camera with `manual`. A manual probe that carries a
   drop is gated like the adopt: a preview with `sendsTo` and the drop state,
