@@ -51,6 +51,12 @@ const BECOMES_DESCRIPTIONS: Readonly<Record<keyof BecomesVars, string>> = {
   deviceId: 'the device that changed',
   from: 'the value before the change, empty when it is not known',
   to: 'the value it changed to',
+  principalName:
+    'who operated the lock, as the lock names them; empty unless the leaf filters a lock by user or method',
+  principalMethod:
+    'how the lock was operated (pin, rfid, fingerprint, remote …); empty unless the leaf filters a lock by user or method',
+  principalUserRef:
+    "the lock's own slot for the user, empty when the lock names none or the leaf has no principal filter",
 }
 
 /**

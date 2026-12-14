@@ -32,11 +32,12 @@ import {
   TimeWindowSchema,
   refineTimeWindow,
 } from '../time/time-window.js'
+import { LockPrincipalFilterSchema } from '../notification/lock-principal-match.js'
 import { QuantityValueSchema } from '../units/quantity-input.js'
 import { audioTriggerFields, refineAudioTrigger } from './audio-trigger.js'
 import { DetectionSubjectSchema, StationarySubjectSchema } from './detection-subject.js'
 import { FaultCodesSchema } from './device-fault.js'
-import { BecomesOperatorSchema, HOLD_MAX_MS, HoldSpecSchema } from './hold.js'
+import { BecomesOperatorSchema, HOLD_MAX_MS, HoldSpecSchema, holdOf } from './hold.js'
 
 /**
  * Depth of the `when` tree, counting the root container as level 1. The old
@@ -109,8 +110,38 @@ const DeviceBecomesLeafSchema = z
     forMs: z.number().int().min(0).max(HOLD_MAX_MS).optional(),
     /** Collapse a burst into one occurrence. */
     debounceMs: z.number().int().min(0).max(600_000).optional(),
+    /**
+     * WHO operated the lock (planning#1234): fire only when the lock named a matching user
+     * and/or method. Lock-control only; the principal is read when the leaf fires, so it
+     * does not combine with a hold.
+     */
+    principal: LockPrincipalFilterSchema.optional(),
   })
   .superRefine((leaf, ctx) => {
+    if (leaf.principal !== undefined) {
+      if (leaf.cap !== 'lock-control') {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'a principal filter is read off a lock: it needs the lock-control capability',
+          path: ['principal'],
+        })
+      }
+      if (leaf.principal.users === undefined && leaf.principal.methods === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'a principal filter names users or methods',
+          path: ['principal'],
+        })
+      }
+      if (holdOf(leaf) !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'a principal filter does not combine with a hold: who acted is read when the lock moves',
+          path: ['principal'],
+        })
+      }
+    }
     if (leaf.becomes !== undefined && leaf.operator !== undefined) {
       ctx.addIssue({
         code: 'custom',

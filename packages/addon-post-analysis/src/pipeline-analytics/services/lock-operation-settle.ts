@@ -11,7 +11,7 @@
  * only delay it. The re-read is a read, never a write; a failed one is a lost attempt (D393).
  */
 import type { IScopedLogger } from '@dominevo/types'
-import { readLockOperation } from '../../notification-center/lock-principal.js'
+import { readLockOperation } from '@dominevo/types'
 
 export const LOCK_SETTLE_BOUND_MS = 2_000
 export const LOCK_SETTLE_POLL_MS = 100

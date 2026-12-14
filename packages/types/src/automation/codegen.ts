@@ -301,7 +301,34 @@ function emitLeaf(trigger: AutomationEventLeaf, path: string): string {
           if (effect.hold !== undefined) {
             ctx.logger.info(describeHold(effect.hold), { tags: { deviceId: ${j(trigger.deviceId)} }, leaf: ${at} })
           }
-          void run(occurrence, effect.hold === undefined ? 'fired' : describeHold(effect.hold))
+${
+  trigger.principal === undefined
+    ? `          void run(occurrence, effect.hold === undefined ? 'fired' : describeHold(effect.hold))`
+    : `          // WHO operated the lock: read when the edge fires, with a bounded wait for an
+          // operation that lands a moment after it. Nobody named = a user filter refuses.
+          void (async () => {
+            const who = await awaitLockPrincipal(
+              {
+                readSlice: async () => {
+                  const read = await readCapSlice(${j(trigger.deviceId)}, ${j(trigger.cap)})
+                  return read.ok && typeof read.slice === 'object' && read.slice !== null
+                    ? Object.fromEntries(Object.entries(read.slice))
+                    : null
+                },
+                sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+                now: () => Date.now(),
+              },
+              occurrence.at,
+            )
+            if (!lockPrincipalPasses(${j(trigger.principal)}, ${j(trigger.deviceId)}, who)) {
+              const why = who === null ? 'the lock named nobody' : 'the lock was operated by ' + (who.name ?? who.method)
+              ctx.logger.debug('lock trigger filtered — ' + why, { tags: { deviceId: ${j(trigger.deviceId)} }, leaf: ${at} })
+              record(skipTrace(occurrence, 'lock trigger filtered — ' + why, 'skipped-trigger', undefined, false))
+              return
+            }
+            await run({ ...occurrence, ...lockPrincipalVarsOf(who) }, 'fired')
+          })()`
+}
           return
         }
         ctx.logger.debug(describeHold(effect.hold), { tags: { deviceId: ${j(trigger.deviceId)} }, leaf: ${at} })
@@ -747,6 +774,9 @@ import {
   ACTION_TARGET_INVALIDATION_EVENTS,
   ActionTargetResolver,
   BecomesWatch,
+  awaitLockPrincipal,
+  lockPrincipalPasses,
+  lockPrincipalVarsOf,
   ConditionMirror,
   HoldTracker,
   OnForHolds,

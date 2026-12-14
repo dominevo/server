@@ -52,8 +52,15 @@ function watch(spec: ConstructorParameters<typeof BecomesWatch>[0]) {
 }
 
 describe('device-becomes variables', () => {
-  it('names deviceId, from and to', () => {
-    expect(names(becomes)).toEqual(['deviceId', 'from', 'to'])
+  it('names deviceId, from and to, then the lock principal (empty unless the leaf filters a lock)', () => {
+    expect(names(becomes)).toEqual([
+      'deviceId',
+      'from',
+      'to',
+      'principalName',
+      'principalMethod',
+      'principalUserRef',
+    ])
   })
 
   it('shares only deviceId with a detection row', () => {

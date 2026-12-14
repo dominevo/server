@@ -1,5 +1,6 @@
+import { readLockOperation } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { lockPrincipalOf, readLockOperation } from '../lock-principal.js'
+import { lockPrincipalOf } from '../lock-principal.js'
 
 const AT = 1_700_000_000_000
 const alice = { kind: 'lock-user', userRef: '3', name: 'Alice', method: 'pin', source: 'matter' }

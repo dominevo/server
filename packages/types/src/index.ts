@@ -2580,6 +2580,21 @@ export {
   lockUserMatches,
 } from './notification/lock-principal-match.js'
 export {
+  LOCK_OPERATION_WINDOW_MS,
+  type LockOperationFreshness,
+  type LockOperationReading,
+  readLockOperation,
+} from './notification/lock-operation-read.js'
+export {
+  AWAIT_LOCK_PRINCIPAL_BOUND_MS,
+  AWAIT_LOCK_PRINCIPAL_POLL_MS,
+  type AwaitLockPrincipalPorts,
+  awaitLockPrincipal,
+  type LockPrincipalVars,
+  lockPrincipalPasses,
+  lockPrincipalVarsOf,
+} from './automation/lock-principal.js'
+export {
   NC_SENSOR_RAISED_FIELD_BY_KIND,
   NC_SENSOR_TRANSITION_KINDS,
   NC_SENSOR_TRANSITION_UNSUPPORTED_REASON,

@@ -237,6 +237,10 @@ export interface BecomesVars {
   /** The value before the change, `null` when it was not a scalar or not seen. */
   readonly from: string | number | boolean | null
   readonly to: string | number | boolean | null
+  /** A lock only, when the leaf carries a principal filter: who operated it (empty when nobody was named). */
+  readonly principalName?: string
+  readonly principalMethod?: string
+  readonly principalUserRef?: string
 }
 
 export type BecomesEffect =
