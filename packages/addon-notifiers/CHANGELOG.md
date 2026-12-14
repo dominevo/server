@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification delivery that times out now says how long it waited ('timed out after 10000 ms') instead of 'This operation was aborted', and its log line names the camera and the target.
+- An attachment fetch that times out now says which attachment it waited for, from which host and route, and for how long, tagged with the device; the notification is reported as not sent
 
 ## [0.1.9] - 2026-12-14
 

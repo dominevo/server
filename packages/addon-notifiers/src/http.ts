@@ -30,6 +30,28 @@ export class RequestTimeoutError extends Error {
   }
 }
 
+/** The abort reason of an attachment fetch that outlived its bound: names the bound. */
+export class AttachmentTimeoutError extends Error {
+  constructor(readonly timeoutMs: number) {
+    super(`timed out after ${timeoutMs} ms`)
+    this.name = 'AttachmentTimeoutError'
+  }
+}
+
+/** Host and route of `url` without query, userinfo or token-like segments, safe to log. */
+export function describeAttachmentSource(url: string): string {
+  try {
+    const u = new URL(url)
+    const route = u.pathname
+      .split('/')
+      .map((seg) => (seg.length >= 32 && /^[\w-]+$/.test(seg) ? ':id' : seg))
+      .join('/')
+    return `${u.host}${route}`
+  } catch {
+    return 'unparseable url'
+  }
+}
+
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -62,7 +84,7 @@ export async function fetchAttachmentBytes(
   timeoutMs: number = DEFAULT_OUTPUT_TIMEOUT_MS,
 ): Promise<FetchedAttachment> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const timer = setTimeout(() => controller.abort(new AttachmentTimeoutError(timeoutMs)), timeoutMs)
   try {
     const res = await fetch(url, { method: 'GET', signal: controller.signal })
     if (!res.ok) {

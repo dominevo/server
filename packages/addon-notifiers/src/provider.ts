@@ -34,6 +34,8 @@ import type { HttpRequestPlan, HttpResponseLike, NotifierAdapter } from './adapt
 import {
   DEFAULT_MAX_ATTACHMENT_BYTES,
   type FetchedAttachment,
+  AttachmentTimeoutError,
+  describeAttachmentSource,
   fetchAttachmentBytes,
   sendHttpPlan,
 } from './http.js'
@@ -114,6 +116,26 @@ export function stripUrls(message: string): string {
 }
 
 /** An error's message, with every URL removed — the only form returned or logged. */
+/** An attachment fetch that failed: keeps which kind and which source it was for. */
+class AttachmentWaitError extends Error {
+  constructor(
+    readonly mediaType: string,
+    url: string,
+    override readonly cause: unknown,
+  ) {
+    super('attachment fetch failed')
+    this.source = describeAttachmentSource(url)
+  }
+  readonly source: string
+  describe(): string {
+    return `${this.mediaType} from ${this.source} ${
+      this.cause instanceof AttachmentTimeoutError
+        ? this.cause.message
+        : `failed: ${errMsg(this.cause)}`
+    }`
+  }
+}
+
 function errMsg(err: unknown): string {
   return stripUrls(err instanceof Error ? err.message : String(err))
 }
@@ -230,7 +252,9 @@ export function createNotificationOutputRuntime(
         att.bytes === undefined &&
         att.url !== undefined
       ) {
-        const fetched = await fetchAttachment(att.url, cap)
+        const fetched = await fetchAttachment(att.url, cap).catch((err: unknown) => {
+          throw new AttachmentWaitError(att.mediaType, att.url ?? '', err)
+        })
         out.push({
           mediaType: att.mediaType,
           bytes: fetched.bytes,
@@ -306,9 +330,21 @@ export function createNotificationOutputRuntime(
     try {
       attachments = await resolveAttachments(prepared, caps.attachments.maxBytes)
     } catch (err) {
+      const detail = err instanceof AttachmentWaitError ? err.describe() : errMsg(err)
+      // The whole send is dropped (no attachment, no notification): say so on the record.
+      logger?.warn('attachment fetch failed', {
+        ...logTags,
+        meta: {
+          kind: target.kind,
+          targetId: target.id,
+          ...(err instanceof AttachmentWaitError ? { mediaType: err.mediaType } : {}),
+          error: detail,
+          sent: false,
+        },
+      })
       return {
         success: false,
-        error: `attachment fetch failed: ${errMsg(err)}`,
+        error: `attachment fetch failed: ${detail}`,
         renderedAs: prepared.renderedAs,
       }
     }
