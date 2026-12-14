@@ -1,5 +1,5 @@
 ---
-id: D1182
+id: D1183
 title: One audit record: each owner keeps its rows, the hub audit cap merges them on read
 status: accepted
 date: 2026-12-14
