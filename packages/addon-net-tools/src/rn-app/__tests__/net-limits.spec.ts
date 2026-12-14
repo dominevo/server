@@ -23,15 +23,13 @@ describe('shell limits', () => {
     expect(limitsFrom(frame.limits)).toEqual({ known: true, perHost: 5, perUser: 9, hub: 20 })
   })
 
-  it('a session frame with no limits leaves them unknown', () => {
-    const frame = parseWireFrame(SESSION_FRAME(undefined))
-    if (frame === null || frame.kind !== 'session') throw new Error('not a session frame')
-    expect(frame.limits).toBeNull()
-    expect(limitsFrom(frame.limits)).toEqual({ known: false })
+  it('a session frame the hub schema does not accept is ignored, so limits stay unknown', () => {
+    expect(parseWireFrame(SESSION_FRAME(undefined))).toBeNull()
+    expect(limitsFrom(null)).toEqual({ known: false })
   })
 
   it('refuses a fourth shell on one host and a fifth for one person', () => {
-    const limits = limitsFrom({ perHost: 3, perUser: 4, hub: null })
+    const limits = limitsFrom({ perHost: 3, perUser: 4, hub: 8 })
     expect(shellAllowance(limits, { onHost: 2, ofUser: 2 })).toEqual({ ok: true })
     expect(shellAllowance(limits, { onHost: 3, ofUser: 3 })).toEqual({
       ok: false,
@@ -46,7 +44,7 @@ describe('shell limits', () => {
   })
 
   it('judges by the hub numbers once they are known', () => {
-    const limits = limitsFrom({ perHost: 5, perUser: 9, hub: null })
+    const limits = limitsFrom({ perHost: 5, perUser: 9, hub: 8 })
     expect(shellAllowance(limits, { onHost: 4, ofUser: 8 })).toEqual({ ok: true })
     expect(shellAllowance(limits, { onHost: 5, ofUser: 5 })).toEqual({
       ok: false,

@@ -1,53 +1,17 @@
 /**
- * terminal-wire — the ONE module that knows the hub's session frames (planning#1247 part B): the `session`
- * frame a dial opens with, the `attached` frame of a re-attach, the explicit `close` control and the query a
- * re-attach dials with. The rest of the app speaks `WireFrame`, never JSON. Until the hub answers with a
- * `session` frame (an older hub, or part B not deployed) nothing here fires and a shell behaves as it always did.
- * On a session-aware hub a dropped socket detaches (the shell lives for `graceMs`) and `{type:'close'}` ends it;
- * with no `session` frame the socket's life is the shell's, as it always was.
- * The frames are written against the part B wire notes; a change on the server is a change to this file only.
+ * terminal-wire — the ONE module that turns the hub's text frames (`TerminalHubFrameSchema`, shared with the hub)
+ * into the app's `WireFrame`, and owns the explicit `close` control and the query a re-attach dials with. The
+ * rest of the app speaks `WireFrame`, never JSON. Until the hub answers with a `session` frame (an older hub)
+ * nothing here fires and a shell behaves as it always did. On a session-aware hub a dropped socket detaches
+ * (the shell lives for `graceMs`) and `{type:'close'}` ends it.
  */
-import { z } from 'zod'
-
-const Count = z.number().int().nonnegative()
-
-const SessionFrameSchema = z.object({
-  type: z.literal('session'),
-  sessionId: z.string().min(1),
-  /** How long a detached shell is kept, in ms. */
-  graceMs: Count,
-  tailBytes: Count.optional(),
-  limits: z.object({ perHost: Count, perUser: Count, hub: Count.optional() }).optional(),
-})
-const AttachedFrameSchema = z.object({
-  type: z.literal('attached'),
-  sessionId: z.string().min(1),
-  replayedBytes: Count,
-  /** The tail ring overflowed: the replay starts mid-stream. */
-  truncated: z.boolean(),
-})
-const ExitFrameSchema = z.object({
-  type: z.literal('exit'),
-  code: z.number().int().optional(),
-  signal: z.string().optional(),
-})
-const ErrorFrameSchema = z.object({
-  type: z.literal('error'),
-  reason: z.string().min(1),
-  detail: z.string().optional(),
-})
-const FrameSchema = z.discriminatedUnion('type', [
-  SessionFrameSchema,
-  AttachedFrameSchema,
-  ExitFrameSchema,
-  ErrorFrameSchema,
-])
+import { TerminalHubFrameSchema } from '../shared/terminal-protocol.js'
 
 /** What the hub limits, as it said it: shells per host and per person (and on the hub, informational). */
 export interface SessionLimits {
   readonly perHost: number
   readonly perUser: number
-  readonly hub: number | null
+  readonly hub: number
 }
 
 export type WireFrame =
@@ -55,7 +19,7 @@ export type WireFrame =
       readonly kind: 'session'
       readonly sessionId: string
       readonly graceMs: number
-      readonly limits: SessionLimits | null
+      readonly limits: SessionLimits
     }
   | {
       readonly kind: 'attached'
@@ -74,7 +38,7 @@ export function parseWireFrame(text: string): WireFrame | null {
   } catch {
     return null
   }
-  const parsed = FrameSchema.safeParse(raw)
+  const parsed = TerminalHubFrameSchema.safeParse(raw)
   if (!parsed.success) return null
   const frame = parsed.data
   switch (frame.type) {
@@ -83,14 +47,11 @@ export function parseWireFrame(text: string): WireFrame | null {
         kind: 'session',
         sessionId: frame.sessionId,
         graceMs: frame.graceMs,
-        limits:
-          frame.limits === undefined
-            ? null
-            : {
-                perHost: frame.limits.perHost,
-                perUser: frame.limits.perUser,
-                hub: frame.limits.hub ?? null,
-              },
+        limits: {
+          perHost: frame.limits.perHost,
+          perUser: frame.limits.perUser,
+          hub: frame.limits.hub,
+        },
       }
     case 'attached':
       return {

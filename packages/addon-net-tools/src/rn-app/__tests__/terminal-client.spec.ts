@@ -282,6 +282,14 @@ describe('the one action a refused terminal offers', () => {
   })
 })
 
+const HUB_SESSION = {
+  type: 'session',
+  sessionId: 's-1',
+  graceMs: 1000,
+  tailBytes: 1024,
+  limits: { perHost: 3, perUser: 4, hub: 8 },
+}
+
 describe('the session frames on the client', () => {
   it('reports the open, every hub frame and the close, in order, to the session machine', () => {
     const socket = new FakeSocket()
@@ -293,7 +301,7 @@ describe('the session frames on the client', () => {
     })
     socket.onopen?.()
     socket.onmessage?.({
-      data: JSON.stringify({ type: 'session', sessionId: 's-1', graceMs: 1000 }),
+      data: JSON.stringify(HUB_SESSION),
     })
     socket.onmessage?.({ data: JSON.stringify({ type: 'exit', code: 0 }) })
     socket.onclose?.({ code: 1000 })
@@ -304,7 +312,7 @@ describe('the session frames on the client', () => {
     const { socket, states } = start()
     socket.onopen?.()
     socket.onmessage?.({
-      data: JSON.stringify({ type: 'session', sessionId: 's-1', graceMs: 1000 }),
+      data: JSON.stringify(HUB_SESSION),
     })
     expect(states.map((s) => s.kind)).toEqual(['open'])
   })

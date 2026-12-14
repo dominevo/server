@@ -45,7 +45,7 @@ class MemoryKv implements KitKv {
 
 let counter = 0
 const nextId = (): string => `sh${String(++counter)}`
-const limits = limitsFrom({ perHost: 3, perUser: 4, hub: null })
+const limits = limitsFrom({ perHost: 3, perUser: 4, hub: 8 })
 
 function two(): NetSession {
   const a = openHost(emptySession(), SSH, nextId)
@@ -106,7 +106,7 @@ describe('shells', () => {
     expect(hostShellCount(s, 'h1')).toBe(3)
     expect(addShell(s, 'h1', nextId, limits)).toEqual({ kind: 'refused', scope: 'host', max: 3 })
     // The hub said five: the same session accepts more.
-    expect(addShell(s, 'h1', nextId, limitsFrom({ perHost: 5, perUser: 9, hub: null })).kind).toBe(
+    expect(addShell(s, 'h1', nextId, limitsFrom({ perHost: 5, perUser: 9, hub: 8 })).kind).toBe(
       'added',
     )
   })
