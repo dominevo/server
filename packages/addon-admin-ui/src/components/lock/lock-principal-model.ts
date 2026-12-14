@@ -28,6 +28,8 @@ export type LockCandidatesState =
       readonly candidates: readonly LockUserCandidate[]
       /** False when the ledger scan stopped at its bound: older users may exist. */
       readonly complete: boolean
+      /** Some locks answered and others failed: the candidates are partial. */
+      readonly someFailed: boolean
     }
 
 export interface LockPrincipalRead {
@@ -71,14 +73,16 @@ export function candidateOf(
   }
 }
 
-/** The reads of every selected lock as one state: one pending read keeps it pending, one failed read is an error. */
+/** The reads of every selected lock as one state: one pending read keeps it pending; an error only when EVERY read failed. */
 export function lockCandidatesState(reads: readonly LockPrincipalRead[]): LockCandidatesState {
   if (reads.length === 0) return { status: 'idle' }
   if (reads.some((read) => read.isPending)) return { status: 'pending' }
-  if (reads.some((read) => read.isError || read.data === undefined)) return { status: 'error' }
+  const answered = reads.filter((read) => !read.isError && read.data !== undefined)
+  if (answered.length === 0) return { status: 'error' }
+  const someFailed = answered.length < reads.length
   const byKey = new Map<string, LockUserCandidate>()
   let complete = true
-  for (const read of reads) {
+  for (const read of answered) {
     if (read.data === undefined) continue
     if (!read.data.complete) complete = false
     for (const summary of read.data.principals) {
@@ -90,7 +94,7 @@ export function lockCandidatesState(reads: readonly LockPrincipalRead[]): LockCa
     }
   }
   const candidates = [...byKey.values()].sort((a, b) => b.lastAt - a.lastAt)
-  return { status: 'ready', candidates, complete }
+  return { status: 'ready', candidates, complete, someFailed }
 }
 
 /** The stable identity of a stored match, to compare and to remove by. */

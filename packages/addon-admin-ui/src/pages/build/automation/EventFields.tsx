@@ -33,6 +33,8 @@ import { type ScalarValue, ScalarValueInput } from './ValueInput'
 
 /** The capability whose operations name a user. */
 const LOCK_CONTROL_CAP = 'lock-control'
+/** The one field a principal filter judges. */
+const LOCK_STATE_FIELD = 'state'
 
 type DeviceEventLeaf = Extract<AutomationLeaf, { kind: 'device-event' }>
 type ScheduleLeaf = Extract<AutomationLeaf, { kind: 'schedule' }>
@@ -91,7 +93,10 @@ interface DeviceBecomesOptions {
   readonly principal?: LockPrincipalFilter
 }
 
-function buildBecomesLeaf(field: FieldSelection, options: DeviceBecomesOptions): DeviceBecomesLeaf {
+export function buildBecomesLeaf(
+  field: FieldSelection,
+  options: DeviceBecomesOptions,
+): DeviceBecomesLeaf {
   return {
     kind: 'device-becomes',
     deviceId: field.deviceId,
@@ -106,9 +111,10 @@ function buildBecomesLeaf(field: FieldSelection, options: DeviceBecomesOptions):
         }),
     ...(options.hold === undefined ? {} : { for: options.hold }),
     ...(options.debounceMs === undefined ? {} : { debounceMs: options.debounceMs }),
-    // The schema refuses a principal off a lock, or beside a hold: drop it rather than save a refused leaf.
+    // The schema refuses a principal off a lock's `state`, or beside a hold: drop it rather than save a refused leaf.
     ...(options.principal === undefined ||
     field.cap !== LOCK_CONTROL_CAP ||
+    field.fieldPath !== LOCK_STATE_FIELD ||
     options.hold !== undefined
       ? {}
       : { principal: options.principal }),

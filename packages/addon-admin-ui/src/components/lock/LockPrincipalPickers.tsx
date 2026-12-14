@@ -187,6 +187,14 @@ export function LockUsersPicker({ deviceIds, value, onChange }: LockUsersPickerP
           })}
         </div>
       )}
+      {state.status === 'ready' && state.someFailed && (
+        <p className="text-caption text-foreground-subtle" data-testid="lock-users-partial-failure">
+          {t(
+            'notificationRules.lockUsers.someFailed',
+            'Some locks could not be read, so the list may be incomplete. You can still type a name.',
+          )}
+        </p>
+      )}
       {state.status === 'ready' && !state.complete && state.candidates.length > 0 && (
         <p className="text-caption text-foreground-subtle">
           {t(

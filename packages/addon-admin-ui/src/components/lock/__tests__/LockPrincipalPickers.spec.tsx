@@ -58,8 +58,34 @@ describe('LockUsersPicker', () => {
     expect(screen.getByTestId('lock-users-custom')).toBeInTheDocument()
   })
 
+  it('a mixed result lists the answered locks and says some could not be read', () => {
+    state.queries = [
+      { isPending: false, isError: true, data: undefined },
+      answered([{ name: 'Alice', userRef: '1', method: 'pin', lastAt: 5 }]),
+    ]
+    render(<LockUsersPicker deviceIds={[1, 2]} value={[]} onChange={() => {}} />)
+    expect(screen.queryByTestId('lock-users-error')).toBeNull()
+    expect(screen.getByTestId('lock-users-partial-failure')).toBeInTheDocument()
+  })
+
   it('shows the stored users as removable chips', () => {
     state.queries = [answered([{ name: 'Alice', userRef: '1', method: 'pin', lastAt: 5 }])]
+    const changes: unknown[] = []
+    render(
+      <LockUsersPicker
+        deviceIds={[1]}
+        value={[{ name: 'Alice' }]}
+        onChange={(v) => changes.push(v)}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Remove Alice/ }))
+    expect(changes).toEqual([[]])
+  })
+})
+
+describe('never an empty array', () => {
+  it('removing the last user reports an empty list for the caller to omit the key', () => {
+    state.queries = [answered([])]
     const changes: unknown[] = []
     render(
       <LockUsersPicker

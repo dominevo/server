@@ -73,6 +73,7 @@ function phrasesOf(t: UiTextFn): ActuationPhrases {
     eventRepeated: t('uiLibrary.deviceCard.history.eventRepeated', '{{event}} ×{{count}}'),
     principalNamed: t('uiLibrary.deviceCard.history.principalNamed', 'By {{name}} · {{method}}'),
     principalUser: t('uiLibrary.deviceCard.history.principalUser', 'User {{userRef}} · {{method}}'),
+    unnamedUser: t('uiLibrary.deviceCard.history.unnamedUser', 'User {{userRef}}'),
     principalMethod: {
       pin: t('uiLibrary.deviceCard.history.principalMethod.pin', 'PIN'),
       rfid: t('uiLibrary.deviceCard.history.principalMethod.rfid', 'Card'),
@@ -344,7 +345,7 @@ export function ActuationHistory({ deviceId }: ActuationHistoryProps): ReactElem
   const allRows = transitions.map((entry) => actuationRow(entry, Date.now(), locale, phrases, book))
   const users = actuationUsers(allRows)
   // A chosen user who has left the loaded pages filters nothing out of nothing: fall back to every row.
-  const activeUser = user !== null && users.includes(user) ? user : null
+  const activeUser = user !== null && users.some((u) => u.key === user) ? user : null
   const rows = filterActuationsByUser(allRows, activeUser)
   const section = actuationSection(
     presence,
@@ -384,7 +385,7 @@ export function ActuationHistory({ deviceId }: ActuationHistoryProps): ReactElem
               className="flex flex-wrap gap-1"
               data-testid="dc-actuation-user-filter"
             >
-              {users.map((name) => (
+              {users.map(({ key: name, label }) => (
                 <Button
                   key={name}
                   type="button"
@@ -395,7 +396,7 @@ export function ActuationHistory({ deviceId }: ActuationHistoryProps): ReactElem
                   onClick={() => setUser(name === activeUser ? null : name)}
                 >
                   {t('uiLibrary.deviceCard.history.byUser', 'By {{name}}', {
-                    name,
+                    name: label,
                   })}
                 </Button>
               ))}

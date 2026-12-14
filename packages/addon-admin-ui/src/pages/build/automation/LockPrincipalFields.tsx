@@ -40,7 +40,8 @@ export function withPrincipal(
 
 export function LockPrincipalFields({ leaf, onChange }: LockPrincipalFieldsProps) {
   const { t } = useTranslation()
-  if (leaf.cap !== LOCK_CONTROL_CAP || holdOf(leaf) !== undefined) return null
+  if (leaf.cap !== LOCK_CONTROL_CAP || leaf.fieldPath !== 'state' || holdOf(leaf) !== undefined)
+    return null
   const users = leaf.principal?.users ?? []
   const methods = leaf.principal?.methods ?? []
   return (

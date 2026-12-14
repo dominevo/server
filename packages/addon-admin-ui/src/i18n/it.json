@@ -3803,7 +3803,8 @@
       "remove": "Rimuovi {{name}}",
       "unnamedUser": "Utente {{userRef}}",
       "noLock": "Scegli una serratura nella scheda Dispositivi per scegliere tra gli utenti che ha segnalato. Intanto puoi scrivere un nome.",
-      "partial": "Sono state lette solo le operazioni più recenti. Scrivi un nome che non è in elenco."
+      "partial": "Sono state lette solo le operazioni più recenti. Scrivi un nome che non è in elenco.",
+      "someFailed": "Alcune serrature non si sono potute leggere, l'elenco potrebbe essere incompleto. Puoi comunque scrivere un nome."
     }
   },
   "ruleScope": {
@@ -11243,7 +11244,8 @@
           "unknown": "Metodo sconosciuto"
         },
         "byUser": "Da {{name}}",
-        "byUserFilter": "Filtra per utente"
+        "byUserFilter": "Filtra per utente",
+        "unnamedUser": "Utente {{userRef}}"
       },
       "plug": {
         "on": "Accesa",

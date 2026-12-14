@@ -55,6 +55,8 @@ export interface ActuationPhrases {
   readonly principalNamed: string
   /** Template with `{{userRef}}` and `{{method}}`: the same, when no name was known. */
   readonly principalUser: string
+  /** A lock user known only by slot: `{{userRef}}`. */
+  readonly unnamedUser: string
   /** How the device was operated, per method; `unknown` also stands for a method this client does not know. */
   readonly principalMethod: Readonly<Record<DevicePrincipal['method'], string>>
 }
@@ -90,6 +92,8 @@ export interface ActuationRowView {
   readonly actor: string
   /** The lock user the row names (their name, else their slot), for the "by user" filter; null when it names none. */
   readonly userName: string | null
+  /** What the "by user" chip says for `userName`: the name, or the unnamed-user wording for a bare slot. */
+  readonly userLabel: string | null
   /** Where the actor is edited (an automation block); null when it has no page. */
   readonly actorHref: string | null
   /** HH:MM:SS: the row's exact time (the day is its header). */
@@ -273,11 +277,27 @@ function principalUserName(principal: DevicePrincipal): string | null {
   return principal.userRef
 }
 
+function principalUserLabel(principal: DevicePrincipal, phrases: ActuationPhrases): string | null {
+  const key = principalUserName(principal)
+  if (key === null) return null
+  const named = principal.name !== null && principal.name.trim().length > 0
+  return named ? key : phrases.unnamedUser.replace('{{userRef}}', key)
+}
+
 /** The distinct users the rows name, in order of first appearance (the rows arrive newest first). */
-export function actuationUsers(rows: readonly ActuationRowView[]): readonly string[] {
-  const seen = new Set<string>()
-  for (const row of rows) if (row.userName !== null) seen.add(row.userName)
-  return [...seen]
+export function actuationUsers(rows: readonly ActuationRowView[]): readonly ActuationUser[] {
+  const seen = new Map<string, string>()
+  for (const row of rows) {
+    if (row.userName !== null && !seen.has(row.userName))
+      seen.set(row.userName, row.userLabel ?? row.userName)
+  }
+  return [...seen].map(([key, label]) => ({ key, label }))
+}
+
+/** One chip of the "by user" filter. */
+export interface ActuationUser {
+  readonly key: string
+  readonly label: string
 }
 
 /** The rows a user operated; no user selected keeps every row. */
@@ -448,6 +468,7 @@ export function actuationRow(
     result: commandName === undefined ? null : outcomeLabel(transition.outcome, phrases),
     actor,
     userName: principal === undefined ? null : principalUserName(principal),
+    userLabel: principal === undefined ? null : principalUserLabel(principal, phrases),
     actorHref,
     outcome: transition.outcome,
   }

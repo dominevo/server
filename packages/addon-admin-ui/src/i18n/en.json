@@ -3728,7 +3728,8 @@
       "remove": "Remove {{name}}",
       "unnamedUser": "User {{userRef}}",
       "noLock": "Choose a lock on the Devices tab to pick from the users it has reported. You can type a name now.",
-      "partial": "Only the most recent operations were read. Type a name that is not listed."
+      "partial": "Only the most recent operations were read. Type a name that is not listed.",
+      "someFailed": "Some locks could not be read, so the list may be incomplete. You can still type a name."
     }
   },
   "ruleScope": {
@@ -11221,7 +11222,8 @@
           "unknown": "Unknown method"
         },
         "byUser": "By {{name}}",
-        "byUserFilter": "Filter by user"
+        "byUserFilter": "Filter by user",
+        "unnamedUser": "User {{userRef}}"
       },
       "plug": {
         "on": "On",

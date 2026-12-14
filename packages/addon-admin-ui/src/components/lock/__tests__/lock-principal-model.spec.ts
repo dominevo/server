@@ -32,6 +32,21 @@ describe('lockCandidatesState', () => {
     expect(state.status).toBe('pending')
   })
 
+  it('a mixed result keeps the answered candidates and flags the failure; an error needs EVERY read failed', () => {
+    const state = lockCandidatesState([
+      { deviceId: 1, isPending: false, isError: true, data: undefined },
+      {
+        deviceId: 2,
+        isPending: false,
+        isError: false,
+        data: { principals: [summary('Alice', '1', 5)], complete: true },
+      },
+    ])
+    if (state.status !== 'ready') throw new Error('expected ready')
+    expect(state.someFailed).toBe(true)
+    expect(state.candidates.map((c) => c.match)).toEqual([{ name: 'Alice' }])
+  })
+
   it('a failed read is an error, not an empty list', () => {
     const state = lockCandidatesState([
       { deviceId: 1, isPending: false, isError: true, data: undefined },
@@ -48,7 +63,12 @@ describe('lockCandidatesState', () => {
         data: { principals: [], complete: true },
       },
     ])
-    expect(state).toEqual({ status: 'ready', candidates: [], complete: true })
+    expect(state).toEqual({
+      status: 'ready',
+      candidates: [],
+      complete: true,
+      someFailed: false,
+    })
   })
 
   it('merges one name across locks (newest wins), keeps a nameless slot by slot, newest first', () => {

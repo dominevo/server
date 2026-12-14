@@ -62,6 +62,7 @@ const PHRASES: ActuationPhrases = {
   eventRepeated: '{{event}} ×{{count}}',
   principalNamed: 'By {{name}} · {{method}}',
   principalUser: 'User {{userRef}} · {{method}}',
+  unnamedUser: 'User {{userRef}}',
   principalMethod: {
     pin: 'PIN',
     rfid: 'Card',
@@ -665,7 +666,10 @@ describe('who operated a lock (the device principal)', () => {
 
     it('lists each user once, falls back to the slot, and skips rows naming no one', () => {
       const rows = rowsOf(who({}), who({ name: null, userRef: '8' }), who({}), undefined)
-      expect(actuationUsers(rows)).toEqual(['Marco', '8'])
+      expect(actuationUsers(rows)).toEqual([
+        { key: 'Marco', label: 'Marco' },
+        { key: '8', label: 'User 8' },
+      ])
     })
 
     it('keeps only the chosen user rows; none chosen keeps all', () => {
