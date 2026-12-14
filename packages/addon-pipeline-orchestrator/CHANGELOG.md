@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.109] - 2026-12-14
+
 ### Changed
 
 - The viewer OTA 0.1.89 is promoted to the stable track.
