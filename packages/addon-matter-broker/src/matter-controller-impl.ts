@@ -87,11 +87,11 @@ export interface MatterFabricServer {
   /**
    * Switch the fabric's node id allocation to random ids. Observed: after a restart the
    * sequential allocator proposed ids 1 and 2, already held by restored peers (`Node ID 1 is
-   * already commissioned`). Suspected cause, unproven: the peers restored from storage are not
-   * yet reserved in the identity service when the first commissioning runs. Random mode still
-   * checks `peerAddressInUse`, but draws from the 64-bit operational range, so a stale
-   * reservation set cannot collide with small existing ids. Idempotent; called before every
-   * commissioning.
+   * already commissioned`). Cause: ControllerBehavior reserves a peer address only on
+   * `peers.added` and for its own fabrics; `IdentityService.peerAddressInUse` reads only that
+   * set. The controller initialises late, so peers restored before it loads are never
+   * reserved. Random 64-bit ids sidestep the gap (random mode still checks
+   * `peerAddressInUse`). Idempotent; called before every commissioning.
    */
   useRandomNodeIds(): Promise<void>
   commission(input: {

@@ -22,7 +22,9 @@ describe('fabric node id allocation on a real ServerNode (planning#1232)', () =>
     try {
       const read = () => server.act((agent) => agent.get(ControllerBehavior).state.nodeIdAssignment)
       await server.start()
-      void server.peers
+      await setRandomNodeIds(server)
+      expect(await read()).toBe('random')
+      // Second call: the behaviour already exists, only the explicit state write applies.
       await setRandomNodeIds(server)
       expect(await read()).toBe('random')
     } finally {
