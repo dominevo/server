@@ -1581,6 +1581,8 @@ export {
   NcScheduleWindowSchema,
   type NcApplianceCycleFloor,
   NcApplianceCycleFloorSchema,
+  type NcLockUserMatch,
+  NcLockUserMatchSchema,
   type NcSensorDwell,
   NcSensorDwellSchema,
   type NcSensorTransition,

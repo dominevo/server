@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { BecomesOperatorSchema } from '../automation/hold.js'
+import { DevicePrincipalMethodSchema } from '../audit/device-principal.js'
 import { DeviceIsLeafSchema } from '../automation/when.js'
 import { NcTaxonomySchema } from '../catalogs/nc-taxonomy.js'
+import { LockUserMatchSchema } from '../notification/lock-principal-match.js'
 import { type AlarmArmMode, AlarmArmModeSchema, AlarmStateSchema } from './alarm-panel.cap.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { DeviceErrorSeveritySchema } from './error.cap.js'
@@ -703,6 +705,13 @@ export const NcApplianceCycleFloorSchema = z.object({
 })
 export type NcApplianceCycleFloor = z.infer<typeof NcApplianceCycleFloorSchema>
 
+/**
+ * One user a lock rule is limited to (planning#1234): the name as the lock reports it, or the
+ * lock's own slot on one device. At least one is set. The matcher is `lockUserMatches`.
+ */
+export const NcLockUserMatchSchema = LockUserMatchSchema
+export type NcLockUserMatch = z.infer<typeof NcLockUserMatchSchema>
+
 /** Fuzzy plate matcher — OCR noise makes exact match useless (spec row 12/13). */
 export const NcPlateMatcherSchema = z.object({
   /**
@@ -1261,6 +1270,19 @@ export const NcConditionsSchema = z.object({
    * duration or energy (`null`, D393) never suppresses.
    */
   applianceCycle: NcApplianceCycleFloorSchema.optional(),
+  /**
+   * DEVICE-EVENT only, with the `lock` sensor kind (planning#1234). Fire only when the lock says
+   * one of these users operated it (OR). It FAILS CLOSED: an operation the lock did not attribute
+   * (nobody named, a stale report) never matches - "only Alice" must not become "anyone". Offered
+   * only when `sensorKinds` includes `lock`.
+   */
+  lockUsers: z.array(NcLockUserMatchSchema).optional(),
+  /**
+   * DEVICE-EVENT only, with the `lock` sensor kind (planning#1234). Fire only for these ways of
+   * operating the lock (keypad, fingerprint, app...). An operation with no named principal reads
+   * as `unknown`, so `['unknown']` selects exactly the unattributed ones.
+   */
+  lockMethods: z.array(DevicePrincipalMethodSchema).optional(),
   /**
    * DEVICE-EVENT only (planning#1145). Fire when a sensor has STAYED in one
    * state for {@link NcSensorDwellSchema} — not on the edge. See the schema.
@@ -2413,6 +2435,10 @@ export const NcConditionDescriptorSchema = z.object({
     'sensorDwell',
     /** Appliance-cycle floor editor (min duration seconds + min energy kWh) — planning#1224. */
     'applianceCycle',
+    /** Lock user picker (observed principals + free text) - planning#1234. */
+    'lockUsers',
+    /** Multi-choice over the ways a lock is operated (served as `options`) - planning#1234. */
+    'lockMethods',
     /** Personal-rule polygon draw (MaskPolygonShape[]). */
     'polygonDraw',
     /** Occupancy-edge editor (zone/class + op + count + sustain). */
@@ -2868,6 +2894,41 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
     phase: 'P2',
     description:
       'A finished appliance cycle shorter than a minimum duration, or using less than a minimum energy, is not announced. A cycle whose energy is unknown is never held back.',
+  },
+  {
+    id: 'lockUsers',
+    group: 'device',
+    label: 'Operated by',
+    valueType: 'lockUsers',
+    operator: 'in',
+    appliesTo: ['device-event'],
+    phase: 'P2',
+    description:
+      'Fire only when the lock says one of these users operated it. An operation the lock did not attribute to anyone never matches. Offered with the lock sensor kind.',
+  },
+  {
+    id: 'lockMethods',
+    group: 'device',
+    label: 'Operated with',
+    valueType: 'lockMethods',
+    operator: 'in',
+    appliesTo: ['device-event'],
+    phase: 'P2',
+    description:
+      'Fire only for these ways of operating the lock. An operation the lock did not attribute reads as unknown. Offered with the lock sensor kind.',
+    options: [
+      { value: 'pin', label: 'PIN code' },
+      { value: 'rfid', label: 'Card or tag' },
+      { value: 'fingerprint', label: 'Fingerprint' },
+      { value: 'finger-vein', label: 'Finger vein' },
+      { value: 'face', label: 'Face' },
+      { value: 'biometric', label: 'Biometric' },
+      { value: 'manual', label: 'By hand' },
+      { value: 'remote', label: 'Remotely (app or hub)' },
+      { value: 'auto', label: 'Automatically' },
+      { value: 'schedule', label: 'By schedule' },
+      { value: 'unknown', label: 'Unknown' },
+    ],
   },
   {
     id: 'sensorDwell',

@@ -2569,6 +2569,15 @@ export {
   syncActiveAlarmProfileSettings,
 } from './notification/alarm-profiles.js'
 export {
+  type LockPrincipalFilter,
+  LockPrincipalFilterSchema,
+  type LockUserMatch,
+  LockUserMatchSchema,
+  lockMethodMatches,
+  lockPrincipalOffered,
+  lockUserMatches,
+} from './notification/lock-principal-match.js'
+export {
   NC_SENSOR_RAISED_FIELD_BY_KIND,
   NC_SENSOR_TRANSITION_KINDS,
   NC_SENSOR_TRANSITION_UNSUPPORTED_REASON,
