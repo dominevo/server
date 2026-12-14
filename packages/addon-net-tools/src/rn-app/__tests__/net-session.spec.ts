@@ -19,6 +19,7 @@ import {
   totalShellCount,
   type KitKv,
   type NetSession,
+  isHostSection,
 } from '../net-session.js'
 
 const SSH = { id: 'h1', terminal: { ssh: true }, shares: [{ id: 's1' }, { id: 's2' }] }
@@ -44,7 +45,7 @@ class MemoryKv implements KitKv {
 
 let counter = 0
 const nextId = (): string => `sh${String(++counter)}`
-const limits = limitsFrom(null)
+const limits = limitsFrom({ perHost: 3, perUser: 4, hub: null })
 
 function two(): NetSession {
   const a = openHost(emptySession(), SSH, nextId)
@@ -103,7 +104,7 @@ describe('shells', () => {
       if (next.kind === 'added') s = next.session
     }
     expect(hostShellCount(s, 'h1')).toBe(3)
-    expect(addShell(s, 'h1', nextId, limits)).toEqual({ kind: 'refused', scope: 'host' })
+    expect(addShell(s, 'h1', nextId, limits)).toEqual({ kind: 'refused', scope: 'host', max: 3 })
     // The hub said five: the same session accepts more.
     expect(addShell(s, 'h1', nextId, limitsFrom({ perHost: 5, perUser: 9, hub: null })).kind).toBe(
       'added',
@@ -118,7 +119,7 @@ describe('shells', () => {
       if (r.kind === 'added') s = r.session
     }
     expect(totalShellCount(s)).toBe(4)
-    expect(addShell(s, 'h1', nextId, limits)).toEqual({ kind: 'refused', scope: 'user' })
+    expect(addShell(s, 'h1', nextId, limits)).toEqual({ kind: 'refused', scope: 'user', max: 4 })
   })
 
   it('binds a session id to its shell and records how a shell ended', () => {
@@ -171,5 +172,24 @@ describe('the session on the device', () => {
     const kv = new MemoryKv(false)
     await saveSession(kv, two())
     expect(kv.data.size).toBe(0)
+  })
+})
+
+describe('with no known limit', () => {
+  it('adds shells without a client-side cap: the hub refuses', () => {
+    let s = openHost(emptySession(), SSH, nextId)
+    for (let i = 0; i < 6; i++) {
+      const r = addShell(s, 'h1', nextId, limitsFrom(null))
+      if (r.kind !== 'added') throw new Error('refused without a known limit')
+      s = r.session
+    }
+    expect(s.tabs[0]?.shells.length).toBe(7)
+  })
+})
+
+describe('isHostSection', () => {
+  it('accepts the four sections and nothing else', () => {
+    expect(['terminal', 'files', 'tools', 'settings'].every(isHostSection)).toBe(true)
+    expect(isHostSection('home')).toBe(false)
   })
 })

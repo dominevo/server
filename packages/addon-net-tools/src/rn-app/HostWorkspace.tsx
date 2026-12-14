@@ -196,6 +196,7 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
               onReport={ignore}
               onLimits={ignore}
               endRequests={endRequests}
+              endsOnUnmount
             />
           ) : null
         ) : (

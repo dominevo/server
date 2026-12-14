@@ -48,7 +48,9 @@ import {
 } from './terminal-client.js'
 import type { ShellRef } from './net-session.js'
 import {
+  releaseAction,
   restoreShell,
+  shellEventOf,
   stepShell,
   type ShellEffect,
   type ShellEvent,
@@ -152,6 +154,8 @@ export interface TerminalTabProps {
   readonly onLimits: (limits: SessionLimits | null) => void
   /** Shells the person closed on purpose: ending one tells the hub, leaving the app only detaches. */
   readonly endRequests: React.MutableRefObject<Set<string>>
+  /** The single-host page has no shell strip to return to: leaving it ends the shell instead of detaching. */
+  readonly endsOnUnmount?: boolean
 }
 
 const SEEN_EVERY_MS = 20_000
@@ -166,6 +170,7 @@ export function TerminalTab({
   onReport,
   onLimits,
   endRequests,
+  endsOnUnmount,
 }: TerminalTabProps): React.JSX.Element {
   const t = useNetT()
   const windowSize = useWindowDimensions()
@@ -259,12 +264,7 @@ export function TerminalTab({
             onOutput: (bytes) => post({ t: 'out', b64: toBase64(bytes) }),
             // The machine reads the raw socket events; the client's own summary is not used here.
             onState: () => undefined,
-            onEvent: (event) => {
-              if (event.type === 'open') dispatchRef.current({ type: 'open' })
-              else if (event.type === 'frame')
-                dispatchRef.current({ type: 'frame', frame: event.frame })
-              else dispatchRef.current({ type: 'closed', now: event.now })
-            },
+            onEvent: (event) => dispatchRef.current(shellEventOf(event)),
           })
         },
         onCrossOrigin: setCrossOrigin,
@@ -414,7 +414,8 @@ export function TerminalTab({
   useEffect(
     () => () => {
       if (timer.current !== null) clearTimeout(timer.current)
-      if (endRequests.current.delete(shellRef_.id)) client.current?.end()
+      if (releaseAction(endRequests.current, shellRef_.id, endsOnUnmount === true) === 'end')
+        client.current?.end()
       else client.current?.close()
       client.current = null
     },

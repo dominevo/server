@@ -278,6 +278,36 @@ const TransferAddressSchema = z.object({
   shareId: z.string(),
   path: z.string(),
 })
+/** Mirrors `NetTransferFailureReasonSchema` of the `net-files` capability. */
+const TransferFailureReasonSchema = z.enum([
+  'unknown-host',
+  'unknown-share',
+  'no-sign-in',
+  'sign-in-unavailable',
+  'kind-not-supported',
+  'node-outdated',
+  'unreachable',
+  'sign-in-failed',
+  'not-found',
+  'not-a-file',
+  'exists',
+  'read-only',
+  'failed',
+  'host-key-unknown',
+  'host-key-changed',
+  'node-offline',
+  'node-unreachable',
+  'busy',
+  'stream-cut',
+  'source-changed',
+  'type-mismatch',
+  'unsupported-entry',
+  'too-deep',
+  'too-many-items',
+  'remove-failed',
+  'interrupted',
+  'policy-skip',
+])
 export const TransferJobSchema = z.object({
   jobId: z.string(),
   operation: z.enum(['copy', 'move']),
@@ -299,7 +329,7 @@ export const TransferJobSchema = z.object({
   bytesTotal: z.number().int().nonnegative().nullable(),
   createdAt: z.number().int().nonnegative(),
   finishedAt: z.number().int().nonnegative().nullable(),
-  failure: z.object({ reason: z.string(), detail: z.string() }).nullable(),
+  failure: z.object({ reason: TransferFailureReasonSchema, detail: z.string() }).nullable(),
 })
 export type NetTransferJobRow = z.infer<typeof TransferJobSchema>
 const TransferRefusedSchema = z.object({

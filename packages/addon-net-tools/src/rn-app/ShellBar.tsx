@@ -1,13 +1,13 @@
 /**
  * ShellBar — the shells of one host as a row of chips with a trailing "+", and the limit line under it. The
- * limits are the hub's (from its `session` frame) or, before any shell has opened, the static three per host
- * and four per person; the hub still refuses past them, the bar only says so before the press.
+ * limits are the hub's (from its `session` frame). Until one is known the bar shows no limit and gates nothing:
+ * the hub's own refusal speaks. Once known, the bar says so before the press.
  */
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { ScrollView } from 'react-native'
-import type { ShellLimits } from './net-limits.js'
+import { shellAllowance, type ShellLimits } from './net-limits.js'
 import type { HostTab } from './net-session.js'
 import { CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
@@ -30,14 +30,15 @@ export function ShellBar({
 }): React.JSX.Element {
   const t = useNetT()
   const { colors } = useKitTheme()
-  const hostFull = tab.shells.length >= limits.perHost
-  const userFull = total >= limits.perUser
-  const full = hostFull || userFull
-  const line = hostFull
-    ? t('net.shell.fullHost', { max: limits.perHost })
-    : userFull
-      ? t('net.shell.fullUser', { max: limits.perUser })
-      : t('net.shell.limit', { used: tab.shells.length, max: limits.perHost })
+  const allowance = shellAllowance(limits, { onHost: tab.shells.length, ofUser: total })
+  const full = !allowance.ok
+  const line = !allowance.ok
+    ? t(allowance.scope === 'host' ? 'net.shell.fullHost' : 'net.shell.fullUser', {
+        max: allowance.max,
+      })
+    : limits.known
+      ? t('net.shell.limit', { used: tab.shells.length, max: limits.perHost })
+      : null
   return (
     <View style={styles.wrap} testID="net-shell-bar">
       <ScrollView
@@ -107,9 +108,11 @@ export function ShellBar({
           <Icon name="plus" size={16} color={colors.foreground} />
         </Pressable>
       </ScrollView>
-      <Text style={[styles.limit, { color: full ? colors.warning : colors.foregroundMuted }]}>
-        {line}
-      </Text>
+      {line === null ? null : (
+        <Text style={[styles.limit, { color: full ? colors.warning : colors.foregroundMuted }]}>
+          {line}
+        </Text>
+      )}
     </View>
   )
 }

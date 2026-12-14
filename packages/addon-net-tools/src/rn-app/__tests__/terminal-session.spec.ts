@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   initialShell,
+  releaseAction,
+  shellEventOf,
   restoreShell,
   retryDelayMs,
   stepShell,
@@ -32,6 +34,37 @@ function run(events: readonly ShellEvent[], from: ShellState = initialShell()) {
   }
   return { state, effect }
 }
+
+const ATTACH_FRAME: WireFrame = { kind: 'attached', sessionId: 's-1', replayedBytes: 12, truncated: false }
+const EXIT_FRAME: WireFrame = { kind: 'exit', code: 0, signal: null }
+
+describe('a shell the hub ended', () => {
+  it('a re-attach to a shell that already exited (attached, exit, close) ends as exited', () => {
+    const attaching = stepShell(live(), { type: 'closed', now: 1_000 }).state
+    let state = stepShell(attaching, { type: 'dial', attach: true }).state
+    for (const event of [
+      { type: 'open' },
+      { type: 'frame', frame: ATTACH_FRAME },
+      { type: 'frame', frame: EXIT_FRAME },
+      { type: 'closed', now: 2_000 },
+    ] as const)
+      state = stepShell(state, event).state
+    expect(state.phase).toBe('ended')
+    expect(state.exit).toEqual({ code: 0, signal: null })
+    expect(state.sessionId).toBeNull()
+  })
+
+  it.each(['bad-control', 'idle', 'protocol'])(
+    'an error frame (%s) then the close ends the shell, never a re-attach',
+    (reason) => {
+      let step = stepShell(live(), error(reason))
+      step = stepShell(step.state, { type: 'closed', now: 3_000 })
+      expect(step.state.phase).toBe('refused')
+      expect(step.state.sessionId).toBeNull()
+      expect(step.effect).toEqual({ kind: 'none' })
+    },
+  )
+})
 
 const live = (): ShellState => run([{ type: 'open' }, { type: 'frame', frame: SESSION }]).state
 
@@ -190,5 +223,29 @@ describe('a shell restored from the device', () => {
     const gone = restoreShell({ ...saved, sessionId: null, end: 'gone' }, 0)
     expect(gone.state.phase).toBe('gone')
     expect(gone.effect).toEqual({ kind: 'none' })
+  })
+})
+
+describe('leaving a terminal view', () => {
+  it('the single-host page ends the shell on unmount, so a session-aware hub keeps no orphan', () => {
+    expect(releaseAction(new Set(), 'legacy', true)).toBe('end')
+  })
+  it('a multi-host shell only detaches on unmount, so it can re-attach', () => {
+    expect(releaseAction(new Set(), 's1', false)).toBe('detach')
+  })
+  it('a shell the person closed is ended, once', () => {
+    const requests = new Set(['s1'])
+    expect(releaseAction(requests, 's1', false)).toBe('end')
+    expect(requests.has('s1')).toBe(false)
+    expect(releaseAction(requests, 's1', false)).toBe('detach')
+  })
+})
+
+describe('the socket events reach the machine', () => {
+  it('maps open, frame and closed one to one', () => {
+    const frame: WireFrame = { kind: 'exit', code: 0, signal: null }
+    expect(shellEventOf({ type: 'open' })).toEqual({ type: 'open' })
+    expect(shellEventOf({ type: 'frame', frame })).toEqual({ type: 'frame', frame })
+    expect(shellEventOf({ type: 'closed', now: 42 })).toEqual({ type: 'closed', now: 42 })
   })
 })

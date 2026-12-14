@@ -3,6 +3,8 @@
  * frame a dial opens with, the `attached` frame of a re-attach, the explicit `close` control and the query a
  * re-attach dials with. The rest of the app speaks `WireFrame`, never JSON. Until the hub answers with a
  * `session` frame (an older hub, or part B not deployed) nothing here fires and a shell behaves as it always did.
+ * On a session-aware hub a dropped socket detaches (the shell lives for `graceMs`) and `{type:'close'}` ends it;
+ * with no `session` frame the socket's life is the shell's, as it always was.
  * The frames are written against the part B wire notes; a change on the server is a change to this file only.
  */
 import { z } from 'zod'

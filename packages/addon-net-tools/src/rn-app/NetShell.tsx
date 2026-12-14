@@ -62,6 +62,7 @@ import {
   totalShellCount,
   type HostSection,
   type NetSession,
+  isHostSection,
 } from './net-session.js'
 import { terminalRetryToken } from './net-setup.js'
 import type { NetHostRow } from './net-schemas.js'
@@ -213,10 +214,9 @@ export function NetShell(): React.JSX.Element {
     if (result.kind === 'refused') {
       notice({
         title: t('net.shell.add'),
-        message:
-          result.scope === 'host'
-            ? t('net.shell.fullHost', { max: limits.perHost })
-            : t('net.shell.fullUser', { max: limits.perUser }),
+        message: t(result.scope === 'host' ? 'net.shell.fullHost' : 'net.shell.fullUser', {
+          max: result.max,
+        }),
       })
       return
     }
@@ -258,7 +258,7 @@ export function NetShell(): React.JSX.Element {
     })
   }
   const onSection = (id: string): void => {
-    const next = barSectionOf(id as HostSection)
+    const next = barSectionOf(isHostSection(id) ? id : undefined)
     setSectionState(next)
     if (session.active !== null)
       setSession((s) => (s.active === null ? s : setSection(s, s.active, next)))

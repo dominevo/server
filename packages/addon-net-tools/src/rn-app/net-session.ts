@@ -119,9 +119,9 @@ export function totalShellCount(session: NetSession): number {
 
 export type AddShellResult =
   | { readonly kind: 'added'; readonly session: NetSession; readonly shellId: string }
-  | { readonly kind: 'refused'; readonly scope: 'host' | 'user' }
+  | { readonly kind: 'refused'; readonly scope: 'host' | 'user'; readonly max: number }
 
-/** Adds a shell unless the limits (the hub's, or the static ones) say the host or the person is full. */
+/** Adds a shell unless the limits (the hub's, once known) say the host or the person is full. */
 export function addShell(
   session: NetSession,
   hostId: string,
@@ -132,7 +132,7 @@ export function addShell(
     onHost: hostShellCount(session, hostId),
     ofUser: totalShellCount(session),
   })
-  if (!allowance.ok) return { kind: 'refused', scope: allowance.scope }
+  if (!allowance.ok) return { kind: 'refused', scope: allowance.scope, max: allowance.max }
   const shell = newShell(nextId())
   return {
     kind: 'added',
@@ -318,4 +318,11 @@ export async function loadSession(kv: KitKv): Promise<NetSession> {
 export async function saveSession(kv: KitKv, session: NetSession): Promise<void> {
   if (!kv.ready) return
   await kv.setItem(STORAGE_KEY, serializeSession(session))
+}
+
+const HOST_SECTIONS: readonly HostSection[] = ['terminal', 'files', 'tools', 'settings']
+
+/** A section id from a UI callback (a plain string) narrowed without a cast. */
+export function isHostSection(id: string): id is HostSection {
+  return HOST_SECTIONS.some((s) => s === id)
 }

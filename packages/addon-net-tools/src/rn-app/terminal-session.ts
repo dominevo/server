@@ -144,7 +144,8 @@ function onFrame(state: ShellState, frame: WireFrame): ShellStep {
         return { state: { ...base, phase: 'gone', sessionId: null }, effect: NONE }
       if (frame.reason === 'taken-over')
         return { state: { ...base, phase: 'taken-over' }, effect: NONE }
-      return { state: { ...base, phase: 'refused' }, effect: NONE }
+      // Any other error frame is the hub ENDING the shell (a violation, a bad control, idle): nothing to re-attach.
+      return { state: { ...base, phase: 'refused', sessionId: null }, effect: NONE }
     }
   }
 }
@@ -233,4 +234,34 @@ export function restoreShell(saved: SavedShell | null, now: number): ShellStep {
   if (now - seen > grace)
     return { state: { ...base, phase: 'gone', sessionId: null }, effect: NONE }
   return attachStep(base, saved.sessionId, 0)
+}
+
+/** What leaving a shell's view does to the hub's shell: `end` kills it, `detach` leaves it for a re-attach. */
+export type ReleaseAction = 'end' | 'detach'
+
+/**
+ * Decide what an unmounting terminal view does. A shell the person closed on purpose (`endRequests`) is ended;
+ * a view that owns no re-attach (`endsOnUnmount`, the single-host page, which has no shell strip to return to)
+ * also ends it, or a session-aware hub would keep an orphan counted against its limits. Everything else detaches.
+ * Consumes the request.
+ */
+export function releaseAction(
+  endRequests: Set<string>,
+  shellId: string,
+  endsOnUnmount: boolean,
+): ReleaseAction {
+  const requested = endRequests.delete(shellId)
+  return requested || endsOnUnmount ? 'end' : 'detach'
+}
+
+/** The socket events the terminal client reports, as the machine's events: the one wiring `onEvent` → `dispatch`. */
+export function shellEventOf(
+  event:
+    | { readonly type: 'open' }
+    | { readonly type: 'frame'; readonly frame: WireFrame }
+    | { readonly type: 'closed'; readonly now: number },
+): ShellEvent {
+  if (event.type === 'open') return { type: 'open' }
+  if (event.type === 'frame') return { type: 'frame', frame: event.frame }
+  return { type: 'closed', now: event.now }
 }
