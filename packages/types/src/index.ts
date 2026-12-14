@@ -3237,6 +3237,7 @@ export { SiteZoneSchema, siteZoneKey } from './device/site-zone.js'
 
 // The hub's human name (D861): the `server.name` setting, its validation and the
 // hostname fallback every reader applies.
+export { PublicHubAddressesSchema, type PublicHubAddresses } from './auth/hub-addresses.js'
 export type { ServerNameInfo } from './system/server-name.js'
 export {
   resolveServerLanguage,

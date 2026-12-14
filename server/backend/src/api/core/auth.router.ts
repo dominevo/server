@@ -21,7 +21,7 @@ import {
   requireAccountFailureGuard,
   setAccountFailureGuard,
 } from '@dominevo/server/system'
-import type { ILoginMethodProvider, IScopedLogger } from '@dominevo/types'
+import type { ILocalNetworkProvider, ILoginMethodProvider, IScopedLogger } from '@dominevo/types'
 import {
   advertisedHubOrigins,
   DEVICE_CERT_SIGNATURE,
@@ -34,6 +34,7 @@ import {
   PasskeyLoginMethodSchema,
   PasskeySummarySchema,
   RedirectLoginMethodSchema,
+  PublicHubAddressesSchema,
   ServerNameInfoSchema,
   summarizeEffectiveScope,
   UserScopeSchema,
@@ -106,6 +107,8 @@ import {
 import { createDeviceCertProcedures } from './auth-device-cert.procedures.js'
 import { createSessionProcedures } from './auth-sessions.procedures.js'
 import { serverNameReaderFor } from './server-name.js'
+import { type HubAddressesDeps, type HubIdentity, readHubAddresses } from './hub-addresses.js'
+import { ipClass } from '../trpc/client-ip.js'
 import {
   capabilityScopesOf,
   LocaleSchema,
@@ -149,6 +152,8 @@ export interface AuthRouterOptions {
   readonly credentialTokens?: CredentialTokenService | null
   /** Pending terminal sign-ins (D988). Override in specs for a controllable clock. */
   readonly cliApprovals?: CliApprovalService
+  /** The hub's id and version for `getHubAddresses`; absent: both answer null. */
+  readonly hubIdentity?: () => HubIdentity
   /** Pending cross-device sign-in approvals (planning#895), shared with the hub approval page. */
   readonly signInApprovals?: SignInApprovals
 }
@@ -569,6 +574,11 @@ export function createAuthRouter(
   }
 
   const serverNameReader = serverNameReaderFor(registry)
+  const hubAddressesDeps: HubAddressesDeps = {
+    localNetwork: () => registry?.getSingleton<ILocalNetworkProvider>('local-network') ?? null,
+    identity: options.hubIdentity ?? (() => ({ hubId: null, version: null })),
+    ...(options.logger !== undefined ? { logger: options.logger } : {}),
+  }
   const aggregateLoginMethods = async (): Promise<z.infer<typeof PublicLoginMethodSchema>[]> => {
     if (!registry) return []
     const out: z.infer<typeof PublicLoginMethodSchema>[] = []
@@ -1966,5 +1976,21 @@ export function createAuthRouter(
       .input(z.void())
       .output(ServerNameInfoSchema)
       .query(async () => serverNameReader.read()),
+    /**
+     * PUBLIC, like `listLoginMethods`. The hub's origins by kind (LAN https, LAN
+     * http, public, other public), from the `local-network` roles. The LAN ones
+     * are answered only to a caller on a private address (`hub-addresses.ts`).
+     */
+    getHubAddresses: publicProcedure
+      .input(z.void())
+      .output(PublicHubAddressesSchema)
+      .query(async ({ ctx }) => {
+        // The REAL client (forwarding headers only through a trusted proxy). An
+        // unknown address classifies as LAN elsewhere (the safe ICE default); here
+        // it must not, so the address has to be known.
+        const ip = network.clientAddress(ctx.req).ip
+        const fromLan = ip !== null && ipClass(ip) === 'lan'
+        return readHubAddresses(hubAddressesDeps, fromLan)
+      }),
   })
 }

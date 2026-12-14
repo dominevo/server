@@ -592,10 +592,12 @@ export {
 } from './builtins/local-network/agent-mdns.js'
 export { createCiaoPublisher } from './builtins/local-network/hub-mdns-ciao.js'
 export type {
+  HubAddressOrigins,
   HubMdnsAnnouncement,
   HubMdnsHandle,
   HubMdnsPublisher,
 } from './builtins/local-network/hub-mdns.js'
+export { hubOriginsOfBook } from './builtins/local-network/hub-mdns.js'
 
 // Platform scoring lives in `./builtins/platform-probe/` (promoted from
 // the standalone @dominevo/addon-platform-probe-native package in Phase

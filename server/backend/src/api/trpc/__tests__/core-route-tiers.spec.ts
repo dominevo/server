@@ -28,6 +28,7 @@ const PUBLIC_CORE_ROUTES: ReadonlySet<string> = new Set<string>([
   'auth.revokeOwnDeviceCertificate',
   'auth.listLoginMethods',
   'auth.getServerName',
+  'auth.getHubAddresses',
   'auth.onboardingStatus',
   'auth.createFirstAdmin',
   'auth.signInApprovalInfo',

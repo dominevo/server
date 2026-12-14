@@ -675,6 +675,13 @@ UI an ADMIN who signs in on an unnamed hub gets a "Name this server" dialog
 (`ServerNamePrompt`): Save writes the name, Later dismisses it for the browser
 session only.
 
+A client that holds one hub address asks for the others through the public
+`auth.getHubAddresses` (`{ hubId, version, lanHttps, lanHttp, public,
+publicOthers }`, origins only). The kinds come from the `local-network` roles
+through `hubOriginsOfBook`, the same derivation the mDNS TXT publishes; the LAN
+fields are `null` unless the real client address (`AuthNetworkPolicy`) is
+private, and a role the hub does not know answers `null`, never a made-up value.
+
 ## Approving a sign-in from another device (D1128)
 
 A passkey bound to the public domain cannot run at a LAN IP. Where the second

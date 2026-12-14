@@ -91,34 +91,62 @@ function fits(key: string, value: string): boolean {
   return Buffer.byteLength(`${key}=${value}`, 'utf8') <= HUB_MDNS_TXT_STRING_MAX
 }
 
+/**
+ * The hub's origins by kind, sorted from the roles' answers, never ranked
+ * (the mDNS TXT and `auth.getHubAddresses` both read this one derivation).
+ * `lanHttps` is `internalOrigin`; the rest are the LAN http twin, the public
+ * endpoint and every OTHER public app connection. Absent kinds are null / empty.
+ */
+export interface HubAddressOrigins {
+  readonly lanHttps: string | null
+  readonly lanHttp: string | null
+  readonly public: string | null
+  readonly publicOthers: readonly string[]
+}
+
+/** `internalOrigin` is the https origin the hub advertises on the LAN, or null when none. */
+export function hubAddressOrigins(
+  inputs: HubMdnsInputs,
+  internalOrigin: string | null,
+  fitsEntry: (key: string, value: string) => boolean = () => true,
+): HubAddressOrigins {
+  const urls = (inputs.appConnections ?? []).map(originOfUrl).filter((u): u is URL => u !== null)
+  const internalHost = internalOrigin !== null ? new URL(internalOrigin).hostname : null
+  const http =
+    urls.find(
+      (u) => u.protocol === 'http:' && internalHost !== null && u.hostname === internalHost,
+    ) ?? urls.find((u) => u.protocol === 'http:' && isLanHost(u.hostname))
+  const lanHttp =
+    http !== undefined && fitsEntry(HUB_MDNS_TXT_KEYS.httpUrl, http.origin) ? http.origin : null
+  const pub = inputs.publicEndpoint != null ? originOfUrl(inputs.publicEndpoint) : null
+  const publicOrigin =
+    pub !== null && pub.origin !== internalOrigin && !isLanHost(pub.hostname) ? pub.origin : null
+  const publicFits =
+    publicOrigin !== null && fitsEntry(HUB_MDNS_TXT_KEYS.publicUrl, publicOrigin)
+      ? publicOrigin
+      : null
+  const others: string[] = []
+  for (const u of urls) {
+    if (isLanHost(u.hostname) || u.origin === internalOrigin || u.origin === publicOrigin) continue
+    if (others.includes(u.origin)) continue
+    if (!fitsEntry(HUB_MDNS_TXT_KEYS.publicUrls, [...others, u.origin].join(','))) continue
+    others.push(u.origin)
+  }
+  return { lanHttps: internalOrigin, lanHttp, public: publicFits, publicOthers: others }
+}
+
 /** The extra TXT keys: LAN http twin and the public endpoint(s). Absent kinds are omitted. */
 export function connectionTxt(
   inputs: HubMdnsInputs,
   internalOrigin: string,
 ): Record<string, string> {
+  const origins = hubAddressOrigins(inputs, internalOrigin, fits)
   const out: Record<string, string> = {}
-  const internalHost = new URL(internalOrigin).hostname
-  const urls = (inputs.appConnections ?? []).map(originOfUrl).filter((u): u is URL => u !== null)
-  const http =
-    urls.find((u) => u.protocol === 'http:' && u.hostname === internalHost) ??
-    urls.find((u) => u.protocol === 'http:' && isLanHost(u.hostname))
-  if (http !== undefined && fits(HUB_MDNS_TXT_KEYS.httpUrl, http.origin)) {
-    out[HUB_MDNS_TXT_KEYS.httpUrl] = http.origin
+  if (origins.lanHttp !== null) out[HUB_MDNS_TXT_KEYS.httpUrl] = origins.lanHttp
+  if (origins.public !== null) out[HUB_MDNS_TXT_KEYS.publicUrl] = origins.public
+  if (origins.publicOthers.length > 0) {
+    out[HUB_MDNS_TXT_KEYS.publicUrls] = origins.publicOthers.join(',')
   }
-  const pub = inputs.publicEndpoint != null ? originOfUrl(inputs.publicEndpoint) : null
-  const publicOrigin =
-    pub !== null && pub.origin !== internalOrigin && !isLanHost(pub.hostname) ? pub.origin : null
-  if (publicOrigin !== null && fits(HUB_MDNS_TXT_KEYS.publicUrl, publicOrigin)) {
-    out[HUB_MDNS_TXT_KEYS.publicUrl] = publicOrigin
-  }
-  const others: string[] = []
-  for (const u of urls) {
-    if (isLanHost(u.hostname) || u.origin === internalOrigin || u.origin === publicOrigin) continue
-    if (others.includes(u.origin)) continue
-    if (!fits(HUB_MDNS_TXT_KEYS.publicUrls, [...others, u.origin].join(','))) continue
-    others.push(u.origin)
-  }
-  if (others.length > 0) out[HUB_MDNS_TXT_KEYS.publicUrls] = others.join(',')
   return out
 }
 
@@ -326,6 +354,19 @@ export function mdnsRolesOf(
     appConnections: book.roles.appConnections.resolved,
     publicEndpoint: book.roles.publicEndpoint.resolved,
   }
+}
+
+/**
+ * The origins a client may try, by kind, from the address book's roles: the same
+ * derivation the mDNS TXT publishes (`connectionTxt`), so a client that asks the
+ * hub and one that browses the LAN are told the same addresses (D729).
+ */
+export function hubOriginsOfBook(
+  book: Pick<HubAddressBook, 'roles'> & Partial<Pick<HubAddressBook, 'rows'>>,
+): HubAddressOrigins {
+  const inputs: HubMdnsInputs = { nodeId: '', version: null, ...mdnsRolesOf(book) }
+  const advertised = advertisedUrlOf(inputs)
+  return hubAddressOrigins(inputs, advertised.kind === 'url' ? advertised.url.origin : null)
 }
 
 /** The address book's https row for the host of an http `internal` answer, if any. */

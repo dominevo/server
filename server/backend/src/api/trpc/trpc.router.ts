@@ -21,6 +21,8 @@ import * as path from 'node:path'
 //   `pipelineExecutor` cap, pipeline → `pipelineConfig` cap,
 //   systemEvents → kept manual.
 import type { CapabilityRegistry, NotificationService, ToastService } from '@dominevo/server/system'
+import { loadOrCreateHubId } from '@dominevo/server/system'
+import { readHubServerVersion } from '../../core/moleculer/hub-server-version.js'
 import type {
   BrokerConsumerAttribution,
   InferProvider,
@@ -549,6 +551,12 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
           ? { signInApprovals: services.signInApprovals }
           : {}),
         credentialTokens: services.credentialTokenService ?? null,
+        hubIdentity: () => ({
+          hubId: loadOrCreateHubId(
+            path.resolve(services.configService.get<string>('server.dataPath') ?? 'dominevo-data'),
+          ).hubId,
+          version: readHubServerVersion(),
+        }),
         logger: services.loggingService.createLogger('auth'),
       },
     ),
