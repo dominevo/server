@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**241 capabilities · 1776 methods.**
+**241 capabilities · 1778 methods.**
 
 ## Method index
 
@@ -913,6 +913,8 @@
 | `netHosts.checkHostKey` | mutation | protected | net-hosts |
 | `netHosts.trustHostKey` | mutation | protected | net-hosts |
 | `netHosts.forgetHostKey` | mutation | protected | net-hosts |
+| `netHosts.listMyShells` | query | protected | net-hosts |
+| `netHosts.closeShell` | mutation | protected | net-hosts |
 | `netReach.scanSshHostKey` | mutation | admin | net-reach |
 | `netReach.sftpList` | mutation | admin | net-reach |
 | `netReach.sftpOfferFile` | mutation | admin | net-reach |
@@ -4149,7 +4151,7 @@
 
 ### `net-hosts` → `netHosts.*`
 
-- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:266`
+- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:309`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetHostsProvider`
@@ -4173,6 +4175,8 @@
 | checkHostKey | `netHosts.checkHostKey` | mutation | protected | `{ hostId: string; port?: number }` | `NetHostKeyCheckSchema` |
 | trustHostKey | `netHosts.trustHostKey` | mutation | protected | `{ hostId: string; port?: number; sha256: string }` | `NetTrustResultSchema` |
 | forgetHostKey | `netHosts.forgetHostKey` | mutation | protected | `{ hostId: string; port?: number }` | `{ forgotten: boolean }` |
+| listMyShells | `netHosts.listMyShells` | query | protected | `{}` | `NetShellListSchema` |
+| closeShell | `netHosts.closeShell` | mutation | protected | `{ sessionId: string }` | `{ closed: boolean }` |
 
 ### `net-reach` → `netReach.*`
 

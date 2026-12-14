@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1407 shared schemas.**
+**1411 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6362,6 +6362,33 @@ Enum: `"smb" \| "sftp" \| "webdav" \| "nfs" \| "ftp" \| "ftps"`
 ### `NetShareWriteModeSchema`
 
 Enum: `"create" \| "replace"`
+
+### `NetShellExitSchema`
+
+- `code?`: `number`
+- `signal?`: `string`
+
+### `NetShellLimitsSchema`
+
+- `perHost`: `number`
+- `perUser`: `number`
+- `hub`: `number`
+
+### `NetShellListSchema`
+
+- `shells`: `NetShellSchema[]`
+- `limits`: `NetShellLimitsSchema`
+- `inUse`: `{ user: number; hub: number }`
+
+### `NetShellSchema`
+
+- `sessionId`: `string`
+- `hostId`: `string`
+- `startedAt`: `number`
+- `lastActivityAt`: `number`
+- `attached`: `boolean`
+- `detachedUntil?`: `number`
+- `exited?`: `NetShellExitSchema`
 
 ### `NetSmbEncryptionSchema`
 

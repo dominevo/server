@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A self-test push can be sent as if posted to a notification bucket, so the phone shows that bucket's identity
 - Personal devices can ring their own phone as a test doorbell call (sendSelfTestCall)
+- net-hosts gains listMyShells and closeShell, so a person can see and end the terminal shells the hub holds for them
 
 ## [0.1.83] - 2026-12-14
 

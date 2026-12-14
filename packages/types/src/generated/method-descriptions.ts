@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1762 of 1776 methods.
+ * Coverage: 1764 of 1778 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -881,12 +881,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "netFiles.startTransfer": "Copy or move files and folders between shares of the caller's own hosts. Answers once both ends are routable (a read-only destination, a changed host key or an offline node refuse here); the walk and the bytes follow in the hub. A move deletes a source only after the copy was proven by a second read.",
   "netHosts.addShare": "Add a file share to one of the caller's own hosts; null when the host is not theirs.",
   "netHosts.checkHostKey": "Ask the host for its SSH key, from its reach node, and judge it against the pin.",
+  "netHosts.closeShell": "End one of the caller's own shells at once; closed: false for an id that is not theirs or is gone.",
   "netHosts.createHost": "Add a host to the caller's own list; its sign-in must be one of the caller's own.",
   "netHosts.forgetHostKey": "Forget the pinned key; the next check pins again.",
   "netHosts.getHost": "One of the caller's own hosts, or null for an id that is not theirs or does not exist.",
   "netHosts.listHosts": "The caller's own hosts. Another person's are never listed, the administrator's included.",
   "netHosts.listIdentities": "The caller's own saved sign-ins, as views that never carry a secret.",
   "netHosts.listKnownHosts": "The caller's own pinned host keys.",
+  "netHosts.listMyShells": "The caller's own open terminal shells, the ones held after a dropped socket included, with the limits.",
   "netHosts.listReachNodes": "The nodes a host can be reached from and the share protocols each serves, so the form offers only a node that can carry the protocol the operator picked. A node that did not answer is listed with known: false, never as serving nothing.",
   "netHosts.removeHost": "Removes the host, its shares and its pinned key.",
   "netHosts.removeIdentity": "Refused while a host or a share still references the identity.",

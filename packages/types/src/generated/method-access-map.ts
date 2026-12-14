@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1776 method paths across 241 capabilities.
+ * Coverage: 1778 method paths across 241 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -909,12 +909,14 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'netFiles.startTransfer': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.addShare': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.checkHostKey': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
+  'netHosts.closeShell': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.createHost': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.forgetHostKey': { capName: "net-hosts", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.getHost': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.listHosts': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.listIdentities': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.listKnownHosts': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
+  'netHosts.listMyShells': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.listReachNodes': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.removeHost': { capName: "net-hosts", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.removeIdentity': { capName: "net-hosts", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "net-tools.use" } as const,
