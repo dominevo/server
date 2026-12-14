@@ -45,6 +45,8 @@ const state = vi.hoisted(() => ({
   creationAnswer: 'answered' as 'pending' | 'answered',
   /** Renders of the network scan panel's discover hook: zero means the panel never mounted. */
   discoverRenders: 0,
+  /** Every call of the adoption candidate list, by addon: a non-adoption provider must never be asked. */
+  adoptionAsked: [] as string[],
 }))
 
 const hit = (stableId: string, host: string, extra: Record<string, unknown> = {}) => ({
@@ -110,11 +112,17 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       isSuccess: state.proposalsAnswer === 'answered',
       isError: state.proposalsAnswer === 'failed',
     }),
-    useDeviceManagerAdoptionListCandidates: () => ({
-      data: { candidates: state.adoption },
+    useDeviceManagerAdoptionListCandidates: (args: { addonId: string }) => (
+      state.adoptionAsked.push(args.addonId),
+      {
+        data: { candidates: state.adoption },
+        isError: false,
+      }
+    ),
+    useDeviceManagerAdoptionListCandidateFilters: () => ({
+      data: { filters: [] },
       isError: false,
     }),
-    useDeviceManagerAdoptionListCandidateFilters: () => ({ data: { filters: [] }, isError: false }),
     useIntegrationsGetAvailableTypes: () => ({ data: [] }),
     useDeviceManagerAdoptionRefresh: () => ({
       mutate: vi.fn(),
@@ -230,6 +238,7 @@ describe('AddDeviceModal', () => {
     state.devicesAnswer = 'answered'
     state.creationAnswer = 'answered'
     state.discoverRenders = 0
+    state.adoptionAsked = []
     state.adopt.mockClear()
   })
 
@@ -295,7 +304,9 @@ describe('AddDeviceModal', () => {
 
     it('keeps what was typed across a tab switch, and moves to the network once paired', () => {
       renderModal({ kind: 'device-adoption', canScan: false, pairing })
-      fireEvent.change(screen.getByLabelText('code'), { target: { value: '1234' } })
+      fireEvent.change(screen.getByLabelText('code'), {
+        target: { value: '1234' },
+      })
       fireEvent.click(screen.getByRole('tab', { name: 'Found on the network' }))
       fireEvent.click(screen.getByRole('tab', { name: 'Pairing code' }))
       expect((screen.getByLabelText('code') as HTMLInputElement).value).toBe('1234')
@@ -351,6 +362,13 @@ describe('AddDeviceModal', () => {
     expect(screen.getAllByTestId(/^network-row-/)).toHaveLength(1)
   })
 
+  it('never asks the adoption list of a provider that has no device-adoption capability', () => {
+    state.scan = [hit('esp-attic', '192.0.2.10')]
+    renderModal({ kind: 'device-provider', canScan: true })
+    expect(screen.getAllByTestId(/^network-row-/)).toHaveLength(1)
+    expect(state.adoptionAsked).toEqual([])
+  })
+
   it('an adoption integration that can scan keeps the whole adopt surface and adds the scan', () => {
     state.adoption = [adoptionEntry('esp-cellar', 'cellar')]
     renderModal({ kind: 'device-adoption', canScan: true })
@@ -392,7 +410,11 @@ describe('AddDeviceModal', () => {
     it('an adopted device that is found carries the badge and a link, and no action', () => {
       state.scan = [hit('esp-attic', '192.0.2.10')]
       state.adoption = [
-        { ...adoptionEntry('esp-attic', 'attic'), alreadyAdopted: true, adoptedDeviceId: 7 },
+        {
+          ...adoptionEntry('esp-attic', 'attic'),
+          alreadyAdopted: true,
+          adoptedDeviceId: 7,
+        },
       ]
       renderModal({ kind: 'device-adoption', canScan: true })
       expect(screen.getByTestId('adopted-mark').textContent).toContain('Adopted')
@@ -404,7 +426,11 @@ describe('AddDeviceModal', () => {
     it('an adopted device the network does not show is still listed, marked adopted', () => {
       state.scan = []
       state.adoption = [
-        { ...adoptionEntry('esp-gone', 'gone'), alreadyAdopted: true, adoptedDeviceId: 8 },
+        {
+          ...adoptionEntry('esp-gone', 'gone'),
+          alreadyAdopted: true,
+          adoptedDeviceId: 8,
+        },
       ]
       renderModal({ kind: 'device-adoption', canScan: true })
       expect(names()).toEqual(['gone'])
@@ -425,7 +451,9 @@ describe('AddDeviceModal', () => {
       state.scan = [hit('esp-held', '192.0.2.14')]
       state.devicesAnswer = 'pending'
       renderModal({ kind: 'device-adoption', canScan: true })
-      const add = screen.getByRole('button', { name: /^add$/i }) as HTMLButtonElement
+      const add = screen.getByRole('button', {
+        name: /^add$/i,
+      }) as HTMLButtonElement
       expect(add.disabled).toBe(true)
     })
 
@@ -482,7 +510,11 @@ describe('AddDeviceModal', () => {
   it('the scan block asks for the creation type of this integration, not the addon', () => {
     state.hubIntegrations = ['int_hub']
     state.scan = [hit('esp-enc', '192.0.2.13', { needsParams: ['encryptionKey'] })]
-    renderModal({ kind: 'device-provider', canScan: true, integrationId: 'int_hub' })
+    renderModal({
+      kind: 'device-provider',
+      canScan: true,
+      integrationId: 'int_hub',
+    })
     state.typeAsked = []
     fireEvent.click(screen.getByRole('button', { name: /enter details/i }))
     expect(state.typeAsked.length).toBeGreaterThan(0)
@@ -496,7 +528,9 @@ describe('AddDeviceModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /^add$/i }))
     await waitFor(() => expect(screen.getByText('board refused the key')).toBeTruthy())
     expect(screen.queryByText(/^added$/i)).toBeNull()
-    expect(state.adopt.mock.calls[0]?.[0]).toMatchObject({ integrationId: 'int_1' })
+    expect(state.adopt.mock.calls[0]?.[0]).toMatchObject({
+      integrationId: 'int_1',
+    })
   })
 
   /**
@@ -523,7 +557,11 @@ describe('AddDeviceModal', () => {
 
   it('an integration that adopts only its own children says so and offers a standalone camera', () => {
     state.creationType = null
-    renderModal({ kind: 'device-provider', canScan: false, childrenOnly: true })
+    renderModal({
+      kind: 'device-provider',
+      canScan: false,
+      childrenOnly: true,
+    })
     expect(screen.getByText(/only the devices behind it/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /standalone/i }))
     expect(screen.getByTestId('location').textContent).toBe('/integrations?setup=provider-esphome')
@@ -551,7 +589,9 @@ describe('AddDeviceModal', () => {
   })
 
   describe('inside an integration, an integration to set up is never offered', () => {
-    const console_ = hit('unifi-console', '192.0.2.40', { setupIntegration: true })
+    const console_ = hit('unifi-console', '192.0.2.40', {
+      setupIntegration: true,
+    })
     const legacy = hit('unifi-legacy', '192.0.2.41', {
       prefilledConfig: { host: '192.0.2.41', setupIntegration: true },
     })
@@ -560,7 +600,11 @@ describe('AddDeviceModal', () => {
       state.scan = [console_, legacy, hit('cam-lobby', '192.0.2.42')]
       state.proposals = [
         { id: 'p1', addonId: 'provider-esphome', candidate: console_ },
-        { id: 'p2', addonId: 'provider-esphome', candidate: hit('cam-yard', '192.0.2.43') },
+        {
+          id: 'p2',
+          addonId: 'provider-esphome',
+          candidate: hit('cam-yard', '192.0.2.43'),
+        },
       ]
       renderModal({ kind: 'device-adoption', canScan: true })
       const rows = screen.getAllByTestId(/^network-row-/)
@@ -584,14 +628,22 @@ describe('AddDeviceModal', () => {
 
   it('names why the scan is unavailable instead of spinning, and keeps the adoption list', () => {
     state.adoption = [adoptionEntry('esp-cellar', 'cellar')]
-    renderModal({ kind: 'device-adoption', canScan: false, scanFailure: 'describe refused' })
+    renderModal({
+      kind: 'device-adoption',
+      canScan: false,
+      scanFailure: 'describe refused',
+    })
     expect(screen.getByText(/network scan is unavailable.*describe refused/i)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Scan now' })).toBeNull()
     expect(screen.getByPlaceholderText(/search candidates/i)).toBeTruthy()
   })
 
   it('shows the same reason for a non-adoption integration', () => {
-    renderModal({ kind: 'device-provider', canScan: false, scanFailure: 'describe refused' })
+    renderModal({
+      kind: 'device-provider',
+      canScan: false,
+      scanFailure: 'describe refused',
+    })
     expect(screen.getByText(/network scan is unavailable/i)).toBeTruthy()
   })
 
