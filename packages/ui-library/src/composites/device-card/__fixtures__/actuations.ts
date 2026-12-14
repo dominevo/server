@@ -43,21 +43,13 @@ function transition(
 
 export const ACTUATION_FIXTURE_BLOCK_ID = 'fx11b152f9'
 
-const trigger = {
-  kind: 'addon',
-  addonId: `core-block-${ACTUATION_FIXTURE_BLOCK_ID}`,
-} as const
+const trigger = { kind: 'addon', addonId: `core-block-${ACTUATION_FIXTURE_BLOCK_ID}` } as const
 
 /** A command that names no status field: the row says the command and its outcome. */
 function blockCommand(id: string, ago: number): DeviceTransition {
   return {
     ...transition(id, ago, 'switch', '*', null, null, 'ok', trigger),
-    command: {
-      commandId: id,
-      method: 'toggle',
-      args: {},
-      requestedAt: FROZEN - ago,
-    },
+    command: { commandId: id, method: 'toggle', args: {}, requestedAt: FROZEN - ago },
   }
 }
 
@@ -79,12 +71,7 @@ function lockOperation(
     ...transition(id, ago, 'event-emitter', 'event', null, 'lock-operation', 'device', {
       kind: 'device',
     }),
-    fire: {
-      eventType: 'lock-operation',
-      lastAt: FROZEN - ago,
-      count: 1,
-      principal,
-    },
+    fire: { eventType: 'lock-operation', lastAt: FROZEN - ago, count: 1, principal },
   }
 }
 

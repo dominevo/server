@@ -11186,7 +11186,7 @@
         "actorTrigger": "Trigger: {{source}}",
         "eventRow": "Event",
         "eventRepeated": "{{event}} ×{{count}}",
-        "principalNamed": "Opened by {{name}} · {{method}}",
+        "principalNamed": "By {{name}} · {{method}}",
         "principalUser": "User {{userRef}} · {{method}}",
         "principalMethod": {
           "pin": "PIN",

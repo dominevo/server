@@ -69,10 +69,7 @@ function phrasesOf(t: UiTextFn): ActuationPhrases {
     trigger: t('uiLibrary.deviceCard.history.actorTrigger', 'Trigger: {{source}}'),
     event: t('uiLibrary.deviceCard.history.eventRow', 'Event'),
     eventRepeated: t('uiLibrary.deviceCard.history.eventRepeated', '{{event}} ×{{count}}'),
-    principalNamed: t(
-      'uiLibrary.deviceCard.history.principalNamed',
-      'Opened by {{name}} · {{method}}',
-    ),
+    principalNamed: t('uiLibrary.deviceCard.history.principalNamed', 'By {{name}} · {{method}}'),
     principalUser: t('uiLibrary.deviceCard.history.principalUser', 'User {{userRef}} · {{method}}'),
     principalMethod: {
       pin: t('uiLibrary.deviceCard.history.principalMethod.pin', 'PIN'),

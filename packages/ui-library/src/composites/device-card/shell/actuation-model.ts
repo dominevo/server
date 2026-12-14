@@ -8,7 +8,6 @@ import {
   CORE_BLOCK_ADDON_PREFIX,
   linkedTriggerParamsOf,
   type DevicePrincipal,
-  type DevicePrincipalMethod,
   type DeviceTransition,
   type TemplateInstance,
   type Locale,
@@ -56,8 +55,8 @@ export interface ActuationPhrases {
   readonly principalNamed: string
   /** Template with `{{userRef}}` and `{{method}}`: the same, when no name was known. */
   readonly principalUser: string
-  /** How the device was operated, per method. */
-  readonly principalMethod: Readonly<Record<DevicePrincipalMethod, string>>
+  /** How the device was operated, per method; `unknown` also stands for a method this client does not know. */
+  readonly principalMethod: Readonly<Record<DevicePrincipal['method'], string>>
 }
 
 /** The command stamped on a row that names no status field (`*`). */
@@ -243,12 +242,18 @@ export function actuationActorLabel(
   }
 }
 
-/** Who the device says acted: "Opened by Marco · PIN", the slot, or the method alone. */
+function principalMethodLabel(method: string, phrases: ActuationPhrases): string {
+  // A newer server may report a method this client has no word for.
+  const known = Object.entries(phrases.principalMethod).find(([key]) => key === method)
+  return known === undefined ? phrases.principalMethod.unknown : known[1]
+}
+
+/** Who the device says acted: "By Marco · PIN", "User 7 · PIN", or the method alone. */
 export function actuationPrincipalLabel(
   principal: DevicePrincipal,
   phrases: ActuationPhrases,
 ): string {
-  const method = phrases.principalMethod[principal.method]
+  const method = principalMethodLabel(principal.method, phrases)
   if (principal.name !== null && principal.name.length > 0) {
     return phrases.principalNamed.replace('{{name}}', principal.name).replace('{{method}}', method)
   }
@@ -513,10 +518,7 @@ export function blockActorsFrom(
 ): ReadonlyMap<string, ActuationBlockActor> {
   const actors = new Map<string, ActuationBlockActor>()
   for (const [id, name] of actionNamesFromList(blocks)) {
-    actors.set(`${CORE_BLOCK_ADDON_PREFIX}${id}`, {
-      label: name,
-      href: blockHref(id),
-    })
+    actors.set(`${CORE_BLOCK_ADDON_PREFIX}${id}`, { label: name, href: blockHref(id) })
   }
   for (const instance of triggers) {
     const labels = triggerSourceIds(instance)
