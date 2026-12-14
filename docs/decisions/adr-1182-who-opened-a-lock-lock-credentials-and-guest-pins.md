@@ -54,7 +54,9 @@ place that name is stored. Three things follow from that and are decided togethe
 
 - A lock without event fires still reports its principal, through `lastOperation`.
 - The name in a row is frozen when the row is written, so slot reuse does not
-  rewrite it.
+  rewrite it. The flip side: the first operation by a user after a cold cache is
+  recorded with `name: null` ("User N · method") and stays that way; the lookup it
+  starts names the next operation.
 - A guest PIN is never stored by Dominevo. It is written to the lock on a disabled
   user.
 - A lock that is offline at expiry stays `revoke-pending`, is retried, logged and
