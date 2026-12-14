@@ -705,7 +705,7 @@ screen polls `auth.pollSignInApproval` (needs the same PKCE challenge) and, on
 `auth.redeemHandoffCode`. `refused` and `expired` are typed states. Without a
 public origin the passkey can run on, the old hint stays.
 
-## One audit record, rows kept by their owners (D1175)
+## One audit record, rows kept by their owners (D1182)
 
 Two caps carry "who did what". `audit-source` is a collection: an addon that acts keeps
 its own audit rows in its own ledger and offers a newest-first page through `listAudit`

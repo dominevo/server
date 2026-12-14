@@ -1,40 +1,40 @@
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import type {
+  Followed,
   FollowCalendarItem,
   FollowDestination,
-  FollowEpisode,
-  Followed,
+  MovieDestination,
+  MovieLookupHit,
+  SeriesSearchHit,
   FollowedMovie,
   FollowedSeries,
   IScopedLogger,
-  MovieDestination,
-  MovieLookupHit,
   RescanPathResult,
-  SeriesSearchHit,
   Wanted,
+  FollowEpisode,
 } from '@dominevo/types'
-import { z } from 'zod'
-import { type BacklogGate, LaneQueue } from './analysis-lanes.js'
-import type { AuditWriter } from './audit-ledger.js'
-import { type LibraryDb, parseRows, queryAll } from './db.js'
 import { posterPathOf } from './library-store.js'
+import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
+import type { AuditWriter } from './audit-ledger.js'
+import { parseRows, queryAll, type LibraryDb } from './db.js'
 import type { MetadataProvider, ProviderMatch } from './metadata.js'
+import type { AppearedFile } from './scanner.js'
+import { tmdbImage, tmdbYearOf, type TmdbClient } from './tmdb.js'
+import { z } from 'zod'
 import { episodeRangeOf, foldTitle } from './naming.js'
 import {
   FOLLOWED,
   FOLLOWED_EPISODES,
-  type FollowedEpisodeRow,
   FollowedEpisodeRowSchema,
-  type FollowedRow,
   FollowedRowSchema,
   ITEMS,
-  type ItemRow,
   ItemRowSchema,
+  type FollowedEpisodeRow,
+  type FollowedRow,
+  type ItemRow,
 } from './rows.js'
-import type { AppearedFile } from './scanner.js'
 import { seasonOfFolder, seriesDirOf } from './sidecars.js'
-import { type TmdbClient, tmdbImage, tmdbYearOf } from './tmdb.js'
 
 /** A followed series' catalog is fetched again once it is this old. */
 export const FOLLOW_REFRESH_MS = 24 * 60 * 60 * 1000

@@ -14,9 +14,9 @@ import type {
   RecordKindHandle,
   SettingsStoreClient,
 } from '@dominevo/types'
+import { readAllRows } from '../records/read-all-rows.js'
 import type { AuthAuditBody } from '../builtins/local-auth/record-kinds.js'
 import { localAuthRecordKinds } from '../builtins/local-auth/record-kinds.js'
-import { readAllRows } from '../records/read-all-rows.js'
 
 /**
  * @durable class=ledger owner=local-auth

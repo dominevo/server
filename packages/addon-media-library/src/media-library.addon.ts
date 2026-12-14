@@ -6,44 +6,65 @@
 import { readFileSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { z } from 'zod'
 import {
-  type AddonInitResult,
   addressRoleSourceCapability,
-  appSourceCapability,
-  auditSourceCapability,
-  BaseAddon,
   type ConfigUISchema,
   type IAddressRoleSourceProvider,
   type IAppSourceProvider,
-  type IAuditSourceProvider,
+  BaseAddon,
+  appSourceCapability,
   mediaLibraryCapability,
+  type AddonInitResult,
+  auditSourceCapability,
+  type IAuditSourceProvider,
 } from '@dominevo/types'
-import { z } from 'zod'
 import { buildAddressRoles } from './address-roles.js'
-import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
-import { createAnilistProvider } from './anilist.js'
 import { buildApp } from './app-source.js'
+import { readPluginVersion } from './rn-app/plugin-version.js'
 import { httpArrFetch } from './arr-client.js'
-import { ArrFollowImportController } from './arr-follow-import-controller.js'
-import { arrSourcesOn } from './arr-import.js'
-import { ArrImportController } from './arr-import-controller.js'
-import { createAuditWriter, listMediaAudit, mediaLibraryRecordKinds } from './audit-ledger.js'
-import { mediaLibraryActions } from './custom-actions.js'
 import { settingsStoreDb } from './db-adapter.js'
-import { createFanartProvider } from './fanart.js'
+import { resolveServable } from './servable.js'
+import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
 import { createFilePlaneHandler } from './file-plane.js'
+import { createLinkPlaneHandler } from './playback-link-plane.js'
+import { LINK_PLANE_PREFIX } from './playback-link.js'
+import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
+import { createSubtitlePlaneHandler } from './subtitle-plane.js'
+import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
+import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
+import { MarkerStore } from './marker-store.js'
+import { createAudioMarkerDetector } from './markers.js'
+import { createFfmpegAudioReader, createFfmpegVideoReader } from './markers-ffmpeg.js'
+import { createVideoCreditsDetector } from './markers-video.js'
+import { MarkerService } from './markers-service.js'
+import { createTrickplayPlaneHandler } from './trickplay-plane.js'
+import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js'
+import { walkFolder } from './folder-walker.js'
+import { mediaLibraryActions } from './custom-actions.js'
+import { createItemBlockHandlers } from './item-blocks.js'
+import { arrSourcesOn } from './arr-import.js'
 import {
   clearFolderPin,
   loadSourceFolderPins,
-  pinMatch,
   removeFolderPins,
+  pinMatch,
   writeFolderPins,
 } from './folder-pins.js'
-import { walkFolder } from './folder-walker.js'
-import { FollowService } from './follow-service.js'
+import { ArrFollowImportController } from './arr-follow-import-controller.js'
+import { ArrImportController } from './arr-import-controller.js'
+import { PlexClient } from './plex-client.js'
+import { PlexImportController, type PlexImportDeps } from './plex-import.js'
+import { createAnilistProvider } from './anilist.js'
+import { createFanartProvider } from './fanart.js'
+import { createOmdbProvider } from './omdb.js'
+import { ServerLanguage } from './server-language.js'
+import { createPersonNames } from './person-names.js'
+import { createTmdbClient, createTmdbProvider, tmdbLanguageOf, type TmdbClient } from './tmdb.js'
+import { createTvdbProvider } from './tvdb.js'
+import { createTvmazeProvider } from './tvmaze.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
 import { createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from './img-plane.js'
-import { createItemBlockHandlers } from './item-blocks.js'
 import {
   FILE_PLANE_PREFIX,
   IMG_PLANE_PREFIX,
@@ -52,46 +73,25 @@ import {
   TRICKPLAY_PLANE_PREFIX,
   trickplayBaseOf,
 } from './library-store.js'
-import { MarkerStore } from './marker-store.js'
-import { createAudioMarkerDetector } from './markers.js'
-import { createFfmpegAudioReader, createFfmpegVideoReader } from './markers-ffmpeg.js'
-import { MarkerService } from './markers-service.js'
-import { createVideoCreditsDetector } from './markers-video.js'
-import { createOmdbProvider } from './omdb.js'
-import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
-import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
-import { createPersonNames } from './person-names.js'
-import { LINK_PLANE_PREFIX } from './playback-link.js'
-import { createLinkPlaneHandler } from './playback-link-plane.js'
-import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
-import { PlexClient } from './plex-client.js'
-import { PlexImportController, type PlexImportDeps } from './plex-import.js'
 import { createFfmpegProber } from './probe.js'
 import { audited, createMediaLibraryProvider, withPlaybackSignal } from './provider.js'
-import { MEDIA_LIBRARY_EVENTS, ReadyNotifier } from './ready-events.js'
-import { readPluginVersion } from './rn-app/plugin-version.js'
+import { createAuditWriter, listMediaAudit, mediaLibraryRecordKinds } from './audit-ledger.js'
+import { StreamingSearch } from './streaming.js'
 import { ScanController } from './scan-controller.js'
-import { resolveServable } from './servable.js'
-import { ServerLanguage } from './server-language.js'
+import { FollowService } from './follow-service.js'
+import { MEDIA_LIBRARY_EVENTS, ReadyNotifier } from './ready-events.js'
 import {
   MEDIA_LIBRARY_CLUSTER_SCHEMA,
-  type MediaLibrarySettings,
   MediaLibrarySettingsSchema,
-  movieRootsOf,
-  posterArrSourceOf,
-  resolveOpenSubtitles,
-  resolvePlex,
-  resolveSources,
-  resolveStreaming,
+  type MediaLibrarySettings,
   SETTINGS_CAP,
+  posterArrSourceOf,
+  resolvePlex,
+  movieRootsOf,
+  resolveSources,
+  resolveOpenSubtitles,
+  resolveStreaming,
 } from './settings.js'
-import { StreamingSearch } from './streaming.js'
-import { createSubtitlePlaneHandler } from './subtitle-plane.js'
-import { createTmdbClient, createTmdbProvider, type TmdbClient, tmdbLanguageOf } from './tmdb.js'
-import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js'
-import { createTrickplayPlaneHandler } from './trickplay-plane.js'
-import { createTvdbProvider } from './tvdb.js'
-import { createTvmazeProvider } from './tvmaze.js'
 
 const IMG_CACHE_DIR = 'img-cache'
 const TRICKPLAY_CACHE_DIR = 'trickplay'

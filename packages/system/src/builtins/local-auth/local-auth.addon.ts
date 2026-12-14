@@ -15,9 +15,8 @@
  * Extension: an OIDC addon can register another `auth-provider` entry.
  * The server's login flow iterates the `auth-provider` collection.
  */
-
-import { randomUUID, X509Certificate } from 'node:crypto'
 import * as fs from 'node:fs'
+import { randomUUID, X509Certificate } from 'node:crypto'
 import type {
   IDeviceCredentialsProvider,
   IPermissionsProvider,
@@ -34,49 +33,51 @@ import {
   deviceCredentialsCapability,
   EventCategory,
   formatDeviceRevoker,
-  type ISharingProvider,
   permissionsCapability,
-  type ShareResource,
   scopesOfAccess,
-  sharingCapability,
-  userError,
   userManagementCapability,
 } from '@dominevo/types'
-import { AuthAuditLog } from '../../auth/auth-audit-log.js'
-import { AuthManager } from '../../auth/auth-manager.js'
-import { getCredentialUsageRecorder } from '../../auth/credential-usage-recorder.js'
 import { DeviceCaStore } from '../../auth/device-ca-store.js'
 import { DeviceCredentialManager } from '../../auth/device-credential-manager.js'
+import { AuthManager } from '../../auth/auth-manager.js'
+import { assertPersonScopes } from './person-scopes.js'
+import { JwtSigningKeyKeeper } from './jwt-signing-key-keeper.js'
 import { ExternalIdentityManager } from '../../auth/external-identity-manager.js'
+import { AuthAuditLog } from '../../auth/auth-audit-log.js'
+import { getCredentialUsageRecorder } from '../../auth/credential-usage-recorder.js'
 import { LoginSessionManager } from '../../auth/login-session-manager.js'
 import { TotpManager } from '../../auth/totp-manager.js'
-import { createUserLanguageAccess } from '../../auth/user-language-access.js'
+import { UserManager, type UserRecord } from '../../auth/user-manager.js'
 import {
   attachUserManagementInternal,
   type UserManagementInternal,
 } from '../../auth/user-management-internal.js'
-import { UserManager, type UserRecord } from '../../auth/user-manager.js'
-import type { AppSourceEntry } from '../apps-aggregator/aggregate-apps.js'
 import { reconcileAdminAccountAtBoot } from './admin-account-boot.js'
-import { buildAuditProvider, buildAuditSourceProvider } from './audit-provider.js'
 import { createAuthConfigReader } from './auth-config-reader.js'
 import { declareAuthSchema } from './auth-schema.js'
-import { FeaturePolicy, permissionsProviderOf } from './feature-policy.js'
-import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.js'
-import { JwtSigningKeyKeeper } from './jwt-signing-key-keeper.js'
-import { createOauthGrants } from './oauth-grants.js'
-import { OauthSessionManager } from './oauth-session-manager.js'
-import { assertPersonScopes } from './person-scopes.js'
-import { localAuthPreferencesRecordKinds } from './preferences-record-kinds.js'
 import {
   LOCAL_AUTH_RECORDS_LEGACY_COLLECTIONS,
   localAuthRecordKinds,
   localAuthRecordStoresOf,
 } from './record-kinds.js'
-import { notificationTargetOwner } from './share-owners.js'
-import { sharingRecordKinds } from './sharing-record-kinds.js'
-import { type ShareOwnerResolvers, SharingStore } from './sharing-store.js'
+import { createOauthGrants } from './oauth-grants.js'
+import { createUserLanguageAccess } from '../../auth/user-language-access.js'
+import { localAuthPreferencesRecordKinds } from './preferences-record-kinds.js'
 import { UserPreferencesStore } from './user-preferences-store.js'
+import type { AppSourceEntry } from '../apps-aggregator/aggregate-apps.js'
+import { FeaturePolicy, permissionsProviderOf } from './feature-policy.js'
+import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.js'
+import { OauthSessionManager } from './oauth-session-manager.js'
+import {
+  type ISharingProvider,
+  type ShareResource,
+  sharingCapability,
+  userError,
+} from '@dominevo/types'
+import { sharingRecordKinds } from './sharing-record-kinds.js'
+import { notificationTargetOwner } from './share-owners.js'
+import { buildAuditProvider, buildAuditSourceProvider } from './audit-provider.js'
+import { SharingStore, type ShareOwnerResolvers } from './sharing-store.js'
 
 /** How often the auth tables are swept for dead rows. */
 const AUTH_REAP_INTERVAL_MS = 24 * 3600_000

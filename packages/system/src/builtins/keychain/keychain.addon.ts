@@ -24,10 +24,10 @@
  * Booting first, it left the hub locked `key-missing`.
  */
 import {
-  auditSourceCapability,
   BaseAddon,
-  EventCategory,
+  auditSourceCapability,
   type IAuditSourceProvider,
+  EventCategory,
   type IKeychainAdminProvider,
   type IKeychainProvider,
   keychainAdminCapability,
@@ -38,9 +38,9 @@ import { buildKeySourceCandidates } from './key-sources.js'
 import { listKeychainAuditSource } from './keychain-audit-source.js'
 import { applyKeychainResetTrigger } from './keychain-reset-trigger.js'
 import { type KeychainLogger, KeychainService } from './keychain-service.js'
+import { keychainRecordKinds } from './record-kinds.js'
 import { type KeychainDoor, KeychainRepository } from './keychain-store.js'
 import { createKeychainUsageCheck } from './keychain-usage.js'
-import { keychainRecordKinds } from './record-kinds.js'
 
 const DAY_MS = 24 * 60 * 60_000
 
