@@ -93,6 +93,7 @@ import { SkillStateStore } from './skill-state-store.js'
 import type { SnapshotStore } from './snapshots/snapshot-store.js'
 import { StateChangeReporter } from './state-reports/state-change-reporter.js'
 import { StateReconciler } from './state-reports/state-reconciler.js'
+import { spokenNameClashes, type SpokenNameEntry } from './spoken-name-clash.js'
 import { type ResyncResult, SyncEngine } from './sync-engine.js'
 import {
   DEFAULT_DEVICE_SETTINGS,
@@ -1662,31 +1663,41 @@ export class SkillRuntime {
 
   /** The name Alexa hears for a device: this skill's exposed name, else the device's own. */
   private async spokenNameOf(deviceId: number): Promise<string | null> {
-    const own = await this.exposedNameOf(deviceId).catch(() => null)
+    const own = await this.exposedNameOf(deviceId)
     if (own !== null) return own
-    const dev = await this.ctx.api.deviceManager.getDevice.query({ deviceId }).catch(() => null)
+    const dev = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
     return dev ? dev.name : null
   }
 
-  /** Warn (never refuse) when another exposed device is spoken by the same name. */
+  /** Warn (never refuse, never throw) when another exposed device is spoken by the same name. */
   private async warnOnSpokenNameClash(deviceId: number): Promise<void> {
-    const name = await this.spokenNameOf(deviceId)
-    if (name === null) return
-    const others: SpokenNameEntry[] = []
-    for (const e of this.exposedDevices) {
-      if (e.deviceId === deviceId) continue
-      const other = await this.spokenNameOf(e.deviceId)
-      if (other !== null) others.push({ deviceId: e.deviceId, name: other })
-    }
-    const clashes = spokenNameClashes({ deviceId, name }, others)
-    if (clashes.length === 0) return
-    this.ctx.logger.warn(
-      'export-alexa: another exposed device has the same spoken name; Alexa voice commands are ambiguous',
-      {
+    try {
+      const name = await this.spokenNameOf(deviceId)
+      if (name === null) return
+      const named = await Promise.all(
+        this.exposedDevices
+          .filter((e) => e.deviceId !== deviceId)
+          .map(async (e): Promise<SpokenNameEntry | null> => {
+            const other = await this.spokenNameOf(e.deviceId)
+            return other === null ? null : { deviceId: e.deviceId, name: other }
+          }),
+      )
+      const others = named.filter((e): e is SpokenNameEntry => e !== null)
+      const clashes = spokenNameClashes({ deviceId, name }, others)
+      if (clashes.length === 0) return
+      this.ctx.logger.warn(
+        'export-alexa: another exposed device has the same spoken name; Alexa voice commands are ambiguous',
+        {
+          tags: { deviceId },
+          meta: { name, clashingDeviceIds: clashes.map((c) => c.deviceId) },
+        },
+      )
+    } catch (err: unknown) {
+      this.ctx.logger.warn('export-alexa: the spoken-name clash check failed', {
         tags: { deviceId },
-        meta: { name, clashingDeviceIds: clashes.map((c) => c.deviceId) },
-      },
-    )
+        meta: { error: errMsg(err) },
+      })
+    }
   }
 
   /**
