@@ -11207,7 +11207,22 @@
         "commandRow": "Comando: {{method}}",
         "actorTrigger": "Trigger: {{source}}",
         "eventRow": "Evento",
-        "eventRepeated": "{{event}} ×{{count}}"
+        "eventRepeated": "{{event}} ×{{count}}",
+        "principalNamed": "Aperta da {{name}} · {{method}}",
+        "principalUser": "Utente {{userRef}} · {{method}}",
+        "principalMethod": {
+          "pin": "PIN",
+          "rfid": "Tessera",
+          "fingerprint": "Impronta",
+          "fingerVein": "Vene del dito",
+          "face": "Volto",
+          "biometric": "Biometrico",
+          "manual": "Manuale",
+          "remote": "Da remoto",
+          "auto": "Automatico",
+          "schedule": "Programmato",
+          "unknown": "Metodo sconosciuto"
+        }
       },
       "plug": {
         "on": "Accesa",

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   clearFrameworkStore,
   installFrameworkCatalog,
+  type DevicePrincipal,
   type DeviceTransition,
   type TransitionActor,
 } from '@dominevo/types'
@@ -57,6 +58,21 @@ const PHRASES: ActuationPhrases = {
   trigger: 'Trigger: {{source}}',
   event: 'Event',
   eventRepeated: '{{event}} ×{{count}}',
+  principalNamed: 'Opened by {{name}} · {{method}}',
+  principalUser: 'User {{userRef}} · {{method}}',
+  principalMethod: {
+    pin: 'PIN',
+    rfid: 'Card',
+    fingerprint: 'Fingerprint',
+    'finger-vein': 'Finger vein',
+    face: 'Face',
+    biometric: 'Biometric',
+    manual: 'Manual',
+    remote: 'Remote',
+    auto: 'Automatic',
+    schedule: 'Schedule',
+    unknown: 'Unknown method',
+  },
 }
 
 const NO_NAMES: ActuationNameBook = {
@@ -166,7 +182,10 @@ describe('actuation actors and outcomes', () => {
       ...NO_NAMES,
       addonName: (id) => (id === 'addon-export-alexa' ? 'Alexa export' : undefined),
     }
-    const alexa: TransitionActor = { kind: 'addon', addonId: 'addon-export-alexa' }
+    const alexa: TransitionActor = {
+      kind: 'addon',
+      addonId: 'addon-export-alexa',
+    }
     expect(actuationActorLabel(alexa, book, PHRASES)).toBe('Alexa export')
     expect(actuationActorLabel({ kind: 'addon', addonId: 'x-unknown' }, book, PHRASES)).toBe(
       'x-unknown',
@@ -174,11 +193,18 @@ describe('actuation actors and outcomes', () => {
   })
 
   it('appends who an exporter acted for, the name when it has one', () => {
-    const book: ActuationNameBook = { ...NO_NAMES, addonName: () => 'Alexa export' }
+    const book: ActuationNameBook = {
+      ...NO_NAMES,
+      addonName: () => 'Alexa export',
+    }
     const named: TransitionActor = {
       kind: 'addon',
       addonId: 'addon-export-alexa',
-      onBehalf: { source: 'alexa', principalId: 'amzn1.X', principalName: 'Ada' },
+      onBehalf: {
+        source: 'alexa',
+        principalId: 'amzn1.X',
+        principalName: 'Ada',
+      },
     }
     expect(actuationActorLabel(named, book, PHRASES)).toBe('Alexa export · Ada')
     const anonymous: TransitionActor = {
@@ -335,7 +361,10 @@ describe('actuation clock and details', () => {
 })
 
 describe('a core block as the actor', () => {
-  const block: TransitionActor = { kind: 'addon', addonId: 'core-block-11b152f9-a3fe' }
+  const block: TransitionActor = {
+    kind: 'addon',
+    addonId: 'core-block-11b152f9-a3fe',
+  }
 
   it('says Automation, never the raw runner id, while the block is unresolved', () => {
     expect(actuationActorLabel(block, NO_NAMES, PHRASES)).toBe('Automation')
@@ -369,7 +398,10 @@ describe('a core block as the actor', () => {
       (id) => (id === 42 ? 'Hall sensor' : undefined),
       PHRASES.trigger,
     )
-    const book: ActuationNameBook = { ...NO_NAMES, blockActor: (id) => actors.get(id) }
+    const book: ActuationNameBook = {
+      ...NO_NAMES,
+      blockActor: (id) => actors.get(id),
+    }
     expect(actuationActorLabel(block, book, PHRASES)).toBe('Trigger: Hall sensor')
     expect(actuationActorLabel({ kind: 'addon', addonId: 'core-block-aaa' }, book, PHRASES)).toBe(
       'Night lights',
@@ -388,7 +420,12 @@ describe('a core block as the actor', () => {
         from: null,
         to: null,
         actor: block,
-        command: { commandId: 'c', method: 'toggle', args: {}, requestedAt: NOW },
+        command: {
+          commandId: 'c',
+          method: 'toggle',
+          args: {},
+          requestedAt: NOW,
+        },
       }),
       NOW,
       'en',
@@ -406,7 +443,12 @@ describe('a core block as the actor', () => {
         from: null,
         to: null,
         actor: block,
-        command: { commandId: 'd', method: 'noSuchMethod', args: {}, requestedAt: NOW },
+        command: {
+          commandId: 'd',
+          method: 'noSuchMethod',
+          args: {},
+          requestedAt: NOW,
+        },
       }),
       NOW,
       'en',
@@ -423,7 +465,12 @@ describe('a core block as the actor', () => {
         from: null,
         to: null,
         actor: block,
-        command: { commandId: 'e', method: 'toggle', args: {}, requestedAt: NOW },
+        command: {
+          commandId: 'e',
+          method: 'toggle',
+          args: {},
+          requestedAt: NOW,
+        },
       }),
       NOW,
       'it',
@@ -466,7 +513,15 @@ describe('a fired event (a button press)', () => {
   it('names the part of the device that fired', () => {
     const base = press(2)
     const view = actuationRow(
-      { ...base, fire: { eventType: 'single', sourceId: 'button_2', lastAt: base.at, count: 2 } },
+      {
+        ...base,
+        fire: {
+          eventType: 'single',
+          sourceId: 'button_2',
+          lastAt: base.at,
+          count: 2,
+        },
+      },
       NOW,
       'en',
       PHRASES,
@@ -478,5 +533,76 @@ describe('a fired event (a button press)', () => {
   it('keeps from and to as the change of any other row', () => {
     const view = actuationRow(row({ id: 'a', at: NOW }), NOW, 'en', PHRASES, NO_NAMES)
     expect(view.details.change).toBe('28°C → 22°C')
+  })
+})
+
+describe('who operated a lock (the device principal)', () => {
+  const fired = (principal?: DevicePrincipal): DeviceTransition =>
+    row({
+      id: 'f:9:1:1:lock-operation',
+      at: NOW - 60_000,
+      capName: 'event-emitter',
+      field: 'event',
+      from: null,
+      to: 'lock-operation',
+      outcome: 'device',
+      actor: { kind: 'device' },
+      fire: {
+        eventType: 'lock-operation',
+        lastAt: NOW - 60_000,
+        count: 1,
+        ...(principal === undefined ? {} : { principal }),
+      },
+    })
+  const who = (over: Partial<DevicePrincipal>): DevicePrincipal => ({
+    kind: 'lock-user',
+    userRef: '3',
+    name: 'Marco',
+    method: 'pin',
+    source: 'keypad',
+    ...over,
+  })
+
+  it('names the user and the method', () => {
+    const view = actuationRow(fired(who({})), NOW, 'en', PHRASES, NO_NAMES)
+    expect(view.actor).toBe('Opened by Marco · PIN')
+    expect(view.details.actorName).toBe('Opened by Marco · PIN')
+  })
+
+  it('falls back to the slot when the name was not known', () => {
+    const view = actuationRow(fired(who({ name: null })), NOW, 'en', PHRASES, NO_NAMES)
+    expect(view.actor).toBe('User 3 · PIN')
+  })
+
+  it('says only the method when there is neither a name nor a slot', () => {
+    const view = actuationRow(
+      fired(who({ name: null, userRef: null, method: 'manual' })),
+      NOW,
+      'en',
+      PHRASES,
+      NO_NAMES,
+    )
+    expect(view.actor).toBe('Manual')
+  })
+
+  it('reads a device actor that carries the principal the same way', () => {
+    const base = fired()
+    const view = actuationRow(
+      {
+        ...base,
+        fire: undefined,
+        actor: { kind: 'device', principal: who({}) },
+      },
+      NOW,
+      'en',
+      PHRASES,
+      NO_NAMES,
+    )
+    expect(view.actor).toBe('Opened by Marco · PIN')
+  })
+
+  it('renders a row written before the principal existed as it always did', () => {
+    const view = actuationRow(fired(), NOW, 'en', PHRASES, NO_NAMES)
+    expect(view.actor).toBe('The device')
   })
 })

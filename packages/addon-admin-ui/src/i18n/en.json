@@ -11185,7 +11185,22 @@
         "commandRow": "Command: {{method}}",
         "actorTrigger": "Trigger: {{source}}",
         "eventRow": "Event",
-        "eventRepeated": "{{event}} ×{{count}}"
+        "eventRepeated": "{{event}} ×{{count}}",
+        "principalNamed": "Opened by {{name}} · {{method}}",
+        "principalUser": "User {{userRef}} · {{method}}",
+        "principalMethod": {
+          "pin": "PIN",
+          "rfid": "Card",
+          "fingerprint": "Fingerprint",
+          "fingerVein": "Finger vein",
+          "face": "Face",
+          "biometric": "Biometric",
+          "manual": "Manual",
+          "remote": "Remote",
+          "auto": "Automatic",
+          "schedule": "Schedule",
+          "unknown": "Unknown method"
+        }
       },
       "plug": {
         "on": "On",

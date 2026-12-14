@@ -2,7 +2,7 @@
  * Invented actuations for the card's History view. Times sit before the
  * ui:shots frozen clock (2026-10-09 09:31 UTC) so the relative labels stay put.
  */
-import type { DeviceTransition } from '@dominevo/types'
+import type { DeviceTransition, TransitionFire } from '@dominevo/types'
 
 export const ACTUATION_FIXTURE_DEVICE_ID = 201
 
@@ -43,13 +43,21 @@ function transition(
 
 export const ACTUATION_FIXTURE_BLOCK_ID = 'fx11b152f9'
 
-const trigger = { kind: 'addon', addonId: `core-block-${ACTUATION_FIXTURE_BLOCK_ID}` } as const
+const trigger = {
+  kind: 'addon',
+  addonId: `core-block-${ACTUATION_FIXTURE_BLOCK_ID}`,
+} as const
 
 /** A command that names no status field: the row says the command and its outcome. */
 function blockCommand(id: string, ago: number): DeviceTransition {
   return {
     ...transition(id, ago, 'switch', '*', null, null, 'ok', trigger),
-    command: { commandId: id, method: 'toggle', args: {}, requestedAt: FROZEN - ago },
+    command: {
+      commandId: id,
+      method: 'toggle',
+      args: {},
+      requestedAt: FROZEN - ago,
+    },
   }
 }
 
@@ -61,10 +69,49 @@ function fired(id: string, ago: number, eventType: string, count: number): Devic
   }
 }
 
+/** A lock operation: the device says who acted (a user of its own table, or nobody it knows). */
+function lockOperation(
+  id: string,
+  ago: number,
+  principal: NonNullable<TransitionFire['principal']>,
+): DeviceTransition {
+  return {
+    ...transition(id, ago, 'event-emitter', 'event', null, 'lock-operation', 'device', {
+      kind: 'device',
+    }),
+    fire: {
+      eventType: 'lock-operation',
+      lastAt: FROZEN - ago,
+      count: 1,
+      principal,
+    },
+  }
+}
+
+const keypad = { kind: 'lock-user', source: 'keypad' } as const
+
 const FIRST_PAGE: readonly DeviceTransition[] = [
   blockCommand('fx-cmd-3', 3_000),
   blockCommand('fx-cmd-2', 4_000),
   blockCommand('fx-cmd-1', 5_000),
+  lockOperation('fx-lock-named', 2 * MINUTE, {
+    ...keypad,
+    userRef: '3',
+    name: 'Marco',
+    method: 'pin',
+  }),
+  lockOperation('fx-lock-slot', 3 * MINUTE, {
+    ...keypad,
+    userRef: '7',
+    name: null,
+    method: 'fingerprint',
+  }),
+  lockOperation('fx-lock-bare', 4 * MINUTE, {
+    ...keypad,
+    userRef: null,
+    name: null,
+    method: 'manual',
+  }),
   fired('fx-press', 6 * MINUTE, 'single', 1),
   fired('fx-knob', 7 * MINUTE, 'rotate_left', 12),
   transition('fx-fail', 10 * MINUTE, 'climate-control', 'target', 22, 30, 'failed', user),

@@ -7,6 +7,8 @@ import {
   CAP_VOCABULARY_BY_NAME,
   CORE_BLOCK_ADDON_PREFIX,
   linkedTriggerParamsOf,
+  type DevicePrincipal,
+  type DevicePrincipalMethod,
   type DeviceTransition,
   type TemplateInstance,
   type Locale,
@@ -50,6 +52,12 @@ export interface ActuationPhrases {
   readonly event: string
   /** Template with `{{event}}` and `{{count}}`: one event fired several times in a burst. */
   readonly eventRepeated: string
+  /** Template with `{{name}}` and `{{method}}`: who operated a device, by the name the device gave. */
+  readonly principalNamed: string
+  /** Template with `{{userRef}}` and `{{method}}`: the same, when no name was known. */
+  readonly principalUser: string
+  /** How the device was operated, per method. */
+  readonly principalMethod: Readonly<Record<DevicePrincipalMethod, string>>
 }
 
 /** The command stamped on a row that names no status field (`*`). */
@@ -235,6 +243,29 @@ export function actuationActorLabel(
   }
 }
 
+/** Who the device says acted: "Opened by Marco · PIN", the slot, or the method alone. */
+export function actuationPrincipalLabel(
+  principal: DevicePrincipal,
+  phrases: ActuationPhrases,
+): string {
+  const method = phrases.principalMethod[principal.method]
+  if (principal.name !== null && principal.name.length > 0) {
+    return phrases.principalNamed.replace('{{name}}', principal.name).replace('{{method}}', method)
+  }
+  if (principal.userRef !== null) {
+    return phrases.principalUser
+      .replace('{{userRef}}', principal.userRef)
+      .replace('{{method}}', method)
+  }
+  return method
+}
+
+/** The principal a row carries: on its fire, or on a device actor. Old rows carry none. */
+function principalOf(transition: DeviceTransition): DevicePrincipal | undefined {
+  if (transition.fire?.principal !== undefined) return transition.fire.principal
+  return transition.actor.kind === 'device' ? transition.actor.principal : undefined
+}
+
 function outcomeLabel(outcome: TransitionRowOutcome, phrases: ActuationPhrases): string {
   switch (outcome) {
     case 'ok':
@@ -351,7 +382,11 @@ export function actuationRow(
       ? actuationFieldLabel(transition.capName, transition.field, locale)
       : phrases.event
   const change = fire === undefined ? `${from} → ${to}` : fireText(fire, phrases)
-  const actor = actuationActorLabel(transition.actor, names, phrases)
+  const principal = principalOf(transition)
+  const actor =
+    principal === undefined
+      ? actuationActorLabel(transition.actor, names, phrases)
+      : actuationPrincipalLabel(principal, phrases)
   const command = transition.field === NO_FIELD ? transition.command : undefined
   const commandName =
     command === undefined
@@ -478,7 +513,10 @@ export function blockActorsFrom(
 ): ReadonlyMap<string, ActuationBlockActor> {
   const actors = new Map<string, ActuationBlockActor>()
   for (const [id, name] of actionNamesFromList(blocks)) {
-    actors.set(`${CORE_BLOCK_ADDON_PREFIX}${id}`, { label: name, href: blockHref(id) })
+    actors.set(`${CORE_BLOCK_ADDON_PREFIX}${id}`, {
+      label: name,
+      href: blockHref(id),
+    })
   }
   for (const instance of triggers) {
     const labels = triggerSourceIds(instance)

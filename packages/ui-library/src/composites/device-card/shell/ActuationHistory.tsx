@@ -69,6 +69,24 @@ function phrasesOf(t: UiTextFn): ActuationPhrases {
     trigger: t('uiLibrary.deviceCard.history.actorTrigger', 'Trigger: {{source}}'),
     event: t('uiLibrary.deviceCard.history.eventRow', 'Event'),
     eventRepeated: t('uiLibrary.deviceCard.history.eventRepeated', '{{event}} ×{{count}}'),
+    principalNamed: t(
+      'uiLibrary.deviceCard.history.principalNamed',
+      'Opened by {{name}} · {{method}}',
+    ),
+    principalUser: t('uiLibrary.deviceCard.history.principalUser', 'User {{userRef}} · {{method}}'),
+    principalMethod: {
+      pin: t('uiLibrary.deviceCard.history.principalMethod.pin', 'PIN'),
+      rfid: t('uiLibrary.deviceCard.history.principalMethod.rfid', 'Card'),
+      fingerprint: t('uiLibrary.deviceCard.history.principalMethod.fingerprint', 'Fingerprint'),
+      'finger-vein': t('uiLibrary.deviceCard.history.principalMethod.fingerVein', 'Finger vein'),
+      face: t('uiLibrary.deviceCard.history.principalMethod.face', 'Face'),
+      biometric: t('uiLibrary.deviceCard.history.principalMethod.biometric', 'Biometric'),
+      manual: t('uiLibrary.deviceCard.history.principalMethod.manual', 'Manual'),
+      remote: t('uiLibrary.deviceCard.history.principalMethod.remote', 'Remote'),
+      auto: t('uiLibrary.deviceCard.history.principalMethod.auto', 'Automatic'),
+      schedule: t('uiLibrary.deviceCard.history.principalMethod.schedule', 'Schedule'),
+      unknown: t('uiLibrary.deviceCard.history.principalMethod.unknown', 'Unknown method'),
+    },
   }
 }
 
