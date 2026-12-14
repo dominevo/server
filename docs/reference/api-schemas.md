@@ -2249,6 +2249,7 @@ Enum: `"open" \| "closed"`
 - `lastChangedAt`: `number`
 - `unknown?`: `true`
 - `lastSeenAt?`: `number`
+- `missingSecrets?`: `string[]`
 
 ### `DeviceTombstoneSchema`
 

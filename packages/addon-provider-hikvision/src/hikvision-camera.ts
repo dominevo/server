@@ -1228,6 +1228,13 @@ export class HikvisionCamera
 
   ensureClient(): HikvisionIsapiClient {
     if (this.isapi) return this.isapi
+    // A camera whose password the keychain lost is never dialled with an empty
+    // one: every caller waits for the operator to enter the credential again.
+    if (this.needsCredentials) {
+      throw new Error(
+        `Hikvision device ${this.id} needs credentials: ${this.missingSecrets.join(', ')} not set`,
+      )
+    }
     const host = this.config.get('host')
     const port = this.config.get('port') ?? (this.config.get('https') ? 443 : 80)
     this.isapi = new HikvisionIsapiClient(
@@ -1261,6 +1268,7 @@ export class HikvisionCamera
    * restart re-syncs the metadata blob with current firmware.
    */
   override async onProbe(): Promise<void> {
+    if (this.needsCredentials) return
     if (!this.accessoryCapsProbed) {
       this.accessoryCapsProbed = true
       try {
@@ -1310,6 +1318,13 @@ export class HikvisionCamera
   override async onActivate(): Promise<void> {
     if (this.disabled) {
       this.ctx.logger.info('Hikvision device disabled — skipping initial stream catalog prime')
+      return
+    }
+    if (this.needsCredentials) {
+      this.ctx.logger.warn(
+        'Hikvision device needs credentials — not connecting until they are entered',
+        { tags: { deviceId: this.id }, meta: { missing: [...this.missingSecrets] } },
+      )
       return
     }
     // Prime `this.published` so a `getStreamSources()` / alarm event that
@@ -1864,7 +1879,6 @@ export class HikvisionCamera
   private registerPtzCap(cameraNumber: number): void {
     if (this.ptzRegistered) return
     this.ptzRegistered = true
-    const isapi = this.ensureClient()
     const provider: InferNativeProvider<typeof ptzCapability> = {
       move: async ({ deviceId, pan, tilt, zoom, speed }) => {
         if (deviceId !== this.id) return
@@ -1876,19 +1890,19 @@ export class HikvisionCamera
         // `speed` used to be dropped here and the raw DIRECTION handed to
         // ISAPI, whose <pan> is a percentage: the d-pad's `pan: 1, speed: 0.5`
         // reached the camera as 1, one percent of its speed.
-        await isapi.ptzContinuous(cameraNumber, {
+        await this.ensureClient().ptzContinuous(cameraNumber, {
           pan: isapiSpeedFor(pan, speed),
           tilt: isapiSpeedFor(tilt, speed),
           zoom: isapiSpeedFor(zoom, speed),
         })
         await new Promise<void>((r) => setTimeout(r, PTZ_MOVE_IMPULSE_MS))
         // not-a-state-poll: PTZ move impulse length, reads no state
-        await isapi.ptzContinuous(cameraNumber, { pan: 0, tilt: 0, zoom: 0 })
+        await this.ensureClient().ptzContinuous(cameraNumber, { pan: 0, tilt: 0, zoom: 0 })
       },
       continuousMove: async ({ deviceId, pan, tilt, zoom, speed }) => {
         if (deviceId !== this.id) return
         // Same 1%-crawl bug as `move` — the gesture path had it too.
-        await isapi.ptzContinuous(cameraNumber, {
+        await this.ensureClient().ptzContinuous(cameraNumber, {
           pan: isapiSpeedFor(pan, speed),
           tilt: isapiSpeedFor(tilt, speed),
           zoom: isapiSpeedFor(zoom, speed),
@@ -1896,11 +1910,11 @@ export class HikvisionCamera
       },
       stop: async ({ deviceId }) => {
         if (deviceId !== this.id) return
-        await isapi.ptzContinuous(cameraNumber, { pan: 0, tilt: 0, zoom: 0 })
+        await this.ensureClient().ptzContinuous(cameraNumber, { pan: 0, tilt: 0, zoom: 0 })
       },
       getPresets: async ({ deviceId }) => {
         if (deviceId !== this.id) return []
-        const presets = await isapi.listPtzPresets(cameraNumber)
+        const presets = await this.ensureClient().listPtzPresets(cameraNumber)
         // The camera returns its reserved FUNCTION band alongside the
         // operator's stored positions, indistinguishable by shape. Annotating
         // here is what stops the UI offering "overwrite" on "Back to origin".
@@ -1913,7 +1927,7 @@ export class HikvisionCamera
       },
       goToPreset: async ({ deviceId, presetId }) => {
         if (deviceId !== this.id) return
-        await isapi.ptzGoToPreset(cameraNumber, presetId)
+        await this.ensureClient().ptzGoToPreset(cameraNumber, presetId)
       },
       savePreset: async ({ deviceId, presetId, name }) => {
         if (deviceId !== this.id) return
@@ -1924,12 +1938,12 @@ export class HikvisionCamera
         assertPresetWritable(presetId, 'overwritten')
         // Hikvision snapshots the camera's current head position when
         // a `<PTZPreset>` is PUT under the target id.
-        await isapi.savePtzPreset(cameraNumber, presetId, name)
+        await this.ensureClient().savePtzPreset(cameraNumber, presetId, name)
       },
       deletePreset: async ({ deviceId, presetId }) => {
         if (deviceId !== this.id) return
         assertPresetWritable(presetId, 'deleted')
-        await isapi.deletePtzPreset(cameraNumber, presetId)
+        await this.ensureClient().deletePtzPreset(cameraNumber, presetId)
       },
       getOptions: async ({ deviceId }) => {
         if (deviceId !== this.id) {
@@ -1951,7 +1965,7 @@ export class HikvisionCamera
         // Autofocus is not driven through this cap on Hikvision (the
         // ISAPI focus endpoints are model-dependent and not probed),
         // so `hasAutofocus` is honestly false — the UI hides the toggle.
-        const caps = await isapi.getPtzCapabilities(cameraNumber)
+        const caps = await this.ensureClient().getPtzCapabilities(cameraNumber)
         if (!caps) {
           return {
             hasPan: false,
@@ -1992,7 +2006,7 @@ export class HikvisionCamera
             'No home preset configured for this camera — set one in the PTZ settings',
           )
         }
-        await isapi.ptzGoToPreset(cameraNumber, home.presetId)
+        await this.ensureClient().ptzGoToPreset(cameraNumber, home.presetId)
       },
       getHomePreset: async ({ deviceId }) => {
         if (deviceId !== this.id) return { presetId: null, source: 'none' as const }
@@ -2004,8 +2018,8 @@ export class HikvisionCamera
         // slot. Never an operator's, never a reserved function id -- and when
         // there is no room, REFUSE rather than pick a victim.
         const [presets, caps] = await Promise.all([
-          isapi.listPtzPresets(cameraNumber),
-          isapi.getPtzCapabilities(cameraNumber),
+          this.ensureClient().listPtzPresets(cameraNumber),
+          this.ensureClient().getPtzCapabilities(cameraNumber),
         ])
         const slot = findFreePresetSlot(
           presets.map((p) => ({ id: p.id, writable: isPresetWritable(p.id) })),
@@ -2016,7 +2030,7 @@ export class HikvisionCamera
             'No free preset slot on this camera to store a home position — free one first',
           )
         }
-        await isapi.savePtzPreset(cameraNumber, slot, HOME_PRESET_NAME)
+        await this.ensureClient().savePtzPreset(cameraNumber, slot, HOME_PRESET_NAME)
         await this.config.setAll({ homePresetId: slot })
         this.ctx.logger.info('hikvision: home pinned to the current position', {
           tags: { deviceId: this.id },
@@ -2083,7 +2097,6 @@ export class HikvisionCamera
   private registerPtzAutotrackCap(cameraNumber: number): void {
     if (this.ptzAutotrackRegistered) return
     this.ptzAutotrackRegistered = true
-    const isapi = this.ensureClient()
 
     const CAP_NAME = 'ptz-autotrack'
     const STALE_MS = 10_000
@@ -2109,7 +2122,9 @@ export class HikvisionCamera
     const refreshFromCamera = async (): Promise<void> => {
       if (this.autotrackRefreshInFlight) return this.autotrackRefreshInFlight
       const promise = (async () => {
-        const state = await isapi.getSmartTracking(cameraNumber).catch(() => null)
+        const state = await this.ensureClient()
+          .getSmartTracking(cameraNumber)
+          .catch(() => null)
         if (state === null) {
           this.ctx.logger.debug('hikvision autotrack refresh failed — keeping last slice', {
             tags: { deviceId: this.id },
@@ -2175,7 +2190,7 @@ export class HikvisionCamera
         if (cache.autotrackSupportsType === true && current.targetType.length > 0) {
           params.trackingType = current.targetType
         }
-        await isapi.setSmartTracking(cameraNumber, params)
+        await this.ensureClient().setSmartTracking(cameraNumber, params)
         await refreshFromCamera()
       },
       getSettings: async ({ deviceId }) => {
@@ -2209,7 +2224,7 @@ export class HikvisionCamera
           params.trackingType = merged.targetType
         }
         try {
-          await isapi.setSmartTracking(cameraNumber, params)
+          await this.ensureClient().setSmartTracking(cameraNumber, params)
         } catch (err) {
           this.ctx.logger.warn('hikvision autotrack setSettings firmware push failed', {
             tags: { deviceId: this.id },
@@ -2419,7 +2434,6 @@ export class HikvisionCamera
    *                  `setStreamingChannel`, then refresh the slice.
    */
   private registerStreamParamsCap(cameraNumber: number): void {
-    const isapi = this.ensureClient()
     const CAP_NAME = 'stream-params' as const
     const STALE_MS = 10_000
 
@@ -2431,7 +2445,9 @@ export class HikvisionCamera
           const next: StreamParamsStatus = { lastFetchedAt: Date.now() }
           for (const slot of HikvisionCamera.STREAM_PROFILE_SLOTS) {
             const channelId = this.streamChannelId(cameraNumber, slot.digit)
-            const cfg = await isapi.getStreamingChannel(channelId).catch(() => null)
+            const cfg = await this.ensureClient()
+              .getStreamingChannel(channelId)
+              .catch(() => null)
             // Channel absent (404) — omit the profile entirely.
             if (!cfg) continue
             const mapped = this.mapStreamingChannelToConfig(cfg)
@@ -2523,7 +2539,6 @@ export class HikvisionCamera
    * - `setZone`    — read-modify-write `setMotionGrid`, then refresh.
    */
   private registerMotionZonesCap(cameraNumber: number): void {
-    const isapi = this.ensureClient()
     const CAP_NAME = 'motion-zones' as const
     const STALE_MS = 10_000
 
@@ -2532,7 +2547,7 @@ export class HikvisionCamera
       if (this.motionZonesRefreshInFlight) return this.motionZonesRefreshInFlight
       const promise = (async () => {
         try {
-          const grid = await isapi.getMotionGrid(cameraNumber)
+          const grid = await this.ensureClient().getMotionGrid(cameraNumber)
           if (!grid) return
           const next: MotionZoneStatus = {
             enabled: grid.enabled,
@@ -2597,7 +2612,7 @@ export class HikvisionCamera
         if (deviceId !== this.id) return cold
         // Grid dimensions + sensitivity bounds are firmware-fixed —
         // read fresh (cheap, single GET) rather than persisting them.
-        const grid = await isapi.getMotionGrid(cameraNumber)
+        const grid = await this.ensureClient().getMotionGrid(cameraNumber)
         if (!grid) return cold
         return {
           maxRegions: 1,
@@ -2617,7 +2632,7 @@ export class HikvisionCamera
         const gridRegion = patch.regions?.find((r) => r.shape.kind === 'grid')
         const cells =
           gridRegion && gridRegion.shape.kind === 'grid' ? [...gridRegion.shape.cells] : undefined
-        await isapi.setMotionGrid(cameraNumber, {
+        await this.ensureClient().setMotionGrid(cameraNumber, {
           enabled: patch.enabled,
           sensitivity: patch.sensitivity,
           cells,
@@ -2697,7 +2712,6 @@ export class HikvisionCamera
   }
 
   private registerPrivacyMaskCap(cameraNumber: number): void {
-    const isapi = this.ensureClient()
     const CAP_NAME = 'privacy-mask' as const
 
     /**
@@ -2777,7 +2791,7 @@ export class HikvisionCamera
           // Mask and microphone live on different ISAPI sub-trees; fetch
           // them together so one `getStatus` is one round of I/O.
           const [mask, audio] = await Promise.all([
-            isapi.getPrivacyMask(cameraNumber),
+            this.ensureClient().getPrivacyMask(cameraNumber),
             this.readStreamAudioChannels(cameraNumber),
           ])
           if (!mask) return
@@ -2928,7 +2942,7 @@ export class HikvisionCamera
           tags: { deviceId: this.id },
           meta: { ispPatch: JSON.stringify(ispPatch) },
         })
-        await isapi.setPrivacyMask(cameraNumber, ispPatch)
+        await this.ensureClient().setPrivacyMask(cameraNumber, ispPatch)
         // Re-read so the slice mirrors the firmware-accepted state.
         await refreshFromCamera()
         this.ctx.logger.info('hik privacy-mask setMask: CAMERA STATE AFTER', {
@@ -2982,7 +2996,7 @@ export class HikvisionCamera
         // one, which is what the broker re-dial below has to wait out.
         const writes = await Promise.allSettled(
           targets.map((channelId) =>
-            isapi.setStreamingChannel(channelId, { audioEnabled: enabled }),
+            this.ensureClient().setStreamingChannel(channelId, { audioEnabled: enabled }),
           ),
         )
         const threw = writes.flatMap((r, i) => (r.status === 'rejected' ? [targets[i] ?? '?'] : []))
@@ -3000,7 +3014,7 @@ export class HikvisionCamera
           // operator believing sound is back on a stream that is still silent.
           await Promise.allSettled(
             accepted.map((channelId) =>
-              isapi.setStreamingChannel(channelId, { audioEnabled: !enabled }),
+              this.ensureClient().setStreamingChannel(channelId, { audioEnabled: !enabled }),
             ),
           )
           this.ctx.logger.warn('hik privacy audio: channel REFUSED the write — reverted', {
@@ -3078,7 +3092,6 @@ export class HikvisionCamera
    * operator believing the camera is recording the way the form says.
    */
   private registerRecordingOnboardCap(): void {
-    const isapi = this.ensureClient()
     const CAP_NAME = 'recording-onboard' as const
 
     const emptyStatus = (): RecordingOnboardStatus => ({
@@ -3101,8 +3114,8 @@ export class HikvisionCamera
       const promise = (async () => {
         try {
           const [storageXml, tracksXml] = await Promise.all([
-            isapi.getOnboardStorageXml(),
-            isapi.getRecordTracksXml(),
+            this.ensureClient().getOnboardStorageXml(),
+            this.ensureClient().getRecordTracksXml(),
           ])
           const storage =
             storageXml === null
@@ -3215,7 +3228,7 @@ export class HikvisionCamera
           )
         }
 
-        const current = await isapi.getRecordTrackXml(trackId)
+        const current = await this.ensureClient().getRecordTrackXml(trackId)
         const outcome = applyOnboardPatchToTrackXml(current, settings)
         if (outcome.missingTags.length > 0) {
           // A PUT of an unchanged document would answer 200 and change
@@ -3226,7 +3239,7 @@ export class HikvisionCamera
         }
         if (!outcome.changed) return
 
-        await isapi.putRecordTrackXml(trackId, outcome.xml)
+        await this.ensureClient().putRecordTrackXml(trackId, outcome.xml)
         this.ctx.logger.info('hikvision onboard recording: wrote the camera track', {
           tags: { deviceId: this.id },
           meta: { trackId, fields: Object.keys(settings) },
@@ -3262,7 +3275,6 @@ export class HikvisionCamera
   }
 
   private registerDayNightCap(cameraNumber: number): void {
-    const isapi = this.ensureClient()
     const CAP_NAME = 'day-night' as const
     const STALE_MS = 10_000
 
@@ -3271,7 +3283,7 @@ export class HikvisionCamera
       if (this.dayNightRefreshInFlight) return this.dayNightRefreshInFlight
       const promise = (async () => {
         try {
-          const filter = await isapi.getIrcutFilter(cameraNumber)
+          const filter = await this.ensureClient().getIrcutFilter(cameraNumber)
           if (!filter) return
           const next: DayNightStatus = {
             mode: toDayNightMode(filter.mode),
@@ -3316,7 +3328,7 @@ export class HikvisionCamera
         // Firmware-fixed enum — probe the endpoint once to confirm this
         // camera exposes IR-cut control at all; the mode set itself
         // doesn't vary firmware-to-firmware.
-        const filter = await isapi.getIrcutFilter(cameraNumber)
+        const filter = await this.ensureClient().getIrcutFilter(cameraNumber)
         if (!filter) return cold
         return {
           modes: [...HIKVISION_DAY_NIGHT_MODES],
@@ -3328,7 +3340,7 @@ export class HikvisionCamera
       setSettings: async ({ deviceId, settings }): Promise<void> => {
         if (deviceId !== this.id) return
         if (settings.mode !== undefined) {
-          await isapi.setIrcutFilter(cameraNumber, { mode: settings.mode })
+          await this.ensureClient().setIrcutFilter(cameraNumber, { mode: settings.mode })
         }
         // sensitivity / switchDelaySec: no wired ISAPI field yet — ignored.
         await refreshFromCamera()
@@ -3366,7 +3378,6 @@ export class HikvisionCamera
    *   - backlightMode `'blc'` / `'hlc'` (only the WDR on/off toggle is wired)
    */
   private registerImageSettingsCap(cameraNumber: number): void {
-    const isapi = this.ensureClient()
     const CAP_NAME = 'image-settings' as const
     const STALE_MS = 10_000
     const NORMALIZED_RANGE = { min: 0, max: 100, step: 1 } as const
@@ -3377,9 +3388,9 @@ export class HikvisionCamera
       const promise = (async () => {
         try {
           const [color, sharpness, wdr] = await Promise.all([
-            isapi.getImageColor(cameraNumber),
-            isapi.getImageSharpness(cameraNumber),
-            isapi.getImageWdr(cameraNumber),
+            this.ensureClient().getImageColor(cameraNumber),
+            this.ensureClient().getImageSharpness(cameraNumber),
+            this.ensureClient().getImageWdr(cameraNumber),
           ])
           if (!color && sharpness === null && !wdr) return
           const next: ImageSettingsStatus = {
@@ -3435,9 +3446,9 @@ export class HikvisionCamera
         }
         if (deviceId !== this.id) return cold
         const [color, sharpness, wdr] = await Promise.all([
-          isapi.getImageColor(cameraNumber),
-          isapi.getImageSharpness(cameraNumber),
-          isapi.getImageWdr(cameraNumber),
+          this.ensureClient().getImageColor(cameraNumber),
+          this.ensureClient().getImageSharpness(cameraNumber),
+          this.ensureClient().getImageWdr(cameraNumber),
         ])
         const hasBrightness = color?.brightness !== null && color?.brightness !== undefined
         const hasContrast = color?.contrast !== null && color?.contrast !== undefined
@@ -3470,19 +3481,19 @@ export class HikvisionCamera
           settings.contrast !== undefined ||
           settings.saturation !== undefined
         ) {
-          await isapi.setImageColor(cameraNumber, {
+          await this.ensureClient().setImageColor(cameraNumber, {
             brightness: settings.brightness,
             contrast: settings.contrast,
             saturation: settings.saturation,
           })
         }
         if (settings.sharpness !== undefined) {
-          await isapi.setImageSharpness(cameraNumber, settings.sharpness)
+          await this.ensureClient().setImageSharpness(cameraNumber, settings.sharpness)
         }
         if (settings.backlightMode === 'wdr') {
-          await isapi.setImageWdr(cameraNumber, { enabled: true })
+          await this.ensureClient().setImageWdr(cameraNumber, { enabled: true })
         } else if (settings.backlightMode === 'off') {
-          await isapi.setImageWdr(cameraNumber, { enabled: false })
+          await this.ensureClient().setImageWdr(cameraNumber, { enabled: false })
         }
         // 'blc' / 'hlc' backlightMode, mirror / flip / rotate /
         // whiteBalance / warmth / exposureMode: no wired ISAPI
@@ -4864,6 +4875,7 @@ export class HikvisionCamera
     // "the operator moved it" from "the form echoed back what was already
     // there" — the cache flush must not fire on every unrelated Save.
     const previousSnapshotChannel = this.resolveSnapshotChannel()
+    const waitedForCredentials = this.needsCredentials
     await this.config.setAll(cleaned)
     const typed = cleaned as Partial<HikvisionCameraConfig>
 
@@ -4887,6 +4899,17 @@ export class HikvisionCamera
         })
       })
       this.ensureAlarmSubscription()
+    }
+
+    // The credential arrived for a device that was waiting for it: start what
+    // `onActivate` / `onProbe` skipped, no provider restart needed.
+    if (waitedForCredentials && !this.needsCredentials) {
+      this.ctx.logger.info('Hikvision credentials entered — connecting', {
+        tags: { deviceId: this.id },
+      })
+      void this.refreshOsdSnapshot()
+      this.startReachabilityPolling()
+      await this.onProbe()
     }
 
     // ── Snapshot source channel change → flush the wrapper cache ────

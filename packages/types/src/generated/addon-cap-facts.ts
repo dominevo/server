@@ -387,7 +387,7 @@ export const CAP_STATE_FIELD_PRESENCE: Readonly<
   "control": { "kind": "required", "lastChangedAt": "required", "max": "optional", "min": "optional", "options": "required", "step": "optional", "value": "required" },
   "cover": { "lastChangedAt": "required", "position": "required", "state": "required", "tiltPosition": "required" },
   "day-night": { "lastFetchedAt": "required", "mode": "required", "sensitivity": "optional", "switchDelaySec": "optional" },
-  "device-status": { "lastChangedAt": "required", "lastSeenAt": "optional", "online": "required", "unknown": "optional" },
+  "device-status": { "lastChangedAt": "required", "lastSeenAt": "optional", "missingSecrets": "optional", "online": "required", "unknown": "optional" },
   "dishwasher": { "activeEvents": "required", "availability": "required", "availablePrograms": "required", "childLock": "required", "delayedStart": "required", "doorLocked": "required", "doorOpen": "required", "errorCode": "required", "errorLabel": "required", "extraDry": "required", "filterCleaningDue": "required", "halfLoad": "required", "hygienePlus": "required", "intensiveZone": "required", "lastFetchedAt": "required", "localControlActive": "required", "machineCareDue": "required", "machineCareRemainingRuns": "required", "operationState": "required", "powerOn": "required", "powerState": "required", "program": "required", "progress": "required", "remaining": "required", "remoteControlActive": "required", "remoteStartAllowed": "required", "selectedProgram": "required", "state": "required", "varioSpeedPlus": "required" },
   "do-not-disturb": { "enabled": "required", "lastChangedAt": "required" },
   "doorbell": { "lastPressedAt": "required", "pressCountSinceStart": "required" },

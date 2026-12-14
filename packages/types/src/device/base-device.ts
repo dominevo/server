@@ -76,6 +76,11 @@ export type DeviceStatusOwnership = 'own' | 'external'
 /** `markSeen` writes `device-status.lastSeenAt` at most this often per device. */
 export const SEEN_WRITE_INTERVAL_MS = 60_000
 
+/** The top-level keys among declared secret paths (nested paths are not config keys). */
+function topLevelSecretKeys(paths: readonly string[]): readonly string[] {
+  return paths.filter((p) => p.length > 0 && !/[.[{]/.test(p))
+}
+
 export abstract class BaseDevice<
   T extends z.ZodObject<z.core.$ZodLooseShape> = z.ZodObject<z.ZodRawShape>,
 > implements IDevice
@@ -280,6 +285,8 @@ export abstract class BaseDevice<
           },
         })
       },
+      topLevelSecretKeys(declaredSecretPaths),
+      () => this.syncMissingSecretsStatus(),
     )
 
     // Always install runtime state — schemas attach lazily as the
@@ -349,7 +356,7 @@ export abstract class BaseDevice<
         lastChangedAt: Date.now(),
         unknown: true,
       }
-      this.runtimeState.setCapState('device-status', seed)
+      this.runtimeState.setCapState('device-status', this.withMissingSecrets(seed))
     }
 
     // Auto-register the generic `feature-probe` cap. Drivers populate it
@@ -418,6 +425,8 @@ export abstract class BaseDevice<
     if (this.statusIsExternal) return
     // An unchanged value still ENDS the presumption (planning#713): the driver
     // has now said it, so the slice must lose its `unknown` marker.
+    // A device waiting for a credential never reads healthy.
+    if (online && this.config.missingSecrets.length > 0) online = false
     const prior = this.runtimeState.getCapState<DeviceStatus>('device-status')
     const presumed = prior?.unknown === true
     if (this.online === online && !presumed) return
@@ -428,7 +437,32 @@ export abstract class BaseDevice<
       // The sighting is not part of the liveness answer: it rides through.
       ...(prior?.lastSeenAt !== undefined ? { lastSeenAt: prior.lastSeenAt } : {}),
     }
-    this.runtimeState.setCapState('device-status', next)
+    this.runtimeState.setCapState('device-status', this.withMissingSecrets(next))
+  }
+
+  /** The status slice carrying the secret keys this device is still waiting for. */
+  private withMissingSecrets(status: DeviceStatus): DeviceStatus {
+    const missing = this.config.missingSecrets
+    const { missingSecrets: _drop, ...rest } = status
+    return missing.length > 0 ? { ...rest, online: false, missingSecrets: [...missing] } : rest
+  }
+
+  /** Secret config keys the device cannot read (unresolved keychain marker). Empty when healthy. */
+  get missingSecrets(): readonly string[] {
+    return this.config.missingSecrets
+  }
+
+  /** True while a required credential is missing: the driver must not connect. */
+  get needsCredentials(): boolean {
+    return this.config.missingSecrets.length > 0
+  }
+
+  /** Re-publish the status slice after a credential arrived (or left). */
+  private syncMissingSecretsStatus(): void {
+    if (this.statusIsExternal) return
+    const prior = this.runtimeState.getCapState<DeviceStatus>('device-status')
+    if (!prior) return
+    this.runtimeState.setCapState('device-status', this.withMissingSecrets(prior))
   }
 
   /**

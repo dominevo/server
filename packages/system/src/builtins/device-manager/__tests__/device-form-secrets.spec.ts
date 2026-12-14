@@ -86,6 +86,16 @@ describe('device form — the browser receives the marker view, never the value'
     expect(JSON.stringify(out)).not.toContain('cam-pass-1')
   })
 
+  it('a stored marker the driver could NOT resolve reads "not set", never "set" (planning#1244)', () => {
+    const out = viewStoredSecrets(
+      driverSections(''),
+      { host: '10.0.0.7', password: makeSecretMarker(REF) },
+      ['password'],
+    )
+    expect(valueOf(out, 'password')).toBeNull()
+    expect(valueOf(out, 'host')).toBe('10.0.0.7')
+  })
+
   it('a declared secret the driver draws as text, inside a group, becomes a password view', () => {
     const keyRef = 'secret://provider-hikvision/device/7/apiKey'
     const out = viewStoredSecrets(driverSections('p'), { apiKey: makeSecretMarker(keyRef) }, [

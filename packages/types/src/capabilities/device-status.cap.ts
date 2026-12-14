@@ -43,6 +43,13 @@ export const DeviceStatusSchema = z.object({
    * minute per device; a provider that does not report it leaves it absent.
    */
   lastSeenAt: z.number().optional(),
+  /**
+   * Top-level secret config keys whose value is unavailable (the keychain no
+   * longer resolves the stored marker). The device is built without them and
+   * waits for the operator to enter them again; while any is listed the device
+   * is never `online`. Absent means nothing is missing. Never carries a value.
+   */
+  missingSecrets: z.array(z.string()).optional(),
 })
 
 export type DeviceStatus = z.infer<typeof DeviceStatusSchema>

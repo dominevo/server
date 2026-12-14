@@ -81,7 +81,11 @@ function viewField(
   const secretByType = isKeychainStoredField(field)
   if (!secretByType && !declared.has(key)) return field
   const type = secretByType ? field['type'] : 'password'
-  return { ...field, type, value: toSecretFieldView(marker) }
+  // The driver hydrated NOTHING for a key whose blob holds a marker: the keychain
+  // no longer resolves it (planning#1244). The field reads "not set", never "set".
+  const hydrated = field.value
+  const unresolved = hydrated === '' || hydrated === null || hydrated === undefined
+  return { ...field, type, value: unresolved ? null : toSecretFieldView(marker) }
 }
 
 /**

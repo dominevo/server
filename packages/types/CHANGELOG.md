@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Notification rules: onSchedule.verbatim and an applianceCycle condition (minDurationSec, minEnergyKwh)
+
 ### Changed
+
 - system.info gains an optional serverVersion and AppInfo an optional addonVersion
 - net-reach gains protocol-neutral share methods (list, stat, mkdir, rename, remove, offers, write with create or replace, probe); net-files gains mkdir; testConnection takes an optional protocol.
 - net-files gains the transfer methods (startTransfer, listTransfers, resolveConflict, cancelTransfer, retryFailed, dismissTransfer)
@@ -15,11 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick; an unknown capability list keeps the old answer
 - A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick; the hub reports it per device (`DeviceInfo.hasFunctionCap`) and an unknown answer keeps the old one
 - A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick once the device has been probed; the hub reports it per device (`DeviceInfo.hasFunctionCap`), and a device that has not been probed keeps the type-based answer
-
-
-
-### Added
-- Notification rules: onSchedule.verbatim and an applianceCycle condition (minDurationSec, minEnergyKwh)
+- A device whose secret was lost from the keychain is now built anyway, shows the secret as not set and reports it needs credentials, instead of failing to restore
 
 ## [0.1.82] - 2026-12-14
 

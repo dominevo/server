@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A device whose secret was lost from the keychain no longer blocks its settings form; the field reads not set and saving it restores the device
+
 ## [0.1.133] - 2026-12-14
 
 ### Changed

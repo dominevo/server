@@ -14,11 +14,44 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
   readonly schema: T
   private data: z.infer<T>
   private readonly persistFn: (data: z.infer<T>) => Promise<void>
+  private readonly missing: Set<string>
+  private readonly onMissingChanged: (() => void) | undefined
 
-  private constructor(schema: T, data: z.infer<T>, persist: (data: z.infer<T>) => Promise<void>) {
+  private constructor(
+    schema: T,
+    data: z.infer<T>,
+    persist: (data: z.infer<T>) => Promise<void>,
+    missingSecrets: ReadonlySet<string> = new Set(),
+    onMissingChanged?: () => void,
+  ) {
     this.schema = schema
     this.data = data
     this.persistFn = persist
+    this.missing = new Set(missingSecrets)
+    this.onMissingChanged = onMissingChanged
+  }
+
+  /**
+   * Top-level secret keys whose value is NOT available: the persisted blob held
+   * an unresolved keychain marker (or nothing) and the field was held at an
+   * empty placeholder so the device could still be built. A key leaves this
+   * list when a write gives it a non-empty value. Never carries a value.
+   */
+  get missingSecrets(): readonly string[] {
+    return [...this.missing]
+  }
+
+  private refreshMissing(): void {
+    let changed = false
+    const record: Record<string, unknown> = this.data
+    for (const key of [...this.missing]) {
+      const v = record[key]
+      if (typeof v === 'string' && v.length > 0) {
+        this.missing.delete(key)
+        changed = true
+      }
+    }
+    if (changed) this.onMissingChanged?.()
   }
 
   /**
@@ -54,10 +87,18 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
     persist: (data: z.infer<T>) => Promise<void>,
     initialData: Record<string, unknown> = {},
     onRecover?: ConfigRecoveryListener,
+    secretKeys: readonly string[] = [],
+    onMissingChanged?: () => void,
   ): DeviceConfig<T> {
     const first = schema.safeParse(initialData)
     if (first.success) {
-      return new DeviceConfig(schema, first.data as z.infer<T>, persist)
+      return new DeviceConfig(
+        schema,
+        first.data as z.infer<T>,
+        persist,
+        new Set(),
+        onMissingChanged,
+      )
     }
 
     const droppedKeys = new Set<string>()
@@ -68,7 +109,22 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
 
     const cleaned: Record<string, unknown> = { ...initialData }
     for (const k of droppedKeys) delete cleaned[k]
-    const second = schema.safeParse(cleaned)
+    let second = schema.safeParse(cleaned)
+
+    // A secret whose value is unavailable (an unresolved keychain marker, or
+    // nothing stored) must not stop the device being built: hold it at an empty
+    // placeholder and REPORT it, so the form renders and the credential can be
+    // entered again. Only the secret keys are touched; every other persisted
+    // value stays as it was.
+    const missingSecrets = new Set<string>()
+    const secretSet = new Set(secretKeys)
+    for (const k of droppedKeys) if (secretSet.has(k)) missingSecrets.add(k)
+    if (!second.success && missingSecrets.size > 0) {
+      const filled: Record<string, unknown> = { ...cleaned }
+      for (const k of missingSecrets) filled[k] = ''
+      const third = schema.safeParse(filled)
+      if (third.success) second = third
+    }
 
     onRecover?.({
       droppedKeys: [...droppedKeys],
@@ -76,6 +132,17 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
     })
 
     if (second.success) {
+      // Nothing is healed while a secret is missing: the blob keeps its marker,
+      // and a placeholder must never be written over it.
+      if (missingSecrets.size > 0) {
+        return new DeviceConfig(
+          schema,
+          second.data as z.infer<T>,
+          persist,
+          missingSecrets,
+          onMissingChanged,
+        )
+      }
       // Heal the DB: persist the cleaned blob asynchronously so the
       // offending fields are gone on next read. Best-effort — a
       // persist failure here doesn't block boot, the device still
@@ -83,7 +150,13 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
       void persist(second.data as z.infer<T>).catch(() => {
         /* swallow */
       })
-      return new DeviceConfig(schema, second.data as z.infer<T>, persist)
+      return new DeviceConfig(
+        schema,
+        second.data as z.infer<T>,
+        persist,
+        new Set(),
+        onMissingChanged,
+      )
     }
 
     // Last-resort fallback: pure schema defaults. This branch should
@@ -92,7 +165,7 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
     // accept undefined), but is here so a malformed blob can't
     // strand the device.
     const defaults = schema.parse({}) as z.infer<T>
-    return new DeviceConfig(schema, defaults, persist)
+    return new DeviceConfig(schema, defaults, persist, new Set(), onMissingChanged)
   }
 
   get values(): z.infer<T> {
@@ -106,6 +179,7 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
   async set<K extends keyof z.infer<T>>(key: K, value: z.infer<T>[K]): Promise<void> {
     const next = this.schema.parse({ ...this.data, [key]: value })
     this.data = next
+    this.refreshMissing()
     await this.persistFn(this.data)
   }
 
@@ -120,6 +194,7 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
   async setAll(partial: Record<string, unknown>): Promise<void> {
     const next = this.schema.parse({ ...this.data, ...partial })
     this.data = next
+    this.refreshMissing()
     await this.persistFn(this.data)
   }
 
@@ -127,6 +202,7 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
     const { [key as string]: _, ...rest } = this.data as Record<string, unknown>
     const next = this.schema.parse(rest)
     this.data = next
+    this.refreshMissing()
     await this.persistFn(this.data)
   }
 
