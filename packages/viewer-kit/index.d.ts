@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 6`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Type only: the host exports no such value. */
-export type HOST_API = 6
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 7`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Type only: the host exports no such value. */
+export type HOST_API = 7
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -957,3 +957,106 @@ export interface CodeBlockProps {
   readonly testID?: string
 }
 export declare function CodeBlock(props: CodeBlockProps): ReactElement
+
+// --- host API 7: the timeline core and the media hand-over (planning#1198) ---------------------
+
+/** Where a card's picture comes from; every field is optional. */
+export interface TimelineItemThumbnail {
+  readonly url?: string
+  readonly mintUrl?: string
+  readonly fallbackId?: string
+}
+/** One entry of a `Timeline`. */
+export interface TimelineItem {
+  readonly id: string
+  /** The instant the entry is placed at on the time axis (epoch ms). */
+  readonly atMs: number
+  /** End of the span the entry covers, when it has one. */
+  readonly endMs?: number
+  /** Kind key; drives the card's accent colour and the caption fallback. */
+  readonly kind: string
+  readonly deviceId: number
+  /** The entry's own caption; null falls back to the kind. */
+  readonly caption: string | null
+  readonly thumbnail: TimelineItemThumbnail | null
+  /** The entries a merged card stands for; empty for a single entry. */
+  readonly members: readonly TimelineItem[]
+}
+/** The stretch of time the axis spans: `toMs` is the top edge (newest), `fromMs` the bottom. */
+export interface TimelineWindow {
+  readonly fromMs: number
+  readonly toMs: number
+}
+export interface TimelineThumbArgs {
+  readonly item: TimelineItem
+  readonly width: number
+  readonly height: number
+}
+/** The consumer's Filters panel: a chip above the axis opens it over the timeline. */
+export interface TimelineFilters {
+  /** The chip's own words, already translated by the app. */
+  readonly label: string
+  /** Draw the chip active (a filter is applied). */
+  readonly active: boolean
+  readonly render: (close: () => void) => ReactNode
+}
+export interface TimelineProps {
+  readonly items: readonly TimelineItem[]
+  readonly window: TimelineWindow
+  /** `true` folds near neighbours into one card; `false` (default) keeps one card per item, pushed below the one above when they would overlap. */
+  readonly merge?: boolean
+  readonly renderThumb?: (args: TimelineThumbArgs) => ReactElement
+  readonly captionFor?: (item: TimelineItem) => string
+  /** A card was pressed; the item is the one pressed (the anchor of a merged card). */
+  readonly onItemPress?: (item: TimelineItem) => void
+  readonly filters?: TimelineFilters
+  /** Zoom level, an index into the camera timeline's table (0 widest, 5 tightest); default 4. */
+  readonly zoomIndex?: number
+  /** Drawn over the empty axis: loading, nothing found, failed. An empty axis alone means nothing was found. */
+  readonly overlay?: ReactNode
+}
+/** Newest at the top, scrolling down goes back in time. Fills the height its parent gives it. */
+export declare function Timeline(props: TimelineProps): ReactElement
+
+export interface MediaDownloadRequest {
+  /** Absolute URL on the hub's data plane. */
+  readonly url: string
+  /** Cache file name, extension included. */
+  readonly fileName: string
+  /** Mime for the share sheet. */
+  readonly mime: string
+  readonly headers?: Record<string, string>
+}
+/** Delivers one file (the share sheet on a phone, a new tab on the web). `false` means the operator got nothing. */
+export type MediaDownloader = (request: MediaDownloadRequest) => Promise<boolean>
+export declare function useMediaDownload(): MediaDownloader
+
+export type ViewerMedia =
+  | { readonly kind: 'video'; readonly url: string; readonly headers?: Record<string, string> }
+  | { readonly kind: 'image'; readonly url: string; readonly headers?: Record<string, string> }
+  /** No bytes to show, and the reason in the app's words. */
+  | { readonly kind: 'unavailable'; readonly message: string; readonly severity: 'muted' | 'danger' }
+export interface ViewerMetaRow {
+  readonly key: string
+  readonly label: string
+  readonly value: string
+}
+export interface MediaViewerProps {
+  readonly visible: boolean
+  readonly title: string
+  readonly media: ViewerMedia
+  readonly metaRows: readonly ViewerMetaRow[]
+  /** Buttons in the top bar, before Close (download, delete, ...). */
+  readonly actions?: ReactNode
+  /** Anything between the stage and the metadata. */
+  readonly beforeMeta?: ReactNode
+  readonly footerHint?: string
+  /** Tints the stage background. */
+  readonly accent: string
+  /** Named in the log line when playback fails. */
+  readonly mediaId: string
+  readonly onMediaError: () => void
+  readonly closeLabel: string
+  readonly onClose: () => void
+}
+export declare function MediaViewer(props: MediaViewerProps): ReactElement
