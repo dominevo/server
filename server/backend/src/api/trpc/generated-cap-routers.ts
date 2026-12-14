@@ -11970,6 +11970,15 @@ export function createCapRouter_personalDeviceApp(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.sendSelfTestPush(methodInput as any)
       }),
+    sendSelfTestCall: protectedProcedure
+      .input(personalDeviceAppCapability.methods.sendSelfTestCall.input.loose())
+      .output(personalDeviceAppCapability.methods.sendSelfTestCall.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.sendSelfTestCall(methodInput as any)
+      }),
     unregister: protectedProcedure
       .input(personalDeviceAppCapability.methods.unregister.input.loose())
       .output(personalDeviceAppCapability.methods.unregister.output)

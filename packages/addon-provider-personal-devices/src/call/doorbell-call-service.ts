@@ -6,7 +6,7 @@ import {
 } from '@dominevo/types'
 import type { PushSendResult } from '../push/personal-push-service.js'
 import type { CanonicalNotification } from '../push/push-payload.js'
-import type { CallSendResult } from './call-push-sender.js'
+import type { CallDropReason, CallSendResult } from './call-push-sender.js'
 import type { RingCancelReason, RingRequest } from './call-wire.js'
 import { DOORBELL_CALL_ENGLISH, type DoorbellCallTexts } from './doorbell-call-texts.js'
 import type { DoorbellCallSettingRead } from './doorbell-call-settings.js'
@@ -50,6 +50,8 @@ export interface DoorbellCallPorts {
   /** The https live page of the camera, when something can make one. */
   liveUrl(cameraId: number): Promise<string | null>
   sendCall(phoneDeviceId: number, ring: RingRequest): Promise<CallSendResult>
+  /** Why a call push to this phone could not leave right now; null when it could. */
+  callRefusal(phoneDeviceId: number): Promise<CallDropReason | null>
   /** The ordinary notification path of a phone. */
   notify(phoneDeviceId: number, notification: CanonicalNotification): Promise<PushSendResult>
   /** The notification texts in the hub's language; English when that cannot be read. */
@@ -79,7 +81,39 @@ interface ActiveCall {
   readonly context: Promise<CallContext | null>
   expiresAtMs: number
   cancelTimer: () => void
+  /** The simulated end of a test call; a no-op for a real call. */
+  cancelEnd: () => void
 }
+
+/** How a test call ends before its ring does. */
+export interface TestCallEnd {
+  readonly kind: 'withdrawn' | 'answered-elsewhere'
+  readonly afterMs: number
+}
+
+/** One test call: ONE phone, one camera, the ring a press would send. */
+export interface TestCallStart {
+  readonly phoneDeviceId: number
+  readonly cameraId: number
+  /** The device the call is logged under: the doorbell the camera belongs to, else the camera. */
+  readonly logDeviceId: number
+  readonly ringMs: number
+  readonly delayMs: number
+  readonly end?: TestCallEnd
+}
+
+export type TestCallStartResult =
+  | { readonly status: 'sent'; readonly callId: string }
+  | {
+      readonly status: 'scheduled'
+      readonly callId: string
+      readonly startsAtMs: number
+    }
+  | {
+      readonly status: 'refused'
+      readonly reason: 'no-call-token' | 'not-ringable' | 'camera-busy' | 'not-sent'
+      readonly detail?: string
+    }
 
 /** What the app's answer or decline did. `known: false` = the call is over, or not this phone's. */
 export interface CallReplyResult {
@@ -107,6 +141,8 @@ function mergeModes(a: DoorbellCallMode | undefined, b: DoorbellCallMode): Doorb
 export class DoorbellCallService {
   private readonly byCamera = new Map<number, ActiveCall>()
   private readonly cameraOfCall = new Map<string, number>()
+  /** Test calls waiting out their start delay; the addon stopping cancels them. */
+  private readonly pendingStarts = new Set<() => void>()
 
   constructor(private readonly ports: DoorbellCallPorts) {}
 
@@ -166,6 +202,8 @@ export class DoorbellCallService {
    * (best effort: nothing would cancel them later). No missed call is sent, nobody missed one.
    */
   async dispose(): Promise<void> {
+    for (const cancelStart of [...this.pendingStarts]) cancelStart()
+    this.pendingStarts.clear()
     const open = [...this.byCamera.values()]
     await Promise.all(
       open.map(async (call) => {
@@ -173,7 +211,12 @@ export class DoorbellCallService {
         this.end(call)
         this.ports.logger.info('doorbell call ended: the addon is stopping', {
           tags: { deviceId: call.doorbellDeviceId },
-          meta: { reason: 'addon-stopping', callId: call.callId, cameraId: call.cameraId, ringing },
+          meta: {
+            reason: 'addon-stopping',
+            callId: call.callId,
+            cameraId: call.cameraId,
+            ringing,
+          },
         })
         await this.cancel(call, ringing, 'timeout')
       }),
@@ -258,8 +301,9 @@ export class DoorbellCallService {
     cameraId: number,
     phoneIds: readonly number[],
     notifiedIds: readonly number[],
+    ringMs: number = DOORBELL_CALL_RING_MS,
+    callId: string = this.ports.newCallId(),
   ): ActiveCall {
-    const callId = this.ports.newCallId()
     const call: ActiveCall = {
       callId,
       cameraId,
@@ -267,8 +311,9 @@ export class DoorbellCallService {
       phones: new Map(phoneIds.map((id) => [id, 'ringing'])),
       notified: new Set(notifiedIds),
       context: this.contextOf(doorbellDeviceId, cameraId),
-      expiresAtMs: this.ports.now() + DOORBELL_CALL_RING_MS,
-      cancelTimer: this.ports.schedule(DOORBELL_CALL_RING_MS, () => this.timedOut(callId)),
+      expiresAtMs: this.ports.now() + ringMs,
+      cancelTimer: this.ports.schedule(ringMs, () => this.timedOut(callId)),
+      cancelEnd: () => undefined,
     }
     this.byCamera.set(cameraId, call)
     this.cameraOfCall.set(callId, cameraId)
@@ -335,7 +380,11 @@ export class DoorbellCallService {
           'doorbell call: a repeated ring did not leave; the phone stays in the call',
           {
             tags: { deviceId: phoneId },
-            meta: { reason: failure, callId: call.callId, cameraId: call.cameraId },
+            meta: {
+              reason: failure,
+              callId: call.callId,
+              cameraId: call.cameraId,
+            },
           },
         )
       }),
@@ -446,6 +495,112 @@ export class DoorbellCallService {
         meta: { callId, error: errorMessage(err) },
       })
     }
+  }
+
+  // ── the test call ───────────────────────────────────────────────────
+
+  /**
+   * Ring ONE phone as a doorbell press would (the same ring request, the same timeout as an
+   * unanswered call, the same cancel the real path sends), optionally after a delay and with a
+   * simulated end. The caller has already proved the phone is the asker's and the camera theirs.
+   * Never throws.
+   */
+  async startTestCall(start: TestCallStart): Promise<TestCallStartResult> {
+    const tags = { deviceId: start.phoneDeviceId }
+    let refusal: CallDropReason | null
+    try {
+      refusal = await this.ports.callRefusal(start.phoneDeviceId)
+    } catch (err: unknown) {
+      this.ports.logger.error('doorbell test call refused: the phone could not be checked', {
+        tags,
+        meta: { reason: 'check-failed', error: errorMessage(err) },
+      })
+      return {
+        status: 'refused',
+        reason: 'not-ringable',
+        detail: 'check-failed',
+      }
+    }
+    if (refusal !== null) {
+      this.ports.logger.warn(`doorbell test call refused: ${refusal}`, {
+        tags,
+        meta: { reason: refusal, cameraId: start.cameraId },
+      })
+      return refusal === 'no-call-token'
+        ? { status: 'refused', reason: 'no-call-token' }
+        : { status: 'refused', reason: 'not-ringable', detail: refusal }
+    }
+    const callId = this.ports.newCallId()
+    if (start.delayMs <= 0) return this.beginTestCall(start, callId)
+    const startsAtMs = this.ports.now() + start.delayMs
+    const cancel = this.ports.schedule(start.delayMs, async () => {
+      this.pendingStarts.delete(cancel)
+      const result = await this.beginTestCall(start, callId)
+      if (result.status === 'refused') {
+        this.ports.logger.warn('doorbell test call dropped after its delay', {
+          tags,
+          meta: { reason: result.reason, callId, cameraId: start.cameraId },
+        })
+      }
+    })
+    this.pendingStarts.add(cancel)
+    this.ports.logger.info('doorbell test call scheduled', {
+      tags,
+      meta: {
+        callId,
+        cameraId: start.cameraId,
+        delayMs: start.delayMs,
+        startsAtMs,
+      },
+    })
+    return { status: 'scheduled', callId, startsAtMs }
+  }
+
+  private async beginTestCall(start: TestCallStart, callId: string): Promise<TestCallStartResult> {
+    const tags = { deviceId: start.phoneDeviceId }
+    if (this.byCamera.has(start.cameraId)) {
+      this.ports.logger.warn('doorbell test call refused: the camera already has a ringing call', {
+        tags,
+        meta: { reason: 'camera-busy', cameraId: start.cameraId },
+      })
+      return { status: 'refused', reason: 'camera-busy' }
+    }
+    const call = this.begin(
+      start.logDeviceId,
+      start.cameraId,
+      [start.phoneDeviceId],
+      [],
+      start.ringMs,
+      callId,
+    )
+    const end = start.end
+    if (end !== undefined) {
+      call.cancelEnd = this.ports.schedule(end.afterMs, () => this.simulatedEnd(call, end.kind))
+    }
+    this.ports.logger.info('doorbell test call', {
+      tags,
+      meta: {
+        callId,
+        cameraId: start.cameraId,
+        ringMs: start.ringMs,
+        end: end ?? null,
+      },
+    })
+    await this.ring(call, [start.phoneDeviceId], [])
+    if (!call.phones.has(start.phoneDeviceId)) return { status: 'refused', reason: 'not-sent' }
+    return { status: 'sent', callId }
+  }
+
+  /** The call ends before its ring does: withdrawn by the hub, or answered on another phone. */
+  private async simulatedEnd(call: ActiveCall, kind: TestCallEnd['kind']): Promise<void> {
+    if (!this.isLive(call)) return
+    const ringing = this.ringing(call)
+    this.end(call)
+    this.ports.logger.info('doorbell test call ended early (simulated)', {
+      tags: { deviceId: call.doorbellDeviceId },
+      meta: { callId: call.callId, cameraId: call.cameraId, kind, ringing },
+    })
+    await this.cancel(call, ringing, kind === 'withdrawn' ? 'timeout' : 'answered-elsewhere')
   }
 
   // ── pushes ──────────────────────────────────────────────────────────
@@ -596,6 +751,7 @@ export class DoorbellCallService {
 
   private end(call: ActiveCall): void {
     call.cancelTimer()
+    call.cancelEnd()
     if (this.isLive(call)) this.byCamera.delete(call.cameraId)
     this.cameraOfCall.delete(call.callId)
   }

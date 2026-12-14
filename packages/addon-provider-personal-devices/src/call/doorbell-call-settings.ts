@@ -81,6 +81,11 @@ export class DoorbellCallSettingsStore {
     return this.loaded ? { kind: 'none' } : { kind: 'unknown' }
   }
 
+  /** The camera of each doorbell with a call list, in doorbell id order. */
+  cameraIds(): readonly number[] {
+    return [...this.byDevice].toSorted(([a], [b]) => a - b).map(([, setting]) => setting.cameraId)
+  }
+
   /** Save the list; the mirror follows only a write that landed. An empty list is removed. */
   async write(deviceId: number, setting: DoorbellCallSetting): Promise<void> {
     if (setting.entries.length === 0) {

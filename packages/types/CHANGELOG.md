@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A self-test push can be sent as if posted to a notification bucket, so the phone shows that bucket's identity
+- Personal devices can ring their own phone as a test doorbell call (sendSelfTestCall)
 
 ## [0.1.83] - 2026-12-14
 

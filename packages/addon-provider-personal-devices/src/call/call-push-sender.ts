@@ -68,7 +68,11 @@ type CallRoute =
       readonly transport: CallTransport
       readonly row: ResolvedPushRegistration
     }
-  | { readonly kind: 'refused'; readonly reason: CallDropReason; readonly detail?: string }
+  | {
+      readonly kind: 'refused'
+      readonly reason: CallDropReason
+      readonly detail?: string
+    }
 
 export interface CallPushSenderPorts {
   readonly logger: IScopedLogger
@@ -152,13 +156,23 @@ export class CallPushSender {
    * a phone a `call` entry would not reach. Decided where {@link send} decides it.
    */
   async canRing(deviceId: number): Promise<boolean> {
-    return this.routeOf(await this.ports.store.getResolved(deviceId)).kind === 'transport'
+    return (await this.refusalOf(deviceId)) === null
+  }
+
+  /** Why a call push to this phone cannot leave right now; null when it can. */
+  async refusalOf(deviceId: number): Promise<CallDropReason | null> {
+    const route = this.routeOf(await this.ports.store.getResolved(deviceId))
+    return route.kind === 'refused' ? route.reason : null
   }
 
   private routeOf(row: ResolvedPushRegistration | null): CallRoute {
     if (row === null) return { kind: 'refused', reason: 'no-registration' }
     if (row.body.state === 'lost') {
-      return { kind: 'refused', reason: 'push-lost', detail: row.body.lostReason }
+      return {
+        kind: 'refused',
+        reason: 'push-lost',
+        detail: row.body.lostReason,
+      }
     }
     if (row.body.voipToken === undefined || row.body.voipToken === '') {
       return { kind: 'refused', reason: 'no-call-token' }
@@ -167,7 +181,11 @@ export class CallPushSender {
       ? this.ports.transports[row.body.platform]
       : undefined
     if (transport === undefined) {
-      return { kind: 'refused', reason: 'no-transport', detail: row.body.platform }
+      return {
+        kind: 'refused',
+        reason: 'no-transport',
+        detail: row.body.platform,
+      }
     }
     return { kind: 'transport', transport, row }
   }

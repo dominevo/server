@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 691 methods carry a device reference, of which
- * 231 are on SYSTEM-scope caps.
+ * Coverage: 692 methods carry a device reference, of which
+ * 232 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -397,6 +397,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'personalDeviceApp.declineCall': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.registerPush': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.report': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.sendSelfTestCall': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.sendSelfTestPush': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.sendTestPush': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.unregister': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -856,6 +857,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "personalDeviceApp.declineCall",
   "personalDeviceApp.registerPush",
   "personalDeviceApp.report",
+  "personalDeviceApp.sendSelfTestCall",
   "personalDeviceApp.sendSelfTestPush",
   "personalDeviceApp.sendTestPush",
   "personalDeviceApp.unregister",

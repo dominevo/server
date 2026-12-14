@@ -1,7 +1,11 @@
 import { DOORBELL_CALL_RING_MS, type DoorbellCallEntry, makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { CallPushSender, type CallTransport } from '../call/call-push-sender.js'
-import { type CallPhone, DoorbellCallService } from '../call/doorbell-call-service.js'
+import {
+  type CallPhone,
+  DoorbellCallService,
+  type TestCallStart,
+} from '../call/doorbell-call-service.js'
 import type { DoorbellCallSettingRead } from '../call/doorbell-call-settings.js'
 import { DOORBELL_CALL_ENGLISH, type DoorbellCallTexts } from '../call/doorbell-call-texts.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
@@ -120,7 +124,9 @@ async function setup(options: Options = {}) {
     },
   })
   let callSeq = 0
-  const list = { entries: options.entries ?? [{ recipient: 'user:alice', mode: 'call' }] }
+  const list = {
+    entries: options.entries ?? [{ recipient: 'user:alice', mode: 'call' }],
+  }
   const service = new DoorbellCallService({
     logger,
     setting: () =>
@@ -137,6 +143,7 @@ async function setup(options: Options = {}) {
     liveUrl: async () => options.liveUrl ?? null,
     texts: options.texts ?? (async () => DOORBELL_CALL_ENGLISH),
     sendCall: (phone, ring) => sender.send(phone, ring),
+    callRefusal: (phone) => sender.refusalOf(phone),
     notify: async (phone, notification): Promise<PushSendResult> => {
       notifications.push({ phone, notification })
       return { status: 'sent', trimmed: false }
@@ -528,7 +535,9 @@ describe('a ring that fails after the phone already rang', () => {
     await world.service.onPressed(DOORBELL)
     relay.busy = false
     expect(warned(world)).toContain('a repeated ring did not leave')
-    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({ known: true })
+    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({
+      known: true,
+    })
     expect(
       ops(world, 'cancel')
         .map((sent) => sent.phone)
@@ -569,11 +578,15 @@ describe('a call push that throws', () => {
     await world.advance(DOORBELL_CALL_RING_MS)
     expect(world.rings).toEqual([])
     expect(world.notifications).toEqual([])
-    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({ known: false })
+    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({
+      known: false,
+    })
   })
 
   it('on one phone: that phone leaves, the other rings and is the only one told of a missed call', async () => {
-    const world = await setup({ sendThrows: (phone) => phone === ALICE_TABLET })
+    const world = await setup({
+      sendThrows: (phone) => phone === ALICE_TABLET,
+    })
     await world.service.onPressed(DOORBELL)
     expect(world.rings.map((sent) => sent.phone)).toEqual([ALICE_PHONE])
     await world.advance(DOORBELL_CALL_RING_MS)
@@ -583,10 +596,14 @@ describe('a call push that throws', () => {
 
   it('a cancel that throws does not fail the answer', async () => {
     const failing = { on: false }
-    const world = await setup({ sendThrows: (phone) => failing.on && phone === ALICE_TABLET })
+    const world = await setup({
+      sendThrows: (phone) => failing.on && phone === ALICE_TABLET,
+    })
     await world.service.onPressed(DOORBELL)
     failing.on = true
-    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({ known: true })
+    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({
+      known: true,
+    })
     expect(JSON.stringify(world.logger.error.mock.calls)).toContain('the cancel could not be sent')
   })
 })
@@ -607,7 +624,9 @@ describe('a press while it rings, with a list that changed', () => {
     // A third press does not notify Bob again.
     await world.service.onPressed(DOORBELL)
     expect(world.notifications).toHaveLength(1)
-    expect(await world.service.answer(BOB_PHONE, 'call-1')).toEqual({ known: true })
+    expect(await world.service.answer(BOB_PHONE, 'call-1')).toEqual({
+      known: true,
+    })
     expect(
       ops(world, 'cancel')
         .map((sent) => sent.phone)
@@ -624,7 +643,9 @@ describe('a press while it rings, with a list that changed', () => {
     ]
     await world.service.onPressed(DOORBELL)
     expect(warned(world)).toContain('no-call-token')
-    expect(await world.service.answer(BOB_PHONE, 'call-1')).toEqual({ known: false })
+    expect(await world.service.answer(BOB_PHONE, 'call-1')).toEqual({
+      known: false,
+    })
   })
 })
 
@@ -638,7 +659,9 @@ describe('the addon stops while a call rings', () => {
     expect(world.liveTimers()).toEqual([])
     expect(world.notifications).toEqual([])
     expect(warned(world)).toContain('addon-stopping')
-    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({ known: false })
+    expect(await world.service.answer(ALICE_PHONE, 'call-1')).toEqual({
+      known: false,
+    })
   })
 
   it('a cancel that cannot leave is logged and does not fail the stop', async () => {
@@ -685,7 +708,9 @@ describe('the notification texts', () => {
 
 describe('whether a phone can be rung, for the form', () => {
   it('is yes with a call token and a transport, no without the token or the registration', async () => {
-    const memory = makeInMemoryRecords('provider-personal-devices', { now: () => T0 })
+    const memory = makeInMemoryRecords('provider-personal-devices', {
+      now: () => T0,
+    })
     await memory.records.declare(personalDevicePushRecordKinds)
     const store = PushRegistrationStore.of(memory.records)
     const base = {
@@ -701,9 +726,17 @@ describe('whether a phone can be rung, for the form', () => {
       registeredAt: T0,
       updatedAt: T0,
     } as const
-    await store.put(31, { ...base, platform: 'ios', voipToken: 'cd'.repeat(32) })
+    await store.put(31, {
+      ...base,
+      platform: 'ios',
+      voipToken: 'cd'.repeat(32),
+    })
     await store.put(32, { ...base, platform: 'ios' })
-    await store.put(33, { ...base, platform: 'android', voipToken: 'cd'.repeat(32) })
+    await store.put(33, {
+      ...base,
+      platform: 'android',
+      voipToken: 'cd'.repeat(32),
+    })
     const sender = new CallPushSender({
       logger: spyLogger(),
       store,
@@ -715,5 +748,99 @@ describe('whether a phone can be rung, for the form', () => {
     expect(await sender.canRing(32)).toBe(false)
     expect(await sender.canRing(33)).toBe(false)
     expect(await sender.canRing(99)).toBe(false)
+  })
+})
+
+describe('a test call (planning#1236)', () => {
+  const start = (over: Partial<TestCallStart> = {}): TestCallStart => ({
+    phoneDeviceId: ALICE_PHONE,
+    cameraId: CAMERA,
+    logDeviceId: CAMERA,
+    ringMs: DOORBELL_CALL_RING_MS,
+    delayMs: 0,
+    ...over,
+  })
+
+  it('rings only the asked phone with the ring a press sends, for the camera', async () => {
+    const world = await setup()
+    const out = await world.service.startTestCall(start())
+    expect(out).toEqual({ status: 'sent', callId: 'call-1' })
+    expect(world.rings.map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+    expect(world.rings[0]?.ring).toMatchObject({ op: 'ring', cid: 'call-1', dev: CAMERA })
+    expect(world.rings[0]?.ring.exp).toBe(T0 + DOORBELL_CALL_RING_MS)
+  })
+
+  it('refuses a phone with no call token, and sends nothing', async () => {
+    const world = await setup({ noCallToken: [ALICE_PHONE] })
+    const out = await world.service.startTestCall(start())
+    expect(out).toEqual({ status: 'refused', reason: 'no-call-token' })
+    expect(world.rings).toEqual([])
+    expect(warned(world)).toContain('no-call-token')
+  })
+
+  it('a delay schedules the ring, and sends nothing until it is due', async () => {
+    const world = await setup()
+    const out = await world.service.startTestCall(start({ delayMs: 10_000 }))
+    expect(out).toEqual({ status: 'scheduled', callId: 'call-1', startsAtMs: T0 + 10_000 })
+    expect(world.rings).toEqual([])
+    await world.advance(10_000)
+    expect(ops(world, 'ring').map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+  })
+
+  it('the addon stopping cancels a delayed test call', async () => {
+    const world = await setup()
+    await world.service.startTestCall(start({ delayMs: 10_000 }))
+    await world.service.dispose()
+    expect(world.liveTimers()).toEqual([])
+    await world.advance(10_000)
+    expect(world.rings).toEqual([])
+  })
+
+  it('the ring time is the test call own, and an unanswered one ends as a missed call', async () => {
+    const world = await setup()
+    await world.service.startTestCall(start({ ringMs: 8_000 }))
+    expect(world.rings[0]?.ring.exp).toBe(T0 + 8_000)
+    await world.advance(8_000)
+    expect(ops(world, 'cancel')[0]?.ring).toMatchObject({ rsn: 'timeout' })
+    expect(world.notifications.map((n) => n.phone)).toEqual([ALICE_PHONE])
+  })
+
+  it.each([
+    ['answered-elsewhere', 'answered-elsewhere'],
+    ['withdrawn', 'timeout'],
+  ] as const)('a simulated end %s sends the cancel after N s', async (kind, wire) => {
+    const world = await setup()
+    await world.service.startTestCall(start({ end: { kind, afterMs: 5_000 } }))
+    await world.advance(4_999)
+    expect(ops(world, 'cancel')).toEqual([])
+    await world.advance(1)
+    expect(ops(world, 'cancel').map((sent) => sent.ring.rsn)).toEqual([wire])
+    // the call is over: the ring timer does not fire a missed call later
+    await world.advance(DOORBELL_CALL_RING_MS)
+    expect(ops(world, 'cancel')).toHaveLength(1)
+    expect(world.notifications).toEqual([])
+  })
+
+  it('an answer cancels the simulated end', async () => {
+    const world = await setup()
+    await world.service.startTestCall(start({ end: { kind: 'withdrawn', afterMs: 5_000 } }))
+    expect((await world.service.answer(ALICE_PHONE, 'call-1')).known).toBe(true)
+    expect(world.liveTimers()).toEqual([])
+    await world.advance(30_000)
+    expect(ops(world, 'cancel')).toEqual([])
+  })
+
+  it('a decline cancels the simulated end', async () => {
+    const world = await setup()
+    await world.service.startTestCall(start({ end: { kind: 'withdrawn', afterMs: 5_000 } }))
+    await world.service.decline(ALICE_PHONE, 'call-1')
+    expect(world.liveTimers()).toEqual([])
+  })
+
+  it('refuses a camera that already has a ringing call', async () => {
+    const world = await setup()
+    await world.service.onPressed(DOORBELL)
+    const out = await world.service.startTestCall(start())
+    expect(out).toEqual({ status: 'refused', reason: 'camera-busy' })
   })
 })

@@ -80,6 +80,12 @@ export interface PersonalPushBuckets {
   stateOf(bucketId: string, userId: string): Promise<BucketUserState | null>
 }
 
+/** What the owner gate and the rate limit of a self test answered. */
+export type SelfTestGate =
+  | { readonly kind: 'admitted' }
+  | { readonly kind: 'not-own-device' }
+  | { readonly kind: 'rate-limited'; readonly retryAfter: number }
+
 /** `PushSendResult` as the admin test method answers it. */
 export function testPushResultOf(result: PushSendResult): PersonalDeviceSendTestPushResult {
   switch (result.status) {
@@ -148,7 +154,10 @@ export class PersonalPushService {
 
   /** What a phone needs before it registers at the relay: the relay address and the hub's anonymous id. */
   async relayInfo(): Promise<PersonalDevicePushRelayInfo> {
-    return { relayBaseUrl: this.ports.relayBaseUrl, hubId: await this.ports.hubId() }
+    return {
+      relayBaseUrl: this.ports.relayBaseUrl,
+      hubId: await this.ports.hubId(),
+    }
   }
 
   registerPush(input: PersonalDeviceRegisterPushInput & Called): Promise<PersonalDevicePushResult> {
@@ -299,6 +308,33 @@ export class PersonalPushService {
     return identityOf(bucket, notification, await buckets.stateOf(bucketId, caller.userId))
   }
 
+  /**
+   * The owner gate and the rate limit of a self test that is not a push (the test call): the
+   * same bucket as `sendSelfTest`, answered as a value instead of thrown.
+   */
+  async admitSelfTest(
+    deviceId: number,
+    caller: CapCaller,
+    installationId?: string,
+  ): Promise<SelfTestGate> {
+    const device = this.ports.device(deviceId)
+    if (device === null || (await this.ports.ownerOf(deviceId)) !== caller.userId) {
+      this.ports.logger.warn('personal device self test refused: not the owner', {
+        tags: { deviceId },
+      })
+      return { kind: 'not-own-device' }
+    }
+    if (installationId !== undefined) this.assertInstallation(device, installationId)
+    const admission = this.selfTests.admit(caller.userId, deviceId, this.ports.now())
+    if (admission.allowed) return { kind: 'admitted' }
+    const retryAfter = Math.ceil(admission.retryAfterMs / 1000)
+    this.ports.logger.warn('personal device self test refused: rate limit', {
+      tags: { deviceId },
+      meta: { retryAfter },
+    })
+    return { kind: 'rate-limited', retryAfter }
+  }
+
   async send(
     deviceId: number,
     notification: CanonicalNotification,
@@ -445,7 +481,10 @@ export class PersonalPushService {
   /** APNs declared the phone's call token dead: drop it (keychain cleared by the store); alerts stay. */
   callTokenLost(deviceId: number): Promise<void> {
     return this.serialised(deviceId, async () => {
-      await this.ports.store.patch(deviceId, { voipToken: null, updatedAt: this.ports.now() })
+      await this.ports.store.patch(deviceId, {
+        voipToken: null,
+        updatedAt: this.ports.now(),
+      })
       this.ports.logger.warn('personal device call token dropped: APNs declared it dead', {
         tags: { deviceId },
       })
@@ -509,7 +548,10 @@ export class PersonalPushService {
       // revoke its device: the overwrite goes ahead and the orphan is named.
       this.ports.logger.error(
         'personal device push: the replaced registration has no credential, its relay device cannot be revoked',
-        { tags: { deviceId }, meta: { relayDeviceId: unresolved.relayDeviceId } },
+        {
+          tags: { deviceId },
+          meta: { relayDeviceId: unresolved.relayDeviceId },
+        },
       )
     }
     const now = this.ports.now()
@@ -658,7 +700,11 @@ export class PersonalPushService {
         'personal device push revoke gave up: the relay device may stay registered at the relay',
         {
           tags: { deviceId },
-          meta: { relayDeviceId: body.relayDeviceId, error: errorText(err), attempts },
+          meta: {
+            relayDeviceId: body.relayDeviceId,
+            error: errorText(err),
+            attempts,
+          },
         },
       )
       await this.forget(deviceId, 'revoke-gave-up', reason)
@@ -668,7 +714,10 @@ export class PersonalPushService {
       // Final answers that did not revoke anything: the relay device may stay registered there.
       this.ports.logger.warn(
         'personal device push: the relay did not revoke the device, and will not be asked again',
-        { tags: { deviceId }, meta: { relayDeviceId: body.relayDeviceId, outcome } },
+        {
+          tags: { deviceId },
+          meta: { relayDeviceId: body.relayDeviceId, outcome },
+        },
       )
     }
     await this.forget(deviceId, outcome, reason)

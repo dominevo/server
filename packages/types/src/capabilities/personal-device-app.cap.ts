@@ -48,7 +48,9 @@ export const PersonalDeviceRegisterInputSchema = z.object({
 })
 export type PersonalDeviceRegisterInput = z.infer<typeof PersonalDeviceRegisterInputSchema>
 
-export const PersonalDeviceRefSchema = z.object({ deviceId: z.number().int().positive() })
+export const PersonalDeviceRefSchema = z.object({
+  deviceId: z.number().int().positive(),
+})
 export type PersonalDeviceRef = z.infer<typeof PersonalDeviceRefSchema>
 
 /** One of the caller's own devices, for the pick after a reinstall. */
@@ -266,6 +268,106 @@ export type PersonalDeviceSendSelfTestPushInput = z.infer<
   typeof PersonalDeviceSendSelfTestPushInputSchema
 >
 
+export const PERSONAL_DEVICE_TEST_CALL_DELAYS = [0, 5, 10, 30] as const
+export const PersonalDeviceTestCallDelaySchema = z.union([
+  z.literal(0),
+  z.literal(5),
+  z.literal(10),
+  z.literal(30),
+])
+/** The ring time bounds of a test call, seconds. */
+export const PERSONAL_DEVICE_TEST_CALL_MIN_RING_SECONDS = 5
+export const PERSONAL_DEVICE_TEST_CALL_MAX_RING_SECONDS = 120
+
+export const PERSONAL_DEVICE_TEST_CALL_END_KINDS = ['withdrawn', 'answered-elsewhere'] as const
+export const PersonalDeviceTestCallEndKindSchema = z.enum(PERSONAL_DEVICE_TEST_CALL_END_KINDS)
+
+/**
+ * The owner's test CALL on their own phone: the ring a doorbell press sends, for a camera the
+ * caller may see. Every field but `deviceId` is optional: no `cameraId` = the first doorbell
+ * with a call list the caller may see, else the first camera the caller may see; no
+ * `delaySeconds` = now; no `ringSeconds` = the doorbell's ring time; no `end` = the ring runs to
+ * its end as an unanswered call. `end.afterSeconds` must be shorter than the ring.
+ */
+export const PersonalDeviceSendSelfTestCallInputSchema = z
+  .object({
+    deviceId: z.number().int().positive(),
+    installationId: InstallationIdSchema.optional(),
+    cameraId: z.number().int().positive().optional(),
+    delaySeconds: PersonalDeviceTestCallDelaySchema.optional(),
+    ringSeconds: z
+      .number()
+      .int()
+      .min(PERSONAL_DEVICE_TEST_CALL_MIN_RING_SECONDS)
+      .max(PERSONAL_DEVICE_TEST_CALL_MAX_RING_SECONDS)
+      .optional(),
+    end: z
+      .object({
+        kind: PersonalDeviceTestCallEndKindSchema,
+        afterSeconds: z.number().int().min(1),
+      })
+      .optional(),
+  })
+  .refine(
+    (input) =>
+      input.end === undefined ||
+      input.ringSeconds === undefined ||
+      input.end.afterSeconds < input.ringSeconds,
+    {
+      message: 'end.afterSeconds must be shorter than ringSeconds',
+      path: ['end', 'afterSeconds'],
+    },
+  )
+export type PersonalDeviceSendSelfTestCallInput = z.infer<
+  typeof PersonalDeviceSendSelfTestCallInputSchema
+>
+
+export const PERSONAL_DEVICE_TEST_CALL_REFUSALS = [
+  'not-own-device',
+  'rate-limited',
+  'no-call-token',
+  'camera-not-visible',
+  'no-camera',
+  'camera-busy',
+  'not-ringable',
+  'not-sent',
+] as const
+export const PersonalDeviceTestCallRefusalSchema = z.enum(PERSONAL_DEVICE_TEST_CALL_REFUSALS)
+export type PersonalDeviceTestCallRefusal = z.infer<typeof PersonalDeviceTestCallRefusalSchema>
+
+/**
+ * `sent`: the ring left now. `scheduled`: it leaves after the delay (`startsAtMs`); a failure
+ * after that is logged, not answered. `end` is echoed with the second it will fire at.
+ */
+export const PersonalDeviceSendSelfTestCallResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('sent'),
+    callId: z.string(),
+    cameraId: z.number().int().positive(),
+    ringSeconds: z.number().int().positive(),
+    end: PersonalDeviceSendSelfTestCallInputSchema.shape.end,
+  }),
+  z.object({
+    status: z.literal('scheduled'),
+    callId: z.string(),
+    cameraId: z.number().int().positive(),
+    ringSeconds: z.number().int().positive(),
+    startsAtMs: z.number(),
+    end: PersonalDeviceSendSelfTestCallInputSchema.shape.end,
+  }),
+  z.object({
+    status: z.literal('refused'),
+    reason: PersonalDeviceTestCallRefusalSchema,
+    /** Seconds until the next test is allowed, for `rate-limited`. */
+    retryAfter: z.number().int().nonnegative().optional(),
+    /** The call push's own drop reason, for `not-ringable`. */
+    detail: z.string().optional(),
+  }),
+])
+export type PersonalDeviceSendSelfTestCallResult = z.infer<
+  typeof PersonalDeviceSendSelfTestCallResultSchema
+>
+
 /**
  * Why a requested kind is not on the push: the producer's own refusals, plus what only the
  * sender can know.
@@ -460,6 +562,23 @@ export const personalDeviceAppCapability = {
     sendSelfTestPush: method(
       PersonalDeviceSendSelfTestPushInputSchema,
       PersonalDeviceSendTestPushResultSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        access: 'create',
+        caller: 'required',
+      },
+    ),
+    /**
+     * The owner's test CALL on their own phone, through the ring path of a real doorbell press
+     * (call push, CallKit), for a camera the caller may see; answering opens that camera's live
+     * with two-way audio. Rate-limited with the same bucket as `sendSelfTestPush`. A refusal is
+     * answered as `status: 'refused'` with a typed `reason`, never thrown.
+     */
+    sendSelfTestCall: method(
+      PersonalDeviceSendSelfTestCallInputSchema,
+      PersonalDeviceSendSelfTestCallResultSchema,
       {
         role: 'baseline',
         auth: 'protected',

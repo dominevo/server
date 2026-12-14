@@ -959,6 +959,7 @@
   "personalDeviceApp.register": "protected",
   "personalDeviceApp.registerPush": "protected",
   "personalDeviceApp.report": "protected",
+  "personalDeviceApp.sendSelfTestCall": "protected",
   "personalDeviceApp.sendSelfTestPush": "protected",
   "personalDeviceApp.sendTestPush": "admin",
   "personalDeviceApp.unregister": "protected",

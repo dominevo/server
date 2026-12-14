@@ -781,6 +781,22 @@ describe('sendSelfTest (the owner sendSelfTestPush)', () => {
     expect(world.relay.send).toHaveBeenCalledTimes(SELF_TEST_PUSH_BURST + 1)
   })
 
+  it('admitSelfTest: the owner gate and the SAME bucket, answered as values (the test call)', async () => {
+    expect(await world.service.admitSelfTest(DEVICE, bob)).toEqual({ kind: 'not-own-device' })
+    expect(await world.service.admitSelfTest(999, alice)).toEqual({ kind: 'not-own-device' })
+    await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE, notification: LIVE })
+    await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE, notification: LIVE })
+    expect(await world.service.admitSelfTest(DEVICE, alice)).toEqual({ kind: 'admitted' })
+    expect(await world.service.admitSelfTest(DEVICE, alice)).toEqual({
+      kind: 'rate-limited',
+      retryAfter: 10,
+    })
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('self test refused: rate limit'),
+      expect.objectContaining({ tags: { deviceId: DEVICE } }),
+    )
+  })
+
   it('sends a default notification when the app names none', async () => {
     const out = await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE })
     expect(out.status).toBe('sent')

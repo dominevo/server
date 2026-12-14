@@ -2753,6 +2753,9 @@ export const usePersonalDeviceAppSendTestPush: typeof trpc.personalDeviceApp.sen
 /** Generated alias around `trpc.personalDeviceApp.sendSelfTestPush.useMutation`. */
 export const usePersonalDeviceAppSendSelfTestPush: typeof trpc.personalDeviceApp.sendSelfTestPush.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.sendSelfTestPush.useMutation)
 
+/** Generated alias around `trpc.personalDeviceApp.sendSelfTestCall.useMutation`. */
+export const usePersonalDeviceAppSendSelfTestCall: typeof trpc.personalDeviceApp.sendSelfTestCall.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.sendSelfTestCall.useMutation)
+
 /** Generated alias around `trpc.personalDeviceApp.unregister.useMutation`. */
 export const usePersonalDeviceAppUnregister: typeof trpc.personalDeviceApp.unregister.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.unregister.useMutation)
 

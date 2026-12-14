@@ -38,6 +38,7 @@ import { CallPushSender } from './call/call-push-sender.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
+import { SelfTestCallService } from './call/self-test-call.js'
 import { readDoorbellCallTexts } from './call/doorbell-call-texts.js'
 import {
   type CameraDeviceLookup,
@@ -125,6 +126,31 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     // The press reads the lists from memory (D49); until this lands a press is dropped and logged.
     void callLists.load()
     const removalHook = buildPersonalDeviceRemovalHook(this.ctx.logger, push)
+    const selfTestCall = new SelfTestCallService({
+      logger: this.ctx.logger,
+      admit: (deviceId, caller, installationId) =>
+        push.admitSelfTest(deviceId, caller, installationId),
+      doorbellCameras: () => callLists.cameraIds(),
+      allCameras: async () =>
+        (
+          await this.ctx.api.deviceManager.listAll.query({
+            projection: 'slim',
+            isCamera: true,
+          })
+        )
+          .map((device) => device.id)
+          .toSorted((a, b) => a - b),
+      canView: async (caller, cameraId) => {
+        if ((await cameraOf(getDevice, cameraId)) !== cameraId) return false
+        if (caller.isAdmin) return true
+        const seeing = await this.ctx.api.auth.usersWhoSeeDevice.query({
+          deviceId: cameraId,
+          userIds: [caller.userId],
+        })
+        return seeing.userIds.includes(caller.userId)
+      },
+      calls,
+    })
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
       listMine: (input) => service.listMine(input),
@@ -137,6 +163,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       unregisterPush: (input) => push.unregisterPush(input),
       sendTestPush: (input) => push.sendTest(input),
       sendSelfTestPush: (input) => push.sendSelfTest(input),
+      sendSelfTestCall: (input) => selfTestCall.send(input),
       ...buildCallReplies(push, calls),
     }
     const doorbellCall = buildDoorbellCallProvider({
@@ -165,8 +192,12 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       now: () => Date.now(),
       users: hubUsers,
       usersWhoSeeDevice: async (deviceId, userIds) =>
-        (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
-          .userIds,
+        (
+          await this.ctx.api.auth.usersWhoSeeDevice.query({
+            deviceId,
+            userIds: [...userIds],
+          })
+        ).userIds,
       phonesByUser: async (userIds) => {
         // One read of the registrations for the whole send, not one per recipient.
         const registered = new Set((await pushStore.list()).map((row) => row.deviceId))
@@ -205,7 +236,9 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       logger: this.ctx.logger,
       registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
       device: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        const info = await this.ctx.api.deviceManager.getDevice.query({
+          deviceId,
+        })
         return info === null ? null : { name: info.name, ownerUserId: info.ownerUserId ?? null }
       },
       test: async (deviceId) => {
@@ -219,7 +252,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       addonId: this.addonId,
       logger: this.ctx.logger,
       send: (deviceId, notification) => push.send(deviceId, notification),
-      buckets: { get: (id) => bucketStore.get(id), deliver: (b, n) => fanout.deliver(b, n) },
+      buckets: {
+        get: (id) => bucketStore.get(id),
+        deliver: (b, n) => fanout.deliver(b, n),
+      },
     })
     const iconRoutes = buildAddonRouteProvider(
       PERSONAL_DEVICES_ROUTE_ID,
@@ -327,6 +363,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       // without one, and says so in the log. The producer plugs in here.
       liveUrl: async () => null,
       sendCall: (phoneDeviceId, ring) => sender.send(phoneDeviceId, ring),
+      callRefusal: (phoneDeviceId) => sender.refusalOf(phoneDeviceId),
       notify: (phoneDeviceId, notification) => push.send(phoneDeviceId, notification),
       // Read per notification, never kept: the language is the hub's to change (D224).
       texts: () =>
@@ -370,7 +407,9 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
             }
       },
       ownerOf: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        const info = await this.ctx.api.deviceManager.getDevice.query({
+          deviceId,
+        })
         return info?.ownerUserId ?? null
       },
       emit: (change) => {
@@ -417,11 +456,15 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         return created
       },
       ownerOf: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        const info = await this.ctx.api.deviceManager.getDevice.query({
+          deviceId,
+        })
         return info?.ownerUserId ?? null
       },
       ownerState: async (deviceId) => {
-        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        const info = await this.ctx.api.deviceManager.getDevice.query({
+          deviceId,
+        })
         if (info === null) return { kind: 'unknown' }
         return info.ownerUserId === undefined || info.ownerUserId === null
           ? { kind: 'unowned' }
