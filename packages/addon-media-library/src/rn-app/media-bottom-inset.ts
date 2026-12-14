@@ -6,13 +6,18 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useKitBottomInset } from '@dominevo/viewer-kit'
 
-/** `base` plus the kit inset when the host has one, else `base` plus the safe-area bottom. */
+/**
+ * `base` plus what covers the page's bottom: the kit inset when the host has one (never less than
+ * the safe area, which a pushed page with the bar hidden still needs), else the safe-area bottom.
+ */
 export function resolveBottomInset(
   base: number,
   kitInset: (() => number) | undefined,
   safeAreaBottom: number,
 ): number {
-  return typeof kitInset === 'function' ? base + kitInset() : base + safeAreaBottom
+  return typeof kitInset === 'function'
+    ? base + Math.max(kitInset(), safeAreaBottom)
+    : base + safeAreaBottom
 }
 
 export function useBottomInset(base: number): number {
