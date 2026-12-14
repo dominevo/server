@@ -787,9 +787,10 @@ export function conditionSupportedByRule(conditionId: string, conditions: NcCond
   }
   // The save guard's own predicate: every chosen kind must have a level.
   if (conditionId === 'sensorDwell') return sensorDwellOffered(conditions.sensorKinds)
-  // A cycle floor means something only for the end of an appliance cycle (planning#1224).
+  // The floor judges every appliance-cycle subject: only a sensorKinds filter that excludes the kind drops it (planning#1224).
   if (conditionId === 'applianceCycle') {
-    return conditions.sensorKinds?.includes(APPLIANCE_CYCLE_SENSOR_KIND) === true
+    const kinds = conditions.sensorKinds
+    return kinds === undefined || kinds.length === 0 || kinds.includes(APPLIANCE_CYCLE_SENSOR_KIND)
   }
   return true
 }

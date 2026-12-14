@@ -81,6 +81,21 @@ describe('the cycle floor editor', () => {
     expect(screen.queryByTestId('condition-appliance-cycle')).toBeNull()
   })
 
+  it('is offered, and kept, on a rule with no sensorKinds filter', () => {
+    renderEditor({})
+    expect(screen.getByTestId('condition-appliance-cycle')).toBeInTheDocument()
+    const floor = { applianceCycle: { minDurationSec: 300 } }
+    expect(buildConditions(floor, 'device-event', NC_CONDITION_CATALOG)).toEqual(floor)
+  })
+
+  it('a typed 0 min keeps minDurationSec: 0', () => {
+    const { changes } = renderEditor(BASE)
+    fireEvent.change(screen.getByTestId('appliance-cycle-duration-minutes'), {
+      target: { value: '0' },
+    })
+    expect(changes).toStrictEqual([{ ...BASE, applianceCycle: { minDurationSec: 0 } }])
+  })
+
   it('minutes are stored as seconds, and the rest of the conditions is kept', () => {
     const { changes } = renderEditor(BASE)
     fireEvent.change(screen.getByTestId('appliance-cycle-duration-minutes'), {
