@@ -681,6 +681,27 @@ describe('terminal service', () => {
       )
     })
 
+    it('a re-attach cancels the grace: the shell outlives the original window', async () => {
+      const clock = fakeClock()
+      const { host } = await start('hub', { clock })
+      const { ws, sessionId } = await dialShell(host.id)
+      await drop(ws, sessionId)
+      const again = await reattach(sessionId)
+      await waitFor(() => jsonOf(again.frames).some((j) => j.type === 'attached'))
+      clock.advance(600_001)
+      expect(service.active()).toBe(1)
+      expect(shells[0]?.closed).toBe(0)
+    })
+
+    it('closeAll ends a held shell', async () => {
+      const { host } = await start('hub')
+      const { ws, sessionId } = await dialShell(host.id)
+      await drop(ws, sessionId)
+      service.closeAll()
+      expect(service.active()).toBe(0)
+      expect(shells[0]?.closed).toBe(1)
+    })
+
     it('refuses a re-attach by anyone but the owner, an administrator included', async () => {
       const { host } = await start('hub')
       const { ws, sessionId } = await dialShell(host.id)

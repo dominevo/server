@@ -356,6 +356,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     reason: string,
     tags: { hostId?: string },
     startedAt: number,
+    session?: string,
   ): void => {
     sendTo(ws, { type: 'error', reason })
     ws.resume()
@@ -365,6 +366,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
       meta: {
         user,
         reason: `refused:${reason}`,
+        ...(session !== undefined ? { session } : {}),
         durationMs: now() - startedAt,
       },
     })
@@ -583,9 +585,23 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     const s = sessions.get(address.sessionId)
     // A session still being opened has no id any client holds, so only a shell is found here.
     if (s === undefined || s.ended || s.shell === null)
-      return refuse(ws, user, 'session-gone', {}, startedAt)
+      return refuse(
+        ws,
+        user,
+        'session-gone',
+        {},
+        startedAt,
+        address.sessionId.slice(0, SESSION_LOG_PREFIX),
+      )
     // An administrator gets no exception: a shell is its owner's, whoever asks.
-    if (s.userId !== caller.userId) return refuse(ws, user, 'session-not-yours', {}, startedAt)
+    if (s.userId !== caller.userId) {
+      // A security event: someone holds an id that is not theirs.
+      logger.warn('net-terminal: session not yours', {
+        tags: s.logTags,
+        meta: { user, session: sid(s) },
+      })
+      return refuse(ws, user, 'session-not-yours', s.logTags, startedAt, sid(s))
+    }
     const previous = s.attachment
     if (previous !== null) {
       s.attachment = null

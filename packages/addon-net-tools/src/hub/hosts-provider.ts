@@ -4,6 +4,7 @@ import { runConnectionTest } from '../hosts/connection-test.js'
 import type { HostRegistry } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
+import { MAX_TERMINALS, MAX_TERMINALS_PER_HOST, MAX_TERMINALS_PER_USER } from './terminal.js'
 import type { ReachPort } from '../reach-port.js'
 
 /** The shells the terminal plane holds, as the owner sees them. Absent where no data plane serves one. */
@@ -46,7 +47,11 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
     listMyShells: async ({ caller }) =>
       shells?.listShells(caller.userId) ?? {
         shells: [],
-        limits: { perHost: 3, perUser: 4, hub: 8 },
+        limits: {
+          perHost: MAX_TERMINALS_PER_HOST,
+          perUser: MAX_TERMINALS_PER_USER,
+          hub: MAX_TERMINALS,
+        },
         inUse: { user: 0, hub: 0 },
       },
     closeShell: async ({ caller, sessionId }) => ({
