@@ -14,6 +14,7 @@
 import type {
   AudioEvent,
   DeviceErrorSeverity,
+  DevicePrincipal,
   LabelAttribution,
   MediaFileKind,
   NcAudioCondition,
@@ -36,6 +37,8 @@ import type {
   TrackEnvelope,
   ZoneCrossing,
 } from '@dominevo/types'
+import { lockMethodMatches, lockUserMatches } from '@dominevo/types'
+import { lockPrincipalOf } from './lock-principal.js'
 import { parseConsumableSubject } from './alerts/consumable-subject.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import {
@@ -532,6 +535,13 @@ export interface NcRuleSubject {
    *  what an alarm sentence tells beside the device's name. Absent when unreadable. */
   readonly sensorState?: string
   /**
+   * DEVICE-EVENT, a lock's edge: who the lock named as the cause of THIS edge
+   * (planning#1234). Absent = the subject is not a lock; `null` = a lock that named
+   * nobody (no operation, a stale one, or one that leads elsewhere). `lockUsers`
+   * fails closed on null, `lockMethods` reads it as `unknown`.
+   */
+  readonly lockPrincipal?: DevicePrincipal | null
+  /**
    * DEVICE-EVENT: this subject is a sensor DWELL (planning#1145) — the sensor has
    * stayed in a state, or has just left it after a notified dwell. Built only by
    * the dwell watch (`sensor-dwell-watch.ts`); no intake produces it. A rule
@@ -745,6 +755,7 @@ export function subjectFromSensorEvent(
   const sensorEdge = sensorEdgeOf(ev.kind, ev.value)
   const sensorRaised = sensorRaisedOf(ev.kind, ev.value)
   const sensorState = sensorStateWordOf(ev.kind, ev.value, sensorRaised)
+  const lockPrincipal = lockPrincipalOf(ev.kind, ev.value, ev.timestamp)
   return {
     kind: 'device-event',
     // `String`, deliberately: an event id is a rowid since D474 but a TRACK id
@@ -773,6 +784,7 @@ export function subjectFromSensorEvent(
     ...(sensorEdge !== undefined ? { sensorEdge } : {}),
     ...(sensorRaised !== undefined ? { sensorRaised } : {}),
     ...(sensorState !== undefined ? { sensorState } : {}),
+    ...(lockPrincipal !== undefined ? { lockPrincipal } : {}),
     // ONE evaluation for the whole linked set (ADR 0632): every camera it
     // shows, primary first — the same shape the unowned subject uses.
     ...(linked !== undefined
@@ -1238,6 +1250,8 @@ export function presentConditionIds(c: NcConditions): readonly string[] {
   if (c.sensorKinds !== undefined && c.sensorKinds.length > 0) ids.push('sensorKinds')
   if (c.eventTypeTokens !== undefined && c.eventTypeTokens.length > 0) ids.push('eventTypeTokens')
   if (c.sensorTransition !== undefined) ids.push('sensorTransition')
+  if (c.lockUsers !== undefined) ids.push('lockUsers')
+  if (c.lockMethods !== undefined) ids.push('lockMethods')
   if (c.sensorDwell !== undefined) ids.push('sensorDwell')
   if (c.deviceReading !== undefined) ids.push('deviceReading')
   if (c.packagePhase !== undefined && c.packagePhase !== 'both') ids.push('packagePhase')
@@ -2071,6 +2085,24 @@ export function evaluateRule(
   // visible: the intake's `rule matched` line carries `sensorRaised: null`.
   if (sensorTransitionRefuses(c.sensorTransition, subject.sensorRaised)) {
     return fail('sensorTransition')
+  }
+  // WHO operated the lock (planning#1234). `lockUsers` fails CLOSED: a rule that names
+  // Alice must never fire on a lock that named nobody. `lockMethods` reads nobody as
+  // `unknown`. Only a lock subject is judged - the editor offers both with the lock kind.
+  if (subject.lockPrincipal !== undefined) {
+    if (
+      c.lockUsers !== undefined &&
+      !lockUserMatches(
+        subject.lockPrincipal,
+        subject.sourceDeviceId ?? subject.deviceId,
+        c.lockUsers,
+      )
+    ) {
+      return fail('lockUsers')
+    }
+    if (c.lockMethods !== undefined && !lockMethodMatches(subject.lockPrincipal, c.lockMethods)) {
+      return fail('lockMethods')
+    }
   }
   // A DWELL (planning#1145): the rule asks for it, the subject must be one — and a
   // dwell subject is meant for a dwell rule only. Both directions fail by name.

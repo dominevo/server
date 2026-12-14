@@ -277,6 +277,8 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.condition.identities': 'Volti noti',
   'v2.nc.rules.editor.condition.identitiesExclude': 'Volti esclusi',
   'v2.nc.rules.editor.condition.labelEquals': 'Etichetta uguale a',
+  'v2.nc.rules.editor.condition.lockMethods': 'Come è stata azionata la serratura',
+  'v2.nc.rules.editor.condition.lockUsers': 'Chi ha azionato la serratura',
   'v2.nc.rules.editor.condition.minConfidence': 'Affidabilità minima',
   'v2.nc.rules.editor.condition.minDwellSeconds': 'Permanenza minima (secondi)',
   'v2.nc.rules.editor.condition.minImportance': 'Importanza minima',
@@ -375,6 +377,10 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
     'Un cambio di occupazione non è un ciclo concluso di un elettrodomestico: non ha una durata da misurare, quindi una soglia di ciclo non potrebbe mai applicarsi.',
   'v2.nc.rules.editor.dropReason.occupancy.eventTypeTokens':
     'Un cambio di occupazione non porta con sé alcun token di evento del dispositivo — quello arriva da un emettitore di eventi, che il superamento di una soglia di conteggio non ha.',
+  'v2.nc.rules.editor.dropReason.occupancy.lockMethods':
+    'Un cambio di occupazione non è un’azione su una serratura: non ha utente né metodo da leggere, quindi questa condizione non potrebbe mai corrispondere.',
+  'v2.nc.rules.editor.dropReason.occupancy.lockUsers':
+    'Un cambio di occupazione non è un’azione su una serratura: non ha utente né metodo da leggere, quindi questa condizione non potrebbe mai corrispondere.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorKinds':
     'Un cambio di occupazione non è un evento di un sensore: non porta con sé alcun tipo di sensore, quindi questa condizione non potrà mai corrispondere.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorDwell':
@@ -1124,6 +1130,8 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.deviceName': 'Dispositivo',
   'v2.nc.templateVars.devices': 'Dispositivi',
   'v2.nc.templateVars.duration': 'Durata del ciclo',
+  'v2.nc.templateVars.lockMethod': 'Metodo della serratura',
+  'v2.nc.templateVars.lockUserName': 'Utente della serratura',
   'v2.nc.templateVars.duty': 'Quota di movimento (%)',
   'v2.nc.templateVars.energy': 'Energia del ciclo',
   'v2.nc.templateVars.etaDate': 'Data stimata di svuotamento',

@@ -274,6 +274,8 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.condition.identities': 'Known faces',
   'v2.nc.rules.editor.condition.identitiesExclude': 'Excluded faces',
   'v2.nc.rules.editor.condition.labelEquals': 'Label equals',
+  'v2.nc.rules.editor.condition.lockMethods': 'How the lock was operated',
+  'v2.nc.rules.editor.condition.lockUsers': 'Who operated the lock',
   'v2.nc.rules.editor.condition.minConfidence': 'Minimum confidence',
   'v2.nc.rules.editor.condition.minDwellSeconds': 'Minimum dwell (seconds)',
   'v2.nc.rules.editor.condition.minImportance': 'Minimum importance',
@@ -370,6 +372,10 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
     'An occupancy edge is not a finished appliance cycle: it has no run to measure, so a cycle floor could never apply.',
   'v2.nc.rules.editor.dropReason.occupancy.eventTypeTokens':
     'An occupancy edge carries no device event-type token — that comes from an event emitter, which a count crossing has none of.',
+  'v2.nc.rules.editor.dropReason.occupancy.lockMethods':
+    'An occupancy edge is not a lock operation: it has no user or method to read, so this condition could never match one.',
+  'v2.nc.rules.editor.dropReason.occupancy.lockUsers':
+    'An occupancy edge is not a lock operation: it has no user or method to read, so this condition could never match one.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorKinds':
     'An occupancy edge is not a sensor event: it carries no sensor kind, so this condition can never match one.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorDwell':
@@ -1096,6 +1102,8 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.deviceName': 'Device',
   'v2.nc.templateVars.devices': 'Devices',
   'v2.nc.templateVars.duration': 'Cycle duration',
+  'v2.nc.templateVars.lockMethod': 'Lock method',
+  'v2.nc.templateVars.lockUserName': 'Lock user',
   'v2.nc.templateVars.duty': 'Motion share (%)',
   'v2.nc.templateVars.energy': 'Cycle energy',
   'v2.nc.templateVars.etaDate': 'Estimated empty date',

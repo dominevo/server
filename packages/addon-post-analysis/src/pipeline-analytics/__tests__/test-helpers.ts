@@ -1260,6 +1260,8 @@ export interface FakeDeviceManager {
   readonly api: Pick<AddonApi, 'deviceManager'>
   setActive(deviceId: number, capName: string, active: boolean): void
   getActive(deviceId: number, capName: string): boolean
+  /** What `loadRuntimeState` answers for a device: its slices by cap name. */
+  setRuntimeState(deviceId: number, slices: Record<string, unknown>): void
   /**
    * Declare `cameraId` a camera and give it a linked set — what
    * `LinkedCamerasCache` builds its reverse index from. Without this the
@@ -1272,6 +1274,7 @@ export interface FakeDeviceManager {
 export function makeFakeDeviceManager(): FakeDeviceManager {
   const state = new Map<number, Set<string>>()
   const linked = new Map<number, readonly FakeLinkedDevice[]>()
+  const runtime = new Map<number, Record<string, unknown>>()
 
   const setActive = (deviceId: number, capName: string, active: boolean) => {
     const set = state.get(deviceId) ?? new Set<string>()
@@ -1322,6 +1325,9 @@ export function makeFakeDeviceManager(): FakeDeviceManager {
           }
         },
       },
+      loadRuntimeState: {
+        query: async (input: { deviceId: number }) => runtime.get(input.deviceId) ?? {},
+      },
       listAll: {
         query: async () => [...linked.keys()].map((id) => ({ id, isCamera: true })),
       },
@@ -1338,7 +1344,11 @@ export function makeFakeDeviceManager(): FakeDeviceManager {
     },
   } as unknown as Pick<AddonApi, 'deviceManager'>
 
-  return { api, setActive, getActive, setLinkedCamera }
+  const setRuntimeState = (deviceId: number, slices: Record<string, unknown>) => {
+    runtime.set(deviceId, slices)
+  }
+
+  return { api, setActive, getActive, setLinkedCamera, setRuntimeState }
 }
 
 // ── Fake AddonApi (settingsStore + deviceManager) ───────────────────

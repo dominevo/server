@@ -147,6 +147,7 @@ import {
   type NcSensorDwellFact,
   type NcSystemEventSubject,
 } from './rule-engine.js'
+import { lockPrincipalVars } from './lock-principal-vars.js'
 import { localizedSensorState, sensorStateToken } from './sensor-state-label.js'
 import {
   type MosaicRenderRequest,
@@ -4425,6 +4426,8 @@ export function buildTemplateVars(
             subject.sensorState ?? sensorStateToken(undefined, subject.eventType),
             subject.className,
           ),
+    // A LOCK edge: who operated it and how; empty when it named nobody.
+    ...lockPrincipalVars(texts, subject.lockPrincipal),
     // A sensor DWELL (planning#1145): how long it held, since when, which repeat.
     // Empty on every other row, per the missing-var rule.
     ...dwellVars(texts, subject.sensorDwell, timeZone),

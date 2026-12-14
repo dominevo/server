@@ -265,8 +265,8 @@ describe('every string this surface asks for exists in BOTH locales', () => {
     Object.keys(spec.excluded).map((conditionId) => dropReasonKey(spec.kind, conditionId)),
   )
 
-  it('covers all nineteen exclusions the shared model declares (D640 occupancy × sensorTransition, D690 detection × audio, D1167 occupancy × sensorDwell, planning#1224 occupancy × applianceCycle)', () => {
-    expect(EXCLUSION_KEYS.length).toBe(19)
+  it('covers all twenty-one exclusions the shared model declares (D640 occupancy × sensorTransition, D690 detection × audio, D1167 occupancy × sensorDwell, planning#1224 occupancy × applianceCycle, planning#1234 occupancy × lockUsers and lockMethods)', () => {
+    expect(EXCLUSION_KEYS.length).toBe(21)
     expect(EXCLUSION_KEYS).toContain('v2.nc.rules.editor.dropReason.detection.audio')
   })
 

@@ -30,6 +30,7 @@
  * persist and its outbox insert.
  */
 
+import type { NcOutboxLockPrincipal } from './lock-principal-vars.js'
 import {
   type AlertEpisodeAction,
   type IScopedLogger,
@@ -632,6 +633,9 @@ export interface NcOutboxPayload {
      *  `open`, `pressed`), frozen at enqueue for `{{sensorState}}`. Absent when
      *  the slice and the event token name no state. */
     readonly sensorState?: string
+    /** A LOCK edge only (planning#1234): who the lock named and by what method, frozen at
+     *  enqueue for `{{lockUserName}}` and `{{lockMethod}}`. Absent when it named nobody. */
+    readonly lockPrincipal?: NcOutboxLockPrincipal
     /** A sensor DWELL row only (planning#1145): which notice of the episode this is,
      *  frozen at enqueue for `{{heldFor}}`, `{{since}}`, `{{repeat}}` and the default
      *  wording. Absent on every other row. */

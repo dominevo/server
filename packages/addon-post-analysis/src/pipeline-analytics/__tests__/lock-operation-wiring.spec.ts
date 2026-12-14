@@ -1,0 +1,59 @@
+/**
+ * The WIRING of the lock settle (planning#1234): `settleLockOperation` is one call in
+ * `handleSensorStateChanged`, and its own spec stays green with that call deleted. This boots
+ * the addon, emits a lock edge whose `lastOperation` is still the PREVIOUS user's, lets the
+ * new operation land 300 ms later, and reads which user the notification hand-off carries.
+ */
+import type { SensorEvent } from '@dominevo/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { makeDeviceStateChangedEvent } from '../../__tests__/support/events.js'
+import { NotificationCenter } from '../../notification-center/index.js'
+import {
+  bootSensorWiring,
+  SENSOR_WIRING_SENSOR_ID,
+  type SensorWiringBooted,
+} from './sensor-wiring-harness.js'
+
+const LOCK_ID = SENSOR_WIRING_SENSOR_ID
+const alice = { kind: 'lock-user', userRef: '3', name: 'Alice', method: 'pin', source: 'matter' }
+const bob = { kind: 'lock-user', userRef: '4', name: 'Bob', method: 'rfid', source: 'matter' }
+const op = (principal: typeof alice, at: number) => ({ operation: 'unlock', at, principal })
+
+describe('a lock operation that lands after its state edge', () => {
+  let booted: SensorWiringBooted | undefined
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    if (booted) await booted.addon.shutdown()
+    booted = undefined
+  })
+
+  it('hands the rules the user who acted, not the previous one', async () => {
+    const handed: SensorEvent[] = []
+    vi.spyOn(NotificationCenter.prototype, 'onSensorEventPersisted').mockImplementation((ev) => {
+      handed.push(ev)
+    })
+    booted = await bootSensorWiring({})
+    const { bus, deviceManager } = booted
+    const now = Date.now()
+    const stale = { state: 'unlocked', lastChangedAt: now, lastOperation: op(alice, now - 60_000) }
+    deviceManager.setRuntimeState(LOCK_ID, { 'lock-control': stale })
+    bus.bus.emit(
+      makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', {
+        state: 'locked',
+        lastChangedAt: now - 5000,
+      }),
+    )
+    bus.bus.emit(makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', stale))
+    setTimeout(() => {
+      deviceManager.setRuntimeState(LOCK_ID, {
+        'lock-control': { ...stale, lastOperation: op(bob, Date.now()) },
+      })
+    }, 300)
+
+    await vi.waitFor(() => expect(handed.length).toBeGreaterThan(0), { timeout: 4000 })
+    const unlockEdge = handed.find((ev) => JSON.stringify(ev.value).includes('"unlocked"'))
+    expect(JSON.stringify(unlockEdge?.value)).toContain('Bob')
+    expect(JSON.stringify(unlockEdge?.value)).not.toContain('Alice')
+  })
+})

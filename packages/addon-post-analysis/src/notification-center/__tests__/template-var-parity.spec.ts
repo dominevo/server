@@ -339,6 +339,25 @@ function dwellEntry(): NcOutboxEntry {
   }
 }
 
+/** A lock edge that named its user (planning#1234) - the only row that fills `{{lockUserName}}` / `{{lockMethod}}`. */
+function lockOperationEntry(): NcOutboxEntry {
+  const press = doorbellPressEntry()
+  return {
+    ...press,
+    payload: {
+      ...press.payload,
+      subject: {
+        deviceId: 593,
+        className: 'lock',
+        zones: [],
+        timestamp: 1_753_000_300_000,
+        sensorState: 'unlocked',
+        lockPrincipal: { name: 'Alice', method: 'pin' },
+      },
+    },
+  }
+}
+
 describe('rule producer ↔ catalog', () => {
   const cases: readonly {
     readonly ctx: NcTemplateVarContext
@@ -361,7 +380,7 @@ describe('rule producer ↔ catalog', () => {
     {
       ctx: { family: 'rule', field: 'body', kind: 'sensor' },
       entry: () => doorbellPressEntry(),
-      also: [() => applianceFinishEntry(), () => dwellEntry()],
+      also: [() => applianceFinishEntry(), () => dwellEntry(), () => lockOperationEntry()],
     },
   ]
   for (const { ctx, entry, also } of cases) {

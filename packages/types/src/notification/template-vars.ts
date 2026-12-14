@@ -525,6 +525,28 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     kinds: ['sensor'],
   },
   {
+    name: 'lockUserName',
+    label: 'Lock user',
+    description:
+      'Who operated the lock (the person the lock or its integration named); empty when the lock named nobody.',
+    example: 'Alice',
+    group: 'sensor',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['sensor'],
+  },
+  {
+    name: 'lockMethod',
+    label: 'Lock method',
+    description:
+      'How the lock was operated (PIN code, badge, fingerprint, remotely...) in the notification language; empty when the lock named nobody.',
+    example: 'PIN code',
+    group: 'sensor',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['sensor'],
+  },
+  {
     name: 'duration',
     label: 'Cycle duration',
     description:

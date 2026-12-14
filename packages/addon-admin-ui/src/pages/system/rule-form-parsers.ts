@@ -24,6 +24,7 @@ import {
   ruleGroupingApplies,
   ruleKindOf,
   ruleKindSpec,
+  lockPrincipalOffered,
   sensorDwellOffered,
   sensorTransitionOffered,
 } from '@dominevo/types'
@@ -791,6 +792,10 @@ export function conditionSupportedByRule(conditionId: string, conditions: NcCond
   if (conditionId === 'applianceCycle') {
     const kinds = conditions.sensorKinds
     return kinds === undefined || kinds.length === 0 || kinds.includes(APPLIANCE_CYCLE_SENSOR_KIND)
+  }
+  // Who operated a lock only means something on a rule that names the `lock` kind (planning#1234).
+  if (conditionId === 'lockUsers' || conditionId === 'lockMethods') {
+    return lockPrincipalOffered(conditions.sensorKinds)
   }
   return true
 }

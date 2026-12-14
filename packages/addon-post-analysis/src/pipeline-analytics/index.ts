@@ -3,6 +3,7 @@
 // dist. Deploy order is closure first, addon second. The `/addon-utils` subpath
 // and never the barrel — the barrel drags the whole kernel (~64MB of heap) into
 // a runner. See D417.
+import { settleLockOperation } from './services/lock-operation-settle.js'
 import { startEventLoopStallMonitor } from '@dominevo/server/system/addon-utils'
 import {
   createDisplayPalettePainter,
@@ -11565,13 +11566,16 @@ export default class PipelineAnalyticsAddon
    * "which cameras" (`resolveSensorEventCameras`).
    */
   private async handleSensorStateChanged(
-    data: SensorStateChangedData,
+    received: SensorStateChangedData,
     timestamp: number,
   ): Promise<void> {
     const store = this.sensorEventStore
     const cache = this.linkedCamerasCache
     if (store === null || cache === null) return
-    if (!(await this.sensorSliceCarriedATransition(data))) return
+    if (!(await this.sensorSliceCarriedATransition(received))) return
+    // A lock's operation can land a moment AFTER its state edge: wait for it (bounded) so the
+    // rules judge the user who acted, not the previous one (planning#1234).
+    const data = await this.settleLockSlice(received, timestamp)
     // Every camera a notification about this change shows (ADR 0632) —
     // resolved and photographed NOW, before the rows and markers below are
     // awaited: the capture runs while they do, and the shelf's owners exist
@@ -11809,6 +11813,32 @@ export default class PipelineAnalyticsAddon
    * The drops are SUMMARISED, never logged one by one: this path carries every
    * camera's native `motion` slice at motion rate.
    */
+  private async settleLockSlice(
+    data: SensorStateChangedData,
+    timestamp: number,
+  ): Promise<SensorStateChangedData> {
+    const slice = data.slice
+    if (typeof slice !== 'object' || slice === null || Array.isArray(slice)) return data
+    const carried = { ...slice }
+    const api = this.ctx.api
+    const settled = await settleLockOperation(
+      {
+        readSlices: async (deviceId) => {
+          try {
+            return await api.deviceManager.loadRuntimeState.query({ deviceId })
+          } catch {
+            return null
+          }
+        },
+        sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+        now: () => Date.now(),
+        logger: this.ctx.logger,
+      },
+      { deviceId: data.deviceId, capName: data.capName, slice: carried, eventTs: timestamp },
+    )
+    return settled === carried ? data : { ...data, slice: settled }
+  }
+
   private async sensorSliceCarriedATransition(data: {
     deviceId: number
     capName: string
