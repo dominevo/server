@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The app's pages scroll under the shell's bottom bar and end with its inset, so the last row clears it (needs viewer host API 8; an older viewer is unchanged)
 - A terminal shell survives a dropped connection: the hub holds it for 10 minutes and a re-attach replays its last 256 KiB; a person may hold 4 shells (3 per host)
+- Net tools in the viewer now has host tabs, a host picker, a Terminal / Files / Tools bar per host, shells that re-attach after a drop, and copy / move between hosts (needs viewer 0.1.100 or newer; older viewers keep the current page).
 
 ## [0.1.11] - 2026-12-14
 
