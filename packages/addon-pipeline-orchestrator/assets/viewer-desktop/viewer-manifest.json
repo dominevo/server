@@ -1,5 +1,5 @@
 {
-  "version": "0.1.93",
+  "version": "0.1.94",
   "bridgeContract": 1,
   "files": [
     {
@@ -73,9 +73,9 @@
       "sha256": "db1fb0fb38714e7bb1054a34d5842e747bf1acd70fad6e0540dd6f551b56dc97"
     },
     {
-      "path": "_expo/static/js/web/__common-5014914b5106724d49bdd4c2fffa0ad7.js",
-      "size": 16471440,
-      "sha256": "ea7462843d098383d94dc14918a80198c8e7bd78943e6cd0d11b72a82d72265d"
+      "path": "_expo/static/js/web/__common-bed6ebae9625fd24469053fbf9a2458a.js",
+      "size": 16471531,
+      "sha256": "78aad559d001d63ffa8ad98ca3734c8acc0ad8ce7dd65e3b72d41d8e12b61bd8"
     },
     {
       "path": "_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js",
@@ -183,9 +183,9 @@
       "sha256": "a4774793eeb3ca609d8810b85f4a936168962bfe2765f88e2eed23882f7b005c"
     },
     {
-      "path": "_expo/static/js/web/general-settings-3dd82ae1a95ff2bb300dc429e6049eb5.js",
-      "size": 171737,
-      "sha256": "e3555488476ca9ad9afcd61ec2036021a867293ade6634c5c60e108810d2ef40"
+      "path": "_expo/static/js/web/general-settings-8e2c6248cff32a0575b6204013a3e62d.js",
+      "size": 171434,
+      "sha256": "307e84e7080fb6681c6d689b26b1186b52df310a3aeda0d0c64b51f1b84d8c08"
     },
     {
       "path": "_expo/static/js/web/grids-8c5042b9ac30f65039ca1a113bd8b229.js",
@@ -203,14 +203,14 @@
       "sha256": "60f0a616afb37ec1a4b05a6c2b90a31528ace17bc248011d37e7ef65a0acd100"
     },
     {
+      "path": "_expo/static/js/web/index-0be502dee973283c777a94e6a5c69d45.js",
+      "size": 1259949,
+      "sha256": "1b379759f689a055211a17d66a0029b2e953e476c2936ae85de786b1c4ce9ff5"
+    },
+    {
       "path": "_expo/static/js/web/index-1314fa9bff8e75ea377a0d39d174ac87.js",
       "size": 6510,
       "sha256": "2bf50fbd979286daf951fdf89ea10a6b554d675473fc1fe6f8d544214b5620e5"
-    },
-    {
-      "path": "_expo/static/js/web/index-170db20a817f0121bce96eeaf25d32b0.js",
-      "size": 1259949,
-      "sha256": "60811c5115b8be704c7726e6c270991a2e05876bd693a253fb2130a84a3130f4"
     },
     {
       "path": "_expo/static/js/web/index-541ffdb032fac16d4c21dce20f6ece02.js",
@@ -650,7 +650,7 @@
     {
       "path": "index.html",
       "size": 4426,
-      "sha256": "085c0900e88a30884d49c869edb25ff6f5e317f18a258a477d04ef2d784cc232"
+      "sha256": "7468bb615c1e8884024fd8f6651fad2ed6a73c35e69909c1a906a98e71df2a4c"
     },
     {
       "path": "index.template.html",
