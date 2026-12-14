@@ -28,11 +28,20 @@ export interface DeviceHardware {
 
 const NONE: HardwareById = new Map()
 
-/** True while `row`'s hardware is not known yet (asked and unanswered, or the ask failed). */
-export function isHardwareUnknown(row: DeviceItemDevice, hardware: DeviceHardware): boolean {
-  if (row.metadata !== null && row.metadata !== undefined) return false
-  if (hardware.byId.has(row.id)) return false
-  return hardware.status === 'pending' || hardware.status === 'failed'
+/**
+ * Where `row`'s hardware stands: `known` (it carries it, or the listing answered), `pending`
+ * (asked, unanswered: a Skeleton) or `failed` (the ask failed: an empty cell, nothing to wait for).
+ */
+export type RowHardwareState = 'known' | 'pending' | 'failed'
+
+export function rowHardwareState(
+  row: DeviceItemDevice,
+  hardware: DeviceHardware,
+): RowHardwareState {
+  if (row.metadata !== null && row.metadata !== undefined) return 'known'
+  if (hardware.byId.has(row.id)) return 'known'
+  if (hardware.status === 'pending') return 'pending'
+  return hardware.status === 'failed' ? 'failed' : 'known'
 }
 
 /** The rows that still need their metadata: a slim row carries `null`. */

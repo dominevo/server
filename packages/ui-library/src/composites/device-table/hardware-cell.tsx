@@ -13,16 +13,18 @@ import type { ReactNode } from 'react'
 import { Skeleton } from '../../primitives/skeleton'
 import { Tooltip, TooltipTrigger, TooltipContent } from '../../primitives/tooltip'
 import type { DeviceItemDevice } from '../device-item/helpers'
+import type { RowHardwareState } from './use-device-hardware'
 import { hardwareLabel, metadataEntries } from './hardware'
 
 interface HardwareCellProps {
   readonly device: DeviceItemDevice
-  /** The hardware is not known yet (asked, unanswered or failed): an empty cell, never the em-dash. */
-  readonly pending?: boolean
+  /** Asked and unanswered: a Skeleton, never the em-dash. A FAILED ask is an empty cell. */
+  readonly state?: RowHardwareState
 }
 
-export function HardwareCell({ device, pending = false }: HardwareCellProps): ReactNode {
-  if (pending) return <Skeleton className="h-3 w-24" data-testid="hardware-pending" />
+export function HardwareCell({ device, state = 'known' }: HardwareCellProps): ReactNode {
+  if (state === 'failed') return null
+  if (state === 'pending') return <Skeleton className="h-3 w-24" data-testid="hardware-pending" />
   const label = hardwareLabel(device)
   const entries = metadataEntries(device.metadata)
 

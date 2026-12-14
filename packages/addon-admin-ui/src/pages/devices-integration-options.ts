@@ -15,6 +15,8 @@ interface AddonTypeRow {
  * The Devices integration filter: ONE entry per integration ADDON, named generically
  * ("Reolink"), not one per instance ("Casa", "Homehub") — picking it matches every device
  * of that addon, whichever instance it belongs to. The instance has its own column.
+ * Only addons that have an integration row are offered: personal-device addons (no integration
+ * instance) are intentionally not filterable here.
  * An addon the catalogue does not name (not installed any more) is listed by its id.
  */
 export function integrationAddonOptions(

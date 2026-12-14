@@ -17,10 +17,6 @@ export interface AddDeviceFlowControls {
   readonly step: FlowStep
   /** Open the flow on the integration picker. */
   readonly openPicker: () => void
-  /** Open the flow straight on one instance's Add device modal (a group's Add button). */
-  readonly openAdd: (addonId: string, integrationId: string) => void
-  /** Open the flow straight on an integration's set-up (a group's Set up button). */
-  readonly openSetup: (addonId: string) => void
   readonly close: () => void
   readonly choose: (choice: AddDeviceChoice) => void
 }
@@ -44,11 +40,6 @@ export function useAddDeviceFlow(): AddDeviceFlowControls {
     open,
     step,
     openPicker: useCallback(() => start(PICKER), [start]),
-    openAdd: useCallback(
-      (addonId, integrationId) => start({ kind: 'add', addonId, integrationId }),
-      [start],
-    ),
-    openSetup: useCallback((addonId) => start({ kind: 'setup', addonId }), [start]),
     close: useCallback(() => setOpen(false), [setOpen]),
     choose: setStep,
   }

@@ -70,10 +70,16 @@ import {
 import { groupTopLevelAndAccessories } from './group'
 import { hardwareLabel } from './hardware'
 import { deviceTypeLabel } from '../device-meta'
-import { isHardwareUnknown, useDeviceHardware, withHardware } from './use-device-hardware'
+import {
+  rowHardwareState,
+  useDeviceHardware,
+  type RowHardwareState,
+  withHardware,
+} from './use-device-hardware'
 import { LastSeen } from '../device-item/last-seen'
 import { LAST_SEEN_COLUMN_CLASS, lastSeenSortValue } from './last-seen-column'
 import { HardwareCell } from './hardware-cell'
+import { Skeleton } from '../../primitives/skeleton'
 import { rowModelDeviceIds } from './row-model-ids'
 import { useDeviceFilterUrlState } from './url-state'
 
@@ -136,7 +142,7 @@ interface FleetCellContext {
   /** The label of a type: its translated name. */
   readonly typeLabel: (type: string) => string
   /** The integration INSTANCE a row belongs to, as the Instance column writes it. */
-  readonly instanceLabel: (device: DeviceItemDevice) => string
+  readonly instanceLabel: (device: DeviceItemDevice) => string | null
   readonly resolveParent: ((parentId: number) => DeviceItemParent | null) | undefined
   readonly onNavigatePath: ((path: string) => void) | undefined
   readonly onOpenDevice: ((deviceId: number) => void) | undefined
@@ -483,7 +489,7 @@ interface FleetColumnArgs {
   readonly batchActive: boolean
   /** A row with the hardware identity the page's full listing answered for it. */
   readonly withHardware: (device: DeviceItemDevice) => DeviceItemDevice
-  readonly hardwareUnknown: (device: DeviceItemDevice) => boolean
+  readonly hardwareState: (device: DeviceItemDevice) => RowHardwareState
   readonly headers: {
     readonly name: string
     readonly type: string
@@ -517,7 +523,7 @@ function SheetActions({
 }
 
 function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
-  const { cell, onDelete, batchActive, headers, withHardware: hardwareOf, hardwareUnknown } = args
+  const { cell, onDelete, batchActive, headers, withHardware: hardwareOf, hardwareState } = args
   const columns: FleetColumn[] = [
     (tree) => ({
       key: 'name',
@@ -551,10 +557,12 @@ function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
         mobile: 'hidden',
         header: headers.instance,
         width: cn(COLUMN_BREAKPOINT_CLASS.integration, 'w-36 max-w-[9rem]'),
-        sortValue: (d) => cell.instanceLabel(d).toLowerCase(),
+        sortValue: (d) => (cell.instanceLabel(d) ?? '').toLowerCase(),
         render: (d) => (
           <span className="block truncate text-caption text-foreground-subtle">
-            {cell.instanceLabel(d)}
+            {cell.instanceLabel(d) ?? (
+              <Skeleton className="h-3 w-16" data-testid="instance-pending" />
+            )}
           </span>
         ),
       }),
@@ -567,7 +575,7 @@ function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
       header: headers.hardware,
       width: cn(COLUMN_BREAKPOINT_CLASS.manufacturer, 'w-40 max-w-[10rem]'),
       sortValue: (d) => hardwareLabel(hardwareOf(d))?.toLowerCase() ?? null,
-      render: (d) => <HardwareCell device={hardwareOf(d)} pending={hardwareUnknown(d)} />,
+      render: (d) => <HardwareCell device={hardwareOf(d)} state={hardwareState(d)} />,
     }),
     () => ({
       key: 'lastSeen',
@@ -673,13 +681,13 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
     [resolve, integrationOptions],
   )
   const instanceLabel = useCallback(
-    (device: DeviceItemDevice): string => {
+    (device: DeviceItemDevice): string | null => {
       const found = resolve(device)
       switch (found.kind) {
         case 'resolved':
           return found.integration.name ?? found.integration.id
         case 'unknown':
-          return '…'
+          return null
         case 'orphan':
         case 'unlinked':
           return t('uiLibrary.deviceTable.noIntegration', 'No integration')
@@ -768,8 +776,8 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
     (device: DeviceItemDevice): DeviceItemDevice => withHardware(device, hardware.byId),
     [hardware],
   )
-  const hardwareUnknown = useCallback(
-    (device: DeviceItemDevice): boolean => isHardwareUnknown(device, hardware),
+  const hardwareState = useCallback(
+    (device: DeviceItemDevice): RowHardwareState => rowHardwareState(device, hardware),
     [hardware],
   )
 
@@ -780,7 +788,7 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
         onDelete: onDeleteDevice,
         batchActive,
         withHardware: hardwareOf,
-        hardwareUnknown,
+        hardwareState,
         headers: {
           name: t('uiLibrary.deviceTable.name', 'Name'),
           type: t('uiLibrary.deviceTable.type', 'Type'),
@@ -792,7 +800,7 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
           delete: t('uiLibrary.deviceFleet.delete', 'Delete'),
         },
       }),
-    [cell, onDeleteDevice, batchActive, hardwareOf, hardwareUnknown, t],
+    [cell, onDeleteDevice, batchActive, hardwareOf, hardwareState, t],
   )
 
   const modelIds = useMemo(
@@ -854,7 +862,7 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
                 : {})}
               integrationOf={rowIntegration}
               onVisibleRowsChange={reportVisible}
-              extraSearchText={(d) => [d.stableId, instanceLabel(d)]}
+              extraSearchText={(d) => [d.stableId, instanceLabel(d) ?? '']}
               filter={{ control: filterControl, trailing: batchToggle }}
               hideFacetGroups={
                 forceIntegrationId === undefined ? [] : [DEVICE_TABLE_INTEGRATION_GROUP]

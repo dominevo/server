@@ -567,12 +567,13 @@ describe('<DeviceFleetTable> instance column, hardware and type', () => {
     expect(column(container, 'Instance')).toEqual(['Casa', 'Homehub', 'Cantina'])
   })
 
-  it('the Instance column says unknown while integrations are unanswered, and no integration for an orphan', () => {
+  it('the Instance column shows a Skeleton while integrations are unanswered, and no integration for an orphan', () => {
     const pending = renderTable({
       devices: [dev(1, { integrationId: 'int_reolink' })],
       integrationOf: deviceIntegrationResolver(undefined),
     })
-    expect(column(pending.container, 'Instance')).toEqual(['…'])
+    expect(column(pending.container, 'Instance')).toEqual([''])
+    expect(pending.container.querySelector('[data-testid="instance-pending"]')).not.toBeNull()
     pending.unmount()
     const { container } = renderTable({
       devices: [dev(1, { integrationId: 'int_gone' })],
@@ -633,6 +634,8 @@ describe('<DeviceFleetTable> instance column, hardware and type', () => {
     fullListing.failed = true
     const failed = renderTable({ devices })
     expect(column(failed.container, 'Hardware')).toEqual([''])
+    // a failed ask has nothing to wait for: no Skeleton either
+    expect(failed.container.querySelector('[data-testid="hardware-pending"]')).toBeNull()
     failed.unmount()
     // answered, nothing for this row: the em-dash
     fullListing.failed = false
