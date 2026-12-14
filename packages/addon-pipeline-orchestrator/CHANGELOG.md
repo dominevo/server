@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.112] - 2026-12-14
+
 ### Changed
 
 - The viewer web bundles now ship Expo library assets (navigation icons) under assets/vendor-modules, so the desktop viewer update completes and the web viewer shows them.

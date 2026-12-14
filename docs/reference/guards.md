@@ -4,7 +4,7 @@
 
 # Guards
 
-288 repository guards: 283 in `scripts/`,
+289 repository guards: 284 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
@@ -306,7 +306,7 @@ violation the guard was written for, so a broken guard cannot pass in silence.
 | `packages/addon-pipeline/src/__tests__/guards/per-macro-slider-reaches-the-pool.guard.ts` | A per-macro confidence slider must be able to LOWER the detector. |
 | `server/backend/src/__tests__/guards/core-router-classification.guard.ts` | GUARD: every hand-written CORE (non-cap) tRPC router is explicitly classified, and its source agrees with the classification. |
 
-## Available but not wired into CI (8)
+## Available but not wired into CI (9)
 
 Run manually, from a hook, or via another script. If one of these encodes a
 rule that matters, wiring it into `checks.yml` is a one-line change.
@@ -321,3 +321,4 @@ rule that matters, wiring it into `checks.yml` is a one-line change.
 | `scripts/check-public-docs-staleness.ts` | Public-docs staleness reminder — lists public docs pages whose described server code changed after they were verified. |
 | `scripts/check-runner-dist-barrel-free.ts` | Runner-footprint guard on the BUILT output (D28) — the twin of `check-runner-barrel-free.ts`, which reads SOURCE. |
 | `scripts/check-trainer-vendor.ts` | The trainer's vendored code must be byte-identical to its source. |
+| `scripts/check-viewer-bundle-shippable.ts` | A staged viewer web bundle must be SHIPPABLE (planning#1228): git ignores and `npm pack` drops any `node_modules` path, so a bundle holding one reaches the hub incomplete and the desktop OTA (all-or-nothing) never completes. |
