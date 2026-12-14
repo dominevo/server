@@ -101,6 +101,7 @@ never replaces a real dir; every `@dominevo/*` link, root and per-package, point
 at the worktree's own package once it is built or changed by the branch).
 `npm run ship`, `verify:stage` / `verify:push`,
 `test:related` / `test:pkg` and `typecheck:pkg` run it first, so they self-heal.
+If `node_modules` looks broken, run `--link` and report; never install (recovery: `docs/architecture/local-development.md`).
 
 Cursor also has `.cursor/rules/dominevo-model-routing.mdc` (always on).
 

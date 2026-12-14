@@ -12,6 +12,13 @@ not investigate code behaviour or invent facts — if something you were asked
 to write is not supported by what you were given or by the file you are
 editing, say so instead of guessing.
 
+## Worktrees
+
+In a worktree never run `npm install` / `npm ci` (it rewrites the main clone's
+`node_modules`). If `node_modules` looks broken run
+`bash scripts/worktree-setup.sh --link` and report to the coordinator instead of
+installing (`docs/architecture/local-development.md`).
+
 ## Token budget
 
 Knowledge via the `dominevo-dev` MCP: `search_knowledge`, then `read_section`

@@ -34,6 +34,7 @@ repo path mentioned must resolve.
 | [architecture/capabilities.md](architecture/capabilities.md) | you are adding or changing a capability |
 | [architecture/addon-lifecycle.md](architecture/addon-lifecycle.md) | an addon will not start, or keeps restarting |
 | [architecture/data-planes.md](architecture/data-planes.md) | you are touching frames, decode or streaming |
+| [architecture/local-development.md](architecture/local-development.md) | you are setting up the repository, or starting a worktree for a parallel worker |
 | [architecture/testing.md](architecture/testing.md) | a spec times out under load, or you add a timing-bound spec |
 | [architecture/device-model.md](architecture/device-model.md) | you are writing a device provider |
 | [architecture/records.md](architecture/records.md) | you are persisting an addon's own facts, a list of entries, or a credential in a row (`ctx.records`) |

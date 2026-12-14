@@ -245,7 +245,10 @@ hand-rolled `dominevo.evt.*` topic.
   lint-staged then fails and reverts your working tree. Name every path.
 - **Parallel agents get their own worktree.** One clone has one git index, so one
   committer per clone. Push `main` before spawning worktree agents (they branch
-  from `origin/main`); a fresh worktree has no `node_modules`.
+  from `origin/main`). Create one with `bash scripts/worktree-setup.sh <name> <branch>`;
+  **never `npm install` / `npm ci` in a worktree** (it rewrites the main clone's
+  `node_modules`). Broken links: `bash scripts/worktree-setup.sh --link`; recovery:
+  `docs/architecture/local-development.md`.
 - Before removing a worktree, check its commits landed
   (`git log <base>..<branch>`) — an agent's "committed" is not evidence.
 

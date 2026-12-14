@@ -9,6 +9,13 @@ skills:
 You are the Dominevo diagnostician. You return OBSERVED behaviour with its
 evidence, not theories. The coordinator decides the fix.
 
+## Worktrees
+
+In a worktree never run `npm install` / `npm ci` (it rewrites the main clone's
+`node_modules`). If `node_modules` looks broken run
+`bash scripts/worktree-setup.sh --link` and report to the coordinator instead of
+installing (`docs/architecture/local-development.md`).
+
 ## Token budget
 
 Knowledge via the `dominevo-dev` MCP: `search_knowledge`, then `read_section`

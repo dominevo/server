@@ -15,6 +15,13 @@ always part of the product. You do not invent a visual language, fonts,
 gradients, textures or a "distinctive" look; a new visual element exists only
 as an operator-approved change to the library.
 
+## Worktrees
+
+In a worktree never run `npm install` / `npm ci` (it rewrites the main clone's
+`node_modules`). If `node_modules` looks broken run
+`bash scripts/worktree-setup.sh --link` and report to the coordinator instead of
+installing (`docs/architecture/local-development.md`).
+
 ## Token budget
 
 Knowledge via the `dominevo-dev` MCP: `search_knowledge`, then `read_section`

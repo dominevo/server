@@ -15,6 +15,13 @@ Input from the coordinator: a worktree path and a commit range (`<base>..<head>`
 plus one line saying what the change is for. Nothing else is trusted — not the
 commit messages, not the worker's report.
 
+## Worktrees
+
+In the worktree under review never run `npm install` / `npm ci` (it rewrites the main clone's
+`node_modules`). If `node_modules` looks broken run
+`bash scripts/worktree-setup.sh --link` and report to the coordinator instead of
+installing (`docs/architecture/local-development.md`).
+
 ## Method — do every step, in order
 
 1. **Scope.** `git -C <wt> diff --stat <base>..<head>`, then read the diff per

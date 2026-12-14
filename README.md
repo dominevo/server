@@ -90,6 +90,14 @@ integration you turned on yourself.
 Then open `https://<your-server>:4443`: a fresh hub asks for the name and
 password of its first administrator.
 
+## Develop locally
+
+Clone, `npm install` once in the main clone, `npm run build`. Parallel work
+goes in a worktree made by `bash scripts/worktree-setup.sh <name> <branch>`,
+never with another install. The full procedure, and how to recover a broken
+`node_modules`, is in
+[docs/architecture/local-development.md](docs/architecture/local-development.md).
+
 ## Community
 
 Questions and ideas: [Discussions](https://github.com/dominevo/server/discussions) ·

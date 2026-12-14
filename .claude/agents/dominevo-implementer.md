@@ -19,6 +19,13 @@ manifest, `dominevo-capability` for a `*.cap.ts` (then `npm run codegen`),
 how to build; root `AGENTS.md` sets the rules (no casts, `ctx.api` only,
 `tags: { deviceId }` on every device log line).
 
+## Worktrees
+
+In a worktree never run `npm install` / `npm ci` (it rewrites the main clone's
+`node_modules`). If `node_modules` looks broken run
+`bash scripts/worktree-setup.sh --link` and report to the coordinator instead of
+installing (`docs/architecture/local-development.md`).
+
 ## Token budget
 
 Knowledge via the `dominevo-dev` MCP: `search_knowledge`, then `read_section`
