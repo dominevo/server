@@ -24,8 +24,10 @@
  * Booting first, it left the hub locked `key-missing`.
  */
 import {
+  auditSourceCapability,
   BaseAddon,
   EventCategory,
+  type IAuditSourceProvider,
   type IKeychainAdminProvider,
   type IKeychainProvider,
   keychainAdminCapability,
@@ -33,11 +35,12 @@ import {
   type ProviderRegistration,
 } from '@dominevo/types'
 import { buildKeySourceCandidates } from './key-sources.js'
+import { listKeychainAuditSource } from './keychain-audit-source.js'
 import { applyKeychainResetTrigger } from './keychain-reset-trigger.js'
 import { type KeychainLogger, KeychainService } from './keychain-service.js'
-import { keychainRecordKinds } from './record-kinds.js'
 import { type KeychainDoor, KeychainRepository } from './keychain-store.js'
 import { createKeychainUsageCheck } from './keychain-usage.js'
+import { keychainRecordKinds } from './record-kinds.js'
 
 const DAY_MS = 24 * 60 * 60_000
 
@@ -142,9 +145,13 @@ export class KeychainAddon extends BaseAddon {
       resetReport: () => service.resetReport(),
       acknowledgeReset: (input) => service.acknowledgeReset(input.caller.userId),
     }
+    const auditSource: IAuditSourceProvider = {
+      listAudit: (input) => listKeychainAuditSource((limit) => service.listAudit(limit), input),
+    }
     return [
       { capability: keychainCapability, provider: keychain },
       { capability: keychainAdminCapability, provider: admin },
+      { capability: auditSourceCapability, provider: auditSource },
     ]
   }
 

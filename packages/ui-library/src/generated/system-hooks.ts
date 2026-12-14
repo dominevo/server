@@ -323,6 +323,9 @@ export const useAudioMetricsGetCurrentSnapshot: typeof trpc.audioMetrics.getCurr
 /** Generated alias around `trpc.audioMetrics.getHistory.useQuery`. */
 export const useAudioMetricsGetHistory: typeof trpc.audioMetrics.getHistory.useQuery = /*#__PURE__*/ alias(() => trpc.audioMetrics.getHistory.useQuery)
 
+/** Generated alias around `trpc.audit.list.useQuery`. */
+export const useAuditList: typeof trpc.audit.list.useQuery = /*#__PURE__*/ alias(() => trpc.audit.list.useQuery)
+
 /** Generated alias around `trpc.automationControl.enable.useMutation`. */
 export const useAutomationControlEnable: typeof trpc.automationControl.enable.useMutation = /*#__PURE__*/ alias(() => trpc.automationControl.enable.useMutation)
 

@@ -39,6 +39,8 @@ import { audioAnalysisCapability } from '@dominevo/types'
 import { audioAnalyzerCapability } from '@dominevo/types'
 import { audioCodecCapability } from '@dominevo/types'
 import { audioMetricsCapability } from '@dominevo/types'
+import { auditCapability } from '@dominevo/types'
+import { auditSourceCapability } from '@dominevo/types'
 import { authProviderCapability } from '@dominevo/types'
 import { automationControlCapability } from '@dominevo/types'
 import { backupCapability } from '@dominevo/types'
@@ -1529,6 +1531,48 @@ export function createCapRouter_audioMetrics(
         const p = resolveProvider('audio-metrics', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getHistory(methodInput as any)
+      }),
+  })
+}
+
+// ── audit (singleton) ───────────────────────────────────────────────
+
+type AuditProvider = InferProvider<typeof auditCapability>
+
+export function createCapRouter_audit(
+  getProvider: (ctx: TrpcContext) => AuditProvider | null,
+  createRemoteProxy?: (capName: string, nodeId: string) => AuditProvider | null,
+) {
+  return trpcRouter({
+    list: adminProcedure
+      .input(auditCapability.methods.list.input.loose())
+      .output(auditCapability.methods.list.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('audit', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.list(methodInput as any)
+      }),
+  })
+}
+
+// ── audit-source (collection) ────────────────────────────────────────
+
+type AuditSourceProvider = InferProvider<typeof auditSourceCapability>
+
+export function createCapRouter_auditSource(
+  getProvider: (ctx: TrpcContext, addonId?: string) => AuditSourceProvider | null,
+  createRemoteProxy?: (capName: string, nodeId: string) => AuditSourceProvider | null,
+) {
+  return trpcRouter({
+    listAudit: adminProcedure
+      .input(auditSourceCapability.methods.listAudit.input.loose())
+      .output(auditSourceCapability.methods.listAudit.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, addonId, ...methodInput } = input as { nodeId?: string; addonId?: string } & Record<string, unknown>
+        const p = resolveProvider('audit-source', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listAudit(methodInput as any)
       }),
   })
 }
@@ -19742,6 +19786,8 @@ export interface GeneratedCapabilityRouterMap {
   readonly audioAnalyzer: ReturnType<typeof createCapRouter_audioAnalyzer>
   readonly audioCodec: ReturnType<typeof createCapRouter_audioCodec>
   readonly audioMetrics: ReturnType<typeof createCapRouter_audioMetrics>
+  readonly audit: ReturnType<typeof createCapRouter_audit>
+  readonly auditSource: ReturnType<typeof createCapRouter_auditSource>
   readonly authProvider: ReturnType<typeof createCapRouter_authProvider>
   readonly automationControl: ReturnType<typeof createCapRouter_automationControl>
   readonly backup: ReturnType<typeof createCapRouter_backup>

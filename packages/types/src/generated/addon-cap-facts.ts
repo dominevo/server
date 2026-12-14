@@ -46,6 +46,8 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "audio-analyzer",
   "audio-codec",
   "audio-metrics",
+  "audit",
+  "audit-source",
   "auth-provider",
   "automation-control",
   "backup",

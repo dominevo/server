@@ -149,6 +149,45 @@ export {
   AlertStatusSchema,
   alertsCapability,
 } from './alerts.cap.js'
+export type {
+  AuditListInput,
+  AuditListResult,
+  AuditUnanswered,
+  IAuditProvider,
+} from './audit.cap.js'
+export {
+  AuditListInputSchema,
+  AuditListResultSchema,
+  AuditUnansweredSchema,
+  auditCapability,
+} from './audit.cap.js'
+export type {
+  AuditCursor,
+  AuditFilter,
+  AuditOutcome,
+  AuditRow,
+  AuditSourcePage,
+  AuditSourceQuery,
+  AuditSubject,
+  IAuditSourceProvider,
+} from './audit-source.cap.js'
+export {
+  AUDIT_MAX_LIMIT,
+  AUDIT_OUTCOMES,
+  AUDIT_SYSTEM_ACTOR,
+  AuditCursorSchema,
+  AuditFilterSchema,
+  AuditOutcomeSchema,
+  AuditRowSchema,
+  AuditSourcePageSchema,
+  AuditSourceQuerySchema,
+  AuditSubjectSchema,
+  auditSourceCapability,
+  compareAuditRows,
+  isAfterAuditCursor,
+  matchesAuditFilter,
+  pageAuditRows,
+} from './audit-source.cap.js'
 export { audioAnalysisCapability, type IAudioAnalysisProvider } from './audio-analysis.cap.js'
 export type {
   AudioAnalyzerGlobalConfig,
@@ -4591,6 +4630,8 @@ import type { alarmPanelCapability } from './alarm-panel.cap.js'
 import type { alertsCapability } from './alerts.cap.js'
 import type { ambientLightSensorCapability } from './ambient-light-sensor.cap.js'
 import type { audioAnalysisCapability } from './audio-analysis.cap.js'
+import type { auditCapability } from './audit.cap.js'
+import type { auditSourceCapability } from './audit-source.cap.js'
 import type { audioAnalyzerCapability } from './audio-analyzer.cap.js'
 import type { audioCodecCapability } from './audio-codec.cap.js'
 import type { audioMetricsCapability } from './audio-metrics.cap.js'
@@ -5009,6 +5050,8 @@ type AnyCapability =
   | typeof meshNetworkCapability
   | typeof placesCapability
   | typeof sharingCapability
+  | typeof auditCapability
+  | typeof auditSourceCapability
   | typeof personalDeviceAppCapability
   | typeof notificationBucketsCapability
   | typeof userManagementCapability

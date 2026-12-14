@@ -107,6 +107,8 @@
   "audioCodec.pushPcm": "admin",
   "audioMetrics.getCurrentSnapshot": "device",
   "audioMetrics.getHistory": "device",
+  "audit.list": "admin",
+  "auditSource.listAudit": "admin",
   "authProvider.getLoginUrl": "admin",
   "authProvider.handleCallback": "admin",
   "authProvider.validateCredentials": "admin",

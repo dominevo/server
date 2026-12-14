@@ -704,3 +704,14 @@ screen polls `auth.pollSignInApproval` (needs the same PKCE challenge) and, on
 `approved`, redeems the handoff code with its verifier through
 `auth.redeemHandoffCode`. `refused` and `expired` are typed states. Without a
 public origin the passkey can run on, the old hint stays.
+
+## One audit record, rows kept by their owners (D1175)
+
+Two caps carry "who did what". `audit-source` is a collection: an addon that acts keeps
+its own audit rows in its own ledger and offers a newest-first page through `listAudit`
+(local-auth adapts `auth_audit`, the keychain adapts its audit list, the media library
+keeps its own 90-day kind). `audit` is a hub singleton owned by local-auth: `list`
+(admin) fans out over the sources with `ctx.api`, merges by `at`, keeps one cursor per
+source and names a source that did not answer in `unanswered`. It keeps no copy.
+A source is added with a provider and a manifest line; an action writes its row where it
+happens, a failed or skipped action included.

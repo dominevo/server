@@ -14,9 +14,9 @@ import type {
   RecordKindHandle,
   SettingsStoreClient,
 } from '@dominevo/types'
-import { readAllRows } from '../records/read-all-rows.js'
 import type { AuthAuditBody } from '../builtins/local-auth/record-kinds.js'
 import { localAuthRecordKinds } from '../builtins/local-auth/record-kinds.js'
+import { readAllRows } from '../records/read-all-rows.js'
 
 /**
  * @durable class=ledger owner=local-auth
@@ -238,6 +238,46 @@ export class AuthAuditLog {
       .filter((r): r is AuthAuditRecord => r !== null)
       .toSorted((a, b) => b.at - a.at)
       .slice(0, limit)
+  }
+
+  /**
+   * Every row in `[since, until]`, newest first — the read the `audit-source`
+   * adapter pages over. The rows are the ones `list` serves; only the window
+   * and the absence of a row count differ (90 days of one hub's auth events).
+   */
+  async listWindow(window: {
+    readonly since?: number
+    readonly until?: number
+  }): Promise<readonly AuthAuditRecord[]> {
+    const kind = this.kind
+    const inWindow = (r: AuthAuditRecord): boolean =>
+      (window.since === undefined || r.at >= window.since) &&
+      (window.until === undefined || r.at <= window.until)
+    if (kind !== null) {
+      const rows = await readAllRows(kind, {
+        ...(window.since !== undefined ? { atFrom: window.since } : {}),
+        ...(window.until !== undefined ? { atTo: window.until } : {}),
+      })
+      return rows
+        .map((row) =>
+          parseRecord({
+            id: row.id,
+            at: row.at,
+            action: row.data.action,
+            userId: row.data.userId,
+            ip: row.data.ip,
+            detail: row.data.detail,
+            credentialId: row.data.credentialId,
+          }),
+        )
+        .filter((r): r is AuthAuditRecord => r !== null)
+        .toSorted((a, b) => b.at - a.at)
+    }
+    const rows = await this.store!.query.query({ collection: AUTH_AUDIT_COLLECTION })
+    return rows
+      .map((row) => parseRecord(row.data))
+      .filter((r): r is AuthAuditRecord => r !== null && inWindow(r))
+      .toSorted((a, b) => b.at - a.at)
   }
 
   /** Delete rows older than 90 days. Returns how many. */

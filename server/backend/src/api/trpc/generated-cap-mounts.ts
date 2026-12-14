@@ -49,6 +49,8 @@ import {
   audioAnalyzerCapability,
   audioCodecCapability,
   audioMetricsCapability,
+  auditCapability,
+  auditSourceCapability,
   automationControlCapability,
   backupCapability,
   batteryCapability,
@@ -294,6 +296,8 @@ import {
   createCapRouter_audioAnalyzer,
   createCapRouter_audioCodec,
   createCapRouter_audioMetrics,
+  createCapRouter_audit,
+  createCapRouter_auditSource,
   createCapRouter_automationControl,
   createCapRouter_backup,
   createCapRouter_battery,
@@ -762,6 +766,22 @@ export function mountAllCaps(services: MountAllCapsServices) {
         reg?.getSingleton<InferProvider<typeof audioMetricsCapability>>('audio-metrics') ?? null,
       remoteCapProxy,
     ),
+    audit: createCapRouter_audit(
+      (_ctx) => reg?.getSingleton<InferProvider<typeof auditCapability>>('audit') ?? null,
+      remoteCapProxy,
+    ),
+    auditSource: createCapRouter_auditSource((_ctx, addonId) => {
+      if (!reg) return null
+      if (addonId !== undefined) {
+        return reg.getProviderByAddonId<InferProvider<typeof auditSourceCapability>>(
+          'audit-source',
+          addonId,
+        )
+      }
+      const entries =
+        reg.getCollectionEntries<InferProvider<typeof auditSourceCapability>>('audit-source')
+      return entries[0]?.[1] ?? null
+    }, remoteCapProxy),
     automationControl: createCapRouter_automationControl(
       (_ctx) =>
         requireDeviceScoped(reg, 'automation-control') as InferProvider<

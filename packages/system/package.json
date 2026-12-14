@@ -205,6 +205,9 @@
           },
           {
             "name": "keychain-admin"
+          },
+          {
+            "name": "audit-source"
           }
         ]
       },
@@ -524,6 +527,12 @@
           },
           {
             "name": "permissions"
+          },
+          {
+            "name": "audit-source"
+          },
+          {
+            "name": "audit"
           }
         ]
       },

@@ -100,6 +100,8 @@
   "audioCodec.pushPcm": "protected",
   "audioMetrics.getCurrentSnapshot": "protected",
   "audioMetrics.getHistory": "protected",
+  "audit.list": "admin",
+  "auditSource.listAudit": "admin",
   "authProvider.getLoginUrl": "admin",
   "authProvider.handleCallback": "admin",
   "authProvider.validateCredentials": "admin",

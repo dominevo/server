@@ -16,6 +16,7 @@ import type { alertsCapability } from '../capabilities/alerts.cap.js'
 import type { appsCapability } from '../capabilities/apps.cap.js'
 import type { audioAnalyzerCapability } from '../capabilities/audio-analyzer.cap.js'
 import type { audioCodecCapability } from '../capabilities/audio-codec.cap.js'
+import type { auditCapability } from '../capabilities/audit.cap.js'
 import type { backupCapability } from '../capabilities/backup.cap.js'
 import type { boardKeySourceCapability } from '../capabilities/board-key-source.cap.js'
 import type { brokerCapability } from '../capabilities/broker.cap.js'
@@ -109,6 +110,7 @@ export interface SystemProxy {
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'getNavBadges'>
   readonly audioAnalyzer: Pick<InferProvider<typeof audioAnalyzerCapability>, 'analyseChunk' | 'classify' | 'attachDevice' | 'isReady' | 'dispose' | 'reprobeAudioEngine'>
   readonly audioCodec: Pick<InferProvider<typeof audioCodecCapability>, 'listSupportedCodecs' | 'canHandle' | 'createDecodeSession' | 'createEncodeSession' | 'closeSession' | 'pushEncodedFrame' | 'pullPcm' | 'pushPcm' | 'pullEncoded' | 'flushEncode' | 'listActiveSessions'>
+  readonly audit: Pick<InferProvider<typeof auditCapability>, 'list'>
   readonly backup: Pick<InferProvider<typeof backupCapability>, 'listDestinations' | 'trigger' | 'listRuns' | 'cancel' | 'list' | 'listLocations' | 'getEntries' | 'restore' | 'getEncryption' | 'setupEncryption' | 'disableEncryption' | 'checkBackupKey' | 'delete' | 'listArchives' | 'upsertDestinationPolicy' | 'previewSchedule' | 'listSchedules' | 'listAvailableDatabases' | 'upsertSchedule' | 'deleteSchedule'>
   readonly boardKeySource: Pick<InferProvider<typeof boardKeySourceCapability>, 'listSources' | 'listBoards' | 'getBoardKey'>
   readonly broker: Pick<InferProvider<typeof brokerCapability>, 'getBrokerConfig' | 'publish' | 'subscribe' | 'unsubscribe' | 'getState' | 'getStatus'>
@@ -309,6 +311,10 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     pullEncoded: (input?: unknown) => dispatch('audioCodec', 'pullEncoded', 'query', input),
     flushEncode: (input?: unknown) => dispatch('audioCodec', 'flushEncode', 'mutation', input),
     listActiveSessions: (input?: unknown) => dispatch('audioCodec', 'listActiveSessions', 'query', input),
+  }
+
+  const auditInterface = {
+    list: (input?: unknown) => dispatch('audit', 'list', 'query', input),
   }
 
   const backupInterface = {
@@ -1381,6 +1387,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     apps: appsInterface,
     audioAnalyzer: audioAnalyzerInterface,
     audioCodec: audioCodecInterface,
+    audit: auditInterface,
     backup: backupInterface,
     boardKeySource: boardKeySourceInterface,
     broker: brokerInterface,
