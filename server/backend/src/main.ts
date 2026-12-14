@@ -115,6 +115,7 @@ import {
 } from './api/static/precompressed-asset.js'
 import {
   IMMUTABLE_ASSET_CACHE,
+  NO_UPDATE_HEADERS,
   answerManifest,
   resolveNativeAsset,
 } from './api/static/expo-updates-response'
@@ -1927,10 +1928,14 @@ async function bootstrap() {
     return served ? path.join(path.dirname(served.staticDir), 'viewer-native') : null
   }
   fastify.get(`${VIEWER_MOUNT}/_updates/manifest`, async (request, reply) => {
+    // Runtime and platform only: enough to see which app builds ask, no IP, no user-agent.
+    const asked = `platform ${JSON.stringify(request.headers['expo-platform'] ?? null)}, runtime ${JSON.stringify(request.headers['expo-runtime-version'] ?? null)}`
     const root = await nativeUpdatesRoot()
     if (root === null) {
-      viewerOtaLogger.debug('manifest 204: viewer UI is not served, no native bundle root')
-      return reply.status(204).send()
+      viewerOtaLogger.info(
+        `manifest 204: viewer UI is not served, no native bundle root (${asked})`,
+      )
+      return reply.headers(NO_UPDATE_HEADERS).status(204).send()
     }
     const outcome = answerManifest(
       root,
@@ -1942,11 +1947,11 @@ async function bootstrap() {
       `dominevo-${randomBytes(8).toString('hex')}`,
     )
     if (outcome.kind === 'refusal') {
-      if (outcome.status === 204) viewerOtaLogger.debug(`manifest 204: ${outcome.reason}`)
+      if (outcome.status === 204) viewerOtaLogger.info(`manifest 204: ${outcome.reason} (${asked})`)
       else viewerOtaLogger.warn(`manifest ${outcome.status}: ${outcome.reason}`)
-      return reply.status(outcome.status).send()
+      return reply.headers(outcome.headers).status(outcome.status).send()
     }
-    viewerOtaLogger.info(`manifest 200: ${outcome.note}`)
+    viewerOtaLogger.info(`manifest 200: ${outcome.note} (${asked})`)
     reply.headers(outcome.headers)
     return reply.status(200).send(outcome.body)
   })

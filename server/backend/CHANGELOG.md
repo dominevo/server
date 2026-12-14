@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Viewer update checks no longer fail with 'Failed to parse manifest JSON' when no update matches the app
+
 ## [0.1.132] - 2026-12-14
 
 ### Changed

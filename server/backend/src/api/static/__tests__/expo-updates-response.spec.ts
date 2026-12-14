@@ -3,6 +3,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  NO_UPDATE_HEADERS,
   answerManifest,
   expoSignatureHeader,
   parseSlot,
@@ -68,6 +69,16 @@ describe('expo updates response', () => {
     const out = answerManifest(root, { platformHeader: 'ios', runtimeHeader: '0.1.7' }, BOUNDARY)
     expect(out).toMatchObject({ kind: 'refusal', status: 204 })
     expect(out.kind === 'refusal' && out.reason).toContain('runtime mismatch')
+    // Without expo-protocol-version the client parses the empty 204 as a manifest.
+    expect(out.kind === 'refusal' && out.headers['expo-protocol-version']).toBe('1')
+  })
+
+  it('every 204 refusal carries the protocol headers (no bundle staged too)', () => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'empty-'))
+    const none = answerManifest(empty, { platformHeader: 'ios', runtimeHeader: '0.1.11' }, BOUNDARY)
+    fs.rmSync(empty, { recursive: true })
+    expect(none.kind === 'refusal' && none.headers['expo-protocol-version']).toBe('1')
+    expect(NO_UPDATE_HEADERS['expo-protocol-version']).toBe('1')
   })
 
   it('answers 204 when no bundle is staged and 400 for a bad platform', () => {

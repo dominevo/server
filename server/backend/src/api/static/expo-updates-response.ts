@@ -162,6 +162,8 @@ export type ManifestOutcome =
       readonly kind: 'refusal'
       readonly status: 204 | 400
       readonly reason: string
+      /** A 204 without `expo-protocol-version` is parsed as a manifest by the client. */
+      readonly headers: Readonly<Record<string, string>>
     }
 
 const PROTOCOL_HEADERS = {
@@ -169,6 +171,9 @@ const PROTOCOL_HEADERS = {
   'expo-sfv-version': '0',
   'cache-control': 'private, max-age=0',
 } as const
+
+/** Headers of a bare "no update" answer: the client reads a 204 as such only with them. */
+export const NO_UPDATE_HEADERS: Readonly<Record<string, string>> = PROTOCOL_HEADERS
 
 /** Header value for the signature the CI computed over `manifest.json`. */
 export function expoSignatureHeader(signature: string): string {
@@ -210,6 +215,7 @@ export function answerManifest(
     return {
       kind: 'refusal',
       status: 400,
+      headers: NO_UPDATE_HEADERS,
       reason: 'bad or missing expo-platform header',
     }
   }
@@ -217,6 +223,7 @@ export function answerManifest(
     return {
       kind: 'refusal',
       status: 400,
+      headers: NO_UPDATE_HEADERS,
       reason: 'missing expo-runtime-version header',
     }
   }
@@ -227,6 +234,7 @@ export function answerManifest(
     return {
       kind: 'refusal',
       status: 204,
+      headers: NO_UPDATE_HEADERS,
       reason: `${loaded.reason} (${platform}, ${served}): ${loaded.detail}`,
     }
   }
@@ -235,6 +243,7 @@ export function answerManifest(
     return {
       kind: 'refusal',
       status: 204,
+      headers: NO_UPDATE_HEADERS,
       reason: `runtime mismatch (${platform}, ${served}): client ${request.runtimeHeader}, bundle ${bundle.runtimeVersion}`,
     }
   }
