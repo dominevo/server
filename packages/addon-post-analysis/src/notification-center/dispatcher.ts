@@ -43,18 +43,14 @@ import {
   type ViewerLinkBase,
   vocabTextFor,
 } from '@dominevo/types'
-import { frameworkCatalogLookup, installedCatalogLookup } from '@dominevo/types/node'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { MintLiveViewGrantResult } from './live-view-grant.js'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcVerdictSourceMedia } from './action-token.js'
 import { deliverableNotification } from './deliverable-fields.js'
 import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
-import {
-  KEYED_LABEL_RESERVED_PARAMS,
-  localizedEventLabelParam,
-  localizedFaultParams,
-  localizedItemParam,
-} from './keyed-label-params.js'
+import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
+import { localizedRowParams } from './localized-text-params.js'
 import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
 
 // The gate's OWN input shape, defined where the gate is. Two copies of a shape
@@ -4485,12 +4481,7 @@ export function buildTemplateVars(
       ? { changes: alarmChangesText(texts, systemEvent.alarmSource, systemEvent.alarmFollowers) }
       : {}),
     ...systemEventParamsForTemplate(systemEvent?.textParams),
-    ...localizedConsumableItem(texts, systemEvent?.textParams),
-    // The provider's own words, from the framework catalog in the recipient's language.
-    ...localizedItemParam(systemEvent?.textParams, frameworkCatalogLookup(texts.language)),
-    ...localizedFaultParams(systemEvent?.textParams, frameworkCatalogLookup(texts.language)),
-    // An addon event's label is a key in the ADDON's namespace: only installed catalogs hold it.
-    ...localizedEventLabelParam(systemEvent?.textParams, installedCatalogLookup(texts.language)),
+    ...localizedRowParams(texts, systemEvent?.textParams),
     ...commandActionLabel(texts, systemEvent?.textParams?.['actionId']),
     ...(deviceLabel !== undefined ? { deviceLabel } : {}),
     // After the frozen params: the type word follows the language the catalog
@@ -4536,19 +4527,6 @@ function deviceLabelParam(
  * label in the language this row is rendered in. Intake froze only the action
  * id, so the words follow the catalog language, not the intake's.
  */
-/** The item's noun in the notification language. An unknown key keeps the frozen label. */
-function localizedConsumableItem(
-  texts: NcTextCatalog,
-  params: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-  const key = params?.['itemKey']
-  if (key === undefined || key.length === 0) return {}
-  const catalogKey = `consumable.item.${key}`
-  if (!texts.has(catalogKey)) return {}
-  const label = texts.text({ key: catalogKey })
-  return label.length === 0 ? {} : { item: label }
-}
-
 function commandActionLabel(
   texts: NcTextCatalog,
   actionId: string | undefined,

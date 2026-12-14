@@ -250,7 +250,7 @@ describe('state summary — content', () => {
       ports({ alerts }),
     )
     expect(at25.count).toBe(1)
-    expect(at25.text).toContain('• Filtro 20%')
+    expect(at25.text).toContain('• filter 20%')
     // The default (15) hears neither episode.
     expect(collect(rule({ kinds: ['device-consumable-low'] }), ports({ alerts })).itemCount).toBe(0)
   })
@@ -336,6 +336,24 @@ describe('state summary — content', () => {
     )
   })
 
+  it('an Italian summary names a provider item through the catalog, not the provider English label', () => {
+    const text = stateSummaryText({
+      texts: new NcTextCatalog({ language: 'it' }),
+      summary: collect(
+        rule({ kinds: ['device-consumable-low'] }),
+        ports({
+          alerts: () => [
+            providerLow(4385, 'cleanWater', 'Clean water tank', 'tank', NOW - 3_600_000),
+          ],
+        }),
+      ),
+      nowMs: NOW,
+      timeZone: 'UTC',
+    })
+    expect(text.text).toContain('acqua pulita')
+    expect(text.text).not.toContain('Clean water tank')
+  })
+
   it('one consumables section when the rule lists several consumable kinds (D934)', () => {
     const alerts = () => [
       providerLow(4385, 'cleanWater', 'acqua pulita', 'tank', NOW - 4_000_000),
@@ -354,9 +372,9 @@ describe('state summary — content', () => {
         'Consumables:',
         'Lavastoviglie:',
         '• brillantante running out',
-        '• sale running out',
+        '• salt running out',
         'Robot piano terra:',
-        '• acqua pulita nearly empty',
+        '• clean water nearly empty',
         '• Sensor Dirty 0%',
         '• Wheel Dirty 0%',
       ].join('\n'),

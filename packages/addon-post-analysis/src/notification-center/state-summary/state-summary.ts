@@ -17,6 +17,7 @@
 import type { NcRule, NcRuleInput } from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
 import { frozenDeviceLabel, type NcDeviceNameResolver } from '../device-directory.js'
+import { localizedRowParams } from '../localized-text-params.js'
 import { evaluateRule, NC_SYSTEM_DEVICE_ID, type NcRuleSubject } from '../rule-engine.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import {
@@ -208,6 +209,7 @@ function lineOf(input: NcStateSummaryTextInput, item: NcStateItem): string {
     key: item.lineKey,
     vars: {
       ...item.params,
+      ...localizedRowParams(input.texts, item.params),
       since,
       ...(deviceLabel !== undefined ? { deviceLabel } : {}),
     },
