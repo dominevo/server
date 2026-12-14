@@ -26,16 +26,20 @@ import { spyLogger } from './push-test-support.js'
 const admin: CapCaller = { userId: 'root', isAdmin: true }
 const ann: CapCaller = { userId: 'ann', isAdmin: false }
 
+const bob: CapCaller = { userId: 'bob', isAdmin: false }
+
 async function setup(): Promise<{
   readonly door: IIntegrationInstancesProvider
   readonly store: BucketStore
+  readonly touched: () => number
 }> {
   const memory = makeInMemoryRecords('provider-personal-devices', { now: () => 1_000 })
   await memory.records.declare(personalDeviceBucketRecordKinds)
   const store = BucketStore.of(memory.records)
   await store.seedSystemBuckets(1_000)
   let n = 0
-  const service = new BucketService({
+  let calls = 0
+  const real = new BucketService({
     store,
     posts: BucketPostStore.of(memory.records),
     deliver: async () => ({
@@ -43,13 +47,18 @@ async function setup(): Promise<{
       recipients: [],
     }),
     users: async () =>
-      [admin, ann].map((c) => ({ id: c.userId, isAdmin: c.isAdmin, disabled: false })),
+      [admin, ann, bob].map((c) => ({ id: c.userId, isAdmin: c.isAdmin, disabled: false })),
     limiter: new BucketSendLimiter(),
     senderLimiter: new BucketSendLimiter(),
     now: () => 1_000,
     newId: () => `bucket-${(n += 1)}`,
     logger: spyLogger(),
   })
+  const service = {
+    create: (...a: Parameters<typeof real.create>) => ((calls += 1), real.create(...a)),
+    update: (...a: Parameters<typeof real.update>) => ((calls += 1), real.update(...a)),
+    delete: (...a: Parameters<typeof real.delete>) => ((calls += 1), real.delete(...a)),
+  }
   const door = buildAppTargetInstances({
     logger: spyLogger(),
     registrations: async () => [],
@@ -58,7 +67,7 @@ async function setup(): Promise<{
     buckets: () => store.list(),
     bucketWrites: service,
   })
-  return { door, store }
+  return { door, store, touched: () => calls }
 }
 
 describe('dominevo-bucket writes', () => {
@@ -150,5 +159,78 @@ describe('dominevo-bucket writes', () => {
         caller: admin,
       }),
     ).rejects.toMatchObject({ i18nCode: 'notification-bucket.invalid-field' })
+  })
+
+  describe('authorization', () => {
+    it("another person's private bucket is not-found to a non-admin, for update and delete", async () => {
+      const { door, store } = await setup()
+      const { id } = await door.createInstance({
+        name: 'Hers',
+        kind: BUCKET_TARGET_KIND,
+        caller: ann,
+      })
+      await expect(
+        door.updateInstance({ id, name: 'Mine now', values: {}, caller: bob }),
+      ).rejects.toMatchObject({ i18nCode: 'notification-bucket.not-found' })
+      await expect(door.deleteInstance({ id, caller: bob })).rejects.toMatchObject({
+        i18nCode: 'notification-bucket.not-found',
+      })
+      expect((await store.get('bucket-1'))?.name).toBe('Hers')
+    })
+
+    it('a bucket a non-admin can see but not manage is not-allowed', async () => {
+      const { door, store } = await setup()
+      const { id } = await door.createInstance({
+        name: 'Shared',
+        kind: BUCKET_TARGET_KIND,
+        caller: ann,
+      })
+      const bucket = (await store.get('bucket-1'))!
+      await store.put({ ...bucket, grants: [{ userId: 'bob', level: 'receive' }] })
+      await expect(
+        door.updateInstance({ id, name: 'X', values: {}, caller: bob }),
+      ).rejects.toMatchObject({ i18nCode: 'notification-bucket.not-allowed' })
+      await expect(door.deleteInstance({ id, caller: bob })).rejects.toMatchObject({
+        i18nCode: 'notification-bucket.not-allowed',
+      })
+    })
+
+    it('a non-admin cannot update a system bucket', async () => {
+      const { door } = await setup()
+      await expect(
+        door.updateInstance({
+          id: bucketTargetId(SYSTEM_BUCKET_IDS.alarm),
+          name: 'X',
+          values: {},
+          caller: bob,
+        }),
+      ).rejects.toMatchObject({ i18nCode: 'notification-bucket.not-allowed' })
+    })
+
+    it('a manage grantee updates but cannot delete', async () => {
+      const { door, store } = await setup()
+      const { id } = await door.createInstance({
+        name: 'Team',
+        kind: BUCKET_TARGET_KIND,
+        caller: ann,
+      })
+      const bucket = (await store.get('bucket-1'))!
+      await store.put({ ...bucket, grants: [{ userId: 'bob', level: 'manage' }] })
+      await door.updateInstance({ id, name: 'Team 2', values: {}, caller: bob })
+      expect((await store.get('bucket-1'))?.name).toBe('Team 2')
+      await expect(door.deleteInstance({ id, caller: bob })).rejects.toMatchObject({
+        i18nCode: 'notification-bucket.not-allowed',
+      })
+      expect(await store.get('bucket-1')).not.toBeNull()
+    })
+
+    it('a missing caller is refused before the service is touched', async () => {
+      const { door, touched } = await setup()
+      await expect(door.createInstance({ name: 'X', kind: BUCKET_TARGET_KIND })).rejects.toThrow()
+      const id = bucketTargetId(SYSTEM_BUCKET_IDS.alarm)
+      await expect(door.updateInstance({ id, name: 'X', values: {} })).rejects.toThrow()
+      await expect(door.deleteInstance({ id })).rejects.toThrow()
+      expect(touched()).toBe(0)
+    })
   })
 })

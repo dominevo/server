@@ -15,6 +15,7 @@ import {
   bucketManagedBy,
   bucketReaches,
   bucketTargetId,
+  type BucketGlyph,
   type CapCaller,
   type ConfigUISchema,
   type INotificationBucketsProvider,
@@ -89,12 +90,21 @@ function invalidField(field: string): Error {
   )
 }
 
-/** The look a form sent: a field left out stays out, a wrong one is refused by name. */
-function lookOf(values: Readonly<Record<string, unknown>> | undefined): {
-  glyph?: ReturnType<typeof BucketGlyphSchema.parse>
+/** The glyph and colour a bucket form sent; a field the form left out is absent. */
+interface BucketLook {
+  glyph?: BucketGlyph
   color?: string
-} {
-  const out: { glyph?: ReturnType<typeof BucketGlyphSchema.parse>; color?: string } = {}
+}
+
+/** The bucket service and the person a bucket-target write is made as. */
+interface BucketWrite {
+  readonly service: NonNullable<AppTargetInstancePorts['bucketWrites']>
+  readonly caller: CapCaller
+}
+
+/** The look a form sent: a field left out stays out, a wrong one is refused by name. */
+function lookOf(values: Readonly<Record<string, unknown>> | undefined): BucketLook {
+  const out: BucketLook = {}
   const glyph = values?.['glyph']
   if (glyph !== undefined && glyph !== '') {
     const parsed = BucketGlyphSchema.safeParse(glyph)
@@ -271,7 +281,7 @@ export function buildAppTargetInstances(
   }
   const scoped = scopeInstancesToCaller(inner, ports.logger, { userScoped: true })
   /** The writes of a bucket target go to the bucket service as the CALLER: it decides who may. */
-  function writes(caller: CapCaller | undefined) {
+  function writes(caller: CapCaller | undefined): BucketWrite {
     const service = ports.bucketWrites
     if (service === undefined || caller === undefined) throw new Error(APP_TARGET_MANAGED_REASON)
     return { service, caller }
@@ -281,10 +291,11 @@ export function buildAppTargetInstances(
     createInstance: async (input) => {
       if (input.kind !== BUCKET_TARGET_KIND) return scoped.createInstance(input)
       const { service, caller } = writes(input.caller)
+      const look = lookOf(input.values)
       const view = await service.create({
         name: input.name,
-        glyph: lookOf(input.values).glyph ?? 'bell',
-        color: lookOf(input.values).color ?? BUCKET_DEFAULT_COLOR,
+        glyph: look.glyph ?? 'bell',
+        color: look.color ?? BUCKET_DEFAULT_COLOR,
         caller,
       })
       return { id: bucketTargetId(view.id) }
