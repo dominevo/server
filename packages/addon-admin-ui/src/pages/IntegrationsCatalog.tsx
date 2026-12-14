@@ -155,7 +155,10 @@ export function IntegrationsCatalogPage({ nav }: IntegrationsCatalogPageProps = 
   useEffect(() => {
     if (setupAddonId === null || setupAddonId.length === 0) return
     setWizardSeed({ addonId: setupAddonId, name: setupAddonId, config: {} })
-    openWizardModal()
+    // `?setup=` is a one-shot landing param: the wizard's own `?wizard=1` entry replaces it, so a
+    // close that goes back over that entry, a reload or a remount never finds it again and
+    // reopens the wizard.
+    openWizardModal(undefined, { consume: ['setup'] })
   }, [setupAddonId, openWizardModal])
   const handleOpenScan = useCallback(() => openScanModal(), [openScanModal])
   const handleCloseScan = closeScanModal
