@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notification buckets can now be created, edited and deleted from Add target (icon and colour), with the same limits as before.
+- The Dominevo app and notification bucket targets show the Dominevo logo in the targets list.
 
 ## [0.1.10] - 2026-12-14
 

@@ -1,9 +1,15 @@
 import { BUCKET_TARGET_KIND, type TargetKind } from '@dominevo/types'
+import { APP_KIND_ICON_MEDIA_TYPE, appKindIconUrl } from './app-kind-icon.js'
 
 /** The one notification target kind this addon contributes: the Dominevo app on a registered phone. */
 export const DOMINEVO_APP_KIND = 'dominevo-app'
 
 const ID_PREFIX = `${DOMINEVO_APP_KIND}-`
+
+/** The logo of a kind, served by this addon; `icon` stays the fallback name. */
+export function logoOf(kind: string): { iconUrl: string; iconMediaType: string } {
+  return { iconUrl: appKindIconUrl(kind), iconMediaType: APP_KIND_ICON_MEDIA_TYPE }
+}
 
 /** The target id of a phone: derived from its device id, never stored. */
 export function appTargetId(deviceId: number): string {
@@ -31,6 +37,7 @@ export function dominevoAppTargetKind(addonId: string): TargetKind {
     kind: DOMINEVO_APP_KIND,
     label: 'Dominevo app',
     icon: 'smartphone',
+    ...logoOf(DOMINEVO_APP_KIND),
     addonId,
     configSchema: { sections: [] },
     supportsDiscovery: false,
@@ -45,6 +52,7 @@ export function dominevoBucketTargetKind(addonId: string): TargetKind {
     kind: BUCKET_TARGET_KIND,
     label: 'Notification bucket',
     icon: 'users',
+    ...logoOf(BUCKET_TARGET_KIND),
   }
 }
 

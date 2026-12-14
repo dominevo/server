@@ -27,7 +27,7 @@ import {
   userError,
   scopeInstancesToCaller,
 } from '@dominevo/types'
-import { DOMINEVO_APP_KIND, appTargetId, deviceIdOfAppTarget } from './app-target-kind.js'
+import { DOMINEVO_APP_KIND, appTargetId, deviceIdOfAppTarget, logoOf } from './app-target-kind.js'
 
 /** The reason every write to a derived target is refused with. */
 export const APP_TARGET_MANAGED_REASON =
@@ -227,6 +227,7 @@ export function buildAppTargetInstances(
           role: 'services',
           canTest: true,
           creatable: false,
+          ...logoOf(DOMINEVO_APP_KIND),
         },
         ...(ports.buckets === undefined
           ? []
@@ -238,6 +239,7 @@ export function buildAppTargetInstances(
                 role: 'services' as const,
                 canTest: false,
                 creatable: ports.bucketWrites !== undefined,
+                ...logoOf(BUCKET_TARGET_KIND),
               },
             ]),
       ],

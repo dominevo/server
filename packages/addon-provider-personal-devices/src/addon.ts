@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import {
   type AddonInitResult,
+  BUCKET_TARGET_KIND,
+  addonRoutesCapability,
+  buildAddonRouteProvider,
   BaseDeviceProvider,
   type ConfigUISchema,
   type CreateDeviceSpec,
@@ -47,6 +50,8 @@ import {
   buildAppNotificationOutput,
   sendResultOf,
 } from './notify/app-notification-output.js'
+import { DOMINEVO_APP_KIND } from './notify/app-target-kind.js'
+import { PERSONAL_DEVICES_ROUTE_ID, appKindIconRoutes } from './notify/app-kind-icon.js'
 import { buildAppTargetInstances } from './notify/app-target-instances.js'
 import { PersonalDevice } from './devices/personal-device.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
@@ -216,12 +221,17 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       send: (deviceId, notification) => push.send(deviceId, notification),
       buckets: { get: (id) => bucketStore.get(id), deliver: (b, n) => fanout.deliver(b, n) },
     })
+    const iconRoutes = buildAddonRouteProvider(
+      PERSONAL_DEVICES_ROUTE_ID,
+      appKindIconRoutes([DOMINEVO_APP_KIND, BUCKET_TARGET_KIND]),
+    )
     return {
       providers: [
         ...regs,
         { capability: integrationInstancesCapability, provider: appTargets },
         { capability: notificationOutputCapability, provider: appOutput },
         { capability: notificationBucketsCapability, provider: buckets },
+        { capability: addonRoutesCapability, provider: iconRoutes },
         { capability: personalDeviceAppCapability, provider: app },
         { capability: deviceRemovalHookCapability, provider: removalHook },
         { capability: doorbellCallCapability, provider: doorbellCall },

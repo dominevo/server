@@ -67,6 +67,9 @@
           },
           {
             "name": "notification-buckets"
+          },
+          {
+            "name": "addon-routes"
           }
         ]
       }
