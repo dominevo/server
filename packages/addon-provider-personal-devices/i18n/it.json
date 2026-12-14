@@ -3,5 +3,8 @@
   "manifest.provider-personal-devices.description": "Telefoni, tablet, e-reader e orologi che l'app Dominevo registra a nome dell'utente connesso e di cui riporta posizione, batteria e rete",
   "call.doorbellTitle": "Campanello",
   "call.pressBody": "Qualcuno è alla porta",
-  "call.missedBody": "Chiamata persa dal campanello"
+  "call.missedBody": "Chiamata persa dal campanello",
+  "bucket-form.title": "Bucket",
+  "bucket-form.glyph": "Icona",
+  "bucket-form.color": "Colore"
 }

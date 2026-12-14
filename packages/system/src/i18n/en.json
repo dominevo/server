@@ -569,5 +569,6 @@
   "notification-bucket.grants-owner-only": "Only the owner of a bucket or an administrator can change who it is shared with",
   "notification-bucket.unknown-user": "A grant names a user who does not exist",
   "notification-bucket.name-reserved": "This name is reserved for a system bucket",
-  "notification-bucket.too-many-buckets": "You already own the most buckets one person can have"
+  "notification-bucket.too-many-buckets": "You already own the most buckets one person can have",
+  "notification-bucket.invalid-field": "The bucket {field} is not valid"
 }

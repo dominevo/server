@@ -196,6 +196,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     const appTargets = buildAppTargetInstances({
       buckets: () => bucketStore.list(),
+      bucketWrites: buckets,
       logger: this.ctx.logger,
       registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
       device: async (deviceId) => {

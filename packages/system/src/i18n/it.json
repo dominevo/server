@@ -569,5 +569,6 @@
   "notification-bucket.grants-owner-only": "Solo il proprietario di un bucket o un amministratore può cambiare con chi è condiviso",
   "notification-bucket.unknown-user": "Una condivisione indica un utente che non esiste",
   "notification-bucket.name-reserved": "Questo nome è riservato a un bucket di sistema",
-  "notification-bucket.too-many-buckets": "Possiedi già il massimo di bucket consentito a una persona"
+  "notification-bucket.too-many-buckets": "Possiedi già il massimo di bucket consentito a una persona",
+  "notification-bucket.invalid-field": "Il campo {field} del bucket non è valido"
 }

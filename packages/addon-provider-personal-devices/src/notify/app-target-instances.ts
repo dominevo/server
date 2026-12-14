@@ -16,7 +16,14 @@ import {
   bucketReaches,
   bucketTargetId,
   type CapCaller,
+  type ConfigUISchema,
+  type INotificationBucketsProvider,
+  BUCKET_DEFAULT_COLOR,
+  BUCKET_GLYPHS,
+  BucketColorSchema,
+  BucketGlyphSchema,
   TARGET_OWNER_KEY,
+  userError,
   scopeInstancesToCaller,
 } from '@dominevo/types'
 import { DOMINEVO_APP_KIND, appTargetId, deviceIdOfAppTarget } from './app-target-kind.js'
@@ -39,6 +46,68 @@ export interface AppTargetInstancePorts {
   test(deviceId: number): Promise<{ readonly success: boolean; readonly error?: string }>
   /** Every bucket. Absent when the addon contributes no bucket targets. */
   buckets?(): Promise<readonly NotificationBucket[]>
+  /**
+   * Writes of a bucket target: the `notification-buckets` provider, which keeps the limit, the
+   * reserved names and the system-bucket protections. Absent: bucket targets are read-only.
+   */
+  bucketWrites?: Pick<INotificationBucketsProvider, 'create' | 'update' | 'delete'>
+}
+
+/** The form of a bucket target: the name is the row's own, the rest is the bucket's look. */
+export const BUCKET_FORM_SCHEMA: ConfigUISchema = {
+  sections: [
+    {
+      id: 'bucket',
+      title: 'Bucket',
+      titleKey: 'provider-personal-devices:bucket-form.title',
+      columns: 1,
+      fields: [
+        {
+          type: 'select',
+          key: 'glyph',
+          label: 'Icon',
+          labelKey: 'provider-personal-devices:bucket-form.glyph',
+          options: BUCKET_GLYPHS.map((glyph) => ({ value: glyph, label: glyph })),
+        },
+        {
+          type: 'color',
+          key: 'color',
+          label: 'Colour',
+          labelKey: 'provider-personal-devices:bucket-form.color',
+        },
+      ],
+    },
+  ],
+}
+
+/** A bucket field the form sent that is not a valid value. */
+function invalidField(field: string): Error {
+  return userError(
+    'notification-bucket.invalid-field',
+    { field },
+    `The bucket ${field} is not valid`,
+  )
+}
+
+/** The look a form sent: a field left out stays out, a wrong one is refused by name. */
+function lookOf(values: Readonly<Record<string, unknown>> | undefined): {
+  glyph?: ReturnType<typeof BucketGlyphSchema.parse>
+  color?: string
+} {
+  const out: { glyph?: ReturnType<typeof BucketGlyphSchema.parse>; color?: string } = {}
+  const glyph = values?.['glyph']
+  if (glyph !== undefined && glyph !== '') {
+    const parsed = BucketGlyphSchema.safeParse(glyph)
+    if (!parsed.success) throw invalidField('glyph')
+    out.glyph = parsed.data
+  }
+  const color = values?.['color']
+  if (color !== undefined && color !== '') {
+    const parsed = BucketColorSchema.safeParse(color)
+    if (!parsed.success) throw invalidField('color')
+    out.color = parsed.data
+  }
+  return out
 }
 
 function refuse(): never {
@@ -87,7 +156,7 @@ export function buildAppTargetInstances(
       configured: true,
       enabled: true,
       kind: BUCKET_TARGET_KIND,
-      formValues: {},
+      formValues: { glyph: bucket.glyph, color: bucket.color },
     }
   }
 
@@ -158,12 +227,15 @@ export function buildAppTargetInstances(
                 functionCap: NOTIFICATION_OUTPUT_CAP,
                 role: 'services' as const,
                 canTest: false,
-                creatable: false,
+                creatable: ports.bucketWrites !== undefined,
               },
             ]),
       ],
     }),
-    instanceFormSchema: async () => ({ sections: [] }),
+    instanceFormSchema: async ({ id, kind }) =>
+      kind === BUCKET_TARGET_KIND || (id !== null && bucketIdOfTarget(id) !== null)
+        ? BUCKET_FORM_SCHEMA
+        : { sections: [] },
     listInstances: async () => all(),
     getInstance: async ({ id }) => {
       if (bucketIdOfTarget(id) !== null || audienceOfTarget(id) !== null) return null
@@ -198,8 +270,44 @@ export function buildAppTargetInstances(
     },
   }
   const scoped = scopeInstancesToCaller(inner, ports.logger, { userScoped: true })
+  /** The writes of a bucket target go to the bucket service as the CALLER: it decides who may. */
+  function writes(caller: CapCaller | undefined) {
+    const service = ports.bucketWrites
+    if (service === undefined || caller === undefined) throw new Error(APP_TARGET_MANAGED_REASON)
+    return { service, caller }
+  }
   return {
     ...scoped,
+    createInstance: async (input) => {
+      if (input.kind !== BUCKET_TARGET_KIND) return scoped.createInstance(input)
+      const { service, caller } = writes(input.caller)
+      const view = await service.create({
+        name: input.name,
+        glyph: lookOf(input.values).glyph ?? 'bell',
+        color: lookOf(input.values).color ?? BUCKET_DEFAULT_COLOR,
+        caller,
+      })
+      return { id: bucketTargetId(view.id) }
+    },
+    updateInstance: async (input) => {
+      const bucketId = bucketIdOfTarget(input.id)
+      if (bucketId === null) return scoped.updateInstance(input)
+      const { service, caller } = writes(input.caller)
+      await service.update({
+        id: bucketId,
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...lookOf(input.values),
+        caller,
+      })
+      return { ok: true }
+    },
+    deleteInstance: async (input) => {
+      const bucketId = bucketIdOfTarget(input.id)
+      if (bucketId === null) return scoped.deleteInstance(input)
+      const { service, caller } = writes(input.caller)
+      await service.delete({ id: bucketId, caller })
+      return { ok: true }
+    },
     listInstances: async (input) => {
       const rows = await scoped.listInstances(input)
       // `mine` is the person's own notifiers screen: a bucket is shared, never theirs.
