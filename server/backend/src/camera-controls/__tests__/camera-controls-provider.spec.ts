@@ -40,7 +40,10 @@ const CALLER: CapCaller = { userId: 'u-alice', isAdmin: false }
 
 const CAN_COMMAND: UserScope = {
   type: 'device',
-  selector: { kind: 'ids', ids: [LOCK, SWITCH, STRANGER, ALARM, OWNED_BY_OTHER, BROKEN, SIREN] },
+  selector: {
+    kind: 'ids',
+    ids: [LOCK, SWITCH, STRANGER, ALARM, OWNED_BY_OTHER, BROKEN, SIREN, TAG_ONLY],
+  },
   access: ['view', 'create'],
 }
 const VIEW_ONLY: UserScope = { ...CAN_COMMAND, access: ['view'] }
@@ -78,6 +81,8 @@ function world(
     commandThrows?: boolean
     brokenDevice?: boolean
     bindingsThrow?: boolean
+    batchThrows?: boolean
+    batchOmits?: boolean
     siren?: boolean
     tagOnly?: boolean
     ownership?: boolean
@@ -115,6 +120,10 @@ function world(
     [TAG_ONLY]: ['battery'],
     [SIREN]: ['siren'],
   }
+  const rowOf = (deviceId: number): { deviceId: number; entries: { capName: string }[] } => ({
+    deviceId,
+    entries: (bound[deviceId] ?? []).map((capName) => ({ capName })),
+  })
   const deviceManager: DeviceManagerPort = {
     getLinkedDevices: async ({ deviceId }) => {
       if (opts.devicesThrow === true) throw new Error('device-manager down')
@@ -141,15 +150,13 @@ function world(
     },
     getBindings: async ({ deviceId }) => {
       if (deviceId === BROKEN && opts.bindingsThrow === true) throw new Error('bindings failed')
-      return {
-        deviceId,
-        entries: (bound[deviceId] ?? []).map((capName) => ({
-          capName,
-          providerAddonId: 'a',
-          providerNodeId: 'hub',
-          nativeAddonId: 'a',
-        })),
-      }
+      return rowOf(deviceId)
+    },
+    getBindingsBatch: async ({ deviceIds }) => {
+      if (opts.batchThrows === true) throw new Error('batch failed')
+      return deviceIds
+        .filter((id) => !(opts.batchOmits === true && id === BROKEN))
+        .map((id) => rowOf(id))
     },
     getDeviceStatusAggregate: async ({ deviceId }) => {
       if (opts.statusThrows === true) throw new Error('offline')
@@ -229,8 +236,25 @@ describe('camera-controls caps come from bindings', () => {
     expect(families).toEqual(expect.arrayContaining(['lock', 'switch', 'siren']))
   })
 
+  it('omits from the batch answer: that device is left out and logged, the others stay', async () => {
+    const { provider, logs } = world({ brokenDevice: true, batchOmits: true })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(entries.some((e) => e.kind === 'device' && e.deviceId === BROKEN)).toBe(false)
+    expect(entries.some((e) => e.kind === 'device' && e.deviceId === LOCK)).toBe(true)
+    expect(logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: BROKEN }))).toBe(
+      true,
+    )
+  })
+
+  it('falls back to per-device reads when the batch fails', async () => {
+    const { provider } = world({ batchThrows: true, brokenDevice: true, bindingsThrow: true })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(entries.some((e) => e.kind === 'device' && e.deviceId === LOCK)).toBe(true)
+    expect(entries.some((e) => e.kind === 'device' && e.deviceId === BROKEN)).toBe(false)
+  })
+
   it('leaves out a device whose bindings cannot be read, logged with its deviceId', async () => {
-    const { provider, logs } = world({ brokenDevice: true, bindingsThrow: true })
+    const { provider, logs } = world({ brokenDevice: true, batchThrows: true, bindingsThrow: true })
     const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
     expect(entries.some((e) => e.kind === 'device' && e.deviceId === BROKEN)).toBe(false)
     expect(logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: BROKEN }))).toBe(

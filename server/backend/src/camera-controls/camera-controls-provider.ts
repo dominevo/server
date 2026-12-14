@@ -73,6 +73,13 @@ export interface DeviceManagerPort {
     deviceId: number
   }): Promise<{ readonly devices: readonly LinkedDevice[] }>
   getDevice(input: { deviceId: number }): Promise<ShownDeviceInfo | null>
+  /** One call for many devices; a device the answer omits was not read. */
+  getBindingsBatch(input: { deviceIds: number[] }): Promise<
+    readonly {
+      readonly deviceId: number
+      readonly entries: readonly { readonly capName: string }[]
+    }[]
+  >
   /** The caps bound to a device (D12): the only source of what it can do. */
   getBindings(input: {
     deviceId: number
@@ -195,6 +202,46 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
   }
 
   /**
+   * The bound cap names per device (D12): one batch read; a failed batch falls back
+   * to one read per device. A device absent from the result was not read.
+   */
+  const readBoundCaps = async (
+    deviceIds: readonly number[],
+    cameraId: number,
+  ): Promise<ReadonlyMap<number, readonly string[]>> => {
+    const out = new Map<number, readonly string[]>()
+    if (deviceIds.length === 0) return out
+    try {
+      const rows = await deviceManager().getBindingsBatch({ deviceIds: [...deviceIds] })
+      for (const row of rows)
+        out.set(
+          row.deviceId,
+          row.entries.map((e) => e.capName),
+        )
+      return out
+    } catch (err) {
+      log('warn', cameraId, 'the bindings batch failed — reading per device', {
+        error: errorText(err),
+      })
+    }
+    for (const deviceId of deviceIds) {
+      try {
+        const row = await deviceManager().getBindings({ deviceId })
+        out.set(
+          deviceId,
+          row.entries.map((e) => e.capName),
+        )
+      } catch (err) {
+        log('warn', deviceId, 'a linked device bindings could not be read', {
+          cameraId,
+          error: errorText(err),
+        })
+      }
+    }
+    return out
+  }
+
+  /**
    * The camera's shown linked devices; throws when the set cannot be read. One
    * device whose own read fails is dropped (warn, tagged by that device) and named
    * in `unreadable`, so a run on it says `unavailable` rather than `not-linked`.
@@ -203,16 +250,13 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     const { devices } = await deviceManager().getLinkedDevices({
       deviceId: cameraId,
     })
-    const shown: ShownDevice[] = []
     const unreadable = new Set<number>()
+    const candidates: LinkedDevice[] = []
     for (const linked of devices) {
       if (linked.deviceId === cameraId) continue
       let info: ShownDeviceInfo | null
-      let caps: readonly string[]
       try {
         info = await deviceManager().getDevice({ deviceId: linked.deviceId })
-        const bindings = await deviceManager().getBindings({ deviceId: linked.deviceId })
-        caps = bindings.entries.map((entry) => entry.capName)
       } catch (err) {
         unreadable.add(linked.deviceId)
         log('warn', linked.deviceId, 'a linked device could not be read — left out', {
@@ -222,6 +266,22 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         continue
       }
       if (info === null || info.disabled || info.display?.hidden === true) continue
+      candidates.push(linked)
+    }
+    const capsOf = await readBoundCaps(
+      candidates.map((c) => c.deviceId),
+      cameraId,
+    )
+    const shown: ShownDevice[] = []
+    for (const linked of candidates) {
+      const caps = capsOf.get(linked.deviceId)
+      if (caps === undefined) {
+        unreadable.add(linked.deviceId)
+        log('warn', linked.deviceId, 'a linked device bindings could not be read — left out', {
+          cameraId,
+        })
+        continue
+      }
       shown.push({ linked, caps })
     }
     return { shown, unreadable }
