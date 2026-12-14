@@ -5,6 +5,10 @@ shares, a terminal and network tools. A host keeps one sign-in (a reference to a
 identity in the hub keychain) and its pinned SSH host key; a key that changes
 stops the connection.
 
+Files are served over SFTP (built in) and SMB (a Python client each node prepares for
+itself; a node that cannot says so by name, and the share form shows it). See
+[net-share-backends](../../docs/architecture/net-share-backends.md).
+
 <!-- readme:generated:start (derived from the manifest; edit outside this block) -->
 
 Package `@dominevo/addon-net-tools` on npm.

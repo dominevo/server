@@ -58,6 +58,12 @@ function outdatedNode(calls: string[]): NetReachClient {
       sftpWriteFromTicket: unused,
       sftpOfferDownloadStream: unused,
       sftpOfferUploadStream: unused,
+      shareBackends: {
+        query: async (): Promise<never> => {
+          throw notProvided
+        },
+      },
+      tcpProbe: missing,
     },
   }
 }
@@ -110,6 +116,40 @@ describe('reach port against a node that predates the share methods', () => {
     })
     expect(JSON.stringify(result)).toContain('n1')
     expect(calls).toEqual([])
+  })
+
+  const smbRoute: NetShareRoute = {
+    protocol: 'smb',
+    connection: {
+      target: { address: '192.0.2.10', port: 445, share: 'media' },
+      signIn: { username: 'u', password: 'p' },
+      signing: 'required',
+      encryption: 'if-offered',
+      minDialect: 'SMB2',
+    },
+  }
+
+  it('an older node is taken to serve sftp and nothing else', async () => {
+    const port = createReachPort(outdatedNode([]))
+    expect(await port.shareBackends('n1')).toEqual([
+      { protocol: 'sftp', client: 'builtin', state: 'ready', detail: '' },
+    ])
+  })
+
+  it('an smb call on a node that predates the neutral methods is node-outdated, never sent as sftp', async () => {
+    const calls: string[] = []
+    const port = createReachPort(outdatedNode(calls))
+    const result = await port.shareList('n1', smbRoute, '/')
+    expect(result).toMatchObject({ kind: 'refused', reason: 'node-outdated' })
+    expect(calls).toEqual([])
+  })
+
+  it('a TCP probe on an older node says to update the agent', async () => {
+    const port = createReachPort(outdatedNode([]))
+    expect(await port.tcpProbe('n1', '192.0.2.10', 445)).toMatchObject({
+      kind: 'refused',
+      detail: expect.stringContaining('update the agent on n1'),
+    })
   })
 
   it('does not swallow an error that is not a missing method', async () => {

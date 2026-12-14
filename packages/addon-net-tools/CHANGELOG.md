@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Net tools shares go through a protocol-neutral connector: new folders, deleting a folder with its contents and overwriting a file are supported over SFTP, and the connection test can name another protocol.
 - Overwriting a file on a server without an atomic rename no longer risks losing it, and a node that has not been updated yet is told to update instead of failing.
 - Files can be copied or moved between network shares as a background job: folders are walked, name clashes follow your policy, and a move removes the source only once the copy is proven
+- Network files can now browse and transfer SMB shares: each node prepares its own SMB client (Python) and says by name when it cannot; signing, encryption and the oldest protocol version are set per share.
 
 ## [0.1.10] - 2026-12-13
 

@@ -10508,6 +10508,15 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.testConnection(methodInput as any)
       }),
+    listReachNodes: protectedProcedure
+      .input(netHostsCapability.methods.listReachNodes.input.loose())
+      .output(netHostsCapability.methods.listReachNodes.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-hosts', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listReachNodes(methodInput as any)
+      }),
     listKnownHosts: protectedProcedure
       .input(netHostsCapability.methods.listKnownHosts.input.loose())
       .output(netHostsCapability.methods.listKnownHosts.output)
@@ -10726,6 +10735,33 @@ export function createCapRouter_netReach(
         const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.shareProbe(methodInput as any)
+      }),
+    shareBackends: adminProcedure
+      .input(netReachCapability.methods.shareBackends.input.loose())
+      .output(netReachCapability.methods.shareBackends.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareBackends(methodInput as any)
+      }),
+    retryShareBackend: adminProcedure
+      .input(netReachCapability.methods.retryShareBackend.input.loose())
+      .output(netReachCapability.methods.retryShareBackend.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.retryShareBackend(methodInput as any)
+      }),
+    tcpProbe: adminProcedure
+      .input(netReachCapability.methods.tcpProbe.input.loose())
+      .output(netReachCapability.methods.tcpProbe.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.tcpProbe(methodInput as any)
       }),
   })
 }

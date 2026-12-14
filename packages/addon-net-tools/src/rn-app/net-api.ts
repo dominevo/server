@@ -116,10 +116,17 @@ export function useBrowsable(): NetData<readonly NetBrowsableHostRow[]> {
 }
 
 /** The protocols a backend on this hub serves; `undefined` until it answered, so a form never reads "none" for "not yet". */
-export function useProtocols(): NetData<readonly NetShareProtocol[]> {
+export function useProtocols(reachNodeId?: string): NetData<readonly NetShareProtocol[]> {
   const client = useCapClient()
-  return useNetRead('protocols', async () =>
-    ProtocolListSchema.parse(await client.query('netFiles', 'listProtocols', NO_INPUT)),
+  // A host reached through a node is judged by what THAT node serves, not by the hub.
+  return useNetRead(`protocols:${reachNodeId ?? 'hub'}`, async () =>
+    ProtocolListSchema.parse(
+      await client.query(
+        'netFiles',
+        'listProtocols',
+        reachNodeId === undefined ? NO_INPUT : { reachNodeId },
+      ),
+    ),
   )
 }
 

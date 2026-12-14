@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   type AddonDataPlaneHandle,
@@ -41,6 +42,15 @@ import { createFilesProvider, createRouteResolver } from './hub/files-provider.j
 import { createHostsProvider } from './hub/hosts-provider.js'
 import { serveTerminalPlane, type TerminalService } from './hub/terminal.js'
 import { createReachProvider } from './reach/reach-provider.js'
+import { createShareBackendRegistry, sftpShareBackend } from './reach/share-backend.js'
+import { createSmbShareBackend } from './reach/smb.js'
+import {
+  SMB_WORKER_SCRIPT,
+  createSmbRuntime,
+  resolveSmbPythonDir,
+  runPythonProcess,
+} from './reach/smb-prepare.js'
+import { createSmbWorker } from './reach/smb-worker.js'
 import { createReachPort } from './reach-port.js'
 import { netToolsRecordKinds } from './transfers/record-kinds.js'
 import { createTransferEngine, type TransferEngine } from './transfers/transfer-engine.js'
@@ -95,6 +105,32 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
     const raw = ctx.kernel?.localNodeId ?? ctx.id
     const ownNodeId = raw.includes('/') ? (raw.split('/')[0] ?? raw) : raw
 
+    // The SMB client is prepared off the init path: a pip failure is an `unavailable` advert
+    // with its cause, never a runner that does not start. The backend joins the registry only
+    // once it is ready, so an unserved SMB share is refused by name until then.
+    const backends = createShareBackendRegistry([sftpShareBackend])
+    const pythonDir = resolveSmbPythonDir()
+    const smb = createSmbRuntime({
+      prepare: {
+        deps: ctx.deps,
+        logger: logger.child('net-smb'),
+        pythonDir,
+        runPython: runPythonProcess,
+      },
+      onReady: (python) => {
+        if (python === null || pythonDir === null) backends.unregister('smb')
+        else
+          backends.register(
+            createSmbShareBackend(
+              createSmbWorker({
+                pythonPath: python,
+                scriptPath: join(pythonDir, SMB_WORKER_SCRIPT),
+              }),
+            ),
+          )
+      },
+    })
+    void smb.start()
     const registrations: ProviderRegistration[] = [
       {
         capability: netReachCapability,
@@ -103,6 +139,14 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
           peerBytes: ctx.peerBytes,
           nodeId: ownNodeId,
           nodeStreams: ctx.nodeStreams,
+          backends,
+          backendStates: () => [
+            { protocol: 'sftp', client: 'builtin', state: 'ready', detail: '' },
+            smb.advert(),
+          ],
+          retryBackend: async (protocol) => {
+            if (protocol === 'smb') void smb.start()
+          },
         }),
       },
     ]

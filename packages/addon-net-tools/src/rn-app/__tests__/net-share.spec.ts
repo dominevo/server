@@ -4,6 +4,7 @@ import { NET_HOST_SYSTEMS, NET_SHARE_PROTOCOLS } from '../net-schemas.js'
 import {
   fieldsOf,
   initialProtocol,
+  isShareDraftDirty,
   isShareDraftValid,
   newShareDraft,
   PROTOCOL_ICON,
@@ -54,6 +55,9 @@ describe('the share draft', () => {
       port: 2222,
       identityId: 'marker-identity',
       readOnly: true,
+      smbSigning: 'required',
+      smbEncryption: 'if-offered',
+      smbMinDialect: 'SMB2',
     } as const
     expect(toShareBody(shareDraftOf(stored))).toEqual({
       protocol: 'sftp',
@@ -96,5 +100,32 @@ describe('the protocol marks and words', () => {
       for (const catalog of [EN, IT])
         for (const prefix of ['net.share.nameLabel.', 'net.share.nameHint.'])
           expect(catalog.strings[`${prefix}${protocol}`]).toBeDefined()
+  })
+  const host = hostFixture({ system: 'nas', identityId: 'host-signin' })
+  it('an smb share sends its connection settings; another protocol sends none of them', () => {
+    const base = { ...newShareDraft(host, ['smb', 'sftp']), name: 'media' }
+    const smb = toShareBody({
+      ...base,
+      protocol: 'smb',
+      smbSigning: 'if-offered',
+      smbEncryption: 'required',
+      smbMinDialect: 'SMB3',
+    })
+    expect(smb).toMatchObject({
+      smbSigning: 'if-offered',
+      smbEncryption: 'required',
+      smbMinDialect: 'SMB3',
+    })
+    const sftp = toShareBody({ ...base, protocol: 'sftp', smbSigning: 'if-offered' })
+    expect(sftp).not.toHaveProperty('smbSigning')
+  })
+  it('a new draft opens on the safe SMB defaults and an edit that changes one is dirty', () => {
+    const draft = newShareDraft(host, ['smb'])
+    expect(draft).toMatchObject({
+      smbSigning: 'required',
+      smbEncryption: 'if-offered',
+      smbMinDialect: 'SMB2',
+    })
+    expect(isShareDraftDirty({ ...draft, smbMinDialect: 'SMB3' }, draft)).toBe(true)
   })
 })

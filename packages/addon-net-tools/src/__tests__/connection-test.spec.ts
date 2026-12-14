@@ -2,6 +2,7 @@ import type {
   NetKnownHost,
   NetReachProbeResult,
   NetReachScanResult,
+  NetReachTcpProbeResult,
   NetSshHostKey,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -16,6 +17,7 @@ interface Script {
   pinned?: NetSshHostKey | null
   signIn?: ResolvedSignIn
   probe?: NetReachProbeResult
+  tcp?: NetReachTcpProbeResult
 }
 
 /** Fake hub dependencies; `calls` records what reached the connector, secrets included. */
@@ -36,7 +38,9 @@ function fakeDeps(script: Script = {}) {
         return script.scan ?? { kind: 'presented', hostKey: keyOf('a') }
       },
       shareProbe: async (_node, route) => {
-        calls.push(`probe:${route.protocol}:${route.connection.target.pinnedSha256}`)
+        calls.push(
+          `probe:${route.protocol}:${'pinnedSha256' in route.connection.target ? route.connection.target.pinnedSha256 : (route.connection.target.share ?? 'no-share')}`,
+        )
         sentSignIns.push(route.connection.signIn)
         return script.probe ?? { kind: 'reachable' }
       },
@@ -68,6 +72,12 @@ function fakeDeps(script: Script = {}) {
         throw new Error('not used')
       },
       nodeOffline: async () => false,
+      tcpProbe: async (_node, address, port) => {
+        calls.push(`tcp:${address}:${port}`)
+        return script.tcp ?? { kind: 'open', latencyMs: 5 }
+      },
+      shareBackends: async () => [],
+      reachNodes: async () => [],
     },
     now: () => (clock += 4),
     pinFor: async (hostId, port): Promise<NetKnownHost | null> =>
@@ -113,15 +123,78 @@ describe('runConnectionTest', () => {
 
   it('another protocol is refused by name before anything is scanned or sent', async () => {
     const { deps, calls, sentSignIns } = fakeDeps({ pinned: keyOf('a') })
-    const result = await runConnectionTest(deps, { ...input, protocol: 'smb' })
+    const result = await runConnectionTest(deps, { ...input, protocol: 'nfs' })
     expect(outcomes(result.steps)).toEqual([
       'reach:failed:failed',
       'host-key:skipped:earlier-step-failed',
       'sign-in:skipped:earlier-step-failed',
     ])
-    expect(result.steps[0]?.detail).toContain('"smb"')
+    expect(result.steps[0]?.detail).toContain('"nfs"')
     expect(calls).toEqual([])
     expect(sentSignIns).toEqual([])
+  })
+
+  describe('smb', () => {
+    const smbInput = { ...input, port: undefined, protocol: 'smb' as const, shareName: 'media' }
+
+    it('reaches by TCP on 445, has no host key to confirm, and signs in through the backend probe', async () => {
+      const { deps, calls, sentSignIns } = fakeDeps()
+      const result = await runConnectionTest(deps, smbInput)
+      expect(outcomes(result.steps)).toEqual([
+        'reach:ok',
+        'host-key:skipped:not-applicable',
+        'sign-in:ok',
+      ])
+      expect(calls).toEqual(['tcp:nas.example.com:445', 'probe:smb:media'])
+      expect(sentSignIns).toHaveLength(1)
+    })
+
+    it('signs in without a tree connect when no share is named', async () => {
+      const { deps, calls } = fakeDeps()
+      await runConnectionTest(deps, { ...smbInput, shareName: undefined })
+      expect(calls).toContain('probe:smb:no-share')
+    })
+
+    it('a closed port stops at reach and no secret is sent', async () => {
+      const { deps, sentSignIns } = fakeDeps({
+        tcp: { kind: 'refused', reason: 'unreachable', detail: 'connection refused' },
+      })
+      const result = await runConnectionTest(deps, smbInput)
+      expect(outcomes(result.steps)).toEqual([
+        'reach:failed:unreachable',
+        'host-key:skipped:earlier-step-failed',
+        'sign-in:skipped:earlier-step-failed',
+      ])
+      expect(sentSignIns).toEqual([])
+    })
+
+    it('names a refused sign-in, and a node that cannot serve smb', async () => {
+      const wrong = fakeDeps({
+        probe: { kind: 'refused', reason: 'sign-in-failed', detail: 'wrong password' },
+      })
+      expect(outcomes((await runConnectionTest(wrong.deps, smbInput)).steps)[2]).toBe(
+        'sign-in:failed:sign-in-failed',
+      )
+      const unserved = fakeDeps({
+        probe: {
+          kind: 'refused',
+          reason: 'kind-not-supported',
+          detail: 'the smb share client is not available on node-b: no Python',
+        },
+      })
+      const answer = await runConnectionTest(unserved.deps, smbInput)
+      expect(answer.steps[2]).toMatchObject({
+        outcome: 'failed',
+        detail: expect.stringContaining('node-b'),
+      })
+    })
+
+    it('a sign-in with no identity chosen is no-sign-in, nothing is sent', async () => {
+      const { deps, sentSignIns } = fakeDeps()
+      const result = await runConnectionTest(deps, { ...smbInput, identityId: null })
+      expect(outcomes(result.steps)[2]).toBe('sign-in:failed:no-sign-in')
+      expect(sentSignIns).toEqual([])
+    })
   })
 
   it('an explicit sftp protocol runs the same three steps through the backend probe', async () => {
@@ -263,6 +336,9 @@ describe('net-hosts testConnection', () => {
       reachNodeId: 'node-02',
       identityId: identity.id,
       hostId: host.id,
+      smbSigning: 'required',
+      smbEncryption: 'if-offered',
+      smbMinDialect: 'SMB2',
     })
     expect(outcomes(result.steps)).toEqual(['reach:ok', 'host-key:ok', 'sign-in:ok'])
     expect(fx.calls.map((c) => `${c.op}@${c.nodeId}`)).toEqual(['scan@node-02', 'probe@node-02'])

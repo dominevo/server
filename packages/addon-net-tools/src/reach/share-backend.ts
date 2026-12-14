@@ -2,9 +2,9 @@ import type {
   NetReachDoneResult,
   NetReachListResult,
   NetReachProbeResult,
-  NetReachSignIn,
-  NetReachSshTarget,
+  NetReachRefusal,
   NetShareProtocol,
+  NetShareRoute,
   NetShareWriteMode,
 } from '@dominevo/types'
 import { NET_SHARE_PROTOCOLS, NetShareProtocolSchema } from '@dominevo/types'
@@ -22,10 +22,31 @@ import {
   sftpStatFile,
 } from './sftp.js'
 
-/** Where and as whom one operation connects. The host key pin stays inside `target`. */
-export interface ShareConnection {
-  readonly target: NetReachSshTarget
-  readonly signIn: NetReachSignIn
+/** Where and as whom one operation connects, tagged by the protocol that carries it. */
+export type ShareConnection =
+  | ({ readonly protocol: 'sftp' } & Extract<NetShareRoute, { protocol: 'sftp' }>['connection'])
+  | ({ readonly protocol: 'smb' } & Extract<NetShareRoute, { protocol: 'smb' }>['connection'])
+
+export type SftpConnection = Extract<ShareConnection, { protocol: 'sftp' }>
+export type SmbConnection = Extract<ShareConnection, { protocol: 'smb' }>
+
+/** The connection a route carries. */
+export function connectionOf(route: NetShareRoute): ShareConnection {
+  return route.protocol === 'sftp'
+    ? { protocol: 'sftp', ...route.connection }
+    : { protocol: 'smb', ...route.connection }
+}
+
+/** A backend handed a connection of another protocol: refused by name, never a cast. */
+export function connectionMismatch(
+  backend: NetShareProtocol,
+  got: ShareConnection,
+): NetReachRefusal {
+  return {
+    kind: 'refused',
+    reason: 'kind-not-supported',
+    detail: `the ${backend} backend was handed a ${got.protocol} connection`,
+  }
 }
 
 export type ShareFileStat = SftpFileStat
@@ -62,17 +83,24 @@ export interface ShareBackend {
   probe(conn: ShareConnection): Promise<NetReachProbeResult>
 }
 
+/** Runs `run` on an sftp connection, or answers the mismatch refusal. */
+const onSftp = <T>(
+  c: ShareConnection,
+  run: (sftp: SftpConnection) => Promise<T>,
+): Promise<T | NetReachRefusal> =>
+  c.protocol === 'sftp' ? run(c) : Promise.resolve(connectionMismatch('sftp', c))
+
 export const sftpShareBackend: ShareBackend = {
   protocol: 'sftp',
-  list: (c, path) => sftpList(c.target, c.signIn, path),
-  stat: (c, path) => sftpStatFile(c.target, c.signIn, path),
-  openRead: (c, path) => sftpOpenRead(c.target, c.signIn, path),
+  list: (c, path) => onSftp(c, (x) => sftpList(x.target, x.signIn, path)),
+  stat: (c, path) => onSftp(c, (x) => sftpStatFile(x.target, x.signIn, path)),
+  openRead: (c, path) => onSftp(c, (x) => sftpOpenRead(x.target, x.signIn, path)),
   openWrite: (c, path, mode, onLeftover) =>
-    sftpOpenWrite(c.target, c.signIn, path, mode, onLeftover),
-  mkdir: (c, path) => sftpMkdir(c.target, c.signIn, path),
-  rename: (c, from, to) => sftpRename(c.target, c.signIn, from, to),
-  remove: (c, path, options) => sftpRemove(c.target, c.signIn, path, options),
-  probe: (c) => sftpProbe(c.target, c.signIn),
+    onSftp(c, (x) => sftpOpenWrite(x.target, x.signIn, path, mode, onLeftover)),
+  mkdir: (c, path) => onSftp(c, (x) => sftpMkdir(x.target, x.signIn, path)),
+  rename: (c, from, to) => onSftp(c, (x) => sftpRename(x.target, x.signIn, from, to)),
+  remove: (c, path, options) => onSftp(c, (x) => sftpRemove(x.target, x.signIn, path, options)),
+  probe: (c) => onSftp(c, (x) => sftpProbe(x.target, x.signIn)),
 }
 
 /** A protocol no backend serves: refused by name, never answered with `undefined`. */
@@ -99,6 +127,11 @@ export function unservedProtocolRefusal(protocol: string): UnservedProtocolRefus
   }
 }
 
+/** The sentence that names a protocol nothing serves on one node, and why (for a refusal or a form). */
+export function unservedOnNodeDetail(protocol: string, nodeId: string, cause: string): string {
+  return `no ${protocol} client on node "${nodeId}": ${cause}`
+}
+
 /** The backend for `protocol`, or the typed refusal that names it. */
 export function backendOrRefusal(
   registry: ShareBackendRegistry,
@@ -118,6 +151,10 @@ export interface ShareBackendRegistry {
   /** Throws `UnknownShareProtocolError` for a protocol nothing serves. */
   resolve(protocol: string): ShareBackend
   resolveForShare(share: { readonly protocol: string }): ShareBackend
+  /** A client that became usable after start (a prepared SMB worker). */
+  register(backend: ShareBackend): void
+  /** A client that stopped being usable. */
+  unregister(protocol: NetShareProtocol): void
 }
 
 export function createShareBackendRegistry(
@@ -134,6 +171,12 @@ export function createShareBackendRegistry(
     protocols: () => NET_SHARE_PROTOCOLS.filter((p) => byProtocol.has(p)),
     resolve,
     resolveForShare: (share) => resolve(share.protocol),
+    register: (backend) => {
+      byProtocol.set(backend.protocol, backend)
+    },
+    unregister: (protocol) => {
+      byProtocol.delete(protocol)
+    },
   }
 }
 

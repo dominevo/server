@@ -7,6 +7,7 @@ import type {
   NetReachOfferResult,
   NetReachRefusal,
   NetReachWrittenResult,
+  NetShareBackend,
   NetShareRoute,
   NetShareWriteMode,
   PeerBytesHandler,
@@ -20,8 +21,11 @@ import {
   type ShareConnection,
   type UnservedProtocolRefusal,
   backendOrRefusal,
+  connectionOf,
+  unservedOnNodeDetail,
   shareBackends,
 } from './share-backend.js'
+import { tcpProbe } from './tcp-probe.js'
 import { offerShell } from './shell-offer.js'
 import type { OpenLocalShell } from './ssh-shell.js'
 import { scanSshHostKey } from './ssh-connect.js'
@@ -38,9 +42,18 @@ export interface ReachProviderDeps {
   readonly openShell?: OpenLocalShell
   /** The share backends this node serves; defaults to the built-in set. */
   readonly backends?: ShareBackendRegistry
+  /** What each share client is right now (ready, being prepared, or why not); absent: sftp only. */
+  readonly backendStates?: () => readonly NetShareBackend[]
+  /** Starts preparing a client that is `unavailable` again; answers the states afterwards. */
+  readonly retryBackend?: (protocol: NetShareBackend['protocol']) => Promise<void>
 }
 
-const FILE_OFFER_LABEL = 'net-tools sftp file'
+const SFTP_ADVERT: NetShareBackend = {
+  protocol: 'sftp',
+  client: 'builtin',
+  state: 'ready',
+  detail: '',
+}
 
 /**
  * The body of one file offer: connect again (pinned), stream the file, and
@@ -176,7 +189,7 @@ function shareOperations(deps: ReachProviderDeps) {
         return stat
       }
       const offer = await deps.peerBytes.offer({
-        label: FILE_OFFER_LABEL,
+        label: `net-tools ${backend.protocol} file`,
         declaredBytes: stat.size,
         handler: fileOfferHandler(deps, backend, conn, path, stat.size),
       })
@@ -287,28 +300,42 @@ const isBackend = (value: ShareBackend | UnservedProtocolRefusal): value is Shar
 export function createReachProvider(deps: ReachProviderDeps): INetReachProvider {
   const backends = deps.backends ?? shareBackends
   const ops = shareOperations(deps)
+  const states = (): readonly NetShareBackend[] => deps.backendStates?.() ?? [SFTP_ADVERT]
   /** Runs `run` on the backend `route.protocol` names, or answers the refusal that names it. */
   const via = async <T>(
-    route: { readonly protocol: string; readonly connection: ShareConnection },
+    route: NetShareRoute,
     run: (backend: ShareBackend, conn: ShareConnection) => Promise<T>,
   ): Promise<T | NetReachRefusal> => {
     const backend = backendOrRefusal(backends, route.protocol)
     if (!isBackend(backend)) {
+      const advert = states().find((a) => a.protocol === route.protocol)
       deps.logger.warn('net-reach: a share protocol nothing here serves was asked for', {
-        meta: { protocol: route.protocol },
+        meta: { protocol: route.protocol, state: advert?.state ?? 'absent' },
       })
-      return backend
+      // The refusal names the protocol, this node and the cause, so the operator can act on it.
+      return advert === undefined || advert.state === 'ready'
+        ? backend
+        : {
+            ...backend,
+            detail: unservedOnNodeDetail(route.protocol, deps.nodeId ?? 'unknown', advert.detail),
+          }
     }
-    return run(backend, route.connection)
+    return run(backend, connectionOf(route))
   }
   /** The legacy `sftp*` methods: the sftp arm of the neutral ones. */
   const asSftp = (
-    target: ShareConnection['target'],
-    signIn: ShareConnection['signIn'],
+    target: Extract<NetShareRoute, { protocol: 'sftp' }>['connection']['target'],
+    signIn: Extract<NetShareRoute, { protocol: 'sftp' }>['connection']['signIn'],
   ): NetShareRoute => ({ protocol: 'sftp', connection: { target, signIn } })
 
   return {
     scanSshHostKey: ({ address, port }) => scanSshHostKey(address, port),
+    shareBackends: async () => states(),
+    retryShareBackend: async ({ protocol }) => {
+      await deps.retryBackend?.(protocol)
+      return states()
+    },
+    tcpProbe: ({ address, port }) => tcpProbe(address, port),
     sshOfferShell: ({ hostId, target, signIn, cols, rows }) =>
       offerShell(
         {

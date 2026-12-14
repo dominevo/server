@@ -228,7 +228,8 @@
     "nodeOffline": "Il nodo che raggiunge questo host è offline",
     "nodeUnreachable": "Il nodo che raggiunge questo host non ha risposto",
     "nodeStreams": "Questo hub non può aprire un canale verso un altro nodo",
-    "nodeStreamFailed": "Non è stato possibile aprire la connessione con il nodo"
+    "nodeStreamFailed": "Non è stato possibile aprire la connessione con il nodo",
+    "notApplicable": "Non serve per questo protocollo"
   },
   "connTest": {
     "title": "Prova di connessione",

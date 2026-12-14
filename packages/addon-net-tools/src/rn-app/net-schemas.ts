@@ -41,6 +41,13 @@ export const ProtocolListSchema = z.array(ShareProtocolSchema).readonly()
 export const HostKeySchema = z.object({ keyType: z.string(), sha256: z.string() })
 export type HostKey = z.infer<typeof HostKeySchema>
 
+const SmbSigningSchema = z.enum(['required', 'if-offered'])
+const SmbEncryptionSchema = z.enum(['required', 'if-offered', 'off'])
+const SmbMinDialectSchema = z.enum(['SMB2', 'SMB3'])
+export type NetSmbSigning = z.infer<typeof SmbSigningSchema>
+export type NetSmbEncryption = z.infer<typeof SmbEncryptionSchema>
+export type NetSmbMinDialect = z.infer<typeof SmbMinDialectSchema>
+
 const ShareSchema = z.object({
   id: z.string(),
   protocol: ShareProtocolSchema,
@@ -50,6 +57,9 @@ const ShareSchema = z.object({
   port: PortSchema.nullable(),
   identityId: z.string().nullable(),
   readOnly: z.boolean(),
+  smbSigning: SmbSigningSchema.default('required'),
+  smbEncryption: SmbEncryptionSchema.default('if-offered'),
+  smbMinDialect: SmbMinDialectSchema.default('SMB2'),
 })
 export type NetShareRow = z.infer<typeof ShareSchema>
 
@@ -155,6 +165,7 @@ export const ConnectionStepSchema = z.object({
       'sign-in-unavailable',
       'sign-in-failed',
       'earlier-step-failed',
+      'not-applicable',
       'failed',
     ])
     .nullable(),
@@ -205,6 +216,8 @@ const BrowsableShareSchema = z.object({
   label: z.string().nullable(),
   readOnly: z.boolean(),
   browsable: z.boolean(),
+  /** Why the share cannot be browsed (names the node and the cause); `null` when it can. */
+  unbrowsableReason: z.string().nullable().default(null),
 })
 export const BrowsableHostSchema = z.object({
   hostId: z.string(),
@@ -214,6 +227,16 @@ export const BrowsableHostSchema = z.object({
   shares: z.array(BrowsableShareSchema).readonly(),
 })
 export type NetBrowsableHostRow = z.infer<typeof BrowsableHostSchema>
+
+/** `net-hosts.listReachNodes`: the nodes a host can be reached from and what each serves. */
+export const ReachNodeSchema = z.object({
+  nodeId: z.string(),
+  /** `false`: the node did not answer, so what it serves is not known. */
+  known: z.boolean(),
+  protocols: z.array(ShareProtocolSchema).readonly(),
+})
+export type NetReachNode = z.infer<typeof ReachNodeSchema>
+export const ReachNodeListSchema = z.array(ReachNodeSchema).readonly()
 export const BrowsableListSchema = z.array(BrowsableHostSchema).readonly()
 
 export const NodeDirectorySchema = z.object({

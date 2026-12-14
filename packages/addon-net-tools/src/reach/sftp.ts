@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { posix } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import type {
@@ -14,6 +13,9 @@ import type {
 import type { Client, SFTPWrapper, Stats } from 'ssh2'
 import { permissionsOfMode } from './permissions.js'
 import { openPinnedSsh } from './ssh-connect.js'
+import { type SwapOutcome, swapOver } from './swap-over.js'
+
+export type { SwapOutcome } from './swap-over.js'
 
 const S_IFMT = 0o170000
 const S_IFDIR = 0o040000
@@ -350,20 +352,8 @@ export type SftpWriteOpen =
 /** The temporary name a `replace` write fills before it swaps in. */
 export const partPathOf = (path: string): string => `${path}.part`
 
-const refusalDetail = (refusal: NetReachRefusal): string =>
-  refusal.reason === 'host-key-changed' ? 'host key changed' : refusal.detail
-
 /** The file operations a swap needs; narrow so a spec can stand in for a server without posix-rename. */
 export type SwapSftp = Pick<SFTPWrapper, 'ext_openssh_rename' | 'rename' | 'lstat' | 'unlink'>
-
-/** How a swap ended, and whether the original is gone and both copies were kept. */
-export interface SwapOutcome {
-  readonly result: NetReachDoneResult
-  /** True when the original is gone and could not be put back: `from` must be left where it is. */
-  readonly bothCopiesKept: boolean
-  /** The `.bak-<id>` that could not be removed after a successful swap: harmless, but named. */
-  readonly leftover?: string
-}
 
 const renamed = (
   sftp: Pick<SFTPWrapper, 'rename'>,
@@ -372,49 +362,26 @@ const renamed = (
 ): Promise<NetReachRefusal | null> =>
   new Promise((resolve) => sftp.rename(from, to, (err) => resolve(failed(err))))
 
-/**
- * Swap `from` over `to`: an atomic POSIX rename where the server has one. Otherwise the original
- * is MOVED aside (`<name>.bak-<id>`), `from` takes its place, and the aside copy is dropped; if
- * the second step fails the original is put back, so a failed commit never loses both copies.
- */
-export async function renameOver(sftp: SwapSftp, from: string, to: string): Promise<SwapOutcome> {
-  const atomic = await new Promise<NetReachRefusal | null>((resolve) => {
-    // ssh2 throws, rather than calling back, when the server lacks the extension.
-    try {
-      sftp.ext_openssh_rename(from, to, (err) => resolve(failed(err)))
-    } catch (err) {
-      resolve(sftpRefusal(err instanceof Error ? err : new Error(String(err))))
-    }
-  })
-  if (atomic === null) return { result: { kind: 'done' }, bothCopiesKept: false }
-  const existing = await pathExists(sftp, to)
-  if (existing !== true && existing !== false) return { result: existing, bothCopiesKept: false }
-  if (existing === false) {
-    const plain = await renamed(sftp, from, to)
-    return { result: plain ?? { kind: 'done' }, bothCopiesKept: false }
-  }
-  const aside = `${to}.bak-${randomUUID().slice(0, 8)}`
-  const moved = await renamed(sftp, to, aside)
-  if (moved !== null) return { result: moved, bothCopiesKept: false }
-  const swapped = await renamed(sftp, from, to)
-  if (swapped === null) {
-    const dropped = await sftpUnlink(sftp, aside)
-    return {
-      result: { kind: 'done' },
-      bothCopiesKept: false,
-      ...(dropped === null ? {} : { leftover: aside }),
-    }
-  }
-  const restored = await renamed(sftp, aside, to)
-  if (restored === null) return { result: swapped, bothCopiesKept: false }
-  return {
-    result: {
-      kind: 'refused',
-      reason: 'failed',
-      detail: `${refusalDetail(swapped)}; the original is at ${aside} and the new copy at ${from}`,
+/** Swap `from` over `to`: posix-rename where the server has it, else `swapOver`'s aside dance. */
+export function renameOver(sftp: SwapSftp, from: string, to: string): Promise<SwapOutcome> {
+  return swapOver(
+    {
+      atomic: (a, b) =>
+        new Promise<NetReachRefusal | null>((resolve) => {
+          // ssh2 throws, rather than calling back, when the server lacks the extension.
+          try {
+            sftp.ext_openssh_rename(a, b, (err) => resolve(failed(err)))
+          } catch (err) {
+            resolve(sftpRefusal(err instanceof Error ? err : new Error(String(err))))
+          }
+        }),
+      rename: (a, b) => renamed(sftp, a, b),
+      exists: (path) => pathExists(sftp, path),
+      unlink: (path) => sftpUnlink(sftp, path),
     },
-    bothCopiesKept: true,
-  }
+    from,
+    to,
+  )
 }
 
 /**

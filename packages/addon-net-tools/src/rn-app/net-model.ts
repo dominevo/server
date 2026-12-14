@@ -127,6 +127,7 @@ const REFUSAL_KEYS: Readonly<Record<string, string>> = {
   'already-pinned': 'net.refusal.alreadyPinned',
   'not-presented': 'net.refusal.notPresented',
   'earlier-step-failed': 'net.refusal.earlierStepFailed',
+  'not-applicable': 'net.refusal.notApplicable',
 }
 
 /** The catalog key of a named refusal; an unnamed one is `net.refusal.other` (the caller passes the reason). */

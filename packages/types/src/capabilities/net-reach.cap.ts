@@ -159,10 +159,31 @@ export const NetReachScanResultSchema = z.union([
 ])
 export type NetReachScanResult = z.infer<typeof NetReachScanResultSchema>
 
+/** Where an SMB connection goes: the server, its port and the share to tree-connect. There is no host key to pin. */
+export const NetReachSmbTargetSchema = z.object({
+  address: z.string().min(1),
+  port: NetPortSchema,
+  /** The share name (`public`, not a UNC path); `null` signs in without connecting a share. */
+  share: z.string().min(1).nullable(),
+})
+export type NetReachSmbTarget = z.infer<typeof NetReachSmbTargetSchema>
+
+/** Whether SMB message signing is demanded (`required`) or only used when the server offers it. */
+export const NetSmbSigningSchema = z.enum(['required', 'if-offered'])
+export type NetSmbSigning = z.infer<typeof NetSmbSigningSchema>
+
+/** Whether the SMB session is encrypted: demanded, used when offered, or never asked for. */
+export const NetSmbEncryptionSchema = z.enum(['required', 'if-offered', 'off'])
+export type NetSmbEncryption = z.infer<typeof NetSmbEncryptionSchema>
+
+/** The lowest SMB dialect family a server may negotiate; SMB1 is never spoken. */
+export const NetSmbMinDialectSchema = z.enum(['SMB2', 'SMB3'])
+export type NetSmbMinDialect = z.infer<typeof NetSmbMinDialectSchema>
+
 /**
  * One connection to a share, whatever the protocol: `protocol` picks the backend and the arm of
- * `connection` it reads. Only `sftp` exists today; the other share protocols each add an arm here
- * (their own address, trust and sign-in shape) and a backend, and no `share*` method changes.
+ * `connection` it reads. Each share protocol adds an arm here (its own address, trust and sign-in
+ * shape) and a backend, and no `share*` method changes.
  */
 export const NetShareRouteSchema = z.discriminatedUnion('protocol', [
   z.object({
@@ -170,6 +191,17 @@ export const NetShareRouteSchema = z.discriminatedUnion('protocol', [
     connection: z.object({
       target: NetReachSshTargetSchema,
       signIn: NetReachSignInSchema,
+    }),
+  }),
+  z.object({
+    protocol: z.literal('smb'),
+    connection: z.object({
+      target: NetReachSmbTargetSchema,
+      /** The domain rides in the username (`DOMAIN` + backslash + `user`, or `user@domain`). */
+      signIn: NetReachSignInSchema,
+      signing: NetSmbSigningSchema,
+      encryption: NetSmbEncryptionSchema,
+      minDialect: NetSmbMinDialectSchema,
     }),
   }),
 ])
@@ -192,6 +224,28 @@ export const NetReachProbeResultSchema = z.union([
   NetReachRefusalSchema,
 ])
 export type NetReachProbeResult = z.infer<typeof NetReachProbeResultSchema>
+
+/** Which client carries a share protocol on a node, and whether it can be used now. */
+export const NetShareBackendSchema = z.object({
+  protocol: z.enum(['sftp', 'smb']),
+  /** `builtin` ships in the addon; `python` is an embedded interpreter with a pinned library; `js` is reserved. */
+  client: z.enum(['builtin', 'python', 'js']),
+  /** `preparing`: the client is being installed; `unavailable`: it cannot be on this node (`detail` says why). */
+  state: z.enum(['ready', 'preparing', 'unavailable']),
+  detail: z.string(),
+})
+export type NetShareBackend = z.infer<typeof NetShareBackendSchema>
+
+/** How a plain TCP connect to a port went, from this node. */
+export const NetReachTcpProbeResultSchema = z.union([
+  z.object({ kind: z.literal('open'), latencyMs: z.number().nonnegative() }),
+  z.object({
+    kind: z.literal('refused'),
+    reason: z.enum(['unreachable', 'failed']),
+    detail: z.string(),
+  }),
+])
+export type NetReachTcpProbeResult = z.infer<typeof NetReachTcpProbeResultSchema>
 
 export const netReachCapability = {
   name: 'net-reach',
@@ -386,6 +440,23 @@ export const netReachCapability = {
       kind: 'mutation',
       auth: 'admin',
     }),
+    /** The share protocols this node serves, the client behind each and whether it is ready. */
+    shareBackends: method(z.object({}), z.array(NetShareBackendSchema).readonly(), {
+      kind: 'query',
+      auth: 'admin',
+    }),
+    /** Try to prepare a share client that is `unavailable` again (pip may have been offline); answers what the node serves now. */
+    retryShareBackend: method(
+      z.object({ protocol: z.enum(['sftp', 'smb']) }),
+      z.array(NetShareBackendSchema).readonly(),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Open a TCP connection to `address:port` from this node and hang up: a port test for protocols with no SSH scan. */
+    tcpProbe: method(
+      z.object({ address: z.string().min(1), port: NetPortSchema }),
+      NetReachTcpProbeResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.CLUSTER },
 } as const satisfies CapabilityDefinition

@@ -10,6 +10,8 @@ import {
   type NetReachShellOfferResult,
   type NetReachStreamOfferResult,
   type NetReachSignIn,
+  type NetReachTcpProbeResult,
+  type NetShareBackend,
   type NetReachSshTarget,
   type NetReachWrittenResult,
   type NetShareRoute,
@@ -49,6 +51,10 @@ export interface ReachPort {
   ): Promise<NetReachWrittenResult>
   /** Reach the server and sign in as the protocol does, then hang up. */
   shareProbe(nodeId: string, route: NetShareRoute): Promise<NetReachProbeResult>
+  /** What this node can serve per share protocol. An older node serves sftp only. */
+  shareBackends(nodeId: string): Promise<readonly NetShareBackend[]>
+  /** Open a TCP connection from the node and hang up (no sign-in, no key scan). */
+  tcpProbe(nodeId: string, address: string, port: number): Promise<NetReachTcpProbeResult>
   /** The node opens the shell and offers it as a node stream (planning#1168). */
   sshOfferShell(
     nodeId: string,
@@ -76,6 +82,8 @@ export interface ReachPort {
    * itself then fails by name. Asked BEFORE any keychain read.
    */
   nodeOffline(nodeId: string): Promise<boolean>
+  /** The nodes that currently provide the connector; empty when the registry could not be read. */
+  reachNodes(): Promise<readonly string[]>
 }
 
 /** The generated client, narrowed — never a hand-written copy of the cap. */
@@ -91,6 +99,8 @@ export type NetReachClient = {
     | 'shareRemove'
     | 'shareWriteFromTicket'
     | 'shareProbe'
+    | 'shareBackends'
+    | 'tcpProbe'
     | 'shareOfferDownloadStream'
     | 'shareOfferUploadStream'
     | 'sftpList'
@@ -129,6 +139,18 @@ async function withFallback<T>(
   }
 }
 
+/** The `sftp*` fallback of a route, or `null` when the route's protocol never had one. */
+type LegacyConnection = Extract<NetShareRoute, { protocol: 'sftp' }>['connection']
+const legacyOf = <T>(
+  route: NetShareRoute,
+  run: (connection: LegacyConnection) => Promise<T>,
+): (() => Promise<T>) | null => (route.protocol === 'sftp' ? () => run(route.connection) : null)
+
+/** What an older node (without `shareBackends`) serves. */
+const SFTP_ONLY: readonly NetShareBackend[] = [
+  { protocol: 'sftp', client: 'builtin', state: 'ready', detail: '' },
+]
+
 export function createReachPort(api: NetReachClient, logger?: IScopedLogger): ReachPort {
   const pin = nodePin
   return {
@@ -139,14 +161,14 @@ export function createReachPort(api: NetReachClient, logger?: IScopedLogger): Re
         nodeId,
         'list a share',
         () => api.netReach.shareList.mutate({ route, path }, pin(nodeId)),
-        () => api.netReach.sftpList.mutate({ ...route.connection, path }, pin(nodeId)),
+        legacyOf(route, (c) => api.netReach.sftpList.mutate({ ...c, path }, pin(nodeId))),
       ),
     shareOfferFile: (nodeId, route, path) =>
       withFallback(
         nodeId,
         'offer a file',
         () => api.netReach.shareOfferFile.mutate({ route, path }, pin(nodeId)),
-        () => api.netReach.sftpOfferFile.mutate({ ...route.connection, path }, pin(nodeId)),
+        legacyOf(route, (c) => api.netReach.sftpOfferFile.mutate({ ...c, path }, pin(nodeId))),
       ),
     shareMkdir: (nodeId, route, path) =>
       withFallback(
@@ -160,7 +182,7 @@ export function createReachPort(api: NetReachClient, logger?: IScopedLogger): Re
         nodeId,
         'rename',
         () => api.netReach.shareRename.mutate({ route, from, to }, pin(nodeId)),
-        () => api.netReach.sftpRename.mutate({ ...route.connection, from, to }, pin(nodeId)),
+        legacyOf(route, (c) => api.netReach.sftpRename.mutate({ ...c, from, to }, pin(nodeId))),
       ),
     shareRemove: (nodeId, route, path, recursive) =>
       withFallback(
@@ -169,7 +191,7 @@ export function createReachPort(api: NetReachClient, logger?: IScopedLogger): Re
         () => api.netReach.shareRemove.mutate({ route, path, recursive }, pin(nodeId)),
         recursive
           ? null
-          : () => api.netReach.sftpRemove.mutate({ ...route.connection, path }, pin(nodeId)),
+          : legacyOf(route, (c) => api.netReach.sftpRemove.mutate({ ...c, path }, pin(nodeId))),
       ),
     shareWriteFromTicket: (nodeId, route, path, ticket, mode) =>
       withFallback(
@@ -177,11 +199,9 @@ export function createReachPort(api: NetReachClient, logger?: IScopedLogger): Re
         'replace a file',
         () => api.netReach.shareWriteFromTicket.mutate({ route, path, ticket, mode }, pin(nodeId)),
         mode === 'create'
-          ? () =>
-              api.netReach.sftpWriteFromTicket.mutate(
-                { ...route.connection, path, ticket },
-                pin(nodeId),
-              )
+          ? legacyOf(route, (c) =>
+              api.netReach.sftpWriteFromTicket.mutate({ ...c, path, ticket }, pin(nodeId)),
+            )
           : null,
       ),
     shareProbe: (nodeId, route) =>
@@ -189,14 +209,31 @@ export function createReachPort(api: NetReachClient, logger?: IScopedLogger): Re
         nodeId,
         'probe a share',
         () => api.netReach.shareProbe.mutate({ route }, pin(nodeId)),
-        async () => {
-          const listed = await api.netReach.sftpList.mutate(
-            { ...route.connection, path: '.' },
-            pin(nodeId),
-          )
-          return listed.kind === 'refused' ? listed : { kind: 'reachable' }
-        },
+        legacyOf(route, async (c) => {
+          const listed = await api.netReach.sftpList.mutate({ ...c, path: '.' }, pin(nodeId))
+          return listed.kind === 'refused' ? listed : { kind: 'reachable' as const }
+        }),
       ),
+    shareBackends: async (nodeId) => {
+      try {
+        return await api.netReach.shareBackends.query({}, pin(nodeId))
+      } catch (err) {
+        if (!isCapMethodAbsent(err)) throw err
+        return SFTP_ONLY
+      }
+    },
+    tcpProbe: async (nodeId, address, port) => {
+      try {
+        return await api.netReach.tcpProbe.mutate({ address, port }, pin(nodeId))
+      } catch (err) {
+        if (!isCapMethodAbsent(err)) throw err
+        return {
+          kind: 'refused',
+          reason: 'failed',
+          detail: `update the agent on ${nodeId}: it cannot probe a TCP port`,
+        }
+      }
+    },
     sshOfferShell: (nodeId, hostId, target, signIn, size) =>
       api.netReach.sshOfferShell.mutate(
         { hostId, target, signIn, cols: size.cols, rows: size.rows },
@@ -207,11 +244,9 @@ export function createReachPort(api: NetReachClient, logger?: IScopedLogger): Re
         nodeId,
         'stream a download',
         () => api.netReach.shareOfferDownloadStream.mutate({ hostId, route, path }, pin(nodeId)),
-        () =>
-          api.netReach.sftpOfferDownloadStream.mutate(
-            { hostId, ...route.connection, path },
-            pin(nodeId),
-          ),
+        legacyOf(route, (c) =>
+          api.netReach.sftpOfferDownloadStream.mutate({ hostId, ...c, path }, pin(nodeId)),
+        ),
       ),
     shareOfferUploadStream: (nodeId, hostId, route, path, mode) =>
       withFallback(
@@ -220,13 +255,23 @@ export function createReachPort(api: NetReachClient, logger?: IScopedLogger): Re
         () =>
           api.netReach.shareOfferUploadStream.mutate({ hostId, route, path, mode }, pin(nodeId)),
         mode === 'create'
-          ? () =>
-              api.netReach.sftpOfferUploadStream.mutate(
-                { hostId, ...route.connection, path },
-                pin(nodeId),
-              )
+          ? legacyOf(route, (c) =>
+              api.netReach.sftpOfferUploadStream.mutate({ hostId, ...c, path }, pin(nodeId)),
+            )
           : null,
       ),
+    reachNodes: async () => {
+      try {
+        const info = await api.capabilities.getCapability.query({ name: 'net-reach' })
+        if (info === null || info.perNode === undefined) return []
+        return info.perNode.filter((n) => n.providers.length > 0).map((n) => n.nodeId)
+      } catch (err) {
+        logger?.debug('net-reach: the registry could not be read, no node list', {
+          meta: { detail: err instanceof Error ? err.message : String(err) },
+        })
+        return []
+      }
+    },
     nodeOffline: async (nodeId) => {
       try {
         const info = await api.capabilities.getCapability.query({

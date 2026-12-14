@@ -43,6 +43,7 @@ describe('the sftp share backend: the operations a share protocol must offer', (
     const scan = await scanSshHostKey('127.0.0.1', server.port)
     if (scan.kind !== 'presented') throw new Error('scan failed')
     conn = {
+      protocol: 'sftp',
       target: { address: '127.0.0.1', port: server.port, pinnedSha256: scan.hostKey.sha256 },
       signIn: { username: server.username, password: server.password },
     }

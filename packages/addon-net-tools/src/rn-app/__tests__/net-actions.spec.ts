@@ -62,6 +62,9 @@ describe('the writers', () => {
       port: '2200',
       identityId: 'i1',
       readOnly: true,
+      smbSigning: 'required',
+      smbEncryption: 'if-offered',
+      smbMinDialect: 'SMB2',
     })
     await makeNetActions(client).addShare('h1', share)
     expect(calls[0]).toMatchObject({ cap: 'netHosts', method: 'addShare', kind: 'mutate' })

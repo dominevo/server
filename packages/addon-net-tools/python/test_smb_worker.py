@@ -1,0 +1,366 @@
+"""The worker against a fake `smbclient` (no smbprotocol needed): the operations, the NT status
+mapping, the session rules (signing, encryption, minimum dialect) and that no secret is ever
+printed. Run: python -I -m unittest discover -s packages/addon-net-tools/python"""
+import io
+import json
+import ntpath
+import stat as stat_mod
+import unittest
+from types import SimpleNamespace
+from typing import Any, Dict, List, Optional
+
+import smb_worker
+
+STATUS = {v: k for k, v in smb_worker.NT_STATUS.items()}
+PASSWORD = "s3cret-pw"
+ROOT = "\\\\192.0.2.10\\data"
+
+
+class FakeSmbError(OSError):
+    def __init__(self, name: str) -> None:
+        super().__init__(name)
+        self.ntstatus = STATUS[name]
+
+
+class SMBAuthenticationError(Exception):
+    pass
+
+
+class Entry:
+    def __init__(self, name: str, node: Dict[str, Any]) -> None:
+        self.name = name
+        self._node = node
+
+    def is_dir(self) -> bool:
+        return bool(self._node["dir"])
+
+    def is_file(self) -> bool:
+        return not self._node["dir"]
+
+    def is_symlink(self) -> bool:
+        return False
+
+    def stat(self) -> Any:
+        mode = stat_mod.S_IFDIR if self._node["dir"] else stat_mod.S_IFREG
+        return SimpleNamespace(
+            st_mode=mode, st_size=len(self._node.get("data", b"")), st_mtime=1700000000.0
+        )
+
+
+class FakeHandle:
+    def __init__(self, tree: "FakeClient", path: str, mode: str) -> None:
+        self.tree, self.path, self.at = tree, path, 0
+        if "x" in mode:
+            tree.nodes[path] = {"dir": False, "data": b""}
+
+    def read(self, n: int) -> bytes:
+        data = self.tree.nodes[self.path]["data"][self.at : self.at + n]
+        self.at += len(data)
+        return data
+
+    def write(self, chunk: bytes) -> None:
+        self.tree.nodes[self.path]["data"] += chunk
+
+    def close(self) -> None:
+        self.tree.closed += 1
+
+
+class FakeClient:
+    """An in-memory share. Keys are normalised UNC paths."""
+
+    def __init__(self, dialect: int = 0x0311, caps: int = 0x40) -> None:
+        self.nodes: Dict[str, Dict[str, Any]] = {ROOT: {"dir": True}}
+        self.sessions: List[Dict[str, Any]] = []
+        self.calls: List[str] = []
+        self.dialect, self.caps, self.closed, self.reset = dialect, caps, 0, 0
+        self.fail_session: Optional[Exception] = None
+        self.fail_replace: Optional[str] = None
+
+    def put(self, path: str, data: bytes = b"", directory: bool = False) -> None:
+        self.nodes[ROOT + path.replace("/", "\\")] = {"dir": directory, "data": data}
+
+    def data(self, path: str) -> bytes:
+        return bytes(self.nodes[ROOT + path.replace("/", "\\")]["data"])
+
+    def has(self, path: str) -> bool:
+        return ROOT + path.replace("/", "\\") in self.nodes
+
+    def register_session(self, server: str, **kwargs: Any) -> Any:
+        if self.fail_session is not None:
+            raise self.fail_session
+        self.sessions.append({"server": server, **kwargs})
+        return SimpleNamespace(
+            connection=SimpleNamespace(dialect=self.dialect, server_capabilities=self.caps)
+        )
+
+    def _node(self, path: str) -> Dict[str, Any]:
+        if path not in self.nodes:
+            raise FakeSmbError("OBJECT_NAME_NOT_FOUND")
+        return self.nodes[path]
+
+    def scandir(self, path: str, **_: Any) -> List[Entry]:
+        self.calls.append("scandir " + path)
+        self._node(path)
+        return [
+            Entry(ntpath.basename(p), n) for p, n in self.nodes.items() if ntpath.dirname(p) == path
+        ]
+
+    def stat(self, path: str, **_: Any) -> Any:
+        node = self._node(path)
+        mode = stat_mod.S_IFDIR if node["dir"] else stat_mod.S_IFREG
+        return SimpleNamespace(st_mode=mode, st_size=len(node.get("data", b"")), st_mtime=0.0)
+
+    def mkdir(self, path: str, **_: Any) -> None:
+        if path in self.nodes:
+            raise FakeSmbError("OBJECT_NAME_COLLISION")
+        self.nodes[path] = {"dir": True}
+
+    def rename(self, src: str, dst: str, **_: Any) -> None:
+        self.calls.append("rename " + src + " " + dst)
+        self._node(src)
+        if dst in self.nodes:
+            raise FakeSmbError("OBJECT_NAME_COLLISION")
+        self.nodes[dst] = self.nodes.pop(src)
+
+    def replace(self, src: str, dst: str, **_: Any) -> None:
+        self.calls.append("replace " + src + " " + dst)
+        if self.fail_replace is not None:
+            raise FakeSmbError(self.fail_replace)
+        self._node(src)
+        self.nodes[dst] = self.nodes.pop(src)
+
+    def remove(self, path: str, **_: Any) -> None:
+        self.calls.append("remove " + path)
+        self._node(path)
+        del self.nodes[path]
+
+    def rmdir(self, path: str, **_: Any) -> None:
+        self.calls.append("rmdir " + path)
+        self._node(path)
+        if any(ntpath.dirname(p) == path for p in self.nodes):
+            raise FakeSmbError("DIRECTORY_NOT_EMPTY")
+        del self.nodes[path]
+
+    def open_file(self, path: str, mode: str = "r", **_: Any) -> FakeHandle:
+        if "x" in mode and path in self.nodes:
+            raise FakeSmbError("OBJECT_NAME_COLLISION")
+        if "r" in mode:
+            self._node(path)
+        return FakeHandle(self, path, mode)
+
+    def reset_connection_cache(self) -> None:
+        self.reset += 1
+
+
+def request(op: str, **extra: Any) -> Dict[str, Any]:
+    base: Dict[str, Any] = {
+        "op": op,
+        "address": "192.0.2.10",
+        "port": 445,
+        "share": "data",
+        "username": "EXAMPLE\\alice",
+        "password": PASSWORD,
+        "signing": "required",
+        "encryption": "if-offered",
+        "minDialect": "SMB2",
+    }
+    base.update(extra)
+    return base
+
+
+def run(client: FakeClient, req: Dict[str, Any], body: bytes = b"") -> Any:
+    stdin = io.BytesIO(json.dumps(req).encode() + b"\n" + body)
+    stdout, stderr = io.BytesIO(), io.BytesIO()
+    code = smb_worker.main(stdin, stdout, stderr, client)
+    events = [
+        json.loads(line[3:])
+        for line in stderr.getvalue().decode().splitlines()
+        if line.startswith("@@ ")
+    ]
+    return SimpleNamespace(
+        code=code, out=stdout.getvalue(), err=stderr.getvalue().decode(), events=events
+    )
+
+
+def answer(result: Any) -> Dict[str, Any]:
+    return json.loads(result.out.decode().splitlines()[0])
+
+
+class ShortOps(unittest.TestCase):
+    def setUp(self) -> None:
+        self.c = FakeClient()
+        self.c.put("/docs", directory=True)
+        self.c.put("/docs/a.txt", b"hello")
+
+    def test_list_skips_dots_and_names_kinds(self) -> None:
+        a = answer(run(self.c, request("list", path="/docs")))
+        self.assertTrue(a["ok"])
+        self.assertEqual(
+            [(e["name"], e["kind"], e["size"]) for e in a["entries"]], [("a.txt", "file", 5)]
+        )
+
+    def test_stat_file_and_folder(self) -> None:
+        self.assertEqual(
+            answer(run(self.c, request("stat", path="/docs/a.txt"))),
+            {"ok": True, "name": "a.txt", "size": 5},
+        )
+        self.assertEqual(answer(run(self.c, request("stat", path="/docs")))["reason"], "not-a-file")
+
+    def test_status_mapping(self) -> None:
+        self.assertEqual(answer(run(self.c, request("stat", path="/nope")))["reason"], "not-found")
+        self.assertEqual(answer(run(self.c, request("mkdir", path="/docs")))["reason"], "exists")
+        taken = request("rename", **{"from": "/docs/a.txt", "to": "/docs"})
+        self.assertEqual(answer(run(self.c, taken))["reason"], "exists")
+        for failure, reason in (
+            (SMBAuthenticationError("bad"), "sign-in-failed"),
+            (FakeSmbError("LOGON_FAILURE"), "sign-in-failed"),
+            (FakeSmbError("ACCESS_DENIED"), "sign-in-failed"),
+            (FakeSmbError("BAD_NETWORK_NAME"), "not-found"),
+            (ConnectionRefusedError("refused"), "unreachable"),
+            (TimeoutError("slow"), "unreachable"),
+        ):
+            c = FakeClient()
+            c.fail_session = failure
+            self.assertEqual(answer(run(c, request("probe")))["reason"], reason, repr(failure))
+
+    def test_access_denied_after_sign_in_is_failed_with_the_status_named(self) -> None:
+        self.c.fail_replace = "ACCESS_DENIED"
+        a = answer(run(self.c, request("replace", **{"from": "/docs/a.txt", "to": "/docs/b.txt"})))
+        self.assertEqual((a["reason"], a["status"]), ("failed", "ACCESS_DENIED"))
+        self.assertIn("ACCESS_DENIED", a["detail"])
+
+    def test_rename_never_replaces(self) -> None:
+        self.c.put("/docs/b.txt", b"keep")
+        a = answer(run(self.c, request("rename", **{"from": "/docs/a.txt", "to": "/docs/b.txt"})))
+        self.assertEqual(a["reason"], "exists")
+        self.assertEqual(self.c.data("/docs/b.txt"), b"keep")
+
+    def test_replace_swaps(self) -> None:
+        self.c.put("/docs/b.txt", b"old")
+        a = answer(run(self.c, request("replace", **{"from": "/docs/a.txt", "to": "/docs/b.txt"})))
+        self.assertTrue(a["ok"])
+        self.assertEqual(self.c.data("/docs/b.txt"), b"hello")
+
+    def test_remove_folder_needs_recursive(self) -> None:
+        self.assertEqual(answer(run(self.c, request("remove", path="/docs")))["reason"], "failed")
+        self.assertTrue(answer(run(self.c, request("remove", path="/docs", recursive=True)))["ok"])
+        self.assertFalse(self.c.has("/docs"))
+
+    def test_remove_measures_depth_before_deleting_anything(self) -> None:
+        deep = FakeClient()
+        path = "/d"
+        for _ in range(smb_worker.REMOVE_TREE_MAX_DEPTH + 2):
+            deep.put(path, directory=True)
+            path += "/d"
+        refused = answer(run(deep, request("remove", path="/d", recursive=True)))
+        self.assertEqual(refused["reason"], "failed")
+        self.assertIn("nothing was deleted", refused["detail"])
+        self.assertFalse(any(call.startswith(("remove", "rmdir")) for call in deep.calls))
+
+    def test_exists(self) -> None:
+        self.assertTrue(answer(run(self.c, request("exists", path="/docs/a.txt")))["exists"])
+        self.assertFalse(answer(run(self.c, request("exists", path="/docs/zz")))["exists"])
+
+    def test_probe_without_share_is_session_setup_only(self) -> None:
+        r = run(self.c, request("probe", share=None))
+        self.assertTrue(answer(r)["ok"])
+        self.assertEqual(self.c.calls, [])
+
+    def test_probe_with_unknown_share_is_not_found(self) -> None:
+        self.assertEqual(answer(run(self.c, request("probe", share="missing")))["reason"], "not-found")
+
+    def test_path_cannot_climb_out(self) -> None:
+        self.assertEqual(answer(run(self.c, request("list", path="/../etc")))["reason"], "failed")
+
+
+class SessionRules(unittest.TestCase):
+    def test_signing_encryption_and_port_are_passed(self) -> None:
+        c = FakeClient(dialect=0x0210, caps=0)
+        run(c, request("probe", port=1445, signing="if-offered", encryption="off"))
+        self.assertEqual(
+            (c.sessions[0]["require_signing"], c.sessions[0]["encrypt"], c.sessions[0]["port"]),
+            (False, None, 1445),
+        )
+        c = FakeClient(dialect=0x0210, caps=0)
+        run(c, request("probe", encryption="required"))
+        self.assertEqual((c.sessions[0]["require_signing"], c.sessions[0]["encrypt"]), (True, True))
+
+    def test_encryption_if_offered_upgrades_only_when_the_server_offers_it(self) -> None:
+        c = FakeClient(dialect=0x0311, caps=0x40)
+        run(c, request("probe"))
+        self.assertEqual([s.get("encrypt") for s in c.sessions], [None, True])
+        c = FakeClient(dialect=0x0210, caps=0x40)
+        run(c, request("probe"))
+        self.assertEqual(len(c.sessions), 1)
+
+    def test_a_server_below_the_minimum_dialect_is_refused_by_name(self) -> None:
+        c = FakeClient(dialect=0x0210)
+        a = answer(run(c, request("list", path="/", minDialect="SMB3")))
+        self.assertEqual(a["reason"], "failed")
+        self.assertIn("SMB 2.1", a["detail"])
+        self.assertIn("SMB3", a["detail"])
+        self.assertEqual(c.calls, [])
+        self.assertTrue(answer(run(FakeClient(dialect=0x0210), request("probe")))["ok"])
+
+    def test_no_password_or_no_user_is_refused_before_any_connection(self) -> None:
+        for patch in ({"password": ""}, {"username": ""}, {"password": None}):
+            c = FakeClient()
+            a = answer(run(c, request("probe", **patch)))
+            self.assertEqual(a["reason"], "sign-in-failed")
+            self.assertEqual(c.sessions, [])
+
+    def test_the_connection_cache_is_reset_on_every_exit(self) -> None:
+        c = FakeClient()
+        run(c, request("stat", path="/nope"))
+        self.assertEqual(c.reset, 1)
+
+    def test_the_password_is_never_printed(self) -> None:
+        c = FakeClient()
+        c.fail_session = RuntimeError("login failed for " + PASSWORD)
+        r = run(c, request("probe"))
+        self.assertNotIn(PASSWORD, r.out.decode())
+        self.assertNotIn(PASSWORD, r.err)
+
+
+class Transfers(unittest.TestCase):
+    def test_read_streams_bytes_and_reports_size_first(self) -> None:
+        c = FakeClient()
+        c.put("/f.bin", b"x" * 10)
+        r = run(c, request("read", path="/f.bin"))
+        self.assertEqual(r.out, b"x" * 10)
+        self.assertEqual(r.events, [{"event": "opened", "size": 10}, {"ok": True, "bytes": 10}])
+
+    def test_read_of_a_missing_file_opens_nothing(self) -> None:
+        r = run(FakeClient(), request("read", path="/nope"))
+        self.assertEqual((r.out, r.events[0]["reason"], r.code), (b"", "not-found", 1))
+
+    def test_write_create_fills_the_part_and_leaves_the_target_alone(self) -> None:
+        c = FakeClient()
+        r = run(c, request("write", path="/f.bin.part", target="/f.bin", mode="create"), b"abc")
+        self.assertEqual(r.events, [{"event": "opened"}, {"ok": True, "bytes": 3}])
+        self.assertEqual(c.data("/f.bin.part"), b"abc")
+        self.assertFalse(c.has("/f.bin"))
+
+    def test_write_create_refuses_a_taken_name_before_opening(self) -> None:
+        c = FakeClient()
+        c.put("/f.bin", b"mine")
+        r = run(c, request("write", path="/f.bin.part", target="/f.bin", mode="create"), b"abc")
+        self.assertEqual((r.events[0]["reason"], len(r.events)), ("exists", 1))
+        self.assertFalse(c.has("/f.bin.part"))
+
+    def test_write_replace_clears_a_stale_part_and_refuses_a_folder(self) -> None:
+        c = FakeClient()
+        c.put("/f.bin", b"old")
+        c.put("/f.bin.part", b"stale")
+        r = run(c, request("write", path="/f.bin.part", target="/f.bin", mode="replace"), b"new")
+        self.assertTrue(r.events[-1]["ok"])
+        self.assertEqual(c.data("/f.bin.part"), b"new")
+        self.assertEqual(c.data("/f.bin"), b"old")
+        c = FakeClient()
+        c.put("/f.bin", directory=True)
+        r = run(c, request("write", path="/f.bin.part", target="/f.bin", mode="replace"), b"new")
+        self.assertIn("is a folder", r.events[0]["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main()

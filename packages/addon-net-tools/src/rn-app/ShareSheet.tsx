@@ -17,6 +17,9 @@ import {
   isSharePortBad,
   isShareDraftValid,
   newShareDraft,
+  SMB_DIALECT_VALUES,
+  SMB_ENCRYPTION_VALUES,
+  SMB_SIGNING_VALUES,
   shareDraftOf,
   shareSignInId,
   toShareBody,
@@ -64,7 +67,7 @@ export function ShareSheet({
 }: ShareSheetProps): React.JSX.Element {
   const t = useNetT()
   const actions = useNetActions()
-  const protocols = useProtocols()
+  const protocols = useProtocols(host.reachNodeId)
   const served = protocols.data
   const initial = share === null ? newShareDraft(host, served) : shareDraftOf(share)
   // What the person changed on top of the opening draft: the suggested protocol follows the hub's answer
@@ -83,7 +86,8 @@ export function ShareSheet({
   const isServed = (p: NetShareProtocol): boolean => served?.includes(p) === true
   const valid = isShareDraftValid(draft) && isServed(draft.protocol)
   const dirty = isShareDraftDirty(draft, initial)
-  const canTest = draft.protocol === 'sftp' && isServed('sftp')
+  const canTest =
+    (draft.protocol === 'sftp' || draft.protocol === 'smb') && isServed(draft.protocol)
 
   const save = (): void => {
     setBusy(true)
@@ -110,7 +114,16 @@ export function ShareSheet({
     actions
       .testConnection({
         address: host.address,
-        port: portOf(draft.port) ?? host.terminal.port,
+        port: portOf(draft.port) ?? (draft.protocol === 'smb' ? 445 : host.terminal.port),
+        ...(draft.protocol === 'smb'
+          ? {
+              protocol: 'smb',
+              shareName: draft.name.trim(),
+              smbSigning: draft.smbSigning,
+              smbEncryption: draft.smbEncryption,
+              smbMinDialect: draft.smbMinDialect,
+            }
+          : {}),
         reachNodeId: host.reachNodeId,
         identityId: shareSignInId(host, draft),
         hostId: host.id,
@@ -205,6 +218,41 @@ export function ShareSheet({
             last
           />
         </Section>
+      ) : null}
+      {draft.protocol === 'smb' ? (
+        <>
+          <Muted text={t('net.share.smbAdvanced')} />
+          <Section>
+            <SelectRow
+              label={t('net.share.smbSigning')}
+              options={SMB_SIGNING_VALUES.map((value) => ({
+                value,
+                label: t(`net.share.smbSigning.${value}`),
+              }))}
+              value={draft.smbSigning}
+              onChange={(smbSigning) => patch({ smbSigning })}
+            />
+            <SelectRow
+              label={t('net.share.smbEncryption')}
+              options={SMB_ENCRYPTION_VALUES.map((value) => ({
+                value,
+                label: t(`net.share.smbEncryption.${value}`),
+              }))}
+              value={draft.smbEncryption}
+              onChange={(smbEncryption) => patch({ smbEncryption })}
+            />
+            <SelectRow
+              label={t('net.share.smbMinDialect')}
+              options={SMB_DIALECT_VALUES.map((value) => ({
+                value,
+                label: t(`net.share.smbMinDialect.${value}`),
+              }))}
+              value={draft.smbMinDialect}
+              onChange={(smbMinDialect) => patch({ smbMinDialect })}
+              last
+            />
+          </Section>
+        </>
       ) : null}
       <Section>
         <ToggleRow

@@ -34,6 +34,7 @@ const REFUSAL_KEYS: Readonly<Record<string, NetToolsKey>> = {
   'already-pinned': 'refusal.alreadyPinned',
   'not-presented': 'refusal.notPresented',
   'earlier-step-failed': 'refusal.earlierStepFailed',
+  'not-applicable': 'refusal.notApplicable',
 }
 
 /** The operator-facing sentence of a named refusal; an unnamed one keeps its name visible. */

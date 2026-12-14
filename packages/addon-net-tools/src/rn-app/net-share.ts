@@ -9,6 +9,9 @@ import {
   type NetHostSystem,
   type NetShareProtocol,
   type NetShareRow,
+  type NetSmbEncryption,
+  type NetSmbMinDialect,
+  type NetSmbSigning,
 } from './net-schemas.js'
 import { NO_SIGN_IN, portOf } from './net-model.js'
 
@@ -61,7 +64,15 @@ export interface ShareDraft {
   /** `NO_SIGN_IN` = the host's own ("Same as host"). */
   readonly identityId: string
   readonly readOnly: boolean
+  /** SMB only: the connection settings the "Advanced (SMB)" section shows. */
+  readonly smbSigning: NetSmbSigning
+  readonly smbEncryption: NetSmbEncryption
+  readonly smbMinDialect: NetSmbMinDialect
 }
+
+export const SMB_SIGNING_VALUES: readonly NetSmbSigning[] = ['required', 'if-offered']
+export const SMB_ENCRYPTION_VALUES: readonly NetSmbEncryption[] = ['required', 'if-offered', 'off']
+export const SMB_DIALECT_VALUES: readonly NetSmbMinDialect[] = ['SMB2', 'SMB3']
 
 export function newShareDraft(
   host: NetHostRow,
@@ -75,6 +86,9 @@ export function newShareDraft(
     port: '',
     identityId: NO_SIGN_IN,
     readOnly: false,
+    smbSigning: 'required',
+    smbEncryption: 'if-offered',
+    smbMinDialect: 'SMB2',
   }
 }
 
@@ -87,6 +101,9 @@ export function shareDraftOf(share: NetShareRow): ShareDraft {
     port: share.port === null ? '' : String(share.port),
     identityId: share.identityId ?? NO_SIGN_IN,
     readOnly: share.readOnly,
+    smbSigning: share.smbSigning,
+    smbEncryption: share.smbEncryption,
+    smbMinDialect: share.smbMinDialect,
   }
 }
 
@@ -115,6 +132,14 @@ export function toShareBody(draft: ShareDraft): Readonly<Record<string, unknown>
     port: fields.port ? portOf(draft.port) : null,
     identityId: fields.signIn && draft.identityId !== NO_SIGN_IN ? draft.identityId : null,
     readOnly: draft.readOnly,
+    // The connection settings travel only for the protocol that has them.
+    ...(draft.protocol === 'smb'
+      ? {
+          smbSigning: draft.smbSigning,
+          smbEncryption: draft.smbEncryption,
+          smbMinDialect: draft.smbMinDialect,
+        }
+      : {}),
   }
 }
 

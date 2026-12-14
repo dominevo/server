@@ -50,6 +50,9 @@ describe('a share has one protocol field', () => {
         port: 2222,
         identityId: 'marker-identity',
         readOnly: true,
+        smbSigning: 'required',
+        smbEncryption: 'if-offered',
+        smbMinDialect: 'SMB2',
       },
       {
         id: 'b',
@@ -60,6 +63,9 @@ describe('a share has one protocol field', () => {
         port: null,
         identityId: null,
         readOnly: false,
+        smbSigning: 'required',
+        smbEncryption: 'if-offered',
+        smbMinDialect: 'SMB2',
       },
       {
         id: 'c',
@@ -70,6 +76,9 @@ describe('a share has one protocol field', () => {
         port: null,
         identityId: null,
         readOnly: false,
+        smbSigning: 'required',
+        smbEncryption: 'if-offered',
+        smbMinDialect: 'SMB2',
       },
     ])
     expect(JSON.stringify(host?.shares)).not.toContain('"kind"')
@@ -123,6 +132,9 @@ describe('net-hosts.updateShare', () => {
       port: 2200,
       identityId: mine.id,
       readOnly: true,
+      smbSigning: 'required',
+      smbEncryption: 'if-offered',
+      smbMinDialect: 'SMB2',
     })
     const stored = await alice.hosts.getHost({ hostId: host.id })
     expect(stored?.shares).toEqual([updated, other])

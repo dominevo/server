@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - system.info gains an optional serverVersion and AppInfo an optional addonVersion
 - net-reach gains protocol-neutral share methods (list, stat, mkdir, rename, remove, offers, write with create or replace, probe); net-files gains mkdir; testConnection takes an optional protocol.
 - net-files gains the transfer methods (startTransfer, listTransfers, resolveConflict, cancelTransfer, retryFailed, dismissTransfer)
+- net-tools capabilities gain the SMB share arm, shareBackends, retryShareBackend, tcpProbe and listReachNodes.
 
 ### Added
 - Notification rules: onSchedule.verbatim and an applianceCycle condition (minDurationSec, minEnergyKwh)

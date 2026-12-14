@@ -220,6 +220,7 @@ describe('net-files', () => {
             label: null,
             readOnly: false,
             browsable: true,
+            unbrowsableReason: null,
           },
         ],
       },
@@ -237,7 +238,10 @@ describe('net-files', () => {
       presented: keyOf('b'),
     })
     // The node was told the OLD pin, so it is the node that hangs up — the hub never re-pins.
-    expect(fx.calls[0]?.target?.pinnedSha256).toBe(keyOf('a').sha256)
+    const sent = fx.calls[0]?.target
+    expect(sent !== undefined && 'pinnedSha256' in sent ? sent.pinnedSha256 : null).toBe(
+      keyOf('a').sha256,
+    )
   })
 
   it('a share with its own identity signs in with it, not with the host one', async () => {
@@ -339,7 +343,7 @@ describe('net-files', () => {
     expect(fx.calls).toMatchObject([{ op: 'mkdir', path: '/volume1/escape' }])
   })
 
-  it('a share whose protocol nothing serves is refused by name for a mkdir, and nothing is sent', async () => {
+  it('a share whose protocol the reach node does not serve is refused by that node, by name', async () => {
     const fx = hubFixture()
     const { host } = await browsable(fx)
     const smb = await fx.hosts.addShare({
@@ -347,18 +351,15 @@ describe('net-files', () => {
       share: shareInput({ protocol: 'smb', name: 'media' }),
     })
     fx.calls.length = 0
-    expect(
-      await fx.files.mkdir({ hostId: host.id, shareId: smb?.id ?? '', path: 'x' }),
-    ).toMatchObject({
-      kind: 'refused',
-      reason: 'kind-not-supported',
-    })
-    expect(fx.calls).toEqual([])
+    const refused = await fx.files.mkdir({ hostId: host.id, shareId: smb?.id ?? '', path: 'x' })
+    expect(refused).toMatchObject({ kind: 'refused', reason: 'kind-not-supported' })
+    expect(JSON.stringify(refused)).toContain('node-02')
   })
 
   it('offers only the protocols a backend serves', async () => {
     const fx = hubFixture()
     expect(await fx.files.listProtocols({})).toEqual(['sftp'])
+    expect(await fx.files.listProtocols({ reachNodeId: 'node-02' })).toEqual(['sftp'])
   })
 
   it('names why a share cannot be browsed', async () => {
@@ -375,13 +376,17 @@ describe('net-files', () => {
     expect(await reasonOf('nope', share.id)).toBe('unknown-host')
     expect(await reasonOf(host.id, 'nope')).toBe('unknown-share')
     expect(await reasonOf(host.id, smb?.id ?? '')).toBe('kind-not-supported')
+    const visible = (await fx.files.listBrowsable({})).flatMap((h) => h.shares)
+    expect(visible.find((s) => s.id === smb?.id)).toMatchObject({ browsable: false })
+    expect(visible.find((s) => s.id === share.id)).toMatchObject({ browsable: true })
 
     await fx.hosts.updateHost({
       hostId: host.id,
       host: hostInput({ ...host, identityId: null }),
     })
     expect(await reasonOf(host.id, share.id)).toBe('no-sign-in')
-    expect(fx.calls).toEqual([])
+    // Only the smb share reached its node (which refused it by name); nothing else was sent.
+    expect(fx.calls.filter((c) => c.protocol !== 'smb')).toEqual([])
   })
 
   it('a sign-in the keychain cannot serve is unavailable, never sent as a marker', async () => {

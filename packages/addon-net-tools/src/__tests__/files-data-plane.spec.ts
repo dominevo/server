@@ -389,6 +389,7 @@ function remoteFiles(share: MemoryShare, pair: NodeStreamsPair, logger: IScopedL
     throw new Error('unused')
   }
   const dial = {
+    protocol: 'sftp' as const,
     target: { address: 'box', port: 22, pinnedSha256: 'x' },
     signIn: { username: 'u', password: 'secret-not-for-logs' },
   }

@@ -73,6 +73,7 @@
   "files": [
     "assets",
     "dist",
+    "python",
     "i18n",
     "README.md",
     "CHANGELOG.md"

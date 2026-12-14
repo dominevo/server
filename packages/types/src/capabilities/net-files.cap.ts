@@ -115,8 +115,10 @@ export const NetBrowsableHostSchema = z.object({
         name: z.string(),
         label: z.string().nullable(),
         readOnly: z.boolean(),
-        /** `false`: no backend serves the share's protocol yet. */
+        /** `false`: no backend serves the share's protocol on the node it is reached from. */
         browsable: z.boolean(),
+        /** Why a share is not browsable (names the node and the cause); `null` when it is. */
+        unbrowsableReason: z.string().nullable().default(null),
       }),
     )
     .readonly(),
@@ -343,11 +345,18 @@ export const netFilesCapability = {
       kind: 'query',
       ...OWN,
     }),
-    /** The protocols a share backend serves on this hub, so a form offers only those. */
-    listProtocols: method(z.object({}), z.array(NetShareProtocolSchema).readonly(), {
-      kind: 'query',
-      ...OWN,
-    }),
+    /** The protocols a share backend serves on the asked node (the hub by default), so a form offers only those. */
+    listProtocols: method(
+      z.object({
+        /** The node the share is reached from; absent asks the hub's own backends. */
+        reachNodeId: z.string().min(1).optional(),
+      }),
+      z.array(NetShareProtocolSchema).readonly(),
+      {
+        kind: 'query',
+        ...OWN,
+      },
+    ),
     /** List one folder of a share. A mutation: it opens a connection. */
     list: method(ShareAddress, NetFilesListResultSchema, {
       kind: 'mutation',

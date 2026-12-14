@@ -9,11 +9,13 @@ import type {
   NetReachListResult,
   NetReachOfferResult,
   NetReachProbeResult,
+  NetReachRefusal,
   NetReachScanResult,
   NetReachShellOfferResult,
   NetReachStreamOfferResult,
   NetReachSignIn,
-  NetReachSshTarget,
+  NetReachTcpProbeResult,
+  NetShareBackend,
   NetShareRoute,
   NetSshHostKey,
 } from '@dominevo/types'
@@ -26,6 +28,7 @@ import {
 import { createHostRegistry, type NetShareInput } from '../hosts/host-registry.js'
 import { createIdentityVault, type OwnedIdentity } from '../hosts/identity-vault.js'
 import { createTrustLedger } from '../hosts/trust-ledger.js'
+import { unservedOnNodeDetail } from '../reach/share-backend.js'
 import { createFilesProvider, createRouteResolver } from '../hub/files-provider.js'
 import { createHostsProvider } from '../hub/hosts-provider.js'
 import type { ReachPort } from '../reach-port.js'
@@ -61,8 +64,9 @@ export interface ReachCall {
     | 'offer-download'
     | 'offer-upload'
     | 'node-offline'
+    | 'tcp-probe'
   readonly nodeId: string
-  readonly target?: NetReachSshTarget
+  readonly target?: NetShareRoute['connection']['target']
   readonly signIn?: NetReachSignIn
   readonly path?: string
   readonly to?: string
@@ -70,6 +74,12 @@ export interface ReachCall {
   readonly port?: number
   /** Which protocol arm the call carried. */
   readonly protocol?: string
+  /** The smb arm's connection settings. */
+  readonly smb?: {
+    readonly signing: string
+    readonly encryption: string
+    readonly minDialect: string
+  }
   readonly mode?: string
   readonly recursive?: boolean
 }
@@ -87,10 +97,22 @@ export function silentLogger(): IScopedLogger {
 }
 
 /** What a share call carried, flattened the way the specs read it. */
+const pinOf = (route: NetShareRoute): string | null =>
+  'pinnedSha256' in route.connection.target ? route.connection.target.pinnedSha256 : null
+
 const fromRoute = (route: NetShareRoute) => ({
   protocol: route.protocol,
   target: route.connection.target,
   signIn: route.connection.signIn,
+  ...(route.protocol === 'smb'
+    ? {
+        smb: {
+          signing: route.connection.signing,
+          encryption: route.connection.encryption,
+          minDialect: route.connection.minDialect,
+        },
+      }
+    : {}),
 })
 
 /** What a spec can swap in: the reach port, and the byte transports the transfer engine pipes through. */
@@ -129,6 +151,28 @@ export function hubFixture(
     download: { kind: 'refused', reason: 'failed', detail: 'no download scripted' },
     upload: { kind: 'refused', reason: 'failed', detail: 'no upload scripted' },
   }
+  let backends: readonly NetShareBackend[] = [
+    { protocol: 'sftp', client: 'builtin', state: 'ready', detail: '' },
+  ]
+  let tcpProbeAnswer: NetReachTcpProbeResult = { kind: 'open', latencyMs: 3 }
+  const reachNodes = new Set<string>(['hub', 'node-02'])
+  const perNodeBackends = new Map<string, readonly NetShareBackend[] | 'unreachable'>()
+  /** What a real node answers for a protocol it does not serve (ready): the refusal that names node and cause. */
+  const unservedBy = (nodeId: string, route: NetShareRoute): NetReachRefusal | null => {
+    const own = perNodeBackends.get(nodeId)
+    const adverts = own === undefined || own === 'unreachable' ? backends : own
+    const advert = adverts.find((a) => a.protocol === route.protocol)
+    if (advert !== undefined && advert.state === 'ready') return null
+    return {
+      kind: 'refused',
+      reason: 'kind-not-supported',
+      detail: unservedOnNodeDetail(
+        route.protocol,
+        nodeId,
+        advert?.detail ?? 'the node does not serve it',
+      ),
+    }
+  }
   const scripted: ReachPort = {
     sshOfferShell: async (nodeId, hostId, target, signIn) => {
       calls.push({ op: 'shell', nodeId, hostId, target, signIn })
@@ -142,6 +186,16 @@ export function hubFixture(
       calls.push({ op: 'offer-upload', nodeId, hostId, ...fromRoute(route), path, mode })
       return streamAnswer.upload
     },
+    shareBackends: async (nodeId) => {
+      const own = perNodeBackends.get(nodeId)
+      if (own === 'unreachable') throw new Error(`node ${nodeId} did not answer`)
+      return own ?? backends
+    },
+    tcpProbe: async (_nodeId, _address, port) => {
+      calls.push({ op: 'tcp-probe', nodeId: _nodeId, port })
+      return tcpProbeAnswer
+    },
+    reachNodes: async () => [...reachNodes],
     nodeOffline: async (nodeId) => {
       calls.push({ op: 'node-offline', nodeId })
       return offline.has(nodeId)
@@ -152,7 +206,9 @@ export function hubFixture(
     },
     shareList: async (nodeId, route, path): Promise<NetReachListResult> => {
       calls.push({ op: 'list', nodeId, ...fromRoute(route), path })
-      return route.connection.target.pinnedSha256 === presenting.key.sha256
+      const unserved = unservedBy(nodeId, route)
+      if (unserved !== null) return unserved
+      return route.protocol === 'smb' || pinOf(route) === presenting.key.sha256
         ? { kind: 'listed', path, entries: listing.entries }
         : {
             kind: 'refused',
@@ -176,6 +232,8 @@ export function hubFixture(
     },
     shareMkdir: async (nodeId, route, path) => {
       calls.push({ op: 'mkdir', nodeId, ...fromRoute(route), path })
+      const unserved = unservedBy(nodeId, route)
+      if (unserved !== null) return unserved
       return { kind: 'done' }
     },
     shareRename: async (nodeId, route, from, to) => {
@@ -192,7 +250,7 @@ export function hubFixture(
     },
     shareProbe: async (nodeId, route): Promise<NetReachProbeResult> => {
       calls.push({ op: 'probe', nodeId, ...fromRoute(route) })
-      return route.connection.target.pinnedSha256 === presenting.key.sha256
+      return pinOf(route) === presenting.key.sha256
         ? { kind: 'reachable' }
         : { kind: 'refused', reason: 'host-key-changed', presented: presenting.key }
     },
@@ -281,6 +339,16 @@ export function hubFixture(
     knownHostsCell,
     advance: (ms: number): void => {
       clock += ms
+    },
+    /** What the scripted reach nodes serve per share protocol; a node in `unreachableNodes` throws. */
+    setBackends: (answer: readonly NetShareBackend[]): void => {
+      backends = answer
+    },
+    setBackendsOf: (nodeId: string, answer: readonly NetShareBackend[] | 'unreachable'): void => {
+      perNodeBackends.set(nodeId, answer)
+    },
+    setTcpProbe: (answer: NetReachTcpProbeResult): void => {
+      tcpProbeAnswer = answer
     },
   }
 }

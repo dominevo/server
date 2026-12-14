@@ -1,26 +1,29 @@
 import { posix } from 'node:path'
+import { NET_SHARE_PROTOCOLS } from '@dominevo/types'
 import type {
   INetFilesProvider,
   IScopedLogger,
   NetBrowsableHost,
   NetFilesDoneResult,
   NetFilesRefusal,
+  NetHost,
   NetReachListResult,
-  NetReachSignIn,
-  NetReachSshTarget,
+  NetShare,
+  NetShareBackend,
+  NetShareProtocol,
   NetReachWrittenResult,
   NetShareRoute,
   NodeStreamOffer,
   PeerBytesTicket,
 } from '@dominevo/types'
+import { shareBackends, unservedOnNodeDetail } from '../reach/share-backend.js'
 import { type HostRegistry, shareIdentityId } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
-import { resolveRouteCredentials } from '../hosts/route-credentials.js'
+import { resolveRouteCredentials, resolveSignIn } from '../hosts/route-credentials.js'
 import { resolveSharePath } from '../hosts/share-path.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import type { ReachPort } from '../reach-port.js'
 import type { TransferApi } from '../transfers/transfer-api.js'
-import { UnknownShareProtocolError, shareBackends } from '../reach/share-backend.js'
 
 export interface FilesProviderDeps {
   readonly registry: HostRegistry
@@ -114,18 +117,13 @@ const refuse = (
   detail: string,
 ): NetFilesRefusal => ({ kind: 'refused', reason, detail })
 
-function shareRouteOf(
-  protocol: string,
-  target: NetReachSshTarget,
-  signIn: NetReachSignIn,
-): NetShareRoute | null {
-  switch (protocol) {
-    case 'sftp':
-      return { protocol: 'sftp', connection: { target, signIn } }
-    default:
-      return null
-  }
-}
+/** The port a share protocol listens on when the share names none. */
+const DEFAULT_SMB_PORT = 445
+
+/** What `listBrowsable` and the form need to know about a share protocol on the node that serves it. */
+const ROUTABLE_PROTOCOLS: readonly NetShareProtocol[] = ['sftp', 'smb']
+
+const isRoutable = (protocol: NetShareProtocol): boolean => ROUTABLE_PROTOCOLS.includes(protocol)
 
 export type RouteResolver = (
   owner: string,
@@ -135,45 +133,81 @@ export type RouteResolver = (
   intent: RouteIntent,
 ) => Promise<ShareRoute | NetFilesRefusal>
 
+/**
+ * The route arm of one share: SFTP is pinned to a host key; SMB has none (no host key) and
+ * needs only the sign-in, a share name and its signing/encryption/dialect settings.
+ */
+const routeArmOf = async (
+  deps: Pick<FilesProviderDeps, 'vault' | 'ledger'>,
+  owner: string,
+  host: NetHost,
+  share: NetShare,
+): Promise<{ readonly kind: 'route-arm'; readonly route: NetShareRoute } | NetFilesRefusal> => {
+  const { vault, ledger } = deps
+  const identityId = shareIdentityId(host, share)
+  if (share.protocol === 'smb') {
+    const resolved = await resolveSignIn({ vault, ledger }, owner, identityId)
+    if (resolved.kind !== 'sign-in') return resolved
+    return {
+      kind: 'route-arm',
+      route: {
+        protocol: 'smb',
+        connection: {
+          target: {
+            address: host.address,
+            port: share.port ?? DEFAULT_SMB_PORT,
+            share: share.name,
+          },
+          signIn: resolved.signIn,
+          signing: share.smbSigning,
+          encryption: share.smbEncryption,
+          minDialect: share.smbMinDialect,
+        },
+      },
+    }
+  }
+  const credentials = await resolveRouteCredentials(
+    { vault, ledger },
+    owner,
+    host.id,
+    host.address,
+    share.port ?? host.terminal.port,
+    identityId,
+  )
+  if (credentials.kind !== 'credentials') return credentials
+  return {
+    kind: 'route-arm',
+    route: {
+      protocol: 'sftp',
+      connection: { target: credentials.target, signIn: credentials.signIn },
+    },
+  }
+}
+
 /** Everything a connection needs, or why there will be none. No socket is opened here. */
 export function createRouteResolver(
   deps: Pick<FilesProviderDeps, 'registry' | 'vault' | 'ledger'>,
 ): RouteResolver {
-  const { registry, vault, ledger } = deps
+  const { registry } = deps
   return async (owner, hostId, shareId, path, intent) => {
     const host = await registry.get(owner, hostId)
     if (host === null) return refuse('unknown-host', 'no such host')
     const share = host.shares.find((s) => s.id === shareId)
     if (share === undefined) return refuse('unknown-share', 'no such share on this host')
-    // A protocol nothing serves is refused by name.
-    try {
-      shareBackends.resolveForShare(share)
-    } catch (err) {
-      if (err instanceof UnknownShareProtocolError) return refuse('kind-not-supported', err.message)
-      throw err
-    }
-    if (intent === 'write' && share.readOnly) return refuse('read-only', 'this share is read only')
-    const port = share.port ?? host.terminal.port
-    const credentials = await resolveRouteCredentials(
-      { vault, ledger },
-      owner,
-      host.id,
-      host.address,
-      port,
-      shareIdentityId(host, share),
-    )
-    if (credentials.kind !== 'credentials') return credentials
-    // One arm per served protocol; a protocol with no arm is refused by name, like an unserved one.
-    const shareRoute = shareRouteOf(share.protocol, credentials.target, credentials.signIn)
-    if (shareRoute === null)
+    // A protocol with no route arm is refused by name; one with an arm is judged by the NODE it
+    // is reached from (its own backends), never by this process.
+    if (!isRoutable(share.protocol))
       return refuse(
         'kind-not-supported',
         `no share backend serves the protocol "${share.protocol}"`,
       )
+    if (intent === 'write' && share.readOnly) return refuse('read-only', 'this share is read only')
+    const shareRoute = await routeArmOf(deps, owner, host, share)
+    if (shareRoute.kind !== 'route-arm') return shareRoute
     return {
       kind: 'route',
       reachNodeId: host.reachNodeId,
-      route: shareRoute,
+      route: shareRoute.route,
       startPath: share.startPath,
       path: resolveSharePath(share.startPath, path),
     }
@@ -201,6 +235,33 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     log.call(logger, `net-files: ${op} refused`, {
       meta: { hostId, reason: result.reason },
     })
+  }
+
+  /** What a node serves, or `null` when it could not be asked: not knowing is not absent (D315). */
+  const backendsOf = async (nodeId: string): Promise<readonly NetShareBackend[] | null> => {
+    try {
+      return await reach.shareBackends(nodeId)
+    } catch (err) {
+      logger.warn('net-files: the reach node could not say what share protocols it serves', {
+        tags: { nodeId },
+        meta: { detail: err instanceof Error ? err.message : String(err) },
+      })
+      return null
+    }
+  }
+
+  /** Why a share cannot be browsed from its node, or `null` when it can (or the node did not answer). */
+  const unbrowsableReason = (
+    protocol: NetShareProtocol,
+    nodeId: string,
+    adverts: readonly NetShareBackend[] | null,
+  ): string | null => {
+    if (!isRoutable(protocol)) return `no share backend serves the protocol "${protocol}"`
+    if (adverts === null) return null
+    const advert = adverts.find((a) => a.protocol === protocol)
+    if (advert === undefined)
+      return unservedOnNodeDetail(protocol, nodeId, 'the node does not serve it')
+    return advert.state === 'ready' ? null : unservedOnNodeDetail(protocol, nodeId, advert.detail)
   }
 
   /** A write that would act on the share's own start folder is refused: it is not an entry. */
@@ -261,24 +322,45 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   return {
     offerDownloadStream: (input) => streamOffer('offerDownloadStream', input),
     offerUploadStream: (input) => streamOffer('offerUploadStream', input),
-    listProtocols: async () => shareBackends.protocols(),
-    listBrowsable: async ({ caller }) =>
-      (await registry.list(caller.userId)).map(
+    listProtocols: async ({ reachNodeId }) => {
+      if (reachNodeId === undefined) return shareBackends.protocols()
+      const adverts = await backendsOf(reachNodeId)
+      if (adverts === null) return ROUTABLE_PROTOCOLS
+      return NET_SHARE_PROTOCOLS.filter((p) =>
+        adverts.some((a) => a.protocol === p && a.state === 'ready'),
+      )
+    },
+    listBrowsable: async ({ caller }) => {
+      const hosts = await registry.list(caller.userId)
+      // Each share is judged by the node it is reached from, asked once per node.
+      const adverts = new Map<string, readonly NetShareBackend[] | null>()
+      for (const nodeId of new Set(hosts.map((h) => h.reachNodeId)))
+        adverts.set(nodeId, await backendsOf(nodeId))
+      return hosts.map(
         (host): NetBrowsableHost => ({
           hostId: host.id,
           label: host.label,
           system: host.system,
           group: host.group,
-          shares: host.shares.map((share) => ({
-            id: share.id,
-            protocol: share.protocol,
-            name: share.name,
-            label: share.label,
-            readOnly: share.readOnly,
-            browsable: shareBackends.protocols().includes(share.protocol),
-          })),
+          shares: host.shares.map((share) => {
+            const why = unbrowsableReason(
+              share.protocol,
+              host.reachNodeId,
+              adverts.get(host.reachNodeId) ?? null,
+            )
+            return {
+              id: share.id,
+              protocol: share.protocol,
+              name: share.name,
+              label: share.label,
+              readOnly: share.readOnly,
+              browsable: why === null,
+              unbrowsableReason: why,
+            }
+          }),
         }),
-      ),
+      )
+    },
     list: async ({ caller, hostId, shareId, path }) => {
       const r = await route(caller.userId, hostId, shareId, path, 'read')
       const result = r.kind === 'route' ? await reach.shareList(r.reachNodeId, r.route, r.path) : r

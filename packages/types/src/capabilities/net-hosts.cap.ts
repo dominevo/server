@@ -1,7 +1,14 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-import { NetPortSchema, NetSshFingerprintSchema, NetSshHostKeySchema } from './net-reach.cap.js'
+import {
+  NetPortSchema,
+  NetSmbEncryptionSchema,
+  NetSmbMinDialectSchema,
+  NetSmbSigningSchema,
+  NetSshFingerprintSchema,
+  NetSshHostKeySchema,
+} from './net-reach.cap.js'
 
 /**
  * `net-hosts` — the host registry of Net tools (planning#966, D1156).
@@ -55,6 +62,12 @@ export const NetShareInputSchema = z.object({
   identityId: z.string().nullable().default(null),
   /** Read only for everyone. A viewer is read-only whatever this says. */
   readOnly: z.boolean().default(false),
+  /** SMB only: signing is demanded unless the operator relaxes it for an old server. */
+  smbSigning: NetSmbSigningSchema.default('required'),
+  /** SMB only: the session is encrypted when the server offers it. */
+  smbEncryption: NetSmbEncryptionSchema.default('if-offered'),
+  /** SMB only: the lowest dialect family accepted; SMB1 is never spoken. */
+  smbMinDialect: NetSmbMinDialectSchema.default('SMB2'),
 })
 export const NetShareSchema = NetShareInputSchema.extend({
   id: z.string().min(1),
@@ -203,6 +216,8 @@ export const NET_CONNECTION_REASONS = [
   'no-sign-in',
   'sign-in-unavailable',
   'sign-in-failed',
+  /** The step does not exist for this protocol (SMB has no SSH host key). */
+  'not-applicable',
   'earlier-step-failed',
   'failed',
 ] as const
@@ -346,15 +361,40 @@ export const netHostsCapability = {
     testConnection: method(
       z.object({
         address: z.string().min(1),
-        port: NetPortSchema.default(22),
+        /** Absent means the protocol's own port (22 for SSH, 445 for SMB). */
+        port: NetPortSchema.optional(),
         reachNodeId: z.string().min(1).default('hub'),
         identityId: z.string().nullable().default(null),
         hostId: z.string().min(1).optional(),
         /** The protocol to test; absent means SSH, the three steps above. Another protocol runs its backend's probe. */
         protocol: NetShareProtocolSchema.optional(),
+        /** SMB: the share to tree-connect; absent tests the session setup only. */
+        shareName: z.string().min(1).optional(),
+        smbSigning: NetSmbSigningSchema.default('required'),
+        smbEncryption: NetSmbEncryptionSchema.default('if-offered'),
+        smbMinDialect: NetSmbMinDialectSchema.default('SMB2'),
       }),
       NetConnectionTestSchema,
       { kind: 'mutation', ...OWN },
+    ),
+    /**
+     * The nodes a host can be reached from and the share protocols each serves, so the form offers
+     * only a node that can carry the protocol the operator picked. A node that did not answer is
+     * listed with `known: false`, never as serving nothing.
+     */
+    listReachNodes: method(
+      z.object({}),
+      z
+        .array(
+          z.object({
+            nodeId: z.string().min(1),
+            /** `false`: the node did not answer, so what it serves is not known. */
+            known: z.boolean(),
+            protocols: z.array(NetShareProtocolSchema).readonly(),
+          }),
+        )
+        .readonly(),
+      { kind: 'query', ...OWN },
     ),
     /** The caller's own pinned host keys. */
     listKnownHosts: method(z.object({}), z.array(NetKnownHostSchema).readonly(), {

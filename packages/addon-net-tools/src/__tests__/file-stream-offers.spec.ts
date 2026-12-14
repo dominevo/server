@@ -54,6 +54,7 @@ describe('file stream offers, over a real SFTP server', () => {
   const input = (path: string, mode?: 'create' | 'replace') => ({
     hostId: 'host-1',
     connection: {
+      protocol: 'sftp' as const,
       target: { address: '127.0.0.1', port: server.port, pinnedSha256 },
       signIn: { username: server.username, password: server.password },
     },

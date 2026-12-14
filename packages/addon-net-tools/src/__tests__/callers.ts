@@ -36,7 +36,7 @@ export function hostsAs(p: INetHostsProvider, caller: CapCaller) {
 export function filesAs(p: FilesService, caller: CapCaller) {
   const owner = caller.userId
   return {
-    listProtocols: (_i?: object) => p.listProtocols({ caller }),
+    listProtocols: (i: { reachNodeId?: string } = {}) => p.listProtocols({ ...i, caller }),
     listBrowsable: (_i?: object) => p.listBrowsable({ caller }),
     list: (i: In<FilesService['list']>) => p.list({ ...i, caller }),
     offerFile: (i: In<FilesService['offerFile']>) => p.offerFile({ ...i, caller }),

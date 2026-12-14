@@ -1,4 +1,5 @@
 import type { INetHostsProvider, IScopedLogger } from '@dominevo/types'
+import { NET_SHARE_PROTOCOLS } from '@dominevo/types'
 import { runConnectionTest } from '../hosts/connection-test.js'
 import type { HostRegistry } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
@@ -96,6 +97,10 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
       identityId,
       hostId,
       protocol,
+      shareName,
+      smbSigning,
+      smbEncryption,
+      smbMinDialect,
     }) => {
       const owner = caller.userId
       // A pin or a host of another user is not the caller's to compare against.
@@ -107,7 +112,18 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
           pinFor: (id, p) => ledger.pinFor(owner, id, p),
           resolveSignIn: (id) => vault.resolve(owner, id),
         },
-        { address, port, reachNodeId, identityId, hostId: ownHostId, protocol },
+        {
+          address,
+          port,
+          reachNodeId,
+          identityId,
+          hostId: ownHostId,
+          protocol,
+          shareName,
+          smbSigning,
+          smbEncryption,
+          smbMinDialect,
+        },
       )
       // Outcomes only: never an address' secret, never a sign-in.
       logger.info('net-hosts: connection test', {
@@ -117,6 +133,31 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
         },
       })
       return result
+    },
+    listReachNodes: async ({ caller }) => {
+      const nodeIds = new Set<string>(await reach.reachNodes())
+      for (const host of await registry.list(caller.userId)) nodeIds.add(host.reachNodeId)
+      return Promise.all(
+        [...nodeIds].map(async (nodeId) => {
+          try {
+            const adverts = await reach.shareBackends(nodeId)
+            return {
+              nodeId,
+              known: true,
+              protocols: NET_SHARE_PROTOCOLS.filter((p) =>
+                adverts.some((a) => a.protocol === p && a.state === 'ready'),
+              ),
+            }
+          } catch (err) {
+            // Not answering is not "serves nothing": the form shows it as unknown.
+            logger.warn('net-hosts: a reach node could not say what share protocols it serves', {
+              tags: { nodeId },
+              meta: { detail: err instanceof Error ? err.message : String(err) },
+            })
+            return { nodeId, known: false, protocols: [] }
+          }
+        }),
+      )
     },
     listKnownHosts: ({ caller }) => ledger.list(caller.userId),
     checkHostKey: async ({ caller, hostId, port: asked }) => {
