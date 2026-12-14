@@ -69,6 +69,23 @@ describe('deviceWriter', () => {
     ])
   })
 
+  it('treats a refusal that names no change of the call as the whole call refused', () => {
+    const plan = writer.toCalls({ name: 'Gate', sensitivity: 'high' })
+    const failures = writer.readFailures(plan, [
+      {
+        status: 'fulfilled',
+        value: {
+          success: true,
+          failures: [{ writerCapName: 'other-cap', writerAddonId: 'other', error: 'refused' }],
+        },
+      },
+    ])
+    expect([...failures].sort()).toEqual([
+      ['name', 'refused'],
+      ['sensitivity', 'refused'],
+    ])
+  })
+
   it('reports a key with no writer instead of losing it, and sends no empty call', () => {
     const plan = writer.toCalls({ unknownKey: 1 })
     expect(plan.calls).toEqual([])

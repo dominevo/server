@@ -860,7 +860,7 @@ export function NodeAddonsSettingsPanel({
 
   // ── Save mutation: one call per dirty pane, in parallel ──────────
   // Reads pending edits from `paneStates` (the snapshot fed by each
-  // pane's onStateChange) instead of calling handle.flush() up-front.
+  // pane's onStateChange) instead of asking each pane for its patch up-front.
   // This way a failed mutation leaves every pane's pending overlay
   // intact — the operator can retry without re-typing. On success the
   // saved addonIds get a handle.discard() to clear their overlay.
