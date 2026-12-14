@@ -281,3 +281,65 @@ describe('the one action a refused terminal offers', () => {
     expect(terminalRefusalButton('shell-error')).toBeNull()
   })
 })
+
+describe('the session frames on the client', () => {
+  it('reports the open, every hub frame and the close, in order, to the session machine', () => {
+    const socket = new FakeSocket()
+    const seen: string[] = []
+    createTerminalClient(socket, {
+      onOutput: () => undefined,
+      onState: () => undefined,
+      onEvent: (e) => seen.push(e.type === 'frame' ? `frame:${e.frame.kind}` : e.type),
+    })
+    socket.onopen?.()
+    socket.onmessage?.({
+      data: JSON.stringify({ type: 'session', sessionId: 's-1', graceMs: 1000 }),
+    })
+    socket.onmessage?.({ data: JSON.stringify({ type: 'exit', code: 0 }) })
+    socket.onclose?.({ code: 1000 })
+    expect(seen).toEqual(['open', 'frame:session', 'frame:exit', 'closed'])
+  })
+
+  it('a session frame is not an end: the state stays open', () => {
+    const { socket, states } = start()
+    socket.onopen?.()
+    socket.onmessage?.({
+      data: JSON.stringify({ type: 'session', sessionId: 's-1', graceMs: 1000 }),
+    })
+    expect(states.map((s) => s.kind)).toEqual(['open'])
+  })
+
+  it('end() sends the explicit close control; close() only lets go (the shell detaches)', () => {
+    const a = start()
+    a.socket.onopen?.()
+    a.client.end()
+    expect(a.socket.sent).toContain(JSON.stringify({ type: 'close' }))
+    const b = start()
+    b.socket.onopen?.()
+    b.client.close()
+    expect(b.socket.sent).not.toContain(JSON.stringify({ type: 'close' }))
+  })
+
+  it('a re-attach dials by session id, a new shell by host', () => {
+    const base = {
+      hubUrl: (path: string) => `https://hub.example${path}`,
+      headers: () => undefined,
+      hostId: 'h1',
+      cols: 80,
+      rows: 24,
+      web: false,
+      pageOrigin: null,
+    }
+    const fresh = terminalEndpoint(base)
+    const attach = terminalEndpoint({ ...base, sessionId: 's-1' })
+    expect(fresh.kind === 'ready' ? fresh.url : '').toContain('hostId=h1')
+    expect(attach.kind === 'ready' ? attach.url : '').toContain('sessionId=s-1')
+    expect(attach.kind === 'ready' ? attach.url : '').not.toContain('hostId')
+  })
+
+  it('names the new refusals', () => {
+    expect(terminalRefusalKey('session-gone')).toBe('net.terminal.sessionEnded')
+    expect(terminalRefusalKey('taken-over')).toBe('net.terminal.takenOver')
+    expect(terminalRefusalKey('too-many-terminals-host')).toBe('net.terminal.refusal.tooManyOnHost')
+  })
+})

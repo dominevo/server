@@ -233,6 +233,10 @@ export const IT: NetCatalog = {
     'net.terminal.refusal.shellError': 'La shell ha avuto un errore',
     'net.terminal.refusal.protocol':
       "La connessione del terminale ha inviato qualcosa che l'hub non capisce",
+    'net.terminal.refusal.tooManyOnHost': "Questo host ha gia' tutte le shell aperte",
+    'net.terminal.sessionEnded': 'Sessione terminata',
+    'net.terminal.sessionNotYours': 'Questa sessione appartiene a un altro utente',
+    'net.terminal.takenOver': 'Aperta su un altro dispositivo',
     'net.terminal.keys': 'Tasti del terminale',
     'net.terminal.key.esc': 'Esc',
     'net.terminal.key.tab': 'Tab',

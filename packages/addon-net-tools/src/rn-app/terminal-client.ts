@@ -4,9 +4,10 @@
  * frames are JSON control (client: `resize`; hub: `exit` / `error`, always last). Nothing here draws.
  */
 import { z } from 'zod'
-import { TerminalServerControlSchema, TERMINAL_PREFIX } from '../shared/terminal-protocol.js'
+import { TERMINAL_PREFIX } from '../shared/terminal-protocol.js'
 import { refusalKey } from './net-model.js'
 import { refusalAction } from './net-setup.js'
+import { CLOSE_FRAME, dialQuery, parseWireFrame, type WireFrame } from './terminal-wire.js'
 
 /** The slice of a `WebSocket` the client uses (the same on React Native and in a browser). */
 export interface TerminalSocket {
@@ -37,9 +38,17 @@ export type TerminalState =
   /** The socket closed with no hub frame: before it opened the hub refused the upgrade or was unreachable. */
   | { readonly kind: 'closed'; readonly opened: boolean }
 
+/** What happened on the socket, for the shell's session machine (`terminal-session`). */
+export type SocketEvent =
+  | { readonly type: 'open' }
+  | { readonly type: 'frame'; readonly frame: WireFrame }
+  | { readonly type: 'closed'; readonly now: number }
+
 export interface TerminalClientHandlers {
   readonly onOutput: (bytes: Uint8Array) => void
   readonly onState: (state: TerminalState) => void
+  /** Every open, hub frame and close, in order; the session machine reads these. */
+  readonly onEvent?: (event: SocketEvent) => void
 }
 
 export interface TerminalClient {
@@ -47,7 +56,10 @@ export interface TerminalClient {
   send(bytes: Uint8Array): void
   /** The terminal's size; the last one asked is sent once the socket opens. */
   resize(cols: number, rows: number): void
+  /** Lets go of the socket; a hub with sessions keeps the shell for its grace, so it can be re-attached. */
   close(): void
+  /** Ends the shell for good (the explicit `close` control), then lets go. */
+  end(): void
 }
 
 export function createTerminalClient(
@@ -66,32 +78,18 @@ export function createTerminalClient(
   socket.binaryType = 'arraybuffer'
   socket.onopen = () => {
     move({ kind: 'open' })
+    handlers.onEvent?.({ type: 'open' })
     sendSize()
   }
   socket.onmessage = (event) => {
     const data = event.data
     if (typeof data === 'string') {
-      let raw: unknown
-      try {
-        raw = JSON.parse(data)
-      } catch {
-        return
-      }
-      const control = TerminalServerControlSchema.safeParse(raw)
-      if (!control.success) return
-      const frame = control.data
-      if (frame.type === 'exit')
-        move({
-          kind: 'exited',
-          code: frame.code ?? null,
-          signal: frame.signal ?? null,
-        })
-      else
-        move({
-          kind: 'refused',
-          reason: frame.reason,
-          detail: frame.detail ?? null,
-        })
+      const frame = parseWireFrame(data)
+      if (frame === null) return
+      handlers.onEvent?.({ type: 'frame', frame })
+      if (frame.kind === 'exit') move({ kind: 'exited', code: frame.code, signal: frame.signal })
+      else if (frame.kind === 'error')
+        move({ kind: 'refused', reason: frame.reason, detail: frame.detail })
       return
     }
     if (data instanceof ArrayBuffer) handlers.onOutput(new Uint8Array(data))
@@ -99,6 +97,7 @@ export function createTerminalClient(
       handlers.onOutput(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
   }
   socket.onclose = () => {
+    handlers.onEvent?.({ type: 'closed', now: Date.now() })
     // An `exit` / `error` frame is the answer; a close after it adds nothing.
     if (state.kind === 'connecting') move({ kind: 'closed', opened: false })
     else if (state.kind === 'open') move({ kind: 'closed', opened: true })
@@ -118,6 +117,13 @@ export function createTerminalClient(
       socket.onclose = null
       socket.close(1000)
     },
+    end: () => {
+      if (state.kind === 'open') socket.send(CLOSE_FRAME)
+      socket.onopen = null
+      socket.onmessage = null
+      socket.onclose = null
+      socket.close(1000)
+    },
   }
 }
 
@@ -127,6 +133,8 @@ export interface TerminalEndpointInput {
   readonly hubUrl: (path: string) => string
   readonly headers: (url: string) => Record<string, string> | undefined
   readonly hostId: string
+  /** A re-attach: the shell's session id, which the hub resolves to the host; absent = a new shell. */
+  readonly sessionId?: string | null
   readonly cols: number
   readonly rows: number
   readonly web: boolean
@@ -155,7 +163,13 @@ function originOf(url: string): string | null {
 
 export function terminalEndpoint(input: TerminalEndpointInput): TerminalEndpoint {
   const http = input.hubUrl(
-    `/addon/net-tools/${TERMINAL_PREFIX}/?hostId=${encodeURIComponent(input.hostId)}&cols=${input.cols}&rows=${input.rows}`,
+    `/addon/net-tools/${TERMINAL_PREFIX}/?${dialQuery(
+      input.sessionId === undefined || input.sessionId === null
+        ? { kind: 'new', hostId: input.hostId }
+        : { kind: 'attach', sessionId: input.sessionId },
+      input.cols,
+      input.rows,
+    )}`,
   )
   if (input.web && originOf(http) !== (input.pageOrigin ?? '').toLowerCase())
     return { kind: 'ticket', url: http.replace(/^http/i, 'ws') }
@@ -242,7 +256,12 @@ export function createTerminalConnector(handlers: TerminalConnectorHandlers): Te
 
 const TERMINAL_REFUSALS: Readonly<Record<string, string>> = {
   'too-many-terminals-for-user': 'net.terminal.refusal.tooManyForUser',
+  'too-many-terminals-user': 'net.terminal.refusal.tooManyForUser',
+  'too-many-terminals-host': 'net.terminal.refusal.tooManyOnHost',
   'too-many-terminals': 'net.terminal.refusal.tooMany',
+  'session-gone': 'net.terminal.sessionEnded',
+  'session-not-yours': 'net.terminal.sessionNotYours',
+  'taken-over': 'net.terminal.takenOver',
   'ssh-not-enabled': 'net.terminal.refusal.sshOff',
   'terminal-not-available-from-node': 'net.terminal.refusal.otherNode',
   'idle-timeout': 'net.terminal.refusal.idle',

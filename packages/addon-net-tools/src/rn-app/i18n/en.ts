@@ -229,6 +229,10 @@ export const EN: NetCatalog = {
     'net.terminal.refusal.shellError': 'The shell failed',
     'net.terminal.refusal.protocol':
       'The terminal connection sent something the hub does not understand',
+    'net.terminal.refusal.tooManyOnHost': 'This host already has its shells open',
+    'net.terminal.sessionEnded': 'Session ended',
+    'net.terminal.sessionNotYours': 'This session belongs to someone else',
+    'net.terminal.takenOver': 'Opened on another device',
     'net.terminal.keys': 'Terminal keys',
     'net.terminal.key.esc': 'Esc',
     'net.terminal.key.tab': 'Tab',
