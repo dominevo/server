@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1739 of 1753 methods.
+ * Coverage: 1740 of 1754 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1577,6 +1577,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "system.getRequestCensus": "Read the HTTP request census - which caller, from which address, with which user-agent, invoked which tRPC procedure, and how often.",
   "system.getRetentionConfig": "The analytics data retention settings.",
   "system.getSiteLocation": "The site coordinates, deriving a default from the hub's public IP on the FIRST read that finds nothing stored.",
+  "system.getVersion": "The running",
   "system.health": "The overall health status of the system.",
   "system.info": "Basic information about the system (version, platform, uptime).",
   "system.networkAddresses": "The network addresses of this hub's interfaces.",

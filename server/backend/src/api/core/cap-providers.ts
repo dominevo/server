@@ -194,6 +194,7 @@ export function buildSystemProvider(
       defaultLanguage: await serverLanguage.read(),
       ...(serverVersion !== null ? { serverVersion } : {}),
     }),
+    getVersion: async () => (serverVersion !== null ? { serverVersion } : {}),
     health: async () => ({ status: 'ok' as const, uptime: process.uptime() }),
     featureFlags: async () => feature.getManifest(),
     networkAddresses: async () => {

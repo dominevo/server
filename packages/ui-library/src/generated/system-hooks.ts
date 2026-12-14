@@ -4256,6 +4256,9 @@ export const useSwitchGetStatus: typeof trpc.switch.getStatus.useQuery = /*#__PU
 /** Generated alias around `trpc.system.info.useQuery`. */
 export const useSystemInfo: typeof trpc.system.info.useQuery = /*#__PURE__*/ alias(() => trpc.system.info.useQuery)
 
+/** Generated alias around `trpc.system.getVersion.useQuery`. */
+export const useSystemGetVersion: typeof trpc.system.getVersion.useQuery = /*#__PURE__*/ alias(() => trpc.system.getVersion.useQuery)
+
 /** Generated alias around `trpc.system.health.useQuery`. */
 export const useSystemHealth: typeof trpc.system.health.useQuery = /*#__PURE__*/ alias(() => trpc.system.health.useQuery)
 

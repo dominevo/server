@@ -57,6 +57,11 @@ const SystemInfoSchema = FeatureManifestSchema.extend({
   serverVersion: z.string().optional(),
 })
 
+/** `system.getVersion`: the hub's server version, readable by any signed-in person. */
+const SystemVersionSchema = z.object({
+  serverVersion: z.string().optional(),
+})
+
 const HealthStatusSchema = z.object({
   status: z.literal('ok'),
   uptime: z.number(),
@@ -624,6 +629,8 @@ export const systemCapability = {
   methods: {
     /** Basic information about the system (version, platform, uptime). */
     info: method(z.void(), SystemInfoSchema),
+    /** The running @dominevo/server version, for any signed-in person (`info` stays admin). */
+    getVersion: method(z.void(), SystemVersionSchema, { auth: 'protected', role: 'baseline' }),
     /** The overall health status of the system. */
     health: method(z.void(), HealthStatusSchema),
     /** Which features are enabled in this installation. */

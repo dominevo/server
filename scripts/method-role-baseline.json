@@ -1581,6 +1581,7 @@
   "system.getRequestCensus": "admin",
   "system.getRetentionConfig": "admin",
   "system.getSiteLocation": "admin",
+  "system.getVersion": "baseline",
   "system.health": "admin",
   "system.info": "admin",
   "system.networkAddresses": "admin",

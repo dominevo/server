@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1753 method paths across 241 capabilities.
+ * Coverage: 1754 method paths across 241 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1606,6 +1606,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'system.getRequestCensus': { capName: "system", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'system.getRetentionConfig': { capName: "system", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'system.getSiteLocation': { capName: "system", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'system.getVersion': { capName: "system", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'system.health': { capName: "system", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'system.info': { capName: "system", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'system.networkAddresses': { capName: "system", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,

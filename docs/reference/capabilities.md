@@ -259,7 +259,7 @@ Singleton or collection providers, addressed without a device.
 | `storage-occupancy` | 1 | — | — | — | ✓ | `recorder` `pipeline-analytics` |
 | `storage-provider` | 16 | — | — | — | ✓ | `sftp-storage` `s3-storage` `webdav-storage` `smb-storage` `filesystem-storage` |
 | `stream-broker` | 40 | — | — | — | — | `stream-broker` |
-| `system` | 16 | — | — | — | — | — |
+| `system` | 17 | — | — | — | — | — |
 | `tags` | 8 | — | — | — | — | `core-blocks` |
 | `template` | 5 | — | — | — | — | `core-blocks` |
 | `terminal-session` | 8 | — | — | — | — | `terminal` |

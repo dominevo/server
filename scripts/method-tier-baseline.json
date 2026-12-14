@@ -1475,6 +1475,7 @@
   "system.getRequestCensus": "admin",
   "system.getRetentionConfig": "admin",
   "system.getSiteLocation": "protected",
+  "system.getVersion": "protected",
   "system.health": "protected",
   "system.info": "protected",
   "system.networkAddresses": "protected",

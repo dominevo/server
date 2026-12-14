@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**241 capabilities · 1753 methods.**
+**241 capabilities · 1754 methods.**
 
 ## Method index
 
@@ -1586,6 +1586,7 @@
 | `switch.powerCycle` | mutation | protected | switch |
 | `switch.toggle` | mutation | protected | switch |
 | `system.info` | query | protected | system |
+| `system.getVersion` | query | protected | system |
 | `system.health` | query | protected | system |
 | `system.featureFlags` | query | protected | system |
 | `system.networkAddresses` | query | protected | system |
@@ -5565,7 +5566,7 @@
 
 ### `system` → `system.*`
 
-- **Source:** `packages/types/src/capabilities/system.cap.ts:620`
+- **Source:** `packages/types/src/capabilities/system.cap.ts:625`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided`
 - **Archetypes:** —
 - **Provider interface:** `ISystemProvider`
@@ -5573,6 +5574,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | info | `system.info` | query | protected | `void` | `{ streaming: boolean; notifications: boolean; objectDetection: boolean; remoteAccess: boolean; agentCluster: boolean; smartHome: boolean; recordings: boolean; backup: boolean; repl: boolean; serverName: { name: string; isDefault: boolean }; defaultLanguage: "en" \| "it" \| "de" \| "fr" \| "es" \| "pt" \| "nl" \| "sv" \| "da" \| "no" \| "fi" \| "pl" \| "cs" \| "sk" \| "hu" \| "ro" \| "bg" \| "el" \| "tr" \| "ru" \| "uk" \| "he" \| "ar" \| "fa" \| "hi" \| "th" \| "vi" \| "id" \| "ms" \| "ja" \| "ko" \| "zh" \| "ca" \| "hr" \| "sr" \| "sl" \| "lt" \| "lv" \| "et" \| null; serverVersion?: string }` |
+| getVersion | `system.getVersion` | query | protected | `void` | `{ serverVersion?: string }` |
 | health | `system.health` | query | protected | `void` | `HealthStatusSchema` |
 | featureFlags | `system.featureFlags` | query | protected | `void` | `FeatureManifestSchema` |
 | networkAddresses | `system.networkAddresses` | query | protected | `void` | `NetworkAddressSchema[]` |

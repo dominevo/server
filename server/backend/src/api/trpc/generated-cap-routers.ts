@@ -17337,6 +17337,13 @@ export function createCapRouter_system(
         const p = resolveProvider('system', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
         return p.info()
       }),
+    getVersion: protectedProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(systemCapability.methods.getVersion.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('system', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.getVersion()
+      }),
     health: protectedProcedure
       .input(z.object({ nodeId: z.string().optional() }).optional())
       .output(systemCapability.methods.health.output)
