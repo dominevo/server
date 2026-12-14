@@ -4,6 +4,7 @@
  * variables the run sees, and the generated block that wires them.
  */
 import { describe, expect, it } from 'vitest'
+import { NcRuleInputSchema } from '../../capabilities/notification-rules.cap.js'
 import { collectMirrorSources, ConditionMirror, evaluateConditionTree } from '../condition-eval.js'
 import { generateAutomationBlock } from '../codegen.js'
 import {
@@ -64,6 +65,32 @@ describe('the principal filter of a device-becomes leaf', () => {
     expect(
       AutomationWhenSchema.safeParse(leaf({ principal, for: { ms: 5000, mode: 'held' } })).success,
     ).toBe(false)
+  })
+})
+
+describe('a principal filter that can never be satisfied', () => {
+  it('refuses empty lists and a field other than the lock state', () => {
+    for (const principal of [{ users: [] }, { methods: [] }, { users: [], methods: ['pin'] }]) {
+      expect(AutomationWhenSchema.safeParse(leaf({ principal })).success).toBe(false)
+    }
+    expect(
+      AutomationWhenSchema.safeParse(
+        leaf({ fieldPath: 'lastOperation.at', becomes: 5, principal: { methods: ['pin'] } }),
+      ).success,
+    ).toBe(false)
+  })
+
+  it('a notification rule refuses empty lockUsers / lockMethods', () => {
+    const rule = (conditions: Record<string, unknown>) =>
+      NcRuleInputSchema.safeParse({
+        name: 'Door',
+        delivery: 'device-event',
+        targets: [{ targetId: 't' }],
+        conditions: { sensorKinds: ['lock'], ...conditions },
+      }).success
+    expect(rule({ lockUsers: [] })).toBe(false)
+    expect(rule({ lockMethods: [] })).toBe(false)
+    expect(rule({ lockUsers: [{ name: 'Alice' }], lockMethods: ['pin'] })).toBe(true)
   })
 })
 
@@ -150,6 +177,9 @@ describe('the generated block', () => {
     expect(withFilter).toContain('await awaitLockPrincipal(')
     expect(withFilter).toContain('lockPrincipalPasses(')
     expect(without).not.toContain('await awaitLockPrincipal(')
+    // a rejected read or run is caught and logged on the device, never left floating
+    expect(withFilter).toContain('})().catch((error) => {')
+    expect(withFilter).toContain('lock trigger failed')
   })
 })
 

@@ -133,6 +133,13 @@ const DeviceBecomesLeafSchema = z
           path: ['principal'],
         })
       }
+      if (leaf.cap === 'lock-control' && leaf.fieldPath !== 'state') {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'a principal filter judges the lock state: the field is `state`',
+          path: ['principal'],
+        })
+      }
       if (holdOf(leaf) !== undefined) {
         ctx.addIssue({
           code: 'custom',

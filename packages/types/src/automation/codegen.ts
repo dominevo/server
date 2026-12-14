@@ -327,7 +327,9 @@ ${
               return
             }
             await run({ ...occurrence, ...lockPrincipalVarsOf(who) }, 'fired')
-          })()`
+          })().catch((error) => {
+            ctx.logger.warn('lock trigger failed', { tags: { deviceId: ${j(trigger.deviceId)} }, leaf: ${at}, error: error instanceof Error ? error.message : String(error) })
+          })`
 }
           return
         }

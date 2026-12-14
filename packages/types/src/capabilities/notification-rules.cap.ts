@@ -1276,13 +1276,13 @@ export const NcConditionsSchema = z.object({
    * (nobody named, a stale report) never matches - "only Alice" must not become "anyone". Offered
    * only when `sensorKinds` includes `lock`.
    */
-  lockUsers: z.array(NcLockUserMatchSchema).optional(),
+  lockUsers: z.array(NcLockUserMatchSchema).min(1).optional(),
   /**
    * DEVICE-EVENT only, with the `lock` sensor kind (planning#1234). Fire only for these ways of
    * operating the lock (keypad, fingerprint, app...). An operation with no named principal reads
    * as `unknown`, so `['unknown']` selects exactly the unattributed ones.
    */
-  lockMethods: z.array(DevicePrincipalMethodSchema).optional(),
+  lockMethods: z.array(DevicePrincipalMethodSchema).min(1).optional(),
   /**
    * DEVICE-EVENT only (planning#1145). Fire when a sensor has STAYED in one
    * state for {@link NcSensorDwellSchema} — not on the edge. See the schema.

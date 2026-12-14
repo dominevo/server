@@ -33,8 +33,8 @@ export const LockUserMatchSchema = z
 export type LockUserMatch = z.infer<typeof LockUserMatchSchema>
 
 export const LockPrincipalFilterSchema = z.object({
-  users: z.array(LockUserMatchSchema).optional(),
-  methods: z.array(DevicePrincipalMethodSchema).optional(),
+  users: z.array(LockUserMatchSchema).min(1).optional(),
+  methods: z.array(DevicePrincipalMethodSchema).min(1).optional(),
 })
 export type LockPrincipalFilter = z.infer<typeof LockPrincipalFilterSchema>
 

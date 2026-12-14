@@ -913,13 +913,15 @@ occupancy kind:
   nobody reads as `unknown`.
 
 Both go through the one matcher in `@dominevo/types` (`lock-principal-match.ts`); an automation's
-`device-becomes` leaf on `lock-control` carries the same filter (`principal: { users?, methods? }`).
+`device-becomes` leaf on `lock-control` carries the same filter (`principal: { users?, methods? }`,
+on the `state` field only). A list is never empty (an empty one could never match and is refused),
+and a rule that names either condition never fires on a subject that is not a lock.
 
 **The race.** A state edge and the operation that explains it can reach the hub as two patches
 (Matter). `readLockOperation` believes an operation only when it leads to the edge's state and sits
 within 10 s of the event, so an older operation is never read as the cause of a later edge. The
 intake (`handleSensorStateChanged`) therefore re-reads the slice for up to 2 s when the operation is
-stale, only for `lock-control`; past the bound the principal stays `null` and one line says so. A
+stale, only for `lock-control`, alongside the camera capture (only the rule evaluation waits); past the bound the principal stays `null` and one line says so. A
 lock that reports no operation at all is not waited on. An automation leaf does the same bounded
 read when it fires, so it does not combine with a hold.
 
