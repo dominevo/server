@@ -167,6 +167,9 @@ export declare function useAuthHeaders(): (url: string) => Record<string, string
 /** The viewer's language setting: the stored preference (`system` | `en` | `it`) and what it resolves to now. Re-renders on change. */
 export declare function useKitLanguage(): { preference: string; resolved: string }
 
+/** The height the shell's bottom bar covers of the app body, safe area included; pad a hand-rolled scroller's content by it. Absent on a viewer older than host API 8: guard with `typeof useKitBottomInset === 'function'`. */
+export declare const useKitBottomInset: (() => number) | undefined
+
 /** Whether the hub has confirmed the signed-in user is an admin (`auth.me`). `false` while unanswered or on a hub that cannot say. */
 export declare function useKitIsAdmin(): boolean
 

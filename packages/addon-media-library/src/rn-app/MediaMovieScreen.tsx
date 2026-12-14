@@ -10,7 +10,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY, withAlpha } from './media-tokens.js'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useBottomInset } from './media-bottom-inset.js'
 import { formatClock, formatDuration, movieEntry, progressFraction } from './media-progress.js'
 import { playPath } from './media-routes.js'
 import { singleOutcome, watchActions } from './media-watched.js'
@@ -42,7 +42,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const t = useMediaT()
   const { colors } = useKitTheme()
   const nav = useMediaNav()
-  const insets = useSafeAreaInsets()
+  const bottomInset = useBottomInset(SPACING['3xl'])
   const urls = useMediaUrls()
   const item = useItem(movieId)
   const saved = useProgress(movieId)
@@ -104,7 +104,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + SPACING['3xl'] }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('media.movie.info')}

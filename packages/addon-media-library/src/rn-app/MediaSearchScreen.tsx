@@ -6,7 +6,7 @@
 import { MediaErrorState } from './MediaErrorState.js'
 import React, { useState } from 'react'
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useBottomInset } from './media-bottom-inset.js'
 import { RADIUS, SCREEN_GUTTER, SPACING } from './media-tokens.js'
 import { MediaElsewhereSection } from './MediaElsewhereSection.js'
 import { MediaPosterGrid } from './MediaPosterGrid.js'
@@ -18,7 +18,7 @@ import { useMediaHeader } from './use-media-nav.js'
 export function MediaSearchScreen(): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
-  const insets = useSafeAreaInsets()
+  const bottomInset = useBottomInset(SPACING['2xl'])
   useMediaHeader({ form: 'inner', title: t('media.search.title') })
   const [query, setQuery] = useState('')
   const results = useMediaSearch(query)
@@ -52,7 +52,7 @@ export function MediaSearchScreen(): React.JSX.Element {
       ) : results.data === undefined ? null : results.data.length === 0 ? (
         <ScrollView
           contentContainerStyle={{
-            paddingBottom: insets.bottom + SPACING['2xl'],
+            paddingBottom: bottomInset,
           }}
         >
           <EmptyState icon="search" title={t('media.search.none', { query: query.trim() })} />
@@ -61,7 +61,7 @@ export function MediaSearchScreen(): React.JSX.Element {
       ) : (
         <MediaPosterGrid
           items={results.data}
-          bottomInset={insets.bottom + SPACING['2xl']}
+          bottomInset={SPACING['2xl']}
           footer={<MediaElsewhereSection query={query} />}
         />
       )}

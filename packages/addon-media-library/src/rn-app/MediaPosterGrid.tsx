@@ -20,11 +20,12 @@ import { useWatchMenu, type WatchMenuRequest } from './use-watch-menu.js'
 import type { MediaItemSummary } from './media-model.js'
 import { useMediaUrls } from './use-media.js'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { useBottomInset } from './media-bottom-inset.js'
 import { useMediaNav } from './use-media-nav.js'
 
 export interface MediaPosterGridProps {
   readonly items: readonly MediaItemSummary[]
-  /** Bottom padding the page needs under its last row. */
+  /** Bottom padding the page needs under its last row, before the shell's bar inset. */
   readonly bottomInset: number
   /** Drawn under the last row, inside the same scroll. */
   readonly footer?: React.ReactNode
@@ -46,6 +47,7 @@ export function MediaPosterGrid({
     if (shape === 'album') return ALBUM_WATCH_ACTIONS
     return watchActions(item.progress?.watched === true ? 1 : 0, 1)
   }
+  const bottomPadding = useBottomInset(bottomInset)
   const { columns, tileWidth } = gridLayout(width, SCREEN_GUTTER)
   const tileHeight = Math.round(tileWidth * 1.5)
   return (
@@ -56,7 +58,7 @@ export function MediaPosterGrid({
         numColumns={columns}
         keyExtractor={(item) => item.id}
         columnWrapperStyle={{ gap: GRID_GAP }}
-        contentContainerStyle={[styles.content, { paddingBottom: bottomInset }]}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
         renderItem={({ item }) => (
           <Pressable
             style={{ width: tileWidth, gap: SPACING.md }}

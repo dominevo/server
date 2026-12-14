@@ -5,7 +5,7 @@
 import React from 'react'
 import { FlatList, StyleSheet, Text, View } from 'react-native'
 import { SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useBottomInset } from './media-bottom-inset.js'
 import { MediaPoster } from './components/MediaPoster.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import { EpisodeRow } from './MediaSeriesScreen.js'
@@ -30,7 +30,7 @@ export function MediaAlbumScreen({ albumId }: MediaAlbumScreenProps): React.JSX.
   const t = useMediaT()
   const { colors } = useKitTheme()
   const nav = useMediaNav()
-  const insets = useSafeAreaInsets()
+  const bottomInset = useBottomInset(SPACING['3xl'])
   const urls = useMediaUrls()
   const language = useMediaLanguage()
   const album = useItem(albumId)
@@ -105,7 +105,7 @@ export function MediaAlbumScreen({ albumId }: MediaAlbumScreenProps): React.JSX.
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         contentContainerStyle={{
-          paddingBottom: insets.bottom + SPACING['3xl'],
+          paddingBottom: bottomInset,
         }}
         renderItem={({ item: video }) => (
           <EpisodeRow
