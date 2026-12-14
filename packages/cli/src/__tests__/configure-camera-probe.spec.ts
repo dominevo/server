@@ -24,6 +24,12 @@ const form = (withProbe: boolean) => ({
         { type: 'number', key: 'port', label: 'Port' },
         { type: 'text', key: 'udpDiscoveryMethod', label: 'Discovery' },
         { type: 'text', key: 'channel', label: 'Channel' },
+        { type: 'text', key: 'region', label: 'Region' },
+        { type: 'text', key: 'callbackHost', label: 'Callback host' },
+        { type: 'number', key: 'influxPort', label: 'Influx port' },
+        { type: 'boolean', key: 'https', label: 'HTTPS' },
+        { type: 'boolean', key: 'allowSelfSigned', label: 'Self-signed' },
+        { type: 'text', key: 'username', label: 'User' },
         ...(withProbe ? [{ type: 'probe', key: 'uid', label: 'Detect' }] : []),
       ],
     },
@@ -189,17 +195,39 @@ describe('configure_camera_probe', () => {
   it('BINDING: a candidate refuses ANY routing key in params, prefilled or not, and the hub is never called', async () => {
     const r = await rig({ status: 'ok' })
     const id = await drop(r, SECRET)
-    for (const key of ['port', 'uid', 'udpDiscoveryMethod']) {
+    for (const key of [
+      'port',
+      'uid',
+      'udpDiscoveryMethod',
+      'region',
+      'callbackHost',
+      'influxPort',
+      'https',
+      'allowSelfSigned',
+    ]) {
       const out = await configureCameraProbe(r.ctx, {
         candidateId: 'provider-reolink::a',
-        params: { [key]: '9' },
+        params: {
+          [key]: key === 'https' || key === 'allowSelfSigned' ? key === 'allowSelfSigned' : '9',
+        },
         secretDrops: [{ dropId: id }],
       })
       expect(out, key).toMatchObject({ status: 'refused' })
       expect(JSON.stringify(out), key).toContain(key)
-      expect(JSON.stringify(out), key).toContain('where the hub connects')
+      expect(JSON.stringify(out), key).toContain('manual')
     }
     expect(r.hub.calls.some((c) => c.path === 'deviceManager.testCreationField')).toBe(false)
+  })
+
+  it('a candidate probe accepts the allow-listed keys (channel, username)', async () => {
+    const r = await rig({ status: 'ok' })
+    const id = await drop(r, SECRET)
+    const out = await configureCameraProbe(r.ctx, {
+      candidateId: 'provider-reolink::a',
+      params: { channel: '2', username: 'viewer' },
+      secretDrops: [{ dropId: id }],
+    })
+    expect(out).toMatchObject({ status: 'ok' })
   })
 
   it('a candidate probe with a drop says where it sent the password (sendsTo), without the password', async () => {
@@ -328,6 +356,15 @@ describe('scrubDropValues', () => {
       expect(out, variant).not.toContain(variant)
       expect(out).toContain('end')
     }
+  })
+
+  it('bounds a hostile message before scrubbing, so it returns fast and the cap holds', () => {
+    const PW = 'a&b"c\'d'
+    const hostile = `&#${'0'.repeat(200000)}`
+    const started = Date.now()
+    const out = scrubDropValues(hostile, [PW])
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(out.length).toBeLessThanOrEqual(300)
   })
 
   it('removes raw, URI-encoded and base64 forms, then caps', () => {

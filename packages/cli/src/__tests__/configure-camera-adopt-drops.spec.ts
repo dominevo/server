@@ -29,6 +29,12 @@ const FORM = {
         { type: 'number', key: 'port', label: 'Port' },
         { type: 'text', key: 'uid', label: 'UID' },
         { type: 'text', key: 'udpDiscoveryMethod', label: 'Discovery' },
+        { type: 'text', key: 'region', label: 'Region' },
+        { type: 'text', key: 'callbackHost', label: 'Callback host' },
+        { type: 'number', key: 'influxPort', label: 'Influx port' },
+        { type: 'boolean', key: 'https', label: 'HTTPS' },
+        { type: 'boolean', key: 'allowSelfSigned', label: 'Self-signed' },
+        { type: 'text', key: 'username', label: 'User' },
       ],
     },
   ],
@@ -341,21 +347,47 @@ describe('configure_camera_adopt with a secret drop', () => {
   it('BINDING: a candidate params cannot set ANY routing key, prefilled or not (port, uid, discovery), and the preview names it', async () => {
     const r = await rig()
     const id = await drop(r, SECRET)
-    for (const key of ['port', 'uid', 'udpDiscoveryMethod']) {
+    for (const key of [
+      'port',
+      'uid',
+      'udpDiscoveryMethod',
+      'region',
+      'callbackHost',
+      'influxPort',
+      'https',
+      'allowSelfSigned',
+    ]) {
       const dry = await adoptCameras(
         r.ctx,
         {
           candidateIds: [A],
-          params: { [key]: '9' },
+          params: {
+            [key]: key === 'https' || key === 'allowSelfSigned' ? key === 'allowSelfSigned' : '9',
+          },
           secretDrops: [{ dropId: id }],
         },
         undefined,
       )
       expect(dryRunOf(dry).token, key).toBeUndefined()
       expect(JSON.stringify(dry), key).toContain(key)
-      expect(JSON.stringify(dry), key).toContain('where the hub connects')
+      expect(JSON.stringify(dry), key).toContain('manual')
     }
     expect(r.hub.calls.filter((c) => WRITE_PATHS.has(c.path))).toEqual([])
+  })
+
+  it('a candidate params may set the allow-listed keys (channel, username)', async () => {
+    const r = await rig()
+    const id = await drop(r, SECRET)
+    const dry = await adoptCameras(
+      r.ctx,
+      {
+        candidateIds: [A],
+        params: { channel: '3', username: 'viewer' },
+        secretDrops: [{ dropId: id }],
+      },
+      undefined,
+    )
+    expect(dryRunOf(dry).token).toBeDefined()
   })
 
   it('the adopt preview shows where each camera is sent (sendsTo), never the password', async () => {

@@ -50,6 +50,8 @@ export const PROBE_CAMERA_TOOL = 'configure_camera_probe'
 
 /** What a probe may say of the provider's own text. */
 export const PROBE_TEXT_LIMIT = 300
+/** A provider message is cut to this BEFORE the scrub, so the scrub's work is bounded. */
+const SCRUB_INPUT_LIMIT = 4096
 const REMOVED = '[removed]'
 const CAMERA_TYPE = 'camera'
 
@@ -137,7 +139,7 @@ function charForms(char: string): string {
   const units = Array.from({ length: char.length }, (_, i) => char.charCodeAt(i))
   forms.push(units.map((u) => `\\\\${'u'}${hexAnyCase(u.toString(16).padStart(4, '0'))}`).join(''))
   forms.push(regexEscape(JSON.stringify(char).slice(1, -1)))
-  forms.push(`&#0*${cp};`, `&#[xX]0*${hexAnyCase(cp.toString(16))};`)
+  forms.push(`&#0{0,8}${cp};`, `&#[xX]0{0,8}${hexAnyCase(cp.toString(16))};`)
   for (const named of NAMED_ENTITIES[char] ?? []) forms.push(regexEscape(named))
   if (char === "'") forms.push('&#39;')
   return `(?:${[...new Set(forms)].join('|')})`
@@ -150,7 +152,7 @@ function spellingsOf(value: string): RegExp {
 
 /** Remove every literal occurrence of each value in those forms, then cut to the limit. */
 export function scrubDropValues(textIn: string, values: readonly string[]): string {
-  let out = textIn
+  let out = textIn.slice(0, SCRUB_INPUT_LIMIT)
   for (const value of values) {
     if (value === '') continue
     for (const form of variantsOf(value)) out = out.split(form).join(REMOVED)
@@ -447,7 +449,7 @@ export async function configureCameraProbe(
 export function registerCameraProbeTool(server: McpServer, ctx: McpContext): void {
   server.tool(
     PROBE_CAMERA_TOOL,
-    'Try a camera before adding it, or read its streams after. Before: pass a `candidateId` from configure_camera_scan (or `manual` {addonId, config}) with the same `params` and `secretDrops` you would give configure_camera_adopt; the provider\'s own credential/detect probe runs with the pasted password and answers ok / error with its labels and message. The message is shown with every occurrence of the password removed and cut to 300 characters (a narrower guarantee than the write tools give); the drop is NOT consumed, so the same drop serves the later adopt. After: pass `deviceId` and get each stream\'s resolution, codec and frame rate (no URL). Changes nothing on the hub. A candidate keeps the address the scan found: its `params` cannot set a routing key (host, port, uid, url, discovery) whether or not the scan prefilled it, and the answer carries `sendsTo`, the non-secret config the password went with. A `manual` camera with a drop is gated: previewed first (its address and the drop state), then run with `confirm_token`, and it needs --allow-mutations. A form with no probe answers "no probe available". Needs an admin `dominevo login`.',
+    'Try a camera before adding it, or read its streams after. Before: pass a `candidateId` from configure_camera_scan (or `manual` {addonId, config}) with the same `params` and `secretDrops` you would give configure_camera_adopt; the provider\'s own credential/detect probe runs with the pasted password and answers ok / error with its labels and message. The message is shown with every occurrence of the password removed and cut to 300 characters (a narrower guarantee than the write tools give); the drop is NOT consumed, so the same drop serves the later adopt. After: pass `deviceId` and get each stream\'s resolution, codec and frame rate (no URL). Changes nothing on the hub. A candidate keeps what the scan found: its `params` may set ONLY a name, username, channel, poll/interval and non-security enable keys (anything else, prefilled or not, is refused: add the camera with manual), and the answer carries `sendsTo`, the non-secret config the password went with. A `manual` camera with a drop is gated: previewed first (its address and the drop state), then run with `confirm_token`, and it needs --allow-mutations. A form with no probe answers "no probe available". Needs an admin `dominevo login`.',
     {
       candidateId: z.string().min(1).optional(),
       manual: z

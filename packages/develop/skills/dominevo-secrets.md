@@ -114,9 +114,12 @@ own secrets), D798 (an addon reads its own settings resolved).
   (`~`/`%7E` included, any hex case, mixed too); JSON (`\"`, `\/`, `\uXXXX`
   in either hex case); HTML entities (`&amp;` `&quot;` `&apos;` `&#39;`, any
   numeric decimal or hex `&#NN;` / `&#xHH;`); and base64 (standard and URL-safe).
-  A candidate's `params` may not set a routing key (host, hostname, ip,
-  address, port, url, uid, server, endpoint, anything with "discovery", or a
-  host/url/probe form field), prefilled or not. A manual probe that carries a
+  A scanned candidate's `params` may set ONLY an allow-list: name or
+  displayName, username or user, channel (channelId, channelNum), poll* and
+  interval*, and enable*/enabled switches that are not transport security
+  (https, tls, ssl, allowSelfSigned, verify*, transport are never settable).
+  Every other key is refused, prefilled or not, and the refusal says to add
+  the camera with `manual`. A manual probe that carries a
   drop is gated like the adopt: a preview with `sendsTo` and the drop state,
   then `confirm_token`, and it needs `--allow-mutations`. A write that carried a secret answers with the hub's code and
   status only (D1179, D1143).

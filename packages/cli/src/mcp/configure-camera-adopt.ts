@@ -493,58 +493,47 @@ export function overriddenKeys(
   return Object.keys(params).filter((k) => Object.hasOwn(prefilled, k))
 }
 
-const ROUTING_FIELD_TYPES: ReadonlySet<string> = new Set([
-  'host',
-  'hostname',
-  'ip',
-  'url',
-  'probe',
-  'discovery',
+/** A key that touches transport security is never settable, even where it reads like an enable switch. */
+const TRANSPORT_SECURITY = /https|tls|ssl|selfsigned|verify|transport/
+const COSMETIC_KEYS: ReadonlySet<string> = new Set([
+  'name',
+  'displayname',
+  'username',
+  'user',
+  'channel',
+  'channelid',
+  'channelnum',
+  'enabled',
 ])
-const ROUTING_KEY_NAMES: ReadonlySet<string> = new Set([
-  'host',
-  'hostname',
-  'ip',
-  'address',
-  'addr',
-  'port',
-  'url',
-  'uid',
-  'server',
-  'endpoint',
-])
+const COSMETIC_PREFIXES: readonly string[] = ['poll', 'interval', 'enable']
 
 /**
- * Whether a creation-form field decides WHERE the hub connects (an address, a port, a UID reached through
- * a relay, a discovery method, anything the form tests with a probe). The one predicate adopt and probe
- * share (D1179): a password follows these fields, so a candidate's `params` never set them.
+ * The ONLY keys a scanned candidate's `params` may set: a name, the login name, the channel, polling and
+ * enable switches that are not transport security. Everything else (an address, a port, a UID, a region, a
+ * callback, an https or self-signed switch, whatever a provider adds next) decides where the password goes
+ * or how it travels, so an allow-list, never a list of names (D1179). The key is normalised: lowercase,
+ * punctuation stripped.
  */
-export function isRoutingField(key: string, type: string | undefined): boolean {
-  if (type !== undefined && ROUTING_FIELD_TYPES.has(type.toLowerCase())) return true
+export function isCandidateSettableParam(key: string): boolean {
   const name = key.toLowerCase().replace(/[^a-z0-9]/g, '')
-  return ROUTING_KEY_NAMES.has(name) || name.includes('discovery')
+  if (TRANSPORT_SECURITY.test(name)) return false
+  return COSMETIC_KEYS.has(name) || COSMETIC_PREFIXES.some((p) => name.startsWith(p))
 }
 
-/** The keys of `params` that set a routing field of the form, whether or not the scan prefilled them. */
-export function routingKeys(
-  fields: readonly FormField[],
-  params: { readonly [key: string]: unknown },
-): readonly string[] {
-  const types = new Map(fields.map((f) => [f.key, f.type]))
-  return Object.keys(params).filter((k) => isRoutingField(k, types.get(k)))
-}
-
-/** The keys a candidate's `params` may not carry: a prefilled one, or any routing field. */
+/** The keys of `params` a candidate may not carry: a prefilled one, or anything off the allow-list. Secrets are reported elsewhere. */
 export function refusedParamKeys(
   fields: readonly FormField[],
   prefilled: { readonly [key: string]: unknown },
   params: { readonly [key: string]: unknown },
 ): readonly string[] {
-  return [...new Set([...overriddenKeys(prefilled, params), ...routingKeys(fields, params)])]
+  const overridden = new Set(overriddenKeys(prefilled, params))
+  return Object.keys(params).filter(
+    (k) => !isSecretParam(k, fields) && (overridden.has(k) || !isCandidateSettableParam(k)),
+  )
 }
 
 export function overrideReason(keys: readonly string[]): string {
-  return `params ${keys.join(', ')} set where the hub connects or replace what the scan found for this camera (its address, port, UID or login): a candidate keeps the values the scan gave it, so a password can only go where the scan pointed. Add the camera with manual to use another address.`
+  return `params ${keys.join(', ')} are refused for a scanned camera: a candidate keeps the values the scan gave it and takes only a name, the login name, the channel and polling or enable switches, so a password can only go where the scan pointed. Add the camera with manual to use another address or setting; the operator confirms the address there.`
 }
 
 async function planItems(

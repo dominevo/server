@@ -73,14 +73,15 @@ values) and `configure_camera_probe`.
 **A drop goes only to an address the operator saw (binding to the host).** A
 drop is bound to the provider and field, and the address it is sent to is
 bound too: a scanned candidate keeps the values the scan gave it, so `params`
-may not set a key its prefilled config already has, and may not set ANY
-routing key whether or not the scan prefilled it: a form field of type
-host/url/probe, or a key (case-insensitive) host, hostname, ip, address,
-addr, port, url, uid, server, endpoint or containing "discovery" (a Reolink
-candidate prefills `host` but not `port` or `uid`, which would redirect the
-password to another service or through the relay to another camera). One
-predicate, `isRoutingField`, serves the probe and adopt, and the refusal names
-the key. The adopt preview and a candidate probe's answer carry `sendsTo`, the
+may set ONLY an allow-list of cosmetic or identity keys: name or displayName,
+username or user, channel (channelId, channelNum), poll* and interval*, and
+enable*/enabled switches that are not transport security (https, tls, ssl,
+allowSelfSigned, verify* and transport are never settable). Every other key is
+refused, whether or not the scan prefilled it or the form has it: a denylist of
+routing names (host, port, uid, region, a callback, a base path) rots with every
+provider, and an allow-list does not. The refusal names the keys and sends the
+operator to a manual add, where the address is confirmed. One predicate,
+`isCandidateSettableParam`, serves the probe and adopt. The adopt preview and a candidate probe's answer carry `sendsTo`, the
 effective non-secret config the password goes with. A manual camera has
 no scanned address, so the operator confirms the one that is typed: the adopt
 preview shows the non-secret `params` values and the manual `config`, and a
