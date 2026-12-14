@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings form engine: Save is blocked only by rules the schema declares, a key without a writer is skipped instead of pinning Save, and the controller reports saving
 - ConfigFormBuilder takes over the admin form builder: new props adaptiveSections, fieldComponent and visibilityContext; resolveLabel and the ConfigFormFieldProps type are exported
 - Settings forms now draw each field kind through one typed widget map and plan their sections and tabs with the shared settings-form engine; a settings write goes through its cap-call writers
-- ConfigFormBuilder takes fieldErrors (a message drawn under a field); the settings-form engine exposes blockingErrors and collectFormProblems, and a refused write is retired when its field is edited
+- ConfigFormBuilder takes fieldErrors (a message drawn under a field); the settings-form engine exposes blockingErrors and collectFormProblems, and a refused write is a non-blocking notice (FormSaveBar notice) cleared by an edit or a landed retry
 
 ## [0.1.60] - 2026-12-13
 

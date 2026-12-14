@@ -10951,6 +10951,12 @@
           "type": "string",
           "optional": true,
           "doc": "Why the pending edits cannot be saved yet. Shown instead of the count and keeps Save disabled; Discard stays available, so a draft that is d"
+        },
+        {
+          "name": "notice",
+          "type": "string",
+          "optional": true,
+          "doc": "Something the operator should know that does NOT stop Save (a write the provider refused: pressing Save again retries it). Shown instead of "
         }
       ]
     },

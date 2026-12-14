@@ -15,6 +15,8 @@ import {
 export interface FormProblemText {
   /** Why Save cannot go or a write did not land; `undefined` when nothing is wrong. */
   readonly problem: string | undefined
+  /** A write the provider refused: shown, but Save stays enabled so it can be retried. */
+  readonly notice: string | undefined
   /** Field key -> the message drawn under that field. */
   readonly fieldErrors: Readonly<Record<string, string>>
 }
@@ -42,9 +44,10 @@ function ruleMessage(error: FieldError, t: Translate): string {
 }
 
 function wordProblems(problems: readonly FormProblem[], t: Translate): FormProblemText {
-  if (problems.length === 0) return { problem: undefined, fieldErrors: {} }
+  if (problems.length === 0) return { problem: undefined, notice: undefined, fieldErrors: {} }
   const fieldErrors: Record<string, string> = {}
   const lines: string[] = []
+  const notices: string[] = []
   for (const p of problems) {
     if (p.error !== undefined) {
       const message = ruleMessage(p.error, t)
@@ -52,7 +55,7 @@ function wordProblems(problems: readonly FormProblem[], t: Translate): FormProbl
       lines.push(t('form.problem.line', '{{label}}: {{message}}', { label: p.label, message }))
     } else if (p.writeMessage !== undefined) {
       fieldErrors[p.key] = p.writeMessage
-      lines.push(
+      notices.push(
         t('form.problem.writeFailed', 'Could not save {{label}}: {{message}}', {
           label: p.label,
           message: p.writeMessage,
@@ -60,7 +63,11 @@ function wordProblems(problems: readonly FormProblem[], t: Translate): FormProbl
       )
     }
   }
-  return { problem: lines.join('; '), fieldErrors }
+  return {
+    problem: lines.length === 0 ? undefined : lines.join('; '),
+    notice: notices.length === 0 ? undefined : notices.join('; '),
+    fieldErrors,
+  }
 }
 
 export function useFormProblems(

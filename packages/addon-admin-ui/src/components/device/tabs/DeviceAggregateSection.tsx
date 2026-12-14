@@ -246,7 +246,7 @@ export function DeviceAggregateSection({
     onDroppedKeys: logDropped,
   })
   const { values: effectiveValues, pendingKeys, changeMany, save, discard } = form
-  const { problem: formProblem, fieldErrors } = useFormProblems(form)
+  const { problem: formProblem, notice: formNotice, fieldErrors } = useFormProblems(form)
   editingPausedRef.current = form.editingPaused
 
   const externalSave = useQuickDetailSave()
@@ -255,7 +255,7 @@ export function DeviceAggregateSection({
   exportSaveRef.current = save
   exportDiscardRef.current = discard
   const exportRegister = externalSave?.register
-  const exportError = formProblem ?? null
+  const exportError = formProblem ?? formNotice ?? null
   const pendingKeyList = pendingKeys.join('\0')
   useEffect(() => {
     if (exportRegister === undefined) return
@@ -408,6 +408,7 @@ export function DeviceAggregateSection({
       leadingTabs={leadingTabs}
       visibilityContext={visibilityContext}
       problem={formProblem}
+      notice={formNotice}
       fieldErrors={fieldErrors}
     />
   )
