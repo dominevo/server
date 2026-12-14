@@ -47,6 +47,18 @@ describe('parseSsoReturnFragment', () => {
     expect(ssoReturnErrorMessage('sso-idp-error', 'Acme', uri)).toContain(uri)
   })
 
+  it.each([
+    ['a javascript: URI', 'javascript:alert(1)'],
+    ['a foreign path', 'https://hub.example/somewhere/else'],
+    ['a callback prefix trick', 'https://hub.example/addon/auth-oidc/acme/callback/../x'],
+    ['a non-http scheme', 'ftp://hub.example/addon/auth-oidc/acme/callback'],
+  ])('drops a redirectUri that is %s, keeping the error', (_label, uri) => {
+    const ret = parseSsoReturnFragment(
+      `#error=sso-idp-error&provider=auth-oidc%2Facme&redirectUri=${encodeURIComponent(uri)}`,
+    )
+    expect(ret).toEqual({ kind: 'error', code: 'sso-idp-error', provider: 'auth-oidc/acme' })
+  })
+
   it('reads a browser-binding refusal and words it', () => {
     expect(parseSsoReturnFragment('#error=sso-state')).toEqual({
       kind: 'error',

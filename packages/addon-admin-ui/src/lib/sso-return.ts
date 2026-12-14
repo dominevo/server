@@ -34,6 +34,18 @@ export type SsoReturn =
 
 export type SsoReturnErrorCode = 'sso-not-linked' | 'sso-state' | 'sso-idp-error'
 
+/** The only callback shape the hub names: `/addon/auth-oidc/<id>/callback` on an http(s) origin. */
+const OIDC_CALLBACK_PATH = /^\/addon\/auth-oidc\/[A-Za-z0-9._~-]+\/callback$/
+
+/** The fragment is attacker-reachable text: show the URI only when it is such a callback. */
+function validCallbackUri(value: string | null): string | null {
+  if (value === null || value === '') return null
+  if (!URL.canParse(value)) return null
+  const url = new URL(value)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+  return OIDC_CALLBACK_PATH.test(url.pathname) ? value : null
+}
+
 function isFactor(value: string): value is SecondFactorKind {
   return value === 'totp' || value === 'passkey'
 }
@@ -52,12 +64,12 @@ export function parseSsoReturnFragment(hash: string): SsoReturn | null {
     return { kind: 'error', code: error, provider: params.get('provider') }
   }
   if (error === 'sso-idp-error') {
-    const redirectUri = params.get('redirectUri')
+    const redirectUri = validCallbackUri(params.get('redirectUri'))
     return {
       kind: 'error',
       code: error,
       provider: params.get('provider'),
-      ...(redirectUri !== null && redirectUri !== '' ? { redirectUri } : {}),
+      ...(redirectUri !== null ? { redirectUri } : {}),
     }
   }
   return null

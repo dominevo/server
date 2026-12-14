@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The login page words a provider refusal after an OIDC sign-in and names the callback URI to register at the provider.
+- The login page shows the OIDC callback URI to register only when it is a genuine callback address of this hub.
 - Instance lists hide Edit and Delete on rows whose provider refuses them (phone targets, system buckets).
 
 ## [0.1.105] - 2026-12-14
