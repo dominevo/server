@@ -191,6 +191,9 @@ export class ComposedDevice
         continue
       }
       ctx.registerNativeCap(cap, this.commandProvider(cap))
+      // A cover group's plan carries the cover cap (its position is an aggregate): the shared-caps
+      // sync serves the same methods, so it must find the cap registered, not register it again.
+      if (cap.name === coverCapability.name) this.extraCaps = new Set([coverCapability.name])
     }
     if (serveGroupCommands && GROUP_COMMAND_TYPES.has(type)) {
       ctx.registerNativeCap(groupCommandsCapability, {})

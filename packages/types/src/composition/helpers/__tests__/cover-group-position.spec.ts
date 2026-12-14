@@ -1,0 +1,193 @@
+/**
+ * A cover group reports one position: the mean of its members' positions,
+ * rounded, and only while EVERY member reports one. A member with no position
+ * makes the group's position unknown (null), never 0 (D393). The open / closed
+ * state keeps the group-active derivation.
+ */
+import { describe, expect, it } from 'vitest'
+import { coverCapability } from '../../../capabilities/cover.cap.js'
+import { groupActiveCapability } from '../../../capabilities/group-active.cap.js'
+import { groupStatusCapability } from '../../../capabilities/group-status.cap.js'
+import { DeviceType } from '../../../device/device-type.js'
+import {
+  type CompositionAggregateSource,
+  type CompositionFieldRead,
+  compositionSourceKey,
+  type Composition,
+} from '../../composition.js'
+import { evaluateCompositionField, type SourceReading } from '../../evaluate-field.js'
+import {
+  buildCapabilityLookup,
+  type CompositionSourceDescription,
+  validateComposition,
+} from '../../validate-composition.js'
+import { evaluateAggregate } from '../aggregate.js'
+import { compileHelper } from '../compile.js'
+import { type GroupHelperSpec, helperMembers } from '../spec.js'
+
+const lookupCap = buildCapabilityLookup([
+  coverCapability,
+  groupActiveCapability,
+  groupStatusCapability,
+])
+
+function coverGroup(
+  count: number,
+  active: 'at-least-one' | 'all' = 'at-least-one',
+): GroupHelperSpec {
+  return {
+    kind: 'group',
+    templateId: 'cover',
+    aggregate: active === 'all' ? 'all' : 'any',
+    active,
+    members: Array.from({ length: count }, (_, index) => ({
+      source: { addonId: 'provider-demo', stableId: `cover-${index + 1}` },
+      cap: 'cover',
+      fieldPath: 'state',
+    })),
+  }
+}
+
+function compiled(count: number, active: 'at-least-one' | 'all' = 'at-least-one'): Composition {
+  const out = compileHelper(coverGroup(count, active))
+  if (!out.ok) throw new Error('did not compile')
+  return out.composition
+}
+
+function coverFeature(composition: Composition) {
+  const feature = composition.features.find(
+    (item) => item.kind === 'fields' && item.cap === 'cover',
+  )
+  if (feature === undefined || feature.kind !== 'fields') throw new Error('no cover feature')
+  return feature
+}
+
+function aggregateOf(composition: Composition, field: string): CompositionAggregateSource {
+  const source = coverFeature(composition).fields[field]
+  if (source === undefined || source.kind !== 'aggregate')
+    throw new Error(`${field} is no aggregate`)
+  return source
+}
+
+type Positions = Readonly<Record<string, number | null | 'gone'>>
+
+/** Members answer by stable id; `gone` is a member whose device is unreachable. */
+function readerOf(positions: Positions) {
+  return (read: CompositionFieldRead): SourceReading => {
+    const value = positions[read.source.stableId]
+    if (value === undefined || value === 'gone') {
+      return { state: 'unavailable', fatal: false, reason: 'unreachable' }
+    }
+    return { state: 'fresh', value }
+  }
+}
+
+function positionOf(composition: Composition, positions: Positions) {
+  const outcome = evaluateCompositionField({
+    source: aggregateOf(composition, 'position'),
+    read: readerOf(positions),
+    now: 1,
+  })
+  return outcome.state === 'fresh' ? outcome.value : 'unavailable'
+}
+
+describe('the position of a cover group', () => {
+  const group = compiled(2)
+
+  it('is the mean of the members when every member reports one', () => {
+    expect(positionOf(group, { 'cover-1': 0, 'cover-2': 100 })).toBe(50)
+    expect(positionOf(group, { 'cover-1': 40, 'cover-2': 40 })).toBe(40)
+  })
+
+  it('is rounded to an integer', () => {
+    expect(positionOf(group, { 'cover-1': 10, 'cover-2': 21 })).toBe(16)
+    expect(positionOf(compiled(3), { 'cover-1': 0, 'cover-2': 0, 'cover-3': 1 })).toBe(0)
+  })
+
+  it('is unknown, never 0, when one member reports no position', () => {
+    expect(positionOf(group, { 'cover-1': 80, 'cover-2': null })).toBeNull()
+    expect(positionOf(group, { 'cover-1': null, 'cover-2': null })).toBeNull()
+  })
+
+  it('is unknown, never the other member alone, when one member is unreachable', () => {
+    expect(positionOf(group, { 'cover-1': 80, 'cover-2': 'gone' })).toBeNull()
+  })
+
+  it('recomputes when a member moves', () => {
+    expect(positionOf(group, { 'cover-1': 100, 'cover-2': 100 })).toBe(100)
+    expect(positionOf(group, { 'cover-1': 100, 'cover-2': 20 })).toBe(60)
+    expect(positionOf(group, { 'cover-1': 100, 'cover-2': null })).toBeNull()
+    expect(positionOf(group, { 'cover-1': 100, 'cover-2': 0 })).toBe(50)
+  })
+
+  it('reads the position of every member, and each member only once', () => {
+    const source = aggregateOf(group, 'position')
+    expect(source.reads.map((read) => [read.source.stableId, read.cap, read.fieldPath])).toEqual([
+      ['cover-1', 'cover', 'position'],
+      ['cover-2', 'cover', 'position'],
+    ])
+  })
+})
+
+describe('the rest of a cover group slice', () => {
+  it('publishes the cover cap whole: state, position, tilt and clock, so the slice validates', () => {
+    const composition = compiled(2)
+    expect(Object.keys(coverFeature(composition).fields).toSorted()).toEqual([
+      'lastChangedAt',
+      'position',
+      'state',
+      'tiltPosition',
+    ])
+    const sources = new Map<string, CompositionSourceDescription>()
+    for (const [index, item] of (composition.helper === undefined
+      ? []
+      : helperMembers(composition.helper)
+    ).entries()) {
+      sources.set(compositionSourceKey(item.source), {
+        kind: 'found',
+        deviceId: 5000 + index,
+        caps: new Set([item.cap]),
+        deviceType: DeviceType.Cover,
+        quantity: 'none',
+      })
+    }
+    expect(
+      validateComposition(composition, {
+        lookupCap,
+        sources,
+        self: null,
+        blockId: null,
+        target: null,
+        peers: [],
+      }).problems,
+    ).toEqual([])
+  })
+
+  it('keeps the open / closed state on the active criterion of the group', () => {
+    const any = aggregateOf(compiled(2), 'state')
+    const all = aggregateOf(compiled(2, 'all'), 'state')
+    expect([any.reducer, all.reducer]).toEqual(['any', 'all'])
+    expect(any.activeWhen).toEqual(['open', 'opening', 'stopped'])
+    const read = (reducer: 'any' | 'all', states: readonly string[]) =>
+      evaluateAggregate({
+        reducer,
+        activeWhen: any.activeWhen ?? [],
+        ...(any.labels === undefined ? {} : { labels: any.labels }),
+        publish: 'value',
+        empty: 'offline',
+        members: states.map((value) => ({ state: 'fresh' as const, value })),
+      })
+    expect(read('any', ['closed', 'opening'])).toMatchObject({ value: 'open' })
+    expect(read('any', ['closed', 'closing'])).toMatchObject({
+      value: 'closed',
+    })
+    expect(read('all', ['open', 'closed'])).toMatchObject({ value: 'closed' })
+  })
+
+  it('leaves the group-active output as it was', () => {
+    const active = compiled(2).features.find(
+      (item) => item.kind === 'fields' && item.cap === 'group-active',
+    )
+    expect(active).toBeDefined()
+  })
+})

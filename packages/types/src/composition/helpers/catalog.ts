@@ -340,7 +340,7 @@ export const GROUP_TEMPLATES: readonly GroupTemplate[] = [
   actuator({
     id: 'cover',
     summary:
-      'Open when at least one cover is open or part-open, or only when all of them are. Position and tilt are offered only when every cover has them. A cover that reports nothing is left out, never read as closed.',
+      'Open when at least one cover is open or part-open, or only when all of them are. Position and tilt are offered only when every cover has them. The group reports a position (and tilt) only while every cover reports one: the mean, rounded; otherwise unknown, never 0. A cover that reports nothing is left out, never read as closed.',
     deviceType: DeviceType.Cover,
     outputCap: 'group-active',
     outputField: 'active',

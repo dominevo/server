@@ -309,6 +309,9 @@ function aggregateField(source: CompositionAggregateSource, read: SourceReader):
     members: source.reads.map((item) => aggregateRead(read(item))),
     publish: source.publish,
     empty: source.empty,
+    ...(source.complete === undefined ? {} : { complete: source.complete }),
+    ...(source.round === undefined ? {} : { round: source.round }),
+    ...(source.labels === undefined ? {} : { labels: source.labels }),
   })
   if (outcome.kind === 'value') {
     return { state: 'fresh', value: outcome.value, reason: null, deadline: null }

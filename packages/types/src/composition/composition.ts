@@ -115,6 +115,19 @@ export const CompositionAggregateSourceSchema = z.object({
   publish: z.enum(['value', 'included', 'excluded', 'total']),
   /** What a `value` publish does when nobody is included. Counts ignore this. */
   empty: z.enum(['null', 'omit', 'offline']),
+  /**
+   * A `value` is published only while EVERY read is included: one member that
+   * reports nothing makes it `null`, never the mean of the others (D393). The
+   * counts are unchanged. Not for a binary reducer.
+   */
+  complete: z.boolean().optional(),
+  /** A numeric `value` is rounded to an integer. */
+  round: z.boolean().optional(),
+  /**
+   * A binary reducer publishes these words instead of true / false: a field
+   * that is a state (a cover's `open` / `closed`) rather than a yes/no.
+   */
+  labels: z.object({ active: z.string().min(1), inactive: z.string().min(1) }).optional(),
 })
 export type CompositionAggregateSource = z.infer<typeof CompositionAggregateSourceSchema>
 

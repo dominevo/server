@@ -52,9 +52,12 @@ function seriesKinds(source: CompositionSeriesSource): KindsResult {
 function aggregateKinds(source: CompositionAggregateSource): KindsResult {
   if (source.publish !== 'value') return { ok: true, kinds: new Set(['number']) }
   if (source.reducer === 'any' || source.reducer === 'all') {
-    return { ok: true, kinds: new Set(['boolean']) }
+    return { ok: true, kinds: new Set([source.labels === undefined ? 'boolean' : 'string']) }
   }
-  if (source.empty === 'null') return { ok: true, kinds: new Set(['number', 'null']) }
+  // A `complete` aggregate is null whenever one member reports nothing.
+  if (source.empty === 'null' || source.complete === true) {
+    return { ok: true, kinds: new Set(['number', 'null']) }
+  }
   return { ok: true, kinds: new Set(['number']) }
 }
 

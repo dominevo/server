@@ -30,11 +30,17 @@ export interface EvaluateAggregateInput {
   readonly members: readonly AggregateReadResult[]
   readonly publish: AggregatePublish
   readonly empty: AggregateEmpty
+  /** A `value` needs every member included; otherwise it is null. */
+  readonly complete?: boolean
+  /** A numeric `value` is rounded to an integer. */
+  readonly round?: boolean
+  /** Words published for a binary `value` instead of true / false. */
+  readonly labels?: { readonly active: string; readonly inactive: string }
 }
 
 export interface AggregateValue {
   readonly kind: 'value'
-  readonly value: number | boolean | null
+  readonly value: number | boolean | string | null
   readonly counts: AggregateCounts
 }
 
@@ -126,8 +132,14 @@ export function evaluateAggregate(input: EvaluateAggregateInput): AggregateOutco
   if (included.length === 0) return emptyOutcome(input.empty, counts)
   if (isBinaryReducer(input.reducer)) {
     const flags = included.filter((value): value is boolean => typeof value === 'boolean')
-    return { kind: 'value', value: reduceBooleans(input.reducer, flags), counts }
+    const on = reduceBooleans(input.reducer, flags)
+    const { labels } = input
+    const published = labels === undefined ? on : on ? labels.active : labels.inactive
+    return { kind: 'value', value: published, counts }
   }
+  // One member with no reading makes the whole unknown: the mean of the others would pass for it.
+  if (input.complete === true && counts.excluded > 0) return { kind: 'value', value: null, counts }
   const numbers = included.filter((value): value is number => typeof value === 'number')
-  return { kind: 'value', value: reduceNumbers(input.reducer, numbers), counts }
+  const reduced = reduceNumbers(input.reducer, numbers)
+  return { kind: 'value', value: input.round === true ? Math.round(reduced) : reduced, counts }
 }

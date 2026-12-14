@@ -126,7 +126,43 @@ function draftOf(template: GroupTemplate, spec: GroupHelperSpec): unknown {
           total: aggregateSource(template, spec, reads, 'total'),
         },
       },
+      ...(template.id === 'cover' ? [coverFeature(template, spec, reads)] : []),
     ],
+  }
+}
+
+/**
+ * The cover cap of a cover group, read by anything that reads a single cover
+ * (an exporter, the UI). The state is the group's open / closed; position and
+ * tilt are the mean of the members' values, rounded, and only while every
+ * member reports one — otherwise null, never 0 (D393).
+ */
+function coverFeature(
+  template: GroupTemplate,
+  spec: GroupHelperSpec,
+  reads: readonly CompositionFieldRead[],
+): unknown {
+  const meanOf = (fieldPath: string): CompositionAggregateSource => ({
+    kind: 'aggregate',
+    reducer: 'mean',
+    reads: reads.map((read) => ({ ...read, fieldPath })),
+    publish: 'value',
+    empty: 'null',
+    complete: true,
+    round: true,
+  })
+  return {
+    kind: 'fields',
+    cap: 'cover',
+    fields: {
+      state: {
+        ...aggregateSource(template, spec, reads, 'value'),
+        labels: { active: 'open', inactive: 'closed' },
+      },
+      position: meanOf('position'),
+      tiltPosition: meanOf('tiltPosition'),
+      lastChangedAt: expressionSource('now'),
+    },
   }
 }
 
