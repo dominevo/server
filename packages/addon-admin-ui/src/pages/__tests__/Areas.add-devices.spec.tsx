@@ -65,7 +65,7 @@ describe('Areas: Add devices', () => {
   it('assigns the ticked ids to the open area and leaves a device already in it locked', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={['/system/areas?area=kitchen']}>
+        <MemoryRouter initialEntries={['/system/settings?tab=areas&area=kitchen']}>
           <AreasPage />
         </MemoryRouter>
       </QueryClientProvider>,

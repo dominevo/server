@@ -1,5 +1,5 @@
 /**
- * The Areas page (`/system/areas`): one tree three levels deep (a house with
+ * The Areas page (`/system/settings?tab=areas`): one tree three levels deep (a house with
  * floors and rooms, a garden beside it), devices assigned at several levels, and
  * a handful of unassigned ones so the Unassigned entry has something to show.
  * Invented data only.

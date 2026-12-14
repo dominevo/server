@@ -1,9 +1,9 @@
 /**
- * The Places page (`/system/places`) and the owner card of a device page. Three invented places
+ * The Places page (`/system/settings?tab=places`) and the owner card of a device page. Three invented places
  * around example coordinates; users are invented. The map tiles are not fetched (no network in a
  * shots run), so the map area draws its empty background. `--fixtures places,sensor-card --route
  * "/devices/1501"` shows the owner card on a device that has an owner (1501 is owned by `ann`).
- * Load alone for the page: `--fixtures places --route /system/places`.
+ * Load alone for the page: `--fixtures places --route "/system/settings?tab=places"`.
  */
 import { defineFixtures } from './_define'
 import sensorCard from './sensor-card'

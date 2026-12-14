@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 /**
- * System keeps only Settings; the pages it used to host are tabs of Diagnostics, the old
- * standalone routes no longer exist, and the sidebar lists System and Diagnostics once each.
+ * System is Settings with the tabs General, Places and Areas; the pages it used to host are tabs
+ * of Diagnostics, the old standalone routes no longer exist, and the sidebar lists System and Diagnostics once each.
  */
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
+vi.mock('../Places', () => ({ PlacesPage: () => <p>places-content</p> }))
+vi.mock('../../Areas', () => ({ AreasPage: () => <p>areas-content</p> }))
 vi.mock('../Settings', () => ({ SettingsPage: () => <p>settings-content</p> }))
 vi.mock('../Diagnostics', () => ({ DiagnosticsPage: () => <p>diagnostics-content</p> }))
 
@@ -33,10 +35,23 @@ function renderAt(path: string) {
 }
 
 describe('SystemPage', () => {
-  it('shows Settings, with no tab strip of its own', () => {
+  it('opens on the General tab, beside Places and Areas', () => {
     renderAt('/system/settings')
     expect(screen.getByText('settings-content')).toBeTruthy()
-    expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'General',
+      'Places',
+      'Areas',
+    ])
+  })
+
+  it.each([
+    ['places', 'places-content'],
+    ['areas', 'areas-content'],
+  ])('?tab=%s shows that page', (tab, text) => {
+    renderAt(`/system/settings?tab=${tab}`)
+    expect(screen.getByText(text)).toBeTruthy()
+    expect(screen.queryByText('settings-content')).toBeNull()
   })
 
   it('the pages it used to host are not tabs of it any more', () => {
@@ -49,6 +64,8 @@ describe('SystemPage', () => {
 describe('removed standalone routes', () => {
   it.each([
     '/system/capabilities',
+    '/system/places',
+    '/system/areas',
     '/system/api-explorer?method=addons.list',
   ])('%s matches no route and redirects nowhere', (from) => {
     renderAt(from)

@@ -1,5 +1,5 @@
 /**
- * Areas (`/system/areas`): ONE tree of the places of the site, to any depth,
+ * Areas (the Areas tab of System → Settings): ONE tree of the places of the site, to any depth,
  * and the devices in each (planning#961). Storage disks live on Data → Storage.
  *
  * Left: the area tree (`AreaTree`) with an "Unassigned devices" entry above it.
@@ -26,6 +26,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { AdminPage } from '../components/AdminPage'
+import { EmbeddedPageHead } from '../components/EmbeddedPageHead'
 import { AreaDevicesPanel, type AreaDevice } from './areas/AreaDevicesPanel'
 import { type AreaDraft, AreaEditDialog } from './areas/AreaEditDialog'
 import { AreaTree } from './areas/AreaTree'
@@ -37,7 +38,7 @@ type Editing =
   | { readonly kind: 'create'; readonly parentId: string | null }
   | { readonly kind: 'edit'; readonly area: Area }
 
-export function AreasPage() {
+export function AreasPage({ embedded = false }: { readonly embedded?: boolean } = {}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
@@ -147,24 +148,29 @@ export function AreasPage() {
   const busy = setDeviceArea.isPending || ensureArea.isPending || updateArea.isPending
   const loading = areasLoading || devicesLoading
 
+  const subtitle = t(
+    'areas.subtitle',
+    'The places of the site, as one tree. Assign any device here — storage disks are under Data → Storage.',
+  )
+  const addButton = (
+    <Button
+      size="sm"
+      onClick={() => setEditing({ kind: 'create', parentId: selected?.id ?? null })}
+    >
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      {t('areas.add', 'Add area')}
+    </Button>
+  )
+
   return (
     <AdminPage
+      embedded={embedded}
       icon={MapPin}
       title={t('areas.title', 'Areas')}
-      subtitle={t(
-        'areas.subtitle',
-        'The places of the site, as one tree. Assign any device here — storage disks are under Data → Storage.',
-      )}
-      actions={
-        <Button
-          size="sm"
-          onClick={() => setEditing({ kind: 'create', parentId: selected?.id ?? null })}
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          {t('areas.add', 'Add area')}
-        </Button>
-      }
+      subtitle={subtitle}
+      actions={addButton}
     >
+      {embedded && <EmbeddedPageHead subtitle={subtitle} actions={addButton} />}
       <div
         className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
         data-testid="areas-page"

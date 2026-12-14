@@ -61,8 +61,6 @@ describe('Admin manifest sections (planning#959)', () => {
         label: 'System',
         paths: [
           '/system/nodes',
-          '/system/areas',
-          '/system/places',
           '/system/addons',
           '/system/ai',
           '/system/network',
@@ -78,8 +76,7 @@ describe('Admin manifest sections (planning#959)', () => {
   it('labels the renamed pages and keeps their old labels as keywords', () => {
     const items = buildNavSections({ t, isAdmin: true }).flatMap((s) => s.items)
     const byPath = (path: string) => items.find((item) => item.path === path)
-    expect(byPath('/system/areas')?.label).toBe('Areas')
-    expect(byPath('/system/areas')?.keywords).toContain('Locations')
+    expect(byPath('/system/settings')?.keywords).toContain('Locations')
     expect(byPath('/recordings')?.label).toBe('Recordings')
     expect(byPath('/recordings')?.keywords).toContain('Archive')
     expect(byPath('/detection')?.label).toBe('Detection')

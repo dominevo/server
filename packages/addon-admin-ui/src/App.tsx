@@ -38,7 +38,6 @@ import { ProtectedRoute } from './layouts/ProtectedRoute'
 import { onSessionRotated, reconnectWithFreshSession, recoverSession } from './lib/admin-session'
 import { getSystem, resetSystem } from './lib/backend'
 import { COMPOSITION_EDITOR_ROUTE, NEW_COMPOSITION_PATH } from './lib/customization-routes'
-import { PLACES_PAGE_PATH } from './lib/system-page-url'
 import { HOME_ROUTES } from './pages/home-routes'
 import { watchThemeColor } from './lib/theme-color'
 import { routerBasename } from './lib/mount'
@@ -91,7 +90,6 @@ const CompositionEditorPage = lazy(() =>
     default: m.CompositionEditorPage,
   })),
 )
-const AreasPage = lazy(() => import('./pages/Areas').then((m) => ({ default: m.AreasPage })))
 // System pages
 const AddonsPage = lazy(() =>
   import('./pages/system/Addons').then((m) => ({ default: m.AddonsPage })),
@@ -138,9 +136,6 @@ const DesignGalleryPage = lazy(() =>
   import('./pages/system/design-gallery/DesignGallery').then((m) => ({
     default: m.DesignGalleryPage,
   })),
-)
-const PlacesPage = lazy(() =>
-  import('./pages/system/Places').then((m) => ({ default: m.PlacesPage })),
 )
 const CalendarsPage = lazy(() =>
   import('./pages/system/Calendars').then((m) => ({
@@ -580,22 +575,6 @@ export function App() {
                                     element={
                                       <ProtectedRoute requireAdmin>
                                         <CompositionEditorPage />
-                                      </ProtectedRoute>
-                                    }
-                                  />
-                                  <Route
-                                    path="/system/areas"
-                                    element={
-                                      <ProtectedRoute requireAdmin>
-                                        <AreasPage />
-                                      </ProtectedRoute>
-                                    }
-                                  />
-                                  <Route
-                                    path={PLACES_PAGE_PATH}
-                                    element={
-                                      <ProtectedRoute requireAdmin>
-                                        <PlacesPage />
                                       </ProtectedRoute>
                                     }
                                   />

@@ -1,5 +1,5 @@
 /**
- * Places (`/system/places`): the named circles an operator draws on the map ("Office", "Gym").
+ * Places (the Places tab of System → Settings): the named circles an operator draws on the map ("Office", "Gym").
  * Presence is the name of the place a device is in, or `not_home` outside every place. Add and
  * edit open `PlaceDialog` (one Save); delete is the table's confirmed destructive action.
  */
@@ -22,10 +22,15 @@ import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdminPage } from '../../components/AdminPage'
+import { EmbeddedPageHead } from '../../components/EmbeddedPageHead'
 import { PlaceDialog } from './PlaceDialog'
 import { EMPTY_PLACE_DRAFT, draftOfPlace, formatCoordinates, type PlaceDraft } from './places-model'
 
-export function PlacesPage(): ReactElement {
+export function PlacesPage({
+  embedded = false,
+}: {
+  readonly embedded?: boolean
+} = {}): ReactElement {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const places = usePlacesList({})
@@ -147,21 +152,26 @@ export function PlacesPage(): ReactElement {
     )
   }
 
+  const subtitle = t(
+    'system.places.subtitle',
+    'Named circles on the map. A device is in a place while its position is inside the circle.',
+  )
+  const addButton = (
+    <Button size="sm" onClick={() => setEditing(EMPTY_PLACE_DRAFT)}>
+      <Plus className="h-3.5 w-3.5" />
+      {t('system.places.add', 'Add place')}
+    </Button>
+  )
+
   return (
     <AdminPage
+      embedded={embedded}
       icon={MapPin}
       title={t('system.places.title', 'Places')}
-      subtitle={t(
-        'system.places.subtitle',
-        'Named circles on the map. A device is in a place while its position is inside the circle.',
-      )}
-      actions={
-        <Button size="sm" onClick={() => setEditing(EMPTY_PLACE_DRAFT)}>
-          <Plus className="h-3.5 w-3.5" />
-          {t('system.places.add', 'Add place')}
-        </Button>
-      }
+      subtitle={subtitle}
+      actions={addButton}
     >
+      {embedded && <EmbeddedPageHead subtitle={subtitle} actions={addButton} />}
       {body()}
       {editing !== null && (
         <PlaceDialog

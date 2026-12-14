@@ -1677,7 +1677,8 @@
       "minDuration": "Minimum duration (min)",
       "minEnergy": "Minimum energy (kWh)",
       "nonNegative": "Enter a number of 0 or more, or leave it empty for no minimum."
-    }
+    },
+    "tabGeneral": "General"
   },
   "common": {
     "save": "Save",
