@@ -69,16 +69,29 @@ export class MatterCommissioningError extends Error {
   }
 }
 
+/** Put the fabric's controller on random node id assignment (see `useRandomNodeIds`). */
+export async function setRandomNodeIds(server: ServerNode): Promise<void> {
+  // A plain ServerNode does not support the controller behaviour until it is required.
+  server.behaviors.require(ControllerBehavior, { nodeIdAssignment: 'random' })
+  await server.act(async (agent) => {
+    const controller = await agent.load(ControllerBehavior)
+    controller.state.nodeIdAssignment = 'random'
+  })
+}
+
 /** Fabric handle. Production wraps `ServerNode`; tests pass a recorded peer. */
 export interface MatterFabricServer {
   start(): Promise<void>
   close(): Promise<void>
   listPeers(): Iterable<unknown>
   /**
-   * Switch the fabric's node id allocation to random ids. matter.js's sequential allocator
-   * skips only the ids its identity service has reserved; a peer restored from storage after
-   * a restart is not reliably among them, so it proposes an id a restored peer already holds
-   * (`Node ID 1 is already commissioned`). Idempotent; called before every commissioning.
+   * Switch the fabric's node id allocation to random ids. Observed: after a restart the
+   * sequential allocator proposed ids 1 and 2, already held by restored peers (`Node ID 1 is
+   * already commissioned`). Suspected cause, unproven: the peers restored from storage are not
+   * yet reserved in the identity service when the first commissioning runs. Random mode still
+   * checks `peerAddressInUse`, but draws from the 64-bit operational range, so a stale
+   * reservation set cannot collide with small existing ids. Idempotent; called before every
+   * commissioning.
    */
   useRandomNodeIds(): Promise<void>
   commission(input: {
@@ -219,7 +232,18 @@ export class MatterJsController implements MatterController {
     let joinedNodeId: string | null = null
     let fabricLeftOnDevice = false
     try {
-      await server.useRandomNodeIds()
+      try {
+        await server.useRandomNodeIds()
+      } catch (err: unknown) {
+        this.#logger.warn('MatterJsController: switching to random node ids failed', {
+          tags: { brokerId: this.#options.brokerId },
+          meta: { step: 'use-random-node-ids', error: describeErrorChain(err) },
+        })
+        throw new MatterCommissioningError(
+          `node id allocation setup failed: ${describeErrorChain(err)}`,
+          { cause: err },
+        )
+      }
       const node = await server.commission({
         pairingCode,
         onPase: () =>
@@ -562,12 +586,7 @@ export class MatterJsController implements MatterController {
       start: () => server.start(),
       close: () => server.close(),
       listPeers: () => this.#serverPeers(server),
-      useRandomNodeIds: async () => {
-        await server.act(async (agent) => {
-          const controller = await agent.load(ControllerBehavior)
-          controller.state.nodeIdAssignment = 'random'
-        })
-      },
+      useRandomNodeIds: () => setRandomNodeIds(server),
       commission: ({ pairingCode, onPase, onStep }) =>
         server.peers.commission({
           pairingCode,
