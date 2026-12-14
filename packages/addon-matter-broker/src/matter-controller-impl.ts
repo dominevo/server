@@ -18,7 +18,7 @@
  */
 
 import { join } from 'node:path'
-import { Environment, ServerNode } from '@matter/main'
+import { ControllerBehavior, Environment, ServerNode } from '@matter/main'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
 import { describeErrorChain } from './matter-error-chain.js'
 import { progressReportingFlow } from './matter-commissioning-flow.js'
@@ -74,6 +74,13 @@ export interface MatterFabricServer {
   start(): Promise<void>
   close(): Promise<void>
   listPeers(): Iterable<unknown>
+  /**
+   * Switch the fabric's node id allocation to random ids. matter.js's sequential allocator
+   * skips only the ids its identity service has reserved; a peer restored from storage after
+   * a restart is not reliably among them, so it proposes an id a restored peer already holds
+   * (`Node ID 1 is already commissioned`). Idempotent; called before every commissioning.
+   */
+  useRandomNodeIds(): Promise<void>
   commission(input: {
     readonly pairingCode: string
     readonly onPase: () => void
@@ -212,6 +219,7 @@ export class MatterJsController implements MatterController {
     let joinedNodeId: string | null = null
     let fabricLeftOnDevice = false
     try {
+      await server.useRandomNodeIds()
       const node = await server.commission({
         pairingCode,
         onPase: () =>
@@ -554,6 +562,12 @@ export class MatterJsController implements MatterController {
       start: () => server.start(),
       close: () => server.close(),
       listPeers: () => this.#serverPeers(server),
+      useRandomNodeIds: async () => {
+        await server.act(async (agent) => {
+          const controller = await agent.load(ControllerBehavior)
+          controller.state.nodeIdAssignment = 'random'
+        })
+      },
       commission: ({ pairingCode, onPase, onStep }) =>
         server.peers.commission({
           pairingCode,

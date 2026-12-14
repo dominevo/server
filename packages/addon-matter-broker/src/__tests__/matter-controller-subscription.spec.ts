@@ -61,6 +61,7 @@ function serverOf(peers: readonly Record<string, unknown>[]): MatterFabricServer
   return {
     start: async () => undefined,
     close: async () => undefined,
+    useRandomNodeIds: async () => undefined,
     listPeers: () => peers,
     commission: async () => peers[0],
   }
@@ -130,6 +131,7 @@ describe('MatterJsController subscriptions', () => {
         openServer: async () => ({
           start: async () => undefined,
           close: async () => undefined,
+          useRandomNodeIds: async () => undefined,
           listPeers: () => [],
           commission: async ({ onPase }) => {
             onPase()
@@ -179,6 +181,7 @@ describe('MatterJsController commissioning failures', () => {
         openServer: async () => ({
           start: async () => undefined,
           close: async () => undefined,
+          useRandomNodeIds: async () => undefined,
           listPeers: () => [],
           commission: async () => {
             throw new Error('Unexpected failure code 0x1c')
@@ -223,6 +226,7 @@ describe('MatterJsController commissioning failures', () => {
         openServer: async () => ({
           start: async () => undefined,
           close: async () => undefined,
+          useRandomNodeIds: async () => undefined,
           listPeers: () => {
             if (!committed) return []
             listCallsAfterCommit += 1

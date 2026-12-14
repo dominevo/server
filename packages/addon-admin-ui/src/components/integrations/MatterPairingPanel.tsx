@@ -107,6 +107,13 @@ function failureCopy(failure: string | null, message: string | null): FailureCop
       defaultValue: 'Enter an 11-digit or 21-digit manual code, or a code that starts with MT:.',
     }
   }
+  if (failure === 'node-id-conflict') {
+    return {
+      key: 'integrations.addMatter.failure.nodeIdConflict',
+      defaultValue:
+        'The controller picked a node id that another paired device already uses. Nothing was changed on the device; try again.',
+    }
+  }
   if (failure === 'already-commissioned') {
     return {
       key: 'integrations.addMatter.failure.alreadyCommissioned',

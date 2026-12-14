@@ -165,6 +165,7 @@ describe('MatterPairingPanel', () => {
       ['matter-commission:wrong-code: PASE failed', 'The pairing code was rejected'],
       ['invalid pairing code', 'Enter an 11-digit or 21-digit manual code'],
       ['matter-commission:already-commissioned: x', 'already commissioned to another fabric'],
+      ['matter-commission:node-id-conflict: x', 'node id that another paired device already uses'],
       ['matter-commission:fabric-full: x', 'fabric table is full'],
       ['matter-commission:interview-timeout: x', 'did not report what it can do'],
       ['matter-commission:adoption-failed: x', 'could not be added to Dominevo'],

@@ -31,6 +31,8 @@ export const CommissionFailureCode = {
   WrongCode: 'wrong-code',
   InvalidCode: 'invalid-code',
   AlreadyCommissioned: 'already-commissioned',
+  /** The controller proposed a node id one of its own peers already holds (not a foreign fabric). */
+  NodeIdConflict: 'node-id-conflict',
   FabricFull: 'fabric-full',
   InterviewTimeout: 'interview-timeout',
   AdoptionFailed: 'adoption-failed',
@@ -101,6 +103,9 @@ export function classifyCommissionError(message: string): CommissionFailureCode 
   const text = message.toLowerCase()
   if (text.includes('invalid pairing code') || text.includes('11 or 21')) {
     return CommissionFailureCode.InvalidCode
+  }
+  if (/node id \S+ is already commissioned/.test(text)) {
+    return CommissionFailureCode.NodeIdConflict
   }
   if (text.includes('already commissioned') || text.includes('can not be reused')) {
     return CommissionFailureCode.AlreadyCommissioned

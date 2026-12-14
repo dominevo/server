@@ -126,6 +126,7 @@ function controllerFor(
     readonly phases?: CommissionProgress[]
     readonly lines?: LoggedLine[]
     readonly interviewTimeoutMs?: number
+    readonly order?: string[]
   } = {},
 ): MatterJsController {
   return new MatterJsController(
@@ -135,13 +136,21 @@ function controllerFor(
       interviewTimeoutMs: extras.interviewTimeoutMs ?? 5_000,
       interviewPollMs: 100,
       ...(extras.phases !== undefined
-        ? { onCommissionProgress: (p: CommissionProgress) => extras.phases?.push(p) }
+        ? {
+            onCommissionProgress: (p: CommissionProgress) => extras.phases?.push(p),
+          }
         : {}),
       openServer: async () => ({
         start: async () => undefined,
         close: async () => undefined,
         listPeers: () => peers,
-        commission,
+        useRandomNodeIds: async () => {
+          extras.order?.push('random-ids')
+        },
+        commission: async (input) => {
+          extras.order?.push('commission')
+          return commission(input)
+        },
       }),
     },
     recordingLogger(extras.lines ?? []),
@@ -181,9 +190,33 @@ describe('ghost peers (a client node created at discovery, never commissioned)',
   })
 })
 
+describe('node id allocation (planning#1232)', () => {
+  it('switches to random node ids before every commissioning, never after', async () => {
+    const order: string[] = []
+    const peers = [
+      fakePeer({ nodeId: '1', interviewed: true }).peer,
+      fakePeer({ nodeId: '2', interviewed: true }).peer,
+    ]
+    const controller = controllerFor(
+      peers,
+      async () => {
+        const joined = fakePeer({ nodeId: '3', interviewed: true }).peer
+        peers.push(joined)
+        return joined
+      },
+      { order },
+    )
+    await controller.start()
+    await controller.commissionNode('34970112332')
+    expect(order).toEqual(['random-ids', 'commission'])
+    await controller.stop()
+  })
+})
+
 describe('commission failures carry the reason', () => {
   const cases: ReadonlyArray<readonly [string, string, string]> = [
-    ['Node ID 1 is already commissioned and can not be reused', 'already-commissioned', 'already'],
+    ['Node ID 1 is already commissioned and can not be reused', 'node-id-conflict', 'node id'],
+    ['Device is already commissioned to another fabric', 'already-commissioned', 'already'],
     ['Commissioned fabrics (5) exceed supported fabrics (5)', 'fabric-full', 'fabrics'],
     ['Incorrect key confirmation', 'wrong-code', 'key confirmation'],
   ]
@@ -354,7 +387,11 @@ describe('a node that cannot be taken off the fabric is reported, never silently
   })
 
   it('removeNode on a peer with no decommission method fails and never deletes locally', async () => {
-    const node = fakePeer({ nodeId: '7', interviewed: true, decommission: 'none' })
+    const node = fakePeer({
+      nodeId: '7',
+      interviewed: true,
+      decommission: 'none',
+    })
     const controller = controllerFor([node.peer], async () => node.peer)
     await controller.start()
     await expect(controller.removeNode('7')).rejects.toThrow(/decommission/)

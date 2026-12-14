@@ -2155,7 +2155,8 @@
         "interviewTimeout": "The device joined but did not report what it can do in time. Try again.",
         "adoptionFailed": "The device was commissioned but could not be added to Dominevo.",
         "unsupportedDevice": "This device exposes nothing Dominevo can control (a bridge or an unsupported device type), so it was not added.",
-        "fabricLeft": "The device still holds a Dominevo fabric slot. Factory-reset it or remove it from another controller before adding it again."
+        "fabricLeft": "The device still holds a Dominevo fabric slot. Factory-reset it or remove it from another controller before adding it again.",
+        "nodeIdConflict": "The controller picked a node id that another paired device already uses. Nothing was changed on the device; try again."
       },
       "phase": {
         "discovering": "Looking for the device",
