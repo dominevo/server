@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks include the personal-devices test doorbell call
+
 ## [0.1.64] - 2026-12-14
 
 ### Changed

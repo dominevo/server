@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub routes the new personal-devices test doorbell call (sendSelfTestCall)
+
 ## [0.1.134] - 2026-12-14
 
 ### Changed
