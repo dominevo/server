@@ -11,6 +11,7 @@ interface BoxProps {
   readonly testID?: string
   readonly accessibilityLabel?: string
   readonly accessibilityRole?: string
+  readonly contentContainerStyle?: unknown
 }
 
 function box(tag: string) {
@@ -28,7 +29,27 @@ function box(tag: string) {
 
 export const View = box('div')
 export const Text = box('span')
-export const ScrollView = box('div')
+/** The scroller's content padding, flattened, so a spec can read what the page pads its end by. */
+function paddingBottomOf(style: unknown): number | undefined {
+  if (Array.isArray(style)) {
+    return style.reduce<number | undefined>((acc, s) => paddingBottomOf(s) ?? acc, undefined)
+  }
+  if (typeof style === 'object' && style !== null && 'paddingBottom' in style) {
+    const v = (style as { readonly paddingBottom?: unknown }).paddingBottom
+    return typeof v === 'number' ? v : undefined
+  }
+  return undefined
+}
+export function ScrollView(p: BoxProps): ReturnType<typeof createElement> {
+  return createElement(
+    'div',
+    {
+      'data-testid': p.testID,
+      'data-padding-bottom': paddingBottomOf(p.contentContainerStyle),
+    },
+    p.children,
+  )
+}
 
 interface PressableProps extends BoxProps {
   readonly onPress?: () => void

@@ -269,6 +269,7 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
     HOST_API: PLUGIN_HOST_API,
     KEEP_SECRET: { kind: 'keep' },
     useKitIsAdmin: () => true,
+    useKitBottomInset: () => 0,
     useHubUrl: () => (path: string) => `hub:${path}`,
     useAuthHeaders: () => (): Record<string, string> => ({ Authorization: 'Bearer test' }),
     useKitLanguage: () => ({ preference: 'en', resolved: 'en' }),

@@ -5,6 +5,12 @@
 import { createElement, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fakeHost, type HeaderClaim } from './fake-host.js'
 
+/** The shell bar's inset (host API 8). Absent by default, like a host 7 viewer; a spec sets it. */
+export let useKitBottomInset: (() => number) | undefined
+export function setKitBottomInset(hook: (() => number) | undefined): void {
+  useKitBottomInset = hook
+}
+
 export const useKitLanguage = (): { readonly preference: string; readonly resolved: string } => ({
   preference: 'en',
   resolved: 'en',

@@ -17,6 +17,13 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: /^react-native$/,
+        replacement: path.join(
+          repoRoot,
+          'packages/addon-admin-ui/src/rn-app/__tests__/host-stubs/react-native.ts',
+        ),
+      },
+      {
         find: /^@dominevo\/viewer-kit$/,
         replacement: path.join(
           repoRoot,
