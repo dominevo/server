@@ -26,11 +26,29 @@ export class AppsAggregatorAddon extends BaseAddon {
     super({})
   }
 
+  /** addonId -> owning package version, from the hub's addon roster; empty when it cannot be read. */
+  private async addonVersions(): Promise<ReadonlyMap<string, string>> {
+    try {
+      const roster = await this.ctx.api.addons.list.query({})
+      return new Map(roster.map((item) => [item.manifest.id, item.manifest.packageVersion]))
+    } catch (error) {
+      this.ctx.logger.warn('addon roster unavailable, apps carry no addonVersion', {
+        meta: {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      })
+      return new Map()
+    }
+  }
+
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const provider: IAppsAggregatorProvider = {
       listApps: async (input): Promise<readonly AppInfo[]> => {
         const sources = this.capabilities?.getCollection<AppSourceEntry>('app-source') ?? []
-        return aggregateApps(sources, input.caller, this.ctx.logger, this.lastGood)
+        const versions = await this.addonVersions()
+        return aggregateApps(sources, input.caller, this.ctx.logger, this.lastGood, (addonId) =>
+          versions.get(addonId),
+        )
       },
       // Badges follow after the shell lands (D1096); an honest empty answer.
       getNavBadges: async (): Promise<Record<string, AppNavBadge>> => ({}),

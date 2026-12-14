@@ -50,6 +50,11 @@ const SystemInfoSchema = FeatureManifestSchema.extend({
    * unset, `null` when it could not be READ. A failed read is not a language (D393).
    */
   defaultLanguage: ContentLanguageSchema.nullable(),
+  /**
+   * The `@dominevo/server` version the hub is running. Absent when the running package.json
+   * cannot be read: a version that is unknown is left out, never guessed.
+   */
+  serverVersion: z.string().optional(),
 })
 
 const HealthStatusSchema = z.object({

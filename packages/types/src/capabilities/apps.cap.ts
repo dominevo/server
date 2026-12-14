@@ -11,6 +11,8 @@ import { AppDeclarationSchema } from './app-source.cap.js'
 /** One app as the shell receives it: the declaration, stamped with its provider. */
 export const AppInfoSchema = z.object({
   addonId: z.string(),
+  /** Version of the package that owns `addonId`. Absent when the hub cannot say. */
+  addonVersion: z.string().optional(),
   app: AppDeclarationSchema,
 })
 export type AppInfo = z.infer<typeof AppInfoSchema>

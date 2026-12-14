@@ -2040,7 +2040,7 @@
 
 ### `apps` → `apps.*`
 
-- **Source:** `packages/types/src/capabilities/apps.cap.ts:25`
+- **Source:** `packages/types/src/capabilities/apps.cap.ts:27`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAppsAggregatorProvider`
@@ -5565,14 +5565,14 @@
 
 ### `system` → `system.*`
 
-- **Source:** `packages/types/src/capabilities/system.cap.ts:615`
+- **Source:** `packages/types/src/capabilities/system.cap.ts:620`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided`
 - **Archetypes:** —
 - **Provider interface:** `ISystemProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| info | `system.info` | query | protected | `void` | `{ streaming: boolean; notifications: boolean; objectDetection: boolean; remoteAccess: boolean; agentCluster: boolean; smartHome: boolean; recordings: boolean; backup: boolean; repl: boolean; serverName: { name: string; isDefault: boolean }; defaultLanguage: "en" \| "it" \| "de" \| "fr" \| "es" \| "pt" \| "nl" \| "sv" \| "da" \| "no" \| "fi" \| "pl" \| "cs" \| "sk" \| "hu" \| "ro" \| "bg" \| "el" \| "tr" \| "ru" \| "uk" \| "he" \| "ar" \| "fa" \| "hi" \| "th" \| "vi" \| "id" \| "ms" \| "ja" \| "ko" \| "zh" \| "ca" \| "hr" \| "sr" \| "sl" \| "lt" \| "lv" \| "et" \| null }` |
+| info | `system.info` | query | protected | `void` | `{ streaming: boolean; notifications: boolean; objectDetection: boolean; remoteAccess: boolean; agentCluster: boolean; smartHome: boolean; recordings: boolean; backup: boolean; repl: boolean; serverName: { name: string; isDefault: boolean }; defaultLanguage: "en" \| "it" \| "de" \| "fr" \| "es" \| "pt" \| "nl" \| "sv" \| "da" \| "no" \| "fi" \| "pl" \| "cs" \| "sk" \| "hu" \| "ro" \| "bg" \| "el" \| "tr" \| "ru" \| "uk" \| "he" \| "ar" \| "fa" \| "hi" \| "th" \| "vi" \| "id" \| "ms" \| "ja" \| "ko" \| "zh" \| "ca" \| "hr" \| "sr" \| "sl" \| "lt" \| "lv" \| "et" \| null; serverVersion?: string }` |
 | health | `system.health` | query | protected | `void` | `HealthStatusSchema` |
 | featureFlags | `system.featureFlags` | query | protected | `void` | `FeatureManifestSchema` |
 | networkAddresses | `system.networkAddresses` | query | protected | `void` | `NetworkAddressSchema[]` |

@@ -56,13 +56,15 @@ function compareOrder(a: number | undefined, b: number | undefined): number {
  * from its last good snapshot (`lastGood`, owned by the caller) or skipped when
  * it has none. The same app reported by several nodes (a collection registers
  * one provider per node) is listed once, keyed on `(addonId, app.id)`, the
- * first provider winning: the hub-local one precedes remote ones.
+ * first provider winning: the hub-local one precedes remote ones. `versionOf` stamps the
+ * owning package's version next to the id; an addon it cannot place carries none.
  */
 export async function aggregateApps(
   sources: readonly AppSourceEntry[],
   caller: AppsCaller,
   logger: AppsLogger,
   lastGood: Map<string, readonly AppDeclaration[]> = new Map(),
+  versionOf: (addonId: string) => string | undefined = () => undefined,
 ): Promise<readonly AppInfo[]> {
   const settled = await settleSourcesWithTimeout<AppDeclaration>(
     sources.map((source) => [source.id, () => Promise.resolve(source.listApps())] as const),
@@ -94,7 +96,12 @@ export async function aggregateApps(
       const key = `${sourceId}::${app.id}`
       if (seen.has(key)) continue
       seen.add(key)
-      out.push({ addonId: sourceId, app: { ...app, nav: visibleNav(app.nav, caller) } })
+      const addonVersion = versionOf(sourceId)
+      out.push({
+        addonId: sourceId,
+        ...(addonVersion !== undefined ? { addonVersion } : {}),
+        app: { ...app, nav: visibleNav(app.nav, caller) },
+      })
     }
   }
 

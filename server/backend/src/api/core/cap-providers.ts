@@ -90,6 +90,7 @@ import type { FeatureService } from '../../core/feature/feature.service'
 import { getLifecycleRunner } from '../../core/lifecycle/lifecycle-runner.singleton.js'
 import type { LoggingService } from '../../core/logging/logging.service'
 import type { MoleculerService } from '../../core/moleculer/moleculer.service'
+import { readHubServerVersion } from '../../core/moleculer/hub-server-version.js'
 import type { NetworkQualityService } from '../../core/network/network-quality.service'
 import type { ServerUpdateService } from '../../core/server-update/server-update.service'
 import {
@@ -185,11 +186,13 @@ export function buildSystemProvider(
     channels,
     ...(logger !== undefined ? { logger } : {}),
   })
+  const serverVersion = readHubServerVersion()
   return {
     info: async () => ({
       ...feature.getManifest(),
       serverName: await serverName.read(),
       defaultLanguage: await serverLanguage.read(),
+      ...(serverVersion !== null ? { serverVersion } : {}),
     }),
     health: async () => ({ status: 'ok' as const, uptime: process.uptime() }),
     featureFlags: async () => feature.getManifest(),

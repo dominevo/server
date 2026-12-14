@@ -345,6 +345,7 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 ### `AppInfoSchema`
 
 - `addonId`: `string`
+- `addonVersion?`: `string`
 - `app`: `AppDeclarationSchema`
 
 ### `AppLabelSchema`
