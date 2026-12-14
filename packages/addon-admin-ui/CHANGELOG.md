@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.105] - 2026-12-14
+
+### Added
+
+- A native Admin app in the viewer (administrators only): Home (cluster overview, nodes, node detail with restart and server update), Devices (list, detail, enable, disable, remove, camera switches), Integrations (instances, test, edit, add) and System (addons with updates, logs, users and sessions). The web Admin is unchanged
+
 ### Changed
+
 - Personal devices no longer appear under Orphan devices on the Devices page, and the device page no longer says their integration is missing
 - Forgetting a node no longer makes a separate pipeline-settings call; the hub cleans node data itself.
 - Admin app: integrations, addons and devices show their logo; action rows, attention rows, nodes, users and sessions have icons; Refresh moved behind the more menu as "Refresh data"
@@ -22,9 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add device on the Devices page now opens as modals over the page (integration tiles, instance tiles, the Add device modal, setting up a new integration) and never leaves for the Integrations page; the candidate table in the Add device modal fits its dialog so the wheel reaches every row
 - Personal devices no longer appear under Orphan devices on the Devices page, and the device page no longer says their integration is missing
 - Devices: the By integration view is replaced by the integration filter and the Add device flow, the Features column is gone, the integration filter lists one entry per integration addon, and the table gains an Instance column
-
-### Added
-- A native Admin app in the viewer (administrators only): Home (cluster overview, nodes, node detail with restart and server update), Devices (list, detail, enable, disable, remove, camera switches), Integrations (instances, test, edit, add) and System (addons with updates, logs, users and sessions). The web Admin is unchanged
 
 ## [0.1.104] - 2026-12-14
 
