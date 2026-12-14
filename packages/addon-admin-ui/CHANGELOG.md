@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A native Admin app in the viewer (administrators only): Home (cluster overview, nodes, node detail with restart and server update), Devices (list, detail, enable, disable, remove, camera switches), Integrations (instances, test, edit, add) and System (addons with updates, logs, users and sessions). The web Admin is unchanged
+
 ### Changed
 
+- Admin app: integrations, addons and devices show their logo; action rows, attention rows, nodes, users and sessions have icons; Refresh moved behind the more menu as "Refresh data"
+- Admin app: the device screen gains the web page's header, actions menu (reboot, power, restart, enable/disable, remove), live camera figures, notification mute, device info, and Logs, Events and State tabs
+- Admin app: provider logos in the integration and device toolbars, SVG logos drawn on phones, icons on tabs, tiles and detail rows, and switch and choice fields in the integration form
+- Admin app: creating an integration no longer sends false for a switch that has no value, and an emptied switch is left unchanged on save
 - Admin app: integration settings follow the same form rules as the web (length and format limits, read-only and admin-only fields, a stored choice no longer on the list does not block Save), and a device has a Config tab for its settings
 
 ## [0.1.104] - 2026-12-14
@@ -33,7 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A native Admin app in the viewer (administrators only): Home (cluster overview, nodes, node detail with restart and server update), Devices (list, detail, enable, disable, remove, camera switches), Integrations (instances, test, edit, add) and System (addons with updates, logs, users and sessions). The web Admin is unchanged
 - A design gallery page (System → Design gallery, admins only) draws the library's components and theme tokens as named frames, ready to capture into a design tool
 
 ### Changed
@@ -42,10 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The bell pins running operations on top, splits Alerts from informational Notifications, and the Activity button, Jobs tab and Home jobs card are gone
 - Add device opens a provider picker with icons, asks for the integration only when there are several, and opens on the parameters; Devices can be grouped by integration
 - Device pages, pickers and search ask the shared device-grouping predicates instead of comparing the container type; behaviour unchanged
-- Admin app: integrations, addons and devices show their logo; action rows, attention rows, nodes, users and sessions have icons; Refresh moved behind the more menu as "Refresh data"
-- Admin app: the device screen gains the web page's header, actions menu (reboot, power, restart, enable/disable, remove), live camera figures, notification mute, device info, and Logs, Events and State tabs
-- Admin app: provider logos in the integration and device toolbars, SVG logos drawn on phones, icons on tabs, tiles and detail rows, and switch and choice fields in the integration form
-- Admin app: creating an integration no longer sends false for a switch that has no value, and an emptied switch is left unchanged on save
 
 ## [0.1.101] - 2026-12-13
 
