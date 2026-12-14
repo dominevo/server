@@ -402,7 +402,7 @@ export async function resolveDrops(
         reason: `drop ${ref.dropId} is not a device-creation drop (it is applied with configure_secret_apply)`,
       }
     }
-    if (!connection.server.startsWith('https:')) {
+    if (!isHttps(connection.server)) {
       await store.discard(drop.id)
       return {
         ok: false,
@@ -413,6 +413,15 @@ export async function resolveDrops(
     drops.push({ ref, drop })
   }
   return { ok: true, drops }
+}
+
+/** TLS judged on the parsed address, not on how it was spelled. */
+function isHttps(server: string): boolean {
+  try {
+    return new URL(server).protocol === 'https:'
+  } catch {
+    return false
+  }
 }
 
 /** The file of a drop, judged; the only way a creation tool gets the value. */

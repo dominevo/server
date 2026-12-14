@@ -70,6 +70,20 @@ values) and `configure_camera_probe`.
 - A stream probe of an existing device (`probeStreams`) is the same tool with a
   `deviceId`; its rows carry no URL.
 
+**A drop goes only to an address the operator saw (binding to the host).** A
+drop is bound to the provider and field, and the address it is sent to is
+bound too: a scanned candidate keeps the values the scan gave it, so `params`
+may not set a key its prefilled config already has (its address above all),
+on the probe and on adopt, and the refusal names the key. A manual camera has
+no scanned address, so the operator confirms the one that is typed: the adopt
+preview shows the non-secret `params` values and the manual `config`, and a
+probe of a manual camera that carries a drop is gated the same way (preview
+with the address and the drop state, then `confirm_token`). A probe of a
+scanned candidate, or one with no drop, stays ungated. The probe scrub also
+covers the form-encoded, lowercase-hex, JSON, HTML-entity and
+reserved-character forms. A batch that stops midway names the cameras it had
+already adopted next to the error. TLS is judged on the parsed protocol.
+
 ## Consequences
 
 `deviceManager.testCreationField` and `deviceManager.probeStreams` are owned by
@@ -85,8 +99,11 @@ provider matter and not decided here.
 echoes the value in the adopt answer and in a thrown error, and it appears only
 in the body of the write (result, preview, audit, every other call); one token
 for three candidates and its invalidation; drop states and destruction;
-scoped drops; the count and its mismatch; a secret `params` key refused.
-`configure-camera-probe.spec.ts`: the scrub in three forms, the 300 cap, code
+scoped drops; the count and its mismatch; a secret `params` key refused; a
+param that replaces a scanned address refused; the adopted-before-failure note;
+every referenced drop consumed.
+`configure-camera-probe.spec.ts`: the scrub in every form, a candidate whose
+address is overridden refused, a manual probe with a drop only previewed, the 300 cap, code
 and status only for a thrown error, no probe field, the stream rows, the admin
 tier. `configure-secret-drop.spec.ts`: the creation request, the refusal on a
 non-secret field, `configure_secret_apply` refusing it, the `http:` refusal.

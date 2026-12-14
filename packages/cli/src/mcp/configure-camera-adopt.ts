@@ -480,6 +480,21 @@ interface PlannedItem {
 
 const NO_INPUTS: BatchInputs = { params: {}, drops: [] }
 
+/**
+ * The keys of `params` a scanned candidate already carries in its own prefilled config (its address
+ * above all). A drop goes only to the address the scan found, so those keys are never overridable (D1179).
+ */
+export function overriddenKeys(
+  prefilled: { readonly [key: string]: unknown },
+  params: { readonly [key: string]: unknown },
+): readonly string[] {
+  return Object.keys(params).filter((k) => Object.hasOwn(prefilled, k))
+}
+
+export function overrideReason(keys: readonly string[]): string {
+  return `params ${keys.join(', ')} would replace what the scan found for this camera (its address or login): a candidate keeps the values the scan gave it, so a password can only go to that address. Add the camera with manual to use another address.`
+}
+
 async function planItems(
   ids: readonly string[],
   scan: readonly ScannedCandidate[],
@@ -519,6 +534,8 @@ async function planItems(
       const split = splitConfig(fields ?? [], batch.params)
       const extra = setup ? {} : split.safe
       const problems: string[] = []
+      const replaced = setup ? [] : overriddenKeys(item.candidate.prefilledConfig, batch.params)
+      if (replaced.length > 0) problems.push(`${candidateId}: ${overrideReason(replaced)}`)
       const seen = new Set<string>()
       for (const fill of fills) {
         if (seen.has(fill.drop.field)) {
@@ -563,6 +580,15 @@ function batchProblems(plans: readonly PlannedItem[], params: { readonly [key: s
     )
   }
   return problems
+}
+
+/** The non-secret values of the batch's `params`, as the operator confirms them. */
+function shownParams(
+  plans: readonly PlannedItem[],
+  params: { readonly [key: string]: unknown },
+): { readonly [key: string]: unknown } {
+  const secretKeys = new Set(plans.flatMap((p) => p.secretParamKeys))
+  return Object.fromEntries(Object.entries(params).filter(([k]) => !secretKeys.has(k)))
 }
 
 function unactionable(plan: PlannedItem, link: string | null): AdoptItemResult | null {
@@ -834,6 +860,17 @@ function secretValuesOf(
   return out
 }
 
+function messageOf(err: unknown): string {
+  return err instanceof Error ? err.message : 'the batch failed'
+}
+
+/** What a batch that stopped midway had already added: ids and names, never a secret. */
+function adoptedNote(results: readonly AdoptItemResult[]): string {
+  const done = results.filter((r) => r.deviceId !== undefined)
+  if (done.length === 0) return ''
+  return `. Already adopted before the failure: ${done.map((r) => `${r.deviceId} (${r.name ?? r.candidateId})`).join(', ')}`
+}
+
 function notConfirmable(problems: readonly string[]): DryRunOutcome {
   return { confirmable: false, describe: { problems } }
 }
@@ -949,7 +986,7 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
           expectedDevices: willAdopt.length,
           lands,
           ...(loaded.drops.length > 0 ? { secrets, drops: dropViews } : {}),
-          ...(Object.keys(params).length > 0 ? { params: Object.keys(params) } : {}),
+          ...(Object.keys(params).length > 0 ? { params: shownParams(plans, params) } : {}),
           skipped,
           ...(problems.length > 0 ? { problems } : {}),
           note: 'Each adopted device is read back from the hub before the answer calls it adopted; the answer also counts the devices the hub gained (a multi-lens camera is a container plus its lenses). A secret drop is destroyed once the batch ran.',
@@ -958,9 +995,10 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
     },
     async execute(args): Promise<AdoptCameraResult> {
       const refs = args.secretDrops ?? []
-      const loaded = await loadDrops(door, refs)
-      if (!loaded.ok) throw new DropBatchError(loaded.reason)
+      const results: AdoptItemResult[] = []
       try {
+        const loaded = await loadDrops(door, refs)
+        if (!loaded.ok) throw new DropBatchError(loaded.reason)
         if (args.manual !== undefined) return await manualExecute(client, door, loaded.drops, args)
         const params = args.params ?? {}
         const ids = args.candidateIds ?? []
@@ -987,7 +1025,6 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
           ),
         ]
         const before = await deviceIdsByProvider(client, providers)
-        const results: AdoptItemResult[] = []
         for (const plan of plans) {
           const link = plan.item === null ? null : await providerPage(client, plan.item.addonId)
           const skip = unactionable(plan, link)
@@ -1017,11 +1054,17 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
           results,
         }
       } catch (err) {
-        if (refs.length === 0 || err instanceof DropBatchError) throw err
+        const done = adoptedNote(results)
+        if (err instanceof DropBatchError)
+          throw done === '' ? err : new DropBatchError(`${err.message}${done}`)
+        if (refs.length === 0 && done === '') throw err
         // The thrown message may repeat a request that carried a secret.
-        throw new DropBatchError(rejectionReason(err))
+        throw new DropBatchError(
+          `${refs.length === 0 ? messageOf(err) : rejectionReason(err)}${done}`,
+        )
       } finally {
-        await door.consume(loaded.drops.map((d) => d.drop.id))
+        // Every referenced drop goes, also when loading one of them failed.
+        await door.consume(refs.map((r) => r.dropId))
       }
     },
   }

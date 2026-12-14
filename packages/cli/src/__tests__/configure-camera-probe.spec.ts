@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { dryRunOf } from './configure-fixtures.js'
 import { configureCameraProbe, scrubDropValues } from '../mcp/configure-camera-probe.js'
 import { requestSecret } from '../mcp/configure-secret-drop.js'
 import type { McpContext } from '../mcp/context.js'
@@ -169,6 +170,46 @@ describe('configure_camera_probe', () => {
     expect(r.hub.calls).toEqual([])
   })
 
+  it('BINDING: a candidate refuses params that replace its scanned address, and the hub is never called', async () => {
+    const r = await rig({ status: 'ok' })
+    const id = await drop(r, SECRET)
+    const out = await configureCameraProbe(r.ctx, {
+      candidateId: 'provider-reolink::a',
+      params: { host: '198.51.100.99' },
+      secretDrops: [{ dropId: id }],
+    })
+    expect(out).toMatchObject({ status: 'refused' })
+    expect(JSON.stringify(out)).toContain('host')
+    expect(r.hub.calls.some((c) => c.path === 'deviceManager.testCreationField')).toBe(false)
+  })
+
+  it('BINDING: a manual probe with a drop is only previewed until the operator confirms, and the preview shows the address', async () => {
+    const r = await rig({ status: 'ok', labels: ['Lens 1'] })
+    const id = await drop(r, SECRET)
+    const args = {
+      manual: { addonId: 'provider-reolink', config: { host: '198.51.100.7' } },
+      secretDrops: [{ dropId: id }],
+    }
+    const dry = await configureCameraProbe(r.ctx, args)
+    expect(dryRunOf(dry).token).toBeDefined()
+    expect(JSON.stringify(dry)).toContain('198.51.100.7')
+    expect(JSON.stringify(dry)).not.toContain(SECRET)
+    expect(r.hub.calls.some((c) => c.path === 'deviceManager.testCreationField')).toBe(false)
+    const done = await configureCameraProbe(r.ctx, args, dryRunOf(dry).token)
+    expect(done).toMatchObject({ status: 'executed', result: { status: 'ok' } })
+    const call = r.hub.calls.find((c) => c.path === 'deviceManager.testCreationField')
+    expect(JSON.stringify(call?.input)).toContain('198.51.100.7')
+    expect(JSON.stringify(call?.input)).toContain(SECRET)
+  })
+
+  it('BINDING: a manual probe with no drop stays ungated', async () => {
+    const r = await rig({ status: 'ok' })
+    const out = await configureCameraProbe(r.ctx, {
+      manual: { addonId: 'provider-reolink', config: { host: '198.51.100.7' } },
+    })
+    expect(out).toMatchObject({ status: 'ok' })
+  })
+
   it('needs exactly one of candidateId, manual, deviceId', async () => {
     const r = await rig({ status: 'ok' })
     expect(await configureCameraProbe(r.ctx, {})).toMatchObject({
@@ -178,6 +219,34 @@ describe('configure_camera_probe', () => {
 })
 
 describe('scrubDropValues', () => {
+  const TRICKY = `p w'&!*"<x>/`
+  it('removes the form-encoded, lowercase-hex, JSON, HTML and reserved-character forms too', () => {
+    const uri = encodeURIComponent(TRICKY)
+    const reserved = uri.replace(
+      /[!'()*]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+    )
+    const forms = [
+      TRICKY,
+      uri,
+      reserved,
+      reserved.toLowerCase(),
+      uri.replace(/%20/g, '+'),
+      reserved.replace(/%20/g, '+'),
+      JSON.stringify(TRICKY).slice(1, -1),
+      TRICKY.replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;'),
+    ]
+    for (const variant of forms) {
+      const out = scrubDropValues(`reason: ${variant} end`, [TRICKY])
+      expect(out).not.toContain(variant)
+      expect(out).toContain('end')
+    }
+  })
+
   it('removes raw, URI-encoded and base64 forms, then caps', () => {
     const text = `a ${SECRET} b ${encodeURIComponent(SECRET)} c ${Buffer.from(SECRET).toString('base64')} ${'z'.repeat(400)}`
     const out = scrubDropValues(text, [SECRET])

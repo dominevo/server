@@ -583,6 +583,25 @@ describe('a device-creation drop', () => {
     expect(await exists(path)).toBe(true)
   })
 
+  it('an https hub is judged on its parsed protocol, not on how the address is spelled', async () => {
+    const r = await creationRig()
+    const outcome = await r.ctx.hub()
+    if (!outcome.ok) throw new Error('no hub')
+    const shouting: McpContext = {
+      ...r.ctx,
+      hub: async () => ({
+        ok: true,
+        connection: { ...outcome.connection, server: 'HTTPS://hub.example.test' },
+      }),
+    }
+    const out = z.object({ dropId: z.string() }).parse(await requestSecret(shouting, CREATION))
+    await paste(r.opened.at(-1) ?? '', 'pw-from-the-user')
+    const conn = await shouting.hub()
+    if (!conn.ok) throw new Error('no hub')
+    const resolved = await resolveDrops(shouting, conn.connection, [{ dropId: out.dropId }])
+    expect(resolved.ok).toBe(true)
+  })
+
   it('an http: hub refuses the drop and destroys it', async () => {
     const r = await creationRig()
     const outcome = await r.ctx.hub()

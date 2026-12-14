@@ -12,9 +12,22 @@
  * hidden cannot be used to diagnose anything (D1179). A thrown hub error is code and status only.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { HubClient } from '@dominevo/develop'
+import {
+  runGated,
+  type DryRunOutcome,
+  type GatedResult,
+  type GatedToolSpec,
+  type HubClient,
+  type HubConnection,
+} from '@dominevo/develop'
 import { z } from 'zod'
-import { isSetupCandidate, scanCandidate, type ScannedCandidate } from './configure-camera-adopt.js'
+import {
+  isSetupCandidate,
+  overriddenKeys,
+  overrideReason,
+  scanCandidate,
+  type ScannedCandidate,
+} from './configure-camera-adopt.js'
 import {
   readDrop,
   rejectionReason,
@@ -71,13 +84,38 @@ const StreamRowsShape = z.array(
   }),
 )
 
-/** The forms of a value a provider message may repeat: as typed, URI-encoded, base64. */
+const escapeReserved = (v: string): string =>
+  v.replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+const lowerHex = (v: string): string => v.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase())
+const escapeHtml = (v: string, quote: string): string =>
+  v
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, quote)
+
+/** The forms of a value a provider message may repeat: typed, URL-, form-, JSON-, HTML-encoded, base64. */
 function variantsOf(value: string): readonly string[] {
-  const all = [value, encodeURIComponent(value), Buffer.from(value).toString('base64')]
-  return [...new Set(all)].filter((v) => v !== '').toSorted((a, b) => b.length - a.length)
+  const uri = encodeURIComponent(value)
+  const percent = [uri, escapeReserved(uri)]
+  const encoded = percent.flatMap((p) => [p, lowerHex(p), p.replace(/%20/gi, '+')])
+  const json = JSON.stringify(value).slice(1, -1)
+  const b64 = Buffer.from(value).toString('base64')
+  const all = [
+    value,
+    ...encoded,
+    json,
+    json.replace(/\//g, '\\/'),
+    escapeHtml(value, '&#39;'),
+    escapeHtml(value, '&#x27;'),
+    b64,
+    b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  ]
+  return [...new Set(all)].filter((v) => v !== '').toSorted((x, y) => y.length - x.length)
 }
 
-/** Remove every literal occurrence of each value in its three forms, then cut to the limit. */
+/** Remove every literal occurrence of each value in those forms, then cut to the limit. */
 export function scrubDropValues(textIn: string, values: readonly string[]): string {
   let out = textIn
   for (const value of values) {
@@ -168,10 +206,178 @@ async function probeStreams(
   }
 }
 
+/** What a probe is about to send: the form, its non-secret values, and the drop values in locals. */
+interface PreparedProbe {
+  readonly addonId: string
+  readonly type: string
+  readonly probeFields: readonly FormField[]
+  /** The non-secret form values the provider is tried with: the address among them. */
+  readonly safe: { readonly [key: string]: unknown }
+  readonly secrets: { readonly [field: string]: string }
+}
+
+async function prepare(
+  ctx: McpContext,
+  connection: HubConnection,
+  args: ProbeCameraArgs,
+): Promise<PreparedProbe | RefusedToolResult> {
+  const client = connection.client
+  let addonId: string
+  let type = CAMERA_TYPE
+  let candidateId: string
+  let prefilled: { readonly [key: string]: unknown } = {}
+  if (args.candidateId !== undefined) {
+    candidateId = args.candidateId
+    const found = await scanCandidate(client, candidateId)
+    if (!found.ok) return refuse(found.reason)
+    const item: ScannedCandidate = found.item
+    if (isSetupCandidate(item.candidate)) {
+      return refuse('this candidate sets an integration up; there is no credential to probe yet')
+    }
+    addonId = item.addonId
+    type = item.candidate.type
+    prefilled = item.candidate.prefilledConfig
+    const replaced = overriddenKeys(prefilled, args.params ?? {})
+    if (replaced.length > 0) return refuse(overrideReason(replaced))
+  } else if (args.manual !== undefined) {
+    addonId = args.manual.addonId
+    candidateId = `manual::${addonId}`
+    prefilled = args.manual.config ?? {}
+  } else {
+    return refuse('pass exactly one of candidateId, manual, or deviceId')
+  }
+
+  const fields = await readForm(client, addonId, type)
+  if (fields === null) return refuse(`the creation form of ${addonId} could not be read`)
+  const split = splitConfig(fields, { ...prefilled, ...args.params })
+  const secretKeys = splitConfig(fields, args.params ?? {}).suppliedSecretKeys
+  if (secretKeys.length > 0) {
+    return refuse(
+      `secret field(s) ${secretKeys.join(', ')} were passed as params and were NOT used: a password never goes in a tool argument. Ask for it with configure_secret_request kind="device-creation" and pass the dropId as secretDrops.`,
+    )
+  }
+
+  const refs = args.secretDrops ?? []
+  const resolved =
+    refs.length === 0 ? { ok: true as const, drops: [] } : await resolveDrops(ctx, connection, refs)
+  if (!resolved.ok) return refuse(resolved.reason)
+  const secrets: { [field: string]: string } = {}
+  for (const { drop } of scoped(candidateId, addonId, type, resolved.drops)) {
+    const read = await readDrop(ctx, drop)
+    if (read.state !== 'filled') {
+      return refuse(
+        `the drop for "${drop.field}" is ${read.state}: paste the value in its file and save, then try again`,
+      )
+    }
+    secrets[drop.field] = read.value
+  }
+  return {
+    addonId,
+    type,
+    probeFields: fields.filter((f) => f.type === 'probe'),
+    safe: split.safe,
+    secrets,
+  }
+}
+
+async function runProbe(
+  client: HubClient,
+  prepared: PreparedProbe,
+): Promise<ProbeCredentialsResult> {
+  const { addonId, type, probeFields, secrets } = prepared
+  if (probeFields.length === 0) {
+    return {
+      status: 'no-probe',
+      provider: addonId,
+      probes: [],
+      note: `no probe available: the ${addonId} creation form has no field that tests a credential; add the camera and read its streams with configure_camera_probe deviceId`,
+    }
+  }
+  const formValues = { ...prepared.safe, ...secrets }
+  const values = Object.values(secrets)
+  const probes: ProbeFieldResult[] = []
+  for (const field of probeFields) {
+    try {
+      const raw = await client.call('POST', 'deviceManager.testCreationField', {
+        addonId,
+        type,
+        key: field.key,
+        value: formValues[field.key] ?? null,
+        formValues,
+      })
+      const parsed = FieldProbeShape.safeParse(raw)
+      if (!parsed.success) {
+        probes.push({
+          field: field.key,
+          status: 'unavailable',
+          error: 'the hub answered the probe in an unexpected shape',
+        })
+        continue
+      }
+      probes.push({
+        field: field.key,
+        status: parsed.data.status,
+        ...(parsed.data.labels !== undefined
+          ? { labels: parsed.data.labels.map((l) => scrubDropValues(l, values)) }
+          : {}),
+        ...(parsed.data.error !== undefined
+          ? { error: scrubDropValues(parsed.data.error, values) }
+          : {}),
+      })
+    } catch (err) {
+      probes.push({ field: field.key, status: 'unavailable', error: rejectionReason(err) })
+    }
+  }
+  const first = probes.length === 1 ? probes[0] : undefined
+  return {
+    status: probes.every((p) => p.status === 'ok') ? 'ok' : 'error',
+    provider: addonId,
+    probes,
+    ...(first?.labels !== undefined ? { labels: first.labels } : {}),
+    ...(first?.error !== undefined ? { error: first.error } : {}),
+  }
+}
+
+/**
+ * A probe by hand with a drop sends the password to an address the model typed: the operator confirms
+ * that address and the drop state first (D1179). The same gate the adoption uses.
+ */
+function manualProbeSpec(
+  ctx: McpContext,
+  connection: HubConnection,
+): GatedToolSpec<ProbeCameraArgs> {
+  return {
+    tool: PROBE_CAMERA_TOOL,
+    async dryRun(args): Promise<DryRunOutcome> {
+      const prepared = await prepare(ctx, connection, args)
+      if ('status' in prepared)
+        return { confirmable: false, describe: { problems: [prepared.reason] } }
+      return {
+        confirmable: true,
+        describe: {
+          action: 'try a camera by hand with a pasted password',
+          provider: prepared.addonId,
+          sendsTo: prepared.safe,
+          secrets: Object.fromEntries(Object.keys(prepared.secrets).map((f) => [f, 'filled'])),
+          note: 'The password is sent to the address above and to nothing else; it is not shown, and the drop stays for the later adopt.',
+        },
+      }
+    },
+    async execute(args): Promise<ProbeCredentialsResult | RefusedToolResult> {
+      const prepared = await prepare(ctx, connection, args)
+      if ('status' in prepared) return prepared
+      return runProbe(connection.client, prepared)
+    },
+  }
+}
+
 export async function configureCameraProbe(
   ctx: McpContext,
   args: ProbeCameraArgs,
-): Promise<ProbeCredentialsResult | ProbeStreamsResult | RefusedToolResult | NoSessionResult> {
+  confirmToken?: string,
+): Promise<
+  ProbeCredentialsResult | ProbeStreamsResult | RefusedToolResult | GatedResult | NoSessionResult
+> {
   return withAdminHub(ctx, async (connection) => {
     const modes = [args.candidateId, args.manual, args.deviceId].filter((m) => m !== undefined)
     if (modes.length !== 1) {
@@ -179,126 +385,20 @@ export async function configureCameraProbe(
         'pass exactly one of candidateId (from configure_camera_scan), manual, or deviceId',
       )
     }
-    const client = connection.client
-    if (args.deviceId !== undefined) return probeStreams(client, args.deviceId)
-
-    let item: ScannedCandidate | null = null
-    let addonId: string
-    let type = CAMERA_TYPE
-    let candidateId: string
-    let prefilled: { readonly [key: string]: unknown } = {}
-    if (args.candidateId !== undefined) {
-      candidateId = args.candidateId
-      const found = await scanCandidate(client, candidateId)
-      if (!found.ok) return refuse(found.reason)
-      item = found.item
-      if (isSetupCandidate(item.candidate)) {
-        return refuse('this candidate sets an integration up; there is no credential to probe yet')
-      }
-      addonId = item.addonId
-      type = item.candidate.type
-      prefilled = item.candidate.prefilledConfig
-    } else if (args.manual !== undefined) {
-      addonId = args.manual.addonId
-      candidateId = `manual::${addonId}`
-      prefilled = args.manual.config ?? {}
-    } else {
-      return refuse('pass exactly one of candidateId, manual, or deviceId')
+    if (args.deviceId !== undefined) return probeStreams(connection.client, args.deviceId)
+    if (args.manual !== undefined && (args.secretDrops ?? []).length > 0) {
+      return runGated(ctx.gate, manualProbeSpec(ctx, connection), args, confirmToken)
     }
-
-    const fields = await readForm(client, addonId, type)
-    if (fields === null) return refuse(`the creation form of ${addonId} could not be read`)
-    const split = splitConfig(fields, { ...prefilled, ...args.params })
-    const secretKeys = splitConfig(fields, args.params ?? {}).suppliedSecretKeys
-    if (secretKeys.length > 0) {
-      return refuse(
-        `secret field(s) ${secretKeys.join(', ')} were passed as params and were NOT used: a password never goes in a tool argument. Ask for it with configure_secret_request kind="device-creation" and pass the dropId as secretDrops.`,
-      )
-    }
-
-    const refs = args.secretDrops ?? []
-    const resolved =
-      refs.length === 0
-        ? { ok: true as const, drops: [] }
-        : await resolveDrops(ctx, connection, refs)
-    if (!resolved.ok) return refuse(resolved.reason)
-    const fills = scoped(candidateId, addonId, type, resolved.drops)
-    const secrets: { [field: string]: string } = {}
-    for (const { drop } of fills) {
-      const read = await readDrop(ctx, drop)
-      if (read.state !== 'filled') {
-        return refuse(
-          `the drop for "${drop.field}" is ${read.state}: paste the value in its file and save, then try again`,
-        )
-      }
-      secrets[drop.field] = read.value
-    }
-
-    const probeFields = fields.filter((f) => f.type === 'probe')
-    if (probeFields.length === 0) {
-      return {
-        status: 'no-probe',
-        provider: addonId,
-        probes: [],
-        note: `no probe available: the ${addonId} creation form has no field that tests a credential; add the camera and read its streams with configure_camera_probe deviceId`,
-      }
-    }
-    const formValues = { ...split.safe, ...secrets }
-    const values = Object.values(secrets)
-    const probes: ProbeFieldResult[] = []
-    for (const field of probeFields) {
-      try {
-        const raw = await client.call('POST', 'deviceManager.testCreationField', {
-          addonId,
-          type,
-          key: field.key,
-          value: formValues[field.key] ?? null,
-          formValues,
-        })
-        const parsed = FieldProbeShape.safeParse(raw)
-        if (!parsed.success) {
-          probes.push({
-            field: field.key,
-            status: 'unavailable',
-            error: 'the hub answered the probe in an unexpected shape',
-          })
-          continue
-        }
-        probes.push({
-          field: field.key,
-          status: parsed.data.status,
-          ...(parsed.data.labels !== undefined
-            ? {
-                labels: parsed.data.labels.map((l) => scrubDropValues(l, values)),
-              }
-            : {}),
-          ...(parsed.data.error !== undefined
-            ? { error: scrubDropValues(parsed.data.error, values) }
-            : {}),
-        })
-      } catch (err) {
-        probes.push({
-          field: field.key,
-          status: 'unavailable',
-          error: rejectionReason(err),
-        })
-      }
-    }
-    const first = probes.length === 1 ? probes[0] : undefined
-    return {
-      status: probes.every((p) => p.status === 'ok') ? 'ok' : 'error',
-      provider: addonId,
-      probes,
-      ...(first?.labels !== undefined ? { labels: first.labels } : {}),
-      ...(first?.error !== undefined ? { error: first.error } : {}),
-    }
+    const prepared = await prepare(ctx, connection, args)
+    if ('status' in prepared) return prepared
+    return runProbe(connection.client, prepared)
   })
 }
 
 export function registerCameraProbeTool(server: McpServer, ctx: McpContext): void {
   server.tool(
     PROBE_CAMERA_TOOL,
-    'Try a camera before adding it, or read its streams after. Before: pass a `candidateId` from configure_camera_scan (or `manual` {addonId, config}) with the same `params` and `secretDrops` you would give configure_camera_adopt; the provider\'s own credential/detect probe runs with the pasted password and answers ok / error with its labels and message. The message is shown with every occurrence of the password removed and cut to 300 characters (a narrower guarantee than the write tools give); the drop is NOT consumed, so the same drop serves the later adopt. After: pass `deviceId` and get each stream\'s resolution, codec and frame rate (no URL). Changes nothing on the hub. A form with no probe answers "no probe available". Needs an admin `dominevo login`.',
+    'Try a camera before adding it, or read its streams after. Before: pass a `candidateId` from configure_camera_scan (or `manual` {addonId, config}) with the same `params` and `secretDrops` you would give configure_camera_adopt; the provider\'s own credential/detect probe runs with the pasted password and answers ok / error with its labels and message. The message is shown with every occurrence of the password removed and cut to 300 characters (a narrower guarantee than the write tools give); the drop is NOT consumed, so the same drop serves the later adopt. After: pass `deviceId` and get each stream\'s resolution, codec and frame rate (no URL). Changes nothing on the hub. A candidate keeps the address the scan found (its `params` cannot replace it). A `manual` camera with a drop is previewed first (its address and the drop state) and runs with `confirm_token`. A form with no probe answers "no probe available". Needs an admin `dominevo login`.',
     {
       candidateId: z.string().min(1).optional(),
       manual: z
@@ -318,30 +418,47 @@ export function registerCameraProbeTool(server: McpServer, ctx: McpContext): voi
         .max(10)
         .optional(),
       deviceId: z.number().int().optional(),
+      confirm_token: z
+        .string()
+        .optional()
+        .describe(
+          'Only for a manual camera with a drop: the token of the preview that showed its address.',
+        ),
     },
-    async ({ candidateId, manual, params, secretDrops, deviceId }): Promise<ToolTextResult> =>
+    async ({
+      candidateId,
+      manual,
+      params,
+      secretDrops,
+      deviceId,
+      confirm_token,
+    }): Promise<ToolTextResult> =>
       text(
-        await configureCameraProbe(ctx, {
-          ...(candidateId !== undefined ? { candidateId } : {}),
-          ...(manual !== undefined
-            ? {
-                manual: {
-                  addonId: manual.addonId,
-                  ...(manual.config !== undefined ? { config: manual.config } : {}),
-                },
-              }
-            : {}),
-          ...(params !== undefined ? { params } : {}),
-          ...(secretDrops !== undefined
-            ? {
-                secretDrops: secretDrops.map((d) => ({
-                  dropId: d.dropId,
-                  ...(d.candidateIds !== undefined ? { candidateIds: d.candidateIds } : {}),
-                })),
-              }
-            : {}),
-          ...(deviceId !== undefined ? { deviceId } : {}),
-        }),
+        await configureCameraProbe(
+          ctx,
+          {
+            ...(candidateId !== undefined ? { candidateId } : {}),
+            ...(manual !== undefined
+              ? {
+                  manual: {
+                    addonId: manual.addonId,
+                    ...(manual.config !== undefined ? { config: manual.config } : {}),
+                  },
+                }
+              : {}),
+            ...(params !== undefined ? { params } : {}),
+            ...(secretDrops !== undefined
+              ? {
+                  secretDrops: secretDrops.map((d) => ({
+                    dropId: d.dropId,
+                    ...(d.candidateIds !== undefined ? { candidateIds: d.candidateIds } : {}),
+                  })),
+                }
+              : {}),
+            ...(deviceId !== undefined ? { deviceId } : {}),
+          },
+          confirm_token,
+        ),
       ),
   )
 }

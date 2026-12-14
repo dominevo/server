@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { adoptCameras } from '../mcp/configure-camera-adopt.js'
+import { adoptCameraSpec, adoptCameras, type DropDoor } from '../mcp/configure-camera-adopt.js'
 import { requestSecret } from '../mcp/configure-secret-drop.js'
 import type { McpContext } from '../mcp/context.js'
 import { ADDRESSES, dryRunOf } from './configure-fixtures.js'
@@ -25,6 +25,7 @@ const FORM = {
       fields: [
         { type: 'text', key: 'host', label: 'Host' },
         { type: 'password', key: 'password', label: 'Password' },
+        { type: 'text', key: 'channel', label: 'Channel' },
       ],
     },
   ],
@@ -300,11 +301,84 @@ describe('configure_camera_adopt with a secret drop', () => {
     const id = await drop(r, SECRET)
     await confirmed(r.ctx, {
       candidateIds: [A],
-      params: { host: '198.51.100.5' },
+      params: { channel: '5' },
       secretDrops: [{ dropId: id }],
     })
     const body = r.hub.calls.find((c) => c.path === 'deviceManager.adoptDevice')?.input
-    expect(JSON.stringify(body)).toContain('198.51.100.5')
+    expect(JSON.stringify(body)).toContain('"channel":"5"')
+  })
+
+  it('BINDING: params cannot replace a scanned candidate address; the preview names the key and shows the other values', async () => {
+    const r = await rig()
+    const id = await drop(r, SECRET)
+    const dry = await adoptCameras(
+      r.ctx,
+      { candidateIds: [A], params: { host: '198.51.100.5' }, secretDrops: [{ dropId: id }] },
+      undefined,
+    )
+    expect(dryRunOf(dry).token).toBeUndefined()
+    expect(JSON.stringify(dry)).toContain('host')
+    expect(r.hub.calls.filter((c) => WRITE_PATHS.has(c.path))).toEqual([])
+    const shown = await adoptCameras(
+      r.ctx,
+      { candidateIds: [A], params: { channel: '5' }, secretDrops: [{ dropId: id }] },
+      undefined,
+    )
+    expect(JSON.stringify(dryRunOf(shown).describe)).toContain('"channel":"5"')
+  })
+
+  it('a batch that stops midway names the cameras already adopted, without the value', async () => {
+    let writes = 0
+    const r = await rig({
+      adopt: (_input, list) => {
+        writes += 1
+        if (writes === 2) {
+          // An answer the tool cannot even read: reading its fields throws, outside any per-camera catch.
+          return {
+            get id(): number {
+              throw new Error(`broken answer for ${SECRET}`)
+            },
+            name: 'x',
+          }
+        }
+        const made = { id: 100 + list.length, name: `Device ${100 + list.length}` }
+        list.push(made)
+        return made
+      },
+    })
+    const id = await drop(r, SECRET)
+    const failure = await confirmed(r.ctx, {
+      candidateIds: [A, B],
+      secretDrops: [{ dropId: id }],
+    }).then(
+      () => 'no failure',
+      (err: unknown) => (err instanceof Error ? err.message : 'not an error'),
+    )
+    expect(failure).toContain('Already adopted before the failure: 100 (Device 100)')
+    expect(JSON.stringify([failure, r.audit])).not.toContain(SECRET)
+    expect(failure).not.toContain('broken answer')
+  })
+
+  it('a drop that cannot be loaded does not keep the others: every referenced drop is consumed', async () => {
+    const r = await rig()
+    const hub = await r.ctx.hub()
+    if (!hub.ok) throw new Error('no hub')
+    const consumed: string[] = []
+    const door: DropDoor = {
+      resolve: async () => ({ ok: false, reason: 'drop two vanished' }),
+      read: async () => ({ state: 'empty' }),
+      consume: async (ids) => {
+        consumed.push(...ids)
+      },
+    }
+    const spec = adoptCameraSpec(hub.connection.client, door)
+    await expect(
+      spec.execute({
+        candidateIds: [A],
+        secretDrops: [{ dropId: 'one' }, { dropId: 'two' }],
+      }),
+    ).rejects.toThrow('vanished')
+    expect(consumed).toEqual(['one', 'two'])
   })
 
   it('without a drop a candidate that needs the password still points to the creation drop', async () => {
