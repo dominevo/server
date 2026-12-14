@@ -1,5 +1,5 @@
 ---
-id: D1180
+id: D1182
 title: Who opened a lock, lock credentials and guest PINs
 status: accepted
 date: 2026-12-14
