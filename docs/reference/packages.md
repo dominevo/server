@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.135 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.136 | the update itself | — |
 
 ## Framework (4)
 
@@ -22,7 +22,7 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/develop` | `packages/develop` | 0.1.13 | `@dominevo/server` closure | Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server. |
+| `@dominevo/develop` | `packages/develop` | 0.1.14 | `@dominevo/server` closure | Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server. |
 | `@dominevo/sdk` | `packages/sdk` | 0.1.3 | `@dominevo/server` closure | — |
 | `@dominevo/types` | `packages/types` | 0.1.84 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
 | `@dominevo/ui-library` | `packages/ui-library` | 0.1.65 | `@dominevo/server` closure | — |
@@ -51,7 +51,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-model-studio` | `packages/addon-model-studio` | 0.1.6 | addons dir | Custom detection model registry, conversion & distribution for Dominevo |
 | `@dominevo/addon-mqtt-broker` | `packages/addon-mqtt-broker` | 0.1.4 | addons dir | MQTT broker registry addon for Dominevo — manages external broker entries + an optional embedded aedes broker. Consumers spin up their own `mqtt.js` clients via the `mqtt-broker` cap. |
 | `@dominevo/addon-net-tools` | `packages/addon-net-tools` | 0.1.12 | addons dir | Hosts on the network: terminal, shares and tools, reached from a chosen node. |
-| `@dominevo/addon-notifiers` | `packages/addon-notifiers` | 0.1.9 | addons dir (image-seeded) | System notifiers addon for Dominevo — a `notification-output` collection provider hosting per-kind notifier adapters (ntfy, pushover, gotify, telegram, discord, webhook, zentik). |
+| `@dominevo/addon-notifiers` | `packages/addon-notifiers` | 0.1.10 | addons dir (image-seeded) | System notifiers addon for Dominevo — a `notification-output` collection provider hosting per-kind notifier adapters (ntfy, pushover, gotify, telegram, discord, webhook, zentik). |
 | `@dominevo/addon-osd-manager` | `packages/addon-osd-manager` | 0.1.8 | addons dir | Binds camera on-screen-display slots to live state and recognitions |
 | `@dominevo/addon-pipeline` | `packages/addon-pipeline` | 0.1.17 | addons dir (image-seeded) | Pipeline bundle — runner, detection, motion, audio + stream broker. Multi-entry npm package shipping pipeline addons under a single bundle. |
 | `@dominevo/addon-pipeline-orchestrator` | `packages/addon-pipeline-orchestrator` | 0.1.119 | addons dir (image-seeded) | Hub-side camera-to-agent load balancer — tracks runner capacity and dispatches attachCamera calls to the optimal pipeline-runner instance |
@@ -61,8 +61,8 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-provider-dreame` | `packages/addon-provider-dreame` | 0.1.6 | addons dir | Dreame robot-vacuum / lawn-mower device-provider addon for Dominevo — wraps the @apocaliss92/nodedreame Dreamehome cloud client |
 | `@dominevo/addon-provider-dreo` | `packages/addon-provider-dreo` | 0.1.4 | addons dir | Dreo smart-device (fan / air-circulator / purifier / heater / humidifier) device-provider addon for Dominevo — runs the maintained Python Dreo library (pydreo-community, REST + WebSocket) in a bundled worker |
 | `@dominevo/addon-provider-ecowitt` | `packages/addon-provider-ecowitt` | 0.1.5 | addons dir | Ecowitt weather-station device-provider addon for Dominevo — wraps the @apocaliss92/nodewitt local-poll / push client |
-| `@dominevo/addon-provider-enpal` | `packages/addon-provider-enpal` | 0.1.6 | addons dir | Enpal solar-box device-provider addon for Dominevo — PV, battery, grid, house and heat-pump readings from the box's own web-page channel, its local InfluxDB or its device page |
-| `@dominevo/addon-provider-esphome` | `packages/addon-provider-esphome` | 0.1.7 | addons dir | ESPHome device-provider addon for Dominevo: one broker per board, spoken over the native API (Noise) with esphome-client |
+| `@dominevo/addon-provider-enpal` | `packages/addon-provider-enpal` | 0.1.7 | addons dir | Enpal solar-box device-provider addon for Dominevo — PV, battery, grid, house and heat-pump readings from the box's own web-page channel, its local InfluxDB or its device page |
+| `@dominevo/addon-provider-esphome` | `packages/addon-provider-esphome` | 0.1.8 | addons dir | ESPHome device-provider addon for Dominevo: one broker per board, spoken over the native API (Noise) with esphome-client |
 | `@dominevo/addon-provider-gree` | `packages/addon-provider-gree` | 0.1.4 | addons dir | Gree air-conditioner device-provider addon for Dominevo — wraps the @apocaliss92/nodegree local-UDP client (LAN discovery + AES control), exposing climate-control and fan-control |
 | `@dominevo/addon-provider-hikvision` | `packages/addon-provider-hikvision` | 0.1.7 | addons dir | Hikvision camera device provider addon for Dominevo — ISAPI over HTTP(S) with digest auth (snapshot, alarm stream, RTSP discovery) |
 | `@dominevo/addon-provider-homeassistant` | `packages/addon-provider-homeassistant` | 0.1.8 | addons dir | Home Assistant device provider addon for Dominevo |
@@ -70,7 +70,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-provider-kia` | `packages/addon-provider-kia` | 0.1.5 | addons dir | Kia Connect (Kia UVO / Hyundai Bluelink) vehicle device-provider addon for Dominevo: reads the car (odometer, range, fuel, locks, doors, tyre warnings, position) and locks, unlocks and pre-conditions it through the maker cloud, in a bundled Python worker |
 | `@dominevo/addon-provider-mqtt-ha` | `packages/addon-provider-mqtt-ha` | 0.1.3 | addons dir | Home Assistant MQTT discovery import provider for Dominevo — adopts entities published on homeassistant/+/+/config |
 | `@dominevo/addon-provider-onvif` | `packages/addon-provider-onvif` | 0.1.4 | addons dir | ONVIF camera device provider addon for Dominevo |
-| `@dominevo/addon-provider-personal-devices` | `packages/addon-provider-personal-devices` | 0.1.11 | addons dir | Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network |
+| `@dominevo/addon-provider-personal-devices` | `packages/addon-provider-personal-devices` | 0.1.12 | addons dir | Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network |
 | `@dominevo/addon-provider-petkit` | `packages/addon-provider-petkit` | 0.1.4 | addons dir | PetKit smart-feeder device-provider addon for Dominevo — wraps the @apocaliss92/nodepetkit PetKit cloud client |
 | `@dominevo/addon-provider-rademacher` | `packages/addon-provider-rademacher` | 0.1.3 | addons dir | Rademacher HomePilot device-provider addon for Dominevo — wraps the @apocaliss92/noderademacher local-hub client (roller shutters over the cover cap) |
 | `@dominevo/addon-provider-reolink` | `packages/addon-provider-reolink` | 0.1.9 | addons dir | Reolink camera device provider addon for Dominevo — native Baichuan protocol |
