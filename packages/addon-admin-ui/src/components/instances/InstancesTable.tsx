@@ -67,6 +67,7 @@ import {
   type PanelRow,
   parseEditRef,
   providerPills,
+  rowAllows,
   providersOf,
   sectionDescription,
   statusText,
@@ -525,19 +526,21 @@ export function InstancesTable({
             )}
             {row.kind === 'instance' && rowActions?.(row)}
             {row.kind === 'fixed' && fixedRowActions?.(row)}
-            <RowIconButton
-              icon={Pencil}
-              variant="ghost"
-              size="sm"
-              aria-label={t('providerInstances.editRow', 'Edit {{name}}', {
-                name: row.name,
-              })}
-              onClick={() =>
-                form.openEdit(
-                  formatEditRef(row.addonId, row.kind === 'instance' ? row.id : undefined),
-                )
-              }
-            />
+            {rowAllows(row, 'edit') && (
+              <RowIconButton
+                icon={Pencil}
+                variant="ghost"
+                size="sm"
+                aria-label={t('providerInstances.editRow', 'Edit {{name}}', {
+                  name: row.name,
+                })}
+                onClick={() =>
+                  form.openEdit(
+                    formatEditRef(row.addonId, row.kind === 'instance' ? row.id : undefined),
+                  )
+                }
+              />
+            )}
             <RestartButton
               iconOnly
               addonId={row.addonId}
@@ -547,7 +550,7 @@ export function InstancesTable({
                 'Restarts the addon on the hub. If it shares a runner group, every addon in that group restarts with it.',
               )}
             />
-            {row.kind === 'instance' && (canDelete?.(row) ?? true) && (
+            {row.kind === 'instance' && rowAllows(row, 'delete') && (canDelete?.(row) ?? true) && (
               <RowIconButton
                 icon={Trash2}
                 variant="ghost"

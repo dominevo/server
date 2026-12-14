@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Instance lists hide Edit and Delete on rows whose provider refuses them (phone targets, system buckets).
+
 ## [0.1.105] - 2026-12-14
 
 ### Added

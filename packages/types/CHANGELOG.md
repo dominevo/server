@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick; the hub reports it per device (`DeviceInfo.hasFunctionCap`) and an unknown answer keeps the old one
 - A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick once the device has been probed; the hub reports it per device (`DeviceInfo.hasFunctionCap`), and a device that has not been probed keeps the type-based answer
 - A device whose secret was lost from the keychain is now built anyway, shows the secret as not set and reports it needs credentials, instead of failing to restore
+- An integration instance can state what its provider refuses (allows: edit, delete), so lists stop offering actions the server rejects.
 
 ## [0.1.82] - 2026-12-14
 

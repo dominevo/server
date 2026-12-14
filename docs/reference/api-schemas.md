@@ -3732,6 +3732,7 @@ Enum: `"devices" \| "services"`
 - `configured`: `boolean`
 - `enabled?`: `boolean`
 - `kind`: `string`
+- `allows?`: `{ edit: boolean; delete: boolean }`
 - `formValues`: `Record<string, unknown>`
 - `status?`: `IntegrationInstanceStatusSchema`
 - `lastCheckedAt?`: `number`

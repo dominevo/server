@@ -47,6 +47,8 @@ export interface InstanceRow {
   readonly kindLabel?: string
   /** The kind's own icon, when it declares one (else the Kind cell shows the addon's). */
   readonly kindIconUrl?: string
+  /** What the provider refuses for this instance; absent allows both ({@link rowAllows}). */
+  readonly allows?: IntegrationInstance['allows']
   /** Epoch ms of the last probe behind `status`. */
   readonly lastCheckedAt?: number
   /** The kind's interactive link / unlink paths (may carry `{{brokerId}}`). */
@@ -166,6 +168,7 @@ export function buildRows(input: BuildRowsInput): readonly PanelRow[] {
         ...(instance.kind !== undefined ? { kindId: instance.kind } : {}),
         ...(instance.kind !== undefined ? { kindLabel: kind?.label ?? instance.kind } : {}),
         ...(kind?.iconUrl !== undefined ? { kindIconUrl: kind.iconUrl } : {}),
+        ...(instance.allows !== undefined ? { allows: instance.allows } : {}),
         ...(instance.lastCheckedAt !== undefined ? { lastCheckedAt: instance.lastCheckedAt } : {}),
         ...(kind?.connectPath !== undefined ? { connectPath: kind.connectPath } : {}),
         ...(kind?.disconnectPath !== undefined ? { disconnectPath: kind.disconnectPath } : {}),
@@ -175,6 +178,11 @@ export function buildRows(input: BuildRowsInput): readonly PanelRow[] {
     }
   }
   return rows
+}
+
+/** Whether the provider accepts an edit or a delete of a row. A fixed row, or no statement, allows both. */
+export function rowAllows(row: PanelRow, action: 'edit' | 'delete'): boolean {
+  return row.kind === 'instance' ? (row.allows?.[action] ?? true) : true
 }
 
 /** A process state that says the addon CAN answer, or that nobody knows (D315): never a refusal. */

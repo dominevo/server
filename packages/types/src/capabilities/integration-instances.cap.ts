@@ -200,6 +200,16 @@ export const IntegrationInstanceStatusSchema = z.object({
 export const IntegrationInstanceAddDeviceSchema = z.enum(['scan', 'children', 'none'])
 export type IntegrationInstanceAddDevice = z.infer<typeof IntegrationInstanceAddDeviceSchema>
 
+/**
+ * What the provider will REFUSE for one instance, so a client never offers an action the server
+ * rejects (a push registration's target is derived: it has nothing to edit and cannot be deleted).
+ */
+export const IntegrationInstanceAllowsSchema = z.object({
+  edit: z.boolean(),
+  delete: z.boolean(),
+})
+export type IntegrationInstanceAllows = z.infer<typeof IntegrationInstanceAllowsSchema>
+
 export const IntegrationInstanceSchema = z.object({
   id: IntegrationInstanceIdSchema,
   name: z.string(),
@@ -213,6 +223,11 @@ export const IntegrationInstanceSchema = z.object({
   enabled: z.boolean().optional(),
   /** The kind of this instance: exactly one of `describe().kinds[].id` (D1013 rule 2). */
   kind: z.string().min(1),
+  /**
+   * Which writes the provider accepts on this instance. Absent means both (a provider that says
+   * nothing is unchanged); `false` hides the action in the UI, and the provider still refuses it.
+   */
+  allows: IntegrationInstanceAllowsSchema.optional(),
   /** Values for the instance form; a secret is a `SecretFieldView`, never text. */
   formValues: z.record(z.string(), z.unknown()),
   status: IntegrationInstanceStatusSchema.optional(),

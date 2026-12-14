@@ -234,3 +234,35 @@ describe('dominevo-bucket writes', () => {
     })
   })
 })
+
+describe('what each target allows (planning#1245)', () => {
+  it('a phone target allows nothing, a system bucket edit only, a user bucket both', async () => {
+    const memory = makeInMemoryRecords('provider-personal-devices', { now: () => 1_000 })
+    await memory.records.declare(personalDeviceBucketRecordKinds)
+    const store = BucketStore.of(memory.records)
+    await store.seedSystemBuckets(1_000)
+    await store.put({
+      id: 'mine',
+      name: 'Mine',
+      glyph: 'bell',
+      color: '#112233',
+      system: false,
+      ownerUserId: 'root',
+      grants: [],
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    const door = buildAppTargetInstances({
+      logger: spyLogger(),
+      registrations: async () => [7],
+      device: async () => ({ name: 'Phone', ownerUserId: 'root' }),
+      test: async () => ({ success: true }),
+      buckets: () => store.list(),
+    })
+    const rows = await door.listInstances({})
+    const allows = (id: string) => rows.find((row) => row.id === id)?.allows
+    expect(allows('dominevo-app-7')).toEqual({ edit: false, delete: false })
+    expect(allows(bucketTargetId(SYSTEM_BUCKET_IDS.alarm))).toEqual({ edit: true, delete: false })
+    expect(allows(bucketTargetId('mine'))).toEqual({ edit: true, delete: true })
+  })
+})

@@ -143,6 +143,8 @@ export function buildAppTargetInstances(
         configured: true,
         enabled: true,
         kind: DOMINEVO_APP_KIND,
+        // Derived from the push registration: nothing to edit, and the registration owns its end.
+        allows: { edit: false, delete: false },
         formValues: device.ownerUserId === null ? {} : { [TARGET_OWNER_KEY]: device.ownerUserId },
       }
     } catch (err: unknown) {
@@ -166,6 +168,8 @@ export function buildAppTargetInstances(
       configured: true,
       enabled: true,
       kind: BUCKET_TARGET_KIND,
+      // A system bucket can be restyled and renamed, never deleted (the service refuses it).
+      allows: { edit: true, delete: !bucket.system },
       formValues: { glyph: bucket.glyph, color: bucket.color },
     }
   }
@@ -178,6 +182,7 @@ export function buildAppTargetInstances(
       configured: true,
       enabled: true,
       kind: BUCKET_TARGET_KIND,
+      allows: { edit: false, delete: false },
       formValues: {},
     }
   }

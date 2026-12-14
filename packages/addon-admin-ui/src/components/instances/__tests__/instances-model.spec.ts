@@ -25,6 +25,7 @@ import {
   statusText,
   parseEditRef,
   providerPills,
+  rowAllows,
   rowHealth,
   worstHealth,
   type InstanceRow,
@@ -760,5 +761,36 @@ describe('Add: every creatable kind, with its icon', () => {
     expect(sectionDescription(google, 'smtp-provider', 'account')?.kinds?.map((k) => k.id)).toEqual(
       ['account'],
     )
+  })
+})
+
+describe('rowAllows: the table offers no action the provider refuses', () => {
+  const holder: HolderData = {
+    ...loki,
+    instances: [
+      { ...loki.instances[0]!, id: 'a', allows: { edit: false, delete: false } },
+      { ...loki.instances[0]!, id: 'b', allows: { edit: true, delete: false } },
+      { ...loki.instances[0]!, id: 'c' },
+    ],
+  }
+  const rows = buildRows({
+    functionProviders: [{ addonId: 'loki-logging', isActive: true }],
+    holders: [holder],
+    displayNames: names,
+    descriptions,
+  })
+  const byId = (id: string) => {
+    const row = rows.find((r) => r.kind === 'instance' && r.id === id)
+    if (row === undefined) throw new Error(`no row ${id}`)
+    return row
+  }
+
+  it('hides Edit and Delete when `allows` says false', () => {
+    expect([rowAllows(byId('a'), 'edit'), rowAllows(byId('a'), 'delete')]).toEqual([false, false])
+    expect([rowAllows(byId('b'), 'edit'), rowAllows(byId('b'), 'delete')]).toEqual([true, false])
+  })
+
+  it('an instance without `allows` still shows both', () => {
+    expect([rowAllows(byId('c'), 'edit'), rowAllows(byId('c'), 'delete')]).toEqual([true, true])
   })
 })
