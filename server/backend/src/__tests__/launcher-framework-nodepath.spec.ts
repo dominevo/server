@@ -3,6 +3,7 @@ import * as path from 'node:path'
 import {
   composeNodePath,
   frameworkNodePaths,
+  hoistedNodeModules,
   isActiveFrameworkRoot,
 } from '../framework-nodepath.js'
 
@@ -62,5 +63,27 @@ describe('composeNodePath', () => {
 
   it('is the preferred list when nothing is inherited', () => {
     expect(composeNodePath(undefined, ['/c'], ':')).toBe('/c')
+  })
+})
+
+describe('hoistedNodeModules', () => {
+  it('is the workspace root node_modules of a source checkout', () => {
+    expect(hoistedNodeModules(path.join('/repo', 'server', 'backend'))).toBe(
+      path.join('/repo', 'node_modules'),
+    )
+  })
+
+  it('is the node_modules that already holds the package, in a packaged app', () => {
+    const serverDir = path.join(
+      '/App',
+      'Contents',
+      'Resources',
+      'node_modules',
+      '@dominevo',
+      'server',
+    )
+    expect(hoistedNodeModules(serverDir)).toBe(
+      path.join('/App', 'Contents', 'Resources', 'node_modules'),
+    )
   })
 })
