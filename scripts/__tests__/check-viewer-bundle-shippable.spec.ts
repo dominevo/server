@@ -26,6 +26,14 @@ describe('viewer bundle shippable', () => {
     expect(checkBundleShippable(fixture()).join('\n')).toContain('node_modules')
   })
 
+  it('flags a stale reference even when the directory is gone, and ignores unrelated node_modules text', () => {
+    const root = mkdtempSync(join(tmpdir(), 'viewer-ref-'))
+    writeFileSync(join(root, 'a.js'), 'x="/assets/node_modules/a/b.png"')
+    expect(checkBundleShippable(root).join('\n')).toContain('still references assets/node_modules')
+    writeFileSync(join(root, 'a.js'), '// <appRoot>/node_modules/ is documented here')
+    expect(checkBundleShippable(root)).toEqual([])
+  })
+
   it('relocates the directory and every reference', () => {
     const root = fixture()
     expect(relocateVendorAssets(root)).toBe(1)

@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 const ORCH = join(ROOT, 'packages/addon-pipeline-orchestrator/assets')
 
+const TEXT_EXT = /\.(js|mjs|cjs|html|css|json|txt|map|webmanifest)$/i
+
 function listFiles(dir: string, base: string = dir): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name)
@@ -33,6 +35,14 @@ export function checkBundleShippable(dir: string): string[] {
   for (const rel of listFiles(dir)) {
     if (rel.split('/').includes('node_modules'))
       problems.push(`${rel}: node_modules segment (dropped by git/npm pack)`)
+    if (
+      TEXT_EXT.test(rel) &&
+      readFileSync(join(dir, rel), 'utf8').includes('assets/node_modules')
+    ) {
+      problems.push(
+        `${rel}: still references assets/node_modules (the files it points at are not shipped)`,
+      )
+    }
   }
   const manifestPath = join(dir, 'viewer-manifest.json')
   if (existsSync(manifestPath)) {
