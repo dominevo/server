@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.62] - 2026-12-14
+
 ### Changed
 
 - Headless settings-form engine (field visibility, device section placement and role checks, the save controller, instance form values) now ships in the headless entry for native apps
