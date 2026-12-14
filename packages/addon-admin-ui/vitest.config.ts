@@ -17,6 +17,13 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: /^@dominevo\/viewer-kit$/,
+        replacement: path.join(
+          repoRoot,
+          'packages/addon-admin-ui/src/rn-app/__tests__/host-stubs/viewer-kit.ts',
+        ),
+      },
+      {
         find: /^@dominevo\/types\/device-template-catalogue$/,
         replacement: path.join(repoRoot, 'packages/types/src/device-template-catalogue.ts'),
       },

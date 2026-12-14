@@ -3,6 +3,7 @@
  * the next one after a finished episode), My list and Recently added. A shelf with nothing to say is not drawn; a failed read says so and
  * offers a retry, and an unanswered one shows shadows — never an empty home.
  */
+import { useBottomInset } from './media-bottom-inset.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -40,6 +41,7 @@ export const NEW_WINDOW_MS = 7 * 24 * 3_600_000
 
 export function MediaHomeScreen(): React.JSX.Element {
   const t = useMediaT()
+  const bottomPadding = useBottomInset(SPACING['2xl'])
   const { colors } = useKitTheme()
   const nav = useMediaNav()
   const urls = useMediaUrls()
@@ -132,7 +134,7 @@ export function MediaHomeScreen(): React.JSX.Element {
   }
 
   return (
-    <ScrollView contentContainerStyle={[styles.page, { paddingBottom: SPACING['2xl'] }]}>
+    <ScrollView contentContainerStyle={[styles.page, { paddingBottom: bottomPadding }]}>
       {pending ? (
         <View style={styles.skeletons}>
           <SkeletonBox style={styles.skeletonWide} />

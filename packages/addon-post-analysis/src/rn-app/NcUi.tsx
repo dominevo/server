@@ -14,6 +14,7 @@ import {
 } from '@dominevo/viewer-kit'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
+import { BottomInsetSpacer } from './bottom-inset.js'
 
 export interface ActionButtonProps {
   readonly label: string
@@ -311,7 +312,10 @@ export function SectionRoot({
     <View style={sectionStyles.root}>
       <ScreenToolbar title={title} subtitle={subtitle} actions={all} />
       {scroll ? (
-        <ScrollView contentContainerStyle={sectionStyles.content}>{children}</ScrollView>
+        <ScrollView contentContainerStyle={sectionStyles.content}>
+          {children}
+          <BottomInsetSpacer />
+        </ScrollView>
       ) : (
         <View style={sectionStyles.list}>{children}</View>
       )}

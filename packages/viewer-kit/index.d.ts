@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 7`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Type only: the host exports no such value. */
-export type HOST_API = 7
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 8`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 8 adds `useKitBottomInset` and `kitScrollBottomPadding` (the bar floats over the app body; a hand-rolled scroller pads by the inset). Type only: the host exports no such value. */
+export type HOST_API = 8
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -169,6 +169,9 @@ export declare function useKitLanguage(): { preference: string; resolved: string
 
 /** The height the shell's bottom bar covers of the app body, safe area included; pad a hand-rolled scroller's content by it. Absent on a viewer older than host API 8: guard with `typeof useKitBottomInset === 'function'`. */
 export declare const useKitBottomInset: (() => number) | undefined
+
+/** `base` plus the bar `inset`: a scroller's bottom padding. Absent on a viewer older than host API 8. */
+export declare const kitScrollBottomPadding: ((base: number, inset: number) => number) | undefined
 
 /** Whether the hub has confirmed the signed-in user is an admin (`auth.me`). `false` while unanswered or on a hub that cannot say. */
 export declare function useKitIsAdmin(): boolean

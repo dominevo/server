@@ -27,6 +27,7 @@ import { errorText, useMeshSnapshot } from './use-mesh.js'
 import { sectionsFor, Z2M_INITIAL_SECTION, type Z2mSectionId } from './z2m-sections.js'
 import { SCREEN_GUTTER, SPACING } from './z2m-tokens.js'
 import { useZ2mT } from './use-z2m-t.js'
+import { BottomInsetSpacer } from './bottom-inset.js'
 
 export interface NetworkAppProps {
   readonly api: MeshApi
@@ -115,6 +116,7 @@ export function NetworkApp({
                 clockOffsetMs={clockOffsetMs}
                 onChanged={reload}
               />
+              <BottomInsetSpacer />
             </ScrollView>
           </Z2mPage>
         )
@@ -124,6 +126,7 @@ export function NetworkApp({
             <ScrollView contentContainerStyle={styles.content}>
               <KpiRow stats={meshStats(topology)} />
               <ScanSection snapshot={snapshot} actionError={actionError} onStart={startScan} />
+              <BottomInsetSpacer />
             </ScrollView>
           </Z2mPage>
         )

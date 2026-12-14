@@ -14,11 +14,12 @@ interface FakeSection {
 }
 
 const state: { snapshot: MeshPageSnapshot | undefined } = { snapshot: undefined }
+const host: { inset: (() => number) | undefined } = { inset: () => 80 }
 const sectionsSeen: { initial?: string; ids: string[] } = { ids: [] }
 
 vi.mock('react-native', () => {
-  const el = (tag: string) => (props: { children?: React.ReactNode }) =>
-    React.createElement(tag, null, props.children)
+  const el = (tag: string) => (props: { children?: React.ReactNode; testID?: string }) =>
+    React.createElement(tag, { 'data-testid': props.testID }, props.children)
   return {
     View: el('div'),
     ScrollView: el('div'),
@@ -27,6 +28,9 @@ vi.mock('react-native', () => {
   }
 })
 vi.mock('@dominevo/viewer-kit', () => ({
+  get useKitBottomInset() {
+    return host.inset
+  },
   AppSections: (props: {
     sections: readonly FakeSection[]
     initial?: string
@@ -106,7 +110,10 @@ function blocksOf(container: HTMLElement, id: string): string[] {
   )
 }
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  host.inset = () => 80
+})
 
 describe('the Zigbee app on AppSections', () => {
   it('draws Devices, Pairing, Network in order, opening on Devices', () => {
@@ -145,5 +152,22 @@ describe('the Zigbee app on AppSections', () => {
   it('declares an icon for every section and at most four of them', () => {
     expect(Z2M_SECTIONS.length).toBeLessThanOrEqual(4)
     for (const section of Z2M_SECTIONS) expect(section.icon).not.toBe('')
+  })
+
+  it('ends the scrolling Pairing and Network pages with the shell bar inset (host API 8)', () => {
+    state.snapshot = snapshot(true)
+    const { container } = mount()
+    for (const id of ['pairing', 'network']) {
+      expect(
+        container.querySelector(`[data-section="${id}"] [data-testid="bottom-inset-spacer"]`),
+      ).not.toBeNull()
+    }
+  })
+
+  it('adds no spacer on a host without useKitBottomInset (host API 7)', () => {
+    host.inset = undefined
+    state.snapshot = snapshot(true)
+    const { container } = mount()
+    expect(container.querySelector('[data-testid="bottom-inset-spacer"]')).toBeNull()
   })
 })

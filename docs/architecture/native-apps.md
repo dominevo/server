@@ -12,7 +12,7 @@ covers:
   - packages/addon-admin-ui/src/rn-app/**
   - server/backend/src/api/static/addon-asset-response.ts
   - scripts/check-viewer-kit-parity.ts
-last-verified: 2026-12-13
+last-verified: 2026-12-14
 ---
 
 # Native apps in the viewer shell
@@ -98,7 +98,11 @@ What each step guarantees:
   first-party or signed addons may ship one, and the hub admin installs it.
 - **The root is mounted standalone.** It sits inside the host's `NavigationIndependentTree`, with the
   shell strip above it. The strip already spends the top safe-area inset, so the app sees an inset of
-  zero there and must not pad the top again.
+  zero there and must not pad the top again. The bottom is the host's too, since host API 8: `AppSections`
+  runs the app body to the window edge and floats its bar over it, so a page scrolls UNDER the bar. A
+  kit `DataList` and the Settings page pad themselves; a hand-rolled `ScrollView` / `FlatList` ends with
+  `useKitBottomInset()` (a spacer, or `kitScrollBottomPadding(base, inset)`). The bar is absent while a
+  pushed screen hides it, and the inset is then 0.
 
 ### The refusal paths
 
@@ -211,6 +215,7 @@ numbers. Exports, grouped:
 | Identity and language | `useKitIsAdmin()`, `useKitLanguage()`, `useT()` (the viewer's catalog first, your fallback text second) |
 | Theme | `useKitTheme()`: `colors`, `spacing`, `radius`, `typography`; no hex values in an app |
 | App structure (API 4) | `AppSections` (1 to 4 sections plus the Settings entry), `useAppSectionsHidden`, `useAppSectionsSettingsAction` |
+| Bottom bar inset (API 8) | `useKitBottomInset()` (points the floating bar covers; 0 without a bar), `kitScrollBottomPadding(base, inset)` |
 | Toolbar and shell bar | `ScreenToolbar`, `useKitShellHeader` (deprecated), `useKitShellImmersive`, `useKitShellTopInset`, `useHostBack`, `useNonRestorableRoute` |
 | Lists and tables | `DataList`, `DataListRow` (API 4: columns, groups, row controls, menus), `EmptyState`, `SkeletonBox`, `MenuRow` |
 | Forms and sheets | `Section`, `ToggleRow`, `SelectRow`, `SheetModal`, `SheetHeader`, `PickerSheet`, `GlassSurface`, `SettingsSchemaForm` (an addon's settings drawn from the hub's schema, admin only) |
@@ -219,7 +224,7 @@ numbers. Exports, grouped:
 | Platform | `kitOrientation` (guarded lock/unlock) |
 
 An app guards an export that arrived after its declared `hostApi` with
-`typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above.
+`typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above except the API 5 to 8 rows (`useKitBottomInset` is 8: on a host 7 it is `undefined`, and the app then adds no spacer because that host still pads the body itself).
 
 ### How an app talks to the hub
 
@@ -298,7 +303,7 @@ runs that source. There is no second copy. Why each step exists:
 
 ## Host API versioning
 
-- `HOST_API` (`viewer/src/plugins/host-registry.ts`) is the contract this viewer implements: today 5.
+- `HOST_API` (`viewer/src/plugins/host-registry.ts`) is the contract this viewer implements: today 8.
   A bundle declares the number it was built for, in the entry (`entry.hostApi`, checked before any
   download) and in the bundle (`exports.hostApi`, checked after evaluation). Above the viewer's:
   `host-mismatch`.

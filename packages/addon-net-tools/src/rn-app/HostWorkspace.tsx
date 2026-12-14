@@ -31,6 +31,7 @@ import type {
 } from './net-schemas.js'
 import { SCREEN_GUTTER, SPACING } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
+import { BottomInsetSpacer } from './bottom-inset.js'
 
 export interface HostWorkspaceProps {
   readonly host: NetHostRow
@@ -221,6 +222,7 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
           onEdit={onEdit}
           onRemove={() => setOverlay({ kind: 'remove' })}
         />
+        <BottomInsetSpacer />
       </ScrollView>
     </View>
   )

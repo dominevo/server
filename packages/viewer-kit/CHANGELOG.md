@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Plugin kit types cover host API 7: Timeline, media download and media viewer
 - Types: optional useKitBottomInset() for pages that pad their own scrollers under the shell bottom bar
+- Declares kitScrollBottomPadding and host API 8
 
 ## [0.1.4] - 2026-12-14
 

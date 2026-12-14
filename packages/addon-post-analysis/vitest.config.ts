@@ -41,6 +41,13 @@ const typesNodeEntry = path.join(
 export default defineConfig({
   resolve: {
     alias: [
+      {
+        find: /^@dominevo\/viewer-kit$/,
+        replacement: path.join(
+          path.dirname(fileURLToPath(import.meta.url)),
+          'src/rn-app/__tests__/host-stubs/viewer-kit.ts',
+        ),
+      },
       { find: /^@dominevo\/types$/, replacement: typesEntry },
       { find: /^@dominevo\/types\/client$/, replacement: typesClientEntry },
       { find: /^@dominevo\/types\/node$/, replacement: typesNodeEntry },

@@ -31,6 +31,7 @@ import {
 import { BAR_GLYPH, GLYPH, type GlyphName } from './glyphs.js'
 import type { ReadState } from './read-model.js'
 import { useAdminT } from './use-admin-t.js'
+import { BottomInsetSpacer } from './bottom-inset.js'
 
 /** The scrolling body of a screen, under its toolbar: the page gutter and the gap between blocks. */
 export function ScreenBody({
@@ -41,6 +42,7 @@ export function ScreenBody({
   return (
     <ScrollView style={styles.fill} contentContainerStyle={styles.body}>
       {children}
+      <BottomInsetSpacer />
     </ScrollView>
   )
 }

@@ -16,6 +16,7 @@ import {
 } from '@dominevo/viewer-kit'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
+import { BottomInsetSpacer } from './bottom-inset.js'
 
 export interface ActionButtonProps {
   readonly label: string
@@ -317,6 +318,7 @@ export function SectionRoot({
       {scroll ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.stack}>{children}</View>
+          <BottomInsetSpacer />
         </ScrollView>
       ) : (
         <View style={styles.root}>{children}</View>
@@ -363,6 +365,7 @@ export function PushedFrame({
       />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.stack}>{children}</View>
+        <BottomInsetSpacer />
       </ScrollView>
       {footer === undefined ? null : (
         <View

@@ -23,7 +23,16 @@ const headlessEntry = path.join(
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: [{ find: /^@dominevo\/ui-library\/headless$/, replacement: headlessEntry }],
+    alias: [
+      {
+        find: /^@dominevo\/viewer-kit$/,
+        replacement: path.join(
+          path.dirname(fileURLToPath(import.meta.url)),
+          'src/rn-app/__tests__/host-stubs/viewer-kit.ts',
+        ),
+      },
+      { find: /^@dominevo\/ui-library\/headless$/, replacement: headlessEntry },
+    ],
   },
   test: {
     ...vitestWorkers(),

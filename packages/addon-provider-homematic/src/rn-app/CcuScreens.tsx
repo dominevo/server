@@ -14,6 +14,7 @@ import {
 } from '@dominevo/viewer-kit'
 import { SCREEN_GUTTER, SPACING } from './ccu-tokens.js'
 import { useCcuT } from './use-ccu-t.js'
+import { BottomInsetSpacer } from './bottom-inset.js'
 
 /** The app-level reload, set by the root: every section toolbar offers it behind `⋯`. */
 export const CcuRefreshContext = createContext<(() => void) | null>(null)
@@ -70,6 +71,7 @@ export function SectionRoot({
           keyboardShouldPersistTaps="handled"
         >
           {children}
+          <BottomInsetSpacer />
         </ScrollView>
       ) : (
         <View style={styles.list}>{children}</View>
