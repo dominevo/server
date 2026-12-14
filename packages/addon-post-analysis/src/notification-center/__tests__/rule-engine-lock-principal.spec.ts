@@ -56,6 +56,31 @@ describe('lockMethods', () => {
   })
 })
 
+describe('a subject that is not a lock', () => {
+  const contact: SensorEvent = {
+    id: '10',
+    deviceId: CAMERA,
+    sourceDeviceId: 6001,
+    kind: 'contact',
+    value: { entryOpen: true },
+    timestamp: AT,
+  }
+  const anyKind = (conditions: Record<string, unknown>) =>
+    NcRuleInputSchema.parse({
+      name: 'Door',
+      delivery: 'device-event',
+      targets: [{ targetId: 't' }],
+      conditions,
+    })
+
+  it('never passes a rule that asks who operated a lock', () => {
+    expect(judge(anyKind({ lockUsers: [{ name: 'Alice' }] }), contact).failedCondition).toBe(
+      'lockUsers',
+    )
+    expect(judge(anyKind({ lockMethods: ['pin'] }), contact).failedCondition).toBe('lockMethods')
+  })
+})
+
 describe('the why-did-it-fire list', () => {
   it('names both conditions', () => {
     const ids = presentConditionIds(

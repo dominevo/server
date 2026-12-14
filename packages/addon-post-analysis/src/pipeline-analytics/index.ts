@@ -3,7 +3,7 @@
 // dist. Deploy order is closure first, addon second. The `/addon-utils` subpath
 // and never the barrel — the barrel drags the whole kernel (~64MB of heap) into
 // a runner. See D417.
-import { settleLockOperation } from './services/lock-operation-settle.js'
+import { LOCK_SETTLE_BOUND_MS, settleLockOperation } from './services/lock-operation-settle.js'
 import { startEventLoopStallMonitor } from '@dominevo/server/system/addon-utils'
 import {
   createDisplayPalettePainter,
@@ -11573,19 +11573,20 @@ export default class PipelineAnalyticsAddon
     const cache = this.linkedCamerasCache
     if (store === null || cache === null) return
     if (!(await this.sensorSliceCarriedATransition(received))) return
-    // A lock's operation can land a moment AFTER its state edge: wait for it (bounded) so the
-    // rules judge the user who acted, not the previous one (planning#1234).
-    const data = await this.settleLockSlice(received, timestamp)
+    // A lock's operation can land a moment AFTER its state edge: the settle runs ALONGSIDE
+    // the camera capture below (capture never reads the operation) and only the rows and the
+    // rule evaluation wait for it, so the rules judge the user who acted (planning#1234).
+    const settling = this.settleLockSlice(received, timestamp)
     // Every camera a notification about this change shows (ADR 0632) —
     // resolved and photographed NOW, before the rows and markers below are
     // awaited: the capture runs while they do, and the shelf's owners exist
     // synchronously. More than one ⇒ ONE sensor-level evaluation at the end.
     // A failed resolution is no set: the per-row path below, as before (D49).
-    const cameras = await resolveSensorNotificationCameras(cache, data).catch(
+    const cameras = await resolveSensorNotificationCameras(cache, received).catch(
       (err: unknown): SensorNotificationCameras => {
         this.ctx.logger.debug('linked-camera resolution failed — evaluated per row', {
-          tags: { deviceId: data.deviceId },
-          meta: { capName: data.capName, error: errMsg(err) },
+          tags: { deviceId: received.deviceId },
+          meta: { capName: received.capName, error: errMsg(err) },
         })
         return NO_SENSOR_NOTIFICATION_CAMERAS
       },
@@ -11597,7 +11598,10 @@ export default class PipelineAnalyticsAddon
     const linkedSet =
       cameras.mediaCameraIds.length > 1 ||
       (cameras.mediaCameraIds.length === 1 && cameras.rowCameraIds.length === 0)
-    const linkedStills = linkedSet ? this.startLinkedStills(data, timestamp, cameras) : undefined
+    const linkedStills = linkedSet
+      ? this.startLinkedStills(received, timestamp, cameras)
+      : undefined
+    const data = await settling
     // The rows this state change inserted, HELD rather than handed straight to
     // the notification centre — see the projection below for why.
     const persisted: SensorEvent[] = []
@@ -11813,32 +11817,6 @@ export default class PipelineAnalyticsAddon
    * The drops are SUMMARISED, never logged one by one: this path carries every
    * camera's native `motion` slice at motion rate.
    */
-  private async settleLockSlice(
-    data: SensorStateChangedData,
-    timestamp: number,
-  ): Promise<SensorStateChangedData> {
-    const slice = data.slice
-    if (typeof slice !== 'object' || slice === null || Array.isArray(slice)) return data
-    const carried = { ...slice }
-    const api = this.ctx.api
-    const settled = await settleLockOperation(
-      {
-        readSlices: async (deviceId) => {
-          try {
-            return await api.deviceManager.loadRuntimeState.query({ deviceId })
-          } catch {
-            return null
-          }
-        },
-        sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
-        now: () => Date.now(),
-        logger: this.ctx.logger,
-      },
-      { deviceId: data.deviceId, capName: data.capName, slice: carried, eventTs: timestamp },
-    )
-    return settled === carried ? data : { ...data, slice: settled }
-  }
-
   private async sensorSliceCarriedATransition(data: {
     deviceId: number
     capName: string
@@ -11872,6 +11850,48 @@ export default class PipelineAnalyticsAddon
       })
     }
     return verdict.changed
+  }
+
+  /**
+   * A lock's operation can land after its state edge; re-read the runtime slice (bounded) so a
+   * rule judges the user who acted. Never throws; a failed or slow read leaves the slice as carried.
+   */
+  private async settleLockSlice(
+    data: SensorStateChangedData,
+    timestamp: number,
+  ): Promise<SensorStateChangedData> {
+    const slice = data.slice
+    if (typeof slice !== 'object' || slice === null || Array.isArray(slice)) return data
+    const carried = { ...slice }
+    const api = this.ctx.api
+    const settled = await settleLockOperation(
+      {
+        readSlices: async (deviceId) => {
+          let deadline: ReturnType<typeof setTimeout> | undefined
+          try {
+            return await Promise.race([
+              api.deviceManager.loadRuntimeState.query({ deviceId }),
+              new Promise<null>((resolve) => {
+                deadline = setTimeout(() => resolve(null), LOCK_SETTLE_BOUND_MS)
+              }),
+            ])
+          } catch (err) {
+            this.ctx.logger.debug('lock settle read failed — the slice is judged as carried', {
+              tags: { deviceId },
+              meta: { error: errMsg(err) },
+            })
+            return null
+          } finally {
+            clearTimeout(deadline)
+          }
+        },
+        sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+        now: () => Date.now(),
+        logger: this.ctx.logger,
+      },
+      { deviceId: data.deviceId, capName: data.capName, slice: carried, eventTs: timestamp },
+    )
+    return settled === carried ? data : { ...data, slice: settled }
   }
 
   /**

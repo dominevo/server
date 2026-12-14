@@ -56,4 +56,38 @@ describe('a lock operation that lands after its state edge', () => {
     expect(JSON.stringify(unlockEdge?.value)).toContain('Bob')
     expect(JSON.stringify(unlockEdge?.value)).not.toContain('Alice')
   })
+
+  it('starts the camera capture at the edge, never behind the settle (a hung read holds only the rules)', async () => {
+    const begun: number[] = []
+    vi.spyOn(NotificationCenter.prototype, 'beginLinkedStills').mockImplementation(() => {
+      begun.push(Date.now())
+      return undefined
+    })
+    vi.spyOn(NotificationCenter.prototype, 'onSensorEvent').mockImplementation(() => {})
+    booted = await bootSensorWiring({
+      links: [
+        [101, [{ deviceId: LOCK_ID, name: 'Porta' }]],
+        [102, [{ deviceId: LOCK_ID, name: 'Porta' }]],
+      ],
+    })
+    const { bus, deviceManager } = booted
+    const now = Date.now()
+    const stale = { state: 'unlocked', lastChangedAt: now, lastOperation: op(alice, now - 60_000) }
+    deviceManager.setRuntimeState(LOCK_ID, { 'lock-control': stale })
+    bus.bus.emit(
+      makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', {
+        state: 'locked',
+        lastChangedAt: now - 5000,
+      }),
+    )
+    // A read that never answers: the settle can only end by its own deadline.
+    vi.spyOn(deviceManager.api.deviceManager.loadRuntimeState, 'query').mockImplementation(
+      () => new Promise(() => {}),
+    )
+    const emittedAt = Date.now()
+    bus.bus.emit(makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', stale))
+
+    await vi.waitFor(() => expect(begun.length).toBe(1), { timeout: 1000 })
+    expect((begun[0] ?? Infinity) - emittedAt).toBeLessThan(1000)
+  })
 })

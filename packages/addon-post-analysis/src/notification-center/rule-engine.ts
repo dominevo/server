@@ -2088,19 +2088,20 @@ export function evaluateRule(
   }
   // WHO operated the lock (planning#1234). `lockUsers` fails CLOSED: a rule that names
   // Alice must never fire on a lock that named nobody. `lockMethods` reads nobody as
-  // `unknown`. Only a lock subject is judged - the editor offers both with the lock kind.
-  if (subject.lockPrincipal !== undefined) {
+  // `unknown`. The editor offers both with the lock kind only.
+  // A subject that is not a lock has no operator to name: a rule asking who operated a lock
+  // never fires on it (fail closed, like a lock that named nobody).
+  const principal = subject.lockPrincipal
+  if (c.lockUsers !== undefined) {
     if (
-      c.lockUsers !== undefined &&
-      !lockUserMatches(
-        subject.lockPrincipal,
-        subject.sourceDeviceId ?? subject.deviceId,
-        c.lockUsers,
-      )
+      principal === undefined ||
+      !lockUserMatches(principal, subject.sourceDeviceId ?? subject.deviceId, c.lockUsers)
     ) {
       return fail('lockUsers')
     }
-    if (c.lockMethods !== undefined && !lockMethodMatches(subject.lockPrincipal, c.lockMethods)) {
+  }
+  if (c.lockMethods !== undefined) {
+    if (principal === undefined || !lockMethodMatches(principal, c.lockMethods)) {
       return fail('lockMethods')
     }
   }
