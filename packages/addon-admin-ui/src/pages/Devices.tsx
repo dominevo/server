@@ -21,7 +21,6 @@ import { Camera, AlertTriangle, LayoutList, Layers, Plug, Plus } from 'lucide-re
 import {
   Button,
   DeviceFleetTable,
-  deviceIntegrationResolver,
   deviceItemParentIndex,
   type DeviceItemDevice,
   type DeviceItemParent,
@@ -47,6 +46,7 @@ import { IntegrationGroups } from '../components/devices/IntegrationGroups'
 import { type DevicesView, useDevicesView } from '../components/devices/devices-view-preference'
 import { computeAddDeviceTargets } from '../lib/add-device-targets'
 import { BROWSE_INTEGRATIONS_URL } from '../lib/addon-kind-filter'
+import { useDeviceIntegrationOf } from '../hooks/useDeviceIntegrationOf'
 import { splitOrphanDevices } from './devices-orphan-split'
 
 export function DevicesPage(): ReactNode {
@@ -127,7 +127,8 @@ export function DevicesPage(): ReactNode {
   // by `composer` (D659): the filter, the badge and the orphan split all ask
   // this, so none of them can file it under `composer` again. An UNANSWERED
   // integrations query resolves every row to `unknown` — not an empty list.
-  const integrationOf = useMemo(() => deviceIntegrationResolver(integrations), [integrations])
+  // Integrations AND installed addons are part of the answer (`useDeviceIntegrationOf`).
+  const integrationOf = useDeviceIntegrationOf()
 
   // Orphan split: a device is "orphan" when it names NO registered
   // integration (see `integrationOf` above). Causes of a

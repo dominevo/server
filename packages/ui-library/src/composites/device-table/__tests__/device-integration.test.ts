@@ -88,3 +88,29 @@ describe('deviceIntegrationResolver', () => {
     expect(resolve({ addonId: 'composer', integrationId: 'int_0024' })).toEqual({ kind: 'unknown' })
   })
 })
+
+describe('an installed addon that has no integration row (planning#1226)', () => {
+  // Personal devices: `provider-personal-devices` is installed, its devices carry
+  // an `addonId` and no `integrationId`, and its instances are push targets, so
+  // `integrations.list` never holds a row for it.
+  const PERSONAL = { addonId: 'provider-personal-devices' }
+
+  it('is not orphan: the addon that serves the device is installed', () => {
+    const resolve = deviceIntegrationResolver([REOLINK], ['provider-personal-devices'])
+    expect(resolve(PERSONAL)).toEqual({ kind: 'unlinked' })
+  })
+
+  it('is orphan when its addon is not installed', () => {
+    const resolve = deviceIntegrationResolver([REOLINK], ['provider-reolink'])
+    expect(resolve(PERSONAL)).toEqual({ kind: 'orphan' })
+  })
+
+  it('an integrationId nothing answers stays orphan even when the addon is installed', () => {
+    const resolve = deviceIntegrationResolver([REOLINK], ['provider-personal-devices'])
+    expect(resolve({ ...PERSONAL, integrationId: 'int_gone' })).toEqual({ kind: 'orphan' })
+  })
+
+  it('without the installed list the old answer holds', () => {
+    expect(deviceIntegrationResolver([REOLINK])(PERSONAL)).toEqual({ kind: 'orphan' })
+  })
+})

@@ -23,6 +23,13 @@
  *  3. A row that names neither is `unlinked` — it points at nothing, so it
  *     cannot be orphaned by a missing integration.
  *
+ * 4. An addon that serves devices but has no integration row at all (personal
+ *    devices: its instances are push targets, `integrations.list` holds no row
+ *    for it) is not orphan while it is INSTALLED. Rule 2 then answers
+ *    `unlinked`, given `installedAddonIds`; with the addon gone it is orphan.
+ *    Only rule 2 (no `integrationId`) is softened: a stale `integrationId`
+ *    stays orphan.
+ *
  * And the load-bearing case: `integrations === null | undefined` means the
  * integrations query has NOT ANSWERED. That is `unknown`, never `orphan` —
  * an unanswered list is not an empty one (D315), and classifying against it
@@ -75,10 +82,13 @@ export function resolveDeviceIntegration<I extends DeviceIntegrationRef>(
  */
 export function deviceIntegrationResolver<I extends DeviceIntegrationRef>(
   integrations: readonly I[] | null | undefined,
+  /** Ids of the installed addons, when known: a device served by one of them is never orphan for lack of a row. */
+  installedAddonIds?: readonly string[] | null,
 ): DeviceIntegrationResolver<I> {
   if (integrations === null || integrations === undefined) {
     return () => ({ kind: 'unknown' })
   }
+  const installed = new Set(installedAddonIds ?? [])
   const byId = new Map<string, I>()
   const byAddon = new Map<string, I>()
   for (const i of integrations) {
@@ -93,7 +103,8 @@ export function deviceIntegrationResolver<I extends DeviceIntegrationRef>(
     }
     if (nonEmpty(device.addonId)) {
       const hit = byAddon.get(device.addonId)
-      return hit !== undefined ? { kind: 'resolved', integration: hit } : { kind: 'orphan' }
+      if (hit !== undefined) return { kind: 'resolved', integration: hit }
+      return installed.has(device.addonId) ? { kind: 'unlinked' } : { kind: 'orphan' }
     }
     return { kind: 'unlinked' }
   }

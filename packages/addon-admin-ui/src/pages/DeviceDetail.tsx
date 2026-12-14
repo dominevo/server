@@ -30,7 +30,6 @@ import {
   RecordedPlaybackProvider,
   RunningBadge,
   resolveContainerPrimary,
-  resolveDeviceIntegration,
   useRoleDisplayDefaults,
   SNAPSHOT_MEDIA_PATH,
   StatusBadge,
@@ -51,7 +50,6 @@ import {
   useDeviceNetworkLink,
   useDeviceSeriesList,
   useDeviceState,
-  useIntegrationsList,
   useIsMobile,
   usePipelineOrchestratorGetPipelineAssignment,
   usePipelineRunnerGetCameraMetrics,
@@ -115,6 +113,7 @@ import { CapabilityBadges } from '../components/shared/CapabilityBadges'
 import { IntegrationLogoLink } from '../components/shared/IntegrationLogoLink'
 import { useAuth } from '../contexts/auth-context'
 import { useDeviceChildren } from '../hooks/useDevice'
+import { useDeviceIntegrationOf } from '../hooks/useDeviceIntegrationOf'
 import {
   useCameraAssignmentLiveRefresh,
   useCameraMetricsLiveRefresh,
@@ -596,15 +595,15 @@ export function DeviceDetailPage() {
   )
 
   // The integration this device BELONGS to — the one rule
-  // (`resolveDeviceIntegration`): its `integrationId` first, its `addonId`
+  // (`useDeviceIntegrationOf`): its `integrationId` first, its `addonId`
   // (the SERVING addon, `provider`) only for legacy rows. Asking
   // `integrations.getByAddonId(provider)` filed a composed device (served by
   // `composer`, created by "Blocks", D659) under no integration at all.
   // `integrations.list` is the same shared cache entry the Devices page reads.
-  const { data: integrations } = useIntegrationsList(undefined)
+  const integrationOf = useDeviceIntegrationOf()
   const integrationResolution = useMemo(
-    () => (device ? resolveDeviceIntegration(device, integrations) : null),
-    [device, integrations],
+    () => (device ? integrationOf(device) : null),
+    [device, integrationOf],
   )
   const integration =
     integrationResolution?.kind === 'resolved' ? integrationResolution.integration : null

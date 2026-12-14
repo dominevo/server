@@ -82,6 +82,7 @@ vi.mock('@dominevo/ui-library', async () => {
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   return {
     ...actual,
+    useAddonsList: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
     useIntegrationsList: () => ({
       data: integrations,
       isLoading: false,

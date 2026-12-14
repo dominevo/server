@@ -74,6 +74,7 @@ vi.mock('@dominevo/ui-library', async () => {
     },
     useDeviceManagerGetDeviceAggregate: emptyQuery,
     useDeviceManagerGetBindings: emptyQuery,
+    useAddonsList: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
     useIntegrationsList: () => ({
       data: integrationState.answered ? [BLOCKS] : undefined,
       isLoading: !integrationState.answered,
