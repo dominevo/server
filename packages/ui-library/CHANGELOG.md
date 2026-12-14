@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Read-only table columns can be of kind copy: the value with a copy-to-clipboard button.
+
 ## [0.1.63] - 2026-12-14
 
 ### Changed
 
 - The generated system hooks include useSystemGetVersion
-- Read-only table columns can be of kind copy: the value with a copy-to-clipboard button.
 - A device served by an installed addon that has no integration row (personal devices) is no longer classified as an orphan device
 - Devices table: the Type column shows the translated type with its icon, a new Instance column names the integration instance, the Features column is gone, Hardware reads the full listing of the rows on screen, and the Type and Role filters show their icons
 
