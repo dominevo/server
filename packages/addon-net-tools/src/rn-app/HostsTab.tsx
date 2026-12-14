@@ -55,6 +55,8 @@ export function HostsTab({
   directory,
   browsable,
   reloadAll,
+  onPick,
+  onSettings,
 }: {
   readonly hosts: NetData<readonly NetHostRow[]>
   readonly known: NetData<readonly NetKnownHostRow[]>
@@ -62,6 +64,13 @@ export function HostsTab({
   readonly directory: NetData<NetNodeDirectory>
   readonly browsable: NetData<readonly NetBrowsableHostRow[]>
   readonly reloadAll: () => void
+  /**
+   * The host picker of the multi-host shell: a row opens that host as a tab instead of the settings page, and a
+   * host just created opens the same way.
+   */
+  readonly onPick?: (host: NetHostRow) => void
+  /** The picker's gear: the general settings (sign-ins). */
+  readonly onSettings?: () => void
 }): React.JSX.Element {
   const t = useNetT()
   const [stack, setStack] = useState<RouteStack<HostRoute>>([])
@@ -133,6 +142,11 @@ export function HostsTab({
     changed()
     if (saved === null) {
       pop()
+      return
+    }
+    if (onPick !== undefined) {
+      pop()
+      onPick(saved)
       return
     }
     setCreated(saved)
@@ -209,6 +223,8 @@ export function HostsTab({
 
   const loading = hosts.data === undefined && hosts.error === null
   const add = (): void => openForm(null)
+  const open = (host: NetHostRow): void =>
+    onPick === undefined ? push({ kind: 'detail', hostId: host.id }) : onPick(host)
   const columns: readonly KitColumn<HostRow>[] = [
     plainColumn(definition, 'label', labels.label, 'primary', 'flex'),
     plainColumn(definition, 'address', labels.address, 'detail', 180),
@@ -222,7 +238,19 @@ export function HostsTab({
     <SectionRoot
       title={t('net.sections.hosts')}
       {...(loading ? {} : { subtitle: t('net.hosts.subtitle', { count: rows.length }) })}
-      actions={loading ? [] : [{ id: 'add', icon: 'plus', label: t('net.host.add'), onPress: add }]}
+      actions={[
+        ...(loading ? [] : [{ id: 'add', icon: 'plus', label: t('net.host.add'), onPress: add }]),
+        ...(onSettings === undefined
+          ? []
+          : [
+              {
+                id: 'settings',
+                icon: 'settings',
+                label: t('net.picker.settings'),
+                onPress: onSettings,
+              },
+            ]),
+      ]}
       scroll={false}
     >
       <View style={styles.fill}>
@@ -251,14 +279,14 @@ export function HostsTab({
             body: t('net.hosts.noneHint'),
             action: { label: t('net.host.add'), onPress: add },
           }}
-          onRowPress={(row: HostRow) => push({ kind: 'detail', hostId: row.host.id })}
+          onRowPress={(row: HostRow) => open(row.host)}
           renderRow={(row: HostRow, fold) => (
             <DataListRow
               title={row.label}
               subtitle={fold.detail}
               thumbnail={{ glyph: 'monitor' }}
               status={row.keyState === 'pinned' ? 'success' : 'warning'}
-              onPress={() => push({ kind: 'detail', hostId: row.host.id })}
+              onPress={() => open(row.host)}
               menu={[
                 {
                   id: 'edit',

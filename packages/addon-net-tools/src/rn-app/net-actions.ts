@@ -76,6 +76,11 @@ export interface NetActions {
   readonly cancelTransfer: (jobId: string) => Promise<NetTransferDone>
   readonly retryFailed: (jobId: string) => Promise<NetTransferRetry>
   readonly dismissTransfer: (jobId: string) => Promise<NetTransferDone>
+  /** Answers every conflict a waiting transfer has parked, the same way. */
+  readonly resolveConflicts: (
+    jobId: string,
+    resolution: 'keep-both' | 'skip' | 'replace',
+  ) => Promise<NetTransferDone>
 }
 
 export function makeNetActions(client: KitCapClient): NetActions {
@@ -116,5 +121,7 @@ export function makeNetActions(client: KitCapClient): NetActions {
     cancelTransfer: (jobId) => files('cancelTransfer', { jobId }, TransferDoneSchema),
     retryFailed: (jobId) => files('retryFailed', { jobId }, TransferRetrySchema),
     dismissTransfer: (jobId) => files('dismissTransfer', { jobId }, TransferDoneSchema),
+    resolveConflicts: (jobId, resolution) =>
+      files('resolveConflict', { jobId, resolution, applyToRest: true }, TransferDoneSchema),
   }
 }
