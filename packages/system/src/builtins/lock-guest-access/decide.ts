@@ -29,8 +29,10 @@ export function decideGrant(grant: GuestGrant, now: number): GuestAction | null 
       return now >= grant.endsAt ? { kind: 'revoke' } : null
     case 'revoke-pending':
       return now >= (grant.nextRevokeAt ?? 0) ? { kind: 'revoke' } : null
-    case 'revoked':
     case 'failed':
+      // Refused for now. Before the end that is final; past it the user must still go.
+      return now >= grant.endsAt && now >= (grant.nextRevokeAt ?? 0) ? { kind: 'revoke' } : null
+    case 'revoked':
       return null
   }
 }

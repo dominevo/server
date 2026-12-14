@@ -117,6 +117,10 @@ export interface Rig {
   readonly stored: Map<number, unknown>
   readonly raised: Alert[]
   readonly cleared: string[]
+  readonly failLoad: Set<number>
+  readonly failSave: Set<number>
+  /** Fail the next alert raise. */
+  raiseFails: { count: number }
   clock: { now: number }
 }
 
@@ -126,6 +130,9 @@ export function makeRig(): Rig {
   const stored = new Map<number, unknown>()
   const raised: Alert[] = []
   const cleared: string[] = []
+  const failLoad = new Set<number>()
+  const failSave = new Set<number>()
+  const raiseFails = { count: 0 }
   const clock = { now: T0 }
   let ids = 0
   const reconciler = new GuestAccessReconciler({
@@ -133,8 +140,12 @@ export function makeRig(): Rig {
     now: () => clock.now,
     newGrantId: () => `grant-${++ids}`,
     store: {
-      load: async (deviceId) => stored.get(deviceId),
+      load: async (deviceId) => {
+        if (failLoad.has(deviceId)) throw new Error('store down')
+        return stored.get(deviceId)
+      },
       save: async (deviceId, grants) => {
+        if (failSave.has(deviceId)) throw new Error('store down')
         // A real store round-trips through JSON: nothing but data survives.
         stored.set(deviceId, JSON.parse(JSON.stringify(grants)))
       },
@@ -143,6 +154,10 @@ export function makeRig(): Rig {
     lock: lock.ops,
     alerts: {
       raise: async (alert) => {
+        if (raiseFails.count > 0) {
+          raiseFails.count -= 1
+          throw new Error('alerts down')
+        }
         raised.push(alert)
       },
       clear: async (alertId) => {
@@ -157,6 +172,9 @@ export function makeRig(): Rig {
     stored,
     raised,
     cleared,
+    failLoad,
+    failSave,
+    raiseFails,
     get clock() {
       return clock
     },

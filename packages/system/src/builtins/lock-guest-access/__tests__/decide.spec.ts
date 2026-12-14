@@ -35,9 +35,14 @@ describe('decideGrant (state, now) -> action', () => {
     expect(decideGrant(pending, T0 + 4 * MIN)).toBeNull()
     expect(decideGrant(pending, T0 + 5 * MIN)).toEqual({ kind: 'revoke' })
   })
-  it('does nothing for a revoked or failed grant', () => {
+  it('does nothing for a revoked grant', () => {
     expect(decideGrant(grant({ state: 'revoked' }), T0 + 999 * MIN)).toBeNull()
-    expect(decideGrant(grant({ state: 'failed' }), T0 + 999 * MIN)).toBeNull()
+  })
+  it('leaves a failed grant alone before its end, and keeps retrying it past the end', () => {
+    expect(decideGrant(grant({ state: 'failed' }), T0 + 30 * MIN)).toBeNull()
+    const failed = grant({ state: 'failed', nextRevokeAt: T0 + 100 * MIN })
+    expect(decideGrant(failed, T0 + 99 * MIN)).toBeNull()
+    expect(decideGrant(failed, T0 + 100 * MIN)).toEqual({ kind: 'revoke' })
   })
 })
 
