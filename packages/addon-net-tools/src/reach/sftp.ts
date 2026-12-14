@@ -331,15 +331,16 @@ export type SftpWriteOpen =
       readonly stream: Writable
       /**
        * Removes the file THIS write created, on the same session (so before `close`): the
-       * target for `create`, the `.part` beside it for `replace`. After a swap that lost the
+       * `.part` beside the target, for both modes. After a swap that lost the
        * original and could not restore it, the `.part` is the only copy and is kept (`failed`).
        * A write whose `wx` open never succeeded created nothing: the path then belongs
        * to whoever won the race, and is left alone (`not-created`).
        */
       readonly discard: () => Promise<SftpDiscardResult>
       /**
-       * Call once the stream has ended, before `close`. `create`: nothing to do. `replace`:
-       * swaps the finished `.part` over the target; on a refusal the caller `discard`s.
+       * Call once the stream has ended, before `close`. `create`: moves the finished `.part` to
+       * the final name, refusing `exists` when it was taken meanwhile. `replace`: swaps it over the
+       * target. On a refusal the caller `discard`s.
        */
       readonly commit: () => Promise<NetReachDoneResult>
       readonly close: () => void
@@ -417,9 +418,27 @@ export async function renameOver(sftp: SwapSftp, from: string, to: string): Prom
 }
 
 /**
- * Open a file for writing. `create` (`wx`): the server refuses an existing path. `replace`: the
- * bytes go to `<name>.part` and `commit` swaps it over the target. A failed write, or a failed
- * swap, leaves the original as it was (a server without posix-rename moves it aside and puts it
+ * Put a finished `create` copy in place WITHOUT overwriting: a name taken meanwhile is refused
+ * `exists` and the other writer's file is never touched (the caller discards the `.part`).
+ */
+async function commitCreate(
+  sftp: Pick<SFTPWrapper, 'lstat' | 'rename'>,
+  from: string,
+  to: string,
+): Promise<NetReachDoneResult> {
+  const exists = await pathExists(sftp, to)
+  if (exists === true) return taken(to)
+  if (exists !== false) return exists
+  const moved = await renamed(sftp, from, to)
+  if (moved === null) return { kind: 'done' }
+  // A plain SFTP rename refuses an existing target: a name that appeared since the look is a clash.
+  return (await pathExists(sftp, to)) === true ? taken(to) : moved
+}
+
+/**
+ * Open a file for writing. Both modes fill `<name>.part` and `commit` puts it in place. `create`
+ * refuses a taken name at open AND at commit and never overwrites; `replace` swaps it over the
+ * target. A failed write, or a failed swap, leaves the original as it was (a server without posix-rename moves it aside and puts it
  * back); only when it cannot be put back are both copies kept, named in the refusal.
  */
 export async function sftpOpenWrite(
@@ -431,7 +450,9 @@ export async function sftpOpenWrite(
 ): Promise<SftpWriteOpen> {
   const session = await openPinnedSftp(target, signIn)
   if ('kind' in session) return session
-  const written = mode === 'replace' ? partPathOf(path) : path
+  // Both modes fill `<name>.part`: the final name appears only at `commit`, so a write that dies
+  // part-way never leaves a file there that looks finished.
+  const written = partPathOf(path)
   const refuse = (refusal: NetReachRefusal): NetReachRefusal => {
     session.client.end()
     return refusal
@@ -449,13 +470,13 @@ export async function sftpOpenWrite(
           detail: `${posix.basename(path)} is a folder`,
         })
     }
-    // A `.part` left by an interrupted write is ours by name: clear it so `wx` can open.
-    const stale = await pathExists(session.sftp, written)
-    if (stale === true) {
-      const cleared = await sftpUnlink(session.sftp, written)
-      if (cleared !== null) return refuse(cleared)
-    } else if (stale !== false) return refuse(stale)
   }
+  // A `.part` left by an interrupted write is ours by name: clear it so `wx` can open.
+  const stale = await pathExists(session.sftp, written)
+  if (stale === true) {
+    const cleared = await sftpUnlink(session.sftp, written)
+    if (cleared !== null) return refuse(cleared)
+  } else if (stale !== false) return refuse(stale)
   const stream = session.sftp.createWriteStream(written, { flags: 'wx' })
   // The `wx` open is the real test of the name: the look above can lose a race. Waiting for
   // it means a stream is handed out only once its file exists, and a lost race is a refusal
@@ -486,9 +507,9 @@ export async function sftpOpenWrite(
           }
     },
     commit: async () => {
-      if (mode === 'create') return { kind: 'done' }
       // The handle must be closed before the server will move the file.
       await closed
+      if (mode === 'create') return commitCreate(session.sftp, written, path)
       const swap = await renameOver(session.sftp, written, path)
       keepPart = swap.bothCopiesKept
       if (swap.leftover !== undefined) onLeftover?.(swap.leftover)

@@ -151,7 +151,7 @@ describe('net-reach writes over a real SSH server', () => {
     expect(server.bytesAt('/share/up.bin')?.equals(UPLOAD)).toBe(true)
   })
 
-  it('a write that loses the race for its name fails and leaves the winner file untouched', async () => {
+  it('a write that loses the race for its staged name fails and leaves the winner untouched', async () => {
     const winner = Buffer.from('written by someone else')
     server.raceNextWriteOpen(winner)
     const ticket = await ticketOf(UPLOAD)
@@ -162,7 +162,52 @@ describe('net-reach writes over a real SSH server', () => {
         ticket,
       }),
     ).toMatchObject({ kind: 'refused' })
+    expect(server.bytesAt('/share/up.bin.part')?.equals(winner)).toBe(true)
+    expect(server.paths()).not.toContain('/share/up.bin')
+  })
+
+  it('a create fills the .part and the final name appears only when the write is complete', async () => {
+    const half = UPLOAD.subarray(0, UPLOAD.length / 2)
+    const seen: string[][] = []
+    const watching = await bytes.peerBytes.offer({
+      label: 'spec upload watched',
+      declaredBytes: UPLOAD.length,
+      handler: (_req, res) => {
+        res.writeHead(200, { 'content-length': String(UPLOAD.length) })
+        res.write(half)
+        setTimeout(() => {
+          seen.push([...server.paths()])
+          res.end(UPLOAD.subarray(half.length))
+        }, 150)
+      },
+    })
+    if (watching.kind !== 'ticket') throw new Error('no ticket')
+    expect(
+      await provider().sftpWriteFromTicket({
+        ...at(),
+        path: '/share/up.bin',
+        ticket: watching.ticket,
+      }),
+    ).toEqual({ kind: 'written', bytes: UPLOAD.length })
+    expect(seen[0]).toContain('/share/up.bin.part')
+    expect(seen[0]).not.toContain('/share/up.bin')
+    expect(server.paths()).not.toContain('/share/up.bin.part')
+    expect(server.bytesAt('/share/up.bin')?.equals(UPLOAD)).toBe(true)
+  })
+
+  it('a create whose name is taken while it was writing is refused at the commit and overwrites nothing', async () => {
+    const winner = Buffer.from('written by someone else')
+    server.raceNextRename(winner)
+    const ticket = await ticketOf(UPLOAD)
+    expect(
+      await provider().sftpWriteFromTicket({
+        ...at(),
+        path: '/share/up.bin',
+        ticket,
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'exists' })
     expect(server.bytesAt('/share/up.bin')?.equals(winner)).toBe(true)
+    expect(server.paths()).not.toContain('/share/up.bin.part')
   })
 
   it('an upload onto an existing file is refused before its source is ever opened', async () => {

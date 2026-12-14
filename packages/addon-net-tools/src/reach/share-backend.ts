@@ -42,7 +42,7 @@ export interface ShareBackend {
   list(conn: ShareConnection, path: string): Promise<NetReachListResult>
   stat(conn: ShareConnection, path: string): Promise<ShareFileStat>
   openRead(conn: ShareConnection, path: string): Promise<ShareReadOpen>
-  /** `create` refuses a taken name; `replace` fills a `.part` and `commit` swaps it in (a failed write leaves the original). */
+  /** Both modes fill a `.part`; `commit` puts it in place. `create` refuses a taken name (never overwrites); `replace` swaps it in (a failed write leaves the original). */
   openWrite(
     conn: ShareConnection,
     path: string,

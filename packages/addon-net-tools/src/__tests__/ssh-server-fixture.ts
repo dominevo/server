@@ -22,6 +22,8 @@ export interface SshFixture {
   bytesAt(path: string): Buffer | undefined
   /** Another writer wins the race: `bytes` appear at the path of the NEXT write open, just before it. */
   raceNextWriteOpen(bytes: Buffer): void
+  /** Another writer wins the race for the FINAL name: `bytes` appear at the target of the NEXT rename, just before it. */
+  raceNextRename(bytes: Buffer): void
   close(): Promise<void>
 }
 
@@ -60,6 +62,7 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
   const password = randomBytes(18).toString('base64url')
   let attempts = 0
   let racing: Buffer | null = null
+  let racingRename: Buffer | null = null
   const usernames: string[] = []
 
   const find = (path: string): FixtureNode | undefined => tree.find((n) => n.path === path)
@@ -142,6 +145,10 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
             sftp.status(reqid, STATUS_CODE.OK)
           })
           sftp.on('RENAME', (reqid, from, to) => {
+            if (racingRename !== null) {
+              tree = [...tree, { path: to, bytes: racingRename }]
+              racingRename = null
+            }
             if (find(from) === undefined) return sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE)
             // Plain SFTP rename never overwrites (no posix-rename extension is offered here).
             if (find(to) !== undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
@@ -214,6 +221,9 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
     bytesAt: (path) => find(path)?.bytes,
     raceNextWriteOpen: (bytes) => {
       racing = bytes
+    },
+    raceNextRename: (bytes) => {
+      racingRename = bytes
     },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   }
