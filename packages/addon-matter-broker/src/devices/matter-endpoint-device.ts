@@ -858,6 +858,12 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
         COLD_LOCK_CREDENTIALS,
       write: (status) => this.runtimeState.setCapState('lock-credentials', status),
       invalidateName: (userIndex) => this.lockUsers?.invalidate(userIndex),
+      onFault: (what, errorClass) => {
+        this.ctx.logger.warn('Matter lock user change failed', {
+          tags: { deviceId: this.id },
+          meta: { nodeId: this.nodeId, endpointId: this.endpointId, what, errorClass },
+        })
+      },
       onRefused: (what, reason, code) => {
         this.ctx.logger.warn('Matter lock user change refused', {
           tags: { deviceId: this.id },

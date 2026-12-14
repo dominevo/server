@@ -70,6 +70,8 @@ export const LockCredentialsRefusalSchema = z.enum([
   'refresh-first',
   /** Every user slot is taken. */
   'no-free-slot',
+  /** The cached table is out of date: the slot or credential we picked is taken. Refresh first. */
+  'stale-table',
   /** The lock answered the command with a failure status. */
   'rejected',
 ])

@@ -29,6 +29,9 @@ export const DoorLockUserAttribute = {
 /** DoorLock FeatureMap bit 8: the lock keeps a user table (USR). */
 const USER_FEATURE = 0x100
 
+/** DoorLock FeatureMap bit 0: PIN credentials (PIN). */
+const PIN_FEATURE = 0x1
+
 /** Matter IM status "UNSUPPORTED_ACCESS": the fabric lacks the privilege for that change. */
 const STATUS_UNSUPPORTED_ACCESS = 0x7e
 
@@ -55,6 +58,8 @@ const KIND_OF_TYPE: ReadonlyMap<number, LockCredentialKind> = new Map(
 
 /** SetCredential answered `status` 0 = Success; anything else is the lock saying no. */
 const CREDENTIAL_SUCCESS = 0
+/** SetCredential status 3: the credential slot is occupied. (2 = Duplicate is a PIN another user holds.) */
+const CREDENTIAL_OCCUPIED = 3
 
 /** A walk that cannot end by `nextUserIndex` stops here (a misbehaving lock must not loop us). */
 const MAX_WALK = 1024
@@ -78,6 +83,8 @@ export interface LockCredentialsDeps {
   readonly now?: () => number
   /** A lock refusal, for the log. Never carries a credential. */
   readonly onRefused: (what: string, reason: LockCredentialsRefusal, code: number | null) => void
+  /** A transport fault (no lock status): the operation and the error CLASS, never a message. */
+  readonly onFault: (what: string, errorClass: string) => void
 }
 
 const refuse = (
@@ -93,11 +100,23 @@ const refuse = (
   code,
 })
 
-/** The status code a command error carries, when it is the lock answering (not a transport fault). */
-function lockStatusCode(err: unknown): number | null {
+/**
+ * What a command error says when it is the lock answering (matter.js `StatusResponseError`):
+ * `code` is the Interaction Model status (0x7e = UnsupportedAccess), `clusterCode` the
+ * DoorLock-specific one when the lock gave one. `null` = not the lock answering, a transport
+ * fault. The reported `code` is the cluster status when there is one, else the IM status.
+ */
+function lockStatus(err: unknown): { readonly im: number; readonly code: number } | null {
   if (typeof err !== 'object' || err === null) return null
-  const code: unknown = Reflect.get(err, 'code')
-  return typeof code === 'number' ? code : null
+  const im: unknown = Reflect.get(err, 'code')
+  if (typeof im !== 'number') return null
+  const cluster: unknown = Reflect.get(err, 'clusterCode')
+  return { im, code: typeof cluster === 'number' ? cluster : im }
+}
+
+/** The error's class, never its message: a lower layer may echo the command's arguments. */
+function errorClass(err: unknown): string {
+  return err instanceof Error ? err.name : typeof err
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -143,9 +162,13 @@ export class LockCredentialsService {
 
   /** The lock's User feature, from the cached FeatureMap; `null` = not reported yet (D393). */
   supported(): boolean | null {
+    return this.feature(USER_FEATURE)
+  }
+
+  private feature(bit: number): boolean | null {
     const map = this.deps.attribute(DoorLockUserAttribute.FeatureMap)
-    if (typeof map === 'number') return (map & USER_FEATURE) !== 0
-    if (typeof map === 'bigint') return (map & BigInt(USER_FEATURE)) !== 0n
+    if (typeof map === 'number') return (map & bit) !== 0
+    if (typeof map === 'bigint') return (map & BigInt(bit)) !== 0n
     return null
   }
 
@@ -154,17 +177,28 @@ export class LockCredentialsService {
     return typeof max === 'number' && max > 0 ? max : null
   }
 
+  /**
+   * Walk the table. The slice is replaced only by a COMPLETE walk: a refusal or a fault
+   * half way keeps the previous slice (a partial table would read as users that vanished).
+   */
   async refreshUsers(): Promise<LockCredentialsRefreshResult> {
-    if (this.supported() === false) return refuse('unsupported')
+    if (this.supported() === false) {
+      this.deps.onRefused('refreshUsers', 'unsupported', null)
+      return refuse('unsupported')
+    }
     const users: LockUser[] = []
     let index = 1
-    for (let step = 0; step < MAX_WALK; step += 1) {
-      const answer = await this.deps.invoke('getUser', { userIndex: index })
-      const user = userOfResponse(index, answer)
-      if (user !== null) users.push(user)
-      const next = nextIndexOf(answer)
-      if (next === null || next <= index) break
-      index = next
+    try {
+      for (let step = 0; step < MAX_WALK; step += 1) {
+        const answer = await this.deps.invoke('getUser', { userIndex: index })
+        const user = userOfResponse(index, answer)
+        if (user !== null) users.push(user)
+        const next = nextIndexOf(answer)
+        if (next === null || next <= index) break
+        index = next
+      }
+    } catch (err: unknown) {
+      return this.failed('refreshUsers', err)
     }
     const status: LockCredentialsStatus = {
       supported: this.supported(),
@@ -185,15 +219,23 @@ export class LockCredentialsService {
       let userIndex = 1
       while (userIndex <= limit && taken.has(userIndex)) userIndex += 1
       if (userIndex > limit) return refuse('no-free-slot')
-      await this.deps.invoke('setUser', {
-        operationType: OP_ADD,
-        userIndex,
-        userName: input.name,
-        userUniqueId: null,
-        userStatus: input.enabled ? USER_ENABLED : USER_DISABLED,
-        userType: 0,
-        credentialRule: 0,
-      })
+      try {
+        await this.deps.invoke('setUser', {
+          operationType: OP_ADD,
+          userIndex,
+          userName: input.name,
+          userUniqueId: null,
+          userStatus: input.enabled ? USER_ENABLED : USER_DISABLED,
+          userType: 0,
+          credentialRule: 0,
+        })
+      } catch (err: unknown) {
+        // The slot was free in our table: a lock that refuses the Add says the table is stale
+        // (access refusals stay `read-only`, handled by `change`).
+        const answered = lockStatus(err)
+        if (answered === null || answered.im === STATUS_UNSUPPORTED_ACCESS) throw err
+        return refuse('stale-table', answered.code)
+      }
       const user: LockUser = {
         userIndex,
         name: input.name,
@@ -238,6 +280,7 @@ export class LockCredentialsService {
   /** The PIN is read here, written into the command, and dropped. */
   setCredential(userIndex: number, pin: string): Promise<LockCredentialsChangeResult> {
     return this.change('setCredential', async (status) => {
+      if (this.feature(PIN_FEATURE) === false) return refuse('unsupported')
       const user = status.users.find((u) => u.userIndex === userIndex)
       if (user === undefined) return refuse('not-found')
       const held = user.credentials.find((c) => c.kind === 'pin')
@@ -254,7 +297,13 @@ export class LockCredentialsService {
         }),
       )
       const code = answer?.['status']
-      if (typeof code === 'number' && code !== CREDENTIAL_SUCCESS) return refuse('rejected', code)
+      if (typeof code === 'number' && code !== CREDENTIAL_SUCCESS) {
+        // Occupied on an Add: the slot we picked is taken, so our table is stale.
+        return refuse(
+          held === undefined && code === CREDENTIAL_OCCUPIED ? 'stale-table' : 'rejected',
+          code,
+        )
+      }
       if (held === undefined) {
         this.store(
           status,
@@ -368,23 +417,43 @@ export class LockCredentialsService {
 
   /**
    * One change: refused up front on a lock without a user table; a command the lock answers
-   * with a failure status becomes a typed refusal, a transport fault still throws.
+   * with a failure status becomes a typed refusal; a transport fault is logged and rethrown
+   * as an error WE word (see {@link failed}).
    */
   private async change(
     what: string,
     run: (status: LockCredentialsStatus) => Promise<LockCredentialsChangeResult>,
   ): Promise<LockCredentialsChangeResult> {
-    if (this.supported() === false) return refuse('unsupported')
+    if (this.supported() === false) {
+      this.deps.onRefused(what, 'unsupported', null)
+      return refuse('unsupported')
+    }
     try {
       const result = await run(this.deps.read())
       if (!result.ok) this.deps.onRefused(what, result.reason, result.code)
       return result
     } catch (err: unknown) {
-      const code = lockStatusCode(err)
-      if (code === null) throw err
-      const reason = code === STATUS_UNSUPPORTED_ACCESS ? 'read-only' : 'rejected'
-      this.deps.onRefused(what, reason, code)
-      return refuse(reason, code)
+      return this.failed(what, err)
     }
+  }
+
+  /**
+   * A command that threw. The lock answering with a status is a typed refusal. Anything else
+   * is logged (operation and error class only) and rethrown as an error built here: a lower
+   * layer may echo the command's arguments, a PIN included, in its message.
+   */
+  private failed(
+    what: string,
+    err: unknown,
+  ): { ok: false; reason: LockCredentialsRefusal; code: number | null } {
+    const answered = lockStatus(err)
+    if (answered === null) {
+      const kind = errorClass(err)
+      this.deps.onFault(what, kind)
+      throw new Error(`matter lock ${what} failed: ${kind}`)
+    }
+    const reason = answered.im === STATUS_UNSUPPORTED_ACCESS ? 'read-only' : 'rejected'
+    this.deps.onRefused(what, reason, answered.code)
+    return refuse(reason, answered.code)
   }
 }

@@ -169,7 +169,9 @@ describe('reading the table', () => {
     matterCommands.setDispatcher(async () => {
       throw new Error('node unreachable')
     })
-    await expect(credentials(fx).refreshUsers(ID)).rejects.toThrow('node unreachable')
+    await expect(credentials(fx).refreshUsers(ID)).rejects.toThrow(
+      'matter lock refreshUsers failed: Error',
+    )
     expect((await credentials(fx).getStatus(ID)).users).toHaveLength(1)
   })
 
@@ -475,5 +477,120 @@ describe('credentials', () => {
         kind: 'face',
       }),
     ).toMatchObject({ ok: false, reason: 'not-found' })
+  })
+})
+
+/** The shape matter.js throws: `code` = Interaction Model status, `clusterCode` = DoorLock's. */
+const statusError = (code: number, clusterCode?: number) =>
+  Object.assign(new Error('status response'), { code, clusterCode })
+
+const featureMap = (value: number) =>
+  matterNodes.recordAttribute('b1', {
+    nodeId: '1',
+    endpointId: 1,
+    clusterId: MatterClusterId.DoorLock,
+    attributeId: FEATURE_MAP_ID,
+    value,
+  })
+
+describe('faults and refusals the caller can read', () => {
+  it('logs a transport fault and rethrows an error we word, never the lower layer message', async () => {
+    wireLock({ 1: bob })
+    const fx = await activeEndpoint(lock)
+    await refreshed(fx)
+    matterCommands.setDispatcher(async () => {
+      throw new Error(`socket closed while sending ${PIN}`)
+    })
+    const thrown = await credentials(fx)
+      .setCredential({ ...ID, userIndex: 1, kind: 'pin', pin: PIN })
+      .then(
+        () => null,
+        (err: unknown) => err,
+      )
+    expect(thrown).toBeInstanceOf(Error)
+    expect(String(thrown)).toBe('Error: matter lock setCredential failed: Error')
+    expect(JSON.stringify(fx.logs)).not.toContain(PIN)
+    const warn = fx.logs.find((l) => l.message === 'Matter lock user change failed')
+    expect(warn?.tags).toEqual({ deviceId: FIXTURE_DEVICE_ID })
+    expect(warn?.meta).toMatchObject({ what: 'setCredential', errorClass: 'Error' })
+  })
+
+  it('a status error half way through the walk is a typed refusal and keeps the old table', async () => {
+    wireLock({ 1: ada, 2: bob })
+    const fx = await activeEndpoint(lock)
+    await refreshed(fx)
+    matterCommands.setDispatcher(async (_b, invocation) => {
+      if (invocation.args?.['userIndex'] === 2) throw statusError(0x7e)
+      return { userIndex: 1, userName: 'Zed', userStatus: 1, credentials: [], nextUserIndex: 2 }
+    })
+    expect(await credentials(fx).refreshUsers(ID)).toEqual({
+      ok: false,
+      reason: 'read-only',
+      code: 0x7e,
+    })
+    const users = (await credentials(fx).getStatus(ID)).users
+    expect(users.map((u) => u.name)).toEqual(['Ada', 'Bob'])
+    const warn = fx.logs.find((l) => l.message === 'Matter lock user change refused')
+    expect(warn?.tags).toEqual({ deviceId: FIXTURE_DEVICE_ID })
+    expect(warn?.meta).toMatchObject({ what: 'refreshUsers', reason: 'read-only' })
+  })
+
+  it('logs a refused refresh on a lock without a user table', async () => {
+    wireLock({})
+    const fx = await activeEndpoint(lock)
+    featureMap(0x1)
+    await credentials(fx).refreshUsers(ID)
+    expect(
+      fx.logs.find((l) => l.message === 'Matter lock user change refused')?.meta,
+    ).toMatchObject({ what: 'refreshUsers', reason: 'unsupported' })
+  })
+
+  it('reports the DoorLock status (clusterCode) over the IM status', async () => {
+    wireLock({ 1: ada })
+    const fx = await activeEndpoint(lock)
+    await refreshed(fx)
+    matterCommands.setDispatcher(async () => {
+      throw statusError(0x85, 7)
+    })
+    expect(await credentials(fx).deleteUser({ ...ID, userIndex: 1 })).toEqual({
+      ok: false,
+      reason: 'rejected',
+      code: 7,
+    })
+  })
+
+  it('answers stale-table when the lock refuses an Add on the slot we thought free', async () => {
+    wireLock({ 1: ada })
+    const fx = await activeEndpoint(lock)
+    await refreshed(fx)
+    matterCommands.setDispatcher(async () => {
+      throw statusError(0x01)
+    })
+    expect(await credentials(fx).createUser({ ...ID, name: 'Eve', enabled: true })).toMatchObject({
+      ok: false,
+      reason: 'stale-table',
+    })
+  })
+
+  it('answers stale-table for an occupied credential slot, rejected for a duplicate PIN', async () => {
+    wireLock({ 1: bob }, { setCredentialStatus: 3 })
+    const fx = await activeEndpoint(lock)
+    await refreshed(fx)
+    const set = () => credentials(fx).setCredential({ ...ID, userIndex: 1, kind: 'pin', pin: PIN })
+    expect(await set()).toEqual({ ok: false, reason: 'stale-table', code: 3 })
+    wireLock({ 1: bob }, { setCredentialStatus: 2 })
+    expect(await set()).toEqual({ ok: false, reason: 'rejected', code: 2 })
+  })
+
+  it('refuses a PIN on a lock whose FeatureMap has no PIN credential', async () => {
+    const invoked = wireLock({ 1: ada })
+    const fx = await activeEndpoint(lock)
+    await refreshed(fx)
+    featureMap(0x100)
+    invoked.length = 0
+    expect(
+      await credentials(fx).setCredential({ ...ID, userIndex: 1, kind: 'pin', pin: PIN }),
+    ).toMatchObject({ ok: false, reason: 'unsupported' })
+    expect(invoked).toEqual([])
   })
 })
