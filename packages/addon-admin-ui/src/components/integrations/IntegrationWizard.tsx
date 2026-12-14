@@ -165,9 +165,7 @@ export function IntegrationWizard({
   // several testable kinds names none here, and the server answers with the kinds to choose from.
   const instancesDescription = useIntegrationInstancesDescribe(
     { addonId: selectedAddonId ?? '' },
-    {
-      enabled: open && (step === 'config' || step === 'broker') && selectedAddonId !== null,
-    },
+    { enabled: open && (step === 'config' || step === 'broker') && selectedAddonId !== null },
   )
   const testableKinds = (instancesDescription.data?.kinds ?? []).filter(
     (kind) => kind.canTest !== false,

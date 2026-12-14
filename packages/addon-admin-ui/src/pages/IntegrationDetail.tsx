@@ -354,9 +354,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
         </div>
         <div className="space-y-1 max-w-sm">
           <h2 className="text-sm font-semibold text-foreground">
-            {t('integrations.integrationNotFound', {
-              defaultValue: 'Integration not found',
-            })}
+            {t('integrations.integrationNotFound', { defaultValue: 'Integration not found' })}
           </h2>
           <p className="text-caption text-foreground-subtle">
             {t('integrations.integrationNotFoundHint', {
@@ -372,9 +370,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-caption font-medium text-foreground hover:bg-surface-hover transition-colors"
         >
           <ArrowLeft className="h-3 w-3" />
-          {t('integrations.backToList', {
-            defaultValue: 'Back to integrations',
-          })}
+          {t('integrations.backToList', { defaultValue: 'Back to integrations' })}
         </Button>
       </div>
     )
@@ -433,9 +429,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
               } ${
                 integration.enabled ? 'border-success/30 bg-success/5' : 'border-border bg-surface'
               }`}
-              title={t('integrations.toggleHint', {
-                defaultValue: 'Click to toggle',
-              })}
+              title={t('integrations.toggleHint', { defaultValue: 'Click to toggle' })}
             >
               <Switch
                 checked={integration.enabled}
@@ -517,10 +511,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
                     'Restarting the addon will briefly disconnect every device backed by it ({{topLevelCountLabel}} active). Streams will reconnect automatically.',
                     { topLevelCountLabel },
                   ),
-                  action: () =>
-                    restartAddonMutation.mutateAsync({
-                      addonId: integration.addonId,
-                    }),
+                  action: () => restartAddonMutation.mutateAsync({ addonId: integration.addonId }),
                 },
               },
               {
@@ -531,9 +522,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
                 hidden: isFixed || !integrationId,
                 disabled: deleteMutation.isPending,
                 confirm: {
-                  title: t('integrations.deleteTitle', {
-                    defaultValue: 'Delete integration?',
-                  }),
+                  title: t('integrations.deleteTitle', { defaultValue: 'Delete integration?' }),
                   description: t('integrations.deleteWarning', {
                     defaultValue:
                       'This removes the integration "{{name}}" and its {{count}} device(s). The addon will restart. This cannot be undone.',
@@ -546,10 +535,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
                   // Hidden without an id (above), so this never runs without one.
                   action: async () => {
                     if (integrationId)
-                      await deleteMutation.mutateAsync({
-                        addonId,
-                        id: integrationId,
-                      })
+                      await deleteMutation.mutateAsync({ addonId, id: integrationId })
                   },
                 },
               },
@@ -604,9 +590,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           // reads as a bug rather than as the refusal it is.
           {...(isFixed
             ? {}
-            : {
-                onDeleteDevice: (d: { id: number }) => removal.removeAsync({ deviceId: d.id }),
-              })}
+            : { onDeleteDevice: (d: { id: number }) => removal.removeAsync({ deviceId: d.id }) })}
         />
       </div>
 

@@ -75,8 +75,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
         isSuccess: state.creationAnswer === 'answered',
       }
     ),
+    // A provider with no creation type has no creation form either.
     useDeviceManagerGetCreationSchema: () => ({
-      data: state.schema,
+      data: state.creationType === null ? undefined : state.schema,
       isLoading: false,
       isError: false,
       isSuccess: true,
@@ -161,6 +162,7 @@ type ModalProps = {
   canScan?: boolean | null
   integrationId?: string
   pairing?: PairingTab
+  onSetUpIntegration?: (addonId: string) => void
 }
 
 function modalTree(props: ModalProps) {
@@ -175,6 +177,9 @@ function modalTree(props: ModalProps) {
         onClose={vi.fn()}
         {...(props.childrenOnly === true ? { childrenOnly: true } : {})}
         {...(props.pairing !== undefined ? { pairing: props.pairing } : {})}
+        {...(props.onSetUpIntegration !== undefined
+          ? { onSetUpIntegration: props.onSetUpIntegration }
+          : {})}
       />
       <LocationProbe />
     </MemoryRouter>
@@ -565,6 +570,56 @@ describe('AddDeviceModal', () => {
     expect(screen.getByText(/only the devices behind it/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /standalone/i }))
     expect(screen.getByTestId('location').textContent).toBe('/integrations?setup=provider-esphome')
+  })
+
+  describe('a host that stays on its page takes "Add a standalone camera" itself', () => {
+    it('the children-only notice hands over to the host and does not navigate', () => {
+      state.creationType = null
+      const onSetUp = vi.fn()
+      renderModal({
+        kind: 'device-provider',
+        canScan: false,
+        childrenOnly: true,
+        onSetUpIntegration: onSetUp,
+      })
+      fireEvent.click(screen.getByRole('button', { name: /standalone/i }))
+      expect(onSetUp).toHaveBeenCalledWith('provider-esphome')
+      expect(screen.getByTestId('location').textContent).toBe('/')
+    })
+
+    it('the scan list: a candidate the integration cannot create hands over too', async () => {
+      state.creationType = null
+      state.scan = [hit('esp-enc', '192.0.2.13', { needsParams: ['encryptionKey'] })]
+      const onSetUp = vi.fn()
+      renderModal({ kind: 'device-provider', canScan: true, onSetUpIntegration: onSetUp })
+      fireEvent.click(screen.getByRole('button', { name: /enter details/i }))
+      fireEvent.click(await screen.findByRole('button', { name: /standalone/i }))
+      expect(onSetUp).toHaveBeenCalledWith('provider-esphome')
+      expect(screen.getByTestId('location').textContent).toBe('/')
+    })
+
+    it('the adoption list: a candidate the integration cannot create hands over too', async () => {
+      state.creationType = null
+      state.scan = [hit('esp-enc', '192.0.2.13', { needsParams: ['encryptionKey'] })]
+      state.adoption = [adoptionEntry('esp-enc', 'enc')]
+      const onSetUp = vi.fn()
+      renderModal({ kind: 'device-adoption', canScan: true, onSetUpIntegration: onSetUp })
+      fireEvent.click(screen.getByRole('button', { name: /enter details/i }))
+      fireEvent.click(await screen.findByRole('button', { name: /standalone/i }))
+      expect(onSetUp).toHaveBeenCalledWith('provider-esphome')
+      expect(screen.getByTestId('location').textContent).toBe('/')
+    })
+
+    it('without a host handler it still opens the integration page', async () => {
+      state.creationType = null
+      state.scan = [hit('esp-enc', '192.0.2.13', { needsParams: ['encryptionKey'] })]
+      renderModal({ kind: 'device-provider', canScan: true })
+      fireEvent.click(screen.getByRole('button', { name: /enter details/i }))
+      fireEvent.click(await screen.findByRole('button', { name: /standalone/i }))
+      expect(screen.getByTestId('location').textContent).toBe(
+        '/integrations?setup=provider-esphome',
+      )
+    })
   })
 
   it('draws neither surface until the scan answer is in, so nothing remounts', () => {

@@ -189,11 +189,7 @@ export function DevicesPage(): ReactNode {
   )
   const viewOptions: readonly ViewSwitchOption<DevicesView>[] = [
     { id: 'list', label: t('devices.viewList', 'List'), icon: LayoutList },
-    {
-      id: 'integration',
-      label: t('devices.viewByIntegration', 'By integration'),
-      icon: Layers,
-    },
+    { id: 'integration', label: t('devices.viewByIntegration', 'By integration'), icon: Layers },
   ]
 
   const batchActions = {

@@ -167,11 +167,7 @@ export type AddDeviceMode = 'scan' | 'children' | 'none'
 export function addDeviceModeLine(
   mode: AddDeviceMode | undefined,
   instanceName: string,
-): {
-  readonly key: string
-  readonly fallback: string
-  readonly name: string
-} | null {
+): { readonly key: string; readonly fallback: string; readonly name: string } | null {
   switch (mode) {
     case 'scan':
       return {
