@@ -3,6 +3,7 @@ import {
   autoDetectDeviceType,
   type DiscoveryOptions,
   discoverReolinkDevices,
+  isDualLenseModel,
 } from '@apocaliss92/nodelink-js'
 import type {
   AddonContext,
@@ -1534,6 +1535,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       { username, password },
       onboarded,
       knownHubs,
+      isDualLenseModel,
     )
     const owned = candidates.filter((c) => c.alreadyOnboarded === true).length
     if (owned > 0) {

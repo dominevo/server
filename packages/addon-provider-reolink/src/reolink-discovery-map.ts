@@ -127,6 +127,7 @@ export function mapReolinkDiscoveryToCandidates(
   credentials: ReolinkDiscoveryCredentials,
   onboarded: readonly OnboardedReolinkDevice[] = [],
   hubIntegrations: readonly HubIntegrationIdentity[] = [],
+  isMultiLensModel: (model: string) => boolean = () => false,
 ): readonly DiscoveryCandidate[] {
   const username = credentials.username?.trim() ?? ''
   const password = credentials.password ?? ''
@@ -174,6 +175,9 @@ export function mapReolinkDiscoveryToCandidates(
           ...(password ? { password } : {}),
         },
         ...(needsParams.length > 0 ? { needsParams } : {}),
+        // A hint from the model name alone (the library's dual-lens list also holds some
+        // single-stream models); confirmed at adopt, absent when the model is unknown.
+        ...(d.model !== undefined && isMultiLensModel(d.model) ? { multiLens: true } : {}),
         ...(match !== undefined
           ? {
               alreadyOnboarded: true,
