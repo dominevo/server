@@ -15,6 +15,8 @@ import {
   actuationFieldLabel,
   actuationDayLabel,
   actuationRow,
+  actuationUsers,
+  filterActuationsByUser,
   actuationTime,
   actuationExactTime,
   actuationSection,
@@ -182,7 +184,10 @@ describe('actuation actors and outcomes', () => {
       ...NO_NAMES,
       addonName: (id) => (id === 'addon-export-alexa' ? 'Alexa export' : undefined),
     }
-    const alexa: TransitionActor = { kind: 'addon', addonId: 'addon-export-alexa' }
+    const alexa: TransitionActor = {
+      kind: 'addon',
+      addonId: 'addon-export-alexa',
+    }
     expect(actuationActorLabel(alexa, book, PHRASES)).toBe('Alexa export')
     expect(actuationActorLabel({ kind: 'addon', addonId: 'x-unknown' }, book, PHRASES)).toBe(
       'x-unknown',
@@ -190,11 +195,18 @@ describe('actuation actors and outcomes', () => {
   })
 
   it('appends who an exporter acted for, the name when it has one', () => {
-    const book: ActuationNameBook = { ...NO_NAMES, addonName: () => 'Alexa export' }
+    const book: ActuationNameBook = {
+      ...NO_NAMES,
+      addonName: () => 'Alexa export',
+    }
     const named: TransitionActor = {
       kind: 'addon',
       addonId: 'addon-export-alexa',
-      onBehalf: { source: 'alexa', principalId: 'amzn1.X', principalName: 'Ada' },
+      onBehalf: {
+        source: 'alexa',
+        principalId: 'amzn1.X',
+        principalName: 'Ada',
+      },
     }
     expect(actuationActorLabel(named, book, PHRASES)).toBe('Alexa export · Ada')
     const anonymous: TransitionActor = {
@@ -351,7 +363,10 @@ describe('actuation clock and details', () => {
 })
 
 describe('a core block as the actor', () => {
-  const block: TransitionActor = { kind: 'addon', addonId: 'core-block-11b152f9-a3fe' }
+  const block: TransitionActor = {
+    kind: 'addon',
+    addonId: 'core-block-11b152f9-a3fe',
+  }
 
   it('says Automation, never the raw runner id, while the block is unresolved', () => {
     expect(actuationActorLabel(block, NO_NAMES, PHRASES)).toBe('Automation')
@@ -385,7 +400,10 @@ describe('a core block as the actor', () => {
       (id) => (id === 42 ? 'Hall sensor' : undefined),
       PHRASES.trigger,
     )
-    const book: ActuationNameBook = { ...NO_NAMES, blockActor: (id) => actors.get(id) }
+    const book: ActuationNameBook = {
+      ...NO_NAMES,
+      blockActor: (id) => actors.get(id),
+    }
     expect(actuationActorLabel(block, book, PHRASES)).toBe('Trigger: Hall sensor')
     expect(actuationActorLabel({ kind: 'addon', addonId: 'core-block-aaa' }, book, PHRASES)).toBe(
       'Night lights',
@@ -404,7 +422,12 @@ describe('a core block as the actor', () => {
         from: null,
         to: null,
         actor: block,
-        command: { commandId: 'c', method: 'toggle', args: {}, requestedAt: NOW },
+        command: {
+          commandId: 'c',
+          method: 'toggle',
+          args: {},
+          requestedAt: NOW,
+        },
       }),
       NOW,
       'en',
@@ -422,7 +445,12 @@ describe('a core block as the actor', () => {
         from: null,
         to: null,
         actor: block,
-        command: { commandId: 'd', method: 'noSuchMethod', args: {}, requestedAt: NOW },
+        command: {
+          commandId: 'd',
+          method: 'noSuchMethod',
+          args: {},
+          requestedAt: NOW,
+        },
       }),
       NOW,
       'en',
@@ -439,7 +467,12 @@ describe('a core block as the actor', () => {
         from: null,
         to: null,
         actor: block,
-        command: { commandId: 'e', method: 'toggle', args: {}, requestedAt: NOW },
+        command: {
+          commandId: 'e',
+          method: 'toggle',
+          args: {},
+          requestedAt: NOW,
+        },
       }),
       NOW,
       'it',
@@ -482,7 +515,15 @@ describe('a fired event (a button press)', () => {
   it('names the part of the device that fired', () => {
     const base = press(2)
     const view = actuationRow(
-      { ...base, fire: { eventType: 'single', sourceId: 'button_2', lastAt: base.at, count: 2 } },
+      {
+        ...base,
+        fire: {
+          eventType: 'single',
+          sourceId: 'button_2',
+          lastAt: base.at,
+          count: 2,
+        },
+      },
       NOW,
       'en',
       PHRASES,
@@ -564,7 +605,11 @@ describe('who operated a lock (the device principal)', () => {
   it('reads a device actor that carries the principal the same way', () => {
     const base = fired()
     const view = actuationRow(
-      { ...base, fire: undefined, actor: { kind: 'device', principal: who({}) } },
+      {
+        ...base,
+        fire: undefined,
+        actor: { kind: 'device', principal: who({}) },
+      },
       NOW,
       'en',
       PHRASES,
@@ -576,5 +621,57 @@ describe('who operated a lock (the device principal)', () => {
   it('renders a row written before the principal existed as it always did', () => {
     const view = actuationRow(fired(), NOW, 'en', PHRASES, NO_NAMES)
     expect(view.actor).toBe('The device')
+  })
+
+  it('names the user on a DERIVED lock-control row too (no fire, a device actor)', () => {
+    const derived: DeviceTransition = row({
+      id: 'd:9:1:lock-control:state',
+      at: NOW - 30_000,
+      capName: 'lock-control',
+      field: 'state',
+      from: 'locked',
+      to: 'unlocked',
+      outcome: 'device',
+      actor: { kind: 'device', principal: who({ name: 'Marco' }) },
+    })
+    const view = actuationRow(derived, NOW, 'en', PHRASES, NO_NAMES)
+    expect(view.actor).toBe('By Marco · PIN')
+    expect(view.userName).toBe('Marco')
+  })
+
+  describe('the "by user" filter', () => {
+    const rowsOf = (...principals: (DevicePrincipal | undefined)[]) =>
+      principals.map((principal, i) =>
+        actuationRow(
+          row({
+            id: `d:${i}`,
+            at: NOW - i * 1000,
+            capName: 'lock-control',
+            field: 'state',
+            from: 'locked',
+            to: 'unlocked',
+            outcome: 'device',
+            actor: {
+              kind: 'device',
+              ...(principal === undefined ? {} : { principal }),
+            },
+          }),
+          NOW,
+          'en',
+          PHRASES,
+          NO_NAMES,
+        ),
+      )
+
+    it('lists each user once, falls back to the slot, and skips rows naming no one', () => {
+      const rows = rowsOf(who({}), who({ name: null, userRef: '8' }), who({}), undefined)
+      expect(actuationUsers(rows)).toEqual(['Marco', '8'])
+    })
+
+    it('keeps only the chosen user rows; none chosen keeps all', () => {
+      const rows = rowsOf(who({}), who({ name: 'Ada' }), undefined)
+      expect(filterActuationsByUser(rows, 'Ada').map((r) => r.userName)).toEqual(['Ada'])
+      expect(filterActuationsByUser(rows, null)).toHaveLength(3)
+    })
   })
 })

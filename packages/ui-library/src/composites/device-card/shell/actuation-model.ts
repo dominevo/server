@@ -88,6 +88,8 @@ export interface ActuationRowView {
   /** A command row's outcome (Done / Failed), shown beside the actor; null for a transition row. */
   readonly result: string | null
   readonly actor: string
+  /** The lock user the row names (their name, else their slot), for the "by user" filter; null when it names none. */
+  readonly userName: string | null
   /** Where the actor is edited (an automation block); null when it has no page. */
   readonly actorHref: string | null
   /** HH:MM:SS: the row's exact time (the day is its header). */
@@ -265,6 +267,27 @@ export function actuationPrincipalLabel(
   return method
 }
 
+/** The user a principal names: the name, else the lock's slot; null when it names no one. */
+function principalUserName(principal: DevicePrincipal): string | null {
+  if (principal.name !== null && principal.name.trim().length > 0) return principal.name.trim()
+  return principal.userRef
+}
+
+/** The distinct users the rows name, in order of first appearance (the rows arrive newest first). */
+export function actuationUsers(rows: readonly ActuationRowView[]): readonly string[] {
+  const seen = new Set<string>()
+  for (const row of rows) if (row.userName !== null) seen.add(row.userName)
+  return [...seen]
+}
+
+/** The rows a user operated; no user selected keeps every row. */
+export function filterActuationsByUser(
+  rows: readonly ActuationRowView[],
+  user: string | null,
+): readonly ActuationRowView[] {
+  return user === null ? rows : rows.filter((row) => row.userName === user)
+}
+
 /** The principal a row carries: on its fire, or on a device actor. Old rows carry none. */
 function principalOf(transition: DeviceTransition): DevicePrincipal | undefined {
   if (transition.fire?.principal !== undefined) return transition.fire.principal
@@ -424,6 +447,7 @@ export function actuationRow(
     change: commandName === undefined ? change : '',
     result: commandName === undefined ? null : outcomeLabel(transition.outcome, phrases),
     actor,
+    userName: principal === undefined ? null : principalUserName(principal),
     actorHref,
     outcome: transition.outcome,
   }
@@ -518,7 +542,10 @@ export function blockActorsFrom(
 ): ReadonlyMap<string, ActuationBlockActor> {
   const actors = new Map<string, ActuationBlockActor>()
   for (const [id, name] of actionNamesFromList(blocks)) {
-    actors.set(`${CORE_BLOCK_ADDON_PREFIX}${id}`, { label: name, href: blockHref(id) })
+    actors.set(`${CORE_BLOCK_ADDON_PREFIX}${id}`, {
+      label: name,
+      href: blockHref(id),
+    })
   }
   for (const instance of triggers) {
     const labels = triggerSourceIds(instance)

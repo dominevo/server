@@ -30,6 +30,8 @@ import {
   actuationRow,
   blockActorsFrom,
   actuationSection,
+  actuationUsers,
+  filterActuationsByUser,
   mergeActuationPages,
   type ActuationAsk,
   type ActuationNameBook,
@@ -260,6 +262,7 @@ function ActuationRows({ rows }: ActuationRowsProps): ReactElement {
 /** The actuations of one device. The History view shows this instead of the values. */
 export function ActuationHistory({ deviceId }: ActuationHistoryProps): ReactElement | null {
   const t = useUiText()
+  const [user, setUser] = useState<string | null>(null)
   const presence = useCapabilityPresence('device-transitions')
   const query = trpc.deviceTransitions.listTransitions.useInfiniteQuery(
     { deviceId, limit: ACTUATION_PAGE_SIZE },
@@ -338,7 +341,11 @@ export function ActuationHistory({ deviceId }: ActuationHistoryProps): ReactElem
     }
   }, [namesQuery.data, addonsQuery.data, blockActors])
   const locale = uiLocale()
-  const rows = transitions.map((entry) => actuationRow(entry, Date.now(), locale, phrases, book))
+  const allRows = transitions.map((entry) => actuationRow(entry, Date.now(), locale, phrases, book))
+  const users = actuationUsers(allRows)
+  // A chosen user who has left the loaded pages filters nothing out of nothing: fall back to every row.
+  const activeUser = user !== null && users.includes(user) ? user : null
+  const rows = filterActuationsByUser(allRows, activeUser)
   const section = actuationSection(
     presence,
     listAsk(query.isPending, query.isError, transitions.length, query.hasNextPage),
@@ -370,6 +377,30 @@ export function ActuationHistory({ deviceId }: ActuationHistoryProps): ReactElem
         </p>
       ) : (
         <>
+          {users.length > 1 ? (
+            <div
+              role="group"
+              aria-label={t('uiLibrary.deviceCard.history.byUserFilter', 'Filter by user')}
+              className="flex flex-wrap gap-1"
+              data-testid="dc-actuation-user-filter"
+            >
+              {users.map((name) => (
+                <Button
+                  key={name}
+                  type="button"
+                  size="xs"
+                  variant={name === activeUser ? 'primary' : 'outline'}
+                  aria-pressed={name === activeUser}
+                  data-testid="dc-actuation-user-chip"
+                  onClick={() => setUser(name === activeUser ? null : name)}
+                >
+                  {t('uiLibrary.deviceCard.history.byUser', 'By {{name}}', {
+                    name,
+                  })}
+                </Button>
+              ))}
+            </div>
+          ) : null}
           <ActuationRows rows={rows} />
           {section.nextCursor === null ? null : (
             <Button
