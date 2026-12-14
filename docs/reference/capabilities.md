@@ -54,7 +54,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `device-runs` | 3 | — | — | — | — | `device-history` |
 | `device-state-refresh` | 2 | — | — | — | — | — |
 | `device-status` | 1 | ✓ | ✓ | 1 series | — | — |
-| `device-transitions` | 5 | — | — | — | — | `device-history` |
+| `device-transitions` | 6 | — | — | — | — | `device-history` |
 | `dishwasher` | 15 | ✓ | ✓ | 8 series | — | `bosch-home-connect` |
 | `do-not-disturb` | 2 | ✓ | ✓ | 1 series | — | — |
 | `doorbell` | 1 | ✓ | ✓ | none | — | — |

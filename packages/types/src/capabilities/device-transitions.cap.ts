@@ -4,6 +4,7 @@ import {
   TransitionActorKindSchema,
   TransitionOutcomeSchema,
 } from '../audit/device-transition.js'
+import { LockPrincipalSummarySchema } from '../audit/device-lock-operation.js'
 import { DeviceType } from '../device/device-type.js'
 import { hasOwnStateType } from '../device/device-grouping.js'
 import {
@@ -93,6 +94,20 @@ export const deviceTransitionsCapability = {
       z.object({
         transitions: z.array(DeviceTransitionSchema).readonly(),
         nextCursor: z.string().nullable(),
+      }),
+    ),
+    /**
+     * The users a lock has been seen to name, newest first (planning#1234): the rule editor's
+     * picker. Read from the lock-operations ledger device-history keeps for every provider, so it
+     * answers for a lock that was never asked for its user table and never wakes one. `complete`
+     * is false when the scan stopped at its bound with older rows unread. An answered empty list
+     * means no one has operated this lock yet; a failed read is an error, never an empty list.
+     */
+    listLockPrincipals: method(
+      z.object({ deviceId: z.number().int() }),
+      z.object({
+        principals: z.array(LockPrincipalSummarySchema).readonly(),
+        complete: z.boolean(),
       }),
     ),
     /** Fetch one stored command by id; null when absent (a derived change has no stored row). */

@@ -79,3 +79,21 @@ export function lockPrincipalOffered(sensorKinds: readonly string[] | undefined)
     sensorKinds !== undefined && sensorKinds.some((kind) => kind.trim().toLowerCase() === 'lock')
   )
 }
+
+/** The lock states an operation can leave the bolt in. */
+const STATES_AFTER: Readonly<Record<string, readonly string[]>> = {
+  lock: ['locked', 'locking'],
+  unlock: ['unlocked', 'unlocking', 'door-open'],
+  unbolt: ['unlocked', 'unlocking', 'door-open'],
+  unlatch: ['unlocked', 'unlocking', 'door-open'],
+}
+
+/**
+ * Does the operation the lock reported explain this state edge? An `unknown` operation agrees
+ * with any edge (the lock said something happened and not what); a named one must lead to the
+ * state, so a stale `lock` is never read as the cause of an unlock.
+ */
+export function lockOperationAgreesWithState(operation: string, state: string): boolean {
+  const states = STATES_AFTER[operation]
+  return states === undefined ? operation === 'unknown' : states.includes(state)
+}

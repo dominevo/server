@@ -11,6 +11,10 @@
  */
 import {
   type DeviceEventFire,
+  type DeviceLockOperation,
+  type DevicePrincipal,
+  lockOperationAgreesWithState,
+  type LockPrincipalSummary,
   type DeviceTransition,
   eventEmitterCapability,
   type IScopedLogger,
@@ -29,6 +33,7 @@ import type { FieldChange } from './change-coalescing.js'
 import type { DerivedChanges } from './derived-changes.js'
 import { deviceTransitionsRecordKinds } from './device-transitions-record-kinds.js'
 import type { EventFiresLedger } from './event-fires-ledger.js'
+import { LOCK_CAP_NAME, type LockOperationsLedger } from './lock-operations-ledger.js'
 import { sweepKindBefore } from './sweep-kind.js'
 
 /** The only caller `record` accepts: the hub kernel's device-manager states its own id. */
@@ -46,6 +51,8 @@ export interface TransitionsServiceDeps {
   readonly derived: Pick<DerivedChanges, 'read'>
   /** The fires of the device's own events: read as device rows, swept with the commands. */
   readonly fires: Pick<EventFiresLedger, 'page' | 'sweep'>
+  /** What each lock reported about who operated it: names the user of a derived lock row. */
+  readonly lockOps: Pick<LockOperationsLedger, 'window' | 'principals' | 'sweep'>
   /** Gives the thread back between delete slices; a spec counts it. */
   readonly yieldNow?: () => Promise<void>
 }
@@ -162,7 +169,11 @@ function commandKey(row: DeviceTransition): Keyed {
 }
 
 /** A derived change as a row: actor `device`, outcome `device`, an id that names what it is. */
-function changeKey(deviceId: number, change: FieldChange): Keyed {
+function changeKey(
+  deviceId: number,
+  change: FieldChange,
+  principal: DevicePrincipal | null,
+): Keyed {
   const id = `chg:${deviceId}:${change.at}:${change.capName}.${change.field}`
   return {
     key: { at: change.at, source: SOURCE_CHANGE, id },
@@ -175,9 +186,38 @@ function changeKey(deviceId: number, change: FieldChange): Keyed {
       from: change.from,
       to: change.to,
       outcome: 'device',
-      actor: { kind: 'device' },
+      actor: { kind: 'device', ...(principal !== null ? { principal } : {}) },
     },
   }
+}
+
+/** How far a lock's reported operation may sit from the state change it explains. */
+export const LOCK_OPERATION_SKEW_MS = 10_000
+
+const LOCK_STATE_FIELD = 'state'
+
+function isLockState(change: FieldChange): boolean {
+  return change.capName === LOCK_CAP_NAME && change.field === LOCK_STATE_FIELD
+}
+
+/**
+ * Who the lock says caused this state change: the operation closest in time that leads to the
+ * state it moved to. `null` when none is near enough or agrees - a stale operation is never
+ * read as the cause of a later edge.
+ */
+function principalOfChange(
+  change: FieldChange,
+  operations: readonly DeviceLockOperation[],
+): DevicePrincipal | null {
+  if (!isLockState(change) || typeof change.to !== 'string') return null
+  const to = change.to
+  let best: DeviceLockOperation | null = null
+  for (const op of operations) {
+    const skew = Math.abs(op.at - change.at)
+    if (skew > LOCK_OPERATION_SKEW_MS || !lockOperationAgreesWithState(op.operation, to)) continue
+    if (best === null || skew < Math.abs(best.at - change.at)) best = op
+  }
+  return best?.principal ?? null
 }
 
 /** A row of the event-fire ledger as a device row: `to` is the event, `fire` is its burst. */
@@ -479,15 +519,33 @@ export class TransitionsService {
       to: Math.min(input.atTo ?? now, now),
       capName: input.capName,
     })
+    const lockChanges = changes.filter(isLockState)
+    const operations =
+      lockChanges.length === 0
+        ? []
+        : await this.deps.lockOps.window(
+            input.deviceId,
+            lockChanges.reduce((low, c) => Math.min(low, c.at), Infinity) - LOCK_OPERATION_SKEW_MS,
+            lockChanges.reduce((high, c) => Math.max(high, c.at), -Infinity) +
+              LOCK_OPERATION_SKEW_MS,
+          )
     const rows = changes
       .filter((c) => input.atTo === undefined || c.at < input.atTo)
       .filter((c) => input.atFrom === undefined || c.at >= input.atFrom)
-      .map((c) => changeKey(input.deviceId, c))
+      .map((c) => changeKey(input.deviceId, c, principalOfChange(c, operations)))
       .toSorted((a, b) => compareKeys(b.key, a.key))
       .filter((k) => after === null || compareKeys(k.key, after) < 0)
     return (async function* () {
       for (const row of rows) yield row
     })()
+  }
+
+  /** The users the lock has been seen to name, newest first: the rule editor's picker. */
+  async listLockPrincipals(deviceId: number): Promise<{
+    readonly principals: readonly LockPrincipalSummary[]
+    readonly complete: boolean
+  }> {
+    return this.deps.lockOps.principals(deviceId)
   }
 
   /** The fleet page: stored commands only. A device's own changes are derived per device. */
@@ -556,7 +614,8 @@ export class TransitionsService {
       cutoff,
       this.deps.yieldNow ?? yieldToEventLoop,
     )
-    return commands + (await this.deps.fires.sweep(cutoff))
+    const fires = await this.deps.fires.sweep(cutoff)
+    return commands + fires + (await this.deps.lockOps.sweep(cutoff))
   }
 
   /** The D865 hook body: how many transition rows the removal deleted. */

@@ -51,6 +51,7 @@ import { HistoryRuntime } from './runtime/history-runtime.js'
 import { DeviceRunsService } from './runs/device-runs-service.js'
 import { DerivedChanges } from './transitions/derived-changes.js'
 import { EventFiresLedger } from './transitions/event-fires-ledger.js'
+import { LockOperationsLedger } from './transitions/lock-operations-ledger.js'
 import { HistoryChangePort } from './transitions/history-change-port.js'
 import { TransitionsService } from './transitions/transitions-service.js'
 import { parseRawOverride, readRawOverrides } from './retention/device-raw-overrides.js'
@@ -103,6 +104,7 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
   private runs: DeviceRunsService | null = null
   private transitions: TransitionsService | null = null
   private fires: EventFiresLedger | null = null
+  private lockOps: LockOperationsLedger | null = null
   private unsubscribeFires: (() => void) | null = null
 
   /** This instance's readiness generation (the base class keeps its own private). */
@@ -250,6 +252,8 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
       listRecentTransitions: async (input) => this.requireTransitions().listRecent(input),
       record: async (input) => this.requireTransitions().record(callerOf(input), input.transitions),
       getStatus: async () => this.requireTransitions().status(),
+      listLockPrincipals: async (input) =>
+        this.requireTransitions().listLockPrincipals(input.deviceId),
     }
     const retentionSource: IRetentionSourceProvider = {
       listRetentionKnobs: async (input) => {
@@ -273,7 +277,14 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
         const deviceRuns = (await this.runs?.removeDevice(input.deviceId)) ?? 0
         const deviceTransitions = (await this.transitions?.removeDevice(input.deviceId)) ?? 0
         const deviceEventFires = (await this.fires?.removeDevice(input.deviceId)) ?? 0
-        if (series > 0 || deviceRuns > 0 || deviceTransitions > 0 || deviceEventFires > 0) {
+        const deviceLockOperations = (await this.lockOps?.removeDevice(input.deviceId)) ?? 0
+        if (
+          series > 0 ||
+          deviceRuns > 0 ||
+          deviceTransitions > 0 ||
+          deviceEventFires > 0 ||
+          deviceLockOperations > 0
+        ) {
           this.ctx.logger.info('device-history: removed the history of a deleted device', {
             tags: { deviceId: input.deviceId },
             meta: {
@@ -282,13 +293,20 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
                 deviceRuns,
                 deviceTransitions,
                 deviceEventFires,
+                deviceLockOperations,
               },
               deletedAt: input.deletedAt,
             },
           })
         }
         return {
-          counts: { series, deviceRuns, deviceTransitions, deviceEventFires },
+          counts: {
+            series,
+            deviceRuns,
+            deviceTransitions,
+            deviceEventFires,
+            deviceLockOperations,
+          },
         }
       },
       listDeviceData: async () => [
@@ -309,6 +327,11 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
         })),
         ...((await this.fires?.countByDevice()) ?? []).map(({ deviceId, count }) => ({
           store: 'event-fires',
+          deviceId,
+          count,
+        })),
+        ...((await this.lockOps?.countByDevice()) ?? []).map(({ deviceId, count }) => ({
+          store: 'lock-operations',
           deviceId,
           count,
         })),
@@ -375,7 +398,9 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     this.runs = runs
     const fires = await this.openFires()
     this.fires = fires
-    const transitions = await this.openTransitions(runtime, fires)
+    const lockOps = await this.openLockOps()
+    this.lockOps = lockOps
+    const transitions = await this.openTransitions(runtime, fires, lockOps)
     this.transitions = transitions
     runtime.retentionJob.attachTransitions(transitions)
     const settings = this.ctx.settings
@@ -392,6 +417,8 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
         const at = event.timestamp instanceof Date ? event.timestamp.getTime() : Date.now()
         runtime.capture.handleState(deviceId, capName, slice, at)
         runs.handleState(deviceId, capName, slice, at)
+        // A lock names who operated it on its slice: every provider, one signal.
+        lockOps.handleState(deviceId, capName, slice)
       },
     )
     // A device's own event (a button press) has no state series: it is a row of the fire
@@ -474,9 +501,23 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     return fires
   }
 
+  private async openLockOps(): Promise<LockOperationsLedger> {
+    const records = this.ctx.records
+    if (records === undefined) {
+      throw new Error('device-history needs ctx.records on the hub for the lock-operations ledger')
+    }
+    const lockOps = new LockOperationsLedger({
+      records,
+      logger: this.ctx.logger,
+    })
+    await lockOps.open()
+    return lockOps
+  }
+
   private async openTransitions(
     runtime: HistoryRuntime,
     fires: EventFiresLedger,
+    lockOps: LockOperationsLedger,
   ): Promise<TransitionsService> {
     const { ctx } = this
     const records = ctx.records
@@ -488,6 +529,7 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
       logger: ctx.logger,
       clock: () => Date.now(),
       fires,
+      lockOps,
       derived: new DerivedChanges(
         new HistoryChangePort({
           registry: runtime.registry,
@@ -507,6 +549,7 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     this.unsubscribeFires?.()
     this.unsubscribeFires = null
     await this.fires?.stop()
+    await this.lockOps?.stop()
     await this.runs?.stop()
     await this.runtime?.stop()
   }
@@ -519,6 +562,7 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     this.runsProvider = null
     this.transitions = null
     this.fires = null
+    this.lockOps = null
   }
 
   protected override scopedSettingsCapabilities(): readonly string[] {

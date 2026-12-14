@@ -271,6 +271,7 @@ export * from './keychain/index.js'
 export * from './records/index.js'
 export * from './audit/device-principal.js'
 export * from './audit/device-transition.js'
+export * from './audit/device-lock-operation.js'
 export * from './migrations/migration.js'
 export * from './migrations/migration-record-edits.js'
 export * from './migrations/addon-migration.js'
@@ -2574,6 +2575,7 @@ export {
   type LockUserMatch,
   LockUserMatchSchema,
   lockMethodMatches,
+  lockOperationAgreesWithState,
   lockPrincipalOffered,
   lockUserMatches,
 } from './notification/lock-principal-match.js'

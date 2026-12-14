@@ -1358,6 +1358,9 @@ export const useDeviceStatusGetStatus: typeof trpc.deviceStatus.getStatus.useQue
 /** Generated alias around `trpc.deviceTransitions.listTransitions.useQuery`. */
 export const useDeviceTransitionsListTransitions: typeof trpc.deviceTransitions.listTransitions.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTransitions.listTransitions.useQuery)
 
+/** Generated alias around `trpc.deviceTransitions.listLockPrincipals.useQuery`. */
+export const useDeviceTransitionsListLockPrincipals: typeof trpc.deviceTransitions.listLockPrincipals.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTransitions.listLockPrincipals.useQuery)
+
 /** Generated alias around `trpc.deviceTransitions.getTransition.useQuery`. */
 export const useDeviceTransitionsGetTransition: typeof trpc.deviceTransitions.getTransition.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTransitions.getTransition.useQuery)
 

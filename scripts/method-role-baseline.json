@@ -486,6 +486,7 @@
   "deviceStatus.getStatus": "device",
   "deviceTransitions.getStatus": "admin",
   "deviceTransitions.getTransition": "device",
+  "deviceTransitions.listLockPrincipals": "device",
   "deviceTransitions.listRecentTransitions": "admin",
   "deviceTransitions.listTransitions": "device",
   "deviceTransitions.record": "admin",

@@ -9,6 +9,7 @@ import { type CapturedLog, recordingLogger } from '../../__tests__/support/real-
 import { DAY_MS } from '../../time/bucket-time.js'
 import type { FieldChange } from '../change-coalescing.js'
 import { EventFiresLedger } from '../event-fires-ledger.js'
+import { LockOperationsLedger } from '../lock-operations-ledger.js'
 import { KERNEL_CALLER, TransitionsService } from '../transitions-service.js'
 
 const T0 = Date.UTC(2026, 10, 1, 12, 0, 0)
@@ -51,9 +52,12 @@ async function makeRig(changes: readonly FieldChange[] = []) {
     now: () => receiveClock,
   })
   await fires.open()
+  const lockOps = new LockOperationsLedger({ records, logger: recordingLogger(logs) })
+  await lockOps.open()
   const service = new TransitionsService({
     records,
     fires,
+    lockOps,
     logger: recordingLogger(logs),
     clock: () => T0 + 1_000_000,
     derived: {
@@ -65,7 +69,7 @@ async function makeRig(changes: readonly FieldChange[] = []) {
     },
   })
   await service.open()
-  return { service, fires, logs, yields: () => yields }
+  return { service, fires, lockOps, logs, yields: () => yields }
 }
 
 describe('record', () => {

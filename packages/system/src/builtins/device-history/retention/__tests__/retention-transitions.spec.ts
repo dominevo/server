@@ -54,6 +54,11 @@ async function rig() {
       page: async () => ({ records: [], nextCursor: null }),
       sweep: async () => 0,
     },
+    lockOps: {
+      window: async () => [],
+      principals: async () => ({ principals: [], complete: true }),
+      sweep: async () => 0,
+    },
   })
   await service.open()
   h.runtime.retentionJob.attachTransitions(service)

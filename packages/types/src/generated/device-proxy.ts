@@ -665,6 +665,7 @@ export function createDeviceProxy(
 
   const deviceTransitionsInterface = {
     listTransitions: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-transitions', 'deviceTransitions', 'listTransitions', 'query', input, undefined, options),
+    listLockPrincipals: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-transitions', 'deviceTransitions', 'listLockPrincipals', 'query', input, undefined, options),
     getTransition: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-transitions', 'deviceTransitions', 'getTransition', 'query', input, undefined, options),
     listRecentTransitions: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-transitions', 'deviceTransitions', 'listRecentTransitions', 'query', input, undefined, options),
     record: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-transitions', 'deviceTransitions', 'record', 'mutation', input, undefined, options),

@@ -5801,6 +5801,16 @@ export function createCapRouter_deviceTransitions(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listTransitions(methodInput as any)
       }),
+    listLockPrincipals: protectedProcedure
+      .input(deviceTransitionsCapability.methods.listLockPrincipals.input.loose())
+      .output(deviceTransitionsCapability.methods.listLockPrincipals.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-transitions', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listLockPrincipals(methodInput as any)
+      }),
     getTransition: protectedProcedure
       .input(deviceTransitionsCapability.methods.getTransition.input.loose())
       .output(deviceTransitionsCapability.methods.getTransition.output)

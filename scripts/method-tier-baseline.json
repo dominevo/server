@@ -452,6 +452,7 @@
   "deviceStateRefresh.resubscribe": "admin",
   "deviceTransitions.getStatus": "admin",
   "deviceTransitions.getTransition": "protected",
+  "deviceTransitions.listLockPrincipals": "protected",
   "deviceTransitions.listRecentTransitions": "admin",
   "deviceTransitions.listTransitions": "protected",
   "deviceTransitions.record": "admin",
