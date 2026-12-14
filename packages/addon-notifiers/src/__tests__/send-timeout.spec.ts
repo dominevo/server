@@ -93,7 +93,7 @@ describe('a delivery timeout', () => {
 
     const pending = provider.send({
       targetId: 'hook-1',
-      notification: { title: 't', body: 'b', deviceId: 615 },
+      notification: { title: 't', body: 'b', format: 'text', priority: 3, deviceId: 615 },
     })
     await vi.advanceTimersByTimeAsync(DEFAULT_OUTPUT_TIMEOUT_MS)
     const result = await pending
