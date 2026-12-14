@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A camera probe or adopt of a scanned candidate refuses params that set where the password goes (port, uid, address, discovery) and shows where it was sent
+
 ## [0.1.35] - 2026-12-13
 
 ### Changed

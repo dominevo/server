@@ -73,15 +73,22 @@ values) and `configure_camera_probe`.
 **A drop goes only to an address the operator saw (binding to the host).** A
 drop is bound to the provider and field, and the address it is sent to is
 bound too: a scanned candidate keeps the values the scan gave it, so `params`
-may not set a key its prefilled config already has (its address above all),
-on the probe and on adopt, and the refusal names the key. A manual camera has
+may not set a key its prefilled config already has, and may not set ANY
+routing key whether or not the scan prefilled it: a form field of type
+host/url/probe, or a key (case-insensitive) host, hostname, ip, address,
+addr, port, url, uid, server, endpoint or containing "discovery" (a Reolink
+candidate prefills `host` but not `port` or `uid`, which would redirect the
+password to another service or through the relay to another camera). One
+predicate, `isRoutingField`, serves the probe and adopt, and the refusal names
+the key. The adopt preview and a candidate probe's answer carry `sendsTo`, the
+effective non-secret config the password goes with. A manual camera has
 no scanned address, so the operator confirms the one that is typed: the adopt
 preview shows the non-secret `params` values and the manual `config`, and a
 probe of a manual camera that carries a drop is gated the same way (preview
 with the address and the drop state, then `confirm_token`). A probe of a
 scanned candidate, or one with no drop, stays ungated. The probe scrub also
-covers the form-encoded, lowercase-hex, JSON, HTML-entity and
-reserved-character forms. A batch that stops midway names the cameras it had
+covers the form-encoded, `~`/`%7E`, any-case and mixed-case hex, JSON (`\/`,
+`\uXXXX`), named and numeric HTML-entity and reserved-character forms. A batch that stops midway names the cameras it had
 already adopted next to the error. TLS is judged on the parsed protocol.
 
 ## Consequences

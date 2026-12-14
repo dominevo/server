@@ -23,7 +23,7 @@ import {
 import { z } from 'zod'
 import {
   isSetupCandidate,
-  overriddenKeys,
+  refusedParamKeys,
   overrideReason,
   scanCandidate,
   type ScannedCandidate,
@@ -115,11 +115,46 @@ function variantsOf(value: string): readonly string[] {
   return [...new Set(all)].filter((v) => v !== '').toSorted((x, y) => y.length - x.length)
 }
 
+const regexEscape = (v: string): string => v.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')
+/** A hex string matched in either case, digit by digit. */
+const hexAnyCase = (h: string): string =>
+  h.replace(/[a-f]/gi, (c) => `[${c.toLowerCase()}${c.toUpperCase()}]`)
+const NAMED_ENTITIES: { readonly [char: string]: readonly string[] } = {
+  '&': ['&amp;'],
+  '<': ['&lt;'],
+  '>': ['&gt;'],
+  '"': ['&quot;'],
+  "'": ['&apos;'],
+}
+
+/** Every spelling one character may take in a provider message, as a regex alternation. */
+function charForms(char: string): string {
+  const cp = char.codePointAt(0) ?? 0
+  const forms = [regexEscape(char)]
+  const uri = cp < 0x80 ? `%${cp.toString(16).padStart(2, '0')}` : encodeURIComponent(char)
+  forms.push(hexAnyCase(regexEscape(uri)))
+  if (char === ' ') forms.push('\\+')
+  const units = Array.from({ length: char.length }, (_, i) => char.charCodeAt(i))
+  forms.push(units.map((u) => `\\\\${'u'}${hexAnyCase(u.toString(16).padStart(4, '0'))}`).join(''))
+  forms.push(regexEscape(JSON.stringify(char).slice(1, -1)))
+  forms.push(`&#0*${cp};`, `&#[xX]0*${hexAnyCase(cp.toString(16))};`)
+  for (const named of NAMED_ENTITIES[char] ?? []) forms.push(regexEscape(named))
+  if (char === "'") forms.push('&#39;')
+  return `(?:${[...new Set(forms)].join('|')})`
+}
+
+/** One regex for a value in which each character may be spelled any of the ways above, mixed freely. */
+function spellingsOf(value: string): RegExp {
+  return new RegExp(Array.from(value).map(charForms).join(''), 'g')
+}
+
 /** Remove every literal occurrence of each value in those forms, then cut to the limit. */
 export function scrubDropValues(textIn: string, values: readonly string[]): string {
   let out = textIn
   for (const value of values) {
+    if (value === '') continue
     for (const form of variantsOf(value)) out = out.split(form).join(REMOVED)
+    out = out.replace(spellingsOf(value), REMOVED)
   }
   return out.slice(0, PROBE_TEXT_LIMIT)
 }
@@ -139,6 +174,8 @@ export interface ProbeCredentialsResult {
   readonly labels?: readonly string[]
   readonly error?: string
   readonly note?: string
+  /** The non-secret config the provider was tried with: where the password went. */
+  readonly sendsTo?: { readonly [key: string]: unknown }
 }
 
 export interface ProbeStreamsResult {
@@ -237,8 +274,6 @@ async function prepare(
     addonId = item.addonId
     type = item.candidate.type
     prefilled = item.candidate.prefilledConfig
-    const replaced = overriddenKeys(prefilled, args.params ?? {})
-    if (replaced.length > 0) return refuse(overrideReason(replaced))
   } else if (args.manual !== undefined) {
     addonId = args.manual.addonId
     candidateId = `manual::${addonId}`
@@ -249,6 +284,10 @@ async function prepare(
 
   const fields = await readForm(client, addonId, type)
   if (fields === null) return refuse(`the creation form of ${addonId} could not be read`)
+  if (args.candidateId !== undefined) {
+    const refused = refusedParamKeys(fields, prefilled, args.params ?? {})
+    if (refused.length > 0) return refuse(overrideReason(refused))
+  }
   const split = splitConfig(fields, { ...prefilled, ...args.params })
   const secretKeys = splitConfig(fields, args.params ?? {}).suppliedSecretKeys
   if (secretKeys.length > 0) {
@@ -318,14 +357,20 @@ async function runProbe(
         field: field.key,
         status: parsed.data.status,
         ...(parsed.data.labels !== undefined
-          ? { labels: parsed.data.labels.map((l) => scrubDropValues(l, values)) }
+          ? {
+              labels: parsed.data.labels.map((l) => scrubDropValues(l, values)),
+            }
           : {}),
         ...(parsed.data.error !== undefined
           ? { error: scrubDropValues(parsed.data.error, values) }
           : {}),
       })
     } catch (err) {
-      probes.push({ field: field.key, status: 'unavailable', error: rejectionReason(err) })
+      probes.push({
+        field: field.key,
+        status: 'unavailable',
+        error: rejectionReason(err),
+      })
     }
   }
   const first = probes.length === 1 ? probes[0] : undefined
@@ -333,6 +378,7 @@ async function runProbe(
     status: probes.every((p) => p.status === 'ok') ? 'ok' : 'error',
     provider: addonId,
     probes,
+    sendsTo: prepared.safe,
     ...(first?.labels !== undefined ? { labels: first.labels } : {}),
     ...(first?.error !== undefined ? { error: first.error } : {}),
   }
@@ -351,7 +397,10 @@ function manualProbeSpec(
     async dryRun(args): Promise<DryRunOutcome> {
       const prepared = await prepare(ctx, connection, args)
       if ('status' in prepared)
-        return { confirmable: false, describe: { problems: [prepared.reason] } }
+        return {
+          confirmable: false,
+          describe: { problems: [prepared.reason] },
+        }
       return {
         confirmable: true,
         describe: {
@@ -398,7 +447,7 @@ export async function configureCameraProbe(
 export function registerCameraProbeTool(server: McpServer, ctx: McpContext): void {
   server.tool(
     PROBE_CAMERA_TOOL,
-    'Try a camera before adding it, or read its streams after. Before: pass a `candidateId` from configure_camera_scan (or `manual` {addonId, config}) with the same `params` and `secretDrops` you would give configure_camera_adopt; the provider\'s own credential/detect probe runs with the pasted password and answers ok / error with its labels and message. The message is shown with every occurrence of the password removed and cut to 300 characters (a narrower guarantee than the write tools give); the drop is NOT consumed, so the same drop serves the later adopt. After: pass `deviceId` and get each stream\'s resolution, codec and frame rate (no URL). Changes nothing on the hub. A candidate keeps the address the scan found (its `params` cannot replace it). A `manual` camera with a drop is previewed first (its address and the drop state) and runs with `confirm_token`. A form with no probe answers "no probe available". Needs an admin `dominevo login`.',
+    'Try a camera before adding it, or read its streams after. Before: pass a `candidateId` from configure_camera_scan (or `manual` {addonId, config}) with the same `params` and `secretDrops` you would give configure_camera_adopt; the provider\'s own credential/detect probe runs with the pasted password and answers ok / error with its labels and message. The message is shown with every occurrence of the password removed and cut to 300 characters (a narrower guarantee than the write tools give); the drop is NOT consumed, so the same drop serves the later adopt. After: pass `deviceId` and get each stream\'s resolution, codec and frame rate (no URL). Changes nothing on the hub. A candidate keeps the address the scan found: its `params` cannot set a routing key (host, port, uid, url, discovery) whether or not the scan prefilled it, and the answer carries `sendsTo`, the non-secret config the password went with. A `manual` camera with a drop is gated: previewed first (its address and the drop state), then run with `confirm_token`, and it needs --allow-mutations. A form with no probe answers "no probe available". Needs an admin `dominevo login`.',
     {
       candidateId: z.string().min(1).optional(),
       manual: z

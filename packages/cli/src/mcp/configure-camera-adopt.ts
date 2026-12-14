@@ -471,6 +471,8 @@ interface PlannedItem {
   readonly problem?: string
   /** The non-secret `params` this candidate's form takes. */
   readonly extra: { readonly [key: string]: unknown }
+  /** The effective non-secret config the camera is added with: where a password goes. */
+  readonly sendsTo: { readonly [key: string]: unknown }
   /** The drops that fill this candidate. */
   readonly fills: readonly CreationDrop[]
   readonly secretParamKeys: readonly string[]
@@ -491,8 +493,58 @@ export function overriddenKeys(
   return Object.keys(params).filter((k) => Object.hasOwn(prefilled, k))
 }
 
+const ROUTING_FIELD_TYPES: ReadonlySet<string> = new Set([
+  'host',
+  'hostname',
+  'ip',
+  'url',
+  'probe',
+  'discovery',
+])
+const ROUTING_KEY_NAMES: ReadonlySet<string> = new Set([
+  'host',
+  'hostname',
+  'ip',
+  'address',
+  'addr',
+  'port',
+  'url',
+  'uid',
+  'server',
+  'endpoint',
+])
+
+/**
+ * Whether a creation-form field decides WHERE the hub connects (an address, a port, a UID reached through
+ * a relay, a discovery method, anything the form tests with a probe). The one predicate adopt and probe
+ * share (D1179): a password follows these fields, so a candidate's `params` never set them.
+ */
+export function isRoutingField(key: string, type: string | undefined): boolean {
+  if (type !== undefined && ROUTING_FIELD_TYPES.has(type.toLowerCase())) return true
+  const name = key.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return ROUTING_KEY_NAMES.has(name) || name.includes('discovery')
+}
+
+/** The keys of `params` that set a routing field of the form, whether or not the scan prefilled them. */
+export function routingKeys(
+  fields: readonly FormField[],
+  params: { readonly [key: string]: unknown },
+): readonly string[] {
+  const types = new Map(fields.map((f) => [f.key, f.type]))
+  return Object.keys(params).filter((k) => isRoutingField(k, types.get(k)))
+}
+
+/** The keys a candidate's `params` may not carry: a prefilled one, or any routing field. */
+export function refusedParamKeys(
+  fields: readonly FormField[],
+  prefilled: { readonly [key: string]: unknown },
+  params: { readonly [key: string]: unknown },
+): readonly string[] {
+  return [...new Set([...overriddenKeys(prefilled, params), ...routingKeys(fields, params)])]
+}
+
 export function overrideReason(keys: readonly string[]): string {
-  return `params ${keys.join(', ')} would replace what the scan found for this camera (its address or login): a candidate keeps the values the scan gave it, so a password can only go to that address. Add the camera with manual to use another address.`
+  return `params ${keys.join(', ')} set where the hub connects or replace what the scan found for this camera (its address, port, UID or login): a candidate keeps the values the scan gave it, so a password can only go where the scan pointed. Add the camera with manual to use another address.`
 }
 
 async function planItems(
@@ -508,6 +560,7 @@ async function planItems(
         item: null,
         verdict: null,
         extra: {},
+        sendsTo: {},
         fills: [],
         secretParamKeys: [],
         unknownParamKeys: [],
@@ -534,7 +587,9 @@ async function planItems(
       const split = splitConfig(fields ?? [], batch.params)
       const extra = setup ? {} : split.safe
       const problems: string[] = []
-      const replaced = setup ? [] : overriddenKeys(item.candidate.prefilledConfig, batch.params)
+      const replaced = setup
+        ? []
+        : refusedParamKeys(fields ?? [], item.candidate.prefilledConfig, batch.params)
       if (replaced.length > 0) problems.push(`${candidateId}: ${overrideReason(replaced)}`)
       const seen = new Set<string>()
       for (const fill of fills) {
@@ -549,6 +604,12 @@ async function planItems(
         item,
         verdict: judge(item.candidate, fields, supplied),
         extra,
+        sendsTo: Object.fromEntries(
+          Object.entries({
+            ...item.candidate.prefilledConfig,
+            ...extra,
+          }).filter(([k]) => !isSecretParam(k, fields)),
+        ),
         fills,
         secretParamKeys: split.suppliedSecretKeys,
         unknownParamKeys: split.unknownKeys,
@@ -922,6 +983,7 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
       const problems = [...batchProblems(plans, params)]
       const skipped: AdoptItemResult[] = []
       const lands: { [candidateId: string]: unknown } = {}
+      const sendsTo: { [candidateId: string]: unknown } = {}
       const secrets: { [candidateId: string]: { [field: string]: string } } = {}
       const willAdopt: string[] = []
       const states = await dropStates(door, loaded.drops)
@@ -949,6 +1011,7 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
           continue
         }
         willAdopt.push(plan.candidateId)
+        sendsTo[plan.candidateId] = plan.sendsTo
         lands[plan.candidateId] = landing.ok
           ? describeLanding(landing.value)
           : { problem: landing.reason }
@@ -985,6 +1048,7 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
           willAdopt,
           expectedDevices: willAdopt.length,
           lands,
+          sendsTo,
           ...(loaded.drops.length > 0 ? { secrets, drops: dropViews } : {}),
           ...(Object.keys(params).length > 0 ? { params: shownParams(plans, params) } : {}),
           skipped,

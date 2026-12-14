@@ -21,6 +21,9 @@ const form = (withProbe: boolean) => ({
       fields: [
         { type: 'text', key: 'host', label: 'Host' },
         { type: 'password', key: 'password', label: 'Password' },
+        { type: 'number', key: 'port', label: 'Port' },
+        { type: 'text', key: 'udpDiscoveryMethod', label: 'Discovery' },
+        { type: 'text', key: 'channel', label: 'Channel' },
         ...(withProbe ? [{ type: 'probe', key: 'uid', label: 'Detect' }] : []),
       ],
     },
@@ -183,6 +186,37 @@ describe('configure_camera_probe', () => {
     expect(r.hub.calls.some((c) => c.path === 'deviceManager.testCreationField')).toBe(false)
   })
 
+  it('BINDING: a candidate refuses ANY routing key in params, prefilled or not, and the hub is never called', async () => {
+    const r = await rig({ status: 'ok' })
+    const id = await drop(r, SECRET)
+    for (const key of ['port', 'uid', 'udpDiscoveryMethod']) {
+      const out = await configureCameraProbe(r.ctx, {
+        candidateId: 'provider-reolink::a',
+        params: { [key]: '9' },
+        secretDrops: [{ dropId: id }],
+      })
+      expect(out, key).toMatchObject({ status: 'refused' })
+      expect(JSON.stringify(out), key).toContain(key)
+      expect(JSON.stringify(out), key).toContain('where the hub connects')
+    }
+    expect(r.hub.calls.some((c) => c.path === 'deviceManager.testCreationField')).toBe(false)
+  })
+
+  it('a candidate probe with a drop says where it sent the password (sendsTo), without the password', async () => {
+    const r = await rig({ status: 'ok' })
+    const id = await drop(r, SECRET)
+    const out = await configureCameraProbe(r.ctx, {
+      candidateId: 'provider-reolink::a',
+      params: { channel: '2' },
+      secretDrops: [{ dropId: id }],
+    })
+    expect(out).toMatchObject({
+      status: 'ok',
+      sendsTo: { host: '192.0.2.10', channel: '2' },
+    })
+    expect(JSON.stringify(out)).not.toContain(SECRET)
+  })
+
   it('BINDING: a manual probe with a drop is only previewed until the operator confirms, and the preview shows the address', async () => {
     const r = await rig({ status: 'ok', labels: ['Lens 1'] })
     const id = await drop(r, SECRET)
@@ -196,7 +230,10 @@ describe('configure_camera_probe', () => {
     expect(JSON.stringify(dry)).not.toContain(SECRET)
     expect(r.hub.calls.some((c) => c.path === 'deviceManager.testCreationField')).toBe(false)
     const done = await configureCameraProbe(r.ctx, args, dryRunOf(dry).token)
-    expect(done).toMatchObject({ status: 'executed', result: { status: 'ok' } })
+    expect(done).toMatchObject({
+      status: 'executed',
+      result: { status: 'ok' },
+    })
     const call = r.hub.calls.find((c) => c.path === 'deviceManager.testCreationField')
     expect(JSON.stringify(call?.input)).toContain('198.51.100.7')
     expect(JSON.stringify(call?.input)).toContain(SECRET)
@@ -243,6 +280,52 @@ describe('scrubDropValues', () => {
     for (const variant of forms) {
       const out = scrubDropValues(`reason: ${variant} end`, [TRICKY])
       expect(out).not.toContain(variant)
+      expect(out).toContain('end')
+    }
+  })
+
+  it('removes the tilde, JSON \\u escapes, numeric and named HTML entities and mixed-case hex', () => {
+    const PW = `a~b&c"d'e/f+g`
+    const hexMixed = (v: string) =>
+      Array.from(v)
+        .map((c, i) => {
+          if (/[A-Za-z0-9]/.test(c)) return c
+          const h = `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`
+          return i % 2 === 0 ? h.toUpperCase() : h.toLowerCase()
+        })
+        .join('')
+    const uni = (v: string, up: boolean) =>
+      Array.from(v)
+        .map((c) => {
+          const h = c.charCodeAt(0).toString(16).padStart(4, '0')
+          return `\\u${up ? h.toUpperCase() : h}`
+        })
+        .join('')
+    const ent = (v: string, mode: 'dec' | 'hex' | 'HEX') =>
+      Array.from(v)
+        .map((c) => {
+          const n = c.charCodeAt(0)
+          return mode === 'dec'
+            ? `&#${n};`
+            : mode === 'hex'
+              ? `&#x${n.toString(16)};`
+              : `&#X${n.toString(16).toUpperCase()};`
+        })
+        .join('')
+    const forms = [
+      PW.replace(/~/g, '%7E'),
+      PW.replace(/~/g, '%7e'),
+      hexMixed(PW),
+      uni(PW, false),
+      uni(PW, true),
+      ent(PW, 'dec'),
+      ent(PW, 'hex'),
+      ent(PW, 'HEX'),
+      PW.replace(/"/g, '&#34;').replace(/'/g, '&apos;'),
+    ]
+    for (const variant of forms) {
+      const out = scrubDropValues(`reason: ${variant} end`, [PW])
+      expect(out, variant).not.toContain(variant)
       expect(out).toContain('end')
     }
   })

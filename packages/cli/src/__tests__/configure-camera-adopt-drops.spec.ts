@@ -26,6 +26,9 @@ const FORM = {
         { type: 'text', key: 'host', label: 'Host' },
         { type: 'password', key: 'password', label: 'Password' },
         { type: 'text', key: 'channel', label: 'Channel' },
+        { type: 'number', key: 'port', label: 'Port' },
+        { type: 'text', key: 'uid', label: 'UID' },
+        { type: 'text', key: 'udpDiscoveryMethod', label: 'Discovery' },
       ],
     },
   ],
@@ -313,7 +316,11 @@ describe('configure_camera_adopt with a secret drop', () => {
     const id = await drop(r, SECRET)
     const dry = await adoptCameras(
       r.ctx,
-      { candidateIds: [A], params: { host: '198.51.100.5' }, secretDrops: [{ dropId: id }] },
+      {
+        candidateIds: [A],
+        params: { host: '198.51.100.5' },
+        secretDrops: [{ dropId: id }],
+      },
       undefined,
     )
     expect(dryRunOf(dry).token).toBeUndefined()
@@ -321,10 +328,52 @@ describe('configure_camera_adopt with a secret drop', () => {
     expect(r.hub.calls.filter((c) => WRITE_PATHS.has(c.path))).toEqual([])
     const shown = await adoptCameras(
       r.ctx,
-      { candidateIds: [A], params: { channel: '5' }, secretDrops: [{ dropId: id }] },
+      {
+        candidateIds: [A],
+        params: { channel: '5' },
+        secretDrops: [{ dropId: id }],
+      },
       undefined,
     )
     expect(JSON.stringify(dryRunOf(shown).describe)).toContain('"channel":"5"')
+  })
+
+  it('BINDING: a candidate params cannot set ANY routing key, prefilled or not (port, uid, discovery), and the preview names it', async () => {
+    const r = await rig()
+    const id = await drop(r, SECRET)
+    for (const key of ['port', 'uid', 'udpDiscoveryMethod']) {
+      const dry = await adoptCameras(
+        r.ctx,
+        {
+          candidateIds: [A],
+          params: { [key]: '9' },
+          secretDrops: [{ dropId: id }],
+        },
+        undefined,
+      )
+      expect(dryRunOf(dry).token, key).toBeUndefined()
+      expect(JSON.stringify(dry), key).toContain(key)
+      expect(JSON.stringify(dry), key).toContain('where the hub connects')
+    }
+    expect(r.hub.calls.filter((c) => WRITE_PATHS.has(c.path))).toEqual([])
+  })
+
+  it('the adopt preview shows where each camera is sent (sendsTo), never the password', async () => {
+    const r = await rig()
+    const id = await drop(r, SECRET)
+    const dry = await adoptCameras(
+      r.ctx,
+      {
+        candidateIds: [A],
+        params: { channel: '5' },
+        secretDrops: [{ dropId: id }],
+      },
+      undefined,
+    )
+    const text = JSON.stringify(dryRunOf(dry).describe)
+    expect(text).toContain('sendsTo')
+    expect(text).toContain('192.0.2.10')
+    expect(text).not.toContain(SECRET)
   })
 
   it('a batch that stops midway names the cameras already adopted, without the value', async () => {
@@ -341,7 +390,10 @@ describe('configure_camera_adopt with a secret drop', () => {
             name: 'x',
           }
         }
-        const made = { id: 100 + list.length, name: `Device ${100 + list.length}` }
+        const made = {
+          id: 100 + list.length,
+          name: `Device ${100 + list.length}`,
+        }
         list.push(made)
         return made
       },
