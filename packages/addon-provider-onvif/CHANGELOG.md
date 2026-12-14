@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Add device shows Enter parameters for ONVIF again (manual creation by IP)
+
 ## [0.1.3] - 2026-12-04
 
 ### Removed

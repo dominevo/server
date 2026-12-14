@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Desktop app: the launcher puts the packaged Resources/node_modules on NODE_PATH, so core addons load on a fresh macOS install
+
 ## [0.1.131] - 2026-12-14
 
 ### Changed

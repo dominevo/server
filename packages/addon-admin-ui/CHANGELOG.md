@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Add device: no adoption-candidate request to integrations without device adoption (no more INTERNAL_SERVER_ERROR in the log); a candidate the integration cannot create offers Add a standalone camera; the setup wizard opened from Add device stays open
+
 ## [0.1.103] - 2026-12-14
 
 ### Changed
