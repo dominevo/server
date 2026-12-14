@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 8`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 8 adds `useKitBottomInset` and `kitScrollBottomPadding` (the bar floats over the app body; a hand-rolled scroller pads by the inset). Type only: the host exports no such value. */
-export type HOST_API = 8
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 9`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Type only: the host exports no such value. */
+export type HOST_API = 9
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -256,6 +256,10 @@ export interface KitToolbarProps {
   readonly actions?: readonly KitHeaderAction[]
   /** Host API 6: the app's own logo (an `<Image>`, a `<SvgXml>`, an `<Icon>`), drawn between Back and the title. Keep it about 24-28 pt square. */
   readonly logo?: ReactNode
+  /** Host API 9: the title becomes a button (announced as one). */
+  readonly onTitlePress?: () => void
+  /** Host API 9: a count drawn after the title (`99+` above 99). */
+  readonly titleBadge?: number
 }
 /** The section toolbar at the top of the plugin's content: Back, the section's title, its actions. */
 export declare function ScreenToolbar(props: KitToolbarProps): ReactElement | null
@@ -306,6 +310,8 @@ export interface AppSectionsProps {
   readonly onChange?: (id: string) => void
   /** Where the active section is kept between mounts; default `app`. */
   readonly stateKey?: string
+  /** Host API 9: stays mounted whichever section is active, above the sections and below the bar; touches pass through where it draws nothing. */
+  readonly persistent?: ReactNode
 }
 /** Host API 4: the app's bottom bar (under 720 px) or side list, plus the Settings entry. */
 export declare function AppSections(props: AppSectionsProps): ReactElement
@@ -796,6 +802,10 @@ export interface SegmentedTabsProps<T extends string> {
   readonly onChange: (id: T) => void
   /** Force scrolling on or off; default decided by the number and length of the labels. */
   readonly scrollable?: boolean
+  /** Host API 9: every tab gets a × that calls this with its id (the strip then always scrolls). The active tab stays until the app changes `value`. */
+  readonly onClose?: (id: T) => void
+  /** Host API 9: a "+" after the strip, pinned at the right, outside the scroll. */
+  readonly onAdd?: () => void
   readonly testID?: string
 }
 export declare function SegmentedTabs<T extends string>(props: SegmentedTabsProps<T>): ReactElement
@@ -1066,3 +1076,25 @@ export interface MediaViewerProps {
   readonly onClose: () => void
 }
 export declare function MediaViewer(props: MediaViewerProps): ReactElement
+
+// --- host API 9: device storage, frame keep-alive, wide layouts ---------------------------------
+
+export interface KitStorage {
+  /** `false` until the hub and the signed-in person are both known; every call rejects until then. */
+  readonly ready: boolean
+  getItem(key: string): Promise<string | null>
+  setItem(key: string, value: string): Promise<void>
+  removeItem(key: string): Promise<void>
+}
+/** Host API 9: a small key-value store on this device, keyed by the active hub AND the signed-in user. Values are strings. */
+export declare function useKitStorage(namespace: string): KitStorage
+/** Host API 9: the window width from which a kit table shows real columns; use it for your own wide layouts. */
+export declare const KIT_WIDE_BREAKPOINT: number
+/** Host API 8: the points the app's bottom bar covers, for content that draws under it. */
+export declare function useKitBottomInset(): number
+/** Host API 8: a scroller's bottom padding, its own `base` plus the bar's inset. */
+export declare function kitScrollBottomPadding(base: number, inset: number): number
+/** Host API 9: ask the shell to keep this app's frame mounted (hidden) when the user switches app. Call from the app's root. */
+export declare function useKitKeepFrame(enabled?: boolean): void
+/** Host API 9: true while this frame is the app on screen AND the application is in the foreground. */
+export declare function useKitFrameActive(): boolean
