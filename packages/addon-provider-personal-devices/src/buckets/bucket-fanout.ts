@@ -298,7 +298,7 @@ export class BucketFanout {
  * system bucket is that bucket's own category; any other is a system message. A personal group
  * names itself as the subtitle, under the name this user gave it; a system bucket has no subtitle.
  */
-function identityOf(
+export function identityOf(
   target: RecipientTarget,
   notification: Notification,
   state: BucketUserState | null,

@@ -101,7 +101,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const pushStore = PushRegistrationStore.of(records)
     const hubId = PushHubId.of(records)
     const relay = new RelayClient((url, init) => fetch(url, init))
-    const push = this.buildPush(pushStore, hubId, relay)
+    const bucketStore = BucketStore.of(records)
+    const push = this.buildPush(pushStore, hubId, relay, bucketStore)
     this.push = push
     const settings = this.ctx.settings
     if (settings === undefined) {
@@ -152,7 +153,6 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         }))
       },
     })
-    const bucketStore = BucketStore.of(records)
     await bucketStore.seedSystemBuckets(Date.now())
     const hubUsers = async () =>
       (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
@@ -347,12 +347,17 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     store: PushRegistrationStore,
     hubId: PushHubId,
     relay: RelayClient,
+    bucketStore: BucketStore,
   ): PersonalPushService {
     return new PersonalPushService({
       logger: this.ctx.logger,
       store,
       relay,
       relayBaseUrl: PUBLIC_RELAY_BASE_URL,
+      buckets: {
+        get: (bucketId) => bucketStore.get(bucketId),
+        stateOf: (bucketId, userId) => bucketStore.getState(bucketId, userId),
+      },
       hubId: () => hubId.get(),
       device: (deviceId) => {
         const handle = personalDeviceRegistry.device(deviceId)

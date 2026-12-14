@@ -1,5 +1,8 @@
 import {
+  type BucketUserState,
   type CapCaller,
+  type NotificationBucket,
+  bucketVisibleTo,
   type PersonalDevicePushRelayInfo,
   type PersonalDeviceRef,
   type PersonalDeviceRegisterPushInput,
@@ -11,6 +14,7 @@ import {
   type PersonalDeviceUpdatePushInput,
   type IScopedLogger,
 } from '@dominevo/types'
+import { identityOf } from '../buckets/bucket-fanout.js'
 import { personalDeviceError } from '../personal-device-errors.js'
 import { AUDIO_MIN_APP_VERSION, restrictForApp } from './app-media-support.js'
 import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
@@ -66,6 +70,14 @@ export interface PersonalPushPorts {
   now(): number
   /** The media of a test push, from the notification centre. Absent: every kind is refused. */
   readonly testMedia?: TestMediaProducer
+  /** The bucket records a test push can be posted as. Absent: a `bucketId` is refused. */
+  readonly buckets?: PersonalPushBuckets
+}
+
+/** What a bucket-posted test push reads: the bucket, and the caller's own state of it. */
+export interface PersonalPushBuckets {
+  get(bucketId: string): Promise<NotificationBucket | null>
+  stateOf(bucketId: string, userId: string): Promise<BucketUserState | null>
 }
 
 /** `PushSendResult` as the admin test method answers it. */
@@ -203,8 +215,11 @@ export class PersonalPushService {
     deviceId: number,
     notification: CanonicalNotification,
     ask: TestPushMediaAsk,
+    bucket?: BucketPushIdentity,
   ): Promise<PersonalDeviceSendTestPushResult> {
-    if (ask.kinds.length === 0) return testPushResultOf(await this.send(deviceId, notification))
+    if (ask.kinds.length === 0) {
+      return testPushResultOf(await this.send(deviceId, notification, bucket))
+    }
     const gathered = await gatherTestMedia(this.ports, ask)
     const withMedia: CanonicalNotification =
       gathered.attachments.length === 0
@@ -213,7 +228,7 @@ export class PersonalPushService {
             ...notification,
             attachments: [...(notification.attachments ?? []), ...gathered.attachments],
           }
-    const sent = await this.send(deviceId, withMedia)
+    const sent = await this.send(deviceId, withMedia, bucket)
     // The shrink drops every attachment at once, so a trimmed push carries none of the links.
     const fate = sent.status !== 'sent' ? 'not-sent' : sent.trimmed ? 'trimmed' : 'attached'
     return {
@@ -234,6 +249,12 @@ export class PersonalPushService {
     const deviceId = input.deviceId
     const device = await this.ownedDevice(deviceId, input.caller)
     if (input.installationId !== undefined) this.assertInstallation(device, input.installationId)
+    const notification = input.notification ?? DEFAULT_SELF_TEST_NOTIFICATION
+    // A refused bucket is refused before the rate limit counts the ask.
+    const bucket =
+      input.bucketId === undefined
+        ? undefined
+        : await this.testBucketIdentity(deviceId, input.bucketId, input.caller, notification)
     const admission = this.selfTests.admit(input.caller.userId, deviceId, this.ports.now())
     if (!admission.allowed) {
       const retryAfter = Math.ceil(admission.retryAfterMs / 1000)
@@ -243,7 +264,7 @@ export class PersonalPushService {
       })
       throw personalDeviceError('rate-limited', deviceId, retryAfter)
     }
-    return this.sendTestWithMedia(deviceId, input.notification ?? DEFAULT_SELF_TEST_NOTIFICATION, {
+    const ask = {
       deviceId,
       kinds: input.mediaKinds ?? [],
       cameraDeviceId: input.cameraDeviceId ?? null,
@@ -251,7 +272,30 @@ export class PersonalPushService {
       ...(input.caller.isAdmin ? {} : { audienceUserId: input.caller.userId }),
       // A live view opens for the asker, admin or not.
       liveUserId: input.caller.userId,
-    })
+    }
+    return this.sendTestWithMedia(deviceId, notification, ask, bucket)
+  }
+
+  /**
+   * The identity a real post to this bucket would carry for the caller (their own name for it
+   * applied), or `bucket-not-found` when the bucket is missing or not visible to them.
+   */
+  private async testBucketIdentity(
+    deviceId: number,
+    bucketId: string,
+    caller: CapCaller,
+    notification: CanonicalNotification,
+  ): Promise<BucketPushIdentity> {
+    const buckets = this.ports.buckets
+    const bucket = buckets === undefined ? null : await buckets.get(bucketId)
+    if (buckets === undefined || bucket === null || !bucketVisibleTo(bucket, caller)) {
+      this.ports.logger.warn('personal device self test push refused: bucket not visible', {
+        tags: { deviceId },
+        meta: { bucketId },
+      })
+      throw personalDeviceError('bucket-not-found', deviceId)
+    }
+    return identityOf(bucket, notification, await buckets.stateOf(bucketId, caller.userId))
   }
 
   async send(

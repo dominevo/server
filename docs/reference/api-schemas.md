@@ -7042,6 +7042,7 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `deviceId`: `number`
 - `installationId?`: `string`
 - `notification?`: `NotificationSchema`
+- `bucketId?`: `string`
 - `mediaKinds?`: `NcTestMediaKindSchema[]`
 - `cameraDeviceId?`: `number \| null`
 

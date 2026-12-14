@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The self-test push can be sent as a chosen notification bucket (its avatar and name as you see them); a bucket you cannot see is refused
 ## [0.1.11] - 2026-12-14
 
 ### Changed

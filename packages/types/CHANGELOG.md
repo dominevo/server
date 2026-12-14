@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - system.info gains an optional serverVersion and AppInfo an optional addonVersion
+- A self-test push can be sent as if posted to a notification bucket, so the phone shows that bucket's identity
 - Object-array form columns accept kind copy.
 - New PublicHubAddressesSchema for auth.getHubAddresses.
 - PublicHubAddresses documents that hub id and version, like the LAN origins, are answered only to LAN callers.

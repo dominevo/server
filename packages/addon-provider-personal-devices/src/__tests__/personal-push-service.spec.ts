@@ -1,5 +1,8 @@
 import {
+  type BucketUserState,
   type CapCaller,
+  type NotificationBucket,
+  SYSTEM_BUCKET_IDS,
   type NcProduceTestMediaInput,
   type NcProduceTestMediaResult,
   PersonalDeviceSendSelfTestPushInputSchema,
@@ -10,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   MAX_REVOKE_ATTEMPTS,
   PersonalPushService,
+  type PersonalPushPorts,
   type PushChange,
   testPushResultOf,
 } from '../push/personal-push-service.js'
@@ -63,7 +67,7 @@ function registerInput(
   }
 }
 
-async function setup() {
+async function setup(buckets?: PersonalPushPorts['buckets']) {
   const memory = makeInMemoryRecords('provider-personal-devices', { now: () => T0 })
   await memory.records.declare(personalDevicePushRecordKinds)
   const store = PushRegistrationStore.of(memory.records)
@@ -95,6 +99,7 @@ async function setup() {
   )
   const service = new PersonalPushService({
     testMedia,
+    ...(buckets === undefined ? {} : { buckets }),
     logger,
     store,
     relay,
@@ -1298,5 +1303,99 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
         cameraDeviceId: CAMERA,
       }).success,
     ).toBe(false)
+  })
+})
+
+describe('sendSelfTest as a bucket post (planning#1233)', () => {
+  const base = {
+    glyph: 'home',
+    color: '#112233',
+    createdAt: 1,
+    updatedAt: 1,
+  } as const
+  const family: NotificationBucket = {
+    ...base,
+    id: 'fam',
+    name: 'Family',
+    system: false,
+    ownerUserId: 'alice',
+    grants: [],
+  }
+  const bobsPrivate: NotificationBucket = {
+    ...family,
+    id: 'bobs',
+    name: 'Bobs',
+    ownerUserId: 'bob',
+  }
+  const alarm: NotificationBucket = {
+    ...base,
+    id: SYSTEM_BUCKET_IDS.alarm,
+    name: 'Alarm',
+    system: true,
+    ownerUserId: null,
+    grants: [],
+  }
+  const all = [family, bobsPrivate, alarm]
+  const states = new Map<string, BucketUserState>([
+    [
+      `${SYSTEM_BUCKET_IDS.alarm}|alice`,
+      {
+        bucketId: SYSTEM_BUCKET_IDS.alarm,
+        userId: 'alice',
+        muted: false,
+        customName: 'Siren',
+      },
+    ],
+  ])
+  const buckets: PersonalPushPorts['buckets'] = {
+    get: async (id) => all.find((bucket) => bucket.id === id) ?? null,
+    stateOf: async (bucketId, userId) => states.get(`${bucketId}|${userId}`) ?? null,
+  }
+  let world: World
+  beforeEach(async () => {
+    world = await setup(buckets)
+    await world.service.registerPush(registerInput())
+  })
+  const plain = (index: number) =>
+    openEnvelope(String(world.relay.send.mock.calls[index]?.[0].payload.e), key.privateKey)
+
+  it("seals the identity a real post carries: a group under its category, a system bucket under the caller's own name", async () => {
+    await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      bucketId: family.id,
+    })
+    expect(plain(0)).toMatchObject({
+      bn: 'System',
+      sub: 'Family',
+    })
+    await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      bucketId: SYSTEM_BUCKET_IDS.alarm,
+    })
+    expect(plain(1)).toMatchObject({ bn: 'Siren', bi: 'glyph:alarm' })
+  })
+
+  it('refuses a bucket the caller cannot see, and a missing one, sending nothing', async () => {
+    for (const bucketId of [bobsPrivate.id, 'nope']) {
+      await expect(
+        world.service.sendSelfTest({
+          caller: alice,
+          deviceId: DEVICE,
+          bucketId,
+        }),
+      ).rejects.toMatchObject({ i18nCode: 'personal-device.bucket-not-found' })
+    }
+    expect(world.relay.send).not.toHaveBeenCalled()
+  })
+
+  it('without a bucketId the payload is the plain test, as before', async () => {
+    await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE })
+    expect(plain(0)).not.toHaveProperty('bid')
+    expect(plain(0)).toMatchObject({
+      tit: 'Dominevo',
+      bdy: 'Test notification',
+    })
   })
 })

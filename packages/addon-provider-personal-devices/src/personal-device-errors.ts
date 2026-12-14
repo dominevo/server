@@ -48,5 +48,11 @@ export function personalDeviceError(
         { ...params, retryAfter },
         `Too many test notifications: try again in ${retryAfter} s`,
       )
+    case 'bucket-not-found':
+      return userError(
+        'personal-device.bucket-not-found',
+        params,
+        'That notification bucket does not exist or is not visible to you',
+      )
   }
 }

@@ -253,6 +253,12 @@ export const PersonalDeviceSendSelfTestPushInputSchema = z
     deviceId: z.number().int().positive(),
     installationId: InstallationIdSchema.optional(),
     notification: NotificationSchema.optional(),
+    /**
+     * Send the test as if posted to this notification bucket, so the phone shows the bucket's
+     * identity (avatar, name as this user sees it). A bucket the caller cannot see is refused
+     * `personal-device.bucket-not-found`. Absent: the plain test.
+     */
+    bucketId: z.string().min(1).optional(),
     ...testPushMediaFields,
   })
   .refine(mediaNamesItsCamera, CAMERA_REQUIRED)
@@ -342,6 +348,7 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
   'push-key-invalid',
   'push-relay-invalid',
   'rate-limited',
+  'bucket-not-found',
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 
