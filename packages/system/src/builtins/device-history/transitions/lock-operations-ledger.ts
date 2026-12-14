@@ -75,9 +75,19 @@ export class LockOperationsLedger {
    * `lastOperation.at` is newer than the last one seen for the device. Never throws.
    */
   handleState(deviceId: number, capName: string, slice: unknown): void {
-    if (capName !== LOCK_CAP_NAME || this.removing.has(deviceId)) return
+    if (capName !== LOCK_CAP_NAME) return
     const operation = parseLastOperation(slice)
     if (operation === null) return
+    if (this.removing.has(deviceId)) {
+      this.deps.logger.debug(
+        'lock-operations: an operation is not recorded, the device is being removed',
+        {
+          tags: { deviceId },
+          meta: { at: operation.at },
+        },
+      )
+      return
+    }
     const seen = this.newest.get(deviceId)
     if (seen !== undefined && operation.at <= seen) return
     this.newest.set(deviceId, operation.at)

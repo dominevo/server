@@ -4,7 +4,7 @@
  * distinct users the rule editor's picker lists. Over the REAL records engine.
  */
 import { createRecordsAccess, type DevicePrincipal, type LockOperation } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeRecordsWorld } from '../../../sqlite-storage/__tests__/support/records-world.js'
 import { type CapturedLog, recordingLogger } from '../../__tests__/support/real-door.js'
 import type { FieldChange } from '../change-coalescing.js'
@@ -57,7 +57,7 @@ async function rig(changes: readonly FieldChange[] = []) {
     derived: { read: async () => changes },
   })
   await service.open()
-  return { lockOps, service, logs }
+  return { lockOps, service, logs, world }
 }
 
 const unlockChange = (at: number): FieldChange => ({
@@ -66,6 +66,53 @@ const unlockChange = (at: number): FieldChange => ({
   at,
   from: 'locked',
   to: 'unlocked',
+})
+
+describe('the principals read is index-served (D447)', () => {
+  it('the statement the engine prepares walks the built-in (kind, device, at) index and sorts with no temp b-tree', async () => {
+    const { lockOps, world } = await rig()
+    for (let i = 0; i < 20; i += 1) {
+      lockOps.handleState(
+        5,
+        'lock-control',
+        slice({ at: T0 + i, principal: principal(`User ${i % 3}`, null) }),
+      )
+    }
+    await lockOps.settled()
+    const db = world.events.db
+    const real = db.prepare.bind(db)
+    const prepared: string[] = []
+    const spy = vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
+      prepared.push(sql)
+      return real(sql)
+    })
+    await lockOps.principals(5)
+    spy.mockRestore()
+    const select = prepared.find((sql) => /^\s*SELECT/.test(sql) && /FROM records\b/.test(sql))
+    if (select === undefined)
+      throw new Error(`no records SELECT was prepared: ${prepared.join(' | ')}`)
+    const params = Array.from({ length: (select.match(/\?/g) ?? []).length }, () => 5)
+    const plan = real(`EXPLAIN QUERY PLAN ${select}`)
+      .all(...params)
+      .map((row) =>
+        typeof row === 'object' && row !== null && 'detail' in row ? String(row.detail) : '',
+      )
+      .join(' | ')
+    expect(plan).toMatch(/USING (COVERING )?INDEX records_kind_device_at/)
+    expect(plan).not.toContain('TEMP B-TREE')
+  })
+})
+
+describe('a device being removed', () => {
+  it('drops an operation that arrives meanwhile, and says so on the device', async () => {
+    const { lockOps, logs } = await rig()
+    const removal = lockOps.removeDevice(5)
+    lockOps.handleState(5, 'lock-control', slice({ at: T0, principal: principal('Alice', null) }))
+    await removal
+    await lockOps.settled()
+    expect(JSON.stringify(logs)).toContain('device is being removed')
+    expect(JSON.stringify(logs)).toContain('"deviceId":5')
+  })
 })
 
 describe('lock operations ledger', () => {
