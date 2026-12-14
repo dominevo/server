@@ -130,6 +130,15 @@ jobs:
           npm ci
           npm run build:orchestrator
 
+      # Expo puts library assets under assets/node_modules/, which git and npm pack drop
+      # (planning#1228): move them to assets/vendor-modules/ and rewrite every reference.
+      - name: Make the web bundle shippable (no node_modules paths)
+        if: steps.pin.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          node packages/desktop/scripts/lib/relocate-vendor-assets.mjs "$ORCHESTRATOR/assets/viewer"
+          npx --yes tsx@4.22.4 scripts/check-viewer-bundle-shippable.ts "$ORCHESTRATOR/assets/viewer"
+
       # The ROOT export (no base path) the Electron viewer runs (planning#1109): the
       # hub serves it at /viewer/desktop/ and the desktop shell downloads it. It is
       # a second export, because the orchestrator copy above is built for
@@ -142,6 +151,7 @@ jobs:
           (cd viewer && npm run build:web)
           DEST="$ORCHESTRATOR/assets/viewer-desktop"
           node packages/desktop/scripts/stage-viewer-web.mjs --from viewer/dist --to "$DEST"
+          npx --yes tsx@4.22.4 scripts/check-viewer-bundle-shippable.ts "$DEST"
           # The shell refuses what this does not say: a manifest with no files, or a file with no digest.
           node -e '
             const m = JSON.parse(require("fs").readFileSync(process.argv[1] + "/viewer-manifest.json", "utf8"));

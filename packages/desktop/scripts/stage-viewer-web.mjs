@@ -16,6 +16,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { relocateVendorAssets } from './lib/relocate-vendor-assets.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DESKTOP = resolve(HERE, '..')
@@ -52,6 +53,8 @@ export function stageViewerWeb({ from, to, manifestWriter }) {
   }
   rmSync(to, { recursive: true, force: true })
   copyDereferenced(from, to)
+  // Before the manifest: the digests must describe the bytes that ship (planning#1228).
+  relocateVendorAssets(to)
   if (manifestWriter === undefined || manifestWriter === null) return null
   const pkg = JSON.parse(readFileSync(join(from, '..', 'package.json'), 'utf8'))
   return manifestWriter({ root: to, version: String(pkg.version), files: manifestWriter.listFiles(to) })
