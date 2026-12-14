@@ -1238,6 +1238,35 @@ describe('DeviceManagerAddon', () => {
         'hasFunctionCap' in (await flagFor('cap-diag', clusterCaps('battery', 'network-link'))),
       ).toBe(false)
     })
+
+    it('is false for diagnostic-only caps once a feature-probe slice has been mirrored', async () => {
+      const { provider, deviceState } = await setup(
+        new DeviceRegistry(),
+        undefined,
+        clusterCaps('battery', 'network-link'),
+      )
+      const { id } = await provider.allocateDeviceId({
+        addonId: 'home-assistant',
+        stableId: 'cap-diag-probed',
+      })
+      await provider.registerDevice({
+        addonId: 'home-assistant',
+        stableId: 'cap-diag-probed',
+        id,
+        type: 'sensor',
+        name: 'DiagProbed',
+        parentDeviceId: null,
+        config: {},
+      })
+      await deviceState.setCapSlice({
+        deviceId: id,
+        capName: 'feature-probe',
+        slice: { lastProbedAt: Date.now() },
+      })
+      const dev = (await provider.listAll({})).find((d) => d.id === id)
+      expect(dev).toBeDefined()
+      expect(dev!.hasFunctionCap).toBe(false)
+    })
   })
 
   describe('toDeviceInfo probed flag', () => {

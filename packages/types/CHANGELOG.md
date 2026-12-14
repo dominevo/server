@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - net-tools capabilities gain the SMB share arm, shareBackends, retryShareBackend, tcpProbe and listReachNodes.
 - A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick; an unknown capability list keeps the old answer
 - A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick; the hub reports it per device (`DeviceInfo.hasFunctionCap`) and an unknown answer keeps the old one
+- A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick once the device has been probed; the hub reports it per device (`DeviceInfo.hasFunctionCap`), and a device that has not been probed keeps the type-based answer
+
 
 
 ### Added
