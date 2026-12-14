@@ -53,6 +53,7 @@ import {
   type ComposerApplyInput,
   type ComposerApplyResult,
   type ComposerBlock,
+  rederiveHelperFeatures,
   type ComposerBlockVerdict,
   type FanOutCall,
   type CompositionBlockState,
@@ -555,7 +556,15 @@ export class Composer {
     return run
   }
 
-  private async applyNow(input: ComposerApplyInput): Promise<ComposerApplyResult> {
+  private async applyNow(given: ComposerApplyInput): Promise<ComposerApplyResult> {
+    // A helper owns the features it compiles to: an older stored shape is brought up to date here.
+    const input: ComposerApplyInput = {
+      ...given,
+      blocks: given.blocks.map((block) => {
+        const composition = rederiveHelperFeatures(block.composition)
+        return composition === block.composition ? block : { ...block, composition }
+      }),
+    }
     const ids = [...input.blocks.map((b) => b.id), ...input.unreadableBlocks.map((u) => u.id)]
     const gate = this.waits.check(input, this.live.size)
     if (gate.kind === 'wait') return waitingResult(ids, gate.reason)

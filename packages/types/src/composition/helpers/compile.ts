@@ -326,6 +326,26 @@ export function sameHelperBody(stored: Composition, compiled: Composition): bool
   )
 }
 
+/**
+ * The features a helper compiles to are the helper's, never the store's: a
+ * stored cover group written before its `cover` feature existed is brought up
+ * to date when it is LOADED (the composer) or JUDGED (a save). Only that one
+ * known older shape is re-derived. A current group, any other helper and a
+ * hand-edited body come back as the very same object, so they stay refused or
+ * untouched exactly as before.
+ */
+export function rederiveHelperFeatures(stored: Composition): Composition {
+  const spec = stored.helper
+  if (spec === undefined || spec.kind !== 'group' || spec.templateId !== 'cover') return stored
+  const compiled = compileHelper(spec)
+  if (!compiled.ok || sameHelperBody(stored, compiled.composition)) return stored
+  const older = compiled.composition.features.filter(
+    (feature) => !(feature.kind === 'fields' && feature.cap === 'cover'),
+  )
+  if (JSON.stringify(stored.features) !== JSON.stringify(older)) return stored
+  return { ...stored, features: compiled.composition.features }
+}
+
 export function templateDeviceType(spec: HelperSpec): DeviceType | null {
   if (spec.kind !== 'group') return null
   return groupTemplate(spec.templateId)?.memberDeviceType ?? null

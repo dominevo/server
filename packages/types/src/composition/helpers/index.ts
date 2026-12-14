@@ -90,6 +90,7 @@ export {
   type HelperCompiled,
   type HelperRefused,
   compileHelper,
+  rederiveHelperFeatures,
   sameHelperBody,
   templateDeviceType,
 } from './compile.js'

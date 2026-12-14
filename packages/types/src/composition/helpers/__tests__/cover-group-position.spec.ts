@@ -22,7 +22,7 @@ import {
   validateComposition,
 } from '../../validate-composition.js'
 import { evaluateAggregate } from '../aggregate.js'
-import { compileHelper } from '../compile.js'
+import { compileHelper, rederiveHelperFeatures } from '../compile.js'
 import { type GroupHelperSpec, helperMembers } from '../spec.js'
 
 const lookupCap = buildCapabilityLookup([
@@ -189,5 +189,74 @@ describe('the rest of a cover group slice', () => {
       (item) => item.kind === 'fields' && item.cap === 'group-active',
     )
     expect(active).toBeDefined()
+  })
+})
+
+/** A cover group stored before the cover feature existed: same helper, features without it. */
+function storedBeforeCoverFeature(): Composition {
+  const current = compiled(2)
+  return { ...current, features: current.features.filter((item) => item.cap !== 'cover') }
+}
+
+function validates(composition: Composition) {
+  const sources = new Map<string, CompositionSourceDescription>()
+  for (const [index, item] of (composition.helper === undefined
+    ? []
+    : helperMembers(composition.helper)
+  ).entries()) {
+    sources.set(compositionSourceKey(item.source), {
+      kind: 'found',
+      deviceId: 5000 + index,
+      caps: new Set([item.cap]),
+      deviceType: DeviceType.Cover,
+      quantity: 'none',
+    })
+  }
+  return validateComposition(composition, {
+    lookupCap,
+    sources,
+    self: null,
+    blockId: null,
+    target: null,
+    peers: [],
+  }).problems
+}
+
+describe('a cover group stored before the cover feature', () => {
+  const old = storedBeforeCoverFeature()
+
+  it('is not refused on save: the helper re-derives its features', () => {
+    expect(validates(old)).toEqual([])
+  })
+
+  it('a hand-edited body of the same helper is still refused', () => {
+    const edited = { ...old, features: old.features.slice(0, 1) }
+    expect(validates(edited).map((item) => item.code)).toContain('helper-mismatch')
+  })
+
+  it('gets the cover feature when loaded, and its position evaluates', () => {
+    const loaded = rederiveHelperFeatures(old)
+    expect(positionOf(loaded, { 'cover-1': 20, 'cover-2': 60 })).toBe(40)
+    expect(positionOf(loaded, { 'cover-1': 20, 'cover-2': null })).toBeNull()
+  })
+
+  it('validates once loaded', () => {
+    expect(validates(rederiveHelperFeatures(old))).toEqual([])
+  })
+
+  it('leaves a current group, a light group and a hand-edited body exactly as stored', () => {
+    const current = compiled(2)
+    expect(rederiveHelperFeatures(current)).toBe(current)
+    const light = compileHelper({
+      kind: 'group',
+      templateId: 'light',
+      aggregate: 'any',
+      active: 'at-least-one',
+      members: [{ source: { addonId: 'p', stableId: 'l1' }, cap: 'switch', fieldPath: 'on' }],
+    })
+    if (!light.ok) throw new Error('light did not compile')
+    expect(rederiveHelperFeatures(light.composition)).toBe(light.composition)
+    const edited = { ...old, features: old.features.slice(0, 1) }
+    expect(rederiveHelperFeatures(edited)).toBe(edited)
   })
 })

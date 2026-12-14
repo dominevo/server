@@ -50,6 +50,7 @@ import {
   unavailableFor,
 } from './field-kinds.js'
 import { groupTemplate } from './helpers/catalog.js'
+import { rederiveHelperFeatures } from './helpers/compile.js'
 import { inputDeviceShape } from './helpers/input.js'
 import { helperSaveProblems, type HelperMemberFact } from './helpers/save.js'
 import { type CompositionPlanResult, compositionFieldAt, problem, refused } from './plan-result.js'
@@ -1049,9 +1050,10 @@ function cycleProblems(
 }
 
 export function validateComposition(
-  composition: Composition,
+  stored: Composition,
   ctx: ValidateCompositionContext,
 ): CompositionValidation {
+  const composition = rederiveHelperFeatures(stored)
   const plan = planComposition(composition, ctx.lookupCap, ctx.target ?? undefined)
   const linkIndexes = new Set(
     composition.features.flatMap((f, index) => (f.kind === 'capLink' ? [index] : [])),
