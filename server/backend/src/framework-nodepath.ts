@@ -47,3 +47,15 @@ export function composeNodePath(
   const inheritedEntries = (inherited ?? '').split(sep).filter((p) => p.length > 0)
   return [...new Set([...preferred, ...inheritedEntries])].join(sep)
 }
+
+/**
+ * Where the dependencies hoisted above `@dominevo/server` live. In a source
+ * checkout that is `<root>/node_modules`, two levels above `server/backend`. In a
+ * packaged app the package itself sits in `<Resources>/node_modules/@dominevo/server`,
+ * so two levels up IS that `node_modules`; appending another one named a directory
+ * that does not exist and left the core addons unable to resolve `@dominevo/types`.
+ */
+export function hoistedNodeModules(serverDir: string): string {
+  const twoUp = path.resolve(serverDir, '..', '..')
+  return path.basename(twoUp) === 'node_modules' ? twoUp : path.join(twoUp, 'node_modules')
+}

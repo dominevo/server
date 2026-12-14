@@ -28,6 +28,8 @@ export interface ScanHit {
   readonly sourceInfo?: { readonly uniqueId?: string | undefined } | undefined
   /** Parameters the provider cannot guess; the row asks for them before adding. */
   readonly needsParams?: readonly string[] | undefined
+  /** Provider hint: expected to be a container with one camera per lens; confirmed at adopt. */
+  readonly multiLens?: boolean | undefined
 }
 
 /** The part of a `device-adoption` candidate the list reads. */
@@ -65,6 +67,8 @@ export interface NetworkCandidate<H extends ScanHit = ScanHit> {
   /** The hub device this row already is, when one is known; null for a row that is not added. */
   readonly deviceId: number | null
   readonly needsParams: readonly string[]
+  /** The provider hints this may be a multi-lens device; a hint, not a fact. */
+  readonly multiLens: boolean
   readonly parentKey: string | null
 }
 
@@ -219,6 +223,7 @@ export function mergeNetworkCandidates<H extends ScanHit>(
       addedName: d.addedName,
       deviceId: d.deviceId,
       needsParams: d.needsParams,
+      multiLens: d.hit?.multiLens === true,
       parentKey: parent !== undefined && parent !== d ? parent.key : null,
     }
   })

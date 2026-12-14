@@ -170,3 +170,42 @@ describe('findOnboardedMatch', () => {
     expect(findOnboardedMatch({ host: '10.0.0.9', uid: '' }, onboarded)).toBeUndefined()
   })
 })
+
+describe('mapReolinkDiscoveryToCandidates multiLens hint (D1176)', () => {
+  const isDual = (model: string): boolean => model === 'Duo 3 PoE'
+
+  it('sets the hint on a dual-lens model without credentials', () => {
+    const [candidate] = mapReolinkDiscoveryToCandidates(
+      [{ host: '192.0.2.20', model: 'Duo 3 PoE' }],
+      {},
+      [],
+      [],
+      isDual,
+    )
+    expect(candidate?.multiLens).toBe(true)
+  })
+
+  it('leaves the hint absent for an unknown or single-lens model and without a model', () => {
+    const rows = mapReolinkDiscoveryToCandidates(
+      [{ host: '192.0.2.21', model: 'RLC-810A' }, { host: '192.0.2.22' }],
+      {},
+      [],
+      [],
+      isDual,
+    )
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect('multiLens' in row).toBe(false)
+  })
+
+  it('does not touch a hub candidate', () => {
+    const [hub] = mapReolinkDiscoveryToCandidates(
+      [{ host: '192.0.2.23', model: 'Home Hub' }],
+      {},
+      [],
+      [],
+      () => true,
+    )
+    expect(hub?.setupIntegration).toBe(true)
+    expect('multiLens' in (hub ?? {})).toBe(false)
+  })
+})

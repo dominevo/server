@@ -46,6 +46,7 @@ import {
   resolveLanding,
   type Landing,
 } from './configure-camera-landing.js'
+import { rejectionReason } from './configure-secret-drop.js'
 import { resolveLinkBase } from './ops-events.js'
 import { cap, readQuery, reasonOf, withHub, type NoSessionResult } from './ops-hub.js'
 
@@ -500,6 +501,8 @@ export async function manualAdd(
   providerName: string,
   safe: { readonly [key: string]: unknown },
   landing: Landing,
+  /** Secret form values read from creation drops (D1179); sent in the body of the one write, nowhere else. */
+  secretValues: { readonly [field: string]: string } = {},
 ): Promise<ManualAddOutcome> {
   let integrationId: string | null = null
   if (landing.kind === 'instance') integrationId = landing.integrationId
@@ -531,7 +534,7 @@ export async function manualAdd(
     raw = await client.call('POST', 'deviceManager.createDevice', {
       addonId: args.addonId,
       type: 'camera',
-      config: safe,
+      config: { ...safe, ...secretValues },
       ...(integrationId !== null ? { integrationId } : {}),
     })
   } catch (err) {
@@ -539,7 +542,8 @@ export async function manualAdd(
       created: false,
       integrationId,
       verified: false,
-      error: reasonOf(err),
+      // The hub's own message can repeat the request body, password included.
+      error: Object.keys(secretValues).length > 0 ? rejectionReason(err) : reasonOf(err),
     }
   }
   const created = CreatedShape.safeParse(raw)

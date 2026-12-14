@@ -176,4 +176,14 @@ describe('mergeNetworkCandidates', () => {
     })
     expect(rows).toHaveLength(2)
   })
+
+  it('carries the multi-lens hint of the scan hit, and is false without it', () => {
+    const rows = mergeNetworkCandidates({
+      adoption: [],
+      scan: [hit('host-a', '192.0.2.30', { multiLens: true }), hit('host-b', '192.0.2.31')],
+      proposals: [],
+      existingStableIds: NONE,
+    })
+    expect(rows.map((r) => r.multiLens)).toEqual([true, false])
+  })
 })

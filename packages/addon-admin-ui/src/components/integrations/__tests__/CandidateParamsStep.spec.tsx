@@ -5,6 +5,7 @@
  */
 import type { ComponentProps } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 
@@ -34,22 +35,31 @@ const row: ComponentProps<typeof CandidateParamsStep>['row'] = {
   addedName: null,
   deviceId: null,
   needsParams: [],
+  multiLens: false,
   parentKey: null,
+}
+
+function Where() {
+  const l = useLocation()
+  return <p data-testid="where">{l.pathname + l.search}</p>
 }
 
 function renderStep(onBack = vi.fn()) {
   return render(
-    <CandidateParamsStep
-      addonId="a"
-      integrationId="i"
-      row={row}
-      found={{}}
-      busy={false}
-      error={null}
-      onBack={onBack}
-      onSubmit={vi.fn()}
-      embedded
-    />,
+    <MemoryRouter>
+      <CandidateParamsStep
+        addonId="a"
+        integrationId="i"
+        row={row}
+        found={{}}
+        busy={false}
+        error={null}
+        onBack={onBack}
+        onSubmit={vi.fn()}
+        embedded
+      />
+      <Where />
+    </MemoryRouter>,
   )
 }
 const addButton = () => screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement
@@ -75,6 +85,13 @@ describe('CandidateParamsStep states', () => {
     expect(addButton().disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: /Back to the list/ }))
     expect(onBack).toHaveBeenCalled()
+  })
+
+  it('answered with no creation type: the way to a standalone setup, not a dead end', () => {
+    q.type = { isSuccess: true, data: { deviceType: null }, error: null }
+    renderStep()
+    fireEvent.click(screen.getByRole('button', { name: /standalone/i }))
+    expect(screen.getByTestId('where').textContent).toBe('/integrations?setup=a')
   })
 
   it('error: the query message, no spinner, Add disabled', () => {

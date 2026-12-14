@@ -9,10 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Admin app: integration settings follow the same form rules as the web (length and format limits, read-only and admin-only fields, a stored choice no longer on the list does not block Save), and a device has a Config tab for its settings
+
+## [0.1.104] - 2026-12-14
+
+### Added
+
+- The network scan shows a 'May be multi-lens' hint on a camera that will become several devices when added
+
+### Changed
+
+- Add device: no adoption-candidate request to integrations without device adoption (no more INTERNAL_SERVER_ERROR in the log); a candidate the integration cannot create offers Add a standalone camera; the setup wizard opened from Add device stays open
+
+## [0.1.103] - 2026-12-14
+
+### Changed
+
 - One schema-form builder: every admin form renders through the library's ConfigFormBuilder, with no visible change
 - Device, add-on, node settings and system forms save through the shared settings-form engine; a Save is held back while a field breaks a rule its schema declares
 - A Save blocked by a broken rule, or a write the provider refused, now says which field and why in the Save bar and under the field
-- Admin app: integration settings follow the same form rules as the web (length and format limits, read-only and admin-only fields, a stored choice no longer on the list does not block Save), and a device has a Config tab for its settings
 
 ## [0.1.102] - 2026-12-13
 

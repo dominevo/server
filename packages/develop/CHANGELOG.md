@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - build-rn-plugin takes a dependency by its module export, so an app bundles only the files it imports from a package that ships a per-file build
 
+## [0.1.13] - 2026-12-14
+
+### Changed
+
+- The secrets skill lists the full probe scrub set and the routing-key rule
+
 ## [0.1.12] - 2026-12-13
 
 ### Changed

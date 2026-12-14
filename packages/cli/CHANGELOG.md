@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.36] - 2026-12-14
+
+### Changed
+
+- A camera probe or adopt of a scanned candidate refuses params that set where the password goes (port, uid, address, discovery) and shows where it was sent
+- A scanned camera's params are limited to name, username, channel and polling or enable switches; anything else is refused, with the manual add as the way
+- The assistant's camera scan now flags a device that may have several lenses and says each lens may become its own camera after adopt.
+
 ## [0.1.35] - 2026-12-13
 
 ### Changed

@@ -26,7 +26,12 @@ import { selectHubBootstrapPackages } from './bootstrap-packages.js'
 import { formatFirstBootPlan, planFirstBootAddons } from './first-boot-addon-plan.js'
 import { planAddonRealignment } from './core/addon/addon-realign-plan.js'
 import { resolveClosureNodeModules } from './closure-node-modules.js'
-import { composeNodePath, frameworkNodePaths, isActiveFrameworkRoot } from './framework-nodepath.js'
+import {
+  composeNodePath,
+  frameworkNodePaths,
+  hoistedNodeModules,
+  isActiveFrameworkRoot,
+} from './framework-nodepath.js'
 import {
   formatInventoryReport,
   formatShadowingNotes,
@@ -487,11 +492,11 @@ async function launch(): Promise<void> {
   // The workspace-root node_modules holds hoisted deps (zod, werift,
   // etc); the server-local node_modules has direct deps. Listing
   // both covers every realistic resolution.
-  const workspaceRootNodeModules = path.resolve(serverDir, '..', '..', 'node_modules')
+  const workspaceRootNodeModules = hoistedNodeModules(serverDir)
   const frameworkPaths = frameworkNodePaths(process.env['DOMINEVO_FRAMEWORK_DIR'], fs.existsSync)
-  const extraNodePaths = [...frameworkPaths, nodeModulesDir, workspaceRootNodeModules].filter((p) =>
-    fs.existsSync(p),
-  )
+  const extraNodePaths = [
+    ...new Set([...frameworkPaths, nodeModulesDir, workspaceRootNodeModules]),
+  ].filter((p) => fs.existsSync(p))
   if (frameworkPaths.length > 0) {
     console.log(`[launcher] Framework dir on NODE_PATH: ${frameworkPaths[0]}`)
   }

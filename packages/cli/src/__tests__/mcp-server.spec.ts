@@ -152,6 +152,7 @@ describe('dominevo mcp — toolset selection', () => {
         'configure_camera_add',
         'configure_camera_adopt',
         'configure_camera_discover',
+        'configure_camera_probe',
         'configure_camera_providers',
         'configure_camera_scan',
         'configure_export_set',

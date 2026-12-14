@@ -18,9 +18,9 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { applySecret, requestSecret } from '../mcp/configure-secret-drop.js'
+import { applySecret, requestSecret, resolveDrops } from '../mcp/configure-secret-drop.js'
 import { secretRequired } from '../mcp/configure-support.js'
 import type { McpContext } from '../mcp/context.js'
 import {
@@ -164,7 +164,9 @@ describe('configure_secret_request', () => {
     expect(tool?.description).toContain('"instance" | "device"')
     expect(tool?.description).toContain('addonId')
     const schema = z.toJSONSchema(tool?.inputSchema ?? z.never())
-    const props = Reflect.get(schema, 'properties') as { [k: string]: { description?: string } }
+    const props = Reflect.get(schema, 'properties') as {
+      [k: string]: { description?: string }
+    }
     for (const key of ['kind', 'addonId', 'instanceId', 'deviceId', 'field']) {
       expect(props[key]?.description, key).toBeTruthy()
     }
@@ -511,5 +513,133 @@ describe('secret-required points to the drop first', () => {
     const text = need.how.join('\n')
     expect(text).toContain('configure_secret_request')
     expect(text).toContain('https://hub.example.test:4443/notifications')
+  })
+})
+
+const CREATION_FORM = {
+  sections: [
+    {
+      id: 's',
+      fields: [
+        { type: 'text', key: 'host', label: 'Host' },
+        { type: 'password', key: 'password', label: 'Password' },
+      ],
+    },
+  ],
+}
+
+const CREATION = {
+  kind: 'device-creation',
+  addonId: 'provider-reolink',
+  field: 'password',
+} as const
+
+describe('a device-creation drop', () => {
+  const creationRig = (): Promise<Rig> => rig({ 'deviceManager.getCreationSchema': CREATION_FORM })
+
+  it('is requested for a secret field of the provider creation form, bound to (provider, type, field)', async () => {
+    const r = await creationRig()
+    const out = z
+      .object({ status: z.literal('ok'), dropId: z.string() })
+      .parse(await requestSecret(r.ctx, CREATION))
+    expect(r.hub.calls.find((c) => c.path === 'deviceManager.getCreationSchema')?.input).toEqual({
+      addonId: 'provider-reolink',
+      type: 'camera',
+    })
+    const body = await readFile(r.opened[0] ?? '', 'utf8')
+    expect(body).toContain('camera of addon "provider-reolink"')
+    expect(out.dropId).not.toBe('')
+  })
+
+  it('refuses a non-secret field', async () => {
+    const r = await creationRig()
+    const out = await requestSecret(r.ctx, { ...CREATION, field: 'host' })
+    expect(out).toMatchObject({ status: 'refused' })
+    expect(JSON.stringify(out)).toContain('not a secret field')
+    expect(r.opened).toEqual([])
+  })
+
+  it('kind "device" is still sent to the admin UI', async () => {
+    const r = await creationRig()
+    const out = await requestSecret(r.ctx, {
+      kind: 'device',
+      deviceId: 3,
+      field: 'password',
+    })
+    expect(out).toMatchObject({ status: 'refused' })
+    expect(JSON.stringify(out)).toContain('admin UI')
+    expect(r.opened).toEqual([])
+  })
+
+  it('configure_secret_apply refuses it and keeps the file', async () => {
+    const r = await creationRig()
+    const out = z.object({ dropId: z.string() }).parse(await requestSecret(r.ctx, CREATION))
+    const path = r.opened.at(-1) ?? ''
+    await paste(path, 'pw-from-the-user')
+    const applied = await applySecret(r.ctx, { dropId: out.dropId }, undefined)
+    expect(applied).toMatchObject({ status: 'refused' })
+    expect(JSON.stringify(applied)).toContain('configure_camera_adopt')
+    expect(r.hub.calls.filter((c) => c.method === 'POST')).toEqual([])
+    expect(await exists(path)).toBe(true)
+  })
+
+  it('an https hub is judged on its parsed protocol, not on how the address is spelled', async () => {
+    const r = await creationRig()
+    const outcome = await r.ctx.hub()
+    if (!outcome.ok) throw new Error('no hub')
+    const shouting: McpContext = {
+      ...r.ctx,
+      hub: async () => ({
+        ok: true,
+        connection: { ...outcome.connection, server: 'HTTPS://hub.example.test' },
+      }),
+    }
+    const out = z.object({ dropId: z.string() }).parse(await requestSecret(shouting, CREATION))
+    await paste(r.opened.at(-1) ?? '', 'pw-from-the-user')
+    const conn = await shouting.hub()
+    if (!conn.ok) throw new Error('no hub')
+    const resolved = await resolveDrops(shouting, conn.connection, [{ dropId: out.dropId }])
+    expect(resolved.ok).toBe(true)
+  })
+
+  it('an http: hub refuses the drop and destroys it', async () => {
+    const r = await creationRig()
+    const outcome = await r.ctx.hub()
+    if (!outcome.ok) throw new Error('no hub')
+    const http: McpContext = {
+      ...r.ctx,
+      hub: async () => ({
+        ok: true,
+        connection: {
+          ...outcome.connection,
+          server: 'http://hub.example.test',
+        },
+      }),
+    }
+    const out = z.object({ dropId: z.string() }).parse(await requestSecret(http, CREATION))
+    const path = r.opened.at(-1) ?? ''
+    await paste(path, 'pw-from-the-user')
+    const conn = await http.hub()
+    if (!conn.ok) throw new Error('no hub')
+    const resolved = await resolveDrops(http, conn.connection, [{ dropId: out.dropId }])
+    expect(resolved.ok).toBe(false)
+    expect(JSON.stringify(resolved)).toContain('TLS')
+    expect(await exists(path)).toBe(false)
+  })
+
+  it('resolves several drops of one batch, and refuses a drop of another hub', async () => {
+    const r = await creationRig()
+    const a = z.object({ dropId: z.string() }).parse(await requestSecret(r.ctx, CREATION))
+    const conn = await r.ctx.hub()
+    if (!conn.ok) throw new Error('no hub')
+    const ok = await resolveDrops(r.ctx, conn.connection, [{ dropId: a.dropId }])
+    expect(ok.ok).toBe(true)
+    const elsewhere = {
+      ...conn.connection,
+      server: 'https://other.example.test',
+    }
+    const refused = await resolveDrops(r.ctx, elsewhere, [{ dropId: a.dropId }])
+    expect(refused.ok).toBe(false)
+    expect(await exists(r.opened.at(-1) ?? '')).toBe(false)
   })
 })

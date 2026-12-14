@@ -2200,7 +2200,8 @@
       "devicesFailed": "The hub's device list could not be read, so Add is unavailable. Reopen this window to try again.",
       "scanSection": "Network scan",
       "childrenOnly": "This integration adds only the devices behind it. A standalone camera is its own integration.",
-      "addStandalone": "Add a standalone camera"
+      "addStandalone": "Add a standalone camera",
+      "mayBeMultiLens": "May be multi-lens"
     },
     "discoveryProposals": {
       "title": "Found in the background",

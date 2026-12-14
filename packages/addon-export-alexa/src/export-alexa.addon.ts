@@ -34,7 +34,6 @@ import {
   type ConfigSectionWithValues,
   type ConfigUISchema,
   type ConfigUISchemaWithValues,
-  DeviceType,
   defineAddonMigrations,
   deviceExportCapability,
   deviceExportStatusInstanceOf,
@@ -95,33 +94,12 @@ import {
 } from './skill-runtime.js'
 import { deleteSkillRows } from './skill-cleanup.js'
 import { SnapshotStore } from './snapshots/snapshot-store.js'
+import { SUPPORTED_KINDS } from './supported-kinds.js'
 import { z } from 'zod'
 
 export type { AlexaRegion, AlexaSettings, SkillMode } from './alexa-settings.js'
 export { effectiveAlexaSettings } from './alexa-settings.js'
 export type { UnlinkAlexaResult }
-
-/** UI filter for the Export picker. `alarm-panel` publishes an
- *  `Alexa.SecurityPanelController` endpoint (`endpoints/builder.ts`). */
-const SUPPORTED_KINDS: readonly string[] = [
-  'camera',
-  'doorbell',
-  DeviceType.AlarmPanel,
-  // R5 (D775): non-camera devices with an Alexa interface — see
-  // `endpoints/generic-device.ts` for which caps map and which do not.
-  DeviceType.Light,
-  DeviceType.Switch,
-  DeviceType.Siren,
-  DeviceType.Sensor,
-  DeviceType.Lock,
-  DeviceType.Presence,
-  // D874 / D1033: every thermostat and air conditioner is a `climate` device.
-  DeviceType.Climate,
-  // D869: blinds, shutters, awnings, curtains (a garage door or gate is selectable
-  // but withheld until the confirmation-gated phase).
-  DeviceType.Cover,
-  DeviceType.Generic,
-]
 
 const VerifiedTokenSchema = z.object({ userId: z.string() }).nullable()
 

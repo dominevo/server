@@ -9,29 +9,34 @@
  * on click: it opens the provider's creation form prefilled with what was found, and adds through the
  * same call afterwards.
  */
-import type { DiscoveredChildDevice } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
 import {
   ConfigFormBuilder,
+  Badge,
   Button,
   CollapsibleCard,
   DialogBody,
   DialogFooter,
-  useDeviceManagerAdoptionListCandidates,
   useDeviceManagerGetCreationSchema,
   useDeviceManagerProviderCreationType,
 } from '@dominevo/ui-library'
 import { AlertTriangle, ArrowLeft, Download, Loader2, Radar } from 'lucide-react'
-import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import { setupIntegrationUrl } from '../../lib/add-device-targets'
 import type { ConfigUISchema } from '../../types/config-ui'
 import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { AdoptedMark } from './AdoptedMark'
 import { ScanSubnetEditor } from './ScanSubnetEditor'
 import { type NetworkRow, type NetworkScan, useNetworkScan } from './use-network-scan'
 
-/** The adoption list is only read to flag and merge rows: one page is enough. */
-const ADOPTION_PAGE_SIZE = 500
+/**
+ * This panel is drawn only for an integration WITHOUT a `device-adoption` provider (the modal draws
+ * `AdoptDevicesPanel` for the others), so there is no adoption list to read or merge: asking
+ * `deviceManager.adoptionListCandidates` of such a provider is refused by the server.
+ */
+const NO_ADOPTION: readonly never[] = []
 
 interface NetworkCandidatesPanelProps {
   readonly addonId: string
@@ -62,22 +67,7 @@ export function NetworkCandidatesPanel({
   onClose,
 }: NetworkCandidatesPanelProps): ReactElement {
   const { t } = useTranslation()
-  const adoptionQuery = useDeviceManagerAdoptionListCandidates(
-    { addonId, integrationId, page: 1, pageSize: ADOPTION_PAGE_SIZE },
-    { retry: false },
-  )
-  const adoption = useMemo(
-    () =>
-      (adoptionQuery.data?.candidates ?? []).map((c: DiscoveredChildDevice) => ({
-        childNativeId: c.childNativeId,
-        name: c.name,
-        alreadyAdopted: c.alreadyAdopted,
-        adoptedDeviceId: c.adoptedDeviceId,
-        parentStableId: c.parentStableId,
-      })),
-    [adoptionQuery.data],
-  )
-  const scan = useNetworkScan({ addonId, integrationId, adoption })
+  const scan = useNetworkScan({ addonId, integrationId, adoption: NO_ADOPTION })
   const { rows, paramsFor, busy, added, error } = scan
 
   const depthOf = useCallback(
@@ -330,6 +320,7 @@ function CandidateRow({
   readonly onNavigate: () => void
 }): ReactElement {
   const already = row.alreadyAdded || added
+  const { t } = useTranslation()
   return (
     <div
       className={`flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 ${
@@ -343,6 +334,11 @@ function CandidateRow({
           <p className="truncate font-mono text-caption text-foreground-subtle">{row.address}</p>
         )}
       </div>
+      {row.multiLens && !already && (
+        <Badge variant="info" size="sm" data-testid="multi-lens-hint">
+          {t('integrations.addDeviceModal.mayBeMultiLens', 'May be multi-lens')}
+        </Badge>
+      )}
       {already ? (
         <AdoptedMark deviceId={row.deviceId} deviceName={row.addedName} onNavigate={onNavigate} />
       ) : (
@@ -380,6 +376,7 @@ export function CandidateParamsStep({
   readonly embedded: boolean
 }): ReactElement {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const typeQuery = useDeviceManagerProviderCreationType({
     addonId,
     integrationId,
@@ -407,12 +404,19 @@ export function CandidateParamsStep({
   ) : failure ? (
     <ErrorLine text={errorText(failure)} />
   ) : noType ? (
-    <p className="text-xs text-foreground-muted">
-      {t(
-        'integrations.addDeviceModal.noCreationType',
-        'This integration cannot create a device from this candidate.',
-      )}
-    </p>
+    <div className="space-y-2">
+      <p className="text-xs text-foreground-muted">
+        {t(
+          'integrations.addDeviceModal.noCreationType',
+          'This integration cannot create a device from this candidate.',
+        )}
+      </p>
+      {/* An integration that only adopts the devices behind it (a hub) cannot take a standalone
+          device: the way forward is the provider's own setup, never a dead end. */}
+      <Button variant="outline" size="sm" onClick={() => navigate(setupIntegrationUrl(addonId))}>
+        {t('integrations.addDeviceModal.addStandalone', 'Add a standalone camera')}
+      </Button>
+    </div>
   ) : (
     <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary-text" />
   )

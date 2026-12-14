@@ -15,15 +15,31 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 /**
- * What the secret belongs to: an integration instance, written through `integrationInstances.updateInstance`
- * (the door the admin UI's instance editor uses; its records door keeps a secret field in the keychain).
- * A device secret is not offered: `deviceManager.updateConfig` is not the admin UI's device door (D787).
+ * An integration instance, written through `integrationInstances.updateInstance` (the door the admin UI's
+ * instance editor uses; its records door keeps a secret field in the keychain).
  */
-export interface SecretTarget {
+export interface InstanceSecretTarget {
   readonly kind: 'instance'
   readonly addonId: string
   readonly instanceId: string
 }
+
+/**
+ * A device that does not exist yet (planning#1206, D1179): bound to the provider, the device type and the
+ * form field, not to a device, so one pasted password serves a whole confirmed batch. It is read by
+ * `configure_camera_adopt` / `configure_camera_probe`, never applied by itself.
+ */
+export interface DeviceCreationSecretTarget {
+  readonly kind: 'device-creation'
+  readonly addonId: string
+  readonly deviceType: string
+}
+
+/**
+ * What the secret belongs to. A secret of an EXISTING device is not offered: `deviceManager.updateConfig`
+ * is not the admin UI's device door (D787).
+ */
+export type SecretTarget = InstanceSecretTarget | DeviceCreationSecretTarget
 
 export interface SecretDrop {
   readonly id: string
@@ -340,6 +356,11 @@ export class SecretDropStore {
     } catch {
       // already gone
     }
+  }
+
+  /** Discard several drops: a batch that used them is over. */
+  async consume(ids: readonly string[]): Promise<void> {
+    for (const id of ids) await this.discard(id)
   }
 
   /** The exit hook: synchronous work only. */

@@ -160,6 +160,11 @@ const DiscoveryCandidateSchema = z.object({
    * `prefilledConfig`, before it adopts. Absent or empty = adopt as it is.
    */
   needsParams: z.array(z.string()).optional(),
+  /**
+   * A HINT: the provider expects a container with one camera per lens (D1176).
+   * A model hint, confirmed at adopt; absent = unknown (never "known single-lens").
+   */
+  multiLens: z.boolean().optional(),
 })
 
 /**

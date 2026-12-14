@@ -5,8 +5,11 @@ import { createPublicServer } from '../mcp/server.js'
 import { formFields, looksLikeCredentialName, viewConfig } from '../mcp/configure-support.js'
 import { gatedHub } from './configure-fixtures.js'
 
-/** Tool-argument names that are allowed even though they name a "token": the gate's one-shot handle. */
-const ALLOWED = new Set(['confirm_token'])
+/**
+ * Tool-argument names that are allowed even though they name a credential: the gate's one-shot handle, and
+ * `secretDrops`, which carries the ids of local drop files (D1179), never a value.
+ */
+const ALLOWED = new Set(['confirm_token', 'secretDrops'])
 
 async function listedTools(): Promise<Awaited<ReturnType<Client['listTools']>>['tools']> {
   const server = createPublicServer({
@@ -35,6 +38,7 @@ describe('no configure tool accepts a secret', () => {
         'configure_camera_add',
         'configure_camera_scan',
         'configure_camera_adopt',
+        'configure_camera_probe',
         'configure_notifiers',
         'configure_notification_targets',
         'configure_notification_target_upsert',

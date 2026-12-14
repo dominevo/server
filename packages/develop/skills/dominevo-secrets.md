@@ -102,6 +102,28 @@ own secrets), D798 (an addon reads its own settings resolved).
   npm. A secret that must exist server-side for a public integration lives
   behind a broker, not in source.
 - A secret that was ever committed or published is rotated, not just deleted.
+- **An assistant never takes a secret as a tool argument.** A tool that adds a
+  device with a password (`configure_camera_adopt`) takes drop ids: the user
+  pastes the value into a local 0600 file (`configure_secret_request`,
+  `kind: "device-creation"`, bound to the provider, device type and field),
+  the tool reads it inside its write and sends it in that one request body,
+  and the file is destroyed after the batch. A creation drop is refused over a
+  hub address that is not `https:`. A probe (`configure_camera_probe`) shows the
+  provider's text with the value scrubbed and cut to 300 characters. The scrub
+  removes the raw value; URI-, form- (`+`) and reserved-character encodings
+  (`~`/`%7E` included, any hex case, mixed too); JSON (`\"`, `\/`, `\uXXXX`
+  in either hex case); HTML entities (`&amp;` `&quot;` `&apos;` `&#39;`, any
+  numeric decimal or hex `&#NN;` / `&#xHH;`); and base64 (standard and URL-safe).
+  A scanned candidate's `params` may set ONLY an allow-list: name or
+  displayName, username or user, channel (channelId, channelNum), `enabled`,
+  and a poll*/interval* cadence that names no address. No enable* prefix (a
+  switch can turn on a cloud or relay path); transport security (https, tls,
+  ssl, allowSelfSigned, verify*, transport) is never settable.
+  Every other key is refused, prefilled or not, and the refusal says to add
+  the camera with `manual`. A manual probe that carries a
+  drop is gated like the adopt: a preview with `sendsTo` and the drop state,
+  then `confirm_token`, and it needs `--allow-mutations`. A write that carried a secret answers with the hub's code and
+  status only (D1179, D1143).
 
 ## 6. In the UI
 

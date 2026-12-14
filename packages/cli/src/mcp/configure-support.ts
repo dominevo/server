@@ -24,7 +24,7 @@ import {
 } from '@dominevo/develop'
 import { z } from 'zod'
 import type { McpContext } from './context.js'
-import type { SecretTarget } from './secret-drop.js'
+import type { DeviceCreationSecretTarget, InstanceSecretTarget } from './secret-drop.js'
 import { noSessionResult, type NoSessionResult } from './ops-hub.js'
 
 // ---------------------------------------------------------------------------
@@ -201,8 +201,22 @@ export interface SecretRequestCall {
   readonly arguments: { readonly [key: string]: string | number }
 }
 
-/** The `configure_secret_request` call that asks for one field of an existing entry. */
-export function requestCall(target: SecretTarget, field: string): SecretRequestCall {
+/** The `configure_secret_request` call that asks for one field of an existing entry, or of a device to be created. */
+export function requestCall(
+  target: InstanceSecretTarget | DeviceCreationSecretTarget,
+  field: string,
+): SecretRequestCall {
+  if (target.kind === 'device-creation') {
+    return {
+      tool: 'configure_secret_request',
+      arguments: {
+        kind: 'device-creation',
+        addonId: target.addonId,
+        deviceType: target.deviceType,
+        field,
+      },
+    }
+  }
   return {
     tool: 'configure_secret_request',
     arguments: {
@@ -224,7 +238,7 @@ export function secretRequired(
   /** The entry that holds the field (a target's name): the page alone does not say which row. */
   entry?: string,
   /** The entry as a drop target once it exists; `after-confirm` while it is only previewed. */
-  request?: SecretTarget | 'after-confirm',
+  request?: InstanceSecretTarget | DeviceCreationSecretTarget | 'after-confirm',
 ): SecretRequired {
   const how: string[] = []
   const where = entry === undefined ? '' : `, open "${entry}"`
@@ -232,7 +246,11 @@ export function secretRequired(
     request === undefined || request === 'after-confirm'
       ? undefined
       : requestCall(request, field.key)
-  if (call !== undefined) {
+  if (call !== undefined && call.arguments['kind'] === 'device-creation') {
+    how.push(
+      `Preferred: call ${call.tool} with ${JSON.stringify(call.arguments)}. It opens a private local file; paste the value there and save, then pass the returned dropId as secretDrops to configure_camera_adopt (or configure_camera_probe). The value never enters this chat.`,
+    )
+  } else if (call !== undefined) {
     how.push(
       `Preferred: call ${call.tool} with ${JSON.stringify(call.arguments)}. It opens a private local file; paste the value there and save, then call configure_secret_apply. The value never enters this chat.`,
     )

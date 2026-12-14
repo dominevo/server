@@ -93,6 +93,7 @@ import { SkillStateStore } from './skill-state-store.js'
 import type { SnapshotStore } from './snapshots/snapshot-store.js'
 import { StateChangeReporter } from './state-reports/state-change-reporter.js'
 import { StateReconciler } from './state-reports/state-reconciler.js'
+import { spokenNameClashes, type SpokenNameEntry } from './spoken-name-clash.js'
 import { type ResyncResult, SyncEngine } from './sync-engine.js'
 import {
   DEFAULT_DEVICE_SETTINGS,
@@ -806,8 +807,10 @@ export class SkillRuntime {
     await this.writeExports({ devices: next })
 
     this.ctx.logger.info('export-alexa: exposed device', {
+      tags: { deviceId },
       meta: { deviceId },
     })
+    await this.warnOnSpokenNameClash(deviceId)
     // Push this one device to every linked account (AddOrUpdateReport). Records
     // the endpoint ids in `exportedEndpoints` so a later DeleteReport can clean
     // Alexa up even after the device leaves the registry.
@@ -1658,6 +1661,45 @@ export class SkillRuntime {
     )
   }
 
+  /** The name Alexa hears for a device: this skill's exposed name, else the device's own. */
+  private async spokenNameOf(deviceId: number): Promise<string | null> {
+    const own = await this.exposedNameOf(deviceId)
+    if (own !== null) return own
+    const dev = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+    return dev ? dev.name : null
+  }
+
+  /** Warn (never refuse, never throw) when another exposed device is spoken by the same name. */
+  private async warnOnSpokenNameClash(deviceId: number): Promise<void> {
+    try {
+      const name = await this.spokenNameOf(deviceId)
+      if (name === null) return
+      const named = await Promise.all(
+        this.exposedDevices
+          .filter((e) => e.deviceId !== deviceId)
+          .map(async (e): Promise<SpokenNameEntry | null> => {
+            const other = await this.spokenNameOf(e.deviceId)
+            return other === null ? null : { deviceId: e.deviceId, name: other }
+          }),
+      )
+      const others = named.filter((e): e is SpokenNameEntry => e !== null)
+      const clashes = spokenNameClashes({ deviceId, name }, others)
+      if (clashes.length === 0) return
+      this.ctx.logger.warn(
+        'export-alexa: another exposed device has the same spoken name; Alexa voice commands are ambiguous',
+        {
+          tags: { deviceId },
+          meta: { name, clashingDeviceIds: clashes.map((c) => c.deviceId) },
+        },
+      )
+    } catch (err: unknown) {
+      this.ctx.logger.warn('export-alexa: the spoken-name clash check failed', {
+        tags: { deviceId },
+        meta: { error: errMsg(err) },
+      })
+    }
+  }
+
   /**
    * D1049: save this skill's name for a device (`device-export.setExposedName`); an exposed
    * device is pushed again under the same endpoint id. `renameOnSkill` holds the rule.
@@ -1679,6 +1721,8 @@ export class SkillRuntime {
       raw,
       { dryRun },
     )
+    const id = Number.parseInt(deviceIdRaw, 10)
+    if (!dryRun && this.findEntry(id) !== null) await this.warnOnSpokenNameClash(id)
   }
 
   /**
