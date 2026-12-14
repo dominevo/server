@@ -90,6 +90,17 @@ function describeRevocation(revocation: NodeCertificateRevocation): string {
  * Moleculer's catalog AFTER the removal, so a row that survives is reported as
  * surviving instead of being asserted away.
  */
+/** An explicit forget the hub refuses: the hub itself is never forgotten (#265). */
+export class ForgetRefusedError extends Error {
+  constructor(
+    readonly nodeId: string,
+    readonly reason: 'hub',
+  ) {
+    super(`The ${reason} cannot be forgotten`)
+    this.name = 'ForgetRefusedError'
+  }
+}
+
 export interface ForgetClusterNodeResult {
   /**
    * What happened to the node's mesh certificates (D857). A forgotten node whose leaf stays
@@ -633,6 +644,8 @@ export class AgentRegistryService {
    * node that came straight back (revocation failed) is reported as listed, never as forgotten.
    */
   async forgetClusterNode(nodeId: string): Promise<ForgetClusterNodeResult> {
+    if (nodeId === 'hub') throw new ForgetRefusedError(nodeId, 'hub')
+    const wasOnline = this.isNodeOnline(nodeId)
     // First: a forgotten node whose leaf stays valid walks back in on its next boot (D857).
     const certificates = await this.revokeForgottenNodeCertificates(nodeId)
 
@@ -641,7 +654,7 @@ export class AgentRegistryService {
       : 'store-unavailable'
     // The mirror still lists the forgotten node: the next directory re-reads.
     this.historyMirror?.invalidate()
-    if (this.isNodeOnline(nodeId)) this.disconnectFromNodeCatalog(nodeId)
+    if (wasOnline) this.disconnectFromNodeCatalog(nodeId)
     const registryRemoved = this.removeFromNodeCatalog(nodeId)
     // Its intended set is gone with the row, so the back-fill breaker's memory
     // of failed deliveries to it is meaningless — drop it too.
@@ -670,7 +683,10 @@ export class AgentRegistryService {
     // the Cluster page kept the forgotten row until the 30 s heartbeat — the
     // operator had to refresh by hand. `TopologyEmitterService` listens for
     // `AgentUnregistered` and re-emits immediately.
-    if (historyRemoved || registryRemoved) {
+    // An explicit forget of a node that is not online cleans its data even when no row was
+    // left to remove: a node that dropped out of the catalog earlier (or never re-registered)
+    // still has benchmark results, history and states behind (#265).
+    if (historyRemoved || registryRemoved || !wasOnline) {
       // The recorded fact the owners of node-scoped data are driven from. A
       // failure here must not turn a forget that happened into an error.
       try {
@@ -681,6 +697,8 @@ export class AgentRegistryService {
           meta: { error: err instanceof Error ? err.message : String(err) },
         })
       }
+    }
+    if (historyRemoved || registryRemoved) {
       this.eventBus.emit({
         id: randomUUID(),
         timestamp: new Date(),

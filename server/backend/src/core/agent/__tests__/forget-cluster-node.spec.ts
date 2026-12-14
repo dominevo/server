@@ -23,7 +23,7 @@ import type { CapabilityService } from '../../capability/capability.service'
 import type { EventBusService } from '../../events/event-bus.service'
 import type { MoleculerService } from '../../moleculer/moleculer.service'
 import type { ClusterNodeHistoryStore } from '../cluster-node-history-store'
-import { AgentRegistryService } from '../agent-registry.service'
+import { AgentRegistryService, ForgetRefusedError } from '../agent-registry.service'
 
 interface RegistryNode {
   readonly id: string
@@ -153,6 +153,29 @@ describe('AgentRegistryService.forgetClusterNode', () => {
     expect(result.forgotten).toBe(false)
   })
 
+  it('an unknown/offline id nothing removed still runs the node-removal cleanup (#265)', async () => {
+    const { service } = makeHarness([{ id: 'hub', available: true }], 'not-found')
+    const cleanup = vi.fn(async () => undefined)
+    service.setNodeRemovalCleanup(cleanup)
+
+    const result = await service.forgetClusterNode('ghost')
+
+    expect(result.forgotten).toBe(false)
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(cleanup).toHaveBeenCalledWith('ghost', expect.any(Number))
+  })
+
+  it('refuses the hub with a typed error and cleans nothing (#265)', async () => {
+    const { service, deleted } = makeHarness([{ id: 'hub', available: true }])
+    const cleanup = vi.fn(async () => undefined)
+    service.setNodeRemovalCleanup(cleanup)
+
+    await expect(service.forgetClusterNode('hub')).rejects.toBeInstanceOf(ForgetRefusedError)
+
+    expect(cleanup).not.toHaveBeenCalled()
+    expect(deleted).toEqual([])
+  })
+
   it('forgets an ONLINE node: disconnects it from the catalog first, then deletes it', async () => {
     const { service, deleted, steps, catalog } = makeHarness([
       { id: 'hub', available: true },
@@ -231,7 +254,7 @@ describe('AgentRegistryService.forgetClusterNode', () => {
     )
   })
 
-  it('runs the node-removal cleanup after a real forget (online or offline), not after a no-op', async () => {
+  it('runs the node-removal cleanup after a real forget (online or offline)', async () => {
     const forgotten = makeHarness([{ id: 'hub-test', available: false }])
     const onForgotten = vi.fn(async () => undefined)
     forgotten.service.setNodeRemovalCleanup(onForgotten)
@@ -244,11 +267,6 @@ describe('AgentRegistryService.forgetClusterNode', () => {
     live.service.setNodeRemovalCleanup(onLive)
     await live.service.forgetClusterNode('agent-a')
     expect(onLive).toHaveBeenCalledWith('agent-a', expect.any(Number))
-    const ghost = makeHarness([{ id: 'hub', available: true }], 'not-found')
-    const onGhost = vi.fn(async () => undefined)
-    ghost.service.setNodeRemovalCleanup(onGhost)
-    await ghost.service.forgetClusterNode('ghost')
-    expect(onGhost).not.toHaveBeenCalled()
   })
 
   it('still answers the forget when the cleanup throws, and logs it with tags.nodeId', async () => {

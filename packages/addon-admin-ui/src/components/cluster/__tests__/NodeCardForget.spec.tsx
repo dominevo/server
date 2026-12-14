@@ -121,6 +121,8 @@ describe('NodeCard — Forget node reports its outcome', () => {
     await clickForget()
 
     expect(screen.getByRole('status').textContent).toMatch(/cluster registry entry removed/i)
+    // The hub's node-removal tombstone owns the pipeline cleanup (#265).
+    expect(removeAgentSettingsMutate).not.toHaveBeenCalled()
   })
 
   it('surfaces a REJECTED forget instead of swallowing it', async () => {

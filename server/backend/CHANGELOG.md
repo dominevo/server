@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Viewer update checks no longer fail with 'Failed to parse manifest JSON' when no update matches the app
 - The hub reports its server version in system.info and every app in the apps list carries the version of its owning addon
+- Forgetting a cluster node also purges its device-history series, and forgetting an id that is not online cleans its data even when no row was left; the hub cannot be forgotten.
 
 ## [0.1.132] - 2026-12-14
 

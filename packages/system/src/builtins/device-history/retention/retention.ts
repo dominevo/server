@@ -24,7 +24,7 @@ import type { DepartureTracker } from './departure-tracker.js'
 import { DEPARTED_ABSENCE_MS } from './departure-tracker.js'
 import type { HistoryCounters } from '../status/counters.js'
 import type { HistoryStore, StoredTier } from '../store/history-store.js'
-import type { SeriesRegistry } from '../store/series-registry.js'
+import { subjectIdOf, type SeriesRegistry } from '../store/series-registry.js'
 import { DAY_MS, HOUR_MS } from '../time/bucket-time.js'
 
 export interface RetentionPolicy {
@@ -308,6 +308,24 @@ export class RetentionJob {
     let purged = 0
     for (const series of registry.all()) {
       if (series.deviceId !== deviceId) continue
+      await this.purgeSeries(series, now)
+      registry.remove(series.id)
+      counters.purgedSeries += 1
+      purged += 1
+    }
+    return purged
+  }
+
+  /**
+   * Delete every series whose subject is a FORGOTTEN node now (#265), through the
+   * same path as a deleted device. Driven by the node tombstone, never by a listing.
+   */
+  async purgeNode(nodeId: string, now: number): Promise<number> {
+    const { registry, counters } = this.deps
+    const subject = subjectIdOf({ kind: 'node', nodeId })
+    let purged = 0
+    for (const series of registry.all()) {
+      if (series.subject !== subject) continue
       await this.purgeSeries(series, now)
       registry.remove(series.id)
       counters.purgedSeries += 1

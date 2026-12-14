@@ -1,12 +1,12 @@
 /**
  * The pipeline orchestrator's side of `node-removal-hook` (#265).
  *
- * It owns four things keyed on a node: the per-node pipeline settings, the
- * per-node capability bindings, the automatic-benchmark retry ledger, and the
+ * It owns five things keyed on a node: the per-node pipeline settings, the
+ * per-node capability bindings, the automatic-benchmark retry ledger, the measured node-benchmark results, and the
  * node pins written into each camera's device store (`pipelineNodeId`,
  * `pipelineDeviceKey`, `preferredAgent`, `audioNodeId`).
  *
- * The first three only mean something on that node: they are REMOVED. A camera
+ * The first four only mean something on that node: they are REMOVED. A camera
  * pin merely MENTIONS the node as a preference: it is re-pointed to "unset"
  * (`'auto'` / `null`) — the camera stays and is balanced like any other.
  *
@@ -26,6 +26,8 @@ export interface NodeRemovalDeps {
   readonly removeAgentSettings: (nodeId: string) => Promise<boolean>
   readonly removeCapabilityBindings: (nodeId: string) => Promise<boolean>
   readonly removeAutoBenchmarkAttempts: (nodeId: string) => Promise<boolean>
+  /** Deletes the node's measured benchmark results; answers how many rows went. */
+  readonly removeNodeBenchmarkResults: (nodeId: string) => Promise<number>
   /** Rejects when the camera list cannot be read. */
   readonly listCameraDeviceIds: () => Promise<readonly number[]>
   readonly readDeviceStore: (deviceId: number) => Promise<Readonly<Record<string, unknown>>>
@@ -60,6 +62,7 @@ export function createNodeRemovalHook(deps: NodeRemovalDeps): INodeRemovalHookPr
             'agent-settings': 0,
             'node-bindings': 0,
             'auto-benchmark-attempts': 0,
+            'node-benchmark-results': 0,
             'camera-node-pins': 0,
           },
         }
@@ -67,6 +70,7 @@ export function createNodeRemovalHook(deps: NodeRemovalDeps): INodeRemovalHookPr
       const agentSettings = (await deps.removeAgentSettings(nodeId)) ? 1 : 0
       const nodeBindings = (await deps.removeCapabilityBindings(nodeId)) ? 1 : 0
       const attempts = (await deps.removeAutoBenchmarkAttempts(nodeId)) ? 1 : 0
+      const benchmarkResults = await deps.removeNodeBenchmarkResults(nodeId)
 
       let pins = 0
       for (const deviceId of await deps.listCameraDeviceIds()) {
@@ -81,13 +85,14 @@ export function createNodeRemovalHook(deps: NodeRemovalDeps): INodeRemovalHookPr
       }
       logger.info('cleared node-scoped pipeline data of a forgotten node', {
         tags: { nodeId },
-        meta: { agentSettings, nodeBindings, attempts, pins },
+        meta: { agentSettings, nodeBindings, attempts, benchmarkResults, pins },
       })
       return {
         counts: {
           'agent-settings': agentSettings,
           'node-bindings': nodeBindings,
           'auto-benchmark-attempts': attempts,
+          'node-benchmark-results': benchmarkResults,
           'camera-node-pins': pins,
         },
       }

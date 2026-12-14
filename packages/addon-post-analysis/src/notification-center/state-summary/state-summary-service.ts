@@ -144,6 +144,11 @@ export class NcStateSummaryService {
   readonly ledger: NcSystemStateLedger
   private readonly scheduler: NcStateSummaryScheduler
 
+  /** Close every open system state of a forgotten node (#265). */
+  closeNodeState(nodeId: string): number {
+    return this.ledger.closeNodeRows(nodeId)
+  }
+
   /** Drop a deleted device's mirrored state rows (D871). */
   evictDevice(deviceId: number): number {
     return this.stateStore.evictDevice(deviceId)

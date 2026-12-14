@@ -198,11 +198,8 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
     setForgetting(true)
     setForgetOutcome(null)
     try {
-      // Pipeline assignments are a genuinely best-effort side cleanup; the
-      // forget itself is the answer, so its rejection is not swallowed.
-      await system.trpcClient.pipelineOrchestrator.removeAgentSettings
-        .mutate({ agentNodeId: node.id })
-        .catch(() => undefined)
+      // The hub's node-removal tombstone drives every owner of node-scoped data
+      // (pipeline settings, benchmark results, history): nothing to call here.
       const result = await system.trpcClient.clusterNodes.forgetNode.mutate({ nodeId: node.id })
       setForgetOutcome({ tone: result.stillListed ? 'warn' : 'ok', text: result.message })
       // Drop the bootstrap query so a late event / remount cannot resurrect

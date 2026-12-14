@@ -3977,6 +3977,11 @@ export class NotificationCenter implements NcEventConsumer {
     return this.pruner.describeDeviceUse(deviceId, NC_OWNER_ADDON_ID)
   }
 
+  /** The `node-removal-hook` half (#265): close the open system states of a forgotten node. */
+  removeNodeData(nodeId: string): number {
+    return this.stateSummary.closeNodeState(nodeId)
+  }
+
   async removeDeviceData(deviceId: number): Promise<Record<string, number>> {
     const removed = await runRemoveDeviceData(this.bootHydrationHost(), deviceId)
     // A device report rule belongs to the OPERATOR, not to the device: it is

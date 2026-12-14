@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A state-summary line now names a provider's consumable (e.g. the clean water tank) in the summary's language, like the single alert
+- Forgetting a cluster node now closes the open system states (crash loops, inference outages, available updates) that named it.
 
 ## [0.1.51] - 2026-12-14
 

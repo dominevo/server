@@ -473,7 +473,7 @@ export class NcSystemStateLedger {
   }
 
   /** {@link close} for every row a predicate names — now, and against the loaded rows. */
-  private closeWhere(key: string, names: (row: NcSystemStateRow) => boolean, by: string): void {
+  private closeWhere(key: string, names: (row: NcSystemStateRow) => boolean, by: string): number {
     const run = (replayed: boolean): number => {
       let closed = 0
       for (const row of this.deps.rows.all()) {
@@ -481,8 +481,22 @@ export class NcSystemStateLedger {
       }
       return closed
     }
-    run(false)
+    const closed = run(false)
     this.deps.rows.deferWhileOpen(`where:${key}`, () => run(true))
+    return closed
+  }
+
+  /**
+   * A node was FORGOTTEN (#265): it can never send the closing event of any
+   * state it opened, so every open row naming it is closed now. Answers the
+   * rows closed; a close heard inside the boot window is replayed at the settle.
+   */
+  closeNodeRows(nodeId: string): number {
+    return this.closeWhere(
+      `node-forgotten:${nodeId}`,
+      (row) => row.nodeId === nodeId,
+      'node-forgotten',
+    )
   }
 
   /** Close the row if one is held; `true` when it was. */

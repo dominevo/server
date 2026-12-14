@@ -89,6 +89,10 @@
             "optional": true
           },
           {
+            "name": "node-removal-hook",
+            "optional": true
+          },
+          {
             "name": "pipeline-analytics"
           },
           {

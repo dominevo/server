@@ -222,7 +222,7 @@ Singleton or collection providers, addressed without a device.
 | `network-access` | 5 | — | — | — | — | `cloudflare-tunnel` `tailscale-client` `tailscale-ingress` |
 | `network-quality` | 3 | — | — | — | — | — |
 | `node-certificates` | 8 | — | — | — | ✓ | — |
-| `node-removal-hook` | 1 | — | — | — | ✓ | `ai` `model-studio` `pipeline-orchestrator` `storage-orchestrator` |
+| `node-removal-hook` | 1 | — | — | — | ✓ | `ai` `model-studio` `pipeline-orchestrator` `pipeline-analytics` `storage-orchestrator` `device-history` |
 | `node-streams` | 1 | — | — | — | ✓ | — |
 | `nodes` | 15 | — | — | — | — | — |
 | `notification-buckets` | 8 | — | — | — | — | `provider-personal-devices` |

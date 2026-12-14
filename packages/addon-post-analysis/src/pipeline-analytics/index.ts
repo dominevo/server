@@ -114,6 +114,8 @@ import {
   type ClipSearchStrictness,
   DeviceType,
   deviceRemovalHookCapability,
+  nodeRemovalHookCapability,
+  type INodeRemovalHookProvider,
   integrationInstancesCapability,
   EVENT_KIND_BY_CAP,
   EventCategory,
@@ -684,6 +686,7 @@ import {
   DeviceAlertSettingsSchema,
 } from './device-alert-settings.js'
 import { createAnalyticsRemovalHook } from './device-removal-hook.js'
+import { createNcNodeRemovalHook } from '../notification-center/node-removal.js'
 import { DeviceSettingsCacheHub } from './device-settings-cache.js'
 import { DeviceZoneResolver } from './device-zone-resolver.js'
 import { DEFAULT_EMBEDDING_CONFIG } from './embedding/embedding-config.js'
@@ -6332,6 +6335,8 @@ export default class PipelineAnalyticsAddon
         : []),
       // A deleted device's events, tracks and media are removed with it (D865).
       { capability: deviceRemovalHookCapability, provider: this.removalHook },
+      // A forgotten node's open system states are closed with it (#265).
+      { capability: nodeRemovalHookCapability, provider: this.nodeRemovalHook },
       // The Notification Center integration's name-only instance record. Hub only: the
       // integration is declared there and the record kind is declared there.
       ...this.alarmPanelInstanceRegistrations(),
@@ -6391,6 +6396,17 @@ export default class PipelineAnalyticsAddon
   }
 
   private removalHookImpl: IDeviceRemovalHookProvider | null = null
+
+  /** The `node-removal-hook` provider of the notification centre (#265). */
+  private get nodeRemovalHook(): INodeRemovalHookProvider {
+    this.nodeRemovalHookImpl ??= createNcNodeRemovalHook({
+      logger: this.ctx.logger.child('node-removal'),
+      closeNodeState: (nodeId) => this.notificationCenter?.removeNodeData(nodeId) ?? 0,
+    })
+    return this.nodeRemovalHookImpl
+  }
+
+  private nodeRemovalHookImpl: INodeRemovalHookProvider | null = null
 
   /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
   override async onHubReachable(): Promise<void> {

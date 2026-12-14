@@ -258,6 +258,10 @@
             "optional": true
           },
           {
+            "name": "node-removal-hook",
+            "optional": true
+          },
+          {
             "name": "device-history"
           },
           {

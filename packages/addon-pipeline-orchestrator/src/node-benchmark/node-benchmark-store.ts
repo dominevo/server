@@ -156,4 +156,12 @@ export class NodeBenchmarkStore implements NodeBenchmarkPersistence {
     this._results = this._results.filter((r) => r.id !== id)
     return true
   }
+
+  /** Deletes every result measured on `nodeId` (a forgotten node); answers the count. */
+  async deleteResultsOfNode(nodeId: string): Promise<number> {
+    const ids = this._results.filter((r) => r.nodeId === nodeId).map((r) => r.id)
+    for (const id of ids) await this.resultsKind.delete(id)
+    this._results = this._results.filter((r) => r.nodeId !== nodeId)
+    return ids.length
+  }
 }

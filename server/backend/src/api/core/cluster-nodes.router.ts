@@ -11,7 +11,11 @@
  * offline rows off the pushed `cluster.topology-snapshot`, never by polling.
  */
 import { z } from 'zod'
-import type { AgentRegistryService } from '../../core/agent/agent-registry.service.js'
+import { TRPCError } from '@trpc/server'
+import {
+  ForgetRefusedError,
+  type AgentRegistryService,
+} from '../../core/agent/agent-registry.service.js'
 import { trpcRouter, adminProcedure } from '../trpc/trpc.middleware.js'
 
 const ForgetNodeInputSchema = z.object({ nodeId: z.string().min(1) })
@@ -71,13 +75,22 @@ export function createClusterNodesRouter(agentRegistry: AgentRegistryService) {
         return { success: true }
       }),
     // Forget a node, online or offline: revoke its certificates, cut it from routing, purge its
-    // persisted history. Pairs with `pipelineOrchestrator.removeAgentSettings` on the frontend
-    // (per-node pipeline assignments).
+    // persisted history, and tell every owner of node-scoped data through the node-removal tombstone
+    // (pipeline assignments and benchmark results, history, states, storage). The hub is refused.
     forgetNode: adminProcedure
       .input(ForgetNodeInputSchema)
       .output(ForgetNodeResultSchema)
       // The service's own result IS the answer — this procedure adds nothing
       // and, above all, asserts nothing.
-      .mutation(({ input }) => agentRegistry.forgetClusterNode(input.nodeId)),
+      .mutation(async ({ input }) => {
+        try {
+          return await agentRegistry.forgetClusterNode(input.nodeId)
+        } catch (err: unknown) {
+          if (err instanceof ForgetRefusedError) {
+            throw new TRPCError({ code: 'BAD_REQUEST', message: err.message })
+          }
+          throw err
+        }
+      }),
   })
 }

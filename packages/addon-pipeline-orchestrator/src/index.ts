@@ -3135,6 +3135,8 @@ export default class PipelineOrchestratorAddon
         })
         return removed
       },
+      removeNodeBenchmarkResults: async (nodeId) =>
+        (await this.nodeBenchmarkStore?.deleteResultsOfNode(nodeId)) ?? 0,
       listCameraDeviceIds: async () =>
         (
           await this.ctx.api.deviceManager.listAll.query({ projection: 'slim', isCamera: true })

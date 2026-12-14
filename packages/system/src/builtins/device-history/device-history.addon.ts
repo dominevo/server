@@ -38,6 +38,7 @@ import {
   type IDeviceTransitionsProvider,
   isReadingQuantity,
   type IDeviceRemovalHookProvider,
+  nodeRemovalHookCapability,
   type IRetentionSourceProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
@@ -45,6 +46,7 @@ import { randomUUID } from 'node:crypto'
 import { parseConfirmedStateChanged } from '../shared/device-state-changed.js'
 import type { SnapshotMap } from './capture/capture-engine.js'
 import { DEFAULT_RETENTION, type RetentionPolicy } from './retention/retention.js'
+import { createNodeRemovalHook } from './node-removal.js'
 import { HistoryRuntime } from './runtime/history-runtime.js'
 import { DeviceRunsService } from './runs/device-runs-service.js'
 import { DerivedChanges } from './transitions/derived-changes.js'
@@ -313,11 +315,16 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
       ],
     }
     this.removalHook = removalHook
+    const nodeRemovalHook = createNodeRemovalHook({
+      removeNode: (nodeId) => this.requireRuntime().removeNode(nodeId),
+      logger: this.ctx.logger.child('node-removal'),
+    })
     return [
       { capability: deviceHistoryCapability, provider },
       { capability: deviceRunsCapability, provider: runsFacade },
       { capability: deviceTransitionsCapability, provider: transitionsFacade },
       { capability: deviceRemovalHookCapability, provider: removalHook },
+      { capability: nodeRemovalHookCapability, provider: nodeRemovalHook },
       { capability: retentionSourceCapability, provider: retentionSource },
     ]
   }

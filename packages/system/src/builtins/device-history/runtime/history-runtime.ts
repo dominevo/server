@@ -424,6 +424,11 @@ export class HistoryRuntime {
     return { series }
   }
 
+  /** Delete the history of a forgotten node: every series whose subject is that node (#265). */
+  async removeNode(nodeId: string): Promise<{ series: number }> {
+    return { series: await this.retentionJob.purgeNode(nodeId, this.deps.clock()) }
+  }
+
   // ── orphan series (D917) ───────────────────────────────────────────
 
   /** Device series no longer linked to a device — reported, never purged here. */

@@ -8,8 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-
 - Personal devices no longer appear under Orphan devices on the Devices page, and the device page no longer says their integration is missing
+- Forgetting a node no longer makes a separate pipeline-settings call; the hub cleans node data itself.
 
 ## [0.1.104] - 2026-12-14
 

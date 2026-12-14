@@ -12,6 +12,7 @@ function world(devices: Record<number, Store>, overrides: Partial<NodeRemovalDep
   const agentSettings = new Set(['agent-1', 'agent-2'])
   const bindings = new Set(['agent-1', 'agent-2'])
   const attempts = new Set(['agent-1', 'agent-2'])
+  const benchmarkRows = ['agent-1', 'agent-1', 'agent-2']
   const log: IScopedLogger = {
     debug: () => undefined,
     info: () => undefined,
@@ -24,6 +25,16 @@ function world(devices: Record<number, Store>, overrides: Partial<NodeRemovalDep
     removeAgentSettings: async (id) => agentSettings.delete(id),
     removeCapabilityBindings: async (id) => bindings.delete(id),
     removeAutoBenchmarkAttempts: async (id) => attempts.delete(id),
+    removeNodeBenchmarkResults: async (id) => {
+      let removed = 0
+      for (let i = benchmarkRows.length - 1; i >= 0; i--) {
+        if (benchmarkRows[i] === id) {
+          benchmarkRows.splice(i, 1)
+          removed += 1
+        }
+      }
+      return removed
+    },
     listCameraDeviceIds: async () => Object.keys(devices).map(Number),
     readDeviceStore: async (id) => ({ ...devices[id] }),
     writeDeviceStore: async (id, patch) => {
@@ -32,7 +43,14 @@ function world(devices: Record<number, Store>, overrides: Partial<NodeRemovalDep
     logger: log,
     ...overrides,
   }
-  return { hook: createNodeRemovalHook(deps), agentSettings, bindings, attempts, devices }
+  return {
+    hook: createNodeRemovalHook(deps),
+    agentSettings,
+    bindings,
+    attempts,
+    benchmarkRows,
+    devices,
+  }
 }
 
 describe('orchestrator node-removal-hook', () => {
@@ -47,8 +65,10 @@ describe('orchestrator node-removal-hook', () => {
       'agent-settings': 1,
       'node-bindings': 1,
       'auto-benchmark-attempts': 1,
+      'node-benchmark-results': 2,
       'camera-node-pins': 2,
     })
+    expect(w.benchmarkRows).toEqual(['agent-2'])
     expect([...w.agentSettings]).toEqual(['agent-2'])
     expect(w.devices[1]).toEqual({
       pipelineNodeId: 'auto',
