@@ -7,6 +7,7 @@ import {
 } from './capability-definition.js'
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import { DeviceType } from '../device/device-type.js'
+import { DevicePrincipalSchema } from '../audit/device-principal.js'
 /**
  * Smart-lock cap. Models HA `lock.*` entities — anything with a
  * locked / unlocked binary state plus the four transient lifecycle
@@ -47,6 +48,20 @@ export const LockStateSchema = z.enum([
 ])
 export type LockState = z.infer<typeof LockStateSchema>
 
+/**
+ * The last operation the lock itself reported: what it did, when, and who the
+ * lock says did it. Lives on the slice because a fire is droppable telemetry and
+ * some providers (a polled lock) have no fires. `null` = known to have none;
+ * absent = the provider cannot tell. A slice written before the field existed
+ * still parses.
+ */
+export const LockOperationSchema = z.object({
+  operation: z.enum(['lock', 'unlock', 'unbolt', 'unlatch', 'unknown']),
+  at: z.number(),
+  principal: DevicePrincipalSchema.nullable(),
+})
+export type LockOperation = z.infer<typeof LockOperationSchema>
+
 export const LockControlStatusSchema = z.object({
   /** Lifecycle state of the lock. `jammed` means the motor reported
    *  failure to reach the target — operator intervention required. */
@@ -58,6 +73,8 @@ export const LockControlStatusSchema = z.object({
    * the field still parses; readers treat absent exactly like `null`.
    */
   codeRequired: z.boolean().nullable().optional(),
+  /** The lock's last reported operation and who did it; see {@link LockOperationSchema}. */
+  lastOperation: LockOperationSchema.nullable().optional(),
   /** Ms epoch when the slice was last updated. */
   lastChangedAt: z.number(),
 })

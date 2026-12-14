@@ -2,7 +2,12 @@
  * The event-fire ledger over the REAL records engine (D1159): what one press writes,
  * what a burst collapses into, and what bounds the writes of one device.
  */
-import { createRecordsAccess, type EventFire, type RecordsTransport } from '@dominevo/types'
+import {
+  createRecordsAccess,
+  type DevicePrincipal,
+  type EventFire,
+  type RecordsTransport,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeRecordsWorld } from '../../../sqlite-storage/__tests__/support/records-world.js'
 import { type CapturedLog, recordingLogger } from '../../__tests__/support/real-door.js'
@@ -283,6 +288,47 @@ describe('coalescing', () => {
       ['single', null, 2],
     ])
     expect((await rows(8)).map((r) => r.count)).toEqual([1])
+  })
+
+  it('keeps two lock users apart inside one burst, and joins the same user', async () => {
+    const { ledger, rows } = await makeRig()
+    const user = (userRef: string, name: string): DevicePrincipal => ({
+      kind: 'lock-user',
+      userRef,
+      name,
+      method: 'pin',
+      source: 'credential:pin',
+    })
+    ledger.handleEvent(
+      fire({
+        eventType: 'unlocked',
+        timestamp: T0,
+        principal: user('1', 'Ada'),
+      }),
+    )
+    ledger.handleEvent(
+      fire({
+        eventType: 'unlocked',
+        timestamp: T0 + 100,
+        principal: user('2', 'Bob'),
+      }),
+    )
+    ledger.handleEvent(
+      fire({
+        eventType: 'unlocked',
+        timestamp: T0 + 200,
+        principal: user('2', 'Bob'),
+      }),
+    )
+    await ledger.flush()
+    const page = await ledger.page({ deviceId: 7, limit: 10 })
+    expect(
+      page.records.map((r) => [r.principal?.userRef ?? null, r.principal?.name ?? null, r.count]),
+    ).toEqual([
+      ['2', 'Bob', 2],
+      ['1', 'Ada', 1],
+    ])
+    expect(await rows()).toHaveLength(2)
   })
 
   it('closes a burst that never pauses once it is as long as the hold allows', async () => {

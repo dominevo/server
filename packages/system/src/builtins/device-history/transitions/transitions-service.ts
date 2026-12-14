@@ -193,12 +193,16 @@ function fireKey(fire: DeviceEventFire): Keyed {
       from: null,
       to: fire.eventType,
       outcome: 'device',
-      actor: { kind: 'device' },
+      actor: {
+        kind: 'device',
+        ...(fire.principal !== undefined ? { principal: fire.principal } : {}),
+      },
       fire: {
         eventType: fire.eventType,
         ...(fire.sourceId !== undefined ? { sourceId: fire.sourceId } : {}),
         lastAt: fire.lastAt,
         count: fire.count,
+        ...(fire.principal !== undefined ? { principal: fire.principal } : {}),
       },
     },
   }

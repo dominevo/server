@@ -65,7 +65,10 @@ export class HistoryChangePort implements ChangeSeriesPort {
         'derived device changes read cut at the raw point cap; the oldest points are left out',
         {
           tags: { deviceId },
-          meta: { field: `${series.capName}.${series.field}`, cap: DERIVED_POINTS_MAX },
+          meta: {
+            field: `${series.capName}.${series.field}`,
+            cap: DERIVED_POINTS_MAX,
+          },
         },
       )
     }

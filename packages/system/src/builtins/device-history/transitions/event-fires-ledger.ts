@@ -114,9 +114,12 @@ const timerSchedule: FlushScheduler = (run, ms) => {
   return () => clearTimeout(timer)
 }
 
-/** One open burst per event of a part of a device, so A, B, A, B is two rows and not four. */
+/**
+ * One open burst per event of a part of a device by one principal, so A, B, A, B is two rows
+ * and not four, and two lock users inside one second are never one row.
+ */
 function burstKey(fire: EventFire): string {
-  return JSON.stringify([fire.eventType, fire.sourceId ?? null])
+  return JSON.stringify([fire.eventType, fire.sourceId ?? null, fire.principal?.userRef ?? null])
 }
 
 /** A clock that went backwards (either one) never continues a burst. */
@@ -144,6 +147,7 @@ function rowOf(fire: EventFire): DeviceEventFire {
     at: fire.timestamp,
     lastAt: fire.timestamp,
     count: 1,
+    ...(fire.principal !== undefined ? { principal: fire.principal } : {}),
   }
 }
 
@@ -327,14 +331,24 @@ export class EventFiresLedger {
   /** `null` when the row landed, else why it did not. */
   private async put(row: DeviceEventFire): Promise<string | null> {
     try {
-      await this.kind().put({ id: row.id, deviceId: row.deviceId, at: row.at, data: row })
+      await this.kind().put({
+        id: row.id,
+        deviceId: row.deviceId,
+        at: row.at,
+        data: row,
+      })
     } catch (err: unknown) {
       return err instanceof Error ? err.message : String(err)
     }
     if (row.count > 1) {
       this.deps.logger.debug('event-fires: coalesced a burst of fires into one row', {
         tags: { deviceId: row.deviceId },
-        meta: { eventType: row.eventType, count: row.count, at: row.at, lastAt: row.lastAt },
+        meta: {
+          eventType: row.eventType,
+          count: row.count,
+          at: row.at,
+          lastAt: row.lastAt,
+        },
       })
     }
     return null

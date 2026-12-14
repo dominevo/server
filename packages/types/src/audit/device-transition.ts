@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { OnBehalfSchema } from './command-origin-claim.js'
+import { DevicePrincipalSchema } from './device-principal.js'
 
 /**
  * One recorded device transition (D1022): a status field of a device went from
@@ -58,7 +59,8 @@ export const TransitionActorSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('composition'), owner: z.string() }),
   z.object({ kind: z.literal('node'), nodeId: z.string() }),
-  z.object({ kind: z.literal('device') }),
+  /** The device itself; `principal` is who the device says acted (a lock's user), when it says. */
+  z.object({ kind: z.literal('device'), principal: DevicePrincipalSchema.optional() }),
 ])
 export type TransitionActor = z.infer<typeof TransitionActorSchema>
 
@@ -110,6 +112,8 @@ export const DeviceEventFireSchema = z.object({
   /** The last fire of the burst. */
   lastAt: z.number(),
   count: z.number().int().positive(),
+  /** Who the device says caused the event (a lock's user); two principals never share a burst. */
+  principal: DevicePrincipalSchema.optional(),
 })
 export type DeviceEventFire = z.infer<typeof DeviceEventFireSchema>
 
@@ -119,6 +123,7 @@ export const TransitionFireSchema = DeviceEventFireSchema.pick({
   sourceId: true,
   lastAt: true,
   count: true,
+  principal: true,
 })
 export type TransitionFire = z.infer<typeof TransitionFireSchema>
 

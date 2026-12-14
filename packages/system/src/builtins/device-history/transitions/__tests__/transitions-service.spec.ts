@@ -394,6 +394,23 @@ describe('event fires (D1159)', () => {
     ])
   })
 
+  it('carries the principal of a fire on the device actor and on the burst', async () => {
+    const { service, fires } = await makeRig()
+    const principal = {
+      kind: 'lock-user',
+      userRef: '4',
+      name: 'Ada',
+      method: 'fingerprint',
+      source: 'credential:fingerprint',
+    } as const
+    fires.handleEvent({ ...press('unlocked', T0, 1), principal })
+    await fires.flush()
+    const page = await service.list({ deviceId: 1, limit: 10 })
+    expect(page.transitions).toHaveLength(1)
+    expect(page.transitions[0]?.actor).toEqual({ kind: 'device', principal })
+    expect(page.transitions[0]?.fire?.principal).toEqual(principal)
+  })
+
   it('merges fires with commands and derived changes under one cursor, losing and repeating none', async () => {
     const change: FieldChange = {
       capName: 'battery',

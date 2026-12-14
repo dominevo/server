@@ -8,6 +8,7 @@ import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 import { EventVocabularyEntrySchema } from './event-vocabulary.js'
 import { EventCategory } from '../enums/event-category.js'
+import { DevicePrincipalSchema } from '../audit/device-principal.js'
 
 /**
  * Generic stateless event emitter. Installed on a `DeviceType.EventEmitter`
@@ -30,6 +31,8 @@ export const EventFireSchema = z.object({
   data: z.record(z.string(), z.unknown()).nullable(),
   timestamp: z.number().meta(readingMeta('none')),
   seq: z.number().meta(readingMeta('count')),
+  /** Who the device says caused it (a lock's user), when it says. */
+  principal: DevicePrincipalSchema.optional(),
 })
 export type EventFire = z.infer<typeof EventFireSchema>
 

@@ -3487,6 +3487,8 @@ export {
   type ILockControlProvider,
   type LockControlStatus,
   LockControlStatusSchema,
+  type LockOperation,
+  LockOperationSchema,
   type LockState,
   LockStateSchema,
   lockControlCapability,
