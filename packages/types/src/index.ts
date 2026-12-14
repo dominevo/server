@@ -1451,6 +1451,7 @@ export {
   isGroupingDevice,
   isGroupingDeviceType,
   isPickable,
+  settledHasFunctionCap,
   isStructuralContainer,
   isStructuralContainerType,
   type HasDeviceType,

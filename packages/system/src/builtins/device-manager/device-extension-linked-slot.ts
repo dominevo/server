@@ -46,7 +46,6 @@ import {
   LINK_CANDIDATE_PROJECTION,
   type LinkCandidate,
   type LinkedPickDevice,
-  withSettledCap,
   LINKED_IDS_CONFIG_KEY,
   LINKED_TRACKED_IDS_CONFIG_KEY,
   linkedDevicesStamp,
@@ -103,7 +102,7 @@ function sourceOf(deviceId: number, byId: ReadonlyMap<number, PickedDevice>): Ex
       detail: 'No device has this id any more — it links nothing until removed.',
     }
   }
-  if (!isPickable(withSettledCap(device))) {
+  if (!isPickable(device)) {
     return {
       deviceId,
       name: device.name,
@@ -241,7 +240,7 @@ function candidatesFor(
   for (const device of byId.values()) {
     if (device.id === deviceId) continue
     if (device.parentDeviceId === deviceId) continue
-    if (!isPickable(withSettledCap(device))) continue
+    if (!isPickable(device)) continue
     const suggested = location !== null && device.location === location
     const parent = device.parentDeviceId === null ? undefined : byId.get(device.parentDeviceId)
     out.push({

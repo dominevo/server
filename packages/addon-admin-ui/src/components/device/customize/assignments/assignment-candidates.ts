@@ -72,6 +72,8 @@ export interface CandidateDevice {
   readonly role?: string | null
   /** `DeviceInfo.hasFunctionCap`: absent = unknown, the type rule decides (`isPickable`). */
   readonly hasFunctionCap?: boolean
+  /** `DeviceInfo.probed`: a `false` cap flag counts only once probed (`isPickable`). */
+  readonly probed?: boolean
 }
 
 export interface SourceCandidatesInput {

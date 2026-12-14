@@ -400,33 +400,6 @@ export interface LinkedPickRefusal {
 }
 
 /**
- * `hasFunctionCap === false` counts only for a device whose probe has finished:
- * a worker still registering may have registered only part of its caps, and a
- * partial set reads as diagnostic-only. Before that the flag is unknown, so the
- * type answer stands. The write check, the picker candidates and the boot
- * backfill all judge through this one rule.
- */
-export function settledHasFunctionCap(device: {
-  readonly hasFunctionCap?: boolean | undefined
-  readonly probed?: boolean | undefined
-}): boolean | undefined {
-  if (device.hasFunctionCap === false && device.probed !== true) return undefined
-  return device.hasFunctionCap
-}
-
-/** The device with its cap flag settled (see {@link settledHasFunctionCap}). */
-export function withSettledCap<
-  T extends {
-    readonly hasFunctionCap?: boolean | undefined
-    readonly probed?: boolean | undefined
-  },
->(device: T): Omit<T, 'hasFunctionCap'> & { readonly hasFunctionCap?: boolean } {
-  const { hasFunctionCap: _raw, ...rest } = device
-  const settled = settledHasFunctionCap(device)
-  return settled === undefined ? rest : { ...rest, hasFunctionCap: settled }
-}
-
-/**
  * Which NEW picks a linked-devices write must refuse: the camera itself, a
  * container (never a pick — its children are, D356 and the file header), and
  * an id no device has.
@@ -451,7 +424,7 @@ export function refusedLinkedPicks(params: LinkedPicksInput): readonly LinkedPic
     }
     const device = params.fleet.get(deviceId)
     if (device === undefined) out.push({ deviceId, reason: 'unknown' })
-    else if (!isPickable(withSettledCap(device))) {
+    else if (!isPickable(device)) {
       out.push({
         deviceId,
         reason: isStructuralContainer(device) ? 'container' : 'diagnostic-only',

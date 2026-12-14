@@ -1091,6 +1091,17 @@ export class DeviceStateMirror {
    * cross-process delivery is async); until then the no-entry path returns
    * `true` — a brief transient window, same as `resolveDeviceOnline`.
    */
+  /**
+   * Whether a probe has been SEEN to finish: the mirrored `feature-probe` slice
+   * exists and `lastProbedAt > 0`. Unlike {@link resolveDeviceProbed}, an absent
+   * slice is NOT evidence (it is the not-yet-delivered window of a registering
+   * worker), so it answers `false`.
+   */
+  hasProbeEvidence(deviceId: number): boolean {
+    const raw = this.stateMirror.get(deviceId)?.get('feature-probe')
+    return typeof raw?.lastProbedAt === 'number' && raw.lastProbedAt > 0
+  }
+
   resolveDeviceProbed(deviceId: number): boolean {
     const raw = this.stateMirror.get(deviceId)?.get('feature-probe')
     if (!raw) return true

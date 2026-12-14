@@ -316,7 +316,13 @@ export class DeviceManagerAddon extends BaseAddon {
         this.stateMirror.resolveDeviceOnline(deviceId, fallbackOnline),
       resolveDeviceLastSeen: (deviceId) => this.stateMirror.resolveDeviceLastSeen(deviceId),
       resolveDeviceProbed: (deviceId) => this.stateMirror.resolveDeviceProbed(deviceId),
-      resolveHasFunctionCap: (deviceId) => hasFunctionCapOf(this.bindingsDeps, deviceId),
+      // `false` ("diagnostic only") needs proof the worker finished registering:
+      // a device with no mirrored probe slice reads `probed: true` (nothing to
+      // wait for) but may simply not have delivered its caps yet. Unknown then.
+      resolveHasFunctionCap: (deviceId) => {
+        const has = hasFunctionCapOf(this.bindingsDeps, deviceId)
+        return has === false && !this.stateMirror.hasProbeEvidence(deviceId) ? undefined : has
+      },
       waitDeviceProvider: (addonId, timeoutMs) => this.waitDeviceProvider(addonId, timeoutMs),
       requireDeviceProvider: (addonId) => this.requireDeviceProvider(addonId),
       requireDeviceAdoptionProvider: (addonId) => this.requireDeviceAdoptionProvider(addonId),

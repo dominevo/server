@@ -26,6 +26,8 @@ export interface HasDeviceType {
 export interface PickableSource extends HasDeviceType {
   /** `DeviceInfo.hasFunctionCap`: absent = unknown, never `false` (D315). */
   readonly hasFunctionCap?: boolean | undefined
+  /** `DeviceInfo.probed`: a `false` cap flag counts only once the probe finished. */
+  readonly probed?: boolean | undefined
 }
 
 /**
@@ -74,6 +76,21 @@ export function hasFunctionCap(caps: readonly string[]): boolean {
 }
 
 /**
+ * `hasFunctionCap === false` counts only for a device whose probe has
+ * finished: a worker still registering may have registered only part of its
+ * caps, and a partial set reads as diagnostic-only. Before that the flag is
+ * unknown (D315) and the type answer stands. Every pick decision goes through
+ * this one rule (`isPickable` applies it).
+ */
+export function settledHasFunctionCap(device: {
+  readonly hasFunctionCap?: boolean | undefined
+  readonly probed?: boolean | undefined
+}): boolean | undefined {
+  if (device.hasFunctionCap === false && device.probed !== true) return undefined
+  return device.hasFunctionCap
+}
+
+/**
  * Whether an operator picks this device as a target (a link, a slot, a flow
  * step). Derived from capabilities (planning#1204): the hub reports
  * `hasFunctionCap` per device (one native cap outside `DIAGNOSTIC_CAPS` is
@@ -88,7 +105,8 @@ export function hasFunctionCap(caps: readonly string[]): boolean {
  */
 export function isPickable(meta: PickableSource | null | undefined): boolean {
   if (meta === null || meta === undefined) return false
-  if (meta.hasFunctionCap !== undefined) return meta.hasFunctionCap
+  const settled = settledHasFunctionCap(meta)
+  if (settled !== undefined) return settled
   return !isStructuralContainerType(meta.type)
 }
 

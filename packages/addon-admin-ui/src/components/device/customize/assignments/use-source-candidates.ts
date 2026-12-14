@@ -63,6 +63,7 @@ export function useCandidateDevices(enabled: boolean): Known<readonly CandidateD
             primaryChildPreference: d.primaryChildPreference ?? null,
             role: d.role ?? null,
             ...(d.hasFunctionCap !== undefined ? { hasFunctionCap: d.hasFunctionCap } : {}),
+            ...(d.probed !== undefined ? { probed: d.probed } : {}),
           })),
       ),
     [all.status, all.data, message, integrations],

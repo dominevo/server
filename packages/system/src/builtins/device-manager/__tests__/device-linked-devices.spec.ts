@@ -611,6 +611,21 @@ describe('pure helpers', () => {
     expect(legacyAutoLinkIds({ selfId: 1, selfLocation: 'garden', candidates })).toEqual([12])
   })
 
+  it('resolveLinkedDeviceIds: a diagnostic-only device stays linked until its probe has finished', () => {
+    const base = { parentDeviceId: null, location: null, type: DeviceType.Switch } as const
+    const candidates: LinkCandidate[] = [
+      { id: 1, stableId: 'cam', parentDeviceId: null, location: null, type: DeviceType.Camera },
+      { ...base, id: 20, stableId: 'a', hasFunctionCap: false, probed: false },
+      { ...base, id: 21, stableId: 'b', hasFunctionCap: false, probed: true },
+    ]
+    const ids = resolveLinkedDeviceIds({
+      selfId: 1,
+      config: { mode: 'manual', manualIds: [20, 21] },
+      candidates,
+    })
+    expect([...ids]).toEqual([20])
+  })
+
   it('resolveLinkedDeviceIds: children always, the manual list, self excluded — the legacy auto rule stays testable for the backfill', () => {
     const candidates: LinkCandidate[] = [
       { id: 1, stableId: 's1', parentDeviceId: null, location: 'garden', type: DeviceType.Camera }, // self

@@ -51,13 +51,23 @@ describe('isPickable', () => {
     },
     {
       name: 'a container with diagnostic caps only',
-      meta: { ...container, hasFunctionCap: false },
+      meta: { ...container, hasFunctionCap: false, probed: true },
       pickable: false,
     },
     {
       name: 'a non-container with diagnostic caps only',
-      meta: { ...plainSwitch, hasFunctionCap: false },
+      meta: { ...plainSwitch, hasFunctionCap: false, probed: true },
       pickable: false,
+    },
+    {
+      name: 'a non-container with a false flag while NOT probed (partial caps)',
+      meta: { ...plainSwitch, hasFunctionCap: false, probed: false },
+      pickable: true,
+    },
+    {
+      name: 'a non-container with a false flag and no probed field',
+      meta: { ...plainSwitch, hasFunctionCap: false },
+      pickable: true,
     },
     {
       name: 'a sensor with a function cap',

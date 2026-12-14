@@ -1232,11 +1232,11 @@ describe('DeviceManagerAddon', () => {
       expect('hasFunctionCap' in dev).toBe(false)
     })
 
-    it('is false for diagnostic-only native caps and true with a function cap', async () => {
-      expect(
-        (await flagFor('cap-diag', clusterCaps('battery', 'network-link'))).hasFunctionCap,
-      ).toBe(false)
+    it('is true with a function cap, and unknown (not false) for diagnostic-only caps without probe evidence', async () => {
       expect((await flagFor('cap-fn', clusterCaps('battery', 'switch'))).hasFunctionCap).toBe(true)
+      expect(
+        'hasFunctionCap' in (await flagFor('cap-diag', clusterCaps('battery', 'network-link'))),
+      ).toBe(false)
     })
   })
 
