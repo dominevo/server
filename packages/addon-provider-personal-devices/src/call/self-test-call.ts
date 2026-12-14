@@ -5,7 +5,8 @@ import {
   type PersonalDeviceSendSelfTestCallInput,
   type PersonalDeviceSendSelfTestCallResult,
 } from '@dominevo/types'
-import type { SelfTestGate } from '../push/personal-push-service.js'
+import type { CallDropReason } from './call-push-sender.js'
+import type { SelfTestGate, SelfTestOwnerCheck } from '../push/personal-push-service.js'
 import type { DoorbellCallService } from './doorbell-call-service.js'
 
 /**
@@ -16,8 +17,16 @@ import type { DoorbellCallService } from './doorbell-call-service.js'
 
 export interface SelfTestCallPorts {
   readonly logger: IScopedLogger
-  /** The caller owns the phone, and the same rate limit as the test push. */
-  admit(deviceId: number, caller: CapCaller, installationId?: string): Promise<SelfTestGate>
+  /** The caller owns the phone, as the installation the app names; spends nothing. */
+  checkOwner(
+    deviceId: number,
+    caller: CapCaller,
+    installationId?: string,
+  ): Promise<SelfTestOwnerCheck>
+  /** Spend one slot of the same rate limit as the test push. */
+  admit(deviceId: number, caller: CapCaller): SelfTestGate
+  /** Why a call push to this phone cannot leave right now; null when it can. */
+  ringRefusal(phoneDeviceId: number): Promise<CallDropReason | null>
   /** The camera of each doorbell with a call list, in doorbell id order. */
   doorbellCameras(): readonly number[]
   /** Whether `cameraId` is a camera the caller may open. */
@@ -36,15 +45,9 @@ export class SelfTestCallService {
 
   async send(input: SelfTestCallInput): Promise<PersonalDeviceSendSelfTestCallResult> {
     const tags = { deviceId: input.deviceId }
-    const gate = await this.ports.admit(input.deviceId, input.caller, input.installationId)
-    if (gate.kind === 'not-own-device') return { status: 'refused', reason: 'not-own-device' }
-    if (gate.kind === 'rate-limited') {
-      return {
-        status: 'refused',
-        reason: 'rate-limited',
-        retryAfter: gate.retryAfter,
-      }
-    }
+    const owner = await this.ports.checkOwner(input.deviceId, input.caller, input.installationId)
+    if (owner !== 'owner') return { status: 'refused', reason: owner }
+    // Everything that can never ring is refused BEFORE the rate limit is spent.
     const cameraId = await this.cameraOf(input)
     if (cameraId === 'not-visible') {
       this.ports.logger.warn('doorbell test call refused: the camera is not the caller’s to see', {
@@ -59,6 +62,20 @@ export class SelfTestCallService {
         meta: { reason: 'no-camera' },
       })
       return { status: 'refused', reason: 'no-camera' }
+    }
+    const refusal = await this.ports.ringRefusal(input.deviceId)
+    if (refusal !== null) {
+      this.ports.logger.warn(`doorbell test call refused: ${refusal}`, {
+        tags,
+        meta: { reason: refusal, cameraId },
+      })
+      return refusal === 'no-call-token'
+        ? { status: 'refused', reason: 'no-call-token' }
+        : { status: 'refused', reason: 'not-ringable', detail: refusal }
+    }
+    const gate = this.ports.admit(input.deviceId, input.caller)
+    if (gate.kind === 'rate-limited') {
+      return { status: 'refused', reason: 'rate-limited', retryAfter: gate.retryAfter }
     }
     const ringSeconds = input.ringSeconds ?? DOORBELL_CALL_RING_MS / 1000
     const started = await this.ports.calls.startTestCall({

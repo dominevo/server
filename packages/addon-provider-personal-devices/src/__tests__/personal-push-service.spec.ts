@@ -782,12 +782,16 @@ describe('sendSelfTest (the owner sendSelfTestPush)', () => {
   })
 
   it('admitSelfTest: the owner gate and the SAME bucket, answered as values (the test call)', async () => {
-    expect(await world.service.admitSelfTest(DEVICE, bob)).toEqual({ kind: 'not-own-device' })
-    expect(await world.service.admitSelfTest(999, alice)).toEqual({ kind: 'not-own-device' })
+    expect(await world.service.checkSelfTestOwner(DEVICE, bob)).toBe('not-own-device')
+    expect(await world.service.checkSelfTestOwner(999, alice)).toBe('not-own-device')
+    expect(await world.service.checkSelfTestOwner(DEVICE, alice, 'another-install')).toBe(
+      'installation-mismatch',
+    )
+    expect(await world.service.checkSelfTestOwner(DEVICE, alice, INSTALLATION)).toBe('owner')
     await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE, notification: LIVE })
     await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE, notification: LIVE })
-    expect(await world.service.admitSelfTest(DEVICE, alice)).toEqual({ kind: 'admitted' })
-    expect(await world.service.admitSelfTest(DEVICE, alice)).toEqual({
+    expect(world.service.admitSelfTest(DEVICE, alice)).toEqual({ kind: 'admitted' })
+    expect(world.service.admitSelfTest(DEVICE, alice)).toEqual({
       kind: 'rate-limited',
       retryAfter: 10,
     })

@@ -34,6 +34,26 @@ export async function cameraOf(
   return parent?.type === DeviceType.Camera ? device.parentDeviceId : null
 }
 
+export interface CameraViewDeps {
+  readonly getDevice: CameraDeviceLookup
+  /** Which of `userIds` may open the device (`auth.usersWhoSeeDevice`). */
+  usersWhoSeeDevice(deviceId: number, userIds: readonly string[]): Promise<readonly string[]>
+}
+
+/**
+ * Whether the caller may open `cameraId`: it is a camera, and the caller is an administrator or
+ * the hub's access rules let them see it.
+ */
+export async function callerCanView(
+  deps: CameraViewDeps,
+  caller: CapCaller,
+  cameraId: number,
+): Promise<boolean> {
+  if ((await cameraOf(deps.getDevice, cameraId)) !== cameraId) return false
+  if (caller.isAdmin) return true
+  return (await deps.usersWhoSeeDevice(cameraId, [caller.userId])).includes(caller.userId)
+}
+
 /** Proves the caller owns the phone and runs as its installation; throws when it does not. */
 export interface CallReplyGate {
   assertOwnInstallation(deviceId: number, installationId: string, caller: CapCaller): Promise<void>

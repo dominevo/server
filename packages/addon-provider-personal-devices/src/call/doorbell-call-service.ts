@@ -83,6 +83,8 @@ interface ActiveCall {
   cancelTimer: () => void
   /** The simulated end of a test call; a no-op for a real call. */
   cancelEnd: () => void
+  /** A test call (planning#1236): a real press ends it instead of joining it. */
+  readonly test: boolean
 }
 
 /** How a test call ends before its ring does. */
@@ -143,6 +145,7 @@ export class DoorbellCallService {
   private readonly cameraOfCall = new Map<string, number>()
   /** Test calls waiting out their start delay; the addon stopping cancels them. */
   private readonly pendingStarts = new Set<() => void>()
+  private disposed = false
 
   constructor(private readonly ports: DoorbellCallPorts) {}
 
@@ -202,6 +205,7 @@ export class DoorbellCallService {
    * (best effort: nothing would cancel them later). No missed call is sent, nobody missed one.
    */
   async dispose(): Promise<void> {
+    this.disposed = true
     for (const cancelStart of [...this.pendingStarts]) cancelStart()
     this.pendingStarts.clear()
     const open = [...this.byCamera.values()]
@@ -211,12 +215,7 @@ export class DoorbellCallService {
         this.end(call)
         this.ports.logger.info('doorbell call ended: the addon is stopping', {
           tags: { deviceId: call.doorbellDeviceId },
-          meta: {
-            reason: 'addon-stopping',
-            callId: call.callId,
-            cameraId: call.cameraId,
-            ringing,
-          },
+          meta: { reason: 'addon-stopping', callId: call.callId, cameraId: call.cameraId, ringing },
         })
         await this.cancel(call, ringing, 'timeout')
       }),
@@ -239,7 +238,14 @@ export class DoorbellCallService {
     const targets = this.targetsOf(doorbellDeviceId, entries)
     const toCall = [...targets].filter(([, mode]) => wantsCall(mode)).map(([id]) => id)
     const toNotify = [...targets].filter(([, mode]) => wantsNotification(mode)).map(([id]) => id)
-    const ringingCall = this.byCamera.get(cameraId)
+    let ringingCall = this.byCamera.get(cameraId)
+    // A real press never joins a test call: the test ends (its simulated end must not reach
+    // the real call), and the press begins its own call below. The cancel is awaited at the end.
+    let testEnded: Promise<void> = Promise.resolve()
+    if (ringingCall?.test === true) {
+      testEnded = this.endTestForPress(ringingCall, doorbellDeviceId)
+      ringingCall = undefined
+    }
     if (ringingCall !== undefined) {
       await this.restart(ringingCall, doorbellDeviceId, toCall, toNotify)
       return
@@ -261,9 +267,21 @@ export class DoorbellCallService {
       },
     })
     await Promise.all([
+      testEnded,
       call === null ? Promise.resolve() : this.ring(call, toCall, []),
       this.notifyPress(doorbellDeviceId, cameraId, toNotify),
     ])
+  }
+
+  /** The test call ends; its phone is told to stop ringing. No missed call: nobody missed one. */
+  private endTestForPress(call: ActiveCall, doorbellDeviceId: number): Promise<void> {
+    const ringing = this.ringing(call)
+    this.end(call)
+    this.ports.logger.info('doorbell test call ended: a real press took the camera', {
+      tags: { deviceId: doorbellDeviceId },
+      meta: { callId: call.callId, cameraId: call.cameraId, ringing },
+    })
+    return this.cancel(call, ringing, 'timeout')
   }
 
   /** The phones the list reaches, each with what it gets. */
@@ -303,6 +321,7 @@ export class DoorbellCallService {
     notifiedIds: readonly number[],
     ringMs: number = DOORBELL_CALL_RING_MS,
     callId: string = this.ports.newCallId(),
+    test = false,
   ): ActiveCall {
     const call: ActiveCall = {
       callId,
@@ -314,6 +333,7 @@ export class DoorbellCallService {
       expiresAtMs: this.ports.now() + ringMs,
       cancelTimer: this.ports.schedule(ringMs, () => this.timedOut(callId)),
       cancelEnd: () => undefined,
+      test,
     }
     this.byCamera.set(cameraId, call)
     this.cameraOfCall.set(callId, cameraId)
@@ -380,11 +400,7 @@ export class DoorbellCallService {
           'doorbell call: a repeated ring did not leave; the phone stays in the call',
           {
             tags: { deviceId: phoneId },
-            meta: {
-              reason: failure,
-              callId: call.callId,
-              cameraId: call.cameraId,
-            },
+            meta: { reason: failure, callId: call.callId, cameraId: call.cameraId },
           },
         )
       }),
@@ -531,6 +547,7 @@ export class DoorbellCallService {
         : { status: 'refused', reason: 'not-ringable', detail: refusal }
     }
     const callId = this.ports.newCallId()
+    if (this.disposed) return this.refusedDisposed(start)
     if (start.delayMs <= 0) return this.beginTestCall(start, callId)
     const startsAtMs = this.ports.now() + start.delayMs
     const cancel = this.ports.schedule(start.delayMs, async () => {
@@ -558,6 +575,7 @@ export class DoorbellCallService {
 
   private async beginTestCall(start: TestCallStart, callId: string): Promise<TestCallStartResult> {
     const tags = { deviceId: start.phoneDeviceId }
+    if (this.disposed) return this.refusedDisposed(start)
     if (this.byCamera.has(start.cameraId)) {
       this.ports.logger.warn('doorbell test call refused: the camera already has a ringing call', {
         tags,
@@ -572,6 +590,7 @@ export class DoorbellCallService {
       [],
       start.ringMs,
       callId,
+      true,
     )
     const end = start.end
     if (end !== undefined) {
@@ -589,6 +608,14 @@ export class DoorbellCallService {
     await this.ring(call, [start.phoneDeviceId], [])
     if (!call.phones.has(start.phoneDeviceId)) return { status: 'refused', reason: 'not-sent' }
     return { status: 'sent', callId }
+  }
+
+  private refusedDisposed(start: TestCallStart): TestCallStartResult {
+    this.ports.logger.warn('doorbell test call dropped: the addon is stopping', {
+      tags: { deviceId: start.phoneDeviceId },
+      meta: { reason: 'addon-stopping', cameraId: start.cameraId },
+    })
+    return { status: 'refused', reason: 'not-sent' }
   }
 
   /** The call ends before its ring does: withdrawn by the hub, or answered on another phone. */

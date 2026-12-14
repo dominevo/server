@@ -68,11 +68,7 @@ type CallRoute =
       readonly transport: CallTransport
       readonly row: ResolvedPushRegistration
     }
-  | {
-      readonly kind: 'refused'
-      readonly reason: CallDropReason
-      readonly detail?: string
-    }
+  | { readonly kind: 'refused'; readonly reason: CallDropReason; readonly detail?: string }
 
 export interface CallPushSenderPorts {
   readonly logger: IScopedLogger
@@ -168,11 +164,7 @@ export class CallPushSender {
   private routeOf(row: ResolvedPushRegistration | null): CallRoute {
     if (row === null) return { kind: 'refused', reason: 'no-registration' }
     if (row.body.state === 'lost') {
-      return {
-        kind: 'refused',
-        reason: 'push-lost',
-        detail: row.body.lostReason,
-      }
+      return { kind: 'refused', reason: 'push-lost', detail: row.body.lostReason }
     }
     if (row.body.voipToken === undefined || row.body.voipToken === '') {
       return { kind: 'refused', reason: 'no-call-token' }
@@ -181,11 +173,7 @@ export class CallPushSender {
       ? this.ports.transports[row.body.platform]
       : undefined
     if (transport === undefined) {
-      return {
-        kind: 'refused',
-        reason: 'no-transport',
-        detail: row.body.platform,
-      }
+      return { kind: 'refused', reason: 'no-transport', detail: row.body.platform }
     }
     return { kind: 'transport', transport, row }
   }

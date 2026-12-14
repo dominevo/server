@@ -48,9 +48,7 @@ export const PersonalDeviceRegisterInputSchema = z.object({
 })
 export type PersonalDeviceRegisterInput = z.infer<typeof PersonalDeviceRegisterInputSchema>
 
-export const PersonalDeviceRefSchema = z.object({
-  deviceId: z.number().int().positive(),
-})
+export const PersonalDeviceRefSchema = z.object({ deviceId: z.number().int().positive() })
 export type PersonalDeviceRef = z.infer<typeof PersonalDeviceRefSchema>
 
 /** One of the caller's own devices, for the pick after a reinstall. */
@@ -324,6 +322,7 @@ export type PersonalDeviceSendSelfTestCallInput = z.infer<
 
 export const PERSONAL_DEVICE_TEST_CALL_REFUSALS = [
   'not-own-device',
+  'installation-mismatch',
   'rate-limited',
   'no-call-token',
   'camera-not-visible',
@@ -573,8 +572,12 @@ export const personalDeviceAppCapability = {
     /**
      * The owner's test CALL on their own phone, through the ring path of a real doorbell press
      * (call push, CallKit), for a camera the caller may see; answering opens that camera's live
-     * with two-way audio. Rate-limited with the same bucket as `sendSelfTestPush`. A refusal is
-     * answered as `status: 'refused'` with a typed `reason`, never thrown.
+     * with two-way audio. Rate-limited with the same bucket as `sendSelfTestPush`; a refusal that
+     * could never ring (camera, phone, call token) spends no slot. A refusal is answered as
+     * `status: 'refused'` with a typed `reason`, never thrown. `end.kind: 'withdrawn'` goes on the
+     * wire as cancel reason `timeout` (the phone has no other withdraw); an unanswered test call
+     * sends the real missed-call notification to the tester's phone only. A real doorbell press
+     * on the same camera ends a ringing test call and rings normally.
      */
     sendSelfTestCall: method(
       PersonalDeviceSendSelfTestCallInputSchema,

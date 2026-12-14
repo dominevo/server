@@ -1,8 +1,9 @@
 import type { CapCaller } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
+import type { CallDropReason } from '../call/call-push-sender.js'
 import { SelfTestCallService, type SelfTestCallPorts } from '../call/self-test-call.js'
 import type { TestCallStart, TestCallStartResult } from '../call/doorbell-call-service.js'
-import type { SelfTestGate } from '../push/personal-push-service.js'
+import type { SelfTestGate, SelfTestOwnerCheck } from '../push/personal-push-service.js'
 import { spyLogger } from './push-test-support.js'
 
 const PHONE = 31
@@ -12,6 +13,8 @@ const alice: CapCaller = { userId: 'alice', isAdmin: false }
 
 interface Options {
   readonly gate?: SelfTestGate
+  readonly owner?: SelfTestOwnerCheck
+  readonly ringRefusal?: CallDropReason | null
   readonly doorbells?: readonly number[]
   readonly cameras?: readonly number[]
   readonly visible?: readonly number[]
@@ -25,16 +28,19 @@ function setup(options: Options = {}) {
         : { status: 'sent', callId: 'c1' },
   )
   const logger = spyLogger()
+  const admit = vi.fn((): SelfTestGate => options.gate ?? { kind: 'admitted' })
   const ports: SelfTestCallPorts = {
     logger,
-    admit: async () => options.gate ?? { kind: 'admitted' },
+    checkOwner: async () => options.owner ?? 'owner',
+    admit: admit,
+    ringRefusal: async () => options.ringRefusal ?? null,
     doorbellCameras: () => options.doorbells ?? [DOORBELL_CAMERA],
     allCameras: async () => options.cameras ?? [OTHER_CAMERA, DOORBELL_CAMERA],
     canView: async (_caller, cameraId) =>
       (options.visible ?? [DOORBELL_CAMERA, OTHER_CAMERA]).includes(cameraId),
     calls: { startTestCall },
   }
-  return { service: new SelfTestCallService(ports), startTestCall, logger }
+  return { service: new SelfTestCallService(ports), startTestCall, logger, admit }
 }
 
 describe('the owner test call', () => {
@@ -57,7 +63,7 @@ describe('the owner test call', () => {
   })
 
   it('refuses a phone that is not the caller own, and rings nothing', async () => {
-    const world = setup({ gate: { kind: 'not-own-device' } })
+    const world = setup({ owner: 'not-own-device' })
     expect(await world.service.send({ deviceId: PHONE, caller: alice })).toEqual({
       status: 'refused',
       reason: 'not-own-device',
@@ -144,5 +150,35 @@ describe('the owner test call', () => {
       status: 'refused',
       reason: 'no-call-token',
     })
+  })
+
+  it('an installation mismatch is a typed refusal, not a throw, and spends no slot', async () => {
+    const world = setup({ owner: 'installation-mismatch' })
+    expect(await world.service.send({ deviceId: PHONE, caller: alice })).toEqual({
+      status: 'refused',
+      reason: 'installation-mismatch',
+    })
+    expect(world.admit).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['camera-not-visible', { visible: [DOORBELL_CAMERA] }, { cameraId: OTHER_CAMERA }],
+    ['no-camera', { visible: [] }, {}],
+    ['no-call-token', { ringRefusal: 'no-call-token' as const }, {}],
+  ] as const)('a %s refusal spends no rate-limit slot', async (reason, options, extra) => {
+    const world = setup(options)
+    const out = await world.service.send({ deviceId: PHONE, caller: alice, ...extra })
+    expect(out).toMatchObject({ status: 'refused', reason })
+    expect(world.admit).not.toHaveBeenCalled()
+  })
+
+  it('a phone that cannot be rung for another reason is not-ringable, with the reason', async () => {
+    const world = setup({ ringRefusal: 'no-transport' })
+    expect(await world.service.send({ deviceId: PHONE, caller: alice })).toEqual({
+      status: 'refused',
+      reason: 'not-ringable',
+      detail: 'no-transport',
+    })
+    expect(world.admit).not.toHaveBeenCalled()
   })
 })

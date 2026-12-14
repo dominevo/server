@@ -17,6 +17,7 @@ import {
   type CameraLookupDevice,
   armDoorbellCalls,
   buildCallReplies,
+  callerCanView,
   cameraOf,
 } from '../call/doorbell-call-wiring.js'
 
@@ -186,6 +187,35 @@ describe('the camera behind a doorbell', () => {
     expect(await cameraOf(lookup, 802)).toBeNull()
     expect(await cameraOf(lookup, 803)).toBeNull()
     expect(await cameraOf(lookup, 4242)).toBeNull()
+  })
+})
+
+describe('a camera the caller may open (the test call)', () => {
+  const camera = async (id: number) =>
+    id === 615 ? { type: DeviceType.Camera, parentDeviceId: null } : null
+  const seeing = (allowed: readonly string[]) =>
+    vi.fn(async (_id: number, ids: readonly string[]) => ids.filter((id) => allowed.includes(id)))
+
+  it('an administrator opens any camera without the access rules being asked', async () => {
+    const usersWhoSeeDevice = seeing([])
+    const admin = { userId: 'root', isAdmin: true }
+    expect(await callerCanView({ getDevice: camera, usersWhoSeeDevice }, admin, 615)).toBe(true)
+    expect(usersWhoSeeDevice).not.toHaveBeenCalled()
+  })
+
+  it('anyone else needs the access rules to let them see it', async () => {
+    const usersWhoSeeDevice = seeing(['alice'])
+    const deps = { getDevice: camera, usersWhoSeeDevice }
+    expect(await callerCanView(deps, { userId: 'alice', isAdmin: false }, 615)).toBe(true)
+    expect(await callerCanView(deps, { userId: 'bob', isAdmin: false }, 615)).toBe(false)
+    expect(usersWhoSeeDevice).toHaveBeenCalledWith(615, ['bob'])
+  })
+
+  it('a device that is not a camera is never viewable, even for an administrator', async () => {
+    const admin = { userId: 'root', isAdmin: true }
+    expect(
+      await callerCanView({ getDevice: camera, usersWhoSeeDevice: seeing(['root']) }, admin, 999),
+    ).toBe(false)
   })
 })
 
