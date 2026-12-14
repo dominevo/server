@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1376 shared schemas.**
+**1402 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6087,11 +6087,11 @@ Enum: `"shared" \| "per-class"`
 - `label`: `string`
 - `system`: `NetHostSystemSchema`
 - `group`: `string \| null`
-- `shares`: `({ id: string; protocol: NetShareProtocolSchema; name: string; label: string \| null; readOnly: boolean; browsable: boolean })[]`
+- `shares`: `({ id: string; protocol: NetShareProtocolSchema; name: string; label: string \| null; readOnly: boolean; browsable: boolean; unbrowsableReason?: string \| null = null })[]`
 
 ### `NetConnectionReasonSchema`
 
-Enum: `"unreachable" \| "host-key-unknown" \| "host-key-changed" \| "no-sign-in" \| "sign-in-unavailable" \| "sign-in-failed" \| "earlier-step-failed" \| "failed"`
+Enum: `"unreachable" \| "host-key-unknown" \| "host-key-changed" \| "no-sign-in" \| "sign-in-unavailable" \| "sign-in-failed" \| "not-applicable" \| "earlier-step-failed" \| "failed"`
 
 ### `NetConnectionStepIdSchema`
 
@@ -6137,7 +6137,7 @@ Enum: `"reach" \| "host-key" \| "sign-in"`
 
 - `{ kind: "refused"; reason: "host-key-unknown" }`
 - `{ kind: "refused"; reason: "host-key-changed"; presented: NetSshHostKeySchema }`
-- `{ kind: "refused"; reason: "unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable" \| "kind-not-supported" \| "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "read-only" \| "failed"; detail: string }`
+- `{ kind: "refused"; reason: "unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable" \| "kind-not-supported" \| "node-outdated" \| "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "read-only" \| "failed"; detail: string }`
 
 ### `NetHostEnvVarSchema`
 
@@ -6250,10 +6250,15 @@ Enum: `"password" \| "key"`
 - `{ kind: "offered"; name: string; size: number; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } }`
 - `NetReachRefusalSchema`
 
+### `NetReachProbeResultSchema`
+
+- `{ kind: "reachable" }`
+- `NetReachRefusalSchema`
+
 ### `NetReachRefusalSchema`
 
 - `{ kind: "refused"; reason: "host-key-changed"; presented: NetSshHostKeySchema }`
-- `{ kind: "refused"; reason: "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "failed"; detail: string }`
+- `{ kind: "refused"; reason: "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "kind-not-supported" \| "node-outdated" \| "failed"; detail: string }`
 
 ### `NetReachScanResultSchema`
 
@@ -6272,21 +6277,48 @@ Enum: `"password" \| "key"`
 - `privateKey?`: `string`
 - `passphrase?`: `string`
 
+### `NetReachSmbTargetSchema`
+
+- `address`: `string`
+- `port`: `number`
+- `share`: `string \| null`
+
 ### `NetReachSshTargetSchema`
 
 - `address`: `string`
 - `port`: `number`
 - `pinnedSha256`: `string`
 
+### `NetReachStatResultSchema`
+
+- `{ kind: "file"; name: string; size: number }`
+- `NetReachRefusalSchema`
+
 ### `NetReachStreamOfferResultSchema`
 
 - `{ kind: "offer"; offer: { offerId: string; nodeId: string; addonId: string; purpose: string; expiresAtMs: number }; name: string; size: number \| null }`
 - `NetReachRefusalSchema`
 
+### `NetReachTcpProbeResultSchema`
+
+- `{ kind: "open"; latencyMs: number }`
+- `{ kind: "refused"; reason: "unreachable" \| "failed"; detail: string }`
+
 ### `NetReachWrittenResultSchema`
 
 - `{ kind: "written"; bytes: number }`
 - `NetReachRefusalSchema`
+
+### `NetRoutableProtocolSchema`
+
+Enum: `"sftp" \| "smb"`
+
+### `NetShareBackendSchema`
+
+- `protocol`: `NetRoutableProtocolSchema`
+- `client`: `"builtin" \| "python" \| "js"`
+- `state`: `"ready" \| "preparing" \| "unavailable"`
+- `detail`: `string`
 
 ### `NetShareInputSchema`
 
@@ -6297,10 +6329,18 @@ Enum: `"password" \| "key"`
 - `port?`: `number \| null = null`
 - `identityId?`: `string \| null = null`
 - `readOnly?`: `boolean = false`
+- `smbSigning?`: `NetSmbSigningSchema = "required"`
+- `smbEncryption?`: `NetSmbEncryptionSchema = "if-offered"`
+- `smbMinDialect?`: `NetSmbMinDialectSchema = "SMB2"`
 
 ### `NetShareProtocolSchema`
 
 Enum: `"smb" \| "sftp" \| "webdav" \| "nfs" \| "ftp" \| "ftps"`
+
+### `NetShareRouteSchema`
+
+- `{ protocol: "sftp"; connection: { target: NetReachSshTargetSchema; signIn: NetReachSignInSchema } }`
+- `{ protocol: "smb"; connection: { target: NetReachSmbTargetSchema; signIn: NetReachSignInSchema; signing: NetSmbSigningSchema; encryption: NetSmbEncryptionSchema; minDialect: NetSmbMinDialectSchema } }`
 
 ### `NetShareSchema`
 
@@ -6311,12 +6351,128 @@ Enum: `"smb" \| "sftp" \| "webdav" \| "nfs" \| "ftp" \| "ftps"`
 - `port?`: `number \| null = null`
 - `identityId?`: `string \| null = null`
 - `readOnly?`: `boolean = false`
+- `smbSigning?`: `NetSmbSigningSchema = "required"`
+- `smbEncryption?`: `NetSmbEncryptionSchema = "if-offered"`
+- `smbMinDialect?`: `NetSmbMinDialectSchema = "SMB2"`
 - `id`: `string`
+
+### `NetShareWriteModeSchema`
+
+Enum: `"create" \| "replace"`
+
+### `NetSmbEncryptionSchema`
+
+Enum: `"required" \| "if-offered" \| "off"`
+
+### `NetSmbMinDialectSchema`
+
+Enum: `"SMB2" \| "SMB3"`
+
+### `NetSmbSigningSchema`
+
+Enum: `"required" \| "if-offered"`
 
 ### `NetSshHostKeySchema`
 
 - `keyType`: `string`
 - `sha256`: `string`
+
+### `NetTransferCountsSchema`
+
+- `pending`: `number`
+- `copying`: `number`
+- `conflict`: `number`
+- `done`: `number`
+- `skipped`: `number`
+- `failed`: `number`
+- `cancelled`: `number`
+
+### `NetTransferDoneResultSchema`
+
+- `{ kind: "done" }`
+- `NetTransferRefusalSchema`
+
+### `NetTransferFailureReasonSchema`
+
+Enum: `"unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable" \| "kind-not-supported" \| "node-outdated" \| "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "read-only" \| "failed" \| "host-key-unknown" \| "host-key-changed" \| "node-offline" \| "node-unreachable" \| "busy" \| "stream-cut" \| "source-changed" \| "type-mismatch" \| "unsupported-entry" \| "too-deep" \| "too-many-items" \| "remove-failed" \| "interrupted" \| "policy-skip"`
+
+### `NetTransferItemFailureSchema`
+
+- `reason`: `NetTransferFailureReasonSchema`
+- `detail`: `string`
+
+### `NetTransferItemSchema`
+
+- `itemId`: `string`
+- `kind`: `"file" \| "folder"`
+- `sourcePath`: `string`
+- `destPath`: `string`
+- `state`: `NetTransferItemStateSchema`
+- `attempts`: `number`
+- `bytesTotal`: `number \| null`
+- `bytesDone`: `number \| null`
+- `failure`: `NetTransferItemFailureSchema \| null`
+- `conflict`: `{ existing: { kind: "folder" \| "file" \| "link" \| "other"; size: number \| null; modifiedAt: number \| null }; incoming: { size: number \| null; modifiedAt: number \| null } } \| null`
+- `sourceRemoved`: `boolean \| null`
+- `partial`: `"removed" \| "left" \| "unknown" \| null`
+
+### `NetTransferItemStateSchema`
+
+Enum: `"pending" \| "copying" \| "conflict" \| "done" \| "skipped" \| "failed" \| "cancelled"`
+
+### `NetTransferJobSchema`
+
+- `jobId`: `string`
+- `operation`: `NetTransferOperationSchema`
+- `policy`: `NetTransferPolicySchema`
+- `sources`: `({ hostId: string; shareId: string; path?: string = "" })[]`
+- `destination`: `{ hostId: string; shareId: string; path?: string = "" }`
+- `state`: `NetTransferJobStateSchema`
+- `rev`: `number`
+- `counts`: `NetTransferCountsSchema`
+- `bytesDone`: `number`
+- `bytesTotal`: `number \| null`
+- `createdAt`: `number`
+- `finishedAt`: `number \| null`
+- `failure`: `NetTransferItemFailureSchema \| null`
+
+### `NetTransferJobStateSchema`
+
+Enum: `"planning" \| "running" \| "waiting" \| "cancelling" \| "completed" \| "failed" \| "cancelled" \| "interrupted"`
+
+### `NetTransferListResultSchema`
+
+- `{ kind: "listed"; jobs: NetTransferJobSchema[]; items: NetTransferItemSchema[]; nextCursor: string \| null }`
+- `NetTransferRefusalSchema`
+
+### `NetTransferOperationSchema`
+
+Enum: `"copy" \| "move"`
+
+### `NetTransferPolicySchema`
+
+Enum: `"ask" \| "keep-both" \| "skip" \| "replace"`
+
+### `NetTransferRefusalSchema`
+
+- `kind`: `"refused"`
+- `reason`: `"too-many-transfers" \| "too-many-items" \| "into-itself" \| "same-place" \| "node-offline" \| "unknown-job" \| "unknown-item" \| "not-waiting" \| "not-finished" \| "already-finished" \| "nothing-to-retry"`
+- `detail`: `string`
+
+### `NetTransferResolutionSchema`
+
+Enum: `"keep-both" \| "skip" \| "replace"`
+
+### `NetTransferRetryResultSchema`
+
+- `{ kind: "retrying"; count: number }`
+- `NetTransferRefusalSchema`
+
+### `NetTransferStartResultSchema`
+
+- `{ kind: "started"; jobId: string }`
+- `NetFilesRefusalSchema`
+- `NetTransferRefusalSchema`
 
 ### `NetTrustResultSchema`
 

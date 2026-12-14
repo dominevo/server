@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1754 method paths across 241 capabilities.
+ * Coverage: 1775 method paths across 241 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -894,12 +894,19 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'navigation.setLightMode': { capName: "navigation", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'navigation.setLightOn': { capName: "navigation", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'navigation.stop': { capName: "navigation", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'netFiles.cancelTransfer': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
+  'netFiles.dismissTransfer': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netFiles.list': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netFiles.listBrowsable': { capName: "net-files", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
   'netFiles.listProtocols': { capName: "net-files", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
+  'netFiles.listTransfers': { capName: "net-files", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
+  'netFiles.mkdir': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netFiles.offerFile': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netFiles.remove': { capName: "net-files", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "net-tools.use" } as const,
   'netFiles.rename': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
+  'netFiles.resolveConflict': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
+  'netFiles.retryFailed': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
+  'netFiles.startTransfer': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.addShare': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.checkHostKey': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.createHost': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
@@ -908,6 +915,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'netHosts.listHosts': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.listIdentities': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.listKnownHosts': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
+  'netHosts.listReachNodes': { capName: "net-hosts", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.removeHost': { capName: "net-hosts", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.removeIdentity': { capName: "net-hosts", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.removeShare': { capName: "net-hosts", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "net-tools.use" } as const,
@@ -916,6 +924,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'netHosts.trustHostKey': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.updateHost': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.updateShare': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
+  'netReach.retryShareBackend': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.scanSshHostKey': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpList': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpOfferDownloadStream': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -924,7 +933,19 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'netReach.sftpRemove': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpRename': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpWriteFromTicket': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareBackends': { capName: "net-reach", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'netReach.shareList': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareMkdir': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareOfferDownloadStream': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareOfferFile': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareOfferUploadStream': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareProbe': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareRemove': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareRename': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareStat': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.shareWriteFromTicket': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sshOfferShell': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'netReach.tcpProbe': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'networkAccess.getEndpoint': { capName: "network-access", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'networkAccess.getStatus': { capName: "network-access", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'networkAccess.listEndpoints': { capName: "network-access", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,

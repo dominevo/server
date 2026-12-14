@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1740 of 1754 methods.
+ * Coverage: 1761 of 1775 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -866,12 +866,19 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "navigation.setLightMode": "Set the fill-light mode (auto vs manual). manual optionally carries the initial level. The auto/manual + level control is a CAMERA-service action that generally needs an active camera stream/monitor session — the UI shows the manual level slider ONLY when mode === 'manual'.",
   "navigation.setLightOn": "Turn the on-camera fill light on / off (the OpenFullLight control — works anytime, no active stream required).",
   "navigation.stop": "Halt all motion immediately (zero drive vector).",
+  "netFiles.cancelTransfer": "Stop a running transfer: the active copy is aborted and its partial file discarded; done items stay done.",
+  "netFiles.dismissTransfer": "Forget a finished transfer. A running one is refused not-finished.",
   "netFiles.list": "List one folder of a share. A mutation: it opens a connection.",
   "netFiles.listBrowsable": "The caller's own hosts and shares — a reduced view of their registry.",
-  "netFiles.listProtocols": "The protocols a share backend serves on this hub, so a form offers only those.",
+  "netFiles.listProtocols": "The protocols a share backend serves on the asked node (the hub by default), so a form offers only those.",
+  "netFiles.listTransfers": "The caller's transfers, newest first; one job's items when jobId is named.",
+  "netFiles.mkdir": "Create one folder inside a share. Refused exists when the name is taken.",
   "netFiles.offerFile": "Offer one file's bytes as a one-shot ticket (addon to addon; a browser downloads through the data plane).",
   "netFiles.remove": "Delete one file or one empty folder.",
   "netFiles.rename": "Rename an entry, or move it inside its share. Never overwrites.",
+  "netFiles.resolveConflict": "Answer a parked conflict: one item, or every waiting one when no itemId.",
+  "netFiles.retryFailed": "Run the failed (or the named failed) items again.",
+  "netFiles.startTransfer": "Copy or move files and folders between shares of the caller's own hosts. Answers once both ends are routable (a read-only destination, a changed host key or an offline node refuse here); the walk and the bytes follow in the hub. A move deletes a source only after the copy was proven by a second read.",
   "netHosts.addShare": "Add a file share to one of the caller's own hosts; null when the host is not theirs.",
   "netHosts.checkHostKey": "Ask the host for its SSH key, from its reach node, and judge it against the pin.",
   "netHosts.createHost": "Add a host to the caller's own list; its sign-in must be one of the caller's own.",
@@ -880,6 +887,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "netHosts.listHosts": "The caller's own hosts. Another person's are never listed, the administrator's included.",
   "netHosts.listIdentities": "The caller's own saved sign-ins, as views that never carry a secret.",
   "netHosts.listKnownHosts": "The caller's own pinned host keys.",
+  "netHosts.listReachNodes": "The nodes a host can be reached from and the share protocols each serves, so the form offers only a node that can carry the protocol the operator picked. A node that did not answer is listed with known: false, never as serving nothing.",
   "netHosts.removeHost": "Removes the host, its shares and its pinned key.",
   "netHosts.removeIdentity": "Refused while a host or a share still references the identity.",
   "netHosts.removeShare": "Remove a share from one of the caller's own hosts.",
@@ -888,6 +896,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "netHosts.trustHostKey": "Pin the key the last check of this host presented — the operator's confirm.",
   "netHosts.updateHost": "Change one of the caller's own hosts; null when the id is not theirs. Changing the address or SSH port drops the pinned key.",
   "netHosts.updateShare": "Replace one share of one of the caller's own hosts (same validation as addShare); the id is kept. null when the host or the share is not theirs.",
+  "netReach.retryShareBackend": "Try to prepare a share client that is unavailable again (pip may have been offline); answers what the node serves now.",
   "netReach.scanSshHostKey": "Read the SSH host key a server presents, then hang up before any sign-in.",
   "netReach.sftpList": "List one folder over SFTP, only if the server presents the pinned key.",
   "netReach.sftpOfferDownloadStream": "Offer one file as a node stream (net-files-download): the path is checked to be a readable file first. Once taken, the node writes the bytes and half-closes.",
@@ -896,7 +905,19 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "netReach.sftpRemove": "Delete one file, or one EMPTY folder. Never recursive.",
   "netReach.sftpRename": "Rename or move one entry. Refused exists when the destination is taken: nothing is overwritten.",
   "netReach.sftpWriteFromTicket": "Write a new file from the body behind a peer-bytes ticket minted on THIS node's host (D613). Refused exists when the path is taken.",
+  "netReach.shareBackends": "The share protocols this node serves, the client behind each and whether it is ready.",
+  "netReach.shareList": "List one folder of a share, whatever its protocol.",
+  "netReach.shareMkdir": "Create one folder. Refused exists when the name is taken.",
+  "netReach.shareOfferDownloadStream": "sftpOfferDownloadStream for any protocol.",
+  "netReach.shareOfferFile": "Offer one file's bytes as a one-shot peer-bytes ticket (D613).",
+  "netReach.shareOfferUploadStream": "sftpOfferUploadStream for any protocol, with a write mode: create refuses a name that is taken, replace writes beside the target and swaps it in at the end, so a failed upload leaves the original untouched.",
+  "netReach.shareProbe": "Reach the server and sign in, then hang up: the protocol's own connection test.",
+  "netReach.shareRemove": "Delete a file or a folder; a folder with content needs recursive.",
+  "netReach.shareRename": "Rename or move one entry. Refused exists when the destination is taken.",
+  "netReach.shareStat": "Is path a regular file, and how big.",
+  "netReach.shareWriteFromTicket": "sftpWriteFromTicket for any protocol, with the same write mode.",
   "netReach.sshOfferShell": "Open an interactive SSH shell on this node and offer it as a node stream (net-terminal). The host key and the sign-in are settled FIRST, so their refusals come back here, before any offer exists. The stream carries terminal-relay-framing frames.",
+  "netReach.tcpProbe": "Open a TCP connection to address:port from this node and hang up: a port test for protocols with no SSH scan.",
   "networkAccess.getEndpoint": "The current public endpoint; null when not running.",
   "networkAccess.getStatus": "The status of the network access.",
   "networkAccess.listEndpoints": "Enumerate every active ingress entry. Providers that expose only a single endpoint may omit this method; callers fall back to getEndpoint() in that case.",
