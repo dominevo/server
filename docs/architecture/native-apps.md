@@ -226,6 +226,11 @@ numbers. Exports, grouped:
 An app guards an export that arrived after its declared `hostApi` with
 `typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above except the API 5 to 8 rows (`useKitBottomInset` is 8: on a host 7 it is `undefined`, and the app then adds no spacer because that host still pads the body itself).
 
+Net tools keeps `hostApi: 5` and picks its multi-host shell at runtime: `supportsMultiHost(kit)`
+(`packages/addon-net-tools/src/rn-app/net-gate.ts`) feature-detects the host API 9 pieces
+(`useKitStorage`, `SegmentedTabs`, `useKitKeepFrame`, `KIT_WIDE_BREAKPOINT`), and a viewer without
+them gets the single-host page unchanged.
+
 ### How an app talks to the hub
 
 ```mermaid
