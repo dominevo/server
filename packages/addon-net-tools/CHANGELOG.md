@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Overwriting a file on a server without an atomic rename no longer risks losing it, and a node that has not been updated yet is told to update instead of failing.
 - Files can be copied or moved between network shares as a background job: folders are walked, name clashes follow your policy, and a move removes the source only once the copy is proven
 - Network files can now browse and transfer SMB shares: each node prepares its own SMB client (Python) and says by name when it cannot; signing, encryption and the oldest protocol version are set per share.
+- A transfer asked to wait for a full node pool could stall without ever retrying when its wait ran out mid-scheduling; it now always wakes up
 - The terminal now opens from the desktop viewer and from a browser on another origin
 
 ## [0.1.10] - 2026-12-13

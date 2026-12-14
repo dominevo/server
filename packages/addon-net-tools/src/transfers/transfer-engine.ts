@@ -240,7 +240,11 @@ export function createTransferEngine(deps: TransferEngineDeps): TransferEngine {
     if (job.busy || job.body.state === 'planning') return
     const counts = countsOf(job.items)
     if (counts.pending > 0 || counts.copying > 0) {
-      const waits = [...job.notBefore.values()].filter((at) => at > now())
+      // A wait that already ran out between nextRunnable and here still needs a wake-up (1 ms):
+      // filtering it away left a pending item with no timer and the job stalled.
+      const waits = job.items
+        .filter((item) => item.state === 'pending')
+        .flatMap((item) => job.notBefore.get(item.itemId) ?? [])
       if (waits.length > 0) wakeAt(Math.max(1, Math.min(...waits) - now()))
       return
     }
