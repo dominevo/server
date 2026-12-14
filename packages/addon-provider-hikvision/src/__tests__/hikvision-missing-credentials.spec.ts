@@ -93,4 +93,16 @@ describe('HikvisionCamera with a lost password (planning#1244)', () => {
     expect(() => camera.ensureClient()).not.toThrow()
     dial.mockRestore()
   })
+
+  it('a host edit while the credential is still missing resolves and keeps waiting', async () => {
+    const dial = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unreachable in spec'))
+    const camera = new HikvisionCamera(bootCtx([]))
+    await camera.onActivate()
+    await expect(
+      camera.applySettingsPatch({ host: '192.0.2.99', username: 'other' }),
+    ).resolves.toBeUndefined()
+    expect(camera.config.get('host')).toBe('192.0.2.99')
+    expect(camera.needsCredentials).toBe(true)
+    dial.mockRestore()
+  })
 })

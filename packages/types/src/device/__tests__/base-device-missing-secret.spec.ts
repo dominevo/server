@@ -113,3 +113,29 @@ describe('a device with an unresolved secret marker (planning#1244)', () => {
     expect(device.status()?.missingSecrets).toBeUndefined()
   })
 })
+
+const nestedSchema = z.object({
+  host: z.string().default('h'),
+  account: z.object({ token: z.string().meta({ secret: true }) }).default({ token: '' }),
+})
+
+class NestedDevice extends BaseDevice<typeof nestedSchema> {
+  readonly features: readonly DeviceFeature[] = []
+  constructor(ctx: DeviceContext) {
+    super(ctx, nestedSchema, { type: DeviceType.Camera })
+  }
+}
+
+describe('a lost NESTED secret is never a silent fallback (planning#1244)', () => {
+  it('warns with the device id and names the nested path', () => {
+    const ctx = makeCtx({ host: 'x', account: { token: MARKER } })
+    new NestedDevice(ctx)
+    expect(ctx.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('nested secret'),
+      expect.objectContaining({
+        tags: expect.objectContaining({ deviceId: 7 }),
+        meta: { paths: ['account.token'] },
+      }),
+    )
+  })
+})

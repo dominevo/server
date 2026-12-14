@@ -284,6 +284,18 @@ export abstract class BaseDevice<
             firstIssue: issues[0]?.message ?? null,
           },
         })
+        // A lost NESTED secret is not held at a placeholder (only top-level
+        // keys are): the whole root key was dropped and falls back to its
+        // schema default. Say so — that fallback must never be silent.
+        const nested = declaredSecretPaths.filter(
+          (p) => /[.[{]/.test(p) && droppedKeys.includes(p.split(/[.[{]/)[0] ?? ''),
+        )
+        if (nested.length > 0) {
+          ctx.logger.warn(
+            'Device config recovery: a nested secret path is unresolved — nested secrets are unsupported, the whole key fell back to its default',
+            { tags: { deviceId: ctx.id, stableId: ctx.stableId }, meta: { paths: nested } },
+          )
+        }
       },
       topLevelSecretKeys(declaredSecretPaths),
       () => this.syncMissingSecretsStatus(),

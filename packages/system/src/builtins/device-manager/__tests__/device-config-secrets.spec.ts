@@ -233,4 +233,26 @@ describe('device config keychain door', () => {
     })
     expect(loaded).toEqual({ host: 'h' })
   })
+
+  it("a later write of another key with the placeholder '' keeps the stored marker (planning#1244)", async () => {
+    const kc: Kc = { values: new Map(), locked: false, callers: [] }
+    let blob: Record<string, unknown> = { host: 'h', password: makeSecretMarker(REF) }
+    await persistDeviceConfigWithSecrets(
+      {
+        ctx: ctxFor(kc),
+        readStored: async () => blob,
+        write: async (patch) => {
+          blob = { ...blob, ...patch }
+        },
+      },
+      {
+        deviceId: 101,
+        ownerAddonId: 'provider-onvif',
+        data: { host: 'new-host', password: '' },
+        secretPaths: ['password'],
+        operatorWrite: true,
+      },
+    )
+    expect(blob).toEqual({ host: 'new-host', password: makeSecretMarker(REF) })
+  })
 })

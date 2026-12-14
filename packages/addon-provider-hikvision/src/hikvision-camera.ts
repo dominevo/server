@@ -3749,6 +3749,9 @@ export class HikvisionCamera
 
   private ensureAlarmSubscription(): void {
     if (this.alarmController) return
+    // Waiting for the credential: no subscription (and no reconnect timer) until
+    // it is entered; `applySettingsPatch` starts it then.
+    if (this.needsCredentials) return
     const isapi = this.ensureClient()
     this.alarmController = subscribeAlarms(
       isapi,

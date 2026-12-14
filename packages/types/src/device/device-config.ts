@@ -133,7 +133,10 @@ export class DeviceConfig<T extends z.ZodObject<z.core.$ZodLooseShape>> {
 
     if (second.success) {
       // Nothing is healed while a secret is missing: the blob keeps its marker,
-      // and a placeholder must never be written over it.
+      // and a placeholder must never be written over it. Known cost: stale
+      // INVALID non-secret keys dropped above stay in the DB until the next
+      // write (`persist` is a whole-blob write, so healing them here would also
+      // write the placeholder).
       if (missingSecrets.size > 0) {
         return new DeviceConfig(
           schema,

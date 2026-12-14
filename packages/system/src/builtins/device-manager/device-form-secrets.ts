@@ -83,6 +83,9 @@ function viewField(
   const type = secretByType ? field['type'] : 'password'
   // The driver hydrated NOTHING for a key whose blob holds a marker: the keychain
   // no longer resolves it (planning#1244). The field reads "not set", never "set".
+  // Assumption: this path cannot see the device's `missingSecrets`, so an empty
+  // hydration of a stored marker is read as "unresolved" (the hydration of a
+  // resolvable secret is never empty).
   const hydrated = field.value
   const unresolved = hydrated === '' || hydrated === null || hydrated === undefined
   return { ...field, type, value: unresolved ? null : toSecretFieldView(marker) }
