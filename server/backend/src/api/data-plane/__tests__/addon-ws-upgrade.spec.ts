@@ -354,6 +354,15 @@ describe('addon websocket upgrade with a socket ticket (planning#1247)', () => {
     expect(JSON.stringify(r.warn.mock.calls)).not.toContain(ticket)
   })
 
+  it('splices out only the ticket pair and leaves the rest of the query byte-exact', async () => {
+    const r = await rig({ websocket: true })
+    const { ticket } = r.tickets.mint(ADMIN, route)
+    const first = await connect(r.port, `/addon/dash/ui/s?a=%20b&ticket=${ticket}&c=d%2Be`)
+    expect(first.status).toBe(101)
+    first.ws?.close()
+    expect(r.urls).toEqual(['/s?a=%20b&c=d%2Be'])
+  })
+
   it('refuses an expired ticket', async () => {
     const r = await rig({ websocket: true })
     const { ticket } = r.tickets.mint(ADMIN, route)

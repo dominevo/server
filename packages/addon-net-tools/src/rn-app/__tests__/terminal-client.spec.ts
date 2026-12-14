@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createTerminalClient,
+  createTerminalConnector,
   mintTerminalTicket,
   openableEndpoint,
   terminalEndpoint,
@@ -218,6 +219,35 @@ describe('a ticket for a page off the hub origin (planning#1247)', () => {
   })
   it('an answer without a ticket is an error', async () => {
     await expect(mintTerminalTicket({ mutate: async () => ({}) })).rejects.toThrow()
+  })
+})
+
+describe('the terminal connector', () => {
+  const ticketEndpoint = { kind: 'ticket', url: 'wss://h/addon/net-tools/terminal/?a=1' } as const
+  function rig() {
+    let release: (t: string) => void = () => {}
+    const opened: string[] = []
+    const connector = createTerminalConnector({
+      mint: () => new Promise<string>((r) => (release = r)),
+      open: (e) => opened.push(e.url),
+      onCrossOrigin: () => {},
+    })
+    return { connector, opened, release: (t: string) => release(t) }
+  }
+  it('opens the socket when the mint answers', async () => {
+    const r = rig()
+    const done = r.connector.connect(ticketEndpoint)
+    r.release('t1')
+    await done
+    expect(r.opened).toEqual(['wss://h/addon/net-tools/terminal/?a=1&ticket=t1'])
+  })
+  it('opens no socket when the tab is disposed while the ticket is minting', async () => {
+    const r = rig()
+    const done = r.connector.connect(ticketEndpoint)
+    r.connector.dispose()
+    r.release('t1')
+    await done
+    expect(r.opened).toEqual([])
   })
 })
 

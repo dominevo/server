@@ -47,6 +47,16 @@ authenticates one upgrade only; the open socket is not re-authenticated. The
 ticket travels in the query of a TLS socket URL, which is why it is short and
 single-use. A client that cannot mint falls back to its `cross-origin` error.
 
+- The principal is a snapshot taken at mint: revoking a session or token inside
+  the 30-second window does not stop a ticket already minted.
+- The ticket travels in the URL query, so a reverse proxy in front of the hub
+  may log it. It is one-shot and lives 30 seconds, which bounds what a log leak
+  is worth.
+- `ticket` is now a reserved query name on every addon `websocket: true` route:
+  the hub strips that one pair, byte-exact, before forwarding.
+- One principal holds at most 16 live tickets; past that its own oldest is
+  dropped, so one caller cannot evict another user's.
+
 ## Enforcement
 
 `socket-ticket-store.spec.ts`, `addon-ws-upgrade.spec.ts` and

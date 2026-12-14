@@ -87,17 +87,29 @@ function bearerOf(request: IncomingMessage): string | null {
 
 const TICKET_PARAM = 'ticket'
 
-/** The query without its `ticket` parameter, and the ticket's value if there was one. */
+/**
+ * The query without its `ticket` pair, and the ticket's value. Only that pair is spliced out: every other
+ * byte of the query reaches the addon as it was sent.
+ */
 function splitTicket(query: string): {
   readonly query: string
   readonly ticket: string | null
 } {
   if (query === '') return { query, ticket: null }
-  const params = new URLSearchParams(query.slice(1))
-  const ticket = params.get(TICKET_PARAM)
-  if (ticket === null) return { query, ticket: null }
-  params.delete(TICKET_PARAM)
-  const rest = params.toString()
+  const pairs = query.slice(1).split('&')
+  const index = pairs.findIndex(
+    (pair) => pair === TICKET_PARAM || pair.startsWith(`${TICKET_PARAM}=`),
+  )
+  if (index < 0) return { query, ticket: null }
+  const pair = pairs[index] ?? ''
+  const raw = pair.slice(TICKET_PARAM.length + 1)
+  let ticket = raw
+  try {
+    ticket = decodeURIComponent(raw)
+  } catch {
+    // keep the raw value: it will not redeem
+  }
+  const rest = pairs.filter((_, i) => i !== index).join('&')
   return { query: rest === '' ? '' : `?${rest}`, ticket }
 }
 

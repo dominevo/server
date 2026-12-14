@@ -16,6 +16,8 @@ import type { Principal } from './credential-verifier.js'
 
 export const SOCKET_TICKET_TTL_MS = 30_000
 export const SOCKET_TICKET_MAX_ENTRIES = 1_000
+/** Live tickets one principal may hold; past it, its OLDEST is dropped, never another user's. */
+export const SOCKET_TICKET_MAX_PER_PRINCIPAL = 16
 
 export interface SocketTicketRoute {
   readonly addonId: string
@@ -60,9 +62,16 @@ export function createSocketTicketStore(now: () => number = Date.now): SocketTic
     }
   }
 
+  const makeRoomFor = (subjectId: string): void => {
+    const own = [...entries].filter(([, entry]) => entry.principal.subjectId === subjectId)
+    for (const [key] of own.slice(0, Math.max(0, own.length - SOCKET_TICKET_MAX_PER_PRINCIPAL + 1)))
+      entries.delete(key)
+  }
+
   return {
     mint(principal, route) {
       evict()
+      makeRoomFor(principal.subjectId)
       const ticket = randomBytes(32).toString('base64url')
       const expiresAt = now() + SOCKET_TICKET_TTL_MS
       entries.set(ticket, {

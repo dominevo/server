@@ -37,8 +37,8 @@ import {
 } from './terminal-bridge.js'
 import {
   createTerminalClient,
+  createTerminalConnector,
   mintTerminalTicket,
-  openableEndpoint,
   terminalEndpoint,
   terminalRefusalButton,
   terminalRefusalKey,
@@ -176,7 +176,6 @@ export function TerminalTab({
   )
   // Set when this page is off the hub's origin and no ticket could be minted for the socket.
   const [crossOrigin, setCrossOrigin] = useState(false)
-  const attempt = useRef(0)
 
   const theme = useMemo(
     (): TerminalTheme => ({
@@ -213,22 +212,28 @@ export function TerminalTab({
       live = false
     }
   }, [post])
-  const connect = useCallback(async (): Promise<void> => {
-    const mine = ++attempt.current
-    const endpoint = await openableEndpoint(endpointOf(size.current.cols, size.current.rows), () =>
-      mintTerminalTicket(capClient),
-    )
-    // A newer connect started while the ticket was being minted: it owns the socket.
-    if (mine !== attempt.current) return
-    setCrossOrigin(endpoint.kind === 'cross-origin')
-    if (endpoint.kind !== 'ready') return
-    client.current?.close()
-    setView({ kind: 'starting' })
-    client.current = createTerminalClient(openSocket(endpoint.url, endpoint.headers), {
-      onOutput: (bytes) => post({ t: 'out', b64: toBase64(bytes) }),
-      onState: setView,
-    })
-  }, [endpointOf, post, capClient])
+  const connector = useMemo(
+    () =>
+      createTerminalConnector({
+        mint: () => mintTerminalTicket(capClient),
+        open: (endpoint) => {
+          client.current?.close()
+          setView({ kind: 'starting' })
+          client.current = createTerminalClient(openSocket(endpoint.url, endpoint.headers), {
+            onOutput: (bytes) => post({ t: 'out', b64: toBase64(bytes) }),
+            onState: setView,
+          })
+        },
+        onCrossOrigin: setCrossOrigin,
+      }),
+    [capClient, post],
+  )
+  // A connect still minting when the tab goes away must not open a socket.
+  useEffect(() => () => connector.dispose(), [connector])
+  const connect = useCallback(
+    (): Promise<void> => connector.connect(endpointOf(size.current.cols, size.current.rows)),
+    [endpointOf, connector],
+  )
 
   const onPage = (message: DocMessage): void => {
     switch (message.t) {

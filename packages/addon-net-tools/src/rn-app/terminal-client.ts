@@ -205,6 +205,39 @@ export async function openableEndpoint(
   }
 }
 
+export type ReadyTerminalEndpoint = Extract<TerminalEndpoint, { readonly kind: 'ready' }>
+
+export interface TerminalConnectorHandlers {
+  readonly mint: () => Promise<string>
+  /** Opens the socket; called only for a connect that is still current and not disposed. */
+  readonly open: (endpoint: ReadyTerminalEndpoint) => void
+  /** `true` when no ticket could be minted, `false` otherwise. */
+  readonly onCrossOrigin: (crossOrigin: boolean) => void
+}
+
+export interface TerminalConnector {
+  connect(endpoint: TerminalEndpoint): Promise<void>
+  /** The tab is gone: a connect still minting must not open a socket (it would leak a shell). */
+  dispose(): void
+}
+
+/** Serialises connects: a newer one, or a dispose, makes an older one still minting a no-op. */
+export function createTerminalConnector(handlers: TerminalConnectorHandlers): TerminalConnector {
+  let attempt = 0
+  return {
+    async connect(endpoint) {
+      const mine = ++attempt
+      const openable = await openableEndpoint(endpoint, handlers.mint)
+      if (mine !== attempt) return
+      handlers.onCrossOrigin(openable.kind === 'cross-origin')
+      if (openable.kind === 'ready') handlers.open(openable)
+    },
+    dispose() {
+      attempt++
+    },
+  }
+}
+
 // ── What a refusal says ─────────────────────────────────────────────────────
 
 const TERMINAL_REFUSALS: Readonly<Record<string, string>> = {
