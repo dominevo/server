@@ -77,6 +77,8 @@ export const ADOPT_CAMERA_TOOL = 'configure_camera_adopt'
 const MAX_SCAN_CANDIDATES = 200
 const SETUP_MARKER = 'setupIntegration'
 const ID_SEPARATOR = '::'
+const MULTI_LENS_HINT =
+  'This device may have several lenses: after adopting, each lens may become its own camera.'
 
 const ScanCandidateShape = z.looseObject({
   stableId: z.string(),
@@ -90,6 +92,7 @@ const ScanCandidateShape = z.looseObject({
   parentStableId: z.string().optional(),
   selectable: z.boolean().optional(),
   needsParams: z.array(z.string()).optional(),
+  multiLens: z.boolean().optional(),
 })
 
 const ScanShape = z.looseObject({
@@ -273,6 +276,9 @@ export interface ScanCandidateView {
   /** Parameter names the candidate cannot be adopted without. Never values. */
   readonly needsParams: readonly string[]
   readonly needsSecret: boolean
+  /** Present only when true: the device may carry several lenses. */
+  readonly multiLens?: true
+  readonly multiLensHint?: string
 }
 
 export interface CameraScanResult {
@@ -346,6 +352,9 @@ export async function configureCameraScan(
         blockedReason: blockedReasonOf(verdict),
         needsParams: item.candidate.needsParams ?? [],
         needsSecret: secret,
+        ...(item.candidate.multiLens === true
+          ? { multiLens: true as const, multiLensHint: MULTI_LENS_HINT }
+          : {}),
       })
     }
     return {

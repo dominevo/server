@@ -98,6 +98,34 @@ describe('configure_camera_scan', () => {
   })
 })
 
+describe('configure_camera_scan multiLens', () => {
+  const scanWith = async (candidate: { [key: string]: unknown }) => {
+    const hub = gatedHub(
+      base({
+        'deviceManager.discoverAllProviders': {
+          groups: [
+            { addonId: 'provider-reolink', label: 'Reolink', candidates: [candidate], error: null },
+          ],
+        },
+      }),
+    )
+    const out = await configureCameraScan(hub.ctx)
+    if (out.status !== 'ok') throw new Error('expected ok')
+    return out.candidates?.[0]
+  }
+
+  it('surfaces multiLens with a hint only when true', async () => {
+    const lens = await scanWith({ ...garage, multiLens: true })
+    expect(lens).toMatchObject({ multiLens: true })
+    expect(lens?.multiLensHint).toContain('own camera')
+    const plain = await scanWith(garage)
+    expect(plain).not.toHaveProperty('multiLens')
+    expect(plain).not.toHaveProperty('multiLensHint')
+    const off = await scanWith({ ...garage, multiLens: false })
+    expect(off).not.toHaveProperty('multiLens')
+  })
+})
+
 describe('which needsParams are secrets', () => {
   const formOf = (fields: readonly { key: string; secret?: boolean }[]) => ({
     sections: [
