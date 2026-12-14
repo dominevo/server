@@ -570,5 +570,9 @@
   "notification-bucket.unknown-user": "A grant names a user who does not exist",
   "notification-bucket.name-reserved": "This name is reserved for a system bucket",
   "notification-bucket.too-many-buckets": "You already own the most buckets one person can have",
-  "notification-bucket.invalid-field": "The bucket {field} is not valid"
+  "notification-bucket.invalid-field": "The bucket {field} is not valid",
+  "auth.socket-ticket-not-offered": "Socket tickets are not offered here",
+  "auth.socket-ticket-no-route": "No websocket route for this addon and prefix",
+  "auth.socket-ticket-credential": "This credential cannot mint a socket ticket",
+  "auth.socket-ticket-refused": "This session may not open that socket"
 }

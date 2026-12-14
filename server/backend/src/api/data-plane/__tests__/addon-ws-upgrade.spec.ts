@@ -14,6 +14,10 @@ import WebSocket, { WebSocketServer } from 'ws'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CorsPolicy } from '../../cors/register-cors-policy.js'
 import type { CredentialVerifier, Principal } from '../../../auth/credential-verifier.js'
+import {
+  createSocketTicketStore,
+  type SocketTicketStore,
+} from '../../../auth/socket-ticket-store.js'
 import { createAddonWsUpgradeHandler } from '../addon-ws-upgrade.js'
 
 const ADMIN: Principal = {
@@ -66,6 +70,9 @@ interface Rig {
   /** Stops the addon listener, leaving its endpoint registered. */
   stopAddon(): Promise<void>
   readonly trpcUpgrades: string[]
+  readonly tickets: SocketTicketStore
+  readonly warn: ReturnType<typeof vi.fn>
+  clock: { now: number }
 }
 
 function portOf(s: Server): number {
@@ -135,11 +142,15 @@ async function rig(options: { websocket: boolean; deny?: boolean }): Promise<Rig
   )
   const registry = new DataPlaneRegistry()
   registry.registerAddon('dash', endpoints)
+  const clock = { now: 1000 }
+  const tickets = createSocketTicketStore(() => clock.now)
+  const log = logger()
   const handle = createAddonWsUpgradeHandler({
     registry,
     verifier,
     corsPolicy: policy(options.deny === true),
-    logger: logger(),
+    tickets,
+    logger: log,
   })
   const trpcUpgrades: string[] = []
   const hub = createServer()
@@ -158,6 +169,9 @@ async function rig(options: { websocket: boolean; deny?: boolean }): Promise<Rig
     closeFromAddon: () => addonSockets.forEach((w) => w.close()),
     stopAddon: () => facility.dispose().then(() => undefined),
     trpcUpgrades,
+    tickets,
+    warn: log.warn,
+    clock,
   }
 }
 
@@ -320,5 +334,52 @@ describe('addon websocket upgrade (D1133)', () => {
     const closed = new Promise<void>((resolve) => client.once('close', () => resolve()))
     r.closeFromAddon()
     await closed
+  })
+})
+
+describe('addon websocket upgrade with a socket ticket (planning#1247)', () => {
+  const route = { addonId: 'dash', prefix: 'ui' }
+
+  it('a minted ticket opens the socket once, with its principal, and is stripped before the addon', async () => {
+    const r = await rig({ websocket: true })
+    const { ticket } = r.tickets.mint(ADMIN, route)
+    const first = await connect(r.port, `/addon/dash/ui/socket?x=1&ticket=${ticket}`)
+    expect(first.status).toBe(101)
+    expect(await echo(opened(first.ws))).toBe('echo:hi')
+    first.ws?.close()
+    expect(r.urls).toEqual(['/socket?x=1'])
+    expect(r.seen[0]?.['x-dominevo-user-id']).toBe('u-1')
+    const second = await connect(r.port, `/addon/dash/ui/socket?ticket=${ticket}`)
+    expect(second.status).toBe(401)
+    expect(JSON.stringify(r.warn.mock.calls)).not.toContain(ticket)
+  })
+
+  it('refuses an expired ticket', async () => {
+    const r = await rig({ websocket: true })
+    const { ticket } = r.tickets.mint(ADMIN, route)
+    r.clock.now += 60_000
+    expect((await connect(r.port, `/addon/dash/ui/?ticket=${ticket}`)).status).toBe(401)
+  })
+
+  it('refuses a ticket minted for another addon or prefix', async () => {
+    const r = await rig({ websocket: true })
+    const other = r.tickets.mint(ADMIN, {
+      addonId: 'dash',
+      prefix: 'elsewhere',
+    }).ticket
+    expect((await connect(r.port, `/addon/dash/ui/?ticket=${other}`)).status).toBe(401)
+    const foreign = r.tickets.mint(ADMIN, {
+      addonId: 'net-tools',
+      prefix: 'ui',
+    }).ticket
+    expect((await connect(r.port, `/addon/dash/ui/?ticket=${foreign}`)).status).toBe(401)
+  })
+
+  it('refuses an unknown ticket and names the reason without the value', async () => {
+    const r = await rig({ websocket: true })
+    expect((await connect(r.port, '/addon/dash/ui/?ticket=nope-nope')).status).toBe(401)
+    const text = JSON.stringify(r.warn.mock.calls)
+    expect(text).toContain('socket ticket refused: unknown')
+    expect(text).not.toContain('nope-nope')
   })
 })

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   createTerminalClient,
+  mintTerminalTicket,
+  openableEndpoint,
   terminalEndpoint,
   terminalRefusalButton,
   terminalRefusalKey,
@@ -146,14 +148,17 @@ describe('where the terminal socket goes', () => {
     })
     expect(endpoint).toMatchObject({ kind: 'ready', headers: undefined })
   })
-  it('web, a different origin: refused by name, no socket is built', () => {
+  it('web, a different origin: needs a ticket, no socket is built yet', () => {
     expect(
       terminalEndpoint({
         ...base,
         web: true,
         pageOrigin: 'https://other.example.com',
       }),
-    ).toEqual({ kind: 'cross-origin' })
+    ).toEqual({
+      kind: 'ticket',
+      url: 'wss://hub.example.com/addon/net-tools/terminal/?hostId=h%201&cols=80&rows=24',
+    })
   })
   it('keeps a plain-http hub as ws', () => {
     const endpoint = terminalEndpoint({
@@ -165,6 +170,54 @@ describe('where the terminal socket goes', () => {
     expect(endpoint).toMatchObject({
       url: expect.stringMatching(/^ws:\/\/192\.0\.2\.5:4443\//),
     })
+  })
+})
+
+describe('a ticket for a page off the hub origin (planning#1247)', () => {
+  const ticketEndpoint = {
+    kind: 'ticket',
+    url: 'wss://hub.example.com/addon/net-tools/terminal/?hostId=h&cols=80&rows=24',
+  } as const
+  it('appends the minted ticket to the socket url, with no header', async () => {
+    const opened = await openableEndpoint(ticketEndpoint, async () => 'a-b_c')
+    expect(opened).toEqual({
+      kind: 'ready',
+      url: 'wss://hub.example.com/addon/net-tools/terminal/?hostId=h&cols=80&rows=24&ticket=a-b_c',
+      headers: undefined,
+    })
+  })
+  it('a ready endpoint passes through and mints nothing', async () => {
+    let minted = 0
+    const ready = { kind: 'ready', url: 'wss://x/', headers: undefined } as const
+    expect(
+      await openableEndpoint(ready, async () => {
+        minted++
+        return 't'
+      }),
+    ).toBe(ready)
+    expect(minted).toBe(0)
+  })
+  it('a failed mint is the cross-origin error', async () => {
+    const opened = await openableEndpoint(ticketEndpoint, async () => {
+      throw new Error('no')
+    })
+    expect(opened).toEqual({ kind: 'cross-origin' })
+  })
+  it('mints for the net-tools terminal route through the hub call', async () => {
+    const calls: unknown[][] = []
+    const ticket = await mintTerminalTicket({
+      mutate: async (...args: unknown[]) => {
+        calls.push(args)
+        return { ticket: 'tk', expiresAt: 1 }
+      },
+    })
+    expect(ticket).toBe('tk')
+    expect(calls).toEqual([
+      ['auth', 'mintSocketTicket', { addonId: 'net-tools', prefix: 'terminal' }],
+    ])
+  })
+  it('an answer without a ticket is an error', async () => {
+    await expect(mintTerminalTicket({ mutate: async () => ({}) })).rejects.toThrow()
   })
 })
 

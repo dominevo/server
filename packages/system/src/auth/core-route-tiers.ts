@@ -56,6 +56,7 @@ const AUTHENTICATED_CORE_ROUTES: readonly string[] = [
   'auth.reauthBeginPasskey',
   'auth.reauthenticate',
   'auth.mintToken',
+  'auth.mintSocketTicket',
   'auth.listTokens',
   'auth.extendToken',
   'auth.revokeToken',

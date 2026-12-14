@@ -94,6 +94,7 @@ import { createNodeStreamsHub } from './api/node-streams/node-streams-hub.js'
 import { dataPlaneReplayBody } from './api/data-plane/form-body.js'
 import { canonicalPathOf, registerAddonPathGuard } from './api/data-plane/addon-path-guard.js'
 import { createAddonWsUpgradeHandler } from './api/data-plane/addon-ws-upgrade.js'
+import { createSocketTicketStore } from './auth/socket-ticket-store.js'
 import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
@@ -678,6 +679,8 @@ async function bootstrap() {
   startEventLoopStallMonitor(stallLogger)
   const addonRouteRegistry = new AddonRouteRegistry()
   const dataPlaneRegistry = new DataPlaneRegistry()
+  // One-shot tickets for a web client off the hub's origin to open an addon socket (planning#1247).
+  const socketTickets = createSocketTicketStore()
 
   // Use Fastify-managed notification/toast wrappers (globally provided by NotificationModule)
   const { NotificationServiceWrapper } = await import(
@@ -870,6 +873,8 @@ async function bootstrap() {
       credentialTokenService,
       handoffCodeService,
       signInApprovals,
+      socketTickets,
+      dataPlaneRegistry,
       externalLinkIntents,
       nativeLink: {
         completions: nativeLinkCompletions,
@@ -1800,6 +1805,7 @@ async function bootstrap() {
       registry: dataPlaneRegistry,
       verifier: addonVerifier,
       corsPolicy,
+      tickets: socketTickets,
       logger: addonGateLogger,
     })
     // Remove any existing upgrade listeners that might conflict

@@ -4,7 +4,7 @@
 
 # Decisions
 
-1144 architecture decision records. One file per decision, never
+1145 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1152,6 +1152,7 @@ that rots.
 | D1172 | [A node stream is a duplex byte session between two nodes, spliced by the hub and opened only against an offer](adr-1172-a-node-stream-is-a-duplex-byte-session-between-two-nodes-spliced-by-the-hub-and-opened-only-by-an-offer.md) | ✅ accepted | 2026-12-12 |
 | D1173 | [A deleted rule cancels its pending deliveries, and a retry reuses its live grant](adr-1173-a-deleted-rule-cancels-its-pending-deliveries.md) | 💭 proposed | 2026-12-12 |
 | D1174 | [A notification bucket is a shared target that fans out, and each recipient's mute wins](adr-1174-a-notification-bucket-is-a-shared-target-that-fans-out-and-honours-each-recipients-mute.md) | 💭 proposed | 2026-12-13 |
+| D1175 | [A web client off the hub's origin opens an addon socket with a one-shot, route-bound ticket minted by an authenticated call](adr-1175-a-web-client-off-the-hub-origin-opens-an-addon-socket-with-a-one-shot-route-bound-ticket.md) | 💭 proposed | 2026-12-14 |
 | D1175 | [The bell announces what needs the operator; informational alerts live in a second tab](adr-1175-the-bell-announces-what-needs-the-operator-informational-alerts-live-in-a-second-tab.md) | ✅ accepted | 2026-12-13 |
 | D1176 | [A multi-lens camera is a container with one camera per lens](adr-1176-a-multi-lens-camera-is-a-container-with-one-camera-per-lens.md) | ✅ accepted | 2026-12-13 |
 | D1177 | [A long operation is a progressive alert](adr-1177-a-long-operation-is-a-progressive-alert.md) | ✅ accepted (supersedes D1105) | 2026-12-13 |

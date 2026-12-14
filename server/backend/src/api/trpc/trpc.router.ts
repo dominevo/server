@@ -20,7 +20,13 @@ import * as path from 'node:path'
 //   scopedToken → `userManagement`, toast → `toast` cap, inference →
 //   `pipelineExecutor` cap, pipeline → `pipelineConfig` cap,
 //   systemEvents → kept manual.
-import type { CapabilityRegistry, NotificationService, ToastService } from '@dominevo/server/system'
+import type {
+  CapabilityRegistry,
+  DataPlaneRegistry,
+  NotificationService,
+  ToastService,
+} from '@dominevo/server/system'
+import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
 import { loadOrCreateHubId } from '@dominevo/server/system'
 import { readHubServerVersion } from '../../core/moleculer/hub-server-version.js'
 import type {
@@ -111,6 +117,10 @@ export interface RouterServices {
   authNetworkPolicy?: AuthNetworkPolicy
   /** Cross-device sign-in approvals, shared with the hub approval page (planning#895). */
   signInApprovals?: SignInApprovals
+  /** One-shot addon-socket tickets (planning#1247), shared with the hub's upgrade branch. */
+  socketTickets?: SocketTicketStore
+  /** The data-plane routes `auth.mintSocketTicket` checks a ticket against. */
+  dataPlaneRegistry?: Pick<DataPlaneRegistry, 'match'>
   /** The login-session table the auth router's mint opens sessions in. */
   sessionBacking?: () => SessionBacking | null
   configService: ConfigService
@@ -557,6 +567,8 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
           ).hubId,
           version: readHubServerVersion(),
         }),
+        socketTickets: services.socketTickets ?? null,
+        dataPlaneRegistry: services.dataPlaneRegistry ?? null,
         logger: services.loggingService.createLogger('auth'),
       },
     ),

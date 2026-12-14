@@ -221,7 +221,7 @@ export const IT: NetCatalog = {
     'net.terminal.couldNotConnect': "Impossibile aprire il terminale sull'hub",
     'net.terminal.reconnect': 'Riconnetti',
     'net.terminal.crossOrigin':
-      "Sul web il terminale funziona solo in un viewer servito dall'hub che ha questo host. Apri il viewer di quell'hub, oppure usa l'app.",
+      "Questa pagina non ha ottenuto dall'hub il permesso di aprire il terminale. Verifica di aver effettuato l'accesso a questo hub con accesso a net tools, oppure apri il viewer dell'hub.",
     'net.terminal.noWebView': "Il terminale richiede una versione più recente dell'app",
     'net.terminal.refusal.tooManyForUser':
       'Hai già aperto il massimo di shell consentito a una persona. Chiudine una e riprova.',

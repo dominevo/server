@@ -570,5 +570,9 @@
   "notification-bucket.unknown-user": "Una condivisione indica un utente che non esiste",
   "notification-bucket.name-reserved": "Questo nome è riservato a un bucket di sistema",
   "notification-bucket.too-many-buckets": "Possiedi già il massimo di bucket consentito a una persona",
-  "notification-bucket.invalid-field": "Il campo {field} del bucket non è valido"
+  "notification-bucket.invalid-field": "Il campo {field} del bucket non è valido",
+  "auth.socket-ticket-not-offered": "I ticket per socket non sono offerti qui",
+  "auth.socket-ticket-no-route": "Nessuna rotta websocket per questo addon e prefisso",
+  "auth.socket-ticket-credential": "Questa credenziale non può creare un ticket per socket",
+  "auth.socket-ticket-refused": "Questa sessione non può aprire quel socket"
 }

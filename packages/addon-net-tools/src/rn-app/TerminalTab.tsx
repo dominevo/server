@@ -15,7 +15,14 @@ import {
   type ViewHandle,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Icon, logger, useAuthHeaders, useHubUrl, useKitTheme } from '@dominevo/viewer-kit'
+import {
+  Icon,
+  logger,
+  useAuthHeaders,
+  useCapClient,
+  useHubUrl,
+  useKitTheme,
+} from '@dominevo/viewer-kit'
 import { errorText } from './net-model.js'
 import { ActionButton, ReadWarning } from './NetUi.js'
 import { TerminalSurface, type PagePort } from './TerminalSurface.js'
@@ -30,6 +37,8 @@ import {
 } from './terminal-bridge.js'
 import {
   createTerminalClient,
+  mintTerminalTicket,
+  openableEndpoint,
   terminalEndpoint,
   terminalRefusalButton,
   terminalRefusalKey,
@@ -137,6 +146,7 @@ export function TerminalTab({
   const { colors } = useKitTheme()
   const hubUrl = useHubUrl()
   const authHeaders = useAuthHeaders()
+  const capClient = useCapClient()
   const [view, setView] = useState<View_>({ kind: 'starting' })
   const [ctrl, setCtrl] = useState(false)
   const [fontSize, setFontSize] = useState<number | null>(null)
@@ -164,7 +174,9 @@ export function TerminalTab({
       }),
     [hubUrl, authHeaders, host.id],
   )
-  const crossOrigin = endpointOf(DEFAULT_COLS, DEFAULT_ROWS).kind === 'cross-origin'
+  // Set when this page is off the hub's origin and no ticket could be minted for the socket.
+  const [crossOrigin, setCrossOrigin] = useState(false)
+  const attempt = useRef(0)
 
   const theme = useMemo(
     (): TerminalTheme => ({
@@ -201,8 +213,14 @@ export function TerminalTab({
       live = false
     }
   }, [post])
-  const connect = useCallback((): void => {
-    const endpoint = endpointOf(size.current.cols, size.current.rows)
+  const connect = useCallback(async (): Promise<void> => {
+    const mine = ++attempt.current
+    const endpoint = await openableEndpoint(endpointOf(size.current.cols, size.current.rows), () =>
+      mintTerminalTicket(capClient),
+    )
+    // A newer connect started while the ticket was being minted: it owns the socket.
+    if (mine !== attempt.current) return
+    setCrossOrigin(endpoint.kind === 'cross-origin')
     if (endpoint.kind !== 'ready') return
     client.current?.close()
     setView({ kind: 'starting' })
@@ -210,7 +228,7 @@ export function TerminalTab({
       onOutput: (bytes) => post({ t: 'out', b64: toBase64(bytes) }),
       onState: setView,
     })
-  }, [endpointOf, post])
+  }, [endpointOf, post, capClient])
 
   const onPage = (message: DocMessage): void => {
     switch (message.t) {
@@ -225,7 +243,7 @@ export function TerminalTab({
         return
       case 'ready':
         size.current = { cols: message.cols, rows: message.rows }
-        connect()
+        void connect()
         return
       case 'resize':
         size.current = { cols: message.cols, rows: message.rows }
@@ -269,7 +287,7 @@ export function TerminalTab({
   )
   const reconnect = (): void => {
     post({ t: 'clear' })
-    connect()
+    void connect()
   }
   const refusedReason = view.kind === 'refused' ? view.reason : null
   const lastToken = useRef(retryToken)

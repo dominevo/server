@@ -3,6 +3,7 @@
  * socket is injected, so a spec drives every frame. Binary frames are terminal bytes both ways; text
  * frames are JSON control (client: `resize`; hub: `exit` / `error`, always last). Nothing here draws.
  */
+import { z } from 'zod'
 import { TerminalServerControlSchema, TERMINAL_PREFIX } from '../shared/terminal-protocol.js'
 import { refusalKey } from './net-model.js'
 import { refusalAction } from './net-setup.js'
@@ -140,7 +141,12 @@ export type TerminalEndpoint =
       /** The bearer headers of a native socket; the web sends its session cookie on its own. */
       readonly headers: Record<string, string> | undefined
     }
-  /** On the web the socket carries the session cookie, which only reaches the hub that served the page. */
+  /**
+   * On the web the socket carries the session cookie, which only reaches the hub that served the page. A page
+   * served elsewhere asks the hub for a one-shot ticket first (`openableEndpoint`); `url` is the socket without it.
+   */
+  | { readonly kind: 'ticket'; readonly url: string }
+  /** No ticket could be minted: the page cannot reach this hub's sockets. */
   | { readonly kind: 'cross-origin' }
 
 function originOf(url: string): string | null {
@@ -152,11 +158,50 @@ export function terminalEndpoint(input: TerminalEndpointInput): TerminalEndpoint
     `/addon/net-tools/${TERMINAL_PREFIX}/?hostId=${encodeURIComponent(input.hostId)}&cols=${input.cols}&rows=${input.rows}`,
   )
   if (input.web && originOf(http) !== (input.pageOrigin ?? '').toLowerCase())
-    return { kind: 'cross-origin' }
+    return { kind: 'ticket', url: http.replace(/^http/i, 'ws') }
   return {
     kind: 'ready',
     url: http.replace(/^http/i, 'ws'),
     headers: input.web ? undefined : input.headers(http),
+  }
+}
+
+/** The slice of the cap client the ticket mint needs. */
+export interface TicketCaller {
+  mutate(cap: string, method: string, input: unknown): Promise<unknown>
+}
+
+const TicketAnswerSchema = z.object({ ticket: z.string().min(1) })
+
+/** Asks the hub for a one-shot ticket for the terminal route (`auth.mintSocketTicket`). */
+export async function mintTerminalTicket(client: TicketCaller): Promise<string> {
+  const answer = await client.mutate('auth', 'mintSocketTicket', {
+    addonId: 'net-tools',
+    prefix: TERMINAL_PREFIX,
+  })
+  return TicketAnswerSchema.parse(answer).ticket
+}
+
+export type OpenableEndpoint = Exclude<TerminalEndpoint, { readonly kind: 'ticket' }>
+
+/**
+ * A `ticket` endpoint becomes a `ready` one with the ticket in its query (a browser socket cannot send a
+ * header); a failed mint is `cross-origin`, the page's only error. Any other endpoint passes through.
+ */
+export async function openableEndpoint(
+  endpoint: TerminalEndpoint,
+  mint: () => Promise<string>,
+): Promise<OpenableEndpoint> {
+  if (endpoint.kind !== 'ticket') return endpoint
+  try {
+    const ticket = await mint()
+    return {
+      kind: 'ready',
+      url: `${endpoint.url}&ticket=${encodeURIComponent(ticket)}`,
+      headers: undefined,
+    }
+  } catch {
+    return { kind: 'cross-origin' }
   }
 }
 

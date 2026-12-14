@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New public auth.getHubAddresses: the hub id, version and its origins by kind (LAN https, LAN http, public, other public); the LAN ones only to a caller on a private address.
 - auth.getHubAddresses is rate limited and returns the LAN origins, hub id and version only to a caller provably on the LAN, never to an internet caller behind an untrusted reverse proxy.
 - A device whose secret was lost from the keychain no longer blocks its settings form; the field reads not set and saving it restores the device
+- A web client served from another origin, such as the desktop viewer, can open an addon WebSocket with a one-shot ticket (auth.mintSocketTicket)
 
 ## [0.1.133] - 2026-12-14
 

@@ -14,7 +14,7 @@
  * to (superseding the removed `auth.listProviders`).
  */
 
-import type { CapabilityRegistry } from '@dominevo/server/system'
+import type { CapabilityRegistry, DataPlaneRegistry } from '@dominevo/server/system'
 import {
   effectiveFeaturesOfScopes,
   FIRST_BOOT_ADMIN_PASSWORD,
@@ -75,6 +75,8 @@ import type { AuthService } from '../../core/auth/auth.service.js'
 import { HandoffCodeService } from '../../core/auth/handoff-code.service.js'
 import { CliApprovalService } from '../../core/auth/cli-approval.service.js'
 import { createCliLoginProcedures } from './auth-cli-login.procedures.js'
+import { createSocketTicketProcedures } from './auth-socket-ticket.procedures.js'
+import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
 import { createSignInApprovalProcedures } from './auth-signin-approval.procedures.js'
 import { SignInApprovals } from '../../auth/signin-approvals.js'
 import type { MoleculerService } from '../../core/moleculer/moleculer.service.js'
@@ -154,6 +156,10 @@ export interface AuthRouterOptions {
   readonly resolveOrigin?: (req: TrpcRequest | undefined) => Promise<string | null>
   /** The one token store (D892). Absent: every mint, list and revoke refuses. */
   readonly credentialTokens?: CredentialTokenService | null
+  /** One-shot addon-socket tickets (planning#1247). Absent: `mintSocketTicket` refuses. */
+  readonly socketTickets?: SocketTicketStore | null
+  /** The data-plane routes a socket ticket is minted for. */
+  readonly dataPlaneRegistry?: Pick<DataPlaneRegistry, 'match'> | null
   /** Pending terminal sign-ins (D988). Override in specs for a controllable clock. */
   readonly cliApprovals?: CliApprovalService
   /** The hub's id and version for `getHubAddresses`; absent: both answer null. */
@@ -1762,6 +1768,11 @@ export function createAuthRouter(
     ...createAuthAuditProcedures({ registry }),
     ...createTokenProcedures({ auth, registry, network, credentialTokens }),
     ...createRevokeCredentialsProcedures({ registry, network, credentialTokens }),
+    ...createSocketTicketProcedures({
+      tickets: options.socketTickets ?? null,
+      registry: options.dataPlaneRegistry ?? null,
+      ...(options.logger !== undefined ? { logger: options.logger } : {}),
+    }),
 
     // ── External sign-in identities (D782) ────────────────────────
     //

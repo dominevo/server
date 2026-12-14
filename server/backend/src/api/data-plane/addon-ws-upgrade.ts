@@ -21,6 +21,7 @@ import {
 } from '@dominevo/types'
 import { authorizeAddonBearer } from '../../auth/addon-route-auth.js'
 import type { CredentialVerifier } from '../../auth/credential-verifier.js'
+import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
 import { SESSION_COOKIE } from '../../auth/session-cookie.js'
 import { requestFacts } from '../trpc/trpc.context.js'
 import { refuseForeignWsUpgrade, type CorsPolicy } from '../cors/register-cors-policy.js'
@@ -30,6 +31,8 @@ export interface AddonWsUpgradeDeps {
   readonly registry: Pick<DataPlaneRegistry, 'match'>
   readonly verifier: CredentialVerifier
   readonly corsPolicy: CorsPolicy
+  /** One-shot tickets a web client off the hub's origin opens a socket with (planning#1247). */
+  readonly tickets: SocketTicketStore
   readonly logger: IScopedLogger
 }
 
@@ -82,6 +85,22 @@ function bearerOf(request: IncomingMessage): string | null {
   return cookieValue(request.headers.cookie, SESSION_COOKIE)
 }
 
+const TICKET_PARAM = 'ticket'
+
+/** The query without its `ticket` parameter, and the ticket's value if there was one. */
+function splitTicket(query: string): {
+  readonly query: string
+  readonly ticket: string | null
+} {
+  if (query === '') return { query, ticket: null }
+  const params = new URLSearchParams(query.slice(1))
+  const ticket = params.get(TICKET_PARAM)
+  if (ticket === null) return { query, ticket: null }
+  params.delete(TICKET_PARAM)
+  const rest = params.toString()
+  return { query: rest === '' ? '' : `?${rest}`, ticket }
+}
+
 function addonIdOf(rawPath: string): string | null {
   const id = rawPath.slice(ADDON_PREFIX.length).split('/')[0] ?? ''
   if (id === '') return null
@@ -93,13 +112,14 @@ function addonIdOf(rawPath: string): string | null {
 }
 
 export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUpgradeHandler {
-  const { registry, verifier, corsPolicy, logger } = deps
+  const { registry, verifier, corsPolicy, tickets, logger } = deps
 
   const serve = async (request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> => {
     const url = request.url ?? ''
     const qIdx = url.indexOf('?')
     const rawPath = qIdx >= 0 ? url.slice(0, qIdx) : url
-    const query = qIdx >= 0 ? url.slice(qIdx) : ''
+    const split = splitTicket(qIdx >= 0 ? url.slice(qIdx) : '')
+    const query = split.query
     const addonId = addonIdOf(rawPath)
     if (addonId === null) {
       refuse(logger, socket, '404 Not Found', 'no addon id in the path', null)
@@ -118,14 +138,34 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
     const { endpoint } = match
     const principalHeaders: Record<string, string> = {}
     if (endpoint.access !== 'public') {
-      const bearer = bearerOf(request)
+      let bearer = bearerOf(request)
+      let effectiveVerifier = verifier
+      if (split.ticket !== null) {
+        const redeemed = tickets.redeem(split.ticket, {
+          addonId,
+          prefix: endpoint.prefix,
+        })
+        if (!redeemed.ok) {
+          refuse(
+            logger,
+            socket,
+            '401 Unauthorized',
+            `socket ticket refused: ${redeemed.reason}`,
+            addonId,
+          )
+          return
+        }
+        const { principal } = redeemed
+        bearer = split.ticket
+        effectiveVerifier = { verify: async () => principal }
+      }
       if (bearer === null) {
         refuse(logger, socket, '401 Unauthorized', 'no credential', addonId)
         return
       }
       const auth = await authorizeAddonBearer({
         bearer,
-        verifier,
+        verifier: effectiveVerifier,
         target: {
           addonId,
           method: 'GET',
