@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**241 capabilities · 1775 methods.**
+**241 capabilities · 1776 methods.**
 
 ## Method index
 
@@ -1050,6 +1050,7 @@
 | `personalDeviceApp.declineCall` | mutation | protected | personal-device-app |
 | `personalDeviceApp.sendTestPush` | mutation | admin | personal-device-app |
 | `personalDeviceApp.sendSelfTestPush` | mutation | protected | personal-device-app |
+| `personalDeviceApp.sendSelfTestCall` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregister` | mutation | protected | personal-device-app |
 | `petFeeder.getStatus` | query | protected | pet-feeder (auto) |
 | `petFeeder.feed` | mutation | protected | pet-feeder |
@@ -4476,7 +4477,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:355`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:457`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4495,6 +4496,7 @@
 | declineCall | `personalDeviceApp.declineCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
 | sendTestPush | `personalDeviceApp.sendTestPush` | mutation | admin | `PersonalDeviceSendTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | sendSelfTestPush | `personalDeviceApp.sendSelfTestPush` | mutation | protected | `PersonalDeviceSendSelfTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
+| sendSelfTestCall | `personalDeviceApp.sendSelfTestCall` | mutation | protected | `PersonalDeviceSendSelfTestCallInputSchema` | `PersonalDeviceSendSelfTestCallResultSchema` |
 | unregister | `personalDeviceApp.unregister` | mutation | protected | `PersonalDeviceRefSchema` | `{ removed: boolean }` |
 
 ### `pet-feeder` → `petFeeder.*`

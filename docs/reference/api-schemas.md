@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1402 shared schemas.**
+**1407 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7037,6 +7037,21 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `accepted`: `boolean`
 - `reason?`: `"too-soon"`
 
+### `PersonalDeviceSendSelfTestCallInputSchema`
+
+- `deviceId`: `number`
+- `installationId?`: `string`
+- `cameraId?`: `number`
+- `delaySeconds?`: `PersonalDeviceTestCallDelaySchema`
+- `ringSeconds?`: `number`
+- `end?`: `{ kind: PersonalDeviceTestCallEndKindSchema; afterSeconds: number }`
+
+### `PersonalDeviceSendSelfTestCallResultSchema`
+
+- `{ status: "sent"; callId: string; cameraId: number; ringSeconds: number; end?: { kind: PersonalDeviceTestCallEndKindSchema; afterSeconds: number } }`
+- `{ status: "scheduled"; callId: string; cameraId: number; ringSeconds: number; startsAtMs: number; end?: { kind: PersonalDeviceTestCallEndKindSchema; afterSeconds: number } }`
+- `{ status: "refused"; reason: PersonalDeviceTestCallRefusalSchema; retryAfter?: number; detail?: string }`
+
 ### `PersonalDeviceSendSelfTestPushInputSchema`
 
 - `deviceId`: `number`
@@ -7068,6 +7083,21 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `kind`: `PersonalDeviceKindSchema`
 - `model`: `string`
 - `lastReportAt`: `number \| null`
+
+### `PersonalDeviceTestCallDelaySchema`
+
+- `0`
+- `5`
+- `10`
+- `30`
+
+### `PersonalDeviceTestCallEndKindSchema`
+
+Enum: `"withdrawn" \| "answered-elsewhere"`
+
+### `PersonalDeviceTestCallRefusalSchema`
+
+Enum: `"not-own-device" \| "installation-mismatch" \| "rate-limited" \| "no-call-token" \| "camera-not-visible" \| "no-camera" \| "camera-busy" \| "not-ringable" \| "not-sent"`
 
 ### `PersonalDeviceTestPushMediaReasonSchema`
 

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1761 of 1775 methods.
+ * Coverage: 1762 of 1776 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1028,6 +1028,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "personalDeviceApp.register": "Register the caller's device for this installation. Idempotent per (installation, user).",
   "personalDeviceApp.registerPush": "Store the phone's push relay registration and its public key. Owner, same installation.",
   "personalDeviceApp.report": "Send what the device knows now. The caller must own the device and run its installation.",
+  "personalDeviceApp.sendSelfTestCall": "The owner's test CALL on their own phone, through the ring path of a real doorbell press (call push, CallKit), for a camera the caller may see; answering opens that camera's live with two-way audio. Rate-limited with the same bucket as sendSelfTestPush; a refusal that could never ring (owner, installation, camera, phone, call token) spends no slot; camera-busy and not-sent are found after the slot is spent. A refusal is answered as status: 'refused' with a typed reason, never thrown. end.kind: 'withdrawn' goes on the wire as cancel reason timeout (the phone has no other withdraw); an unanswered test call sends the real missed-call notification to the tester's phone only. A real doorbell press on the same camera ends a ringing test call and rings normally.",
   "personalDeviceApp.sendSelfTestPush": "The owner's test of their own phone: the same send as sendTestPush, for the device's owner only and rate-limited per user and device (refused as personal-device.rate-limited with retryAfter seconds). Media as in sendTestPush, only for a camera the owner may see (no-access otherwise); allow 5 to 15 s when a gif or a video is asked.",
   "personalDeviceApp.sendTestPush": "Admin only: seal and send one test notification to one phone's push registration. With mediaKinds, the media of cameraDeviceId is taken now and attached as links; the answer lists each kind in media. A gif or a video makes the call take 5 to 15 s.",
   "personalDeviceApp.unregister": "Remove the device. Its owner or an admin.",
