@@ -13,6 +13,7 @@ import {
   type CompositionSourceRef,
 } from '../composition.js'
 import type { CompositionProblem } from '../composition-report.js'
+import { canonicalJson } from '../../migrations/migration.js'
 import { problem } from '../plan-result.js'
 import { reducerForActive } from './actuator.js'
 import { type GroupTemplate, groupTemplate } from './catalog.js'
@@ -342,7 +343,7 @@ export function rederiveHelperFeatures(stored: Composition): Composition {
   const older = compiled.composition.features.filter(
     (feature) => !(feature.kind === 'fields' && feature.cap === 'cover'),
   )
-  if (JSON.stringify(stored.features) !== JSON.stringify(older)) return stored
+  if (canonicalJson(stored.features) !== canonicalJson(older)) return stored
   return { ...stored, features: compiled.composition.features }
 }
 

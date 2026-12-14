@@ -240,6 +240,25 @@ describe('a cover group stored before the cover feature', () => {
     expect(positionOf(loaded, { 'cover-1': 20, 'cover-2': null })).toBeNull()
   })
 
+  it('is rewritten when the stored features spell their keys in another order', () => {
+    const reordered: Composition = {
+      ...old,
+      features: old.features.map((feature) =>
+        JSON.parse(
+          JSON.stringify(feature, (_key, value) =>
+            value !== null && typeof value === 'object' && !Array.isArray(value)
+              ? Object.fromEntries(Object.entries(value).reverse())
+              : value,
+          ),
+        ),
+      ),
+    }
+    expect(JSON.stringify(reordered.features)).not.toBe(JSON.stringify(old.features))
+    const loaded = rederiveHelperFeatures(reordered)
+    expect(loaded).not.toBe(reordered)
+    expect(loaded.features.some((f) => f.kind === 'fields' && f.cap === 'cover')).toBe(true)
+  })
+
   it('validates once loaded', () => {
     expect(validates(rederiveHelperFeatures(old))).toEqual([])
   })

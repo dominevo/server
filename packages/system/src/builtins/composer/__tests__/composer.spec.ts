@@ -3,6 +3,7 @@ import {
   type ComposerApplyInput,
   type Composition,
   type CompositionSourceRef,
+  compileHelper,
   compileScalarOverride,
   CompositionSchema,
   composedDeviceRef,
@@ -199,6 +200,41 @@ describe('apply', () => {
       cap: 'temperature-sensor',
       values: { temperature: 21.3 },
     })
+  })
+
+  it('a cover group stored before its cover feature is planned with it, and its position runs', async () => {
+    const members = [1, 2].map((n) => ({
+      source: { addonId: 'provider-homematic', stableId: `shutter-${n}` },
+      cap: 'cover',
+      fieldPath: 'state',
+    }))
+    members.forEach((member, i) =>
+      hub.add(member.source, 31 + i, {
+        cover: { state: 'open', position: [20, 60][i], tiltPosition: null, lastChangedAt: 1 },
+        'device-status': { online: true, lastChangedAt: 1 },
+      }),
+    )
+    const compiled = compileHelper({
+      kind: 'group',
+      templateId: 'cover',
+      aggregate: 'any',
+      active: 'at-least-one',
+      members,
+    })
+    if (!compiled.ok) throw new Error('did not compile')
+    const stored: Composition = {
+      ...compiled.composition,
+      features: compiled.composition.features.filter((f) => f.cap !== 'cover'),
+    }
+    await composer.apply(
+      input({
+        blocks: [
+          { id: 'veranda', name: 'Veranda', enabled: true, updatedAt: 1, composition: stored },
+        ],
+      }),
+    )
+    const writes = targets.get('composed-veranda')?.writes ?? []
+    expect(writes.find((w) => w.cap === 'cover')?.values).toMatchObject({ position: 40 })
   })
 
   it('a naked composition (no feature) declares its device and reports running (D1004)', async () => {
