@@ -70,6 +70,8 @@ export interface CandidateDevice {
   readonly primaryChildPreference?: readonly string[] | null
   /** `DeviceRole`, ranked above type when a container's primary is resolved. */
   readonly role?: string | null
+  /** `DeviceInfo.hasFunctionCap`: absent = unknown, the type rule decides (`isPickable`). */
+  readonly hasFunctionCap?: boolean
 }
 
 export interface SourceCandidatesInput {

@@ -45,6 +45,7 @@ import {
   applyLinkedDevicesPatch,
   LINK_CANDIDATE_PROJECTION,
   type LinkCandidate,
+  type LinkedPickDevice,
   LINKED_IDS_CONFIG_KEY,
   LINKED_TRACKED_IDS_CONFIG_KEY,
   linkedDevicesStamp,
@@ -63,10 +64,9 @@ export const DEVICE_MANAGER_EXTENSION_SOURCE = 'device-manager'
 /** The store the slot reads and writes, named (D62). */
 export const LINKED_DEVICES_AUTHORITY: string = `device-manager:${LINKED_IDS_CONFIG_KEY}`
 
-/** The two ledger fields a picked id is judged and labelled by. */
-interface PickedDevice {
+/** The ledger fields a picked id is judged and labelled by, plus the host's cap answer. */
+interface PickedDevice extends LinkedPickDevice {
   readonly name: string
-  readonly type: string
 }
 
 /**
@@ -74,9 +74,20 @@ interface PickedDevice {
  * own store (`rows.getMany`) — never the whole fleet to label a handful of ids.
  * An id no device has is absent from the map.
  */
-function pickedFrom(rows: ReadonlyMap<number, DeviceRow>): ReadonlyMap<number, PickedDevice> {
+function pickedFrom(
+  rows: ReadonlyMap<number, DeviceRow>,
+  host: Pick<ProviderContext['host'], 'resolveHasFunctionCap' | 'resolveDeviceProbed'>,
+): ReadonlyMap<number, PickedDevice> {
   const out = new Map<number, PickedDevice>()
-  for (const [id, row] of rows) out.set(id, { name: row.meta.name, type: row.meta.type })
+  for (const [id, row] of rows) {
+    const hasFunctionCap = host.resolveHasFunctionCap(id)
+    out.set(id, {
+      name: row.meta.name,
+      type: row.meta.type,
+      ...(hasFunctionCap !== undefined ? { hasFunctionCap } : {}),
+      probed: host.resolveDeviceProbed(id),
+    })
+  }
   return out
 }
 
@@ -255,7 +266,7 @@ export function createDeviceManagerExtensionProvider(
       const blob = await pctx.settings.readDeviceStore(deviceId)
       const { manualIds } = parseLinkedDevicesConfig(blob)
       const pickedRows = await pctx.metaStore.rows.getMany(manualIds)
-      const byId = pickedFrom(pickedRows)
+      const byId = pickedFrom(pickedRows, pctx.host)
       const implied = await impliedLinks(pctx, deviceId, manualIds, pickedRows)
       return {
         authority: LINKED_DEVICES_AUTHORITY,
@@ -295,7 +306,7 @@ export function createDeviceManagerExtensionProvider(
       pctx.metaStore.rows.getMany(value.deviceIds),
       pctx.settings.readDeviceStore(deviceId),
     ])
-    const byId = pickedFrom(pickedRows)
+    const byId = pickedFrom(pickedRows, pctx.host)
     const refused = refusedLinkedPicks({
       selfId: deviceId,
       picked: value.deviceIds,

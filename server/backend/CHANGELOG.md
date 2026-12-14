@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Device lists report whether a device has a function capability, and the linked-devices slot refuses a device that only reports on itself (battery, link) once its probe has finished
+
 - Viewer update checks no longer fail with 'Failed to parse manifest JSON' when no update matches the app
 - The hub reports its server version in system.info and every app in the apps list carries the version of its owning addon
 - Forgetting a cluster node also purges its device-history series, and forgetting an id that is not online cleans its data even when no row was left; the hub cannot be forgotten.

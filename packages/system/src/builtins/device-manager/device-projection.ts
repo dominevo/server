@@ -220,12 +220,20 @@ function liveSecretConfigPaths(device: IDevice): { secretConfigPaths?: string[] 
   return paths.length > 0 ? { secretConfigPaths: [...paths] } : {}
 }
 
+/** `hasFunctionCap` as a spreadable field: absent means unknown, never `false` (D315). */
+export function hasFunctionCapField(hasFunctionCap: boolean | undefined): {
+  hasFunctionCap?: boolean
+} {
+  return hasFunctionCap === undefined ? {} : { hasFunctionCap }
+}
+
 export function toDeviceInfo(
   addonId: string,
   device: IDevice,
   metadata: Record<string, unknown> | null = null,
   metaRow: PersistedDeviceMeta | null = null,
   lastSeenAt?: number,
+  hasFunctionCap?: boolean,
 ): DeviceInfo {
   const configValues: Record<string, unknown> = {}
   for (const entry of device.config.entries()) {
@@ -278,6 +286,7 @@ export function toDeviceInfo(
     online: device.online,
     ...(lastSeenAt !== undefined ? { lastSeenAt } : {}),
     probed,
+    ...hasFunctionCapField(hasFunctionCap),
     // Prefer the live device's features, but fall back to the persisted meta
     // when the live array is empty. The hub-registry entry for a forked-worker
     // accessory child can carry an empty `features` snapshot even though the

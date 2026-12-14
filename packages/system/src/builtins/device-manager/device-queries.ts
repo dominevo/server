@@ -33,6 +33,7 @@ import {
 import {
   projectSourceInfo,
   isCameraDevice,
+  hasFunctionCapField,
   persistedFeatures,
   persistedIsCamera,
   resolveDeviceById,
@@ -261,6 +262,7 @@ export async function listAll(
         row?.metadata ?? null,
         row?.meta ?? null,
         pctx.host.resolveDeviceLastSeen(device.id),
+        pctx.host.resolveHasFunctionCap(device.id),
       )
       seen.add(key)
       if (idFilter !== null && !idFilter.has(device.id)) continue
@@ -335,6 +337,7 @@ export async function listAll(
       ),
       ...lastSeenField(pctx.host.resolveDeviceLastSeen(m.id)),
       probed: pctx.host.resolveDeviceProbed(m.id),
+      ...hasFunctionCapField(pctx.host.resolveHasFunctionCap(m.id)),
       features: persistedFeatures(m.features),
       // Live IDevice isn't reachable from the hub, so infer
       // isCamera from the persisted DeviceType rather than the
@@ -399,6 +402,7 @@ export async function getDevice(
         row?.metadata ?? null,
         row?.meta ?? null,
         pctx.host.resolveDeviceLastSeen(found.device.id),
+        pctx.host.resolveHasFunctionCap(found.device.id),
       )
     }
   }
@@ -439,6 +443,7 @@ export async function getDevice(
     ),
     ...lastSeenField(pctx.host.resolveDeviceLastSeen(deviceId)),
     probed: pctx.host.resolveDeviceProbed(deviceId),
+    ...hasFunctionCapField(pctx.host.resolveHasFunctionCap(deviceId)),
     features: persistedFeatures(m.features),
     isCamera: persistedIsCamera(m.type),
     config: persistedConfig ?? {},
@@ -532,6 +537,7 @@ function projectChildren(
         row?.metadata ?? null,
         row?.meta ?? null,
         pctx.host.resolveDeviceLastSeen(device.id),
+        pctx.host.resolveHasFunctionCap(device.id),
       ),
     )
     seen.add(key)
@@ -574,6 +580,7 @@ function projectChildren(
       online: pctx.host.resolveDeviceOnline(m.id, pctx.registry !== null),
       ...lastSeenField(pctx.host.resolveDeviceLastSeen(m.id)),
       probed: pctx.host.resolveDeviceProbed(m.id),
+      ...hasFunctionCapField(pctx.host.resolveHasFunctionCap(m.id)),
       features: persistedFeatures(m.features),
       isCamera: persistedIsCamera(m.type),
       config: persistedConfig,

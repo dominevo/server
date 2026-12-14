@@ -179,6 +179,11 @@ export const DeviceInfoSchema = z.object({
    *  device-manager build omits it, and consumers treat absent as "not ready"
    *  (export gate carries forward, never advertises a partial shape). */
   probed: z.boolean().optional(),
+  /** Whether the device has at least one FUNCTION capability (a native cap
+   *  outside `DIAGNOSTIC_CAPS`), from the caps registered for it so far.
+   *  Absent = unknown (no native cap registered yet), never `false` (D315);
+   *  `isPickable` then falls back to the type rule. */
+  hasFunctionCap: z.boolean().optional(),
   features: z.array(z.string()),
   /** true when the device has a getStreamSources() method (ICameraDevice) */
   isCamera: z.boolean(),

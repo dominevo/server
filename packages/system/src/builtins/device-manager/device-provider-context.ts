@@ -99,6 +99,8 @@ export interface ProviderHost {
   resolveDeviceLastSeen(deviceId: number): number | undefined
   /** Resolve a device's `probed` flag from the mirrored feature-probe slice. */
   resolveDeviceProbed(deviceId: number): boolean
+  /** Whether the device has a function native cap; `undefined` while none is registered (unknown). */
+  resolveHasFunctionCap(deviceId: number): boolean | undefined
   /** Wait for a device-provider by addonId, returning null on timeout. */
   waitDeviceProvider(addonId: string, timeoutMs?: number): Promise<IDeviceProviderCap | null>
   /** Require a device-provider by addonId — throws if not found. */

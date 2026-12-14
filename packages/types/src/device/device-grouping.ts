@@ -22,9 +22,10 @@ export interface HasDeviceType {
   readonly type: string
 }
 
-/** A device type, plus the capability names it carries when the caller has them. */
+/** A device type, plus the hub's derived answer to "has a function cap" when it is known. */
 export interface PickableSource extends HasDeviceType {
-  readonly caps?: readonly string[] | null | undefined
+  /** `DeviceInfo.hasFunctionCap`: absent = unknown, never `false` (D315). */
+  readonly hasFunctionCap?: boolean | undefined
 }
 
 /**
@@ -74,24 +75,20 @@ export function hasFunctionCap(caps: readonly string[]): boolean {
 
 /**
  * Whether an operator picks this device as a target (a link, a slot, a flow
- * step). Derived from capabilities (planning#1204): a device whose ONLY caps
- * are diagnostic (`DIAGNOSTIC_CAPS`) is not a pick; one function cap is enough.
+ * step). Derived from capabilities (planning#1204): the hub reports
+ * `hasFunctionCap` per device (one native cap outside `DIAGNOSTIC_CAPS` is
+ * enough; a device whose only caps are diagnostic is not a pick), and a defined
+ * value decides.
  *
- * The cap list must be COMPLETE. A caller that holds only the caps it asked
- * about (a per-cap registry index) must not pass them: a partial list reads as
- * "diagnostic only".
- *
- * A cap list that is missing, null or empty is UNKNOWN, never "has none"
- * (D315): the answer then falls back to the type's, which is the old one — a
+ * `undefined` is UNKNOWN, never "has none" (D315): no native cap has registered
+ * yet. The answer then falls back to the type's, which is the old one — a
  * container is picked through its children, everything else is pickable. So a
- * list that has not loaded yet never hides a device; the only device it can
- * leave unpicked is a container whose function cap has not been read.
+ * device whose caps have not loaded is never hidden; the only one it can leave
+ * unpicked is a container whose function cap has not been seen.
  */
 export function isPickable(meta: PickableSource | null | undefined): boolean {
   if (meta === null || meta === undefined) return false
-  if (meta.caps !== null && meta.caps !== undefined && meta.caps.length > 0) {
-    return hasFunctionCap(meta.caps)
-  }
+  if (meta.hasFunctionCap !== undefined) return meta.hasFunctionCap
   return !isStructuralContainerType(meta.type)
 }
 

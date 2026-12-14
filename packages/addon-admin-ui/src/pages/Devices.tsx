@@ -58,7 +58,14 @@ export function DevicesPage(): ReactNode {
 
   useEventInvalidation(
     ['deviceManager'],
-    ['device.registered', 'device.unregistered', 'device.disabled', 'device.enabled'],
+    [
+      'device.registered',
+      'device.unregistered',
+      'device.disabled',
+      'device.enabled',
+      // A worker registering a cap changes `hasFunctionCap` (what a picker shows).
+      'device.bindings-changed',
+    ],
   )
   // Online/offline only changes the list; do not refetch every other
   // deviceManager query (per-device bindings, searches) on each flap.

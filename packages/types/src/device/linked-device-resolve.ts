@@ -33,6 +33,8 @@ export interface LinkCandidate {
   readonly primaryChildEntityId?: string | null
   /** The container's provider-declared preference (accessory `childKey`s). A JSON column. */
   readonly primaryChildPreference?: readonly string[] | null
+  /** `DeviceInfo.hasFunctionCap`: absent = unknown, the type rule decides (`isPickable`). */
+  readonly hasFunctionCap?: boolean
   /**
    * The child's `DeviceRole`. Ranked ABOVE `type` when a container picks the
    * child it stands for, because `DeviceType` cannot tell a door contact from a

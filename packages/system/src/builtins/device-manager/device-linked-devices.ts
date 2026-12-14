@@ -379,8 +379,10 @@ export function nextLinkedDevicesStamp(stored: number): number {
 /** The one field a pick is judged by. */
 export interface LinkedPickDevice {
   readonly type: string
-  /** The device's COMPLETE cap list when the caller holds one; absent = unknown (`isPickable`). */
-  readonly caps?: readonly string[] | null
+  /** `DeviceInfo.hasFunctionCap`: absent = unknown (`isPickable`). */
+  readonly hasFunctionCap?: boolean
+  /** The owner's feature probe finished. A worker still registering may have registered only part of its caps. */
+  readonly probed?: boolean
 }
 
 /** What `refusedLinkedPicks` judges: the write, and what it is judged against. */
@@ -395,6 +397,17 @@ export interface LinkedPicksInput {
 export interface LinkedPickRefusal {
   readonly deviceId: number
   readonly reason: 'self' | 'container' | 'diagnostic-only' | 'unknown'
+}
+
+/**
+ * The write refuses on "no function cap" only for a device whose probe has
+ * finished: a worker still registering may have registered only part of its
+ * caps, and a partial set reads as diagnostic-only. Before that the answer is
+ * the type's (unknown).
+ */
+function settledForWrite(device: LinkedPickDevice): LinkedPickDevice {
+  if (device.probed === true || device.hasFunctionCap !== false) return device
+  return { type: device.type }
 }
 
 /**
@@ -422,7 +435,7 @@ export function refusedLinkedPicks(params: LinkedPicksInput): readonly LinkedPic
     }
     const device = params.fleet.get(deviceId)
     if (device === undefined) out.push({ deviceId, reason: 'unknown' })
-    else if (!isPickable(device)) {
+    else if (!isPickable(settledForWrite(device))) {
       out.push({
         deviceId,
         reason: isStructuralContainer(device) ? 'container' : 'diagnostic-only',

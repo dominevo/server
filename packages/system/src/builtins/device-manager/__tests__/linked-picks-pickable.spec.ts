@@ -11,21 +11,35 @@ function refusals(fleet: ReadonlyMap<number, LinkedPickDevice>) {
   })
 }
 
-describe('refusedLinkedPicks derives a pick from caps', () => {
-  it('refuses a diagnostic-only device by name and keeps one with a function cap', () => {
+describe('refusedLinkedPicks derives a pick from the hub-reported hasFunctionCap', () => {
+  it('refuses a probed diagnostic-only device by name and keeps one with a function cap', () => {
     const fleet = new Map<number, LinkedPickDevice>([
-      [10, { type: DeviceType.Switch, caps: ['battery', 'network-link'] }],
-      [11, { type: DeviceType.Sensor, caps: ['battery', 'temperature'] }],
+      [10, { type: DeviceType.Switch, hasFunctionCap: false, probed: true }],
+      [11, { type: DeviceType.Sensor, hasFunctionCap: true, probed: true }],
     ])
     expect(refusals(fleet)).toEqual([{ deviceId: 10, reason: 'diagnostic-only' }])
   })
 
-  it('treats an unknown cap list as unknown: a camera stays a pick, a container stays refused', () => {
+  it('treats unknown as unknown: a camera stays a pick, a container stays refused', () => {
     const fleet = new Map<number, LinkedPickDevice>([
-      [10, { type: DeviceType.Camera }],
-      [11, { type: DeviceType.Camera, caps: [] }],
-      [12, { type: DeviceType.Container }],
+      [10, { type: DeviceType.Camera, probed: true }],
+      [12, { type: DeviceType.Container, probed: true }],
     ])
     expect(refusals(fleet)).toEqual([{ deviceId: 12, reason: 'container' }])
+  })
+
+  it('a container with a function cap is a pick', () => {
+    const fleet = new Map<number, LinkedPickDevice>([
+      [12, { type: DeviceType.Container, hasFunctionCap: true, probed: true }],
+    ])
+    expect(refusals(fleet)).toEqual([])
+  })
+
+  it('does not refuse a partial cap set while the device is not probed', () => {
+    const fleet = new Map<number, LinkedPickDevice>([
+      [10, { type: DeviceType.Switch, hasFunctionCap: false, probed: false }],
+      [11, { type: DeviceType.Switch, hasFunctionCap: false }],
+    ])
+    expect(refusals(fleet)).toEqual([])
   })
 })

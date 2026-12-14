@@ -2076,6 +2076,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `online`: `boolean`
 - `lastSeenAt?`: `number`
 - `probed?`: `boolean`
+- `hasFunctionCap?`: `boolean`
 - `features`: `string[]`
 - `isCamera`: `boolean`
 - `config`: `Record<string, unknown>`

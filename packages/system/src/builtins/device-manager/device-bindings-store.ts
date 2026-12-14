@@ -23,6 +23,7 @@ import {
   EventCategory,
   capAdmitsDevice,
   capAppliesToDeviceKind,
+  hasFunctionCap,
   implementedMethodsOf,
 } from '@dominevo/types'
 import type { BindingsStoreMemo } from './bindings-store-memo.js'
@@ -543,6 +544,110 @@ export async function getBindings(
   })
 }
 
+/** The deps the native-cap feeds need — a subset of {@link BindingsDeps}. */
+export interface NativeCapsDeps {
+  readonly ctx: {
+    readonly kernel: Pick<
+      AddonContext['kernel'],
+      'localNodeId' | 'listClusterNativeCapsForDevice' | 'listClusterNativeCaps'
+    >
+  }
+  readonly capabilityRegistry: Pick<ICapabilityRegistry, 'getNativeCapsForDevice'> | undefined
+  readonly remoteNativeCaps: RemoteNativeCaps
+}
+
+/** One native cap of a device and the feed that reported it. */
+export type NativeCapSource =
+  | { readonly origin: 'local'; readonly capName: string }
+  | {
+      readonly origin: 'push'
+      readonly capName: string
+      readonly addonId: string
+      readonly nodeId: string
+      readonly implementedMethods?: string[]
+    }
+  | {
+      readonly origin: 'cluster'
+      readonly capName: string
+      readonly addonId: string
+      readonly nodeId: string
+    }
+
+/**
+ * The device's NATIVE caps, each once, in precedence order: hub-local
+ * registrations, then the push-fed `remoteNativeCaps` (forked workers), then
+ * the handshake-fed cluster view (covers a lost push window). Synchronous and
+ * in-memory; collection caps, wrappers and composer claims are NOT here.
+ */
+export function forEachNativeCap(
+  deps: NativeCapsDeps,
+  deviceId: number,
+  visit: (source: NativeCapSource) => void,
+): void {
+  const seen = new Set<string>()
+  if (deps.capabilityRegistry) {
+    for (const capName of deps.capabilityRegistry.getNativeCapsForDevice(deviceId)) {
+      if (seen.has(capName)) continue
+      seen.add(capName)
+      visit({ origin: 'local', capName })
+    }
+  }
+  const pushFed = deps.remoteNativeCaps.get(deviceId)
+  if (pushFed) {
+    for (const [capName, info] of pushFed) {
+      if (seen.has(capName)) continue
+      seen.add(capName)
+      visit({
+        origin: 'push',
+        capName,
+        addonId: info.addonId,
+        nodeId: info.nodeId,
+        ...(info.implementedMethods !== undefined
+          ? { implementedMethods: info.implementedMethods }
+          : {}),
+      })
+    }
+  }
+  // Prefer the O(caps-for-device) indexed lookup; fall back to the whole-cluster
+  // flat view when the host doesn't expose it.
+  const clusterCaps =
+    deps.ctx.kernel.listClusterNativeCapsForDevice?.(deviceId) ??
+    deps.ctx.kernel.listClusterNativeCaps?.()
+  if (clusterCaps) {
+    const localNodeId = deps.ctx.kernel.localNodeId ?? 'hub'
+    for (const entry of clusterCaps) {
+      if (entry.deviceId !== deviceId) continue
+      if (seen.has(entry.capName)) continue
+      if (!entry.addonId) continue
+      // Hub-local is the registry's, visited above.
+      if (entry.nodeId === localNodeId) continue
+      seen.add(entry.capName)
+      visit({
+        origin: 'cluster',
+        capName: entry.capName,
+        addonId: entry.addonId,
+        nodeId: entry.nodeId,
+      })
+    }
+  }
+}
+
+/** The names of the device's native caps (see {@link forEachNativeCap}). */
+export function nativeCapNamesOf(deps: NativeCapsDeps, deviceId: number): string[] {
+  const names: string[] = []
+  forEachNativeCap(deps, deviceId, (source) => names.push(source.capName))
+  return names
+}
+
+/**
+ * Whether the device has a function cap: `undefined` while no native cap is
+ * known (unknown, never "none" — D315), else `hasFunctionCap`.
+ */
+export function hasFunctionCapOf(deps: NativeCapsDeps, deviceId: number): boolean | undefined {
+  const caps = nativeCapNamesOf(deps, deviceId)
+  return caps.length === 0 ? undefined : hasFunctionCap(caps)
+}
+
 /**
  * The `getBindings` resolver, taking the device's row as a PARAMETER instead
  * of fetching it.
@@ -756,78 +861,43 @@ async function resolveBindingsForDevice(
     }
   }
 
-  // 3. Entries from hub-local registered natives (no wrapper configured)
-  if (deps.capabilityRegistry) {
-    for (const capName of deps.capabilityRegistry.getNativeCapsForDevice(deviceId)) {
-      if (seenCaps.has(capName)) continue
-      const nativeAddonId = deps.capabilityRegistry.getNativeAddonId(capName, deviceId) ?? ''
-      const implementedMethods = localImplementedMethods(deps, capName, deviceId)
+  // 3-4. Native caps no wrapper claimed: hub-local registrations, the
+  //      push-fed worker caps and the handshake-fed cluster caps. WHICH caps
+  //      exist, and in what precedence, is `forEachNativeCap` — the one
+  //      definition `nativeCapNamesOf` shares.
+  forEachNativeCap(deps, deviceId, (source) => {
+    if (seenCaps.has(source.capName)) return
+    if (source.origin === 'local') {
+      const nativeAddonId =
+        deps.capabilityRegistry?.getNativeAddonId(source.capName, deviceId) ?? ''
+      const implementedMethods = localImplementedMethods(deps, source.capName, deviceId)
       entries.push({
-        capName,
+        capName: source.capName,
         providerAddonId: nativeAddonId,
         providerNodeId: deps.ctx.kernel.localNodeId ?? 'hub',
         nativeAddonId,
         ...(implementedMethods !== undefined ? { implementedMethods } : {}),
       })
-      seenCaps.add(capName)
-    }
-  }
-
-  // 4. Entries from remote (forked-worker) native caps. Sourced from two
-  //    complementary feeds, union'd to cover all scenarios:
-  //
-  //    a) `remoteNativeCaps` — push-fed by `DeviceBindingsChanged` events
-  //       emitted by workers on `ctx.registerNativeCap`. Accurate in the
-  //       steady state and during normal device boot.
-  //
-  //    b) `ctx.kernel.listClusterNativeCaps()` — handshake-fed by the D3
-  //       `$hub.registerNode` re-handshake that fires after device restore
-  //       completes. Covers the Moleculer transport window where push events
-  //       were lost (hub restart, crash-respawn, restartAddon). This is the
-  //       reliable replacement for the deleted `syncWorkerNativeCaps` pull.
-  //
-  //    We iterate `remoteNativeCaps` first (push wins for already-seen caps),
-  //    then fold in any handshake-fed entries not yet in the push cache.
-  const pushFed = deps.remoteNativeCaps.get(deviceId)
-  if (pushFed) {
-    for (const [capName, info] of pushFed) {
-      if (seenCaps.has(capName)) continue
+    } else if (source.origin === 'push') {
       entries.push({
-        capName,
-        providerAddonId: info.addonId,
-        providerNodeId: toRoutableProviderNodeId(info.nodeId),
-        nativeAddonId: info.addonId,
-        ...(info.implementedMethods !== undefined
-          ? { implementedMethods: info.implementedMethods }
+        capName: source.capName,
+        providerAddonId: source.addonId,
+        providerNodeId: toRoutableProviderNodeId(source.nodeId),
+        nativeAddonId: source.addonId,
+        ...(source.implementedMethods !== undefined
+          ? { implementedMethods: source.implementedMethods }
           : {}),
       })
-      seenCaps.add(capName)
-    }
-  }
-  // Fold in handshake-fed entries not covered by the push cache. Prefer the
-  // O(caps-for-device) indexed lookup (the per-device `deviceId !==` guard
-  // below stays a correct no-op on that already-scoped slice); fall back to
-  // the whole-cluster flat view when the host doesn't expose it.
-  const clusterCaps =
-    deps.ctx.kernel.listClusterNativeCapsForDevice?.(deviceId) ??
-    deps.ctx.kernel.listClusterNativeCaps?.()
-  if (clusterCaps) {
-    for (const entry of clusterCaps) {
-      if (entry.deviceId !== deviceId) continue
-      if (seenCaps.has(entry.capName)) continue
-      if (!entry.addonId) continue
-      // Skip hub-local — already handled by step 3 (capabilityRegistry).
-      const localNodeId = deps.ctx.kernel.localNodeId ?? 'hub'
-      if (entry.nodeId === localNodeId) continue
+    } else {
       entries.push({
-        capName: entry.capName,
-        providerAddonId: entry.addonId,
-        providerNodeId: toRoutableProviderNodeId(entry.nodeId),
-        nativeAddonId: entry.addonId,
+        capName: source.capName,
+        providerAddonId: source.addonId,
+        providerNodeId: toRoutableProviderNodeId(source.nodeId),
+        nativeAddonId: source.addonId,
       })
-      seenCaps.add(entry.capName)
     }
-  }
+    seenCaps.add(source.capName)
+  })
 
   // 5. Composed caps under a persisted composer `add` claim. The graft is a live
   //    registration of the composer's runner that lands tens of seconds after

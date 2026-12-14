@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - net-files gains the transfer methods (startTransfer, listTransfers, resolveConflict, cancelTransfer, retryFailed, dismissTransfer)
 - net-tools capabilities gain the SMB share arm, shareBackends, retryShareBackend, tcpProbe and listReachNodes.
 - A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick; an unknown capability list keeps the old answer
+- A device whose only capabilities are diagnostic (battery, link, resync) is no longer offered as a pick; the hub reports it per device (`DeviceInfo.hasFunctionCap`) and an unknown answer keeps the old one
+
 
 ### Added
 - Notification rules: onSchedule.verbatim and an applianceCycle condition (minDurationSec, minEnergyKwh)
