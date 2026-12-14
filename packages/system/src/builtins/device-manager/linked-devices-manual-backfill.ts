@@ -20,6 +20,7 @@ import {
   linkedDevicesStamp,
   nextLinkedDevicesStamp,
   parseLinkedDevicesConfig,
+  withSettledCap,
 } from './device-linked-devices.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { DEVICE_BLOB_SAVES } from '../shared/serialise-per-key.js'
@@ -45,7 +46,10 @@ export function planManualBackfill(params: {
   const current = parseLinkedDevicesConfig(blob).manualIds
   if (blob[LINKED_MODE_CONFIG_KEY] === 'manual') return { write: false, manualIds: current }
   const merged = [...current]
-  for (const id of legacyAutoLinkIds({ selfId, selfLocation, candidates })) {
+  // An unprobed worker may have registered only `battery` so far, and the boot
+  // marker makes this run once: settle the cap flag before judging a pick.
+  const settled = candidates.map(withSettledCap)
+  for (const id of legacyAutoLinkIds({ selfId, selfLocation, candidates: settled })) {
     if (!merged.includes(id)) merged.push(id)
   }
   return { write: true, manualIds: merged }

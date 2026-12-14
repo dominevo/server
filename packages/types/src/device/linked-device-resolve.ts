@@ -35,6 +35,8 @@ export interface LinkCandidate {
   readonly primaryChildPreference?: readonly string[] | null
   /** `DeviceInfo.hasFunctionCap`: absent = unknown, the type rule decides (`isPickable`). */
   readonly hasFunctionCap?: boolean
+  /** `DeviceInfo.probed`: a `false` cap flag counts only once the probe finished. */
+  readonly probed?: boolean
   /**
    * The child's `DeviceRole`. Ranked ABOVE `type` when a container picks the
    * child it stands for, because `DeviceType` cannot tell a door contact from a

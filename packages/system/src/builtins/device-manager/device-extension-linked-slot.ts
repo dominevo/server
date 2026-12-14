@@ -46,6 +46,7 @@ import {
   LINK_CANDIDATE_PROJECTION,
   type LinkCandidate,
   type LinkedPickDevice,
+  withSettledCap,
   LINKED_IDS_CONFIG_KEY,
   LINKED_TRACKED_IDS_CONFIG_KEY,
   linkedDevicesStamp,
@@ -102,14 +103,15 @@ function sourceOf(deviceId: number, byId: ReadonlyMap<number, PickedDevice>): Ex
       detail: 'No device has this id any more — it links nothing until removed.',
     }
   }
-  if (!isPickable(device)) {
+  if (!isPickable(withSettledCap(device))) {
     return {
       deviceId,
       name: device.name,
       health: 'unavailable',
-      detail:
-        'A container is never a pick: its children are linked in its place. ' +
-        'Pick the children instead.',
+      detail: isStructuralContainer(device)
+        ? 'A container is never a pick: its children are linked in its place. ' +
+          'Pick the children instead.'
+        : 'This device only reports on itself (battery, link) — nothing to link.',
     }
   }
   return { deviceId, name: device.name, health: 'ok' }
@@ -239,7 +241,7 @@ function candidatesFor(
   for (const device of byId.values()) {
     if (device.id === deviceId) continue
     if (device.parentDeviceId === deviceId) continue
-    if (!isPickable(device)) continue
+    if (!isPickable(withSettledCap(device))) continue
     const suggested = location !== null && device.location === location
     const parent = device.parentDeviceId === null ? undefined : byId.get(device.parentDeviceId)
     out.push({

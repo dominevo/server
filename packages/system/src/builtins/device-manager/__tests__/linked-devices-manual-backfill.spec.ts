@@ -74,4 +74,20 @@ describe('planManualBackfill', () => {
     const plan = planManualBackfill({ selfId: CAM, selfLocation: null, blob: {}, candidates })
     expect(plan).toEqual({ write: true, manualIds: [] })
   })
+
+  it('still backfills a same-location device whose worker has registered only diagnostic caps so far', () => {
+    const base = { parentDeviceId: null, location: 'Hall', type: DeviceType.Switch } as const
+    const unprobed: readonly LinkCandidate[] = [
+      ...candidates,
+      { ...base, id: 20, stableId: 'c20', hasFunctionCap: false, probed: false },
+      { ...base, id: 21, stableId: 'c21', hasFunctionCap: false, probed: true },
+    ]
+    const plan = planManualBackfill({
+      selfId: CAM,
+      selfLocation: 'Hall',
+      blob: {},
+      candidates: unprobed,
+    })
+    expect(plan).toEqual({ write: true, manualIds: [2, 3519, 20] })
+  })
 })

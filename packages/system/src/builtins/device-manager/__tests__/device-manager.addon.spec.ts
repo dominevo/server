@@ -191,6 +191,7 @@ interface DeviceStateProviderLike {
 async function setup(
   registryOrNull?: DeviceRegistry | null,
   extraApi?: Record<string, unknown>,
+  extraKernel?: Record<string, unknown>,
 ): Promise<{
   provider: IDeviceManagerProvider
   deviceState: DeviceStateProviderLike
@@ -216,7 +217,7 @@ async function setup(
     dataDir: '/tmp',
     settings,
     records,
-    kernel: { deviceRegistry: registry },
+    kernel: { deviceRegistry: registry, ...extraKernel },
   }
 
   const initResult = await addon.initialize(ctx as unknown as AddonContext)
@@ -1209,6 +1210,33 @@ describe('DeviceManagerAddon', () => {
       const dev = list.find((d) => d.id === id)
       expect(dev).toBeDefined()
       expect(dev!.online).toBe(false)
+    })
+  })
+
+  describe('toDeviceInfo hasFunctionCap flag', () => {
+    const clusterCaps = (...capNames: string[]) => ({
+      listClusterNativeCapsForDevice: (deviceId: number) =>
+        capNames.map((capName) => ({ deviceId, capName, addonId: 'w', nodeId: 'agent-1' })),
+    })
+    async function flagFor(stableId: string, kernel?: Record<string, unknown>) {
+      const registry = new DeviceRegistry()
+      registry.register('rtsp', asDevice(new FakeDevice(stableId)))
+      const { provider } = await setup(registry, undefined, kernel)
+      const dev = (await provider.listAll({})).find((d) => d.stableId === stableId)
+      expect(dev).toBeDefined()
+      return dev!
+    }
+
+    it('omits the field while no native cap is registered (unknown, never false)', async () => {
+      const dev = await flagFor('cap-none')
+      expect('hasFunctionCap' in dev).toBe(false)
+    })
+
+    it('is false for diagnostic-only native caps and true with a function cap', async () => {
+      expect(
+        (await flagFor('cap-diag', clusterCaps('battery', 'network-link'))).hasFunctionCap,
+      ).toBe(false)
+      expect((await flagFor('cap-fn', clusterCaps('battery', 'switch'))).hasFunctionCap).toBe(true)
     })
   })
 
@@ -3445,6 +3473,7 @@ describe('DeviceManagerAddon', () => {
         capabilityRegistry: {
           waitForProvider,
           getNativeProvider: vi.fn(() => null),
+          getNativeCapsForDevice: vi.fn(() => []),
           unregisterAllNativeForDevice: vi.fn(),
           setStatusOverlay: vi.fn(),
         },
@@ -3629,6 +3658,7 @@ describe('DeviceManagerAddon', () => {
           capabilityRegistry: {
             waitForProvider,
             getNativeProvider: vi.fn(() => null),
+            getNativeCapsForDevice: vi.fn(() => []),
             unregisterAllNativeForDevice: vi.fn(),
             setStatusOverlay: vi.fn(),
           },
