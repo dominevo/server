@@ -100,6 +100,11 @@ const SENSOR_DWELL_KEYS = { sensorDwell: true } as const
 export type SensorDwellKey = keyof typeof SENSOR_DWELL_KEYS
 export const isSensorDwellKey: ConditionKeyGuard<SensorDwellKey> = keyGuard(SENSOR_DWELL_KEYS)
 
+const APPLIANCE_CYCLE_KEYS = { applianceCycle: true } as const
+export type ApplianceCycleKey = keyof typeof APPLIANCE_CYCLE_KEYS
+export const isApplianceCycleKey: ConditionKeyGuard<ApplianceCycleKey> =
+  keyGuard(APPLIANCE_CYCLE_KEYS)
+
 const PLATE_MATCHER_KEYS = { plates: true } as const
 export type PlateMatcherKey = keyof typeof PLATE_MATCHER_KEYS
 export const isPlateMatcherKey: ConditionKeyGuard<PlateMatcherKey> = keyGuard(PLATE_MATCHER_KEYS)

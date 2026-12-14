@@ -46,6 +46,7 @@ import {
   previewVerdictOf,
   withModeToggle,
   withSummaryGrouping,
+  withSummaryVerbatim,
   withSummarySchedule,
 } from './notification-system-event-delivery'
 import { useTranslation } from 'react-i18next'
@@ -211,6 +212,15 @@ function SummarySchedule({ value, onChange, draft }: SummaryScheduleProps) {
           'One notification per category',
         )}
         data-testid="rule-delivery-grouping"
+      />
+      <Switch
+        checked={scheduled.verbatim === true}
+        onCheckedChange={(on) => onChange(withSummaryVerbatim(value, on))}
+        label={t(
+          'system.notificationSystemEventDelivery.verbatim',
+          'Send title and text as written (no state summary)',
+        )}
+        data-testid="rule-delivery-verbatim"
       />
       <SummaryPreview draft={draft} split={scheduled.grouping} />
     </div>

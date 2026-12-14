@@ -839,7 +839,8 @@
       "scheduleOnlyHint": "Solo su programma: non viene inviato nulla per ogni evento e gli orari attivi e le azioni di questa regola non si applicano.",
       "scheduleBesideHint": "Il riepilogo viene inviato agli orari qui sotto a prescindere dagli orari attivi della regola e non esegue azioni.",
       "summaryExplain": "A ogni orario qui sotto una notifica elenca ciò che è ancora vero per i tipi e i filtri di questa regola — batterie scariche, consumabili, dispositivi o stream offline, aggiornamenti disponibili. Se non c'è nulla da segnalare non viene inviato nulla. Fuso orario: {{timezone}}.",
-      "onePerCategory": "Una notifica per categoria"
+      "onePerCategory": "Una notifica per categoria",
+      "verbatim": "Invia titolo e testo così come scritti (senza riepilogo di stato)"
     },
     "notificationTargets": {
       "target": "Target",
@@ -1671,6 +1672,11 @@
       "notNumeric": "Questo campo non è un numero, quindi la condizione non può mai essere soddisfatta. Scegli un campo numerico.",
       "rangeInverted": "L'inizio è sopra la fine, quindi nessun valore rientra in questo intervallo.",
       "clear": "Rimuovi questa condizione"
+    },
+    "notificationApplianceCycle": {
+      "minDuration": "Durata minima (min)",
+      "minEnergy": "Energia minima (kWh)",
+      "nonNegative": "Inserisci un numero pari o superiore a 0, oppure lascia vuoto per nessun minimo."
     }
   },
   "common": {
@@ -3600,7 +3606,8 @@
       "crossing": "Attraversamento zona",
       "source": "Sorgente del rilevamento",
       "add": "Aggiungi un'etichetta…",
-      "sensorDwell": "Resta troppo a lungo in uno stato"
+      "sensorDwell": "Resta troppo a lungo in uno stato",
+      "applianceCycle": "Soglia del ciclo"
     },
     "crossing": {
       "enter": "In entrata",

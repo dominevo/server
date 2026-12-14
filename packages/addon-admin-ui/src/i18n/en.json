@@ -839,7 +839,8 @@
       "scheduleOnlyHint": "Only on a schedule: nothing is sent per event, and the active hours and actions of this rule do not apply.",
       "scheduleBesideHint": "The summary is sent at the times below whatever the active hours of this rule say, and runs no actions.",
       "summaryExplain": "At each time below, one notification lists what is still true for the kinds and filters of this rule — low batteries, consumables, devices or streams offline, updates available. Nothing to report sends nothing. Time zone: {{timezone}}.",
-      "onePerCategory": "One notification per category"
+      "onePerCategory": "One notification per category",
+      "verbatim": "Send title and text as written (no state summary)"
     },
     "notificationTargets": {
       "target": "Target",
@@ -1671,6 +1672,11 @@
       "notNumeric": "This field is not a number, so the gate can never pass. Pick a numeric field.",
       "rangeInverted": "The start is above the end, so no value falls in this range.",
       "clear": "Remove this condition"
+    },
+    "notificationApplianceCycle": {
+      "minDuration": "Minimum duration (min)",
+      "minEnergy": "Minimum energy (kWh)",
+      "nonNegative": "Enter a number of 0 or more, or leave it empty for no minimum."
     }
   },
   "common": {
@@ -3525,7 +3531,8 @@
       "crossing": "Zone crossing",
       "source": "Detection source",
       "add": "Add a label…",
-      "sensorDwell": "Stays in a state too long"
+      "sensorDwell": "Stays in a state too long",
+      "applianceCycle": "Cycle floor"
     },
     "crossing": {
       "enter": "Entering",

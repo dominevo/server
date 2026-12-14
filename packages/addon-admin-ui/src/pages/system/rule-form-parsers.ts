@@ -29,6 +29,9 @@ import {
 } from '@dominevo/types'
 import i18n from '../../i18n/index'
 
+/** The sensor kind of an appliance finishing a cycle (`sensor-event-kinds`). */
+const APPLIANCE_CYCLE_SENSOR_KIND = 'appliance-cycle'
+
 /** A trigger/urgency choice rendered in the delivery `<Select>`. */
 export interface NcDeliveryOption {
   readonly value: NcDelivery
@@ -784,6 +787,10 @@ export function conditionSupportedByRule(conditionId: string, conditions: NcCond
   }
   // The save guard's own predicate: every chosen kind must have a level.
   if (conditionId === 'sensorDwell') return sensorDwellOffered(conditions.sensorKinds)
+  // A cycle floor means something only for the end of an appliance cycle (planning#1224).
+  if (conditionId === 'applianceCycle') {
+    return conditions.sensorKinds?.includes(APPLIANCE_CYCLE_SENSOR_KIND) === true
+  }
   return true
 }
 

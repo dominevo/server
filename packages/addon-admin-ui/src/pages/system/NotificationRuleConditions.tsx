@@ -98,6 +98,7 @@ import {
   isPlateMatcherKey,
   isSceneKey,
   isSensorDwellKey,
+  isApplianceCycleKey,
   isSensorTransitionKey,
   isSourceSelectKey,
   isStringListKey,
@@ -132,6 +133,7 @@ import {
   parseSensorTransition,
 } from './notification-rules.helpers'
 import { DeviceReadingField } from './notification-device-reading-field'
+import { ApplianceCycleField } from './notification-appliance-cycle-field'
 import { SensorDwellField } from './notification-sensor-dwell-field'
 import { ScheduleField } from './notification-schedule-field'
 import { IdentityScopeField, LabelScopeField, ZoneScopeField } from './notification-scope-fields'
@@ -428,6 +430,8 @@ function conditionLabel(descriptor: NcConditionDescriptor, t: TFunction): string
   if (descriptor.id === 'source') return t('notificationRules.labels.source', 'Detection source')
   if (descriptor.id === 'sensorDwell')
     return t('notificationRules.labels.sensorDwell', 'Stays in a state too long')
+  if (descriptor.id === 'applianceCycle')
+    return t('notificationRules.labels.applianceCycle', 'Cycle floor')
   return descriptor.label
 }
 
@@ -725,6 +729,11 @@ function ConditionWidget({
           onChange={(v) => onFieldChange(key, v)}
         />
       )
+    }
+    case 'applianceCycle': {
+      if (!isApplianceCycleKey(descriptor.id)) break
+      const key = descriptor.id
+      return <ApplianceCycleField value={conditions[key]} onChange={(v) => onFieldChange(key, v)} />
     }
     case 'plateMatcher': {
       if (!isPlateMatcherKey(descriptor.id)) break

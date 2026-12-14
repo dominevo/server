@@ -145,7 +145,11 @@ export function withSummarySchedule(
 ): SystemEventModesDelivery {
   return {
     ...value,
-    onSchedule: { schedule, grouping: value.onSchedule?.grouping ?? 'section' },
+    onSchedule: {
+      ...value.onSchedule,
+      schedule,
+      grouping: value.onSchedule?.grouping ?? 'section',
+    },
   }
 }
 
@@ -156,6 +160,19 @@ export function withSummaryGrouping(
 ): SystemEventModesDelivery {
   if (value.onSchedule === undefined) return value
   return { ...value, onSchedule: { ...value.onSchedule, grouping } }
+}
+
+/**
+ * The delivery with "send as written" switched. ON writes `verbatim: true`; OFF
+ * REMOVES the key (absent = a state summary, never a stored `false`).
+ */
+export function withSummaryVerbatim(
+  value: SystemEventModesDelivery,
+  verbatim: boolean,
+): SystemEventModesDelivery {
+  if (value.onSchedule === undefined) return value
+  const { verbatim: _drop, ...rest } = value.onSchedule
+  return { ...value, onSchedule: verbatim ? { ...rest, verbatim: true } : rest }
 }
 
 export interface ClearingHint {

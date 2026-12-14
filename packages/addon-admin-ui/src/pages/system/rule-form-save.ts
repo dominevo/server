@@ -77,6 +77,8 @@ export function isConditionValueEmpty(key: string, value: unknown): boolean {
   }
   if (typeof value === 'number') return !Number.isFinite(value)
   if (typeof value === 'object') {
+    // A floor with neither field stated is "no floor" (planning#1224).
+    if (key === 'applianceCycle') return Object.keys(value).length === 0
     if ('ids' in value) {
       const ids = value.ids
       return !Array.isArray(ids) || ids.length === 0
@@ -106,7 +108,7 @@ export function isConditionValueEmpty(key: string, value: unknown): boolean {
  * your own list", never "there is nothing here".
  */
 const LOCAL_CONDITION_DESCRIPTORS: readonly NcConditionDescriptor[] = NC_CONDITION_CATALOG.filter(
-  (d) => d.id === 'audio' || d.id === 'sensorDwell',
+  (d) => d.id === 'audio' || d.id === 'sensorDwell' || d.id === 'applianceCycle',
 )
 
 /**
