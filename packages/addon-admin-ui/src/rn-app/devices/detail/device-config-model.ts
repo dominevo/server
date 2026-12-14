@@ -40,9 +40,11 @@ export const parseDeviceAggregate: Parser<DeviceAggregate> = (raw) => {
 }
 
 /**
- * Whether the device has a Config tab: `hasConfigTabContent` of the engine for a surface with no
- * extensions card, restated because that function reaches the hub's whole capability catalogue
- * through one constant (a megabyte of bundle). A parity spec holds the two together.
+ * Whether the device has a Config tab: the engine's own `isConfigTabSection` over the sections, the
+ * rule the web's `hasConfigTabContent` applies for a surface with no read-only extensions card.
+ * `hasConfigTabContent` itself is not imported because it reaches the hub's whole capability
+ * catalogue through one constant (a megabyte of bundle). The parity spec covers the no-card case
+ * only: a device-type branch added to the extensions card would not show up in it.
  *
  * A read that has not answered keeps the tab: not known yet must never look like "has no settings".
  */
