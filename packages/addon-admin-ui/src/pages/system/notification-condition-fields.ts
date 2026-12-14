@@ -105,6 +105,14 @@ export type ApplianceCycleKey = keyof typeof APPLIANCE_CYCLE_KEYS
 export const isApplianceCycleKey: ConditionKeyGuard<ApplianceCycleKey> =
   keyGuard(APPLIANCE_CYCLE_KEYS)
 
+const LOCK_USERS_KEYS = { lockUsers: true } as const
+export type LockUsersKey = keyof typeof LOCK_USERS_KEYS
+export const isLockUsersKey: ConditionKeyGuard<LockUsersKey> = keyGuard(LOCK_USERS_KEYS)
+
+const LOCK_METHODS_KEYS = { lockMethods: true } as const
+export type LockMethodsKey = keyof typeof LOCK_METHODS_KEYS
+export const isLockMethodsKey: ConditionKeyGuard<LockMethodsKey> = keyGuard(LOCK_METHODS_KEYS)
+
 const PLATE_MATCHER_KEYS = { plates: true } as const
 export type PlateMatcherKey = keyof typeof PLATE_MATCHER_KEYS
 export const isPlateMatcherKey: ConditionKeyGuard<PlateMatcherKey> = keyGuard(PLATE_MATCHER_KEYS)

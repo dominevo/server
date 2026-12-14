@@ -3609,7 +3609,9 @@
       "source": "Sorgente del rilevamento",
       "add": "Aggiungi un'etichetta…",
       "sensorDwell": "Resta troppo a lungo in uno stato",
-      "applianceCycle": "Soglia del ciclo"
+      "applianceCycle": "Soglia del ciclo",
+      "lockUsers": "Aperto da",
+      "lockMethods": "Aperto con"
     },
     "crossing": {
       "enter": "In entrata",
@@ -3790,6 +3792,18 @@
     "groupWithin": {
       "seconds": "Raggruppa notifiche entro (s)",
       "hint": "0 invia ogni notifica subito. Due o più nella finestra diventano un riepilogo."
+    },
+    "lockUsers": {
+      "placeholder": "Utenti segnalati dalla serratura",
+      "empty": "Nessuno ha ancora aperto questa serratura. Scrivi il nome che la serratura riporterà.",
+      "loading": "Lettura di chi ha aperto questa serratura…",
+      "loadFailed": "Impossibile leggere gli utenti di questa serratura. Puoi comunque scrivere un nome.",
+      "addCustom": "Scrivi un nome e premi Invio",
+      "add": "Aggiungi",
+      "remove": "Rimuovi {{name}}",
+      "unnamedUser": "Utente {{userRef}}",
+      "noLock": "Scegli una serratura nella scheda Dispositivi per scegliere tra gli utenti che ha segnalato. Intanto puoi scrivere un nome.",
+      "partial": "Sono state lette solo le operazioni più recenti. Scrivi un nome che non è in elenco."
     }
   },
   "ruleScope": {
@@ -7688,6 +7702,11 @@
       "if": "Se {{what}}",
       "notifyButtons_one": "Notifica: {{text}}, con {{count}} pulsante",
       "notifyButtons_other": "Notifica: {{text}}, con {{count}} pulsanti"
+    },
+    "lockPrincipal": {
+      "users": "Aperto da",
+      "methods": "Aperto con",
+      "hint": "Scatta solo quando la serratura indica uno di questi utenti, o uno di questi modi, come autore."
     }
   },
   "accessDenied": {
@@ -11222,7 +11241,9 @@
           "auto": "Automatico",
           "schedule": "Programmato",
           "unknown": "Metodo sconosciuto"
-        }
+        },
+        "byUser": "Da {{name}}",
+        "byUserFilter": "Filtra per utente"
       },
       "plug": {
         "on": "Accesa",

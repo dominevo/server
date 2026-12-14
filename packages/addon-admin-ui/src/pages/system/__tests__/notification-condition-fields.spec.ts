@@ -25,6 +25,8 @@ import {
   isSceneKey,
   isSensorDwellKey,
   isDeviceReadingKey,
+  isLockMethodsKey,
+  isLockUsersKey,
   isSensorTransitionKey,
   isSourceSelectKey,
   isStringListKey,
@@ -61,6 +63,9 @@ describe('condition key guards', () => {
     expect(isCrossingSelectKey('crossing')).toBe(true)
     expect(isPlateMatcherKey('plates')).toBe(true)
     expect(isOccupancyKey('occupancy')).toBe(true)
+    expect(isLockUsersKey('lockUsers')).toBe(true)
+    expect(isLockMethodsKey('lockMethods')).toBe(true)
+    expect(isLockUsersKey('lockMethods')).toBe(false)
   })
 
   it('rejects a NEW id of the same value type rather than aliasing the incumbent', () => {
@@ -99,6 +104,8 @@ describe('condition key guards', () => {
       isSensorTransitionKey(d.id) ||
       isSensorDwellKey(d.id) ||
       isApplianceCycleKey(d.id) ||
+      isLockUsersKey(d.id) ||
+      isLockMethodsKey(d.id) ||
       isDeviceReadingKey(d.id)
     const unbound = NC_CONDITION_CATALOG.filter((d) => !bindable(d)).map((d) => d.id)
     expect(unbound).toEqual(['zones', 'zonesExclude', 'customZones', 'schedule'])

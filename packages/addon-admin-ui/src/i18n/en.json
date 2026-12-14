@@ -3534,7 +3534,9 @@
       "source": "Detection source",
       "add": "Add a label…",
       "sensorDwell": "Stays in a state too long",
-      "applianceCycle": "Cycle floor"
+      "applianceCycle": "Cycle floor",
+      "lockUsers": "Operated by",
+      "lockMethods": "Operated with"
     },
     "crossing": {
       "enter": "Entering",
@@ -3715,6 +3717,18 @@
     "groupWithin": {
       "seconds": "Group notifications within (s)",
       "hint": "0 sends each notification immediately. Two or more in the window become one summary."
+    },
+    "lockUsers": {
+      "placeholder": "Users the lock has reported",
+      "empty": "No one has operated this lock yet. Type the name the lock will report.",
+      "loading": "Reading who has operated this lock…",
+      "loadFailed": "The users of this lock could not be read. You can still type a name.",
+      "addCustom": "Type a name and press Enter",
+      "add": "Add",
+      "remove": "Remove {{name}}",
+      "unnamedUser": "User {{userRef}}",
+      "noLock": "Choose a lock on the Devices tab to pick from the users it has reported. You can type a name now.",
+      "partial": "Only the most recent operations were read. Type a name that is not listed."
     }
   },
   "ruleScope": {
@@ -7613,6 +7627,11 @@
       "if": "If {{what}}",
       "notifyButtons_one": "Notify: {{text}}, with {{count}} button",
       "notifyButtons_other": "Notify: {{text}}, with {{count}} buttons"
+    },
+    "lockPrincipal": {
+      "users": "Operated by",
+      "methods": "Operated with",
+      "hint": "Only fire when the lock says one of these users, or one of these ways, operated it."
     }
   },
   "accessDenied": {
@@ -11200,7 +11219,9 @@
           "auto": "Automatic",
           "schedule": "Schedule",
           "unknown": "Unknown method"
-        }
+        },
+        "byUser": "By {{name}}",
+        "byUserFilter": "Filter by user"
       },
       "plug": {
         "on": "On",

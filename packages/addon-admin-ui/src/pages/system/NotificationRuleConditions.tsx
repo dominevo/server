@@ -99,6 +99,8 @@ import {
   isSceneKey,
   isSensorDwellKey,
   isApplianceCycleKey,
+  isLockMethodsKey,
+  isLockUsersKey,
   isSensorTransitionKey,
   isSourceSelectKey,
   isStringListKey,
@@ -133,6 +135,7 @@ import {
   parseSensorTransition,
 } from './notification-rules.helpers'
 import { DeviceReadingField } from './notification-device-reading-field'
+import { LockMethodsPicker, LockUsersPicker } from '../../components/lock/LockPrincipalPickers'
 import { ApplianceCycleField } from './notification-appliance-cycle-field'
 import { SensorDwellField } from './notification-sensor-dwell-field'
 import { ScheduleField } from './notification-schedule-field'
@@ -432,6 +435,9 @@ function conditionLabel(descriptor: NcConditionDescriptor, t: TFunction): string
     return t('notificationRules.labels.sensorDwell', 'Stays in a state too long')
   if (descriptor.id === 'applianceCycle')
     return t('notificationRules.labels.applianceCycle', 'Cycle floor')
+  if (descriptor.id === 'lockUsers') return t('notificationRules.labels.lockUsers', 'Operated by')
+  if (descriptor.id === 'lockMethods')
+    return t('notificationRules.labels.lockMethods', 'Operated with')
   return descriptor.label
 }
 
@@ -734,6 +740,27 @@ function ConditionWidget({
       if (!isApplianceCycleKey(descriptor.id)) break
       const key = descriptor.id
       return <ApplianceCycleField value={conditions[key]} onChange={(v) => onFieldChange(key, v)} />
+    }
+    case 'lockUsers': {
+      if (!isLockUsersKey(descriptor.id)) break
+      const key = descriptor.id
+      return (
+        <LockUsersPicker
+          deviceIds={deviceIds}
+          value={conditions[key] ?? []}
+          onChange={(v) => onFieldChange(key, v.length > 0 ? [...v] : undefined)}
+        />
+      )
+    }
+    case 'lockMethods': {
+      if (!isLockMethodsKey(descriptor.id)) break
+      const key = descriptor.id
+      return (
+        <LockMethodsPicker
+          value={conditions[key] ?? []}
+          onChange={(v) => onFieldChange(key, v.length > 0 ? [...v] : undefined)}
+        />
+      )
     }
     case 'plateMatcher': {
       if (!isPlateMatcherKey(descriptor.id)) break
