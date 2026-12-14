@@ -220,6 +220,14 @@ export class OnvifProviderAddon extends BaseDeviceProvider<OnvifGlobalConfig> {
    *  manual flow via the overridden `createDevice`. */
   protected readonly deviceClasses = {} as const
 
+  /** `deviceClasses` is empty, so the base lookup would answer "no manual creation" and the Add
+   *  device dialog would hide "Enter parameters": the typed-parameters flow creates a Camera. */
+  override async getManualCreationType(_input?: {
+    integrationId?: string | undefined
+  }): Promise<{ deviceType: DeviceType | null }> {
+    return { deviceType: DeviceType.Camera }
+  }
+
   protected async onCreateDevice(
     _type: DeviceType,
     _config: Record<string, unknown>,
