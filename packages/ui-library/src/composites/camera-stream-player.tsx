@@ -24,6 +24,7 @@ import {
   type InboundReading,
 } from './client-network-sample'
 import { buildPeerConnectionConfig } from './peer-connection-config'
+import { applyStreamMute, attachStreamToVideo, handleIncomingTrack } from './camera-stream-attach'
 import {
   type InboundVideoCounters,
   LAND_FIRST_DECODE_TIMEOUT_MS,
@@ -46,23 +47,10 @@ import {
 // (typed, cast-free) rather than via `Reflect.get` (which returns `any`).
 type WebkitPresentationMode = 'inline' | 'picture-in-picture' | 'fullscreen'
 
-/**
- * Silence (or restore) a live WebRTC stream FOR REAL.
- *
- * `video.muted` alone is not enough: iOS WebKit keeps playing a
- * `MediaStream`'s audio track through a muted element, which is why live audio
- * kept sounding under recorded playback on the viewer. Gating the audio TRACK
- * (`track.enabled`) is what actually stops it, so both are set together — and
- * re-applied at every stream swap, because a freshly-attached stream arrives
- * with its tracks enabled whatever the element says.
- */
-function applyStreamMute(video: HTMLVideoElement, muted: boolean): void {
-  video.muted = muted
-  const stream = video.srcObject
-  if (stream instanceof MediaStream) {
-    for (const track of stream.getAudioTracks()) track.enabled = !muted
-  }
+function logPlayRejected(error: unknown): void {
+  console.warn('[WebRTC] video.play() rejected after track attach', error)
 }
+
 declare global {
   interface HTMLVideoElement {
     webkitSetPresentationMode?: (mode: WebkitPresentationMode) => void
@@ -1083,19 +1071,16 @@ export function CameraStreamPlayer({
 
         pc.ontrack = (event) => {
           console.debug('[WebRTC] ontrack', event.track.kind, event.track.readyState)
-          combinedStream.addTrack(event.track)
-          if (seamless) {
-            swapInOnce()
-            return
-          }
-          if (videoRef.current) {
-            videoRef.current.srcObject = combinedStream
-            applyStreamMute(videoRef.current, isMutedRef.current)
-            // Chrome won't auto-play a MediaStream that has no data yet.
-            // Explicitly call play() each time a track arrives so the
-            // element starts rendering as soon as RTP packets flow.
-            videoRef.current.play().catch(() => {})
-          }
+          handleIncomingTrack({
+            stream: combinedStream,
+            track: event.track,
+            video: mountedRef.current ? videoRef.current : null,
+            muted: isMutedRef.current,
+            seamless,
+            swappedIn,
+            swapIn: swapInOnce,
+            onPlayRejected: logPlayRejected,
+          })
         }
 
         pc.oniceconnectionstatechange = () => {
@@ -1372,16 +1357,16 @@ export function CameraStreamPlayer({
         pc.ontrack = (event) => {
           if (timing.firstTrackMs === undefined) timing.firstTrackMs = ms()
           console.debug('[WebRTC] ontrack (client-offer)', event.track.kind, event.track.readyState)
-          combinedStream.addTrack(event.track)
-          if (seamless) {
-            swapInOnce()
-            return
-          }
-          if (videoRef.current) {
-            videoRef.current.srcObject = combinedStream
-            applyStreamMute(videoRef.current, isMutedRef.current)
-            videoRef.current.play().catch(() => {})
-          }
+          handleIncomingTrack({
+            stream: combinedStream,
+            track: event.track,
+            video: mountedRef.current ? videoRef.current : null,
+            muted: isMutedRef.current,
+            seamless,
+            swappedIn,
+            swapIn: swapInOnce,
+            onPlayRejected: logPlayRejected,
+          })
         }
 
         let timingLogged = false
@@ -1710,7 +1695,8 @@ export function CameraStreamPlayer({
           pcRef.current = pc
           if (videoRef.current) {
             videoRef.current.srcObject = newStream
-            videoRef.current.play().catch(() => {})
+            applyStreamMute(videoRef.current, isMutedRef.current)
+            videoRef.current.play().catch(logPlayRejected)
           }
           // Old PC is now redundant — tear it down (keeps its server session
           // around; the re-offer reused the SAME sessionId, so closing here
@@ -1763,6 +1749,14 @@ export function CameraStreamPlayer({
         pc.ontrack = (event) => {
           console.debug('[WebRTC] ontrack (reoffer)', event.track.kind, event.track.readyState)
           newStream.addTrack(event.track)
+          if (swappedIn) {
+            // Audio usually lands after the video track that triggered the swap:
+            // re-attach so the visible element carries every current track.
+            if (mountedRef.current && videoRef.current) {
+              attachStreamToVideo(videoRef.current, newStream, isMutedRef.current, logPlayRejected)
+            }
+            return
+          }
           // Media is flowing on the fresh connection — start warming it. The
           // visible swap is deferred to the first DECODED frame (see armSwap).
           armSwap()

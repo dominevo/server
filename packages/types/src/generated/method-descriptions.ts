@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1737 of 1751 methods.
+ * Coverage: 1739 of 1753 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -887,6 +887,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "netHosts.testConnection": "\"Test the connection\" from the host's reach node: the port answers, the server's key matches the pin, the sign-in lists the root. Works before the host is saved; hostId (an existing host) names the pin to compare. The sign-in is resolved on the hub and never leaves it in an answer.",
   "netHosts.trustHostKey": "Pin the key the last check of this host presented — the operator's confirm.",
   "netHosts.updateHost": "Change one of the caller's own hosts; null when the id is not theirs. Changing the address or SSH port drops the pinned key.",
+  "netHosts.updateShare": "Replace one share of one of the caller's own hosts (same validation as addShare); the id is kept. null when the host or the share is not theirs.",
   "netReach.scanSshHostKey": "Read the SSH host key a server presents, then hang up before any sign-in.",
   "netReach.sftpList": "List one folder over SFTP, only if the server presents the pinned key.",
   "netReach.sftpOfferDownloadStream": "Offer one file as a node stream (net-files-download): the path is checked to be a readable file first. Once taken, the node writes the bytes and half-closes.",
@@ -1117,6 +1118,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineExecutor.cacheFrameInPool": "Cache a raw frame inside the Python inference pool's memory. Returns a numeric frameId that inferCached references — subsequent calls send only 5 bytes through the pipe instead of 1.2MB raw data, eliminating the pipe transfer bottleneck.",
   "pipelineExecutor.deleteModel": "Delete a downloaded model in the given format from an addon.",
   "pipelineExecutor.downloadModel": "Download a model in the given format for an addon.",
+  "pipelineExecutor.getActiveModelDownloads": "The model downloads this node is running RIGHT NOW. nodeId is the ROUTING key (stripped by the generated router). The alert centre asks it before it closes a download card as interrupted: only the node doing the work can say it stopped. An in-memory read that never throws; a read that FAILS rejects and means \"unknown\".",
   "pipelineExecutor.getAddonModels": "List the models an addon offers and whether each is downloaded.",
   "pipelineExecutor.getAudioCapabilities": "What audio classification this executor supports.",
   "pipelineExecutor.getAvailableEngines": "List the inference engines this executor can run pipelines on.",

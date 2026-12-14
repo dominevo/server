@@ -15,7 +15,7 @@
  *     (today `useQuickDetailSave`, `useTemplateSave`, `useSaveBootstrapForm`,
  *     `usePtzSavePreset`, `useCameraGridLayoutSaveLayout`,
  *     `usePipelineAnalyticsSaveRetrainAnnotations`, `useSetTrackFlagsMutation`,
- *     `useDeleteTracksMutation`, `useSystemMutation`; not `useFormSaveController`,
+ *     `useDeleteTracksMutation`, `useSystemMutation`; not `useSettingsForm`,
  *     which is the draft controller).
  * The handler is the inline function, or the same-file function it names;
  * calls inside it to other same-file functions are followed.
@@ -83,9 +83,9 @@ export interface Verdict {
 
 const HANDLER_ATTRS = new Set(['onBlur', 'onChange', 'onInput', 'onCheckedChange', 'onValueChange'])
 const MUTATION_NAMES = new Set(['mutate', 'mutateAsync'])
-/** A hook whose RESULT is a write: `useQuickDetailSave`, `useTemplateSave`, `useSaveBootstrapForm`, `useSetTrackFlagsMutation`, `useSystemMutation`, … (`useFormSaveController` is the draft controller, not a write). */
+/** A hook whose RESULT is a write: `useQuickDetailSave`, `useTemplateSave`, `useSaveBootstrapForm`, `useSetTrackFlagsMutation`, `useSystemMutation`, … (`useSettingsForm` is the draft controller, not a write). */
 const SAVE_HOOK = /^use\w*(?:Save|Mutation)\w*$/
-const NOT_A_WRITE_HOOK = new Set(['useFormSaveController'])
+const NOT_A_WRITE_HOOK = new Set(['useSettingsForm'])
 /** Reasons that claim the handler is allowed to act at once; the source must say so next to it. */
 export const MARKER_REASONS: readonly string[] = ['live control', 'documented instant']
 const MARKER = /(?:\/\/|\/\*)\s*save-discard:\s*\S/

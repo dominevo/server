@@ -1378,10 +1378,8 @@ export async function adoptionStartJob(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['adoptionStartJob']>[0],
 ): ReturnType<IDeviceManagerProvider['adoptionStartJob']> {
-  const { addonId, integrationId, childNativeIds, filter, importLocations, perCandidate, caller } =
-    input
+  const { addonId, integrationId, childNativeIds, filter, importLocations, perCandidate } = input
   return pctx.host.adoptionJobs.start({
-    ownerUserId: caller.userId,
     addonId,
     integrationId,
     childNativeIds,

@@ -1246,7 +1246,7 @@ export interface EventCatalog {
   }
   'recording.policy.fallback': { deviceId: number; reason: string }
   'recording.retention.completed': { deletedCount?: number; freedMB?: number }
-  'recording.export.progress': { exportId: string; progressPct: number }
+  'recording.export.progress': { exportId: string; progressPct: number; deviceId?: number }
   'recording.export.completed': {
     exportId: string
     fileBytes: number
@@ -1254,7 +1254,7 @@ export interface EventCatalog {
     title?: string
     notifyTargetIds?: readonly string[]
   }
-  'recording.export.failed': { exportId: string; error: string }
+  'recording.export.failed': { exportId: string; error: string; deviceId?: number }
 
   // ── Detection & analysis ────────────────────────────────────────────────
   'detection.event': { deviceId: number; detections?: unknown[]; [key: string]: unknown }
@@ -1609,7 +1609,13 @@ export interface EventCatalog {
   }
   /** Capability binding changed for a node — kernels update their preferred-provider registry. */
   'capability.binding-changed': CapabilityBindingChangedPayload
-  'model.download.progress': { modelId: string; progress: number; totalMB?: number }
+  'model.download.progress': {
+    modelId: string
+    progress: number
+    totalMB?: number
+    /** The node running the download: who the alert centre asks whether it still runs. */
+    nodeId?: string
+  }
 
   // ── Agent ───────────────────────────────────────────────────────────────
   'agent.online': { agentId: string; nodeName?: string }

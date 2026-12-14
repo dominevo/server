@@ -109,8 +109,6 @@ const refuse = (
   detail: string,
 ): NetFilesRefusal => ({ kind: 'refused', reason, detail })
 
-const BROWSABLE_KINDS: readonly string[] = ['sftp']
-
 /** The `net-files` provider. SFTP only for now; another share kind is refused by name. */
 export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   const { registry, vault, ledger, reach, logger } = deps
@@ -127,9 +125,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     if (host === null) return refuse('unknown-host', 'no such host')
     const share = host.shares.find((s) => s.id === shareId)
     if (share === undefined) return refuse('unknown-share', 'no such share on this host')
-    if (!BROWSABLE_KINDS.includes(share.kind))
-      return refuse('kind-not-supported', `${share.kind} shares cannot be browsed yet`)
-    // A share without a stored protocol reads as sftp; one nothing serves is refused by name.
+    // A protocol nothing serves is refused by name.
     try {
       shareBackends.resolveForShare(share)
     } catch (err) {
@@ -243,11 +239,11 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
           group: host.group,
           shares: host.shares.map((share) => ({
             id: share.id,
-            kind: share.kind,
+            protocol: share.protocol,
             name: share.name,
             label: share.label,
             readOnly: share.readOnly,
-            browsable: BROWSABLE_KINDS.includes(share.kind),
+            browsable: shareBackends.protocols().includes(share.protocol),
           })),
         }),
       ),

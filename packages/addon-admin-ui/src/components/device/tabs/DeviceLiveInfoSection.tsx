@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { Loader2, Activity } from 'lucide-react'
 
-import { useDeviceManagerGetDeviceAggregate } from '@dominevo/ui-library'
+import { ConfigFormBuilder, useDeviceManagerGetDeviceAggregate } from '@dominevo/ui-library'
 import { useDeviceAggregateLiveRefresh } from '../../../hooks/use-device-live-refresh'
-import { FormBuilder } from '../../form-builder/FormBuilder'
+import { ADMIN_FORM_PROPS } from '../../form-builder/admin-form-props'
 import type {
   ConfigUISchemaWithValues,
   ConfigSectionWithValues,
@@ -82,7 +82,13 @@ export function DeviceLiveInfoSection({ deviceId }: { deviceId: number }) {
         </h2>
       </div>
       <div className="p-4">
-        <FormBuilder schema={readonlySchema} values={values} onChange={() => {}} disabled />
+        <ConfigFormBuilder
+          {...ADMIN_FORM_PROPS}
+          schema={readonlySchema}
+          values={values}
+          onChange={() => {}}
+          disabled
+        />
       </div>
     </div>
   )

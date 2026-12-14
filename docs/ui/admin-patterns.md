@@ -71,7 +71,9 @@ title, `actions` — body is free). Optional `SectionToolbar` inside the body
 puts filters / `NodePicker` on the left and Add on the right. A setting inside
 a section is a `SettingRow` (label + control, stacking below `sm`). A
 schema-driven settings block is `ConfigFormBuilder` /
-`AddonScopedSettingsForm`, never a hand-built form — where a schema is allowed
+`AddonScopedSettingsForm`, never a hand-built form (admin pages spread
+`ADMIN_FORM_PROPS` from `components/form-builder/admin-form-props.tsx` onto it: adaptive
+section chrome plus the schedule, tags and searchable-multiselect fields) — where a schema is allowed
 to appear is in
 [`docs/architecture/ui.md`](../architecture/ui.md#where-a-settings-schema-is-allowed-to-appear-and-the-key-that-decides-it).
 Schema drives **settings and modal form fields only** — it does not generate
@@ -230,6 +232,13 @@ pending changes and sticks to the scroll parent.
   save per row.
 - One save sends one patch for everything pending. A failed save keeps the
   draft and names the error; it never half-applies silently.
+- A Save that cannot go says why. A form on the settings-form engine passes
+  `useFormProblems(form)` to the bar (`problem`, `notice`) and to
+  `ConfigFormBuilder` (`fieldErrors`). A broken rule the schema declares is a
+  `problem`: named with the field's label in the bar, drawn under the field,
+  Save disabled. A write the provider refused is a `notice`: same words, but
+  Save stays enabled, so pressing it again retries the refused keys. Editing a
+  field, or a retry that lands, clears its message.
 - Navigating away with pending edits asks before dropping them.
 - The exceptions are the ones that ARE the action: a live device control (a
   switch that turns a light on, a slider that dims it), a one-shot button
@@ -256,8 +265,8 @@ on blur). Enforcement and the sweep: board #675.
 
 ## A form uses the width it is given: `columns` is a maximum
 
-One module, `packages/ui-library/src/lib/form-grid.ts`, decides the grid for BOTH schema renderers
-(ui-library `ConfigFormBuilder`, admin-ui `FormBuilder`) and every span site. The grid follows the
+One module, `packages/ui-library/src/lib/form-grid.ts`, decides the grid for the one schema renderer
+(ui-library `ConfigFormBuilder`) and every span site. The grid follows the
 width of its own container, never the viewport:
 
 | Container width | `columns` unset | `2` | `3` | `4` | `1` |

@@ -46,7 +46,7 @@ this column exists to stop.
 | `decoder-nodeav` | `@dominevo/addon-decoder-nodeav` | pipeline | own runner | `any-node` | — | — | `audio-codec` `decoder` |
 | `detection-pipeline` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `detection-pipeline` `load-contribution` `pipeline-executor` |
 | `device-history` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-history` `device-removal-hook` `device-runs` `device-transitions` `retention-source` |
-| `device-manager` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `device-extension` `device-manager` `device-state` `job-source` |
+| `device-manager` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `device-extension` `device-manager` `device-state` |
 | `embedding-encoder` | `@dominevo/addon-post-analysis` | analytics | own runner | `any-node` | — | — | `embedding-encoder` |
 | `export-alexa` | `@dominevo/addon-export-alexa` | exports | own runner | `hub-only` | — | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
 | `export-google` | `@dominevo/addon-export-google` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |

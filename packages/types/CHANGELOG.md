@@ -7,17 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.81] - 2026-12-13
+
 ### Added
 
 - alertLevel sorts every alert into running, important or informational; a failed operation is always important
 - Device-grouping predicates (isStructuralContainer, isGroupingDevice, isPickable, hasOwnStateType) answer the container questions in one place
+- A notification carries a category (alarm, detections, media, system), and the Dominevo target offers recipient audiences: everyone, admins only, whoever sees the device
+- New pipelineExecutor.getActiveModelDownloads method: which model downloads a node is running
 
 ### Changed
 
 - A viewer test push that asks for the live view now carries a live view link, like a rule notification
-### Added
-
-- A notification carries a category (alarm, detections, media, system), and the Dominevo target offers recipient audiences: everyone, admins only, whoever sees the device
+- net-hosts: new updateShare method; a share's kind and protocol are one protocol field
 
 ## [0.1.80] - 2026-12-13
 

@@ -205,7 +205,7 @@ describe('records are private to the person who made them', () => {
       expect(
         await other.hosts.addShare({
           hostId: host.id,
-          share: shareInput({ kind: 'sftp', name: 's' }),
+          share: shareInput({ protocol: 'sftp', name: 's' }),
         }),
       ).toBeNull()
       expect(await other.hosts.removeIdentity({ identityId: identity.id })).toEqual({

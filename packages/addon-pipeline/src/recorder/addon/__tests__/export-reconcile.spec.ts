@@ -11,7 +11,7 @@
  * (05:17) for camera 1441 were still `queued` an hour after the 05:31 restart,
  * with no ffmpeg behind either.
  */
-import type { ExportRecord } from '@dominevo/types'
+import { EventCategory, type ExportRecord } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { getExportRecord, type RecordingExportsState, upsertExport } from '../export-store.js'
 import { makeExportsState } from './exports-state-fixture.js'
@@ -48,20 +48,24 @@ async function harness(): Promise<{
   readonly state: RecordingExportsState
   readonly enqueued: string[]
   readonly warns: string[]
+  readonly emitted: { category: EventCategory; data: Record<string, unknown> }[]
   run: () => Promise<{ readonly requeued: number; readonly expired: number }>
 }> {
   const state = await makeExportsState()
   const enqueued: string[] = []
   const warns: string[] = []
+  const emitted: { category: EventCategory; data: Record<string, unknown> }[] = []
   return {
     state,
     enqueued,
     warns,
+    emitted,
     run: () =>
       reconcileInterruptedExports({
         state,
         engine: { enqueue: (id) => enqueued.push(id) },
         now: () => NOW,
+        emit: (category, data) => void emitted.push({ category, data }),
         logger: {
           info: () => undefined,
           debug: () => undefined,
@@ -144,6 +148,7 @@ describe('reconcileInterruptedExports', () => {
       state: h.state,
       engine: { enqueue: () => undefined },
       now: () => NOW,
+      emit: () => undefined,
       logger: { info: () => undefined, debug: () => undefined, warn },
     })
     expect(report.requeued).toBe(2)
@@ -152,5 +157,32 @@ describe('reconcileInterruptedExports', () => {
     const tagged = warn.mock.calls.map((c) => c[1]?.tags?.deviceId)
     expect(tagged).toContain(101)
     expect(tagged).toContain(1441)
+  })
+
+  // The producer re-asserts what it still owns, so the bell's in-progress card of a re-queued
+  // export survives the restart; what it abandons is closed by name (planning#1205).
+  it('re-asserts a re-queued export as live work, with its camera', async () => {
+    const h = await harness()
+    await upsertExport(h.state, makeRecord({ id: 'live', state: 'rendering', deviceId: 1441 }))
+    await h.run()
+    expect(h.emitted).toEqual([
+      {
+        category: EventCategory.RecordingExportProgress,
+        data: { exportId: 'live', progressPct: 0, deviceId: 1441 },
+      },
+    ])
+  })
+
+  it('reports an abandoned export as failed, so its card does not stay in progress', async () => {
+    const h = await harness()
+    await upsertExport(
+      h.state,
+      makeRecord({ id: 'stale', state: 'queued', expiresAt: NOW - 1, deviceId: 7 }),
+    )
+    await h.run()
+    expect(h.emitted).toHaveLength(1)
+    expect(h.emitted[0]?.category).toBe(EventCategory.RecordingExportFailed)
+    expect(h.emitted[0]?.data).toMatchObject({ exportId: 'stale', deviceId: 7 })
+    expect(String(h.emitted[0]?.data['error'])).toMatch(/restart/i)
   })
 })

@@ -131,3 +131,5 @@ export {
   selectableInstances,
   useInstancesOfCap,
 } from './use-instances-of-cap'
+export type { CapCallExecutor } from './use-cap-call-executor'
+export { useCapCallExecutor } from './use-cap-call-executor'

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.130] - 2026-12-13
+
+### Added
+
+- Exports and model downloads show as progress cards in the bell; a failed one raises an error notification, and one interrupted by a restart is closed only after its producer confirms twice that it is no longer running
+- The hub serves native viewer OTA updates from separate beta and stable tracks, picked by the app's channel; stable moves only by promotion of the same signed bundle
+
 ### Changed
 
 - The hub also warns when a server update, a model or a boot back-fill is staged for an agent without a certificate pin

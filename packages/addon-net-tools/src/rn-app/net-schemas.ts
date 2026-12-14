@@ -32,14 +32,18 @@ export const NET_HOST_SYSTEMS = [
 export type NetHostSystem = (typeof NET_HOST_SYSTEMS)[number]
 
 const PortSchema = z.number().int().min(1).max(65535)
-const ShareKindSchema = z.enum(['smb', 'sftp', 'webdav', 'nfs', 'ftp', 'ftps'])
+export const NET_SHARE_PROTOCOLS = ['smb', 'sftp', 'webdav', 'nfs', 'ftp', 'ftps'] as const
+const ShareProtocolSchema = z.enum(NET_SHARE_PROTOCOLS)
+export type NetShareProtocol = z.infer<typeof ShareProtocolSchema>
+/** `net-files.listProtocols`: the protocols a backend on this hub serves. */
+export const ProtocolListSchema = z.array(ShareProtocolSchema).readonly()
 
 export const HostKeySchema = z.object({ keyType: z.string(), sha256: z.string() })
 export type HostKey = z.infer<typeof HostKeySchema>
 
 const ShareSchema = z.object({
   id: z.string(),
-  kind: ShareKindSchema,
+  protocol: ShareProtocolSchema,
   name: z.string(),
   label: z.string().nullable(),
   startPath: z.string(),
@@ -196,7 +200,7 @@ export type NetDoneResult = z.infer<typeof DoneResultSchema>
 
 const BrowsableShareSchema = z.object({
   id: z.string(),
-  kind: ShareKindSchema,
+  protocol: ShareProtocolSchema,
   name: z.string(),
   label: z.string().nullable(),
   readOnly: z.boolean(),

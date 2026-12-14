@@ -466,6 +466,16 @@ export const pipelineExecutorCapability = {
      * indicator without polling. Phase 2.
      */
     getEngineProvisioning: method(z.object({ nodeId: z.string() }), EngineProvisioningSchema),
+    /**
+     * The model downloads this node is running RIGHT NOW. `nodeId` is the ROUTING key
+     * (stripped by the generated router). The alert centre asks it before it closes a
+     * download card as interrupted: only the node doing the work can say it stopped. An
+     * in-memory read that never throws; a read that FAILS rejects and means "unknown".
+     */
+    getActiveModelDownloads: method(
+      z.object({ nodeId: z.string() }),
+      z.object({ modelIds: z.array(z.string()) }),
+    ),
 
     // ── Video pipeline step configuration (phase 2c) ─────────────────
     // Per-addonId config the operator tunes on the Pipeline → agent

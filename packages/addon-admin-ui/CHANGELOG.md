@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- One schema-form builder: every admin form renders through the library's ConfigFormBuilder, with no visible change
+- Device, add-on, node settings and system forms save through the shared settings-form engine; a Save is held back while a field breaks a rule its schema declares
+- A Save blocked by a broken rule, or a write the provider refused, now says which field and why in the Save bar and under the field
+
+## [0.1.102] - 2026-12-13
+
 ### Added
 
 - A native Admin app in the viewer (administrators only): Home (cluster overview, nodes, node detail with restart and server update), Devices (list, detail, enable, disable, remove, camera switches), Integrations (instances, test, edit, add) and System (addons with updates, logs, users and sessions). The web Admin is unchanged

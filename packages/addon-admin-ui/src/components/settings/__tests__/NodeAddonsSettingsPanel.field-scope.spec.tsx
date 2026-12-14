@@ -79,7 +79,7 @@ vi.mock('@dominevo/ui-library', async () => {
     }),
     useAddonsList: () => ({ data: [{ manifest: { id: 'terminal', name: 'Terminal' } }] }),
     useAddonSettingsUpdateGlobalSettings: noopMutation,
-    useAddonSettingsUpdateScopedSettings: noopMutation,
+    useCapCallExecutor: () => ({ execute: async () => [], pending: false }),
     useAddonSettingsUpdateDeviceSettings: noopMutation,
     useDecoderReprobeHwaccel: noopMutation,
     useAudioAnalyzerReprobeAudioEngine: noopMutation,

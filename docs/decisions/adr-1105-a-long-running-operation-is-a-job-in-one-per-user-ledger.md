@@ -1,9 +1,10 @@
 ---
 id: D1105
 title: A long-running operation is a job in one per-user ledger, owned by whoever started it
-status: accepted
+status: superseded
 date: 2026-11-26
 supersedes:
+superseded-by: D1177
 applies-to:
   - packages/types/src/capabilities/jobs.cap.ts
   - packages/types/src/capabilities/job-source.cap.ts

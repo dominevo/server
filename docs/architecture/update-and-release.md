@@ -18,6 +18,8 @@ applies-to:
   - server/backend/src/core/agent/agent-delivery-ledger.ts
 covers:
   - server/backend/src/core/updates/**
+  - server/backend/src/api/static/expo-updates-response.ts
+  - .github/workflows/viewer-pin.yml
 last-verified: 2026-12-07
 ---
 
@@ -1525,6 +1527,19 @@ reachable as `npm run publish`) is a local escape hatch, not the route.
   `scope=forced` for `@dominevo/addon-pipeline-orchestrator` → the hub's
   auto-updater or `addons.updatePackage` picks it up. Re-running with the same
   tag is a no-op.
+- **Native viewer OTA tracks (planning#1209).** The same workflow stages the
+  pre-signed native bundle (`ota-<version>-<platform>.tar.gz`) into the
+  orchestrator's `assets/viewer-native/beta/<platform>/` only. The hub
+  (`expo-updates-response.ts`) serves `/viewer/dominevo/_updates/manifest` from
+  the slot named by the `expo-channel-name` header: exactly `beta` is beta,
+  anything else is stable, and an empty slot is "no update", never the other
+  slot's bundle. `/_updates/assets/:key` has no reliable slot (the manifest's
+  urls are relative and signed), so a key, which is a content hash, is looked up
+  in the requested slot, then the other. A flat `viewer-native/<platform>/`
+  (an older orchestrator) serves both slots. Stable moves only through
+  `viewer-pin.yml` with the `promote` input: beta is copied byte for byte into
+  stable (sha256 of manifest and signature checked) and the orchestrator is
+  published. See D1178.
 - **`affected` (default)** publishes only packages whose own files changed — a
   change to `types` / `ui-library` republishes just that library, not its
   ~40 dependents.

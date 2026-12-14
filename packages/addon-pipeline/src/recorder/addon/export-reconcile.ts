@@ -19,7 +19,7 @@
  */
 
 import type { ExportRecord, IScopedLogger } from '@dominevo/types'
-import { clipExportFailure, exportSubjectOf } from '@dominevo/types'
+import { clipExportFailure, EventCategory, exportSubjectOf } from '@dominevo/types'
 import { listExportsFor, patchExport, type RecordingExportsState } from './export-store.js'
 
 /** The engine surface a reconcile needs — queueing, nothing else. */
@@ -31,6 +31,11 @@ export interface ExportReconcileDeps {
   readonly state: RecordingExportsState
   readonly engine: ExportReconcileEngine
   readonly now: () => number
+  /**
+   * The recorder's export event emitter. The bell's in-progress card of an export is the
+   * producer's to keep: a re-queued row re-asserts itself live, an abandoned one is reported failed.
+   */
+  readonly emit: (category: EventCategory, data: Record<string, unknown>) => void
   readonly logger: Pick<IScopedLogger, 'info' | 'warn' | 'debug'>
 }
 
@@ -99,13 +104,15 @@ export async function reconcileInterruptedExports(
     }
     if (carriesAnAuthorisedWake(row)) {
       expired += 1
-      await patchExport(deps.state, row.id, {
-        state: 'failed',
-        progressPct: null,
-        error: clipExportFailure(
-          'wake-expired',
-          'interrupted by a restart — one authorised wake is one wake, so ask again to wake the camera',
-        ),
+      const error = clipExportFailure(
+        'wake-expired',
+        'interrupted by a restart — one authorised wake is one wake, so ask again to wake the camera',
+      )
+      await patchExport(deps.state, row.id, { state: 'failed', progressPct: null, error })
+      deps.emit(EventCategory.RecordingExportFailed, {
+        exportId: row.id,
+        error,
+        deviceId: row.deviceId,
       })
       deps.logger.warn('clip export abandoned: it was interrupted while holding a wake', {
         tags,
@@ -115,10 +122,12 @@ export async function reconcileInterruptedExports(
     }
     if (row.expiresAt <= now) {
       expired += 1
-      await patchExport(deps.state, row.id, {
-        state: 'failed',
-        progressPct: null,
-        error: 'interrupted by a restart and expired before it could be rendered',
+      const error = 'interrupted by a restart and expired before it could be rendered'
+      await patchExport(deps.state, row.id, { state: 'failed', progressPct: null, error })
+      deps.emit(EventCategory.RecordingExportFailed, {
+        exportId: row.id,
+        error,
+        deviceId: row.deviceId,
       })
       deps.logger.warn('export abandoned: interrupted by a restart, and already expired', {
         tags,
@@ -140,6 +149,11 @@ export async function reconcileInterruptedExports(
       meta,
     })
     deps.engine.enqueue(row.id)
+    deps.emit(EventCategory.RecordingExportProgress, {
+      exportId: row.id,
+      progressPct: 0,
+      deviceId: row.deviceId,
+    })
   }
 
   deps.logger.info('recording exports reconciled after restart', {

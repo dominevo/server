@@ -8,6 +8,11 @@ name: Viewer Pin
 # orchestrator serves, records a changelog
 # line, pushes to main and dispatches Publish Packages with scope=forced for the
 # orchestrator only. Idempotent: a pin already at the tag exits green.
+#
+# A release stages into the BETA OTA track only (planning#1209). It reaches
+# stable by dispatching this workflow again with `promote` = true: the beta
+# bundle (already signed by the viewer CI) is copied byte for byte into stable,
+# nothing is rebuilt or re-signed.
 
 on:
   repository_dispatch:
@@ -15,9 +20,15 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Viewer tag to pin (ota-1.2.3 or beta-1.2.3)"
-        required: true
+        description: "Viewer tag to pin (ota-1.2.3 or beta-1.2.3); not used when promote is on"
+        required: false
+        default: ""
         type: string
+      promote:
+        description: "Skip staging: copy the beta OTA bundle byte for byte into stable and publish the orchestrator"
+        required: false
+        default: false
+        type: boolean
       allow_downgrade:
         description: "Pin a version OLDER than the current pin (an operator rollback)"
         required: false
@@ -38,6 +49,7 @@ env:
 
 jobs:
   pin:
+    if: ${{ github.event.inputs.promote != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main with the viewer submodule
@@ -143,7 +155,8 @@ jobs:
       # PRE-SIGNED tarball per platform to the viewer release `ota-<version>`
       # (manifest.json, manifest.sig, assets/<key>). The hub serves them as they
       # are and never holds the signing key. A release without them (a beta tag,
-      # an older ota) skips cleanly and leaves whatever was staged.
+      # an older ota) skips cleanly and leaves whatever was staged. It lands in the BETA
+      # slot only; the promote job below is the only way into stable.
       - name: Stage the native OTA bundles for the orchestrator
         if: steps.pin.outputs.changed == 'true'
         env:
@@ -152,14 +165,14 @@ jobs:
           VERSION: ${{ steps.pin.outputs.version }}
         run: |
           set -euo pipefail
-          DEST="$ORCHESTRATOR/assets/viewer-native"
+          DEST="$ORCHESTRATOR/assets/viewer-native/beta"
           TMP="$(mktemp -d)"
           # Only "no such release / no such asset" skips; any other gh failure
           # (auth, network, rate limit) fails the job, with gh's own message.
           ERR="$TMP/gh.err"
           if ! NAMES=$(gh release view "$TAG" --repo dominevo/viewer --json assets --jq '.assets[].name' 2>"$ERR"); then
             if grep -qi "release not found" "$ERR"; then
-              echo "::notice::viewer release $TAG does not exist - viewer-native left as it was"
+              echo "::notice::viewer release $TAG does not exist - viewer-native/beta left as it was"
               exit 0
             fi
             cat "$ERR" >&2
@@ -168,7 +181,7 @@ jobs:
           fi
           for platform in ios android; do
             if ! printf '%s\n' "$NAMES" | grep -qx "ota-${VERSION}-${platform}.tar.gz"; then
-              echo "::notice::release $TAG has no ota-${VERSION}-${platform}.tar.gz - viewer-native left as it was"
+              echo "::notice::release $TAG has no ota-${VERSION}-${platform}.tar.gz - viewer-native/beta left as it was"
               exit 0
             fi
           done
@@ -235,5 +248,104 @@ jobs:
             -f include_dependents=false
           {
             echo "### Viewer ${VERSION} pinned (${TAG})"
+            echo "Publish Packages (forced: orchestrator) dispatched: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/publish-packages.yml"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Promote: the beta OTA bundle becomes the stable one, byte for byte.
+  promote:
+    if: ${{ github.event.inputs.promote == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main with the viewer submodule
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          submodules: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Copy beta into stable and verify
+        id: promote
+        run: |
+          set -euo pipefail
+          NATIVE="$ORCHESTRATOR/assets/viewer-native"
+          PROMOTED=""
+          for platform in ios android; do
+            SRC="$NATIVE/beta/$platform"
+            DST="$NATIVE/stable/$platform"
+            if [ ! -f "$SRC/manifest.json" ] || [ ! -f "$SRC/manifest.sig" ]; then
+              echo "::notice::no beta bundle for $platform - stable/$platform left as it was"
+              continue
+            fi
+            rm -rf "$DST"
+            mkdir -p "$DST"
+            cp -R "$SRC/." "$DST/"
+            for f in manifest.json manifest.sig; do
+              A=$(sha256sum "$SRC/$f" | cut -d' ' -f1)
+              B=$(sha256sum "$DST/$f" | cut -d' ' -f1)
+              if [ "$A" != "$B" ]; then
+                echo "::error::$platform $f differs after the copy (beta $A, stable $B)"; exit 1
+              fi
+            done
+            diff -r "$SRC" "$DST" >/dev/null || { echo "::error::$platform stable differs from beta after the copy"; exit 1; }
+            PROMOTED="$PROMOTED $platform"
+          done
+          if [ -z "$PROMOTED" ]; then
+            echo "::error::no beta bundle to promote"; exit 1
+          fi
+          VERSION=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync("viewer/package.json","utf8")).version)')
+          {
+            echo "version=$VERSION"
+            echo "platforms=${PROMOTED# }"
+          } >> "$GITHUB_OUTPUT"
+          if git diff --quiet -- "$NATIVE/stable" && [ -z "$(git ls-files --others --exclude-standard "$NATIVE/stable")" ]; then
+            echo "::notice::stable already equals beta - nothing to do"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push the promotion
+        if: steps.promote.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.promote.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          CHANGELOG="$ORCHESTRATOR/CHANGELOG.md"
+          git add "$ORCHESTRATOR/assets/viewer-native/stable"
+          git commit -m "chore: promote viewer OTA ${VERSION} to stable"
+          for i in 1 2 3; do
+            git fetch origin main
+            if git rebase origin/main; then
+              npx --yes tsx@4.22.4 scripts/changelog-add.ts @dominevo/addon-pipeline-orchestrator "The viewer OTA ${VERSION} is promoted to the stable track." --type changed
+              git add "$CHANGELOG"
+              git commit --amend --no-edit
+              if git push origin HEAD:main; then exit 0; fi
+              git checkout HEAD~1 -- "$CHANGELOG"
+              git commit --amend --no-edit
+            else
+              git rebase --abort || true
+            fi
+            echo "push failed on attempt $i, retrying..."
+            sleep 3
+          done
+          echo "::error::could not push the promotion after 3 attempts"
+          exit 1
+
+      - name: Publish the orchestrator only
+        if: steps.promote.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.promote.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh workflow run "Publish Packages" --ref main \
+            -f bump=patch -f scope=forced \
+            -f force_packages=@dominevo/addon-pipeline-orchestrator \
+            -f include_dependents=false
+          {
+            echo "### Viewer OTA ${VERSION} promoted to stable"
             echo "Publish Packages (forced: orchestrator) dispatched: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/publish-packages.yml"
           } >> "$GITHUB_STEP_SUMMARY"

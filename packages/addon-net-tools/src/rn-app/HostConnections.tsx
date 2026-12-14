@@ -4,13 +4,14 @@
  * as a full page of its own.
  */
 import React from 'react'
-import { StyleSheet, Text, View } from 'react-native'
-import { useConfirm, useKitTheme, useNotice } from '@dominevo/viewer-kit'
+import { StyleSheet, View } from 'react-native'
+import { useConfirm, useNotice } from '@dominevo/viewer-kit'
 import { ActionButton, Block, CardRow, Muted, Primary } from './NetUi.js'
+import { GlyphLabel, ProtocolGlyph } from './ProtocolGlyph.js'
 import { useNetActions } from './net-api.js'
 import { errorText } from './net-model.js'
-import type { NetHostRow } from './net-schemas.js'
-import { RADIUS, SPACING, TYPOGRAPHY } from './net-tokens.js'
+import type { NetHostRow, NetShareRow } from './net-schemas.js'
+import { SPACING } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
 /** The two kinds of connection a host offers; a file connection is one share. */
@@ -27,11 +28,13 @@ export function HostConnections({
   host,
   onOpen,
   onAddShare,
+  onEditShare,
   onChanged,
 }: {
   readonly host: NetHostRow
   readonly onOpen: (ref: ConnectionRef) => void
   readonly onAddShare: () => void
+  readonly onEditShare: (share: NetShareRow) => void
   readonly onChanged: () => void
 }): React.JSX.Element {
   const t = useNetT()
@@ -59,8 +62,11 @@ export function HostConnections({
     <Block title={t('net.connections.title')}>
       {host.terminal.ssh ? (
         <CardRow first onPress={() => onOpen({ kind: 'terminal' })}>
-          <Primary text={t('net.hostbar.terminal')} />
-          <Muted text={`SSH · ${String(host.terminal.port)}`} />
+          <View style={styles.head}>
+            <Primary text={t('net.hostbar.terminal')} />
+            <GlyphLabel icon="terminal" text="SSH" />
+          </View>
+          <Muted text={t('net.connections.port', { port: String(host.terminal.port) })} />
         </CardRow>
       ) : null}
       {host.shares.map((share, index) => (
@@ -71,10 +77,11 @@ export function HostConnections({
         >
           <View style={styles.head}>
             <Primary text={share.label ?? share.name} />
-            <Badge text={share.kind.toUpperCase()} />
+            <ProtocolGlyph protocol={share.protocol} withName />
           </View>
           <Muted text={share.startPath === '' ? '/' : share.startPath} />
-          <View style={styles.remove}>
+          <View style={styles.actions}>
+            <ActionButton label={t('net.edit')} icon="pencil" onPress={() => onEditShare(share)} />
             <ActionButton
               label={t('net.remove')}
               icon="trash"
@@ -90,25 +97,7 @@ export function HostConnections({
   )
 }
 
-function Badge({ text }: { readonly text: string }): React.JSX.Element {
-  const { colors } = useKitTheme()
-  return (
-    <View
-      style={[styles.badge, { backgroundColor: colors.surfaceHover, borderColor: colors.border }]}
-    >
-      <Text style={[styles.badgeText, { color: colors.foregroundMuted }]}>{text}</Text>
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  badge: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  badgeText: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.medium },
-  remove: { alignItems: 'flex-start' },
+  actions: { flexDirection: 'row', gap: SPACING.md, alignItems: 'center' },
 })

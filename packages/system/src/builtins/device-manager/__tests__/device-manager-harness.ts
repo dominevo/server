@@ -272,6 +272,10 @@ export interface Harness {
   readonly deviceState: DeviceStateMethods
   /** Flip to make the addon store unreadable from now on (the claims index cannot load). */
   readonly addonStoreUnreadable: Unreadable
+  /** Every capability the addon registered a provider for. */
+  readonly capabilityNames: readonly string[]
+  /** Every call that reached the `jobs` ledger (`register` / `update`). */
+  readonly jobsLedgerCalls: string[]
 }
 
 export async function setup(opts: SetupOptions = {}): Promise<Harness> {
@@ -325,8 +329,23 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
     ]),
   )
 
+  const jobsLedgerCalls: string[] = []
   const ctx = {
     api: {
+      jobs: {
+        register: {
+          mutate: async () => {
+            jobsLedgerCalls.push('register')
+            return { jobId: 'ledger-1' }
+          },
+        },
+        update: {
+          mutate: async () => {
+            jobsLedgerCalls.push('update')
+            return {}
+          },
+        },
+      },
       settingsStore: settingsStoreApi,
       tags: makeFakeTagsApi(),
       pipelineOrchestrator: {
@@ -510,6 +529,8 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
       deviceState.setCapSlice({ deviceId, capName, slice }),
     deviceState,
     addonStoreUnreadable,
+    capabilityNames: (providers ?? []).map((r) => r.capability.name),
+    jobsLedgerCalls,
   }
 }
 

@@ -35,7 +35,14 @@ export interface NetActions {
   readonly createHost: (body: Readonly<Record<string, unknown>>) => Promise<NetHostRow>
   readonly updateHost: (body: Readonly<Record<string, unknown>>) => Promise<NetHostRow | null>
   readonly removeHost: (hostId: string) => Promise<boolean>
-  readonly addShare: (hostId: string, name: string) => Promise<void>
+  /** `share` is `toShareBody(draft)`: every field the sheet holds, the start folder included. */
+  readonly addShare: (hostId: string, share: Readonly<Record<string, unknown>>) => Promise<void>
+  /** Replaces one share's fields; the hub keeps its id. */
+  readonly updateShare: (
+    hostId: string,
+    shareId: string,
+    share: Readonly<Record<string, unknown>>,
+  ) => Promise<void>
   readonly removeShare: (hostId: string, shareId: string) => Promise<boolean>
   readonly saveIdentity: (body: Readonly<Record<string, unknown>>) => Promise<NetIdentityRow>
   readonly removeIdentity: (identityId: string) => Promise<NetRemoveIdentityResult>
@@ -71,8 +78,11 @@ export function makeNetActions(client: KitCapClient): NetActions {
     createHost: (body) => hosts('createHost', body, HostSchema),
     updateHost: (body) => hosts('updateHost', body, HostOrNullSchema),
     removeHost: (hostId) => hosts('removeHost', { hostId }, RemovedSchema).then((r) => r.removed),
-    addShare: async (hostId, name) => {
-      await hosts('addShare', { hostId, share: { kind: 'sftp', name } }, z.unknown())
+    addShare: async (hostId, share) => {
+      await hosts('addShare', { hostId, share }, z.unknown())
+    },
+    updateShare: async (hostId, shareId, share) => {
+      await hosts('updateShare', { hostId, shareId, share }, z.unknown())
     },
     removeShare: (hostId, shareId) =>
       hosts('removeShare', { hostId, shareId }, RemovedSchema).then((r) => r.removed),

@@ -1,26 +1,28 @@
 import type { FieldProbeResult } from '@dominevo/types'
 import { makeSourceBrokerId } from '@dominevo/types'
 import {
+  enforceRoleAcl,
+  forceReadonlyOnSection,
+  deviceWriter,
+  orderSections,
   useDeviceManagerGetDevice,
   useDeviceManagerGetDeviceAggregate,
   useDeviceManagerRunDeviceAction,
   useDeviceManagerTestCreationField,
-  useDeviceManagerUpdateDeviceFieldsBatch,
   useStreamBrokerProbeStream,
   useStreamBrokerRegenerateRtspToken,
+  useCapCallExecutor,
+  useSettingsForm,
   useSystem,
+  WEB_FIELD_WIDGETS,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useAuth } from '../../../contexts/auth-context'
-import { useFormSaveController } from '../../../hooks/useFormSaveController'
-import type {
-  ConfigFieldBase,
-  ConfigFieldWithValue,
-  ConfigSectionWithValues,
-  ConfigUISchemaWithValues,
-} from '../../../types/config-ui'
+import { logDroppedKeys } from '../../../lib/settings-form-log'
+import type { ConfigSectionWithValues, ConfigUISchemaWithValues } from '../../../types/config-ui'
+import { useFormProblems } from '../../../lib/use-form-problems'
 import { TabbedSettingsForm, type LeadingSettingsTab } from '../../form-builder/TabbedSettingsForm'
 import { useQuickDetailSave } from '../quick-detail-save'
 import { dispatchAddonAction, findAddonActionTarget } from './addon-action-dispatch'
@@ -28,18 +30,6 @@ import { isDeviceExportSection } from './device-export-tab'
 import { isConfigTabSection } from './config-tab-sections'
 import { buildVisibilityContext } from './visibility-context'
 import { useTranslation } from 'react-i18next'
-
-// `super_admin` retired with the caps-only auth refactor — `admin` is
-// now the top role. Rank levels kept for forward-compat with `minRole`
-// declarations on legacy config UI schemas.
-function canEditField(isAdmin: boolean, minRole: string | undefined): boolean {
-  if (!minRole) return true // default — handled by cap-level auth
-  // v2 auth: only two tiers (admin / non-admin). Any `minRole` other than
-  // the literal `admin` is treated as "no restriction" — non-admin
-  // visibility is controlled by the cap's scope grants, not this field.
-  if (minRole === 'admin') return isAdmin
-  return true
-}
 
 /**
  * DeviceAggregateSection — renders the unified device-details page fed by
@@ -51,184 +41,6 @@ function canEditField(isAdmin: boolean, minRole: string | undefined): boolean {
  * `deviceManager.updateDeviceFieldsBatch` so each provider owns its own
  * storage without the frontend having to know about any of them.
  */
-
-interface Changeset {
-  readonly writerCapName: string
-  readonly writerAddonId: string
-  readonly key: string
-  readonly value: unknown
-}
-
-/**
- * Sort sections by (tab, order) so the tab bar produced downstream
- * groups them deterministically. Used for the settings-only aggregate —
- * live contributions have their own renderer on the Overview tab.
- *
- * Export-tab sections (HAP / Alexa / HA-MQTT) deliberately sort by
- * `section.id` alphabetically instead of `order` so the operator sees a
- * stable layout regardless of which export addon happened to pick which
- * `order` value. Every export addon contributes to the same tab so the
- * comparator only flips for that tab — the rest of the schema keeps its
- * existing (tab, order) ordering.
- */
-function orderSections(
-  schema: ConfigUISchemaWithValues | null | undefined,
-): ConfigUISchemaWithValues | null {
-  if (!schema) return null
-  const ordered = [...schema.sections].toSorted((a, b) => {
-    const tA = a.tab ?? 'general'
-    const tB = b.tab ?? 'general'
-    if (tA !== tB) return tA.localeCompare(tB)
-    if (isDeviceExportSection(a) && isDeviceExportSection(b)) {
-      return a.id.localeCompare(b.id)
-    }
-    return (a.order ?? 0) - (b.order ?? 0)
-  })
-  const out: ConfigUISchemaWithValues = { sections: ordered }
-  return schema.tabs ? { ...out, tabs: schema.tabs } : out
-}
-
-/**
- * Structural field variants in `ConfigFieldWithValue` that don't extend
- * `ConfigFieldBase` and have no value/writer metadata. Narrowing the
- * union by `type` lets us access base-typed fields without casts.
- */
-type StructuralFieldType =
-  | 'separator'
-  | 'info'
-  | 'button'
-  | 'widget'
-  | 'addon-action-button'
-  | 'device-action-button'
-  | 'account-sign-in'
-  | 'secret-presence'
-
-function isStructuralField(
-  field: ConfigFieldWithValue,
-): field is Extract<ConfigFieldWithValue, { type: StructuralFieldType }> {
-  return (
-    field.type === 'separator' ||
-    field.type === 'info' ||
-    field.type === 'button' ||
-    field.type === 'widget' ||
-    field.type === 'addon-action-button' ||
-    field.type === 'device-action-button' ||
-    field.type === 'account-sign-in' ||
-    field.type === 'secret-presence'
-  )
-}
-
-function fieldKey(field: ConfigFieldWithValue): string | null {
-  // Every variant in `ConfigFieldWithValue` carries a `key` (structural
-  // fields keep it for React-key purposes). Returning the key directly is
-  // safe — no narrowing required.
-  return field.key
-}
-
-function fieldValue(field: ConfigFieldWithValue): unknown {
-  if (isStructuralField(field)) return undefined
-  return field.value
-}
-
-function fieldMeta(field: ConfigFieldWithValue): ConfigFieldBase | null {
-  if (isStructuralField(field)) return null
-  return field
-}
-
-/**
- * Recursive walker — visits every leaf field reachable from a section,
- * descending into `'group'` (carries `fields`) and `'sub-tabs'` (carries
- * `tabs[].fields`). The hydrated value variants share the same shape as
- * the schema variants so the recursion is type-safe via narrowing.
- */
-function walkFields(
-  fields: readonly ConfigFieldWithValue[],
-  visit: (field: ConfigFieldWithValue) => void,
-): void {
-  for (const field of fields) {
-    visit(field)
-    if (field.type === 'group') {
-      walkFields(field.fields, visit)
-    } else if (field.type === 'sub-tabs') {
-      for (const tab of field.tabs) {
-        walkFields(tab.fields, visit)
-      }
-    }
-  }
-}
-
-function extractValues(schema: ConfigUISchemaWithValues | null): Record<string, unknown> {
-  if (!schema) return {}
-  const out: Record<string, unknown> = {}
-  for (const section of schema.sections) {
-    walkFields(section.fields, (field) => {
-      const key = fieldKey(field)
-      if (key !== null) out[key] = fieldValue(field)
-    })
-  }
-  return out
-}
-
-function findWriter(
-  schema: ConfigUISchemaWithValues | null,
-  targetKey: string,
-): { readonly capName: string; readonly addonId: string } | null {
-  if (!schema) return null
-  let found: { readonly capName: string; readonly addonId: string } | null = null
-  for (const section of schema.sections) {
-    walkFields(section.fields, (field) => {
-      if (found !== null) return
-      if (fieldKey(field) !== targetKey) return
-      const meta = fieldMeta(field)
-      if (meta && meta.writerCapName && meta.writerAddonId) {
-        found = { capName: meta.writerCapName, addonId: meta.writerAddonId }
-      }
-    })
-    if (found !== null) break
-  }
-  return found
-}
-
-function forceReadonlyOnSection(section: ConfigSectionWithValues): ConfigSectionWithValues {
-  return {
-    ...section,
-    fields: section.fields.map(forceReadonly),
-  }
-}
-
-function forceReadonly(field: ConfigFieldWithValue): ConfigFieldWithValue {
-  // Structural fields (separator/info/button/object-array) have no
-  // editable control and are not `ConfigFieldBase`-derived, so they
-  // lack `readonlyField`. They're always "readonly" by nature — return
-  // them unchanged.
-  if (
-    field.type === 'separator' ||
-    field.type === 'info' ||
-    field.type === 'button' ||
-    field.type === 'object-array'
-  ) {
-    return field
-  }
-  return { ...field, readonlyField: true }
-}
-
-function enforceRoleAcl(
-  schema: ConfigUISchemaWithValues | null,
-  isAdmin: boolean,
-): ConfigUISchemaWithValues | null {
-  if (!schema) return schema
-  return {
-    ...schema,
-    sections: schema.sections.map((section) => ({
-      ...section,
-      fields: section.fields.map((field) => {
-        const meta = fieldMeta(field)
-        if (!meta) return field
-        return canEditField(isAdmin, meta.minRole) ? field : forceReadonly(field)
-      }),
-    })),
-  }
-}
 
 interface DeviceAggregateSectionProps {
   readonly deviceId: number
@@ -293,7 +105,7 @@ export function DeviceAggregateSection({
   const system = useSystem()
   const { user } = useAuth()
   const isAdmin = user?.isAdmin === true
-  // Ref for editingPaused — set by useFormSaveController, read by the query's refetchInterval.
+  // Ref for editingPaused — set by useSettingsForm, read by the query's refetchInterval.
   // Using a ref avoids circular dependency (query → hook → query).
   const editingPausedRef = useRef(false)
 
@@ -362,7 +174,10 @@ export function DeviceAggregateSection({
     // controller. An unmapped section falls through to the caller's default
     // group (via `groupOf`) so nothing is dropped.
     if (subTabGrouping) {
-      const grouped = filteredSections.map((s) => ({ ...s, tab: subTabGrouping.groupOf(s) }))
+      const grouped = filteredSections.map((s) => ({
+        ...s,
+        tab: subTabGrouping.groupOf(s),
+      }))
       const referenced = new Set(grouped.map((s) => s.tab))
       const groupTabs = subTabGrouping.tabs.filter((t) => referenced.has(t.id))
       return groupTabs.length > 0 ? { tabs: groupTabs, sections: grouped } : { sections: grouped }
@@ -395,102 +210,52 @@ export function DeviceAggregateSection({
   )
   const ordered = useMemo(() => orderSections(merged), [merged])
   const enforced = useMemo(() => enforceRoleAcl(ordered, isAdmin), [ordered, isAdmin])
-  const formValues = useMemo(() => extractValues(enforced), [enforced])
 
   const regenerateTokenMutation = useStreamBrokerRegenerateRtspToken()
   const probeStreamMutation = useStreamBrokerProbeStream()
   const testProbeMutation = useDeviceManagerTestCreationField()
   const runDeviceActionTrpc = useDeviceManagerRunDeviceAction()
-  const batchMutationTrpc = useDeviceManagerUpdateDeviceFieldsBatch({
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceAggregate']] })
-    },
-  })
-  const batchMutation = {
-    isPending: batchMutationTrpc.isPending,
-    mutate: (changes: readonly Changeset[]) => {
-      batchMutationTrpc.mutate({ deviceId, changes: [...changes] })
-    },
-  }
 
-  // ── Shared form save controller ──────────────────────────────────
+  // ── Shared settings form ─────────────────────────────────────────
   //
   // Immediate fields (field/section `immediate: true`) auto-save; every
   // other field accumulates in pendingEdits and is flushed via the Save
   // button. See `isImmediateField` for the precedence rules.
-  const immediateSave = useCallback(
-    (patch: Record<string, unknown>) => {
-      const changes = Object.entries(patch)
-        .map(([key, value]) => {
-          const writer = findWriter(enforced, key)
-          return writer
-            ? { writerCapName: writer.capName, writerAddonId: writer.addonId, key, value }
-            : null
-        })
-        .filter((c): c is Changeset => c !== null)
-      if (changes.length > 0) batchMutation.mutate(changes)
-    },
-    [enforced, batchMutation],
-  )
-  // Unlike `immediateSave`, this one REPORTS when the write has landed: it
-  // resolves after the mutation settles AND the aggregate has been re-read, so
-  // `useFormSaveController` can keep the operator's value on screen for the
-  // whole trip. On a Reolink battery camera that trip is a wake, a set and a
-  // read-back — seconds — and the field used to snap back to the old value the
-  // instant Save was clicked.
-  const deferredSave = useCallback(
-    async (patch: Record<string, unknown>) => {
-      const changes = Object.entries(patch)
-        .map(([key, value]) => {
-          const writer = findWriter(enforced, key)
-          return writer
-            ? { writerCapName: writer.capName, writerAddonId: writer.addonId, key, value }
-            : null
-        })
-        .filter((c): c is Changeset => c !== null)
-      if (changes.length === 0) return
-      try {
-        const result = await batchMutationTrpc.mutateAsync({ deviceId, changes })
-        // A provider that refused its patch does not fail the call — it is
-        // listed. Dropping that list made a refused save indistinguishable
-        // from a revert; throwing hands the edit back to the operator.
-        if (result.failures.length > 0) {
-          throw new Error(result.failures.map((f) => f.error).join('; '))
-        }
-      } finally {
-        await queryClient.invalidateQueries({
-          queryKey: [['deviceManager', 'getDeviceAggregate']],
-        })
-      }
-    },
-    [enforced, batchMutationTrpc, deviceId, queryClient],
-  )
-  const formController = useFormSaveController({
+  //
+  // Every edit travels in ONE `updateDeviceFieldsBatch` (`deviceWriter`). A Save reports
+  // when the write has landed: the engine awaits `onSaved` (the aggregate re-read), so the
+  // operator's value stays on screen for the whole trip. On a Reolink battery camera that
+  // trip is a wake, a set and a read-back — seconds — and the field used to snap back to the
+  // old value the instant Save was clicked. A provider that refused its patch does not fail
+  // the call, it is listed, and only its keys come back to the operator.
+  const { execute, pending: writePending } = useCapCallExecutor()
+  const writer = useMemo(() => deviceWriter(enforced, deviceId), [enforced, deviceId])
+  const logDropped = useMemo(() => logDroppedKeys('device-aggregate'), [])
+  const form = useSettingsForm({
     schema: enforced,
-    serverValues: formValues,
-    onImmediateSave: immediateSave,
-    onDeferredSave: deferredSave,
+    writer,
+    execute,
+    registry: WEB_FIELD_WIDGETS,
+    isAdmin,
+    visibilityContext,
+    deviceId,
+    onSaved: () =>
+      queryClient.invalidateQueries({
+        queryKey: [['deviceManager', 'getDeviceAggregate']],
+      }),
+    onDroppedKeys: logDropped,
   })
-  const {
-    values: effectiveValues,
-    pendingKeys,
-    handleChange,
-    handleSave,
-    handleDiscard,
-  } = formController
-  editingPausedRef.current = formController.editingPaused
+  const { values: effectiveValues, pendingKeys, changeMany, save, discard } = form
+  const { problem: formProblem, notice: formNotice, fieldErrors } = useFormProblems(form)
+  editingPausedRef.current = form.editingPaused
 
   const externalSave = useQuickDetailSave()
-  const exportSaveRef = useRef(handleSave)
-  const exportDiscardRef = useRef(handleDiscard)
-  exportSaveRef.current = handleSave
-  exportDiscardRef.current = handleDiscard
+  const exportSaveRef = useRef(save)
+  const exportDiscardRef = useRef(discard)
+  exportSaveRef.current = save
+  exportDiscardRef.current = discard
   const exportRegister = externalSave?.register
-  const exportError = batchMutationTrpc.isError
-    ? batchMutationTrpc.error instanceof Error
-      ? batchMutationTrpc.error.message
-      : String(batchMutationTrpc.error)
-    : null
+  const exportError = formProblem ?? formNotice ?? null
   const pendingKeyList = pendingKeys.join('\0')
   useEffect(() => {
     if (exportRegister === undefined) return
@@ -498,15 +263,15 @@ export function DeviceAggregateSection({
     return exportRegister({
       id: 'export',
       dirty: keys.length > 0,
-      saving: batchMutationTrpc.isPending,
+      saving: writePending || form.saving,
       error: exportError,
       save: () => {
-        exportSaveRef.current(keys)
+        exportSaveRef.current()
         return Promise.resolve()
       },
-      discard: () => exportDiscardRef.current(keys),
+      discard: () => exportDiscardRef.current(),
     })
-  }, [exportRegister, pendingKeyList, batchMutationTrpc.isPending, exportError])
+  }, [exportRegister, pendingKeyList, writePending, form.saving, exportError])
 
   const hasLeadingTabs = leadingTabs !== undefined && leadingTabs.length > 0
   if (isSettingsLoading && !hasLeadingTabs) {
@@ -553,7 +318,9 @@ export function DeviceAggregateSection({
         throw new Error(`regenerate-rtsp-token: key "${key}" has no streamId after prefix`)
       const brokerId = makeSourceBrokerId(deviceId, streamId)
       await regenerateTokenMutation.mutateAsync({ brokerId })
-      queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceAggregate']] })
+      queryClient.invalidateQueries({
+        queryKey: [['deviceManager', 'getDeviceAggregate']],
+      })
       return
     }
     if (action === 'test-probe') {
@@ -587,7 +354,9 @@ export function DeviceAggregateSection({
       if (!streamId) throw new Error(`refresh-probe: key "${key}" has no streamId after prefix`)
       const brokerId = makeSourceBrokerId(deviceId, streamId)
       const result = await probeStreamMutation.mutateAsync({ brokerId })
-      queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceAggregate']] })
+      queryClient.invalidateQueries({
+        queryKey: [['deviceManager', 'getDeviceAggregate']],
+      })
       return result
     }
     if (action === 'device-custom-action') {
@@ -599,7 +368,9 @@ export function DeviceAggregateSection({
         action: key,
         input: value,
       })
-      queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceAggregate']] })
+      queryClient.invalidateQueries({
+        queryKey: [['deviceManager', 'getDeviceAggregate']],
+      })
       return actionResult
     }
     // An `addon-action-button` field names its owning addon; the form layer
@@ -609,8 +380,12 @@ export function DeviceAggregateSection({
     const addonTarget = findAddonActionTarget(enforced?.sections ?? [], action, key)
     if (addonTarget) {
       const addonResult: unknown = await dispatchAddonAction(system.trpcClient, addonTarget, value)
-      queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceAggregate']] })
-      queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceSettingsAggregate']] })
+      queryClient.invalidateQueries({
+        queryKey: [['deviceManager', 'getDeviceAggregate']],
+      })
+      queryClient.invalidateQueries({
+        queryKey: [['deviceManager', 'getDeviceSettingsAggregate']],
+      })
       return addonResult
     }
     throw new Error(`[device-aggregate] unknown action "${action}"`)
@@ -621,17 +396,20 @@ export function DeviceAggregateSection({
       schema={enforced ?? EMPTY_SCHEMA}
       values={effectiveValues}
       pendingKeys={pendingKeys}
-      onChange={handleChange}
+      onChange={changeMany}
       onAction={handleAction}
-      onSave={handleSave}
-      onDiscard={handleDiscard}
+      onSave={save}
+      onDiscard={discard}
       hideSaveBar={externalSave !== null}
-      disabled={batchMutation.isPending}
+      disabled={writePending || form.saving}
       activeSubTab={activeSubTab}
       onSubTabChange={onSubTabChange}
       flattenTabs={flattenSubTabs}
       leadingTabs={leadingTabs}
       visibilityContext={visibilityContext}
+      problem={formProblem}
+      notice={formNotice}
+      fieldErrors={fieldErrors}
     />
   )
 }

@@ -6,8 +6,6 @@ import type {
   ConfigColorField,
   ConfigDateTimeField,
   ConfigDeviceActionButtonField,
-  ConfigDeviceMultiSelectField,
-  ConfigDeviceSelectField,
   ConfigDurationField,
   ConfigEditableArrayField,
   ConfigField,
@@ -19,8 +17,6 @@ import type {
   ConfigMultiSelectField,
   ConfigNodeMultiSelectField,
   ConfigNodeSelectField,
-  ConfigNotificationTargetMultiSelectField,
-  ConfigNotificationTargetSelectField,
   ConfigNumberField,
   ConfigObjectArrayField,
   ConfigPasswordField,
@@ -40,7 +36,6 @@ import type {
 } from '@dominevo/types'
 import {
   isKeychainStoredField,
-  isSecretClear,
   isSecretFieldView,
   type TimeWindow,
   TimeWindowDraftSchema,
@@ -64,6 +59,7 @@ import {
 } from 'lucide-react'
 import {
   createContext,
+  type Context,
   type JSX,
   useCallback,
   useContext,
@@ -117,6 +113,9 @@ import { sanitizeInfoHtml } from './sanitize-info-html.js'
 import { TimeWindowInput } from './time-window-input/TimeWindowInput'
 import { TimezoneSelector } from './timezone-selector'
 import { WidgetSlot } from './widget-slot'
+import { resolveActionParams } from '../headless/settings-form/actions'
+import type { FieldKind } from '../headless/settings-form/field-kinds'
+import { isFieldVisible } from '../headless/settings-form/visibility'
 import { Selector, formatDateTimeInputValue, parseDateTimeInputValue } from '../selector'
 
 /** Probe state for a single field — exported for callers that need to track probe lifecycle externally. */
@@ -181,6 +180,13 @@ const DESC_CLASS = `text-caption text-foreground-subtle mt-0.5 break-words ${FOR
  */
 const FieldKeyContext = createContext<string | undefined>(undefined)
 
+/**
+ * Operator text per field key, drawn under the field by `FieldWrapper` (a broken rule, a refused
+ * write). Provided by `ConfigFormBuilder`'s `fieldErrors`; absent means nothing is drawn.
+ */
+export const FieldErrorsContext: Context<Readonly<Record<string, string>> | undefined> =
+  createContext<Readonly<Record<string, string>> | undefined>(undefined)
+
 function FieldWrapper({
   label,
   description,
@@ -203,6 +209,8 @@ function FieldWrapper({
   // forces an implicit column below the grid's first tier.
   const colSpanClass = formSpanClass(span, useFormColumns())
   const settingsFieldKey = useContext(FieldKeyContext)
+  const fieldErrors = useContext(FieldErrorsContext)
+  const fieldError = settingsFieldKey !== undefined ? fieldErrors?.[settingsFieldKey] : undefined
 
   const resolvedLabel = resolveLabel(label, translationFn)
   const resolvedDescription = resolveLabel(description, translationFn)
@@ -230,6 +238,11 @@ function FieldWrapper({
         </label>
       )}
       {children}
+      {fieldError !== undefined && (
+        <p role="alert" className="mt-0.5 break-words text-caption text-danger">
+          {fieldError}
+        </p>
+      )}
       {resolvedDescription && <p className={DESC_CLASS}>{resolvedDescription}</p>}
     </div>
   )
@@ -2232,26 +2245,6 @@ function ButtonField({
 // `onAction(action, key, input)` channel, and renders the result as a
 // `<select>` whose option labels/values are mapped per `field.mapOption`.
 
-function resolveActionParams(
-  field: {
-    paramsFromForm?: Readonly<Record<string, string>>
-    paramsStatic?: Readonly<Record<string, unknown>>
-  },
-  values: Record<string, unknown>,
-): Record<string, unknown> {
-  const params: Record<string, unknown> = { ...field.paramsStatic }
-  if (field.paramsFromForm) {
-    for (const [paramKey, formKey] of Object.entries(field.paramsFromForm)) {
-      const v = values[formKey]
-      // A keychain secret the form knows only as its view is sent AS the view:
-      // the action's owner resolves it to its own stored value (D789). A
-      // pending "Clear" is never a parameter.
-      if (v !== undefined && v !== null && v !== '' && !isSecretClear(v)) params[paramKey] = v
-    }
-  }
-  return params
-}
-
 function AddonActionSelectField({
   field,
   value,
@@ -3034,49 +3027,252 @@ function MultipleFieldWrapper({
 // showWhen evaluation
 // ---------------------------------------------------------------------------
 
-/**
- * Resolve a `ConfigCondition` against the form's flat values bag and the
- * sibling-field list (used to recover schema defaults when the
- * referenced field hasn't been touched yet). Returns `true` for fields
- * with no `showWhen` — i.e. always visible — and for fields whose
- * condition is missing a recognised operator (forward-compat: a future
- * operator added to `ConfigCondition` won't accidentally hide every
- * field on older clients).
- *
- * Exported so callers (FormBuilder section renderer, future
- * sub-tab visibility checks, …) can pre-evaluate which fields would be
- * rendered without instantiating a React subtree.
- */
-export function isFieldVisible(
-  field: ConfigField,
-  values: Record<string, unknown>,
-  allFields?: readonly ConfigField[],
-): boolean {
-  if (!('showWhen' in field) || !field.showWhen) return true
-  const condition = field.showWhen
-  const rawCondVal = values[condition.field]
-  const condField = allFields?.find(
-    (f): f is ConfigField & { key: string } => 'key' in f && f.key === condition.field,
-  )
-  const condDefault = condField && 'default' in condField ? condField.default : undefined
-  const condVal = rawCondVal !== undefined ? rawCondVal : condDefault
-
-  if (condition.equals !== undefined) return condVal === condition.equals
-  if (condition.notEquals !== undefined) return condVal !== condition.notEquals
-  if (condition.in !== undefined) return condition.in.includes(condVal)
-  if (condition.notIn !== undefined) return !condition.notIn.includes(condVal)
-  if (condition.includes !== undefined) {
-    return Array.isArray(condVal) && condVal.includes(condition.includes)
-  }
-  if (condition.notIncludes !== undefined) {
-    return !Array.isArray(condVal) || !condVal.includes(condition.notIncludes)
-  }
-  return true
-}
+export { isFieldVisible }
 
 // ---------------------------------------------------------------------------
 // Main FormField component
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Per-kind widgets
+// ---------------------------------------------------------------------------
+
+/** What every widget receives besides its field: the form's values and callbacks. */
+type WebWidgetContext = Pick<
+  FormFieldProps,
+  | 'values'
+  | 'onChange'
+  | 'onChangeMany'
+  | 'disabled'
+  | 'translationFn'
+  | 'onTestField'
+  | 'externalProbe'
+  | 'onAction'
+> & {
+  /** The field's value, or its schema default while the form holds none. */
+  readonly value: unknown
+  /** `onChange` bound to this field's key. */
+  readonly handleChange: (value: unknown) => void
+}
+
+type WebWidgetProps<K extends FieldKind> = WebWidgetContext & {
+  readonly field: Extract<ConfigField, { readonly type: K }>
+}
+
+export type WebWidgetMap = { readonly [K in FieldKind]: WebFieldWidget<K> }
+
+export type WebFieldWidget<K extends FieldKind = FieldKind> = (
+  props: WebWidgetProps<K>,
+) => JSX.Element | null
+
+type ScalarWidgetProps = {
+  readonly value: unknown
+  readonly onChange: (value: unknown) => void
+  readonly disabled?: boolean
+  readonly translationFn: WebWidgetContext['translationFn']
+}
+
+/** The props the scalar widgets share: the value, its change handler and the chrome. */
+function scalar(p: WebWidgetContext): ScalarWidgetProps {
+  return {
+    value: p.value,
+    onChange: p.handleChange,
+    disabled: p.disabled,
+    translationFn: p.translationFn,
+  }
+}
+
+/** A kind the host draws (`pipeline-editor`, `zone-editor` ...): looked up in the custom renderers. */
+function CustomKindWidget({
+  field,
+  value,
+  handleChange,
+  disabled,
+}: {
+  readonly field: ConfigField
+  readonly value: unknown
+  readonly handleChange: (value: unknown) => void
+  readonly disabled?: boolean
+}): JSX.Element | null {
+  const Renderer = useCustomFieldRenderer(field.type)
+  if (!Renderer) return null
+  return <Renderer field={field} value={value} onChange={handleChange} disabled={disabled} />
+}
+
+const customKind = (p: WebWidgetProps<FieldKind>): JSX.Element => (
+  <CustomKindWidget
+    field={p.field}
+    value={p.value}
+    handleChange={p.handleChange}
+    disabled={p.disabled}
+  />
+)
+
+/**
+ * The web's widget for every field kind. Typed over the engine's kinds: a kind added to
+ * `@dominevo/types` is a compile error here until a widget (or the host's custom renderer) is
+ * named for it. `FIELD_KIND_TRAITS` classifies the same kinds on the engine side.
+ */
+export const WEB_FIELD_WIDGETS: WebWidgetMap = {
+  text: (p) => (
+    <KeychainOr field={p.field} {...scalar(p)}>
+      <TextField field={p.field} {...scalar(p)} />
+    </KeychainOr>
+  ),
+  number: (p) => <NumberField field={p.field} {...scalar(p)} />,
+  boolean: (p) => <BooleanField field={p.field} {...scalar(p)} />,
+  'instance-select': (p) => <InstanceSelectField field={p.field} {...scalar(p)} />,
+  select: (p) => <SelectField field={p.field} values={p.values} {...scalar(p)} />,
+  multiselect: (p) => <MultiSelectField field={p.field} {...scalar(p)} />,
+  timezone: (p) => <TimezoneField field={p.field} {...scalar(p)} />,
+  datetime: (p) => <DateTimeField field={p.field} {...scalar(p)} />,
+  duration: (p) => <DurationField field={p.field} {...scalar(p)} />,
+  'time-window': (p) => <TimeWindowField field={p.field} {...scalar(p)} />,
+  password: (p) => (
+    <KeychainOr field={p.field} {...scalar(p)}>
+      <PasswordField field={p.field} {...scalar(p)} />
+    </KeychainOr>
+  ),
+  textarea: (p) => (
+    <KeychainOr field={p.field} {...scalar(p)} multiline>
+      <TextAreaField field={p.field} {...scalar(p)} />
+    </KeychainOr>
+  ),
+  slider: (p) => <SliderField field={p.field} {...scalar(p)} />,
+  tags: (p) => <TagsField field={p.field} {...scalar(p)} />,
+  color: (p) => <ColorField field={p.field} {...scalar(p)} />,
+  icon: (p) => <IconField field={p.field} {...scalar(p)} />,
+  'node-select': (p) => <NodeSelectField field={p.field} {...scalar(p)} />,
+  'node-path': (p) => <NodePathField field={p.field} values={p.values} {...scalar(p)} />,
+  'node-multiselect': (p) => <NodeMultiSelectField field={p.field} {...scalar(p)} />,
+  'device-select': (p) => <DeviceSelectFormField field={p.field} {...scalar(p)} />,
+  'device-multiselect': (p) => <DeviceMultiSelectFormField field={p.field} {...scalar(p)} />,
+  'notification-target-select': (p) => (
+    <ConfigNotificationTargetSelectFieldView field={p.field} {...scalar(p)} />
+  ),
+  'notification-target-multiselect': (p) => (
+    <ConfigNotificationTargetMultiSelectFieldView field={p.field} {...scalar(p)} />
+  ),
+  probe: (p) => (
+    <ProbeField
+      field={p.field}
+      {...scalar(p)}
+      onTestField={p.onTestField}
+      onAction={p.onAction}
+      externalProbe={p.externalProbe}
+    />
+  ),
+  group: (p) => (
+    <GroupField
+      field={p.field}
+      values={p.values}
+      onChange={p.onChange}
+      onChangeMany={p.onChangeMany}
+      disabled={p.disabled}
+      translationFn={p.translationFn}
+      onTestField={p.onTestField}
+      onAction={p.onAction}
+    />
+  ),
+  'sub-tabs': (p) => (
+    <SubTabsField
+      field={p.field}
+      values={p.values}
+      onChange={p.onChange}
+      disabled={p.disabled}
+      translationFn={p.translationFn}
+      onTestField={p.onTestField}
+      onAction={p.onAction}
+    />
+  ),
+  separator: () => <SeparatorField />,
+  info: (p) => <InfoBox field={p.field} />,
+  'qr-code': (p) => <QrCodeBox field={p.field} />,
+  'object-array': (p) => <ObjectArrayField field={p.field} />,
+  'editable-array': (p) => (
+    <EditableArrayField
+      field={p.field}
+      {...scalar(p)}
+      onTestField={p.onTestField}
+      onAction={p.onAction}
+    />
+  ),
+  button: (p) => <ButtonField field={p.field} disabled={p.disabled} onAction={p.onAction} />,
+  'addon-action-select': (p) => {
+    const storedKey = p.field.writesKey ?? p.field.key
+    return (
+      <AddonActionSelectField
+        field={p.field}
+        value={p.values[storedKey]}
+        values={p.values}
+        onChange={(next) => p.onChange(storedKey, next)}
+        disabled={p.disabled}
+        onAction={p.onAction}
+      />
+    )
+  },
+  'addon-action-button': (p) => (
+    <AddonActionButtonField
+      field={p.field}
+      values={p.values}
+      disabled={p.disabled}
+      onAction={p.onAction}
+      onChange={p.onChange}
+      onChangeMany={p.onChangeMany}
+    />
+  ),
+  'account-sign-in': (p) => (
+    <AccountSignInField
+      field={p.field}
+      values={p.values}
+      disabled={p.disabled}
+      onAction={p.onAction}
+      onChangeMany={p.onChangeMany}
+    />
+  ),
+  'secret-presence': (p) => <SecretPresenceField field={p.field} values={p.values} />,
+  'device-action-button': (p) => (
+    <DeviceActionButtonField
+      field={p.field}
+      values={p.values}
+      disabled={p.disabled}
+      onAction={p.onAction}
+    />
+  ),
+  widget: (p) => <WidgetField field={p.field} />,
+  schedule: customKind,
+  'model-selector': customKind,
+  'storage-location': customKind,
+}
+
+/**
+ * The one dispatch. The map is typed per kind; a lookup by a runtime `field.type` loses that
+ * pairing (a correlated union), so the lookup is widened here, once. A kind the map does not
+ * name (newer than this build, or one the host draws) goes to the custom renderers.
+ */
+function renderWebWidget(field: ConfigField, context: WebWidgetContext): JSX.Element | null {
+  if (!(field.type in WEB_FIELD_WIDGETS)) {
+    return (
+      <CustomKindWidget
+        field={field}
+        value={context.value}
+        handleChange={context.handleChange}
+        disabled={context.disabled}
+      />
+    )
+  }
+  return renderKnownKind(field, context, WEB_FIELD_WIDGETS)
+}
+
+/** The per-kind lookup, generic in the kind so the widget and the field stay paired. */
+function renderKnownKind<K extends FieldKind>(
+  field: Extract<ConfigField, { readonly type: K }>,
+  context: WebWidgetContext,
+  widgets: WebWidgetMap,
+): JSX.Element | null {
+  const widget: WebFieldWidget<K> = widgets[field.type]
+  return widget({ ...context, field })
+}
 
 function FormFieldBody({
   field,
@@ -3092,7 +3288,7 @@ function FormFieldBody({
 }: FormFieldProps): JSX.Element | null {
   // Multiple-mode short-circuit: treat the field as a collection of its
   // primitive. The wrapper materialises each slot and re-enters
-  // FormField with `multiple` stripped so the switch below picks the
+  // FormField with `multiple` stripped so the widget map below picks the
   // underlying scalar renderer.
   if (hasMultiple(field)) {
     return (
@@ -3133,387 +3329,18 @@ function FormFieldBody({
 
   const rawValue = values[field.key]
   const value = rawValue !== undefined ? rawValue : 'default' in field ? field.default : undefined
-  const handleChange = (v: unknown) => onChange(field.key, v)
-
-  // Custom-renderer dispatch — host apps register components for field
-  // types ui-library doesn't natively render (e.g. `pipeline-editor`,
-  // `zone-editor`). Hook fires unconditionally; only consulted on the
-  // default branch so built-in cases retain priority.
-  const customRenderer = useCustomFieldRenderer(field.type)
-
-  switch (field.type) {
-    case 'text':
-      return (
-        <KeychainOr
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        >
-          <TextField
-            field={field}
-            value={value}
-            onChange={handleChange}
-            disabled={disabled}
-            translationFn={translationFn}
-          />
-        </KeychainOr>
-      )
-    case 'number':
-      return (
-        <NumberField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'boolean':
-      return (
-        <BooleanField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'instance-select':
-      return (
-        <InstanceSelectField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'select':
-      return (
-        <SelectField
-          field={field}
-          values={values}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'multiselect':
-      return (
-        <MultiSelectField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'timezone':
-      return (
-        <TimezoneField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'datetime':
-      return (
-        <DateTimeField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'duration':
-      return (
-        <DurationField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'time-window':
-      return (
-        <TimeWindowField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'password':
-      return (
-        <KeychainOr
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        >
-          <PasswordField
-            field={field}
-            value={value}
-            onChange={handleChange}
-            disabled={disabled}
-            translationFn={translationFn}
-          />
-        </KeychainOr>
-      )
-    case 'textarea':
-      return (
-        <KeychainOr
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-          multiline
-        >
-          <TextAreaField
-            field={field}
-            value={value}
-            onChange={handleChange}
-            disabled={disabled}
-            translationFn={translationFn}
-          />
-        </KeychainOr>
-      )
-    case 'slider':
-      return (
-        <SliderField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'tags':
-      return (
-        <TagsField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'color':
-      return (
-        <ColorField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'icon':
-      return (
-        <IconField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'node-select':
-      return (
-        <NodeSelectField
-          field={field as ConfigNodeSelectField}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'node-path':
-      return (
-        <NodePathField
-          field={field}
-          value={value}
-          values={values}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'node-multiselect':
-      return (
-        <NodeMultiSelectField
-          field={field as ConfigNodeMultiSelectField}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'device-select':
-      return (
-        <DeviceSelectFormField
-          field={field as ConfigDeviceSelectField}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'device-multiselect':
-      return (
-        <DeviceMultiSelectFormField
-          field={field as ConfigDeviceMultiSelectField}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'notification-target-select':
-      return (
-        <ConfigNotificationTargetSelectFieldView
-          field={field as ConfigNotificationTargetSelectField}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'notification-target-multiselect':
-      return (
-        <ConfigNotificationTargetMultiSelectFieldView
-          field={field as ConfigNotificationTargetMultiSelectField}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-        />
-      )
-    case 'probe':
-      return (
-        <ProbeField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-          onTestField={onTestField}
-          onAction={onAction}
-          externalProbe={externalProbe}
-        />
-      )
-    case 'group':
-      return (
-        <GroupField
-          field={field}
-          values={values}
-          onChange={onChange}
-          onChangeMany={onChangeMany}
-          disabled={disabled}
-          translationFn={translationFn}
-          onTestField={onTestField}
-          onAction={onAction}
-        />
-      )
-    case 'sub-tabs':
-      return (
-        <SubTabsField
-          field={field}
-          values={values}
-          onChange={onChange}
-          disabled={disabled}
-          translationFn={translationFn}
-          onTestField={onTestField}
-          onAction={onAction}
-        />
-      )
-    case 'separator':
-      return <SeparatorField />
-    case 'info':
-      return <InfoBox field={field} />
-    case 'qr-code':
-      return <QrCodeBox field={field} />
-    case 'object-array':
-      return <ObjectArrayField field={field} />
-    case 'editable-array':
-      return (
-        <EditableArrayField
-          field={field}
-          value={value}
-          onChange={handleChange}
-          disabled={disabled}
-          translationFn={translationFn}
-          onTestField={onTestField}
-          onAction={onAction}
-        />
-      )
-    case 'button':
-      return <ButtonField field={field} disabled={disabled} onAction={onAction} />
-    case 'addon-action-select': {
-      const storedKey = field.writesKey ?? field.key
-      return (
-        <AddonActionSelectField
-          field={field}
-          value={values[storedKey]}
-          values={values}
-          onChange={(next) => onChange(storedKey, next)}
-          disabled={disabled}
-          onAction={onAction}
-        />
-      )
-    }
-    case 'addon-action-button':
-      return (
-        <AddonActionButtonField
-          field={field}
-          values={values}
-          disabled={disabled}
-          onAction={onAction}
-          onChange={onChange}
-          onChangeMany={onChangeMany}
-        />
-      )
-    case 'account-sign-in':
-      return (
-        <AccountSignInField
-          field={field}
-          values={values}
-          disabled={disabled}
-          onAction={onAction}
-          onChangeMany={onChangeMany}
-        />
-      )
-    case 'secret-presence':
-      return <SecretPresenceField field={field} values={values} />
-    case 'device-action-button':
-      return (
-        <DeviceActionButtonField
-          field={field}
-          values={values}
-          disabled={disabled}
-          onAction={onAction}
-        />
-      )
-    case 'widget':
-      return <WidgetField field={field} />
-    default: {
-      if (customRenderer) {
-        const Renderer = customRenderer
-        return <Renderer field={field} value={value} onChange={handleChange} disabled={disabled} />
-      }
-      return null
-    }
-  }
+  return renderWebWidget(field, {
+    values,
+    value,
+    handleChange: (v) => onChange(field.key, v),
+    onChange,
+    onChangeMany,
+    disabled,
+    translationFn,
+    onTestField,
+    externalProbe,
+    onAction,
+  })
 }
 
 export function FormField(props: FormFieldProps): JSX.Element | null {
@@ -3530,3 +3357,4 @@ export function FormField(props: FormFieldProps): JSX.Element | null {
 // `ConfigFormField` name is the stable canonical export, but `FormField`
 // is exported here to ease the migration without renaming every call site.
 export { FormField as ConfigFormField }
+export type { FormFieldProps as ConfigFormFieldProps }

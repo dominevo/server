@@ -197,7 +197,7 @@ Singleton or collection providers, addressed without a device.
 | `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-personal-devices` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `terminal` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `calendars` `core-notifier` `core-blocks` |
 | `integrations` | 8 | — | — | — | — | — |
 | `ir-library` | 5 | — | — | — | — | `core-blocks` |
-| `job-source` | 3 | — | — | — | ✓ | `device-manager` |
+| `job-source` | 3 | — | — | — | ✓ | — |
 | `jobs` | 8 | — | — | — | — | `alert-center` |
 | `keychain` | 7 | — | — | — | ✓ | `keychain` |
 | `keychain-admin` | 13 | — | — | — | — | `keychain` |
@@ -217,7 +217,7 @@ Singleton or collection providers, addressed without a device.
 | `model-distributor` | 1 | — | — | — | ✓ | — |
 | `mqtt-broker` | 7 | ✓ | — | — | — | `mqtt-broker` |
 | `net-files` | 6 | — | — | — | — | `net-tools` |
-| `net-hosts` | 15 | — | — | — | — | `net-tools` |
+| `net-hosts` | 16 | — | — | — | — | `net-tools` |
 | `net-reach` | 9 | — | — | — | ✓ | `net-tools` |
 | `network-access` | 5 | — | — | — | — | `cloudflare-tunnel` `tailscale-client` `tailscale-ingress` |
 | `network-quality` | 3 | — | — | — | — | — |
@@ -232,7 +232,7 @@ Singleton or collection providers, addressed without a device.
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |
 | `permissions` | 3 | — | — | — | — | `local-auth` |
 | `personal-device-app` | 13 | — | — | — | — | `provider-personal-devices` |
-| `pipeline-executor` | 30 | — | — | — | — | `detection-pipeline` |
+| `pipeline-executor` | 31 | — | — | — | — | `detection-pipeline` |
 | `pipeline-orchestrator` | 73 | — | — | — | — | `pipeline-orchestrator` |
 | `pipeline-runner` | 18 | — | — | — | — | `pipeline-runner` |
 | `places` | 5 | — | — | — | — | `pipeline-orchestrator` |

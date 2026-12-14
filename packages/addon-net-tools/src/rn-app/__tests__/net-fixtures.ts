@@ -37,7 +37,7 @@ export function hostFixture(over: Readonly<Record<string, unknown>> = {}): NetHo
     shares: [
       {
         id: 's1',
-        kind: 'sftp',
+        protocol: 'sftp',
         name: 'files',
         label: null,
         startPath: '/',

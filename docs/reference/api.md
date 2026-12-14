@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**241 capabilities · 1751 methods.**
+**241 capabilities · 1753 methods.**
 
 ## Method index
 
@@ -895,6 +895,7 @@
 | `netHosts.updateHost` | mutation | protected | net-hosts |
 | `netHosts.removeHost` | mutation | protected | net-hosts |
 | `netHosts.addShare` | mutation | protected | net-hosts |
+| `netHosts.updateShare` | mutation | protected | net-hosts |
 | `netHosts.removeShare` | mutation | protected | net-hosts |
 | `netHosts.listIdentities` | query | protected | net-hosts |
 | `netHosts.saveIdentity` | mutation | protected | net-hosts |
@@ -1135,6 +1136,7 @@
 | `pipelineExecutor.getAvailableEngines` | query | protected | pipeline-executor |
 | `pipelineExecutor.getSelectedEngine` | query | protected | pipeline-executor |
 | `pipelineExecutor.getEngineProvisioning` | query | protected | pipeline-executor |
+| `pipelineExecutor.getActiveModelDownloads` | query | protected | pipeline-executor |
 | `pipelineExecutor.getVideoPipelineSteps` | query | protected | pipeline-executor |
 | `pipelineExecutor.setVideoPipelineSteps` | mutation | admin | pipeline-executor |
 | `pipelineExecutor.getInferenceDeviceHealth` | query | protected | pipeline-executor |
@@ -4101,7 +4103,7 @@
 
 ### `net-files` → `netFiles.*`
 
-- **Source:** `packages/types/src/capabilities/net-files.cap.ts:136`
+- **Source:** `packages/types/src/capabilities/net-files.cap.ts:135`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetFilesProvider`
@@ -4117,7 +4119,7 @@
 
 ### `net-hosts` → `netHosts.*`
 
-- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:257`
+- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:251`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetHostsProvider`
@@ -4130,6 +4132,7 @@
 | updateHost | `netHosts.updateHost` | mutation | protected | `{ hostId: string; host: NetHostInputSchema }` | `NetHostSchema \| null` |
 | removeHost | `netHosts.removeHost` | mutation | protected | `{ hostId: string }` | `{ removed: boolean }` |
 | addShare | `netHosts.addShare` | mutation | protected | `{ hostId: string; share: NetShareInputSchema }` | `NetShareSchema \| null` |
+| updateShare | `netHosts.updateShare` | mutation | protected | `{ hostId: string; shareId: string; share: NetShareInputSchema }` | `NetShareSchema \| null` |
 | removeShare | `netHosts.removeShare` | mutation | protected | `{ hostId: string; shareId: string }` | `{ removed: boolean }` |
 | listIdentities | `netHosts.listIdentities` | query | protected | `{}` | `NetIdentitySchema[]` |
 | saveIdentity | `netHosts.saveIdentity` | mutation | protected | `NetIdentityInputSchema` | `NetIdentitySchema` |
@@ -4599,6 +4602,7 @@
 | getAvailableEngines | `pipelineExecutor.getAvailableEngines` | query | protected | `void` | `PipelineEngineChoiceSchema[]` |
 | getSelectedEngine | `pipelineExecutor.getSelectedEngine` | query | protected | `void` | `PipelineEngineChoiceSchema` |
 | getEngineProvisioning | `pipelineExecutor.getEngineProvisioning` | query | protected | `{ nodeId: string }` | `{ runtimeId: "onnx" \| "openvino" \| "coreml" \| "edgetpu" \| null; device: string \| null; state: "idle" \| "installing" \| "verifying" \| "ready" \| "failed"; progress?: number; error?: string; nextRetryAt?: number; configIssues?: string[] }` |
+| getActiveModelDownloads | `pipelineExecutor.getActiveModelDownloads` | query | protected | `{ nodeId: string }` | `{ modelIds: string[] }` |
 | getVideoPipelineSteps | `pipelineExecutor.getVideoPipelineSteps` | query | protected | `void` | `Record<string, { modelId: string; settings: Record<string, unknown> }>` |
 | setVideoPipelineSteps | `pipelineExecutor.setVideoPipelineSteps` | mutation | admin | `{ steps: Record<string, { modelId: string; settings: Record<string, unknown> }> }` | `{ success: true }` |
 | getInferenceDeviceHealth | `pipelineExecutor.getInferenceDeviceHealth` | query | protected | `{ nodeId: string }` | `{ unhealthy: ({ deviceKey: string; state: "failed" \| "backoff"; since: number; deaths: number; lastError: string; absentReason?: "no-gpu-device" })[] }` |

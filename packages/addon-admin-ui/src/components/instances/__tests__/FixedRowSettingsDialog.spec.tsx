@@ -68,10 +68,11 @@ vi.mock('@dominevo/ui-library', async () => {
     }),
     useAddonsList: () => ({ data: [{ manifest: { id: 'loki-logging', name: 'Loki' } }] }),
     useAddonSettingsUpdateGlobalSettings: noop,
-    useAddonSettingsUpdateScopedSettings: () => ({
-      mutateAsync: h.update,
-      mutate: h.update,
-      isPending: false,
+    useCapCallExecutor: () => ({
+      execute: actual.createCapCallExecutor({
+        addonSettings: { updateScopedSettings: { mutate: h.update } },
+      }),
+      pending: false,
     }),
     useAddonSettingsUpdateDeviceSettings: noop,
     useDecoderReprobeHwaccel: noop,

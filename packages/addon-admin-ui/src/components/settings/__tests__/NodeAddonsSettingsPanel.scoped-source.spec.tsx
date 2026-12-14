@@ -70,10 +70,12 @@ vi.mock('@dominevo/ui-library', async () => {
     }),
     useAddonsList: () => ({ data: [{ manifest: { id: 'multi', name: 'Multi' } }] }),
     useAddonSettingsUpdateGlobalSettings: noop,
-    useAddonSettingsUpdateScopedSettings: () => ({
-      mutateAsync: updateScopedSettings,
-      mutate: updateScopedSettings,
-      isPending: false,
+    // The write path is the engine's executor: it reaches `addonSettings.updateScopedSettings`.
+    useCapCallExecutor: () => ({
+      execute: actual.createCapCallExecutor({
+        addonSettings: { updateScopedSettings: { mutate: updateScopedSettings } },
+      }),
+      pending: false,
     }),
     useAddonSettingsUpdateDeviceSettings: noop,
     useDecoderReprobeHwaccel: noop,

@@ -15,12 +15,14 @@ import {
   KnownHostListSchema,
   MeSchema,
   NodeDirectorySchema,
+  ProtocolListSchema,
   type NetBrowsableHostRow,
   type NetHostRow,
   type NetIdentityRow,
   type NetKnownHostRow,
   type NetMe,
   type NetNodeDirectory,
+  type NetShareProtocol,
 } from './net-schemas.js'
 
 export interface NetData<T> {
@@ -110,6 +112,14 @@ export function useBrowsable(): NetData<readonly NetBrowsableHostRow[]> {
   const client = useCapClient()
   return useNetRead('browsable', async () =>
     BrowsableListSchema.parse(await client.query('netFiles', 'listBrowsable', NO_INPUT)),
+  )
+}
+
+/** The protocols a backend on this hub serves; `undefined` until it answered, so a form never reads "none" for "not yet". */
+export function useProtocols(): NetData<readonly NetShareProtocol[]> {
+  const client = useCapClient()
+  return useNetRead('protocols', async () =>
+    ProtocolListSchema.parse(await client.query('netFiles', 'listProtocols', NO_INPUT)),
   )
 }
 

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.105] - 2026-12-14
+
+### Changed
+
+- The web viewer ships 0.1.86.
+
+## [0.1.104] - 2026-12-13
+
+### Changed
+
+- The staged native viewer OTA now lives in beta and stable slots; the current bundle is in both
+
 ## [0.1.103] - 2026-12-13
 
 ### Changed

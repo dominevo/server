@@ -297,14 +297,49 @@ function createFakeSettings(initial: Record<string, unknown> = {}): {
   }
 }
 
+interface ProducerWorld {
+  exports: readonly { id: string; state: string }[] | 'down'
+  downloads: readonly string[] | 'down'
+  /** The input of every `listExports` read, in order. */
+  exportReads?: { deviceId?: number }[]
+}
+
+/** The two producer reads the alert centre makes, answering from the spec's world. */
+function producerApi(world: () => ProducerWorld) {
+  return {
+    recordingExport: {
+      listExports: {
+        query: async (input: { deviceId?: number }) => {
+          world().exportReads?.push(input)
+          const w = world().exports
+          if (w === 'down') throw new Error('recorder unreachable')
+          return w
+        },
+      },
+    },
+    pipelineExecutor: {
+      getActiveModelDownloads: {
+        query: async () => {
+          const w = world().downloads
+          if (w === 'down') throw new Error('node offline')
+          return { modelIds: [...w] }
+        },
+      },
+    },
+  }
+}
+
 describe('AlertCenterAddon', () => {
   let addon: AlertCenterAddon
   let backend: ReturnType<typeof createMockSettingsBackend>
   let eventBus: MockEventBus
   let logger: IScopedLogger
   let recordsWorld: ReturnType<typeof makeRecordsWorld>
+  /** What the producers answer through `ctx.api`; `'down'` rejects the read. */
+  let producers: ProducerWorld
 
   beforeEach(async () => {
+    producers = { exports: [], downloads: [] }
     addon = new AlertCenterAddon()
     backend = createMockSettingsBackend()
     eventBus = createMockEventBus()
@@ -318,7 +353,7 @@ describe('AlertCenterAddon', () => {
     })
 
     const context = {
-      api: { settingsStore: wrapAsTrpc(backend) },
+      api: { settingsStore: wrapAsTrpc(backend), ...producerApi(() => producers) },
       records,
       eventBus,
       logger,
@@ -1654,6 +1689,296 @@ describe('AlertCenterAddon', () => {
 
     it('dismiss on nonexistent alert does not throw', async () => {
       await expect(addon.dismiss('nonexistent-id')).resolves.not.toThrow()
+    })
+  })
+
+  // ─── Long operations are progressive alerts (planning#1205) ───────
+
+  describe('a tracked export is a progressive alert', () => {
+    const progress = (exportId: string, progressPct: number, deviceId?: number) =>
+      eventBus._fire(
+        'recording.export.progress',
+        makeSystemEvent('recording.export.progress', {
+          exportId,
+          progressPct,
+          ...(deviceId !== undefined ? { deviceId } : {}),
+        }),
+      )
+
+    it('subscribes to the export lifecycle events', () => {
+      const categories = [...eventBus._handlers.keys()]
+      expect(categories).toContain('recording.export.progress')
+      expect(categories).toContain('recording.export.completed')
+      expect(categories).toContain('recording.export.failed')
+    })
+
+    it('runs as one in-progress alert with a stable id, pinned and never counted', async () => {
+      progress('exp-1', 20, 1441)
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
+      progress('exp-1', 60, 1441)
+      await vi.waitFor(async () => expect((await addon.listAlerts())[0]!.progress).toBe(60))
+      const alerts = await addon.listAlerts()
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0]!.id).toBe('export:exp-1')
+      expect(alerts[0]!.status).toBe('in-progress')
+      expect(alertLevel(alerts[0]!)).toBe('running')
+      expect(await addon.getUnreadCount()).toBe(0)
+    })
+
+    it('completes as an informational alert, not a badge', async () => {
+      progress('exp-2', 50)
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
+      eventBus._fire(
+        'recording.export.completed',
+        makeSystemEvent('recording.export.completed', { exportId: 'exp-2', fileBytes: 10 }),
+      )
+      await vi.waitFor(async () => expect((await addon.listAlerts())[0]!.status).toBe('completed'))
+      const [done] = await addon.listAlerts()
+      expect(done!.progress).toBe(100)
+      expect(alertLevel(done!)).toBe('informational')
+      expect(await addon.getUnreadCount()).toBe(0)
+    })
+
+    it('a completion with no earlier progress still lands as an alert', async () => {
+      eventBus._fire(
+        'recording.export.completed',
+        makeSystemEvent('recording.export.completed', {
+          exportId: 'exp-quick',
+          fileBytes: 10,
+          deviceId: 5,
+        }),
+      )
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
+      const [only] = await addon.listAlerts()
+      expect(only!.id).toBe('export:exp-quick')
+      expect(only!.status).toBe('completed')
+    })
+
+    it('a failure is an error: announced by the bell and raised as an alert episode', async () => {
+      progress('exp-3', 30, 1441)
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
+      eventBus._fire(
+        'recording.export.failed',
+        makeSystemEvent('recording.export.failed', {
+          exportId: 'exp-3',
+          error: 'ffmpeg exited 1',
+          deviceId: 1441,
+        }),
+      )
+      await vi.waitFor(async () => expect((await addon.listAlerts())[0]!.status).toBe('failed'))
+      const [failed] = await addon.listAlerts()
+      expect(failed!.severity).toBe('error')
+      expect(failed!.message).toContain('ffmpeg exited 1')
+      expect(alertLevel(failed!)).toBe('important')
+      expect(await addon.getUnreadCount()).toBe(1)
+      const raised = eventBus._emitted.filter(
+        (e) => e.category === 'alert.episode' && e.data['alertId'] === 'export:exp-3',
+      )
+      expect(raised.map((e) => e.data['phase'])).toEqual(['raised'])
+    })
+
+    it('a progress tick after a failure (a re-queued export) runs it again', async () => {
+      progress('exp-4', 30)
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
+      eventBus._fire(
+        'recording.export.failed',
+        makeSystemEvent('recording.export.failed', { exportId: 'exp-4', error: 'x' }),
+      )
+      await vi.waitFor(async () => expect((await addon.listAlerts())[0]!.status).toBe('failed'))
+      progress('exp-4', 0)
+      await vi.waitFor(async () =>
+        expect((await addon.listAlerts())[0]!.status).toBe('in-progress'),
+      )
+      const [again] = await addon.listAlerts()
+      expect(again!.severity).toBe('info')
+    })
+  })
+
+  describe('the model download alert leads to the models page', () => {
+    const download = (progress: number) =>
+      eventBus._fire(
+        'model.download.progress',
+        makeSystemEvent('model.download.progress', { modelId: 'yolo26n', progress }),
+      )
+
+    it('links to Model Studio while it runs and when it fails', async () => {
+      download(10)
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
+      expect((await addon.listAlerts())[0]!.action?.href).toBe('/addon/model-studio')
+      download(-1)
+      await vi.waitFor(async () => expect((await addon.listAlerts())[0]!.status).toBe('failed'))
+      expect((await addon.listAlerts())[0]!.action?.href).toBe('/addon/model-studio')
+    })
+
+    it('drops the link on completion: a finished download is informational, not a to-do', async () => {
+      download(10)
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
+      download(100)
+      await vi.waitFor(async () => expect((await addon.listAlerts())[0]!.status).toBe('completed'))
+      const [done] = await addon.listAlerts()
+      expect(done!.action).toBeUndefined()
+      expect(alertLevel(done!)).toBe('informational')
+    })
+  })
+
+  describe('an operation whose producer says it stopped does not stay in progress forever', () => {
+    const LATER = 10 * 60_000
+    const exportProgress = (exportId: string, deviceId?: number) =>
+      eventBus._fire(
+        'recording.export.progress',
+        makeSystemEvent('recording.export.progress', {
+          exportId,
+          progressPct: 40,
+          ...(deviceId !== undefined ? { deviceId } : {}),
+        }),
+      )
+    const download = (modelId: string, progress: number) =>
+      eventBus._fire(
+        'model.download.progress',
+        makeSystemEvent('model.download.progress', { modelId, progress, nodeId: 'hub' }),
+      )
+    const byId = async (id: string) => (await addon.listAlerts()).find((a) => a.id === id)
+    const seed = async () => {
+      exportProgress('x1', 1441)
+      download('m1', 40)
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(2))
+    }
+    const pass = (n: number) => addon.sweepInterruptedOperations(Date.now() + LATER + n * 30_000)
+
+    it('closes only after the producer said not-running on two passes, as an error with the reason', async () => {
+      await seed()
+      producers = { exports: [], downloads: [] }
+
+      expect(await pass(0)).toEqual([])
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
+
+      expect([...(await pass(1))].sort()).toEqual(['export:x1', 'model-download:m1'])
+      const lost = await byId('export:x1')
+      expect(lost!.status).toBe('failed')
+      expect(lost!.severity).toBe('error')
+      expect(lost!.message).toContain('interrupted by a restart')
+      expect(alertLevel(lost!)).toBe('important')
+      const raised = eventBus._emitted.filter(
+        (e) => e.category === 'alert.episode' && e.data['alertId'] === 'export:x1',
+      )
+      expect(raised.map((e) => e.data['phase'])).toEqual(['raised'])
+      expect(
+        vi
+          .mocked(logger.warn)
+          .mock.calls.some(
+            ([m, o]) => String(m).includes('interrupted') && o?.tags?.deviceId === 1441,
+          ),
+      ).toBe(true)
+    })
+
+    it('leaves a slow producer alone: silent for over five minutes, but the producer says it runs', async () => {
+      await seed()
+      producers = { exports: [{ id: 'x1', state: 'rendering' }], downloads: ['m1'] }
+      expect(await pass(0)).toEqual([])
+      expect(await pass(1)).toEqual([])
+      expect(await pass(2)).toEqual([])
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
+      expect((await byId('model-download:m1'))!.status).toBe('in-progress')
+    })
+
+    it('leaves it alone when the producer says not-running once and then running', async () => {
+      await seed()
+      producers = { exports: [], downloads: [] }
+      expect(await pass(0)).toEqual([])
+      producers = { exports: [{ id: 'x1', state: 'queued' }], downloads: ['m1'] }
+      expect(await pass(1)).toEqual([])
+      producers = { exports: [], downloads: [] }
+      // The earlier answer was forgotten: one fresh not-running is still only a first answer.
+      expect(await pass(2)).toEqual([])
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
+    })
+
+    it('leaves it alone, and says so, when the producer is unreachable', async () => {
+      await seed()
+      producers = { exports: 'down', downloads: 'down' }
+      for (const n of [0, 1, 2]) expect(await pass(n)).toEqual([])
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
+      expect((await byId('model-download:m1'))!.status).toBe('in-progress')
+      expect(
+        vi.mocked(logger.warn).mock.calls.some(([m]) => String(m).includes('gave no answer')),
+      ).toBe(true)
+    })
+
+    it('logs a producer that gave no answer once per alert, not on every beat', async () => {
+      await seed()
+      producers = { exports: 'down', downloads: 'down' }
+      for (const n of [0, 1, 2, 3]) await pass(n)
+      const noAnswer = vi
+        .mocked(logger.warn)
+        .mock.calls.filter(([m]) => String(m).includes('gave no answer'))
+      expect(noAnswer).toHaveLength(2)
+    })
+
+    it("asks for one camera's exports when the alert names it", async () => {
+      await seed()
+      const reads: { deviceId?: number }[] = []
+      producers = { exports: [], downloads: [], exportReads: reads }
+      await pass(0)
+      expect(reads).toEqual([{ deviceId: 1441 }])
+    })
+
+    it('does not ask about a card that is fresh or finished', async () => {
+      await seed()
+      download('m2', 20)
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(3))
+      download('m2', 100)
+      await vi.waitFor(async () =>
+        expect((await byId('model-download:m2'))!.status).toBe('completed'),
+      )
+      producers = { exports: [], downloads: [] }
+      // Inside the grace: even two "not running" answers decide nothing.
+      expect(await addon.sweepInterruptedOperations(Date.now() + 1000)).toEqual([])
+      expect(await addon.sweepInterruptedOperations(Date.now() + 2000)).toEqual([])
+      expect((await byId('model-download:m2'))!.status).toBe('completed')
+      expect((await byId('export:x1'))!.status).toBe('in-progress')
+    })
+  })
+
+  describe('the interrupted-operation pass runs on the reconcile beat', () => {
+    it('closes a stopped operation once the grace is over and the producer confirmed twice', async () => {
+      const before = Date.now()
+      eventBus._fire(
+        'model.download.progress',
+        makeSystemEvent('model.download.progress', { modelId: 'old', progress: 10, nodeId: 'hub' }),
+      )
+      await vi.waitFor(async () => expect(await addon.listAlerts()).toHaveLength(1))
+      await addon.shutdown()
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+      try {
+        vi.setSystemTime(before + 1000)
+        const records = createRecordsAccess({
+          owner: 'alert-center',
+          transport: recordsWorld.transportFor('alert-center'),
+          secrets: null,
+        })
+        const rebooted = new AlertCenterAddon()
+        await rebooted.initialize({
+          api: { settingsStore: wrapAsTrpc(backend), ...producerApi(() => producers) },
+          records,
+          eventBus: createMockEventBus(),
+          logger,
+          addonConfig: {},
+          kernel: {},
+          settings: createFakeSettings(),
+        } as unknown as AddonContext)
+
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect((await rebooted.listAlerts())[0]!.status).toBe('in-progress')
+
+        await vi.advanceTimersByTimeAsync(6 * 60_000)
+        await vi.waitFor(async () =>
+          expect((await rebooted.listAlerts())[0]!.status).toBe('failed'),
+        )
+        expect((await rebooted.listAlerts())[0]!.message).toContain('interrupted by a restart')
+        await rebooted.shutdown()
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 })

@@ -1,6 +1,7 @@
 import { type IScopedLogger, NetHostSchema, NetKnownHostSchema } from '@dominevo/types'
 import { z } from 'zod'
 import type { StateCell } from '../state-cell.js'
+import { StoredShareSchema } from './share-migration.js'
 import type { StoredIdentity } from './identity-vault.js'
 
 /**
@@ -10,6 +11,7 @@ import type { StoredIdentity } from './identity-vault.js'
  */
 export const StoredHostSchema = NetHostSchema.extend({
   ownerUserId: z.string().min(1).optional(),
+  shares: z.array(StoredShareSchema).readonly(),
 })
 export type StoredHost = z.infer<typeof StoredHostSchema>
 export const StoredKnownHostSchema = NetKnownHostSchema.extend({

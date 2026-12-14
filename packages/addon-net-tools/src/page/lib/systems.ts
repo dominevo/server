@@ -32,7 +32,7 @@ export function parseSystem(value: string): NetHostSystem {
 /** "ssh · sftp ×2" — what a host is set up to offer, in one line. */
 export function offersLine(host: NetHost): string {
   const counts = new Map<string, number>()
-  for (const share of host.shares) counts.set(share.kind, (counts.get(share.kind) ?? 0) + 1)
+  for (const share of host.shares) counts.set(share.protocol, (counts.get(share.protocol) ?? 0) + 1)
   const shares = [...counts.entries()].map(([kind, n]) => (n > 1 ? `${kind} ×${String(n)}` : kind))
   return [...(host.terminal.ssh ? ['ssh'] : []), ...shares].join(' · ')
 }

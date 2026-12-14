@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1376 shared schemas.**
+**1375 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6080,7 +6080,7 @@ Enum: `"shared" \| "per-class"`
 - `label`: `string`
 - `system`: `NetHostSystemSchema`
 - `group`: `string \| null`
-- `shares`: `({ id: string; kind: NetShareKindSchema; name: string; label: string \| null; readOnly: boolean; browsable: boolean })[]`
+- `shares`: `({ id: string; protocol: NetShareProtocolSchema; name: string; label: string \| null; readOnly: boolean; browsable: boolean })[]`
 
 ### `NetConnectionReasonSchema`
 
@@ -6283,8 +6283,7 @@ Enum: `"password" \| "key"`
 
 ### `NetShareInputSchema`
 
-- `kind`: `NetShareKindSchema`
-- `protocol?`: `NetShareProtocolSchema`
+- `protocol`: `NetShareProtocolSchema`
 - `name`: `string`
 - `label?`: `string \| null = null`
 - `startPath?`: `string = ""`
@@ -6292,18 +6291,13 @@ Enum: `"password" \| "key"`
 - `identityId?`: `string \| null = null`
 - `readOnly?`: `boolean = false`
 
-### `NetShareKindSchema`
+### `NetShareProtocolSchema`
 
 Enum: `"smb" \| "sftp" \| "webdav" \| "nfs" \| "ftp" \| "ftps"`
 
-### `NetShareProtocolSchema`
-
-Enum: `"sftp"`
-
 ### `NetShareSchema`
 
-- `kind`: `NetShareKindSchema`
-- `protocol?`: `NetShareProtocolSchema`
+- `protocol`: `NetShareProtocolSchema`
 - `name`: `string`
 - `label?`: `string \| null = null`
 - `startPath?`: `string = ""`

@@ -2183,7 +2183,7 @@ rendered the SCHEMA default for a never-saved field, a number the runtime was no
 using whenever the cluster had set another. `hydrateWithInheritedGlobals`
 (`inherited-device-values.ts`) hydrates with the same merge and says on each such
 field that the shown value is the cluster's. Saving writes only the keys the
-operator edited (`useFormSaveController` diffs against the server values), so
+operator edited (`useSettingsForm` diffs against the server values), so
 showing an inherited value never copies it onto the camera.
 
 ## Retention — ONE age sweep, over tracks, on ONE window per device

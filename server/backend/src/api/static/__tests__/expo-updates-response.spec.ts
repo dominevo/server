@@ -2,7 +2,12 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { answerManifest, expoSignatureHeader, resolveNativeAsset } from '../expo-updates-response'
+import {
+  answerManifest,
+  expoSignatureHeader,
+  parseSlot,
+  resolveNativeAsset,
+} from '../expo-updates-response'
 
 const BOUNDARY = 'bTEST'
 
@@ -151,5 +156,100 @@ describe('expo updates response', () => {
       BOUNDARY,
     )
     expect(second).toMatchObject({ kind: 'refusal', status: 204 })
+  })
+})
+
+describe('OTA slots (planning#1209)', () => {
+  let root: string
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'slots-'))
+    stage(path.join(root, 'beta'), 'ios', '0.1.11', 'SIG-BETA==', 'launch-beta')
+    stage(path.join(root, 'stable'), 'ios', '0.1.11', 'SIG-STABLE==', 'launch-stable')
+  })
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+
+  const ask = (channelHeader: unknown) =>
+    answerManifest(
+      root,
+      { platformHeader: 'ios', runtimeHeader: '0.1.11', channelHeader },
+      BOUNDARY,
+    )
+
+  it('only the exact value beta selects beta; everything else is stable', () => {
+    const cases: ReadonlyArray<readonly [unknown, 'beta' | 'stable']> = [
+      ['beta', 'beta'],
+      ['stable', 'stable'],
+      ['production', 'stable'],
+      [undefined, 'stable'],
+      ['BETA', 'stable'],
+      ['beta ', 'stable'],
+      [['beta'], 'stable'],
+      ['garbage', 'stable'],
+      ['../beta', 'stable'],
+      ['beta/../../etc', 'stable'],
+    ]
+    for (const [header, slot] of cases) {
+      expect(parseSlot(header)).toBe(slot)
+      const out = ask(header)
+      if (out.kind !== 'update') throw new Error('expected an update')
+      expect(out.body.toString('utf8')).toContain(slot === 'beta' ? 'SIG-BETA==' : 'SIG-STABLE==')
+      expect(out.note).toContain(`slot ${slot}`)
+    }
+  })
+
+  it('an empty slot is no update and never falls back to the other slot', () => {
+    fs.rmSync(path.join(root, 'stable', 'ios'), { recursive: true })
+    const stable = ask('production')
+    expect(stable).toMatchObject({ kind: 'refusal', status: 204 })
+    expect(stable.kind === 'refusal' && stable.reason).toContain('no-bundle')
+    expect(stable.kind === 'refusal' && stable.reason).toContain('slot stable')
+    expect(ask('beta').kind).toBe('update')
+    fs.rmSync(path.join(root, 'beta', 'ios'), { recursive: true })
+    expect(ask('beta')).toMatchObject({ kind: 'refusal', status: 204 })
+  })
+
+  it('an assets request resolves within the slot first, the header or stable by default', () => {
+    expect(resolveNativeAsset(root, 'launch-beta', 'beta')).toMatchObject({
+      absPath: path.join(root, 'beta', 'ios', 'assets', 'launch-beta'),
+    })
+    expect(resolveNativeAsset(root, 'launch-stable')).toMatchObject({
+      absPath: path.join(root, 'stable', 'ios', 'assets', 'launch-stable'),
+    })
+    // The same content-hash key in both slots: each client gets its own slot's file.
+    stage(path.join(root, 'beta'), 'ios', '0.1.11', 'SIG-BETA==', 'shared')
+    stage(path.join(root, 'stable'), 'ios', '0.1.11', 'SIG-STABLE==', 'shared')
+    expect(resolveNativeAsset(root, 'shared', 'beta')).toMatchObject({
+      absPath: path.join(root, 'beta', 'ios', 'assets', 'shared'),
+    })
+    expect(resolveNativeAsset(root, 'shared', 'production')).toMatchObject({
+      absPath: path.join(root, 'stable', 'ios', 'assets', 'shared'),
+    })
+    expect(resolveNativeAsset(root, 'img-ios', '../beta').kind).toBe('asset')
+  })
+
+  it('the old flat layout serves one bundle for both slots', () => {
+    const flat = fs.mkdtempSync(path.join(os.tmpdir(), 'flat-'))
+    stage(flat, 'ios', '0.1.11', 'SIG-FLAT==', 'launch-flat')
+    try {
+      for (const channelHeader of ['beta', 'stable', undefined]) {
+        const out = answerManifest(
+          flat,
+          { platformHeader: 'ios', runtimeHeader: '0.1.11', channelHeader },
+          BOUNDARY,
+        )
+        if (out.kind !== 'update') throw new Error('expected an update')
+        expect(out.body.toString('utf8')).toContain('SIG-FLAT==')
+      }
+      expect(resolveNativeAsset(flat, 'launch-flat', 'beta').kind).toBe('asset')
+    } finally {
+      fs.rmSync(flat, { recursive: true, force: true })
+    }
+  })
+
+  it('a slotted layout never reads a leftover flat bundle', () => {
+    stage(root, 'ios', '0.1.11', 'SIG-FLAT==', 'launch-flat')
+    fs.rmSync(path.join(root, 'stable', 'ios'), { recursive: true })
+    expect(ask(undefined)).toMatchObject({ kind: 'refusal', status: 204 })
+    expect(resolveNativeAsset(root, 'launch-flat').kind).toBe('refusal')
   })
 })

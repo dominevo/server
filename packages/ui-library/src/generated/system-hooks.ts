@@ -2387,6 +2387,9 @@ export const useNetHostsRemoveHost: typeof trpc.netHosts.removeHost.useMutation 
 /** Generated alias around `trpc.netHosts.addShare.useMutation`. */
 export const useNetHostsAddShare: typeof trpc.netHosts.addShare.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.addShare.useMutation)
 
+/** Generated alias around `trpc.netHosts.updateShare.useMutation`. */
+export const useNetHostsUpdateShare: typeof trpc.netHosts.updateShare.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.updateShare.useMutation)
+
 /** Generated alias around `trpc.netHosts.removeShare.useMutation`. */
 export const useNetHostsRemoveShare: typeof trpc.netHosts.removeShare.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.removeShare.useMutation)
 
@@ -3046,6 +3049,9 @@ export const usePipelineExecutorGetSelectedEngine: typeof trpc.pipelineExecutor.
 
 /** Generated alias around `trpc.pipelineExecutor.getEngineProvisioning.useQuery`. */
 export const usePipelineExecutorGetEngineProvisioning: typeof trpc.pipelineExecutor.getEngineProvisioning.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineExecutor.getEngineProvisioning.useQuery)
+
+/** Generated alias around `trpc.pipelineExecutor.getActiveModelDownloads.useQuery`. */
+export const usePipelineExecutorGetActiveModelDownloads: typeof trpc.pipelineExecutor.getActiveModelDownloads.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineExecutor.getActiveModelDownloads.useQuery)
 
 /** Generated alias around `trpc.pipelineExecutor.getVideoPipelineSteps.useQuery`. */
 export const usePipelineExecutorGetVideoPipelineSteps: typeof trpc.pipelineExecutor.getVideoPipelineSteps.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineExecutor.getVideoPipelineSteps.useQuery)

@@ -1,12 +1,12 @@
 /**
  * AddonFormPane — single-addon FormBuilder wrapper owning a
- * `useFormSaveController` instance.
+ * `useSettingsForm` instance.
  *
  * Centralises the immediate-vs-deferred-save behaviour every consumer
  * used to re-implement inline (NodeAddonsSettingsPanel + any future
  * per-addon surface). Immediate fields auto-save and never sit in the
  * pending bucket; deferred edits accumulate in the controller's
- * overlay until the caller flushes them via the imperative handle.
+ * overlay; the parent saves them from the state this pane reports.
  *
  * Orchestration pattern:
  *   - `onImmediateSave` — invoked as the controller observes a change
@@ -15,14 +15,15 @@
  *   - `onStateChange`   — parent observes pending keys/values so it can
  *     aggregate a panel-level dirty counter across multiple panes and
  *     render a single save bar.
- *   - Imperative handle  — `flush()` returns the pending values + clears
- *     the pane's overlay; `discard()` drops them. Lets the parent's
- *     save button batch every pane's mutation in one click.
+ *   - Imperative handle  — `discard()` drops the pane's overlay once the
+ *     parent has saved (or the operator discards) every pane's edits.
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import type { ConfigUISchemaWithValues } from '@dominevo/types'
-import { FormBuilder } from './FormBuilder'
-import { useFormSaveController } from '../../hooks/useFormSaveController'
+import { ConfigFormBuilder, useSettingsForm, WEB_FIELD_WIDGETS } from '@dominevo/ui-library'
+import { ADMIN_FORM_PROPS } from './admin-form-props'
+import { useFormProblems } from '../../lib/use-form-problems'
+import { logDroppedKeys } from '../../lib/settings-form-log'
 
 export interface AddonFormPaneState {
   readonly addonId: string
@@ -30,11 +31,11 @@ export interface AddonFormPaneState {
   readonly pendingKeys: readonly string[]
   /** Pending deferred-edit values keyed by field key. */
   readonly pendingValues: Record<string, unknown>
+  /** Why this pane's pending edits cannot be saved (a broken rule, a refused write). */
+  readonly problem?: string
 }
 
 export interface AddonFormPaneHandle {
-  /** Return the pending patch + clear the pane's overlay. */
-  readonly flush: () => Record<string, unknown>
   /** Drop the pane's overlay without firing any save. */
   readonly discard: () => void
 }
@@ -70,54 +71,48 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
     { addonId, schema, serverValues, onImmediateSave, onStateChange, onAction, disabled },
     ref,
   ) {
-    const controller = useFormSaveController({
+    // The parent owns every write: an immediate field goes to `onImmediateSave`, and a deferred
+    // edit is saved by the panel from the pending state this pane reports (`onStateChange`).
+    const logDropped = useMemo(() => logDroppedKeys(`addon-pane:${addonId}`), [addonId])
+    const form = useSettingsForm({
       schema,
       serverValues,
+      registry: WEB_FIELD_WIDGETS,
+      // Role gating of a field is `ConfigFormField`'s own on this surface.
+      isAdmin: true,
       onImmediateSave: useCallback(
-        (patch) => onImmediateSave(addonId, patch),
+        (patch: Readonly<Record<string, unknown>>) => onImmediateSave(addonId, { ...patch }),
         [addonId, onImmediateSave],
       ),
-      // Deferred save is orchestrated by the parent's imperative flush;
-      // the controller doesn't need a callback here.
-      onDeferredSave: useCallback(() => {
-        /* parent-driven flush */
-      }, []),
+      onDroppedKeys: logDropped,
     })
 
-    // Expose flush/discard to the parent so it can batch saves across
-    // every pane with one button.
-    useImperativeHandle(
-      ref,
-      () => ({
-        flush: () => {
-          const patch: Record<string, unknown> = {}
-          for (const k of controller.pendingKeys) patch[k] = controller.values[k]
-          // Clear pending without firing onDeferredSave (parent owns the
-          // actual mutation). `handleDiscard` drops from the overlay only.
-          controller.handleDiscard(controller.pendingKeys)
-          return patch
-        },
-        discard: () => controller.resetAll(),
-      }),
-      [controller],
-    )
+    // Expose discard to the parent, which clears every pane after one batched save.
+    useImperativeHandle(ref, () => ({ discard: () => form.discard() }), [form])
+
+    const { problem, fieldErrors } = useFormProblems(form)
 
     // Notify parent on pending change via stable signature. Ref avoids
     // stale-closure on the callback identity.
-    const pendingKeys = controller.pendingKeys
+    const pendingKeys = form.pendingKeys
     const pendingKeysSignature = pendingKeys.join('|')
     const pendingValuesSignature = useMemo(() => {
-      return pendingKeys.map((k) => `${k}=${JSON.stringify(controller.values[k])}`).join(',')
-    }, [pendingKeys, controller.values])
+      return pendingKeys.map((k) => `${k}=${JSON.stringify(form.values[k])}`).join(',')
+    }, [pendingKeys, form.values])
     const stateChangeRef = useRef(onStateChange)
     useEffect(() => {
       stateChangeRef.current = onStateChange
     }, [onStateChange])
     useEffect(() => {
       const pendingValues: Record<string, unknown> = {}
-      for (const k of pendingKeys) pendingValues[k] = controller.values[k]
-      stateChangeRef.current({ addonId, pendingKeys, pendingValues })
-    }, [addonId, pendingKeysSignature, pendingValuesSignature])
+      for (const k of pendingKeys) pendingValues[k] = form.values[k]
+      stateChangeRef.current({
+        addonId,
+        pendingKeys,
+        pendingValues,
+        ...(problem !== undefined ? { problem } : {}),
+      })
+    }, [addonId, pendingKeysSignature, pendingValuesSignature, problem])
 
     const handleAction = useMemo(() => {
       if (!onAction) return undefined
@@ -125,12 +120,14 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
     }, [addonId, onAction])
 
     return (
-      <FormBuilder
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
         schema={schema}
-        values={controller.values}
-        onChange={controller.handleChange}
+        values={form.values}
+        onChange={form.changeMany}
         disabled={disabled}
         onAction={handleAction}
+        fieldErrors={fieldErrors}
       />
     )
   },

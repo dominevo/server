@@ -4,7 +4,7 @@
 
 # Decisions
 
-1139 architecture decision records. One file per decision, never
+1141 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1082,7 +1082,7 @@ that rots.
 | D1102 | [Account and server data live in the shell, the avatar opens its drawer, and an app takes its session only by handoff](adr-1102-account-and-server-data-live-in-the-shell-the-avatar-opens-the-shell-drawer-and-an-app-takes-its-session-only-by-handoff.md) | ✅ accepted | 2026-11-25 |
 | D1103 | [One daylight-phase authority decides day or night; a sensor reading is a source, the sun is the fallback](adr-1103-daylight-phase-authority.md) | ✅ accepted | 2026-11-26 |
 | D1104 | [A camera's detection stream profile and rate follow a cluster default, set only by a confirmed plan](adr-1104-detection-profile-and-fps-follow-a-cluster-default-set-by-a-confirmed-plan.md) | ✅ accepted | 2026-11-26 |
-| D1105 | [A long-running operation is a job in one per-user ledger, owned by whoever started it](adr-1105-a-long-running-operation-is-a-job-in-one-per-user-ledger.md) | ✅ accepted | 2026-11-26 |
+| D1105 | [A long-running operation is a job in one per-user ledger, owned by whoever started it](adr-1105-a-long-running-operation-is-a-job-in-one-per-user-ledger.md) | ↩︎ superseded | 2026-11-26 |
 | D1106 | [A list row is one line with the kind's main control; the timed run is not drawn in it](adr-1106-a-list-row-is-one-line-with-the-main-control-and-the-timed-run-is-not-drawn-in-it.md) | ✅ accepted | 2026-11-26 |
 | D1107 | [A device is migrated to the ambient-monitor role once, by a verdict that never overwrites a role the operator chose, and the marker is written only after the change lands](adr-1107-ambient-monitor-role-migration.md) | ✅ accepted | 2026-11-27 |
 | D1108 | [A change reaches main through a staging branch graded by the sharded CI, which fast-forwards main with the tested sha](adr-1108-a-change-reaches-main-through-a-staging-branch-and-the-sharded-ci.md) | ✅ accepted | 2026-11-29 |
@@ -1154,6 +1154,8 @@ that rots.
 | D1174 | [A notification bucket is a shared target that fans out, and each recipient's mute wins](adr-1174-a-notification-bucket-is-a-shared-target-that-fans-out-and-honours-each-recipients-mute.md) | 💭 proposed | 2026-12-13 |
 | D1175 | [The bell announces what needs the operator; informational alerts live in a second tab](adr-1175-the-bell-announces-what-needs-the-operator-informational-alerts-live-in-a-second-tab.md) | ✅ accepted | 2026-12-13 |
 | D1176 | [A multi-lens camera is a container with one camera per lens](adr-1176-a-multi-lens-camera-is-a-container-with-one-camera-per-lens.md) | ✅ accepted | 2026-12-13 |
+| D1177 | [A long operation is a progressive alert](adr-1177-a-long-operation-is-a-progressive-alert.md) | ✅ accepted (supersedes D1105) | 2026-12-13 |
+| D1178 | [A viewer OTA reaches stable only by promotion of the same signed bundle](adr-1178-a-viewer-ota-reaches-stable-only-by-promotion-of-the-same-signed-bundle.md) | ✅ accepted | 2026-12-13 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

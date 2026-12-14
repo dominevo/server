@@ -10391,6 +10391,15 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.addShare(methodInput as any)
       }),
+    updateShare: protectedProcedure
+      .input(netHostsCapability.methods.updateShare.input.loose())
+      .output(netHostsCapability.methods.updateShare.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-hosts', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.updateShare(methodInput as any)
+      }),
     removeShare: protectedProcedure
       .input(netHostsCapability.methods.removeShare.input.loose())
       .output(netHostsCapability.methods.removeShare.output)
@@ -12778,6 +12787,15 @@ export function createCapRouter_pipelineExecutor(
         const p = resolveProvider('pipeline-executor', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getEngineProvisioning(methodInput as any)
+      }),
+    getActiveModelDownloads: protectedProcedure
+      .input(pipelineExecutorCapability.methods.getActiveModelDownloads.input.loose())
+      .output(pipelineExecutorCapability.methods.getActiveModelDownloads.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-executor', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getActiveModelDownloads(methodInput as any)
       }),
     getVideoPipelineSteps: protectedProcedure
       .input(z.object({ nodeId: z.string().optional() }).optional())

@@ -12,12 +12,14 @@
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfigUISchemaWithValues } from '@dominevo/types'
-import { FormBuilder } from '../form-builder/FormBuilder'
+import { ConfigFormBuilder, useSettingsForm, WEB_FIELD_WIDGETS } from '@dominevo/ui-library'
+import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { FormSaveBar } from '../form-builder/FormSaveBar'
 import { useBootstrapForm, useSaveBootstrapForm } from '../../hooks/use-bootstrap-form'
-import { useFormSaveController } from '../../hooks/useFormSaveController'
 import { usePageSaveSection } from '../settings/page-save'
+import { useFormProblems } from '../../lib/use-form-problems'
 import { flatFormValues } from '../../lib/config-schema-values'
+import { logDroppedKeys } from '../../lib/settings-form-log'
 import { shapeSections } from '../../lib/settings-section-shape'
 import { SIGN_IN_POLICY_SECTION_ID } from '../../lib/sign-in-policy-section'
 
@@ -97,21 +99,29 @@ function BootstrapFormBody({
     lastSave.current = writePatch(patch)
     return lastSave.current
   }
-  const controller = useFormSaveController({
+  // The write is one custom action (`saveBootstrapForm`), so the parent owns both flushes.
+  const logDropped = useMemo(() => logDroppedKeys('bootstrap-form'), [])
+  const controller = useSettingsForm({
     schema,
     serverValues,
-    onImmediateSave: (patch) => void onDeferredSave(patch).catch(() => undefined),
-    onDeferredSave,
+    registry: WEB_FIELD_WIDGETS,
+    isAdmin: true,
+    onImmediateSave: (patch) => void onDeferredSave({ ...patch }).catch(() => undefined),
+    onDeferredSave: (patch) => onDeferredSave({ ...patch }),
+    onDroppedKeys: logDropped,
   })
+
+  const { problem, fieldErrors } = useFormProblems(controller)
 
   const hosted = usePageSaveSection('bootstrap', {
     label: t('system.bootstrapForm.section', 'Server settings'),
     pendingCount: controller.pendingKeys.length,
+    problem,
     save: async () => {
-      controller.handleSave(controller.pendingKeys)
+      controller.save()
       await lastSave.current
     },
-    discard: () => controller.handleDiscard(controller.pendingKeys),
+    discard: () => controller.discard(),
   })
 
   return (
@@ -124,18 +134,21 @@ function BootstrapFormBody({
           {error}
         </div>
       )}
-      <FormBuilder
+      <ConfigFormBuilder
+        {...ADMIN_FORM_PROPS}
         schema={schema}
         values={controller.values}
-        onChange={controller.handleChange}
+        onChange={controller.changeMany}
         disabled={save.isPending}
+        fieldErrors={fieldErrors}
       />
       {hosted ? null : (
         <FormSaveBar
           pendingCount={controller.pendingKeys.length}
-          onSave={() => controller.handleSave(controller.pendingKeys)}
-          onDiscard={() => controller.handleDiscard(controller.pendingKeys)}
+          onSave={() => controller.save()}
+          onDiscard={() => controller.discard()}
           saving={save.isPending}
+          problem={problem}
         />
       )}
     </div>
