@@ -120,9 +120,10 @@ export function deviceWriter(
       const call = plan.calls[0]
       const changes =
         call !== undefined && Array.isArray(call.input['changes']) ? call.input['changes'] : []
-      return rejectedKeys(plan, results, (value) => {
+      return rejectedKeys(plan, results, (value, keys) => {
         const out = new Map<string, string>()
         for (const failure of batchFailures(value)) {
+          let matched = false
           for (const change of changes) {
             if (
               isRecord(change) &&
@@ -131,8 +132,12 @@ export function deviceWriter(
               typeof change['key'] === 'string'
             ) {
               out.set(change['key'], failure.error)
+              matched = true
             }
           }
+          // A refusal that names no change of this call cannot be pinned to a field, and
+          // dropping it would read as success: the whole call is treated as refused.
+          if (!matched) for (const key of keys) out.set(key, failure.error)
         }
         return out
       })

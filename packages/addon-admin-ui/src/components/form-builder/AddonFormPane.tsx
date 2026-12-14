@@ -6,7 +6,7 @@
  * used to re-implement inline (NodeAddonsSettingsPanel + any future
  * per-addon surface). Immediate fields auto-save and never sit in the
  * pending bucket; deferred edits accumulate in the controller's
- * overlay until the caller flushes them via the imperative handle.
+ * overlay; the parent saves them from the state this pane reports.
  *
  * Orchestration pattern:
  *   - `onImmediateSave` — invoked as the controller observes a change
@@ -15,9 +15,8 @@
  *   - `onStateChange`   — parent observes pending keys/values so it can
  *     aggregate a panel-level dirty counter across multiple panes and
  *     render a single save bar.
- *   - Imperative handle  — `flush()` returns the pending values + clears
- *     the pane's overlay; `discard()` drops them. Lets the parent's
- *     save button batch every pane's mutation in one click.
+ *   - Imperative handle  — `discard()` drops the pane's overlay once the
+ *     parent has saved (or the operator discards) every pane's edits.
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import type { ConfigUISchemaWithValues } from '@dominevo/types'
@@ -37,8 +36,6 @@ export interface AddonFormPaneState {
 }
 
 export interface AddonFormPaneHandle {
-  /** Return the pending patch + clear the pane's overlay. */
-  readonly flush: () => Record<string, unknown>
   /** Drop the pane's overlay without firing any save. */
   readonly discard: () => void
 }
@@ -74,10 +71,8 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
     { addonId, schema, serverValues, onImmediateSave, onStateChange, onAction, disabled },
     ref,
   ) {
-    // The parent owns both flushes: an immediate field goes to `onImmediateSave`, and a Save
-    // click on the panel calls `flush()`, which runs the engine's Save with the deferred patch
-    // handed to this ref instead of a writer (nothing is written here).
-    const flushedRef = useRef<Record<string, unknown>>({})
+    // The parent owns every write: an immediate field goes to `onImmediateSave`, and a deferred
+    // edit is saved by the panel from the pending state this pane reports (`onStateChange`).
     const logDropped = useMemo(() => logDroppedKeys(`addon-pane:${addonId}`), [addonId])
     const form = useSettingsForm({
       schema,
@@ -89,26 +84,11 @@ export const AddonFormPane = forwardRef<AddonFormPaneHandle, AddonFormPaneProps>
         (patch: Readonly<Record<string, unknown>>) => onImmediateSave(addonId, { ...patch }),
         [addonId, onImmediateSave],
       ),
-      onDeferredSave: useCallback((patch: Readonly<Record<string, unknown>>) => {
-        flushedRef.current = { ...patch }
-      }, []),
       onDroppedKeys: logDropped,
     })
 
-    // Expose flush/discard to the parent so it can batch saves across
-    // every pane with one button.
-    useImperativeHandle(
-      ref,
-      () => ({
-        flush: () => {
-          flushedRef.current = {}
-          form.save()
-          return flushedRef.current
-        },
-        discard: () => form.discard(),
-      }),
-      [form],
-    )
+    // Expose discard to the parent, which clears every pane after one batched save.
+    useImperativeHandle(ref, () => ({ discard: () => form.discard() }), [form])
 
     const { problem, fieldErrors } = useFormProblems(form)
 
