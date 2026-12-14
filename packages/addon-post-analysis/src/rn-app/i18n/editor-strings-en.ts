@@ -260,6 +260,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.commandOutcomes.confirmed': 'Confirmed',
   'v2.nc.rules.editor.commandOutcomes.failed': 'Failed',
   'v2.nc.rules.editor.commandOutcomes.unconfirmed': 'Unconfirmed',
+  'v2.nc.rules.editor.condition.applianceCycle': 'Finished appliance cycle',
   'v2.nc.rules.editor.condition.audio': 'Sound',
   'v2.nc.rules.editor.condition.classes': 'Object classes',
   'v2.nc.rules.editor.condition.classesExclude': 'Excluded classes',
@@ -365,6 +366,8 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
     "This kind of rule can't use them, so keeping them would leave the rule silent.",
   'v2.nc.rules.editor.dropReason.detection.audio':
     'A detection rule fires on what the camera saw. Sounds are a Sound rule of their own.',
+  'v2.nc.rules.editor.dropReason.occupancy.applianceCycle':
+    'An occupancy edge is not a finished appliance cycle: it has no run to measure, so a cycle floor could never apply.',
   'v2.nc.rules.editor.dropReason.occupancy.eventTypeTokens':
     'An occupancy edge carries no device event-type token — that comes from an event emitter, which a count crossing has none of.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorKinds':

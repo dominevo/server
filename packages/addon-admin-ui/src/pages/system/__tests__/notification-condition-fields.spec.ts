@@ -11,6 +11,7 @@ import { NC_CONDITION_CATALOG } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 
 import {
+  isApplianceCycleKey,
   isAudioKey,
   isCrossingSelectKey,
   isDeviceIdExcludeListKey,
@@ -97,6 +98,7 @@ describe('condition key guards', () => {
       isSystemEventKey(d.id) ||
       isSensorTransitionKey(d.id) ||
       isSensorDwellKey(d.id) ||
+      isApplianceCycleKey(d.id) ||
       isDeviceReadingKey(d.id)
     const unbound = NC_CONDITION_CATALOG.filter((d) => !bindable(d)).map((d) => d.id)
     expect(unbound).toEqual(['zones', 'zonesExclude', 'customZones', 'schedule'])

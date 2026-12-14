@@ -263,6 +263,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.commandOutcomes.confirmed': 'Confermato',
   'v2.nc.rules.editor.commandOutcomes.failed': 'Fallito',
   'v2.nc.rules.editor.commandOutcomes.unconfirmed': 'Non confermato',
+  'v2.nc.rules.editor.condition.applianceCycle': 'Ciclo dell’elettrodomestico concluso',
   'v2.nc.rules.editor.condition.audio': 'Suono',
   'v2.nc.rules.editor.condition.classes': 'Classi di oggetti',
   'v2.nc.rules.editor.condition.classesExclude': 'Classi escluse',
@@ -370,6 +371,8 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
     'Questo tipo di regola non può usarli, e tenerli la lascerebbe silenziosa.',
   'v2.nc.rules.editor.dropReason.detection.audio':
     'Una regola di rilevamento scatta su ciò che la camera ha visto. I suoni sono una regola Suono a parte.',
+  'v2.nc.rules.editor.dropReason.occupancy.applianceCycle':
+    'Un cambio di occupazione non è un ciclo concluso di un elettrodomestico: non ha una durata da misurare, quindi una soglia di ciclo non potrebbe mai applicarsi.',
   'v2.nc.rules.editor.dropReason.occupancy.eventTypeTokens':
     'Un cambio di occupazione non porta con sé alcun token di evento del dispositivo — quello arriva da un emettitore di eventi, che il superamento di una soglia di conteggio non ha.',
   'v2.nc.rules.editor.dropReason.occupancy.sensorKinds':

@@ -12,7 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Forgetting a cluster node now closes the open system states (crash loops, inference outages, available updates) that named it.
 
 ### Added
+
 - Notification rules: a scheduled send can be verbatim (the rule's own title and body, no summary appended), and an appliance-cycle rule can state its own minimum duration and energy
+
+### Changed
+
+- A state-summary line now names a provider's consumable (e.g. the clean water tank) in the summary's language, like the single alert
+- The native-app rule editor now names the finished appliance cycle condition and explains why an occupancy rule drops it
 
 ## [0.1.51] - 2026-12-14
 
