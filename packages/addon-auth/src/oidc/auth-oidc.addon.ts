@@ -677,6 +677,23 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
     }
   }
 
+  /** The request presents the state cookie whose hash the pending state carries. */
+  private sameBrowser(
+    binding: string | undefined,
+    headers: Readonly<Record<string, string | string[] | undefined>>,
+  ): boolean {
+    if (binding === undefined) return false
+    const raw = headers['cookie']
+    const header = Array.isArray(raw) ? raw.join('; ') : (raw ?? '')
+    for (const pair of header.split(';')) {
+      const eq = pair.indexOf('=')
+      if (eq < 0 || pair.slice(0, eq).trim() !== SSO_STATE_COOKIE) continue
+      const value = pair.slice(eq + 1).trim()
+      return value.length > 0 && crypto.createHash('sha256').update(value).digest('hex') === binding
+    }
+    return false
+  }
+
   /** The pending state for `state`, unless it is gone or older than its TTL. */
   private livePending(state: string): PendingState | undefined {
     const pending = this.pendingStates.get(state)
@@ -959,7 +976,14 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
       // The provider refused the sign-in (an unregistered redirect URI is the
       // usual cause): end on the Dominevo login page naming the exact callback
       // to register. Only a reason code and that URI travel, never a code or token.
-      const refused = state !== undefined ? this.livePending(state) : undefined
+      // Only the browser that started the sign-in (its state cookie hashes to the
+      // pending binding) may consume the pending state and be told the URI: another
+      // browser holding a leaked `state` falls to the plain 400 below.
+      const found = state !== undefined ? this.livePending(state) : undefined
+      const refused =
+        found !== undefined && this.sameBrowser(found.browserBinding, req.headers)
+          ? found
+          : undefined
       if (refused !== undefined && state !== undefined) {
         this.pendingStates.delete(state)
         this.ctx.logger.warn('OIDC: the provider refused the sign-in', {

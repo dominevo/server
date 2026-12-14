@@ -1453,6 +1453,8 @@ describe('AuthOidcAddon — same-origin return (D791)', () => {
       query?: Record<string, string>
       /** Replaces `code` + `state` at the callback (a provider refusal). */
       callbackQuery?: Record<string, string>
+      /** The cookie header the callback presents; default: the cookie /start set (the same browser). */
+      callbackCookie?: string | null
       logger?: IScopedLogger
       endpoints?: readonly ConnectionEndpoint[]
       listenerOrigins?: readonly string[]
@@ -1461,6 +1463,13 @@ describe('AuthOidcAddon — same-origin return (D791)', () => {
     authorizeRedirectUri: string | null
     tokenRedirectUri: string | null
     finish: string | undefined
+    callbackStatus: number | null
+    /** The `name=value` cookie /start set. */
+    startCookie: string
+    /** Replays the same callback with another cookie header. */
+    again: (
+      cookieHeader: string,
+    ) => Promise<{ status: number | null; location: string | undefined }>
   }> {
     const tokenBodies: URLSearchParams[] = []
     ;(globalThis as { fetch: unknown }).fetch = vi.fn(
@@ -1495,28 +1504,39 @@ describe('AuthOidcAddon — same-origin return (D791)', () => {
         sr,
       )
     const authorize = new URL(sc.headers.get('location')!)
+    const startCookie = (sc.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+    const cookie = opts.callbackCookie === undefined ? startCookie : opts.callbackCookie
     const callbackQuery = opts.callbackQuery
       ? { ...opts.callbackQuery, state: authorize.searchParams.get('state') }
       : { code: 'C', state: authorize.searchParams.get('state') }
     joseMock.jwtVerify.mockResolvedValueOnce({
       payload: { sub: 'sub-1', nonce: authorize.searchParams.get('nonce') },
     } as never)
-    const { reply, captured } = makeReply()
-    await routes
-      .find((r) => r.path === '/:providerId/callback')!
-      .handler(
+    const callbackRoute = routes.find((r) => r.path === '/:providerId/callback')!
+    const callWith = async (cookieHeader: string | null) => {
+      const { reply, captured } = makeReply()
+      await callbackRoute.handler(
         {
           params: { providerId: 'acme' },
           query: callbackQuery,
           body: undefined,
-          headers,
+          headers: cookieHeader === null ? headers : { ...headers, cookie: cookieHeader },
         },
         reply,
       )
+      return captured
+    }
+    const captured = await callWith(cookie)
     return {
       authorizeRedirectUri: authorize.searchParams.get('redirect_uri'),
       tokenRedirectUri: tokenBodies[0]?.get('redirect_uri') ?? null,
       finish: captured.headers.get('location'),
+      callbackStatus: captured.status,
+      startCookie,
+      again: async (cookieHeader) => {
+        const c = await callWith(cookieHeader)
+        return { status: c.status, location: c.headers.get('location') }
+      },
     }
   }
 
@@ -1686,6 +1706,31 @@ describe('AuthOidcAddon — same-origin return (D791)', () => {
       )}`,
     )
     expect(r.finish).not.toMatch(/code=|token=|state=/)
+  })
+
+  it('a provider error from ANOTHER browser neither consumes the pending state nor names the URI', async () => {
+    const r = await roundTrip(
+      { host: '192.0.2.10:4443' },
+      {
+        query: {},
+        callbackQuery: { error: 'invalid_request' },
+        callbackCookie: 'dominevo_sso_state=not-the-one-that-started-it',
+      },
+    )
+    expect(r.finish).toBeUndefined()
+    expect(r.callbackStatus).toBe(400)
+    // The pending state survived: the browser that started it can still be told.
+    const right = await r.again(r.startCookie)
+    expect(right.location).toMatch(/\/login#error=sso-idp-error/)
+  })
+
+  it('a provider error with no state cookie at all is refused the same way', async () => {
+    const r = await roundTrip(
+      { host: '192.0.2.10:4443' },
+      { query: {}, callbackQuery: { error: 'invalid_request' }, callbackCookie: null },
+    )
+    expect(r.finish).toBeUndefined()
+    expect(r.callbackStatus).toBe(400)
   })
 
   it('keeps the relay mount prefix on the callback and the finish', async () => {
