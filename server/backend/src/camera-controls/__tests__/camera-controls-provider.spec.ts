@@ -34,11 +34,13 @@ const ALARM = 33
 const OWNED_BY_OTHER = 34
 const VIEW_DENIED = 35
 const BROKEN = 36
+const TAG_ONLY = 37
+const SIREN = 38
 const CALLER: CapCaller = { userId: 'u-alice', isAdmin: false }
 
 const CAN_COMMAND: UserScope = {
   type: 'device',
-  selector: { kind: 'ids', ids: [LOCK, SWITCH, STRANGER, ALARM, OWNED_BY_OTHER, BROKEN] },
+  selector: { kind: 'ids', ids: [LOCK, SWITCH, STRANGER, ALARM, OWNED_BY_OTHER, BROKEN, SIREN] },
   access: ['view', 'create'],
 }
 const VIEW_ONLY: UserScope = { ...CAN_COMMAND, access: ['view'] }
@@ -75,6 +77,9 @@ function world(
     subjectThrows?: boolean
     commandThrows?: boolean
     brokenDevice?: boolean
+    bindingsThrow?: boolean
+    siren?: boolean
+    tagOnly?: boolean
     ownership?: boolean
   } = {},
 ): World {
@@ -83,15 +88,32 @@ function world(
   const logs: World['logs'] = []
   const observed: World['observed'] = []
   const followUps: World['followUps'] = []
+  // Feature TAGS, as production's `getDevice` answers them: never cap names.
+  const tags: string[] = ['lock-open', 'timed-run', 'network-link']
   const infos: Record<number, ShownDeviceInfo> = {
-    [LOCK]: { features: ['lock-control'], disabled: false },
-    [SWITCH]: { features: ['switch'], disabled: false },
-    [HIDDEN]: { features: ['switch'], disabled: false, display: { hidden: true } },
-    [STRANGER]: { features: ['switch'], disabled: false },
-    [ALARM]: { features: ['alarm-panel'], disabled: false },
-    [OWNED_BY_OTHER]: { features: ['switch'], disabled: false },
-    [VIEW_DENIED]: { features: ['switch'], disabled: false },
-    [BROKEN]: { features: ['switch'], disabled: false },
+    [LOCK]: { features: tags, disabled: false },
+    [SWITCH]: { features: tags, disabled: false },
+    [HIDDEN]: { features: tags, disabled: false, display: { hidden: true } },
+    [STRANGER]: { features: tags, disabled: false },
+    [ALARM]: { features: tags, disabled: false },
+    [OWNED_BY_OTHER]: { features: tags, disabled: false },
+    [VIEW_DENIED]: { features: tags, disabled: false },
+    [BROKEN]: { features: tags, disabled: false },
+    [TAG_ONLY]: { features: ['switch', 'lock-control'], disabled: false },
+    [SIREN]: { features: tags, disabled: false },
+  }
+  // The caps come ONLY from the bindings (D12).
+  const bound: Record<number, readonly string[]> = {
+    [LOCK]: ['lock-control'],
+    [SWITCH]: ['switch'],
+    [HIDDEN]: ['switch'],
+    [STRANGER]: ['switch'],
+    [ALARM]: ['alarm-panel'],
+    [OWNED_BY_OTHER]: ['switch'],
+    [VIEW_DENIED]: ['switch'],
+    [BROKEN]: ['switch'],
+    [TAG_ONLY]: ['battery'],
+    [SIREN]: ['siren'],
   }
   const deviceManager: DeviceManagerPort = {
     getLinkedDevices: async ({ deviceId }) => {
@@ -107,6 +129,8 @@ function world(
                 linked(OWNED_BY_OTHER, 'Bob lamp', ['switch']),
                 linked(VIEW_DENIED, 'Denied', ['switch']),
                 ...(opts.brokenDevice === true ? [linked(BROKEN, 'Broken', ['switch'])] : []),
+                ...(opts.siren === true ? [linked(SIREN, 'Siren', tags)] : []),
+                ...(opts.tagOnly === true ? [linked(TAG_ONLY, 'Tag only', tags)] : []),
               ]
             : [linked(STRANGER, 'Elsewhere', ['switch'])],
       }
@@ -115,9 +139,22 @@ function world(
       if (deviceId === BROKEN && opts.brokenDevice === true) throw new Error('read failed')
       return infos[deviceId] ?? null
     },
+    getBindings: async ({ deviceId }) => {
+      if (deviceId === BROKEN && opts.bindingsThrow === true) throw new Error('bindings failed')
+      return {
+        deviceId,
+        entries: (bound[deviceId] ?? []).map((capName) => ({
+          capName,
+          providerAddonId: 'a',
+          providerNodeId: 'hub',
+          nativeAddonId: 'a',
+        })),
+      }
+    },
     getDeviceStatusAggregate: async ({ deviceId }) => {
       if (opts.statusThrows === true) throw new Error('offline')
       if (deviceId === LOCK) return { 'lock-control': { state: opts.lockState ?? 'locked' } }
+      if (deviceId === SIREN) return { siren: { active: false } }
       return { switch: { on: false } }
     },
   }
@@ -171,6 +208,36 @@ function world(
   })
   return { observed, followUps, calls, actionRuns, logs, provider }
 }
+
+describe('camera-controls caps come from bindings', () => {
+  it('lists a device whose features are tags only through its bound caps', async () => {
+    const { provider } = world({ tagOnly: true })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(entries.some((e) => e.kind === 'device' && e.deviceId === LOCK)).toBe(true)
+  })
+
+  it('never lists a device whose feature TAG looks like a cap but is not bound', async () => {
+    const { provider } = world({ tagOnly: true })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(entries.some((e) => e.kind === 'device' && e.deviceId === TAG_ONLY)).toBe(false)
+  })
+
+  it('lists a lock, a switch and a siren together', async () => {
+    const { provider } = world({ siren: true })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const families = entries.flatMap((e) => (e.kind === 'device' ? [e.family] : []))
+    expect(families).toEqual(expect.arrayContaining(['lock', 'switch', 'siren']))
+  })
+
+  it('leaves out a device whose bindings cannot be read, logged with its deviceId', async () => {
+    const { provider, logs } = world({ brokenDevice: true, bindingsThrow: true })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(entries.some((e) => e.kind === 'device' && e.deviceId === BROKEN)).toBe(false)
+    expect(logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: BROKEN }))).toBe(
+      true,
+    )
+  })
+})
 
 describe('camera-controls list', () => {
   it('lists the linked actions and the shown devices, one control each', async () => {

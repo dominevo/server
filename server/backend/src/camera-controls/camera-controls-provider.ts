@@ -61,6 +61,7 @@ export interface CameraControlSubject {
 
 /** What the provider reads of a linked device. The real `device-manager` answers a superset. */
 export interface ShownDeviceInfo {
+  /** Feature TAGS (display hints), never cap names: caps come from `getBindings`. */
   readonly features: readonly string[]
   readonly disabled: boolean
   readonly display?: { readonly hidden?: boolean } | undefined
@@ -72,6 +73,10 @@ export interface DeviceManagerPort {
     deviceId: number
   }): Promise<{ readonly devices: readonly LinkedDevice[] }>
   getDevice(input: { deviceId: number }): Promise<ShownDeviceInfo | null>
+  /** The caps bound to a device (D12): the only source of what it can do. */
+  getBindings(input: {
+    deviceId: number
+  }): Promise<{ readonly entries: readonly { readonly capName: string }[] }>
   getDeviceStatusAggregate(input: {
     deviceId: number
     caps: string[]
@@ -154,7 +159,8 @@ interface ShownSet {
 /** A linked device that is shown: not disabled, not hidden by the operator. */
 interface ShownDevice {
   readonly linked: LinkedDevice
-  readonly features: readonly string[]
+  /** The cap names bound to the device (`getBindings`), never its feature tags. */
+  readonly caps: readonly string[]
 }
 
 function errorText(err: unknown): string {
@@ -202,8 +208,11 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     for (const linked of devices) {
       if (linked.deviceId === cameraId) continue
       let info: ShownDeviceInfo | null
+      let caps: readonly string[]
       try {
         info = await deviceManager().getDevice({ deviceId: linked.deviceId })
+        const bindings = await deviceManager().getBindings({ deviceId: linked.deviceId })
+        caps = bindings.entries.map((entry) => entry.capName)
       } catch (err) {
         unreadable.add(linked.deviceId)
         log('warn', linked.deviceId, 'a linked device could not be read — left out', {
@@ -213,7 +222,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         continue
       }
       if (info === null || info.disabled || info.display?.hidden === true) continue
-      shown.push({ linked, features: info.features })
+      shown.push({ linked, caps })
     }
     return { shown, unreadable }
   }
@@ -231,7 +240,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     const targetId = device.linked.deviceId
     if (isOwnedDeviceVisible(userId, subject.isAdmin, targetId, deps.lookup) === false) return false
     if (subject.isAdmin) return true
-    const view = viewPathOf(device.features)
+    const view = viewPathOf(device.caps)
     if (view === null) return false
     return checkScopeAccess(
       subject.scopes,
@@ -242,7 +251,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
   }
 
   const deviceEntry = async (device: ShownDevice): Promise<CameraControlDeviceEntry | null> => {
-    const caps = QUICK_CONTROL_CAPS.filter((cap) => device.features.includes(cap))
+    const caps = QUICK_CONTROL_CAPS.filter((cap) => device.caps.includes(cap))
     if (caps.length === 0) return null
     let statuses: Readonly<Record<string, unknown>> = {}
     try {
@@ -256,7 +265,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         error: errorText(err),
       })
     }
-    const view = quickControlOf(device.features, (cap) => statuses[cap])
+    const view = quickControlOf(device.caps, (cap) => statuses[cap])
     if (view === null) return null
     return {
       kind: 'device',
@@ -403,7 +412,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         userId: caller.userId,
       })
     }
-    const found = runnableControl(device.features, control)
+    const found = runnableControl(device.caps, control)
     if (found === null) {
       return refuse(cameraId, 'not-linked', 'the device offers no such control', {
         targetDeviceId: targetId,
