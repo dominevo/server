@@ -1517,6 +1517,8 @@ export {
   NcScheduleSchema,
   type NcScheduleWindow,
   NcScheduleWindowSchema,
+  type NcApplianceCycleFloor,
+  NcApplianceCycleFloorSchema,
   type NcSensorDwell,
   NcSensorDwellSchema,
   type NcSensorTransition,

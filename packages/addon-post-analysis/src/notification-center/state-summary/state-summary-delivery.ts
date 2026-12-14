@@ -20,7 +20,12 @@
  *   to. No kind is "the" event of a summary — `data.stateSummary` says what
  *   the row is, and `{{eventKind}}` renders empty on it.
  */
-import { type NcRule, type NcStateSummarySplit, templateCarriesSummary } from '@dominevo/types'
+import {
+  type NcRule,
+  type NcStateSummarySplit,
+  systemEventDeliveryModesOf,
+  templateCarriesSummary,
+} from '@dominevo/types'
 import { NC_SYSTEM_DEVICE_ID, type NcRuleSubject } from '../rule-engine.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
 import {
@@ -225,6 +230,9 @@ function bodyCarriesSection(body: string, section: NcStateSectionId): boolean {
  * lines — appended.
  */
 export function withSummaryBody(rule: NcRule, section?: NcStateSectionId): NcRule | null {
+  // A VERBATIM scheduled send (planning#1224) is the operator's own wording: nothing is appended,
+  // a blank body stays blank.
+  if (systemEventDeliveryModesOf(rule).schedule?.verbatim === true) return null
   const body = rule.template?.body
   if (templateCarriesSummary(body)) {
     if (section === undefined || body === undefined || body.trim().length === 0) return null

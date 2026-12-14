@@ -682,6 +682,12 @@ export const NcSystemEventDeliverySchema = z.discriminatedUnion('mode', [
       .object({
         schedule: NcScheduleSchema,
         grouping: NcStateSummarySplitSchema,
+        /**
+         * planning#1224. `true`: the scheduled send is the rule's own title and body, exactly as
+         * written — no `{{summaryText}}` appended, a blank body stays blank. The summary
+         * variables still resolve where the operator wrote them. Absent/false = a state summary.
+         */
+        verbatim: z.boolean().optional(),
       })
       .optional(),
   }),
@@ -689,6 +695,13 @@ export const NcSystemEventDeliverySchema = z.discriminatedUnion('mode', [
 export type NcSystemEventDelivery = z.infer<typeof NcSystemEventDeliverySchema>
 /** The normalised shape (D1019): what every stored rule becomes on load, and the only one an editor writes. */
 export type NcSystemEventModesDelivery = Extract<NcSystemEventDelivery, { mode: 'modes' }>
+
+/** A rule's own floor for a finished appliance cycle (planning#1224); a stated field is a floor. */
+export const NcApplianceCycleFloorSchema = z.object({
+  minDurationSec: z.number().int().min(0).optional(),
+  minEnergyKwh: z.number().min(0).optional(),
+})
+export type NcApplianceCycleFloor = z.infer<typeof NcApplianceCycleFloorSchema>
 
 /** Fuzzy plate matcher — OCR noise makes exact match useless (spec row 12/13). */
 export const NcPlateMatcherSchema = z.object({
@@ -1241,6 +1254,13 @@ export const NcConditionsSchema = z.object({
    * (`sensorTransitionOffered`), and the hub refuses it on any other delivery.
    */
   sensorTransition: NcSensorTransitionSchema.optional(),
+  /**
+   * DEVICE-EVENT only (planning#1224). A per-rule floor for a finished appliance cycle — a run
+   * shorter than `minDurationSec` or using less than `minEnergyKwh` is not announced (and the drop
+   * is logged). Judged on the closed run's own facts, ON TOP of the global floors; an unknown
+   * duration or energy (`null`, D393) never suppresses.
+   */
+  applianceCycle: NcApplianceCycleFloorSchema.optional(),
   /**
    * DEVICE-EVENT only (planning#1145). Fire when a sensor has STAYED in one
    * state for {@link NcSensorDwellSchema} — not on the edge. See the schema.
@@ -2391,6 +2411,8 @@ export const NcConditionDescriptorSchema = z.object({
     'sensorTransition',
     /** Sensor-dwell editor (state + after + optional repeat / end follow-up) — planning#1145. */
     'sensorDwell',
+    /** Appliance-cycle floor editor (min duration seconds + min energy kWh) — planning#1224. */
+    'applianceCycle',
     /** Personal-rule polygon draw (MaskPolygonShape[]). */
     'polygonDraw',
     /** Occupancy-edge editor (zone/class + op + count + sustain). */
@@ -2835,6 +2857,17 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
     phase: 'P2',
     description:
       'Fire on one edge of a boolean sensor. Offered only when every chosen sensor kind raises and clears; a reading that cannot be placed still notifies.',
+  },
+  {
+    id: 'applianceCycle',
+    group: 'device',
+    label: 'Cycle floor',
+    valueType: 'applianceCycle',
+    operator: 'in',
+    appliesTo: ['device-event'],
+    phase: 'P2',
+    description:
+      'A finished appliance cycle shorter than a minimum duration, or using less than a minimum energy, is not announced. A cycle whose energy is unknown is never held back.',
   },
   {
     id: 'sensorDwell',

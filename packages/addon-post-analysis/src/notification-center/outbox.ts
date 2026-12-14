@@ -639,7 +639,12 @@ export interface NcOutboxPayload {
     /** A FINISHED appliance cycle only: the appliance (the sensor, never the
      *  camera linked to it) whose duration and energy the default sentence
      *  reads. Absent on every other row. */
-    readonly applianceCycle?: { readonly deviceId: number }
+    readonly applianceCycle?: {
+      readonly deviceId: number
+      /** The rule's own floor (`conditions.applianceCycle`), frozen at enqueue; absent = none. */
+      readonly minDurationSec?: number
+      readonly minEnergyKwh?: number
+    }
     /** SENSOR rows only (a device event whose source is a sensor): the sensor
      *  and its display name, frozen at enqueue — `{{sensor}}` and the default
      *  title. Absent on a row written before this field, which keeps the

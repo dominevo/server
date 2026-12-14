@@ -379,7 +379,7 @@ export function buildEntries(
         // DEVICE-EVENT — the state word (`unlocked`, `pressed`) for the title.
         ...frozenSensorState(subject.sensorState, subject.eventType),
         ...(subject.sensorDwell !== undefined ? { sensorDwell: subject.sensorDwell } : {}),
-        ...applianceCycleOf(subject),
+        ...applianceCycleOf(subject, rule.conditions.applianceCycle),
         ...sensorOf(subject, (id) => host.sensorName(id)),
         ...(subject.systemEvent !== undefined ? { systemEvent: subject.systemEvent } : {}),
       },
