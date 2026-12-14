@@ -4,14 +4,29 @@
  * derivation the mDNS TXT publishes (`hubOriginsOfBook`), read from the
  * `local-network` roles: never an env var, never a ranking done here.
  *
- * The LAN origins are private-network facts: they are answered only when the
- * request itself came from a private/LAN address, so a caller on the public
- * tunnel learns the public origins and nothing about the LAN. Every field the
- * hub does not know is `null` (or empty), never a made-up value (D393).
+ * The LAN origins, and with them the hub id and version, are private-network
+ * facts: they are answered only to a caller the hub can PROVE is on the LAN
+ * (`isLanCaller`), so a caller on the public tunnel learns the public origins
+ * and nothing else. Every field the hub does not know is `null` (or empty),
+ * never a made-up value (D393).
  */
 import { hubOriginsOfBook } from '@dominevo/server/system'
 import type { PublicHubAddresses, HubAddressBook, ILocalNetworkProvider } from '@dominevo/types'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
+import type { ClientAddress } from '../../auth/client-address.js'
+import { ipClass } from '../trpc/client-ip.js'
+
+/**
+ * Is the caller provably on the LAN? Only when the address is known, classifies
+ * `lan`, and was either the socket peer itself (no proxy in between) or named by
+ * a forwarding header of a TRUSTED proxy. A trusted proxy that forwarded nothing
+ * resolves to its own (LAN/loopback) address: that says nothing about the real
+ * caller, so it is refused. A `vpn` address (Tailscale) is not LAN.
+ */
+export function isLanCaller(address: ClientAddress): boolean {
+  if (address.ip === null || ipClass(address.ip) !== 'lan') return false
+  return !address.viaProxy || address.ip !== address.peer
+}
 
 export interface HubIdentity {
   readonly hubId: string | null
@@ -52,7 +67,7 @@ export async function readHubAddresses(
   deps: HubAddressesDeps,
   fromLan: boolean,
 ): Promise<PublicHubAddresses> {
-  const identity = deps.identity()
+  const identity = fromLan ? deps.identity() : { hubId: null, version: null }
   const book = await readBook(deps)
   if (book === null) return { ...NOTHING_KNOWN, ...identity }
   const origins = hubOriginsOfBook(book)

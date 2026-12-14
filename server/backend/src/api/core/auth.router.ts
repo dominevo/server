@@ -107,8 +107,12 @@ import {
 import { createDeviceCertProcedures } from './auth-device-cert.procedures.js'
 import { createSessionProcedures } from './auth-sessions.procedures.js'
 import { serverNameReaderFor } from './server-name.js'
-import { type HubAddressesDeps, type HubIdentity, readHubAddresses } from './hub-addresses.js'
-import { ipClass } from '../trpc/client-ip.js'
+import {
+  type HubAddressesDeps,
+  type HubIdentity,
+  isLanCaller,
+  readHubAddresses,
+} from './hub-addresses.js'
 import {
   capabilityScopesOf,
   LocaleSchema,
@@ -1977,20 +1981,19 @@ export function createAuthRouter(
       .output(ServerNameInfoSchema)
       .query(async () => serverNameReader.read()),
     /**
-     * PUBLIC, like `listLoginMethods`. The hub's origins by kind (LAN https, LAN
-     * http, public, other public), from the `local-network` roles. The LAN ones
-     * are answered only to a caller on a private address (`hub-addresses.ts`).
+     * PUBLIC, like `listLoginMethods`, and rate limited per real client. The
+     * hub's origins by kind (LAN https, LAN http, public, other public), from the
+     * `local-network` roles. The LAN origins, `hubId` and `version` are answered
+     * ONLY to a caller provably on the LAN (`isLanCaller`): a direct peer on a
+     * private address, or a trusted proxy's forwarded client that is one. A proxy
+     * that forwards no client address (an untrusted reverse proxy, a loopback
+     * tunnel without headers) resolves to its own address and gets none of them.
      */
-    getHubAddresses: publicProcedure
+    getHubAddresses: ceremonyProcedure
       .input(z.void())
       .output(PublicHubAddressesSchema)
       .query(async ({ ctx }) => {
-        // The REAL client (forwarding headers only through a trusted proxy). An
-        // unknown address classifies as LAN elsewhere (the safe ICE default); here
-        // it must not, so the address has to be known.
-        const ip = network.clientAddress(ctx.req).ip
-        const fromLan = ip !== null && ipClass(ip) === 'lan'
-        return readHubAddresses(hubAddressesDeps, fromLan)
+        return readHubAddresses(hubAddressesDeps, isLanCaller(network.clientAddress(ctx.req)))
       }),
   })
 }

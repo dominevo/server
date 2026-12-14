@@ -37,7 +37,7 @@ function book(roles: {
   }
 }
 
-function caller(addressBook: unknown | null, peer: string) {
+function caller(addressBook: unknown | null, peer: string, headers: Record<string, string> = {}) {
   const registry = {
     getSingleton: (name: string) =>
       name === 'local-network' && addressBook !== null
@@ -52,7 +52,7 @@ function caller(addressBook: unknown | null, peer: string) {
   })
   return router.createCaller({
     user: null,
-    req: { headers: {}, socket: { remoteAddress: peer } },
+    req: { headers, socket: { remoteAddress: peer } },
   } as never)
 }
 
@@ -82,7 +82,8 @@ describe('auth.getHubAddresses', () => {
     expect(out.lanHttp).toBeNull()
     expect(out.public).toBe(PUBLIC)
     expect(out.publicOthers).toEqual([OTHER])
-    expect(out.hubId).toBe('hub-0123456789abcdef')
+    expect(out.hubId).toBeNull()
+    expect(out.version).toBeNull()
   })
 
   it('unknown roles answer nulls, never invented values', async () => {
@@ -108,5 +109,67 @@ describe('auth.getHubAddresses', () => {
     const out = await caller(FULL, '').getHubAddresses()
     expect(out.lanHttps).toBeNull()
     expect(out.lanHttp).toBeNull()
+  })
+
+  describe('LAN fields only to a caller really on the LAN', () => {
+    const lanHidden = async (peer: string, headers: Record<string, string> = {}) => {
+      const out = await caller(FULL, peer, headers).getHubAddresses()
+      expect(out.lanHttps).toBeNull()
+      expect(out.lanHttp).toBeNull()
+      expect(out.version).toBeNull()
+      expect(out.public).toBe(PUBLIC)
+    }
+
+    it('XFF claiming a LAN address from a public peer is ignored', async () => {
+      await lanHidden('203.0.113.7', { 'x-forwarded-for': '192.168.1.5' })
+    })
+
+    it('CF-Connecting-IP from a public peer is ignored', async () => {
+      await lanHidden('203.0.113.7', { 'cf-connecting-ip': '192.168.1.5' })
+    })
+
+    it('an IPv4-mapped LAN direct peer is LAN', async () => {
+      const out = await caller(FULL, '::ffff:192.168.1.5').getHubAddresses()
+      expect(out.lanHttps).toBe(LAN_HTTPS)
+      expect(out.version).toBe('1.2.3')
+    })
+
+    it('a Tailscale peer (vpn) gets no LAN fields', async () => {
+      await lanHidden('100.64.1.2')
+    })
+
+    it('an IPv6 ULA direct peer is LAN', async () => {
+      const out = await caller(FULL, 'fd00::5').getHubAddresses()
+      expect(out.lanHttps).toBe(LAN_HTTPS)
+    })
+
+    it('a loopback proxy forwarding nothing gets no LAN fields', async () => {
+      await lanHidden('127.0.0.1')
+    })
+
+    it('a loopback proxy forwarding a public client gets no LAN fields', async () => {
+      await lanHidden('127.0.0.1', { 'cf-connecting-ip': '198.51.100.9' })
+    })
+
+    it('a loopback proxy forwarding a LAN client (trusted header) is LAN', async () => {
+      const out = await caller(FULL, '127.0.0.1', {
+        'x-forwarded-for': '192.168.1.5',
+      }).getHubAddresses()
+      expect(out.lanHttps).toBe(LAN_HTTPS)
+    })
+  })
+
+  it('rate-limits repeated calls from one client', async () => {
+    const c = caller(FULL, '203.0.113.50')
+    let refused = false
+    for (let i = 0; i < 40; i += 1) {
+      try {
+        await c.getHubAddresses()
+      } catch {
+        refused = true
+        break
+      }
+    }
+    expect(refused).toBe(true)
   })
 })

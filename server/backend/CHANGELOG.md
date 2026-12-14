@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewer update checks no longer fail with 'Failed to parse manifest JSON' when no update matches the app
 - The hub reports its server version in system.info and every app in the apps list carries the version of its owning addon
 - New public auth.getHubAddresses: the hub id, version and its origins by kind (LAN https, LAN http, public, other public); the LAN ones only to a caller on a private address.
+- auth.getHubAddresses is rate limited and returns the LAN origins, hub id and version only to a caller provably on the LAN, never to an internet caller behind an untrusted reverse proxy.
 - A device whose secret was lost from the keychain no longer blocks its settings form; the field reads not set and saving it restores the device
 
 ## [0.1.133] - 2026-12-14
