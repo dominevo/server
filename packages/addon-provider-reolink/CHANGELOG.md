@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-14
+
 ### Added
 
 - A dual-lens TrackMix (standalone or behind a Home Hub/NVR) appears as one container with a Wide and a Tele camera; single-channel dual-lens cameras stay one camera

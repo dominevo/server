@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-esphome",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "ESPHome device-provider addon for Dominevo: one broker per board, spoken over the native API (Noise) with esphome-client",
   "keywords": [
     "dominevo",
@@ -36,7 +36,11 @@
       {
         "id": "provider-esphome",
         "dataFolders": [
-          { "path": "builder/envs", "policy": "never", "label": "ESPHome Builder toolchain environments (reinstalled on demand)" }
+          {
+            "path": "builder/envs",
+            "policy": "never",
+            "label": "ESPHome Builder toolchain environments (reinstalled on demand)"
+          }
         ],
         "integrationRole": "devices",
         "category": "providers",
@@ -68,7 +72,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.91"
+      "server": ">=0.1.132"
     }
   },
   "files": [

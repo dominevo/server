@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.51] - 2026-12-14
+
 ### Changed
 
 - A viewer test push that asks for the live view now carries a live view link, like a rule notification

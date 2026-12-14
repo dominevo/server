@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.131",
+  "version": "0.1.132",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,8 +68,28 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.103",
-        "@dominevo/addon-agent-ui": ">=0.1.59"
+        "@dominevo/addon-admin-ui": ">=0.1.104",
+        "@dominevo/addon-auth": ">=0.1.8",
+        "@dominevo/addon-benchmark": ">=0.1.7",
+        "@dominevo/addon-cloudflare": ">=0.1.6",
+        "@dominevo/addon-export-alexa": ">=0.1.10",
+        "@dominevo/addon-export-hap": ">=0.1.9",
+        "@dominevo/addon-export-onvif": ">=0.1.3",
+        "@dominevo/addon-matter-broker": ">=0.1.15",
+        "@dominevo/addon-media-library": ">=0.1.42",
+        "@dominevo/addon-model-studio": ">=0.1.6",
+        "@dominevo/addon-notifiers": ">=0.1.9",
+        "@dominevo/addon-post-analysis": ">=0.1.51",
+        "@dominevo/addon-provider-amcrest": ">=0.1.5",
+        "@dominevo/addon-provider-bosch": ">=0.1.8",
+        "@dominevo/addon-provider-enpal": ">=0.1.6",
+        "@dominevo/addon-provider-esphome": ">=0.1.7",
+        "@dominevo/addon-provider-hikvision": ">=0.1.6",
+        "@dominevo/addon-provider-homeassistant": ">=0.1.8",
+        "@dominevo/addon-provider-onvif": ">=0.1.4",
+        "@dominevo/addon-provider-personal-devices": ">=0.1.10",
+        "@dominevo/addon-provider-reolink": ">=0.1.9",
+        "@dominevo/addon-training": ">=0.1.7"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
