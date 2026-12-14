@@ -53,6 +53,9 @@ export interface DiscoveryCandidate {
   readonly selectable?: boolean
   /** Creation-form keys the operator must fill before this candidate can be adopted. */
   readonly needsParams?: readonly string[]
+  /** A HINT: the provider expects a container with one camera per lens (D1176). A model hint,
+   *  confirmed at adopt; absent = unknown. */
+  readonly multiLens?: boolean
 }
 
 /** Where an operator's create request came from, for a provider with several integrations. */
