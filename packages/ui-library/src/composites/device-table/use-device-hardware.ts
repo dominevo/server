@@ -14,7 +14,26 @@ import type { DeviceItemDevice } from '../device-item/helpers'
 
 export type HardwareById = ReadonlyMap<number, Readonly<Record<string, unknown>>>
 
+/**
+ * What the table knows about the hardware it asked for. `pending` and `failed` are NOT
+ * "no hardware": only an `answered` listing that carries nothing for a row says so.
+ * `idle` = nothing to ask (every row already carries its metadata).
+ */
+export type HardwareStatus = 'idle' | 'pending' | 'answered' | 'failed'
+
+export interface DeviceHardware {
+  readonly byId: HardwareById
+  readonly status: HardwareStatus
+}
+
 const NONE: HardwareById = new Map()
+
+/** True while `row`'s hardware is not known yet (asked and unanswered, or the ask failed). */
+export function isHardwareUnknown(row: DeviceItemDevice, hardware: DeviceHardware): boolean {
+  if (row.metadata !== null && row.metadata !== undefined) return false
+  if (hardware.byId.has(row.id)) return false
+  return hardware.status === 'pending' || hardware.status === 'failed'
+}
 
 /** The rows that still need their metadata: a slim row carries `null`. */
 export function idsMissingHardware(rows: readonly DeviceItemDevice[]): readonly number[] {
@@ -32,7 +51,8 @@ export function withHardware(row: DeviceItemDevice, byId: HardwareById): DeviceI
   return metadata === undefined ? row : { ...row, metadata }
 }
 
-export function useDeviceHardware(rows: readonly DeviceItemDevice[]): HardwareById {
+// Top-level rows only: accessory rows have no Hardware column.
+export function useDeviceHardware(rows: readonly DeviceItemDevice[]): DeviceHardware {
   const key = idsMissingHardware(rows).join(',')
   const input = useMemo(
     () => ({
@@ -41,13 +61,14 @@ export function useDeviceHardware(rows: readonly DeviceItemDevice[]): HardwareBy
     }),
     [key],
   )
-  const { data } = useDeviceManagerListAll(input, { enabled: key !== '' })
+  const { data, isError } = useDeviceManagerListAll(input, { enabled: key !== '' })
   return useMemo(() => {
-    if (data === undefined) return NONE
+    if (key === '') return { byId: NONE, status: 'idle' }
+    if (data === undefined) return { byId: NONE, status: isError === true ? 'failed' : 'pending' }
     const byId = new Map<number, Readonly<Record<string, unknown>>>()
     for (const row of data) {
       if (row.metadata !== null && row.metadata !== undefined) byId.set(row.id, row.metadata)
     }
-    return byId
-  }, [data])
+    return { byId, status: 'answered' }
+  }, [data, isError, key])
 }

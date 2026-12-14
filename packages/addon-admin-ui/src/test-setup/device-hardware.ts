@@ -9,6 +9,6 @@ vi.mock(
   '../../../ui-library/src/composites/device-table/use-device-hardware',
   async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>()
-    return { ...actual, useDeviceHardware: () => new Map() }
+    return { ...actual, useDeviceHardware: () => ({ byId: new Map(), status: 'idle' }) }
   },
 )

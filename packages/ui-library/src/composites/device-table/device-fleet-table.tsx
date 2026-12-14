@@ -70,7 +70,7 @@ import {
 import { groupTopLevelAndAccessories } from './group'
 import { hardwareLabel } from './hardware'
 import { deviceTypeLabel } from '../device-meta'
-import { useDeviceHardware, withHardware } from './use-device-hardware'
+import { isHardwareUnknown, useDeviceHardware, withHardware } from './use-device-hardware'
 import { LastSeen } from '../device-item/last-seen'
 import { LAST_SEEN_COLUMN_CLASS, lastSeenSortValue } from './last-seen-column'
 import { HardwareCell } from './hardware-cell'
@@ -483,6 +483,7 @@ interface FleetColumnArgs {
   readonly batchActive: boolean
   /** A row with the hardware identity the page's full listing answered for it. */
   readonly withHardware: (device: DeviceItemDevice) => DeviceItemDevice
+  readonly hardwareUnknown: (device: DeviceItemDevice) => boolean
   readonly headers: {
     readonly name: string
     readonly type: string
@@ -516,7 +517,7 @@ function SheetActions({
 }
 
 function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
-  const { cell, onDelete, batchActive, headers, withHardware: hardwareOf } = args
+  const { cell, onDelete, batchActive, headers, withHardware: hardwareOf, hardwareUnknown } = args
   const columns: FleetColumn[] = [
     (tree) => ({
       key: 'name',
@@ -566,7 +567,7 @@ function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
       header: headers.hardware,
       width: cn(COLUMN_BREAKPOINT_CLASS.manufacturer, 'w-40 max-w-[10rem]'),
       sortValue: (d) => hardwareLabel(hardwareOf(d))?.toLowerCase() ?? null,
-      render: (d) => <HardwareCell device={hardwareOf(d)} />,
+      render: (d) => <HardwareCell device={hardwareOf(d)} pending={hardwareUnknown(d)} />,
     }),
     () => ({
       key: 'lastSeen',
@@ -764,7 +765,11 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
   // on screen are asked for it (see `use-device-hardware.ts`).
   const hardware = useDeviceHardware(visible ?? all.topLevel.slice(0, pageSize))
   const hardwareOf = useCallback(
-    (device: DeviceItemDevice): DeviceItemDevice => withHardware(device, hardware),
+    (device: DeviceItemDevice): DeviceItemDevice => withHardware(device, hardware.byId),
+    [hardware],
+  )
+  const hardwareUnknown = useCallback(
+    (device: DeviceItemDevice): boolean => isHardwareUnknown(device, hardware),
     [hardware],
   )
 
@@ -775,6 +780,7 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
         onDelete: onDeleteDevice,
         batchActive,
         withHardware: hardwareOf,
+        hardwareUnknown,
         headers: {
           name: t('uiLibrary.deviceTable.name', 'Name'),
           type: t('uiLibrary.deviceTable.type', 'Type'),
@@ -786,7 +792,7 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
           delete: t('uiLibrary.deviceFleet.delete', 'Delete'),
         },
       }),
-    [cell, onDeleteDevice, batchActive, hardwareOf, t],
+    [cell, onDeleteDevice, batchActive, hardwareOf, hardwareUnknown, t],
   )
 
   const modelIds = useMemo(

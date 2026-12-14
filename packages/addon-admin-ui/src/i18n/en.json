@@ -8846,7 +8846,6 @@
       "name": "Name",
       "type": "Type",
       "hardware": "Hardware",
-      "features": "Features",
       "preview": "Preview",
       "status": "Status",
       "role": "Role",

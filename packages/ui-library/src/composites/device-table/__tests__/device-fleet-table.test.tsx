@@ -24,12 +24,16 @@ import { deviceIntegrationResolver } from '../device-integration'
 const fullListing = vi.hoisted(() => ({
   rows: null as readonly Record<string, unknown>[] | null,
   asked: [] as unknown[],
+  failed: false,
 }))
 
 vi.mock('../../../generated/system-hooks', () => ({
   useDeviceManagerListAll: (input: unknown, opts?: { enabled?: boolean }) => {
     if (opts?.enabled !== false) fullListing.asked.push(input)
-    return { data: opts?.enabled === false ? undefined : (fullListing.rows ?? undefined) }
+    return {
+      data: opts?.enabled === false ? undefined : (fullListing.rows ?? undefined),
+      isError: fullListing.failed,
+    }
   },
   useDeviceManagerGetDeviceUse: () => ({
     isLoading: false,
@@ -72,6 +76,7 @@ beforeEach(() => {
   localStorage.clear()
   fullListing.rows = null
   fullListing.asked = []
+  fullListing.failed = false
 })
 
 const mockTrpc = {
@@ -615,6 +620,25 @@ describe('<DeviceFleetTable> instance column, hardware and type', () => {
       '—',
     ])
     expect(fullListing.asked).toContainEqual({ deviceIds: [1, 2, 3], projection: 'full' })
+  })
+
+  it('an unanswered or failed hardware query is an empty cell, never the em-dash; only an answer with nothing says "—"', () => {
+    const devices = [dev(1, { metadata: null })]
+    // pending: the query has not answered
+    const pending = renderTable({ devices })
+    expect(column(pending.container, 'Hardware')).toEqual([''])
+    expect(pending.container.querySelector('[data-testid="hardware-pending"]')).not.toBeNull()
+    pending.unmount()
+    // failed
+    fullListing.failed = true
+    const failed = renderTable({ devices })
+    expect(column(failed.container, 'Hardware')).toEqual([''])
+    failed.unmount()
+    // answered, nothing for this row: the em-dash
+    fullListing.failed = false
+    fullListing.rows = []
+    const answered = renderTable({ devices })
+    expect(column(answered.container, 'Hardware')).toEqual(['—'])
   })
 
   it('asks nothing when every row already carries its metadata', () => {
