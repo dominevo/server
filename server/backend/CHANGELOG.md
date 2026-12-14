@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub reports its server version in system.info and every app in the apps list carries the version of its owning addon
 - Forgetting a cluster node also purges its device-history series, and forgetting an id that is not online cleans its data even when no row was left; the hub cannot be forgotten.
 - The expanded notification lists a camera's linked locks, lights and sirens again.
+- The linked-devices slot refuses a device that only reports on itself (battery, link) when its capabilities are known
 
 ## [0.1.132] - 2026-12-14
 

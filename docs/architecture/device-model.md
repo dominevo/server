@@ -1169,7 +1169,7 @@ Four questions used to share one comparison (`type === DeviceType.Container`), a
 
 - `isGroupingDevice(meta)`: a Container or a type in `CONTAINER_PRIMARY_CHILD_RULES` (heat pump, vehicle, personal device). It groups children and asks which one it stands for.
 - `isStructuralContainer(meta)` / `isStructuralContainerType(type)`: exactly `DeviceType.Container`. The location cascade, the container's own card, its children's "part of" label.
-- `isPickable(meta)`: an operator can pick it as a target. A container is picked through its children, unless it carries a function cap; battery, network-link, resync, device-admin-link and live-view-link are diagnostic (`DIAGNOSTIC_CAPS`) and do not count. A caller that has no cap list gets the type answer.
+- `isPickable(meta)`: an operator can pick it as a target. It is derived from caps: a device whose only caps are diagnostic (battery, network-link, resync, device-admin-link, live-view-link: `DIAGNOSTIC_CAPS`) is not a pick; one function cap makes it one. The cap list must be complete. A missing, null or empty list is unknown, not absent (D315), and gets the type answer: a container is picked through its children, every other type is pickable. No admin-ui or system fleet read carries a complete per-device cap list today (`DeviceInfo` has none; `getBindings` per device costs seconds, D648), so those callers still get the type answer until a bulk read exists.
 - `hasOwnStateType(type)`: it has state worth recording and transitions to register (history, `device-transitions`). A Container is a place.
 
 `scripts/check-no-raw-container-type.ts` refuses a new raw comparison outside `packages/types/src/device/` and the providers, which create containers. The viewer keeps its own copies until it adopts these.

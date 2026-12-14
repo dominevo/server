@@ -74,14 +74,25 @@ export function hasFunctionCap(caps: readonly string[]): boolean {
 
 /**
  * Whether an operator picks this device as a target (a link, a slot, a flow
- * step). A structural container is picked through its children; it becomes
- * pickable only when it carries a function cap of its own. A caller without
- * the cap list gets the type answer, which is today's.
+ * step). Derived from capabilities (planning#1204): a device whose ONLY caps
+ * are diagnostic (`DIAGNOSTIC_CAPS`) is not a pick; one function cap is enough.
+ *
+ * The cap list must be COMPLETE. A caller that holds only the caps it asked
+ * about (a per-cap registry index) must not pass them: a partial list reads as
+ * "diagnostic only".
+ *
+ * A cap list that is missing, null or empty is UNKNOWN, never "has none"
+ * (D315): the answer then falls back to the type's, which is the old one — a
+ * container is picked through its children, everything else is pickable. So a
+ * list that has not loaded yet never hides a device; the only device it can
+ * leave unpicked is a container whose function cap has not been read.
  */
 export function isPickable(meta: PickableSource | null | undefined): boolean {
   if (meta === null || meta === undefined) return false
-  if (!isStructuralContainerType(meta.type)) return true
-  return meta.caps !== null && meta.caps !== undefined && hasFunctionCap(meta.caps)
+  if (meta.caps !== null && meta.caps !== undefined && meta.caps.length > 0) {
+    return hasFunctionCap(meta.caps)
+  }
+  return !isStructuralContainerType(meta.type)
 }
 
 /**

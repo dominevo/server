@@ -196,12 +196,21 @@ async function impliedLinks(
     candidates,
   })
     .filter((id) => !picks.has(id))
-    .map((id) => ({ deviceId: id, name: rows.get(id)?.meta.name ?? null, health: 'ok' as const }))
+    .map((id) => ({
+      deviceId: id,
+      name: rows.get(id)?.meta.name ?? null,
+      health: 'ok' as const,
+    }))
 }
 
-function describeRefusal(deviceId: number, reason: 'self' | 'container' | 'unknown'): string {
+function describeRefusal(
+  deviceId: number,
+  reason: 'self' | 'container' | 'diagnostic-only' | 'unknown',
+): string {
   if (reason === 'self') return `${deviceId} is the camera itself`
   if (reason === 'container') return `${deviceId} is a container — pick its children`
+  if (reason === 'diagnostic-only')
+    return `${deviceId} only reports on itself (battery, link) — nothing to link`
   return `${deviceId} is not a device`
 }
 
