@@ -75,6 +75,8 @@ interface TabbedSettingsFormProps {
   readonly leadingTabs?: readonly LeadingSettingsTab[]
   /** Why the pending edits cannot be saved; shown in the Save bar, which keeps Save disabled. */
   readonly problem?: string
+  /** A refused write: shown in the bar, Save stays enabled. */
+  readonly notice?: string
   /** Operator text per field key, drawn under that field. */
   readonly fieldErrors?: Readonly<Record<string, string>>
 }
@@ -95,6 +97,7 @@ export function TabbedSettingsForm({
   hideSaveBar = false,
   leadingTabs = [],
   problem,
+  notice,
   fieldErrors,
 }: TabbedSettingsFormProps) {
   // The tab strip and the section grouping are the engine's: the same plan the viewer draws.
@@ -205,6 +208,7 @@ export function TabbedSettingsForm({
       onDiscard={() => onDiscard(pendingKeys)}
       saving={disabled}
       problem={problem}
+      notice={notice}
     />
   )
 

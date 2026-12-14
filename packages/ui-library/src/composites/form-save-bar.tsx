@@ -34,6 +34,11 @@ export interface FormSaveBarProps {
    * invalid is never left without a way out.
    */
   readonly problem?: string
+  /**
+   * Something the operator should know that does NOT stop Save (a write the provider refused:
+   * pressing Save again retries it). Shown instead of the count; `problem` wins when both are set.
+   */
+  readonly notice?: string
 }
 
 export function FormSaveBar({
@@ -44,13 +49,14 @@ export function FormSaveBar({
   saveLabel,
   discardLabel,
   problem,
+  notice,
 }: FormSaveBarProps): JSX.Element | null {
   const t = useUiText()
   if (pendingCount <= 0) return null
 
   return (
     <div className="sticky bottom-0 z-10 -mb-3 flex items-center justify-between gap-3 rounded-lg border border-primary/40 bg-surface px-3 py-2 shadow-sm">
-      {problem === undefined ? (
+      {problem === undefined && notice === undefined ? (
         <span className="text-xs text-foreground">
           {t(
             'uiLibrary.formSaveBar.unsavedChanges',
@@ -63,7 +69,7 @@ export function FormSaveBar({
         </span>
       ) : (
         <span role="alert" className="text-xs text-danger">
-          {problem}
+          {problem ?? notice}
         </span>
       )}
       <div className="flex items-center gap-2">

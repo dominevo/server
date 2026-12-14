@@ -44,7 +44,7 @@ function Harness({
     isAdmin: true,
     onDroppedKeys: () => undefined,
   })
-  const { problem, fieldErrors } = useFormProblems(form)
+  const { problem, notice, fieldErrors } = useFormProblems(form)
   latest = form
   return (
     <TabbedSettingsForm
@@ -56,6 +56,7 @@ function Harness({
       onDiscard={form.discard}
       disabled={form.saving}
       problem={problem}
+      notice={notice}
       fieldErrors={fieldErrors}
     />
   )
@@ -115,6 +116,16 @@ describe('a blocked or failed Save says why', () => {
     // ...and only it: the other writer's key landed and is not re-pended.
     expect(latest?.pendingKeys).toEqual(['name'])
     expect(execute).toHaveBeenCalledTimes(1)
+
+    // A refusal is not a rule: Save stays enabled, and a second Save retries only the failing key.
+    const retry = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    expect(retry.disabled).toBe(false)
+    fireEvent.click(retry)
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(2))
+    const changes = execute.mock.calls[1]?.[0][0]?.input['changes']
+    expect(Array.isArray(changes) ? changes.map((c: { key: string }) => c.key) : []).toEqual([
+      'name',
+    ])
 
     // Editing the refused field retires its message.
     await act(async () => {
