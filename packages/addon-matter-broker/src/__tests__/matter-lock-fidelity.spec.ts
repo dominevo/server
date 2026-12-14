@@ -5,7 +5,7 @@
  * fire once per transition.
  */
 import { DeviceType, EventCategory } from '@dominevo/types'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MatterAttributeId } from '../matter-attr-decode.js'
 import { MatterClusterId } from '../matter-cluster-mapping.js'
 import { DoorLockEventId } from '../matter-event-decode.js'
@@ -107,5 +107,43 @@ describe('DoorState attribute faults', () => {
     report(MatterAttributeId.DoorState, 2)
     expect(fireTypes(fx)[0]).toContain('door-jammed')
     expect(await stateOf(fx.providers, 'lock-control')).toBe('jammed')
+  })
+})
+
+describe('guards', () => {
+  it('an endpoint without event-emitter fires nothing for a DoorState fault', async () => {
+    const fx = await activeEndpoint({ type: DeviceType.Lock, capabilities: ['lock-control'] })
+    report(MatterAttributeId.DoorState, 5)
+    expect(fireTypes(fx)).toHaveLength(0)
+    expect(fx.providers.has('event-emitter')).toBe(false)
+  })
+
+  it('a LockJammed alarm older than the replay window does not latch', async () => {
+    const fx = await activeEndpoint(lockOnly)
+    report(MatterAttributeId.LockState, 1)
+    matterNodes.recordEvent('b1', {
+      nodeId: '1',
+      endpointId: 1,
+      clusterId: MatterClusterId.DoorLock,
+      eventId: DoorLockEventId.DoorLockAlarm,
+      eventNumber: null,
+      timestampMs: Date.now() - 60 * 60_000,
+      value: { alarmCode: 0 },
+    })
+    expect(await stateOf(fx.providers, 'lock-control')).toBe('locked')
+  })
+
+  it('a replayed DoorState fault fires nothing', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(1_000_000)
+      report(MatterAttributeId.DoorState, 5)
+      report(MatterAttributeId.DoorState, 2)
+      vi.setSystemTime(9_000_000)
+      const fx = await activeEndpoint(lockOnly)
+      expect(fireTypes(fx)).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

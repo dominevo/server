@@ -439,9 +439,10 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
   /**
    * Jam bookkeeping and the door faults an attribute carries alone. A definite
    * LockState (Locked / Unlocked / Unlatched) clears a latched jam; DoorJammed
-   * latches one. DoorJammed / DoorForcedOpen / DoorAjar fire an event only on a
-   * transition of the attribute, and never for a replayed cache entry: the
-   * DoorStateChange event decode drops those three, so one transition fires once.
+   * latches one. DoorJammed / DoorForcedOpen / DoorAjar fire an event when the
+   * attribute CHANGES to them (the first live report after boot counts: a real
+   * fault the operator wants to know), never for a replayed cache entry: the
+   * DoorStateChange event decode drops those three, so one change fires once.
    */
   private trackJamAndDoor(
     report: MatterAttributeReport,
@@ -562,6 +563,7 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
     data: Readonly<Record<string, unknown>>,
     timestamp: number,
   ): void {
+    if (!this.registeredCaps.has('event-emitter')) return
     const fire: EventFire = {
       deviceId: this.id,
       eventType,
