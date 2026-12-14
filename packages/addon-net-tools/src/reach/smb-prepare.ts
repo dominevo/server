@@ -108,6 +108,8 @@ export interface SmbRuntime {
   advert(): NetShareBackend
   /** Starts preparing; resolves when done. Callers never await it on the init path. */
   start(): Promise<void>
+  /** Starts again only from `unavailable`; in any other state it answers the current state and changes nothing. */
+  retry(): Promise<void>
 }
 
 export function createSmbRuntime(d: SmbRuntimeDeps): SmbRuntime {
@@ -134,5 +136,6 @@ export function createSmbRuntime(d: SmbRuntimeDeps): SmbRuntime {
   return {
     advert: () => ({ protocol: 'smb', client: 'python', ...current }),
     start: run,
+    retry: () => (current.state === 'unavailable' ? run() : Promise.resolve()),
   }
 }

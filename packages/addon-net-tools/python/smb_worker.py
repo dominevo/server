@@ -360,9 +360,9 @@ def op_write(s: Session, req: Dict[str, Any], stdin: BinaryIO, stderr: BinaryIO)
         raise Refusal("exists", "%s already exists" % req["target"].rsplit("/", 1)[-1])
     if present and is_dir(s, target):
         raise Refusal("failed", "%s is a folder" % req["target"].rsplit("/", 1)[-1])
-    # A `.part` left by an interrupted write is ours by name: clear it so the exclusive open works.
+    # A `.part` already there is not ours: never delete a file this run did not create.
     if exists(s, part):
-        s.smbclient.remove(part, **s.opts())
+        raise Refusal("exists", "%s already exists" % req["path"].rsplit("/", 1)[-1])
     handle = s.smbclient.open_file(part, mode="xb", **s.opts())
     event(stderr, {"event": "opened"})
     written = 0

@@ -145,7 +145,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
             smb.advert(),
           ],
           retryBackend: async (protocol) => {
-            if (protocol === 'smb') void smb.start()
+            if (protocol === 'smb') void smb.retry()
           },
         }),
       },

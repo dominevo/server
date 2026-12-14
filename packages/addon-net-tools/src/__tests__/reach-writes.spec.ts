@@ -28,6 +28,7 @@ describe('net-reach writes over a real SSH server', () => {
       { path: '/share/empty' },
       { path: '/share/a.txt', bytes: Buffer.from('alpha') },
       { path: '/share/b.txt', bytes: Buffer.from('bravo') },
+      { path: '/share/report.pdf.part', bytes: Buffer.from('a real user file') },
     ])
     bytes = await loopbackPeerBytes()
     const scan = await scanSshHostKey('127.0.0.1', server.port)
@@ -100,6 +101,7 @@ describe('net-reach writes over a real SSH server', () => {
       '/share/b.txt',
       '/share/full',
       '/share/full/keep.txt',
+      '/share/report.pdf.part',
       '/share/tree',
       '/share/tree/sub',
       '/share/tree/sub/deep.txt',
@@ -296,6 +298,23 @@ describe('net-reach writes over a real SSH server', () => {
       kind: 'refused',
     })
     expect(server.paths()).toContain('/share/tree/top.txt')
+  })
+
+  it.each([
+    'create',
+    'replace',
+  ] as const)('a %s never deletes a .part this run did not create: it refuses as exists', async (mode) => {
+    const ticket = await ticketOf(UPLOAD)
+    expect(
+      await provider().shareWriteFromTicket({
+        route: sftp(),
+        path: '/share/report.pdf',
+        ticket,
+        mode,
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'exists' })
+    expect(server.bytesAt('/share/report.pdf.part')?.toString()).toBe('a real user file')
+    expect(server.paths()).not.toContain('/share/report.pdf')
   })
 
   it('replace overwrites an existing file with exactly the new bytes and leaves no .part', async () => {

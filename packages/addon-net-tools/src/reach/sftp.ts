@@ -438,12 +438,9 @@ export async function sftpOpenWrite(
         })
     }
   }
-  // A `.part` left by an interrupted write is ours by name: clear it so `wx` can open.
+  // A `.part` already there is not ours: never delete a file this run did not create.
   const stale = await pathExists(session.sftp, written)
-  if (stale === true) {
-    const cleared = await sftpUnlink(session.sftp, written)
-    if (cleared !== null) return refuse(cleared)
-  } else if (stale !== false) return refuse(stale)
+  if (stale !== false) return refuse(stale === true ? taken(written) : stale)
   const stream = session.sftp.createWriteStream(written, { flags: 'wx' })
   // The `wx` open is the real test of the name: the look above can lose a race. Waiting for
   // it means a stream is handed out only once its file exists, and a lost race is a refusal

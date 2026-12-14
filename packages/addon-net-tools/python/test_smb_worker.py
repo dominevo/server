@@ -348,14 +348,17 @@ class Transfers(unittest.TestCase):
         self.assertEqual((r.events[0]["reason"], len(r.events)), ("exists", 1))
         self.assertFalse(c.has("/f.bin.part"))
 
-    def test_write_replace_clears_a_stale_part_and_refuses_a_folder(self) -> None:
-        c = FakeClient()
-        c.put("/f.bin", b"old")
-        c.put("/f.bin.part", b"stale")
-        r = run(c, request("write", path="/f.bin.part", target="/f.bin", mode="replace"), b"new")
-        self.assertTrue(r.events[-1]["ok"])
-        self.assertEqual(c.data("/f.bin.part"), b"new")
-        self.assertEqual(c.data("/f.bin"), b"old")
+    def test_write_never_deletes_a_part_this_run_did_not_create(self) -> None:
+        for mode in ("create", "replace"):
+            c = FakeClient()
+            c.put("/f.bin", b"old")
+            c.put("/f.bin.part", b"a real user file")
+            r = run(c, request("write", path="/f.bin.part", target="/f.bin", mode=mode), b"new")
+            self.assertEqual((r.events[0]["reason"], len(r.events)), ("exists", 1))
+            self.assertEqual(c.data("/f.bin.part"), b"a real user file")
+            self.assertEqual(c.data("/f.bin"), b"old")
+
+    def test_write_replace_refuses_a_folder(self) -> None:
         c = FakeClient()
         c.put("/f.bin", directory=True)
         r = run(c, request("write", path="/f.bin.part", target="/f.bin", mode="replace"), b"new")

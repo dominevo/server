@@ -127,4 +127,38 @@ describe('the SMB runtime', () => {
     await runtime.start()
     expect(runtime.advert().state).toBe('ready')
   })
+
+  it('retry leaves a ready or preparing backend alone and restarts only an unavailable one', async () => {
+    const ready: (string | null)[] = []
+    let installs = 0
+    let fail = true
+    const runtime = createSmbRuntime({
+      prepare: {
+        deps: {
+          ensurePython: async () => '/py/bin/python3',
+          installPythonRequirements: async () => {
+            installs += 1
+            if (fail) throw new Error('offline')
+          },
+        },
+        logger: silentLogger(),
+        pythonDir: '/pkg/python',
+        runPython: async () => ({ ok: true, output: '' }),
+      },
+      onReady: (python) => ready.push(python),
+    })
+    await runtime.retry() // still preparing (never started): no-op
+    expect(installs).toBe(0)
+    await runtime.start()
+    expect(runtime.advert().state).toBe('unavailable')
+    fail = false
+    await runtime.retry() // unavailable: restarts
+    expect(runtime.advert().state).toBe('ready')
+    expect(installs).toBe(2)
+    const before = ready.length
+    await runtime.retry() // ready: must not unregister or reinstall
+    expect(installs).toBe(2)
+    expect(ready.length).toBe(before)
+    expect(runtime.advert().state).toBe('ready')
+  })
 })
