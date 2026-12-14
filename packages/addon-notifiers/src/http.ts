@@ -38,15 +38,16 @@ export class AttachmentTimeoutError extends Error {
   }
 }
 
-/** Host and route of `url` without query, userinfo or token-like segments, safe to log. */
+/**
+ * Where an attachment came from, safe to log by construction: the host and the
+ * file extension only. No userinfo, route segment, query or fragment survives.
+ */
 export function describeAttachmentSource(url: string): string {
   try {
     const u = new URL(url)
-    const route = u.pathname
-      .split('/')
-      .map((seg) => (seg.length >= 32 && /^[\w-]+$/.test(seg) ? ':id' : seg))
-      .join('/')
-    return `${u.host}${route}`
+    const last = u.pathname.split('/').pop() ?? ''
+    const ext = /\.([A-Za-z0-9]{1,5})$/.exec(last)?.[1]
+    return `${u.host}/…/*${ext === undefined ? '' : `.${ext}`}`
   } catch {
     return 'unparseable url'
   }
@@ -88,7 +89,7 @@ export async function fetchAttachmentBytes(
   try {
     const res = await fetch(url, { method: 'GET', signal: controller.signal })
     if (!res.ok) {
-      throw new Error(`attachment fetch failed: HTTP ${res.status} ${res.statusText}`)
+      throw new Error(`HTTP ${res.status} ${res.statusText}`)
     }
 
     const declared = res.headers.get('content-length')

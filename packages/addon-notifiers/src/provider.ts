@@ -116,6 +116,10 @@ export function stripUrls(message: string): string {
 }
 
 /** An error's message, with every URL removed — the only form returned or logged. */
+function errMsg(err: unknown): string {
+  return stripUrls(err instanceof Error ? err.message : String(err))
+}
+
 /** An attachment fetch that failed: keeps which kind and which source it was for. */
 class AttachmentWaitError extends Error {
   constructor(
@@ -134,10 +138,6 @@ class AttachmentWaitError extends Error {
         : `failed: ${errMsg(this.cause)}`
     }`
   }
-}
-
-function errMsg(err: unknown): string {
-  return stripUrls(err instanceof Error ? err.message : String(err))
 }
 
 /** The canned notification `testTarget` sends when the caller omits a sample. */

@@ -100,7 +100,10 @@ describe('an attachment fetch timeout', () => {
         priority: 3,
         deviceId: 615,
         attachments: [
-          { mediaType: 'image', url: 'https://hub.example:4443/media/snap.jpg?token=SECRET' },
+          {
+            mediaType: 'image',
+            url: 'https://u:PW@hub.example:4443/media/SHORTTOK/a.b.c/snap.jpg?token=SECRET#FRAG',
+          },
         ],
       },
     })
@@ -109,7 +112,7 @@ describe('an attachment fetch timeout', () => {
 
     expect(result.success).toBe(false)
     expect(result.error).toBe(
-      `attachment fetch failed: image from hub.example:4443/media/snap.jpg timed out after ${DEFAULT_OUTPUT_TIMEOUT_MS} ms`,
+      `attachment fetch failed: image from hub.example:4443/…/*.jpg timed out after ${DEFAULT_OUTPUT_TIMEOUT_MS} ms`,
     )
     const warn = lines.find((l) => l.message === 'attachment fetch failed')
     expect(warn?.extras?.tags).toEqual({ deviceId: 615 })
@@ -119,6 +122,37 @@ describe('an attachment fetch timeout', () => {
       mediaType: 'image',
       sent: false,
     })
-    expect(JSON.stringify(warn)).not.toContain('SECRET')
+    const seen = JSON.stringify([result, warn])
+    for (const secret of ['SECRET', 'PW', 'SHORTTOK', 'a.b.c', 'FRAG']) {
+      expect(seen).not.toContain(secret)
+    }
+  })
+})
+
+describe('an attachment fetch HTTP failure', () => {
+  it('reads one attachment fetch failed, not a doubled phrase', async () => {
+    vi.stubGlobal('fetch', async () => new Response('', { status: 404, statusText: 'Not Found' }))
+    const descriptors = [adapter.descriptor]
+    const store = TargetStore.of((await makeNotifiersRecords(descriptors)).records, descriptors)
+    const provider = createNotificationOutputProvider({
+      store,
+      adapters: [adapter],
+      logger: capturingLogger([]),
+    })
+    await store.upsert(TARGET)
+    const result = await provider.send({
+      targetId: 'hook-1',
+      notification: {
+        title: 't',
+        body: 'b',
+        format: 'text',
+        priority: 3,
+        deviceId: 615,
+        attachments: [{ mediaType: 'image', url: 'https://hub.example/x/snap.jpg' }],
+      },
+    })
+    expect(result.error).toBe(
+      'attachment fetch failed: image from hub.example/…/*.jpg failed: HTTP 404 Not Found',
+    )
   })
 })
