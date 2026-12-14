@@ -112,11 +112,26 @@ describe('what a person may browse is judged per node', () => {
     expect(hosts.find((h) => h.hostId === host.id)?.shares[0]?.unbrowsableReason).toBeNull()
   })
 
+  it('listProtocols for a silent node answers unknown, as listReachNodes does', async () => {
+    const fx = hubFixture()
+    fx.setBackendsOf('node-02', 'unreachable')
+    expect(await fx.files.listProtocols({ reachNodeId: 'node-02' })).toEqual({
+      known: false,
+      protocols: [],
+    })
+  })
+
   it('listProtocols for a node lists what that node has ready, not what the hub serves', async () => {
     const fx = hubFixture()
     fx.setBackendsOf('node-02', [SFTP, smb('ready')])
     fx.setBackendsOf('node-03', [SFTP, smb('preparing')])
-    expect(await fx.files.listProtocols({ reachNodeId: 'node-02' })).toEqual(['smb', 'sftp'])
-    expect(await fx.files.listProtocols({ reachNodeId: 'node-03' })).toEqual(['sftp'])
+    expect(await fx.files.listProtocols({ reachNodeId: 'node-02' })).toEqual({
+      known: true,
+      protocols: ['smb', 'sftp'],
+    })
+    expect(await fx.files.listProtocols({ reachNodeId: 'node-03' })).toEqual({
+      known: true,
+      protocols: ['sftp'],
+    })
   })
 })

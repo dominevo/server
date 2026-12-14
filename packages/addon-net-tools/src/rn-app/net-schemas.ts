@@ -36,7 +36,10 @@ export const NET_SHARE_PROTOCOLS = ['smb', 'sftp', 'webdav', 'nfs', 'ftp', 'ftps
 const ShareProtocolSchema = z.enum(NET_SHARE_PROTOCOLS)
 export type NetShareProtocol = z.infer<typeof ShareProtocolSchema>
 /** `net-files.listProtocols`: the protocols a backend on this hub serves. */
-export const ProtocolListSchema = z.array(ShareProtocolSchema).readonly()
+export const ProtocolListSchema = z.object({
+  known: z.boolean(),
+  protocols: z.array(ShareProtocolSchema).readonly(),
+})
 
 export const HostKeySchema = z.object({ keyType: z.string(), sha256: z.string() })
 export type HostKey = z.infer<typeof HostKeySchema>

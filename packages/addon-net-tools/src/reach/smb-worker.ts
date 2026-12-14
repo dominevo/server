@@ -158,6 +158,8 @@ interface Closed {
 
 interface Launched {
   readonly child: WorkerProcess
+  /** Masks this connection's password in any text that leaves the worker. */
+  readonly scrub: (text: string) => string
   /** The first event the worker reported, or `null` when it closed without one. */
   readonly first: Promise<WorkerEvent | null>
   readonly closed: Promise<Closed>
@@ -240,7 +242,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
         minDialect: rest.minDialect,
       })}\n`,
     )
-    return { child, first, closed }
+    return { child, first, closed, scrub }
   }
 
   const exitedWithout = (closed: Closed): WorkerRefusal =>
@@ -249,14 +251,17 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       `the SMB worker exited (${closed.code ?? 'no code'}) without an answer: ${closed.tail.trim() || 'no output'}`,
     )
 
-  const refusalOf = (event: WorkerEvent): WorkerRefusal | null =>
-    'ok' in event && event.ok === false ? refusal(event.reason, event.detail, event.status) : null
+  /** Defence in depth: the worker scrubs its own text, and the node masks the password again. */
+  const refusalOf = (event: WorkerEvent, scrub: (text: string) => string): WorkerRefusal | null =>
+    'ok' in event && event.ok === false
+      ? refusal(event.reason, scrub(event.detail), event.status)
+      : null
 
   return {
     call: async (conn, request) => {
       const noSignIn = signInRefusal(conn.signIn)
       if (noSignIn !== null) return noSignIn
-      const { child, closed } = launch(conn, request)
+      const { child, closed, scrub } = launch(conn, request)
       let stdout = ''
       child.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8')
@@ -281,7 +286,8 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
         return refusal('failed', 'the SMB worker answered something that is not JSON')
       }
       const failed = RefusalBodySchema.safeParse(json)
-      if (failed.success) return refusal(failed.data.reason, failed.data.detail, failed.data.status)
+      if (failed.success)
+        return refusal(failed.data.reason, scrub(failed.data.detail), failed.data.status)
       const answered = z.looseObject({ ok: z.literal(true) }).safeParse(json)
       if (!answered.success) return refusal('failed', 'the SMB worker answered an unknown shape')
       return { kind: 'answer', body: answered.data }
@@ -289,11 +295,11 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
     openRead: async (conn, path) => {
       const noSignIn = signInRefusal(conn.signIn)
       if (noSignIn !== null) return noSignIn
-      const { child, first, closed } = launch(conn, { op: 'read', path })
+      const { child, first, closed, scrub } = launch(conn, { op: 'read', path })
       child.stdin.end()
       const head = await first
       if (head === null) return exitedWithout(await closed)
-      const refused = refusalOf(head)
+      const refused = refusalOf(head, scrub)
       if (refused !== null) {
         await closed
         return refused
@@ -310,7 +316,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
           out.destroy(
             new Error(
               result !== null && 'ok' in result && !result.ok
-                ? result.detail
+                ? scrub(result.detail)
                 : exitedWithout(done).detail,
             ),
           )
@@ -330,10 +336,10 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
     openWrite: async (conn, request) => {
       const noSignIn = signInRefusal(conn.signIn)
       if (noSignIn !== null) return noSignIn
-      const { child, first, closed } = launch(conn, request)
+      const { child, first, closed, scrub } = launch(conn, request)
       const head = await first
       if (head === null) return exitedWithout(await closed)
-      const refused = refusalOf(head)
+      const refused = refusalOf(head, scrub)
       if (refused !== null) {
         child.stdin.end()
         await closed
@@ -346,7 +352,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
           const done = await closed
           const result = done.outcome
           if (result === null) return exitedWithout(done)
-          return 'ok' in result && result.ok ? null : refusalOf(result)
+          return 'ok' in result && result.ok ? null : refusalOf(result, scrub)
         },
         stop: async () => {
           child.kill('SIGKILL')

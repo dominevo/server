@@ -351,7 +351,11 @@ export const netFilesCapability = {
         /** The node the share is reached from; absent asks the hub's own backends. */
         reachNodeId: z.string().min(1).optional(),
       }),
-      z.array(NetShareProtocolSchema).readonly(),
+      z.object({
+        /** `false`: the node did not answer, so what it serves is not known (never "serves nothing"). */
+        known: z.boolean(),
+        protocols: z.array(NetShareProtocolSchema).readonly(),
+      }),
       {
         kind: 'query',
         ...OWN,

@@ -150,7 +150,6 @@ export interface ShareBackendRegistry {
   protocols(): readonly NetShareProtocol[]
   /** Throws `UnknownShareProtocolError` for a protocol nothing serves. */
   resolve(protocol: string): ShareBackend
-  resolveForShare(share: { readonly protocol: string }): ShareBackend
   /** A client that became usable after start (a prepared SMB worker). */
   register(backend: ShareBackend): void
   /** A client that stopped being usable. */
@@ -170,7 +169,6 @@ export function createShareBackendRegistry(
   return {
     protocols: () => NET_SHARE_PROTOCOLS.filter((p) => byProtocol.has(p)),
     resolve,
-    resolveForShare: (share) => resolve(share.protocol),
     register: (backend) => {
       byProtocol.set(backend.protocol, backend)
     },

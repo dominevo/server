@@ -358,8 +358,11 @@ describe('net-files', () => {
 
   it('offers only the protocols a backend serves', async () => {
     const fx = hubFixture()
-    expect(await fx.files.listProtocols({})).toEqual(['sftp'])
-    expect(await fx.files.listProtocols({ reachNodeId: 'node-02' })).toEqual(['sftp'])
+    expect(await fx.files.listProtocols({})).toEqual({ known: true, protocols: ['sftp'] })
+    expect(await fx.files.listProtocols({ reachNodeId: 'node-02' })).toEqual({
+      known: true,
+      protocols: ['sftp'],
+    })
   })
 
   it('names why a share cannot be browsed', async () => {

@@ -9,13 +9,13 @@ import {
 } from '../reach/share-backend.js'
 
 describe('share backend registry', () => {
-  it('resolves a share by its one protocol field', () => {
-    expect(shareBackends.resolveForShare({ protocol: 'sftp' })).toBe(sftpShareBackend)
+  it('resolves a protocol to its backend', () => {
+    expect(shareBackends.resolve('sftp')).toBe(sftpShareBackend)
   })
 
   it('refuses an unknown protocol by name with a typed error', () => {
     expect(() => shareBackends.resolve('smb')).toThrow(UnknownShareProtocolError)
-    expect(() => shareBackends.resolveForShare({ protocol: 'gopher' })).toThrow(/"gopher"/)
+    expect(() => shareBackends.resolve('gopher')).toThrow(/"gopher"/)
   })
 
   it('refuses a known protocol no backend was registered for', () => {

@@ -207,6 +207,17 @@ export const NetShareRouteSchema = z.discriminatedUnion('protocol', [
 ])
 export type NetShareRoute = z.infer<typeof NetShareRouteSchema>
 
+/**
+ * The protocols a route can carry: one list for every place that names them. A route variant added
+ * above without a name here (or the reverse) fails the assertion below, so a third protocol cannot drift.
+ */
+export const NET_ROUTABLE_PROTOCOLS = ['sftp', 'smb'] as const
+export const NetRoutableProtocolSchema = z.enum(NET_ROUTABLE_PROTOCOLS)
+export type NetRoutableProtocol = z.infer<typeof NetRoutableProtocolSchema>
+type SameProtocols<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never
+export const ROUTE_PROTOCOLS_MATCH: SameProtocols<NetShareRoute['protocol'], NetRoutableProtocol> =
+  true
+
 /** How a write treats a name that is taken: `create` refuses it, `replace` overwrites it atomically. */
 export const NetShareWriteModeSchema = z.enum(['create', 'replace'])
 export type NetShareWriteMode = z.infer<typeof NetShareWriteModeSchema>
@@ -227,7 +238,7 @@ export type NetReachProbeResult = z.infer<typeof NetReachProbeResultSchema>
 
 /** Which client carries a share protocol on a node, and whether it can be used now. */
 export const NetShareBackendSchema = z.object({
-  protocol: z.enum(['sftp', 'smb']),
+  protocol: NetRoutableProtocolSchema,
   /** `builtin` ships in the addon; `python` is an embedded interpreter with a pinned library; `js` is reserved. */
   client: z.enum(['builtin', 'python', 'js']),
   /** `preparing`: the client is being installed; `unavailable`: it cannot be on this node (`detail` says why). */
@@ -447,7 +458,7 @@ export const netReachCapability = {
     }),
     /** Try to prepare a share client that is `unavailable` again (pip may have been offline); answers what the node serves now. */
     retryShareBackend: method(
-      z.object({ protocol: z.enum(['sftp', 'smb']) }),
+      z.object({ protocol: NetRoutableProtocolSchema }),
       z.array(NetShareBackendSchema).readonly(),
       { kind: 'mutation', auth: 'admin' },
     ),

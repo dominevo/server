@@ -197,6 +197,19 @@ describe('the smb share backend: the password', () => {
     expect(JSON.stringify(result)).not.toContain(PASSWORD)
   })
 
+  it('is scrubbed from a refusal detail the worker itself reported', async () => {
+    const { backend } = rig(
+      {},
+      {
+        refuse: () => ({ reason: 'failed', detail: `the server said bad password ${PASSWORD}` }),
+      },
+    )
+    const result = await backend.stat(conn, '/f')
+    expect(result).toMatchObject({ kind: 'refused', reason: 'failed' })
+    expect(JSON.stringify(result)).not.toContain(PASSWORD)
+    expect(JSON.stringify(result)).toContain('***')
+  })
+
   it('a probe sends the connection settings the share asked for', async () => {
     const { backend, smb } = rig()
     await backend.probe({

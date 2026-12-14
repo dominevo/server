@@ -119,15 +119,18 @@ export function useBrowsable(): NetData<readonly NetBrowsableHostRow[]> {
 export function useProtocols(reachNodeId?: string): NetData<readonly NetShareProtocol[]> {
   const client = useCapClient()
   // A host reached through a node is judged by what THAT node serves, not by the hub.
-  return useNetRead(`protocols:${reachNodeId ?? 'hub'}`, async () =>
-    ProtocolListSchema.parse(
+  return useNetRead(`protocols:${reachNodeId ?? 'hub'}`, async () => {
+    const answer = ProtocolListSchema.parse(
       await client.query(
         'netFiles',
         'listProtocols',
         reachNodeId === undefined ? NO_INPUT : { reachNodeId },
       ),
-    ),
-  )
+    )
+    // A silent node is an error with a retry, never an empty list that reads as "serves nothing".
+    if (!answer.known) throw new Error(`the node ${reachNodeId ?? ''} did not answer`)
+    return answer.protocols
+  })
 }
 
 export type { NetActions } from './net-actions.js'

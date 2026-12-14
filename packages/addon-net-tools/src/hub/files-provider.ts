@@ -1,5 +1,5 @@
 import { posix } from 'node:path'
-import { NET_SHARE_PROTOCOLS } from '@dominevo/types'
+import { NET_SHARE_PROTOCOLS, NetRoutableProtocolSchema } from '@dominevo/types'
 import type {
   INetFilesProvider,
   IScopedLogger,
@@ -121,9 +121,8 @@ const refuse = (
 const DEFAULT_SMB_PORT = 445
 
 /** What `listBrowsable` and the form need to know about a share protocol on the node that serves it. */
-const ROUTABLE_PROTOCOLS: readonly NetShareProtocol[] = ['sftp', 'smb']
-
-const isRoutable = (protocol: NetShareProtocol): boolean => ROUTABLE_PROTOCOLS.includes(protocol)
+const isRoutable = (protocol: NetShareProtocol): boolean =>
+  NetRoutableProtocolSchema.safeParse(protocol).success
 
 export type RouteResolver = (
   owner: string,
@@ -323,12 +322,16 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     offerDownloadStream: (input) => streamOffer('offerDownloadStream', input),
     offerUploadStream: (input) => streamOffer('offerUploadStream', input),
     listProtocols: async ({ reachNodeId }) => {
-      if (reachNodeId === undefined) return shareBackends.protocols()
+      if (reachNodeId === undefined) return { known: true, protocols: shareBackends.protocols() }
       const adverts = await backendsOf(reachNodeId)
-      if (adverts === null) return ROUTABLE_PROTOCOLS
-      return NET_SHARE_PROTOCOLS.filter((p) =>
-        adverts.some((a) => a.protocol === p && a.state === 'ready'),
-      )
+      // A silent node is unknown, as `listReachNodes` says: never a list that reads as present.
+      if (adverts === null) return { known: false, protocols: [] }
+      return {
+        known: true,
+        protocols: NET_SHARE_PROTOCOLS.filter((p) =>
+          adverts.some((a) => a.protocol === p && a.state === 'ready'),
+        ),
+      }
     },
     listBrowsable: async ({ caller }) => {
       const hosts = await registry.list(caller.userId)
