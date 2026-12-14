@@ -1,0 +1,390 @@
+import {
+  LockCredentialKindSchema,
+  type LockCredential,
+  type LockCredentialKind,
+  type LockCredentialsChangeResult,
+  type LockCredentialsRefreshResult,
+  type LockCredentialsRefusal,
+  type LockCredentialsStatus,
+  type LockUser,
+} from '@dominevo/types'
+
+/**
+ * The users of a Matter lock and the credentials each holds (planning#1234, D1182).
+ *
+ * The lock is the authority (D62): every change is a DoorLock command, and the slice only
+ * mirrors what the lock accepted. The table is walked ONLY by `refreshUsers`, which the
+ * operator triggers - a battery lock is woken by every read (planning#793), so nothing here
+ * polls. A PIN passes through `setCredential` to the command and is not kept: it is not
+ * returned, logged, stored or put in the slice.
+ */
+
+/** DoorLock attribute ids this module reads off the node's attribute cache. */
+export const DoorLockUserAttribute = {
+  FeatureMap: 0xfffc,
+  NumberOfTotalUsersSupported: 0x0011,
+  NumberOfPINUsersSupported: 0x0012,
+} as const
+
+/** DoorLock FeatureMap bit 8: the lock keeps a user table (USR). */
+const USER_FEATURE = 0x100
+
+/** Matter IM status "UNSUPPORTED_ACCESS": the fabric lacks the privilege for that change. */
+const STATUS_UNSUPPORTED_ACCESS = 0x7e
+
+/** DoorLock.DataOperationTypeEnum. */
+const OP_ADD = 0
+const OP_MODIFY = 2
+
+/** DoorLock.UserStatusEnum. */
+const USER_ENABLED = 1
+const USER_DISABLED = 3
+
+/** DoorLock.CredentialTypeEnum (0 = ProgrammingPIN is not a user's credential). */
+const CREDENTIAL_TYPE: Readonly<Record<LockCredentialKind, number>> = {
+  pin: 1,
+  rfid: 2,
+  fingerprint: 3,
+  fingervein: 4,
+  face: 5,
+}
+
+const KIND_OF_TYPE: ReadonlyMap<number, LockCredentialKind> = new Map(
+  LockCredentialKindSchema.options.map((kind) => [CREDENTIAL_TYPE[kind], kind]),
+)
+
+/** SetCredential answered `status` 0 = Success; anything else is the lock saying no. */
+const CREDENTIAL_SUCCESS = 0
+
+/** A walk that cannot end by `nextUserIndex` stops here (a misbehaving lock must not loop us). */
+const MAX_WALK = 1024
+
+export const COLD_LOCK_CREDENTIALS: LockCredentialsStatus = {
+  supported: null,
+  users: [],
+  maxUsers: null,
+  refreshedAt: null,
+}
+
+export interface LockCredentialsDeps {
+  /** One DoorLock command on this endpoint; throws when the node cannot be reached. */
+  readonly invoke: (commandName: string, args: Record<string, unknown>) => Promise<unknown>
+  /** A DoorLock attribute as the gateway cached it; `undefined` = never reported. */
+  readonly attribute: (attributeId: number) => unknown
+  readonly read: () => LockCredentialsStatus
+  readonly write: (status: LockCredentialsStatus) => void
+  /** The lock's user table changed: drop the cached name of the slot (`null` = all). */
+  readonly invalidateName: (userIndex: number | null) => void
+  readonly now?: () => number
+  /** A lock refusal, for the log. Never carries a credential. */
+  readonly onRefused: (what: string, reason: LockCredentialsRefusal, code: number | null) => void
+}
+
+const refuse = (
+  reason: LockCredentialsRefusal,
+  code: number | null = null,
+): {
+  readonly ok: false
+  readonly reason: LockCredentialsRefusal
+  readonly code: number | null
+} => ({
+  ok: false,
+  reason,
+  code,
+})
+
+/** The status code a command error carries, when it is the lock answering (not a transport fault). */
+function lockStatusCode(err: unknown): number | null {
+  if (typeof err !== 'object' || err === null) return null
+  const code: unknown = Reflect.get(err, 'code')
+  return typeof code === 'number' ? code : null
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null
+    ? Object.fromEntries(Object.entries(value))
+    : null
+}
+
+function credentialsOf(raw: unknown): LockCredential[] {
+  if (!Array.isArray(raw)) return []
+  const out: LockCredential[] = []
+  for (const entry of raw) {
+    const row = asRecord(entry)
+    const kind = KIND_OF_TYPE.get(Number(row?.['credentialType']))
+    const index = row?.['credentialIndex']
+    if (kind !== undefined && typeof index === 'number') out.push({ kind, index })
+  }
+  return out
+}
+
+/** What a `GetUser` answer says about one slot; `null` when the slot is free. */
+function userOfResponse(userIndex: number, raw: unknown): LockUser | null {
+  const row = asRecord(raw)
+  const status = row?.['userStatus']
+  if (row === null || typeof status !== 'number' || status === 0) return null
+  const name = row['userName']
+  return {
+    userIndex,
+    name: typeof name === 'string' && name.trim().length > 0 ? name.trim() : null,
+    enabled: status === USER_ENABLED,
+    credentials: credentialsOf(row['credentials']),
+    readOnly: null,
+  }
+}
+
+function nextIndexOf(raw: unknown): number | null {
+  const next = asRecord(raw)?.['nextUserIndex']
+  return typeof next === 'number' ? next : null
+}
+
+export class LockCredentialsService {
+  constructor(private readonly deps: LockCredentialsDeps) {}
+
+  /** The lock's User feature, from the cached FeatureMap; `null` = not reported yet (D393). */
+  supported(): boolean | null {
+    const map = this.deps.attribute(DoorLockUserAttribute.FeatureMap)
+    if (typeof map === 'number') return (map & USER_FEATURE) !== 0
+    if (typeof map === 'bigint') return (map & BigInt(USER_FEATURE)) !== 0n
+    return null
+  }
+
+  private maxUsers(): number | null {
+    const max = this.deps.attribute(DoorLockUserAttribute.NumberOfTotalUsersSupported)
+    return typeof max === 'number' && max > 0 ? max : null
+  }
+
+  async refreshUsers(): Promise<LockCredentialsRefreshResult> {
+    if (this.supported() === false) return refuse('unsupported')
+    const users: LockUser[] = []
+    let index = 1
+    for (let step = 0; step < MAX_WALK; step += 1) {
+      const answer = await this.deps.invoke('getUser', { userIndex: index })
+      const user = userOfResponse(index, answer)
+      if (user !== null) users.push(user)
+      const next = nextIndexOf(answer)
+      if (next === null || next <= index) break
+      index = next
+    }
+    const status: LockCredentialsStatus = {
+      supported: this.supported(),
+      users,
+      maxUsers: this.maxUsers(),
+      refreshedAt: (this.deps.now ?? Date.now)(),
+    }
+    this.deps.write(status)
+    this.deps.invalidateName(null)
+    return { ok: true, status }
+  }
+
+  createUser(input: { name: string; enabled: boolean }): Promise<LockCredentialsChangeResult> {
+    return this.change('createUser', async (status) => {
+      if (status.refreshedAt === null) return refuse('refresh-first')
+      const taken = new Set(status.users.map((u) => u.userIndex))
+      const limit = status.maxUsers ?? Math.max(0, ...taken) + 1
+      let userIndex = 1
+      while (userIndex <= limit && taken.has(userIndex)) userIndex += 1
+      if (userIndex > limit) return refuse('no-free-slot')
+      await this.deps.invoke('setUser', {
+        operationType: OP_ADD,
+        userIndex,
+        userName: input.name,
+        userUniqueId: null,
+        userStatus: input.enabled ? USER_ENABLED : USER_DISABLED,
+        userType: 0,
+        credentialRule: 0,
+      })
+      const user: LockUser = {
+        userIndex,
+        name: input.name,
+        enabled: input.enabled,
+        credentials: [],
+        readOnly: null,
+      }
+      this.store(status, [...status.users, user])
+      return { ok: true, userIndex }
+    })
+  }
+
+  renameUser(userIndex: number, name: string): Promise<LockCredentialsChangeResult> {
+    return this.modifyUser('renameUser', userIndex, { userName: name, userStatus: null }, (u) => ({
+      ...u,
+      name,
+    }))
+  }
+
+  setUserEnabled(userIndex: number, enabled: boolean): Promise<LockCredentialsChangeResult> {
+    return this.modifyUser(
+      'setUserEnabled',
+      userIndex,
+      { userName: null, userStatus: enabled ? USER_ENABLED : USER_DISABLED },
+      (u) => ({ ...u, enabled }),
+    )
+  }
+
+  deleteUser(userIndex: number): Promise<LockCredentialsChangeResult> {
+    return this.change('deleteUser', async (status) => {
+      if (!status.users.some((u) => u.userIndex === userIndex)) return refuse('not-found')
+      await this.deps.invoke('clearUser', { userIndex })
+      this.store(
+        status,
+        status.users.filter((u) => u.userIndex !== userIndex),
+      )
+      this.deps.invalidateName(userIndex)
+      return { ok: true, userIndex }
+    })
+  }
+
+  /** The PIN is read here, written into the command, and dropped. */
+  setCredential(userIndex: number, pin: string): Promise<LockCredentialsChangeResult> {
+    return this.change('setCredential', async (status) => {
+      const user = status.users.find((u) => u.userIndex === userIndex)
+      if (user === undefined) return refuse('not-found')
+      const held = user.credentials.find((c) => c.kind === 'pin')
+      const credentialIndex = held?.index ?? this.freePinSlot(status)
+      if (credentialIndex === null) return refuse('no-free-slot')
+      const answer = asRecord(
+        await this.deps.invoke('setCredential', {
+          operationType: held === undefined ? OP_ADD : OP_MODIFY,
+          credential: { credentialType: CREDENTIAL_TYPE.pin, credentialIndex },
+          credentialData: new TextEncoder().encode(pin),
+          userIndex,
+          userStatus: null,
+          userType: null,
+        }),
+      )
+      const code = answer?.['status']
+      if (typeof code === 'number' && code !== CREDENTIAL_SUCCESS) return refuse('rejected', code)
+      if (held === undefined) {
+        this.store(
+          status,
+          status.users.map((u) =>
+            u.userIndex === userIndex
+              ? {
+                  ...u,
+                  credentials: [...u.credentials, { kind: 'pin', index: credentialIndex }],
+                }
+              : u,
+          ),
+        )
+      }
+      return { ok: true, userIndex }
+    })
+  }
+
+  clearCredential(
+    userIndex: number,
+    kind: LockCredentialKind,
+    index: number | undefined,
+  ): Promise<LockCredentialsChangeResult> {
+    return this.change('clearCredential', async (status) => {
+      const user = status.users.find((u) => u.userIndex === userIndex)
+      if (user === undefined) return refuse('not-found')
+      const targets = user.credentials.filter(
+        (c) => c.kind === kind && (index === undefined || c.index === index),
+      )
+      if (targets.length === 0) return refuse('not-found')
+      const cleared = new Set<number>()
+      try {
+        for (const target of targets) {
+          await this.deps.invoke('clearCredential', {
+            credential: {
+              credentialType: CREDENTIAL_TYPE[kind],
+              credentialIndex: target.index,
+            },
+          })
+          cleared.add(target.index)
+        }
+      } finally {
+        // Whatever the lock did clear before a refusal is gone: the slice follows the lock.
+        if (cleared.size > 0) {
+          const current = this.deps.read()
+          this.store(
+            current,
+            current.users.map((u) =>
+              u.userIndex === userIndex
+                ? {
+                    ...u,
+                    credentials: u.credentials.filter(
+                      (c) => c.kind !== kind || !cleared.has(c.index),
+                    ),
+                  }
+                : u,
+            ),
+          )
+        }
+      }
+      return { ok: true, userIndex }
+    })
+  }
+
+  private freePinSlot(status: LockCredentialsStatus): number | null {
+    const used = new Set(
+      status.users.flatMap((u) =>
+        u.credentials.filter((c) => c.kind === 'pin').map((c) => c.index),
+      ),
+    )
+    const supportedPins = this.deps.attribute(DoorLockUserAttribute.NumberOfPINUsersSupported)
+    const limit =
+      typeof supportedPins === 'number' && supportedPins > 0
+        ? supportedPins
+        : Math.max(0, ...used) + 1
+    for (let slot = 1; slot <= limit; slot += 1) if (!used.has(slot)) return slot
+    return null
+  }
+
+  private modifyUser(
+    what: string,
+    userIndex: number,
+    fields: { userName: string | null; userStatus: number | null },
+    apply: (user: LockUser) => LockUser,
+  ): Promise<LockCredentialsChangeResult> {
+    return this.change(what, async (status) => {
+      if (!status.users.some((u) => u.userIndex === userIndex)) return refuse('not-found')
+      await this.deps.invoke('setUser', {
+        operationType: OP_MODIFY,
+        userIndex,
+        userName: fields.userName,
+        userUniqueId: null,
+        userStatus: fields.userStatus,
+        userType: null,
+        credentialRule: null,
+      })
+      this.store(
+        status,
+        status.users.map((u) => (u.userIndex === userIndex ? apply(u) : u)),
+      )
+      this.deps.invalidateName(userIndex)
+      return { ok: true, userIndex }
+    })
+  }
+
+  private store(status: LockCredentialsStatus, users: readonly LockUser[]): void {
+    this.deps.write({
+      ...status,
+      users: [...users].toSorted((a, b) => a.userIndex - b.userIndex),
+    })
+  }
+
+  /**
+   * One change: refused up front on a lock without a user table; a command the lock answers
+   * with a failure status becomes a typed refusal, a transport fault still throws.
+   */
+  private async change(
+    what: string,
+    run: (status: LockCredentialsStatus) => Promise<LockCredentialsChangeResult>,
+  ): Promise<LockCredentialsChangeResult> {
+    if (this.supported() === false) return refuse('unsupported')
+    try {
+      const result = await run(this.deps.read())
+      if (!result.ok) this.deps.onRefused(what, result.reason, result.code)
+      return result
+    } catch (err: unknown) {
+      const code = lockStatusCode(err)
+      if (code === null) throw err
+      const reason = code === STATUS_UNSUPPORTED_ACCESS ? 'read-only' : 'rejected'
+      this.deps.onRefused(what, reason, code)
+      return refuse(reason, code)
+    }
+  }
+}

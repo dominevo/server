@@ -49,6 +49,7 @@ import type { IntercomStatusSchema } from '../capabilities/intercom.cap.js'
 import type { LawnMowerControlStatusSchema } from '../capabilities/lawn-mower-control.cap.js'
 import type { LocationStatusSchema } from '../capabilities/location.cap.js'
 import type { LockControlStatusSchema } from '../capabilities/lock-control.cap.js'
+import type { LockCredentialsStatusSchema } from '../capabilities/lock-credentials.cap.js'
 import type { LowPowerSleepStatusSchema } from '../capabilities/low-power-sleep.cap.js'
 import type { MediaPlayerStatusSchema } from '../capabilities/media-player.cap.js'
 import type { MeterStatusSchema } from '../capabilities/meter.cap.js'
@@ -147,6 +148,7 @@ export type CapStatusTypeMap = {
   readonly 'lawn-mower-control': z.infer<typeof LawnMowerControlStatusSchema>
   readonly 'location': z.infer<typeof LocationStatusSchema>
   readonly 'lock-control': z.infer<typeof LockControlStatusSchema>
+  readonly 'lock-credentials': z.infer<typeof LockCredentialsStatusSchema>
   readonly 'low-power-sleep': z.infer<typeof LowPowerSleepStatusSchema>
   readonly 'media-player': z.infer<typeof MediaPlayerStatusSchema>
   readonly 'meter': z.infer<typeof MeterStatusSchema>
@@ -249,6 +251,7 @@ export const CAP_NAMES_WITH_STATUS = [
   'lawn-mower-control',
   'location',
   'lock-control',
+  'lock-credentials',
   'low-power-sleep',
   'media-player',
   'meter',

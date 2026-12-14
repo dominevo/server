@@ -632,6 +632,7 @@
   "lock-control.state.state.values.unlocked.phrase": "When {device} unlocks",
   "lock-control.state.state.values.unlocking.label": "Unlocking",
   "lock-control.state.state.values.unlocking.phrase": "When {device} starts unlocking",
+  "lock-credentials.noun": "Lock users",
   "low-power-sleep.noun": "Low-power sleep",
   "media-player.actions.media.channelDown.label": "Channel down",
   "media-player.actions.media.channelDown.phrase": "Go to the previous channel on {device}",

@@ -27,7 +27,7 @@ export interface RuntimeStatePolicy {
 
 /**
  * Per-cap runtime-state policy, projected from every `*.cap.ts` that declares
- * `runtimeState`. 90 caps: 46 `restored`, 44 `session`.
+ * `runtimeState`. 91 caps: 47 `restored`, 44 `session`.
  *
  * A cap absent from this map has no runtime-state slice at all. A cap PRESENT
  * with `durability: 'session'` has one and has decided not to keep it.
@@ -77,6 +77,7 @@ export const RUNTIME_STATE_POLICY: Readonly<Record<string, RuntimeStatePolicy>> 
   'lawn-mower-control': { durability: 'session', volatileFields: [] },
   'location': { durability: 'restored', volatileFields: ['fixAt', 'lastChangedAt', 'lastFetchedAt'] },
   'lock-control': { durability: 'restored', volatileFields: ['lastChangedAt'] },
+  'lock-credentials': { durability: 'restored', volatileFields: [] },
   'low-power-sleep': { durability: 'restored', volatileFields: ['lastUpdated'] },
   'media-player': { durability: 'session', volatileFields: [] },
   'meter': { durability: 'restored', volatileFields: ['lastFetchedAt'] },
@@ -169,6 +170,7 @@ export const RESTORED_CAP_NAMES: readonly string[] = [
   'ir-transmitter',
   'location',
   'lock-control',
+  'lock-credentials',
   'low-power-sleep',
   'meter',
   'motion-zones',

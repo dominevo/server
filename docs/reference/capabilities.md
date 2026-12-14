@@ -4,7 +4,7 @@
 
 # Capabilities
 
-241 capability definitions in `packages/types/src/capabilities/`.
+242 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -17,7 +17,7 @@ has no `runtimeState`.
 installed addon declares it — either it is server-provided, or the cap is
 registered at runtime only (`registerNativeCap` from a `BaseDevice`).
 
-## Device-scoped (115)
+## Device-scoped (116)
 
 Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`.
 
@@ -82,6 +82,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `lawn-mower-control` | 4 | ✓ | ✓ | 2 series | — | `provider-homeassistant` |
 | `location` | 1 | ✓ | ✓ | 3 series | — | — |
 | `lock-control` | 4 | ✓ | ✓ | 1 series | — | — |
+| `lock-credentials` | 8 | ✓ | ✓ | none | — | — |
 | `low-power-sleep` | 2 | ✓ | ✓ | 1 series | — | — |
 | `media-player` | 19 | ✓ | ✓ | 3 series | — | — |
 | `meter` | 1 | ✓ | ✓ | 1 series | — | — |

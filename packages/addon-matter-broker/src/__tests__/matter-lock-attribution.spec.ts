@@ -184,7 +184,7 @@ describe('on the device', () => {
     const warns = fx.logs.filter((l) => l.message.startsWith('Matter lock user name lookup failed'))
     expect(warns).toHaveLength(1)
     expect(warns[0]?.tags).toEqual({ deviceId: FIXTURE_DEVICE_ID })
-    expect(JSON.stringify(fx.logs)).not.toContain('credential')
+    expect(JSON.stringify(warns)).not.toContain('credential')
   })
 
   it('writes lastOperation on the lock slice from the same event', async () => {

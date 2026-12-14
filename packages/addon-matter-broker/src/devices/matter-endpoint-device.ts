@@ -5,6 +5,7 @@ import {
   brightnessCapability,
   colorCapability,
   lockControlCapability,
+  lockCredentialsCapability,
   deviceStateRefreshCapability,
   coverCapability,
   registerPowerSwitch,
@@ -41,6 +42,7 @@ import {
   type DeviceContext,
   type InferNativeProvider,
   type LockControlStatus,
+  type LockCredentialsStatus,
   type ConfigUISchemaWithValues,
   hydrateSchema,
   type PowerMeterStatus,
@@ -54,6 +56,7 @@ import {
   type LockPrincipalDraft,
 } from '../matter-event-decode.js'
 import { LockUserNameCache, userNameOfResponse } from '../matter-lock-user-names.js'
+import { COLD_LOCK_CREDENTIALS, LockCredentialsService } from '../matter-lock-credentials.js'
 import { decodeMatterAttribute, MatterAttributeId } from '../matter-attr-decode.js'
 import {
   isLeakEndpoint,
@@ -829,8 +832,57 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       },
     }
     this.ctx.registerNativeCap(lockControlCapability, provider)
+    this.registerLockCredentials()
     this.registerLockStateRefresh()
     this.runtimeState.setCapState('lock-control', COLD)
+  }
+
+  /**
+   * The lock's users and credentials (planning#1234). The slice is the cached table; the
+   * lock is read only when the operator asks. A PIN is forwarded on the command and
+   * nowhere else; the log line below names the user slot and the reason, never a value.
+   */
+  private registerLockCredentials(): void {
+    const service = new LockCredentialsService({
+      invoke: (commandName, args) => this.invoke(MatterClusterId.DoorLock, commandName, args),
+      attribute: (attributeId) =>
+        matterNodes.getAttribute(
+          this.brokerId,
+          this.nodeId,
+          this.endpointId,
+          MatterClusterId.DoorLock,
+          attributeId,
+        ),
+      read: () =>
+        this.runtimeState.getCapState<LockCredentialsStatus>('lock-credentials') ??
+        COLD_LOCK_CREDENTIALS,
+      write: (status) => this.runtimeState.setCapState('lock-credentials', status),
+      invalidateName: (userIndex) => this.lockUsers?.invalidate(userIndex),
+      onRefused: (what, reason, code) => {
+        this.ctx.logger.warn('Matter lock user change refused', {
+          tags: { deviceId: this.id },
+          meta: { nodeId: this.nodeId, endpointId: this.endpointId, what, reason, code },
+        })
+      },
+    })
+    const cold = (): LockCredentialsStatus => ({
+      ...COLD_LOCK_CREDENTIALS,
+      supported: service.supported(),
+    })
+    const provider: InferNativeProvider<typeof lockCredentialsCapability> = {
+      getStatus: async () =>
+        this.runtimeState.getCapState<LockCredentialsStatus>('lock-credentials') ?? cold(),
+      refreshUsers: async () => service.refreshUsers(),
+      createUser: async ({ name, enabled }) => service.createUser({ name, enabled }),
+      renameUser: async ({ userIndex, name }) => service.renameUser(userIndex, name),
+      setUserEnabled: async ({ userIndex, enabled }) => service.setUserEnabled(userIndex, enabled),
+      deleteUser: async ({ userIndex }) => service.deleteUser(userIndex),
+      setCredential: async ({ userIndex, pin }) => service.setCredential(userIndex, pin),
+      clearCredential: async ({ userIndex, kind, index }) =>
+        service.clearCredential(userIndex, kind, index),
+    }
+    this.ctx.registerNativeCap(lockCredentialsCapability, provider)
+    this.runtimeState.setCapState('lock-credentials', cold())
   }
 
   /**

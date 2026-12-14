@@ -68,6 +68,7 @@ import type { irTransmitterCapability } from '../capabilities/ir-transmitter.cap
 import type { lawnMowerControlCapability } from '../capabilities/lawn-mower-control.cap.js'
 import type { locationCapability } from '../capabilities/location.cap.js'
 import type { lockControlCapability } from '../capabilities/lock-control.cap.js'
+import type { lockCredentialsCapability } from '../capabilities/lock-credentials.cap.js'
 import type { lowPowerSleepCapability } from '../capabilities/low-power-sleep.cap.js'
 import type { mediaPlayerCapability } from '../capabilities/media-player.cap.js'
 import type { meterCapability } from '../capabilities/meter.cap.js'
@@ -195,6 +196,7 @@ export interface DeviceProxyState {
   readonly lawnMowerControl: SliceHandle<InferRuntimeState<typeof lawnMowerControlCapability>>
   readonly location: SliceHandle<InferRuntimeState<typeof locationCapability>>
   readonly lockControl: SliceHandle<InferRuntimeState<typeof lockControlCapability>>
+  readonly lockCredentials: SliceHandle<InferRuntimeState<typeof lockCredentialsCapability>>
   readonly lowPowerSleep: SliceHandle<InferRuntimeState<typeof lowPowerSleepCapability>>
   readonly mediaPlayer: SliceHandle<InferRuntimeState<typeof mediaPlayerCapability>>
   readonly meter: SliceHandle<InferRuntimeState<typeof meterCapability>>
@@ -320,6 +322,7 @@ export interface DeviceProxy {
   readonly lawnMowerControl?: InferDeviceProxyCap<typeof lawnMowerControlCapability>
   readonly location?: InferDeviceProxyCap<typeof locationCapability>
   readonly lockControl?: InferDeviceProxyCap<typeof lockControlCapability>
+  readonly lockCredentials?: InferDeviceProxyCap<typeof lockCredentialsCapability>
   readonly lowPowerSleep?: InferDeviceProxyCap<typeof lowPowerSleepCapability>
   readonly mediaPlayer?: InferDeviceProxyCap<typeof mediaPlayerCapability>
   readonly meter?: InferDeviceProxyCap<typeof meterCapability>
@@ -833,6 +836,17 @@ export function createDeviceProxy(
     unlock: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-control', 'lockControl', 'unlock', 'mutation', input, undefined, options),
     open: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-control', 'lockControl', 'open', 'mutation', input, undefined, options),
     getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-control', 'lockControl', 'getStatus', 'query', input, undefined, options),
+  }
+
+  const lockCredentialsInterface = {
+    getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'getStatus', 'query', input, undefined, options),
+    refreshUsers: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'refreshUsers', 'mutation', input, undefined, options),
+    createUser: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'createUser', 'mutation', input, undefined, options),
+    renameUser: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'renameUser', 'mutation', input, undefined, options),
+    setUserEnabled: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'setUserEnabled', 'mutation', input, undefined, options),
+    deleteUser: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'deleteUser', 'mutation', input, undefined, options),
+    setCredential: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'setCredential', 'mutation', input, undefined, options),
+    clearCredential: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'clearCredential', 'mutation', input, undefined, options),
   }
 
   const lowPowerSleepInterface = {
@@ -1576,6 +1590,7 @@ export function createDeviceProxy(
       lawnMowerControl: createSliceHandle<InferRuntimeState<typeof lawnMowerControlCapability>>(stateSource, binding.deviceId, 'lawn-mower-control'),
       location: createSliceHandle<InferRuntimeState<typeof locationCapability>>(stateSource, binding.deviceId, 'location'),
       lockControl: createSliceHandle<InferRuntimeState<typeof lockControlCapability>>(stateSource, binding.deviceId, 'lock-control'),
+      lockCredentials: createSliceHandle<InferRuntimeState<typeof lockCredentialsCapability>>(stateSource, binding.deviceId, 'lock-credentials'),
       lowPowerSleep: createSliceHandle<InferRuntimeState<typeof lowPowerSleepCapability>>(stateSource, binding.deviceId, 'low-power-sleep'),
       mediaPlayer: createSliceHandle<InferRuntimeState<typeof mediaPlayerCapability>>(stateSource, binding.deviceId, 'media-player'),
       meter: createSliceHandle<InferRuntimeState<typeof meterCapability>>(stateSource, binding.deviceId, 'meter'),
@@ -1682,6 +1697,7 @@ export function createDeviceProxy(
     ...(bound('lawn-mower-control') ? { lawnMowerControl: lawnMowerControlInterface } : {}),
     ...(bound('location') ? { location: locationInterface } : {}),
     ...(bound('lock-control') ? { lockControl: lockControlInterface } : {}),
+    ...(bound('lock-credentials') ? { lockCredentials: lockCredentialsInterface } : {}),
     ...(bound('low-power-sleep') ? { lowPowerSleep: lowPowerSleepInterface } : {}),
     ...(bound('media-player') ? { mediaPlayer: mediaPlayerInterface } : {}),
     ...(bound('meter') ? { meter: meterInterface } : {}),

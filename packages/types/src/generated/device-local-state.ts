@@ -47,6 +47,7 @@ import type { irTransmitterCapability } from '../capabilities/ir-transmitter.cap
 import type { lawnMowerControlCapability } from '../capabilities/lawn-mower-control.cap.js'
 import type { locationCapability } from '../capabilities/location.cap.js'
 import type { lockControlCapability } from '../capabilities/lock-control.cap.js'
+import type { lockCredentialsCapability } from '../capabilities/lock-credentials.cap.js'
 import type { lowPowerSleepCapability } from '../capabilities/low-power-sleep.cap.js'
 import type { mediaPlayerCapability } from '../capabilities/media-player.cap.js'
 import type { meterCapability } from '../capabilities/meter.cap.js'
@@ -150,6 +151,7 @@ export interface DeviceLocalState {
   lawnMowerControl: InferRuntimeState<typeof lawnMowerControlCapability>
   location: InferRuntimeState<typeof locationCapability>
   lockControl: InferRuntimeState<typeof lockControlCapability>
+  lockCredentials: InferRuntimeState<typeof lockCredentialsCapability>
   lowPowerSleep: InferRuntimeState<typeof lowPowerSleepCapability>
   mediaPlayer: InferRuntimeState<typeof mediaPlayerCapability>
   meter: InferRuntimeState<typeof meterCapability>
@@ -250,6 +252,7 @@ export const DEVICE_LOCAL_STATE_CAP_NAMES: Readonly<Record<keyof DeviceLocalStat
   lawnMowerControl: 'lawn-mower-control',
   location: 'location',
   lockControl: 'lock-control',
+  lockCredentials: 'lock-credentials',
   lowPowerSleep: 'low-power-sleep',
   mediaPlayer: 'media-player',
   meter: 'meter',
@@ -356,6 +359,7 @@ export interface CapNameToRuntimeStateMap {
   'lawn-mower-control': InferRuntimeState<typeof lawnMowerControlCapability>
   'location': InferRuntimeState<typeof locationCapability>
   'lock-control': InferRuntimeState<typeof lockControlCapability>
+  'lock-credentials': InferRuntimeState<typeof lockCredentialsCapability>
   'low-power-sleep': InferRuntimeState<typeof lowPowerSleepCapability>
   'media-player': InferRuntimeState<typeof mediaPlayerCapability>
   'meter': InferRuntimeState<typeof meterCapability>

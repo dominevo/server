@@ -5,7 +5,7 @@
  * `ALL_CAPABILITY_DEFINITIONS` (the whole Zod schema graph, ~+100 MB heap per
  * runner). See docs/decisions/adr-0028.md.
  *
- * Coverage: 1 advance-derived caps, 91 caps with 527 state leaves, 15 caps with a declared method timeout.
+ * Coverage: 1 advance-derived caps, 92 caps with 530 state leaves, 16 caps with a declared method timeout.
  */
 
 /** A bindable scalar in a capability's runtime state. */
@@ -143,6 +143,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "local-network",
   "location",
   "lock-control",
+  "lock-credentials",
   "log-channels",
   "log-destination",
   "login-method",
@@ -314,6 +315,7 @@ export const CAP_STATE_LEAVES: Readonly<Record<string, readonly CapStateLeaf[]>>
   "lawn-mower-control": [{"path":"activity","valueType":"enum","enumValues":["idle","mowing","paused","docked","error"]}, {"path":"batteryLevel","valueType":"number"}, {"path":"progress","valueType":"number"}, {"path":"currentCode","valueType":"number"}, {"path":"currentCodeLabel","valueType":"string"}, {"path":"severity","valueType":"enum","enumValues":["info","warning","error"]}],
   "location": [{"path":"latitude","valueType":"number"}, {"path":"longitude","valueType":"number"}, {"path":"accuracy","valueType":"number"}, {"path":"heading","valueType":"number"}, {"path":"speed","valueType":"number"}, {"path":"fixAt","valueType":"number"}],
   "lock-control": [{"path":"state","valueType":"enum","enumValues":["locked","unlocked","locking","unlocking","jammed","door-open"]}, {"path":"codeRequired","valueType":"boolean"}, {"path":"lastOperation.operation","valueType":"enum","enumValues":["lock","unlock","unbolt","unlatch","unknown"]}, {"path":"lastOperation.at","valueType":"number"}],
+  "lock-credentials": [{"path":"supported","valueType":"boolean"}, {"path":"maxUsers","valueType":"number"}, {"path":"refreshedAt","valueType":"number"}],
   "low-power-sleep": [{"path":"sleeping","valueType":"boolean"}, {"path":"lastContactAt","valueType":"number"}, {"path":"lastUpdated","valueType":"number"}],
   "media-player": [{"path":"state","valueType":"enum","enumValues":["off","on","idle","playing","paused","buffering","standby"]}, {"path":"stateSource","valueType":"enum","enumValues":["reported","assumed"]}, {"path":"volumeLevel","valueType":"number"}, {"path":"isMuted","valueType":"boolean"}, {"path":"muteReadback","valueType":"boolean"}, {"path":"source","valueType":"string"}, {"path":"currentMedia.type","valueType":"string"}, {"path":"currentMedia.title","valueType":"string"}, {"path":"currentMedia.artist","valueType":"string"}, {"path":"currentMedia.album","valueType":"string"}, {"path":"currentMedia.imageUrl","valueType":"string"}, {"path":"position","valueType":"number"}, {"path":"duration","valueType":"number"}, {"path":"shuffle","valueType":"boolean"}, {"path":"repeat","valueType":"enum","enumValues":["off","all","one"]}, {"path":"positionUpdatedAt","valueType":"number"}],
   "meter": [{"path":"value","valueType":"number"}],
@@ -413,6 +415,7 @@ export const CAP_STATE_FIELD_PRESENCE: Readonly<
   "lawn-mower-control": { "activity": "required", "batteryLevel": "required", "currentCode": "required", "currentCodeLabel": "required", "lastChangedAt": "required", "progress": "required", "severity": "required" },
   "location": { "accuracy": "required", "fixAt": "required", "heading": "required", "lastChangedAt": "required", "lastFetchedAt": "required", "latitude": "required", "longitude": "required", "speed": "required" },
   "lock-control": { "codeRequired": "optional", "lastChangedAt": "required", "lastOperation": "optional", "state": "required" },
+  "lock-credentials": { "maxUsers": "required", "refreshedAt": "required", "supported": "required", "users": "required" },
   "low-power-sleep": { "lastContactAt": "optional", "lastUpdated": "required", "sleeping": "required" },
   "media-player": { "assumedFields": "optional", "availableSources": "required", "currentMedia": "required", "declaredSources": "optional", "duration": "required", "isMuted": "required", "lastChangedAt": "required", "muteReadback": "optional", "position": "required", "positionUpdatedAt": "optional", "repeat": "required", "shuffle": "required", "source": "required", "state": "required", "stateSource": "optional", "volumeLevel": "required" },
   "meter": { "lastFetchedAt": "required", "value": "required" },
@@ -474,6 +477,7 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
   "llm": { "generate": 600000, "generateVision": 600000 },
   "llm-runtime": { "complete": 600000, "completeApple": 600000, "ensureStarted": 600000, "installModel": 3600000 },
   "local-network": { "scanNetwork": 90000 },
+  "lock-credentials": { "refreshUsers": 120000 },
   "model-convert": { "convert": 600000 },
   "pipeline-analytics": { "addRetrainFrameFromRecording": 60000, "offerRetrainArchive": 120000, "proposeRetrainAnnotationsWithLlm": 180000, "resolveRetrainTrainingCorpus": 60000, "writeRetrainArchive": 3600000 },
   "server-management": { "applyServerUpdate": 960000 },

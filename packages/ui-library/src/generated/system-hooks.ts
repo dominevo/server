@@ -2024,6 +2024,30 @@ export const useLockControlOpen: typeof trpc.lockControl.open.useMutation = /*#_
 /** Generated alias around `trpc.lockControl.getStatus.useQuery`. */
 export const useLockControlGetStatus: typeof trpc.lockControl.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.lockControl.getStatus.useQuery)
 
+/** Generated alias around `trpc.lockCredentials.getStatus.useQuery`. */
+export const useLockCredentialsGetStatus: typeof trpc.lockCredentials.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.lockCredentials.getStatus.useQuery)
+
+/** Generated alias around `trpc.lockCredentials.refreshUsers.useMutation`. */
+export const useLockCredentialsRefreshUsers: typeof trpc.lockCredentials.refreshUsers.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.refreshUsers.useMutation)
+
+/** Generated alias around `trpc.lockCredentials.createUser.useMutation`. */
+export const useLockCredentialsCreateUser: typeof trpc.lockCredentials.createUser.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.createUser.useMutation)
+
+/** Generated alias around `trpc.lockCredentials.renameUser.useMutation`. */
+export const useLockCredentialsRenameUser: typeof trpc.lockCredentials.renameUser.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.renameUser.useMutation)
+
+/** Generated alias around `trpc.lockCredentials.setUserEnabled.useMutation`. */
+export const useLockCredentialsSetUserEnabled: typeof trpc.lockCredentials.setUserEnabled.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.setUserEnabled.useMutation)
+
+/** Generated alias around `trpc.lockCredentials.deleteUser.useMutation`. */
+export const useLockCredentialsDeleteUser: typeof trpc.lockCredentials.deleteUser.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.deleteUser.useMutation)
+
+/** Generated alias around `trpc.lockCredentials.setCredential.useMutation`. */
+export const useLockCredentialsSetCredential: typeof trpc.lockCredentials.setCredential.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.setCredential.useMutation)
+
+/** Generated alias around `trpc.lockCredentials.clearCredential.useMutation`. */
+export const useLockCredentialsClearCredential: typeof trpc.lockCredentials.clearCredential.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.clearCredential.useMutation)
+
 /** Generated alias around `trpc.lowPowerSleep.wakeUp.useMutation`. */
 export const useLowPowerSleepWakeUp: typeof trpc.lowPowerSleep.wakeUp.useMutation = /*#__PURE__*/ alias(() => trpc.lowPowerSleep.wakeUp.useMutation)
 

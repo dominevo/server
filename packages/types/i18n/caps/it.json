@@ -632,6 +632,7 @@
   "lock-control.state.state.values.unlocked.phrase": "Quando {device} si sblocca",
   "lock-control.state.state.values.unlocking.label": "In apertura",
   "lock-control.state.state.values.unlocking.phrase": "Quando {device} inizia a sbloccarsi",
+  "lock-credentials.noun": "Utenti della serratura",
   "low-power-sleep.noun": "Sospensione a basso consumo",
   "media-player.actions.media.channelDown.label": "Canale precedente",
   "media-player.actions.media.channelDown.phrase": "Torna al canale precedente su {device}",

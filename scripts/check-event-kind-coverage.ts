@@ -72,6 +72,8 @@ const EXEMPT_MEASUREMENT_CAPS: ReadonlySet<string> = new Set([
   'motion-trigger',
   // Timed siren trigger: the on/off event kind stays on the siren's switch.
   'siren',
+  // A lock's user table (D1182): management data, not an event the alarm reacts to.
+  'lock-credentials',
 ])
 
 interface CapInfo {

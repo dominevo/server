@@ -3494,6 +3494,24 @@ export {
   lockControlCapability,
 } from './lock-control.cap.js'
 export {
+  type ILockCredentialsProvider,
+  type LockCredential,
+  type LockCredentialKind,
+  type LockCredentialsChangeResult,
+  type LockCredentialsRefreshResult,
+  type LockCredentialsRefusal,
+  type LockCredentialsStatus,
+  type LockUser,
+  LockCredentialKindSchema,
+  LockCredentialSchema,
+  LockCredentialsChangeResultSchema,
+  LockCredentialsRefreshResultSchema,
+  LockCredentialsRefusalSchema,
+  LockCredentialsStatusSchema,
+  LockUserSchema,
+  lockCredentialsCapability,
+} from './lock-credentials.cap.js'
+export {
   POWER_SOURCE_OFF_SECONDS_DEFAULT,
   POWER_SOURCE_OFF_SECONDS_MAX,
   POWER_SOURCE_OFF_SECONDS_MIN,
@@ -4673,6 +4691,7 @@ import type { egressRoutesCapability } from './egress-routes.cap.js'
 import type { loadContributionCapability } from './load-contribution.cap.js'
 import type { localNetworkCapability } from './local-network.cap.js'
 import type { lockControlCapability } from './lock-control.cap.js'
+import type { lockCredentialsCapability } from './lock-credentials.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
 import type { logChannelsCapability } from './log-channels.cap.js'
 import type { logDestinationCapability } from './log-destination.cap.js'
@@ -4906,6 +4925,7 @@ type AnyCapability =
   | typeof weatherStationCapability
   | typeof imageCapability
   | typeof lockControlCapability
+  | typeof lockCredentialsCapability
   | typeof powerSourceCapability
   | typeof vacuumControlCapability
   | typeof petFeederCapability

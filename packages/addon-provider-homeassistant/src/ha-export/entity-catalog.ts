@@ -2489,6 +2489,12 @@ export interface UnexportedCap {
 
 export const CAPS_NOT_EXPORTED: readonly UnexportedCap[] = [
   {
+    cap: 'lock-credentials',
+    reason:
+      "A lock's user table is admin management data (users, credential slots), not a state an " +
+      'ecosystem entity carries, and a PIN must never leave Dominevo.',
+  },
+  {
     cap: 'vehicle',
     reason:
       'No vehicle provider exists yet; the mapping (a sensor and a binary_sensor per field) ' +

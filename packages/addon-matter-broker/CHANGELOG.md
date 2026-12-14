@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A Matter lock whose bolt did not fully engage now reads as unlocked instead of jammed; a jam is reported only from the lock's own jam alarm or door-jammed signal and clears on the next locked or unlocked report. Door jammed, forced-open and ajar changes now fire one event each.
 - Matter locks report who locked or unlocked (user slot, name read once from the lock, method) and apply a report's events before its attributes
+- Matter locks with a user table: list, create, rename, enable, delete users and set or clear their PIN and other credentials from Dominevo
 
 ## [0.1.16] - 2026-12-15
 

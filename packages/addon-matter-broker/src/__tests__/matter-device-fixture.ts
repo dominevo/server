@@ -18,12 +18,15 @@ export interface LogLine {
   readonly level: 'debug' | 'info' | 'warn' | 'error'
   readonly message: string
   readonly tags: unknown
+  readonly meta: unknown
 }
 
 export interface DeviceFixture {
   readonly device: MatterEndpointDevice
   readonly emitted: EmittedEvent[]
   readonly logs: LogLine[]
+  /** Every config the device asked to persist. */
+  readonly persisted: unknown[]
   readonly caps: string[]
   /** The native provider registered per cap name. */
   readonly providers: Map<string, object>
@@ -43,13 +46,14 @@ export interface FixtureOptions {
 export async function activeEndpoint(options: FixtureOptions): Promise<DeviceFixture> {
   const emitted: EmittedEvent[] = []
   const logs: LogLine[] = []
+  const persisted: unknown[] = []
   const caps: string[] = []
   const providers = new Map<string, object>()
   let runtime: IDeviceRuntimeState | null = null
   const line =
     (level: LogLine['level']) =>
-    (message: string, ctx?: { tags?: unknown }): void => {
-      logs.push({ level, message, tags: ctx?.tags })
+    (message: string, ctx?: { tags?: unknown; meta?: unknown }): void => {
+      logs.push({ level, message, tags: ctx?.tags, meta: ctx?.meta })
     }
   const logger = {
     debug: line('debug'),
@@ -94,7 +98,9 @@ export async function activeEndpoint(options: FixtureOptions): Promise<DeviceFix
       subscribe: () => () => {},
       getRecent: () => [],
     },
-    persistConfig: async () => {},
+    persistConfig: async (config: unknown) => {
+      persisted.push(config)
+    },
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs
     },
@@ -113,5 +119,5 @@ export async function activeEndpoint(options: FixtureOptions): Promise<DeviceFix
   } as unknown as DeviceContext
   const device = options.build ? options.build(ctx) : new MatterEndpointDevice(ctx)
   await device.onActivate()
-  return { device, emitted, logs, caps, providers }
+  return { device, emitted, logs, persisted, caps, providers }
 }
