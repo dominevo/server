@@ -22,13 +22,21 @@ export const DEFAULT_OUTPUT_TIMEOUT_MS = 10_000
 /** Fallback hard cap when a kind declares bytes attachments without an explicit `maxBytes`. */
 export const DEFAULT_MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 
+/** The abort reason of a request that outlived its bound: says so, with the bound. */
+export class RequestTimeoutError extends Error {
+  constructor(readonly timeoutMs: number) {
+    super(`timed out after ${timeoutMs} ms`)
+    this.name = 'RequestTimeoutError'
+  }
+}
+
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number = DEFAULT_OUTPUT_TIMEOUT_MS,
 ): Promise<Response> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const timer = setTimeout(() => controller.abort(new RequestTimeoutError(timeoutMs)), timeoutMs)
   try {
     return await fetch(url, { ...init, signal: controller.signal })
   } finally {
@@ -138,7 +146,9 @@ export async function sendHttpPlan(
   return fetchWithTimeout(plan.url, init, timeoutMs)
 }
 
-function buildRequestInit(plan: HttpRequestPlan): { readonly init: RequestInit } {
+function buildRequestInit(plan: HttpRequestPlan): {
+  readonly init: RequestInit
+} {
   const headers: Record<string, string> = { ...plan.headers }
   const init: RequestInit = { method: plan.method ?? 'POST', headers }
   const body = plan.body

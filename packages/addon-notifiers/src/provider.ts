@@ -300,6 +300,8 @@ export function createNotificationOutputRuntime(
         ? preparedBase
         : { ...preparedBase, deviceId: notification.deviceId }
 
+    const logTags =
+      notification.deviceId === undefined ? {} : { tags: { deviceId: notification.deviceId } }
     let attachments: readonly PreparedAttachment[]
     try {
       attachments = await resolveAttachments(prepared, caps.attachments.maxBytes)
@@ -325,7 +327,8 @@ export function createNotificationOutputRuntime(
             }
       } catch (err) {
         logger?.warn('sendDirect failed', {
-          meta: { kind: target.kind, error: errMsg(err) },
+          ...logTags,
+          meta: { kind: target.kind, targetId: target.id, error: errMsg(err) },
         })
         return {
           success: false,
@@ -348,7 +351,8 @@ export function createNotificationOutputRuntime(
       plan = adapter.buildRequest(target.config, readyPrepared)
     } catch (err) {
       logger?.warn('buildRequest failed', {
-        meta: { kind: target.kind, error: errMsg(err) },
+        ...logTags,
+        meta: { kind: target.kind, targetId: target.id, error: errMsg(err) },
       })
       return {
         success: false,
@@ -362,7 +366,8 @@ export function createNotificationOutputRuntime(
       res = await httpSend(plan)
     } catch (err) {
       logger?.warn('request failed', {
-        meta: { kind: target.kind, error: errMsg(err) },
+        ...logTags,
+        meta: { kind: target.kind, targetId: target.id, error: errMsg(err) },
       })
       return {
         success: false,

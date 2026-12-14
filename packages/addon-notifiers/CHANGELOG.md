@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification delivery that times out now reads 'timed out after 10000 ms' instead of 'This operation was aborted', and its log line names the camera and the target.
+
 ## [0.1.9] - 2026-12-14
 
 ### Changed
