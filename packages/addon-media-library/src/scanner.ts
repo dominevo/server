@@ -8,28 +8,28 @@ import {
 } from './arr-client.js'
 import type { AuditWriter } from './audit-ledger.js'
 import { type DbData, type LibraryDb, queryAll } from './db.js'
+import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItemsPinned } from './folder-items.js'
 import { applyFolderPins, loadFolderPins } from './folder-pins.js'
-import type { FolderWalker } from './folder-walker.js'
+import { type VideoRootFiles, videoItems } from './video-items.js'
 import { MatchCache } from './match-cache.js'
+import { loadPins, type PinnedIds } from './pins.js'
 import type { ImageProvider, MetadataProvider } from './metadata.js'
 import { itemId, mapPath } from './naming.js'
 import { type NewItem, newItem as row } from './new-item.js'
-import { loadPins, type PinnedIds } from './pins.js'
+import { createLocalReader, type LocalReader } from './sidecars.js'
 import type { FileProber } from './probe.js'
 import {
   FILES,
-  type FileRow,
   FileRowSchema,
   ITEMS,
-  type ItemRow,
   ItemRowSchema,
   WATCHLIST,
+  type FileRow,
+  type ItemRow,
 } from './rows.js'
 import type { ArrSourceSettings, ResolvedSources } from './settings.js'
-import { createLocalReader, type LocalReader } from './sidecars.js'
-import { type VideoRootFiles, videoItems } from './video-items.js'
 
 export interface FileStat {
   readonly size: number

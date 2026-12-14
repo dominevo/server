@@ -1,10 +1,10 @@
 import type { IScopedLogger } from '@dominevo/types'
+import type { AuditWriter } from './audit-ledger.js'
 import {
+  runArrFollowImport,
   type ArrFollowDeps,
   type ArrFollowReport,
-  runArrFollowImport,
 } from './arr-follow-import.js'
-import type { AuditWriter } from './audit-ledger.js'
 
 export type ArrFollowMode = 'preview' | 'run'
 

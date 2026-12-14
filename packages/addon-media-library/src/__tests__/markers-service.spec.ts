@@ -18,7 +18,7 @@ import {
   type MarkerServiceDeps,
 } from '../markers-service.js'
 import { FILES, ITEMS, MARKERS, type FileRow, type ItemRow } from '../rows.js'
-import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
+import { openRealDb, recordingAudit, recordingLogger, type RealDb } from './helpers.js'
 
 const SERIES = 'folder:s:1'
 const MOVIE = 'folder:m:1'
@@ -230,6 +230,31 @@ describe('the markers job and their exposure on the item', () => {
     expect(inputs).toEqual([])
     expect(await real.db.count(MARKERS)).toBe(0)
     expect(logger.lines.some((line) => line.message === 'markers skipped')).toBe(true)
+  })
+
+  it('writes one audit row per season: ok when computed, skipped with its reason when switched off', async () => {
+    const audit = recordingAudit()
+    await seed([1, 2, 3, 4].map((n) => episodeRow(n)))
+    const jobs = service({ audit })
+    const [season] = await store.markerSeasons()
+    if (season === undefined) throw new Error('no season seeded')
+    jobs.enqueue(season)
+    await jobs.settled()
+    expect(audit.events).toHaveLength(1)
+    expect(audit.events[0]).toMatchObject({
+      action: 'markers',
+      outcome: 'ok',
+      subject: { kind: 'season', id: `${SERIES}:1` },
+    })
+    enabled = false
+    const off = service({ audit })
+    off.enqueue(season)
+    await off.settled()
+    expect(audit.events[1]).toMatchObject({
+      action: 'markers',
+      outcome: 'skipped',
+      reason: 'disabled',
+    })
   })
 
   it('a season of two episodes cannot be judged: no detector, a null row, the reason logged', async () => {

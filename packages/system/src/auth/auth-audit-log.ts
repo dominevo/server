@@ -273,7 +273,10 @@ export class AuthAuditLog {
         .filter((r): r is AuthAuditRecord => r !== null)
         .toSorted((a, b) => b.at - a.at)
     }
-    const rows = await this.store!.query.query({ collection: AUTH_AUDIT_COLLECTION })
+    const store = this.store
+    // Neither backend is wired: that is "cannot answer", never "no rows".
+    if (store === null) throw new Error('auth audit: neither a records kind nor a store is wired')
+    const rows = await store.query.query({ collection: AUTH_AUDIT_COLLECTION })
     return rows
       .map((row) => parseRecord(row.data))
       .filter((r): r is AuthAuditRecord => r !== null && inWindow(r))

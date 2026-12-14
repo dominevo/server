@@ -1,15 +1,15 @@
+import { LaneQueue, type AnalysisLane, type BacklogGate } from './analysis-lanes.js'
 import { createHash } from 'node:crypto'
 import type { IScopedLogger } from '@dominevo/types'
-import { type AnalysisLane, type BacklogGate, LaneQueue } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
-import { fileFingerprintOf, type MarkerStore, markersOfRow } from './marker-store.js'
+import { fileFingerprintOf, markersOfRow, type MarkerStore } from './marker-store.js'
 import {
-  type MarkerDetector,
-  type MarkerEpisode,
-  type MarkerFinding,
   mergeFindings,
   NO_MARKERS,
   PartialDetectionError,
+  type MarkerDetector,
+  type MarkerEpisode,
+  type MarkerFinding,
   type SeasonMarkerInput,
 } from './markers.js'
 import type { MarkerRow } from './rows.js'

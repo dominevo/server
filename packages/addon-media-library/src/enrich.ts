@@ -1,29 +1,29 @@
 import type { IScopedLogger } from '@dominevo/types'
 import type { AuditWriter } from './audit-ledger.js'
+import { foldTitle, sortKey } from './naming.js'
 import type { MatchCache, MatchEntry } from './match-cache.js'
+import { type PinnedIds } from './pins.js'
 import {
+  ProviderAuthError,
   type IdentifyKind,
   type ImageProvider,
   type LookupIds,
   type LookupKey,
   type MetadataProvider,
-  ProviderAuthError,
   type ProviderEpisode,
   type ProviderMatch,
 } from './metadata.js'
-import { foldTitle, sortKey } from './naming.js'
 import type { NewItem } from './new-item.js'
-import { type PinnedIds } from './pins.js'
-import { DEFAULT_METADATA_ORDER, type MetadataStep } from './settings.js'
 import {
-  type LocalFields,
-  type LocalReader,
   localEpisode,
   localMovie,
   localSeries,
+  type LocalFields,
+  type LocalReader,
   NO_LOCAL,
   seriesDirOf,
 } from './sidecars.js'
+import { DEFAULT_METADATA_ORDER, type MetadataStep } from './settings.js'
 
 /** The default order when settings name none (D1125): files next to the media, the arr app, then online. */
 export const DEFAULT_STEPS: readonly MetadataStep[] = DEFAULT_METADATA_ORDER

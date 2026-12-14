@@ -4,7 +4,7 @@ import { LibraryStore } from '../library-store.js'
 import { ScanController } from '../scan-controller.js'
 import { scanLibrary } from '../scanner.js'
 import { ARR_SOURCES, arrAnswers, scanRig } from './fixtures.js'
-import { openRealDb, type RealDb, recordingLogger } from './helpers.js'
+import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
 describe('scanLibrary over the real SQLite store', () => {
   let real: RealDb

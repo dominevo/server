@@ -44,13 +44,7 @@ import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
 import { createItemBlockHandlers } from './item-blocks.js'
 import { arrSourcesOn } from './arr-import.js'
-import {
-  clearFolderPin,
-  loadSourceFolderPins,
-  removeFolderPins,
-  pinMatch,
-  writeFolderPins,
-} from './folder-pins.js'
+import { loadSourceFolderPins, removeFolderPins, writeFolderPins } from './folder-pins.js'
 import { ArrFollowImportController } from './arr-follow-import-controller.js'
 import { ArrImportController } from './arr-import-controller.js'
 import { PlexClient } from './plex-client.js'
@@ -75,6 +69,7 @@ import {
 } from './library-store.js'
 import { createFfmpegProber } from './probe.js'
 import { audited, createMediaLibraryProvider, withPlaybackSignal } from './provider.js'
+import { createPinActions } from './pin-actions.js'
 import { createAuditWriter, listMediaAudit, mediaLibraryRecordKinds } from './audit-ledger.js'
 import { StreamingSearch } from './streaming.js'
 import { ScanController } from './scan-controller.js'
@@ -610,22 +605,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         arrFollowImportPreview: async () => startArrFollow('preview'),
         arrFollowImportRun: async () => startArrFollow('run'),
         arrFollowImportStatus: async () => arrFollowImports.status(),
-        setPinnedMatch: async (input) =>
-          audited(
-            audit,
-            { action: 'pin-match', subject: { kind: input.kind, id: input.path } },
-            () =>
-              pinMatch(
-                db,
-                { path: input.path, kind: input.kind, tvdbId: input.tvdbId, tmdbId: input.tmdbId },
-                Date.now(),
-              ),
-          ),
-        clearPinnedMatch: async (input) =>
-          audited(audit, { action: 'clear-match', detail: { path: input.path } }, async () => {
-            await clearFolderPin(db, 'manual', input.path)
-            return { path: input.path, pinned: false }
-          }),
+        ...createPinActions(db, audit),
       },
     }
   }

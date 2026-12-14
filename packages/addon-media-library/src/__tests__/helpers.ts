@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SqliteSettingsBackend } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
+import type { AuditEvent, AuditWriter } from '../audit-ledger.js'
 import { createLibraryDb, withOptionalId } from '../db-adapter.js'
 import type { LibraryDb } from '../db.js'
 
@@ -70,6 +71,21 @@ export async function openRealDb(): Promise<RealDb> {
     dir,
     close: () => {
       rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}
+
+export interface RecordingAudit extends AuditWriter {
+  readonly events: AuditEvent[]
+}
+
+/** An audit writer that keeps every event it is given. */
+export function recordingAudit(): RecordingAudit {
+  const events: AuditEvent[] = []
+  return {
+    events,
+    record: async (event) => {
+      events.push(event)
     },
   }
 }

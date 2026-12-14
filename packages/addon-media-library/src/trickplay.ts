@@ -1,9 +1,9 @@
+import { LaneQueue, type AnalysisLane, type BacklogGate } from './analysis-lanes.js'
 import { execFile } from 'node:child_process'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { IScopedLogger, MediaTrickplay } from '@dominevo/types'
 import { z } from 'zod'
-import { type AnalysisLane, type BacklogGate, LaneQueue } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
 
 /** One thumbnail every this many seconds of the film. */

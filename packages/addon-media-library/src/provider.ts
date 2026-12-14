@@ -1,12 +1,12 @@
 import type { IMediaLibraryProvider } from '@dominevo/types'
 import { type AuditEvent, type AuditWriter, NO_AUDIT } from './audit-ledger.js'
-import type { FollowService } from './follow-service.js'
 import type { LibraryStore } from './library-store.js'
-import { HUB_PLANE_BASE } from './library-store.js'
-import type { SubtitleService } from './online-subtitles.js'
-import { buildPlaybackLinks } from './playback-link.js'
-import type { ScanController } from './scan-controller.js'
 import type { StreamingSearch } from './streaming.js'
+import type { ScanController } from './scan-controller.js'
+import type { SubtitleService } from './online-subtitles.js'
+import type { FollowService } from './follow-service.js'
+import { HUB_PLANE_BASE } from './library-store.js'
+import { buildPlaybackLinks } from './playback-link.js'
 
 /** How the provider mints a playback link: the signing secret (or `null`, deferred) and the clock. */
 export interface PlaybackLinkSigner {
@@ -21,11 +21,16 @@ interface AuditedAction {
   readonly detail?: AuditEvent['detail']
 }
 
-/** Runs an action and writes one row for either outcome; a failure is recorded, then rethrown. */
+/**
+ * Runs an action and writes one row for either outcome; a failure is recorded, then rethrown.
+ * `skipReason` names an answer that accepted the request and did nothing: that is `skipped`
+ * with its reason, never `ok`.
+ */
 export async function audited<T>(
   audit: AuditWriter,
   meta: AuditedAction,
   run: () => Promise<T>,
+  skipReason?: (result: T) => string | undefined,
 ): Promise<T> {
   const base = {
     action: meta.action,
@@ -33,18 +38,33 @@ export async function audited<T>(
     ...(meta.subject === undefined ? {} : { subject: meta.subject }),
     ...(meta.detail === undefined ? {} : { detail: meta.detail }),
   }
+  // The writer's contract is "never throws"; a writer that breaks it must not change the answer
+  // of the action it records, nor leave an unhandled rejection behind.
+  const write = (event: AuditEvent): void => {
+    try {
+      void Promise.resolve(audit.record(event)).catch(() => {})
+    } catch {
+      // swallowed: see above
+    }
+  }
+  let result: T
   try {
-    const result = await run()
-    void audit.record({ ...base, outcome: 'ok' })
-    return result
+    result = await run()
   } catch (error) {
-    void audit.record({
+    write({
       ...base,
       outcome: 'failed',
       reason: error instanceof Error ? error.message : String(error),
     })
     throw error
   }
+  const skipped = skipReason?.(result)
+  write(
+    skipped === undefined
+      ? { ...base, outcome: 'ok' }
+      : { ...base, outcome: 'skipped', reason: skipped },
+  )
+  return result
 }
 
 /** The `media-library` capability over the store. A caller reads and writes only their own progress. */
@@ -140,9 +160,12 @@ export function createMediaLibraryProvider(
       ),
     subtitleQuota: () => subtitles.quota(),
     rescan: () =>
-      audited(audit, { action: 'rescan' }, async () => ({
-        started: scans.start('manual'),
-      })),
+      audited(
+        audit,
+        { action: 'rescan' },
+        async () => ({ started: scans.start('manual') }),
+        (result) => (result.started ? undefined : 'scan-already-running'),
+      ),
     follow: ({ kind, ...input }) =>
       audited<Awaited<ReturnType<IMediaLibraryProvider['follow']>>>(
         audit,

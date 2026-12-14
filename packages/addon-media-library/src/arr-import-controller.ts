@@ -1,7 +1,7 @@
 import type { IScopedLogger } from '@dominevo/types'
-import type { ArrImportReport } from './arr-import.js'
-import { type ArrImportDeps, runArrImport } from './arr-import-run.js'
 import type { AuditWriter } from './audit-ledger.js'
+import { runArrImport, type ArrImportDeps } from './arr-import-run.js'
+import type { ArrImportReport } from './arr-import.js'
 
 export type ArrImportMode = 'preview' | 'run'
 
