@@ -79,6 +79,15 @@ export const DEVICES_EN: AdminStrings = {
     'Every device it serves is interrupted while it starts again.',
   'devices.actions.restartAddonFailed': '{{target}} could not be restarted',
   'devices.tabs.overview': 'Overview',
+  'devices.tabs.config': 'Config',
+  'devices.config.emptyTitle': 'No settings here',
+  'devices.config.emptyBody': 'Nothing this device serves has a setting to change.',
+  'devices.config.sheetTitle': '{{section}}',
+  'devices.config.save': 'Save',
+  'devices.config.saveFailed': '{{name}} was not saved',
+  'devices.config.leftOut_one': '{{count}} setting of this device is not in this app: {{labels}}.',
+  'devices.config.leftOut_other':
+    '{{count}} settings of this device are not in this app: {{labels}}.',
   'devices.tabs.logs': 'Logs',
   'devices.tabs.events': 'Events',
   'devices.tabs.state': 'State',
@@ -228,6 +237,17 @@ export const DEVICES_IT: AdminStrings = {
     'Ogni dispositivo che serve viene interrotto durante il riavvio.',
   'devices.actions.restartAddonFailed': 'Non è stato possibile riavviare {{target}}',
   'devices.tabs.overview': 'Panoramica',
+  'devices.tabs.config': 'Config',
+  'devices.config.emptyTitle': 'Nessuna impostazione',
+  'devices.config.emptyBody':
+    'Niente di ciò che questo dispositivo offre ha impostazioni da cambiare.',
+  'devices.config.sheetTitle': '{{section}}',
+  'devices.config.save': 'Salva',
+  'devices.config.saveFailed': '{{name}} non è stato salvato',
+  'devices.config.leftOut_one':
+    "{{count}} impostazione di questo dispositivo non è in quest'app: {{labels}}.",
+  'devices.config.leftOut_other':
+    "{{count}} impostazioni di questo dispositivo non sono in quest'app: {{labels}}.",
   'devices.tabs.logs': 'Log',
   'devices.tabs.events': 'Eventi',
   'devices.tabs.state': 'Stato',

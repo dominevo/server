@@ -1,4 +1,5 @@
 import { DEVICES_IT } from './strings/devices.js'
+import { FORM_IT } from './strings/form.js'
 import { HOME_IT } from './strings/home.js'
 import { INTEGRATIONS_IT } from './strings/integrations.js'
 import { SETTINGS_IT } from './strings/settings.js'
@@ -15,5 +16,6 @@ export const IT: AdminCatalog = {
     ...INTEGRATIONS_IT,
     ...SYSTEM_IT,
     ...SETTINGS_IT,
+    ...FORM_IT,
   },
 }

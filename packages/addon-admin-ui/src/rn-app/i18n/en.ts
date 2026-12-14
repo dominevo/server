@@ -1,4 +1,5 @@
 import { DEVICES_EN } from './strings/devices.js'
+import { FORM_EN } from './strings/form.js'
 import { HOME_EN } from './strings/home.js'
 import { INTEGRATIONS_EN } from './strings/integrations.js'
 import { SETTINGS_EN } from './strings/settings.js'
@@ -16,5 +17,6 @@ export const EN: AdminCatalog = {
     ...INTEGRATIONS_EN,
     ...SYSTEM_EN,
     ...SETTINGS_EN,
+    ...FORM_EN,
   },
 }

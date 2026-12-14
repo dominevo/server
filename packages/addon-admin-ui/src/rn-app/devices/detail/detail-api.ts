@@ -8,6 +8,7 @@ import { useAdminRead, type AdminRead } from '../../shared/admin-read.js'
 import { parseIntegrations, type IntegrationRow } from '../../integrations/integrations-schemas.js'
 import { parseLogPage, type LogPage } from '../../system/system-schemas.js'
 import type { DeviceInput } from '../devices-api.js'
+import { parseDeviceAggregate, type DeviceAggregate } from './device-config-model.js'
 import type { DeviceLogQueryInput } from './device-logs-model.js'
 import {
   parseAdminLink,
@@ -79,6 +80,13 @@ export function useOwnerUsers(enabled: boolean): AdminRead<readonly OwnerUser[]>
 export function useStateSnapshot(deviceId: number, live: boolean): AdminRead<StateSnapshot> {
   return useAdminRead('deviceState', 'getSnapshot', { deviceId }, parseStateSnapshot, {
     ...(live ? { refetchIntervalMs: STATE_INTERVAL_MS } : {}),
+  })
+}
+
+/** Every provider's settings of the device as one form, and the form of what it reports. */
+export function useDeviceAggregate(deviceId: number): AdminRead<DeviceAggregate> {
+  return useAdminRead('deviceManager', 'getDeviceAggregate', { deviceId }, parseDeviceAggregate, {
+    deadlineMs: SLOW_READ_DEADLINE_MS,
   })
 }
 

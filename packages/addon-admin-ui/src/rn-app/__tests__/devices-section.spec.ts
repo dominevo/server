@@ -69,6 +69,21 @@ interface FakeHost {
   notices: string[]
   queries: Sent[]
   back: (() => boolean) | null
+  /** The open sheet. */
+  sheet: FakeSheet | null
+}
+interface FakeSheet {
+  readonly title: string
+  readonly fields: readonly {
+    readonly id: string
+    readonly label: string
+    readonly kind?: string
+    readonly text?: string
+  }[]
+  readonly values: Readonly<Record<string, string>>
+  readonly onChange: (id: string, value: string) => void
+  readonly onSubmit: () => void
+  readonly onCancel: () => void
 }
 
 type Props = Readonly<Record<string, unknown>> & {
@@ -179,7 +194,27 @@ function fakeQuery(
 }
 
 function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
+  // One client for the life of the host, as the kit gives.
+  const client = {
+    mutate: async (cap: string, method: string, input: unknown): Promise<unknown> => {
+      host.mutations.push({ key: `${cap}.${method}`, input })
+      if (host.mutationError !== null) throw host.mutationError
+      return host.mutationAnswer
+    },
+  }
   const fixed: Readonly<Record<string, unknown>> = {
+    useCapClient: () => client,
+    FormSheet: (props: FakeSheet & { readonly visible: boolean }) => {
+      host.sheet = props.visible ? props : null
+      // An unmounted sheet is a closed sheet.
+      React.useEffect(
+        () => () => {
+          host.sheet = null
+        },
+        [],
+      )
+      return null
+    },
     useKitIsAdmin: () => true,
     useHubUrl: () => (path: string) => `hub:${path}`,
     useAuthHeaders: () => (): Record<string, string> => ({ Authorization: 'Bearer test' }),
@@ -344,6 +379,7 @@ interface Mounted {
   readonly press: (label: string) => Promise<void>
   readonly type: (value: string) => Promise<void>
   readonly dimmed: () => readonly string[]
+  readonly inSheet: (run: (sheet: FakeSheet) => void) => Promise<void>
 }
 
 const roots: Root[] = []
@@ -362,6 +398,7 @@ function open(answers: Answers, overrides: Partial<FakeHost> = {}): Mounted {
     notices: [],
     queries: [],
     back: null,
+    sheet: null,
     ...overrides,
   }
   const modules: Readonly<Record<string, unknown>> = {
@@ -436,6 +473,16 @@ function open(answers: Answers, overrides: Partial<FakeHost> = {}): Mounted {
       [...container.querySelectorAll('[data-dimmed="true"]')].map(
         (el) => el.getAttribute('data-press') ?? '',
       ),
+    inSheet: async (run) => {
+      const sheet = host.sheet
+      if (sheet === null) throw new Error('no sheet is open')
+      await act(async () => {
+        run(sheet)
+        await Promise.resolve()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+    },
   }
 }
 
@@ -892,5 +939,200 @@ describe('the device tabs', () => {
     expect(app.has('tab:Overview')).toBe(true)
     await app.press('tab:Events')
     expect(app.text()).not.toContain('Identity')
+  })
+})
+
+const MOTION_WRITER = { writerCapName: 'motion-settings', writerAddonId: 'provider-cam' }
+const RAW_AGGREGATE = {
+  settings: {
+    sections: [
+      {
+        id: 'motion',
+        title: 'Motion',
+        fields: [
+          {
+            type: 'boolean',
+            key: 'motion',
+            label: 'Motion alerts',
+            value: true,
+            immediate: true,
+            ...MOTION_WRITER,
+          },
+          {
+            type: 'number',
+            key: 'sensitivity',
+            label: 'Sensitivity',
+            value: 5,
+            min: 1,
+            max: 10,
+            showWhen: { field: 'online', equals: true },
+            ...MOTION_WRITER,
+          },
+          { type: 'text', key: 'model', label: 'Model', value: 'X1', readonlyField: true },
+        ],
+      },
+      {
+        id: 'zones',
+        title: 'Zones',
+        fields: [{ type: 'tags', key: 'zones', label: 'Zones', value: [], ...MOTION_WRITER }],
+      },
+      {
+        id: 'elsewhere',
+        title: 'Elsewhere',
+        location: 'top-tab',
+        fields: [{ type: 'text', key: 'other', label: 'Other', ...MOTION_WRITER }],
+      },
+    ],
+  },
+  live: {
+    sections: [
+      {
+        id: 'state',
+        title: 'State',
+        fields: [{ type: 'boolean', key: 'online', label: 'Online', value: true }],
+      },
+    ],
+  },
+}
+const CONFIGURED: Answers = { ...DETAILED, 'deviceManager.getDeviceAggregate': RAW_AGGREGATE }
+const BATCH = 'deviceManager.updateDeviceFieldsBatch'
+
+describe('the Config tab of a device', () => {
+  const config = async (answers: Answers, overrides: Partial<FakeHost> = {}): Promise<Mounted> => {
+    const app = open(answers, overrides)
+    await app.press('Front door')
+    await app.press('tab:Config')
+    return app
+  }
+
+  it('asks the merged settings of that device, and keeps the tab while they have not answered', async () => {
+    const app = open(DETAILED)
+    await app.press('Front door')
+    expect(app.has('tab:Config')).toBe(true)
+    expect(inputsOf(app, 'deviceManager.getDeviceAggregate')[0]).toEqual({ deviceId: 101 })
+  })
+
+  it('a device with nothing Config hosts has no Config tab', async () => {
+    const nothing = open({
+      ...DETAILED,
+      'deviceManager.getDeviceAggregate': { settings: null, live: RAW_AGGREGATE.live },
+    })
+    await nothing.press('Front door')
+    expect(nothing.has('tab:Config')).toBe(false)
+    const elsewhere = open({
+      ...DETAILED,
+      'deviceManager.getDeviceAggregate': {
+        settings: { sections: RAW_AGGREGATE.settings.sections.slice(2) },
+        live: null,
+      },
+    })
+    await elsewhere.press('Front door')
+    expect(elsewhere.has('tab:Config')).toBe(false)
+    expect(elsewhere.has('tab:Overview')).toBe(true)
+  })
+
+  it('is a row per section a sheet can draw, and names the settings it leaves out', async () => {
+    const app = await config(CONFIGURED)
+    expect(app.has('Motion')).toBe(true)
+    expect(app.has('Zones')).toBe(false)
+    expect(app.has('Elsewhere')).toBe(false)
+    expect(app.text()).toContain('1 setting of this device is not in this app: Zones.')
+  })
+
+  it('a section opens as a sheet: its fields only, a read-only one as text, a condition read from what the device reports', async () => {
+    const app = await config(CONFIGURED)
+    await app.press('Motion')
+    expect(app.host.sheet?.title).toBe('Motion')
+    expect(app.host.sheet?.fields.map((f) => [f.id, f.kind])).toEqual([
+      ['motion', 'boolean'],
+      ['sensitivity', 'number'],
+      ['model', 'note'],
+    ])
+    expect(app.host.sheet?.fields[2]?.text).toBe('Model: X1')
+    expect(app.host.sheet?.values).toEqual({ motion: 'true', sensitivity: '5' })
+  })
+
+  it('nothing is written before Save, not even a setting the web saves at once; Save is one batched call', async () => {
+    const app = await config(CONFIGURED)
+    await app.press('Motion')
+    await app.inSheet((sheet) => sheet.onChange('motion', 'false'))
+    await app.inSheet((sheet) => sheet.onChange('sensitivity', '7'))
+    expect(app.host.mutations).toEqual([])
+    await app.inSheet((sheet) => sheet.onSubmit())
+    expect(app.host.mutations).toEqual([
+      {
+        key: BATCH,
+        input: {
+          deviceId: 101,
+          changes: [
+            { ...MOTION_WRITER, key: 'motion', value: false },
+            { ...MOTION_WRITER, key: 'sensitivity', value: 7 },
+          ],
+        },
+      },
+    ])
+    expect(app.host.sheet).toBeNull()
+    expect(app.host.notices).toEqual([])
+  })
+
+  it('Cancel writes nothing, and a Save with nothing changed writes nothing', async () => {
+    const app = await config(CONFIGURED)
+    await app.press('Motion')
+    await app.inSheet((sheet) => sheet.onChange('sensitivity', '7'))
+    await app.inSheet((sheet) => sheet.onCancel())
+    expect(app.host.sheet).toBeNull()
+    await app.press('Motion')
+    expect(app.host.sheet?.values.sensitivity).toBe('5')
+    await app.inSheet((sheet) => sheet.onChange('sensitivity', '7'))
+    await app.inSheet((sheet) => sheet.onChange('sensitivity', '5'))
+    await app.inSheet((sheet) => sheet.onSubmit())
+    expect(app.host.mutations).toEqual([])
+  })
+
+  it('a value outside the bounds of the form is not sent', async () => {
+    const app = await config(CONFIGURED)
+    await app.press('Motion')
+    await app.inSheet((sheet) => sheet.onChange('sensitivity', '70'))
+    await app.inSheet((sheet) => sheet.onSubmit())
+    expect(app.host.mutations).toEqual([])
+    expect(app.host.sheet?.values.sensitivity).toBe('70')
+  })
+
+  it('a provider that refuses its part is said, and the sheet stays with what was typed', async () => {
+    const app = await config(CONFIGURED, {
+      mutationAnswer: {
+        success: false,
+        failures: [{ ...MOTION_WRITER, error: 'The camera refused the change' }],
+      },
+    })
+    await app.press('Motion')
+    await app.inSheet((sheet) => sheet.onChange('sensitivity', '7'))
+    await app.inSheet((sheet) => sheet.onSubmit())
+    expect(app.host.notices).toEqual(['Front door was not saved'])
+    expect(app.host.sheet?.values.sensitivity).toBe('7')
+  })
+
+  it('a call the hub refuses outright is said too', async () => {
+    const app = await config(CONFIGURED, { mutationError: new Error('offline') })
+    await app.press('Motion')
+    await app.inSheet((sheet) => sheet.onChange('motion', 'false'))
+    await app.inSheet((sheet) => sheet.onSubmit())
+    expect(app.host.notices).toEqual(['Front door was not saved'])
+    expect(app.host.sheet).not.toBeNull()
+  })
+
+  it('a device whose settings are all for another app says so instead of an empty tab', async () => {
+    const app = await config({
+      ...DETAILED,
+      'deviceManager.getDeviceAggregate': {
+        settings: {
+          sections: [
+            { id: 'info', title: 'Info', fields: [{ type: 'button', key: 'b', label: 'Press' }] },
+          ],
+        },
+        live: null,
+      },
+    })
+    expect(app.text()).toContain('No settings here')
   })
 })

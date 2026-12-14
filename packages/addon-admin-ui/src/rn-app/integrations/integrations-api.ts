@@ -6,7 +6,8 @@
  */
 import { useCapMutation, type KitMutationResult } from '@dominevo/viewer-kit'
 import { useAdminRead, type AdminRead } from '../shared/admin-read.js'
-import { parseInstanceForm, type InstanceForm } from './instance-form-model.js'
+import type { ConfigUISchemaWithValues } from '@dominevo/types'
+import { parseSettingsSchema } from '../forms/form-schema.js'
 import {
   parseDescription,
   parseDevices,
@@ -82,8 +83,11 @@ export interface FormTarget {
 }
 
 /** The form of one instance, or the create form of a provider. */
-export function useInstanceForm(target: FormTarget, enabled: boolean): AdminRead<InstanceForm> {
-  return useAdminRead('integrationInstances', 'instanceFormSchema', target, parseInstanceForm, {
+export function useInstanceForm(
+  target: FormTarget,
+  enabled: boolean,
+): AdminRead<ConfigUISchemaWithValues> {
+  return useAdminRead('integrationInstances', 'instanceFormSchema', target, parseSettingsSchema, {
     enabled,
   })
 }
@@ -104,16 +108,6 @@ export interface TestInstanceInput {
 /** Ask the remote with the stored settings. One-shot, changes nothing. */
 export function useTestInstance(): KitMutationResult<unknown, TestInstanceInput> {
   return useCapMutation<TestInstanceInput, unknown>('integrationInstances', 'testInstance')
-}
-
-export interface UpdateInstanceInput {
-  readonly addonId: string
-  readonly id: string
-  readonly name?: string
-  readonly values: Readonly<Record<string, unknown>>
-}
-export function useUpdateInstance(): KitMutationResult<unknown, UpdateInstanceInput> {
-  return useCapMutation<UpdateInstanceInput, unknown>('integrationInstances', 'updateInstance')
 }
 
 export interface CreateInstanceInput {

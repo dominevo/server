@@ -63,6 +63,7 @@ export const BAR_GLYPH = {
   hub: 'home',
   building: 'hammer',
   network: 'network',
+  settings: 'settings',
 } as const
 
 /** The glyph of each tab of the app's tab strips. */
@@ -71,6 +72,7 @@ export const TAB_GLYPH = {
   logs: 'scroll-text',
   events: 'bell',
   state: 'database',
+  config: 'settings',
   nodes: 'server',
   addons: 'puzzle',
   access: 'users',

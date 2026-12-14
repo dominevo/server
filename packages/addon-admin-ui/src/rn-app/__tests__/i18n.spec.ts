@@ -15,7 +15,7 @@ function sources(dir: string): string[] {
   })
 }
 const SOURCE = sources(APP_DIR).join('\n')
-const SECTION_IDS = ['shell', 'home', 'devices', 'integrations', 'system', 'settings']
+const SECTION_IDS = ['shell', 'home', 'devices', 'integrations', 'system', 'settings', 'form']
 const KEY = new RegExp(`'((?:${SECTION_IDS.join('|')})\\.[A-Za-z0-9_.]+)'`, 'g')
 
 function exists(key: string): boolean {

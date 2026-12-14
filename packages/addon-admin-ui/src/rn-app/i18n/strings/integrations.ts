@@ -57,11 +57,6 @@ export const INTEGRATIONS_EN: AdminStrings = {
     '{{count}} setting of this integration is not in this app: {{labels}}.',
   'integrations.settings.leftOut_other':
     '{{count}} settings of this integration are not in this app: {{labels}}.',
-  'integrations.settings.notANumber': 'Enter a number',
-  'integrations.settings.tooSmall': 'At least {{min}}',
-  'integrations.settings.tooLarge': 'At most {{max}}',
-  'integrations.settings.notABoolean': 'Enter true or false',
-  'integrations.settings.notAChoice': 'Enter one of: {{choices}}',
   'integrations.actions.title': 'Actions',
   'integrations.actions.restart': 'Restart',
   'integrations.actions.restartTitle': 'Restart {{name}}?',
@@ -165,11 +160,6 @@ export const INTEGRATIONS_IT: AdminStrings = {
     "{{count}} impostazione di questa integrazione non è in quest'app: {{labels}}.",
   'integrations.settings.leftOut_other':
     "{{count}} impostazioni di questa integrazione non sono in quest'app: {{labels}}.",
-  'integrations.settings.notANumber': 'Inserisci un numero',
-  'integrations.settings.tooSmall': 'Almeno {{min}}',
-  'integrations.settings.tooLarge': 'Al massimo {{max}}',
-  'integrations.settings.notABoolean': 'Inserisci true o false',
-  'integrations.settings.notAChoice': 'Inserisci uno tra: {{choices}}',
   'integrations.actions.title': 'Azioni',
   'integrations.actions.restart': 'Riavvia',
   'integrations.actions.restartTitle': 'Riavviare {{name}}?',

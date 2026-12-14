@@ -290,6 +290,11 @@ runs that source. There is no second copy. Why each step exists:
   block scoping, which made esbuild's re-export getters all read the last key. A spec keeps
   this honest on both builds.
 - **Two files, one source**: native and web differ only by the host's `react-native` mapping.
+- **A dependency is taken by its `module` export**: a package that ships a per-file build beside
+  its single-file one is bundled file by file, so an app that imports two functions of
+  `@dominevo/types` does not carry the whole of it. A value import that reaches a module with a
+  heavy dependency of its own (a schema library, the capability catalogue) still brings that in:
+  the Admin app's bundle spec refuses a schema library by name.
 
 ## Host API versioning
 
@@ -367,6 +372,15 @@ on the native one and keeps opening the web Admin from the other. Both are `admi
   `i18n/strings/<id>.ts` with every key prefixed by the section id. Shared pieces live in `shared/`:
   `useAdminRead` (a cap read parsed into `pending | error | ready`, never an empty list for an
   unanswered query), `ReadGate` (skeleton, error with Retry, stale note), `Screen`, `usePushedScreen`.
+- **Settings forms.** A form the hub serves (an integration's, a device's merged settings) is
+  planned, validated and written by the shared settings-form engine, imported only from
+  `@dominevo/ui-library/headless`; the kit's `FormSheet` draws it. `forms/` is the seam:
+  `native-fields.ts` says which kit field draws a kind and how its text becomes a value,
+  `sheet-model.ts` what a sheet shows and leaves out (named, never dropped), and
+  `SettingsFormSheet.tsx` holds the draft. Nothing is written before Save, not even a field the web
+  saves at once; a Save sends only what changed, and a refused one keeps the sheet and says why.
+  A device's Config tab (`devices/detail/`) shows the sections the web Config tab shows, one sheet
+  per section, written through `deviceManager.updateDeviceFieldsBatch`.
 - **Preview loop.** Build and deploy the addon to the DEV hub, then open the viewer's web build from
   viewer main (host API 5) against that hub:
 

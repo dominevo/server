@@ -24,8 +24,10 @@ import { useCameraSwitches, useLinkedDevices, type DevicesData } from './devices
 import { childrenByParent, kindLabel } from './devices-model.js'
 import type { DeviceRow } from './devices-schemas.js'
 import { useCameraLive } from './detail/CameraStats.js'
+import { DeviceConfigTab } from './detail/ConfigTab.js'
 import {
   useAdminLink,
+  useDeviceAggregate,
   useDeviceBindings,
   useDeviceRecord,
   useIdentityLinks,
@@ -48,6 +50,7 @@ import {
   resolveDeviceIntegration,
   restartTargetName,
 } from './detail/device-header-model.js'
+import { showsConfigTab } from './detail/device-config-model.js'
 import { DeviceHeader } from './detail/DeviceHeader.js'
 import { OverviewTab, type OverviewReads } from './detail/OverviewTab.js'
 import { useDeviceMenu } from './detail/use-device-menu.js'
@@ -59,7 +62,7 @@ export interface DeviceDetailScreenProps {
   readonly onOpen: (deviceId: number) => void
 }
 
-type DetailTab = 'overview' | 'logs' | 'events' | 'state'
+type DetailTab = 'overview' | 'config' | 'logs' | 'events' | 'state'
 /** The capability whose binding means the device has a web interface to link to. */
 const CAP_ADMIN_LINK = 'device-admin-link'
 
@@ -99,6 +102,7 @@ export function DeviceDetailScreen({
   const links = useIdentityLinks(deviceId, isAdmin)
   const integrations = useIntegrationRows()
   const snapshot = useStateSnapshot(deviceId, true)
+  const aggregate = useDeviceAggregate(deviceId)
   const power = usePowerStatus(deviceId)
   const linked = useLinkedDevices(deviceId)
   const switches = useCameraSwitches(deviceId, isCamera)
@@ -115,6 +119,7 @@ export function DeviceDetailScreen({
     record.reload()
     bindings.reload()
     snapshot.reload()
+    aggregate.reload()
     power.reload()
     linked.reload()
     if (isAdmin) links.reload()
@@ -188,12 +193,24 @@ export function DeviceDetailScreen({
     live,
   }
   const knownSnapshot = known(snapshot.state)
+  const hasConfig = showsConfigTab(aggregate.state)
+  // A device whose settings answered with nothing loses the tab: the selection goes with it.
+  const shownTab: DetailTab = tab === 'config' && !hasConfig ? 'overview' : tab
   const tabs: readonly TabOption<DetailTab>[] = [
     {
       id: 'overview',
       label: t('devices.tabs.overview'),
       icon: TAB_GLYPH.overview,
     },
+    ...(hasConfig
+      ? [
+          {
+            id: 'config' as const,
+            label: t('devices.tabs.config'),
+            icon: TAB_GLYPH.config,
+          },
+        ]
+      : []),
     { id: 'logs', label: t('devices.tabs.logs'), icon: TAB_GLYPH.logs },
     ...(hasDeviceEvents()
       ? [
@@ -223,13 +240,15 @@ export function DeviceDetailScreen({
           battery={batteryBadge(knownRecord?.features ?? [], knownSnapshot)}
           network={networkLinkBadge(knownSnapshot)}
         />
-        <SegmentedTabs options={tabs} value={tab} onChange={setTab} />
+        <SegmentedTabs options={tabs} value={shownTab} onChange={setTab} />
       </View>
-      {tab === 'overview' ? (
+      {shownTab === 'overview' ? (
         <OverviewTab device={device} ctx={ctx} reads={reads} onChanged={reloadAll} />
-      ) : tab === 'logs' ? (
+      ) : shownTab === 'config' ? (
+        <DeviceConfigTab deviceId={device.id} deviceName={device.name} aggregate={aggregate} />
+      ) : shownTab === 'logs' ? (
         <DeviceLogsTab deviceId={device.id} deviceType={device.type} />
-      ) : tab === 'events' ? (
+      ) : shownTab === 'events' ? (
         <DeviceEventsTab deviceId={device.id} />
       ) : (
         <DeviceStateTab snapshot={snapshot} />

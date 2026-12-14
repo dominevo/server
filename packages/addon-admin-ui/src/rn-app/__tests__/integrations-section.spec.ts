@@ -64,6 +64,8 @@ interface FakeSheet {
     readonly id: string
     readonly label: string
     readonly kind?: string
+    readonly text?: string
+    readonly validate?: (text: string) => string | null
     readonly options?: readonly {
       readonly value: string
       readonly label: string
@@ -194,6 +196,15 @@ interface QueryOpts {
 
 function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
   const refetch = async (): Promise<void> => undefined
+  const mutate = async (cap: string, method: string, input: unknown): Promise<unknown> => {
+    const key = `${cap}.${method}`
+    host.mutations.push({ key, input })
+    const answer = host.mutationAnswers[key] ?? null
+    if (answer instanceof Error) throw answer
+    return answer
+  }
+  // One client for the life of the host, as the kit gives: a hook that depends on it stays stable.
+  const client = { mutate }
   const fixed: Readonly<Record<string, unknown>> = {
     HOST_API: PLUGIN_HOST_API,
     useKitIsAdmin: () => true,
@@ -221,14 +232,9 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
     },
     useCapMutation: (cap: string, method: string) => ({
       isPending: false,
-      mutateAsync: async (input: unknown): Promise<unknown> => {
-        const key = `${cap}.${method}`
-        host.mutations.push({ key, input })
-        const answer = host.mutationAnswers[key] ?? null
-        if (answer instanceof Error) throw answer
-        return answer
-      },
+      mutateAsync: (input: unknown): Promise<unknown> => mutate(cap, method, input),
     }),
+    useCapClient: () => client,
     useConfirm:
       () =>
       async (options: { readonly title: string }): Promise<boolean> => {
@@ -683,6 +689,111 @@ describe('one integration', () => {
   })
 })
 
+describe("the rules of an integration's form", () => {
+  const hostField = { type: 'text', key: 'host', label: 'Host', required: true }
+  function formWith(field: Readonly<Record<string, unknown>>): Answers {
+    const fields = RAW_FORM.sections[0]?.fields.map((f) =>
+      'key' in f && f.key === field.key ? field : f,
+    )
+    return {
+      ...ANSWERED,
+      'integrationInstances.instanceFormSchema': {
+        sections: [{ ...RAW_FORM.sections[0], fields }],
+      },
+    }
+  }
+  const editing = async (host: FakeHost): Promise<Mounted> => {
+    const screen = mountSection(host)
+    await screen.press('Garage recorder')
+    await screen.press('Edit settings')
+    return screen
+  }
+
+  it('a stored choice older than the option list does not stop a Save of another field', async () => {
+    const host = newHost({
+      answers: {
+        ...ANSWERED,
+        'integrationInstances.getInstance': {
+          ...RAW_INSTANCE,
+          formValues: { ...RAW_INSTANCE.formValues, transport: 'serial' },
+        },
+      },
+    })
+    const screen = await editing(host)
+    expect(host.sheet?.values.transport).toBe('serial')
+    expect(host.sheet?.fields.find((f) => f.id === 'transport')?.validate?.('serial')).toBeNull()
+    await screen.inSheet((sheet) => sheet.onChange('host', '10.0.0.9'))
+    await screen.inSheet((sheet) => sheet.onSubmit())
+    expect(sent(host, 'integrationInstances.updateInstance')).toEqual([
+      { addonId: 'provider-cam', id: 'int_1', values: { host: '10.0.0.9' } },
+    ])
+  })
+
+  it("a text longer than the form allows is refused in the form's words, and not sent", async () => {
+    const host = newHost({ answers: formWith({ ...hostField, maxLength: 8 }) })
+    const screen = await editing(host)
+    const validate = host.sheet?.fields.find((f) => f.id === 'host')?.validate
+    expect(validate?.('10.0.0.200')).toBe('At most 8 characters')
+    expect(validate?.('10.0.0.9')).toBeNull()
+    await screen.inSheet((sheet) => sheet.onChange('host', '10.0.0.200'))
+    await screen.inSheet((sheet) => sheet.onSubmit())
+    expect(host.mutations).toEqual([])
+    expect(host.sheet?.values.host).toBe('10.0.0.200')
+  })
+
+  it('a number outside its bounds is refused in words that name the bound', async () => {
+    const host = newHost({ answers: ANSWERED })
+    const screen = await editing(host)
+    const validate = host.sheet?.fields.find((f) => f.id === 'port')?.validate
+    expect([validate?.('0'), validate?.('70000'), validate?.('44x')]).toEqual([
+      'At least 1',
+      'At most 65535',
+      'Enter a number',
+    ])
+    await screen.inSheet((sheet) => sheet.onChange('port', '70000'))
+    await screen.inSheet((sheet) => sheet.onSubmit())
+    expect(host.mutations).toEqual([])
+  })
+
+  it('a field the form makes read-only is a line of text, and typing into it writes nothing', async () => {
+    const host = newHost({ answers: formWith({ ...hostField, readonlyField: true }) })
+    const screen = await editing(host)
+    const drawn = host.sheet?.fields.find((f) => f.id === 'host')
+    expect([drawn?.kind, drawn?.text]).toEqual(['note', 'Host: 10.0.0.5'])
+    expect(host.sheet?.values.host).toBeUndefined()
+    // An older host draws a note as a text field.
+    await screen.inSheet((sheet) => sheet.onChange('host', '10.0.0.9'))
+    await screen.inSheet((sheet) => sheet.onSubmit())
+    expect(host.mutations).toEqual([])
+  })
+
+  it('a switch typed as free text by an older host is never sent as text', async () => {
+    const host = newHost({ answers: ANSWERED })
+    const screen = await editing(host)
+    expect(host.sheet?.fields.find((f) => f.id === 'secure')?.validate?.('yes')).toBe(
+      'Enter true or false',
+    )
+    await screen.inSheet((sheet) => sheet.onChange('secure', 'yes'))
+    await screen.inSheet((sheet) => sheet.onSubmit())
+    expect(host.mutations).toEqual([])
+    await screen.inSheet((sheet) => sheet.onChange('secure', 'false'))
+    await screen.inSheet((sheet) => sheet.onSubmit())
+    expect(sent(host, 'integrationInstances.updateInstance')).toEqual([
+      { addonId: 'provider-cam', id: 'int_1', values: { secure: false } },
+    ])
+  })
+
+  it('a rename is saved with the settings, in the one call', async () => {
+    const host = newHost({ answers: ANSWERED })
+    const screen = await editing(host)
+    await screen.inSheet((sheet) => sheet.onChange('instance:name', 'Garage NVR'))
+    await screen.inSheet((sheet) => sheet.onSubmit())
+    expect(sent(host, 'integrationInstances.updateInstance')).toEqual([
+      { addonId: 'provider-cam', id: 'int_1', name: 'Garage NVR', values: {} },
+    ])
+  })
+})
+
 describe('adding an integration', () => {
   const open = async (host: FakeHost): Promise<Mounted> => {
     const screen = mountSection(host)
@@ -750,9 +861,24 @@ describe('adding an integration', () => {
     const screen = await open(host)
     await screen.press('Cameras')
     await screen.inSheet((sheet) => sheet.onChange('host', '10.0.0.7'))
+    await screen.inSheet((sheet) => sheet.onSecretChange('password', { kind: 'set', value: 'pw' }))
     await screen.inSheet((sheet) => sheet.onSubmit())
     expect(host.notices).toEqual(['Cameras was not added'])
     expect(host.sheet?.values.host).toBe('10.0.0.7')
+  })
+
+  it('a create with a required field left empty sends nothing, even past a host that let Submit through', async () => {
+    const host = newHost({
+      answers: ANSWERED,
+      mutationAnswers: { 'integrationInstances.createInstance': { id: 'int_2' } },
+    })
+    const screen = await open(host)
+    await screen.press('Cameras')
+    // The password is required and was never typed.
+    await screen.inSheet((sheet) => sheet.onChange('host', '10.0.0.7'))
+    await screen.inSheet((sheet) => sheet.onSubmit())
+    expect(host.mutations).toEqual([])
+    expect(host.sheet?.title).toBe('Add Cameras')
   })
 
   it('Back from a provider form returns to the catalogue, not out of the section', async () => {
