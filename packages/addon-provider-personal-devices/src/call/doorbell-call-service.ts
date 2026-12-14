@@ -243,6 +243,11 @@ export class DoorbellCallService {
     // the real call), and the press begins its own call below. The cancel is awaited at the end.
     let testEnded: Promise<void> = Promise.resolve()
     if (ringingCall?.test === true) {
+      // A press that reaches nobody is dropped below: it must not end the test it did not replace.
+      if (targets.size === 0) {
+        this.dropPress(doorbellDeviceId, 'no-phone')
+        return
+      }
       testEnded = this.endTestForPress(ringingCall, doorbellDeviceId)
       ringingCall = undefined
     }

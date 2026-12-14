@@ -854,4 +854,12 @@ describe('a test call (planning#1236)', () => {
     expect(world.rings).toEqual([])
     expect(warned(world)).toContain('addon-stopping')
   })
+
+  it('a dropped press (it reaches nobody) leaves the ringing test call ringing', async () => {
+    const world = await setup({ entries: [{ recipient: 'user:nobody', mode: 'call' }] })
+    await world.service.startTestCall(start({ end: { kind: 'withdrawn', afterMs: 5_000 } }))
+    await world.service.onPressed(DOORBELL)
+    expect(ops(world, 'cancel')).toEqual([])
+    expect((await world.service.answer(ALICE_PHONE, 'call-1')).known).toBe(true)
+  })
 })

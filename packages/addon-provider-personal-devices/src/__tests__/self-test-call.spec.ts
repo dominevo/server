@@ -1,4 +1,4 @@
-import type { CapCaller } from '@dominevo/types'
+import { type CapCaller, PersonalDeviceSendSelfTestCallInputSchema } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import type { CallDropReason } from '../call/call-push-sender.js'
 import { SelfTestCallService, type SelfTestCallPorts } from '../call/self-test-call.js'
@@ -180,5 +180,21 @@ describe('the owner test call', () => {
       detail: 'no-transport',
     })
     expect(world.admit).not.toHaveBeenCalled()
+  })
+})
+
+describe('the input schema', () => {
+  const input = (end: { afterSeconds: number }, ringSeconds?: number) =>
+    PersonalDeviceSendSelfTestCallInputSchema.safeParse({
+      deviceId: 1,
+      end: { kind: 'withdrawn', ...end },
+      ...(ringSeconds === undefined ? {} : { ringSeconds }),
+    }).success
+
+  it('the end must come before the ring ends, with the DEFAULT ring time too', () => {
+    expect(input({ afterSeconds: 29 })).toBe(true)
+    expect(input({ afterSeconds: 30 })).toBe(false)
+    expect(input({ afterSeconds: 45 }, 60)).toBe(true)
+    expect(input({ afterSeconds: 60 }, 60)).toBe(false)
   })
 })

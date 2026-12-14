@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { DOORBELL_CALL_RING_MS } from './doorbell-call.cap.js'
 import { NotificationSchema } from './notification-output.cap.js'
 import {
   NC_TEST_MEDIA_KINDS_MAX,
@@ -309,10 +310,10 @@ export const PersonalDeviceSendSelfTestCallInputSchema = z
   .refine(
     (input) =>
       input.end === undefined ||
-      input.ringSeconds === undefined ||
-      input.end.afterSeconds < input.ringSeconds,
+      input.end.afterSeconds < (input.ringSeconds ?? DOORBELL_CALL_RING_MS / 1000),
     {
-      message: 'end.afterSeconds must be shorter than ringSeconds',
+      message:
+        'end.afterSeconds must be shorter than the ring time (ringSeconds, else the default)',
       path: ['end', 'afterSeconds'],
     },
   )
@@ -336,7 +337,7 @@ export type PersonalDeviceTestCallRefusal = z.infer<typeof PersonalDeviceTestCal
 
 /**
  * `sent`: the ring left now. `scheduled`: it leaves after the delay (`startsAtMs`); a failure
- * after that is logged, not answered. `end` is echoed with the second it will fire at.
+ * after that is logged, not answered. `end` is echoed as given.
  */
 export const PersonalDeviceSendSelfTestCallResultSchema = z.discriminatedUnion('status', [
   z.object({
@@ -573,7 +574,8 @@ export const personalDeviceAppCapability = {
      * The owner's test CALL on their own phone, through the ring path of a real doorbell press
      * (call push, CallKit), for a camera the caller may see; answering opens that camera's live
      * with two-way audio. Rate-limited with the same bucket as `sendSelfTestPush`; a refusal that
-     * could never ring (camera, phone, call token) spends no slot. A refusal is answered as
+     * could never ring (owner, installation, camera, phone, call token) spends no slot;
+     * `camera-busy` and `not-sent` are found after the slot is spent. A refusal is answered as
      * `status: 'refused'` with a typed `reason`, never thrown. `end.kind: 'withdrawn'` goes on the
      * wire as cancel reason `timeout` (the phone has no other withdraw); an unanswered test call
      * sends the real missed-call notification to the tester's phone only. A real doorbell press
