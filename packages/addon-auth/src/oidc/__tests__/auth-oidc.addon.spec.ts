@@ -1451,6 +1451,8 @@ describe('AuthOidcAddon — same-origin return (D791)', () => {
     opts: {
       config?: Record<string, unknown>
       query?: Record<string, string>
+      /** Replaces `code` + `state` at the callback (a provider refusal). */
+      callbackQuery?: Record<string, string>
       logger?: IScopedLogger
       endpoints?: readonly ConnectionEndpoint[]
       listenerOrigins?: readonly string[]
@@ -1493,6 +1495,9 @@ describe('AuthOidcAddon — same-origin return (D791)', () => {
         sr,
       )
     const authorize = new URL(sc.headers.get('location')!)
+    const callbackQuery = opts.callbackQuery
+      ? { ...opts.callbackQuery, state: authorize.searchParams.get('state') }
+      : { code: 'C', state: authorize.searchParams.get('state') }
     joseMock.jwtVerify.mockResolvedValueOnce({
       payload: { sub: 'sub-1', nonce: authorize.searchParams.get('nonce') },
     } as never)
@@ -1502,7 +1507,7 @@ describe('AuthOidcAddon — same-origin return (D791)', () => {
       .handler(
         {
           params: { providerId: 'acme' },
-          query: { code: 'C', state: authorize.searchParams.get('state') },
+          query: callbackQuery,
           body: undefined,
           headers,
         },
@@ -1641,6 +1646,46 @@ describe('AuthOidcAddon — same-origin return (D791)', () => {
         }),
       }),
     )
+  })
+
+  it('the connection form lists the callback URI of every hub address, to copy', async () => {
+    const { registrations } = await bootAddon({
+      config: UNPINNED,
+      endpoints: LAN_HTTP_ON,
+      publicEndpointFlag: PUBLIC,
+      listenerOrigins: LISTENERS,
+    })
+    const connections = registrations.find((r) => r.capability.name === 'integration-instances')
+      ?.provider as {
+      instanceFormSchema: (i: { id: string | null }) => Promise<{
+        sections: readonly {
+          fields: readonly { key: string; value?: readonly { label: string; uri: string }[] }[]
+        }[]
+      }>
+    }
+    const schema = await connections.instanceFormSchema({ id: 'acme' })
+    const field = schema.sections.flatMap((s) => s.fields).find((f) => f.key === 'callbackUris')
+    const uris = (field?.value ?? []).map((r) => r.uri)
+    expect(uris).toEqual(
+      expect.arrayContaining([
+        `${LAN}/addon/auth-oidc/acme/callback`,
+        'http://192.0.2.10:4480/addon/auth-oidc/acme/callback',
+        `${PUBLIC}/addon/auth-oidc/acme/callback`,
+      ]),
+    )
+  })
+
+  it('a provider error at the callback ends on the login page naming the exact URI to register', async () => {
+    const r = await roundTrip(
+      { host: '192.0.2.10:4443' },
+      { query: {}, callbackQuery: { error: 'invalid_request' } },
+    )
+    expect(r.finish).toBe(
+      `${LAN}/login#error=sso-idp-error&provider=auth-oidc%2Facme&redirectUri=${encodeURIComponent(
+        `${LAN}/addon/auth-oidc/acme/callback`,
+      )}`,
+    )
+    expect(r.finish).not.toMatch(/code=|token=|state=/)
   })
 
   it('keeps the relay mount prefix on the callback and the finish', async () => {

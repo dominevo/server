@@ -113,6 +113,7 @@ import { sanitizeInfoHtml } from './sanitize-info-html.js'
 import { TimeWindowInput } from './time-window-input/TimeWindowInput'
 import { TimezoneSelector } from './timezone-selector'
 import { WidgetSlot } from './widget-slot'
+import { CopyButton } from './copy-button'
 import { resolveActionParams } from '../headless/settings-form/actions'
 import type { FieldKind } from '../headless/settings-form/field-kinds'
 import { isFieldVisible } from '../headless/settings-form/visibility'
@@ -1893,6 +1894,14 @@ function ObjectArrayCell({
   }
   if (kind === 'monospace') {
     return <span className="font-mono text-caption">{String(value)}</span>
+  }
+  if (kind === 'copy') {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <span className="font-mono text-caption break-all">{String(value)}</span>
+        <CopyButton value={String(value)} />
+      </span>
+    )
   }
   if (kind === 'status') {
     const k = String(value).toLowerCase()

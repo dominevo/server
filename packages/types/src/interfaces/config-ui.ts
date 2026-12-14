@@ -1035,13 +1035,14 @@ export interface ConfigObjectArrayField {
    *     'ok' | 'warn' | 'danger' | 'idle' | 'unknown'
    *   - `duration`: number of ms, formatted as "1m 23s"
    *   - `timestamp`: number (ms epoch), formatted as locale time
+   *   - `copy`: monospace value with a copy-to-clipboard button
    */
   columns: ReadonlyArray<{
     readonly key: string
     readonly label: string
     /** `"<namespace>:<key>"` of the translated `label` (D863). */
     readonly labelKey?: string
-    readonly kind?: 'text' | 'monospace' | 'status' | 'duration' | 'timestamp'
+    readonly kind?: 'text' | 'monospace' | 'status' | 'duration' | 'timestamp' | 'copy'
     /** Optional fixed width hint (CSS values: '120px', '20%', etc). */
     readonly width?: string
   }>

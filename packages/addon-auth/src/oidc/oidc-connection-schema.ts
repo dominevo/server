@@ -3,7 +3,7 @@
  * (DataTable + ItemFormDialog). Storage stays keychain via
  * `secretStatePaths` (`providers[id].clientSecret`).
  */
-import type { ConfigUISchema } from '@dominevo/types'
+import type { ConfigField, ConfigUISchema } from '@dominevo/types'
 
 export const DEFAULT_OIDC_ICON = 'shield-check'
 
@@ -126,4 +126,50 @@ export const OIDC_CONNECTION_CREATE_VALUES: Record<string, unknown> = {
   redirectUri: '',
   scopes: 'openid profile email',
   usernameClaim: 'preferred_username',
+}
+
+/** One callback URI to register at the provider, for one hub address. */
+export interface OidcCallbackRow {
+  readonly label: string
+  readonly uri: string
+}
+
+/**
+ * The form with the callback URIs the operator registers at the provider: one
+ * row per hub address a sign-in can start from, each with a copy button. The
+ * provider matches `redirect_uri` exactly, so every address must be listed.
+ */
+export function oidcConnectionFormSchema(callbacks: readonly OidcCallbackRow[]): ConfigUISchema {
+  const field: ConfigField = {
+    type: 'object-array',
+    key: 'callbackUris',
+    label: 'Callback URIs to register at the provider',
+    labelKey: 'auth:oidc_connection_form.s_idp.callbackUris.label',
+    description:
+      'Register every address a sign-in can start from; the provider accepts only an exact match.',
+    descriptionKey: 'auth:oidc_connection_form.s_idp.callbackUris.description',
+    columns: [
+      {
+        key: 'label',
+        label: 'Address',
+        labelKey: 'auth:oidc_connection_form.s_idp.callbackUris.address',
+      },
+      {
+        key: 'uri',
+        label: 'Callback URI',
+        labelKey: 'auth:oidc_connection_form.s_idp.callbackUris.uri',
+        kind: 'copy',
+      },
+    ],
+    value: callbacks.map((row) => ({ label: row.label, uri: row.uri })),
+    emptyMessage: 'No hub address is advertised yet',
+  }
+  return {
+    ...OIDC_CONNECTION_FORM_SCHEMA,
+    sections: OIDC_CONNECTION_FORM_SCHEMA.sections.map((section) =>
+      section.fields.some((f) => f.key === 'redirectUri')
+        ? { ...section, fields: [...section.fields, field] }
+        : section,
+    ),
+  }
 }

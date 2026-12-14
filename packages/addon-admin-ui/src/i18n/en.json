@@ -13252,7 +13252,9 @@
         "conflict": "That sign-in account is already linked to another Dominevo user.",
         "state": "The sign-in could not be matched to this browser, or was already used. Press Link again.",
         "failed": "Linking the sign-in account failed. Try again."
-      }
+      },
+      "idpErrorUri": "The {{provider}} sign-in was refused. If it reports a redirect URI mismatch, register exactly this callback at the provider: {{uri}}",
+      "idpError": "The {{provider}} sign-in was refused by the provider. Try again."
     },
     "photoEnroll": {
       "refusal": {

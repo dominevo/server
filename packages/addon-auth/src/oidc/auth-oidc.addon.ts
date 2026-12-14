@@ -60,6 +60,7 @@ import {
   type HubAddressBook,
   resolveIconKey,
   type AddonContext,
+  type ConfigUISchema,
   type IAddonHttpRoute,
   type IIntegrationInstancesProvider,
   type IAuthProvider,
@@ -73,7 +74,7 @@ import {
   SSO_STATE_COOKIE_MAX_AGE_SEC,
 } from '@dominevo/types'
 import * as jose from 'jose'
-import { OIDC_CONNECTION_FORM_SCHEMA } from './oidc-connection-schema.js'
+import { type OidcCallbackRow, oidcConnectionFormSchema } from './oidc-connection-schema.js'
 import {
   connectionConfigured,
   DEFAULT_OIDC_PROVIDER,
@@ -305,7 +306,10 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
       { capability: authProviderCapability, provider: authProvider as never },
       { capability: addonRoutesCapability, provider: routeProvider },
       { capability: loginMethodCapability, provider: loginMethodProvider },
-      { capability: integrationInstancesCapability, provider: this.instancesProvider() },
+      {
+        capability: integrationInstancesCapability,
+        provider: this.instancesProvider(),
+      },
     ]
   }
 
@@ -322,12 +326,21 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
         instanceMode: 'multiple',
         kind: 'login-method',
         canTest: false,
-        kinds: [{ id: OIDC_PROVIDER_KIND, label: 'OpenID Connect', functionCap: 'login-method' }],
+        kinds: [
+          {
+            id: OIDC_PROVIDER_KIND,
+            label: 'OpenID Connect',
+            functionCap: 'login-method',
+          },
+        ],
       },
-      formSchema: () => OIDC_CONNECTION_FORM_SCHEMA,
+      formSchema: (id) => this.connectionForm(id),
       initialBody: (name) => {
         const { id: _id, clientSecret: _none, ...body } = DEFAULT_OIDC_PROVIDER
-        return { ...body, displayName: name.trim() || DEFAULT_OIDC_PROVIDER.displayName }
+        return {
+          ...body,
+          displayName: name.trim() || DEFAULT_OIDC_PROVIDER.displayName,
+        }
       },
       kindOf: () => OIDC_PROVIDER_KIND,
       configured: (body) => connectionConfigured(body),
@@ -335,6 +348,26 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
         await this.reloadProviders()
       },
     })
+  }
+
+  /** The form, with the callback URI of every hub address to register at the provider. */
+  private async connectionForm(id: string | null): Promise<ConfigUISchema> {
+    const book = await this.addressBook()
+    const callbackPath = `/addon/auth-oidc/${id ?? '<id>'}/callback`
+    const publicEndpoint =
+      book !== null ? normalizeOrigin(book.roles.publicEndpoint.resolved ?? '') : null
+    const rows: OidcCallbackRow[] = [...(book !== null ? advertisedHubOrigins(book) : [])]
+      .sort()
+      .map((origin) => ({
+        label:
+          origin === publicEndpoint
+            ? 'Public'
+            : origin.startsWith('http:')
+              ? 'LAN (http)'
+              : 'LAN (https)',
+        uri: `${origin}${callbackPath}`,
+      }))
+    return oidcConnectionFormSchema(rows)
   }
 
   private instancesProvider(): IIntegrationInstancesProvider {
@@ -468,7 +501,9 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
   /** The hub's Network-page address book, or `null` when `local-network` is unreachable. */
   private async addressBook(): Promise<HubAddressBook | null> {
     try {
-      return await this.ctx.api.localNetwork.getAddresses.query({ scheme: 'https' })
+      return await this.ctx.api.localNetwork.getAddresses.query({
+        scheme: 'https',
+      })
     } catch (err: unknown) {
       this.ctx.logger.warn('OIDC: hub addresses unavailable from local-network', {
         meta: { error: errMsg(err) },
@@ -636,7 +671,10 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
       params.set('prompt', 'login')
       params.set('max_age', '0')
     }
-    return { url: `${doc.authorization_endpoint}?${params.toString()}`, returnBase }
+    return {
+      url: `${doc.authorization_endpoint}?${params.toString()}`,
+      returnBase,
+    }
   }
 
   /** The pending state for `state`, unless it is gone or older than its TTL. */
@@ -725,7 +763,9 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
       })
       payload = verified.payload
     } catch (err) {
-      throw new Error(`OIDC id_token verification failed: ${errMsg(err)}`, { cause: err })
+      throw new Error(`OIDC id_token verification failed: ${errMsg(err)}`, {
+        cause: err,
+      })
     }
 
     if (typeof payload['nonce'] !== 'string' || payload['nonce'] !== pending.nonce) {
@@ -810,7 +850,10 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
       const parsed = parseAppFlowRequest(query)
       if (linkParam !== undefined || popupParam === '1' || !parsed.ok) {
         this.ctx.logger.warn('OIDC app sign-in refused at start', {
-          meta: { provider: providerId, reason: parsed.ok ? 'combined-flow' : parsed.reason },
+          meta: {
+            provider: providerId,
+            reason: parsed.ok ? 'combined-flow' : parsed.reason,
+          },
         })
         // The hub renders the refusal in its own styled page (it owns the theme);
         // only a reason CODE travels, so the app's parameters are never echoed.
@@ -859,7 +902,9 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
         }
         reply.code(429)
         reply.header('Retry-After', '30')
-        reply.send({ error: 'Too many sign-ins in progress - try again shortly' })
+        reply.send({
+          error: 'Too many sign-ins in progress - try again shortly',
+        })
         return
       }
       reply.code(500)
@@ -911,6 +956,35 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
     }
 
     if (errorParam) {
+      // The provider refused the sign-in (an unregistered redirect URI is the
+      // usual cause): end on the Dominevo login page naming the exact callback
+      // to register. Only a reason code and that URI travel, never a code or token.
+      const refused = state !== undefined ? this.livePending(state) : undefined
+      if (refused !== undefined && state !== undefined) {
+        this.pendingStates.delete(state)
+        this.ctx.logger.warn('OIDC: the provider refused the sign-in', {
+          meta: {
+            provider: providerId,
+            error: errorParam,
+            redirectUri: refused.redirectUri,
+          },
+        })
+        const fragment = new URLSearchParams({
+          error: 'sso-idp-error',
+          provider: `auth-oidc/${providerId}`,
+          redirectUri: refused.redirectUri,
+        })
+        reply.code(302)
+        reply.header('Cache-Control', 'no-store')
+        reply.header(
+          'Location',
+          refused.popup
+            ? `${refused.returnBase}/sso-complete#return=login&${fragment.toString()}`
+            : `${refused.returnBase}/login#${fragment.toString()}`,
+        )
+        reply.send('')
+        return
+      }
       reply.code(400)
       reply.send({
         error: 'OIDC error',
@@ -935,7 +1009,9 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
           return
         }
         reply.code(400)
-        reply.send({ error: 'OIDC callback does not match the provider the login started at' })
+        reply.send({
+          error: 'OIDC callback does not match the provider the login started at',
+        })
         return
       }
 

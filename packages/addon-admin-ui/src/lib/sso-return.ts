@@ -8,6 +8,9 @@
  *    nobody linked; no session was minted.
  *  - Login page fragment `#error=sso-state` — the sign-in was finished in a
  *    browser other than the one that started it, or was already used.
+ *  - Login page fragment `#error=sso-idp-error&provider=…&redirectUri=…` — the
+ *    identity provider refused the sign-in (a redirect URI it has not
+ *    registered, usually); `redirectUri` is the exact callback to register.
  *  - Profile page query `?linked=…` / `?linkError=…` — the outcome of a link.
  *
  * A `#token=` fragment is the session itself and belongs to the auth context.
@@ -21,9 +24,15 @@ export type SsoReturn =
       readonly challengeToken: string
       readonly factors: readonly SecondFactorKind[]
     }
-  | { readonly kind: 'error'; readonly code: SsoReturnErrorCode; readonly provider: string | null }
+  | {
+      readonly kind: 'error'
+      readonly code: SsoReturnErrorCode
+      readonly provider: string | null
+      /** `sso-idp-error` only: the callback URI the hub sent, to register at the provider. */
+      readonly redirectUri?: string
+    }
 
-export type SsoReturnErrorCode = 'sso-not-linked' | 'sso-state'
+export type SsoReturnErrorCode = 'sso-not-linked' | 'sso-state' | 'sso-idp-error'
 
 function isFactor(value: string): value is SecondFactorKind {
   return value === 'totp' || value === 'passkey'
@@ -42,12 +51,22 @@ export function parseSsoReturnFragment(hash: string): SsoReturn | null {
   if (error === 'sso-not-linked' || error === 'sso-state') {
     return { kind: 'error', code: error, provider: params.get('provider') }
   }
+  if (error === 'sso-idp-error') {
+    const redirectUri = params.get('redirectUri')
+    return {
+      kind: 'error',
+      code: error,
+      provider: params.get('provider'),
+      ...(redirectUri !== null && redirectUri !== '' ? { redirectUri } : {}),
+    }
+  }
   return null
 }
 
 export function ssoReturnErrorMessage(
   code: SsoReturnErrorCode,
   providerLabel: string | null,
+  redirectUri?: string,
 ): string {
   switch (code) {
     case 'sso-not-linked':
@@ -56,6 +75,15 @@ export function ssoReturnErrorMessage(
       })
     case 'sso-state':
       return i18n.t('helpers.ssoReturn.state')
+    case 'sso-idp-error':
+      return redirectUri !== undefined
+        ? i18n.t('helpers.ssoReturn.idpErrorUri', {
+            provider: providerLabel ?? i18n.t('helpers.ssoReturn.signInFallback'),
+            uri: redirectUri,
+          })
+        : i18n.t('helpers.ssoReturn.idpError', {
+            provider: providerLabel ?? i18n.t('helpers.ssoReturn.signInFallback'),
+          })
   }
 }
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The OIDC provider settings list the callback URI to register for every hub address, each with a copy button, and a provider refusal at the callback now ends on the login page naming the exact URI to register.
+
 ## [0.1.8] - 2026-12-14
 
 ### Fixed

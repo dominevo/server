@@ -150,6 +150,8 @@ export function LoginPage() {
   )
   // Which SSO refusal the finish reported, with the provider above.
   const [ssoErrorCode, setSsoErrorCode] = useState<SsoReturnErrorCode>('sso-not-linked')
+  // `sso-idp-error`: the exact callback URI the provider must have registered.
+  const [ssoErrorRedirectUri, setSsoErrorRedirectUri] = useState<string | undefined>(undefined)
 
   // Public login-method contributions — the single source of pre-auth
   // login surfaces (OIDC redirects + the passkey widget).
@@ -216,6 +218,7 @@ export function LoginPage() {
       return
     }
     setSsoErrorCode(ret.code)
+    setSsoErrorRedirectUri(ret.redirectUri)
     setSsoNotLinkedProvider(ret.provider)
   }, [])
   const ssoNotLinkedLabel =
@@ -235,7 +238,7 @@ export function LoginPage() {
         )
       : '') ||
     (ssoNotLinkedProvider !== undefined
-      ? ssoReturnErrorMessage(ssoErrorCode, ssoNotLinkedLabel)
+      ? ssoReturnErrorMessage(ssoErrorCode, ssoNotLinkedLabel, ssoErrorRedirectUri)
       : '')
   const { passkeyMethods: secondFactorPasskeyMethods, widgetMethods: secondFactorWidgets } =
     secondFactorSelection
@@ -458,6 +461,7 @@ export function LoginPage() {
       return
     }
     setSsoErrorCode(ret.code)
+    setSsoErrorRedirectUri(ret.redirectUri)
     setSsoNotLinkedProvider(ret.provider)
   }
 

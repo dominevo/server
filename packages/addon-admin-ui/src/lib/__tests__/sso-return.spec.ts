@@ -33,6 +33,20 @@ describe('parseSsoReturnFragment', () => {
     })
   })
 
+  it('reads a provider refusal and names the callback to register', () => {
+    const uri = 'https://hub.example/addon/auth-oidc/acme/callback'
+    const ret = parseSsoReturnFragment(
+      `#error=sso-idp-error&provider=auth-oidc%2Facme&redirectUri=${encodeURIComponent(uri)}`,
+    )
+    expect(ret).toEqual({
+      kind: 'error',
+      code: 'sso-idp-error',
+      provider: 'auth-oidc/acme',
+      redirectUri: uri,
+    })
+    expect(ssoReturnErrorMessage('sso-idp-error', 'Acme', uri)).toContain(uri)
+  })
+
   it('reads a browser-binding refusal and words it', () => {
     expect(parseSsoReturnFragment('#error=sso-state')).toEqual({
       kind: 'error',
