@@ -14,7 +14,13 @@
  *    reports three times in 400 ms is one event to a person.
  */
 
-import type { AutomationLeaf, BecomesOperator, DeviceBecomesLeaf, HoldSpec } from '@dominevo/types'
+import type {
+  AutomationLeaf,
+  BecomesOperator,
+  DeviceBecomesLeaf,
+  HoldSpec,
+  LockPrincipalFilter,
+} from '@dominevo/types'
 import { BecomesOperatorSchema, holdOf } from '@dominevo/types'
 import { Input, Select, DurationInput } from '@dominevo/ui-library'
 import { Trans, useTranslation } from 'react-i18next'
@@ -24,6 +30,9 @@ import type { AutomationDevice } from './automation-data'
 import { HoldFields } from './HoldFields'
 import { FieldPicker, type FieldSelection, PickerLabel, useFieldDescriptor } from './FieldPicker'
 import { type ScalarValue, ScalarValueInput } from './ValueInput'
+
+/** The capability whose operations name a user. */
+const LOCK_CONTROL_CAP = 'lock-control'
 
 type DeviceEventLeaf = Extract<AutomationLeaf, { kind: 'device-event' }>
 type ScheduleLeaf = Extract<AutomationLeaf, { kind: 'schedule' }>
@@ -78,6 +87,8 @@ interface DeviceBecomesOptions {
   readonly value?: DeviceBecomesLeaf['value']
   readonly hold?: HoldSpec
   readonly debounceMs?: number
+  /** Who operated the lock (lock-control only, never with a hold) - carried through every rebuild. */
+  readonly principal?: LockPrincipalFilter
 }
 
 function buildBecomesLeaf(field: FieldSelection, options: DeviceBecomesOptions): DeviceBecomesLeaf {
@@ -95,6 +106,12 @@ function buildBecomesLeaf(field: FieldSelection, options: DeviceBecomesOptions):
         }),
     ...(options.hold === undefined ? {} : { for: options.hold }),
     ...(options.debounceMs === undefined ? {} : { debounceMs: options.debounceMs }),
+    // The schema refuses a principal off a lock, or beside a hold: drop it rather than save a refused leaf.
+    ...(options.principal === undefined ||
+    field.cap !== LOCK_CONTROL_CAP ||
+    options.hold !== undefined
+      ? {}
+      : { principal: options.principal }),
   }
 }
 
@@ -158,6 +175,7 @@ export function DeviceBecomesFields({
       : { operator: trigger.operator, value: trigger.value }),
     ...(hold === undefined ? {} : { hold }),
     ...(trigger.debounceMs === undefined ? {} : { debounceMs: trigger.debounceMs }),
+    ...(trigger.principal === undefined ? {} : { principal: trigger.principal }),
   }
   const { becomes: _becomes, operator: _operator, value: _value, ...kept } = options
 
@@ -235,7 +253,11 @@ export function DeviceBecomesFields({
               const value = numberOf(e.target.value)
               if (value === undefined) return
               onChange(
-                buildBecomesLeaf(selection, { ...options, operator: trigger.operator, value }),
+                buildBecomesLeaf(selection, {
+                  ...options,
+                  operator: trigger.operator,
+                  value,
+                }),
               )
             }}
           />

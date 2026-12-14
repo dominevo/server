@@ -24,6 +24,7 @@ import { PickerLabel } from './FieldPicker'
 import { FaultFields } from './FaultFields'
 import { FiredFields } from './FiredFields'
 import { type MoveControls, MoveButtons } from './MoveButtons'
+import { LockPrincipalFields } from './LockPrincipalFields'
 import { LeafKindPickerModal } from './LeafKindPickerModal'
 import { leafKindLabel } from './recipe-parts'
 import {
@@ -142,7 +143,12 @@ interface LeafFieldsProps {
 function LeafFields({ leaf, devices, onChange }: LeafFieldsProps) {
   switch (leaf.kind) {
     case 'device-becomes':
-      return <DeviceBecomesFields leaf={leaf} devices={devices} onChange={onChange} />
+      return (
+        <>
+          <DeviceBecomesFields leaf={leaf} devices={devices} onChange={onChange} />
+          <LockPrincipalFields leaf={leaf} onChange={onChange} />
+        </>
+      )
     case 'device-event':
       return <DeviceEventFields leaf={leaf} devices={devices} onChange={onChange} />
     case 'device-fired':
