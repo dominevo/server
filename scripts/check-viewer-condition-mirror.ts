@@ -141,8 +141,10 @@ function main(): void {
       cap: propertyEnumMembers(cap, 'valueType'),
       mirrored: propertyEnumMembers(mirror, 'valueType'),
       // planning#1224: the appliance-cycle floor ships on the hub first; the
-      // viewer rule editor mirrors it in its next OTA.
-      aheadOfViewer: ['applianceCycle'],
+      // viewer rule editor mirrors it in its next OTA. planning#1234: so do the
+      // lock user and method conditions - and the viewer must KEEP them on a save
+      // (a plain z.object strips them, turning "only Alice" into "anyone").
+      aheadOfViewer: ['applianceCycle', 'lockUsers', 'lockMethods'],
     },
     {
       what: 'group',

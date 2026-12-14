@@ -900,6 +900,41 @@ it as permanent is how the NC dead-lettered 36 of 36 notifications and delivered
 nothing for weeks — the catalog was empty because a collection cap did not fan
 out from a forked addon, and every row was destroyed on the first attempt.
 
+## Who operated a lock — `lockUsers`, `lockMethods` (planning#1234)
+
+A lock names who acted on it in the slice's `lastOperation` (a `DevicePrincipal`). Two conditions
+judge it, both offered only on a rule whose `sensorKinds` names `lock` and excluded from the
+occupancy kind:
+
+- **`lockUsers`** matches a user by trimmed, case-insensitive name, or by a `ref`
+  (`{ deviceId, userRef }`, the lock's own slot). It FAILS CLOSED: a lock that named nobody never
+  passes, so "only Alice" cannot become "anyone".
+- **`lockMethods`** matches the method (`pin`, `rfid`, `fingerprint`, `remote` …); a lock that named
+  nobody reads as `unknown`.
+
+Both go through the one matcher in `@dominevo/types` (`lock-principal-match.ts`); an automation's
+`device-becomes` leaf on `lock-control` carries the same filter (`principal: { users?, methods? }`).
+
+**The race.** A state edge and the operation that explains it can reach the hub as two patches
+(Matter). `readLockOperation` believes an operation only when it leads to the edge's state and sits
+within 10 s of the event, so an older operation is never read as the cause of a later edge. The
+intake (`handleSensorStateChanged`) therefore re-reads the slice for up to 2 s when the operation is
+stale, only for `lock-control`; past the bound the principal stays `null` and one line says so. A
+lock that reports no operation at all is not waited on. An automation leaf does the same bounded
+read when it fires, so it does not combine with a hold.
+
+**Text.** `{{lockUserName}}` and `{{lockMethod}}` (worded through `lock.method.<method>`) are frozen
+on the outbox row; both are empty when nobody was named.
+
+**The ledger.** Every provider's operations are kept in the `device-lock-operations` record kind
+(`events` database, idempotent on `deviceId:at`, swept under the transition retention, removed with
+the device). The Interactions history uses it to name the user on a derived lock row, and
+`deviceTransitions.listLockPrincipals` lists the users a lock has named (the editor's picker).
+
+**The phone.** The viewer re-emits `conditions` as a full replacement, so a build that does not
+mirror the two keys strips them on save. Until the viewer carries them keep-only, both guards
+(`check-viewer-condition-mirror`, `check-nc-mirrors-in-sync`) allow the gap through `aheadOfViewer`.
+
 ## The rule editors — one mode per list, everything visible ([D690](../decisions/adr-0690-the-rule-editor-scopes-in-one-mode-and-a-detection-rule-names-no-sound.md))
 
 What both editors must keep true (operator review, 2026-10-01):

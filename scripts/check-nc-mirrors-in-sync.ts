@@ -223,6 +223,10 @@ const SCHEMA_KEYS: readonly SchemaKeysPair[] = [
       path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcConditionsSchema = z.object(',
     },
+    // planning#1234: the lock user and method conditions ship on the hub first. The viewer
+    // must mirror them as keep-only in the same release - until then an old build's save
+    // replaces `conditions` whole and strips them.
+    aheadOfViewer: ['lockUsers', 'lockMethods'],
   },
   {
     // The RULE's own top-level keys. A key the viewer lacks is invisible on the
