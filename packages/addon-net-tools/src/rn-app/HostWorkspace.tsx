@@ -5,7 +5,7 @@
  * needs (fingerprint, sign-in, add share, remove) open over it, so the page and the terminal under it keep their
  * state. Each connection view keeps its own state and is keyed by host and connection (`connectionKey`).
  */
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { ScreenToolbar, useAppSectionsHidden, useHostBack } from '@dominevo/viewer-kit'
 import { FilesTab } from './FilesTab.js'
@@ -18,6 +18,7 @@ import { ShareSheet } from './ShareSheet.js'
 import { ProtocolGlyph } from './ProtocolGlyph.js'
 import { RemoveHostScreen } from './RemoveHostScreen.js'
 import { TerminalTab } from './TerminalTab.js'
+import type { ShellRef } from './net-session.js'
 import type { NetData } from './net-api.js'
 import { pinOf } from './net-model.js'
 import { identityUsers, removableWithHost, terminalRetryToken } from './net-setup.js'
@@ -46,7 +47,24 @@ export interface HostWorkspaceProps {
   readonly onChanged: () => void
   /** The host is gone. */
   readonly onRemoved: () => void
+  /**
+   * The multi-host shell owns Terminal and Files: a connection row then hands over to it instead of opening a
+   * page of its own, so this page is only the host's settings.
+   */
+  readonly onOpenConnection?: (ref: ConnectionRef) => void
+  /** A screen to open straight away (a fix the Terminal or Files asked for). */
+  readonly initialOverlay?: 'fingerprint' | 'signIn'
 }
+
+/** The single shell of the page-per-connection layout, which keeps nothing on the device. */
+const LEGACY_SHELL: ShellRef = {
+  id: 'legacy',
+  sessionId: null,
+  graceMs: null,
+  lastSeenAt: null,
+  end: null,
+}
+function ignore(): void {}
 
 type Overlay =
   | { readonly kind: 'fingerprint' }
@@ -58,7 +76,10 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
   const { host, hosts, known, identities, onClose, onEdit, onChanged, onRemoved } = props
   const t = useNetT()
   const [connection, setConnection] = useState<ConnectionRef | null>(null)
-  const [overlay, setOverlay] = useState<Overlay | null>(null)
+  const [overlay, setOverlay] = useState<Overlay | null>(
+    props.initialOverlay === undefined ? null : { kind: props.initialOverlay },
+  )
+  const endRequests = useRef<Set<string>>(new Set())
   const [signInRevision, setSignInRevision] = useState(0)
   const [filesScreen, setFilesScreen] = useState(false)
   const onScreen = useCallback((open: boolean): void => setFilesScreen(open), [])
@@ -171,6 +192,10 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
               onCheckFingerprint={checkFingerprint}
               onFixSignIn={fixSignIn}
               retryToken={retryToken}
+              shell={LEGACY_SHELL}
+              onReport={ignore}
+              onLimits={ignore}
+              endRequests={endRequests}
             />
           ) : null
         ) : (
@@ -207,7 +232,7 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
         />
         <HostConnections
           host={host}
-          onOpen={setConnection}
+          onOpen={props.onOpenConnection ?? setConnection}
           onAddShare={addShare}
           onEditShare={editShare}
           onChanged={onChanged}

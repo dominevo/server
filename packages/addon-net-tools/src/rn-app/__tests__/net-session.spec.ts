@@ -15,7 +15,6 @@ import {
   pruneHosts,
   removeShell,
   saveSession,
-  serializeSession,
   setSection,
   totalShellCount,
   type KitKv,

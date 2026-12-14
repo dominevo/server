@@ -112,3 +112,36 @@ describe('the writers', () => {
     })
   })
 })
+
+describe('the transfer writers', () => {
+  it('a paste is one startTransfer mutation on netFiles with the body as given', async () => {
+    const body = {
+      operation: 'copy',
+      sources: [{ hostId: 'a', shareId: 's', path: 'x.txt' }],
+      destination: { hostId: 'b', shareId: 't', path: '' },
+      conflictPolicy: 'ask',
+    }
+    const { client, calls } = fakeClient(() => ({ kind: 'started', jobId: 'j1' }))
+    expect(await makeNetActions(client).startTransfer(body)).toEqual({
+      kind: 'started',
+      jobId: 'j1',
+    })
+    expect(calls).toEqual([
+      { kind: 'mutate', cap: 'netFiles', method: 'startTransfer', input: body },
+    ])
+  })
+  it('cancel, retry and dismiss name the job and nothing else', async () => {
+    const { client, calls } = fakeClient((_cap, method) =>
+      method === 'retryFailed' ? { kind: 'retrying', count: 2 } : { kind: 'done' },
+    )
+    const actions = makeNetActions(client)
+    await actions.cancelTransfer('j1')
+    await actions.retryFailed('j1')
+    await actions.dismissTransfer('j1')
+    expect(calls.map((c) => [c.method, c.input])).toEqual([
+      ['cancelTransfer', { jobId: 'j1' }],
+      ['retryFailed', { jobId: 'j1' }],
+      ['dismissTransfer', { jobId: 'j1' }],
+    ])
+  })
+})

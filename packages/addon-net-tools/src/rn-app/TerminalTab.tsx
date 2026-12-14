@@ -1,8 +1,9 @@
 /**
- * TerminalTab — a shell on the host: the terminal page (`TerminalSurface`), the hub socket
+ * TerminalTab — one shell on the host: the terminal page (`TerminalSurface`), the hub socket
  * (`terminal-client`) and the key row a phone keyboard lacks. The socket opens once the page has said how
- * big it is and closes when the tab goes away; a shell that ended, or that the hub refused, is named and
- * offers Reconnect. The page stays mounted while the host bar shows another tab, so the shell survives.
+ * big it is; its life (drop, re-attach, exit, taken over) is the `terminal-session` machine. Leaving the view
+ * detaches the shell; only a close the person asked for ends it. The page stays mounted while another
+ * section shows, so the shell survives.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -44,8 +45,17 @@ import {
   terminalRefusalKey,
   type TerminalClient,
   type TerminalSocket,
-  type TerminalState,
 } from './terminal-client.js'
+import type { ShellRef } from './net-session.js'
+import {
+  restoreShell,
+  stepShell,
+  type ShellEffect,
+  type ShellEvent,
+  type ShellState,
+  type ShellStep,
+} from './terminal-session.js'
+import type { SessionLimits } from './terminal-wire.js'
 import {
   applySticky,
   keyRowShown,
@@ -88,11 +98,6 @@ const KEY_ICONS: Readonly<Partial<Record<TerminalKeyId, string>>> = {
   right: 'arrow-right',
 }
 
-type View_ =
-  | { readonly kind: 'starting' }
-  | { readonly kind: 'no-webview'; readonly detail: string }
-  | TerminalState
-
 /** A browser or React Native `WebSocket`, as the client sees it; native sends the bearer as a header. */
 function openSocket(url: string, headers: Record<string, string> | undefined): TerminalSocket {
   const ws =
@@ -125,6 +130,13 @@ const NativeWebSocket: new (
   options: { readonly headers: Record<string, string> },
 ) => WebSocket = WebSocket
 
+/** What a shell tells the app about itself, to keep on the device (`net-session`). */
+export type ShellReport =
+  | { readonly kind: 'bind'; readonly sessionId: string; readonly graceMs: number }
+  | { readonly kind: 'seen'; readonly at: number }
+  | { readonly kind: 'end'; readonly end: 'exited' | 'gone' }
+  | { readonly kind: 'cleared' }
+
 export interface TerminalTabProps {
   readonly host: NetHostRow
   /** Opens the fingerprint screen (confirm, or the "changed" hard stop). */
@@ -133,13 +145,27 @@ export interface TerminalTabProps {
   readonly onFixSignIn: () => void
   /** Changes when the fingerprint was confirmed or the sign-in saved: a refused shell then opens again by itself. */
   readonly retryToken: string
+  /** The shell this view is, as the device kept it: a saved session is re-attached, never silently replaced. */
+  readonly shell: ShellRef
+  readonly onReport: (report: ShellReport) => void
+  /** The limits the hub's `session` frame announced (`null` before any). */
+  readonly onLimits: (limits: SessionLimits | null) => void
+  /** Shells the person closed on purpose: ending one tells the hub, leaving the app only detaches. */
+  readonly endRequests: React.MutableRefObject<Set<string>>
 }
+
+const SEEN_EVERY_MS = 20_000
+const NO_EFFECT: ShellEffect = { kind: 'none' }
 
 export function TerminalTab({
   host,
   onCheckFingerprint,
   onFixSignIn,
   retryToken,
+  shell: shellRef_,
+  onReport,
+  onLimits,
+  endRequests,
 }: TerminalTabProps): React.JSX.Element {
   const t = useNetT()
   const windowSize = useWindowDimensions()
@@ -147,7 +173,14 @@ export function TerminalTab({
   const hubUrl = useHubUrl()
   const authHeaders = useAuthHeaders()
   const capClient = useCapClient()
-  const [view, setView] = useState<View_>({ kind: 'starting' })
+  const first = useRef<ShellStep | null>(null)
+  if (first.current === null) first.current = restoreShell(shellRef_, Date.now())
+  const [shell, setShell] = useState<ShellState>(first.current.state)
+  const shellNow = useRef<ShellState>(first.current.state)
+  /** What to do once the page says it is ready: dial a new shell, re-attach, or nothing (ended). */
+  const pending = useRef<ShellEffect>(first.current.effect)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [noWebView, setNoWebView] = useState<string | null>(null)
   const [ctrl, setCtrl] = useState(false)
   const [fontSize, setFontSize] = useState<number | null>(null)
   const fontRef = useRef<number>(TERMINAL_FONT.default)
@@ -162,11 +195,12 @@ export function TerminalTab({
   const port: PagePort = useRef<PagePort['current']>(null)
 
   const endpointOf = useCallback(
-    (cols: number, rows: number) =>
+    (cols: number, rows: number, sessionId: string | null) =>
       terminalEndpoint({
         hubUrl,
         headers: authHeaders,
         hostId: host.id,
+        sessionId,
         cols,
         rows,
         web: IS_WEB,
@@ -212,16 +246,25 @@ export function TerminalTab({
       live = false
     }
   }, [post])
+
+  // The machine owns what the shell is; `dispatch` is its only door, and an effect is the one thing it asks for.
+  const dispatchRef = useRef<(event: ShellEvent) => void>(() => undefined)
   const connector = useMemo(
     () =>
       createTerminalConnector({
         mint: () => mintTerminalTicket(capClient),
         open: (endpoint) => {
           client.current?.close()
-          setView({ kind: 'starting' })
           client.current = createTerminalClient(openSocket(endpoint.url, endpoint.headers), {
             onOutput: (bytes) => post({ t: 'out', b64: toBase64(bytes) }),
-            onState: setView,
+            // The machine reads the raw socket events; the client's own summary is not used here.
+            onState: () => undefined,
+            onEvent: (event) => {
+              if (event.type === 'open') dispatchRef.current({ type: 'open' })
+              else if (event.type === 'frame')
+                dispatchRef.current({ type: 'frame', frame: event.frame })
+              else dispatchRef.current({ type: 'closed', now: event.now })
+            },
           })
         },
         onCrossOrigin: setCrossOrigin,
@@ -230,10 +273,40 @@ export function TerminalTab({
   )
   // A connect still minting when the tab goes away must not open a socket.
   useEffect(() => () => connector.dispose(), [connector])
-  const connect = useCallback(
-    (): Promise<void> => connector.connect(endpointOf(size.current.cols, size.current.rows)),
-    [endpointOf, connector],
+
+  const dial = useCallback(
+    (sessionId: string | null): void => {
+      // A replayed tail follows an attach: start from a clean page so nothing prints twice.
+      post({ t: 'clear' })
+      const step = stepShell(shellNow.current, { type: 'dial', attach: sessionId !== null })
+      shellNow.current = step.state
+      setShell(step.state)
+      void connector.connect(endpointOf(size.current.cols, size.current.rows, sessionId))
+    },
+    [connector, endpointOf, post],
   )
+  const run = useCallback(
+    (effect: ShellEffect): void => {
+      if (timer.current !== null) clearTimeout(timer.current)
+      timer.current = null
+      if (effect.kind === 'dial-new') dial(null)
+      else if (effect.kind === 'dial-attach') {
+        const sessionId = effect.sessionId
+        timer.current = setTimeout(() => dial(sessionId), effect.delayMs)
+      }
+    },
+    [dial],
+  )
+  const dispatch = useCallback(
+    (event: ShellEvent): void => {
+      const step = stepShell(shellNow.current, event)
+      shellNow.current = step.state
+      setShell(step.state)
+      run(step.effect)
+    },
+    [run],
+  )
+  dispatchRef.current = dispatch
 
   const onPage = (message: DocMessage): void => {
     switch (message.t) {
@@ -246,10 +319,13 @@ export function TerminalTab({
           fontMax: TERMINAL_FONT.max,
         })
         return
-      case 'ready':
+      case 'ready': {
         size.current = { cols: message.cols, rows: message.rows }
-        void connect()
+        const effect = pending.current
+        pending.current = NO_EFFECT
+        run(effect)
         return
+      }
       case 'resize':
         size.current = { cols: message.cols, rows: message.rows }
         client.current?.resize(message.cols, message.rows)
@@ -286,15 +362,13 @@ export function TerminalTab({
     post({ t: 'font', size: next })
   }
 
-  const onUnavailable = useCallback(
-    (detail: string): void => setView({ kind: 'no-webview', detail }),
-    [],
-  )
-  const reconnect = (): void => {
-    post({ t: 'clear' })
-    void connect()
+  const onUnavailable = useCallback((detail: string): void => setNoWebView(detail), [])
+  const reconnect = (): void => dispatch({ type: 'reconnect' })
+  const newShell = (): void => {
+    onReport({ kind: 'cleared' })
+    dispatch({ type: 'new-shell' })
   }
-  const refusedReason = view.kind === 'refused' ? view.reason : null
+  const refusedReason = shell.phase === 'refused' ? shell.reason : null
   const lastToken = useRef(retryToken)
   useEffect(() => {
     const previous = lastToken.current
@@ -303,6 +377,30 @@ export function TerminalTab({
     // Only a change of what the refusal was about reconnects; `reconnect` is re-made every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retryToken])
+
+  // Keep what the hub said on the device, so a return can re-attach (and a limit shows from the hub's answer).
+  useEffect(() => {
+    if (shell.sessionId !== null && shell.phase === 'open')
+      onReport({ kind: 'bind', sessionId: shell.sessionId, graceMs: shell.graceMs })
+    else if (shell.phase === 'ended') onReport({ kind: 'end', end: 'exited' })
+    else if (shell.phase === 'gone') onReport({ kind: 'end', end: 'gone' })
+    // `onReport` is a fresh closure each render; the report is a function of the shell alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shell.sessionId, shell.graceMs, shell.phase])
+  useEffect(() => {
+    if (shell.limits !== null) onLimits(shell.limits)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shell.limits])
+  useEffect(() => {
+    if (shell.phase !== 'open' || shell.sessionId === null) return
+    const id = setInterval(() => onReport({ kind: 'seen', at: Date.now() }), SEEN_EVERY_MS)
+    return () => {
+      clearInterval(id)
+      onReport({ kind: 'seen', at: Date.now() })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shell.phase, shell.sessionId])
+
   const press = (id: TerminalKeyId): void => {
     client.current?.send(utf8Bytes(keySequence(id)))
     post({ t: 'focus' })
@@ -315,9 +413,13 @@ export function TerminalTab({
 
   useEffect(
     () => () => {
-      client.current?.close()
+      if (timer.current !== null) clearTimeout(timer.current)
+      if (endRequests.current.delete(shellRef_.id)) client.current?.end()
+      else client.current?.close()
       client.current = null
     },
+    // The ref objects and the shell's local id never change for this view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
 
@@ -334,17 +436,16 @@ export function TerminalTab({
         <ReadWarning title={t('net.terminal.crossOrigin')} message="" />
       </View>
     )
-  if (view.kind === 'no-webview')
+  if (noWebView !== null)
     return (
       <View style={styles.pad}>
-        <ReadWarning title={t('net.terminal.noWebView')} message={view.detail} tone="danger" />
+        <ReadWarning title={t('net.terminal.noWebView')} message={noWebView} tone="danger" />
       </View>
     )
 
-  const open = view.kind === 'open'
-  const ended = view.kind === 'exited' || view.kind === 'refused' || view.kind === 'closed'
-  const status = statusOf(view, t)
-  const refusalButton = view.kind === 'refused' ? terminalRefusalButton(view.reason) : null
+  const open = shell.phase === 'open'
+  const status = statusOf(shell, t)
+  const refusalButton = shell.phase === 'refused' ? terminalRefusalButton(shell.reason ?? '') : null
   const shownFont = fontSize ?? TERMINAL_FONT.default
   if (keyboardHeight === 0) hiddenWindow.current = { w: windowSize.width, h: windowSize.height }
   const bottomInset = keyBarBottomInset({
@@ -369,7 +470,7 @@ export function TerminalTab({
           style={[
             styles.statusText,
             {
-              color: view.kind === 'refused' ? colors.danger : colors.foregroundMuted,
+              color: shell.phase === 'refused' ? colors.danger : colors.foregroundMuted,
             },
           ]}
           numberOfLines={2}
@@ -396,7 +497,15 @@ export function TerminalTab({
             icon={refusalButton.icon}
             onPress={refusalButton.fixes === 'sign-in' ? onFixSignIn : onCheckFingerprint}
           />
-        ) : ended ? (
+        ) : shell.phase === 'ended' || shell.phase === 'gone' ? (
+          <ActionButton label={t('net.terminal.newShell')} icon="plus" onPress={newShell} />
+        ) : shell.phase === 'taken-over' ? (
+          <ActionButton
+            label={t('net.terminal.takeBack')}
+            icon="refresh"
+            onPress={() => dispatch({ type: 'take-back' })}
+          />
+        ) : shell.phase === 'refused' || shell.phase === 'closed' ? (
           <ActionButton label={t('net.terminal.reconnect')} icon="refresh" onPress={reconnect} />
         ) : null}
       </View>
@@ -438,25 +547,30 @@ export function TerminalTab({
   )
 }
 
-function statusOf(view: View_, t: ReturnType<typeof useNetT>): string {
-  switch (view.kind) {
-    case 'starting':
+function statusOf(shell: ShellState, t: ReturnType<typeof useNetT>): string {
+  switch (shell.phase) {
     case 'connecting':
-      return t('net.terminal.connecting')
+      return shell.attaching ? t('net.terminal.reattaching') : t('net.terminal.connecting')
     case 'open':
       return t('net.terminal.connected')
-    case 'exited':
-      return view.code === null
-        ? t('net.terminal.exited')
-        : t('net.terminal.exitedCode', { code: view.code })
-    case 'refused':
-      return view.detail === null
-        ? t(terminalRefusalKey(view.reason))
-        : `${t(terminalRefusalKey(view.reason))} (${view.detail})`
+    case 'ended':
+      return shell.exit === null || shell.exit.code === null
+        ? t('net.terminal.shellExited')
+        : t('net.terminal.shellExitedCode', { code: shell.exit.code })
+    case 'gone':
+      return shell.reason === 'session-not-yours'
+        ? t('net.terminal.sessionNotYours')
+        : t('net.terminal.sessionEnded')
+    case 'taken-over':
+      return t('net.terminal.takenOver')
+    case 'refused': {
+      const reason = shell.reason ?? 'protocol'
+      return shell.detail === null
+        ? t(terminalRefusalKey(reason))
+        : `${t(terminalRefusalKey(reason))} (${shell.detail})`
+    }
     case 'closed':
-      return view.opened ? t('net.terminal.closed') : t('net.terminal.couldNotConnect')
-    case 'no-webview':
-      return t('net.terminal.noWebView')
+      return shell.opened ? t('net.terminal.closed') : t('net.terminal.couldNotConnect')
   }
 }
 

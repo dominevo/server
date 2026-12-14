@@ -22,7 +22,10 @@ import { rowAction } from '../shared/file-view.js'
 import { FileInfoScreen } from './FileInfoScreen.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
 import { ActionButton, ReadWarning } from './NetUi.js'
+import { PasteBar } from './PasteBar.js'
 import { PromptScreen } from './PromptScreen.js'
+import { useNetClipboard } from './NetClipboard.js'
+import { addToClip, pasteBar, pasteRequest, type ClipOperation } from './net-clipboard.js'
 import { useNetActions, type NetData } from './net-api.js'
 import {
   errorText,
@@ -104,6 +107,8 @@ export function FilesTab({
   const [listing, setListing] = useState<Listing>({ kind: 'loading' })
   const [pushed, setPushed] = useState<Pushed | null>(null)
   const [nonce, setNonce] = useState(0)
+  const clipboard = useNetClipboard()
+  const [pasting, setPasting] = useState(false)
 
   const share: ShareChoice | undefined = choices.find((c) => c.shareId === shareId)
   const caps = fileCapabilities({ owner: true, readOnly: share?.readOnly ?? true, web: IS_WEB })
@@ -235,6 +240,46 @@ export function FilesTab({
         }
       },
       (err: unknown) => notice({ title: t('net.file.uploadFailed'), message: errorText(err) }),
+    )
+  }
+
+  const hostLabel = hosts.find((h) => h.id === hostId)?.label ?? hostId
+  const clipRow = (row: FileRow, operation: ClipOperation): void => {
+    if (clipboard === null || share === undefined) return
+    clipboard.setClip(
+      addToClip(
+        clipboard.clip,
+        { hostId: share.hostId, hostLabel, shareId: share.shareId },
+        operation,
+        { path: joinPath(dir, row.name), name: row.name },
+      ),
+    )
+  }
+  const bar = clipboard === null ? { kind: 'hidden' as const } : pasteBar(clipboard.clip, hostId)
+  const paste = (): void => {
+    if (clipboard === null || clipboard.clip === null || share === undefined) return
+    const request = pasteRequest(clipboard.clip, {
+      hostId: share.hostId,
+      shareId: share.shareId,
+      dir,
+    })
+    if (request === null) return
+    setPasting(true)
+    // One explicit press starts the hub's host-to-host transfer; nothing runs from a change handler.
+    actions.startTransfer(request).then(
+      (done) => {
+        setPasting(false)
+        if (done.kind === 'started') {
+          clipboard.setClip(null)
+          notice({ title: t('net.paste.started'), message: t('net.paste.startedHint') })
+          return
+        }
+        notice({ title: t('net.paste.failed'), message: done.detail ?? done.reason })
+      },
+      (err: unknown) => {
+        setPasting(false)
+        notice({ title: t('net.paste.failed'), message: errorText(err) })
+      },
     )
   }
 
@@ -434,6 +479,26 @@ export function FilesTab({
                         },
                       ]
                     : []),
+                  ...(clipboard !== null && listing.kind === 'listed'
+                    ? [
+                        {
+                          id: 'copy',
+                          label: t('net.clip.copy'),
+                          icon: 'copy',
+                          onPress: () => clipRow(row, 'copy'),
+                        },
+                        ...(caps.canWrite
+                          ? [
+                              {
+                                id: 'move',
+                                label: t('net.clip.move'),
+                                icon: 'folder-input',
+                                onPress: () => clipRow(row, 'move'),
+                              },
+                            ]
+                          : []),
+                      ]
+                    : []),
                   ...(caps.canWrite
                     ? [
                         {
@@ -457,6 +522,14 @@ export function FilesTab({
           />
         )}
       </View>
+      {bar.kind === 'ready' && share !== undefined && !share.readOnly && clipboard !== null ? (
+        <PasteBar
+          bar={bar}
+          busy={pasting}
+          onPaste={paste}
+          onClear={() => clipboard.setClip(null)}
+        />
+      ) : null}
     </View>
   )
 }

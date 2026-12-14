@@ -16,6 +16,9 @@ import {
   ListResultSchema,
   RemoveIdentityResultSchema,
   RemovedSchema,
+  TransferDoneSchema,
+  TransferRetrySchema,
+  TransferStartSchema,
   TrustResultSchema,
   type NetConnectionTestRow,
   type NetDoneResult,
@@ -24,6 +27,9 @@ import {
   type NetIdentityRow,
   type NetListResult,
   type NetRemoveIdentityResult,
+  type NetTransferDone,
+  type NetTransferRetry,
+  type NetTransferStart,
   type NetTrustResultRow,
 } from './net-schemas.js'
 
@@ -65,6 +71,11 @@ export interface NetActions {
     toPath: string,
   ) => Promise<NetDoneResult>
   readonly removeEntry: (hostId: string, shareId: string, path: string) => Promise<NetDoneResult>
+  /** Copy or move between two of the caller's hosts through the hub; `conflictPolicy` is `ask` for a paste. */
+  readonly startTransfer: (body: Readonly<Record<string, unknown>>) => Promise<NetTransferStart>
+  readonly cancelTransfer: (jobId: string) => Promise<NetTransferDone>
+  readonly retryFailed: (jobId: string) => Promise<NetTransferRetry>
+  readonly dismissTransfer: (jobId: string) => Promise<NetTransferDone>
 }
 
 export function makeNetActions(client: KitCapClient): NetActions {
@@ -101,5 +112,9 @@ export function makeNetActions(client: KitCapClient): NetActions {
       files('rename', { hostId, shareId, path, toPath }, DoneResultSchema),
     removeEntry: (hostId, shareId, path) =>
       files('remove', { hostId, shareId, path }, DoneResultSchema),
+    startTransfer: (body) => files('startTransfer', body, TransferStartSchema),
+    cancelTransfer: (jobId) => files('cancelTransfer', { jobId }, TransferDoneSchema),
+    retryFailed: (jobId) => files('retryFailed', { jobId }, TransferRetrySchema),
+    dismissTransfer: (jobId) => files('dismissTransfer', { jobId }, TransferDoneSchema),
   }
 }

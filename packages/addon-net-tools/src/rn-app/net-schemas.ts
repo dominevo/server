@@ -15,6 +15,7 @@ import type {
   NetHostKeyCheck,
   NetIdentity,
   NetKnownHost,
+  NetTransferJob,
   NetTrustResult,
 } from '@dominevo/types'
 import { z } from 'zod'
@@ -260,6 +261,73 @@ export const MeSchema = z.object({
 })
 export type NetMe = z.infer<typeof MeSchema>
 
+// ── host-to-host transfers (`net-files.startTransfer` and its readers) ───────────────────────────────
+const TRANSFER_JOB_STATES = [
+  'planning',
+  'running',
+  'waiting',
+  'cancelling',
+  'completed',
+  'failed',
+  'cancelled',
+  'interrupted',
+] as const
+export type NetTransferJobState = (typeof TRANSFER_JOB_STATES)[number]
+const TransferAddressSchema = z.object({
+  hostId: z.string(),
+  shareId: z.string(),
+  path: z.string(),
+})
+export const TransferJobSchema = z.object({
+  jobId: z.string(),
+  operation: z.enum(['copy', 'move']),
+  policy: z.enum(['ask', 'keep-both', 'skip', 'replace']),
+  sources: z.array(TransferAddressSchema).readonly(),
+  destination: TransferAddressSchema,
+  state: z.enum(TRANSFER_JOB_STATES),
+  rev: z.number().int().nonnegative(),
+  counts: z.object({
+    pending: z.number().int().nonnegative(),
+    copying: z.number().int().nonnegative(),
+    conflict: z.number().int().nonnegative(),
+    done: z.number().int().nonnegative(),
+    skipped: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+    cancelled: z.number().int().nonnegative(),
+  }),
+  bytesDone: z.number().int().nonnegative(),
+  bytesTotal: z.number().int().nonnegative().nullable(),
+  createdAt: z.number().int().nonnegative(),
+  finishedAt: z.number().int().nonnegative().nullable(),
+  failure: z.object({ reason: z.string(), detail: z.string() }).nullable(),
+})
+export type NetTransferJobRow = z.infer<typeof TransferJobSchema>
+const TransferRefusedSchema = z.object({
+  kind: z.literal('refused'),
+  reason: z.string(),
+  detail: z.string().optional(),
+})
+export const TransferListSchema = z.union([
+  z.object({ kind: z.literal('listed'), jobs: z.array(TransferJobSchema).readonly() }),
+  TransferRefusedSchema,
+])
+export type NetTransferList = z.infer<typeof TransferListSchema>
+export const TransferStartSchema = z.union([
+  z.object({ kind: z.literal('started'), jobId: z.string() }),
+  TransferRefusedSchema,
+])
+export type NetTransferStart = z.infer<typeof TransferStartSchema>
+export const TransferDoneSchema = z.union([
+  z.object({ kind: z.literal('done') }),
+  TransferRefusedSchema,
+])
+export type NetTransferDone = z.infer<typeof TransferDoneSchema>
+export const TransferRetrySchema = z.union([
+  z.object({ kind: z.literal('retrying'), count: z.number().int().nonnegative() }),
+  TransferRefusedSchema,
+])
+export type NetTransferRetry = z.infer<typeof TransferRetrySchema>
+
 // ── conformance: each restated shape must still be what the server's own type accepts ──────────────
 // A row read here is handed back to the hub (an edit sends a whole host), so it must be assignable to
 // the server's type. A field the server drops or renames stops compiling here instead of at runtime.
@@ -274,6 +342,7 @@ export interface NetSchemaConformance {
   readonly listed: (row: Extract<NetListResult, { kind: 'listed' }>) => NetFilesListResult
   readonly browsable: (row: NetBrowsableHostRow) => NetBrowsableHost
   readonly connectionTest: (row: NetConnectionTestRow) => NetConnectionTest
+  readonly transferJob: (row: NetTransferJobRow) => NetTransferJob
 }
 export const NET_SCHEMA_CONFORMANCE: NetSchemaConformance = {
   host: (row) => row,
@@ -286,4 +355,5 @@ export const NET_SCHEMA_CONFORMANCE: NetSchemaConformance = {
   listed: (row) => row,
   browsable: (row) => row,
   connectionTest: (row) => row,
+  transferJob: (row) => row,
 }

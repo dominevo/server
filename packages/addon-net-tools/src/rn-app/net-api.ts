@@ -16,6 +16,7 @@ import {
   MeSchema,
   NodeDirectorySchema,
   ProtocolListSchema,
+  TransferListSchema,
   type NetBrowsableHostRow,
   type NetHostRow,
   type NetIdentityRow,
@@ -23,6 +24,7 @@ import {
   type NetMe,
   type NetNodeDirectory,
   type NetShareProtocol,
+  type NetTransferJobRow,
 } from './net-schemas.js'
 
 export interface NetData<T> {
@@ -138,4 +140,16 @@ export type { NetActions } from './net-actions.js'
 export function useNetActions(): NetActions {
   const client = useCapClient()
   return useMemo(() => makeNetActions(client), [client])
+}
+
+/** The caller's transfers, newest first (`net-files.listTransfers`); a refusal is the read's error. */
+export function useTransfers(enabled: boolean): NetData<readonly NetTransferJobRow[]> {
+  const client = useCapClient()
+  return useNetRead(enabled ? 'transfers' : null, async () => {
+    const answer = TransferListSchema.parse(
+      await client.query('netFiles', 'listTransfers', NO_INPUT),
+    )
+    if (answer.kind === 'refused') throw new Error(answer.detail ?? answer.reason)
+    return answer.jobs
+  })
 }
