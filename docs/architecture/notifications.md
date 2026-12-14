@@ -1642,9 +1642,12 @@ send to it answers `success: false` with `push-lost: <reason>`.
   owner's phone with no setup.
 - Create, update, delete and enable/disable are refused ("managed by the device's push
   registration"); silencing one phone is the rule's per-target opt-out or a snooze.
-- The kind carries the **image only**: `attachments.mediaTypes: ['image']`, `max: 1`. The phone's
-  extension downloads the first media entry, so a GIF or a video would only spend the push budget,
-  and there is no `live` entry in this slice. A notification that has one loses it in `prepare`.
+- The kind carries up to **8 media**: `attachments.mediaTypes: ['image', 'gif', 'video', 'audio',
+  'live-grant']`, `max: 8` (`APP_KIND_CAPS` in `app-target-kind.ts`). They travel as links in the
+  sealed relay payload (still, GIF, clip, audio, the other cameras, a live grant), bounded by the
+  ~3900-byte push budget; the phone shows the first picture and offers the rest.
+- Delete and edit are not offered for a phone (`allows: {edit: false, delete: false}` on the
+  instance) and the provider refuses them anyway.
 - A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule
   that must reach it once names one of them.
 
