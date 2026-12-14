@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A discovered camera can carry a 'may be multi-lens' hint (a container with one camera per lens once added)
+
 ## [0.1.81] - 2026-12-13
 
 ### Added

@@ -1156,6 +1156,7 @@ export async function discoverDevices(
     ...(d.onboardedDeviceId !== undefined ? { onboardedDeviceId: d.onboardedDeviceId } : {}),
     ...(d.onboardedName !== undefined ? { onboardedName: d.onboardedName } : {}),
     ...(d.needsParams !== undefined ? { needsParams: [...d.needsParams] } : {}),
+    ...(d.multiLens === true ? { multiLens: true } : {}),
   }))
 }
 
