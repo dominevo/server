@@ -140,6 +140,9 @@ function main(): void {
       what: 'valueType',
       cap: propertyEnumMembers(cap, 'valueType'),
       mirrored: propertyEnumMembers(mirror, 'valueType'),
+      // planning#1224: the appliance-cycle floor ships on the hub first; the
+      // viewer rule editor mirrors it in its next OTA.
+      aheadOfViewer: ['applianceCycle'],
     },
     {
       what: 'group',
