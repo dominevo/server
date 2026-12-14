@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Personal devices no longer appear under Orphan devices on the Devices page, and the device page no longer says their integration is missing
 - Forgetting a node no longer makes a separate pipeline-settings call; the hub cleans node data itself.
+- Admin app: integrations, addons and devices show their logo; action rows, attention rows, nodes, users and sessions have icons; Refresh moved behind the more menu as "Refresh data"
+- Admin app: the device screen gains the web page's header, actions menu (reboot, power, restart, enable/disable, remove), live camera figures, notification mute, device info, and Logs, Events and State tabs
+- Admin app: provider logos in the integration and device toolbars, SVG logos drawn on phones, icons on tabs, tiles and detail rows, and switch and choice fields in the integration form
+- Admin app: creating an integration no longer sends false for a switch that has no value, and an emptied switch is left unchanged on save
+- Admin app: integration settings follow the same form rules as the web (length and format limits, read-only and admin-only fields, a stored choice no longer on the list does not block Save), and a device has a Config tab for its settings
+
+### Added
+- A native Admin app in the viewer (administrators only): Home (cluster overview, nodes, node detail with restart and server update), Devices (list, detail, enable, disable, remove, camera switches), Integrations (instances, test, edit, add) and System (addons with updates, logs, users and sessions). The web Admin is unchanged
 
 ## [0.1.104] - 2026-12-14
 

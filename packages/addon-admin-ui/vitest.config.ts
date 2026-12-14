@@ -57,6 +57,11 @@ export default defineConfig({
         replacement: path.join(repoRoot, 'packages/ui-library/src/headless/testing.ts'),
       },
       {
+        // The entry the native Admin app imports: no React-web, no DOM.
+        find: /^@dominevo\/ui-library\/headless$/,
+        replacement: path.join(repoRoot, 'packages/ui-library/src/headless/index.ts'),
+      },
+      {
         find: '@dominevo/ui-library/testing',
         replacement: path.join(repoRoot, 'packages/ui-library/src/testing/select-option.ts'),
       },
