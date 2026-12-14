@@ -104,7 +104,7 @@ describe('attribute decode', () => {
       state: 'locked',
     })
     expect(decode(MatterClusterId.DoorLock, MatterAttributeId.LockState, 0)?.patch).toMatchObject({
-      state: 'jammed',
+      state: 'unlocked',
     })
     const open = decode(MatterClusterId.DoorLock, MatterAttributeId.DoorState, 0)
     expect(open?.cap).toBe('contact')

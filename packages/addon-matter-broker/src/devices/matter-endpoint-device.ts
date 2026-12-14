@@ -60,6 +60,13 @@ import {
   type LockAttributeReader,
 } from '../matter-lock-settings.js'
 
+/** DoorState attribute values that also fire an event (the DoorStateChange decode drops them). */
+const DOOR_FAULT_EVENT: ReadonlyMap<number, string> = new Map([
+  [2, 'door-jammed'],
+  [3, 'door-forced-open'],
+  [5, 'door-ajar'],
+])
+
 /** The fastest the core re-reads a lock that has no LockState yet. */
 const LOCK_REFRESH_MIN_INTERVAL_MS = 15_000
 
@@ -307,6 +314,10 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
 
   /** The first LockState reading (live or replayed from the gateway cache) arrived. */
   private lockReadSeen = false
+  /** A jam the DoorLockAlarm / DoorState reported; only a Locked / Unlocked LockState clears it. */
+  private jamLatched = false
+  private notFullyLockedActive = false
+  private lastDoorState: number | null = null
 
   /** The node's first contact answer (online or offline) already reached this device. */
   private presenceResolved = false
@@ -397,18 +408,60 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
           meta: { nodeId: this.nodeId, endpointId: this.endpointId, pinRequired: next },
         })
       }
+    } else if (decoded.detail === 'not-fully-locked') {
+      // Once per transition: the lock re-reports the value on every subscription tick.
+      if (!this.notFullyLockedActive) {
+        this.ctx.logger[replay ? 'debug' : 'info']('Matter lock not fully locked', {
+          tags: { deviceId: this.id },
+          meta: { nodeId: this.nodeId, endpointId: this.endpointId },
+        })
+      }
     } else if (decoded.detail !== undefined) {
       this.ctx.logger[replay ? 'debug' : 'info']('Matter lock detail', {
         tags: { deviceId: this.id },
         meta: { nodeId: this.nodeId, endpointId: this.endpointId, detail: decoded.detail },
       })
     }
+    if (report.attributeId === MatterAttributeId.LockState) {
+      this.notFullyLockedActive = decoded.detail === 'not-fully-locked'
+    }
+    this.trackJamAndDoor(report, decoded, replay)
     if (!this.registeredCaps.has(decoded.cap)) return
     if (Object.keys(decoded.patch).length === 0) return
+    // A jam the alarm reported outlives a NotFullyLocked report (a half-engaged bolt).
+    if (decoded.detail === 'not-fully-locked' && this.jamLatched) return
     if (decoded.detail === 'battery-percent') this.batteryPercentSeen = true
     if (decoded.detail === 'battery-level-only' && this.batteryPercentSeen) return
     this.runtimeState.patchCapState(CAP_SLICE_NAME[decoded.cap], decoded.patch)
     this.endLockPresumption(decoded.cap, decoded.patch)
+  }
+
+  /**
+   * Jam bookkeeping and the door faults an attribute carries alone. A definite
+   * LockState (Locked / Unlocked / Unlatched) clears a latched jam; DoorJammed
+   * latches one. DoorJammed / DoorForcedOpen / DoorAjar fire an event only on a
+   * transition of the attribute, and never for a replayed cache entry: the
+   * DoorStateChange event decode drops those three, so one transition fires once.
+   */
+  private trackJamAndDoor(
+    report: MatterAttributeReport,
+    decoded: { readonly detail?: string | undefined },
+    replay: boolean,
+  ): void {
+    if (report.clusterId !== MatterClusterId.DoorLock) return
+    if (report.attributeId === MatterAttributeId.LockState) {
+      if (decoded.detail !== 'not-fully-locked') this.jamLatched = false
+      return
+    }
+    if (report.attributeId !== MatterAttributeId.DoorState) return
+    const raw = typeof report.value === 'number' ? report.value : null
+    if (raw === null) return
+    const changed = this.lastDoorState !== raw
+    this.lastDoorState = raw
+    if (raw === 2) this.jamLatched = true
+    const token = DOOR_FAULT_EVENT.get(raw)
+    if (token === undefined || !changed || replay) return
+    this.emitFire(token, {}, Date.now())
   }
 
   /**
@@ -470,10 +523,6 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
     if (event.nodeId !== this.nodeId || event.endpointId !== this.endpointId) return
     const tags = { deviceId: this.id }
     const meta = { nodeId: this.nodeId, endpointId: this.endpointId, eventId: event.eventId }
-    if (!this.registeredCaps.has('event-emitter')) {
-      this.ctx.logger.debug('Matter event dropped: endpoint has no event-emitter', { tags, meta })
-      return
-    }
     if (event.timestampMs !== null && Date.now() - event.timestampMs > EVENT_MAX_AGE_MS) {
       this.ctx.logger.info('Matter event dropped: older than the replay window', {
         tags,
@@ -486,15 +535,38 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       eventId: event.eventId,
       value: event.value,
     })
+    if (decoded.kind === 'event' && decoded.eventType === 'alarm-jammed') this.latchJamFromAlarm()
+    if (!this.registeredCaps.has('event-emitter')) {
+      this.ctx.logger.debug('Matter event dropped: endpoint has no event-emitter', { tags, meta })
+      return
+    }
     if (decoded.kind === 'dropped') {
       this.ctx.logger.info('Matter event dropped: ' + decoded.reason, { tags, meta })
       return
     }
+    this.emitFire(decoded.eventType, decoded.data, event.timestampMs ?? Date.now())
+  }
+
+  /** DoorLockAlarm LockJammed: the authoritative jam signal. Stays until a LockState clears it. */
+  private latchJamFromAlarm(): void {
+    this.jamLatched = true
+    if (!this.registeredCaps.has('lock-control')) return
+    this.runtimeState.patchCapState(CAP_SLICE_NAME['lock-control'], {
+      state: 'jammed',
+      lastChangedAt: Date.now(),
+    })
+  }
+
+  private emitFire(
+    eventType: string,
+    data: Readonly<Record<string, unknown>>,
+    timestamp: number,
+  ): void {
     const fire: EventFire = {
       deviceId: this.id,
-      eventType: decoded.eventType,
-      data: { ...decoded.data },
-      timestamp: event.timestampMs ?? Date.now(),
+      eventType,
+      data: { ...data },
+      timestamp,
       seq: ++this.eventSeq,
     }
     this.ctx.eventBus.emit(

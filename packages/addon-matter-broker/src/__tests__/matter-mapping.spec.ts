@@ -331,7 +331,7 @@ describe('decodeMatterAttribute', () => {
       attributeId: MatterAttributeId.LockState,
       value: 0,
     })
-    expect(notFully?.patch['state']).toBe('jammed')
+    expect(notFully?.patch['state']).toBe('unlocked')
     expect(notFully?.detail).toBe('not-fully-locked')
 
     const missing = decodeMatterAttribute({

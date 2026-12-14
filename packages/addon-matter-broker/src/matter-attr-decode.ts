@@ -86,8 +86,8 @@ export interface DecodedAttribute {
   readonly patch: Record<string, unknown>
   /**
    * Matter-specific fact that is more precise than the cap enum. Logged, not
-   * written into the slice. `not-fully-locked` is LockState 0 (the cap's
-   * closest state is `jammed`). Door states keep the `door-` prefix.
+   * written into the slice. `not-fully-locked` is LockState 0 (the cap
+   * reads it as `unlocked`). Door states keep the `door-` prefix.
    */
   readonly detail?: string
 }
@@ -208,10 +208,14 @@ export function decodeMatterAttribute(input: {
   }
 }
 
-/** LockState enum → cap state. NotFullyLocked has no cap value of its own. */
+/**
+ * LockState enum → cap state. NotFullyLocked is a bolt that did not fully engage
+ * (or is in transit), so it reads as not locked; the jam signal is the
+ * DoorLockAlarm LockJammed event or DoorState DoorJammed, never this value.
+ */
 const LOCK_STATE_TO_CAP: ReadonlyMap<number, { readonly state: string; readonly detail?: string }> =
   new Map([
-    [0, { state: 'jammed', detail: 'not-fully-locked' }],
+    [0, { state: 'unlocked', detail: 'not-fully-locked' }],
     [1, { state: 'locked' }],
     [2, { state: 'unlocked' }],
     [3, { state: 'unlocked', detail: 'unlatched' }],
