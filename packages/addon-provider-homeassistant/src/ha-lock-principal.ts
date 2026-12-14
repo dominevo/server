@@ -59,11 +59,27 @@ function methodOf(text: string): DevicePrincipalMethod | null {
   return null
 }
 
-/** True when nothing but method and filler words remain: there is no person in the text. */
-function isOnlyMethodWords(text: string): boolean {
+/** `text` with every method and filler word removed: what is left names a person, or nothing. */
+function withoutMethodWords(text: string): string {
   let rest = text.replace(FILLER, ' ')
   for (const word of METHOD_WORDS) rest = rest.replace(new RegExp(word.pattern.source, 'gi'), ' ')
-  return rest.replace(/[\s\-_/.:,()]+/g, '') === ''
+  return rest.replace(/\s+/g, ' ').replace(/^[\s\-_/:,()]+|[\s\-_/:,()]+$/g, '')
+}
+
+/** Vendors, bridges and assistants: a source, never a person. */
+const NOT_A_PERSON =
+  /\b(?:nuki|bridge|google|assistant|alexa|siri|homekit|home|automation|script|service|integration|yale|august|schlage|zwave|z-wave|matter|zigbee|unknown|unavailable|system|admin|user|guest)\b/i
+
+/**
+ * A name is accepted only when it is made of letters (Unicode, apostrophe, hyphen, spaces):
+ * no digit (a digit run can be the PIN that was used), no `.` `_` `:` (an entity or user id),
+ * and no vendor or assistant word.
+ */
+function asPersonName(candidate: string): string | null {
+  const text = candidate.trim()
+  if (text === '' || !/^\p{L}[\p{L}'\u2019 -]*$/u.test(text)) return null
+  if (NOT_A_PERSON.test(text)) return null
+  return text
 }
 
 export function haLockPrincipal(
@@ -73,22 +89,18 @@ export function haLockPrincipal(
   if (typeof raw !== 'string') return null
   const text = raw.trim()
   if (text === '') return null
-  const base = {
-    kind: 'lock-user',
-    userRef: null,
-    source: HA_CHANGED_BY_SOURCE,
-  } as const
+  const base = { kind: 'lock-user', userRef: null, source: HA_CHANGED_BY_SOURCE } as const
 
   const connector = NAME_CONNECTOR.exec(text)
   if (connector !== null) {
     const left = connector[1]?.trim() ?? ''
     const right = connector[2]?.trim() ?? ''
     const method = methodOf(right)
-    if (left !== '' && method !== null && isOnlyMethodWords(right) && !isOnlyMethodWords(left)) {
-      return { ...base, name: left, method }
+    if (method !== null && withoutMethodWords(right) === '') {
+      return { ...base, name: asPersonName(left), method }
     }
   }
   const method = methodOf(text)
-  if (method !== null && isOnlyMethodWords(text)) return { ...base, name: null, method }
-  return { ...base, name: text, method: 'unknown' }
+  if (method === null) return { ...base, name: asPersonName(text), method: 'unknown' }
+  return { ...base, name: asPersonName(withoutMethodWords(text)), method }
 }

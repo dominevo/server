@@ -49,11 +49,7 @@ export class HaLockDevice extends HaBaseChildDevice {
     })
     if (stamp.kind === 'seeded') {
       this.deviceLogger.info('HA→device recovery with no known prior value — no change time', {
-        meta: {
-          entityId: this.entityId,
-          cap: 'lock-control',
-          value: state.state,
-        },
+        meta: { entityId: this.entityId, cap: 'lock-control', value: state.state },
       })
     }
     const lastOperation = this.nextLastOperation(state, prior, stamp, lifecycleState)
@@ -80,13 +76,11 @@ export class HaLockDevice extends HaBaseChildDevice {
   ): LockOperation | null | undefined {
     const kept = prior?.lastOperation
     if (stamp.kind !== 'ha') return kept
+    // Nothing known before this push: it is a seed (a restart's first read), not an operation.
+    if (prior === undefined || prior.lastChangedAt <= 0) return kept
     const operation = operationOfHaState(state.state, lifecycleState)
     if (operation === null) return kept
-    return {
-      operation,
-      at: stamp.at,
-      principal: haLockPrincipal(state.attributes),
-    }
+    return { operation, at: stamp.at, principal: haLockPrincipal(state.attributes) }
   }
 
   private registerLockCap(): void {

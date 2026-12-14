@@ -683,4 +683,15 @@ describe('HmActuatorDevice lock - lastOperation (planning#1234)', () => {
       lastOperation: { operation: 'unlock', at: LIVE_TS, principal: null },
     })
   })
+
+  it('a live value with nothing read before it is a reading, not an operation', () => {
+    const f = makeFacade('UNKNOWN')
+    homematicFacades.set(INTEGRATION_ID, f.facade)
+    const h = makeCtx()
+    new HmActuatorDevice(h.ctx)
+
+    f.emitLive('LOCKED', LIVE_TS)
+
+    expect(h.lock()).toEqual({ state: 'locked', lastChangedAt: LIVE_TS })
+  })
 })

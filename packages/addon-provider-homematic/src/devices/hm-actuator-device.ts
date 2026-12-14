@@ -328,12 +328,7 @@ export class HmActuatorDevice extends HmChildDevice<typeof hmActuatorSchema> {
     if (next === null && (parameter === 'ACTIVITY_STATE' || parameter === 'DIRECTION')) {
       this.ctx.logger.warn('Homematic cover: travel value not understood — state unchanged', {
         tags: { deviceId: this.id },
-        meta: {
-          deviceId: this.id,
-          parameter,
-          value,
-          valueType: typeof value,
-        },
+        meta: { deviceId: this.id, parameter, value, valueType: typeof value },
       })
     }
     if (next === null) return
@@ -383,7 +378,8 @@ export class HmActuatorDevice extends HmChildDevice<typeof hmActuatorSchema> {
     prev: LockControlStatus,
     stamped: LockControlStatus,
   ): LockOperation | null | undefined {
-    const moved = origin === 'live' && (stamped.state !== prev.state || prev.lastChangedAt === 0)
+    // A placeholder prior (nothing read yet) makes the first live value a reading, not a move.
+    const moved = origin === 'live' && prev.lastChangedAt > 0 && stamped.state !== prev.state
     if (!moved) return prev.lastOperation
     if (stamped.state !== 'locked' && stamped.state !== 'unlocked') return prev.lastOperation
     return {

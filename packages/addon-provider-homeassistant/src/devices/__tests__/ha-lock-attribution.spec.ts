@@ -106,11 +106,16 @@ function makeLock(initialRuntimeState: Record<string, unknown> = {}) {
   }
 }
 
+/** A lock whose first read (a seed, no operation) has already happened: a known prior. */
+function makeKnownLock(state: 'locked' | 'unlocked') {
+  const lock = makeLock()
+  lock.push(state, T0)
+  return lock
+}
+
 describe('HA lock: who operated it (changed_by -> lastOperation)', () => {
   it('a real unlock with a named changed_by writes the principal', () => {
-    const lock = makeLock({
-      'lock-control': { state: 'locked', lastChangedAt: T0 },
-    })
+    const lock = makeKnownLock('locked')
     lock.push('unlocked', T1, { changed_by: 'Anna via keypad' })
     expect(lock.slice()).toMatchObject({
       state: 'unlocked',
@@ -130,9 +135,7 @@ describe('HA lock: who operated it (changed_by -> lastOperation)', () => {
   })
 
   it('a bare method token carries the method and no name', () => {
-    const lock = makeLock({
-      'lock-control': { state: 'unlocked', lastChangedAt: T0 },
-    })
+    const lock = makeKnownLock('unlocked')
     lock.push('locked', T1, { changed_by: 'Auto lock operation' })
     expect(lock.slice()).toMatchObject({
       lastOperation: {
@@ -144,9 +147,7 @@ describe('HA lock: who operated it (changed_by -> lastOperation)', () => {
   })
 
   it('a plain name is a name with an unknown method', () => {
-    const lock = makeLock({
-      'lock-control': { state: 'locked', lastChangedAt: T0 },
-    })
+    const lock = makeKnownLock('locked')
     lock.push('unlocked', T1, { changed_by: 'Marco Rossi' })
     expect(lock.slice()).toMatchObject({
       lastOperation: { principal: { name: 'Marco Rossi', method: 'unknown' } },
@@ -154,9 +155,7 @@ describe('HA lock: who operated it (changed_by -> lastOperation)', () => {
   })
 
   it('changed_by absent: the change is recorded, the principal is null - never invented', () => {
-    const lock = makeLock({
-      'lock-control': { state: 'locked', lastChangedAt: T0 },
-    })
+    const lock = makeKnownLock('locked')
     lock.push('unlocked', T1, {})
     expect(lock.slice()).toMatchObject({
       lastOperation: { operation: 'unlock', at: T1, principal: null },
@@ -164,18 +163,14 @@ describe('HA lock: who operated it (changed_by -> lastOperation)', () => {
   })
 
   it('an old slice with no lastOperation still reads and gains it on the next change', () => {
-    const lock = makeLock({
-      'lock-control': { state: 'locked', lastChangedAt: T0 },
-    })
+    const lock = makeKnownLock('locked')
     expect(lock.slice()).not.toHaveProperty('lastOperation')
     lock.push('unlocked', T1, { changed_by: 'Keypad' })
     expect(lock.slice()).toHaveProperty('lastOperation')
   })
 
   it('a repeat of the same state keeps the earlier operation (and who did it)', () => {
-    const lock = makeLock({
-      'lock-control': { state: 'locked', lastChangedAt: T0 },
-    })
+    const lock = makeKnownLock('locked')
     lock.push('unlocked', T1, { changed_by: 'Anna via keypad' })
     lock.push('unlocked', T2, { changed_by: 'Someone else' })
     expect(lock.slice()).toMatchObject({
@@ -185,9 +180,7 @@ describe('HA lock: who operated it (changed_by -> lastOperation)', () => {
   })
 
   it('a transitional state is no operation: the previous one is kept', () => {
-    const lock = makeLock({
-      'lock-control': { state: 'locked', lastChangedAt: T0 },
-    })
+    const lock = makeKnownLock('locked')
     lock.push('unlocked', T1, { changed_by: 'Anna via keypad' })
     lock.push('locking', T2, { changed_by: 'Remote' })
     expect(lock.slice()).toMatchObject({
@@ -200,6 +193,13 @@ describe('HA lock: who operated it (changed_by -> lastOperation)', () => {
     const lock = makeLock()
     lock.push('unavailable', T0)
     lock.push('unlocked', T1, { changed_by: 'Anna via keypad' })
+    expect(lock.slice()).not.toHaveProperty('lastOperation')
+  })
+
+  it('the first push with no prior slice is a seed, not an operation', () => {
+    const lock = makeLock()
+    lock.push('unlocked', T1, { changed_by: 'Anna via keypad' })
+    expect(lock.slice()).toMatchObject({ state: 'unlocked', lastChangedAt: T1 })
     expect(lock.slice()).not.toHaveProperty('lastOperation')
   })
 })
