@@ -806,8 +806,10 @@ export class SkillRuntime {
     await this.writeExports({ devices: next })
 
     this.ctx.logger.info('export-alexa: exposed device', {
+      tags: { deviceId },
       meta: { deviceId },
     })
+    await this.warnOnSpokenNameClash(deviceId)
     // Push this one device to every linked account (AddOrUpdateReport). Records
     // the endpoint ids in `exportedEndpoints` so a later DeleteReport can clean
     // Alexa up even after the device leaves the registry.
@@ -1658,6 +1660,35 @@ export class SkillRuntime {
     )
   }
 
+  /** The name Alexa hears for a device: this skill's exposed name, else the device's own. */
+  private async spokenNameOf(deviceId: number): Promise<string | null> {
+    const own = await this.exposedNameOf(deviceId).catch(() => null)
+    if (own !== null) return own
+    const dev = await this.ctx.api.deviceManager.getDevice.query({ deviceId }).catch(() => null)
+    return dev ? dev.name : null
+  }
+
+  /** Warn (never refuse) when another exposed device is spoken by the same name. */
+  private async warnOnSpokenNameClash(deviceId: number): Promise<void> {
+    const name = await this.spokenNameOf(deviceId)
+    if (name === null) return
+    const others: SpokenNameEntry[] = []
+    for (const e of this.exposedDevices) {
+      if (e.deviceId === deviceId) continue
+      const other = await this.spokenNameOf(e.deviceId)
+      if (other !== null) others.push({ deviceId: e.deviceId, name: other })
+    }
+    const clashes = spokenNameClashes({ deviceId, name }, others)
+    if (clashes.length === 0) return
+    this.ctx.logger.warn(
+      'export-alexa: another exposed device has the same spoken name; Alexa voice commands are ambiguous',
+      {
+        tags: { deviceId },
+        meta: { name, clashingDeviceIds: clashes.map((c) => c.deviceId) },
+      },
+    )
+  }
+
   /**
    * D1049: save this skill's name for a device (`device-export.setExposedName`); an exposed
    * device is pushed again under the same endpoint id. `renameOnSkill` holds the rule.
@@ -1679,6 +1710,8 @@ export class SkillRuntime {
       raw,
       { dryRun },
     )
+    const id = Number.parseInt(deviceIdRaw, 10)
+    if (!dryRun && this.findEntry(id) !== null) await this.warnOnSpokenNameClash(id)
   }
 
   /**

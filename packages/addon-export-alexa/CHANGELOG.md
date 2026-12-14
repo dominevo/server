@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Fans and media players can now be picked for the Alexa export, and a warning is logged when two exposed devices share the same spoken name.
+
 ## [0.1.9] - 2026-12-12
 
 ### Changed
