@@ -10334,6 +10334,60 @@ export function createCapRouter_netFiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.mkdir(methodInput as any)
       }),
+    startTransfer: protectedProcedure
+      .input(netFilesCapability.methods.startTransfer.input.loose())
+      .output(netFilesCapability.methods.startTransfer.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.startTransfer(methodInput as any)
+      }),
+    listTransfers: protectedProcedure
+      .input(netFilesCapability.methods.listTransfers.input.loose())
+      .output(netFilesCapability.methods.listTransfers.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listTransfers(methodInput as any)
+      }),
+    resolveConflict: protectedProcedure
+      .input(netFilesCapability.methods.resolveConflict.input.loose())
+      .output(netFilesCapability.methods.resolveConflict.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.resolveConflict(methodInput as any)
+      }),
+    cancelTransfer: protectedProcedure
+      .input(netFilesCapability.methods.cancelTransfer.input.loose())
+      .output(netFilesCapability.methods.cancelTransfer.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.cancelTransfer(methodInput as any)
+      }),
+    retryFailed: protectedProcedure
+      .input(netFilesCapability.methods.retryFailed.input.loose())
+      .output(netFilesCapability.methods.retryFailed.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.retryFailed(methodInput as any)
+      }),
+    dismissTransfer: protectedProcedure
+      .input(netFilesCapability.methods.dismissTransfer.input.loose())
+      .output(netFilesCapability.methods.dismissTransfer.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.dismissTransfer(methodInput as any)
+      }),
   })
 }
 

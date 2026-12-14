@@ -1,4 +1,6 @@
 import type {
+  AddonNodeStreams,
+  AddonPeerBytes,
   CapCaller,
   IScopedLogger,
   NetFileEntry,
@@ -15,14 +17,22 @@ import type {
   NetShareRoute,
   NetSshHostKey,
 } from '@dominevo/types'
-import { type NetHostInput, NetHostInputSchema, NetShareInputSchema } from '@dominevo/types'
+import {
+  makeInMemoryRecords,
+  type NetHostInput,
+  NetHostInputSchema,
+  NetShareInputSchema,
+} from '@dominevo/types'
 import { createHostRegistry, type NetShareInput } from '../hosts/host-registry.js'
 import { createIdentityVault, type OwnedIdentity } from '../hosts/identity-vault.js'
 import { createTrustLedger } from '../hosts/trust-ledger.js'
-import { createFilesProvider } from '../hub/files-provider.js'
+import { createFilesProvider, createRouteResolver } from '../hub/files-provider.js'
 import { createHostsProvider } from '../hub/hosts-provider.js'
 import type { ReachPort } from '../reach-port.js'
 import { memoryCell } from '../state-cell.js'
+import { netToolsRecordKinds } from '../transfers/record-kinds.js'
+import { createTransferEngine } from '../transfers/transfer-engine.js'
+import { createTransferStore, type TransferStore } from '../transfers/transfer-store.js'
 import { ADMIN, ALICE, BOB, filesAs, hostsAs } from './callers.js'
 
 export { ADMIN, ALICE, BOB }
@@ -83,8 +93,25 @@ const fromRoute = (route: NetShareRoute) => ({
   signIn: route.connection.signIn,
 })
 
-export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
+/** What a spec can swap in: the reach port, and the byte transports the transfer engine pipes through. */
+export interface HubFixtureOptions {
+  readonly reach?: ReachPort
+  readonly peerBytes?: AddonPeerBytes
+  readonly nodeStreams?: AddonNodeStreams
+  readonly ownNodeId?: string
+  readonly backoffMs?: readonly number[]
+  readonly idleMs?: number
+  readonly logger?: IScopedLogger
+}
+
+export function hubFixture(
+  initialIdentities: readonly OwnedIdentity[] = [],
+  options: HubFixtureOptions = {},
+) {
   let clock = 1_000
+  const startedAt = Date.now()
+  /** The fixture's clock moves when a spec says so, and with real time too, so a timer-driven wait elapses. */
+  const tick = (): number => clock + (Date.now() - startedAt)
   let ids = 0
   const calls: ReachCall[] = []
   /** What every folder holds, as the reach side lists it. */
@@ -102,7 +129,7 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
     download: { kind: 'refused', reason: 'failed', detail: 'no download scripted' },
     upload: { kind: 'refused', reason: 'failed', detail: 'no upload scripted' },
   }
-  const reach: ReachPort = {
+  const scripted: ReachPort = {
     sshOfferShell: async (nodeId, hostId, target, signIn) => {
       calls.push({ op: 'shell', nodeId, hostId, target, signIn })
       return streamAnswer.shell
@@ -184,7 +211,45 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
     knownHosts: knownHostsCell,
     now: () => clock,
   })
-  const deps = { registry, vault, ledger, reach, logger: silentLogger() }
+  const reach = options.reach ?? scripted
+  const logger = options.logger ?? silentLogger()
+  const router = createRouteResolver({ registry, vault, ledger })
+  const records = makeInMemoryRecords('net-tools')
+  const declared = records.records.declare(netToolsRecordKinds)
+  const inner = createTransferStore(records.records)
+  /** The kinds are declared before the first read or write, so the fixture itself stays synchronous. */
+  const store: TransferStore = {
+    putJob: async (job) => (await declared, inner.putJob(job)),
+    getJob: async (id) => (await declared, inner.getJob(id)),
+    jobsOf: async (owner) => (await declared, inner.jobsOf(owner)),
+    allJobs: async () => (await declared, inner.allJobs()),
+    putItems: async (items) => (await declared, inner.putItems(items)),
+    itemsOf: async (id) => (await declared, inner.itemsOf(id)),
+    deleteJob: async (id) => (await declared, inner.deleteJob(id)),
+  }
+  const changes: { jobId: string; rev: number }[] = []
+  const makeEngine = () =>
+    createTransferEngine({
+      store,
+      router,
+      reach,
+      pipe: {
+        reach,
+        peerBytes: options.peerBytes,
+        nodeStreams: options.nodeStreams,
+        ownNodeId: options.ownNodeId ?? 'hub',
+        logger,
+        ...(options.idleMs === undefined ? {} : { idleMs: options.idleMs }),
+      },
+      nodeOf: async (owner, hostId) => (await registry.get(owner, hostId))?.reachNodeId ?? null,
+      logger,
+      emitChanged: (jobId, rev) => changes.push({ jobId, rev }),
+      now: tick,
+      newId,
+      ...(options.backoffMs === undefined ? {} : { backoffMs: options.backoffMs }),
+    })
+  const engine = makeEngine()
+  const deps = { registry, vault, ledger, reach, logger, router, transfers: engine }
   const hostsProvider = createHostsProvider(deps)
   const filesProvider = createFilesProvider(deps)
   return {
@@ -196,6 +261,12 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
       files: filesAs(filesProvider, caller),
     }),
     filesService: filesProvider,
+    router,
+    engine,
+    /** A second engine over the same records: what a restarted hub builds. */
+    newEngine: makeEngine,
+    records,
+    changes,
     registry,
     vault,
     ledger,
@@ -205,6 +276,7 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
     offline,
     streamAnswer,
     reach,
+    scripted,
     identitiesCell,
     knownHostsCell,
     advance: (ms: number): void => {

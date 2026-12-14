@@ -141,7 +141,7 @@ export interface SystemProxy {
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
-  readonly netFiles: Pick<InferProvider<typeof netFilesCapability>, 'listBrowsable' | 'listProtocols' | 'list' | 'offerFile' | 'rename' | 'remove' | 'mkdir'>
+  readonly netFiles: Pick<InferProvider<typeof netFilesCapability>, 'listBrowsable' | 'listProtocols' | 'list' | 'offerFile' | 'rename' | 'remove' | 'mkdir' | 'startTransfer' | 'listTransfers' | 'resolveConflict' | 'cancelTransfer' | 'retryFailed' | 'dismissTransfer'>
   readonly netHosts: Pick<InferProvider<typeof netHostsCapability>, 'listHosts' | 'getHost' | 'createHost' | 'updateHost' | 'removeHost' | 'addShare' | 'updateShare' | 'removeShare' | 'listIdentities' | 'saveIdentity' | 'removeIdentity' | 'testConnection' | 'listKnownHosts' | 'checkHostKey' | 'trustHostKey' | 'forgetHostKey'>
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
@@ -805,6 +805,12 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     rename: (input?: unknown) => dispatch('netFiles', 'rename', 'mutation', input),
     remove: (input?: unknown) => dispatch('netFiles', 'remove', 'mutation', input),
     mkdir: (input?: unknown) => dispatch('netFiles', 'mkdir', 'mutation', input),
+    startTransfer: (input?: unknown) => dispatch('netFiles', 'startTransfer', 'mutation', input),
+    listTransfers: (input?: unknown) => dispatch('netFiles', 'listTransfers', 'query', input),
+    resolveConflict: (input?: unknown) => dispatch('netFiles', 'resolveConflict', 'mutation', input),
+    cancelTransfer: (input?: unknown) => dispatch('netFiles', 'cancelTransfer', 'mutation', input),
+    retryFailed: (input?: unknown) => dispatch('netFiles', 'retryFailed', 'mutation', input),
+    dismissTransfer: (input?: unknown) => dispatch('netFiles', 'dismissTransfer', 'mutation', input),
   }
 
   const netHostsInterface = {

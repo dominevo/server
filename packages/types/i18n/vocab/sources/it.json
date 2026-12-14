@@ -193,6 +193,7 @@
   "eventCategory.model-convert.progress": "73958945",
   "eventCategory.model.download.progress": "3f5eb2dd",
   "eventCategory.motion.on-motion-changed": "005e437b",
+  "eventCategory.net-tools.transfer.changed": "4040f7ba",
   "eventCategory.network-link.onStatusChanged": "2c9c628f",
   "eventCategory.network.local.changed": "fd7a289e",
   "eventCategory.network.mesh.changed": "7a62140a",

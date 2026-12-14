@@ -19,6 +19,7 @@ import { resolveRouteCredentials } from '../hosts/route-credentials.js'
 import { resolveSharePath } from '../hosts/share-path.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import type { ReachPort } from '../reach-port.js'
+import type { TransferApi } from '../transfers/transfer-api.js'
 import { UnknownShareProtocolError, shareBackends } from '../reach/share-backend.js'
 
 export interface FilesProviderDeps {
@@ -27,9 +28,12 @@ export interface FilesProviderDeps {
   readonly ledger: TrustLedger
   readonly reach: ReachPort
   readonly logger: IScopedLogger
+  /** The route resolver the transfer engine shares; built from the registry when absent. */
+  readonly router?: RouteResolver
+  readonly transfers: TransferApi
 }
 
-interface ShareRoute {
+export interface ShareRoute {
   readonly kind: 'route'
   readonly reachNodeId: string
   /** Protocol and connection together: the one thing every `share*` call carries. */
@@ -38,7 +42,7 @@ interface ShareRoute {
   readonly path: string
 }
 
-type RouteIntent = 'read' | 'write'
+export type RouteIntent = 'read' | 'write'
 
 export type NetFilesUploadResult = NetReachWrittenResult | NetFilesRefusal
 
@@ -123,18 +127,20 @@ function shareRouteOf(
   }
 }
 
-/** The `net-files` provider. SFTP only for now; another share kind is refused by name. */
-export function createFilesProvider(deps: FilesProviderDeps): FilesService {
-  const { registry, vault, ledger, reach, logger } = deps
+export type RouteResolver = (
+  owner: string,
+  hostId: string,
+  shareId: string,
+  path: string,
+  intent: RouteIntent,
+) => Promise<ShareRoute | NetFilesRefusal>
 
-  /** Everything a connection needs, or why there will be none. No socket is opened here. */
-  const route = async (
-    owner: string,
-    hostId: string,
-    shareId: string,
-    path: string,
-    intent: RouteIntent,
-  ): Promise<ShareRoute | NetFilesRefusal> => {
+/** Everything a connection needs, or why there will be none. No socket is opened here. */
+export function createRouteResolver(
+  deps: Pick<FilesProviderDeps, 'registry' | 'vault' | 'ledger'>,
+): RouteResolver {
+  const { registry, vault, ledger } = deps
+  return async (owner, hostId, shareId, path, intent) => {
     const host = await registry.get(owner, hostId)
     if (host === null) return refuse('unknown-host', 'no such host')
     const share = host.shares.find((s) => s.id === shareId)
@@ -172,6 +178,12 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       path: resolveSharePath(share.startPath, path),
     }
   }
+}
+
+/** The `net-files` provider. SFTP only for now; another share kind is refused by name. */
+export function createFilesProvider(deps: FilesProviderDeps): FilesService {
+  const { registry, reach, logger } = deps
+  const route = deps.router ?? createRouteResolver(deps)
 
   const logOutcome = (
     op: string,
@@ -371,6 +383,12 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       logOutcome('upload', hostId, result)
       return result
     },
+    startTransfer: ({ caller, ...input }) => deps.transfers.start(caller.userId, input),
+    listTransfers: ({ caller, ...input }) => deps.transfers.list(caller.userId, input),
+    resolveConflict: ({ caller, ...input }) => deps.transfers.resolveConflict(caller.userId, input),
+    cancelTransfer: ({ caller, jobId }) => deps.transfers.cancel(caller.userId, jobId),
+    retryFailed: ({ caller, ...input }) => deps.transfers.retryFailed(caller.userId, input),
+    dismissTransfer: ({ caller, jobId }) => deps.transfers.dismiss(caller.userId, jobId),
     reachNodeOf: async (owner, hostId) => (await registry.get(owner, hostId))?.reachNodeId ?? null,
   }
 }

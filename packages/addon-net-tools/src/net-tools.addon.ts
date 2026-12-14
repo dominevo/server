@@ -6,6 +6,7 @@ import {
   addonPagesSourceCapability,
   appSourceCapability,
   BaseAddon,
+  EventCategory,
   type IAddonPageProvider,
   type IAppSourceProvider,
   netFilesCapability,
@@ -36,11 +37,14 @@ import {
 } from './hosts/ownership-migration.js'
 import { createTrustLedger } from './hosts/trust-ledger.js'
 import { serveFilePlanes } from './hub/files-data-plane.js'
-import { createFilesProvider } from './hub/files-provider.js'
+import { createFilesProvider, createRouteResolver } from './hub/files-provider.js'
 import { createHostsProvider } from './hub/hosts-provider.js'
 import { serveTerminalPlane, type TerminalService } from './hub/terminal.js'
 import { createReachProvider } from './reach/reach-provider.js'
 import { createReachPort } from './reach-port.js'
+import { netToolsRecordKinds } from './transfers/record-kinds.js'
+import { createTransferEngine, type TransferEngine } from './transfers/transfer-engine.js'
+import { createTransferStore } from './transfers/transfer-store.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
 
 /** The package root (`dist/..`). The build is ESM (`"type": "module"`), where `__dirname` does not exist. */
@@ -79,6 +83,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
 
   private planes: readonly AddonDataPlaneHandle[] = []
   private terminals: TerminalService | null = null
+  private transfers: TransferEngine | null = null
 
   constructor() {
     super({})
@@ -132,11 +137,43 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
       now: Date.now,
     })
     const reach = createReachPort(ctx.api, logger.child('net-reach'))
+    const records = ctx.records
+    if (records === undefined) throw new Error('net-tools needs ctx.records on the hub')
+    await records.declare(netToolsRecordKinds)
+    const router = createRouteResolver({ registry, vault, ledger })
+    const transferLogger = logger.child('net-transfer')
+    const engine = createTransferEngine({
+      store: createTransferStore(records),
+      router,
+      reach,
+      pipe: {
+        reach,
+        peerBytes: ctx.peerBytes,
+        nodeStreams: ctx.nodeStreams,
+        ownNodeId,
+        logger: transferLogger,
+      },
+      nodeOf: async (owner, hostId) => (await registry.get(owner, hostId))?.reachNodeId ?? null,
+      logger: transferLogger,
+      emitChanged: (jobId, rev) => {
+        ctx.eventBus.emit({
+          id: randomUUID(),
+          timestamp: new Date(),
+          source: { type: 'addon', id: ctx.id },
+          category: EventCategory.NetTransferChanged,
+          data: { jobId, rev },
+        })
+      },
+    })
+    this.transfers = engine
+    await engine.reconcile()
     const files = createFilesProvider({
       registry,
       vault,
       ledger,
       reach,
+      router,
+      transfers: engine,
       logger: logger.child('net-files'),
     })
     if (ctx.dataPlane) {
@@ -219,6 +256,8 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
   }
 
   protected override async onShutdown(): Promise<void> {
+    this.transfers?.dispose()
+    this.transfers = null
     this.terminals?.closeAll()
     this.terminals = null
     for (const plane of this.planes) {

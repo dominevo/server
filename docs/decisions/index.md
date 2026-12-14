@@ -4,7 +4,7 @@
 
 # Decisions
 
-1142 architecture decision records. One file per decision, never
+1143 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1157,6 +1157,7 @@ that rots.
 | D1177 | [A long operation is a progressive alert](adr-1177-a-long-operation-is-a-progressive-alert.md) | ✅ accepted (supersedes D1105) | 2026-12-13 |
 | D1178 | [A viewer OTA reaches stable only by promotion of the same signed bundle](adr-1178-a-viewer-ota-reaches-stable-only-by-promotion-of-the-same-signed-bundle.md) | ✅ accepted | 2026-12-13 |
 | D1179 | [A camera password reaches the hub at creation through the local drop file; one confirmation covers a batch](adr-1179-a-camera-password-reaches-the-hub-at-creation-through-the-local-drop-file-and-one-confirmation-covers-a-batch.md) | ✅ accepted | 2026-12-14 |
+| D1180 | [A transfer between shares is a hub job whose bytes pass through the hub and whose state is a ledger](adr-1180-a-transfer-between-shares-is-a-hub-job-whose-bytes-pass-through-the-hub-and-whose-state-is-a-ledger.md) | ✅ accepted | 2026-12-14 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

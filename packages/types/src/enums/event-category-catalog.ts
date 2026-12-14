@@ -904,6 +904,12 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'pipeline',
     'Model conversion progress',
   ),
+  [EventCategory.NetTransferChanged]: e(
+    EventCategory.NetTransferChanged,
+    'addons',
+    'File transfer changed',
+    { noise: true },
+  ),
 }
 
 /** Every distinct category value of the enum. */

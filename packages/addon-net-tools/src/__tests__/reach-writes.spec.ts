@@ -177,7 +177,8 @@ describe('net-reach writes over a real SSH server', () => {
         res.write(half)
         setTimeout(() => {
           seen.push([...server.paths()])
-          res.end(UPLOAD.subarray(half.length))
+          res.write(UPLOAD.subarray(half.length))
+          res.end()
         }, 150)
       },
     })

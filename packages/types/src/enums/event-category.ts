@@ -985,6 +985,14 @@ export enum EventCategory {
    * Emitted by `addon-model-studio` on the converting node.
    */
   ModelConvertProgress = 'model-convert.progress',
+
+  // Net tools
+  /**
+   * A file transfer job changed state (planning#1182). A HINT only — payload `{ jobId, rev }` —
+   * emitted on transitions, at most once a second per job; the truth is `net-files.listTransfers`.
+   * Telemetry (D8): a lost hint changes nothing, the page polls.
+   */
+  NetTransferChanged = 'net-tools.transfer.changed',
 }
 
 /**

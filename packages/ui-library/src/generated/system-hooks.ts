@@ -2372,6 +2372,24 @@ export const useNetFilesRemove: typeof trpc.netFiles.remove.useMutation = /*#__P
 /** Generated alias around `trpc.netFiles.mkdir.useMutation`. */
 export const useNetFilesMkdir: typeof trpc.netFiles.mkdir.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.mkdir.useMutation)
 
+/** Generated alias around `trpc.netFiles.startTransfer.useMutation`. */
+export const useNetFilesStartTransfer: typeof trpc.netFiles.startTransfer.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.startTransfer.useMutation)
+
+/** Generated alias around `trpc.netFiles.listTransfers.useQuery`. */
+export const useNetFilesListTransfers: typeof trpc.netFiles.listTransfers.useQuery = /*#__PURE__*/ alias(() => trpc.netFiles.listTransfers.useQuery)
+
+/** Generated alias around `trpc.netFiles.resolveConflict.useMutation`. */
+export const useNetFilesResolveConflict: typeof trpc.netFiles.resolveConflict.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.resolveConflict.useMutation)
+
+/** Generated alias around `trpc.netFiles.cancelTransfer.useMutation`. */
+export const useNetFilesCancelTransfer: typeof trpc.netFiles.cancelTransfer.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.cancelTransfer.useMutation)
+
+/** Generated alias around `trpc.netFiles.retryFailed.useMutation`. */
+export const useNetFilesRetryFailed: typeof trpc.netFiles.retryFailed.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.retryFailed.useMutation)
+
+/** Generated alias around `trpc.netFiles.dismissTransfer.useMutation`. */
+export const useNetFilesDismissTransfer: typeof trpc.netFiles.dismissTransfer.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.dismissTransfer.useMutation)
+
 /** Generated alias around `trpc.netHosts.listHosts.useQuery`. */
 export const useNetHostsListHosts: typeof trpc.netHosts.listHosts.useQuery = /*#__PURE__*/ alias(() => trpc.netHosts.listHosts.useQuery)
 

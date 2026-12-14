@@ -40,6 +40,12 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
     throw new Error('unused')
   }
   const files: FilesService = {
+    startTransfer: unused,
+    listTransfers: unused,
+    resolveConflict: unused,
+    cancelTransfer: unused,
+    retryFailed: unused,
+    dismissTransfer: unused,
     offerDownloadStream: unused,
     offerUploadStream: unused,
     listBrowsable: unused,
@@ -388,6 +394,12 @@ function remoteFiles(share: MemoryShare, pair: NodeStreamsPair, logger: IScopedL
   }
   const nodeDeps = { logger, nodeId: 'node-02', nodeStreams: pair.node, backend: share.backend }
   const files: FilesService = {
+    startTransfer: unused,
+    listTransfers: unused,
+    resolveConflict: unused,
+    cancelTransfer: unused,
+    retryFailed: unused,
+    dismissTransfer: unused,
     listBrowsable: unused,
     listProtocols: unused,
     list: unused,

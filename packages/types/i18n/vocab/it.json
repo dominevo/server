@@ -193,6 +193,7 @@
   "eventCategory.model-convert.progress": "Avanzamento conversione modello",
   "eventCategory.model.download.progress": "Avanzamento download modello",
   "eventCategory.motion.on-motion-changed": "Movimento cambiato",
+  "eventCategory.net-tools.transfer.changed": "Trasferimento file modificato",
   "eventCategory.network-link.onStatusChanged": "Stato del collegamento di rete cambiato",
   "eventCategory.network.local.changed": "Rete locale cambiata",
   "eventCategory.network.mesh.changed": "Rete mesh cambiata",
