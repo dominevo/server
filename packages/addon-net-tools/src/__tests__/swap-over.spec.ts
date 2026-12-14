@@ -32,6 +32,7 @@ function fakeServer(options: {
   readonly posix: boolean
   readonly refuseRenameTo?: string
   readonly refuseRestore?: boolean
+  readonly refuseUnlink?: boolean
 }): FakeServer {
   const files = new Map<string, string>([
     ['/d/f', 'old'],
@@ -66,6 +67,7 @@ function fakeServer(options: {
         files.has(path) ? cb(undefined, stats) : cb(new Error('No such file'), stats),
       unlink: (path, cb) => {
         log.push(`unlink ${path}`)
+        if (options.refuseUnlink === true) return cb(new Error('Failure'))
         cb(files.delete(path) ? undefined : new Error('No such file'))
       },
     },
@@ -76,7 +78,7 @@ describe('renameOver', () => {
   it('uses posix-rename when the server has it: one step, no aside copy', async () => {
     const server = fakeServer({ posix: true })
     const out = await renameOver(server.sftp, '/d/f.part', '/d/f')
-    expect(out).toEqual({ result: { kind: 'done' }, sourceIsLastCopy: false })
+    expect(out).toEqual({ result: { kind: 'done' }, bothCopiesKept: false })
     expect(server.files).toEqual(new Map([['/d/f', 'new']]))
     expect(server.log).toEqual(['posix /d/f.part /d/f'])
   })
@@ -93,7 +95,7 @@ describe('renameOver', () => {
     // The swap is the rename INTO the target; the move aside goes to a .bak name and succeeds.
     const out = await renameOver(server.sftp, '/d/f.part', '/d/f')
     expect(out.result).toMatchObject({ kind: 'refused' })
-    expect(out.sourceIsLastCopy).toBe(false)
+    expect(out.bothCopiesKept).toBe(false)
     expect(server.files.get('/d/f')).toBe('old')
     expect(server.files.get('/d/f.part')).toBe('new')
     expect([...server.files.keys()].some((k) => k.includes('.bak-'))).toBe(false)
@@ -106,11 +108,21 @@ describe('renameOver', () => {
       refuseRestore: true,
     })
     const out = await renameOver(server.sftp, '/d/f.part', '/d/f')
-    expect(out.sourceIsLastCopy).toBe(true)
+    expect(out.bothCopiesKept).toBe(true)
     expect(out.result).toMatchObject({ kind: 'refused' })
+    expect(JSON.stringify(out.result)).toContain('/d/f.part')
+    expect(JSON.stringify(out.result)).toContain('/d/f.bak-')
     expect(server.files.get('/d/f.part')).toBe('new')
     expect([...server.files.entries()].some(([k, v]) => k.includes('.bak-') && v === 'old')).toBe(
       true,
     )
+  })
+
+  it('names the aside copy it could not remove after a good swap, and still reports done', async () => {
+    const server = fakeServer({ posix: false, refuseUnlink: true })
+    const out = await renameOver(server.sftp, '/d/f.part', '/d/f')
+    expect(out.result).toEqual({ kind: 'done' })
+    expect(out.leftover).toMatch(/^\/d\/f\.bak-/)
+    expect(server.files.get('/d/f')).toBe('new')
   })
 })

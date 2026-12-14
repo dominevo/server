@@ -210,7 +210,11 @@ function shareOperations(deps: ReachProviderDeps) {
           detail: 'this node has no peer-bytes transport',
         }
       // The destination first: no byte is pulled for a write that cannot happen.
-      const open = await backend.openWrite(conn, path, mode)
+      const open = await backend.openWrite(conn, path, mode, (left) =>
+        logger.warn(`net-reach: ${backend.protocol} replace left a temporary copy behind`, {
+          meta: { address, path: left },
+        }),
+      )
       if (open.kind !== 'stream') {
         logger.warn(`net-reach: ${backend.protocol} write refused`, {
           meta: { address, reason: open.reason },

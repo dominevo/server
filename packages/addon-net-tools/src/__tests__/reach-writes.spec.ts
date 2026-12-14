@@ -218,22 +218,31 @@ describe('net-reach writes over a real SSH server', () => {
     expect(server.paths()).toContain('/share/a.txt')
   })
 
-  it('refuses a recursive remove of a tree nested past the depth cap and deletes nothing', async () => {
-    let dir = '/share/deep'
-    await provider().shareMkdir({ route: sftp(), path: dir })
+  it('refuses a recursive remove of a tree nested past the depth cap before deleting anything', async () => {
+    const mk = (path: string) => provider().shareMkdir({ route: sftp(), path })
+    await mk('/share/deep')
+    await mk('/share/deep/small')
+    await mk('/share/deep/long')
+    let dir = '/share/deep/long'
     for (let i = 0; i < REMOVE_TREE_MAX_DEPTH + 2; i += 1) {
       dir = `${dir}/d`
-      await provider().shareMkdir({ route: sftp(), path: dir })
+      await mk(dir)
     }
-    const before = server.paths().length
+    // Siblings that the walk would reach (and delete) before the over-deep branch.
+    const ticket = await ticketOf(Buffer.from('x'))
+    await provider().shareWriteFromTicket({
+      route: sftp(),
+      path: '/share/deep/a.txt',
+      ticket,
+      mode: 'create',
+    })
+    const before = server.paths()
     expect(
-      await provider().shareRemove({
-        route: sftp(),
-        path: '/share/deep',
-        recursive: true,
-      }),
+      await provider().shareRemove({ route: sftp(), path: '/share/deep', recursive: true }),
     ).toMatchObject({ kind: 'refused', reason: 'failed' })
-    expect(server.paths()).toHaveLength(before)
+    expect(server.paths()).toEqual(before)
+    expect(server.paths()).toContain('/share/deep/a.txt')
+    expect(server.paths()).toContain('/share/deep/small')
   })
 
   it('the legacy sftpRemove still refuses a folder with content', async () => {

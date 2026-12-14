@@ -43,7 +43,13 @@ export interface ShareBackend {
   stat(conn: ShareConnection, path: string): Promise<ShareFileStat>
   openRead(conn: ShareConnection, path: string): Promise<ShareReadOpen>
   /** `create` refuses a taken name; `replace` fills a `.part` and `commit` swaps it in (a failed write leaves the original). */
-  openWrite(conn: ShareConnection, path: string, mode: NetShareWriteMode): Promise<ShareWriteOpen>
+  openWrite(
+    conn: ShareConnection,
+    path: string,
+    mode: NetShareWriteMode,
+    /** Told the path of a temporary copy a finished `replace` could not remove. */
+    onLeftover?: (path: string) => void,
+  ): Promise<ShareWriteOpen>
   mkdir(conn: ShareConnection, path: string): Promise<NetReachDoneResult>
   rename(conn: ShareConnection, from: string, to: string): Promise<NetReachDoneResult>
   /** A folder with content is refused unless `recursive`. */
@@ -61,7 +67,8 @@ export const sftpShareBackend: ShareBackend = {
   list: (c, path) => sftpList(c.target, c.signIn, path),
   stat: (c, path) => sftpStatFile(c.target, c.signIn, path),
   openRead: (c, path) => sftpOpenRead(c.target, c.signIn, path),
-  openWrite: (c, path, mode) => sftpOpenWrite(c.target, c.signIn, path, mode),
+  openWrite: (c, path, mode, onLeftover) =>
+    sftpOpenWrite(c.target, c.signIn, path, mode, onLeftover),
   mkdir: (c, path) => sftpMkdir(c.target, c.signIn, path),
   rename: (c, from, to) => sftpRename(c.target, c.signIn, from, to),
   remove: (c, path, options) => sftpRemove(c.target, c.signIn, path, options),

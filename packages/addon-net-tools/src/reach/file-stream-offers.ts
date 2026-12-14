@@ -183,7 +183,9 @@ export async function offerUploadStream(
   const backend = deps.backend ?? shareBackends.resolve('sftp')
   const conn = input.connection
   // The destination first: no stream is minted for a write that cannot happen.
-  const dest = await backend.openWrite(conn, input.path, input.mode ?? 'create')
+  const dest = await backend.openWrite(conn, input.path, input.mode ?? 'create', (left) =>
+    logger.warn('net-reach: replace left a temporary copy behind', { tags, meta: { path: left } }),
+  )
   if (dest.kind !== 'stream') {
     logger.warn('net-reach: file upload refused before any stream', {
       tags,

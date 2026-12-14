@@ -215,8 +215,11 @@ const isStats = (value: Stats | NetReachRefusal): value is Stats => !('kind' in 
 /** A tree deeper than this is refused rather than walked: it is a loop or not a tree worth deleting blind. */
 export const REMOVE_TREE_MAX_DEPTH = 64
 
-/** Delete `path` and everything under it. A link is removed, never followed. */
-async function removeTree(
+/**
+ * Read-only: walk the tree once and refuse when it is nested past the cap, BEFORE anything is
+ * deleted, so a refusal never leaves a half-deleted tree. A link is not followed.
+ */
+async function checkTreeDepth(
   sftp: SFTPWrapper,
   path: string,
   depth = 0,
@@ -225,8 +228,23 @@ async function removeTree(
     return {
       kind: 'refused',
       reason: 'failed',
-      detail: `${posix.basename(path)} is nested deeper than ${REMOVE_TREE_MAX_DEPTH} folders`,
+      detail: `${posix.basename(path)} is nested deeper than ${REMOVE_TREE_MAX_DEPTH} folders; nothing was deleted`,
     }
+  const stats = await sftpLstat(sftp, path)
+  if (!isStats(stats)) return stats
+  if (!stats.isDirectory()) return null
+  const children = await sftpReaddir(sftp, path)
+  if ('kind' in children) return children
+  for (const child of children) {
+    if (child.filename === '.' || child.filename === '..') continue
+    const refusal = await checkTreeDepth(sftp, posix.join(path, child.filename), depth + 1)
+    if (refusal !== null) return refusal
+  }
+  return null
+}
+
+/** Delete `path` and everything under it. A link is removed, never followed. */
+async function removeTree(sftp: SFTPWrapper, path: string): Promise<NetReachRefusal | null> {
   const stats = await sftpLstat(sftp, path)
   if (!isStats(stats)) return stats
   if (!stats.isDirectory()) return sftpUnlink(sftp, path)
@@ -234,7 +252,7 @@ async function removeTree(
   if ('kind' in children) return children
   for (const child of children) {
     if (child.filename === '.' || child.filename === '..') continue
-    const refusal = await removeTree(sftp, posix.join(path, child.filename), depth + 1)
+    const refusal = await removeTree(sftp, posix.join(path, child.filename))
     if (refusal !== null) return refusal
   }
   return sftpRmdir(sftp, path)
@@ -254,6 +272,8 @@ export async function sftpRemove(
   if ('kind' in session) return session
   try {
     if (options.recursive === true) {
+      const tooDeep = await checkTreeDepth(session.sftp, path)
+      if (tooDeep !== null) return tooDeep
       const refusal = await removeTree(session.sftp, path)
       return refusal ?? { kind: 'done' }
     }
@@ -335,11 +355,13 @@ const refusalDetail = (refusal: NetReachRefusal): string =>
 /** The file operations a swap needs; narrow so a spec can stand in for a server without posix-rename. */
 export type SwapSftp = Pick<SFTPWrapper, 'ext_openssh_rename' | 'rename' | 'lstat' | 'unlink'>
 
-/** How a swap ended, and whether `from` is now the only copy of the data. */
+/** How a swap ended, and whether the original is gone and both copies were kept. */
 export interface SwapOutcome {
   readonly result: NetReachDoneResult
   /** True when the original is gone and could not be put back: `from` must be left where it is. */
-  readonly sourceIsLastCopy: boolean
+  readonly bothCopiesKept: boolean
+  /** The `.bak-<id>` that could not be removed after a successful swap: harmless, but named. */
+  readonly leftover?: string
 }
 
 const renamed = (
@@ -363,30 +385,34 @@ export async function renameOver(sftp: SwapSftp, from: string, to: string): Prom
       resolve(sftpRefusal(err instanceof Error ? err : new Error(String(err))))
     }
   })
-  if (atomic === null) return { result: { kind: 'done' }, sourceIsLastCopy: false }
+  if (atomic === null) return { result: { kind: 'done' }, bothCopiesKept: false }
   const existing = await pathExists(sftp, to)
-  if (existing !== true && existing !== false) return { result: existing, sourceIsLastCopy: false }
+  if (existing !== true && existing !== false) return { result: existing, bothCopiesKept: false }
   if (existing === false) {
     const plain = await renamed(sftp, from, to)
-    return { result: plain ?? { kind: 'done' }, sourceIsLastCopy: false }
+    return { result: plain ?? { kind: 'done' }, bothCopiesKept: false }
   }
   const aside = `${to}.bak-${randomUUID().slice(0, 8)}`
   const moved = await renamed(sftp, to, aside)
-  if (moved !== null) return { result: moved, sourceIsLastCopy: false }
+  if (moved !== null) return { result: moved, bothCopiesKept: false }
   const swapped = await renamed(sftp, from, to)
   if (swapped === null) {
-    await sftpUnlink(sftp, aside)
-    return { result: { kind: 'done' }, sourceIsLastCopy: false }
+    const dropped = await sftpUnlink(sftp, aside)
+    return {
+      result: { kind: 'done' },
+      bothCopiesKept: false,
+      ...(dropped === null ? {} : { leftover: aside }),
+    }
   }
   const restored = await renamed(sftp, aside, to)
-  if (restored === null) return { result: swapped, sourceIsLastCopy: false }
+  if (restored === null) return { result: swapped, bothCopiesKept: false }
   return {
     result: {
       kind: 'refused',
       reason: 'failed',
-      detail: `${refusalDetail(swapped)}; the original is at ${posix.basename(aside)} and the new copy at ${posix.basename(from)}`,
+      detail: `${refusalDetail(swapped)}; the original is at ${aside} and the new copy at ${from}`,
     },
-    sourceIsLastCopy: true,
+    bothCopiesKept: true,
   }
 }
 
@@ -401,6 +427,7 @@ export async function sftpOpenWrite(
   signIn: NetReachSignIn,
   path: string,
   mode: NetShareWriteMode = 'create',
+  onLeftover?: (path: string) => void,
 ): Promise<SftpWriteOpen> {
   const session = await openPinnedSftp(target, signIn)
   if ('kind' in session) return session
@@ -463,7 +490,8 @@ export async function sftpOpenWrite(
       // The handle must be closed before the server will move the file.
       await closed
       const swap = await renameOver(session.sftp, written, path)
-      keepPart = swap.sourceIsLastCopy
+      keepPart = swap.bothCopiesKept
+      if (swap.leftover !== undefined) onLeftover?.(swap.leftover)
       return swap.result
     },
     close: () => session.client.end(),
