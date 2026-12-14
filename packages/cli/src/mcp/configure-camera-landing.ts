@@ -191,6 +191,21 @@ async function readDevice(client: HubClient, addonId: string, deviceId: number):
   return read.value.some((d) => d.id === deviceId) ? 'present' : 'absent'
 }
 
+/** The ids of the provider's devices as the hub lists them now; unreadable is a reason, never an empty list. */
+export async function readDeviceIds(
+  client: HubClient,
+  addonId: string,
+): Promise<Read<ReadonlySet<number>>> {
+  const read = await readQuery(
+    client,
+    'deviceManager.listAll',
+    { addonId, projection: 'slim' },
+    DeviceRowsShape,
+  )
+  if (!read.ok) return read
+  return { ok: true, value: new Set(read.value.map((d) => d.id)) }
+}
+
 /** Re-read the provider's devices and say whether `deviceId` is among them. */
 export function deviceReadBack(
   client: HubClient,
@@ -319,7 +334,10 @@ export async function findExistingDevice(
     const have = d.config ?? {}
     const byUnit = unit.find((e) => norm(have[e.k]) === e.v)
     if (byUnit !== undefined) {
-      return { ok: true, value: { id: d.id, name: d.name, matched: `${byUnit.k} ${byUnit.v}` } }
+      return {
+        ok: true,
+        value: { id: d.id, name: d.name, matched: `${byUnit.k} ${byUnit.v}` },
+      }
     }
     const byLocation = location.find((e) => norm(have[e.k]) === e.v)
     if (byLocation === undefined) continue

@@ -1,0 +1,188 @@
+/** planning#1206 phase 3: `configure_camera_probe` tests a credential before a device exists. */
+import { MutationGate } from '@dominevo/develop'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { configureCameraProbe, scrubDropValues } from '../mcp/configure-camera-probe.js'
+import { requestSecret } from '../mcp/configure-secret-drop.js'
+import type { McpContext } from '../mcp/context.js'
+import { asProtectedTier } from './configure-fixtures.js'
+import { fakeHub, type FakeHub } from './ops-fake-hub.js'
+
+const SECRET = 'Pw/with+odd&chars=1'
+
+const form = (withProbe: boolean) => ({
+  sections: [
+    {
+      id: 's',
+      fields: [
+        { type: 'text', key: 'host', label: 'Host' },
+        { type: 'password', key: 'password', label: 'Password' },
+        ...(withProbe ? [{ type: 'probe', key: 'uid', label: 'Detect' }] : []),
+      ],
+    },
+  ],
+})
+
+interface Rig {
+  readonly ctx: McpContext
+  readonly hub: FakeHub
+  readonly opened: string[]
+}
+
+async function rig(probe: unknown, withProbe = true): Promise<Rig> {
+  const dir = await mkdtemp(join(tmpdir(), 'probe-drop-'))
+  const hub = fakeHub({
+    'deviceManager.discoverAllProviders': {
+      groups: [
+        {
+          addonId: 'provider-reolink',
+          label: 'Reolink',
+          candidates: [
+            {
+              stableId: 'a',
+              type: 'camera',
+              suggestedName: 'A',
+              prefilledConfig: { host: '192.0.2.10' },
+              needsParams: ['password'],
+            },
+          ],
+          error: null,
+        },
+      ],
+    },
+    'deviceManager.getCreationSchema': form(withProbe),
+    'deviceManager.testCreationField': probe,
+    'deviceManager.probeStreams': [
+      { streamId: 'main', width: 3840, height: 2160, codec: 'h265', fps: 25 },
+      { streamId: 'sub' },
+    ],
+  })
+  const opened: string[] = []
+  const ctx: McpContext = {
+    ...hub.ctx,
+    gate: new MutationGate({ allowMutations: true, audit: () => {} }),
+    secretDrop: {
+      dir,
+      open: async (p) => {
+        opened.push(p)
+        return true
+      },
+    },
+  }
+  return { ctx, hub, opened }
+}
+
+async function drop(r: Rig, value: string): Promise<string> {
+  const out = z.object({ dropId: z.string() }).parse(
+    await requestSecret(r.ctx, {
+      kind: 'device-creation',
+      addonId: 'provider-reolink',
+      field: 'password',
+    }),
+  )
+  const path = r.opened.at(-1) ?? ''
+  await writeFile(path, `${await readFile(path, 'utf8')}${value}\n`)
+  return out.dropId
+}
+
+describe('configure_camera_probe', () => {
+  it('sends the drop value in formValues and never returns it, even when the hub error repeats it', async () => {
+    const r = await rig({
+      status: 'error',
+      error: `login failed for ${SECRET} / ${encodeURIComponent(SECRET)} / ${Buffer.from(SECRET).toString('base64')}`,
+    })
+    const id = await drop(r, SECRET)
+    const out = await configureCameraProbe(r.ctx, {
+      candidateId: 'provider-reolink::a',
+      secretDrops: [{ dropId: id }],
+    })
+    const call = r.hub.calls.find((c) => c.path === 'deviceManager.testCreationField')
+    expect(JSON.stringify(call?.input)).toContain(SECRET)
+    expect(call?.input).toMatchObject({
+      addonId: 'provider-reolink',
+      type: 'camera',
+      key: 'uid',
+    })
+    const text = JSON.stringify(out)
+    expect(text).toContain('login failed')
+    for (const variant of [
+      SECRET,
+      encodeURIComponent(SECRET),
+      Buffer.from(SECRET).toString('base64'),
+    ])
+      expect(text).not.toContain(variant)
+  })
+
+  it('caps the provider text at 300 characters', async () => {
+    const r = await rig({ status: 'error', error: 'x'.repeat(2000) })
+    const out = await configureCameraProbe(r.ctx, {
+      candidateId: 'provider-reolink::a',
+    })
+    const parsed = z.object({ error: z.string() }).parse(out)
+    expect(parsed.error.length).toBeLessThanOrEqual(300)
+  })
+
+  it('a thrown hub error is answered with code and status only', async () => {
+    const r = await rig(new Error(`boom ${SECRET}`))
+    const id = await drop(r, SECRET)
+    const out = await configureCameraProbe(r.ctx, {
+      candidateId: 'provider-reolink::a',
+      secretDrops: [{ dropId: id }],
+    })
+    expect(JSON.stringify(out)).not.toContain(SECRET)
+    expect(JSON.stringify(out)).not.toContain('boom')
+  })
+
+  it('a form with no probe field answers "no probe available"', async () => {
+    const r = await rig({ status: 'ok' }, false)
+    const out = await configureCameraProbe(r.ctx, {
+      candidateId: 'provider-reolink::a',
+    })
+    expect(JSON.stringify(out)).toContain('no probe available')
+    expect(r.hub.calls.some((c) => c.path === 'deviceManager.testCreationField')).toBe(false)
+  })
+
+  it('deviceId mode maps probeStreams rows and carries no URL', async () => {
+    const r = await rig({ status: 'ok' })
+    const out = await configureCameraProbe(r.ctx, { deviceId: 7 })
+    expect(out).toMatchObject({
+      status: 'ok',
+      streams: [
+        { streamId: 'main', width: 3840, height: 2160, codec: 'h265', fps: 25 },
+        { streamId: 'sub' },
+      ],
+    })
+    expect(r.hub.calls.find((c) => c.path === 'deviceManager.probeStreams')?.input).toEqual({
+      deviceId: 7,
+    })
+  })
+
+  it('refuses a session that is not admin-scoped', async () => {
+    const r = await rig({ status: 'ok' })
+    const out = await configureCameraProbe(await asProtectedTier(r.ctx), {
+      deviceId: 7,
+    })
+    expect(out).toMatchObject({ status: 'refused' })
+    expect(r.hub.calls).toEqual([])
+  })
+
+  it('needs exactly one of candidateId, manual, deviceId', async () => {
+    const r = await rig({ status: 'ok' })
+    expect(await configureCameraProbe(r.ctx, {})).toMatchObject({
+      status: 'refused',
+    })
+  })
+})
+
+describe('scrubDropValues', () => {
+  it('removes raw, URI-encoded and base64 forms, then caps', () => {
+    const text = `a ${SECRET} b ${encodeURIComponent(SECRET)} c ${Buffer.from(SECRET).toString('base64')} ${'z'.repeat(400)}`
+    const out = scrubDropValues(text, [SECRET])
+    expect(out).not.toContain(SECRET)
+    expect(out).not.toContain(encodeURIComponent(SECRET))
+    expect(out.length).toBeLessThanOrEqual(300)
+  })
+})

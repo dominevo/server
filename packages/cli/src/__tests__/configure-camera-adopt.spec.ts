@@ -230,13 +230,14 @@ describe('configure_camera_adopt', () => {
   })
 
   it('reads the device list once more after a short wait: a device that registers late is adopted', async () => {
+    // read 1 is the count before the batch, 2 and 3 the read-back (the second after the wait), 4 the count after
     let reads = 0
     const hub = gatedHub(
       base({
         'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
         'deviceManager.listAll': () => {
           reads += 1
-          return reads === 1 ? [] : [{ id: 31, name: 'Garage' }]
+          return reads <= 2 ? [] : [{ id: 31, name: 'Garage' }]
         },
       }),
     )
@@ -247,7 +248,7 @@ describe('configure_camera_adopt', () => {
     expect(done).toMatchObject({
       result: { adopted: 1, results: [{ status: 'adopted', verified: true }] },
     })
-    expect(reads).toBe(2)
+    expect(reads).toBe(4)
   })
 
   it('reports each of six candidates on its own: one adopted, the rest named with a reason', async () => {

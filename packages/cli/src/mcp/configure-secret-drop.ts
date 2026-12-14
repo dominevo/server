@@ -7,8 +7,11 @@
  * error carries is built from it: a failed write answers with the hub's code and status and a fixed
  * sentence, never the hub's own message (it may repeat the request).
  *
- * Only an integration instance is offered. A device secret goes through `deviceManager.updateConfig`,
- * which is not the admin UI's device door (D787, `applyGroupPatch`), so it is pointed at the admin UI.
+ * An integration instance is applied here. A secret of an EXISTING device goes through
+ * `deviceManager.updateConfig`, which is not the admin UI's device door (D787, `applyGroupPatch`), so it is
+ * pointed at the admin UI. A secret for a device NOT YET CREATED (a camera password, D1179) is a
+ * `device-creation` drop: nothing is applied here, `configure_camera_adopt` / `configure_camera_probe`
+ * read it and send it with the creation write.
  */
 import {
   HubHttpError,
@@ -18,6 +21,7 @@ import {
   type GatedResult,
   type GatedToolSpec,
   type HubClient,
+  type HubConnection,
 } from '@dominevo/develop'
 import { devicePath } from '@dominevo/types'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -29,6 +33,8 @@ import { noSessionResult, readQuery, type NoSessionResult } from './ops-hub.js'
 import {
   DropDirectoryError,
   SecretDropStore,
+  type DropRead,
+  type InstanceSecretTarget,
   type SecretDrop,
   type SecretTarget,
 } from './secret-drop.js'
@@ -38,9 +44,11 @@ export const SECRET_REQUEST_TOOL = 'configure_secret_request'
 export const SECRET_APPLY_TOOL = 'configure_secret_apply'
 
 export interface SecretRequestArgs {
-  readonly kind: 'instance' | 'device'
+  readonly kind: 'instance' | 'device' | 'device-creation'
   readonly addonId?: string
   readonly instanceId?: string
+  /** kind=device-creation: the device type whose creation form holds the field; absent means `camera`. */
+  readonly deviceType?: string
   readonly deviceId?: number
   readonly field: string
 }
@@ -89,7 +97,7 @@ export function rejectionReason(err: unknown): string {
   return fixed
 }
 
-function targetOf(args: SecretRequestArgs): SecretTarget | string {
+function targetOf(args: SecretRequestArgs): InstanceSecretTarget | string {
   if (args.addonId === undefined || args.instanceId === undefined) {
     return 'an instance secret needs addonId and instanceId'
   }
@@ -100,7 +108,22 @@ function targetOf(args: SecretRequestArgs): SecretTarget | string {
   }
 }
 
+/** A `device-creation` request names the provider and the field; the device type defaults to a camera. */
+function creationTargetOf(args: SecretRequestArgs): SecretTarget | string | null {
+  if (args.kind !== 'device-creation') return null
+  if (args.addonId === undefined)
+    return 'a device-creation secret needs addonId (the camera provider)'
+  return {
+    kind: 'device-creation',
+    addonId: args.addonId,
+    deviceType: args.deviceType ?? 'camera',
+  }
+}
+
 function entryLabelOf(target: SecretTarget): string {
+  if (target.kind === 'device-creation') {
+    return `new ${target.deviceType} of addon "${target.addonId}"`
+  }
   return `instance "${target.instanceId}" of addon "${target.addonId}"`
 }
 
@@ -109,12 +132,20 @@ async function formOf(
   client: HubClient,
   target: SecretTarget,
 ): Promise<readonly FormField[] | null> {
-  const read = await readQuery(
-    client,
-    'integrationInstances.instanceFormSchema',
-    { addonId: target.addonId, id: target.instanceId },
-    z.unknown(),
-  )
+  const read =
+    target.kind === 'device-creation'
+      ? await readQuery(
+          client,
+          'deviceManager.getCreationSchema',
+          { addonId: target.addonId, type: target.deviceType },
+          z.unknown(),
+        )
+      : await readQuery(
+          client,
+          'integrationInstances.instanceFormSchema',
+          { addonId: target.addonId, id: target.instanceId },
+          z.unknown(),
+        )
   return read.ok ? formFields(read.value) : null
 }
 
@@ -155,7 +186,7 @@ export async function requestSecret(
       reason: `a device secret is not set from here yet: set this one in the admin UI: ${where}`,
     }
   }
-  const target = targetOf(args)
+  const target = creationTargetOf(args) ?? targetOf(args)
   if (typeof target === 'string') return { status: 'refused', reason: target }
   const fields = await formOf(connection.client, target)
   if (fields === null) {
@@ -196,15 +227,15 @@ export async function requestSecret(
     expiresAt: new Date(drop.expiresAt).toISOString(),
     entry: drop.entryLabel,
     field: drop.field,
-    next: `${opened ? `The file ${drop.path} was opened in your editor` : `No editor could be launched; open ${drop.path} yourself`}: paste the value below the marker line and save the file. Then call ${SECRET_APPLY_TOOL} with this dropId. The value never passes through this conversation.`,
+    next: `${opened ? `The file ${drop.path} was opened in your editor` : `No editor could be launched; open ${drop.path} yourself`}: paste the value below the marker line and save the file. Then ${drop.target.kind === 'device-creation' ? 'pass this dropId as secretDrops to configure_camera_adopt (or configure_camera_probe)' : `call ${SECRET_APPLY_TOOL} with this dropId`}. The value never passes through this conversation.`,
   }
 }
 
 function writeCall(
   drop: SecretDrop,
+  target: InstanceSecretTarget,
   value: string,
 ): { readonly path: string; readonly input: unknown } {
-  const target = drop.target
   return {
     path: 'integrationInstances.updateInstance',
     input: {
@@ -219,6 +250,7 @@ function applySpec(
   client: HubClient,
   store: SecretDropStore,
   drop: SecretDrop,
+  target: InstanceSecretTarget,
 ): GatedToolSpec<SecretApplyArgs> {
   const entry = drop.entryLabel
   return {
@@ -262,7 +294,7 @@ function applySpec(
           reason: read.reason,
         }
       }
-      const call = writeCall(drop, read.value)
+      const call = writeCall(drop, target, read.value)
       try {
         await client.call('POST', call.path, call.input)
       } catch (err) {
@@ -304,18 +336,104 @@ export async function applySecret(
         'this secret drop belongs to another hub or session; it was deleted. Request a new one.',
     }
   }
-  return runGated(ctx.gate, applySpec(connection.client, store, drop), args, confirmToken)
+  if (drop.target.kind !== 'instance') {
+    return {
+      status: 'refused',
+      reason: `this drop is for a camera that does not exist yet: it is consumed by configure_camera_adopt / configure_camera_probe (secretDrops), not applied here`,
+    }
+  }
+  return runGated(
+    ctx.gate,
+    applySpec(connection.client, store, drop, drop.target),
+    args,
+    confirmToken,
+  )
+}
+
+// ---------------------------------------------------------------------------
+// the creation door: how configure_camera_adopt / configure_camera_probe reach a drop
+
+/** One drop a creation tool was handed: the id, and the candidates it fills (absent means every fitting one). */
+export interface DropRef {
+  readonly dropId: string
+  readonly candidateIds?: readonly string[]
+}
+
+export interface CreationDrop {
+  readonly ref: DropRef
+  readonly drop: SecretDrop
+}
+
+export type DropsResolved =
+  | { readonly ok: true; readonly drops: readonly CreationDrop[] }
+  | { readonly ok: false; readonly reason: string }
+
+/**
+ * The live creation drops behind `refs`. Same rule as `applySecret`: a drop answers to the hub and the admin
+ * session it was requested on, anywhere else it is destroyed. A creation drop is also refused over a hub
+ * address that is not `https:` (D1179): the value would leave this machine in clear.
+ */
+export async function resolveDrops(
+  ctx: McpContext,
+  connection: HubConnection,
+  refs: readonly DropRef[],
+): Promise<DropsResolved> {
+  const store = storeOf(ctx)
+  const drops: CreationDrop[] = []
+  for (const ref of refs) {
+    const drop = await store.get(ref.dropId)
+    if (drop === undefined) {
+      return {
+        ok: false,
+        reason: 'unknown or expired secret drop; request a new one',
+      }
+    }
+    if (connection.server !== drop.hub || connection.tier !== 'admin') {
+      await store.discard(drop.id)
+      return {
+        ok: false,
+        reason:
+          'this secret drop belongs to another hub or session; it was deleted. Request a new one.',
+      }
+    }
+    if (drop.target.kind !== 'device-creation') {
+      return {
+        ok: false,
+        reason: `drop ${ref.dropId} is not a device-creation drop (it is applied with configure_secret_apply)`,
+      }
+    }
+    if (!connection.server.startsWith('https:')) {
+      await store.discard(drop.id)
+      return {
+        ok: false,
+        reason:
+          'a camera password is sent only over TLS and this hub address is not https:; the drop was deleted',
+      }
+    }
+    drops.push({ ref, drop })
+  }
+  return { ok: true, drops }
+}
+
+/** The file of a drop, judged; the only way a creation tool gets the value. */
+export function readDrop(ctx: McpContext, drop: SecretDrop): Promise<DropRead> {
+  return storeOf(ctx).read(drop)
+}
+
+/** Destroy the drops a confirmed batch used. */
+export function consumeDrops(ctx: McpContext, ids: readonly string[]): Promise<void> {
+  return storeOf(ctx).consume(ids)
 }
 
 export function registerSecretDropTools(server: McpServer, ctx: McpContext): void {
   server.tool(
     SECRET_REQUEST_TOOL,
-    'Ask for a secret field (a webhook URL, a password, a key) WITHOUT typing it here. Creates a private local file (0600) and returns its absolute path as `path`; it also tries to open it in your editor and says `opened: true` only when one was launched (a terminal or headless session opens nothing: open the path yourself). Paste the value below the marker line, save, then call configure_secret_apply with the returned dropId. The assistant never sees the value. Input: { kind: "instance" | "device", addonId, instanceId, field } — for a notification target use kind="instance", addonId = its notifier addon (e.g. "notifiers"), instanceId = the target id (from configure_notification_targets), field = the secret field key (e.g. "url"). kind="device" (with deviceId) is answered with the admin UI page to use, a device secret is not set from here. Needs an admin `dominevo login`.',
+    'Ask for a secret field (a webhook URL, a password, a key) WITHOUT typing it here. Creates a private local file (0600) and returns its absolute path as `path`; it also tries to open it in your editor and says `opened: true` only when one was launched (a terminal or headless session opens nothing: open the path yourself). Paste the value below the marker line, save, then call configure_secret_apply with the returned dropId. The assistant never sees the value. Input: { kind: "instance" | "device" | "device-creation", addonId, instanceId, field } — for a notification target use kind="instance", addonId = its notifier addon (e.g. "notifiers"), instanceId = the target id (from configure_notification_targets), field = the secret field key (e.g. "url"). kind="device-creation" (addonId = the camera provider, field = a password field of its creation form, deviceType defaults to "camera") is for a camera that does not exist yet: pass the returned dropId as secretDrops to configure_camera_adopt or configure_camera_probe instead of calling configure_secret_apply; one drop serves a whole batch. kind="device" (with deviceId) is answered with the admin UI page to use, the secret of an existing device is not set from here. Needs an admin `dominevo login`.',
     {
       kind: z
-        .enum(['instance', 'device'])
+        .enum(['instance', 'device', 'device-creation'])
         .describe(
-          '"instance" for an addon instance such as a notification target (needs addonId + instanceId); "device" for a device secret (needs deviceId; answered with the admin UI page).',
+          '"instance" for an addon instance such as a notification target (needs addonId + instanceId); "device-creation" for a password of a camera not yet created (needs addonId, optional deviceType); "device" for an existing device secret (needs deviceId; answered with the admin UI page).',
         ),
       addonId: z
         .string()
@@ -328,6 +446,11 @@ export function registerSecretDropTools(server: McpServer, ctx: McpContext): voi
         .optional()
         .describe('kind=instance: the instance id, e.g. the id of a notification target.'),
       deviceId: z.number().int().optional().describe('kind=device: the numeric device id.'),
+      deviceType: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('kind=device-creation: the device type of the creation form; default "camera".'),
       field: z
         .string()
         .min(1)
