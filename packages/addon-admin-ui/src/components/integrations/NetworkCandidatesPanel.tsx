@@ -22,6 +22,8 @@ import {
 import { AlertTriangle, ArrowLeft, Download, Loader2, Radar } from 'lucide-react'
 import { type ReactElement, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import { setupIntegrationUrl } from '../../lib/add-device-targets'
 import type { ConfigUISchema } from '../../types/config-ui'
 import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { AdoptedMark } from './AdoptedMark'
@@ -367,6 +369,7 @@ export function CandidateParamsStep({
   readonly embedded: boolean
 }): ReactElement {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const typeQuery = useDeviceManagerProviderCreationType({
     addonId,
     integrationId,
@@ -394,12 +397,19 @@ export function CandidateParamsStep({
   ) : failure ? (
     <ErrorLine text={errorText(failure)} />
   ) : noType ? (
-    <p className="text-xs text-foreground-muted">
-      {t(
-        'integrations.addDeviceModal.noCreationType',
-        'This integration cannot create a device from this candidate.',
-      )}
-    </p>
+    <div className="space-y-2">
+      <p className="text-xs text-foreground-muted">
+        {t(
+          'integrations.addDeviceModal.noCreationType',
+          'This integration cannot create a device from this candidate.',
+        )}
+      </p>
+      {/* An integration that only adopts the devices behind it (a hub) cannot take a standalone
+          device: the way forward is the provider's own setup, never a dead end. */}
+      <Button variant="outline" size="sm" onClick={() => navigate(setupIntegrationUrl(addonId))}>
+        {t('integrations.addDeviceModal.addStandalone', 'Add a standalone camera')}
+      </Button>
+    </div>
   ) : (
     <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary-text" />
   )
