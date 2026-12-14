@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The generated system hooks include useSystemGetVersion
+
 - A device served by an installed addon that has no integration row (personal devices) is no longer classified as an orphan device
 
 ## [0.1.62] - 2026-12-14
