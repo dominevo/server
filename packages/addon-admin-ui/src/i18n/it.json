@@ -2200,7 +2200,8 @@
       "devicesFailed": "Non è stato possibile leggere l'elenco dei dispositivi dell'hub, quindi Aggiungi non è disponibile. Riapri questa finestra per riprovare.",
       "scanSection": "Scansione di rete",
       "childrenOnly": "Questa integrazione aggiunge solo i dispositivi collegati. Una telecamera singola è una integrazione a sé.",
-      "addStandalone": "Aggiungi una telecamera singola"
+      "addStandalone": "Aggiungi una telecamera singola",
+      "mayBeMultiLens": "Potrebbe essere multi-obiettivo"
     },
     "discoveryProposals": {
       "title": "Trovati in background",

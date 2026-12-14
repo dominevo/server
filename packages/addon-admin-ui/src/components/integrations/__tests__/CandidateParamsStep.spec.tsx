@@ -35,6 +35,7 @@ const row: ComponentProps<typeof CandidateParamsStep>['row'] = {
   addedName: null,
   deviceId: null,
   needsParams: [],
+  multiLens: false,
   parentKey: null,
 }
 

@@ -12,6 +12,7 @@
 import { DeviceType } from '@dominevo/types'
 import {
   ConfigFormBuilder,
+  Badge,
   Button,
   CollapsibleCard,
   DialogBody,
@@ -319,6 +320,7 @@ function CandidateRow({
   readonly onNavigate: () => void
 }): ReactElement {
   const already = row.alreadyAdded || added
+  const { t } = useTranslation()
   return (
     <div
       className={`flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 ${
@@ -332,6 +334,11 @@ function CandidateRow({
           <p className="truncate font-mono text-caption text-foreground-subtle">{row.address}</p>
         )}
       </div>
+      {row.multiLens && !already && (
+        <Badge variant="info" size="sm" data-testid="multi-lens-hint">
+          {t('integrations.addDeviceModal.mayBeMultiLens', 'May be multi-lens')}
+        </Badge>
+      )}
       {already ? (
         <AdoptedMark deviceId={row.deviceId} deviceName={row.addedName} onNavigate={onNavigate} />
       ) : (
