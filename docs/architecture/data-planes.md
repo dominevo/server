@@ -715,7 +715,7 @@ upgrade path, and `ctx.dataPlane.proxy` keeps stripping `upgrade`.
 
 A page that cannot send the cookie or a header (the desktop viewer, a browser on
 another origin) opens the socket with a ticket
-([D1175](../decisions/adr-1175-a-web-client-off-the-hub-origin-opens-an-addon-socket-with-a-one-shot-route-bound-ticket.md)):
+([D1184](../decisions/adr-1184-a-web-client-off-the-hub-origin-opens-an-addon-socket-with-a-one-shot-route-bound-ticket.md)):
 `auth.mintSocketTicket({ addonId, prefix })` runs the route's own access and
 feature check and returns a one-shot, 30-second ticket bound to the caller and
 that route (`auth/socket-ticket-store.ts`); the upgrade redeems `?ticket=` in

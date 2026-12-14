@@ -1,5 +1,5 @@
 ---
-id: D1175
+id: D1184
 title: A web client off the hub's origin opens an addon socket with a one-shot, route-bound ticket minted by an authenticated call
 status: proposed
 date: 2026-12-14
