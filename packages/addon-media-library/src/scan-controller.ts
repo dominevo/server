@@ -1,5 +1,5 @@
 import type { IScopedLogger, MediaScanStatus } from '@dominevo/types'
-import { type ScanDeps, scanLibrary } from './scanner.js'
+import { type ScanCounts, type ScanDeps, scanLibrary } from './scanner.js'
 import type { ResolvedSources } from './settings.js'
 
 /** What a finished scan tells the work that follows it. */
@@ -45,20 +45,30 @@ export class ScanController {
     this.startedAt = this.deps.now()
     this.inserted = new Set()
     this.logger.info('scan started', { meta: { reason } })
+    void this.deps.audit?.record({ action: 'scan-started', outcome: 'ok', detail: { reason } })
     void this.run()
     return true
   }
 
   private async run(): Promise<void> {
+    let counts: ScanCounts | null = null
+    let failure: string | null = null
     try {
       const inserted = this.inserted
       this.last = await scanLibrary(
-        { ...this.deps, onInserted: (ids) => ids.forEach((id) => inserted.add(id)) },
+        {
+          ...this.deps,
+          onInserted: (ids) => ids.forEach((id) => inserted.add(id)),
+          onCounts: (c) => {
+            counts = c
+          },
+        },
         await this.sources(),
       )
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       this.logger.error('scan failed', { meta: { error: message } })
+      failure = message
       this.last = {
         ...this.last,
         lastFinishedAt: this.deps.now(),
@@ -67,6 +77,18 @@ export class ScanController {
     } finally {
       this.running = false
     }
+    // Exactly one finish row per scan, whatever happened: a scan that threw is `failed` with its reason.
+    await this.deps.audit?.record({
+      action: 'scan-finished',
+      outcome: failure === null ? 'ok' : 'failed',
+      ...(failure === null ? {} : { reason: failure }),
+      detail: {
+        durationMs: this.deps.now() - this.startedAt,
+        items: this.last.items,
+        files: this.last.files,
+        ...(counts === null ? {} : counts),
+      },
+    })
     try {
       await this.afterScan({ startedAt: this.startedAt, inserted: this.inserted })
     } catch (error) {

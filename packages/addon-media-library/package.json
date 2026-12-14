@@ -63,6 +63,9 @@
           },
           {
             "name": "address-role-source"
+          },
+          {
+            "name": "audit-source"
           }
         ],
         "icon": "assets/icon.svg",

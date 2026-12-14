@@ -1,16 +1,50 @@
 import type { IMediaLibraryProvider } from '@dominevo/types'
-import type { LibraryStore } from './library-store.js'
-import type { StreamingSearch } from './streaming.js'
-import type { ScanController } from './scan-controller.js'
-import type { SubtitleService } from './online-subtitles.js'
+import { type AuditEvent, type AuditWriter, NO_AUDIT } from './audit-ledger.js'
 import type { FollowService } from './follow-service.js'
+import type { LibraryStore } from './library-store.js'
 import { HUB_PLANE_BASE } from './library-store.js'
+import type { SubtitleService } from './online-subtitles.js'
 import { buildPlaybackLinks } from './playback-link.js'
+import type { ScanController } from './scan-controller.js'
+import type { StreamingSearch } from './streaming.js'
 
 /** How the provider mints a playback link: the signing secret (or `null`, deferred) and the clock. */
 export interface PlaybackLinkSigner {
   readonly secret: () => Promise<string | null>
   readonly now: () => number
+}
+
+interface AuditedAction {
+  readonly action: string
+  readonly actor?: string
+  readonly subject?: AuditEvent['subject']
+  readonly detail?: AuditEvent['detail']
+}
+
+/** Runs an action and writes one row for either outcome; a failure is recorded, then rethrown. */
+export async function audited<T>(
+  audit: AuditWriter,
+  meta: AuditedAction,
+  run: () => Promise<T>,
+): Promise<T> {
+  const base = {
+    action: meta.action,
+    ...(meta.actor === undefined ? {} : { actorUserId: meta.actor }),
+    ...(meta.subject === undefined ? {} : { subject: meta.subject }),
+    ...(meta.detail === undefined ? {} : { detail: meta.detail }),
+  }
+  try {
+    const result = await run()
+    void audit.record({ ...base, outcome: 'ok' })
+    return result
+  } catch (error) {
+    void audit.record({
+      ...base,
+      outcome: 'failed',
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    throw error
+  }
 }
 
 /** The `media-library` capability over the store. A caller reads and writes only their own progress. */
@@ -21,6 +55,7 @@ export function createMediaLibraryProvider(
   subtitles: SubtitleService,
   follows: FollowService,
   signer: PlaybackLinkSigner,
+  audit: AuditWriter = NO_AUDIT,
 ): IMediaLibraryProvider {
   return {
     listSeries: ({ limit, offset, language, caller }) =>
@@ -57,24 +92,74 @@ export function createMediaLibraryProvider(
       store.listRecentlyAdded(caller.userId, limit, language),
     listWatchlist: ({ limit, offset, language, caller }) =>
       store.listWatchlist(caller.userId, limit, offset, language),
-    setWatchlisted: ({ itemId, on, caller }) => store.setWatchlisted(caller.userId, itemId, on),
+    setWatchlisted: ({ itemId, on, caller }) =>
+      audited(
+        audit,
+        {
+          action: on ? 'watchlist-add' : 'watchlist-remove',
+          actor: caller.userId,
+          subject: { kind: 'item', id: itemId },
+        },
+        () => store.setWatchlisted(caller.userId, itemId, on),
+      ),
     getItemDetails: ({ itemId, language, caller }) =>
       store.getItemDetails(caller.userId, itemId, language),
     getProgress: ({ itemId, caller }) => store.getProgress(caller.userId, itemId),
     setProgress: ({ caller, ...input }) => store.setProgress(caller.userId, input),
-    markWatched: ({ caller, ...input }) => store.markWatched(caller.userId, input),
+    markWatched: ({ caller, ...input }) =>
+      audited(
+        audit,
+        {
+          action: 'mark-watched',
+          actor: caller.userId,
+          subject: { kind: 'item', id: input.itemId },
+        },
+        () => store.markWatched(caller.userId, input),
+      ),
     listContinue: ({ limit, language, caller }) =>
       store.listContinue(caller.userId, limit, language),
-    searchSubtitles: ({ itemId, language }) => subtitles.search(itemId, language),
-    fetchSubtitle: ({ itemId, fileId, language }) => subtitles.fetch(itemId, fileId, language),
+    searchSubtitles: ({ itemId, language }) =>
+      audited(
+        audit,
+        {
+          action: 'subtitle-search',
+          subject: { kind: 'item', id: itemId },
+          detail: language === undefined ? {} : { language },
+        },
+        () => subtitles.search(itemId, language),
+      ),
+    fetchSubtitle: ({ itemId, fileId, language }) =>
+      audited(
+        audit,
+        {
+          action: 'subtitle-fetch',
+          subject: { kind: 'item', id: itemId },
+          detail: language === undefined ? {} : { language },
+        },
+        () => subtitles.fetch(itemId, fileId, language),
+      ),
     subtitleQuota: () => subtitles.quota(),
-    rescan: async () => ({ started: scans.start('manual') }),
+    rescan: () =>
+      audited(audit, { action: 'rescan' }, async () => ({
+        started: scans.start('manual'),
+      })),
     follow: ({ kind, ...input }) =>
-      kind === 'movie' && input.tmdbId !== undefined
-        ? follows.followMovie({ tmdbId: input.tmdbId })
-        : follows.follow(input),
+      audited<Awaited<ReturnType<IMediaLibraryProvider['follow']>>>(
+        audit,
+        {
+          action: 'follow',
+          subject: { kind: kind ?? 'series', id: String(input.tmdbId ?? input.tvdbId ?? '') },
+        },
+        () =>
+          kind === 'movie' && input.tmdbId !== undefined
+            ? follows.followMovie({ tmdbId: input.tmdbId })
+            : follows.follow(input),
+      ),
     lookupSeries: (input) => follows.lookupSeries(input),
-    unfollow: ({ id }) => follows.unfollow(id),
+    unfollow: ({ id }) =>
+      audited(audit, { action: 'unfollow', subject: { kind: 'follow', id } }, () =>
+        follows.unfollow(id),
+      ),
     listFollowed: () => follows.listFollowed(),
     wanted: (input) => follows.wanted(input),
     followEpisodes: ({ followId }) => follows.followEpisodes(followId),
@@ -83,7 +168,8 @@ export function createMediaLibraryProvider(
     movieDestination: ({ tmdbId }) => follows.movieDestination(tmdbId),
     lookupMovies: (input) => follows.lookupMovies(input),
     searchSeries: (input) => follows.searchSeries(input),
-    rescanPath: ({ path }) => follows.rescanPath(path),
+    rescanPath: ({ path }) =>
+      audited(audit, { action: 'rescan-path', detail: { path } }, () => follows.rescanPath(path)),
     getScanStatus: async () => scans.status(),
   }
 }

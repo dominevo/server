@@ -1,28 +1,29 @@
 import type { IScopedLogger } from '@dominevo/types'
-import { foldTitle, sortKey } from './naming.js'
+import type { AuditWriter } from './audit-ledger.js'
 import type { MatchCache, MatchEntry } from './match-cache.js'
-import { type PinnedIds } from './pins.js'
 import {
-  ProviderAuthError,
   type IdentifyKind,
   type ImageProvider,
   type LookupIds,
   type LookupKey,
   type MetadataProvider,
+  ProviderAuthError,
   type ProviderEpisode,
   type ProviderMatch,
 } from './metadata.js'
+import { foldTitle, sortKey } from './naming.js'
 import type { NewItem } from './new-item.js'
+import { type PinnedIds } from './pins.js'
+import { DEFAULT_METADATA_ORDER, type MetadataStep } from './settings.js'
 import {
+  type LocalFields,
+  type LocalReader,
   localEpisode,
   localMovie,
   localSeries,
-  type LocalFields,
-  type LocalReader,
   NO_LOCAL,
   seriesDirOf,
 } from './sidecars.js'
-import { DEFAULT_METADATA_ORDER, type MetadataStep } from './settings.js'
 
 /** The default order when settings name none (D1125): files next to the media, the arr app, then online. */
 export const DEFAULT_STEPS: readonly MetadataStep[] = DEFAULT_METADATA_ORDER
@@ -39,6 +40,8 @@ export interface EnrichDeps {
   readonly logger: IScopedLogger
   /** Ids pinned onto items from outside (a Plex import, an admin's identify), by item id. */
   readonly pins?: ReadonlyMap<string, PinnedIds>
+  /** The audit record: an identify that asked a provider (a cache miss) lands here, once per answer. */
+  readonly audit?: AuditWriter
   /** Called after each item: the scan saves the matches found so far, so a crash keeps them. */
   readonly checkpoint?: () => Promise<void>
   /** The language of the base text a translating provider answers; part of its cache keys. */
@@ -243,6 +246,47 @@ class Enricher {
     }
   }
 
+  /**
+   * One row per identify that ASKED a provider (a cache miss): series and movies only, and a
+   * rescan answered from the cache stays silent. An answer of "nothing" is `skipped`, not absent.
+   */
+  private noteIdentify(
+    item: NewItem,
+    providerId: string,
+    mode: 'pinned-id' | 'title',
+    match: ProviderMatch | null,
+  ): void {
+    if (item.kind !== 'series' && item.kind !== 'movie') return
+    void this.deps.audit?.record({
+      action: 'identify',
+      subject: { kind: item.kind, id: item.id, label: item.title },
+      outcome: match === null ? 'skipped' : 'ok',
+      ...(match === null ? { reason: 'no-match' } : {}),
+      detail: {
+        provider: providerId,
+        mode,
+        ...(match?.tmdbId != null ? { tmdbId: match.tmdbId } : {}),
+        ...(match?.tvdbId != null ? { tvdbId: match.tvdbId } : {}),
+      },
+    })
+  }
+
+  private noteIdentifyFailed(
+    item: NewItem,
+    providerId: string,
+    mode: 'pinned-id' | 'title',
+    error: unknown,
+  ): void {
+    if (item.kind !== 'series' && item.kind !== 'movie') return
+    void this.deps.audit?.record({
+      action: 'identify',
+      subject: { kind: item.kind, id: item.id, label: item.title },
+      outcome: 'failed',
+      reason: error instanceof Error ? error.message : String(error),
+      detail: { provider: providerId, mode },
+    })
+  }
+
   private failed(id: string, itemId: string, error: unknown): void {
     if (error instanceof ProviderAuthError) {
       // The credential is refused: say so once, and leave the provider alone for the rest of the scan.
@@ -301,9 +345,11 @@ class Enricher {
       try {
         const match = await ask(kind, pin)
         this.deps.cache.putMatch(key, match === null ? { found: false } : { found: true, match })
+        this.noteIdentify(item, provider.id, 'pinned-id', match)
         return match
       } catch (error) {
         this.failed(provider.id, item.id, error)
+        this.noteIdentifyFailed(item, provider.id, 'pinned-id', error)
         return null
       }
     })()
@@ -364,9 +410,11 @@ class Enricher {
       try {
         const match = await provider.identify(kind, title, year)
         this.deps.cache.putMatch(key, match === null ? { found: false } : { found: true, match })
+        this.noteIdentify(item, provider.id, 'title', match)
         return match
       } catch (error) {
         this.failed(provider.id, item.id, error)
+        this.noteIdentifyFailed(item, provider.id, 'title', error)
         return null
       }
     })()

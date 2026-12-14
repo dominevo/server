@@ -1,9 +1,10 @@
-import { LaneQueue, type AnalysisLane, type BacklogGate } from './analysis-lanes.js'
 import { execFile } from 'node:child_process'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { IScopedLogger, MediaTrickplay } from '@dominevo/types'
 import { z } from 'zod'
+import { type AnalysisLane, type BacklogGate, LaneQueue } from './analysis-lanes.js'
+import type { AuditWriter } from './audit-ledger.js'
 
 /** One thumbnail every this many seconds of the film. */
 export const TRICKPLAY_INTERVAL_SEC = 10
@@ -53,6 +54,8 @@ export interface TrickplayDeps {
   /** Decides when BACKLOG files may start; absent means always. */
   readonly gate?: BacklogGate
   readonly now: () => number
+  /** The audit record: one row per generated, skipped or failed file. */
+  readonly audit?: AuditWriter
 }
 
 const FailureSchema = z.object({
@@ -273,6 +276,7 @@ export class TrickplayService {
     const { logger } = this.deps
     if (!this.deps.enabled()) {
       logger.info('trickplay skipped', { tags, meta: { reason: 'disabled' } })
+      this.note(source, 'skipped', 'disabled')
       return
     }
     if (await this.isReady(source)) return
@@ -287,6 +291,7 @@ export class TrickplayService {
         tags,
         meta: { reason: skip ?? 'no-video-size' },
       })
+      this.note(source, 'skipped', skip ?? 'no-video-size')
       return
     }
     const prior = await this.readFailure(source)
@@ -297,6 +302,7 @@ export class TrickplayService {
         tags,
         meta: { reason: 'outside-roots' },
       })
+      this.note(source, 'skipped', 'outside-roots')
       return
     }
     const finalDir = this.readyDir(source)
@@ -330,6 +336,7 @@ export class TrickplayService {
           tookMs: this.deps.now() - startedAt,
         },
       })
+      this.note(source, 'ok', undefined, { sheets: sheets.length })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       try {
@@ -350,7 +357,23 @@ export class TrickplayService {
         tags,
         meta: { reason, attempts, retry: attempts < TRICKPLAY_MAX_ATTEMPTS },
       })
+      this.note(source, 'failed', reason, { attempts })
     }
+  }
+
+  private note(
+    source: TrickplaySource,
+    outcome: 'ok' | 'skipped' | 'failed',
+    reason?: string,
+    detail?: Readonly<Record<string, string | number | boolean>>,
+  ): void {
+    void this.deps.audit?.record({
+      action: 'trickplay',
+      subject: { kind: 'item', id: source.itemId },
+      outcome,
+      ...(reason === undefined ? {} : { reason }),
+      ...(detail === undefined ? {} : { detail }),
+    })
   }
 
   /** A changed file leaves its old fingerprint behind: drop every other fingerprint of the item. */

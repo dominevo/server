@@ -57,14 +57,14 @@ this column exists to stop.
 | `homeassistant-export` | `@dominevo/addon-provider-homeassistant` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
 | `hub-forwarder` | `@dominevo/server-framework` | system | own runner | `agent-only` | — | — | `log-destination` |
 | `import-alexa` | `@dominevo/addon-import-alexa` | providers | own runner | `any-node` | — | multiple | `addon-routes` `broker` `device-adoption` `device-provider` `integration-instances` `notification-output` |
-| `keychain` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `keychain` `keychain-admin` |
+| `keychain` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `audit-source` `keychain` `keychain-admin` |
 | `liveness-monitor` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | — |
-| `local-auth` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `auth-provider` `device-credentials` `permissions` `sharing` `user-management` |
+| `local-auth` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `audit` `audit-source` `auth-provider` `device-credentials` `permissions` `sharing` `user-management` |
 | `local-network` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `egress-routes` `local-network` |
 | `lock-guest-access` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-removal-hook` `lock-guest-access` |
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `integration-instances` |
-| `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `media-library` |
+| `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `audit-source` `media-library` |
 | `metrics-native` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `metrics-provider` |
 | `model-studio` | `@dominevo/addon-model-studio` | system | own runner | `any-node` | `ml` | — | `addon-pages-source` `custom-model-registry` `model-convert` `node-removal-hook` |
 | `motion-wasm` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `motion-detection` |

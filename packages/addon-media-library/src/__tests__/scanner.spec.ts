@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { AuditEvent } from '../audit-ledger.js'
 import { LibraryStore } from '../library-store.js'
 import { ScanController } from '../scan-controller.js'
 import { scanLibrary } from '../scanner.js'
 import { ARR_SOURCES, arrAnswers, scanRig } from './fixtures.js'
-import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
+import { openRealDb, type RealDb, recordingLogger } from './helpers.js'
 
 describe('scanLibrary over the real SQLite store', () => {
   let real: RealDb
@@ -67,6 +68,33 @@ describe('scanLibrary over the real SQLite store', () => {
     await done
     expect(reports[0]?.inserted).toHaveLength(5)
     expect(reports[0]?.startedAt).toBeGreaterThan(0)
+  })
+
+  it('writes one start row and exactly one finish row with the scan counts', async () => {
+    const rig = scanRig(real.db, logger)
+    const events: AuditEvent[] = []
+    const audit = {
+      record: async (event: AuditEvent) => {
+        events.push(event)
+      },
+    }
+    const done = new Promise<void>((resolve) => {
+      const controller = new ScanController(
+        { ...rig.deps, audit },
+        async () => ARR_SOURCES,
+        logger,
+        async () => resolve(),
+      )
+      controller.start('manual')
+    })
+    await done
+    expect(events.filter((e) => e.action === 'scan-started')).toHaveLength(1)
+    const finished = events.filter((e) => e.action === 'scan-finished')
+    expect(finished).toHaveLength(1)
+    expect(finished[0]).toMatchObject({
+      outcome: 'ok',
+      detail: { items: 5, files: 2, added: 5, updated: 0, pruned: 0, failed: 0 },
+    })
   })
 
   it('does not probe an unchanged file again, and probes again the one whose mtime moved', async () => {

@@ -1,5 +1,6 @@
 import type { IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
+import type { AuditWriter } from './audit-ledger.js'
 import type { LibraryDb } from './db.js'
 import { isWatched, type LibraryStore } from './library-store.js'
 import { deletePins, loadSourcePins, writePins } from './pins.js'
@@ -227,6 +228,8 @@ export class PlexImportController {
   constructor(
     private readonly logger: IScopedLogger,
     private readonly now: () => number,
+    /** The audit record: one row per import run (or refused start). */
+    private readonly audit?: AuditWriter,
   ) {}
 
   status(): PlexImportStatus {
@@ -240,7 +243,15 @@ export class PlexImportController {
     secrets: readonly string[],
     after?: (report: PlexImportReport) => void,
   ): boolean {
-    if (this.running !== null) return false
+    if (this.running !== null) {
+      void this.audit?.record({
+        action: 'plex-import',
+        outcome: 'skipped',
+        reason: 'already-running',
+        detail: { mode },
+      })
+      return false
+    }
     const deps = build()
     this.running = mode
     this.last = { mode, startedAt: this.now(), error: null, report: null }
@@ -248,6 +259,19 @@ export class PlexImportController {
       try {
         const report = await runPlexImport(deps, mode)
         this.last = { ...this.last, report }
+        void this.audit?.record({
+          action: 'plex-import',
+          outcome: 'ok',
+          detail: {
+            mode,
+            durationMs: report.finishedAt - report.startedAt,
+            matched: report.catalog.matched,
+            unmatched: report.catalog.unmatched,
+            pins: report.pins,
+            users: report.users.length,
+            applied: report.users.reduce((sum, user) => sum + user.applied, 0),
+          },
+        })
         after?.(report)
       } catch (error) {
         let message = error instanceof Error ? error.message : String(error)
@@ -256,6 +280,12 @@ export class PlexImportController {
           meta: { mode, error: message },
         })
         this.last = { ...this.last, error: message }
+        void this.audit?.record({
+          action: 'plex-import',
+          outcome: 'failed',
+          reason: message,
+          detail: { mode },
+        })
       } finally {
         this.running = null
       }

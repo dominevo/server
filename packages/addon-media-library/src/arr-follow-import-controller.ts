@@ -1,9 +1,10 @@
 import type { IScopedLogger } from '@dominevo/types'
 import {
-  runArrFollowImport,
   type ArrFollowDeps,
   type ArrFollowReport,
+  runArrFollowImport,
 } from './arr-follow-import.js'
+import type { AuditWriter } from './audit-ledger.js'
 
 export type ArrFollowMode = 'preview' | 'run'
 
@@ -32,6 +33,8 @@ export class ArrFollowImportController {
   constructor(
     private readonly logger: IScopedLogger,
     private readonly now: () => number,
+    /** The audit record: one row per import run (or refused start). */
+    private readonly audit?: AuditWriter,
   ) {}
 
   status(): ArrFollowStatus {
@@ -43,11 +46,23 @@ export class ArrFollowImportController {
       this.logger.warn('follow import refused: neither Sonarr nor Radarr has a URL and key', {
         meta: { mode },
       })
+      void this.audit?.record({
+        action: 'arr-follow-import',
+        outcome: 'skipped',
+        reason: 'no-arr-connection',
+        detail: { mode },
+      })
       return { started: false, reason: 'no-arr-connection' }
     }
     if (this.running !== null) {
       this.logger.warn('follow import refused: one is already running', {
         meta: { mode, running: this.running },
+      })
+      void this.audit?.record({
+        action: 'arr-follow-import',
+        outcome: 'skipped',
+        reason: 'already-running',
+        detail: { mode },
       })
       return { started: false, reason: 'already-running' }
     }
@@ -55,11 +70,23 @@ export class ArrFollowImportController {
     this.last = { mode, startedAt: this.now(), error: null, report: null }
     void (async (): Promise<void> => {
       try {
-        this.last = { ...this.last, report: await runArrFollowImport(deps, mode) }
+        const report = await runArrFollowImport(deps, mode)
+        this.last = { ...this.last, report }
+        void this.audit?.record({
+          action: 'arr-follow-import',
+          outcome: 'ok',
+          detail: { mode, durationMs: report.finishedAt - report.startedAt },
+        })
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : String(cause)
         this.logger.error('follow import failed', { meta: { mode, error: message } })
         this.last = { ...this.last, error: message }
+        void this.audit?.record({
+          action: 'arr-follow-import',
+          outcome: 'failed',
+          reason: message,
+          detail: { mode },
+        })
       } finally {
         this.running = null
       }

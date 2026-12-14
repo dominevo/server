@@ -1,6 +1,7 @@
 import type { IScopedLogger } from '@dominevo/types'
-import { runArrImport, type ArrImportDeps } from './arr-import-run.js'
 import type { ArrImportReport } from './arr-import.js'
+import { type ArrImportDeps, runArrImport } from './arr-import-run.js'
+import type { AuditWriter } from './audit-ledger.js'
 
 export type ArrImportMode = 'preview' | 'run'
 
@@ -38,6 +39,8 @@ export class ArrImportController {
   constructor(
     private readonly logger: IScopedLogger,
     private readonly now: () => number,
+    /** The audit record: one row per import run (or refused start). */
+    private readonly audit?: AuditWriter,
   ) {}
 
   status(): ArrImportStatus {
@@ -54,11 +57,23 @@ export class ArrImportController {
       this.logger.warn('arr import refused: a source is still on', {
         meta: { mode, sources: sourcesOn },
       })
+      void this.audit?.record({
+        action: 'arr-import',
+        outcome: 'skipped',
+        reason: 'arr-source-on',
+        detail: { mode },
+      })
       return { started: false, reason: 'arr-source-on', sources: sourcesOn }
     }
     if (this.running !== null) {
       this.logger.warn('arr import refused: one is already running', {
         meta: { mode, running: this.running },
+      })
+      void this.audit?.record({
+        action: 'arr-import',
+        outcome: 'skipped',
+        reason: 'already-running',
+        detail: { mode },
       })
       return { started: false, reason: 'already-running', sources: [] }
     }
@@ -68,6 +83,12 @@ export class ArrImportController {
       try {
         const report = await runArrImport(deps, mode)
         this.last = { ...this.last, report }
+        void this.audit?.record({
+          action: 'arr-import',
+          outcome: report.progress.error === null ? 'ok' : 'failed',
+          ...(report.progress.error === null ? {} : { reason: report.progress.error }),
+          detail: { mode, total: report.progress.total, done: report.progress.done ?? 0 },
+        })
         after?.(report)
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : String(cause)
@@ -75,6 +96,12 @@ export class ArrImportController {
           meta: { mode, error: message },
         })
         this.last = { ...this.last, error: message }
+        void this.audit?.record({
+          action: 'arr-import',
+          outcome: 'failed',
+          reason: message,
+          detail: { mode },
+        })
       } finally {
         this.running = null
       }

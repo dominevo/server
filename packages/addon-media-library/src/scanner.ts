@@ -6,29 +6,30 @@ import {
   fetchArrMovies,
   fetchArrSeries,
 } from './arr-client.js'
+import type { AuditWriter } from './audit-ledger.js'
 import { type DbData, type LibraryDb, queryAll } from './db.js'
-import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItemsPinned } from './folder-items.js'
 import { applyFolderPins, loadFolderPins } from './folder-pins.js'
-import { type VideoRootFiles, videoItems } from './video-items.js'
+import type { FolderWalker } from './folder-walker.js'
 import { MatchCache } from './match-cache.js'
-import { loadPins, type PinnedIds } from './pins.js'
 import type { ImageProvider, MetadataProvider } from './metadata.js'
 import { itemId, mapPath } from './naming.js'
 import { type NewItem, newItem as row } from './new-item.js'
-import { createLocalReader, type LocalReader } from './sidecars.js'
+import { loadPins, type PinnedIds } from './pins.js'
 import type { FileProber } from './probe.js'
 import {
   FILES,
+  type FileRow,
   FileRowSchema,
   ITEMS,
+  type ItemRow,
   ItemRowSchema,
   WATCHLIST,
-  type FileRow,
-  type ItemRow,
 } from './rows.js'
 import type { ArrSourceSettings, ResolvedSources } from './settings.js'
+import { createLocalReader, type LocalReader } from './sidecars.js'
+import { type VideoRootFiles, videoItems } from './video-items.js'
 
 export interface FileStat {
   readonly size: number
@@ -62,6 +63,10 @@ export interface ScanDeps {
    * (a plain `cp` to a new path) cannot be told from a new file and appears; `mv`, `cp -p`, `rsync -t` keep it.
    */
   readonly onFilesAppeared?: (files: readonly AppearedFile[]) => void
+  /** Told, once the scan finished normally, what it changed: the finish row of the audit record carries it. */
+  readonly onCounts?: (counts: ScanCounts) => void
+  /** The audit record: probe failures, prunes and identify outcomes land here. None by default. */
+  readonly audit?: AuditWriter
   /** Reads sidecar files; the real disk by default. */
   readonly reader?: LocalReader
   /** The online metadata providers, by id; none by default. */
@@ -76,6 +81,18 @@ export interface ScanDeps {
   readonly createFanart?: (apiKey: string) => ImageProvider
   /** Keyless; called only when the AniList switch put its step in the order. */
   readonly createAnilist?: () => MetadataProvider
+}
+
+/** What one scan changed, beside the status the operator reads. */
+export interface ScanCounts {
+  /** Items with no row before this scan. */
+  readonly added: number
+  /** Items that already had a row and were written again. */
+  readonly updated: number
+  /** Items removed because their source no longer lists them. */
+  readonly pruned: number
+  /** Source reads, metadata steps and probes that failed. */
+  readonly failed: number
 }
 
 /** The online providers this scan may ask: the fixed ones, plus each keyed one whose key is set. */
@@ -247,6 +264,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const { db, logger } = deps
   const startedAt = deps.now()
   const outcome = { items: 0, files: 0, probed: 0, reused: 0, skipped: 0 }
+  let pruned = 0
+  let probeFailures = 0
   const errors: string[] = []
   const inserted: string[] = []
   /** Items whose file is new to the library (no row, or a row without one), by id, until the file is seen readable. */
@@ -432,6 +451,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         cache,
         logger,
         pins,
+        audit: deps.audit,
         checkpoint: () => saveMatches(MATCH_FLUSH_EVERY),
       })
       harvests[index] = { ...entry, items }
@@ -585,6 +605,13 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         outcome.skipped += 1
         continue
       }
+      void deps.audit?.record({
+        action: 'probe-failed',
+        subject: { kind: 'item', id },
+        outcome: 'failed',
+        reason: message,
+        detail: { path },
+      })
       logger.warn('probe failed: the file stays catalogued, unprobed', {
         tags: { itemId: id },
         meta: { path, reason: 'probe-failed', error: message },
@@ -602,6 +629,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         probeError: message,
       })
       outcome.skipped += 1
+      probeFailures += 1
     }
   }
   if (fileWrites.length > 0) await db.upsertMany(FILES, ['path'], fileWrites)
@@ -624,12 +652,25 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     await db.deleteWhere(WATCHLIST, {
       whereIn: { itemId: stale.map((item) => item.id) },
     })
+    pruned += stale.length
+    void deps.audit?.record({
+      action: 'prune',
+      subject: { kind: 'source', id: entry.sourceId },
+      outcome: 'ok',
+      detail: { removed: stale.length },
+    })
     logger.info('items no longer in their source were removed', {
       meta: { sourceId: entry.sourceId, removed: stale.length },
     })
   }
 
   outcome.items = seenIds.size
+  deps.onCounts?.({
+    added: inserted.length,
+    updated: writes.length - inserted.length,
+    pruned,
+    failed: errors.length + probeFailures,
+  })
   logger.info('scan finished', { meta: { ...outcome, errors: errors.length } })
   return {
     running: false,

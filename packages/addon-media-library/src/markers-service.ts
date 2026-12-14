@@ -1,14 +1,15 @@
-import { LaneQueue, type AnalysisLane, type BacklogGate } from './analysis-lanes.js'
 import { createHash } from 'node:crypto'
 import type { IScopedLogger } from '@dominevo/types'
-import { fileFingerprintOf, markersOfRow, type MarkerStore } from './marker-store.js'
+import { type AnalysisLane, type BacklogGate, LaneQueue } from './analysis-lanes.js'
+import type { AuditWriter } from './audit-ledger.js'
+import { fileFingerprintOf, type MarkerStore, markersOfRow } from './marker-store.js'
 import {
-  mergeFindings,
-  NO_MARKERS,
-  PartialDetectionError,
   type MarkerDetector,
   type MarkerEpisode,
   type MarkerFinding,
+  mergeFindings,
+  NO_MARKERS,
+  PartialDetectionError,
   type SeasonMarkerInput,
 } from './markers.js'
 import type { MarkerRow } from './rows.js'
@@ -57,6 +58,8 @@ export interface MarkerServiceDeps {
   readonly now: () => number
   /** Decides when BACKLOG seasons may start; absent means always. */
   readonly gate?: BacklogGate
+  /** The audit record: one row per season that was computed, skipped for a reason, or failed. */
+  readonly audit?: AuditWriter
 }
 
 function sourceOf(detectors: ReadonlySet<string> | undefined): string | null {
@@ -111,6 +114,8 @@ interface Verdict {
   readonly sources: ReadonlyMap<string, ReadonlySet<string>>
   /** Episodes a per-episode detector could not read: they are read again, by that detector alone. */
   readonly pending: ReadonlySet<string>
+  /** Set when the season was not judged (the reason is already recorded). */
+  readonly skipped?: string
 }
 
 interface DetectorRun {
@@ -180,6 +185,7 @@ export class MarkerService {
     const tags = { seriesId: season.seriesId, season: season.seasonNumber }
     if (!this.deps.enabled()) {
       logger.info('markers skipped', { tags, meta: { reason: 'disabled' } })
+      this.note(season, 'skipped', 'disabled')
       return
     }
     const seasonFingerprint = seasonFingerprintOf(season.episodes)
@@ -203,6 +209,7 @@ export class MarkerService {
       this.attempts.set(seasonFingerprint, tried + 1)
       return
     }
+    if (verdict.skipped !== undefined) this.note(season, 'skipped', verdict.skipped)
     const computedAt = this.deps.now()
     const rows: MarkerRow[] = season.episodes.map((episode) => {
       const finding = verdict.findings.get(episode.itemId) ?? NO_MARKERS
@@ -228,6 +235,27 @@ export class MarkerService {
         credits: rows.filter((row) => row.creditsStartSec !== null).length,
         audioTrack: verdict.audioTrack ?? 'none',
       },
+    })
+    if (verdict.skipped === undefined)
+      this.note(season, 'ok', undefined, {
+        episodes: rows.length,
+        intro: rows.filter((row) => row.introStartSec !== null).length,
+        credits: rows.filter((row) => row.creditsStartSec !== null).length,
+      })
+  }
+
+  private note(
+    season: MarkerSeasonSource,
+    outcome: 'ok' | 'skipped' | 'failed',
+    reason?: string,
+    detail?: Readonly<Record<string, string | number | boolean>>,
+  ): void {
+    void this.deps.audit?.record({
+      action: 'markers',
+      subject: { kind: 'season', id: `${season.seriesId}:${season.seasonNumber}` },
+      outcome,
+      ...(reason === undefined ? {} : { reason }),
+      ...(detail === undefined ? {} : { detail }),
     })
   }
 
@@ -408,7 +436,13 @@ export class MarkerService {
     const { logger } = this.deps
     const none = (reason: string, audioTrack: string | null): Verdict => {
       logger.info('markers skipped', { tags, meta: { reason } })
-      return { findings: new Map(), audioTrack, sources: new Map(), pending: new Set() }
+      return {
+        findings: new Map(),
+        audioTrack,
+        sources: new Map(),
+        pending: new Set(),
+        skipped: reason,
+      }
     }
     const language = seasonAudioLanguage(season.episodes)
     if (language === null) return none('no-audio', null)
@@ -429,6 +463,7 @@ export class MarkerService {
         tags,
         meta: { reason: error instanceof Error ? error.message : String(error) },
       })
+      this.note(season, 'failed', error instanceof Error ? error.message : String(error))
       return 'failed'
     }
   }

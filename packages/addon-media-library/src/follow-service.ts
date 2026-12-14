@@ -1,39 +1,40 @@
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import type {
-  Followed,
   FollowCalendarItem,
   FollowDestination,
-  MovieDestination,
-  MovieLookupHit,
-  SeriesSearchHit,
+  FollowEpisode,
+  Followed,
   FollowedMovie,
   FollowedSeries,
   IScopedLogger,
+  MovieDestination,
+  MovieLookupHit,
   RescanPathResult,
+  SeriesSearchHit,
   Wanted,
-  FollowEpisode,
 } from '@dominevo/types'
-import { posterPathOf } from './library-store.js'
-import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
-import { parseRows, queryAll, type LibraryDb } from './db.js'
-import type { MetadataProvider, ProviderMatch } from './metadata.js'
-import type { AppearedFile } from './scanner.js'
-import { tmdbImage, tmdbYearOf, type TmdbClient } from './tmdb.js'
 import { z } from 'zod'
+import { type BacklogGate, LaneQueue } from './analysis-lanes.js'
+import type { AuditWriter } from './audit-ledger.js'
+import { type LibraryDb, parseRows, queryAll } from './db.js'
+import { posterPathOf } from './library-store.js'
+import type { MetadataProvider, ProviderMatch } from './metadata.js'
 import { episodeRangeOf, foldTitle } from './naming.js'
 import {
   FOLLOWED,
   FOLLOWED_EPISODES,
+  type FollowedEpisodeRow,
   FollowedEpisodeRowSchema,
+  type FollowedRow,
   FollowedRowSchema,
   ITEMS,
-  ItemRowSchema,
-  type FollowedEpisodeRow,
-  type FollowedRow,
   type ItemRow,
+  ItemRowSchema,
 } from './rows.js'
+import type { AppearedFile } from './scanner.js'
 import { seasonOfFolder, seriesDirOf } from './sidecars.js'
+import { type TmdbClient, tmdbImage, tmdbYearOf } from './tmdb.js'
 
 /** A followed series' catalog is fetched again once it is this old. */
 export const FOLLOW_REFRESH_MS = 24 * 60 * 60 * 1000
@@ -82,6 +83,8 @@ export interface FollowDeps {
   readonly rescan: () => boolean
   /** The analysis gate: the daily refresh is backlog work and waits for it. */
   readonly gate?: BacklogGate
+  /** The audit record: every sweep writes one row, even when nothing was due. */
+  readonly audit?: AuditWriter
 }
 
 export interface FollowInput {
@@ -235,17 +238,30 @@ export class FollowService {
     const latest = new Map<string, number>()
     for (const row of await this.catalogRows())
       latest.set(row.followId, Math.max(latest.get(row.followId) ?? 0, row.refreshedAt))
+    let queued = 0
     for (const follow of follows) {
       const last = isMovie(follow) ? follow.releaseCheckedAt : latest.get(follow.id)
-      if (last === undefined || last === null || now - last >= FOLLOW_REFRESH_MS)
+      if (last === undefined || last === null || now - last >= FOLLOW_REFRESH_MS) {
         this.lanes.add(follow.id, 'backlog')
+        queued += 1
+      }
     }
+    void this.deps.audit?.record({
+      action: 'follow-sweep',
+      outcome: 'ok',
+      detail: { followed: follows.length, queued },
+    })
   }
 
   private async sweepSafely(): Promise<void> {
     try {
       await this.sweep()
     } catch (error) {
+      void this.deps.audit?.record({
+        action: 'follow-sweep',
+        outcome: 'failed',
+        reason: error instanceof Error ? error.message : String(error),
+      })
       this.deps.logger.warn('followed-series sweep failed: tried again next hour', {
         meta: { error: String(error) },
       })

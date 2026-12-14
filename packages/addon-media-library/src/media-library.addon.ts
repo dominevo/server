@@ -6,63 +6,44 @@
 import { readFileSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { z } from 'zod'
 import {
+  type AddonInitResult,
   addressRoleSourceCapability,
+  appSourceCapability,
+  auditSourceCapability,
+  BaseAddon,
   type ConfigUISchema,
   type IAddressRoleSourceProvider,
   type IAppSourceProvider,
-  BaseAddon,
-  appSourceCapability,
+  type IAuditSourceProvider,
   mediaLibraryCapability,
-  type AddonInitResult,
 } from '@dominevo/types'
+import { z } from 'zod'
 import { buildAddressRoles } from './address-roles.js'
-import { buildApp } from './app-source.js'
-import { readPluginVersion } from './rn-app/plugin-version.js'
-import { httpArrFetch } from './arr-client.js'
-import { settingsStoreDb } from './db-adapter.js'
-import { resolveServable } from './servable.js'
 import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
-import { createFilePlaneHandler } from './file-plane.js'
-import { createLinkPlaneHandler } from './playback-link-plane.js'
-import { LINK_PLANE_PREFIX } from './playback-link.js'
-import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
-import { createSubtitlePlaneHandler } from './subtitle-plane.js'
-import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
-import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
-import { MarkerStore } from './marker-store.js'
-import { createAudioMarkerDetector } from './markers.js'
-import { createFfmpegAudioReader, createFfmpegVideoReader } from './markers-ffmpeg.js'
-import { createVideoCreditsDetector } from './markers-video.js'
-import { MarkerService } from './markers-service.js'
-import { createTrickplayPlaneHandler } from './trickplay-plane.js'
-import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js'
-import { walkFolder } from './folder-walker.js'
-import { mediaLibraryActions } from './custom-actions.js'
-import { createItemBlockHandlers } from './item-blocks.js'
+import { createAnilistProvider } from './anilist.js'
+import { buildApp } from './app-source.js'
+import { httpArrFetch } from './arr-client.js'
+import { ArrFollowImportController } from './arr-follow-import-controller.js'
 import { arrSourcesOn } from './arr-import.js'
+import { ArrImportController } from './arr-import-controller.js'
+import { createAuditWriter, listMediaAudit, mediaLibraryRecordKinds } from './audit-ledger.js'
+import { mediaLibraryActions } from './custom-actions.js'
+import { settingsStoreDb } from './db-adapter.js'
+import { createFanartProvider } from './fanart.js'
+import { createFilePlaneHandler } from './file-plane.js'
 import {
   clearFolderPin,
   loadSourceFolderPins,
-  removeFolderPins,
   pinMatch,
+  removeFolderPins,
   writeFolderPins,
 } from './folder-pins.js'
-import { ArrFollowImportController } from './arr-follow-import-controller.js'
-import { ArrImportController } from './arr-import-controller.js'
-import { PlexClient } from './plex-client.js'
-import { PlexImportController, type PlexImportDeps } from './plex-import.js'
-import { createAnilistProvider } from './anilist.js'
-import { createFanartProvider } from './fanart.js'
-import { createOmdbProvider } from './omdb.js'
-import { ServerLanguage } from './server-language.js'
-import { createPersonNames } from './person-names.js'
-import { createTmdbClient, createTmdbProvider, tmdbLanguageOf, type TmdbClient } from './tmdb.js'
-import { createTvdbProvider } from './tvdb.js'
-import { createTvmazeProvider } from './tvmaze.js'
+import { walkFolder } from './folder-walker.js'
+import { FollowService } from './follow-service.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
 import { createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from './img-plane.js'
+import { createItemBlockHandlers } from './item-blocks.js'
 import {
   FILE_PLANE_PREFIX,
   IMG_PLANE_PREFIX,
@@ -71,24 +52,46 @@ import {
   TRICKPLAY_PLANE_PREFIX,
   trickplayBaseOf,
 } from './library-store.js'
+import { MarkerStore } from './marker-store.js'
+import { createAudioMarkerDetector } from './markers.js'
+import { createFfmpegAudioReader, createFfmpegVideoReader } from './markers-ffmpeg.js'
+import { MarkerService } from './markers-service.js'
+import { createVideoCreditsDetector } from './markers-video.js'
+import { createOmdbProvider } from './omdb.js'
+import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
+import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
+import { createPersonNames } from './person-names.js'
+import { LINK_PLANE_PREFIX } from './playback-link.js'
+import { createLinkPlaneHandler } from './playback-link-plane.js'
+import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
+import { PlexClient } from './plex-client.js'
+import { PlexImportController, type PlexImportDeps } from './plex-import.js'
 import { createFfmpegProber } from './probe.js'
-import { createMediaLibraryProvider, withPlaybackSignal } from './provider.js'
-import { StreamingSearch } from './streaming.js'
-import { ScanController } from './scan-controller.js'
-import { FollowService } from './follow-service.js'
+import { audited, createMediaLibraryProvider, withPlaybackSignal } from './provider.js'
 import { MEDIA_LIBRARY_EVENTS, ReadyNotifier } from './ready-events.js'
+import { readPluginVersion } from './rn-app/plugin-version.js'
+import { ScanController } from './scan-controller.js'
+import { resolveServable } from './servable.js'
+import { ServerLanguage } from './server-language.js'
 import {
   MEDIA_LIBRARY_CLUSTER_SCHEMA,
-  MediaLibrarySettingsSchema,
   type MediaLibrarySettings,
-  SETTINGS_CAP,
-  posterArrSourceOf,
-  resolvePlex,
+  MediaLibrarySettingsSchema,
   movieRootsOf,
-  resolveSources,
+  posterArrSourceOf,
   resolveOpenSubtitles,
+  resolvePlex,
+  resolveSources,
   resolveStreaming,
+  SETTINGS_CAP,
 } from './settings.js'
+import { StreamingSearch } from './streaming.js'
+import { createSubtitlePlaneHandler } from './subtitle-plane.js'
+import { createTmdbClient, createTmdbProvider, type TmdbClient, tmdbLanguageOf } from './tmdb.js'
+import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js'
+import { createTrickplayPlaneHandler } from './trickplay-plane.js'
+import { createTvdbProvider } from './tvdb.js'
+import { createTvmazeProvider } from './tvmaze.js'
 
 const IMG_CACHE_DIR = 'img-cache'
 const TRICKPLAY_CACHE_DIR = 'trickplay'
@@ -150,6 +153,11 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const { ctx } = this
     const logger = ctx.logger
     const db = settingsStoreDb(ctx.api.settingsStore)
+    const records = ctx.records
+    if (records === undefined) throw new Error('media-library: ctx.records is required')
+    await records.declare(mediaLibraryRecordKinds)
+    const auditKind = records.kind(mediaLibraryRecordKinds.audit)
+    const audit = createAuditWriter({ kind: auditKind, logger, now: () => Date.now() })
     // The server's default language: read off the hot path, answered from memory, English when unknown.
     const serverLanguage = new ServerLanguage(
       async () => (await ctx.api.system.info.query()).defaultLanguage,
@@ -187,6 +195,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       inRoots: async (path) => (await resolveServable(path, await roots())) !== null,
       logger,
       now: () => Date.now(),
+      audit,
     })
     const markerStore = new MarkerStore(db, logger)
     const markers = new MarkerService({
@@ -201,6 +210,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       inRoots: async (path) => (await resolveServable(path, await roots())) !== null,
       logger,
       now: () => Date.now(),
+      audit,
     })
     this.trickplayService = trickplay
     this.markerService = markers
@@ -240,6 +250,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       {
         db,
         logger,
+        audit,
         onFilesAppeared: (files) => void ready.note(files),
         arrFetch: httpArrFetch,
         walk: walkFolder,
@@ -312,6 +323,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const follows = new FollowService({
       db,
       logger,
+      audit,
       now: () => Date.now(),
       tmdb: async () => {
         const token = resolveSources(await this.readSettings()).tmdbToken ?? ''
@@ -363,7 +375,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       logger,
     })
 
-    const plexImports = new PlexImportController(logger, () => Date.now())
+    const plexImports = new PlexImportController(logger, () => Date.now(), audit)
     const startPlex = async (
       mode: 'preview' | 'run',
     ): Promise<{ started: boolean; message: string }> => {
@@ -395,7 +407,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
 
     // Follow what Sonarr and Radarr monitor. It only READS the apps, so the connection (URL and key) is
     // enough: the source switch may be off.
-    const arrFollowImports = new ArrFollowImportController(logger, () => Date.now())
+    const arrFollowImports = new ArrFollowImportController(logger, () => Date.now(), audit)
     const startArrFollow = async (
       mode: 'preview' | 'run',
     ): Promise<{
@@ -434,7 +446,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       }
     }
 
-    const arrImports = new ArrImportController(logger, () => Date.now())
+    const arrImports = new ArrImportController(logger, () => Date.now(), audit)
     const startArr = async (
       mode: 'preview' | 'run',
     ): Promise<{
@@ -547,19 +559,31 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const addressRoles: IAddressRoleSourceProvider = {
       listAddressRoles: async () => buildAddressRoles(),
     }
+    const auditSource: IAuditSourceProvider = {
+      listAudit: (query) => listMediaAudit(auditKind, query),
+    }
     logger.info('media-library initialized')
     return {
       providers: [
         {
           capability: mediaLibraryCapability,
           provider: withPlaybackSignal(
-            createMediaLibraryProvider(store, scans, streaming, subtitles, follows, {
-              secret: linkSecret,
-              now: () => Date.now(),
-            }),
+            createMediaLibraryProvider(
+              store,
+              scans,
+              streaming,
+              subtitles,
+              follows,
+              {
+                secret: linkSecret,
+                now: () => Date.now(),
+              },
+              audit,
+            ),
             () => gate.notePlayback(),
           ),
         },
+        { capability: auditSourceCapability, provider: auditSource },
         { capability: appSourceCapability, provider: apps },
         { capability: addressRoleSourceCapability, provider: addressRoles },
       ],
@@ -567,7 +591,16 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       actionHandlers: {
         listItemBlocks: async () => itemBlocks.listItemBlocks(),
         listBlockableUsers: async () => itemBlocks.listBlockableUsers(),
-        setItemBlocks: async (input) => itemBlocks.setItemBlocks(input),
+        setItemBlocks: async (input) =>
+          audited(
+            audit,
+            {
+              action: 'item-blocks',
+              subject: { kind: 'item', id: input.itemId },
+              detail: { blockedUsers: input.userIds.length },
+            },
+            () => itemBlocks.setItemBlocks(input),
+          ),
         plexImportPreview: async () => startPlex('preview'),
         plexImportRun: async () => startPlex('run'),
         plexImportStatus: async () => plexImports.status(),
@@ -577,17 +610,22 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         arrFollowImportPreview: async () => startArrFollow('preview'),
         arrFollowImportRun: async () => startArrFollow('run'),
         arrFollowImportStatus: async () => arrFollowImports.status(),
-        setPinnedMatch: async (input) => {
-          return pinMatch(
-            db,
-            { path: input.path, kind: input.kind, tvdbId: input.tvdbId, tmdbId: input.tmdbId },
-            Date.now(),
-          )
-        },
-        clearPinnedMatch: async (input) => {
-          await clearFolderPin(db, 'manual', input.path)
-          return { path: input.path, pinned: false }
-        },
+        setPinnedMatch: async (input) =>
+          audited(
+            audit,
+            { action: 'pin-match', subject: { kind: input.kind, id: input.path } },
+            () =>
+              pinMatch(
+                db,
+                { path: input.path, kind: input.kind, tvdbId: input.tvdbId, tmdbId: input.tmdbId },
+                Date.now(),
+              ),
+          ),
+        clearPinnedMatch: async (input) =>
+          audited(audit, { action: 'clear-match', detail: { path: input.path } }, async () => {
+            await clearFolderPin(db, 'manual', input.path)
+            return { path: input.path, pinned: false }
+          }),
       },
     }
   }
