@@ -69,6 +69,8 @@ export const NetReachRefusalSchema = z.discriminatedUnion('reason', [
       'exists',
       /** The protocol is unknown, or no backend on this node serves it; `detail` names it. */
       'kind-not-supported',
+      /** The reach node predates the method asked for and has no older equivalent; `detail` says to update it. */
+      'node-outdated',
       'failed',
     ]),
     detail: z.string(),

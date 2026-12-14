@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createReachProvider } from '../reach/reach-provider.js'
+import { REMOVE_TREE_MAX_DEPTH } from '../reach/sftp.js'
 import { scanSshHostKey } from '../reach/ssh-connect.js'
 import { silentLogger } from './hub-fixture.js'
 import { type LoopbackPeerBytes, loopbackPeerBytes } from './peer-bytes-fixture.js'
@@ -60,7 +61,11 @@ describe('net-reach writes over a real SSH server', () => {
 
   it('renames and moves an entry', async () => {
     expect(
-      await provider().sftpRename({ ...at(), from: '/share/a.txt', to: '/share/empty/a2.txt' }),
+      await provider().sftpRename({
+        ...at(),
+        from: '/share/a.txt',
+        to: '/share/empty/a2.txt',
+      }),
     ).toEqual({ kind: 'done' })
     expect(server.paths()).toContain('/share/empty/a2.txt')
     expect(server.paths()).not.toContain('/share/a.txt')
@@ -69,7 +74,11 @@ describe('net-reach writes over a real SSH server', () => {
 
   it('never overwrites: a rename onto an existing entry is refused and both stay as they were', async () => {
     expect(
-      await provider().sftpRename({ ...at(), from: '/share/a.txt', to: '/share/b.txt' }),
+      await provider().sftpRename({
+        ...at(),
+        from: '/share/a.txt',
+        to: '/share/b.txt',
+      }),
     ).toMatchObject({ kind: 'refused', reason: 'exists' })
     expect(server.bytesAt('/share/a.txt')?.toString()).toBe('alpha')
     expect(server.bytesAt('/share/b.txt')?.toString()).toBe('bravo')
@@ -101,7 +110,11 @@ describe('net-reach writes over a real SSH server', () => {
   it('writes a new file with exactly the bytes behind the ticket', async () => {
     const ticket = await ticketOf(UPLOAD)
     expect(
-      await provider().sftpWriteFromTicket({ ...at(), path: '/share/up.bin', ticket }),
+      await provider().sftpWriteFromTicket({
+        ...at(),
+        path: '/share/up.bin',
+        ticket,
+      }),
     ).toEqual({ kind: 'written', bytes: UPLOAD.length })
     expect(server.bytesAt('/share/up.bin')?.equals(UPLOAD)).toBe(true)
   })
@@ -129,7 +142,11 @@ describe('net-reach writes over a real SSH server', () => {
 
     const ticket = await ticketOf(UPLOAD)
     expect(
-      await provider().sftpWriteFromTicket({ ...at(), path: '/share/up.bin', ticket }),
+      await provider().sftpWriteFromTicket({
+        ...at(),
+        path: '/share/up.bin',
+        ticket,
+      }),
     ).toEqual({ kind: 'written', bytes: UPLOAD.length })
     expect(server.bytesAt('/share/up.bin')?.equals(UPLOAD)).toBe(true)
   })
@@ -139,7 +156,11 @@ describe('net-reach writes over a real SSH server', () => {
     server.raceNextWriteOpen(winner)
     const ticket = await ticketOf(UPLOAD)
     expect(
-      await provider().sftpWriteFromTicket({ ...at(), path: '/share/up.bin', ticket }),
+      await provider().sftpWriteFromTicket({
+        ...at(),
+        path: '/share/up.bin',
+        ticket,
+      }),
     ).toMatchObject({ kind: 'refused' })
     expect(server.bytesAt('/share/up.bin')?.equals(winner)).toBe(true)
   })
@@ -147,7 +168,11 @@ describe('net-reach writes over a real SSH server', () => {
   it('an upload onto an existing file is refused before its source is ever opened', async () => {
     const ticket = await ticketOf(UPLOAD)
     expect(
-      await provider().sftpWriteFromTicket({ ...at(), path: '/share/a.txt', ticket }),
+      await provider().sftpWriteFromTicket({
+        ...at(),
+        path: '/share/a.txt',
+        ticket,
+      }),
     ).toMatchObject({ kind: 'refused', reason: 'exists' })
     expect(bytes.opened()).toBe(0)
     expect(server.bytesAt('/share/a.txt')?.toString()).toBe('alpha')
@@ -175,14 +200,40 @@ describe('net-reach writes over a real SSH server', () => {
 
   it('removes a folder with content only when asked to recurse, and then all of it', async () => {
     expect(
-      await provider().shareRemove({ route: sftp(), path: '/share/tree', recursive: false }),
+      await provider().shareRemove({
+        route: sftp(),
+        path: '/share/tree',
+        recursive: false,
+      }),
     ).toMatchObject({ kind: 'refused' })
     expect(server.paths()).toContain('/share/tree/sub/deep.txt')
     expect(
-      await provider().shareRemove({ route: sftp(), path: '/share/tree', recursive: true }),
+      await provider().shareRemove({
+        route: sftp(),
+        path: '/share/tree',
+        recursive: true,
+      }),
     ).toEqual({ kind: 'done' })
     expect(server.paths().filter((p) => p.startsWith('/share/tree'))).toEqual([])
     expect(server.paths()).toContain('/share/a.txt')
+  })
+
+  it('refuses a recursive remove of a tree nested past the depth cap and deletes nothing', async () => {
+    let dir = '/share/deep'
+    await provider().shareMkdir({ route: sftp(), path: dir })
+    for (let i = 0; i < REMOVE_TREE_MAX_DEPTH + 2; i += 1) {
+      dir = `${dir}/d`
+      await provider().shareMkdir({ route: sftp(), path: dir })
+    }
+    const before = server.paths().length
+    expect(
+      await provider().shareRemove({
+        route: sftp(),
+        path: '/share/deep',
+        recursive: true,
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'failed' })
+    expect(server.paths()).toHaveLength(before)
   })
 
   it('the legacy sftpRemove still refuses a folder with content', async () => {
@@ -266,7 +317,9 @@ describe('net-reach writes over a real SSH server', () => {
   })
 
   it('probe answers reachable with the right key and a refusal by name with another', async () => {
-    expect(await provider().shareProbe({ route: sftp() })).toEqual({ kind: 'reachable' })
+    expect(await provider().shareProbe({ route: sftp() })).toEqual({
+      kind: 'reachable',
+    })
     expect(await provider().shareProbe({ route: sftp(OTHER_KEY) })).toMatchObject({
       kind: 'refused',
       reason: 'host-key-changed',
@@ -277,12 +330,23 @@ describe('net-reach writes over a real SSH server', () => {
     const before = server.authAttempts()
     const ticket = await ticketOf(UPLOAD)
     const refusals = [
-      await provider().sftpRename({ ...at(OTHER_KEY), from: '/share/a.txt', to: '/share/z.txt' }),
+      await provider().sftpRename({
+        ...at(OTHER_KEY),
+        from: '/share/a.txt',
+        to: '/share/z.txt',
+      }),
       await provider().sftpRemove({ ...at(OTHER_KEY), path: '/share/a.txt' }),
-      await provider().sftpWriteFromTicket({ ...at(OTHER_KEY), path: '/share/z.bin', ticket }),
+      await provider().sftpWriteFromTicket({
+        ...at(OTHER_KEY),
+        path: '/share/z.bin',
+        ticket,
+      }),
     ]
     for (const refusal of refusals)
-      expect(refusal).toMatchObject({ kind: 'refused', reason: 'host-key-changed' })
+      expect(refusal).toMatchObject({
+        kind: 'refused',
+        reason: 'host-key-changed',
+      })
     expect(server.authAttempts()).toBe(before)
     expect(bytes.opened()).toBe(0)
     expect(server.paths()).not.toContain('/share/z.txt')

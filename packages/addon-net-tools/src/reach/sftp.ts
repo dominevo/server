@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { posix } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import type {
@@ -141,7 +142,10 @@ export async function sftpOpenRead(
 }
 
 /** `true` when something exists at `path`; a refusal when the server could not say. */
-function pathExists(sftp: SFTPWrapper, path: string): Promise<boolean | NetReachRefusal> {
+function pathExists(
+  sftp: Pick<SFTPWrapper, 'lstat'>,
+  path: string,
+): Promise<boolean | NetReachRefusal> {
   return new Promise((resolve) => {
     sftp.lstat(path, (err) => {
       if (err === undefined || err === null) return resolve(true)
@@ -184,7 +188,10 @@ type Done = Error | null | undefined
 const failed = (err: Done): NetReachRefusal | null =>
   err !== undefined && err !== null ? sftpRefusal(err) : null
 
-const sftpUnlink = (sftp: SFTPWrapper, path: string): Promise<NetReachRefusal | null> =>
+const sftpUnlink = (
+  sftp: Pick<SFTPWrapper, 'unlink'>,
+  path: string,
+): Promise<NetReachRefusal | null> =>
   new Promise((resolve) => sftp.unlink(path, (err) => resolve(failed(err))))
 const sftpRmdir = (sftp: SFTPWrapper, path: string): Promise<NetReachRefusal | null> =>
   new Promise((resolve) => sftp.rmdir(path, (err) => resolve(failed(err))))
@@ -205,8 +212,21 @@ const sftpReaddir = (
   )
 const isStats = (value: Stats | NetReachRefusal): value is Stats => !('kind' in value)
 
+/** A tree deeper than this is refused rather than walked: it is a loop or not a tree worth deleting blind. */
+export const REMOVE_TREE_MAX_DEPTH = 64
+
 /** Delete `path` and everything under it. A link is removed, never followed. */
-async function removeTree(sftp: SFTPWrapper, path: string): Promise<NetReachRefusal | null> {
+async function removeTree(
+  sftp: SFTPWrapper,
+  path: string,
+  depth = 0,
+): Promise<NetReachRefusal | null> {
+  if (depth > REMOVE_TREE_MAX_DEPTH)
+    return {
+      kind: 'refused',
+      reason: 'failed',
+      detail: `${posix.basename(path)} is nested deeper than ${REMOVE_TREE_MAX_DEPTH} folders`,
+    }
   const stats = await sftpLstat(sftp, path)
   if (!isStats(stats)) return stats
   if (!stats.isDirectory()) return sftpUnlink(sftp, path)
@@ -214,7 +234,7 @@ async function removeTree(sftp: SFTPWrapper, path: string): Promise<NetReachRefu
   if ('kind' in children) return children
   for (const child of children) {
     if (child.filename === '.' || child.filename === '..') continue
-    const refusal = await removeTree(sftp, posix.join(path, child.filename))
+    const refusal = await removeTree(sftp, posix.join(path, child.filename), depth + 1)
     if (refusal !== null) return refusal
   }
   return sftpRmdir(sftp, path)
@@ -291,7 +311,8 @@ export type SftpWriteOpen =
       readonly stream: Writable
       /**
        * Removes the file THIS write created, on the same session (so before `close`): the
-       * target for `create`, the `.part` beside it for `replace` (the original is never touched).
+       * target for `create`, the `.part` beside it for `replace`. After a swap that lost the
+       * original and could not restore it, the `.part` is the only copy and is kept (`failed`).
        * A write whose `wx` open never succeeded created nothing: the path then belongs
        * to whoever won the race, and is left alone (`not-created`).
        */
@@ -308,12 +329,32 @@ export type SftpWriteOpen =
 /** The temporary name a `replace` write fills before it swaps in. */
 export const partPathOf = (path: string): string => `${path}.part`
 
-/** Swap `from` over `to`: an atomic POSIX rename where the server has one, else remove then rename. */
-async function renameOver(
-  sftp: SFTPWrapper,
+const refusalDetail = (refusal: NetReachRefusal): string =>
+  refusal.reason === 'host-key-changed' ? 'host key changed' : refusal.detail
+
+/** The file operations a swap needs; narrow so a spec can stand in for a server without posix-rename. */
+export type SwapSftp = Pick<SFTPWrapper, 'ext_openssh_rename' | 'rename' | 'lstat' | 'unlink'>
+
+/** How a swap ended, and whether `from` is now the only copy of the data. */
+export interface SwapOutcome {
+  readonly result: NetReachDoneResult
+  /** True when the original is gone and could not be put back: `from` must be left where it is. */
+  readonly sourceIsLastCopy: boolean
+}
+
+const renamed = (
+  sftp: Pick<SFTPWrapper, 'rename'>,
   from: string,
   to: string,
-): Promise<NetReachDoneResult> {
+): Promise<NetReachRefusal | null> =>
+  new Promise((resolve) => sftp.rename(from, to, (err) => resolve(failed(err))))
+
+/**
+ * Swap `from` over `to`: an atomic POSIX rename where the server has one. Otherwise the original
+ * is MOVED aside (`<name>.bak-<id>`), `from` takes its place, and the aside copy is dropped; if
+ * the second step fails the original is put back, so a failed commit never loses both copies.
+ */
+export async function renameOver(sftp: SwapSftp, from: string, to: string): Promise<SwapOutcome> {
   const atomic = await new Promise<NetReachRefusal | null>((resolve) => {
     // ssh2 throws, rather than calling back, when the server lacks the extension.
     try {
@@ -322,21 +363,38 @@ async function renameOver(
       resolve(sftpRefusal(err instanceof Error ? err : new Error(String(err))))
     }
   })
-  if (atomic === null) return { kind: 'done' }
+  if (atomic === null) return { result: { kind: 'done' }, sourceIsLastCopy: false }
   const existing = await pathExists(sftp, to)
-  if (existing === true) {
-    const removed = await sftpUnlink(sftp, to)
-    if (removed !== null) return removed
-  } else if (existing !== false) return existing
-  return new Promise((resolve) =>
-    sftp.rename(from, to, (err) => resolve(failed(err) ?? { kind: 'done' })),
-  )
+  if (existing !== true && existing !== false) return { result: existing, sourceIsLastCopy: false }
+  if (existing === false) {
+    const plain = await renamed(sftp, from, to)
+    return { result: plain ?? { kind: 'done' }, sourceIsLastCopy: false }
+  }
+  const aside = `${to}.bak-${randomUUID().slice(0, 8)}`
+  const moved = await renamed(sftp, to, aside)
+  if (moved !== null) return { result: moved, sourceIsLastCopy: false }
+  const swapped = await renamed(sftp, from, to)
+  if (swapped === null) {
+    await sftpUnlink(sftp, aside)
+    return { result: { kind: 'done' }, sourceIsLastCopy: false }
+  }
+  const restored = await renamed(sftp, aside, to)
+  if (restored === null) return { result: swapped, sourceIsLastCopy: false }
+  return {
+    result: {
+      kind: 'refused',
+      reason: 'failed',
+      detail: `${refusalDetail(swapped)}; the original is at ${posix.basename(aside)} and the new copy at ${posix.basename(from)}`,
+    },
+    sourceIsLastCopy: true,
+  }
 }
 
 /**
  * Open a file for writing. `create` (`wx`): the server refuses an existing path. `replace`: the
- * bytes go to `<name>.part` and `commit` swaps it over the target, so a failed write leaves
- * the original as it was.
+ * bytes go to `<name>.part` and `commit` swaps it over the target. A failed write, or a failed
+ * swap, leaves the original as it was (a server without posix-rename moves it aside and puts it
+ * back); only when it cannot be put back are both copies kept, named in the refusal.
  */
 export async function sftpOpenWrite(
   target: NetReachSshTarget,
@@ -376,6 +434,7 @@ export async function sftpOpenWrite(
   // it means a stream is handed out only once its file exists, and a lost race is a refusal
   // here instead of a write that fails later with nothing to say about whose file is there.
   let created = false
+  let keepPart = false
   const failure = await new Promise<Error | null>((resolve) => {
     stream.once('open', () => {
       created = true
@@ -390,6 +449,7 @@ export async function sftpOpenWrite(
     stream,
     discard: async () => {
       if (!created) return { kind: 'not-created' }
+      if (keepPart) return { kind: 'failed', detail: 'kept: the original is gone' }
       const err = await sftpUnlink(session.sftp, written)
       return err === null
         ? { kind: 'removed' }
@@ -402,7 +462,9 @@ export async function sftpOpenWrite(
       if (mode === 'create') return { kind: 'done' }
       // The handle must be closed before the server will move the file.
       await closed
-      return renameOver(session.sftp, written, path)
+      const swap = await renameOver(session.sftp, written, path)
+      keepPart = swap.sourceIsLastCopy
+      return swap.result
     },
     close: () => session.client.end(),
   }

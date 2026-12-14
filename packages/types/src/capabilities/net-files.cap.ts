@@ -39,6 +39,7 @@ export const NetFilesRefusalSchema = z.discriminatedUnion('reason', [
       'no-sign-in',
       'sign-in-unavailable',
       'kind-not-supported',
+      'node-outdated',
       'unreachable',
       'sign-in-failed',
       'not-found',
