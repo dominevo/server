@@ -3,11 +3,13 @@ import {
   type DeviceContext,
   type InferNativeProvider,
   type LockControlStatus,
+  type LockOperation,
 } from '@dominevo/types'
 import { HaBaseChildDevice } from '../ha-base-child-device.js'
 import { haChangeStamp, type HaStatePushContext } from '../ha-change-stamp.js'
 import type { HaEntityState } from '../ha-types.js'
 import { haLockCodeRequired } from '../ha-code-required.js'
+import { haLockPrincipal } from '../ha-lock-principal.js'
 
 const COLD_START: LockControlStatus = {
   state: 'unlocked',
@@ -47,14 +49,44 @@ export class HaLockDevice extends HaBaseChildDevice {
     })
     if (stamp.kind === 'seeded') {
       this.deviceLogger.info('HA→device recovery with no known prior value — no change time', {
-        meta: { entityId: this.entityId, cap: 'lock-control', value: state.state },
+        meta: {
+          entityId: this.entityId,
+          cap: 'lock-control',
+          value: state.state,
+        },
       })
     }
+    const lastOperation = this.nextLastOperation(state, prior, stamp, lifecycleState)
     this.runtimeState.setCapState('lock-control', {
       state: lifecycleState,
       codeRequired: haLockCodeRequired(state.attributes),
       lastChangedAt: stamp.at,
+      ...(lastOperation !== undefined ? { lastOperation } : {}),
     })
+  }
+
+  /**
+   * The slice's `lastOperation` after this push. HA has no fires, so it is written from the
+   * state that MOVED the lock: a real change to locked / unlocked / open, with `changed_by`
+   * read as the principal (`null` when the integration sets none - nobody is invented). A
+   * repeat, a transitional state, or a value replayed after an outage (its change time is
+   * unknown) is no operation and keeps what the slice already said.
+   */
+  private nextLastOperation(
+    state: HaEntityState,
+    prior: LockControlStatus | undefined,
+    stamp: { readonly kind: 'kept' | 'seeded' | 'ha'; readonly at: number },
+    lifecycleState: LockControlStatus['state'],
+  ): LockOperation | null | undefined {
+    const kept = prior?.lastOperation
+    if (stamp.kind !== 'ha') return kept
+    const operation = operationOfHaState(state.state, lifecycleState)
+    if (operation === null) return kept
+    return {
+      operation,
+      at: stamp.at,
+      principal: haLockPrincipal(state.attributes),
+    }
   }
 
   private registerLockCap(): void {
@@ -84,5 +116,15 @@ function mapHaStateToLockState(s: string): LockControlStatus['state'] | null {
   if (s === 'locking') return 'locking'
   if (s === 'unlocking') return 'unlocking'
   if (s === 'jammed') return 'jammed'
+  return null
+}
+
+function operationOfHaState(
+  haState: string,
+  lifecycleState: LockControlStatus['state'],
+): LockOperation['operation'] | null {
+  if (haState === 'open') return 'unlatch'
+  if (lifecycleState === 'locked') return 'lock'
+  if (lifecycleState === 'unlocked') return 'unlock'
   return null
 }

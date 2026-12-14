@@ -92,7 +92,11 @@ function makeCtx(overrides: CtxOverrides = {}): Harness {
       kind: 'lock',
     },
     initialRuntimeState: overrides.initialRuntimeState ?? {},
-    eventBus: { emit: () => {}, subscribe: () => () => {}, getRecent: () => [] },
+    eventBus: {
+      emit: () => {},
+      subscribe: () => () => {},
+      getRecent: () => [],
+    },
     persistConfig: async () => {},
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtimeStateRef = rs
@@ -287,7 +291,10 @@ describe('HmActuatorDevice lock — seeded values are known, never fresh', () =>
     const h = makeCtx()
     new HmActuatorDevice(h.ctx)
 
-    expect(h.lock()).toEqual({ state: 'unlocked', lastChangedAt: HM_SEEDED_CHANGED_AT })
+    expect(h.lock()).toEqual({
+      state: 'unlocked',
+      lastChangedAt: HM_SEEDED_CHANGED_AT,
+    })
   })
 
   it('a live event is stamped with its own time', () => {
@@ -298,7 +305,10 @@ describe('HmActuatorDevice lock — seeded values are known, never fresh', () =>
 
     f.emitLive('UNLOCKED', LIVE_TS)
 
-    expect(h.lock()).toEqual({ state: 'unlocked', lastChangedAt: LIVE_TS })
+    expect(h.lock()).toMatchObject({
+      state: 'unlocked',
+      lastChangedAt: LIVE_TS,
+    })
   })
 
   it('a reconnect replay that confirms the state keeps the real stamp', () => {
@@ -310,7 +320,10 @@ describe('HmActuatorDevice lock — seeded values are known, never fresh', () =>
 
     f.reconnect()
 
-    expect(h.lock()).toEqual({ state: 'unlocked', lastChangedAt: LIVE_TS })
+    expect(h.lock()).toMatchObject({
+      state: 'unlocked',
+      lastChangedAt: LIVE_TS,
+    })
   })
 
   it('a reconnect replay that finds the state moved stamps it known-but-old, not now', () => {
@@ -323,7 +336,10 @@ describe('HmActuatorDevice lock — seeded values are known, never fresh', () =>
     f.setCached('UNLOCKED')
     f.reconnect()
 
-    expect(h.lock()).toEqual({ state: 'unlocked', lastChangedAt: HM_SEEDED_CHANGED_AT })
+    expect(h.lock()).toEqual({
+      state: 'unlocked',
+      lastChangedAt: HM_SEEDED_CHANGED_AT,
+    })
   })
 
   it('an UNKNOWN LOCK_STATE publishes nothing (the slice stays a placeholder), and says so', () => {
@@ -409,7 +425,11 @@ const SEED_REPLAY_CASES: readonly SeedReplayCase[] = [
       new HmSensorDevice(ctx)
     },
     capName: 'motion',
-    expected: { detected: true, lastDetectedAt: HM_SEEDED_CHANGED_AT, autoClearAfterMs: null },
+    expected: {
+      detected: true,
+      lastDetectedAt: HM_SEEDED_CHANGED_AT,
+      autoClearAfterMs: null,
+    },
   },
   {
     name: 'switch STATE=true replays as on, stamped known-but-old',
@@ -420,7 +440,12 @@ const SEED_REPLAY_CASES: readonly SeedReplayCase[] = [
       channel: CHANNEL,
       kind: 'switch',
     },
-    datapoint: { channelType: 'SWITCH_CHANNEL', parameter: 'STATE', dpType: 'BOOL', value: true },
+    datapoint: {
+      channelType: 'SWITCH_CHANNEL',
+      parameter: 'STATE',
+      dpType: 'BOOL',
+      value: true,
+    },
     build: (ctx) => {
       new HmActuatorDevice(ctx)
     },
@@ -437,7 +462,12 @@ const SEED_REPLAY_CASES: readonly SeedReplayCase[] = [
       capabilities: ['binary'],
       sourceParams: ['LOWBAT'],
     },
-    datapoint: { channelType: 'MAINTENANCE', parameter: 'LOWBAT', dpType: 'BOOL', value: true },
+    datapoint: {
+      channelType: 'MAINTENANCE',
+      parameter: 'LOWBAT',
+      dpType: 'BOOL',
+      value: true,
+    },
     build: (ctx) => {
       new HmDiagnosticDevice(ctx)
     },
@@ -473,7 +503,11 @@ describe('HmSensorDevice motion — a stored rise survives a restart', () => {
   }
   const STORED_RISE = LIVE_TS - 3_600_000
   const stored = {
-    motion: { detected: true, lastDetectedAt: STORED_RISE, autoClearAfterMs: null },
+    motion: {
+      detected: true,
+      lastDetectedAt: STORED_RISE,
+      autoClearAfterMs: null,
+    },
   }
 
   it('the constructor writes nothing over the hydrated slice, so the stored rise survives', () => {
@@ -510,7 +544,10 @@ describe('HmSensorDevice motion — a stored rise survives a restart', () => {
   })
 
   it('nothing stored ⇒ no slice published, reads fall back to the cold constant', async () => {
-    const h = makeCtx({ type: DeviceType.Sensor, persistedConfig: MOTION_CONFIG })
+    const h = makeCtx({
+      type: DeviceType.Sensor,
+      persistedConfig: MOTION_CONFIG,
+    })
     new HmSensorDevice(h.ctx)
     expect(h.getCap('motion')).toBeUndefined()
   })
@@ -574,5 +611,76 @@ describe('a cold placeholder is never published', () => {
     })
     new HmActuatorDevice(h.ctx)
     expect(h.getCap('switch')).toBeUndefined()
+  })
+})
+
+describe('HmActuatorDevice lock - lastOperation (planning#1234)', () => {
+  // The HmIP-DLD reports no datapoint that names who operated it (LOCK_STATE,
+  // LOCK_TARGET_LEVEL and ACTIVITY_STATE only), so the operation is recorded and
+  // the principal is null - never invented.
+  it('a live change records the operation with no principal', () => {
+    const f = makeFacade('LOCKED')
+    homematicFacades.set(INTEGRATION_ID, f.facade)
+    const h = makeCtx()
+    new HmActuatorDevice(h.ctx)
+
+    f.emitLive('UNLOCKED', LIVE_TS)
+
+    expect(h.lock()).toEqual({
+      state: 'unlocked',
+      lastChangedAt: LIVE_TS,
+      lastOperation: { operation: 'unlock', at: LIVE_TS, principal: null },
+    })
+  })
+
+  it('a respawn replay is no operation (its change time is unknown)', () => {
+    const { facade } = makeFacade('UNLOCKED')
+    homematicFacades.set(INTEGRATION_ID, facade)
+    const h = makeCtx()
+    new HmActuatorDevice(h.ctx)
+
+    expect(h.lock()).not.toHaveProperty('lastOperation')
+  })
+
+  it('a reconnect replay keeps the operation the slice already holds', () => {
+    const f = makeFacade('LOCKED')
+    homematicFacades.set(INTEGRATION_ID, f.facade)
+    const h = makeCtx()
+    new HmActuatorDevice(h.ctx)
+    f.emitLive('UNLOCKED', LIVE_TS)
+
+    f.reconnect()
+
+    expect(h.lock()).toMatchObject({
+      lastOperation: { operation: 'unlock', at: LIVE_TS, principal: null },
+    })
+  })
+
+  it('a live repeat of the state is not a new operation', () => {
+    const f = makeFacade('LOCKED')
+    homematicFacades.set(INTEGRATION_ID, f.facade)
+    const h = makeCtx()
+    new HmActuatorDevice(h.ctx)
+    f.emitLive('UNLOCKED', LIVE_TS)
+    f.emitLive('UNLOCKED', LIVE_TS + 5_000)
+
+    expect(h.lock()).toMatchObject({ lastOperation: { at: LIVE_TS } })
+  })
+
+  it('a restored slice with no lastOperation (an old one) gains it on the next live change', () => {
+    const f = makeFacade('LOCKED')
+    homematicFacades.set(INTEGRATION_ID, f.facade)
+    const h = makeCtx({
+      initialRuntimeState: {
+        'lock-control': { state: 'locked', lastChangedAt: 1_000 },
+      },
+    })
+    new HmActuatorDevice(h.ctx)
+
+    f.emitLive('UNLOCKED', LIVE_TS)
+
+    expect(h.lock()).toMatchObject({
+      lastOperation: { operation: 'unlock', at: LIVE_TS, principal: null },
+    })
   })
 })

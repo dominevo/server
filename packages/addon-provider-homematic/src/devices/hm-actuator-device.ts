@@ -11,6 +11,7 @@ import {
   type DeviceContext,
   type InferNativeProvider,
   type LockControlStatus,
+  type LockOperation,
   type SwitchStatus,
 } from '@dominevo/types'
 import type { HmChannel, HmValue, ValueChangedEvent } from 'nodehomematic'
@@ -327,7 +328,12 @@ export class HmActuatorDevice extends HmChildDevice<typeof hmActuatorSchema> {
     if (next === null && (parameter === 'ACTIVITY_STATE' || parameter === 'DIRECTION')) {
       this.ctx.logger.warn('Homematic cover: travel value not understood — state unchanged', {
         tags: { deviceId: this.id },
-        meta: { deviceId: this.id, parameter, value, valueType: typeof value },
+        meta: {
+          deviceId: this.id,
+          parameter,
+          value,
+          valueType: typeof value,
+        },
       })
     }
     if (next === null) return
@@ -357,9 +363,33 @@ export class HmActuatorDevice extends HmChildDevice<typeof hmActuatorSchema> {
       }
       return
     }
-    this.runtimeState.setCapState(
-      'lock-control',
-      stampForOrigin(origin, prev, next, next.state === prev.state),
-    )
+    const stamped = stampForOrigin(origin, prev, next, next.state === prev.state)
+    const lastOperation = this.nextLockOperation(origin, prev, stamped)
+    this.runtimeState.setCapState('lock-control', {
+      ...stamped,
+      ...(lastOperation !== undefined ? { lastOperation } : {}),
+    })
+  }
+
+  /**
+   * The slice's `lastOperation` after this datapoint. Only a LIVE change of `LOCK_STATE` is
+   * an operation (a replay says what the value is, never when it moved). The HmIP-DLD
+   * reports no datapoint naming who operated it (`LOCK_STATE`, `LOCK_TARGET_LEVEL` and
+   * `ACTIVITY_STATE` only), so the principal is `null`, never invented. Anything else keeps
+   * what the slice already said.
+   */
+  private nextLockOperation(
+    origin: HmValueOrigin,
+    prev: LockControlStatus,
+    stamped: LockControlStatus,
+  ): LockOperation | null | undefined {
+    const moved = origin === 'live' && (stamped.state !== prev.state || prev.lastChangedAt === 0)
+    if (!moved) return prev.lastOperation
+    if (stamped.state !== 'locked' && stamped.state !== 'unlocked') return prev.lastOperation
+    return {
+      operation: stamped.state === 'locked' ? 'lock' : 'unlock',
+      at: stamped.lastChangedAt,
+      principal: null,
+    }
   }
 }
