@@ -1,11 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { METHOD_ACCESS_MAP, systemCapability } from '@dominevo/types'
+import { FeatureService } from '../../../core/feature/feature.service.js'
 import { buildSystemProvider } from '../cap-providers.js'
-import { readHubServerVersion } from '../../../core/moleculer/hub-server-version.js'
 
-/** `system.info` carries the running @dominevo/server version (the one source `$hub.registerNode` uses). */
+/** `system.info` and `system.getVersion` carry the hub's server version, read from one place. */
 
-const MANIFEST = {
+const hubVersion = vi.hoisted(() => ({ value: null as string | null }))
+vi.mock('../../../core/moleculer/hub-server-version.js', () => ({
+  readHubServerVersion: () => hubVersion.value,
+}))
+
+const FEATURES = {
   streaming: true,
   notifications: true,
   objectDetection: true,
@@ -17,34 +22,32 @@ const MANIFEST = {
   repl: false,
 }
 
-describe('system.info serverVersion', () => {
-  it('is the running @dominevo/server package version', async () => {
-    const registry = {
-      getSingleton: () => null,
-      getCollectionEntries: () => [],
-    }
-    const provider = buildSystemProvider(
-      { getManifest: () => MANIFEST } as never,
-      registry as never,
-    )
-    const info = await provider.info(undefined)
-    const expected = readHubServerVersion()
-    expect(expected).toMatch(/^\d+\.\d+\.\d+/)
-    expect(info.serverVersion).toBe(expected)
+function provider() {
+  return buildSystemProvider(new FeatureService({ features: FEATURES }), null)
+}
+
+describe('system.info / system.getVersion serverVersion', () => {
+  beforeEach(() => {
+    hubVersion.value = '9.8.7'
   })
 
-  it('getVersion answers the same version and is a baseline method', async () => {
-    const registry = {
-      getSingleton: () => null,
-      getCollectionEntries: () => [],
-    }
-    const provider = buildSystemProvider(
-      { getManifest: () => MANIFEST } as never,
-      registry as never,
-    )
-    expect(await provider.getVersion(undefined)).toEqual({
-      serverVersion: readHubServerVersion(),
-    })
+  it('info carries the version the hub reads from its package', async () => {
+    const info = await provider().info(undefined)
+    expect(info.serverVersion).toBe('9.8.7')
+  })
+
+  it('getVersion answers the same version', async () => {
+    expect(await provider().getVersion(undefined)).toEqual({ serverVersion: '9.8.7' })
+  })
+
+  it('an unreadable version is left out, never guessed', async () => {
+    hubVersion.value = null
+    const info = await provider().info(undefined)
+    expect(info).not.toHaveProperty('serverVersion')
+    expect(await provider().getVersion(undefined)).toEqual({})
+  })
+
+  it('getVersion is baseline while info stays admin', () => {
     expect(systemCapability.methods.getVersion.role).toBe('baseline')
     expect(systemCapability.methods.info.role).toBeUndefined()
     expect(METHOD_ACCESS_MAP['system.getVersion']?.role).toBe('baseline')

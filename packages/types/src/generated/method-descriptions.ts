@@ -1577,7 +1577,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "system.getRequestCensus": "Read the HTTP request census - which caller, from which address, with which user-agent, invoked which tRPC procedure, and how often.",
   "system.getRetentionConfig": "The analytics data retention settings.",
   "system.getSiteLocation": "The site coordinates, deriving a default from the hub's public IP on the FIRST read that finds nothing stored.",
-  "system.getVersion": "The running",
+  "system.getVersion": "The server version the hub is running, readable by any signed-in person (info stays admin).",
   "system.health": "The overall health status of the system.",
   "system.info": "Basic information about the system (version, platform, uptime).",
   "system.networkAddresses": "The network addresses of this hub's interfaces.",

@@ -629,7 +629,7 @@ export const systemCapability = {
   methods: {
     /** Basic information about the system (version, platform, uptime). */
     info: method(z.void(), SystemInfoSchema),
-    /** The running @dominevo/server version, for any signed-in person (`info` stays admin). */
+    /** The server version the hub is running, readable by any signed-in person (`info` stays admin). */
     getVersion: method(z.void(), SystemVersionSchema, { auth: 'protected', role: 'baseline' }),
     /** The overall health status of the system. */
     health: method(z.void(), HealthStatusSchema),

@@ -66,12 +66,7 @@ describe('aggregateApps', () => {
           id: 's',
           label: null,
           items: [
-            {
-              id: 'pub',
-              label: { key: 'k1', fallback: 'Pub' },
-              icon: 'x',
-              path: '/p',
-            },
+            { id: 'pub', label: { key: 'k1', fallback: 'Pub' }, icon: 'x', path: '/p' },
             {
               id: 'adm',
               label: { key: 'k2', fallback: 'Adm' },
@@ -104,10 +99,7 @@ describe('aggregateApps', () => {
     ]
     const asPerson = await aggregateApps(
       sources,
-      {
-        isAdmin: false,
-        features: ['app:viewer', 'app:media', 'media.library'],
-      },
+      { isAdmin: false, features: ['app:viewer', 'app:media', 'media.library'] },
       logger,
     )
     expect(asPerson.map((i) => i.app.id)).toEqual(['viewer', 'media'])
@@ -178,11 +170,7 @@ describe('aggregateApps', () => {
         {
           id: 'admin',
           listApps: () =>
-            Promise.resolve([
-              makeApp('admin', {
-                icon: { kind: 'image', asset: 'assets/a.svg' },
-              }),
-            ]),
+            Promise.resolve([makeApp('admin', { icon: { kind: 'image', asset: 'assets/a.svg' } })]),
         },
         source('other', [makeApp('admin')]),
       ],
@@ -210,9 +198,7 @@ describe('aggregateApps', () => {
     expect(out.map((i) => i.app.id)).toEqual(['kept'])
     expect(logger.warn).toHaveBeenCalledWith(
       'app-source provider failed',
-      expect.objectContaining({
-        meta: expect.objectContaining({ sourceId: 'flaky' }),
-      }),
+      expect.objectContaining({ meta: expect.objectContaining({ sourceId: 'flaky' }) }),
     )
     const gone = await aggregateApps([], { isAdmin: true }, logger, lastGood)
     expect(gone).toEqual([])
