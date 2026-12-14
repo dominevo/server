@@ -2,7 +2,7 @@ import {
   type BucketUserState,
   type CapCaller,
   type NotificationBucket,
-  bucketVisibleTo,
+  bucketReaches,
   type PersonalDevicePushRelayInfo,
   type PersonalDeviceRef,
   type PersonalDeviceRegisterPushInput,
@@ -278,7 +278,8 @@ export class PersonalPushService {
 
   /**
    * The identity a real post to this bucket would carry for the caller (their own name for it
-   * applied), or `bucket-not-found` when the bucket is missing or not visible to them.
+   * applied), or `bucket-not-found` when the bucket is missing or the caller does not RECEIVE it. A bucket
+   * they only manage (an admin and another user's private bucket) is refused too.
    */
   private async testBucketIdentity(
     deviceId: number,
@@ -288,8 +289,8 @@ export class PersonalPushService {
   ): Promise<BucketPushIdentity> {
     const buckets = this.ports.buckets
     const bucket = buckets === undefined ? null : await buckets.get(bucketId)
-    if (buckets === undefined || bucket === null || !bucketVisibleTo(bucket, caller)) {
-      this.ports.logger.warn('personal device self test push refused: bucket not visible', {
+    if (buckets === undefined || bucket === null || !bucketReaches(bucket, caller)) {
+      this.ports.logger.warn('personal device self test push refused: bucket not received', {
         tags: { deviceId },
         meta: { bucketId },
       })

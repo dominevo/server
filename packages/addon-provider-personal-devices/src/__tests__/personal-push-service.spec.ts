@@ -1377,6 +1377,29 @@ describe('sendSelfTest as a bucket post (planning#1233)', () => {
     expect(plain(1)).toMatchObject({ bn: 'Siren', bi: 'glyph:alarm' })
   })
 
+  it("refuses an admin another user's private bucket: managing it is not receiving it", async () => {
+    world.owners.set(DEVICE, 'root')
+    await expect(
+      world.service.sendSelfTest({
+        caller: { userId: 'root', isAdmin: true },
+        deviceId: DEVICE,
+        bucketId: bobsPrivate.id,
+      }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.bucket-not-found' })
+    expect(world.relay.send).not.toHaveBeenCalled()
+  })
+
+  it('a refused ask spends no rate-limit token', async () => {
+    await expect(
+      world.service.sendSelfTest({ caller: alice, deviceId: DEVICE, bucketId: bobsPrivate.id }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.bucket-not-found' })
+    for (let n = 0; n < SELF_TEST_PUSH_BURST; n += 1) {
+      expect((await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE })).status).toBe(
+        'sent',
+      )
+    }
+  })
+
   it('refuses a bucket the caller cannot see, and a missing one, sending nothing', async () => {
     for (const bucketId of [bobsPrivate.id, 'nope']) {
       await expect(
