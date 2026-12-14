@@ -21,6 +21,7 @@ import {
   systemEventKindsOfFamily,
   systemEventClassOf,
   ncPackageDeliveryProblem,
+  normalizeNcMediaPolicy,
   withStoredSystemEventForm,
   type NcSystemEventDelivery,
   type NcRuleInput,
@@ -730,7 +731,11 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
       }
       if (args.ruleId === undefined) {
         // The STORED form: what the rule store keeps, not what was sent.
-        const stored = withStoredSystemEventForm(parsed.data)
+        // Same order as the rule store: media first, then the system-event form.
+        const stored = withStoredSystemEventForm({
+          ...parsed.data,
+          media: normalizeNcMediaPolicy(parsed.data.media, parsed.data),
+        })
         return {
           confirmable: true,
           describe: {
@@ -739,6 +744,7 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
             enabled: stored.enabled,
             delivery: stored.delivery,
             conditions: stored.conditions,
+            media: stored.media,
             ...(stored.systemEventDelivery !== undefined
               ? { systemEventDelivery: stored.systemEventDelivery }
               : {}),

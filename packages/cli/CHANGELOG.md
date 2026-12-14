@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The rule-authoring tool's create preview now shows the picture policy exactly as the rule store will save it.
+
 ## [0.1.36] - 2026-12-14
 
 ### Changed
