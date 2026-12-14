@@ -18,6 +18,8 @@ import type {
 export interface NcSystemEventScheduledSummary {
   readonly schedule: NcSchedule
   readonly grouping: NcStateSummarySplit
+  /** The send is the rule's own title and body, with no summary appended (planning#1224). */
+  readonly verbatim?: boolean
 }
 
 export interface NcSystemEventDeliveryModes {

@@ -8,9 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-
 - A state-summary line now names a provider's consumable (e.g. the clean water tank) in the summary's language, like the single alert
 - Forgetting a cluster node now closes the open system states (crash loops, inference outages, available updates) that named it.
+
+### Added
+- Notification rules: a scheduled send can be verbatim (the rule's own title and body, no summary appended), and an appliance-cycle rule can state its own minimum duration and energy
 
 ## [0.1.51] - 2026-12-14
 

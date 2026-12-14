@@ -15,6 +15,7 @@
  * to the energy fragment).
  */
 
+import type { NcApplianceCycleFloor } from '@dominevo/types'
 import type { NcTextCatalog } from './text-catalog.js'
 
 export interface NcApplianceCycleFacts {
@@ -116,17 +117,32 @@ export function ncApplianceCycleVars(
  * other row): kind `appliance-cycle`, edge `cleared`. The appliance is the
  * sensor itself — a linked camera is only where the row was attributed.
  */
-export function applianceCycleOf(subject: {
+export interface NcApplianceCycleSubject {
   readonly deviceId: number
   readonly sourceDeviceId?: number
   readonly linkedSensorId?: number
   readonly sensorKind?: string
   readonly sensorRaised?: boolean
-}): { readonly applianceCycle?: { readonly deviceId: number } } {
+}
+
+/** The finished-cycle marker a row carries: the appliance, and the rule's own floor when it states one. */
+export interface NcApplianceCycleMark {
+  readonly deviceId: number
+  readonly minDurationSec?: number
+  readonly minEnergyKwh?: number
+}
+
+export function applianceCycleOf(
+  subject: NcApplianceCycleSubject,
+  floor?: NcApplianceCycleFloor,
+): { readonly applianceCycle?: NcApplianceCycleMark } {
   if (subject.sensorKind !== 'appliance-cycle' || subject.sensorRaised !== false) return {}
   return {
     applianceCycle: {
       deviceId: subject.linkedSensorId ?? subject.sourceDeviceId ?? subject.deviceId,
+      // The rule's own floor rides the row (planning#1224): only the fields it states.
+      ...(floor?.minDurationSec !== undefined ? { minDurationSec: floor.minDurationSec } : {}),
+      ...(floor?.minEnergyKwh !== undefined ? { minEnergyKwh: floor.minEnergyKwh } : {}),
     },
   }
 }
@@ -154,4 +170,30 @@ export function sensorOf(
   const deviceId = subject.linkedSensorId ?? subject.sourceDeviceId ?? subject.deviceId
   const name = nameOf(deviceId)?.trim()
   return name === undefined || name === '' ? {} : { sensor: { deviceId, name } }
+}
+
+/** Why a finished cycle is below the RULE's own floor (planning#1224). */
+export type NcRuleFloorReason = 'below-rule-duration-floor' | 'below-rule-energy-floor'
+
+/** The rule's reason to drop, or `null`. An unknown duration or energy never suppresses (D393). */
+export function ruleCycleFloorReason(
+  floor: { readonly minDurationSec?: number; readonly minEnergyKwh?: number } | undefined,
+  facts: NcApplianceCycleFacts,
+): NcRuleFloorReason | null {
+  if (floor === undefined) return null
+  if (
+    floor.minDurationSec !== undefined &&
+    facts.durationMs !== null &&
+    facts.durationMs < floor.minDurationSec * 1000
+  ) {
+    return 'below-rule-duration-floor'
+  }
+  if (
+    floor.minEnergyKwh !== undefined &&
+    facts.energyKwh !== null &&
+    facts.energyKwh < floor.minEnergyKwh
+  ) {
+    return 'below-rule-energy-floor'
+  }
+  return null
 }

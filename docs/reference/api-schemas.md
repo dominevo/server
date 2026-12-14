@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1375 shared schemas.**
+**1376 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5442,6 +5442,11 @@ Enum: `"open" \| "closed" \| "unknown" \| "not-opening"`
 
 Enum: `"muted" \| "detection-off" \| "offline"`
 
+### `NcApplianceCycleFloorSchema`
+
+- `minDurationSec?`: `number`
+- `minEnergyKwh?`: `number`
+
 ### `NcAudioConditionSchema`
 
 - `labels?`: `string[]`
@@ -5470,7 +5475,7 @@ Enum: `"muted" \| "detection-off" \| "offline"`
 - `id`: `string`
 - `group`: `"scope" \| "class" \| "zones" \| "quality" \| "label" \| "schedule" \| "device" \| "package" \| "occupancy" \| "audio" \| "system"`
 - `label`: `string`
-- `valueType`: `"deviceIdList" \| "deviceIdExcludeList" \| "stringList" \| "number01" \| "number" \| "sourceSelect" \| "zoneSelection" \| "zoneIdList" \| "schedule" \| "plateMatcher" \| "packagePhase" \| "crossingSelect" \| "sensorTransition" \| "sensorDwell" \| "polygonDraw" \| "occupancy" \| "audio" \| "deviceState" \| "deviceReading" \| "scene" \| "systemEvent"`
+- `valueType`: `"deviceIdList" \| "deviceIdExcludeList" \| "stringList" \| "number01" \| "number" \| "sourceSelect" \| "zoneSelection" \| "zoneIdList" \| "schedule" \| "plateMatcher" \| "packagePhase" \| "crossingSelect" \| "sensorTransition" \| "sensorDwell" \| "applianceCycle" \| "polygonDraw" \| "occupancy" \| "audio" \| "deviceState" \| "deviceReading" \| "scene" \| "systemEvent"`
 - `operator`: `"in" \| "notIn" \| "anyOf" \| "allOf" \| "gte" \| "fuzzyIn" \| "withinSchedule"`
 - `appliesTo`: `NcDeliverySchema[]`
 - `phase`: `string`
@@ -5501,6 +5506,7 @@ Enum: `"muted" \| "detection-off" \| "offline"`
 - `eventTypeTokens?`: `string[]`
 - `sensorKinds?`: `string[]`
 - `sensorTransition?`: `NcSensorTransitionSchema`
+- `applianceCycle?`: `NcApplianceCycleFloorSchema`
 - `sensorDwell?`: `NcSensorDwellSchema`
 - `packagePhase?`: `"delivered" \| "picked-up" \| "both"`
 - `systemEvent?`: `NcSystemEventConditionSchema`
@@ -5951,7 +5957,7 @@ Enum: `"instant" \| "summary"`
 
 - `{ mode: "instant" }`
 - `{ mode: "summary"; schedule: NcScheduleSchema; split?: NcStateSummarySplitSchema }`
-- `{ mode: "modes"; onActivation: boolean; onDeactivation: boolean; onSchedule?: { schedule: NcScheduleSchema; grouping: NcStateSummarySplitSchema } }`
+- `{ mode: "modes"; onActivation: boolean; onDeactivation: boolean; onSchedule?: { schedule: NcScheduleSchema; grouping: NcStateSummarySplitSchema; verbatim?: boolean } }`
 
 ### `NcSystemEventKindSchema`
 

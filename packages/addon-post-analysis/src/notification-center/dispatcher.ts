@@ -66,6 +66,7 @@ import {
   type NcResolveApplianceCycleFacts,
   durationText,
   ncApplianceCycleVars,
+  ruleCycleFloorReason,
 } from './appliance-cycle.js'
 import { artifactKindForMediaType, type NcArtifactPublishMeta } from './artifact-index.js'
 import { ncClockText } from './clock-text.js'
@@ -1324,6 +1325,28 @@ export class NcDispatcher {
             eventId: entry.recordId,
             durationMs: cycleFacts.durationMs,
             energyKwh: cycleFacts.energyKwh,
+          },
+        },
+      )
+      this.releaseCooldown(entry)
+      return { ok: true }
+    }
+    const cycleFloor = entry.payload.subject.applianceCycle
+    const belowRuleFloor = ruleCycleFloorReason(cycleFloor, cycleFacts)
+    if (belowRuleFloor !== null) {
+      this.deps.logger.info(
+        'notification dropped: the finished appliance cycle is below the rule floor',
+        {
+          tags: { deviceId: cycleFloor?.deviceId ?? entry.deviceId },
+          meta: {
+            reason: belowRuleFloor,
+            ruleId: entry.ruleId,
+            targetId: target.id,
+            eventId: entry.recordId,
+            durationMs: cycleFacts.durationMs,
+            energyKwh: cycleFacts.energyKwh,
+            minDurationSec: cycleFloor?.minDurationSec ?? null,
+            minEnergyKwh: cycleFloor?.minEnergyKwh ?? null,
           },
         },
       )

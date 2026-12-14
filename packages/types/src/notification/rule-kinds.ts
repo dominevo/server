@@ -195,6 +195,8 @@ const NO_SENSOR_EDGE =
   'An occupancy edge is a count crossing, not a sensor reading: it has no raise or clear, so this choice could never narrow it.'
 const NO_SENSOR_DWELL =
   'An occupancy edge is a count crossing, not a sensor held in a state: it has no level to stay in, so a dwell could never fire.'
+const NO_APPLIANCE_CYCLE =
+  'An occupancy edge is not a finished appliance cycle: it has no run to measure, so a cycle floor could never apply.'
 const OCCUPANCY_SOURCE =
   'An occupancy edge is always produced by the pipeline, so any other source can never match and “pipeline” narrows nothing.'
 const AUDIO_SOURCE =
@@ -242,6 +244,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
       eventTypeTokens: NO_EVENT_TOKEN,
       sensorTransition: NO_SENSOR_EDGE,
       sensorDwell: NO_SENSOR_DWELL,
+      applianceCycle: NO_APPLIANCE_CYCLE,
       source: OCCUPANCY_SOURCE,
     },
     editable: true,
