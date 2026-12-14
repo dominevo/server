@@ -10553,6 +10553,24 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.forgetHostKey(methodInput as any)
       }),
+    listMyShells: protectedProcedure
+      .input(netHostsCapability.methods.listMyShells.input.loose())
+      .output(netHostsCapability.methods.listMyShells.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-hosts', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listMyShells(methodInput as any)
+      }),
+    closeShell: protectedProcedure
+      .input(netHostsCapability.methods.closeShell.input.loose())
+      .output(netHostsCapability.methods.closeShell.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-hosts', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.closeShell(methodInput as any)
+      }),
   })
 }
 

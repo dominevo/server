@@ -245,6 +245,49 @@ export const NetConnectionTestSchema = z.object({
 })
 export type NetConnectionTest = z.infer<typeof NetConnectionTestSchema>
 
+/** The open-shell limits of the hub terminal, as the hub enforces them (planning#1247). */
+export const NetShellLimitsSchema = z.object({
+  /** Open shells one person holds on one host. */
+  perHost: z.number().int().positive(),
+  /** Open shells one person holds, an administrator included. */
+  perUser: z.number().int().positive(),
+  /** Open shells on the whole hub. */
+  hub: z.number().int().positive(),
+})
+export type NetShellLimits = z.infer<typeof NetShellLimitsSchema>
+
+/** How a shell that ended while nobody was attached, ended. */
+export const NetShellExitSchema = z.object({
+  code: z.number().int().optional(),
+  signal: z.string().optional(),
+})
+
+/** One shell the hub holds for its owner. `sessionId` is the key that re-attaches it. */
+export const NetShellSchema = z.object({
+  sessionId: z.string().min(1),
+  hostId: z.string().min(1),
+  startedAt: z.number().int().nonnegative(),
+  lastActivityAt: z.number().int().nonnegative(),
+  /** A socket is attached right now. */
+  attached: z.boolean(),
+  /** When the hub ends a detached shell nobody re-attached. */
+  detachedUntil: z.number().int().nonnegative().optional(),
+  /** The shell already ended; its tail waits to be replayed once. */
+  exited: NetShellExitSchema.optional(),
+})
+export type NetShell = z.infer<typeof NetShellSchema>
+
+export const NetShellListSchema = z.object({
+  shells: z.array(NetShellSchema).readonly(),
+  limits: NetShellLimitsSchema,
+  inUse: z.object({
+    /** The caller's own open shells, held ones included. */
+    user: z.number().int().nonnegative(),
+    hub: z.number().int().nonnegative(),
+  }),
+})
+export type NetShellList = z.infer<typeof NetShellListSchema>
+
 /**
  * Every method of the registry is the caller's own business: the router injects the verified
  * caller, a person needs the Net tools feature, and the provider answers only for records the
@@ -287,7 +330,10 @@ export const netHostsCapability = {
       ...OWN,
     }),
     /** One of the caller's own hosts, or `null` for an id that is not theirs or does not exist. */
-    getHost: method(HostIdInput, NetHostSchema.nullable(), { kind: 'query', ...OWN }),
+    getHost: method(HostIdInput, NetHostSchema.nullable(), {
+      kind: 'query',
+      ...OWN,
+    }),
     /** Add a host to the caller's own list; its sign-in must be one of the caller's own. */
     createHost: method(NetHostInputSchema, NetHostSchema, {
       kind: 'mutation',
@@ -417,6 +463,17 @@ export const netHostsCapability = {
       kind: 'mutation',
       ...OWN,
     }),
+    /** The caller's own open terminal shells, the ones held after a dropped socket included, with the limits. */
+    listMyShells: method(z.object({}), NetShellListSchema, {
+      kind: 'query',
+      ...OWN,
+    }),
+    /** End one of the caller's own shells at once; `closed: false` for an id that is not theirs or is gone. */
+    closeShell: method(
+      z.object({ sessionId: z.string().min(1) }),
+      z.object({ closed: z.boolean() }),
+      { kind: 'mutation', ...OWN },
+    ),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.CLUSTER },
 } as const satisfies CapabilityDefinition

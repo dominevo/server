@@ -1282,6 +1282,13 @@ export {
   type NetShareProtocol,
   NetShareProtocolSchema,
   NetShareSchema,
+  type NetShell,
+  NetShellExitSchema,
+  type NetShellLimits,
+  NetShellLimitsSchema,
+  type NetShellList,
+  NetShellListSchema,
+  NetShellSchema,
   type NetTrustResult,
   NetTrustResultSchema,
 } from './net-hosts.cap.js'

@@ -4,7 +4,7 @@
 
 # Decisions
 
-1145 architecture decision records. One file per decision, never
+1146 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1160,6 +1160,7 @@ that rots.
 | D1180 | [A transfer between shares is a hub job whose bytes pass through the hub and whose state is a ledger](adr-1180-a-transfer-between-shares-is-a-hub-job-whose-bytes-pass-through-the-hub-and-whose-state-is-a-ledger.md) | ✅ accepted | 2026-12-14 |
 | D1181 | [An SMB share is served by a Python worker on the node that reaches it, and a node that cannot refuses by name](adr-1181-an-smb-share-is-served-by-a-python-worker-on-the-node-that-reaches-it-and-a-node-that-cannot-refuses-by-name.md) | ✅ accepted | 2026-12-14 |
 | D1184 | [A web client off the hub's origin opens an addon socket with a one-shot, route-bound ticket minted by an authenticated call](adr-1184-a-web-client-off-the-hub-origin-opens-an-addon-socket-with-a-one-shot-route-bound-ticket.md) | 💭 proposed | 2026-12-14 |
+| D1185 | [A dropped terminal socket detaches the shell; the hub holds it for a grace window and a re-attach replays its tail](adr-1185-a-dropped-terminal-socket-detaches-the-shell-and-the-hub-holds-it-for-a-grace-window.md) | 💭 proposed | 2026-12-14 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

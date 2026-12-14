@@ -2441,6 +2441,12 @@ export const useNetHostsTrustHostKey: typeof trpc.netHosts.trustHostKey.useMutat
 /** Generated alias around `trpc.netHosts.forgetHostKey.useMutation`. */
 export const useNetHostsForgetHostKey: typeof trpc.netHosts.forgetHostKey.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.forgetHostKey.useMutation)
 
+/** Generated alias around `trpc.netHosts.listMyShells.useQuery`. */
+export const useNetHostsListMyShells: typeof trpc.netHosts.listMyShells.useQuery = /*#__PURE__*/ alias(() => trpc.netHosts.listMyShells.useQuery)
+
+/** Generated alias around `trpc.netHosts.closeShell.useMutation`. */
+export const useNetHostsCloseShell: typeof trpc.netHosts.closeShell.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.closeShell.useMutation)
+
 /** Generated alias around `trpc.networkAccess.start.useMutation`. */
 export const useNetworkAccessStart: typeof trpc.networkAccess.start.useMutation = /*#__PURE__*/ alias(() => trpc.networkAccess.start.useMutation)
 
