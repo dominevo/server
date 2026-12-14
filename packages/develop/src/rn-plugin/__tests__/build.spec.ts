@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -62,6 +62,34 @@ describe('buildRnPlugin', () => {
     expect(asked.every((id) => (RN_PLUGIN_HOST_MODULES as readonly string[]).includes(id))).toBe(
       true,
     )
+  })
+  it('takes a dependency by its `module` export: the per-file build, so what is not imported is not bundled', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'rn-plugin-conditions-'))
+    try {
+      const pkg = join(root, 'node_modules', 'dual-build')
+      mkdirSync(pkg, { recursive: true })
+      writeFileSync(
+        join(pkg, 'package.json'),
+        JSON.stringify({
+          name: 'dual-build',
+          sideEffects: false,
+          exports: { '.': { module: './per-file.mjs', import: './whole.mjs' } },
+        }),
+      )
+      writeFileSync(join(pkg, 'per-file.mjs'), "export const marker = 'PER_FILE_BUILD'\n")
+      writeFileSync(join(pkg, 'whole.mjs'), "export const marker = 'WHOLE_BUILD'\n")
+      const entry = join(root, 'entry.ts')
+      writeFileSync(
+        entry,
+        "import { marker } from 'dual-build'\nexport const hostApi = 1\nexport default function App(): string {\n  return marker\n}\n",
+      )
+      await buildRnPlugin({ entry, outDir: join(root, 'out') })
+      const src = readFileSync(join(root, 'out', 'index.native.js'), 'utf8')
+      expect(src).toContain('PER_FILE_BUILD')
+      expect(src).not.toContain('WHOLE_BUILD')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
   it('turns a dynamic import() into a require: the phone runtime cannot evaluate import() in a bundle', async () => {
     const lazyOut = mkdtempSync(join(tmpdir(), 'rn-plugin-lazy-'))

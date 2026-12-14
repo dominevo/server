@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- build-rn-plugin takes a dependency by its module export, so an app bundles only the files it imports from a package that ships a per-file build
+
 ## [0.1.12] - 2026-12-13
 
 ### Changed

@@ -122,6 +122,13 @@ export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly
       // A bundled dependency reads `process.env.NODE_ENV`; a browser has no `process`, so it is inlined.
       define: { 'process.env.NODE_ENV': '"production"' },
       mainFields: ['module', 'main'],
+      // `neutral` turns no export condition on: a dependency that offers a per-file ES build under
+      // `module` (next to a single-file `import`) would be bundled whole, top-level work included, and
+      // `sideEffects: false` could drop none of it. One import of a small helper carried megabytes.
+      conditions: ['module'],
+      // A per-file build imports its siblings for their side effects too; a package that declares
+      // `sideEffects: false` has none, and esbuild says so once per dropped import (hundreds of lines).
+      logOverride: { 'ignored-bare-import': 'silent' },
       jsx: 'transform',
       jsxFactory: 'React.createElement',
       jsxFragment: 'React.Fragment',
