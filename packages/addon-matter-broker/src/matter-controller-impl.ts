@@ -493,13 +493,13 @@ export class MatterJsController implements MatterController {
   }
 
   /** Invoke an outbound cluster command on a commissioned node's endpoint. */
-  async invokeCommand(invocation: MatterCommandInvocation): Promise<void> {
+  async invokeCommand(invocation: MatterCommandInvocation): Promise<unknown> {
     const server = this.#requireServer('invokeCommand')
     const peer = this.#findPeer(server, invocation.nodeId)
     if (peer === null) {
       throw new Error(`matter-broker: node ${invocation.nodeId} not commissioned`)
     }
-    await invokeNodeCommand({
+    return invokeNodeCommand({
       rootEndpoint: peer.rootEndpoint,
       endpointId: invocation.endpointId,
       clusterId: invocation.clusterId,

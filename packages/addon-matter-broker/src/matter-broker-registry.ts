@@ -272,10 +272,10 @@ export class MatterBrokerRegistry {
   }
 
   /** Route an outbound cluster command to the broker's live controller. */
-  async invokeCommand(brokerId: string, invocation: MatterCommandInvocation): Promise<void> {
+  async invokeCommand(brokerId: string, invocation: MatterCommandInvocation): Promise<unknown> {
     const mgr = this.#managers.get(brokerId)
     if (!mgr) throw new Error(`MatterBrokerRegistry: unknown broker id "${brokerId}"`)
-    await mgr.invokeCommand(invocation)
+    return mgr.invokeCommand(invocation)
   }
 
   /** Route a cluster read to the broker's live controller. */

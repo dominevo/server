@@ -28,7 +28,9 @@ import {
   createEvent,
   conventionalEventVocabulary,
   type EventEmitterStatus,
+  type DevicePrincipal,
   type EventFire,
+  type LockOperation,
   type ValveStatus,
   HvacModeSchema,
   type BatteryStatus,
@@ -45,7 +47,13 @@ import {
 } from '@dominevo/types'
 import { matterCommands, matterNodes } from '../matter-gateway.js'
 import type { MatterAttributeReport, MatterEventReport } from '../matter-controller.js'
-import { decodeMatterEvent, LOCK_EVENT_TYPES, SWITCH_EVENT_TYPES } from '../matter-event-decode.js'
+import {
+  decodeMatterEvent,
+  LOCK_EVENT_TYPES,
+  SWITCH_EVENT_TYPES,
+  type LockPrincipalDraft,
+} from '../matter-event-decode.js'
+import { LockUserNameCache, userNameOfResponse } from '../matter-lock-user-names.js'
 import { decodeMatterAttribute, MatterAttributeId } from '../matter-attr-decode.js'
 import {
   isLeakEndpoint,
@@ -158,6 +166,13 @@ const CAP_SLICE_NAME: Readonly<Record<MatterEndpointCap, string>> = {
 /** An event older than this on arrival is a resubscribe replay, not news. */
 const EVENT_MAX_AGE_MS = 10 * 60_000
 
+/** The lock events that are an OPERATION of the bolt, and what each one did. */
+const LOCK_OPERATION_OF_EVENT: ReadonlyMap<string, LockOperation['operation']> = new Map([
+  ['locked', 'lock'],
+  ['unlocked', 'unlock'],
+  ['unlatched', 'unlatch'],
+])
+
 /** Cold-start climate-control slice (no readings yet). */
 const COLD_CLIMATE: ClimateControlStatus = {
   mode: 'off',
@@ -210,6 +225,8 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
   private batteryPercentSeen = false
   private eventSeq = 0
   private eventCount = 0
+  /** The lock's own user names (D224); `null` on an endpoint that is not a lock. */
+  private readonly lockUsers: LockUserNameCache | null
 
   constructor(ctx: DeviceContext, derived?: MatterEndpointDerivedFacts) {
     const persisted = matterEndpointSchema.parse(ctx.persistedConfig ?? {})
@@ -225,6 +242,7 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       : persisted.powerSourceEndpointId
     this.lockUnbolting = (derived ? derived.lockUnbolting : persisted.lockUnbolting) === true
     this.caps = (derived ? derived.capabilities : persisted.capabilities).filter(isKnownCap)
+    this.lockUsers = this.caps.includes('lock-control') ? this.newLockUserNames() : null
     this.booleanState = isLeakEndpoint({ deviceTypeIds: persisted.deviceTypeIds })
       ? 'flood'
       : 'contact'
@@ -545,7 +563,21 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       this.ctx.logger.info('Matter event dropped: ' + decoded.reason, { tags, meta })
       return
     }
-    this.emitFire(decoded.eventType, decoded.data, event.timestampMs ?? Date.now())
+    if (decoded.kind === 'user-change') {
+      // Not an access event: the cached name of that slot may be stale, ask again on the next use.
+      this.lockUsers?.invalidate(decoded.userIndex)
+      this.ctx.logger.debug('Matter lock user table changed: cached name dropped', {
+        tags,
+        meta: { ...meta, userIndex: decoded.userIndex },
+      })
+      return
+    }
+    this.emitFire(
+      decoded.eventType,
+      decoded.data,
+      event.timestampMs ?? Date.now(),
+      this.principalOf(decoded.principal),
+    )
   }
 
   /** DoorLockAlarm LockJammed: the authoritative jam signal. Stays until a LockState clears it. */
@@ -562,6 +594,7 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
     eventType: string,
     data: Readonly<Record<string, unknown>>,
     timestamp: number,
+    principal?: DevicePrincipal,
   ): void {
     if (!this.registeredCaps.has('event-emitter')) return
     const fire: EventFire = {
@@ -570,6 +603,7 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       data: { ...data },
       timestamp,
       seq: ++this.eventSeq,
+      ...(principal !== undefined ? { principal } : {}),
     }
     this.ctx.eventBus.emit(
       createEvent(
@@ -585,6 +619,55 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
     )
     this.eventCount += 1
     this.runtimeState.setCapState('event-emitter', this.eventStatus(fire))
+    this.recordLastOperation(eventType, principal ?? null, fire.timestamp)
+  }
+
+  /**
+   * The draft's user slot with the NAME the lock gave it, frozen now. A miss names nobody
+   * yet (`null`) and never delays the fire: the lookup runs in the background and fills the
+   * cache for the next operation.
+   */
+  private principalOf(draft: LockPrincipalDraft | undefined): DevicePrincipal | undefined {
+    if (draft === undefined) return undefined
+    const index = draft.userRef === null ? null : Number(draft.userRef)
+    const name = index === null || this.lockUsers === null ? null : this.lockUsers.nameFor(index)
+    return { ...draft, name }
+  }
+
+  /**
+   * The lock slice's `lastOperation`, from the same event as the fire: a fire is droppable
+   * telemetry (D8), the slice is what a reader asks. Only an operation that happened counts
+   * (a refusal or a user event is not one).
+   */
+  private recordLastOperation(
+    eventType: string,
+    principal: DevicePrincipal | null,
+    at: number,
+  ): void {
+    if (!this.registeredCaps.has('lock-control')) return
+    const operation = LOCK_OPERATION_OF_EVENT.get(eventType)
+    if (operation === undefined) return
+    const lastOperation: LockOperation = { operation, at, principal }
+    this.runtimeState.patchCapState('lock-control', { lastOperation })
+  }
+
+  private newLockUserNames(): LockUserNameCache {
+    return new LockUserNameCache({
+      lookup: async (userIndex) =>
+        userNameOfResponse(await this.invoke(MatterClusterId.DoorLock, 'getUser', { userIndex })),
+      onFailure: (userIndex, error) => {
+        this.ctx.logger.warn('Matter lock user name lookup failed; not asked again for a while', {
+          tags: { deviceId: this.id },
+          meta: { nodeId: this.nodeId, endpointId: this.endpointId, userIndex, error },
+        })
+      },
+      onResolved: (userIndex, named) => {
+        this.ctx.logger.debug('Matter lock user name looked up', {
+          tags: { deviceId: this.id },
+          meta: { nodeId: this.nodeId, endpointId: this.endpointId, userIndex, named },
+        })
+      },
+    })
   }
 
   /** The event tokens this endpoint can fire, by the cluster it carries. */
@@ -607,8 +690,8 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
     clusterId: number,
     commandName: string,
     args?: Record<string, unknown>,
-  ): Promise<void> {
-    await matterCommands.invoke(this.brokerId, {
+  ): Promise<unknown> {
+    return matterCommands.invoke(this.brokerId, {
       nodeId: this.nodeId,
       endpointId: this.endpointId,
       clusterId,

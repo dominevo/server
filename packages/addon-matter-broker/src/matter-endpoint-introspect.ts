@@ -216,7 +216,7 @@ export async function invokeNodeCommand(input: {
   readonly clusterId: number
   readonly commandName: string
   readonly args?: Record<string, unknown>
-}): Promise<void> {
+}): Promise<unknown> {
   const { rootEndpoint, endpointId, clusterId, commandName, args } = input
   const root = asDynamicEndpoint(rootEndpoint)
   if (root === null) throw new Error('matter-broker: node has no readable endpoints')
@@ -238,7 +238,7 @@ export async function invokeNodeCommand(input: {
   if (fn === null) {
     throw new Error(`matter-broker: command '${commandName}' unavailable on '${behaviorId}'`)
   }
-  await fn(args ?? {})
+  return fn(args ?? {})
 }
 
 /** Narrow an unknown matter.js command entry to a callable, cast-free. */

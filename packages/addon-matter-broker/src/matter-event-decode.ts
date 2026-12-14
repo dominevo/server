@@ -9,6 +9,7 @@
  * caller logs it (D391 — a branch that drops work names why), it never vanishes.
  */
 
+import type { DevicePrincipal, DevicePrincipalMethod } from '@dominevo/types'
 import { MatterClusterId } from './matter-cluster-mapping.js'
 
 /** DoorLock event ids. */
@@ -31,12 +32,30 @@ export const SwitchEventId = {
   MultiPressComplete: 0x06,
 } as const
 
+/**
+ * Who a lock operation names, before the user's NAME is looked up: the name lives in
+ * the device's own user cache, never in the event. Only a type and an index are read
+ * from the credentials - a PIN or a template is never part of an event.
+ */
+export type LockPrincipalDraft = Omit<DevicePrincipal, 'name'>
+
 export interface DecodedMatterEvent {
   readonly kind: 'event'
   /** The `event-emitter` token. Stable, kebab-case. */
   readonly eventType: string
   /** Serialisable detail (operation source, user index, press count…). */
   readonly data: Readonly<Record<string, string | number | boolean | null>>
+  /** Who the lock says did it (a lock operation or its refusal), without the name. */
+  readonly principal?: LockPrincipalDraft
+}
+
+/**
+ * DoorLock.LockUserChange: the lock's user table changed. Not an access event: it only
+ * says the cached name of `userIndex` may be stale (`null` = every user).
+ */
+export interface DecodedLockUserChange {
+  readonly kind: 'user-change'
+  readonly userIndex: number | null
 }
 
 export interface DroppedMatterEvent {
@@ -45,7 +64,7 @@ export interface DroppedMatterEvent {
   readonly reason: string
 }
 
-export type MatterEventDecoding = DecodedMatterEvent | DroppedMatterEvent
+export type MatterEventDecoding = DecodedMatterEvent | DecodedLockUserChange | DroppedMatterEvent
 
 /** Every token a DoorLock endpoint can fire — the `event-emitter` vocabulary. */
 export const LOCK_EVENT_TYPES: readonly string[] = [
@@ -104,6 +123,51 @@ const OPERATION_SOURCE: ReadonlyMap<number, string> = new Map([
   [9, 'biometric'],
 ])
 
+/** The user index Matter uses for "every user" in a LockUserChange. */
+const ALL_USERS_INDEX = 0xfffe
+
+/** DoorLock.CredentialTypeEnum -> how the person identified. */
+const CREDENTIAL_METHOD: ReadonlyMap<number, { method: DevicePrincipalMethod; token: string }> =
+  new Map([
+    [0, { method: 'pin', token: 'programming-pin' }],
+    [1, { method: 'pin', token: 'pin' }],
+    [2, { method: 'rfid', token: 'rfid' }],
+    [3, { method: 'fingerprint', token: 'fingerprint' }],
+    [4, { method: 'finger-vein', token: 'finger-vein' }],
+    [5, { method: 'face', token: 'face' }],
+  ])
+
+/** OperationSource -> method, when the event names no credential. */
+const SOURCE_METHOD: ReadonlyMap<string, DevicePrincipalMethod> = new Map([
+  ['manual', 'manual'],
+  ['button', 'manual'],
+  ['remote', 'remote'],
+  ['keypad', 'pin'],
+  ['rfid', 'rfid'],
+  ['biometric', 'biometric'],
+  ['auto', 'auto'],
+  ['schedule', 'schedule'],
+])
+
+/**
+ * The principal of a lock operation: the user slot (`userIndex`, stringified) and how
+ * they identified - the first credential's TYPE when the lock named one, else the
+ * operation source. Never the credential itself.
+ */
+function lockPrincipal(p: Record<string, unknown>, source: string): LockPrincipalDraft {
+  const userIndex = num(p, 'userIndex')
+  const credentials = Array.isArray(p['credentials']) ? p['credentials'] : []
+  const first: unknown = credentials[0]
+  const credentialType = isRecord(first) ? num(first, 'credentialType') : null
+  const credential = credentialType === null ? undefined : CREDENTIAL_METHOD.get(credentialType)
+  return {
+    kind: 'lock-user',
+    userRef: userIndex === null ? null : String(userIndex),
+    method: credential?.method ?? SOURCE_METHOD.get(source) ?? 'unknown',
+    source: credential !== undefined ? `credential:${credential.token}` : `operation:${source}`,
+  }
+}
+
 /** DoorLock.LockOperationTypeEnum → token. */
 const LOCK_OPERATION: ReadonlyMap<number, string> = new Map([
   [0, 'locked'],
@@ -148,26 +212,29 @@ function decodeLockEvent(eventId: number, p: Record<string, unknown>): MatterEve
       const token = type === null ? undefined : LOCK_OPERATION.get(type)
       if (token === undefined) return { kind: 'dropped', reason: `lock-operation type ${type}` }
       const source = num(p, 'operationSource')
+      const sourceToken =
+        (source !== null ? OPERATION_SOURCE.get(source) : undefined) ?? 'unspecified'
       return {
         kind: 'event',
         eventType: token,
-        data: {
-          source: (source !== null ? OPERATION_SOURCE.get(source) : undefined) ?? 'unspecified',
-          userIndex: num(p, 'userIndex'),
-        },
+        data: { source: sourceToken, userIndex: num(p, 'userIndex') },
+        principal: lockPrincipal(p, sourceToken),
       }
     }
     case DoorLockEventId.LockOperationError: {
       const err = num(p, 'operationError')
       const source = num(p, 'operationSource')
+      const sourceToken =
+        (source !== null ? OPERATION_SOURCE.get(source) : undefined) ?? 'unspecified'
       return {
         kind: 'event',
         eventType: 'operation-error',
         data: {
           error: (err !== null ? OPERATION_ERROR.get(err) : undefined) ?? 'unspecified',
-          source: (source !== null ? OPERATION_SOURCE.get(source) : undefined) ?? 'unspecified',
+          source: sourceToken,
           userIndex: num(p, 'userIndex'),
         },
+        principal: lockPrincipal(p, sourceToken),
       }
     }
     case DoorLockEventId.DoorLockAlarm: {
@@ -187,11 +254,13 @@ function decodeLockEvent(eventId: number, p: Record<string, unknown>): MatterEve
         }
       return { kind: 'event', eventType: token, data: {} }
     }
-    case DoorLockEventId.LockUserChange:
+    case DoorLockEventId.LockUserChange: {
+      const userIndex = num(p, 'userIndex')
       return {
-        kind: 'dropped',
-        reason: 'lock-user-change (credential administration, not an access event)',
+        kind: 'user-change',
+        userIndex: userIndex === null || userIndex === ALL_USERS_INDEX ? null : userIndex,
       }
+    }
     default:
       return { kind: 'dropped', reason: `unknown DoorLock event 0x${eventId.toString(16)}` }
   }

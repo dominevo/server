@@ -139,7 +139,8 @@ export interface MatterController {
   /** Subscribe to Matter events across all nodes. Returns a disposer. */
   subscribeEvents(handler: (event: MatterEventReport) => void): Unsubscribe
   /** Invoke a cluster command on an endpoint (outbound control). */
-  invokeCommand(invocation: MatterCommandInvocation): Promise<void>
+  /** Resolves with the command's response (a command without one answers `undefined`). */
+  invokeCommand(invocation: MatterCommandInvocation): Promise<unknown>
   /** Remove (decommission) a node from this fabric. */
   removeNode(nodeId: string): Promise<void>
   /**
@@ -253,7 +254,7 @@ export class StubMatterController implements MatterController {
     }
   }
 
-  async invokeCommand(_invocation: MatterCommandInvocation): Promise<void> {
+  async invokeCommand(_invocation: MatterCommandInvocation): Promise<unknown> {
     throw new MatterControllerNotWiredError('invokeCommand')
   }
 

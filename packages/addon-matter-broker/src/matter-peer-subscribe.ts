@@ -231,9 +231,11 @@ export function subscribableFromPeer(
           // The result is a one-shot stream: read it once, split by kind.
           const records = await materialiseUpdate(update)
           const reports = await collectAttributeReports(nodeId, records)
-          for (const report of reports) handlers.onReport(report)
           const events = await collectEventReports(nodeId, records)
+          // Events first: a LockOperation says WHO, the LockState it caused follows, so a
+          // reader reacting to the state change already finds the operation (planning#1234).
           for (const event of events) handlers.onEvent(event)
+          for (const report of reports) handlers.onReport(report)
         },
       }
       const result: unknown = await Promise.resolve(

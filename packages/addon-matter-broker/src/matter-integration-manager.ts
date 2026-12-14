@@ -417,8 +417,8 @@ export class MatterIntegrationManager {
   }
 
   /** Invoke an outbound cluster command on the live controller. */
-  async invokeCommand(invocation: MatterCommandInvocation): Promise<void> {
-    await this.requireController().invokeCommand(invocation)
+  async invokeCommand(invocation: MatterCommandInvocation): Promise<unknown> {
+    return this.requireController().invokeCommand(invocation)
   }
 
   /** Read whole clusters off a node through the live controller (a radio round trip). */

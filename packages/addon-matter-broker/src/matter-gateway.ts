@@ -230,22 +230,23 @@ export const matterNodes = new MatterNodeResolver()
  * resolver pattern used for inbound state.
  */
 export class MatterCommandSink {
-  #invoke: ((brokerId: string, invocation: MatterCommandInvocation) => Promise<void>) | null = null
+  #invoke: ((brokerId: string, invocation: MatterCommandInvocation) => Promise<unknown>) | null =
+    null
   #write: ((brokerId: string, write: MatterAttributeWrite) => Promise<void>) | null = null
 
   /** Wire the sink to the live command dispatcher (set once by the addon). */
   setDispatcher(
-    fn: (brokerId: string, invocation: MatterCommandInvocation) => Promise<void>,
+    fn: (brokerId: string, invocation: MatterCommandInvocation) => Promise<unknown>,
   ): void {
     this.#invoke = fn
   }
 
   /** Invoke a cluster command for a broker. Throws when no dispatcher is wired. */
-  async invoke(brokerId: string, invocation: MatterCommandInvocation): Promise<void> {
+  async invoke(brokerId: string, invocation: MatterCommandInvocation): Promise<unknown> {
     if (this.#invoke === null) {
       throw new Error('matter-broker: command sink has no dispatcher wired')
     }
-    await this.#invoke(brokerId, invocation)
+    return this.#invoke(brokerId, invocation)
   }
 
   /** Wire the sink to the live attribute writer (set once by the addon). */

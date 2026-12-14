@@ -43,7 +43,12 @@ describe('decodeMatterEvent', () => {
         eventId: DoorLockEventId.LockOperation,
         value: { lockOperationType: 1, operationSource: 3, userIndex: 2 },
       }),
-    ).toEqual({ kind: 'event', eventType: 'unlocked', data: { source: 'keypad', userIndex: 2 } })
+    ).toEqual({
+      kind: 'event',
+      eventType: 'unlocked',
+      data: { source: 'keypad', userIndex: 2 },
+      principal: { kind: 'lock-user', userRef: '2', method: 'pin', source: 'operation:keypad' },
+    })
   })
 
   it('alarm, operation error and button multi-press', () => {
@@ -73,7 +78,6 @@ describe('decodeMatterEvent', () => {
   it('names the reason for every event it drops', () => {
     const dropped = (clusterId: number, eventId: number, value: unknown) =>
       decodeMatterEvent({ clusterId, eventId, value })
-    expect(dropped(MatterClusterId.DoorLock, 0x04, {})).toMatchObject({ kind: 'dropped' })
     expect(dropped(MatterClusterId.DoorLock, 0x99, {})).toMatchObject({ kind: 'dropped' })
     expect(dropped(MatterClusterId.Switch, SwitchEventId.MultiPressOngoing, {})).toMatchObject({
       kind: 'dropped',
@@ -172,7 +176,7 @@ describe('event to eventBus emission', () => {
 
   it('a dropped event is logged with the deviceId tag and emits nothing (D391)', async () => {
     const fx = await activeEndpoint(lockOnly)
-    matterNodes.recordEvent('b1', lockEvent(DoorLockEventId.LockUserChange, {}))
+    matterNodes.recordEvent('b1', lockEvent(0x99, {}))
     matterNodes.recordEvent(
       'b1',
       lockEvent(
