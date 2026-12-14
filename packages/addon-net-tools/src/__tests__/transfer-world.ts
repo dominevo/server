@@ -123,6 +123,8 @@ export interface World {
   chunkDelayMs: { value: number }
   /** What the node's connector was asked, by operation name. */
   readonly ops: string[]
+  /** Every `<protocol>:<address>` a connector call was routed to. */
+  readonly routed: ReadonlySet<string>
   host(name: string): WorldHost
   /** The pipe's environment, wired to this world's transports. */
   pipeEnv(overrides?: { idleMs?: number }): PipeEnvironment
@@ -141,6 +143,8 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 export async function transferWorld(
   hostNodes: Readonly<Record<string, string>>,
   options: Omit<HubFixtureOptions, 'reach' | 'peerBytes' | 'nodeStreams'> = {},
+  /** The share protocol of a host; every host not named is SFTP. */
+  protocols: Readonly<Record<string, 'sftp' | 'smb'>> = {},
 ): Promise<World> {
   const bytes = await loopbackPeerBytes('hub')
   const pairs = new Map<string, NodeStreamsPair>()
@@ -171,7 +175,9 @@ export async function transferWorld(
   const gate: { hold: Promise<void> | null } = { hold: null }
   const sinkStall: { hold: Promise<void> | null } = { hold: null }
 
+  const routed = new Set<string>()
   const fsOf = (route: NetShareRoute): FakeFs => {
+    routed.add(`${route.protocol}:${route.connection.target.address}`)
     const fs = byAddress.get(route.connection.target.address)
     if (fs === undefined) throw new Error(`no fake host at ${route.connection.target.address}`)
     return fs
@@ -238,6 +244,12 @@ export async function transferWorld(
     throw new Error('unused in a transfer world')
   }
   const reach: ReachPort = {
+    shareBackends: async () => [
+      { protocol: 'sftp', client: 'builtin', state: 'ready', detail: '' },
+      { protocol: 'smb', client: 'python', state: 'ready', detail: '' },
+    ],
+    tcpProbe: async () => ({ kind: 'open', latencyMs: 1 }),
+    reachNodes: async () => [...new Set(Object.values(hostNodes))],
     scanSshHostKey: async () => ({ kind: 'presented', hostKey: keyOf('a') }),
     shareProbe: async () => ({ kind: 'reachable' }),
     sshOfferShell: unused,
@@ -405,13 +417,17 @@ export async function transferWorld(
     const host = await fx.hosts.createHost(
       hostInput({ label: name, address: name, reachNodeId: node, identityId: identity.id }),
     )
+    const protocol = protocols[name] ?? 'sftp'
     const share = await fx.hosts.addShare({
       hostId: host.id,
-      share: shareInput({ protocol: 'sftp', name: 'data', startPath: '/data' }),
+      share: shareInput({ protocol, name: 'data', startPath: '/data' }),
     })
     if (share === null) throw new Error('share not added')
-    await fx.hosts.checkHostKey({ hostId: host.id })
-    await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
+    // An SMB share has no host key to pin.
+    if (protocol === 'sftp') {
+      await fx.hosts.checkHostKey({ hostId: host.id })
+      await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })
+    }
     const fs = new FakeFs()
     byAddress.set(name, fs)
     worldHosts.set(name, { name, node, fs, hostId: host.id, shareId: share.id })
@@ -432,6 +448,7 @@ export async function transferWorld(
     asked,
     chunkDelayMs,
     ops,
+    routed,
     host: (name) => {
       const found = worldHosts.get(name)
       if (found === undefined) throw new Error(`no world host ${name}`)
