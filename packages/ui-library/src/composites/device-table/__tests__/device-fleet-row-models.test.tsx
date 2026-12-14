@@ -17,6 +17,8 @@ const h = vi.hoisted(() => ({ inputs: [] as string[] }))
 
 vi.mock('../../../generated/system-hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../generated/system-hooks')>()),
+  // The Hardware column's full listing of the rows on screen: not under test here.
+  useDeviceManagerListAll: () => ({ data: undefined }),
   useHeroLayoutGetRowModels: (input: { readonly deviceIds: readonly number[] }) => {
     h.inputs.push(JSON.stringify(input.deviceIds))
     return {

@@ -20,7 +20,17 @@ import { DeviceFleetTable, type DeviceFleetTableProps } from '../device-fleet-ta
 import { deviceIntegrationResolver } from '../device-integration'
 
 // The delete confirm asks what the device is used by; here it answers "nothing".
+// What the page's full listing answers for the ids on screen; `null` = unanswered.
+const fullListing = vi.hoisted(() => ({
+  rows: null as readonly Record<string, unknown>[] | null,
+  asked: [] as unknown[],
+}))
+
 vi.mock('../../../generated/system-hooks', () => ({
+  useDeviceManagerListAll: (input: unknown, opts?: { enabled?: boolean }) => {
+    if (opts?.enabled !== false) fullListing.asked.push(input)
+    return { data: opts?.enabled === false ? undefined : (fullListing.rows ?? undefined) }
+  },
   useDeviceManagerGetDeviceUse: () => ({
     isLoading: false,
     data: { references: [], providers: [] },
@@ -60,6 +70,8 @@ beforeAll(() => {
 beforeEach(() => {
   window.history.replaceState(null, '', '/devices')
   localStorage.clear()
+  fullListing.rows = null
+  fullListing.asked = []
 })
 
 const mockTrpc = {
@@ -114,14 +126,20 @@ function search(term: string): void {
 }
 
 const INTEGRATIONS = [
-  { id: 'int_rtsp', addonId: 'rtsp', name: 'RTSP' },
-  { id: 'int_reolink', addonId: 'reolink', name: 'Reolink' },
+  { id: 'int_rtsp', addonId: 'rtsp', name: 'Cantina' },
+  { id: 'int_reolink', addonId: 'reolink', name: 'Casa' },
+  { id: 'int_reolink_2', addonId: 'reolink', name: 'Homehub' },
   // D659: the "Blocks" integration creates composed devices; the addon that
   // SERVES them is `composer`, which is not this integration's addonId.
   { id: 'int_0024', addonId: 'core-blocks', name: 'Blocks' },
 ]
 const integrationOf = deviceIntegrationResolver(INTEGRATIONS)
-const chips = INTEGRATIONS.map((i) => ({ id: i.id, name: i.name }))
+// One entry per integration ADDON, named generically — never one per instance.
+const chips = [
+  { id: 'rtsp', name: 'RTSP' },
+  { id: 'reolink', name: 'Reolink' },
+  { id: 'core-blocks', name: 'Blocks' },
+]
 
 describe('<DeviceFleetTable> rows', () => {
   it('says so when there are no devices', () => {
@@ -201,7 +219,7 @@ describe('<DeviceFleetTable> integration', () => {
       dev(2, { addonId: 'reolink', name: 'B' }),
       dev(3, { addonId: 'reolink', name: 'C' }),
     ]
-    window.history.replaceState(null, '', '/devices?addon=int_reolink')
+    window.history.replaceState(null, '', '/devices?addon=reolink')
     renderTable({ devices, integrationOf, filters: { integrations: chips } })
     expect(screen.getByText('B')).toBeDefined()
     expect(screen.getByText('C')).toBeDefined()
@@ -217,7 +235,7 @@ describe('<DeviceFleetTable> integration', () => {
       }),
       dev(2, { addonId: 'reolink', name: 'B' }),
     ]
-    window.history.replaceState(null, '', '/devices?addon=int_0024')
+    window.history.replaceState(null, '', '/devices?addon=core-blocks')
     renderTable({ devices, integrationOf, filters: { integrations: chips } })
     expect(screen.getByText('Porch (composto)')).toBeDefined()
     expect(screen.queryByText('B')).toBeNull()
@@ -249,7 +267,7 @@ describe('<DeviceFleetTable> integration', () => {
   })
 
   it('a deep-linked integration chip over NOT-YET-KNOWN integrations lists nothing and says loading, never the whole fleet', () => {
-    window.history.replaceState(null, '', '/devices?addon=int_reolink')
+    window.history.replaceState(null, '', '/devices?addon=reolink')
     renderTable({
       devices: [dev(1, { name: 'A' }), dev(2, { addonId: 'reolink', name: 'B' })],
       integrationOf: deviceIntegrationResolver(undefined),
@@ -435,14 +453,14 @@ describe('<DeviceFleetTable> columns', () => {
       .map((th) => th.textContent?.trim())
       .filter((label) => label !== 'Actions')
 
-  it('the devices context shows Name, Type, Hardware, Features and Preview', () => {
+  it('the devices context shows Name, Type, Instance, Hardware, Last seen and Preview — no Features', () => {
     const { container } = renderTable({ devices: [dev(1)] })
     expect(headers(container)).toEqual([
       'Name',
       'Type',
+      'Instance',
       'Hardware',
       'Last seen',
-      'Features',
       'Preview',
     ])
   })
@@ -454,7 +472,7 @@ describe('<DeviceFleetTable> columns', () => {
       integrationOf,
       resolveIntegrationIcon: () => <span data-testid="integ-icon">HA</span>,
     })
-    expect(headers(container)).toEqual(['Name', 'Hardware', 'Last seen', 'Features', 'Preview'])
+    expect(headers(container)).toEqual(['Name', 'Hardware', 'Last seen', 'Preview'])
     expect(screen.queryByTestId('integ-icon')).toBeNull()
   })
 
@@ -468,20 +486,19 @@ describe('<DeviceFleetTable> columns', () => {
     expect(screen.getByTestId('integ-icon')).toBeDefined()
   })
 
-  it('Type, Hardware and Features fold away by breakpoint, header and cell together', () => {
+  it('Type, Instance and Hardware fold away by breakpoint, header and cell together', () => {
     const { container } = renderTable({ devices: [dev(1)] })
     const th = (label: string): HTMLElement | undefined =>
       [...container.querySelectorAll<HTMLElement>('thead th')].find(
         (el) => el.textContent?.trim() === label,
       )
     expect(th('Type')?.className).toContain('hidden lg:table-cell')
-    expect(th('Features')?.className).toContain('hidden md:table-cell')
+    expect(th('Instance')?.className).toContain('hidden xl:table-cell')
     expect(th('Hardware')?.className).toContain('hidden xl:table-cell')
     expect(th('Last seen')?.className).toContain('hidden lg:table-cell')
     const cells = [...container.querySelectorAll<HTMLElement>('tbody tr:first-child td')]
     expect(cells.filter((c) => c.className.includes('hidden lg:table-cell')).length).toBe(2)
-    expect(cells.filter((c) => c.className.includes('hidden md:table-cell')).length).toBe(1)
-    expect(cells.filter((c) => c.className.includes('hidden xl:table-cell')).length).toBe(1)
+    expect(cells.filter((c) => c.className.includes('hidden xl:table-cell')).length).toBe(2)
     expect(th('Name')?.className).not.toContain('hidden')
     expect(th('Preview')?.className).not.toContain('hidden')
   })
@@ -517,6 +534,124 @@ describe('<DeviceFleetTable> columns', () => {
     const { container } = renderTable({ devices: [dev(1)] })
     const all = headers(container)
     expect(all[all.length - 1]).toBe('Preview')
+  })
+})
+
+describe('<DeviceFleetTable> instance column, hardware and type', () => {
+  const column = (container: HTMLElement, header: string): string[] => {
+    const index = [...container.querySelectorAll('thead th')].findIndex(
+      (th) => th.textContent?.trim() === header,
+    )
+    return [...container.querySelectorAll('tbody tr')].map((tr) => {
+      const cell = tr.querySelectorAll('td')[index]
+      // The Hardware cell also holds its (hidden) tooltip dump: read the visible line.
+      return (cell?.querySelector('.truncate') ?? cell)?.textContent?.trim() ?? ''
+    })
+  }
+
+  it('the Instance column names the integration INSTANCE of each row, not its addon', () => {
+    const { container } = renderTable({
+      devices: [
+        dev(1, { addonId: 'reolink', integrationId: 'int_reolink', name: 'A' }),
+        dev(2, { addonId: 'reolink', integrationId: 'int_reolink_2', name: 'B' }),
+        dev(3, { addonId: 'rtsp', name: 'C' }),
+      ],
+      integrationOf,
+      filters: { integrations: chips },
+    })
+    expect(column(container, 'Instance')).toEqual(['Casa', 'Homehub', 'Cantina'])
+  })
+
+  it('the Instance column says unknown while integrations are unanswered, and no integration for an orphan', () => {
+    const pending = renderTable({
+      devices: [dev(1, { integrationId: 'int_reolink' })],
+      integrationOf: deviceIntegrationResolver(undefined),
+    })
+    expect(column(pending.container, 'Instance')).toEqual(['…'])
+    pending.unmount()
+    const { container } = renderTable({
+      devices: [dev(1, { integrationId: 'int_gone' })],
+      integrationOf,
+    })
+    expect(column(container, 'Instance')).toEqual(['No integration'])
+  })
+
+  it('the integration filter lists ONE entry per addon and matches every device of that addon', () => {
+    const devices = [
+      dev(1, { addonId: 'reolink', integrationId: 'int_reolink', name: 'A' }),
+      dev(2, { addonId: 'reolink', integrationId: 'int_reolink_2', name: 'B' }),
+      dev(3, { addonId: 'rtsp', integrationId: 'int_rtsp', name: 'C' }),
+    ]
+    renderTable({ devices, integrationOf, filters: { integrations: chips } })
+    fireEvent.click(screen.getByRole('button', { name: /^Integration/ }))
+    const options = screen.getAllByRole('option').map((o) => o.textContent)
+    expect(options).toEqual(['Reolink (2)', 'RTSP (1)'])
+  })
+
+  it('choosing the addon entry keeps both of its instances', () => {
+    const devices = [
+      dev(1, { addonId: 'reolink', integrationId: 'int_reolink', name: 'A' }),
+      dev(2, { addonId: 'reolink', integrationId: 'int_reolink_2', name: 'B' }),
+      dev(3, { addonId: 'rtsp', integrationId: 'int_rtsp', name: 'C' }),
+    ]
+    window.history.replaceState(null, '', '/devices?addon=reolink')
+    renderTable({ devices, integrationOf, filters: { integrations: chips } })
+    expect(screen.getByText('A')).toBeDefined()
+    expect(screen.getByText('B')).toBeDefined()
+    expect(screen.queryByText('C')).toBeNull()
+  })
+
+  it('Hardware is filled from the full listing of the ids on screen, for rows whose slim metadata is null', () => {
+    fullListing.rows = [
+      { id: 1, metadata: { manufacturer: 'Reolink', model: 'RLC-811A' } },
+      { id: 2, metadata: { manufacturer: 'Hikvision', model: 'DS-2CD2186G2-ISU' } },
+    ]
+    const { container } = renderTable({
+      devices: [dev(1, { metadata: null }), dev(2, { metadata: null }), dev(3, { metadata: null })],
+    })
+    expect(column(container, 'Hardware')).toEqual([
+      'Reolink · RLC-811A',
+      'Hikvision · DS-2CD2186G2-ISU',
+      '—',
+    ])
+    expect(fullListing.asked).toContainEqual({ deviceIds: [1, 2, 3], projection: 'full' })
+  })
+
+  it('asks nothing when every row already carries its metadata', () => {
+    const { container } = renderTable({
+      devices: [dev(1, { metadata: { manufacturer: 'Acme', model: 'X1' } })],
+    })
+    expect(column(container, 'Hardware')).toEqual(['Acme · X1'])
+    expect(fullListing.asked).toEqual([])
+  })
+
+  it('the Type column shows the TRANSLATED type name with its icon, and the name cell keeps one only below lg', () => {
+    const { container } = renderTable({
+      devices: [dev(1, { type: 'camera' }), dev(2, { type: 'water-heater' })],
+    })
+    expect(column(container, 'Type')).toEqual(['Camera', 'Water heater'])
+    const typeCell = container.querySelector('tbody tr td:nth-child(2)')
+    expect(typeCell?.querySelector('svg')).not.toBeNull()
+    const nameCell = container.querySelector('tbody tr td:nth-child(1)')
+    const lead = nameCell?.querySelector('svg')?.closest('span.lg\\:hidden')
+    expect(lead).not.toBeNull()
+  })
+
+  it('the Type and Role filter options carry the catalogue icon', () => {
+    renderTable({
+      devices: [
+        dev(1, { type: 'camera', role: 'floodlight' }),
+        dev(2, { type: 'siren', role: 'alarm-siren' }),
+      ],
+    })
+    fireEvent.click(
+      screen
+        .getAllByRole('button', { name: /^Type/ })
+        .filter((b) => b.closest('thead') === null)[0] as HTMLElement,
+    )
+    for (const option of screen.getAllByRole('option')) {
+      expect(option.querySelector('svg')).not.toBeNull()
+    }
   })
 })
 

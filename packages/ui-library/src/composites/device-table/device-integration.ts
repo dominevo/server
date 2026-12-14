@@ -46,6 +46,8 @@ export interface DeviceIntegrationLink {
 export interface DeviceIntegrationRef {
   readonly id: string
   readonly addonId: string
+  /** The instance's own name ("Casa"), when the list carries it. */
+  readonly name?: string | null
 }
 
 export type DeviceIntegrationResolution<I extends DeviceIntegrationRef = DeviceIntegrationRef> =

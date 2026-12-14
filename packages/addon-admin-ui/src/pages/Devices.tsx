@@ -9,15 +9,15 @@
  *     `listAll` snapshot — no per-row round-trips).
  *   - Page-level navigation (route to `/devices/:id`).
  *
- * Filtering, search, view toggle, pagination, and accessory grouping
+ * Filtering, search, pagination, and accessory grouping
  * all live inside `<DeviceFleetTable>` (see Phase 2 Task 12).
  */
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import { devicePath } from '@dominevo/types'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Camera, AlertTriangle, LayoutList, Layers, Plug, Plus } from 'lucide-react'
+import { Camera, AlertTriangle, Plug, Plus } from 'lucide-react'
 import {
   Button,
   DeviceFleetTable,
@@ -31,21 +31,16 @@ import {
   useIntegrationsList,
   useSystem,
   useIntegrationsGetAvailableTypes,
-  ViewSwitch,
-  type ViewSwitchOption,
 } from '@dominevo/ui-library'
 
 import { useEventInvalidation } from '../hooks/useEventInvalidation'
 import { useAdminDeviceRemoval } from '../hooks/useAdminDeviceRemoval'
-import { ProviderIcon } from '../components/shared/ProviderIcon'
 import { deviceIntegrationIcon } from '../components/shared/device-integration-icon'
 import { AdminPage } from '../components/AdminPage'
 import { AddDeviceFlow, useAddDeviceFlow } from '../components/devices/AddDeviceFlow'
-import { IntegrationGroups } from '../components/devices/IntegrationGroups'
-import { type DevicesView, useDevicesView } from '../components/devices/devices-view-preference'
-import { computeAddDeviceTargets } from '../lib/add-device-targets'
 import { BROWSE_INTEGRATIONS_URL } from '../lib/addon-kind-filter'
 import { useDeviceIntegrationOf } from '../hooks/useDeviceIntegrationOf'
+import { integrationAddonOptions } from './devices-integration-options'
 import { splitOrphanDevices } from './devices-orphan-split'
 
 export function DevicesPage(): ReactNode {
@@ -96,7 +91,6 @@ export function DevicesPage(): ReactNode {
   // surface is migrated to a capability.
   const { data: integrations } = useIntegrationsList(undefined)
   const { data: providerTypes } = useIntegrationsGetAvailableTypes(undefined)
-  const [view, setView] = useDevicesView()
 
   // Batch-mode bulk mutations — wired to the same `deviceManager` caps the
   // per-device surfaces use. Each invalidates the deviceManager query slice on
@@ -169,28 +163,13 @@ export function DevicesPage(): ReactNode {
     [parentById],
   )
 
+  // The filter lists ONE entry per integration ADDON, named generically ("Reolink"),
+  // never one per instance ("Casa", "Homehub"): choosing it matches every device of that
+  // addon. The instance is its own column. Only addons that have an integration appear.
   const integrationOptions = useMemo<readonly DeviceListIntegrationOption[]>(
-    () =>
-      // Chip ids are INTEGRATION ids — matched against `integrationOf(row)`.
-      (integrations ?? []).map((i) => ({
-        id: i.id,
-        name: i.name ?? i.addonId,
-        icon: <ProviderIcon type={i.addonId} size="sm" />,
-      })),
-    [integrations],
+    () => integrationAddonOptions(integrations ?? [], providerTypes ?? []),
+    [integrations, providerTypes],
   )
-
-  const integrationIdOf = useCallback(
-    (device: DeviceItemDevice): string | null => {
-      const hit = integrationOf(device)
-      return hit.kind === 'resolved' ? hit.integration.id : null
-    },
-    [integrationOf],
-  )
-  const viewOptions: readonly ViewSwitchOption<DevicesView>[] = [
-    { id: 'list', label: t('devices.viewList', 'List'), icon: LayoutList },
-    { id: 'integration', label: t('devices.viewByIntegration', 'By integration'), icon: Layers },
-  ]
 
   const batchActions = {
     remove: removal.remove,
@@ -206,16 +185,9 @@ export function DevicesPage(): ReactNode {
       title={t('nav.devices', 'Devices')}
       // The list fills the page and scrolls inside; with orphans listed below
       // the page flows naturally instead and the outer area scrolls.
-      fill={orphanDevices.length === 0 && view === 'list'}
+      fill={orphanDevices.length === 0}
       actions={
         <>
-          <ViewSwitch
-            ariaLabel={t('devices.viewLabel', 'Layout')}
-            value={view}
-            onChange={setView}
-            options={viewOptions}
-            testId="devices-view"
-          />
           <Button variant="outline" size="sm" onClick={() => navigate(BROWSE_INTEGRATIONS_URL)}>
             <Plug className="h-3.5 w-3.5" />
             {t('devices.browseIntegrations', 'Browse integrations')}
@@ -228,36 +200,18 @@ export function DevicesPage(): ReactNode {
       }
     >
       <AddDeviceFlow flow={addFlow} />
-      {view === 'integration' ? (
-        <IntegrationGroups
-          providerTypes={providerTypes ?? null}
-          instances={integrations ?? null}
-          devices={activeDevices}
-          integrationIdOf={integrationIdOf}
-          onAddDevice={addFlow.openAdd}
-          onSetUp={addFlow.openSetup}
-          trpc={system.trpcClient}
-          integrationOf={integrationOf}
-          resolveIntegrationIcon={deviceIntegrationIcon}
-          resolveParent={resolveParent}
-          onNavigate={onNavigate}
-          rowOperation={removal.rowOperation}
-          batchActions={batchActions}
-        />
-      ) : (
-        <DeviceFleetTable
-          context="devices"
-          devices={activeDevices}
-          trpc={system.trpcClient}
-          filters={{ integrations: integrationOptions }}
-          integrationOf={integrationOf}
-          resolveIntegrationIcon={deviceIntegrationIcon}
-          resolveParent={resolveParent}
-          onNavigate={onNavigate}
-          rowOperation={removal.rowOperation}
-          batchActions={batchActions}
-        />
-      )}
+      <DeviceFleetTable
+        context="devices"
+        devices={activeDevices}
+        trpc={system.trpcClient}
+        filters={{ integrations: integrationOptions }}
+        integrationOf={integrationOf}
+        resolveIntegrationIcon={deviceIntegrationIcon}
+        resolveParent={resolveParent}
+        onNavigate={onNavigate}
+        rowOperation={removal.rowOperation}
+        batchActions={batchActions}
+      />
 
       {orphanDevices.length > 0 && (
         <div className="mt-6 space-y-2">

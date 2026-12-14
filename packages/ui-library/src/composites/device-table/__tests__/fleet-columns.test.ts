@@ -7,16 +7,21 @@ import {
 } from '../fleet-columns'
 
 describe('columnsForContext', () => {
-  it('devices context shows name + icon + type + manufacturer + features + previewActions', () => {
+  it('devices context shows name + icon + type + integration instance + manufacturer + previewActions', () => {
     const cols = columnsForContext('devices')
-    expect(cols).toEqual(['name', 'icon', 'type', 'manufacturer', 'features', 'previewActions'])
+    expect(cols).toEqual(['name', 'icon', 'type', 'integration', 'manufacturer', 'previewActions'])
   })
 
-  it('integration-detail hides icon + type but keeps manufacturer', () => {
+  it('has no Functions (features) column in any context', () => {
+    expect(DEVICE_COLUMNS).not.toContain('features')
+    expect(columnsForContext('devices')).not.toContain('features')
+    expect(columnsForContext('integration-detail')).not.toContain('features')
+  })
+
+  it('integration-detail hides icon + type + instance but keeps manufacturer', () => {
     expect(columnsForContext('integration-detail')).toEqual([
       'name',
       'manufacturer',
-      'features',
       'previewActions',
     ])
   })
@@ -47,16 +52,14 @@ describe('columnsForContext', () => {
 })
 
 describe('COLUMN_PRIORITY convention (lower number = kept longer)', () => {
-  it('previewActions outranks both optional columns', () => {
-    expect(COLUMN_PRIORITY.previewActions).toBeLessThan(COLUMN_PRIORITY.features)
+  it('previewActions outranks every optional column', () => {
     expect(COLUMN_PRIORITY.previewActions).toBeLessThan(COLUMN_PRIORITY.type)
+    expect(COLUMN_PRIORITY.previewActions).toBeLessThan(COLUMN_PRIORITY.integration)
   })
 
-  it('optional columns drop manufacturer → type → features (manufacturer > type > features)', () => {
-    // `manufacturer` is now the LEAST important optional column (highest number
-    // → drops first), then `type`, then `features` survives longest.
-    expect(COLUMN_PRIORITY.manufacturer).toBeGreaterThan(COLUMN_PRIORITY.type)
-    expect(COLUMN_PRIORITY.type).toBeGreaterThan(COLUMN_PRIORITY.features)
+  it('optional columns drop manufacturer → integration → type', () => {
+    expect(COLUMN_PRIORITY.manufacturer).toBeGreaterThan(COLUMN_PRIORITY.integration)
+    expect(COLUMN_PRIORITY.integration).toBeGreaterThan(COLUMN_PRIORITY.type)
   })
 })
 
@@ -70,23 +73,8 @@ describe('COLUMN_BREAKPOINT_CLASS (priority-derived, single th/td source)', () =
     expect(COLUMN_BREAKPOINT_CLASS.icon).toBe('')
   })
 
-  it('features is kept longer than type (hidden below md vs below lg)', () => {
-    expect(COLUMN_BREAKPOINT_CLASS.features).toBe('hidden md:table-cell')
+  it('type survives to a narrower width than the instance and the hardware (lg vs xl)', () => {
     expect(COLUMN_BREAKPOINT_CLASS.type).toBe('hidden lg:table-cell')
-  })
-
-  it('breakpoint width order matches the priority order (type drops before features)', () => {
-    // The more-important optional column (lower priority number) must survive to
-    // a NARROWER breakpoint than the less-important one. `features` (md) is
-    // narrower than `type` (lg), so `type` disappears first as width shrinks.
-    const widthRank: Record<string, number> = {
-      '': 0,
-      'hidden md:table-cell': 2,
-      'hidden lg:table-cell': 3,
-    }
-    expect(widthRank[COLUMN_BREAKPOINT_CLASS.type]).toBeGreaterThan(
-      widthRank[COLUMN_BREAKPOINT_CLASS.features] ?? 0,
-    )
-    expect(COLUMN_PRIORITY.type).toBeGreaterThan(COLUMN_PRIORITY.features)
+    expect(COLUMN_BREAKPOINT_CLASS.integration).toBe('hidden xl:table-cell')
   })
 })

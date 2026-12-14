@@ -91,10 +91,40 @@ export interface DeviceItemHeaderProps {
    *  truncated line. The table row sets it: a phone row never cuts a name. */
   readonly fullNameBelowMd?: boolean
   /**
+   * `lg`: the lead icon is drawn below `lg` only; from `lg` up the row's own
+   * Type column carries it (`DeviceLeadIcon`). Default: always drawn.
+   */
+  readonly leadIconFrom?: 'lg'
+  /**
    * Make the name a link (`href`, so open-in-new-tab works). A plain click goes
    * through `onNavigate` (the host router) when given, else follows the href.
    */
   readonly nameLink?: { readonly href: string; readonly onNavigate?: (path: string) => void }
+}
+
+export interface DeviceLeadIconProps {
+  readonly trpc: UseDeviceProxyTrpc
+  readonly device: DeviceItemDevice
+  readonly iconClass: string
+}
+
+/** The device's lead glyph (role or type, a container's primary child, the operator's override) in its running badge. */
+export function DeviceLeadIcon({ trpc, device, iconClass }: DeviceLeadIconProps): ReactNode {
+  // A Container shows its primary child's icon; resolve that child set from the
+  // list-level context rather than a threaded prop.
+  const containerChildren = useContainerChildren(device.id)
+  const roleDefaults = useRoleDisplayDefaults()
+  // Re-render when the lazy glyph table arrives: the override's glyph may not be loaded yet.
+  useIconGlyphsVersion()
+  const Icon = deviceLeadIcon(effectiveIconDevice(device, containerChildren), roleDefaults)
+  const runningSlice = useDeviceState(trpc, device.id, (s) => s.runningState)
+  const runningBadge =
+    runningSlice === undefined || runningSlice.running === null ? null : runningSlice.running
+  return (
+    <RunningBadge running={runningBadge}>
+      <Icon className={iconClass} />
+    </RunningBadge>
+  )
 }
 
 export function DeviceItemHeader({
@@ -113,24 +143,16 @@ export function DeviceItemHeader({
   nameTrailing,
   below,
   fullNameBelowMd = false,
+  leadIconFrom,
   nameLink,
 }: DeviceItemHeaderProps): ReactNode {
   const t = useUiText()
-  // A Container shows its primary child's icon; resolve that child set from the
-  // list-level context rather than a threaded prop.
-  const containerChildren = useContainerChildren(device.id)
-  const roleDefaults = useRoleDisplayDefaults()
-  // Re-render when the lazy glyph table arrives: the override's glyph may not be loaded yet.
-  useIconGlyphsVersion()
-  const Icon = deviceLeadIcon(effectiveIconDevice(device, containerChildren), roleDefaults)
-  const runningSlice = useDeviceState(trpc, device.id, (s) => s.runningState)
-  const runningBadge =
-    runningSlice === undefined || runningSlice.running === null ? null : runningSlice.running
   const slotClass = stacked ? CHEVRON_SLOT_CLASS.stacked : CHEVRON_SLOT_CLASS.horizontal
   const iconClass = cn(
     'text-foreground-subtle flex-shrink-0',
     stacked ? 'h-4 w-4 mt-0.5' : variant === 'minimal' ? 'h-3 w-3' : 'h-3.5 w-3.5',
   )
+  const leadIcon = <DeviceLeadIcon trpc={trpc} device={device} iconClass={iconClass} />
   // The name text + the two secondary lines below it (`#id · stableId`,
   // "Under: <parent>"). They live in the same cell and are governed by the
   // same policy — a full name over an ellipsised parent badge reads as broken.
@@ -192,9 +214,11 @@ export function DeviceItemHeader({
         <span data-testid="chevron-slot" className={cn('flex-shrink-0', slotClass)} />
       ) : null}
 
-      <RunningBadge running={runningBadge}>
-        <Icon className={iconClass} />
-      </RunningBadge>
+      {leadIconFrom === 'lg' ? (
+        <span className="flex-shrink-0 lg:hidden">{leadIcon}</span>
+      ) : (
+        leadIcon
+      )}
 
       <div className="flex-1 min-w-0">
         <div

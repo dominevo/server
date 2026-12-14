@@ -8862,7 +8862,8 @@
       "selectAllShown": "Select all {{count}}",
       "deselectShown": "Deselect shown",
       "perPage": "Rows per page",
-      "lastSeen": "Last seen"
+      "lastSeen": "Last seen",
+      "instance": "Instance"
     },
     "loginForm": {
       "logo": "Logo",

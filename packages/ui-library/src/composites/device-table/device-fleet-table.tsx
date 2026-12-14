@@ -38,10 +38,8 @@ import { DeviceUseSummary } from '../device-use-summary'
 import { DeviceItemActions } from '../device-item/actions'
 import { groupChildrenByLayout } from '../device-item/child-layout'
 import { ContainerChildrenProvider } from '../device-item/container-children-context'
-import { DeviceItemFeatures } from '../device-item/features'
-import { DeviceItemHeader } from '../device-item/header'
+import { DeviceItemHeader, DeviceLeadIcon } from '../device-item/header'
 import {
-  classifyDeviceChildren,
   deviceItemParentOf,
   effectiveOnline,
   effectiveType,
@@ -71,13 +69,15 @@ import {
 } from './fleet-columns'
 import { groupTopLevelAndAccessories } from './group'
 import { hardwareLabel } from './hardware'
+import { deviceTypeLabel } from '../device-meta'
+import { useDeviceHardware, withHardware } from './use-device-hardware'
 import { LastSeen } from '../device-item/last-seen'
 import { LAST_SEEN_COLUMN_CLASS, lastSeenSortValue } from './last-seen-column'
 import { HardwareCell } from './hardware-cell'
 import { rowModelDeviceIds } from './row-model-ids'
 import { useDeviceFilterUrlState } from './url-state'
 
-/** One chip of the integration filter: `id` is the INTEGRATION id, never a device's `addonId` (D659). */
+/** One entry of the integration filter: `id` is the integration ADDON id (`Integration.addonId`) and `name` its generic name ("Reolink"). A device is matched through its RESOLVED integration (D659), never its serving `addonId`. */
 export interface DeviceListIntegrationOption {
   readonly id: string
   readonly name: string
@@ -133,6 +133,10 @@ interface FleetCellContext {
   readonly trpc: UseDeviceProxyTrpc
   readonly context: TableContext
   readonly resolveIntegrationIcon: ((device: DeviceItemDevice) => ReactNode | null) | undefined
+  /** The label of a type: its translated name. */
+  readonly typeLabel: (type: string) => string
+  /** The integration INSTANCE a row belongs to, as the Instance column writes it. */
+  readonly instanceLabel: (device: DeviceItemDevice) => string
   readonly resolveParent: ((parentId: number) => DeviceItemParent | null) | undefined
   readonly onNavigatePath: ((path: string) => void) | undefined
   readonly onOpenDevice: ((deviceId: number) => void) | undefined
@@ -194,6 +198,9 @@ function FleetNameCell({ device, cell, tree, accessory }: FleetNameCellProps): J
         flags={flags}
         parent={parent}
         nameForm={isAccessory ? 'nested' : 'compact'}
+        // The Type column carries the glyph from `lg` up; below it (and for a nested
+        // accessory, which has no Type column) it stays beside the name.
+        {...(cell.context === 'devices' && !isAccessory ? { leadIconFrom: 'lg' as const } : {})}
         integrationIcon={
           cell.context === 'devices' && !isAccessory
             ? (cell.resolveIntegrationIcon?.(device) ?? null)
@@ -371,7 +378,7 @@ function FleetChildRow({
       </div>
       {cell.context === 'devices' && (
         <span className="hidden w-24 shrink-0 whitespace-nowrap text-caption text-foreground-subtle lg:inline">
-          {effectiveType(accessory, undefined)}
+          {cell.typeLabel(effectiveType(accessory, undefined))}
         </span>
       )}
       <FleetControlsCell
@@ -474,12 +481,14 @@ interface FleetColumnArgs {
   readonly onDelete: ((device: DeviceItemDevice) => void | Promise<unknown>) | undefined
   /** While a batch is active a phone tap selects: the sheet is not offered. */
   readonly batchActive: boolean
+  /** A row with the hardware identity the page's full listing answered for it. */
+  readonly withHardware: (device: DeviceItemDevice) => DeviceItemDevice
   readonly headers: {
     readonly name: string
     readonly type: string
+    readonly instance: string
     readonly hardware: string
     readonly lastSeen: string
-    readonly features: string
     readonly preview: string
     readonly actions: string
     readonly delete: string
@@ -487,30 +496,6 @@ interface FleetColumnArgs {
 }
 
 type FleetColumn = (tree: DeviceTableTreeApi<DeviceItemDevice>) => DataColumn<DeviceItemDevice>
-
-function FeaturesCell({
-  device,
-  cell,
-  tree,
-}: {
-  readonly device: DeviceItemDevice
-  readonly cell: FleetCellContext
-  readonly tree: DeviceTableTreeApi<DeviceItemDevice>
-}): JSX.Element {
-  const groups = classifyDeviceChildren(device, tree.childrenOf(device))
-  return (
-    <DeviceItemFeatures
-      trpc={cell.trpc}
-      device={device}
-      flags={resolveFlags({ trpc: cell.trpc, device })}
-      accessoryCount={groups.accessories.length}
-      adoptedCount={groups.adopted.length}
-      partCount={groups.parts.length}
-      primaryCount={groups.primary.length}
-      showFeatureRow
-    />
-  )
-}
 
 /** Phone sheet: everything the phone row does not carry, led by the row's own controls. */
 function SheetActions({
@@ -531,7 +516,7 @@ function SheetActions({
 }
 
 function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
-  const { cell, onDelete, batchActive, headers } = args
+  const { cell, onDelete, batchActive, headers, withHardware: hardwareOf } = args
   const columns: FleetColumn[] = [
     (tree) => ({
       key: 'name',
@@ -542,18 +527,37 @@ function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
     }),
   ]
   if (cell.context === 'devices') {
-    columns.push((tree) => ({
-      key: 'type',
-      mobile: 'hidden',
-      header: headers.type,
-      width: COLUMN_BREAKPOINT_CLASS.type,
-      sortValue: (d) => effectiveType(d, tree.childrenOf(d)).toLowerCase(),
-      render: (d) => (
-        <span className="text-caption text-foreground-subtle">
-          {effectiveType(d, tree.childrenOf(d))}
-        </span>
-      ),
-    }))
+    columns.push(
+      (tree) => ({
+        key: 'type',
+        mobile: 'hidden',
+        header: headers.type,
+        width: COLUMN_BREAKPOINT_CLASS.type,
+        sortValue: (d) => cell.typeLabel(effectiveType(d, tree.childrenOf(d))).toLowerCase(),
+        render: (d) => (
+          <span className="flex items-center gap-1.5 text-caption text-foreground-subtle">
+            <DeviceLeadIcon
+              trpc={cell.trpc}
+              device={d}
+              iconClass="h-3.5 w-3.5 flex-shrink-0 text-foreground-subtle"
+            />
+            <span className="truncate">{cell.typeLabel(effectiveType(d, tree.childrenOf(d)))}</span>
+          </span>
+        ),
+      }),
+      () => ({
+        key: 'integration',
+        mobile: 'hidden',
+        header: headers.instance,
+        width: cn(COLUMN_BREAKPOINT_CLASS.integration, 'w-36 max-w-[9rem]'),
+        sortValue: (d) => cell.instanceLabel(d).toLowerCase(),
+        render: (d) => (
+          <span className="block truncate text-caption text-foreground-subtle">
+            {cell.instanceLabel(d)}
+          </span>
+        ),
+      }),
+    )
   }
   columns.push(
     () => ({
@@ -561,8 +565,8 @@ function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
       mobile: 'hidden',
       header: headers.hardware,
       width: cn(COLUMN_BREAKPOINT_CLASS.manufacturer, 'w-40 max-w-[10rem]'),
-      sortValue: (d) => hardwareLabel(d)?.toLowerCase() ?? null,
-      render: (d) => <HardwareCell device={d} />,
+      sortValue: (d) => hardwareLabel(hardwareOf(d))?.toLowerCase() ?? null,
+      render: (d) => <HardwareCell device={hardwareOf(d)} />,
     }),
     () => ({
       key: 'lastSeen',
@@ -571,14 +575,6 @@ function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
       width: cn(LAST_SEEN_COLUMN_CLASS, 'w-32'),
       sortValue: (d) => lastSeenSortValue(d.lastSeenAt),
       render: (d) => <LastSeen lastSeenAt={d.lastSeenAt} bare />,
-    }),
-    (tree) => ({
-      key: 'features',
-      mobile: 'hidden',
-      header: headers.features,
-      width: cn(COLUMN_BREAKPOINT_CLASS.features, 'w-32'),
-      notSortableReason: headers.features,
-      render: (d) => <FeaturesCell device={d} cell={cell} tree={tree} />,
     }),
     (tree) => ({
       key: 'preview',
@@ -665,14 +661,32 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
     (device: DeviceItemDevice): DeviceTableIntegration | null => {
       const found = resolve(device)
       if (found.kind !== 'resolved') return null
-      const named = integrationOptions?.find((o) => o.id === found.integration.id)
+      // The filter lists one entry per integration ADDON ("Reolink"), whatever
+      // the instance ("Casa", "Homehub"); the Instance column names the instance.
+      const named = integrationOptions?.find((o) => o.id === found.integration.addonId)
       return {
-        id: found.integration.id,
-        label: named?.name ?? found.integration.id,
+        id: found.integration.addonId,
+        label: named?.name ?? found.integration.addonId,
       }
     },
     [resolve, integrationOptions],
   )
+  const instanceLabel = useCallback(
+    (device: DeviceItemDevice): string => {
+      const found = resolve(device)
+      switch (found.kind) {
+        case 'resolved':
+          return found.integration.name ?? found.integration.id
+        case 'unknown':
+          return '…'
+        case 'orphan':
+        case 'unlinked':
+          return t('uiLibrary.deviceTable.noIntegration', 'No integration')
+      }
+    },
+    [resolve, t],
+  )
+  const typeLabel = useCallback((type: string): string => deviceTypeLabel(type, t), [t])
 
   // A parent context locking one integration narrows the rows themselves.
   const rows = useMemo(
@@ -708,6 +722,8 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
         resolveIntegrationIcon === undefined
           ? undefined
           : (d) => resolveIntegrationIcon(d, resolve(d)),
+      typeLabel,
+      instanceLabel,
       resolveParent,
       onNavigatePath,
       onOpenDevice: onNavigate,
@@ -716,6 +732,8 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
     [
       trpc,
       context,
+      typeLabel,
+      instanceLabel,
       resolveIntegrationIcon,
       resolve,
       resolveParent,
@@ -723,26 +741,6 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
       onNavigate,
       renderRowAction,
     ],
-  )
-
-  const columns = useMemo(
-    () =>
-      fleetColumns({
-        cell,
-        onDelete: onDeleteDevice,
-        batchActive,
-        headers: {
-          name: t('uiLibrary.deviceTable.name', 'Name'),
-          type: t('uiLibrary.deviceTable.type', 'Type'),
-          hardware: t('uiLibrary.deviceTable.hardware', 'Hardware'),
-          lastSeen: t('uiLibrary.deviceTable.lastSeen', 'Last seen'),
-          features: t('uiLibrary.deviceTable.features', 'Features'),
-          preview: t('uiLibrary.deviceTable.preview', 'Preview'),
-          actions: t('uiLibrary.deviceFleet.actions', 'Actions'),
-          delete: t('uiLibrary.deviceFleet.delete', 'Delete'),
-        },
-      }),
-    [cell, onDeleteDevice, batchActive, t],
   )
 
   // Containers, their accessories and the model ids a page of rows needs are
@@ -762,6 +760,35 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
         : rows,
     )
   }, [])
+  // The Hardware column reads `metadata`, which a slim listing never carries: the rows
+  // on screen are asked for it (see `use-device-hardware.ts`).
+  const hardware = useDeviceHardware(visible ?? all.topLevel.slice(0, pageSize))
+  const hardwareOf = useCallback(
+    (device: DeviceItemDevice): DeviceItemDevice => withHardware(device, hardware),
+    [hardware],
+  )
+
+  const columns = useMemo(
+    () =>
+      fleetColumns({
+        cell,
+        onDelete: onDeleteDevice,
+        batchActive,
+        withHardware: hardwareOf,
+        headers: {
+          name: t('uiLibrary.deviceTable.name', 'Name'),
+          type: t('uiLibrary.deviceTable.type', 'Type'),
+          instance: t('uiLibrary.deviceTable.instance', 'Instance'),
+          hardware: t('uiLibrary.deviceTable.hardware', 'Hardware'),
+          lastSeen: t('uiLibrary.deviceTable.lastSeen', 'Last seen'),
+          preview: t('uiLibrary.deviceTable.preview', 'Preview'),
+          actions: t('uiLibrary.deviceFleet.actions', 'Actions'),
+          delete: t('uiLibrary.deviceFleet.delete', 'Delete'),
+        },
+      }),
+    [cell, onDeleteDevice, batchActive, hardwareOf, t],
+  )
+
   const modelIds = useMemo(
     () => rowModelDeviceIds(visible ?? all.topLevel.slice(0, pageSize), all.accessoriesByParent),
     [visible, all, pageSize],
@@ -821,7 +848,7 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
                 : {})}
               integrationOf={rowIntegration}
               onVisibleRowsChange={reportVisible}
-              extraSearchText={(d) => [d.stableId]}
+              extraSearchText={(d) => [d.stableId, instanceLabel(d)]}
               filter={{ control: filterControl, trailing: batchToggle }}
               hideFacetGroups={
                 forceIntegrationId === undefined ? [] : [DEVICE_TABLE_INTEGRATION_GROUP]

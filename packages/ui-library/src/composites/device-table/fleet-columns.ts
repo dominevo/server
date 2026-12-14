@@ -19,27 +19,28 @@
  *     previewActions (1) — never hidden; carries the live control + status dot
  *     icon           (2) — integration badge; rendered INSIDE the name cell,
  *                          not a standalone column, so it has no breakpoint
- *     features       (3) — optional; hidden below `md` (kept longer)
- *     type           (4) — optional; hidden below `lg`
+ *     type           (3) — optional; hidden below `lg` (icon + translated name)
+ *     integration    (4) — optional; hidden below `xl` (the INSTANCE name)
  *     manufacturer   (5) — optional; hidden below `xl` (drops FIRST,
  *                          wide-screen-only hardware/identity column)
  *
  *   `COLUMN_BREAKPOINT_CLASS` derives ONE Tailwind visibility class per id and
  *   is the single source used by BOTH the `<th>` and the `<td>`, so a hidden
  *   column folds header + cell in lock-step. The drop order is therefore:
- *   `manufacturer` first (below `xl`), then `type` (below `lg`), then
- *   `features` (below `md`) — matching the priority numbers above.
+ *   `manufacturer` and `integration` first (below `xl`), then `type` (below
+ *   `lg`) — matching the priority numbers above.
  */
 
 /** Fixed device-mode column catalog, in render order. `name` is always first.
  *  `manufacturer` sits after `type` — a wide-screen-only hardware/identity
- *  column (manufacturer · model, full metadata in a tooltip). */
+ *  column (manufacturer · model, full metadata in a tooltip). `integration`
+ *  is the integration INSTANCE the device belongs to ("Casa"), not the addon. */
 export const DEVICE_COLUMNS = [
   'name',
   'icon',
   'type',
+  'integration',
   'manufacturer',
-  'features',
   'previewActions',
 ] as const
 
@@ -60,8 +61,8 @@ export type TableContext = 'devices' | 'integration-detail'
  * integrations mix (the all-devices page); `type` only there too.
  */
 const CONTEXT_COLUMNS = {
-  devices: ['name', 'icon', 'type', 'manufacturer', 'features', 'previewActions'],
-  'integration-detail': ['name', 'manufacturer', 'features', 'previewActions'],
+  devices: ['name', 'icon', 'type', 'integration', 'manufacturer', 'previewActions'],
+  'integration-detail': ['name', 'manufacturer', 'previewActions'],
 } satisfies Record<TableContext, readonly DeviceColumnId[]>
 
 export function columnsForContext(ctx: TableContext): readonly DeviceColumnId[] {
@@ -72,15 +73,15 @@ export function columnsForContext(ctx: TableContext): readonly DeviceColumnId[] 
  * Lower number = higher priority (kept longest as width shrinks). `name` = 0
  * (never dropped); `previewActions` = 1 (always visible). The optional
  * columns drop in REVERSE priority order as width shrinks — highest number
- * (`type`) hides first, then `features`. `icon` is a name-cell badge, not a
- * standalone column. See `COLUMN_BREAKPOINT_CLASS` for the derived classes.
+ * hides first. `icon` is a name-cell badge, not a standalone column. See
+ * `COLUMN_BREAKPOINT_CLASS` for the derived classes.
  */
 export const COLUMN_PRIORITY: Record<DeviceColumnId, number> = {
   name: 0,
   previewActions: 1,
   icon: 2,
-  features: 3,
-  type: 4,
+  type: 3,
+  integration: 4,
   // Highest number → drops FIRST as width shrinks. The hardware column is
   // wide-screen-only (visible from `xl` up), so it's the least important and
   // folds away before `type`.
@@ -93,21 +94,20 @@ export const COLUMN_PRIORITY: Record<DeviceColumnId, number> = {
  *
  *   - `name` / `previewActions`: empty string — never hidden (always visible).
  *   - `icon`: empty string — rendered inside the name cell, no standalone cell.
- *   - `features`: `hidden md:table-cell` — visible from `md` up (kept longer).
  *   - `type`: `hidden lg:table-cell` — visible only from `lg` up.
- *   - `manufacturer`: `hidden xl:table-cell` — visible only from `xl` up (drops
- *     first).
+ *   - `integration`, `manufacturer`: `hidden xl:table-cell` — visible only from
+ *     `xl` up (drop first).
  *
  * Drop order as the viewport narrows therefore follows the priority numbers:
- * `manufacturer` (5) disappears below `xl`, then `type` (4) below `lg`, then
- * `features` (3) below `md`.
+ * `manufacturer` (5) and `integration` (4) disappear below `xl`, then `type`
+ * (3) below `lg`. Below `lg` the type survives as its icon in the name cell.
  */
 export const COLUMN_BREAKPOINT_CLASS: Record<DeviceColumnId, string> = {
   name: '',
   previewActions: '',
   icon: '',
-  features: 'hidden md:table-cell',
   type: 'hidden lg:table-cell',
+  integration: 'hidden xl:table-cell',
   // Wide-screen-only: visible from `xl` up. Drops earliest (highest priority
   // number), so on narrower viewports the hardware identity column folds away
   // before `type` — it's the widest, least-critical column.
@@ -118,10 +118,10 @@ export const COLUMN_BREAKPOINT_CLASS: Record<DeviceColumnId, string> = {
  * ── The NAME column pin ───────────────────────────────────────────────────
  *
  * A sticky first column earns its keep only where the remaining columns still
- * fit BESIDE it. Below `md` every optional column is folded away, the table is
+ * fit BESIDE it. Below `lg` every optional column is folded away, the table is
  * NAME + the controls cell and it does not scroll sideways at all (see below),
- * so there is nothing to pin against. The pin starts at `md`, the width at
- * which `features` returns and a column exists to scroll under it.
+ * so there is nothing to pin against. The pin stays at `md`, where the fixed
+ * name width starts, so a table that does overflow keeps the name in view.
  */
 export const NAME_COLUMN_PIN_BREAKPOINT = 'md' as const
 

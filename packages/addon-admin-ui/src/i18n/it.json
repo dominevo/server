@@ -8884,7 +8884,8 @@
       "selectAllShown": "Seleziona tutti ({{count}})",
       "deselectShown": "Deseleziona visibili",
       "perPage": "Righe per pagina",
-      "lastSeen": "Ultima volta visto"
+      "lastSeen": "Ultima volta visto",
+      "instance": "Istanza"
     },
     "loginForm": {
       "logo": "Logo",

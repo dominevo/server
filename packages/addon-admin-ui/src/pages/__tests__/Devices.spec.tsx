@@ -169,13 +169,19 @@ describe('DevicesPage', () => {
     expect(screen.getByText('Backyard')).toBeTruthy()
   })
 
+  it('has no "By integration" view: the integration filter replaces it', () => {
+    render(renderPage())
+    expect(screen.queryByText('By integration')).toBeNull()
+    expect(screen.queryByTestId('devices-view')).toBeNull()
+  })
+
   it('wires batch mode — the "Select" activation button is present', () => {
     render(renderPage())
     expect(screen.getByRole('button', { name: /select/i })).toBeTruthy()
   })
 
   it('files a composer-served device under the integration that CREATED it (Blocks)', () => {
-    window.history.replaceState(null, '', '/devices?addon=int_0024')
+    window.history.replaceState(null, '', '/devices?addon=core-blocks')
     render(renderPage())
     // The Blocks integration filter selects Porch — not Reolink's rows.
     expect(screen.getByText('Porch (composto)')).toBeTruthy()

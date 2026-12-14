@@ -8,7 +8,7 @@
  * Every visible string is a prop: this library carries no translations, and
  * the caller's i18n does.
  */
-import { Search, X } from 'lucide-react'
+import { Search, X, type LucideIcon } from 'lucide-react'
 import { useRef, type JSX, type ReactNode } from 'react'
 import { useSearchFieldHotkey } from '../hotkeys/use-search-field-hotkey'
 import { MultiSelectDropdown, type MultiSelectOption } from './multi-select'
@@ -17,6 +17,15 @@ import {
   type DataTableFacet,
   type DataTableFilterState,
 } from './data-table-filter'
+
+/** `{ icon }` for an option when the group names a glyph for `value`, else nothing. */
+function iconOf(
+  facetIcon: ((value: string) => LucideIcon | undefined) | undefined,
+  value: string,
+): { readonly icon: LucideIcon } | Record<string, never> {
+  const icon = facetIcon?.(value)
+  return icon === undefined ? {} : { icon }
+}
 
 /** One facet group as the bar draws it. */
 export interface DataTableFilterBarGroup {
@@ -27,6 +36,8 @@ export interface DataTableFilterBarGroup {
   readonly selected: readonly string[]
   /** Render a chip's caption. Default: the raw value. */
   readonly facetLabel?: (value: string) => string
+  /** `menu` only: the glyph drawn beside a value's option, when it has one. */
+  readonly facetIcon?: (value: string) => LucideIcon | undefined
   /**
    * `chips` (default): one pressable chip per value, inline. `menu`: ONE
    * chip-sized trigger ("Owner · 2") that opens a checklist — for a group
@@ -139,6 +150,7 @@ export function DataTableFilterBar({
               options={group.facets.map((facet) => ({
                 id: facet.value,
                 label: `${group.facetLabel ? group.facetLabel(facet.value) : facet.value} (${String(facet.count)})`,
+                ...iconOf(group.facetIcon, facet.value),
               }))}
               selected={group.selected}
               renderOption={group.renderOption}

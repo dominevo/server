@@ -23,6 +23,7 @@
  *  - `hideFacetGroups`: a facet a parent context already fixed;
  *  - `rowState` / a column's `table.destructive` for a delete with a loader.
  */
+import type { LucideIcon } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import type { RowOperationState } from '../../hooks/use-row-operations'
@@ -35,7 +36,12 @@ import { Button } from '../../primitives/button'
 import { DataTable, type DataColumn } from '../data-table'
 import type { DataTableFilterState } from '../data-table-filter'
 import { DataTableFilterBar, type DataTableFilterBarGroup } from '../data-table-filter-bar'
-import { deviceRoleLabel, deviceTypeLabel } from '../device-meta'
+import {
+  deviceRoleLabel,
+  deviceRoleMetaOf,
+  deviceTypeLabel,
+  deviceTypeMetaOf,
+} from '../device-meta'
 import { PageSizeSelect } from '../page-size-select'
 import type { TableSortState } from '../table-sort'
 import { TagFilterMenu } from '../tags/tag-filter-bar'
@@ -417,6 +423,12 @@ function DeviceTableBody<T extends DeviceTableRow>({
         ? t('uiLibrary.deviceTable.noIntegration', 'No integration')
         : (integrationLabels.get(value) ?? value),
   }
+  // The glyph the catalogue gives a type or a role, drawn beside its filter option.
+  const groupIcons: Readonly<Record<string, (value: string) => LucideIcon | undefined>> = {
+    [DEVICE_TABLE_TYPE_GROUP]: (value) => deviceTypeMetaOf(value, t).icon,
+    [DEVICE_TABLE_ROLE_GROUP]: (value) =>
+      value === NO_ROLE ? undefined : deviceRoleMetaOf(value, t).icon,
+  }
   const groupCaption: Readonly<Record<string, string>> = {
     [DEVICE_TABLE_TYPE_GROUP]: headers.type,
     [DEVICE_TABLE_ROLE_GROUP]: headers.role,
@@ -430,6 +442,7 @@ function DeviceTableBody<T extends DeviceTableRow>({
       facets: group.facets,
       selected: group.selected,
       facetLabel: groupLabels[group.id] ?? ((value: string): string => value),
+      ...(groupIcons[group.id] === undefined ? {} : { facetIcon: groupIcons[group.id] }),
       display: 'menu',
     }))
 
