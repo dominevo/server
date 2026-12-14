@@ -79,7 +79,9 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
   const renameUser = useLockCredentialsRenameUser()
   const setUserEnabled = useLockCredentialsSetUserEnabled()
   const deleteUser = useLockCredentialsDeleteUser()
-  const setCredential = useLockCredentialsSetCredential()
+  // The PIN is this mutation's `variables`: gcTime 0 keeps the cache from retaining it, and
+  // `reset()` (below) drops it from the hook state the moment the call settles.
+  const setCredential = useLockCredentialsSetCredential({ gcTime: 0 })
   const clearCredential = useLockCredentialsClearCredential()
 
   const [busy, setBusy] = useState(false)
@@ -159,9 +161,13 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
   }
 
   async function submitPin(user: LockUser, pin: string): Promise<void> {
-    await run(() =>
-      setCredential.mutateAsync({ deviceId, userIndex: user.userIndex, kind: 'pin', pin }),
-    )
+    try {
+      await run(() =>
+        setCredential.mutateAsync({ deviceId, userIndex: user.userIndex, kind: 'pin', pin }),
+      )
+    } finally {
+      setCredential.reset()
+    }
   }
 
   const data = status.data

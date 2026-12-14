@@ -2,7 +2,7 @@
  * The Access tab of a lock: the users it lists, the refusal each reason shows, and the
  * PIN's way through (planning#1234).
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -22,7 +22,9 @@ vi.mock('@dominevo/ui-library', async () => {
     ...actual,
     useLockCredentialsGetStatus: () => ({ status: 'success', data: statusData, refetch }),
     useLockCredentialsRefreshUsers: () => ({ mutateAsync: refreshUsers }),
-    useLockCredentialsSetCredential: () => ({ mutateAsync: setCredential }),
+    // A REAL mutation (options pass through), so the cache can be inspected.
+    useLockCredentialsSetCredential: (opts?: { gcTime?: number }) =>
+      useMutation({ mutationFn: (v: unknown) => setCredential(v), ...opts }),
     useLockCredentialsCreateUser: () => ({ mutateAsync: createUser }),
     useLockCredentialsRenameUser: noop,
     useLockCredentialsSetUserEnabled: noop,
@@ -60,8 +62,10 @@ const STATUS = {
   ],
 }
 
+let client = new QueryClient()
+
 function renderTab(): void {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <LockAccessTab deviceId={961} />
@@ -156,5 +160,23 @@ describe('LockAccessTab', () => {
     fireEvent.click(screen.getByTestId('lock-pin-confirm'))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/code 2/))
     expect(document.body.textContent).not.toContain('482910')
+  })
+
+  it('the PIN is not retained as a mutation variable once the call settles', async () => {
+    setCredential.mockResolvedValue({ ok: true, userIndex: 1 })
+    renderTab()
+    fireEvent.click(screen.getByTitle('Actions for Anna'))
+    fireEvent.click(await screen.findByText('Set PIN'))
+    fireEvent.change(await screen.findByTestId('lock-pin-input'), { target: { value: '482910' } })
+    fireEvent.click(screen.getByTestId('lock-pin-confirm'))
+    await waitFor(() => expect(setCredential).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByTestId('lock-pin-dialog')).toBeNull())
+    await waitFor(() => {
+      const kept = client
+        .getMutationCache()
+        .getAll()
+        .map((m) => JSON.stringify(m.state.variables))
+      expect(kept.join('')).not.toContain('482910')
+    })
   })
 })

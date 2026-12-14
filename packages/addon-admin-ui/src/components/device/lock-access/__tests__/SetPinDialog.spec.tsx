@@ -57,4 +57,29 @@ describe('SetPinDialog', () => {
     fireEvent.click(screen.getByTestId('lock-pin-confirm'))
     expect(onSubmit).not.toHaveBeenCalled()
   })
+
+  it('Cancel leaves no PIN behind and never calls the lock', () => {
+    const onSubmit = vi.fn(() => Promise.resolve())
+    const onClose = vi.fn()
+    render(<SetPinDialog userName="Anna" onSubmit={onSubmit} onClose={onClose} />)
+    fireEvent.change(input(), { target: { value: '482910' } })
+    fireEvent.click(screen.getByText('Cancel'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onSubmit).not.toHaveBeenCalled()
+    cleanup()
+    // A reopened dialog starts empty and the old value is nowhere in the page.
+    render(<SetPinDialog userName="Anna" onSubmit={onSubmit} onClose={onClose} />)
+    expect(input().value).toBe('')
+    expect(document.body.textContent).not.toContain('482910')
+  })
+
+  it('Escape closes the dialog and leaves no PIN behind', () => {
+    const onClose = vi.fn()
+    render(<SetPinDialog userName="Anna" onSubmit={vi.fn()} onClose={onClose} />)
+    fireEvent.change(input(), { target: { value: '482910' } })
+    // The library dialog is a native <dialog>: Escape is its `cancel` then `close` event.
+    fireEvent(screen.getByTestId('lock-pin-dialog'), new Event('close'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(document.body.textContent).not.toContain('482910')
+  })
 })
