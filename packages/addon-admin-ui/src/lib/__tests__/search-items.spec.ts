@@ -96,8 +96,8 @@ describe('buildPageSearchItems — renamed pages stay findable by their old name
     expect(hits('Identity')).toContain('Users & access')
   })
 
-  it('"Locations", "Pipeline" and "Data" find their renamed pages', () => {
-    expect(hits('Locations')).toContain('Areas')
+  it('"Locations" finds Settings (Areas is its tab); "Pipeline" and "Data" find their renamed pages', () => {
+    expect(hits('Locations')).toContain('Settings')
     expect(hits('Pipeline')).toContain('Detection')
     expect(hits('Data')).toContain('Storage & backup')
   })
