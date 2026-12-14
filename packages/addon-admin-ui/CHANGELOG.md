@@ -19,11 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Places and Areas moved into Settings as tabs (General, Places, Areas); their old pages and sidebar entries are gone, and searching for them opens Settings.
 - Device pickers no longer offer a device that only reports on itself (battery, link), and the Devices list refreshes when a device registers a capability
 - Device pickers no longer offer a probed device that only reports on itself (battery, link); a device not yet probed is still offered by its type. And the Devices list refreshes when a device registers a capability
-
+- Add device on the Devices page now opens as modals over the page (integration tiles, instance tiles, the Add device modal, setting up a new integration) and never leaves for the Integrations page; the candidate table in the Add device modal fits its dialog so the wheel reaches every row
 
 ### Added
 - A native Admin app in the viewer (administrators only): Home (cluster overview, nodes, node detail with restart and server update), Devices (list, detail, enable, disable, remove, camera switches), Integrations (instances, test, edit, add) and System (addons with updates, logs, users and sessions). The web Admin is unchanged
-
 
 ## [0.1.104] - 2026-12-14
 

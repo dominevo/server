@@ -7,13 +7,10 @@ import {
   DialogTitle,
   EmptyState,
   ErrorBox,
-  SelectorInlineList,
-  type SelectorOption,
   Skeleton,
   useDeviceManagerListAll,
   useIntegrationsGetAvailableTypes,
   useIntegrationsList,
-  useSelectorLabels,
   useUrlQueryParam,
 } from '@dominevo/ui-library'
 import { deviceIntegrationResolver } from '@dominevo/ui-library'
@@ -26,73 +23,81 @@ import { BROWSE_INTEGRATIONS_URL } from '../../lib/addon-kind-filter'
 import {
   addDeviceModeLine,
   addDeviceRoute,
-  addDeviceUrl,
+  type AddDeviceChoice,
   computeAddDeviceTargets,
   countDevicesByIntegration,
-  instanceLabel,
   type AddDeviceTarget,
 } from '../../lib/add-device-targets'
+import { IntegrationCard, IntegrationCardGrid } from '../integrations/integration-card'
 import { ProviderPicker } from '../integrations/ProviderPicker'
-import { ProviderIcon } from '../shared/ProviderIcon'
 
 interface AddDevicePickerProps {
   readonly open: boolean
   readonly onClose: () => void
+  /** The operator chose where to go: the flow opens that step as a modal, on this page. */
+  readonly onChoose: (choice: AddDeviceChoice) => void
 }
 
-/** One row of the instance step: name, device count and what Add device does inside it. */
-function InstanceRowBody({
+/** One tile of the instance step: the instance, its device count and what Add device does in it. */
+function InstanceCard({
   addonId,
   instanceId,
-  brand,
   name,
   deviceCount,
+  onOpen,
 }: {
   readonly addonId: string
-  readonly brand: string
   readonly instanceId: string
   readonly name: string
   readonly deviceCount: number | null
+  readonly onOpen: () => void
 }): ReactNode {
   const { t } = useTranslation()
   const mode = useInstanceAddDeviceMode(addonId, instanceId)
   const line = addDeviceModeLine(mode, name)
   return (
-    <span className="flex items-center justify-between gap-3">
-      <span className="min-w-0">
-        <span className="block truncate">{instanceLabel(brand, name)}</span>
-        {line !== null && (
-          <span className="block truncate text-caption text-foreground-subtle">
+    <IntegrationCard
+      testId={`instance-card-${instanceId}`}
+      buttonTestId={`instance-pick-${instanceId}`}
+      addonId={addonId}
+      name={name}
+      openLabel={name}
+      onOpen={onOpen}
+      body={
+        line === null ? (
+          <span />
+        ) : (
+          <p className="line-clamp-2 text-xs text-foreground-muted">
             {t(line.key, { defaultValue: line.fallback, name: line.name })}
+          </p>
+        )
+      }
+      footer={
+        deviceCount === null ? undefined : (
+          <span className="text-xs font-medium text-foreground-subtle">
+            {t('devices.addDevice.deviceCount', {
+              count: deviceCount,
+              defaultValue_one: '{{count}} device',
+              defaultValue_other: '{{count}} devices',
+            })}
           </span>
-        )}
-      </span>
-      {deviceCount !== null && (
-        <span className="shrink-0 text-caption text-foreground-subtle">
-          {t('devices.addDevice.deviceCount', {
-            count: deviceCount,
-            defaultValue_one: '{{count}} device',
-            defaultValue_other: '{{count}} devices',
-          })}
-        </span>
-      )}
-    </span>
+        )
+      }
+    />
   )
 }
 
 /**
- * "Add device" on the Devices page, in at most two steps. Step 1 is the Integrations catalog's own
- * provider picker (same tiles, icons and sections) over the installed integrations. A provider
- * with several instances asks which one (step 2); with one it opens that instance's Add device
- * flow; with none it opens the integration's setup wizard. Nothing here adds a device itself.
- *
- * Leaving for another page REPLACES the dialog's history entry: closing it first is a history
- * back, which would land after the push and pop the page we are opening.
+ * "Add device" on the Devices page, in at most two steps, both drawn as the same large tiles.
+ * Step 1 is the Integrations catalog's own provider picker (same tiles, icons and sections) over
+ * the installed integrations. A provider with several instances asks which one (step 2, one tile
+ * per instance); with one it opens that instance's Add device modal; with none it opens the
+ * integration's set-up. Nothing here adds a device itself and nothing leaves the Devices page:
+ * the choice goes to `onChoose` and the flow opens the next step as a modal on top of it.
  */
-export function AddDevicePicker({ open, onClose }: AddDevicePickerProps): ReactNode {
+export function AddDevicePicker({ open, onClose, onChoose }: AddDevicePickerProps): ReactNode {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const labels = useSelectorLabels()
   // The chosen provider (step 2) lives in the URL: a reload or a shared link lands on the same step.
   const [pickedAddonId, setPickedAddonId] = useUrlQueryParam('provider')
   const types = useIntegrationsGetAvailableTypes(undefined, { enabled: open })
@@ -118,21 +123,23 @@ export function AddDevicePicker({ open, onClose }: AddDevicePickerProps): ReactN
   const picked: AddDeviceTarget | null =
     targets?.find((target) => target.addonId === pickedAddonId) ?? null
 
+  // Browse integrations is the one way off this page: an empty install base has nothing to add to.
+  // It REPLACES the dialog's history entry: closing first is a history back, which would land
+  // after the push and pop the page we are opening.
   const leave = (url: string): void => {
     navigate(url, { replace: true })
+  }
+  const choose = (choice: AddDeviceChoice): void => {
+    setPickedAddonId(null)
+    onChoose(choice)
   }
   const pick = (addonId: string): void => {
     const target = targets?.find((entry) => entry.addonId === addonId)
     if (target === undefined) return
     const route = addDeviceRoute(target)
-    if (route.kind === 'navigate') leave(route.url)
-    else setPickedAddonId(addonId)
+    if (route.kind === 'pick-instance') setPickedAddonId(addonId)
+    else choose(route)
   }
-
-  const instanceRows: readonly SelectorOption[] = (picked?.instances ?? []).map((instance) => ({
-    value: instance.id,
-    label: instance.name,
-  }))
 
   return (
     <Dialog
@@ -141,7 +148,7 @@ export function AddDevicePicker({ open, onClose }: AddDevicePickerProps): ReactN
         if (!next) onClose()
       }}
     >
-      <DialogContent width={picked === null ? 'xl' : 'md'} placement="sheet-on-mobile">
+      <DialogContent width="xl" placement="sheet-on-mobile">
         <DialogHeader>
           <DialogTitle>
             {picked === null
@@ -215,28 +222,24 @@ export function AddDevicePicker({ open, onClose }: AddDevicePickerProps): ReactN
                 <ArrowLeft className="h-3.5 w-3.5" />
                 {t('common.back', 'Back')}
               </Button>
-              <SelectorInlineList
-                kind="menu"
-                label={t('devices.addDevice.pickInstanceLabel', 'Integration')}
-                options={instanceRows}
-                onPick={(instanceId) => leave(addDeviceUrl(picked.addonId, instanceId))}
-                emptyMessage={labels.noOptions}
-                labels={labels}
-                renderOption={(option) => (
-                  <span className="flex items-center gap-2">
-                    <ProviderIcon type={picked.addonId} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <InstanceRowBody
-                        addonId={picked.addonId}
-                        instanceId={option.value}
-                        brand={picked.name}
-                        name={option.label}
-                        deviceCount={counts === null ? null : (counts.get(option.value) ?? 0)}
-                      />
-                    </span>
-                  </span>
-                )}
-              />
+              <IntegrationCardGrid>
+                {picked.instances.map((instance) => (
+                  <InstanceCard
+                    key={instance.id}
+                    addonId={picked.addonId}
+                    instanceId={instance.id}
+                    name={instance.name}
+                    deviceCount={counts === null ? null : (counts.get(instance.id) ?? 0)}
+                    onOpen={() =>
+                      choose({
+                        kind: 'add',
+                        addonId: picked.addonId,
+                        integrationId: instance.id,
+                      })
+                    }
+                  />
+                ))}
+              </IntegrationCardGrid>
             </div>
           )}
         </DialogBody>

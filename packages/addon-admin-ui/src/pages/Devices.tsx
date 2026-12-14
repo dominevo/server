@@ -30,7 +30,6 @@ import {
   useDeviceManagerListAll,
   useIntegrationsList,
   useSystem,
-  useModalUrlOpenState,
   useIntegrationsGetAvailableTypes,
   ViewSwitch,
   type ViewSwitchOption,
@@ -41,7 +40,7 @@ import { useAdminDeviceRemoval } from '../hooks/useAdminDeviceRemoval'
 import { ProviderIcon } from '../components/shared/ProviderIcon'
 import { deviceIntegrationIcon } from '../components/shared/device-integration-icon'
 import { AdminPage } from '../components/AdminPage'
-import { AddDevicePicker } from '../components/devices/AddDevicePicker'
+import { AddDeviceFlow, useAddDeviceFlow } from '../components/devices/AddDeviceFlow'
 import { IntegrationGroups } from '../components/devices/IntegrationGroups'
 import { type DevicesView, useDevicesView } from '../components/devices/devices-view-preference'
 import { computeAddDeviceTargets } from '../lib/add-device-targets'
@@ -52,7 +51,7 @@ import { splitOrphanDevices } from './devices-orphan-split'
 export function DevicesPage(): ReactNode {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [addOpen, setAddOpen] = useModalUrlOpenState('dlg', 'add-device')
+  const addFlow = useAddDeviceFlow()
   const system = useSystem()
   const queryClient = useQueryClient()
 
@@ -190,7 +189,11 @@ export function DevicesPage(): ReactNode {
   )
   const viewOptions: readonly ViewSwitchOption<DevicesView>[] = [
     { id: 'list', label: t('devices.viewList', 'List'), icon: LayoutList },
-    { id: 'integration', label: t('devices.viewByIntegration', 'By integration'), icon: Layers },
+    {
+      id: 'integration',
+      label: t('devices.viewByIntegration', 'By integration'),
+      icon: Layers,
+    },
   ]
 
   const batchActions = {
@@ -221,20 +224,22 @@ export function DevicesPage(): ReactNode {
             <Plug className="h-3.5 w-3.5" />
             {t('devices.browseIntegrations', 'Browse integrations')}
           </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
+          <Button size="sm" onClick={addFlow.openPicker}>
             <Plus className="h-3.5 w-3.5" />
             {t('devices.addDevice.title', 'Add device')}
           </Button>
         </>
       }
     >
-      <AddDevicePicker open={addOpen} onClose={() => setAddOpen(false)} />
+      <AddDeviceFlow flow={addFlow} />
       {view === 'integration' ? (
         <IntegrationGroups
           providerTypes={providerTypes ?? null}
           instances={integrations ?? null}
           devices={activeDevices}
           integrationIdOf={integrationIdOf}
+          onAddDevice={addFlow.openAdd}
+          onSetUp={addFlow.openSetup}
           trpc={system.trpcClient}
           integrationOf={integrationOf}
           resolveIntegrationIcon={deviceIntegrationIcon}

@@ -42,6 +42,7 @@ interface NetworkCandidatesPanelProps {
   readonly addonId: string
   readonly integrationId: string
   readonly onClose: () => void
+  readonly onSetUpIntegration?: (addonId: string) => void
 }
 
 function errorText(error: unknown): string {
@@ -65,6 +66,7 @@ export function NetworkCandidatesPanel({
   addonId,
   integrationId,
   onClose,
+  onSetUpIntegration,
 }: NetworkCandidatesPanelProps): ReactElement {
   const { t } = useTranslation()
   const scan = useNetworkScan({ addonId, integrationId, adoption: NO_ADOPTION })
@@ -95,6 +97,7 @@ export function NetworkCandidatesPanel({
         busy={busy.has(paramsFor.key)}
         error={error}
         embedded={false}
+        {...(onSetUpIntegration !== undefined ? { onSetUpIntegration } : {})}
         onBack={() => scan.setParamsFor(null)}
         onSubmit={(values) => void scan.addRow(paramsFor, values)}
       />
@@ -363,6 +366,7 @@ export function CandidateParamsStep({
   onBack,
   onSubmit,
   embedded,
+  onSetUpIntegration,
 }: {
   readonly addonId: string
   readonly integrationId: string
@@ -374,6 +378,8 @@ export function CandidateParamsStep({
   readonly onSubmit: (values: Record<string, unknown>) => void
   /** Drawn inside the adopt surface: no dialog body or footer of its own. */
   readonly embedded: boolean
+  /** The host's own setup of a standalone integration; absent, the integration page is opened. */
+  readonly onSetUpIntegration?: (addonId: string) => void
 }): ReactElement {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -413,7 +419,15 @@ export function CandidateParamsStep({
       </p>
       {/* An integration that only adopts the devices behind it (a hub) cannot take a standalone
           device: the way forward is the provider's own setup, never a dead end. */}
-      <Button variant="outline" size="sm" onClick={() => navigate(setupIntegrationUrl(addonId))}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() =>
+          onSetUpIntegration !== undefined
+            ? onSetUpIntegration(addonId)
+            : navigate(setupIntegrationUrl(addonId))
+        }
+      >
         {t('integrations.addDeviceModal.addStandalone', 'Add a standalone camera')}
       </Button>
     </div>

@@ -5,7 +5,6 @@ import {
   DataTable,
   DataTableFilterBar,
   type DataColumn,
-  TABLE_SCROLL_MAX_H,
   useDataTableFilter,
   deviceTypeLabel,
   Dialog,
@@ -86,6 +85,8 @@ interface AdoptDevicesModalProps {
    * table, with the scan controls above it.
    */
   withScan?: boolean
+  /** Hand over to the host's own setup of a standalone integration instead of leaving the page. */
+  onSetUpIntegration?: (addonId: string) => void
 }
 
 /**
@@ -190,6 +191,7 @@ export function AdoptDevicesPanel({
   integrationId,
   onClose,
   withScan = false,
+  onSetUpIntegration,
 }: AdoptDevicesModalProps) {
   const uiText = useUiText()
   const { t } = useTranslation()
@@ -536,6 +538,7 @@ export function AdoptDevicesPanel({
         busy={scan.busy.has(scan.paramsFor.key)}
         error={scan.error}
         embedded={false}
+        {...(onSetUpIntegration !== undefined ? { onSetUpIntegration } : {})}
         onBack={() => scan.setParamsFor(null)}
         onSubmit={(values) => {
           if (scan.paramsFor !== null) void scan.addRow(scan.paramsFor, values)
@@ -629,7 +632,7 @@ export function AdoptDevicesPanel({
             rows={itemFilter.rows}
             rowKey={itemKey}
             pageSize={CLIENT_PAGE_SIZE}
-            maxBodyHeight={TABLE_SCROLL_MAX_H}
+            fill
             emptyMessage={
               listQuery.isLoading || (isRefreshing && candidates.length === 0)
                 ? t('integrations.adoptLoading', { defaultValue: 'Loading…' })

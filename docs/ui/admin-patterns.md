@@ -750,6 +750,15 @@ sign-in-filled fields under a collapsed Advanced).
 
 ## An integration adds a device from ONE modal ([D1011](../decisions/adr-1011-a-device-is-added-from-one-add-device-modal-never-through-an-integration-form.md))
 
+The Devices page's Add device is the same modal reached without leaving the page
+(`useAddDeviceFlow` / `AddDeviceFlow`): the integration tiles (`ProviderPicker`), the instance tiles
+(`IntegrationCard`), `AddDeviceFlowModal` (which both pages open, with the kind, scan and
+children-only facts from `useAddDeviceFlowModel`), and `IntegrationWizard` for "Add a standalone
+camera" or an integration that has no instance yet, each a modal over `/devices?dlg=add-device`.
+Only an adopted camera's own page is navigated to. A step that hands over unmounts its dialog, because a
+closing dialog reports `onClose` and would end the flow. The adoption table uses `DataTable fill`,
+so its rows scroll inside the dialog instead of being clipped by a fixed `max-h`.
+
 The integration page has one "Add device" button and `AddDeviceModal`. Its tabs
 are "Found on the network" and "Enter parameters"; the manual tab is drawn only
 when `useManualCreationAvailability` answers `available` (the provider declared

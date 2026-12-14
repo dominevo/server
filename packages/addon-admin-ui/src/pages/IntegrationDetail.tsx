@@ -1,4 +1,4 @@
-import { defaultAddDeviceMode, devicePath } from '@dominevo/types'
+import { devicePath } from '@dominevo/types'
 import {
   Breadcrumb,
   PageActions,
@@ -16,15 +16,11 @@ import {
   LogStream,
   OptionSelect,
   Switch,
-  useAddonsListCapabilityProviders,
   useAddonsRestartAddon,
   useDeviceManagerDisable,
-  useDeviceManagerDiscoveryProviders,
   useDeviceManagerEnable,
   useDeviceManagerListAll,
   useIntegrationInstancesDeleteInstance,
-  useIntegrationInstancesDescribe,
-  useIntegrationInstancesGetInstance,
   useIntegrationsGet,
   useIntegrationsGetAvailableTypes,
   useIntegrationsDelete,
@@ -49,9 +45,9 @@ import { type ReactElement, useCallback, useEffect, useMemo, useState } from 're
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { setupIntegrationUrl } from '../lib/add-device-targets'
-import { AddDeviceModal } from '../components/integrations/AddDeviceModal'
+import { AddDeviceFlowModal } from '../components/integrations/AddDeviceFlowModal'
+import { useAddDeviceFlowModel } from '../hooks/use-add-device-flow-model'
 import { useAdminDeviceRemoval } from '../hooks/useAdminDeviceRemoval'
-import { MatterPairingPanel } from '../components/integrations/MatterPairingPanel'
 import { IntegrationInstanceEditor } from '../components/integrations/IntegrationInstanceEditor'
 import { deviceIntegrationIcon } from '../components/shared/device-integration-icon'
 import { useAddonIconUrl } from '../contexts/addon-icons-context'
@@ -134,106 +130,12 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
     { enabled: !!integrationId },
   )
 
-  // Route the "add devices" surface by CAP, never by addon name. The
-  // available-types query carries the same `kind` metadata the wizard uses
-  // (`device-adoption` → broker-backed Approach A integrations like Home
-  // Assistant; `device-provider` → legacy config → discovery flow). We look
-  // up this integration's addon by id and read its declared kind. When the
-  // addon is `device-adoption` the add-device button opens the generic
-  // AdoptDevicesModal (preview candidates → adopt); otherwise it keeps the
-  // legacy AddDeviceDialog. This fixes the old "Provider unavailable" error for
-  // integrations that lack a `device-provider` shim.
-  // We must NOT default to `device-provider` while the available-types query
-  // is still loading: clicking the button in that window would open the legacy
-  // AddDeviceDialog and raise "Provider unavailable" for `device-adoption`
-  // integrations (e.g. Home Assistant). So `integrationKind` stays `null`
-  // until the types resolve, and the button is disabled while unresolved.
+  // The Add device modal is the shared `AddDeviceFlowModal`; the button only waits for its kind.
   const { data: availableTypes, isSuccess: typesReady } = useIntegrationsGetAvailableTypes()
-  const integrationKind = useMemo<'device-adoption' | 'device-provider' | null>(() => {
-    const addonId = integration?.addonId
-    if (!addonId || !typesReady) return null
-    const entry = (availableTypes ?? []).find((a) => a.addonId === addonId)
-    // Addon not found in available-types after load (uninstalled/unavailable):
-    // fall back to the legacy `device-provider` path — the least-surprising
-    // choice, since real device-provider addons also lack a `device-adoption`
-    // kind and this keeps their flow working.
-    return entry?.kind === 'device-adoption' ? 'device-adoption' : 'device-provider'
-  }, [availableTypes, integration?.addonId, typesReady])
-  // Whether Add device may scan the LAN for devices INSIDE this integration. The provider decides
-  // per instance (`IntegrationInstance.addDevice`): `scan` scans; `children` (an NVR's own
-  // children, an account's devices) and `none` do not. A discovery provider without an instances
-  // description (legacy) keeps its scan. A failed describe / getInstance shows no scan and says why.
-  // `canScan` is `null` until the answers are in: the modal draws nothing that depends on it before.
-  const { data: discoveryProvidersData, isPending: discoveryPending } =
-    useDeviceManagerDiscoveryProviders({})
-  const { data: instanceHolders, isPending: holdersPending } = useAddonsListCapabilityProviders({
-    capName: 'integration-instances',
-  })
-  const holdsInstances = (instanceHolders ?? []).some((p) => p.addonId === addonId)
-  const description = useIntegrationInstancesDescribe(
-    { addonId },
-    { retry: false, enabled: holdsInstances },
-  )
-  const instance = useIntegrationInstancesGetInstance(
-    { addonId, id: integrationId },
-    { retry: false, enabled: holdsInstances && integrationId !== '' },
-  )
-  const { canScan, scanFailure, childrenOnly } = useMemo<{
-    canScan: boolean | null
-    scanFailure: string | null
-    childrenOnly: boolean
-  }>(() => {
-    if (
-      discoveryPending ||
-      holdersPending ||
-      (holdsInstances && (description.isPending || instance.isPending))
-    ) {
-      return { canScan: null, scanFailure: null, childrenOnly: false }
-    }
-    const isProvider = (discoveryProvidersData?.providers ?? []).some(
-      (p) => p.addonId === integration?.addonId,
-    )
-    if (!isProvider) return { canScan: false, scanFailure: null, childrenOnly: false }
-    if (!holdsInstances) return { canScan: true, scanFailure: null, childrenOnly: false }
-    const failed = description.isError
-      ? description.error
-      : instance.isError
-        ? instance.error
-        : null
-    if (description.isError || instance.isError) {
-      const reason = failed instanceof Error ? failed.message : ''
-      return {
-        canScan: false,
-        scanFailure: reason.length > 0 ? reason : 'unknown error',
-        childrenOnly: false,
-      }
-    }
-    // An instance that serves no `addDevice` gets the server's own default from the description.
-    const mode =
-      instance.data?.addDevice ??
-      (description.data !== undefined ? defaultAddDeviceMode(description.data) : 'none')
-    return { canScan: mode === 'scan', scanFailure: null, childrenOnly: mode === 'children' }
-  }, [
-    discoveryPending,
-    holdersPending,
-    holdsInstances,
-    description.isPending,
-    description.isError,
-    description.error,
-    description.data,
-    instance.isPending,
-    instance.isError,
-    instance.error,
-    instance.data,
-    discoveryProvidersData,
-    integration?.addonId,
-  ])
+  const { kind: integrationKind } = useAddDeviceFlowModel(addonId, integrationId)
   // The add-device button stays disabled until the kind resolves, so the
   // operator can never open the wrong dialog during the loading window.
   const fabReady = integrationKind !== null
-  // Label shared by the header add-device button (text + tooltip). Mirrors the
-  // adopt-vs-add routing: a `device-adoption` integration adopts candidates,
-  // a `device-provider` integration adds a device directly.
   /**
    * A FIXED integration is declared by an addon, not added by an operator — the
    * Notification Center's alarm panel is the first. It has no add or delete
@@ -241,21 +143,6 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
    * offer an action that answers with an error.
    */
   const isFixed = integration?.info?.['fixed'] === true
-
-  // Broker kind for a `device-adoption` integration — sourced from the same
-  // available-types entry the wizard uses (the addon manifest's `brokerKind`).
-  // Tells the Add device dialog which broker flow to offer.
-  const integrationBrokerKind = useMemo<string | null>(() => {
-    const addonId = integration?.addonId
-    if (!addonId || !typesReady) return null
-    const entry = (availableTypes ?? []).find((a) => a.addonId === addonId)
-    return entry?.brokerKind ?? null
-  }, [availableTypes, integration?.addonId, typesReady])
-  // Matter adds a pairing-code tab to the Add device modal: the operator commissions a shared
-  // device there, then adopts the node from "Found on the network".
-  const isMatter = integrationBrokerKind === 'matter'
-  const linkedBroker = instance.data?.formValues?.['brokerId']
-  const ownBrokerId = typeof linkedBroker === 'string' && linkedBroker !== '' ? linkedBroker : null
   const addDeviceLabel = !fabReady
     ? t('integrations.addDeviceLoading', { defaultValue: 'Loading…' })
     : t('integrations.addDevice', 'Add device')
@@ -467,7 +354,9 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
         </div>
         <div className="space-y-1 max-w-sm">
           <h2 className="text-sm font-semibold text-foreground">
-            {t('integrations.integrationNotFound', { defaultValue: 'Integration not found' })}
+            {t('integrations.integrationNotFound', {
+              defaultValue: 'Integration not found',
+            })}
           </h2>
           <p className="text-caption text-foreground-subtle">
             {t('integrations.integrationNotFoundHint', {
@@ -483,7 +372,9 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-caption font-medium text-foreground hover:bg-surface-hover transition-colors"
         >
           <ArrowLeft className="h-3 w-3" />
-          {t('integrations.backToList', { defaultValue: 'Back to integrations' })}
+          {t('integrations.backToList', {
+            defaultValue: 'Back to integrations',
+          })}
         </Button>
       </div>
     )
@@ -542,7 +433,9 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
               } ${
                 integration.enabled ? 'border-success/30 bg-success/5' : 'border-border bg-surface'
               }`}
-              title={t('integrations.toggleHint', { defaultValue: 'Click to toggle' })}
+              title={t('integrations.toggleHint', {
+                defaultValue: 'Click to toggle',
+              })}
             >
               <Switch
                 checked={integration.enabled}
@@ -624,7 +517,10 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
                     'Restarting the addon will briefly disconnect every device backed by it ({{topLevelCountLabel}} active). Streams will reconnect automatically.',
                     { topLevelCountLabel },
                   ),
-                  action: () => restartAddonMutation.mutateAsync({ addonId: integration.addonId }),
+                  action: () =>
+                    restartAddonMutation.mutateAsync({
+                      addonId: integration.addonId,
+                    }),
                 },
               },
               {
@@ -635,7 +531,9 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
                 hidden: isFixed || !integrationId,
                 disabled: deleteMutation.isPending,
                 confirm: {
-                  title: t('integrations.deleteTitle', { defaultValue: 'Delete integration?' }),
+                  title: t('integrations.deleteTitle', {
+                    defaultValue: 'Delete integration?',
+                  }),
                   description: t('integrations.deleteWarning', {
                     defaultValue:
                       'This removes the integration "{{name}}" and its {{count}} device(s). The addon will restart. This cannot be undone.',
@@ -648,7 +546,10 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
                   // Hidden without an id (above), so this never runs without one.
                   action: async () => {
                     if (integrationId)
-                      await deleteMutation.mutateAsync({ addonId, id: integrationId })
+                      await deleteMutation.mutateAsync({
+                        addonId,
+                        id: integrationId,
+                      })
                   },
                 },
               },
@@ -703,32 +604,16 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           // reads as a bug rather than as the refusal it is.
           {...(isFixed
             ? {}
-            : { onDeleteDevice: (d: { id: number }) => removal.removeAsync({ deviceId: d.id }) })}
+            : {
+                onDeleteDevice: (d: { id: number }) => removal.removeAsync({ deviceId: d.id }),
+              })}
         />
       </div>
 
       {showAddDevice && integrationId && integrationKind !== null && (
-        <AddDeviceModal
+        <AddDeviceFlowModal
           addonId={integration.addonId}
           integrationId={integrationId}
-          kind={integrationKind}
-          canScan={canScan}
-          scanFailure={scanFailure}
-          childrenOnly={childrenOnly}
-          {...(isMatter
-            ? {
-                pairing: {
-                  label: t('integrations.addMatter.tab', 'Pairing code'),
-                  networkLabel: t('integrations.addMatter.tabNetwork', 'Paired nodes'),
-                  render: () => (
-                    <MatterPairingPanel
-                      brokerId={ownBrokerId}
-                      onClose={() => setShowAddDevice(false)}
-                    />
-                  ),
-                },
-              }
-            : {})}
           onClose={() => setShowAddDevice(false)}
         />
       )}

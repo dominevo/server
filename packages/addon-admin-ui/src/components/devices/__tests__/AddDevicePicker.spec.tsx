@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The Devices "Add device" flow. Each branch is asserted by WHERE the operator ends up, on the real
- * browser history with the real URL-owned modal: closing the dialog is a history back, and a
- * close-then-navigate used to land after the push and pop the page being opened.
+ * The Devices "Add device" picker. Each branch is asserted by WHAT it hands the flow while the
+ * address stays on the Devices page: nothing here navigates to the Integrations page, and no
+ * history back is started on the way (a close-then-navigate used to land after the push).
  */
 import { useModalUrlOpenState } from '@dominevo/ui-library'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -38,7 +38,11 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
     isLoading: false,
     refetch: vi.fn(),
   }),
-  useIntegrationsList: () => ({ data: data.integrations, isError: false, refetch: vi.fn() }),
+  useIntegrationsList: () => ({
+    data: data.integrations,
+    isError: false,
+    refetch: vi.fn(),
+  }),
   useDeviceManagerListAll: () => ({ data: [] }),
   useAddonsList: () => ({ data: [] }),
   useAddonsListCapabilityProviders: () => ({ data: [] }),
@@ -47,6 +51,8 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
 }))
 
 import { AddDevicePicker } from '../AddDevicePicker'
+
+const onChoose = vi.fn()
 
 /** The real address: the modal writes the URL itself, not through the router. */
 /**
@@ -69,7 +75,7 @@ function Harness() {
       <button type="button" onClick={() => setOpen(true)}>
         open
       </button>
-      <AddDevicePicker open={open} onClose={() => setOpen(false)} />
+      <AddDevicePicker open={open} onClose={() => setOpen(false)} onChoose={onChoose} />
     </>
   )
 }
@@ -94,6 +100,7 @@ async function openPickerAndPick(addonId: string): Promise<void> {
 describe('AddDevicePicker lands where the operator chose', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    onChoose.mockClear()
     data.types = [
       type('provider-reolink', 'Reolink', true),
       type('provider-onvif', 'ONVIF', false),
@@ -102,9 +109,13 @@ describe('AddDevicePicker lands where the operator chose', () => {
     data.integrations = []
   })
 
-  it('a provider with no instance opens its setup wizard', async () => {
+  it('a provider with no instance hands over its set-up, on the Devices page', async () => {
     await openPickerAndPick('provider-hue')
-    expect(where.current).toBe('/integrations?setup=provider-hue')
+    expect(onChoose).toHaveBeenCalledWith({
+      kind: 'setup',
+      addonId: 'provider-hue',
+    })
+    expect(where.current).toBe('/devices?dlg=add-device')
     expect(back.spy).not.toHaveBeenCalled()
   })
 
@@ -112,7 +123,12 @@ describe('AddDevicePicker lands where the operator chose', () => {
     // ONVIF is single-instance and already set up: `canAdd` is false and it must still be offered.
     data.integrations = [row('int_onvif', 'provider-onvif', 'ONVIF')]
     await openPickerAndPick('provider-onvif')
-    expect(where.current).toBe('/integrations/provider-onvif?instance=int_onvif&add=1')
+    expect(onChoose).toHaveBeenCalledWith({
+      kind: 'add',
+      addonId: 'provider-onvif',
+      integrationId: 'int_onvif',
+    })
+    expect(where.current).toBe('/devices?dlg=add-device')
     expect(back.spy).not.toHaveBeenCalled()
   })
 
@@ -123,11 +139,17 @@ describe('AddDevicePicker lands where the operator chose', () => {
     ]
     await openPickerAndPick('provider-reolink')
     expect(where.current).toBe('/devices?dlg=add-device&provider=provider-reolink')
-    fireEvent.click(await screen.findByText('Reolink · Standalone cameras'))
+    // The instance step is the same large tiles as the provider step, one per instance.
+    fireEvent.click(await screen.findByTestId('instance-pick-int_cams'))
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 100))
     })
-    expect(where.current).toBe('/integrations/provider-reolink?instance=int_cams&add=1')
+    expect(onChoose).toHaveBeenCalledWith({
+      kind: 'add',
+      addonId: 'provider-reolink',
+      integrationId: 'int_cams',
+    })
+    expect(where.current).toBe('/devices?dlg=add-device')
     expect(back.spy).not.toHaveBeenCalled()
   })
 })

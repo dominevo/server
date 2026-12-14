@@ -66,10 +66,18 @@ interface AddDeviceModalProps {
    * device, so the modal says so and points at the way to add one.
    */
   readonly childrenOnly?: boolean
+  /** Where "Add a standalone camera" opens its set-up; absent, the integration wizard page. */
+  readonly onSetUpIntegration?: (addonId: string) => void
 }
 
 /** Why this integration cannot take a standalone device, and the way to add one anyway. */
-function ChildrenOnlyNotice({ addonId }: { readonly addonId: string }): ReactElement {
+function ChildrenOnlyNotice({
+  addonId,
+  onSetUpIntegration,
+}: {
+  readonly addonId: string
+  readonly onSetUpIntegration: ((addonId: string) => void) | undefined
+}): ReactElement {
   const { t } = useTranslation()
   const navigate = useNavigate()
   return (
@@ -80,7 +88,15 @@ function ChildrenOnlyNotice({ addonId }: { readonly addonId: string }): ReactEle
           'This integration adds only the devices behind it. A standalone camera is its own integration.',
         )}
       </p>
-      <Button variant="outline" size="sm" onClick={() => navigate(setupIntegrationUrl(addonId))}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() =>
+          onSetUpIntegration !== undefined
+            ? onSetUpIntegration(addonId)
+            : navigate(setupIntegrationUrl(addonId))
+        }
+      >
         {t('integrations.addDeviceModal.addStandalone', 'Add a standalone camera')}
       </Button>
     </div>
@@ -114,6 +130,7 @@ export function AddDeviceModal({
   onClose,
   pairing,
   childrenOnly = false,
+  onSetUpIntegration,
 }: AddDeviceModalProps): ReactElement {
   const { t } = useTranslation()
   const manual = useManualCreationAvailability(addonId, integrationId)
@@ -145,17 +162,23 @@ export function AddDeviceModal({
         integrationId={integrationId}
         onClose={onClose}
         withScan={canScan === true}
+        {...(onSetUpIntegration !== undefined ? { onSetUpIntegration } : {})}
       />
     </>
   ) : scanFailure !== null ? (
     <ScanFailure reason={scanFailure} />
   ) : (
-    <NetworkCandidatesPanel addonId={addonId} integrationId={integrationId} onClose={onClose} />
+    <NetworkCandidatesPanel
+      addonId={addonId}
+      integrationId={integrationId}
+      onClose={onClose}
+      {...(onSetUpIntegration !== undefined ? { onSetUpIntegration } : {})}
+    />
   )
   const withNotice = (content: ReactElement): ReactElement =>
     childrenOnly ? (
       <>
-        <ChildrenOnlyNotice addonId={addonId} />
+        <ChildrenOnlyNotice addonId={addonId} onSetUpIntegration={onSetUpIntegration} />
         {content}
       </>
     ) : (
@@ -225,7 +248,7 @@ export function AddDeviceModal({
     if (childrenOnly) {
       return (
         <DialogBody>
-          <ChildrenOnlyNotice addonId={addonId} />
+          <ChildrenOnlyNotice addonId={addonId} onSetUpIntegration={onSetUpIntegration} />
         </DialogBody>
       )
     }

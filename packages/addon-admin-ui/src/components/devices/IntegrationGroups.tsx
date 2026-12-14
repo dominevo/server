@@ -9,18 +9,15 @@ import {
 import { Plus, Settings } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import { useInstanceAddDeviceMode } from '../../hooks/use-instance-add-device-mode'
 import {
   addDeviceModeLine,
-  addDeviceUrl,
   instanceLabel,
   type AddDeviceInstance,
   type AddDeviceType,
   computeIntegrationGroups,
   type IntegrationGroupSpec,
   providersWithoutInstance,
-  setupIntegrationUrl,
 } from '../../lib/add-device-targets'
 import { ProviderIcon } from '../shared/ProviderIcon'
 
@@ -90,7 +87,13 @@ function GroupFrame({
   )
 }
 
-interface InstanceGroupProps extends SharedTableProps {
+/** What the group buttons open: the Devices page's own Add device flow, never another page. */
+interface GroupActions {
+  readonly onAddDevice: (addonId: string, integrationId: string) => void
+  readonly onSetUp: (addonId: string) => void
+}
+
+interface InstanceGroupProps extends SharedTableProps, Pick<GroupActions, 'onAddDevice'> {
   readonly addonId: string
   readonly brand: string
   readonly iconUrl: string | null
@@ -110,10 +113,10 @@ function InstanceGroup({
   devices,
   status,
   defaultOpen,
+  onAddDevice,
   ...table
 }: InstanceGroupProps): ReactNode {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const mode = useInstanceAddDeviceMode(addonId, integrationId)
   const line = addDeviceModeLine(mode, name)
   return (
@@ -138,7 +141,7 @@ function InstanceGroup({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => navigate(addDeviceUrl(addonId, integrationId))}
+            onClick={() => onAddDevice(addonId, integrationId)}
             data-testid={`devices-group-add-${integrationId}`}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -165,7 +168,7 @@ function InstanceGroup({
   )
 }
 
-interface IntegrationGroupsProps extends SharedTableProps {
+interface IntegrationGroupsProps extends SharedTableProps, GroupActions {
   /** `null` while the provider types have not answered: nothing is claimed yet. */
   readonly providerTypes: readonly AddDeviceType[] | null
   /** `null` while the integrations list has not answered. */
@@ -185,10 +188,11 @@ export function IntegrationGroups({
   instances: allInstances,
   devices,
   integrationIdOf,
+  onAddDevice,
+  onSetUp,
   ...table
 }: IntegrationGroupsProps): ReactNode {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   if (providerTypes === null || allInstances === null) {
     return (
       <div className="space-y-2" data-testid="devices-groups-pending">
@@ -219,6 +223,7 @@ export function IntegrationGroups({
           devices={devicesOf(group.instance.id)}
           status={group.status}
           defaultOpen={openByDefault}
+          onAddDevice={onAddDevice}
           {...table}
         />
       ))}
@@ -236,7 +241,7 @@ export function IntegrationGroups({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => navigate(setupIntegrationUrl(target.addonId))}
+              onClick={() => onSetUp(target.addonId)}
               data-testid={`devices-group-setup-${target.addonId}-button`}
             >
               <Settings className="h-3.5 w-3.5" />

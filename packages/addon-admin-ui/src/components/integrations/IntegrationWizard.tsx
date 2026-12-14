@@ -91,7 +91,27 @@ interface IntegrationWizardProps {
    * under this title, and a pick hands the provider back (the list opens its own create form).
    */
   pickFrom?: IntegrationWizardInstancePick
+  /**
+   * Where the wizard ends when it is not on the Integrations page: a host that stays on its own
+   * page (the Devices page's Add flow) takes the landing and opens it as its own modal. Absent,
+   * the wizard navigates to the integration page, as the Integrations catalog expects.
+   */
+  onLanding?: (landing: IntegrationWizardLanding) => void
 }
+
+/** What the wizard ends on: the new instance's Add device flow, its page, or an adopted device. */
+export type IntegrationWizardLanding =
+  | {
+      readonly kind: 'add-device'
+      readonly addonId: string
+      readonly integrationId: string
+    }
+  | {
+      readonly kind: 'integration'
+      readonly addonId: string
+      readonly integrationId: string
+    }
+  | { readonly kind: 'device'; readonly deviceId: number }
 
 /** What an instance list's Add hands the wizard: its title and its providers. */
 export interface IntegrationWizardInstancePick extends ProviderPickerInstanceSource {
@@ -103,6 +123,7 @@ export function IntegrationWizard({
   onClose,
   seed = null,
   pickFrom,
+  onLanding,
 }: IntegrationWizardProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -144,7 +165,9 @@ export function IntegrationWizard({
   // several testable kinds names none here, and the server answers with the kinds to choose from.
   const instancesDescription = useIntegrationInstancesDescribe(
     { addonId: selectedAddonId ?? '' },
-    { enabled: open && (step === 'config' || step === 'broker') && selectedAddonId !== null },
+    {
+      enabled: open && (step === 'config' || step === 'broker') && selectedAddonId !== null,
+    },
   )
   const testableKinds = (instancesDescription.data?.kinds ?? []).filter(
     (kind) => kind.canTest !== false,
@@ -317,7 +340,7 @@ export function IntegrationWizard({
       // Replace the modal's own entry: closing it (a history back) before navigating would pop
       // the page being opened.
       resetState()
-      navigate(`${integrationDetailUrl(addonId, result.id)}&add=1`, { replace: true })
+      land({ kind: 'add-device', addonId, integrationId: result.id })
     } catch {
       // Error is handled by mutation state (surfaced above the picker).
     }
@@ -400,12 +423,30 @@ export function IntegrationWizard({
     const targetId = overrideProviderId ?? createdProviderId ?? selectedAddonId
     resetState()
     if (targetId && selectedAddonId) {
-      const url = integrationDetailUrl(selectedAddonId, targetId)
-      // Replace the modal's own entry rather than closing it first: the close is a history back.
-      navigate(options?.openAdd === true ? `${url}&add=1` : url, { replace: true })
+      land({
+        kind: options?.openAdd === true ? 'add-device' : 'integration',
+        addonId: selectedAddonId,
+        integrationId: targetId,
+      })
     } else {
       onClose()
     }
+  }
+
+  /** One landing, two hosts: the integration page by address, or the host's own modal. */
+  function land(landing: IntegrationWizardLanding) {
+    if (onLanding !== undefined) {
+      onLanding(landing)
+      return
+    }
+    const url =
+      landing.kind === 'device'
+        ? devicePath(landing.deviceId)
+        : landing.kind === 'add-device'
+          ? `${integrationDetailUrl(landing.addonId, landing.integrationId)}&add=1`
+          : integrationDetailUrl(landing.addonId, landing.integrationId)
+    // Replace the modal's own entry rather than closing it first: the close is a history back.
+    navigate(url, { replace: true })
   }
 
   function resetState() {
@@ -546,9 +587,9 @@ export function IntegrationWizard({
                   <Button
                     size="sm"
                     onClick={() => {
-                      const target = devicePath(redirected.deviceId)
+                      const deviceId = redirected.deviceId
                       resetState()
-                      navigate(target, { replace: true })
+                      land({ kind: 'device', deviceId })
                     }}
                   >
                     {t('integrations.cameraRedirectedOpen')}

@@ -8,9 +8,8 @@
  * instance's Add device modal, several → a step to pick the instance (`addDeviceRoute`).
  * A FIXED integration is declared by an addon and has no add flow, so it is never offered.
  *
- * Pure: no router, no React. The integration page address is `integrationPageHref`.
+ * Pure: no router, no React.
  */
-import { integrationPageHref } from '@dominevo/types'
 
 export interface AddDeviceType {
   readonly addonId: string
@@ -122,27 +121,29 @@ export function providersWithoutInstance(
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** The integration page opened on that instance's add / scan / adopt flow (`?add=1`). */
-export function addDeviceUrl(addonId: string, instanceId: string): string {
-  return `${integrationPageHref(addonId, instanceId)}&add=1`
-}
-
 /** The existing integration wizard, opened on one addon (`?setup=`). */
 export function setupIntegrationUrl(addonId: string): string {
   return `/integrations?setup=${encodeURIComponent(addonId)}`
 }
 
-/** What the picker does once a provider is chosen. */
-export type AddDeviceRoute =
-  | { readonly kind: 'navigate'; readonly url: string }
-  | { readonly kind: 'pick-instance' }
+/** Where an Add device flow goes next: a step of its own, never another page. */
+export type AddDeviceChoice =
+  | {
+      readonly kind: 'add'
+      readonly addonId: string
+      readonly integrationId: string
+    }
+  | { readonly kind: 'setup'; readonly addonId: string }
 
-/** None → setup wizard, one → that instance's Add device modal, several → the instance step. */
+/** What the picker does once a provider is chosen. */
+export type AddDeviceRoute = AddDeviceChoice | { readonly kind: 'pick-instance' }
+
+/** None → set it up, one → that instance's Add device modal, several → the instance step. */
 export function addDeviceRoute(target: AddDeviceTarget): AddDeviceRoute {
   const [only, second] = target.instances
-  if (only === undefined) return { kind: 'navigate', url: setupIntegrationUrl(target.addonId) }
+  if (only === undefined) return { kind: 'setup', addonId: target.addonId }
   if (second === undefined) {
-    return { kind: 'navigate', url: addDeviceUrl(target.addonId, only.id) }
+    return { kind: 'add', addonId: target.addonId, integrationId: only.id }
   }
   return { kind: 'pick-instance' }
 }
@@ -166,7 +167,11 @@ export type AddDeviceMode = 'scan' | 'children' | 'none'
 export function addDeviceModeLine(
   mode: AddDeviceMode | undefined,
   instanceName: string,
-): { readonly key: string; readonly fallback: string; readonly name: string } | null {
+): {
+  readonly key: string
+  readonly fallback: string
+  readonly name: string
+} | null {
   switch (mode) {
     case 'scan':
       return {

@@ -1,4 +1,3 @@
-import { integrationPageHref } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   computeIntegrationGroups,
@@ -6,7 +5,6 @@ import {
   instanceLabel,
   addDeviceModeLine,
   addDeviceRoute,
-  addDeviceUrl,
   computeAddDeviceTargets,
   countDevicesByIntegration,
   setupIntegrationUrl,
@@ -59,16 +57,6 @@ describe('computeAddDeviceTargets', () => {
 })
 
 describe('urls', () => {
-  it('opens the add flow on the instance', () => {
-    expect(addDeviceUrl('provider-reolink', 'int 1')).toBe(
-      '/integrations/provider-reolink?instance=int%201&add=1',
-    )
-  })
-  it('is the integration page of the instance (the one builder), plus the add flow', () => {
-    expect(addDeviceUrl('provider-reolink', 'int_7')).toBe(
-      `${integrationPageHref('provider-reolink', 'int_7')}&add=1`,
-    )
-  })
   it('opens the wizard on the addon', () => {
     expect(setupIntegrationUrl('provider-hue')).toBe('/integrations?setup=provider-hue')
   })
@@ -82,20 +70,23 @@ describe('addDeviceRoute', () => {
     iconUrl: null,
     instances: instances.map((id) => inst(id, 'provider-reolink')),
   })
-  it('no instance: the setup wizard', () => {
+  it('no instance: set the integration up', () => {
     expect(addDeviceRoute(target([]))).toEqual({
-      kind: 'navigate',
-      url: '/integrations?setup=provider-reolink',
+      kind: 'setup',
+      addonId: 'provider-reolink',
     })
   })
-  it('one instance: straight to its Add device flow', () => {
+  it('one instance: straight to its Add device modal', () => {
     expect(addDeviceRoute(target(['a']))).toEqual({
-      kind: 'navigate',
-      url: addDeviceUrl('provider-reolink', 'a'),
+      kind: 'add',
+      addonId: 'provider-reolink',
+      integrationId: 'a',
     })
   })
   it('several instances: ask which', () => {
-    expect(addDeviceRoute(target(['a', 'b']))).toEqual({ kind: 'pick-instance' })
+    expect(addDeviceRoute(target(['a', 'b']))).toEqual({
+      kind: 'pick-instance',
+    })
   })
 })
 
