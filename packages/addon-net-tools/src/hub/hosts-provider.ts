@@ -88,7 +88,15 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
         ? { kind: 'removed' }
         : { kind: 'not-found' }
     },
-    testConnection: async ({ caller, address, port, reachNodeId, identityId, hostId }) => {
+    testConnection: async ({
+      caller,
+      address,
+      port,
+      reachNodeId,
+      identityId,
+      hostId,
+      protocol,
+    }) => {
       const owner = caller.userId
       // A pin or a host of another user is not the caller's to compare against.
       const ownHostId =
@@ -99,7 +107,7 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
           pinFor: (id, p) => ledger.pinFor(owner, id, p),
           resolveSignIn: (id) => vault.resolve(owner, id),
         },
-        { address, port, reachNodeId, identityId, hostId: ownHostId },
+        { address, port, reachNodeId, identityId, hostId: ownHostId, protocol },
       )
       // Outcomes only: never an address' secret, never a sign-in.
       logger.info('net-hosts: connection test', {

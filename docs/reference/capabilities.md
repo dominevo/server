@@ -216,9 +216,9 @@ Singleton or collection providers, addressed without a device.
 | `model-convert` | 1 | — | — | — | ✓ | `model-studio` |
 | `model-distributor` | 1 | — | — | — | ✓ | — |
 | `mqtt-broker` | 7 | ✓ | — | — | — | `mqtt-broker` |
-| `net-files` | 6 | — | — | — | — | `net-tools` |
+| `net-files` | 7 | — | — | — | — | `net-tools` |
 | `net-hosts` | 16 | — | — | — | — | `net-tools` |
-| `net-reach` | 9 | — | — | — | ✓ | `net-tools` |
+| `net-reach` | 19 | — | — | — | ✓ | `net-tools` |
 | `network-access` | 5 | — | — | — | — | `cloudflare-tunnel` `tailscale-client` `tailscale-ingress` |
 | `network-quality` | 3 | — | — | — | — | — |
 | `node-certificates` | 8 | — | — | — | ✓ | — |

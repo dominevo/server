@@ -350,6 +350,8 @@ export const netHostsCapability = {
         reachNodeId: z.string().min(1).default('hub'),
         identityId: z.string().nullable().default(null),
         hostId: z.string().min(1).optional(),
+        /** The protocol to test; absent means SSH, the three steps above. Another protocol runs its backend's probe. */
+        protocol: NetShareProtocolSchema.optional(),
       }),
       NetConnectionTestSchema,
       { kind: 'mutation', ...OWN },

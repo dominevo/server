@@ -9,6 +9,7 @@ import type {
   NetReachSignIn,
   NetReachSshTarget,
   NetReachWrittenResult,
+  NetShareRoute,
   NodeStreamOffer,
   PeerBytesTicket,
 } from '@dominevo/types'
@@ -28,11 +29,11 @@ export interface FilesProviderDeps {
   readonly logger: IScopedLogger
 }
 
-interface SftpRoute {
+interface ShareRoute {
   readonly kind: 'route'
   readonly reachNodeId: string
-  readonly target: NetReachSshTarget
-  readonly signIn: NetReachSignIn
+  /** Protocol and connection together: the one thing every `share*` call carries. */
+  readonly route: NetShareRoute
   readonly startPath: string
   readonly path: string
 }
@@ -109,6 +110,19 @@ const refuse = (
   detail: string,
 ): NetFilesRefusal => ({ kind: 'refused', reason, detail })
 
+function shareRouteOf(
+  protocol: string,
+  target: NetReachSshTarget,
+  signIn: NetReachSignIn,
+): NetShareRoute | null {
+  switch (protocol) {
+    case 'sftp':
+      return { protocol: 'sftp', connection: { target, signIn } }
+    default:
+      return null
+  }
+}
+
 /** The `net-files` provider. SFTP only for now; another share kind is refused by name. */
 export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   const { registry, vault, ledger, reach, logger } = deps
@@ -120,7 +134,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     shareId: string,
     path: string,
     intent: RouteIntent,
-  ): Promise<SftpRoute | NetFilesRefusal> => {
+  ): Promise<ShareRoute | NetFilesRefusal> => {
     const host = await registry.get(owner, hostId)
     if (host === null) return refuse('unknown-host', 'no such host')
     const share = host.shares.find((s) => s.id === shareId)
@@ -143,11 +157,17 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       shareIdentityId(host, share),
     )
     if (credentials.kind !== 'credentials') return credentials
+    // One arm per served protocol; a protocol with no arm is refused by name, like an unserved one.
+    const shareRoute = shareRouteOf(share.protocol, credentials.target, credentials.signIn)
+    if (shareRoute === null)
+      return refuse(
+        'kind-not-supported',
+        `no share backend serves the protocol "${share.protocol}"`,
+      )
     return {
       kind: 'route',
       reachNodeId: host.reachNodeId,
-      target: credentials.target,
-      signIn: credentials.signIn,
+      route: shareRoute,
       startPath: share.startPath,
       path: resolveSharePath(share.startPath, path),
     }
@@ -172,7 +192,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   }
 
   /** A write that would act on the share's own start folder is refused: it is not an entry. */
-  const isShareRoot = (r: SftpRoute, path: string): boolean =>
+  const isShareRoot = (r: ShareRoute, path: string): boolean =>
     path === resolveSharePath(r.startPath, '')
 
   /** Offline is asked BEFORE the route, so no keychain entry is read for a node that is not there. */
@@ -212,8 +232,8 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     try {
       const result =
         op === 'offerDownloadStream'
-          ? await reach.sftpOfferDownloadStream(r.reachNodeId, hostId, r.target, r.signIn, r.path)
-          : await reach.sftpOfferUploadStream(r.reachNodeId, hostId, r.target, r.signIn, r.path)
+          ? await reach.shareOfferDownloadStream(r.reachNodeId, hostId, r.route, r.path)
+          : await reach.shareOfferUploadStream(r.reachNodeId, hostId, r.route, r.path, 'create')
       logOutcome(op, hostId, result)
       return result.kind === 'refused' ? result : { ...result, reachNodeId: r.reachNodeId }
     } catch (err) {
@@ -249,8 +269,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       ),
     list: async ({ caller, hostId, shareId, path }) => {
       const r = await route(caller.userId, hostId, shareId, path, 'read')
-      const result =
-        r.kind === 'route' ? await reach.sftpList(r.reachNodeId, r.target, r.signIn, r.path) : r
+      const result = r.kind === 'route' ? await reach.shareList(r.reachNodeId, r.route, r.path) : r
       logOutcome('list', hostId, result)
       return result
     },
@@ -260,7 +279,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
         logOutcome('offerFile', hostId, r)
         return r
       }
-      const result = await reach.sftpOfferFile(r.reachNodeId, r.target, r.signIn, r.path)
+      const result = await reach.shareOfferFile(r.reachNodeId, r.route, r.path)
       logOutcome('offerFile', hostId, result)
       return result.kind === 'refused' ? result : { ...result, reachNodeId: r.reachNodeId }
     },
@@ -278,7 +297,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       }
       let listed: NetReachListResult
       try {
-        listed = await reach.sftpList(r.reachNodeId, r.target, r.signIn, posix.dirname(r.path))
+        listed = await reach.shareList(r.reachNodeId, r.route, posix.dirname(r.path))
       } catch (err) {
         const detail = err instanceof Error ? err.message : String(err)
         logger.warn('net-files: checkFile failed, the reach node did not answer', {
@@ -309,10 +328,9 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
           ? r
           : isShareRoot(r, r.path) || isShareRoot(r, resolveSharePath(r.startPath, toPath))
             ? refuse('failed', 'the share folder itself cannot be renamed or replaced')
-            : await reach.sftpRename(
+            : await reach.shareRename(
                 r.reachNodeId,
-                r.target,
-                r.signIn,
+                r.route,
                 r.path,
                 // Resolved against the SAME start folder: a move never leaves the share.
                 resolveSharePath(r.startPath, toPath),
@@ -327,8 +345,19 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
           ? r
           : isShareRoot(r, r.path)
             ? refuse('failed', 'the share folder itself cannot be deleted')
-            : await reach.sftpRemove(r.reachNodeId, r.target, r.signIn, r.path)
+            : await reach.shareRemove(r.reachNodeId, r.route, r.path, false)
       logOutcome('remove', hostId, result)
+      return result
+    },
+    mkdir: async ({ caller, hostId, shareId, path }) => {
+      const r = await route(caller.userId, hostId, shareId, path, 'write')
+      const result: NetFilesDoneResult =
+        r.kind !== 'route'
+          ? r
+          : isShareRoot(r, r.path)
+            ? refuse('exists', 'the share folder already exists')
+            : await reach.shareMkdir(r.reachNodeId, r.route, r.path)
+      logOutcome('mkdir', hostId, result)
       return result
     },
     upload: async ({ owner, hostId, shareId, path, ticket }) => {
@@ -338,7 +367,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
           ? r
           : isShareRoot(r, r.path)
             ? refuse('failed', 'an upload needs a file name')
-            : await reach.sftpWriteFromTicket(r.reachNodeId, r.target, r.signIn, r.path, ticket)
+            : await reach.shareWriteFromTicket(r.reachNodeId, r.route, r.path, ticket, 'create')
       logOutcome('upload', hostId, result)
       return result
     },

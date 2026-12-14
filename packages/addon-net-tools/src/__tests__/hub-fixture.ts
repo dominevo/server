@@ -6,11 +6,13 @@ import type {
   NetKnownHost,
   NetReachListResult,
   NetReachOfferResult,
+  NetReachProbeResult,
   NetReachScanResult,
   NetReachShellOfferResult,
   NetReachStreamOfferResult,
   NetReachSignIn,
   NetReachSshTarget,
+  NetShareRoute,
   NetSshHostKey,
 } from '@dominevo/types'
 import { type NetHostInput, NetHostInputSchema, NetShareInputSchema } from '@dominevo/types'
@@ -42,6 +44,8 @@ export interface ReachCall {
     | 'offer'
     | 'rename'
     | 'remove'
+    | 'mkdir'
+    | 'probe'
     | 'write'
     | 'shell'
     | 'offer-download'
@@ -54,6 +58,10 @@ export interface ReachCall {
   readonly to?: string
   readonly hostId?: string
   readonly port?: number
+  /** Which protocol arm the call carried. */
+  readonly protocol?: string
+  readonly mode?: string
+  readonly recursive?: boolean
 }
 
 export function silentLogger(): IScopedLogger {
@@ -67,6 +75,13 @@ export function silentLogger(): IScopedLogger {
   }
   return logger
 }
+
+/** What a share call carried, flattened the way the specs read it. */
+const fromRoute = (route: NetShareRoute) => ({
+  protocol: route.protocol,
+  target: route.connection.target,
+  signIn: route.connection.signIn,
+})
 
 export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
   let clock = 1_000
@@ -92,12 +107,12 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
       calls.push({ op: 'shell', nodeId, hostId, target, signIn })
       return streamAnswer.shell
     },
-    sftpOfferDownloadStream: async (nodeId, hostId, target, signIn, path) => {
-      calls.push({ op: 'offer-download', nodeId, hostId, target, signIn, path })
+    shareOfferDownloadStream: async (nodeId, hostId, route, path) => {
+      calls.push({ op: 'offer-download', nodeId, hostId, ...fromRoute(route), path })
       return streamAnswer.download
     },
-    sftpOfferUploadStream: async (nodeId, hostId, target, signIn, path) => {
-      calls.push({ op: 'offer-upload', nodeId, hostId, target, signIn, path })
+    shareOfferUploadStream: async (nodeId, hostId, route, path, mode) => {
+      calls.push({ op: 'offer-upload', nodeId, hostId, ...fromRoute(route), path, mode })
       return streamAnswer.upload
     },
     nodeOffline: async (nodeId) => {
@@ -108,9 +123,9 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
       calls.push({ op: 'scan', nodeId, port })
       return { kind: 'presented', hostKey: presenting.key }
     },
-    sftpList: async (nodeId, target, signIn, path): Promise<NetReachListResult> => {
-      calls.push({ op: 'list', nodeId, target, signIn, path })
-      return target.pinnedSha256 === presenting.key.sha256
+    shareList: async (nodeId, route, path): Promise<NetReachListResult> => {
+      calls.push({ op: 'list', nodeId, ...fromRoute(route), path })
+      return route.connection.target.pinnedSha256 === presenting.key.sha256
         ? { kind: 'listed', path, entries: listing.entries }
         : {
             kind: 'refused',
@@ -118,8 +133,8 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
             presented: presenting.key,
           }
     },
-    sftpOfferFile: async (nodeId, target, signIn, path): Promise<NetReachOfferResult> => {
-      calls.push({ op: 'offer', nodeId, target, signIn, path })
+    shareOfferFile: async (nodeId, route, path): Promise<NetReachOfferResult> => {
+      calls.push({ op: 'offer', nodeId, ...fromRoute(route), path })
       return {
         kind: 'offered',
         name: 'file',
@@ -132,17 +147,27 @@ export function hubFixture(initialIdentities: readonly OwnedIdentity[] = []) {
         },
       }
     },
-    sftpRename: async (nodeId, target, signIn, from, to) => {
-      calls.push({ op: 'rename', nodeId, target, signIn, path: from, to })
+    shareMkdir: async (nodeId, route, path) => {
+      calls.push({ op: 'mkdir', nodeId, ...fromRoute(route), path })
       return { kind: 'done' }
     },
-    sftpRemove: async (nodeId, target, signIn, path) => {
-      calls.push({ op: 'remove', nodeId, target, signIn, path })
+    shareRename: async (nodeId, route, from, to) => {
+      calls.push({ op: 'rename', nodeId, ...fromRoute(route), path: from, to })
       return { kind: 'done' }
     },
-    sftpWriteFromTicket: async (nodeId, target, signIn, path) => {
-      calls.push({ op: 'write', nodeId, target, signIn, path })
+    shareRemove: async (nodeId, route, path, recursive) => {
+      calls.push({ op: 'remove', nodeId, ...fromRoute(route), path, recursive })
+      return { kind: 'done' }
+    },
+    shareWriteFromTicket: async (nodeId, route, path, _ticket, mode) => {
+      calls.push({ op: 'write', nodeId, ...fromRoute(route), path, mode })
       return { kind: 'written', bytes: 7 }
+    },
+    shareProbe: async (nodeId, route): Promise<NetReachProbeResult> => {
+      calls.push({ op: 'probe', nodeId, ...fromRoute(route) })
+      return route.connection.target.pinnedSha256 === presenting.key.sha256
+        ? { kind: 'reachable' }
+        : { kind: 'refused', reason: 'host-key-changed', presented: presenting.key }
     },
   }
   const hostsCell = memoryCell<readonly NetHost[]>([])

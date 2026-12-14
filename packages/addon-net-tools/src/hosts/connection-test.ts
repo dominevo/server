@@ -4,9 +4,11 @@ import type {
   NetConnectionTest,
   NetKnownHost,
   NetReachScanResult,
+  NetShareProtocol,
   NetSshHostKey,
 } from '@dominevo/types'
 import type { ReachPort } from '../reach-port.js'
+import { unservedProtocolRefusal } from '../reach/share-backend.js'
 import type { ResolvedSignIn } from './identity-vault.js'
 
 /** What the test reads from the hub; nothing here writes or arms a trust confirm. */
@@ -25,10 +27,9 @@ export interface ConnectionTestInput {
   readonly reachNodeId: string
   readonly identityId: string | null
   readonly hostId?: string | undefined
+  /** Absent means SSH. Only `sftp` has a backend and a connection shape today. */
+  readonly protocol?: NetShareProtocol | undefined
 }
-
-/** The folder the sign-in step lists: the sign-in's own start folder. */
-export const SIGN_IN_PROBE_PATH = '.'
 
 type StepId = NetConnectionStep['step']
 
@@ -166,17 +167,15 @@ async function signInStep(
   if (resolved.kind === 'unavailable')
     return stopped('sign-in', 'failed', 'sign-in-unavailable', resolved.detail)
   try {
-    const listed = await deps.reach.sftpList(
-      input.reachNodeId,
-      {
-        address: input.address,
-        port: input.port,
-        pinnedSha256: trusted.sha256,
+    // The backend's own probe, run from the reach node: it signs in with the pinned key and hangs up.
+    const listed = await deps.reach.shareProbe(input.reachNodeId, {
+      protocol: 'sftp',
+      connection: {
+        target: { address: input.address, port: input.port, pinnedSha256: trusted.sha256 },
+        signIn: resolved.signIn,
       },
-      resolved.signIn,
-      SIGN_IN_PROBE_PATH,
-    )
-    if (listed.kind === 'listed') return ok('sign-in')
+    })
+    if (listed.kind === 'reachable') return ok('sign-in')
     if (listed.reason === 'host-key-changed')
       return stopped('sign-in', 'failed', 'host-key-changed', null, {
         hostKey: listed.presented,
@@ -192,7 +191,7 @@ async function signInStep(
 }
 
 /**
- * Reach, then host key, then sign-in, each answered by name (reach and host key come from one scan). A step runs only
+ * Reach, then host key, then sign-in (SSH, or `sftp`; another protocol is refused by name), each answered by name (reach and host key come from one scan). A step runs only
  * if the one before it succeeded; the sign-in additionally needs a PINNED key
  * that matches, so a secret is never sent to a server nobody confirmed.
  */
@@ -200,6 +199,17 @@ export async function runConnectionTest(
   deps: ConnectionTestDeps,
   input: ConnectionTestInput,
 ): Promise<NetConnectionTest> {
+  if (input.protocol !== undefined && input.protocol !== 'sftp') {
+    // No backend serves it yet: refused by name before any connection is made.
+    const refusal = unservedProtocolRefusal(input.protocol)
+    return {
+      steps: [
+        stopped('reach', 'failed', 'failed', refusal.detail),
+        stopped('host-key', 'skipped', 'earlier-step-failed', null),
+        stopped('sign-in', 'skipped', 'earlier-step-failed', null),
+      ],
+    }
+  }
   const { reach, scan } = await scanStep(deps, input)
   if (reach.outcome !== 'ok' || scan === null)
     return {

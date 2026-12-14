@@ -42,6 +42,7 @@ export function filesAs(p: FilesService, caller: CapCaller) {
     offerFile: (i: In<FilesService['offerFile']>) => p.offerFile({ ...i, caller }),
     rename: (i: In<FilesService['rename']>) => p.rename({ ...i, caller }),
     remove: (i: In<FilesService['remove']>) => p.remove({ ...i, caller }),
+    mkdir: (i: In<FilesService['mkdir']>) => p.mkdir({ ...i, caller }),
     checkFile: (i: Omit<Parameters<FilesService['checkFile']>[0], 'owner'>) =>
       p.checkFile({ ...i, owner }),
     upload: (i: Omit<Parameters<FilesService['upload']>[0], 'owner'>) => p.upload({ ...i, owner }),

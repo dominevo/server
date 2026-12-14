@@ -2369,6 +2369,9 @@ export const useNetFilesRename: typeof trpc.netFiles.rename.useMutation = /*#__P
 /** Generated alias around `trpc.netFiles.remove.useMutation`. */
 export const useNetFilesRemove: typeof trpc.netFiles.remove.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.remove.useMutation)
 
+/** Generated alias around `trpc.netFiles.mkdir.useMutation`. */
+export const useNetFilesMkdir: typeof trpc.netFiles.mkdir.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.mkdir.useMutation)
+
 /** Generated alias around `trpc.netHosts.listHosts.useQuery`. */
 export const useNetHostsListHosts: typeof trpc.netHosts.listHosts.useQuery = /*#__PURE__*/ alias(() => trpc.netHosts.listHosts.useQuery)
 

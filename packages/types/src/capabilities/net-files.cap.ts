@@ -161,6 +161,8 @@ export const netFilesCapability = {
     rename: method(ShareMove, NetFilesDoneResultSchema, { kind: 'mutation', ...OWN }),
     /** Delete one file or one empty folder. */
     remove: method(ShareAddress, NetFilesDoneResultSchema, { kind: 'mutation', ...OWN }),
+    /** Create one folder inside a share. Refused `exists` when the name is taken. */
+    mkdir: method(ShareAddress, NetFilesDoneResultSchema, { kind: 'mutation', ...OWN }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.CLUSTER },
 } as const satisfies CapabilityDefinition

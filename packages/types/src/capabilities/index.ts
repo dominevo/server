@@ -1282,6 +1282,14 @@ export {
   NetSshFingerprintSchema,
   type NetSshHostKey,
   NetSshHostKeySchema,
+  type NetReachProbeResult,
+  NetReachProbeResultSchema,
+  type NetReachStatResult,
+  NetReachStatResultSchema,
+  type NetShareRoute,
+  NetShareRouteSchema,
+  type NetShareWriteMode,
+  NetShareWriteModeSchema,
 } from './net-reach.cap.js'
 export { BoardKeyFailureReasonSchema, boardKeySourceCapability } from './board-key-source.cap.js'
 export type {

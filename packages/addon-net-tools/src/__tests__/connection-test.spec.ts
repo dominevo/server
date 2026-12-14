@@ -1,15 +1,11 @@
 import type {
   NetKnownHost,
-  NetReachListResult,
+  NetReachProbeResult,
   NetReachScanResult,
   NetSshHostKey,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import {
-  runConnectionTest,
-  SIGN_IN_PROBE_PATH,
-  type ConnectionTestDeps,
-} from '../hosts/connection-test.js'
+import { runConnectionTest, type ConnectionTestDeps } from '../hosts/connection-test.js'
 import type { ResolvedSignIn } from '../hosts/identity-vault.js'
 import { permissionsOfMode } from '../reach/permissions.js'
 import { ALICE, hostInput, hubFixture, keyOf } from './hub-fixture.js'
@@ -19,7 +15,7 @@ interface Script {
   scan?: NetReachScanResult
   pinned?: NetSshHostKey | null
   signIn?: ResolvedSignIn
-  list?: NetReachListResult
+  probe?: NetReachProbeResult
 }
 
 /** Fake hub dependencies; `calls` records what reached the connector, secrets included. */
@@ -39,30 +35,36 @@ function fakeDeps(script: Script = {}) {
           }
         return script.scan ?? { kind: 'presented', hostKey: keyOf('a') }
       },
-      sftpList: async (_node, target, signIn, path) => {
-        calls.push(`list:${path}:${target.pinnedSha256}`)
-        sentSignIns.push(signIn)
-        return script.list ?? { kind: 'listed', path, entries: [] }
+      shareProbe: async (_node, route) => {
+        calls.push(`probe:${route.protocol}:${route.connection.target.pinnedSha256}`)
+        sentSignIns.push(route.connection.signIn)
+        return script.probe ?? { kind: 'reachable' }
       },
-      sftpOfferFile: async () => {
+      shareList: async () => {
         throw new Error('not used')
       },
-      sftpRename: async () => {
+      shareOfferFile: async () => {
         throw new Error('not used')
       },
-      sftpRemove: async () => {
+      shareMkdir: async () => {
         throw new Error('not used')
       },
-      sftpWriteFromTicket: async () => {
+      shareRename: async () => {
+        throw new Error('not used')
+      },
+      shareRemove: async () => {
+        throw new Error('not used')
+      },
+      shareWriteFromTicket: async () => {
         throw new Error('not used')
       },
       sshOfferShell: async () => {
         throw new Error('not used')
       },
-      sftpOfferDownloadStream: async () => {
+      shareOfferDownloadStream: async () => {
         throw new Error('not used')
       },
-      sftpOfferUploadStream: async () => {
+      shareOfferUploadStream: async () => {
         throw new Error('not used')
       },
       nodeOffline: async () => false,
@@ -105,8 +107,28 @@ describe('runConnectionTest', () => {
     const result = await runConnectionTest(deps, input)
     expect(outcomes(result.steps)).toEqual(['reach:ok', 'host-key:ok', 'sign-in:ok'])
     expect(result.steps[0]?.latencyMs).toBe(4)
-    expect(calls).toEqual(['scan', `list:${SIGN_IN_PROBE_PATH}:${keyOf('a').sha256}`])
+    expect(calls).toEqual(['scan', `probe:sftp:${keyOf('a').sha256}`])
     expect(sentSignIns).toHaveLength(1)
+  })
+
+  it('another protocol is refused by name before anything is scanned or sent', async () => {
+    const { deps, calls, sentSignIns } = fakeDeps({ pinned: keyOf('a') })
+    const result = await runConnectionTest(deps, { ...input, protocol: 'smb' })
+    expect(outcomes(result.steps)).toEqual([
+      'reach:failed:failed',
+      'host-key:skipped:earlier-step-failed',
+      'sign-in:skipped:earlier-step-failed',
+    ])
+    expect(result.steps[0]?.detail).toContain('"smb"')
+    expect(calls).toEqual([])
+    expect(sentSignIns).toEqual([])
+  })
+
+  it('an explicit sftp protocol runs the same three steps through the backend probe', async () => {
+    const { deps, calls } = fakeDeps({ pinned: keyOf('a') })
+    const result = await runConnectionTest(deps, { ...input, protocol: 'sftp' })
+    expect(outcomes(result.steps)).toEqual(['reach:ok', 'host-key:ok', 'sign-in:ok'])
+    expect(calls).toEqual(['scan', `probe:sftp:${keyOf('a').sha256}`])
   })
 
   it('a closed port stops at reach: nothing is scanned and no secret is sent', async () => {
@@ -162,7 +184,7 @@ describe('runConnectionTest', () => {
   it('names why the sign-in step failed, per cause', async () => {
     const wrong = fakeDeps({
       pinned: keyOf('a'),
-      list: { kind: 'refused', reason: 'sign-in-failed', detail: 'rejected' },
+      probe: { kind: 'refused', reason: 'sign-in-failed', detail: 'rejected' },
     })
     expect(outcomes((await runConnectionTest(wrong.deps, input)).steps)[2]).toBe(
       'sign-in:failed:sign-in-failed',
@@ -210,7 +232,7 @@ describe('runConnectionTest', () => {
   it('never puts a secret in the answer', async () => {
     const { deps } = fakeDeps({
       pinned: keyOf('a'),
-      list: { kind: 'refused', reason: 'failed', detail: 'boom' },
+      probe: { kind: 'refused', reason: 'failed', detail: 'boom' },
     })
     expect(JSON.stringify(await runConnectionTest(deps, input))).not.toContain('p4ss')
   })
@@ -243,7 +265,7 @@ describe('net-hosts testConnection', () => {
       hostId: host.id,
     })
     expect(outcomes(result.steps)).toEqual(['reach:ok', 'host-key:ok', 'sign-in:ok'])
-    expect(fx.calls.map((c) => `${c.op}@${c.nodeId}`)).toEqual(['scan@node-02', 'list@node-02'])
+    expect(fx.calls.map((c) => `${c.op}@${c.nodeId}`)).toEqual(['scan@node-02', 'probe@node-02'])
     expect(JSON.stringify(result)).not.toContain('fixture-host-secret')
   })
 })

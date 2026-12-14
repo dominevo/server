@@ -3,13 +3,25 @@ import type {
   AddonPeerBytes,
   INetReachProvider,
   IScopedLogger,
-  NetReachSignIn,
-  NetReachSshTarget,
+  NetReachDoneResult,
+  NetReachOfferResult,
+  NetReachRefusal,
+  NetReachWrittenResult,
+  NetShareRoute,
+  NetShareWriteMode,
   PeerBytesHandler,
+  PeerBytesTicket,
 } from '@dominevo/types'
 import { pipeline } from 'node:stream/promises'
 import { offerDownloadStream, offerUploadStream } from './file-stream-offers.js'
-import { type ShareBackend, shareBackends } from './share-backend.js'
+import {
+  type ShareBackend,
+  type ShareBackendRegistry,
+  type ShareConnection,
+  type UnservedProtocolRefusal,
+  backendOrRefusal,
+  shareBackends,
+} from './share-backend.js'
 import { offerShell } from './shell-offer.js'
 import type { OpenLocalShell } from './ssh-shell.js'
 import { scanSshHostKey } from './ssh-connect.js'
@@ -24,6 +36,8 @@ export interface ReachProviderDeps {
   readonly nodeStreams?: AddonNodeStreams | undefined
   /** Replaceable so a spec can supply a shell without a network. */
   readonly openShell?: OpenLocalShell
+  /** The share backends this node serves; defaults to the built-in set. */
+  readonly backends?: ShareBackendRegistry
 }
 
 const FILE_OFFER_LABEL = 'net-tools sftp file'
@@ -35,16 +49,15 @@ const FILE_OFFER_LABEL = 'net-tools sftp file'
 function fileOfferHandler(
   deps: ReachProviderDeps,
   backend: ShareBackend,
-  target: NetReachSshTarget,
-  signIn: NetReachSignIn,
+  conn: ShareConnection,
   path: string,
   size: number,
 ): PeerBytesHandler {
   return async (_req, res) => {
-    const open = await backend.openRead({ target, signIn }, path)
+    const open = await backend.openRead(conn, path)
     if (open.kind !== 'stream') {
       deps.logger.warn('net-reach: file offer taken but the read could not open', {
-        meta: { address: target.address, reason: open.reason },
+        meta: { address: conn.target.address, reason: open.reason },
       })
       res.writeHead(502).end()
       return
@@ -59,7 +72,7 @@ function fileOfferHandler(
       close()
       deps.logger.info('net-reach: file offer finished', {
         meta: {
-          address: target.address,
+          address: conn.target.address,
           outcome,
           sentBytes: sent,
           declaredBytes: size,
@@ -88,10 +101,208 @@ function fileOfferHandler(
   }
 }
 
+/** The share operations, one body each, reached by the neutral `share*` methods and the `sftp*` ones. */
+function shareOperations(deps: ReachProviderDeps) {
+  const logger = deps.logger
+  const nodeId = deps.nodeId ?? 'unknown'
+  const offerDeps = (backend: ShareBackend) => ({
+    logger,
+    nodeId,
+    nodeStreams: deps.nodeStreams,
+    backend,
+  })
+  const outcome = (result: { readonly kind: string; readonly reason?: string }): string =>
+    result.kind === 'refused' ? (result.reason ?? 'refused') : result.kind
+
+  return {
+    list: async (backend: ShareBackend, conn: ShareConnection, path: string) => {
+      const result = await backend.list(conn, path)
+      if (result.kind === 'refused')
+        logger.warn(`net-reach: ${backend.protocol} list refused`, {
+          meta: { address: conn.target.address, reason: result.reason },
+        })
+      return result
+    },
+    stat: (backend: ShareBackend, conn: ShareConnection, path: string) => backend.stat(conn, path),
+    mkdir: async (backend: ShareBackend, conn: ShareConnection, path: string) => {
+      const result = await backend.mkdir(conn, path)
+      logger.info(`net-reach: ${backend.protocol} mkdir`, {
+        meta: { address: conn.target.address, outcome: outcome(result) },
+      })
+      return result
+    },
+    rename: async (backend: ShareBackend, conn: ShareConnection, from: string, to: string) => {
+      const result = await backend.rename(conn, from, to)
+      logger.info(`net-reach: ${backend.protocol} rename`, {
+        meta: { address: conn.target.address, outcome: outcome(result) },
+      })
+      return result
+    },
+    remove: async (
+      backend: ShareBackend,
+      conn: ShareConnection,
+      path: string,
+      recursive: boolean,
+    ) => {
+      const result = await backend.remove(conn, path, { recursive })
+      logger.info(`net-reach: ${backend.protocol} remove`, {
+        meta: { address: conn.target.address, recursive, outcome: outcome(result) },
+      })
+      return result
+    },
+    probe: async (backend: ShareBackend, conn: ShareConnection) => {
+      const result = await backend.probe(conn)
+      logger.info(`net-reach: ${backend.protocol} probe`, {
+        meta: { address: conn.target.address, outcome: outcome(result) },
+      })
+      return result
+    },
+    offerFile: async (
+      backend: ShareBackend,
+      conn: ShareConnection,
+      path: string,
+    ): Promise<NetReachOfferResult> => {
+      if (deps.peerBytes === undefined)
+        return {
+          kind: 'refused',
+          reason: 'failed',
+          detail: 'this node has no peer-bytes transport',
+        }
+      const stat = await backend.stat(conn, path)
+      if (stat.kind !== 'file') {
+        logger.warn(`net-reach: ${backend.protocol} file offer refused`, {
+          meta: { address: conn.target.address, reason: stat.reason },
+        })
+        return stat
+      }
+      const offer = await deps.peerBytes.offer({
+        label: FILE_OFFER_LABEL,
+        declaredBytes: stat.size,
+        handler: fileOfferHandler(deps, backend, conn, path, stat.size),
+      })
+      if (offer.kind !== 'ticket') {
+        logger.warn('net-reach: peer-bytes offer refused', { meta: { code: offer.code } })
+        return { kind: 'refused', reason: 'failed', detail: `offer refused: ${offer.code}` }
+      }
+      return { kind: 'offered', name: stat.name, size: stat.size, ticket: offer.ticket }
+    },
+    offerDownload: (backend: ShareBackend, hostId: string, conn: ShareConnection, path: string) =>
+      offerDownloadStream(offerDeps(backend), { hostId, connection: conn, path }),
+    offerUpload: (
+      backend: ShareBackend,
+      hostId: string,
+      conn: ShareConnection,
+      path: string,
+      mode: NetShareWriteMode,
+    ) => offerUploadStream(offerDeps(backend), { hostId, connection: conn, path, mode }),
+    writeFromTicket: async (
+      backend: ShareBackend,
+      conn: ShareConnection,
+      path: string,
+      ticket: PeerBytesTicket,
+      mode: NetShareWriteMode,
+    ): Promise<NetReachWrittenResult> => {
+      const address = conn.target.address
+      if (deps.peerBytes === undefined)
+        return {
+          kind: 'refused',
+          reason: 'failed',
+          detail: 'this node has no peer-bytes transport',
+        }
+      // The destination first: no byte is pulled for a write that cannot happen.
+      const open = await backend.openWrite(conn, path, mode)
+      if (open.kind !== 'stream') {
+        logger.warn(`net-reach: ${backend.protocol} write refused`, {
+          meta: { address, reason: open.reason },
+        })
+        return open
+      }
+      const body = await deps.peerBytes.open(ticket)
+      if (body.kind !== 'body') {
+        open.stream.destroy()
+        // Nothing arrived: a `.part` this open created goes, the original is never touched.
+        await open.discard()
+        open.close()
+        logger.warn(`net-reach: ${backend.protocol} write could not open its source`, {
+          meta: { address, code: body.code },
+        })
+        return { kind: 'refused', reason: 'failed', detail: `source refused: ${body.code}` }
+      }
+      let bytes = 0
+      body.body.stream.on('data', (chunk: Buffer) => {
+        bytes += chunk.length
+      })
+      try {
+        // `pipeline` honours the write stream's backpressure and destroys both ends on error.
+        await pipeline(body.body.stream, open.stream)
+        const committed: NetReachDoneResult = await open.commit()
+        if (committed.kind !== 'done') {
+          logger.warn(`net-reach: ${backend.protocol} write could not be put in place`, {
+            meta: { address, bytes, reason: committed.reason },
+          })
+          await open.discard()
+          return committed
+        }
+        logger.info(`net-reach: ${backend.protocol} write finished`, {
+          meta: { address, outcome: 'complete', mode, bytes },
+        })
+        return { kind: 'written', bytes }
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err)
+        logger.warn(`net-reach: ${backend.protocol} write failed part-way`, {
+          meta: { address, bytes, detail },
+        })
+        // A file this write created (`wx`) is ours and partial: left behind, every retry
+        // would be refused `exists`. One it did not create is another writer's.
+        open.stream.destroy()
+        const leftover = await open.discard()
+        if (leftover.kind === 'removed')
+          logger.info(`net-reach: ${backend.protocol} partial file removed`, {
+            meta: { address, path, bytes },
+          })
+        else if (leftover.kind === 'not-created')
+          logger.info(`net-reach: ${backend.protocol} write created no file, nothing to remove`, {
+            meta: { address, path },
+          })
+        else
+          logger.warn(`net-reach: ${backend.protocol} partial file could not be removed`, {
+            meta: { address, path, bytes, detail: leftover.detail },
+          })
+        return { kind: 'refused', reason: 'failed', detail }
+      } finally {
+        open.close()
+      }
+    },
+  }
+}
+
+const isBackend = (value: ShareBackend | UnservedProtocolRefusal): value is ShareBackend =>
+  'protocol' in value
+
 /** The node-side connector. Stateless: nothing a call carries outlives it. */
 export function createReachProvider(deps: ReachProviderDeps): INetReachProvider {
-  // The cap methods are the sftp ones; a later protocol gets its own methods and resolves its own backend.
-  const backend = shareBackends.resolve('sftp')
+  const backends = deps.backends ?? shareBackends
+  const ops = shareOperations(deps)
+  /** Runs `run` on the backend `route.protocol` names, or answers the refusal that names it. */
+  const via = async <T>(
+    route: { readonly protocol: string; readonly connection: ShareConnection },
+    run: (backend: ShareBackend, conn: ShareConnection) => Promise<T>,
+  ): Promise<T | NetReachRefusal> => {
+    const backend = backendOrRefusal(backends, route.protocol)
+    if (!isBackend(backend)) {
+      deps.logger.warn('net-reach: a share protocol nothing here serves was asked for', {
+        meta: { protocol: route.protocol },
+      })
+      return backend
+    }
+    return run(backend, route.connection)
+  }
+  /** The legacy `sftp*` methods: the sftp arm of the neutral ones. */
+  const asSftp = (
+    target: ShareConnection['target'],
+    signIn: ShareConnection['signIn'],
+  ): NetShareRoute => ({ protocol: 'sftp', connection: { target, signIn } })
+
   return {
     scanSshHostKey: ({ address, port }) => scanSshHostKey(address, port),
     sshOfferShell: ({ hostId, target, signIn, cols, rows }) =>
@@ -104,134 +315,34 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
         },
         { hostId, target, signIn, cols, rows },
       ),
+    shareList: ({ route, path }) => via(route, (b, c) => ops.list(b, c, path)),
+    shareStat: ({ route, path }) => via(route, (b, c) => ops.stat(b, c, path)),
+    shareMkdir: ({ route, path }) => via(route, (b, c) => ops.mkdir(b, c, path)),
+    shareRename: ({ route, from, to }) => via(route, (b, c) => ops.rename(b, c, from, to)),
+    shareRemove: ({ route, path, recursive }) =>
+      via(route, (b, c) => ops.remove(b, c, path, recursive === true)),
+    shareOfferFile: ({ route, path }) => via(route, (b, c) => ops.offerFile(b, c, path)),
+    shareOfferDownloadStream: ({ hostId, route, path }) =>
+      via(route, (b, c) => ops.offerDownload(b, hostId, c, path)),
+    shareOfferUploadStream: ({ hostId, route, path, mode }) =>
+      via(route, (b, c) => ops.offerUpload(b, hostId, c, path, mode ?? 'create')),
+    shareWriteFromTicket: ({ route, path, ticket, mode }) =>
+      via(route, (b, c) => ops.writeFromTicket(b, c, path, ticket, mode ?? 'create')),
+    shareProbe: ({ route }) => via(route, (b, c) => ops.probe(b, c)),
     sftpOfferDownloadStream: ({ hostId, target, signIn, path }) =>
-      offerDownloadStream(
-        { logger: deps.logger, nodeId: deps.nodeId ?? 'unknown', nodeStreams: deps.nodeStreams },
-        { hostId, target, signIn, path },
-      ),
+      via(asSftp(target, signIn), (b, c) => ops.offerDownload(b, hostId, c, path)),
     sftpOfferUploadStream: ({ hostId, target, signIn, path }) =>
-      offerUploadStream(
-        { logger: deps.logger, nodeId: deps.nodeId ?? 'unknown', nodeStreams: deps.nodeStreams },
-        { hostId, target, signIn, path },
-      ),
-    sftpList: async ({ target, signIn, path }) => {
-      const result = await backend.list({ target, signIn }, path)
-      if (result.kind === 'refused')
-        deps.logger.warn('net-reach: sftp list refused', {
-          meta: { address: target.address, reason: result.reason },
-        })
-      return result
-    },
-    sftpOfferFile: async ({ target, signIn, path }) => {
-      if (deps.peerBytes === undefined)
-        return {
-          kind: 'refused',
-          reason: 'failed',
-          detail: 'this node has no peer-bytes transport',
-        }
-      const stat = await backend.stat({ target, signIn }, path)
-      if (stat.kind !== 'file') {
-        deps.logger.warn('net-reach: sftp file offer refused', {
-          meta: { address: target.address, reason: stat.reason },
-        })
-        return stat
-      }
-      const offer = await deps.peerBytes.offer({
-        label: FILE_OFFER_LABEL,
-        declaredBytes: stat.size,
-        handler: fileOfferHandler(deps, backend, target, signIn, path, stat.size),
-      })
-      if (offer.kind !== 'ticket') {
-        deps.logger.warn('net-reach: peer-bytes offer refused', {
-          meta: { code: offer.code },
-        })
-        return {
-          kind: 'refused',
-          reason: 'failed',
-          detail: `offer refused: ${offer.code}`,
-        }
-      }
-      return {
-        kind: 'offered',
-        name: stat.name,
-        size: stat.size,
-        ticket: offer.ticket,
-      }
-    },
-    sftpRename: async ({ target, signIn, from, to }) => {
-      const result = await backend.rename({ target, signIn }, from, to)
-      deps.logger.info('net-reach: sftp rename', {
-        meta: { address: target.address, outcome: result.kind === 'done' ? 'done' : result.reason },
-      })
-      return result
-    },
-    sftpRemove: async ({ target, signIn, path }) => {
-      const result = await backend.remove({ target, signIn }, path)
-      deps.logger.info('net-reach: sftp remove', {
-        meta: { address: target.address, outcome: result.kind === 'done' ? 'done' : result.reason },
-      })
-      return result
-    },
-    sftpWriteFromTicket: async ({ target, signIn, path, ticket }) => {
-      if (deps.peerBytes === undefined)
-        return {
-          kind: 'refused',
-          reason: 'failed',
-          detail: 'this node has no peer-bytes transport',
-        }
-      // The destination first: no byte is pulled for a write that cannot happen.
-      const open = await backend.openWrite({ target, signIn }, path)
-      if (open.kind !== 'stream') {
-        deps.logger.warn('net-reach: sftp write refused', {
-          meta: { address: target.address, reason: open.reason },
-        })
-        return open
-      }
-      const body = await deps.peerBytes.open(ticket)
-      if (body.kind !== 'body') {
-        open.stream.destroy()
-        open.close()
-        deps.logger.warn('net-reach: sftp write could not open its source', {
-          meta: { address: target.address, code: body.code },
-        })
-        return { kind: 'refused', reason: 'failed', detail: `source refused: ${body.code}` }
-      }
-      let bytes = 0
-      body.body.stream.on('data', (chunk: Buffer) => {
-        bytes += chunk.length
-      })
-      try {
-        // `pipeline` honours the write stream's backpressure and destroys both ends on error.
-        await pipeline(body.body.stream, open.stream)
-        deps.logger.info('net-reach: sftp write finished', {
-          meta: { address: target.address, outcome: 'complete', bytes },
-        })
-        return { kind: 'written', bytes }
-      } catch (err) {
-        const detail = err instanceof Error ? err.message : String(err)
-        deps.logger.warn('net-reach: sftp write failed part-way', {
-          meta: { address: target.address, bytes, detail },
-        })
-        // A file this write created (`wx`) is ours and partial: left behind, every retry
-        // would be refused `exists`. One it did not create is another writer's.
-        open.stream.destroy()
-        const leftover = await open.discard()
-        if (leftover.kind === 'removed')
-          deps.logger.info('net-reach: sftp partial file removed', {
-            meta: { address: target.address, path, bytes },
-          })
-        else if (leftover.kind === 'not-created')
-          deps.logger.info('net-reach: sftp write created no file, nothing to remove', {
-            meta: { address: target.address, path },
-          })
-        else
-          deps.logger.warn('net-reach: sftp partial file could not be removed', {
-            meta: { address: target.address, path, bytes, detail: leftover.detail },
-          })
-        return { kind: 'refused', reason: 'failed', detail }
-      } finally {
-        open.close()
-      }
-    },
+      via(asSftp(target, signIn), (b, c) => ops.offerUpload(b, hostId, c, path, 'create')),
+    sftpList: ({ target, signIn, path }) =>
+      via(asSftp(target, signIn), (b, c) => ops.list(b, c, path)),
+    sftpOfferFile: ({ target, signIn, path }) =>
+      via(asSftp(target, signIn), (b, c) => ops.offerFile(b, c, path)),
+    sftpRename: ({ target, signIn, from, to }) =>
+      via(asSftp(target, signIn), (b, c) => ops.rename(b, c, from, to)),
+    // The legacy method never recursed: a folder with content stays refused.
+    sftpRemove: ({ target, signIn, path }) =>
+      via(asSftp(target, signIn), (b, c) => ops.remove(b, c, path, false)),
+    sftpWriteFromTicket: ({ target, signIn, path, ticket }) =>
+      via(asSftp(target, signIn), (b, c) => ops.writeFromTicket(b, c, path, ticket, 'create')),
   }
 }

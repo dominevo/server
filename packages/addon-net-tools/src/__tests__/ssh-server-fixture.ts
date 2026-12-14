@@ -136,8 +136,15 @@ export async function startSshFixture(initial: readonly FixtureNode[]): Promise<
             tree = tree.map((n) => (n.path === entry.path ? { path: n.path, bytes: grown } : n))
             sftp.status(reqid, STATUS_CODE.OK)
           })
+          sftp.on('MKDIR', (reqid, path) => {
+            if (find(path) !== undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
+            tree = [...tree, { path }]
+            sftp.status(reqid, STATUS_CODE.OK)
+          })
           sftp.on('RENAME', (reqid, from, to) => {
             if (find(from) === undefined) return sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE)
+            // Plain SFTP rename never overwrites (no posix-rename extension is offered here).
+            if (find(to) !== undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
             tree = tree.map((n) =>
               n.path === from || n.path.startsWith(`${from}/`)
                 ? { ...n, path: `${to}${n.path.slice(from.length)}` }

@@ -10325,6 +10325,15 @@ export function createCapRouter_netFiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.remove(methodInput as any)
       }),
+    mkdir: protectedProcedure
+      .input(netFilesCapability.methods.mkdir.input.loose())
+      .output(netFilesCapability.methods.mkdir.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.mkdir(methodInput as any)
+      }),
   })
 }
 
@@ -10573,6 +10582,96 @@ export function createCapRouter_netReach(
         const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.sftpWriteFromTicket(methodInput as any)
+      }),
+    shareList: adminProcedure
+      .input(netReachCapability.methods.shareList.input.loose())
+      .output(netReachCapability.methods.shareList.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareList(methodInput as any)
+      }),
+    shareStat: adminProcedure
+      .input(netReachCapability.methods.shareStat.input.loose())
+      .output(netReachCapability.methods.shareStat.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareStat(methodInput as any)
+      }),
+    shareMkdir: adminProcedure
+      .input(netReachCapability.methods.shareMkdir.input.loose())
+      .output(netReachCapability.methods.shareMkdir.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareMkdir(methodInput as any)
+      }),
+    shareRename: adminProcedure
+      .input(netReachCapability.methods.shareRename.input.loose())
+      .output(netReachCapability.methods.shareRename.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareRename(methodInput as any)
+      }),
+    shareRemove: adminProcedure
+      .input(netReachCapability.methods.shareRemove.input.loose())
+      .output(netReachCapability.methods.shareRemove.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareRemove(methodInput as any)
+      }),
+    shareOfferFile: adminProcedure
+      .input(netReachCapability.methods.shareOfferFile.input.loose())
+      .output(netReachCapability.methods.shareOfferFile.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareOfferFile(methodInput as any)
+      }),
+    shareOfferDownloadStream: adminProcedure
+      .input(netReachCapability.methods.shareOfferDownloadStream.input.loose())
+      .output(netReachCapability.methods.shareOfferDownloadStream.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareOfferDownloadStream(methodInput as any)
+      }),
+    shareOfferUploadStream: adminProcedure
+      .input(netReachCapability.methods.shareOfferUploadStream.input.loose())
+      .output(netReachCapability.methods.shareOfferUploadStream.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareOfferUploadStream(methodInput as any)
+      }),
+    shareWriteFromTicket: adminProcedure
+      .input(netReachCapability.methods.shareWriteFromTicket.input.loose())
+      .output(netReachCapability.methods.shareWriteFromTicket.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareWriteFromTicket(methodInput as any)
+      }),
+    shareProbe: adminProcedure
+      .input(netReachCapability.methods.shareProbe.input.loose())
+      .output(netReachCapability.methods.shareProbe.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareProbe(methodInput as any)
       }),
   })
 }

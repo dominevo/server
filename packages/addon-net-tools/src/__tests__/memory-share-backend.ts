@@ -27,6 +27,8 @@ export function memoryShare(initial: Record<string, Buffer> = {}): MemoryShare {
     list: unused,
     rename: unused,
     remove: unused,
+    mkdir: unused,
+    probe: unused,
     stat: async (_c, path) => {
       const bytes = files.get(path)
       if (bytes === undefined)
@@ -60,8 +62,9 @@ export function memoryShare(initial: Record<string, Buffer> = {}): MemoryShare {
         },
       }
     },
-    openWrite: async (_c, path) => {
-      if (files.has(path)) return { kind: 'refused', reason: 'exists', detail: 'already there' }
+    openWrite: async (_c, path, mode) => {
+      if (mode === 'create' && files.has(path))
+        return { kind: 'refused', reason: 'exists', detail: 'already there' }
       writes.opened += 1
       const chunks: Buffer[] = []
       let created = false
@@ -71,7 +74,8 @@ export function memoryShare(initial: Record<string, Buffer> = {}): MemoryShare {
           done()
         },
         final(done) {
-          files.set(path, Buffer.concat(chunks))
+          // `replace` fills the staged copy; the target changes only at `commit`.
+          files.set(mode === 'replace' ? `${path}.part` : path, Buffer.concat(chunks))
           created = true
           done()
         },
@@ -82,8 +86,16 @@ export function memoryShare(initial: Record<string, Buffer> = {}): MemoryShare {
         discard: async () => {
           writes.discarded += 1
           if (!created) return { kind: 'not-created' }
-          files.delete(path)
+          files.delete(mode === 'replace' ? `${path}.part` : path)
           return { kind: 'removed' }
+        },
+        commit: async () => {
+          if (mode === 'replace') {
+            const staged = files.get(`${path}.part`)
+            if (staged !== undefined) files.set(path, staged)
+            files.delete(`${path}.part`)
+          }
+          return { kind: 'done' }
         },
         close: () => {
           writes.closed += 1

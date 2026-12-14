@@ -4,9 +4,11 @@ import type {
   NetFileEntry,
   NetReachDoneResult,
   NetReachListResult,
+  NetReachProbeResult,
   NetReachRefusal,
   NetReachSignIn,
   NetReachSshTarget,
+  NetShareWriteMode,
 } from '@dominevo/types'
 import type { Client, SFTPWrapper, Stats } from 'ssh2'
 import { permissionsOfMode } from './permissions.js'
@@ -178,8 +180,76 @@ export async function sftpRename(
   }
 }
 
-/** Delete one file or one EMPTY folder; a folder with content is refused by the server. */
+type Done = Error | null | undefined
+const failed = (err: Done): NetReachRefusal | null =>
+  err !== undefined && err !== null ? sftpRefusal(err) : null
+
+const sftpUnlink = (sftp: SFTPWrapper, path: string): Promise<NetReachRefusal | null> =>
+  new Promise((resolve) => sftp.unlink(path, (err) => resolve(failed(err))))
+const sftpRmdir = (sftp: SFTPWrapper, path: string): Promise<NetReachRefusal | null> =>
+  new Promise((resolve) => sftp.rmdir(path, (err) => resolve(failed(err))))
+const sftpLstat = (sftp: SFTPWrapper, path: string): Promise<Stats | NetReachRefusal> =>
+  new Promise((resolve) =>
+    sftp.lstat(path, (err, stats) =>
+      resolve(err !== undefined && err !== null ? sftpRefusal(err) : stats),
+    ),
+  )
+const sftpReaddir = (
+  sftp: SFTPWrapper,
+  path: string,
+): Promise<readonly { readonly filename: string }[] | NetReachRefusal> =>
+  new Promise((resolve) =>
+    sftp.readdir(path, (err, list) =>
+      resolve(err !== undefined && err !== null ? sftpRefusal(err) : list),
+    ),
+  )
+const isStats = (value: Stats | NetReachRefusal): value is Stats => !('kind' in value)
+
+/** Delete `path` and everything under it. A link is removed, never followed. */
+async function removeTree(sftp: SFTPWrapper, path: string): Promise<NetReachRefusal | null> {
+  const stats = await sftpLstat(sftp, path)
+  if (!isStats(stats)) return stats
+  if (!stats.isDirectory()) return sftpUnlink(sftp, path)
+  const children = await sftpReaddir(sftp, path)
+  if ('kind' in children) return children
+  for (const child of children) {
+    if (child.filename === '.' || child.filename === '..') continue
+    const refusal = await removeTree(sftp, posix.join(path, child.filename))
+    if (refusal !== null) return refusal
+  }
+  return sftpRmdir(sftp, path)
+}
+
+/**
+ * Delete one file or one folder. A folder with content is refused by the server unless
+ * `recursive`, which deletes the whole tree under it.
+ */
 export async function sftpRemove(
+  target: NetReachSshTarget,
+  signIn: NetReachSignIn,
+  path: string,
+  options: { readonly recursive?: boolean } = {},
+): Promise<NetReachDoneResult> {
+  const session = await openPinnedSftp(target, signIn)
+  if ('kind' in session) return session
+  try {
+    if (options.recursive === true) {
+      const refusal = await removeTree(session.sftp, path)
+      return refusal ?? { kind: 'done' }
+    }
+    const stats = await sftpLstat(session.sftp, path)
+    if (!isStats(stats)) return stats
+    const refusal = stats.isDirectory()
+      ? await sftpRmdir(session.sftp, path)
+      : await sftpUnlink(session.sftp, path)
+    return refusal ?? { kind: 'done' }
+  } finally {
+    session.client.end()
+  }
+}
+
+/** Create one folder; refused `exists` when something already has the name. */
+export async function sftpMkdir(
   target: NetReachSshTarget,
   signIn: NetReachSignIn,
   path: string,
@@ -187,18 +257,26 @@ export async function sftpRemove(
   const session = await openPinnedSftp(target, signIn)
   if ('kind' in session) return session
   try {
+    const exists = await pathExists(session.sftp, path)
+    if (exists === true) return taken(path)
+    if (exists !== false) return exists
     return await new Promise<NetReachDoneResult>((resolve) => {
-      session.sftp.lstat(path, (statErr, stats: Stats) => {
-        if (statErr !== undefined && statErr !== null) return resolve(sftpRefusal(statErr))
-        const done = (err: Error | null | undefined): void =>
-          resolve(err !== undefined && err !== null ? sftpRefusal(err) : { kind: 'done' })
-        if (stats.isDirectory()) session.sftp.rmdir(path, done)
-        else session.sftp.unlink(path, done)
-      })
+      session.sftp.mkdir(path, (err) => resolve(failed(err) ?? { kind: 'done' }))
     })
   } finally {
     session.client.end()
   }
+}
+
+/** Reach the server, sign in and open the file channel, then hang up. */
+export async function sftpProbe(
+  target: NetReachSshTarget,
+  signIn: NetReachSignIn,
+): Promise<NetReachProbeResult> {
+  const session = await openPinnedSftp(target, signIn)
+  if ('kind' in session) return session
+  session.client.end()
+  return { kind: 'reachable' }
 }
 
 /** What became of the file a write opened: gone, never ours to remove, or still there. */
@@ -212,29 +290,88 @@ export type SftpWriteOpen =
       readonly kind: 'stream'
       readonly stream: Writable
       /**
-       * Removes the file THIS write created, on the same session (so before `close`).
+       * Removes the file THIS write created, on the same session (so before `close`): the
+       * target for `create`, the `.part` beside it for `replace` (the original is never touched).
        * A write whose `wx` open never succeeded created nothing: the path then belongs
        * to whoever won the race, and is left alone (`not-created`).
        */
       readonly discard: () => Promise<SftpDiscardResult>
+      /**
+       * Call once the stream has ended, before `close`. `create`: nothing to do. `replace`:
+       * swaps the finished `.part` over the target; on a refusal the caller `discard`s.
+       */
+      readonly commit: () => Promise<NetReachDoneResult>
       readonly close: () => void
     }
   | NetReachRefusal
 
-/** Open a NEW file for writing (`wx`: the server refuses an existing path). */
+/** The temporary name a `replace` write fills before it swaps in. */
+export const partPathOf = (path: string): string => `${path}.part`
+
+/** Swap `from` over `to`: an atomic POSIX rename where the server has one, else remove then rename. */
+async function renameOver(
+  sftp: SFTPWrapper,
+  from: string,
+  to: string,
+): Promise<NetReachDoneResult> {
+  const atomic = await new Promise<NetReachRefusal | null>((resolve) => {
+    // ssh2 throws, rather than calling back, when the server lacks the extension.
+    try {
+      sftp.ext_openssh_rename(from, to, (err) => resolve(failed(err)))
+    } catch (err) {
+      resolve(sftpRefusal(err instanceof Error ? err : new Error(String(err))))
+    }
+  })
+  if (atomic === null) return { kind: 'done' }
+  const existing = await pathExists(sftp, to)
+  if (existing === true) {
+    const removed = await sftpUnlink(sftp, to)
+    if (removed !== null) return removed
+  } else if (existing !== false) return existing
+  return new Promise((resolve) =>
+    sftp.rename(from, to, (err) => resolve(failed(err) ?? { kind: 'done' })),
+  )
+}
+
+/**
+ * Open a file for writing. `create` (`wx`): the server refuses an existing path. `replace`: the
+ * bytes go to `<name>.part` and `commit` swaps it over the target, so a failed write leaves
+ * the original as it was.
+ */
 export async function sftpOpenWrite(
   target: NetReachSshTarget,
   signIn: NetReachSignIn,
   path: string,
+  mode: NetShareWriteMode = 'create',
 ): Promise<SftpWriteOpen> {
   const session = await openPinnedSftp(target, signIn)
   if ('kind' in session) return session
-  const exists = await pathExists(session.sftp, path)
-  if (exists !== false) {
+  const written = mode === 'replace' ? partPathOf(path) : path
+  const refuse = (refusal: NetReachRefusal): NetReachRefusal => {
     session.client.end()
-    return exists === true ? taken(path) : exists
+    return refusal
   }
-  const stream = session.sftp.createWriteStream(path, { flags: 'wx' })
+  const exists = await pathExists(session.sftp, path)
+  if (mode === 'create' && exists !== false) return refuse(exists === true ? taken(path) : exists)
+  if (mode === 'replace') {
+    if (typeof exists === 'object') return refuse(exists)
+    if (exists) {
+      const stats = await sftpLstat(session.sftp, path)
+      if (isStats(stats) && stats.isDirectory())
+        return refuse({
+          kind: 'refused',
+          reason: 'failed',
+          detail: `${posix.basename(path)} is a folder`,
+        })
+    }
+    // A `.part` left by an interrupted write is ours by name: clear it so `wx` can open.
+    const stale = await pathExists(session.sftp, written)
+    if (stale === true) {
+      const cleared = await sftpUnlink(session.sftp, written)
+      if (cleared !== null) return refuse(cleared)
+    } else if (stale !== false) return refuse(stale)
+  }
+  const stream = session.sftp.createWriteStream(written, { flags: 'wx' })
   // The `wx` open is the real test of the name: the look above can lose a race. Waiting for
   // it means a stream is handed out only once its file exists, and a lost race is a refusal
   // here instead of a write that fails later with nothing to say about whose file is there.
@@ -246,23 +383,27 @@ export async function sftpOpenWrite(
     })
     stream.once('error', resolve)
   })
-  if (failure !== null) {
-    session.client.end()
-    return sftpRefusal(failure)
-  }
+  if (failure !== null) return refuse(sftpRefusal(failure))
+  const closed = new Promise<void>((resolve) => stream.once('close', () => resolve()))
   return {
     kind: 'stream',
     stream,
-    discard: () =>
-      new Promise((resolve) => {
-        if (!created) {
-          resolve({ kind: 'not-created' })
-          return
-        }
-        session.sftp.unlink(path, (err) =>
-          resolve(err ? { kind: 'failed', detail: err.message } : { kind: 'removed' }),
-        )
-      }),
+    discard: async () => {
+      if (!created) return { kind: 'not-created' }
+      const err = await sftpUnlink(session.sftp, written)
+      return err === null
+        ? { kind: 'removed' }
+        : {
+            kind: 'failed',
+            detail: err.reason === 'host-key-changed' ? 'host key changed' : err.detail,
+          }
+    },
+    commit: async () => {
+      if (mode === 'create') return { kind: 'done' }
+      // The handle must be closed before the server will move the file.
+      await closed
+      return renameOver(session.sftp, written, path)
+    },
     close: () => session.client.end(),
   }
 }

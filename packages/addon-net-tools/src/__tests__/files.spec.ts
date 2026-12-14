@@ -57,6 +57,7 @@ describe('net-files', () => {
       {
         op: 'list',
         nodeId: 'node-02',
+        protocol: 'sftp',
         target: {
           address: 'nas.example.com',
           port: 22,
@@ -189,6 +190,7 @@ describe('net-files', () => {
     }
     for (const result of [
       await fx.files.remove({ ...at, path: 'a' }),
+      await fx.files.mkdir({ ...at, path: 'a' }),
       await fx.files.rename({ ...at, path: 'a', toPath: 'b' }),
       await fx.files.upload({ ...at, path: 'a', ticket }),
     ])
@@ -318,6 +320,40 @@ describe('net-files', () => {
       { op: 'list', path: '/volume1/a' },
       { op: 'list', path: '/volume1/a' },
     ])
+  })
+
+  it('creates a folder inside the share, resolved under its start folder, and never the share folder itself', async () => {
+    const fx = hubFixture()
+    const { host, share } = await browsable(fx)
+    const at = { hostId: host.id, shareId: share.id }
+    expect(await fx.files.mkdir({ ...at, path: 'docs/new' })).toEqual({ kind: 'done' })
+    expect(fx.calls).toMatchObject([
+      { op: 'mkdir', nodeId: 'node-02', protocol: 'sftp', path: '/volume1/docs/new' },
+    ])
+    fx.calls.length = 0
+    expect(await fx.files.mkdir({ ...at, path: '' })).toMatchObject({
+      kind: 'refused',
+      reason: 'exists',
+    })
+    expect(await fx.files.mkdir({ ...at, path: '../../escape' })).toEqual({ kind: 'done' })
+    expect(fx.calls).toMatchObject([{ op: 'mkdir', path: '/volume1/escape' }])
+  })
+
+  it('a share whose protocol nothing serves is refused by name for a mkdir, and nothing is sent', async () => {
+    const fx = hubFixture()
+    const { host } = await browsable(fx)
+    const smb = await fx.hosts.addShare({
+      hostId: host.id,
+      share: shareInput({ protocol: 'smb', name: 'media' }),
+    })
+    fx.calls.length = 0
+    expect(
+      await fx.files.mkdir({ hostId: host.id, shareId: smb?.id ?? '', path: 'x' }),
+    ).toMatchObject({
+      kind: 'refused',
+      reason: 'kind-not-supported',
+    })
+    expect(fx.calls).toEqual([])
   })
 
   it('offers only the protocols a backend serves', async () => {
@@ -460,7 +496,7 @@ describe('net-files', () => {
       })
       expect(fx.calls.some((c) => c.op === 'list')).toBe(false)
       fx.offline.clear()
-      fx.reach.sftpList = async () => {
+      fx.reach.shareList = async () => {
         throw new Error('node went away')
       }
       expect(await fx.filesService.checkFile(check)).toMatchObject({

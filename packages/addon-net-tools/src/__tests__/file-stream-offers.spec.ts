@@ -40,6 +40,8 @@ describe('file stream offers, over a real SFTP server', () => {
       { path: '/share' },
       { path: '/share/dump.bin', bytes: PAYLOAD },
       { path: '/share/empty.bin', bytes: Buffer.alloc(0) },
+      { path: '/share/swap.bin', bytes: Buffer.from('the original') },
+      { path: '/share/keep.bin', bytes: Buffer.from('the original') },
     ])
     const scan = await scanSshHostKey('127.0.0.1', server.port)
     if (scan.kind !== 'presented') throw new Error('scan failed')
@@ -49,11 +51,14 @@ describe('file stream offers, over a real SFTP server', () => {
     await server.close()
   })
 
-  const input = (path: string) => ({
+  const input = (path: string, mode?: 'create' | 'replace') => ({
     hostId: 'host-1',
-    target: { address: '127.0.0.1', port: server.port, pinnedSha256 },
-    signIn: { username: server.username, password: server.password },
+    connection: {
+      target: { address: '127.0.0.1', port: server.port, pinnedSha256 },
+      signIn: { username: server.username, password: server.password },
+    },
     path,
+    ...(mode === undefined ? {} : { mode }),
   })
   const setup = () => {
     const pair = nodeStreamsPair('node-02')
@@ -160,6 +165,38 @@ describe('file stream offers, over a real SFTP server', () => {
     for (let i = 0; i < 100 && server.paths().includes('/share/cut.bin'); i++)
       await new Promise((r) => setTimeout(r, 20))
     expect(server.paths()).not.toContain('/share/cut.bin')
+  })
+
+  it('a replace upload overwrites an existing file with the new bytes and leaves no .part', async () => {
+    const { pair, deps } = setup()
+    const offer = await offerUploadStream(deps, input('/share/swap.bin', 'replace'))
+    if (offer.kind !== 'offer') throw new Error(`refused: ${JSON.stringify(offer)}`)
+    const opened = await pair.hub.open(offer.offer)
+    if (opened.kind !== 'session') throw new Error('not opened')
+    const answer = read(opened.session)
+    opened.session.stream.end(PAYLOAD)
+    expect(JSON.parse((await answer).toString('utf8').split('\n')[0] ?? '')).toEqual({
+      kind: 'written',
+      bytes: PAYLOAD.length,
+    })
+    expect(server.bytesAt('/share/swap.bin')?.equals(PAYLOAD)).toBe(true)
+    expect(server.paths()).not.toContain('/share/swap.bin.part')
+  })
+
+  it('a replace upload cut before EOF leaves the original intact and no .part', async () => {
+    const { pair, deps } = setup()
+    const offer = await offerUploadStream(deps, input('/share/keep.bin', 'replace'))
+    if (offer.kind !== 'offer') throw new Error('refused')
+    const opened = await pair.hub.open(offer.offer)
+    if (opened.kind !== 'session') throw new Error('not opened')
+    opened.session.stream.write(PAYLOAD.subarray(0, 50_000))
+    await new Promise((r) => setTimeout(r, 100))
+    opened.session.end('error')
+    await opened.session.ended
+    for (let i = 0; i < 100 && server.paths().includes('/share/keep.bin.part'); i++)
+      await new Promise((r) => setTimeout(r, 20))
+    expect(server.paths()).not.toContain('/share/keep.bin.part')
+    expect(server.bytesAt('/share/keep.bin')?.toString()).toBe('the original')
   })
 
   it('a node without the node-streams facility refuses by name', async () => {

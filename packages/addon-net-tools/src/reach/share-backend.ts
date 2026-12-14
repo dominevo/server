@@ -1,9 +1,11 @@
 import type {
   NetReachDoneResult,
   NetReachListResult,
+  NetReachProbeResult,
   NetReachSignIn,
   NetReachSshTarget,
   NetShareProtocol,
+  NetShareWriteMode,
 } from '@dominevo/types'
 import { NET_SHARE_PROTOCOLS, NetShareProtocolSchema } from '@dominevo/types'
 import {
@@ -11,8 +13,10 @@ import {
   type SftpReadOpen,
   type SftpWriteOpen,
   sftpList,
+  sftpMkdir,
   sftpOpenRead,
   sftpOpenWrite,
+  sftpProbe,
   sftpRemove,
   sftpRename,
   sftpStatFile,
@@ -38,9 +42,18 @@ export interface ShareBackend {
   list(conn: ShareConnection, path: string): Promise<NetReachListResult>
   stat(conn: ShareConnection, path: string): Promise<ShareFileStat>
   openRead(conn: ShareConnection, path: string): Promise<ShareReadOpen>
-  openWrite(conn: ShareConnection, path: string): Promise<ShareWriteOpen>
+  /** `create` refuses a taken name; `replace` fills a `.part` and `commit` swaps it in (a failed write leaves the original). */
+  openWrite(conn: ShareConnection, path: string, mode: NetShareWriteMode): Promise<ShareWriteOpen>
+  mkdir(conn: ShareConnection, path: string): Promise<NetReachDoneResult>
   rename(conn: ShareConnection, from: string, to: string): Promise<NetReachDoneResult>
-  remove(conn: ShareConnection, path: string): Promise<NetReachDoneResult>
+  /** A folder with content is refused unless `recursive`. */
+  remove(
+    conn: ShareConnection,
+    path: string,
+    options: { readonly recursive: boolean },
+  ): Promise<NetReachDoneResult>
+  /** Reach the server and sign in, then hang up. */
+  probe(conn: ShareConnection): Promise<NetReachProbeResult>
 }
 
 export const sftpShareBackend: ShareBackend = {
@@ -48,9 +61,11 @@ export const sftpShareBackend: ShareBackend = {
   list: (c, path) => sftpList(c.target, c.signIn, path),
   stat: (c, path) => sftpStatFile(c.target, c.signIn, path),
   openRead: (c, path) => sftpOpenRead(c.target, c.signIn, path),
-  openWrite: (c, path) => sftpOpenWrite(c.target, c.signIn, path),
+  openWrite: (c, path, mode) => sftpOpenWrite(c.target, c.signIn, path, mode),
+  mkdir: (c, path) => sftpMkdir(c.target, c.signIn, path),
   rename: (c, from, to) => sftpRename(c.target, c.signIn, from, to),
-  remove: (c, path) => sftpRemove(c.target, c.signIn, path),
+  remove: (c, path, options) => sftpRemove(c.target, c.signIn, path, options),
+  probe: (c) => sftpProbe(c.target, c.signIn),
 }
 
 /** A protocol no backend serves: refused by name, never answered with `undefined`. */
@@ -58,6 +73,35 @@ export class UnknownShareProtocolError extends Error {
   constructor(readonly protocol: string) {
     super(`no share backend serves the protocol "${protocol}"`)
     this.name = 'UnknownShareProtocolError'
+  }
+}
+
+/** The refusal for a protocol nothing serves; it names the protocol in `detail`. */
+export interface UnservedProtocolRefusal {
+  readonly kind: 'refused'
+  readonly reason: 'kind-not-supported'
+  readonly detail: string
+}
+
+/** A refusal naming the protocol nothing serves; never a thrown error across the mesh. */
+export function unservedProtocolRefusal(protocol: string): UnservedProtocolRefusal {
+  return {
+    kind: 'refused',
+    reason: 'kind-not-supported',
+    detail: new UnknownShareProtocolError(protocol).message,
+  }
+}
+
+/** The backend for `protocol`, or the typed refusal that names it. */
+export function backendOrRefusal(
+  registry: ShareBackendRegistry,
+  protocol: string,
+): ShareBackend | UnservedProtocolRefusal {
+  try {
+    return registry.resolve(protocol)
+  } catch (err) {
+    if (err instanceof UnknownShareProtocolError) return unservedProtocolRefusal(protocol)
+    throw err
   }
 }
 

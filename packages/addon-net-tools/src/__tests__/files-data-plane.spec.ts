@@ -47,6 +47,7 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
     list: unused,
     rename: unused,
     remove: unused,
+    mkdir: unused,
     checkFile: async ({ owner, path }) => {
       owners.push(owner)
       seen.push(`check:${path}`)
@@ -392,6 +393,7 @@ function remoteFiles(share: MemoryShare, pair: NodeStreamsPair, logger: IScopedL
     list: unused,
     rename: unused,
     remove: unused,
+    mkdir: unused,
     offerFile: unused,
     upload: unused,
     checkFile: async ({ path }) => {
@@ -402,12 +404,12 @@ function remoteFiles(share: MemoryShare, pair: NodeStreamsPair, logger: IScopedL
       hostId === 'h1' && owner === ALICE.userId ? 'node-02' : null,
     offerDownloadStream: async ({ hostId, path }) => {
       calls.push(`offer-download:${path}`)
-      const r = await offerDownloadStream(nodeDeps, { hostId, path, ...dial })
+      const r = await offerDownloadStream(nodeDeps, { hostId, path, connection: dial })
       return r.kind === 'refused' ? r : { ...r, reachNodeId: 'node-02' }
     },
     offerUploadStream: async ({ hostId, path }) => {
       calls.push(`offer-upload:${path}`)
-      const r = await offerUploadStream(nodeDeps, { hostId, path, ...dial })
+      const r = await offerUploadStream(nodeDeps, { hostId, path, connection: dial })
       return r.kind === 'refused' ? r : { ...r, reachNodeId: 'node-02' }
     },
   }

@@ -13,13 +13,12 @@
 import type {
   AddonNodeStreams,
   IScopedLogger,
-  NetReachSignIn,
-  NetReachSshTarget,
   NetReachStreamOfferResult,
+  NetShareWriteMode,
   NodeStreamOffer,
   NodeStreamSession,
 } from '@dominevo/types'
-import { type ShareBackend, shareBackends } from './share-backend.js'
+import { type ShareBackend, type ShareConnection, shareBackends } from './share-backend.js'
 
 export const NET_FILES_DOWNLOAD_PURPOSE = 'net-files-download'
 export const NET_FILES_UPLOAD_PURPOSE = 'net-files-upload'
@@ -36,9 +35,10 @@ export interface FileStreamOfferDeps {
 
 export interface FileStreamOfferInput {
   readonly hostId: string
-  readonly target: NetReachSshTarget
-  readonly signIn: NetReachSignIn
+  readonly connection: ShareConnection
   readonly path: string
+  /** Upload only; absent means `create`. */
+  readonly mode?: NetShareWriteMode
 }
 
 type Tags = {
@@ -88,7 +88,7 @@ export async function offerDownloadStream(
   const tags: Tags = { hostId: input.hostId, nodeId: deps.nodeId }
   if (deps.nodeStreams === undefined) return noFacility
   const backend = deps.backend ?? shareBackends.resolve('sftp')
-  const conn = { target: input.target, signIn: input.signIn }
+  const conn = input.connection
   // The path is a readable file BEFORE a stream exists: a refusal needs no cleanup.
   const stat = await backend.stat(conn, input.path)
   if (stat.kind !== 'file') {
@@ -123,7 +123,7 @@ async function serveDownload(
   deps: FileStreamOfferDeps,
   tags: Tags,
   backend: ShareBackend,
-  conn: { readonly target: NetReachSshTarget; readonly signIn: NetReachSignIn },
+  conn: ShareConnection,
   path: string,
   size: number,
   session: NodeStreamSession,
@@ -181,9 +181,9 @@ export async function offerUploadStream(
   const tags: Tags = { hostId: input.hostId, nodeId: deps.nodeId }
   if (deps.nodeStreams === undefined) return noFacility
   const backend = deps.backend ?? shareBackends.resolve('sftp')
-  const conn = { target: input.target, signIn: input.signIn }
+  const conn = input.connection
   // The destination first: no stream is minted for a write that cannot happen.
-  const dest = await backend.openWrite(conn, input.path)
+  const dest = await backend.openWrite(conn, input.path, input.mode ?? 'create')
   if (dest.kind !== 'stream') {
     logger.warn('net-reach: file upload refused before any stream', {
       tags,
@@ -246,25 +246,32 @@ async function serveUpload(
       )
     },
   )
-  if (outcome.ok) {
+  const committed = outcome.ok ? await dest.commit() : null
+  if (outcome.ok && committed?.kind === 'done') {
     dest.close()
     logger.info('net-reach: file upload finished', { tags, meta: { outcome: 'complete', bytes } })
     wire.end(`${JSON.stringify({ kind: 'written', bytes })}\n`)
     return
   }
+  const detail =
+    outcome.ok === false
+      ? outcome.detail
+      : committed?.kind === 'refused'
+        ? `the finished file could not be put in place: ${committed.reason}`
+        : 'the finished file could not be put in place'
   logger.warn('net-reach: file upload failed part-way', {
     tags,
-    meta: { bytes, detail: outcome.detail },
+    meta: { bytes, detail },
   })
   dest.stream.destroy()
-  // A file this write created is partial: left behind, every retry would be refused `exists`.
+  // A file (or `.part`) this write created is partial: left behind, every retry would be refused `exists`.
   const leftover = await dest.discard()
   logger.info('net-reach: file upload partial file handled', {
     tags,
     meta: { leftover: leftover.kind },
   })
   dest.close()
-  const refusal = { kind: 'refused', reason: 'failed', detail: outcome.detail }
+  const refusal = { kind: 'refused', reason: 'failed', detail }
   if (wire.writable) wire.end(`${JSON.stringify(refusal)}\n`)
   else session.end('error')
 }

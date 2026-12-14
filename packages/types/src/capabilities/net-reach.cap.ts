@@ -67,6 +67,8 @@ export const NetReachRefusalSchema = z.discriminatedUnion('reason', [
       'not-found',
       'not-a-file',
       'exists',
+      /** The protocol is unknown, or no backend on this node serves it; `detail` names it. */
+      'kind-not-supported',
       'failed',
     ]),
     detail: z.string(),
@@ -154,6 +156,40 @@ export const NetReachScanResultSchema = z.union([
   }),
 ])
 export type NetReachScanResult = z.infer<typeof NetReachScanResultSchema>
+
+/**
+ * One connection to a share, whatever the protocol: `protocol` picks the backend and the arm of
+ * `connection` it reads. Only `sftp` exists today; the other share protocols each add an arm here
+ * (their own address, trust and sign-in shape) and a backend, and no `share*` method changes.
+ */
+export const NetShareRouteSchema = z.discriminatedUnion('protocol', [
+  z.object({
+    protocol: z.literal('sftp'),
+    connection: z.object({
+      target: NetReachSshTargetSchema,
+      signIn: NetReachSignInSchema,
+    }),
+  }),
+])
+export type NetShareRoute = z.infer<typeof NetShareRouteSchema>
+
+/** How a write treats a name that is taken: `create` refuses it, `replace` overwrites it atomically. */
+export const NetShareWriteModeSchema = z.enum(['create', 'replace'])
+export type NetShareWriteMode = z.infer<typeof NetShareWriteModeSchema>
+
+/** A file's name and size, asked before any byte is offered. */
+export const NetReachStatResultSchema = z.union([
+  z.object({ kind: z.literal('file'), name: z.string(), size: z.number().int().nonnegative() }),
+  NetReachRefusalSchema,
+])
+export type NetReachStatResult = z.infer<typeof NetReachStatResultSchema>
+
+/** The server answered and the sign-in was accepted, or why not. */
+export const NetReachProbeResultSchema = z.union([
+  z.object({ kind: z.literal('reachable') }),
+  NetReachRefusalSchema,
+])
+export type NetReachProbeResult = z.infer<typeof NetReachProbeResultSchema>
 
 export const netReachCapability = {
   name: 'net-reach',
@@ -271,6 +307,83 @@ export const netReachCapability = {
       NetReachWrittenResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
+    /** List one folder of a share, whatever its protocol. */
+    shareList: method(
+      z.object({ route: NetShareRouteSchema, path: z.string() }),
+      NetReachListResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Is `path` a regular file, and how big. */
+    shareStat: method(
+      z.object({ route: NetShareRouteSchema, path: z.string() }),
+      NetReachStatResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Create one folder. Refused `exists` when the name is taken. */
+    shareMkdir: method(
+      z.object({ route: NetShareRouteSchema, path: z.string().min(1) }),
+      NetReachDoneResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Rename or move one entry. Refused `exists` when the destination is taken. */
+    shareRename: method(
+      z.object({ route: NetShareRouteSchema, from: z.string().min(1), to: z.string().min(1) }),
+      NetReachDoneResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Delete a file or a folder; a folder with content needs `recursive`. */
+    shareRemove: method(
+      z.object({
+        route: NetShareRouteSchema,
+        path: z.string().min(1),
+        recursive: z.boolean().default(false),
+      }),
+      NetReachDoneResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Offer one file's bytes as a one-shot peer-bytes ticket (D613). */
+    shareOfferFile: method(
+      z.object({ route: NetShareRouteSchema, path: z.string() }),
+      NetReachOfferResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** `sftpOfferDownloadStream` for any protocol. */
+    shareOfferDownloadStream: method(
+      z.object({ hostId: z.string().min(1), route: NetShareRouteSchema, path: z.string() }),
+      NetReachStreamOfferResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * `sftpOfferUploadStream` for any protocol, with a write mode: `create` refuses a name that is
+     * taken, `replace` writes beside the target and swaps it in at the end, so a failed upload
+     * leaves the original untouched.
+     */
+    shareOfferUploadStream: method(
+      z.object({
+        hostId: z.string().min(1),
+        route: NetShareRouteSchema,
+        path: z.string().min(1),
+        mode: NetShareWriteModeSchema.default('create'),
+      }),
+      NetReachStreamOfferResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** `sftpWriteFromTicket` for any protocol, with the same write mode. */
+    shareWriteFromTicket: method(
+      z.object({
+        route: NetShareRouteSchema,
+        path: z.string().min(1),
+        ticket: PeerBytesTicketSchema,
+        mode: NetShareWriteModeSchema.default('create'),
+      }),
+      NetReachWrittenResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Reach the server and sign in, then hang up: the protocol's own connection test. */
+    shareProbe: method(z.object({ route: NetShareRouteSchema }), NetReachProbeResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.CLUSTER },
 } as const satisfies CapabilityDefinition

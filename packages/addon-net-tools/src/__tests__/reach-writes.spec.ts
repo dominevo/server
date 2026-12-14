@@ -20,6 +20,10 @@ describe('net-reach writes over a real SSH server', () => {
       { path: '/share' },
       { path: '/share/full' },
       { path: '/share/full/keep.txt', bytes: Buffer.from('keep') },
+      { path: '/share/tree' },
+      { path: '/share/tree/sub' },
+      { path: '/share/tree/sub/deep.txt', bytes: Buffer.from('deep') },
+      { path: '/share/tree/top.txt', bytes: Buffer.from('top') },
       { path: '/share/empty' },
       { path: '/share/a.txt', bytes: Buffer.from('alpha') },
       { path: '/share/b.txt', bytes: Buffer.from('bravo') },
@@ -87,6 +91,10 @@ describe('net-reach writes over a real SSH server', () => {
       '/share/b.txt',
       '/share/full',
       '/share/full/keep.txt',
+      '/share/tree',
+      '/share/tree/sub',
+      '/share/tree/sub/deep.txt',
+      '/share/tree/top.txt',
     ])
   })
 
@@ -143,6 +151,126 @@ describe('net-reach writes over a real SSH server', () => {
     ).toMatchObject({ kind: 'refused', reason: 'exists' })
     expect(bytes.opened()).toBe(0)
     expect(server.bytesAt('/share/a.txt')?.toString()).toBe('alpha')
+  })
+
+  const sftp = (sha256 = pinnedSha256) => ({
+    protocol: 'sftp' as const,
+    connection: at(sha256),
+  })
+
+  it('creates a folder, and refuses a name that is taken', async () => {
+    expect(await provider().shareMkdir({ route: sftp(), path: '/share/new' })).toEqual({
+      kind: 'done',
+    })
+    expect(server.paths()).toContain('/share/new')
+    expect(await provider().shareMkdir({ route: sftp(), path: '/share/new' })).toMatchObject({
+      kind: 'refused',
+      reason: 'exists',
+    })
+    expect(await provider().shareMkdir({ route: sftp(), path: '/share/a.txt' })).toMatchObject({
+      kind: 'refused',
+      reason: 'exists',
+    })
+  })
+
+  it('removes a folder with content only when asked to recurse, and then all of it', async () => {
+    expect(
+      await provider().shareRemove({ route: sftp(), path: '/share/tree', recursive: false }),
+    ).toMatchObject({ kind: 'refused' })
+    expect(server.paths()).toContain('/share/tree/sub/deep.txt')
+    expect(
+      await provider().shareRemove({ route: sftp(), path: '/share/tree', recursive: true }),
+    ).toEqual({ kind: 'done' })
+    expect(server.paths().filter((p) => p.startsWith('/share/tree'))).toEqual([])
+    expect(server.paths()).toContain('/share/a.txt')
+  })
+
+  it('the legacy sftpRemove still refuses a folder with content', async () => {
+    expect(await provider().sftpRemove({ ...at(), path: '/share/tree' })).toMatchObject({
+      kind: 'refused',
+    })
+    expect(server.paths()).toContain('/share/tree/top.txt')
+  })
+
+  it('replace overwrites an existing file with exactly the new bytes and leaves no .part', async () => {
+    const ticket = await ticketOf(UPLOAD)
+    expect(
+      await provider().shareWriteFromTicket({
+        route: sftp(),
+        path: '/share/a.txt',
+        ticket,
+        mode: 'replace',
+      }),
+    ).toEqual({ kind: 'written', bytes: UPLOAD.length })
+    expect(server.bytesAt('/share/a.txt')?.equals(UPLOAD)).toBe(true)
+    expect(server.paths()).not.toContain('/share/a.txt.part')
+  })
+
+  it('replace onto a name that does not exist yet just creates it', async () => {
+    const ticket = await ticketOf(UPLOAD)
+    expect(
+      await provider().shareWriteFromTicket({
+        route: sftp(),
+        path: '/share/fresh.bin',
+        ticket,
+        mode: 'replace',
+      }),
+    ).toEqual({ kind: 'written', bytes: UPLOAD.length })
+    expect(server.bytesAt('/share/fresh.bin')?.equals(UPLOAD)).toBe(true)
+    expect(server.paths()).not.toContain('/share/fresh.bin.part')
+  })
+
+  it('a replace whose source breaks midway leaves the original intact and no .part', async () => {
+    const half = UPLOAD.subarray(0, UPLOAD.length / 2)
+    const broken = await bytes.peerBytes.offer({
+      label: 'spec replace that breaks',
+      declaredBytes: UPLOAD.length,
+      handler: (_req, res) => {
+        res.writeHead(200, { 'content-length': String(UPLOAD.length) })
+        res.write(half)
+        setTimeout(() => res.destroy(), 100)
+      },
+    })
+    if (broken.kind !== 'ticket') throw new Error('no ticket')
+    expect(
+      await provider().shareWriteFromTicket({
+        route: sftp(),
+        path: '/share/a.txt',
+        ticket: broken.ticket,
+        mode: 'replace',
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'failed' })
+    expect(server.bytesAt('/share/a.txt')?.toString()).toBe('alpha')
+    expect(server.paths()).not.toContain('/share/a.txt.part')
+  })
+
+  it('create mode still refuses an existing file; replace does not touch a folder', async () => {
+    const ticket = await ticketOf(UPLOAD)
+    expect(
+      await provider().shareWriteFromTicket({
+        route: sftp(),
+        path: '/share/a.txt',
+        ticket,
+        mode: 'create',
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'exists' })
+    expect(
+      await provider().shareWriteFromTicket({
+        route: sftp(),
+        path: '/share/full',
+        ticket,
+        mode: 'replace',
+      }),
+    ).toMatchObject({ kind: 'refused' })
+    expect(server.paths()).toContain('/share/full/keep.txt')
+  })
+
+  it('probe answers reachable with the right key and a refusal by name with another', async () => {
+    expect(await provider().shareProbe({ route: sftp() })).toEqual({ kind: 'reachable' })
+    expect(await provider().shareProbe({ route: sftp(OTHER_KEY) })).toMatchObject({
+      kind: 'refused',
+      reason: 'host-key-changed',
+    })
   })
 
   it('a changed host key stops every write before any sign-in and before any byte is pulled', async () => {
