@@ -11,13 +11,9 @@
 
 export const SYSTEM_PAGE_PATH = '/system/settings'
 
+/** Settings' tabs (`/system/settings?tab=`): General, Places (the named circles presence is read against), Areas. */
 export const SETTINGS_TABS = ['general', 'places', 'areas'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
-
-/** `/system/settings?tab=<tab>`: Places (the named circles presence is read against) and Areas are tabs of Settings. */
-export function settingsTabHref(tab: SettingsTab): string {
-  return `${SYSTEM_PAGE_PATH}?tab=${tab}`
-}
 
 export const DIAGNOSTICS_PAGE_PATH = '/system/diagnostics'
 
