@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A group of covers now reports a position (the mean of its covers, rounded) so Alexa, HomeKit and the app show a percentage for it; the position stays unknown while any cover in the group reports none.
 - Smart locks: a Matter lock operation now carries who did it (the lock's user slot, its name from the lock's own table, and how: PIN, RFID, fingerprint, face), on the fire, the device history row and the lock's last operation
 - Lock users and credentials: a new lock-credentials capability lists a lock's users on request, creates, renames, enables and deletes them, and sets or clears their PINs (the PIN is never stored or logged)
+- Temporary guest PINs for a lock: a new hub-only lock-guest-access service writes the PIN to a disabled user, enables it at the start and removes it at the end, retries a lock that was offline at expiry and alerts on a stuck revoke or an expired guest's unlock
 
 ## [0.1.137] - 2026-12-15
 

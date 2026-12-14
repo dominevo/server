@@ -2048,6 +2048,15 @@ export const useLockCredentialsSetCredential: typeof trpc.lockCredentials.setCre
 /** Generated alias around `trpc.lockCredentials.clearCredential.useMutation`. */
 export const useLockCredentialsClearCredential: typeof trpc.lockCredentials.clearCredential.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.clearCredential.useMutation)
 
+/** Generated alias around `trpc.lockGuestAccess.createGuestAccess.useMutation`. */
+export const useLockGuestAccessCreateGuestAccess: typeof trpc.lockGuestAccess.createGuestAccess.useMutation = /*#__PURE__*/ alias(() => trpc.lockGuestAccess.createGuestAccess.useMutation)
+
+/** Generated alias around `trpc.lockGuestAccess.listGuestAccess.useQuery`. */
+export const useLockGuestAccessListGuestAccess: typeof trpc.lockGuestAccess.listGuestAccess.useQuery = /*#__PURE__*/ alias(() => trpc.lockGuestAccess.listGuestAccess.useQuery)
+
+/** Generated alias around `trpc.lockGuestAccess.revokeGuestAccess.useMutation`. */
+export const useLockGuestAccessRevokeGuestAccess: typeof trpc.lockGuestAccess.revokeGuestAccess.useMutation = /*#__PURE__*/ alias(() => trpc.lockGuestAccess.revokeGuestAccess.useMutation)
+
 /** Generated alias around `trpc.lowPowerSleep.wakeUp.useMutation`. */
 export const useLowPowerSleepWakeUp: typeof trpc.lowPowerSleep.wakeUp.useMutation = /*#__PURE__*/ alias(() => trpc.lowPowerSleep.wakeUp.useMutation)
 

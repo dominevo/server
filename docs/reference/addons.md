@@ -4,7 +4,7 @@
 
 # Addons
 
-103 addon manifests across 57 packages.
+104 addon manifests across 57 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -61,6 +61,7 @@ this column exists to stop.
 | `liveness-monitor` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | — |
 | `local-auth` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `auth-provider` `device-credentials` `permissions` `sharing` `user-management` |
 | `local-network` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `egress-routes` `local-network` |
+| `lock-guest-access` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-removal-hook` `lock-guest-access` |
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `integration-instances` |
 | `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `media-library` |
@@ -130,4 +131,4 @@ this column exists to stop.
 - `networking` — 5
 - `pipeline` — 8
 - `providers` — 29
-- `system` — 47
+- `system` — 48

@@ -45,6 +45,7 @@ import type { jobsCapability } from '../capabilities/jobs.cap.js'
 import type { keychainAdminCapability } from '../capabilities/keychain-admin.cap.js'
 import type { llmCapability } from '../capabilities/llm.cap.js'
 import type { localNetworkCapability } from '../capabilities/local-network.cap.js'
+import type { lockGuestAccessCapability } from '../capabilities/lock-guest-access.cap.js'
 import type { mediaLibraryCapability } from '../capabilities/media-library.cap.js'
 import type { meshNetworkCapability } from '../capabilities/mesh-network.cap.js'
 import type { metricsProviderCapability } from '../capabilities/metrics-provider.cap.js'
@@ -137,6 +138,7 @@ export interface SystemProxy {
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
   readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly localNetwork: Pick<InferProvider<typeof localNetworkCapability>, 'list' | 'getPreferred' | 'getConnectionEndpoints' | 'getNotificationEndpoint' | 'setNotificationEndpoint' | 'getViewerEndpoints' | 'setViewerEndpoints' | 'getAddresses' | 'addCustomAddress' | 'removeCustomAddress' | 'setAddressRole' | 'setDeclaredAddressRole' | 'getRoleEndpoints' | 'getHubAddresses' | 'getAllowedAddresses' | 'setAllowedAddresses' | 'resetAllowlistToBestMatch' | 'getTlsStatus' | 'regenerateCertificate' | 'rotateLocalCa' | 'uploadCertificate' | 'downloadCa' | 'useStoredUploadedCertificate' | 'scanNetwork' | 'getScanSubnets' | 'setScanSubnets' | 'revertToGeneratedCertificate'>
+  readonly lockGuestAccess: Pick<InferProvider<typeof lockGuestAccessCapability>, 'revokeGuestAccess'>
   readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'search' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'rescanPath' | 'getScanStatus'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
@@ -724,6 +726,10 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getScanSubnets: (input?: unknown) => dispatch('localNetwork', 'getScanSubnets', 'query', input),
     setScanSubnets: (input?: unknown) => dispatch('localNetwork', 'setScanSubnets', 'mutation', input),
     revertToGeneratedCertificate: (input?: unknown) => dispatch('localNetwork', 'revertToGeneratedCertificate', 'mutation', input),
+  }
+
+  const lockGuestAccessInterface = {
+    revokeGuestAccess: (input?: unknown) => dispatch('lockGuestAccess', 'revokeGuestAccess', 'mutation', input),
   }
 
   const mediaLibraryInterface = {
@@ -1404,6 +1410,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     keychainAdmin: keychainAdminInterface,
     llm: llmInterface,
     localNetwork: localNetworkInterface,
+    lockGuestAccess: lockGuestAccessInterface,
     mediaLibrary: mediaLibraryInterface,
     meshNetwork: meshNetworkInterface,
     metricsProvider: metricsProviderInterface,

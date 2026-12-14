@@ -135,6 +135,7 @@ import type { deviceHistoryCapability } from '../capabilities/device-history.cap
 import type { deviceManagerCapability } from '../capabilities/device-manager.cap.js'
 import type { deviceStateCapability } from '../capabilities/device-state.cap.js'
 import type { faceGalleryCapability } from '../capabilities/face-gallery.cap.js'
+import type { lockGuestAccessCapability } from '../capabilities/lock-guest-access.cap.js'
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
 import type { osdManagerCapability } from '../capabilities/osd-manager.cap.js'
@@ -389,6 +390,7 @@ export interface DeviceProxy {
   readonly deviceManager: Pick<InferDeviceProxyCap<typeof deviceManagerCapability>, 'loadConfig' | 'loadRuntimeState' | 'loadMeta' | 'setName' | 'setAlias' | 'setLocation' | 'setTags' | 'setType' | 'setIntegrationId' | 'setLinkDeviceId' | 'setOwner' | 'setPrimaryChildEntityId' | 'setChildLayout' | 'setPrimaryChildPreference' | 'setDisplay' | 'getWireableFields' | 'setRole' | 'applyInitialMeta' | 'setMetadata' | 'setIdentifiers' | 'setAttachedIdentifiers' | 'listIdentityLinks' | 'setDeviceArea' | 'setDisabled' | 'getDevice' | 'getLinkedDevices' | 'getStreamSources' | 'getConfigSchema' | 'getSettingsSchema' | 'updateConfig' | 'enable' | 'disable' | 'remove' | 'getDeviceUse' | 'getStreamProfileMap' | 'setStreamProfileMap' | 'probeStreams' | 'getBindings' | 'setWrapperActive' | 'getWrapperActivation' | 'getDeviceSettingsAggregate' | 'getDeviceLiveInfoAggregate' | 'getDeviceAggregate' | 'runDeviceAction' | 'updateDeviceField' | 'updateDeviceFieldsBatch' | 'testField' | 'getDeviceStatusAggregate'>
   readonly deviceState: Pick<InferDeviceProxyCap<typeof deviceStateCapability>, 'getSnapshot' | 'getCapSlice' | 'setCapSlice' | 'claimFields' | 'patchOwnedFields' | 'releaseClaim' | 'getNativeCapSlice'>
   readonly faceGallery: Pick<InferDeviceProxyCap<typeof faceGalleryCapability>, 'listRecentFaces' | 'getFaceByTrack'>
+  readonly lockGuestAccess: Pick<InferDeviceProxyCap<typeof lockGuestAccessCapability>, 'createGuestAccess' | 'listGuestAccess'>
   readonly networkQuality: Pick<InferDeviceProxyCap<typeof networkQualityCapability>, 'getDeviceStats' | 'reportClientStats'>
   readonly notificationRules: Pick<InferDeviceProxyCap<typeof notificationRulesCapability>, 'setDeviceMuted'>
   readonly osdManager: Pick<InferDeviceProxyCap<typeof osdManagerCapability>, 'getDeviceOsd' | 'setSlotBinding' | 'clearSlotBinding' | 'setSlotCameraEnabled' | 'previewSlot' | 'previewTemplate' | 'renderDevice' | 'setVirtualLayer' | 'removeVirtualLayer' | 'getVirtualOsd'>
@@ -1436,6 +1438,11 @@ export function createDeviceProxy(
     getFaceByTrack: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('faceGallery', 'getFaceByTrack', 'query', input, undefined, options),
   }
 
+  const lockGuestAccessInterface = {
+    createGuestAccess: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('lockGuestAccess', 'createGuestAccess', 'mutation', input, undefined, options),
+    listGuestAccess: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('lockGuestAccess', 'listGuestAccess', 'query', input, undefined, options),
+  }
+
   const networkQualityInterface = {
     getDeviceStats: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('networkQuality', 'getDeviceStats', 'query', input, undefined, options),
     reportClientStats: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('networkQuality', 'reportClientStats', 'mutation', input, undefined, options),
@@ -1764,6 +1771,7 @@ export function createDeviceProxy(
     deviceManager: deviceManagerInterface,
     deviceState: deviceStateInterface,
     faceGallery: faceGalleryInterface,
+    lockGuestAccess: lockGuestAccessInterface,
     networkQuality: networkQualityInterface,
     notificationRules: notificationRulesInterface,
     osdManager: osdManagerInterface,

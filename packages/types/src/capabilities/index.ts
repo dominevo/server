@@ -3512,6 +3512,18 @@ export {
   lockCredentialsCapability,
 } from './lock-credentials.cap.js'
 export {
+  type GuestAccessRefusal,
+  type GuestAccessResult,
+  type GuestAccessState,
+  type GuestGrant,
+  type ILockGuestAccessProvider,
+  GuestAccessRefusalSchema,
+  GuestAccessResultSchema,
+  GuestAccessStateSchema,
+  GuestGrantSchema,
+  lockGuestAccessCapability,
+} from './lock-guest-access.cap.js'
+export {
   POWER_SOURCE_OFF_SECONDS_DEFAULT,
   POWER_SOURCE_OFF_SECONDS_MAX,
   POWER_SOURCE_OFF_SECONDS_MIN,
@@ -4692,6 +4704,7 @@ import type { loadContributionCapability } from './load-contribution.cap.js'
 import type { localNetworkCapability } from './local-network.cap.js'
 import type { lockControlCapability } from './lock-control.cap.js'
 import type { lockCredentialsCapability } from './lock-credentials.cap.js'
+import type { lockGuestAccessCapability } from './lock-guest-access.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
 import type { logChannelsCapability } from './log-channels.cap.js'
 import type { logDestinationCapability } from './log-destination.cap.js'
@@ -4926,6 +4939,7 @@ type AnyCapability =
   | typeof imageCapability
   | typeof lockControlCapability
   | typeof lockCredentialsCapability
+  | typeof lockGuestAccessCapability
   | typeof powerSourceCapability
   | typeof vacuumControlCapability
   | typeof petFeederCapability

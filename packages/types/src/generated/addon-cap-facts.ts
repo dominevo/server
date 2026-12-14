@@ -5,7 +5,7 @@
  * `ALL_CAPABILITY_DEFINITIONS` (the whole Zod schema graph, ~+100 MB heap per
  * runner). See docs/decisions/adr-0028.md.
  *
- * Coverage: 1 advance-derived caps, 92 caps with 530 state leaves, 16 caps with a declared method timeout.
+ * Coverage: 1 advance-derived caps, 92 caps with 530 state leaves, 17 caps with a declared method timeout.
  */
 
 /** A bindable scalar in a capability's runtime state. */
@@ -144,6 +144,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "location",
   "lock-control",
   "lock-credentials",
+  "lock-guest-access",
   "log-channels",
   "log-destination",
   "login-method",
@@ -478,6 +479,7 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
   "llm-runtime": { "complete": 600000, "completeApple": 600000, "ensureStarted": 600000, "installModel": 3600000 },
   "local-network": { "scanNetwork": 90000 },
   "lock-credentials": { "refreshUsers": 120000 },
+  "lock-guest-access": { "revokeGuestAccess": 120000 },
   "model-convert": { "convert": 600000 },
   "pipeline-analytics": { "addRetrainFrameFromRecording": 60000, "offerRetrainArchive": 120000, "proposeRetrainAnnotationsWithLlm": 180000, "resolveRetrainTrainingCorpus": 60000, "writeRetrainArchive": 3600000 },
   "server-management": { "applyServerUpdate": 960000 },

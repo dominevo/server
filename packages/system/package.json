@@ -361,6 +361,28 @@
         ]
       },
       {
+        "id": "lock-guest-access",
+        "category": "system",
+        "name": "Lock Guest Access",
+        "icon": "assets/lock-guest-access/icon.svg",
+        "color": "#0891b2",
+        "description": "Temporary guest PINs for a lock. The PIN is written to a disabled user and never kept; the user is enabled at the start and removed at the end, and Dominevo decides when, from the clock, every minute. A lock that cannot be reached at the end is retried until it can, with an alert. An unlock by an expired guest raises a security alert. Hub-only.",
+        "entry": "./dist/builtins/lock-guest-access/index.js",
+        "protected": true,
+        "execution": {
+          "placement": "hub-only"
+        },
+        "capabilities": [
+          {
+            "name": "lock-guest-access"
+          },
+          {
+            "name": "device-removal-hook",
+            "optional": true
+          }
+        ]
+      },
+      {
         "id": "system-config",
         "category": "system",
         "name": "System Config",

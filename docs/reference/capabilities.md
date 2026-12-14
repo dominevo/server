@@ -4,7 +4,7 @@
 
 # Capabilities
 
-242 capability definitions in `packages/types/src/capabilities/`.
+243 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (126)
+## System-scoped (127)
 
 Singleton or collection providers, addressed without a device.
 
@@ -185,7 +185,7 @@ Singleton or collection providers, addressed without a device.
 | `device-history` | 14 | — | — | — | — | `device-history` |
 | `device-manager` | 125 | — | — | — | — | `device-manager` |
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-personal-devices` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` |
-| `device-removal-hook` | 3 | — | — | — | ✓ | `export-hap` `export-onvif` `stream-broker` `recorder` `pipeline-analytics` `provider-personal-devices` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `core-blocks` |
+| `device-removal-hook` | 3 | — | — | — | ✓ | `export-hap` `export-onvif` `stream-broker` `recorder` `pipeline-analytics` `provider-personal-devices` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `lock-guest-access` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |
 | `egress-routes` | 11 | — | — | — | — | `local-network` |
@@ -207,6 +207,7 @@ Singleton or collection providers, addressed without a device.
 | `llm-runtime` | 11 | — | — | — | ✓ | `ai` |
 | `load-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `detection-pipeline` `stream-broker` `recorder` |
 | `local-network` | 27 | — | — | — | — | `local-network` |
+| `lock-guest-access` | 3 | — | — | — | — | `lock-guest-access` |
 | `log-channels` | 2 | — | — | — | ✓ | `stream-broker` `provider-reolink` |
 | `log-destination` | 4 | — | — | — | ✓ | `winston-logging` `console-logging` `loki-logging` `hub-forwarder` |
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |
