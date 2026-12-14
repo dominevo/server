@@ -10391,6 +10391,15 @@ export function createCapRouter_netHosts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.addShare(methodInput as any)
       }),
+    updateShare: protectedProcedure
+      .input(netHostsCapability.methods.updateShare.input.loose())
+      .output(netHostsCapability.methods.updateShare.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-hosts', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.updateShare(methodInput as any)
+      }),
     removeShare: protectedProcedure
       .input(netHostsCapability.methods.removeShare.input.loose())
       .output(netHostsCapability.methods.removeShare.output)

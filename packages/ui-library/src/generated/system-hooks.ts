@@ -2387,6 +2387,9 @@ export const useNetHostsRemoveHost: typeof trpc.netHosts.removeHost.useMutation 
 /** Generated alias around `trpc.netHosts.addShare.useMutation`. */
 export const useNetHostsAddShare: typeof trpc.netHosts.addShare.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.addShare.useMutation)
 
+/** Generated alias around `trpc.netHosts.updateShare.useMutation`. */
+export const useNetHostsUpdateShare: typeof trpc.netHosts.updateShare.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.updateShare.useMutation)
+
 /** Generated alias around `trpc.netHosts.removeShare.useMutation`. */
 export const useNetHostsRemoveShare: typeof trpc.netHosts.removeShare.useMutation = /*#__PURE__*/ alias(() => trpc.netHosts.removeShare.useMutation)
 

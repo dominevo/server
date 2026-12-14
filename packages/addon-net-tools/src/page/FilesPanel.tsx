@@ -391,7 +391,7 @@ export function FilesPanel({
             value={share.id}
             options={host.shares.map((candidate) => ({
               value: candidate.id,
-              label: `${candidate.label ?? candidate.name} · ${candidate.kind.toUpperCase()}`,
+              label: `${candidate.label ?? candidate.name} · ${candidate.protocol.toUpperCase()}`,
             }))}
             onChange={(e) => onNavigate(e.target.value, '')}
           />

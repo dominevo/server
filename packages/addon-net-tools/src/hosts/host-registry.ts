@@ -29,6 +29,13 @@ export interface HostRegistry {
   update(owner: string, hostId: string, input: NetHostInput): Promise<NetHost | null>
   remove(owner: string, hostId: string): Promise<boolean>
   addShare(owner: string, hostId: string, input: NetShareInput): Promise<NetShare | null>
+  /** Replaces one share's fields, keeping its id; `null` when the host or the share is not the owner's. */
+  updateShare(
+    owner: string,
+    hostId: string,
+    shareId: string,
+    input: NetShareInput,
+  ): Promise<NetShare | null>
   removeShare(owner: string, hostId: string, shareId: string): Promise<boolean>
   /** The owner's hosts whose sign-in, or one of whose shares' sign-in, is this identity. */
   hostsUsingIdentity(owner: string, identityId: string): Promise<readonly string[]>
@@ -91,6 +98,17 @@ export function createHostRegistry(deps: HostRegistryDeps): HostRegistry {
       await replace({
         ...current,
         shares: [...current.shares, share],
+        updatedAt: deps.now(),
+      })
+      return share
+    },
+    updateShare: async (owner, hostId, shareId, input) => {
+      const current = await get(owner, hostId)
+      if (current === null || !current.shares.some((s) => s.id === shareId)) return null
+      const share: NetShare = { ...NetShareInputSchema.parse(input), id: shareId }
+      await replace({
+        ...current,
+        shares: current.shares.map((s) => (s.id === shareId ? share : s)),
         updatedAt: deps.now(),
       })
       return share

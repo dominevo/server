@@ -17,6 +17,7 @@ export function hostsAs(p: INetHostsProvider, caller: CapCaller) {
     updateHost: (i: In<INetHostsProvider['updateHost']>) => p.updateHost({ ...i, caller }),
     removeHost: (i: In<INetHostsProvider['removeHost']>) => p.removeHost({ ...i, caller }),
     addShare: (i: In<INetHostsProvider['addShare']>) => p.addShare({ ...i, caller }),
+    updateShare: (i: In<INetHostsProvider['updateShare']>) => p.updateShare({ ...i, caller }),
     removeShare: (i: In<INetHostsProvider['removeShare']>) => p.removeShare({ ...i, caller }),
     listIdentities: (_i?: object) => p.listIdentities({ caller }),
     saveIdentity: (i: In<INetHostsProvider['saveIdentity']>) => p.saveIdentity({ ...i, caller }),

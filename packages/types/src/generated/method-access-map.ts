@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1752 method paths across 241 capabilities.
+ * Coverage: 1753 method paths across 241 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -915,6 +915,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'netHosts.testConnection': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.trustHostKey': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netHosts.updateHost': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
+  'netHosts.updateShare': { capName: "net-hosts", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use" } as const,
   'netReach.scanSshHostKey': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpList': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'netReach.sftpOfferDownloadStream': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

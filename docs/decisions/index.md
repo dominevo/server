@@ -4,7 +4,7 @@
 
 # Decisions
 
-1140 architecture decision records. One file per decision, never
+1141 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1155,6 +1155,7 @@ that rots.
 | D1175 | [The bell announces what needs the operator; informational alerts live in a second tab](adr-1175-the-bell-announces-what-needs-the-operator-informational-alerts-live-in-a-second-tab.md) | ✅ accepted | 2026-12-13 |
 | D1176 | [A multi-lens camera is a container with one camera per lens](adr-1176-a-multi-lens-camera-is-a-container-with-one-camera-per-lens.md) | ✅ accepted | 2026-12-13 |
 | D1177 | [A long operation is a progressive alert](adr-1177-a-long-operation-is-a-progressive-alert.md) | ✅ accepted (supersedes D1105) | 2026-12-13 |
+| D1178 | [A viewer OTA reaches stable only by promotion of the same signed bundle](adr-1178-a-viewer-ota-reaches-stable-only-by-promotion-of-the-same-signed-bundle.md) | ✅ accepted | 2026-12-13 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

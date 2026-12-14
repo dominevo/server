@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1738 of 1752 methods.
+ * Coverage: 1739 of 1753 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -887,6 +887,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "netHosts.testConnection": "\"Test the connection\" from the host's reach node: the port answers, the server's key matches the pin, the sign-in lists the root. Works before the host is saved; hostId (an existing host) names the pin to compare. The sign-in is resolved on the hub and never leaves it in an answer.",
   "netHosts.trustHostKey": "Pin the key the last check of this host presented — the operator's confirm.",
   "netHosts.updateHost": "Change one of the caller's own hosts; null when the id is not theirs. Changing the address or SSH port drops the pinned key.",
+  "netHosts.updateShare": "Replace one share of one of the caller's own hosts (same validation as addShare); the id is kept. null when the host or the share is not theirs.",
   "netReach.scanSshHostKey": "Read the SSH host key a server presents, then hang up before any sign-in.",
   "netReach.sftpList": "List one folder over SFTP, only if the server presents the pinned key.",
   "netReach.sftpOfferDownloadStream": "Offer one file as a node stream (net-files-download): the path is checked to be a readable file first. Once taken, the node writes the bytes and half-closes.",

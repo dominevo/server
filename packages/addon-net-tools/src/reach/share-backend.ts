@@ -66,11 +66,8 @@ export interface ShareBackendRegistry {
   protocols(): readonly NetShareProtocol[]
   /** Throws `UnknownShareProtocolError` for a protocol nothing serves. */
   resolve(protocol: string): ShareBackend
-  /** A share stored without a protocol reads as `sftp`. */
-  resolveForShare(share: { readonly protocol?: string | undefined }): ShareBackend
+  resolveForShare(share: { readonly protocol: string }): ShareBackend
 }
-
-export const DEFAULT_SHARE_PROTOCOL: NetShareProtocol = 'sftp'
 
 export function createShareBackendRegistry(
   backends: readonly ShareBackend[] = [sftpShareBackend],
@@ -85,7 +82,7 @@ export function createShareBackendRegistry(
   return {
     protocols: () => NET_SHARE_PROTOCOLS.filter((p) => byProtocol.has(p)),
     resolve,
-    resolveForShare: (share) => resolve(share.protocol ?? DEFAULT_SHARE_PROTOCOL),
+    resolveForShare: (share) => resolve(share.protocol),
   }
 }
 

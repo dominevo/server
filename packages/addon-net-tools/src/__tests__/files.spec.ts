@@ -28,7 +28,7 @@ async function browsable(
   )
   const share = await fx.hosts.addShare({
     hostId: host.id,
-    share: shareInput({ kind: 'sftp', name: 'home', startPath: '/volume1' }),
+    share: shareInput({ protocol: 'sftp', name: 'home', startPath: '/volume1' }),
   })
   if (share === null) throw new Error('share not added')
   if (options.pin) {
@@ -94,7 +94,7 @@ describe('net-files', () => {
     const share = await fx.hosts.addShare({
       hostId: host.id,
       share: shareInput({
-        kind: 'sftp',
+        protocol: 'sftp',
         name: 'alt',
         startPath: '/srv',
         port: 2222,
@@ -176,7 +176,7 @@ describe('net-files', () => {
     const { host } = await browsable(fx)
     const share = await fx.hosts.addShare({
       hostId: host.id,
-      share: shareInput({ kind: 'sftp', name: 'archive', readOnly: true }),
+      share: shareInput({ protocol: 'sftp', name: 'archive', readOnly: true }),
     })
     if (share === null) throw new Error('share not added')
     fx.calls.length = 0
@@ -213,7 +213,7 @@ describe('net-files', () => {
         shares: [
           {
             id: share.id,
-            kind: 'sftp',
+            protocol: 'sftp',
             name: 'home',
             label: null,
             readOnly: false,
@@ -250,7 +250,7 @@ describe('net-files', () => {
     const share = await fx.hosts.addShare({
       hostId: host.id,
       share: shareInput({
-        kind: 'sftp',
+        protocol: 'sftp',
         name: 'backup',
         identityId: own.id,
       }),
@@ -325,25 +325,12 @@ describe('net-files', () => {
     expect(await fx.files.listProtocols({})).toEqual(['sftp'])
   })
 
-  it('a share stored without a protocol is browsed over sftp', async () => {
-    const fx = hubFixture()
-    const { host, share } = await browsable(fx)
-    expect(share.protocol).toBeUndefined()
-    const result = await fx.files.list({
-      hostId: host.id,
-      shareId: share.id,
-      path: '',
-    })
-    expect(result.kind).not.toBe('refused')
-    expect(fx.calls.length).toBeGreaterThan(0)
-  })
-
   it('names why a share cannot be browsed', async () => {
     const fx = hubFixture()
     const { host, share } = await browsable(fx)
     const smb = await fx.hosts.addShare({
       hostId: host.id,
-      share: shareInput({ kind: 'smb', name: 'media' }),
+      share: shareInput({ protocol: 'smb', name: 'media' }),
     })
     const reasonOf = async (hostId: string, shareId: string) => {
       const result = await fx.files.list({ hostId, shareId, path: '' })
@@ -381,7 +368,7 @@ describe('net-files', () => {
     )
     const share = await fx.hosts.addShare({
       hostId: host.id,
-      share: shareInput({ kind: 'sftp', name: 'home' }),
+      share: shareInput({ protocol: 'sftp', name: 'home' }),
     })
     await fx.hosts.checkHostKey({ hostId: host.id })
     await fx.hosts.trustHostKey({ hostId: host.id, sha256: keyOf('a').sha256 })

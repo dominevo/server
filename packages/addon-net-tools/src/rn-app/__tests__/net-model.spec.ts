@@ -206,8 +206,15 @@ describe('files', () => {
       system: 'nas',
       group: null,
       shares: [
-        { id: 's1', kind: 'sftp', name: 'files', label: 'Docs', readOnly: false, browsable: true },
-        { id: 's2', kind: 'nfs', name: 'x', label: null, readOnly: true, browsable: false },
+        {
+          id: 's1',
+          protocol: 'sftp',
+          name: 'files',
+          label: 'Docs',
+          readOnly: false,
+          browsable: true,
+        },
+        { id: 's2', protocol: 'nfs', name: 'x', label: null, readOnly: true, browsable: false },
       ],
     },
   ])
@@ -218,7 +225,7 @@ describe('files', () => {
         hostLabel: 'NAS',
         shareId: 's1',
         shareLabel: 'Docs',
-        kind: 'sftp',
+        protocol: 'sftp',
         readOnly: false,
       },
     ])

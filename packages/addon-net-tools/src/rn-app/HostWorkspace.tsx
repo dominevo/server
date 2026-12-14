@@ -14,10 +14,11 @@ import { HostDetails } from './HostDetails.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
 import { HostStatus } from './HostStatus.js'
 import { IdentityEditor } from './IdentityEditor.js'
-import { PromptScreen } from './PromptScreen.js'
+import { ShareSheet } from './ShareSheet.js'
+import { ProtocolGlyph } from './ProtocolGlyph.js'
 import { RemoveHostScreen } from './RemoveHostScreen.js'
 import { TerminalTab } from './TerminalTab.js'
-import { useNetActions, type NetData } from './net-api.js'
+import type { NetData } from './net-api.js'
 import { pinOf } from './net-model.js'
 import { identityUsers, removableWithHost, terminalRetryToken } from './net-setup.js'
 import type {
@@ -26,6 +27,7 @@ import type {
   NetIdentityRow,
   NetKnownHostRow,
   NetNodeDirectory,
+  NetShareRow,
 } from './net-schemas.js'
 import { SCREEN_GUTTER, SPACING } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
@@ -48,13 +50,12 @@ export interface HostWorkspaceProps {
 type Overlay =
   | { readonly kind: 'fingerprint' }
   | { readonly kind: 'signIn' }
-  | { readonly kind: 'share' }
+  | { readonly kind: 'share'; readonly share: NetShareRow | null }
   | { readonly kind: 'remove' }
 
 export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
   const { host, hosts, known, identities, onClose, onEdit, onChanged, onRemoved } = props
   const t = useNetT()
-  const actions = useNetActions()
   const [connection, setConnection] = useState<ConnectionRef | null>(null)
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [signInRevision, setSignInRevision] = useState(0)
@@ -88,7 +89,8 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
     setOverlay({ kind: 'signIn' })
   }
   const checkFingerprint = (): void => setOverlay({ kind: 'fingerprint' })
-  const addShare = (): void => setOverlay({ kind: 'share' })
+  const addShare = (): void => setOverlay({ kind: 'share', share: null })
+  const editShare = (share: NetShareRow): void => setOverlay({ kind: 'share', share })
 
   if (overlay !== null && overlay.kind !== 'remove') {
     // The connection page stays mounted under a fix, hidden, so a terminal is not lost; only the overlay shows.
@@ -109,23 +111,18 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
               closeOverlay()
             }}
           />
-        ) : (
-          <PromptScreen
+        ) : overlay.kind === 'share' ? (
+          <ShareSheet
+            host={host}
+            share={overlay.share}
+            identities={identities}
             onClose={closeOverlay}
-            request={{
-              title: t('net.share.addTitle', { host: host.label }),
-              label: t('net.share.name'),
-              initial: '',
-              hint: t('net.share.addMessage'),
-              confirmLabel: t('net.share.add'),
-              validate: (value) => (value.trim().length > 0 ? null : t('net.share.nameRequired')),
-              onSubmit: async (value) => {
-                await actions.addShare(host.id, value.trim())
-                onChanged()
-              },
+            onSaved={() => {
+              onChanged()
+              closeOverlay()
             }}
           />
-        )}
+        ) : null}
       </View>
     )
   }
@@ -144,6 +141,8 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
     if (connection === null) return null
     const key = connectionKey(host.id, connection)
     const style = shown ? styles.fill : styles.hidden
+    const shareOpen =
+      connection.kind === 'files' ? host.shares.find((s) => s.id === connection.shareId) : undefined
     return (
       <View key={key} style={style} testID="net-host-connection">
         {shown && !filesScreen ? (
@@ -158,6 +157,11 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
             subtitle={host.label}
             onBack={() => setConnection(null)}
           />
+        ) : null}
+        {shown && !filesScreen && connection.kind === 'files' && shareOpen !== undefined ? (
+          <View style={styles.protocolBar}>
+            <ProtocolGlyph protocol={shareOpen.protocol} withName />
+          </View>
         ) : null}
         {connection.kind === 'terminal' ? (
           host.terminal.ssh ? (
@@ -204,6 +208,7 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
           host={host}
           onOpen={setConnection}
           onAddShare={addShare}
+          onEditShare={editShare}
           onChanged={onChanged}
         />
         <HostDetails
@@ -224,5 +229,10 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   hidden: { display: 'none' },
+  protocolBar: {
+    paddingHorizontal: SCREEN_GUTTER,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.lg,
+  },
   page: { padding: SCREEN_GUTTER, gap: SPACING['2xl'] },
 })

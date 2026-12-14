@@ -21,6 +21,29 @@ import { z } from 'zod'
 export const NATIVE_PLATFORMS = ['ios', 'android'] as const
 export type NativePlatform = (typeof NATIVE_PLATFORMS)[number]
 
+/**
+ * The two OTA tracks (planning#1209). A viewer build asks for one with the
+ * `expo-channel-name` header; only the exact value `beta` selects beta, anything
+ * else (missing, `stable`, `production`, garbage) is stable. The slot is an enum
+ * member, never the header text, so it cannot become a path segment by accident.
+ */
+export const OTA_SLOTS = ['beta', 'stable'] as const
+export type OtaSlot = (typeof OTA_SLOTS)[number]
+
+export function parseSlot(channelHeader: unknown): OtaSlot {
+  return channelHeader === 'beta' ? 'beta' : 'stable'
+}
+
+/**
+ * Where a slot's bundles live. `<root>/<slot>/<platform>/`; a hub still shipping
+ * the old flat layout (`<root>/<platform>/manifest.json` and no slot directory)
+ * serves that one bundle for both slots.
+ */
+function slotRoot(nativeRoot: string, slot: OtaSlot): string {
+  const slotted = OTA_SLOTS.some((s) => fs.existsSync(path.join(nativeRoot, s)))
+  return slotted ? path.join(nativeRoot, slot) : nativeRoot
+}
+
 const ManifestAssetSchema = z.object({
   key: z.string(),
   contentType: z.string(),
@@ -35,6 +58,7 @@ const ManifestSchema = z.object({
 /** One staged platform bundle: the signed bytes and what they name. */
 export interface NativeBundle {
   readonly platform: NativePlatform
+  readonly slot: OtaSlot
   readonly dir: string
   readonly manifestBytes: Buffer
   readonly signature: string
@@ -70,9 +94,13 @@ interface CachedBundle {
  */
 const bundleCache = new Map<string, CachedBundle>()
 
-/** Load `<nativeRoot>/<platform>`; never throws. */
-export function loadNativeBundle(nativeRoot: string, platform: NativePlatform): BundleLoad {
-  const dir = path.join(nativeRoot, platform)
+/** Load `<nativeRoot>/<slot>/<platform>`; never throws, never reads the other slot. */
+export function loadNativeBundle(
+  nativeRoot: string,
+  slot: OtaSlot,
+  platform: NativePlatform,
+): BundleLoad {
+  const dir = path.join(slotRoot(nativeRoot, slot), platform)
   const manifestPath = path.join(dir, 'manifest.json')
   const sigPath = path.join(dir, 'manifest.sig')
   let stamp: string
@@ -100,6 +128,7 @@ export function loadNativeBundle(nativeRoot: string, platform: NativePlatform): 
     }
     const bundle: NativeBundle = {
       platform,
+      slot,
       dir,
       manifestBytes,
       signature,
@@ -118,6 +147,7 @@ export function loadNativeBundle(nativeRoot: string, platform: NativePlatform): 
 export interface ManifestRequest {
   readonly platformHeader: unknown
   readonly runtimeHeader: unknown
+  readonly channelHeader?: unknown
 }
 
 export type ManifestOutcome =
@@ -126,6 +156,7 @@ export type ManifestOutcome =
       readonly status: 200
       readonly headers: Readonly<Record<string, string>>
       readonly body: Buffer
+      readonly note: string
     }
   | {
       readonly kind: 'refusal'
@@ -189,12 +220,14 @@ export function answerManifest(
       reason: 'missing expo-runtime-version header',
     }
   }
-  const loaded = loadNativeBundle(nativeRoot, platform)
+  const slot = parseSlot(request.channelHeader)
+  const served = `slot ${slot}, channel header ${JSON.stringify(request.channelHeader ?? null)}`
+  const loaded = loadNativeBundle(nativeRoot, slot, platform)
   if (!loaded.ok) {
     return {
       kind: 'refusal',
       status: 204,
-      reason: `${loaded.reason} (${platform}): ${loaded.detail}`,
+      reason: `${loaded.reason} (${platform}, ${served}): ${loaded.detail}`,
     }
   }
   const { bundle } = loaded
@@ -202,7 +235,7 @@ export function answerManifest(
     return {
       kind: 'refusal',
       status: 204,
-      reason: `runtime mismatch (${platform}): client ${request.runtimeHeader}, bundle ${bundle.runtimeVersion}`,
+      reason: `runtime mismatch (${platform}, ${served}): client ${request.runtimeHeader}, bundle ${bundle.runtimeVersion}`,
     }
   }
   const { contentType, body } = buildManifestMultipart(bundle, boundary)
@@ -211,6 +244,7 @@ export function answerManifest(
     status: 200,
     headers: { ...PROTOCOL_HEADERS, 'content-type': contentType },
     body,
+    note: `served ${platform} ${bundle.runtimeVersion} from ${served}`,
   }
 }
 
@@ -225,24 +259,38 @@ export type AssetOutcome =
 const ASSET_KEY_RE = /^[A-Za-z0-9._-]+$/
 
 /**
- * Resolve an asset key against the manifests of both platforms. Only a key a
- * manifest NAMES is served, so a traversal attempt matches nothing; the
- * charset check refuses it earlier and says so.
+ * Resolve an asset key against the manifests of the platforms. Only a key a
+ * manifest NAMES is served, so a traversal attempt matches nothing; the charset
+ * check refuses it earlier and says so.
+ *
+ * The asset request carries no reliable slot (the manifest's urls are relative
+ * and signed, so they cannot name one). A key is a content hash, so the same key
+ * is the same bytes in either slot: the requested slot (the header when the
+ * client resent it, else stable) is searched first, then the other. A key
+ * only the other slot names was never offered to this client by its manifest.
  */
-export function resolveNativeAsset(nativeRoot: string, key: string): AssetOutcome {
+export function resolveNativeAsset(
+  nativeRoot: string,
+  key: string,
+  channelHeader?: unknown,
+): AssetOutcome {
   if (!ASSET_KEY_RE.test(key) || key === '.' || key === '..') {
     return {
       kind: 'refusal',
       reason: `refused asset key ${JSON.stringify(key)}`,
     }
   }
-  for (const platform of NATIVE_PLATFORMS) {
-    const loaded = loadNativeBundle(nativeRoot, platform)
-    if (!loaded.ok) continue
-    const contentType = loaded.bundle.contentTypeByKey.get(key)
-    if (contentType === undefined) continue
-    const absPath = path.join(loaded.bundle.dir, 'assets', key)
-    if (fs.existsSync(absPath)) return { kind: 'asset', absPath, contentType }
+  const first = parseSlot(channelHeader)
+  const order: readonly OtaSlot[] = first === 'beta' ? ['beta', 'stable'] : ['stable', 'beta']
+  for (const slot of order) {
+    for (const platform of NATIVE_PLATFORMS) {
+      const loaded = loadNativeBundle(nativeRoot, slot, platform)
+      if (!loaded.ok) continue
+      const contentType = loaded.bundle.contentTypeByKey.get(key)
+      if (contentType === undefined) continue
+      const absPath = path.join(loaded.bundle.dir, 'assets', key)
+      if (fs.existsSync(absPath)) return { kind: 'asset', absPath, contentType }
+    }
   }
   return { kind: 'refusal', reason: `unknown asset ${key}` }
 }

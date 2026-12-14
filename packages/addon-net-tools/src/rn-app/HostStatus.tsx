@@ -87,7 +87,7 @@ export function HostStatus(props: HostStatusProps): React.JSX.Element {
     hasSignIn: host.identityId !== null,
     shareCount: host.shares.length,
     terminalOn: host.terminal.ssh,
-    hasSftpShare: host.shares.some((share) => share.kind === 'sftp'),
+    hasSftpShare: host.shares.some((share) => share.protocol === 'sftp'),
   })
   const ready = isHostReady(steps)
   const running = phase.kind === 'running'

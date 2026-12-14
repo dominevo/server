@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.81] - 2026-12-13
+
 ### Added
 
 - alertLevel sorts every alert into running, important or informational; a failed operation is always important
@@ -17,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A viewer test push that asks for the live view now carries a live view link, like a rule notification
+- net-hosts: new updateShare method; a share's kind and protocol are one protocol field
 
 ## [0.1.80] - 2026-12-13
 

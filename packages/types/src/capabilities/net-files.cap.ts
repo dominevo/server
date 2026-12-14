@@ -5,7 +5,6 @@ import { type CapabilityDefinition, type InferProvider, method } from './capabil
 import {
   NET_TOOLS_USE_FEATURE,
   NetHostSystemSchema,
-  NetShareKindSchema,
   NetShareProtocolSchema,
 } from './net-hosts.cap.js'
 import { NetFileEntrySchema, NetSshHostKeySchema } from './net-reach.cap.js'
@@ -111,11 +110,11 @@ export const NetBrowsableHostSchema = z.object({
     .array(
       z.object({
         id: z.string().min(1),
-        kind: NetShareKindSchema,
+        protocol: NetShareProtocolSchema,
         name: z.string(),
         label: z.string().nullable(),
         readOnly: z.boolean(),
-        /** `false`: the share kind cannot be browsed yet. */
+        /** `false`: no backend serves the share's protocol yet. */
         browsable: z.boolean(),
       }),
     )

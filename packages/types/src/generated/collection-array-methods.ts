@@ -106,7 +106,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 17 caps, 96 methods.
+ * Coverage: 17 caps, 97 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -120,7 +120,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "keychain-admin": ["acknowledgeReset", "deleteOrphans", "downloadRecoveryKey", "importSecret", "purgeRetiredKeys", "resetKeychain", "reveal", "rotateMasterKey", "setSystemSecret"],
   "media-library": ["getItem", "getItemDetails", "getPlaybackLinks", "getProgress", "listAlbumVideos", "listContinue", "listEpisodes", "listMovies", "listRecentlyAdded", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "search", "setProgress", "setWatchlisted"],
   "net-files": ["list", "listBrowsable", "listProtocols", "offerFile", "remove", "rename"],
-  "net-hosts": ["addShare", "checkHostKey", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost"],
+  "net-hosts": ["addShare", "checkHostKey", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost", "updateShare"],
   "notification-buckets": ["create", "delete", "list", "sendMessage", "setMyState", "update"],
   "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listSnoozes", "updateRule"],
   "personal-device-app": ["adopt", "answerCall", "declineCall", "listMine", "register", "registerPush", "report", "sendSelfTestPush", "unregister", "unregisterPush", "updatePush"],

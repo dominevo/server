@@ -7,8 +7,7 @@ import {
 } from '../reach/share-backend.js'
 
 describe('share backend registry', () => {
-  it('reads a share without a protocol as sftp', () => {
-    expect(shareBackends.resolveForShare({})).toBe(sftpShareBackend)
+  it('resolves a share by its one protocol field', () => {
     expect(shareBackends.resolveForShare({ protocol: 'sftp' })).toBe(sftpShareBackend)
   })
 
