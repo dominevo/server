@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.52] - 2026-12-14
+
 ### Added
 
 - Notification rules: a scheduled send can be verbatim (the rule's own title and body, no summary appended), and an appliance-cycle rule can state its own minimum duration and energy

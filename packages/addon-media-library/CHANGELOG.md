@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.43] - 2026-12-14
+
 ### Changed
 
 - Media app pages scroll under the shell's bottom bar instead of being cut above it (needs a viewer with the bottom-inset hook; older viewers keep the previous padding)

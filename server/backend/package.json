@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.134",
+  "version": "0.1.135",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,12 +68,13 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.106",
-        "@dominevo/addon-agent-ui": ">=0.1.61",
-        "@dominevo/addon-auth": ">=0.1.9",
-        "@dominevo/addon-net-tools": ">=0.1.11",
-        "@dominevo/addon-provider-hikvision": ">=0.1.7",
-        "@dominevo/addon-provider-personal-devices": ">=0.1.11"
+        "@dominevo/addon-admin-ui": ">=0.1.107",
+        "@dominevo/addon-agent-ui": ">=0.1.62",
+        "@dominevo/addon-media-library": ">=0.1.43",
+        "@dominevo/addon-net-tools": ">=0.1.12",
+        "@dominevo/addon-post-analysis": ">=0.1.52",
+        "@dominevo/addon-provider-homematic": ">=0.1.21",
+        "@dominevo/addon-provider-zigbee-z2m": ">=0.1.26"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

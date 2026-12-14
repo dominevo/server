@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.84] - 2026-12-14
+
 ### Changed
 
 - A self-test push can be sent as if posted to a notification bucket, so the phone shows that bucket's identity
