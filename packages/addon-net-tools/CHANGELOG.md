@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-14
+
 ### Changed
 
 - Net tools shares go through a protocol-neutral connector: new folders, deleting a folder with its contents and overwriting a file are supported over SFTP, and the connection test can name another protocol.

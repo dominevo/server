@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.64] - 2026-12-14
+
 ### Changed
 
 - Read-only table columns can be of kind copy: the value with a copy-to-clipboard button.

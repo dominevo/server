@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-14
+
 ### Changed
 
 - Notification buckets can now be created, edited and deleted from Add target (icon and colour), with the same limits as before.

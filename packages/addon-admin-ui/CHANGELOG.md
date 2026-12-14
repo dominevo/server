@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.106] - 2026-12-14
+
 ### Changed
 
 - The login page words a provider refusal after an OIDC sign-in and names the callback URI to register at the provider.
