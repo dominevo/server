@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- system.info gains an optional serverVersion and AppInfo an optional addonVersion
+
 ## [0.1.82] - 2026-12-14
 
 ### Added
