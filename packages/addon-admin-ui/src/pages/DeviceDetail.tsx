@@ -61,6 +61,7 @@ import {
   useSystem,
   useUiText,
   ZoneEditingProvider,
+  useCapabilityPresence,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -109,6 +110,12 @@ import {
 } from '../components/device/tabs/device-export-tab'
 import { OverviewTab } from '../components/device/tabs/OverviewTab'
 import { HISTORY_TAB_ID, structuralTabsFor } from '../components/device/tabs/structural-tabs'
+import { LockAccessTab } from '../components/device/lock-access/LockAccessTab'
+import {
+  LOCK_ACCESS_TAB_ID,
+  LOCK_CREDENTIALS_CAP,
+  lockAccessTabVisible,
+} from '../components/device/lock-access/lock-access-model'
 import { CapabilityBadges } from '../components/shared/CapabilityBadges'
 import { IntegrationLogoLink } from '../components/shared/IntegrationLogoLink'
 import { useAuth } from '../contexts/auth-context'
@@ -433,6 +440,14 @@ export function DeviceDetailPage() {
   // for this device: a device whose caps record nothing gets no empty tab (D315).
   const historySeries = useDeviceSeriesList(deviceId)
   const hasHistory = historyTabVisible(historySeries.presence, historySeries.list)
+  // The Access tab (planning#1234): admins, `lock-credentials` present in the registry
+  // AND bound to this device. Pending and unknown answers hide it, never show it (D315).
+  const lockCredentialsPresence = useCapabilityPresence(LOCK_CREDENTIALS_CAP)
+  const hasAccess = lockAccessTabVisible({
+    isAdmin,
+    presence: lockCredentialsPresence,
+    entries: dishwasherBindings.data?.entries,
+  })
   const heroSectionWidgets = useMemo(
     () =>
       heroWidgets({
@@ -510,7 +525,7 @@ export function DeviceDetailPage() {
     // tabs. The dedup keeps the FIRST entry for a given id, so the container's
     // own tab always wins a collision and a child tab only fills a gap.
     for (const t of [
-      ...structuralTabsFor(deviceTypeStr, isAdmin, hasHistory).filter(
+      ...structuralTabsFor(deviceTypeStr, isAdmin, hasHistory, hasAccess).filter(
         // The module's hero opens History itself (D1023): a drawn hero owns it.
         // A camera never has the tab: its card embeds the history.
         (tab) => !(tab.id === HISTORY_TAB_ID && modelDrawn),
@@ -524,7 +539,16 @@ export function DeviceDetailPage() {
       out.push(t)
     }
     return out
-  }, [deviceTypeStr, isAdmin, hasHistory, addonTabs, childAddonTabs, showConfigTab, modelDrawn])
+  }, [
+    deviceTypeStr,
+    isAdmin,
+    hasHistory,
+    hasAccess,
+    addonTabs,
+    childAddonTabs,
+    showConfigTab,
+    modelDrawn,
+  ])
 
   // Effective active tab — the desired id from the URL if (and only if)
   // it's present in the available `tabs`, else 'overview'. We do NOT
@@ -828,6 +852,8 @@ export function DeviceDetailPage() {
         return <DeviceHistoryView deviceId={deviceId} onNavigate={(path) => navigate(path)} />
       case CUSTOMIZE_TAB_ID:
         return <CustomizeTab deviceId={deviceId} />
+      case LOCK_ACCESS_TAB_ID:
+        return <LockAccessTab deviceId={deviceId} />
       default: {
         const tabId = activeTab
 

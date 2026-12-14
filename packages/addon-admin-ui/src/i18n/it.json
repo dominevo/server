@@ -13185,7 +13185,8 @@
       "config": "Impostazioni dispositivo",
       "customize": "Personalizza",
       "detectionPipeline": "Pipeline di rilevamento",
-      "history": "Cronologia"
+      "history": "Cronologia",
+      "access": "Accessi"
     },
     "authAuditWording": {
       "prefix": "Prefisso {{prefix}}…",
@@ -15831,5 +15832,93 @@
       "line": "{{label}}: {{message}}",
       "writeFailed": "Impossibile salvare {{label}}: {{message}}"
     }
+  },
+  "lockAccess": {
+    "title": "Utenti della serratura",
+    "subtitle": "Gli utenti e le credenziali memorizzati sulla serratura. Un PIN viene scritto sulla serratura e non viene mai mostrato di nuovo.",
+    "refresh": "Leggi gli utenti dalla serratura",
+    "refreshing": "Lettura degli utenti…",
+    "refreshHint": "Leggere la tabella utenti risveglia una serratura a batteria, quindi avviene solo quando premi questo pulsante.",
+    "lastRead": "Ultima lettura {{when}}",
+    "neverRead": "Mai letta",
+    "capacity": "{{count}} utenti su {{max}}",
+    "countOnly_one": "{{count}} utente",
+    "countOnly_other": "{{count}} utenti",
+    "addUser": "Aggiungi utente",
+    "emptyNeverRead": "Gli utenti della serratura non sono ancora stati letti. Premi “Leggi gli utenti dalla serratura”.",
+    "emptyNone": "La serratura non contiene utenti.",
+    "unsupported": "Questa serratura non supporta una tabella utenti.",
+    "loadError": "Impossibile caricare gli utenti della serratura",
+    "callFailed": "La richiesta non è andata a buon fine. Riprova.",
+    "col": {
+      "user": "Utente",
+      "credentials": "Credenziali",
+      "status": "Stato",
+      "actions": "Azioni"
+    },
+    "userN": "Utente {{n}}",
+    "enabled": "Abilitato",
+    "disabled": "Disabilitato",
+    "readOnly": "Sola lettura",
+    "noCredentials": "Nessuna credenziale",
+    "kind": {
+      "pin": "PIN",
+      "rfid": "RFID",
+      "fingerprint": "Impronta",
+      "fingervein": "Vene del dito",
+      "face": "Volto"
+    },
+    "action": {
+      "rename": "Rinomina",
+      "enable": "Abilita",
+      "disable": "Disabilita",
+      "delete": "Elimina",
+      "setPin": "Imposta PIN",
+      "clear": "Rimuovi {{kind}}"
+    },
+    "name": {
+      "label": "Nome",
+      "hint": "Fino a 10 caratteri.",
+      "empty": "Inserisci un nome.",
+      "tooLong": "Usa al massimo 10 caratteri."
+    },
+    "create": {
+      "title": "Aggiungi utente",
+      "message": "L'utente viene aggiunto al primo posto libero della serratura. Aggiungi il suo PIN dopo.",
+      "confirm": "Aggiungi"
+    },
+    "rename": {
+      "title": "Rinomina {{name}}",
+      "confirm": "Rinomina"
+    },
+    "delete": {
+      "title": "Eliminare {{name}}?",
+      "message": "{{name}} e tutte le sue credenziali vengono rimossi dalla serratura. L'operazione non si può annullare.",
+      "confirm": "Elimina utente"
+    },
+    "clear": {
+      "title": "Rimuovere {{kind}} di {{name}}?",
+      "message": "La credenziale viene rimossa dalla serratura. L'operazione non si può annullare.",
+      "confirm": "Rimuovi"
+    },
+    "pin": {
+      "title": "Imposta il PIN di {{name}}",
+      "label": "PIN",
+      "hint": "Da 4 a 10 cifre. Viene scritto sulla serratura e non viene mai mostrato di nuovo.",
+      "notDigits": "Solo cifre.",
+      "length": "Usa da 4 a 10 cifre.",
+      "confirm": "Imposta PIN"
+    },
+    "refusal": {
+      "unsupported": "Questa serratura non supporta una tabella utenti.",
+      "readOnly": "La serratura non permette a Dominevo di modificare questo utente.",
+      "notFound": "Questo utente o questa credenziale non è più sulla serratura.",
+      "refreshFirst": "La tabella utenti non è ancora stata letta: leggi prima gli utenti dalla serratura.",
+      "noFreeSlot": "Tutti i posti utente della serratura sono occupati. Elimina un utente per fare spazio.",
+      "staleTable": "La tabella utenti è cambiata sulla serratura: leggi di nuovo gli utenti.",
+      "rejected": "La serratura ha rifiutato la modifica.",
+      "rejectedCode": "La serratura ha rifiutato la modifica (codice {{code}})."
+    },
+    "rowActions": "Azioni per {{name}}"
   }
 }

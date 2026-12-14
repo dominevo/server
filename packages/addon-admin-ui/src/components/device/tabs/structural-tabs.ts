@@ -6,6 +6,7 @@
 import { DeviceType, hasOwnStateType } from '@dominevo/types'
 import { CUSTOMIZE_TAB_ID } from '../../../lib/customization-routes'
 import i18n from '../../../i18n/index'
+import { LOCK_ACCESS_TAB_ID } from '../lock-access/lock-access-model'
 
 export interface StructuralTab {
   readonly id: string
@@ -74,6 +75,14 @@ const STRUCTURAL_TABS_ALL = [
     cameraOnly: false,
     adminOnly: false,
   },
+  // `access` (planning#1234): a lock's users, admin-only, offered only when the caller's
+  // `hasAccess` says `lock-credentials` is present AND bound to this device.
+  {
+    id: LOCK_ACCESS_TAB_ID,
+    labelKey: 'helpers.structuralTabs.access',
+    cameraOnly: false,
+    adminOnly: true,
+  },
   {
     id: 'detection-pipeline',
     labelKey: 'helpers.structuralTabs.detectionPipeline',
@@ -95,6 +104,7 @@ export function structuralTabsFor(
   deviceType: string | undefined,
   isAdmin: boolean,
   hasHistory: boolean,
+  hasAccess = false,
 ): readonly StructuralTab[] {
   const isCamera = deviceType === DeviceType.Camera
   const recorded = hasHistory && (deviceType === undefined || hasOwnStateType(deviceType))
@@ -102,6 +112,7 @@ export function structuralTabsFor(
     (t) =>
       (isCamera || !t.cameraOnly) &&
       (isAdmin || !t.adminOnly) &&
-      (t.id !== HISTORY_TAB_ID || (recorded && !isCamera)),
+      (t.id !== HISTORY_TAB_ID || (recorded && !isCamera)) &&
+      (t.id !== LOCK_ACCESS_TAB_ID || hasAccess),
   ).map(({ id, labelKey }) => ({ id, label: i18n.t(labelKey) }))
 }

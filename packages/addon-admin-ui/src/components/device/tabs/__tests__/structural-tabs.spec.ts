@@ -50,3 +50,14 @@ describe('structural tabs — History (D899)', () => {
     ])
   })
 })
+
+describe('structural tabs — Access (planning#1234)', () => {
+  it('an admin gets Access only when the caller says lock-credentials is bound', () => {
+    expect(structuralTabsFor('lock', true, false, true).map((t) => t.id)).toContain('access')
+    expect(structuralTabsFor('lock', true, false, false).map((t) => t.id)).not.toContain('access')
+    expect(structuralTabsFor('lock', true, false).map((t) => t.id)).not.toContain('access')
+  })
+  it('a non-admin never sees it, even when the cap is bound', () => {
+    expect(structuralTabsFor('lock', false, false, true).map((t) => t.id)).not.toContain('access')
+  })
+})

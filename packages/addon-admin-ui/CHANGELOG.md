@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A lock's Interactions history now shows who operated it (user name or slot, and how: PIN, fingerprint, card ...)
+- A lock's device page has an Access tab (admins, when the lock supports it): list, add, rename, enable, disable and delete its users, set a PIN and clear a credential; users are read from the lock only when you press Read users.
 
 ## [0.1.108] - 2026-12-15
 

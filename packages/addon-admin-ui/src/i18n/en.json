@@ -13163,7 +13163,8 @@
       "config": "Device settings",
       "customize": "Customize",
       "detectionPipeline": "Detection pipeline",
-      "history": "History"
+      "history": "History",
+      "access": "Access"
     },
     "authAuditWording": {
       "prefix": "Prefix {{prefix}}…",
@@ -15809,5 +15810,93 @@
       "line": "{{label}}: {{message}}",
       "writeFailed": "Could not save {{label}}: {{message}}"
     }
+  },
+  "lockAccess": {
+    "title": "Lock users",
+    "subtitle": "The users and credentials stored on the lock. A PIN is written to the lock and never shown again.",
+    "refresh": "Read users from lock",
+    "refreshing": "Reading users…",
+    "refreshHint": "Reading the user table wakes a battery-powered lock, so it only happens when you press this button.",
+    "lastRead": "Last read {{when}}",
+    "neverRead": "Never read",
+    "capacity": "{{count}} of {{max}} users",
+    "countOnly_one": "{{count}} user",
+    "countOnly_other": "{{count}} users",
+    "addUser": "Add user",
+    "emptyNeverRead": "The lock's users have not been read yet. Press “Read users from lock”.",
+    "emptyNone": "The lock holds no users.",
+    "unsupported": "This lock does not support a user table.",
+    "loadError": "Could not load the lock users",
+    "callFailed": "The request did not go through. Try again.",
+    "col": {
+      "user": "User",
+      "credentials": "Credentials",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "userN": "User {{n}}",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "readOnly": "Read-only",
+    "noCredentials": "No credentials",
+    "kind": {
+      "pin": "PIN",
+      "rfid": "RFID",
+      "fingerprint": "Fingerprint",
+      "fingervein": "Finger vein",
+      "face": "Face"
+    },
+    "action": {
+      "rename": "Rename",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete",
+      "setPin": "Set PIN",
+      "clear": "Clear {{kind}}"
+    },
+    "name": {
+      "label": "Name",
+      "hint": "Up to 10 characters.",
+      "empty": "Enter a name.",
+      "tooLong": "Use at most 10 characters."
+    },
+    "create": {
+      "title": "Add user",
+      "message": "The user is added to the first free slot of the lock. Add its PIN afterwards.",
+      "confirm": "Add"
+    },
+    "rename": {
+      "title": "Rename {{name}}",
+      "confirm": "Rename"
+    },
+    "delete": {
+      "title": "Delete {{name}}?",
+      "message": "{{name}} and every credential it holds are removed from the lock. This cannot be undone.",
+      "confirm": "Delete user"
+    },
+    "clear": {
+      "title": "Clear {{kind}} of {{name}}?",
+      "message": "The credential is removed from the lock. It cannot be undone.",
+      "confirm": "Clear"
+    },
+    "pin": {
+      "title": "Set PIN for {{name}}",
+      "label": "PIN",
+      "hint": "4 to 10 digits. It is written to the lock and never shown again.",
+      "notDigits": "Digits only.",
+      "length": "Use 4 to 10 digits.",
+      "confirm": "Set PIN"
+    },
+    "refusal": {
+      "unsupported": "This lock does not support a user table.",
+      "readOnly": "The lock does not let Dominevo change this user.",
+      "notFound": "That user or credential is no longer on the lock.",
+      "refreshFirst": "The user table has not been read yet: read users from the lock first.",
+      "noFreeSlot": "Every user slot on the lock is taken. Delete a user to make room.",
+      "staleTable": "The user table changed on the lock: read users again.",
+      "rejected": "The lock rejected the change.",
+      "rejectedCode": "The lock rejected the change (code {{code}})."
+    },
+    "rowActions": "Actions for {{name}}"
   }
 }
