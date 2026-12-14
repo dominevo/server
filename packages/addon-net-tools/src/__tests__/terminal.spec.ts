@@ -31,6 +31,35 @@ interface FakeShell {
   emitRemote(data: Buffer): void
 }
 
+type Frame = { readonly bin: string } | { readonly json: Record<string, unknown> }
+
+interface FakeClock {
+  now(): number
+  schedule(fn: () => void, ms: number): () => void
+  advance(ms: number): void
+}
+
+function fakeClock(): FakeClock {
+  let t = 1_000_000
+  let timers: { at: number; fn: () => void }[] = []
+  return {
+    now: () => t,
+    schedule: (fn, ms) => {
+      const entry = { at: t + ms, fn }
+      timers = [...timers, entry]
+      return () => {
+        timers = timers.filter((e) => e !== entry)
+      }
+    },
+    advance: (ms) => {
+      t += ms
+      const due = timers.filter((e) => e.at <= t)
+      timers = timers.filter((e) => e.at > t)
+      for (const e of due) e.fn()
+    },
+  }
+}
+
 interface LogLine {
   readonly level: 'debug' | 'info' | 'warn' | 'error'
   readonly msg: string
@@ -166,9 +195,34 @@ describe('terminal service', () => {
   const nextText = (ws: WebSocket): Promise<unknown> =>
     new Promise((resolve) => {
       ws.on('message', (d, isBinary) => {
-        if (!isBinary) resolve(JSON.parse(d.toString()))
+        if (isBinary) return
+        const frame: unknown = JSON.parse(d.toString())
+        // The `session` frame opens every new shell; a spec that asks for the next frame wants the one after.
+        if (
+          typeof frame === 'object' &&
+          frame !== null &&
+          'type' in frame &&
+          frame.type === 'session'
+        )
+          return
+        resolve(frame)
       })
     })
+  /** Every frame a socket receives, from its first, in order. */
+  const track = (ws: WebSocket): Frame[] => {
+    const frames: Frame[] = []
+    ws.on('message', (d, isBinary) => {
+      if (isBinary) frames.push({ bin: Buffer.from(d as Buffer).toString() })
+      else frames.push({ json: JSON.parse(d.toString()) })
+    })
+    return frames
+  }
+  /** The client's own end: a `close` control, then the socket. */
+  const endShell = async (ws: WebSocket): Promise<void> => {
+    const done = closed(ws)
+    ws.send(JSON.stringify({ type: 'close' }))
+    await done
+  }
   const closed = (ws: WebSocket): Promise<number> =>
     new Promise((resolve) => ws.once('close', (code) => resolve(code)))
   const opening = (ws: WebSocket): Promise<void> =>
@@ -184,6 +238,10 @@ describe('terminal service', () => {
       idleMs?: number
       maxTerminals?: number
       maxTerminalsPerUser?: number
+      maxTerminalsPerHost?: number
+      graceMs?: number
+      tailBytes?: number
+      clock?: FakeClock
       vault?: IdentityVault
       /** The host is served from another node: its shell is offered as a node stream. */
       remote?: {
@@ -197,7 +255,7 @@ describe('terminal service', () => {
   ) {
     const { fx, host } = await seed(reachNodeId, seedOptions)
     const spy = spyLogger()
-    const { vault = fx.vault, remote, ...limits } = overrides
+    const { vault = fx.vault, remote, clock, ...limits } = overrides
     pair = nodeStreamsPair(reachNodeId)
     if (remote?.offline === true) fx.offline.add(reachNodeId)
     const reach: ReachPort = {
@@ -218,6 +276,7 @@ describe('terminal service', () => {
       ownNodeId: 'hub',
       openShell: fakeOpenShell,
       ...(remote?.noStreams === true ? {} : { reach, nodeStreams: pair.hub }),
+      ...(clock !== undefined ? { now: clock.now, schedule: clock.schedule } : {}),
       ...limits,
     })
     server = createServer()
@@ -400,7 +459,7 @@ describe('terminal service', () => {
       const ws = connect(`hostId=${host.id}`)
       await opening(ws)
       await waitFor(() => shells.length === 1)
-      ws.close()
+      await endShell(ws)
       await waitFor(() => shells[0]?.closed === 1)
     })
   })
@@ -446,17 +505,15 @@ describe('terminal service', () => {
       reason: 'too-many-terminals',
     })
     expect(opened).toHaveLength(1)
-    const gone = closed(first)
-    first.close()
-    await gone
+    await endShell(first)
     await waitFor(() => service.active() === 0)
     const third = connect(`hostId=${host.id}`)
     await opening(third)
     await waitFor(() => shells.length === 2)
   })
 
-  it('bounds a person to two shells, counts only their own, and frees the slot when one closes', async () => {
-    const { fx, host } = await start('hub', {})
+  it('bounds a person to four shells, counts only their own, and frees the slot when one closes', async () => {
+    const { fx, host } = await start('hub', { maxTerminalsPerUser: 2 })
     const bobHost = await fx.as(BOB).hosts.createHost(
       hostInput({
         label: 'Bob box',
@@ -473,7 +530,7 @@ describe('terminal service', () => {
     const third = connect(`hostId=${host.id}`)
     expect(await nextText(third)).toEqual({
       type: 'error',
-      reason: 'too-many-terminals-for-user',
+      reason: 'too-many-terminals-user',
     })
     expect(opened).toHaveLength(2)
     // Another person's shells are not Alice's: Bob (an unconfirmed key on his host) is refused for that, never for her count.
@@ -482,32 +539,33 @@ describe('terminal service', () => {
       type: 'error',
       reason: 'host-key-unknown',
     })
-    const gone = closed(one)
-    one.close()
-    await gone
+    await endShell(one)
     await waitFor(() => service.active() === 1)
     const again = connect(`hostId=${host.id}`)
     await opening(again)
     await waitFor(() => shells.length === 3)
   })
 
-  it('does not bound an administrator per user, only by the hub total', async () => {
+  it('bounds an administrator per user as well', async () => {
     const { host } = await start('hub', { maxTerminalsPerUser: 1 }, { owner: ADMIN })
-    for (let i = 0; i < 3; i++) await opening(connect(`hostId=${host.id}`, ADMIN))
-    await waitFor(() => shells.length === 3)
-    expect(service.active()).toBe(3)
+    await opening(connect(`hostId=${host.id}`, ADMIN))
+    await waitFor(() => shells.length === 1)
+    expect(await nextText(connect(`hostId=${host.id}`, ADMIN))).toEqual({
+      type: 'error',
+      reason: 'too-many-terminals-user',
+    })
   })
 
-  it('closing the socket ends the shell', async () => {
+  it('a close control ends the shell at once', async () => {
     const { host, lines } = await start('hub')
     const ws = connect(`hostId=${host.id}`)
     await opening(ws)
     await waitFor(() => shells.length === 1)
-    ws.close()
+    await endShell(ws)
     await waitFor(() => shells[0]?.closed === 1)
-    expect(lines.some((l) => (l.meta as { reason?: string })?.reason === 'socket-closed')).toBe(
-      true,
-    )
+    expect(service.active()).toBe(0)
+    expect(lines.some((l) => (l.meta as { reason?: string })?.reason === 'client-close')).toBe(true)
+    expect(lines.some((l) => l.msg === 'net-terminal: detached')).toBe(false)
   })
 
   it('stops reading the socket while the shell does not take bytes (D447)', async () => {
@@ -527,6 +585,230 @@ describe('terminal service', () => {
     writeReturns = true
     stream.emit('drain')
     await waitFor(() => shells[0]?.stdin.length === 2)
+  })
+
+  describe('a shell held after its socket drops (planning#1247)', () => {
+    const jsonOf = (frames: Frame[]): Record<string, unknown>[] =>
+      frames.flatMap((f) => ('json' in f ? [f.json] : []))
+    const bytesOf = (frames: Frame[]): string =>
+      frames.map((f) => ('bin' in f ? f.bin : '')).join('')
+    /** Dial, wait for the shell, and read the session id the first frame carries. */
+    const dialShell = async (hostId: string, query = '') => {
+      const ws = connect(`hostId=${hostId}${query}`)
+      const frames = track(ws)
+      await opening(ws)
+      await waitFor(() => jsonOf(frames).some((j) => j.type === 'session'))
+      const first = jsonOf(frames)[0]
+      const sessionId = String(first?.sessionId)
+      return { ws, frames, sessionId, first }
+    }
+    /** The client drops the socket: no control frame. */
+    const drop = async (ws: WebSocket, sessionId: string): Promise<void> => {
+      ws.terminate()
+      await waitFor(
+        () =>
+          service.listShells('user-alice').shells.find((x) => x.sessionId === sessionId)
+            ?.attached === false,
+      )
+    }
+    const reattach = async (sessionId: string, size = 'cols=100&rows=30', caller = ALICE) => {
+      const ws = connect(`sessionId=${sessionId}&${size}`, caller)
+      const frames = track(ws)
+      return { ws, frames }
+    }
+
+    it('a new dial answers with the session frame first, then behaves as before', async () => {
+      const { host } = await start('hub')
+      const { first, sessionId } = await dialShell(host.id, '&cols=100&rows=30')
+      expect(first).toEqual({
+        type: 'session',
+        sessionId,
+        graceMs: 600_000,
+        tailBytes: 262_144,
+        limits: { perHost: 3, perUser: 4, hub: 8 },
+      })
+      expect(sessionId.length).toBeGreaterThanOrEqual(32)
+      expect(opened[0]?.size).toEqual({ cols: 100, rows: 30 })
+    })
+
+    it('detaches on a dropped socket, then a re-attach replays the tail and resizes the pty', async () => {
+      const { host } = await start('hub')
+      const { ws, sessionId } = await dialShell(host.id)
+      await drop(ws, sessionId)
+      // The shell is held: not closed, still counted.
+      expect(shells[0]?.closed).toBe(0)
+      expect(service.active()).toBe(1)
+      shells[0]?.emitRemote(Buffer.from('secret output one\n'))
+      const again = await reattach(sessionId)
+      await waitFor(() => jsonOf(again.frames).some((j) => j.type === 'attached'))
+      expect(bytesOf(again.frames)).toBe('secret output one\n')
+      expect(jsonOf(again.frames)).toEqual([
+        { type: 'attached', sessionId, replayedBytes: 18, truncated: false },
+      ])
+      expect(shells[0]?.sizes.at(-1)).toEqual({ cols: 100, rows: 30 })
+      // Live again: new output reaches the new socket.
+      shells[0]?.emitRemote(Buffer.from('live\n'))
+      await waitFor(() => bytesOf(again.frames).endsWith('live\n'))
+    })
+
+    it('flags a tail that overflowed the ring, dropping the oldest bytes', async () => {
+      const { host } = await start('hub', { tailBytes: 16 })
+      const { ws, sessionId } = await dialShell(host.id)
+      await drop(ws, sessionId)
+      shells[0]?.emitRemote(Buffer.from('AAAAAAAAAA'))
+      shells[0]?.emitRemote(Buffer.from('0123456789'))
+      const again = await reattach(sessionId)
+      await waitFor(() => jsonOf(again.frames).some((j) => j.type === 'attached'))
+      expect(bytesOf(again.frames)).toBe('AAAAAA0123456789')
+      expect(jsonOf(again.frames)[0]).toMatchObject({ replayedBytes: 16, truncated: true })
+    })
+
+    it('ends a held shell when the grace passes, and a re-attach is then session-gone', async () => {
+      const clock = fakeClock()
+      const { host, lines } = await start('hub', { clock })
+      const { ws, sessionId } = await dialShell(host.id)
+      await drop(ws, sessionId)
+      clock.advance(599_999)
+      expect(service.active()).toBe(1)
+      clock.advance(1)
+      expect(service.active()).toBe(0)
+      expect(shells[0]?.closed).toBe(1)
+      const again = await reattach(sessionId)
+      await waitFor(() => jsonOf(again.frames).length === 1)
+      expect(jsonOf(again.frames)).toEqual([{ type: 'error', reason: 'session-gone' }])
+      expect(lines.some((l) => (l.meta as { reason?: string })?.reason === 'grace-expired')).toBe(
+        true,
+      )
+    })
+
+    it('refuses a re-attach by anyone but the owner, an administrator included', async () => {
+      const { host } = await start('hub')
+      const { ws, sessionId } = await dialShell(host.id)
+      await drop(ws, sessionId)
+      for (const who of [BOB, ADMIN]) {
+        const again = await reattach(sessionId, 'cols=80&rows=24', who)
+        await waitFor(() => jsonOf(again.frames).length === 1)
+        expect(jsonOf(again.frames)).toEqual([{ type: 'error', reason: 'session-not-yours' }])
+      }
+      expect(shells[0]?.closed).toBe(0)
+      expect(service.active()).toBe(1)
+    })
+
+    it('counts a held shell against the per-host limit', async () => {
+      const { host } = await start('hub', { maxTerminalsPerHost: 1 })
+      const held = await dialShell(host.id)
+      await drop(held.ws, held.sessionId)
+      expect(await nextText(connect(`hostId=${host.id}`))).toEqual({
+        type: 'error',
+        reason: 'too-many-terminals-host',
+      })
+      expect(opened).toHaveLength(1)
+    })
+
+    it('counts a held shell against the per-user limit, on another host of the same person', async () => {
+      const { fx, host } = await start('hub', { maxTerminalsPerUser: 1 })
+      const second = await fx.as(ALICE).hosts.createHost(
+        hostInput({
+          label: 'Two',
+          address: 'two.example.com',
+          reachNodeId: 'hub',
+          terminal: { ssh: true },
+        }),
+      )
+      const one = await dialShell(host.id)
+      await drop(one.ws, one.sessionId)
+      expect(await nextText(connect(`hostId=${second.id}`))).toEqual({
+        type: 'error',
+        reason: 'too-many-terminals-user',
+      })
+    })
+
+    it('counts a held shell against the hub limit', async () => {
+      const { host } = await start('hub', { maxTerminals: 1 })
+      const held = await dialShell(host.id)
+      await drop(held.ws, held.sessionId)
+      expect(await nextText(connect(`hostId=${host.id}`))).toEqual({
+        type: 'error',
+        reason: 'too-many-terminals',
+      })
+    })
+
+    it('takes over: the old socket gets taken-over and closes, the new one gets the shell', async () => {
+      const { host } = await start('hub')
+      const { ws, frames: oldFrames, sessionId } = await dialShell(host.id)
+      const oldClosed = closed(ws)
+      const next = await reattach(sessionId)
+      await waitFor(() => jsonOf(next.frames).some((j) => j.type === 'attached'))
+      await oldClosed
+      expect(jsonOf(oldFrames)).toContainEqual({ type: 'error', reason: 'taken-over' })
+      // The old socket's close did not detach the shell the new socket holds.
+      expect(service.listShells('user-alice').shells[0]?.attached).toBe(true)
+      shells[0]?.emitRemote(Buffer.from('to-new'))
+      await waitFor(() => bytesOf(next.frames) === 'to-new')
+      expect(bytesOf(oldFrames)).toBe('')
+      expect(shells[0]?.closed).toBe(0)
+    })
+
+    it('a shell that exits while detached gives tail, exit, close once, then session-gone', async () => {
+      const { host } = await start('hub')
+      const { ws, sessionId } = await dialShell(host.id)
+      await drop(ws, sessionId)
+      shells[0]?.emitRemote(Buffer.from('bye\n'))
+      shells[0]?.stream.emit('exit', 5)
+      shells[0]?.stream.destroy()
+      await waitFor(() => service.listShells('user-alice').shells[0]?.exited !== undefined)
+      expect(service.listShells('user-alice').shells[0]?.exited).toEqual({ code: 5 })
+      // Held, and still counted, until the tail has been replayed.
+      expect(service.active()).toBe(1)
+      const again = await reattach(sessionId)
+      expect(await closed(again.ws)).toBe(1000)
+      expect(bytesOf(again.frames)).toBe('bye\n')
+      expect(jsonOf(again.frames).map((j) => j.type)).toEqual(['attached', 'exit'])
+      expect(jsonOf(again.frames)[1]).toEqual({ type: 'exit', code: 5 })
+      expect(service.active()).toBe(0)
+      const gone = await reattach(sessionId)
+      await waitFor(() => jsonOf(gone.frames).length === 1)
+      expect(jsonOf(gone.frames)).toEqual([{ type: 'error', reason: 'session-gone' }])
+    })
+
+    it('lets the owner list and close their shells, and nobody else', async () => {
+      const { host } = await start('hub')
+      const { ws, sessionId } = await dialShell(host.id)
+      const list = service.listShells('user-alice')
+      expect(list.limits).toEqual({ perHost: 3, perUser: 4, hub: 8 })
+      expect(list.inUse).toEqual({ user: 1, hub: 1 })
+      expect(list.shells[0]).toMatchObject({ sessionId, hostId: host.id, attached: true })
+      expect(service.listShells('user-bob').shells).toEqual([])
+      expect(service.closeShell('user-bob', sessionId)).toBe(false)
+      const done = closed(ws)
+      expect(service.closeShell('user-alice', sessionId)).toBe(true)
+      await done
+      expect(shells[0]?.closed).toBe(1)
+      expect(service.closeShell('user-alice', sessionId)).toBe(false)
+    })
+
+    it('logs the lifecycle without the output or the full session id', async () => {
+      const { host, lines } = await start('hub')
+      const { ws, sessionId } = await dialShell(host.id)
+      await drop(ws, sessionId)
+      shells[0]?.emitRemote(Buffer.from('top-secret-output'))
+      const again = await reattach(sessionId)
+      await waitFor(() => jsonOf(again.frames).some((j) => j.type === 'attached'))
+      const next = await reattach(sessionId)
+      await waitFor(() => jsonOf(next.frames).some((j) => j.type === 'attached'))
+      await endShell(next.ws)
+      const msgs = lines.map((l) => l.msg)
+      for (const m of [
+        'net-terminal: opened',
+        'net-terminal: detached',
+        'net-terminal: re-attached',
+        'net-terminal: taken over',
+        'net-terminal: closed',
+      ])
+        expect(msgs).toContain(m)
+      expect(JSON.stringify(lines)).not.toContain(sessionId)
+      expect(JSON.stringify(lines)).not.toContain('top-secret-output')
+    })
   })
 
   describe('refusals before any connect', () => {

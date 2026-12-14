@@ -220,6 +220,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
       transfers: engine,
       logger: logger.child('net-files'),
     })
+    let shells: TerminalService | undefined
     if (ctx.dataPlane) {
       this.planes = await serveFilePlanes(ctx.dataPlane, {
         files,
@@ -238,15 +239,20 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
         logger: logger.child('net-terminal'),
       })
       this.terminals = terminal.service
+      shells = terminal.service
       this.planes = [...this.planes, terminal.handle]
     } else {
       logger.warn('net-tools: no data plane available, downloads and uploads are disabled')
     }
-    const pagesProvider: IAddonPageProvider = { id: 'net-tools', listPages: () => NET_TOOLS_PAGES }
+    const pagesProvider: IAddonPageProvider = {
+      id: 'net-tools',
+      listPages: () => NET_TOOLS_PAGES,
+    }
     registrations.push(
       {
         capability: netHostsCapability,
         provider: createHostsProvider({
+          ...(shells !== undefined ? { shells } : {}),
           registry,
           vault,
           ledger,

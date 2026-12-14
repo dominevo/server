@@ -1,4 +1,4 @@
-import type { INetHostsProvider, IScopedLogger } from '@dominevo/types'
+import type { INetHostsProvider, IScopedLogger, NetShellList } from '@dominevo/types'
 import { NET_SHARE_PROTOCOLS } from '@dominevo/types'
 import { runConnectionTest } from '../hosts/connection-test.js'
 import type { HostRegistry } from '../hosts/host-registry.js'
@@ -6,7 +6,14 @@ import type { IdentityVault } from '../hosts/identity-vault.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import type { ReachPort } from '../reach-port.js'
 
+/** The shells the terminal plane holds, as the owner sees them. Absent where no data plane serves one. */
+export interface ShellsPort {
+  listShells(userId: string): NetShellList
+  closeShell(userId: string, sessionId: string): boolean
+}
+
 export interface HostsProviderDeps {
+  readonly shells?: ShellsPort
   readonly registry: HostRegistry
   readonly vault: IdentityVault
   readonly ledger: TrustLedger
@@ -28,7 +35,7 @@ export class IdentityNotOwnedError extends Error {
  * administrator's too (D1170). A record of someone else answers as if it did not exist.
  */
 export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider {
-  const { registry, vault, ledger, reach, logger } = deps
+  const { registry, vault, ledger, reach, logger, shells } = deps
 
   const requireOwnIdentity = async (owner: string, identityId: string | null): Promise<void> => {
     if (identityId !== null && !(await vault.owns(owner, identityId)))
@@ -36,6 +43,15 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
   }
 
   return {
+    listMyShells: async ({ caller }) =>
+      shells?.listShells(caller.userId) ?? {
+        shells: [],
+        limits: { perHost: 3, perUser: 4, hub: 8 },
+        inUse: { user: 0, hub: 0 },
+      },
+    closeShell: async ({ caller, sessionId }) => ({
+      closed: shells?.closeShell(caller.userId, sessionId) ?? false,
+    }),
     listHosts: ({ caller }) => registry.list(caller.userId),
     getHost: ({ caller, hostId }) => registry.get(caller.userId, hostId),
     createHost: async ({ caller, ...input }) => {
@@ -152,7 +168,9 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
             // Not answering is not "serves nothing": the form shows it as unknown.
             logger.warn('net-hosts: a reach node could not say what share protocols it serves', {
               tags: { nodeId },
-              meta: { detail: err instanceof Error ? err.message : String(err) },
+              meta: {
+                detail: err instanceof Error ? err.message : String(err),
+              },
             })
             return { nodeId, known: false, protocols: [] }
           }

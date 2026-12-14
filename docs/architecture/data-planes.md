@@ -799,6 +799,22 @@ Nothing outside the kernel node-streams tree and the hub route names the route o
 the `$node-streams` service:
 `scripts/check-node-stream-route-single-owner.ts` enforces it.
 
+## A held terminal shell (Net tools)
+
+The Net tools terminal socket does not own its shell
+([D1185](../decisions/adr-1185-a-dropped-terminal-socket-detaches-the-shell-and-the-hub-holds-it-for-a-grace-window.md)).
+A socket that drops without a `{type:'close'}` control detaches it: the addon holds the
+shell for 10 minutes, keeps the last 256 KiB of output in a ring (oldest dropped, no
+backpressure to the pty), and `?sessionId=` re-attaches, replaying the ring as binary
+frames then `{type:'attached', replayedBytes, truncated}`. A new shell announces itself
+with `{type:'session', sessionId, graceMs, tailBytes, limits}`. One attachment at a time;
+a new attach sends the old socket `taken-over`. Limits (3 per host, 4 per user, 8 on the
+hub) count held shells too; refusals are `session-gone`, `session-not-yours`,
+`too-many-terminals-host`, `-user`, `too-many-terminals` and the existing host-key and sign-in reasons. The owner
+lists and ends shells with `net-hosts.listMyShells` / `closeShell`. Nothing is persisted.
+Code: `packages/addon-net-tools/src/hub/terminal.ts`, wire protocol
+`src/shared/terminal-protocol.ts`.
+
 ## Who is watching: `getLiveViewerCounts`
 
 `streamBroker.getLiveViewerCounts` answers "how many people watch this camera

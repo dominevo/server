@@ -6,20 +6,30 @@
  * Opening needs no cap call: the hub gate has authenticated the upgrade and wrote the user
  * id into `x-dominevo-user-id`, so the host id rides the query string and auth stays the hub
  * session. The host must be the caller's own (an administrator's too) and is checked before any
- * secret is read; a person holds at most {@link MAX_TERMINALS_PER_USER} shells, an administrator
- * only the hub total. A host reached from another node is served through a node stream
- * (planning#1168): that node opens the shell, the hub relays its bytes; a node that is offline is
- * refused before any keychain read.
+ * secret is read; a person holds at most {@link MAX_TERMINALS_PER_HOST} shells on one host and
+ * {@link MAX_TERMINALS_PER_USER} in all (an administrator too), the hub {@link MAX_TERMINALS}.
+ * A host reached from another node is served through a node stream (planning#1168): that node
+ * opens the shell, the hub relays its bytes; a node that is offline is refused before any
+ * keychain read.
+ *
+ * A socket that drops DETACHES its shell (planning#1247, D1185): the hub holds it for a grace
+ * window, keeps the tail of its output, and a re-attach by session id replays that tail. Only a
+ * client `close` control, the idle rule, the grace expiry or the owner ends a held shell.
  */
+import { randomBytes } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import {
   type AddonDataPlane,
   type AddonDataPlaneHandle,
   type AddonNodeStreams,
   CALLER_USERNAME_HEADER,
+  type CapCaller,
   NET_TOOLS_USE_FEATURE,
   type DataPlaneUpgradeHandler,
   type IScopedLogger,
+  type NetShell,
+  type NetShellLimits,
+  type NetShellList,
 } from '@dominevo/types'
 import { callerOf } from './caller.js'
 import { type RawData, type WebSocket, WebSocketServer } from 'ws'
@@ -29,6 +39,7 @@ import { resolveRouteCredentials } from '../hosts/route-credentials.js'
 import type { ReachPort } from '../reach-port.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import { type OpenShell, openPinnedShell, type TerminalShell } from '../reach/ssh-shell.js'
+import { TailRing } from './terminal-ring.js'
 import { openRemoteShell } from './remote-shell.js'
 import {
   parseClientControl,
@@ -36,15 +47,22 @@ import {
   TERMINAL_DEFAULT_ROWS,
   TERMINAL_MAX_DIMENSION,
   TERMINAL_PREFIX,
+  type TerminalHubFrame,
   type TerminalServerControl,
 } from '../shared/terminal-protocol.js'
 
 /** No byte either way for this long ends the shell. */
 export const TERMINAL_IDLE_MS = 15 * 60_000
-/** Shells open at once on this hub. */
+/** Shells open at once on this hub (held ones included). */
 export const MAX_TERMINALS = 8
-/** Shells one person (not an administrator) holds open at once. */
-export const MAX_TERMINALS_PER_USER = 2
+/** Shells one person holds at once, an administrator included. */
+export const MAX_TERMINALS_PER_USER = 4
+/** Shells one person holds at once on one host. */
+export const MAX_TERMINALS_PER_HOST = 3
+/** A shell whose socket dropped is held this long for a re-attach. */
+export const TERMINAL_GRACE_MS = 10 * 60_000
+/** The output a held shell keeps for the re-attach. */
+export const TERMINAL_TAIL_BYTES = 256 * 1024
 /** A frame from the client larger than this is a protocol violation (keystrokes are small). */
 const MAX_CLIENT_FRAME_BYTES = 1 << 20
 /** Output waiting in the socket past this pauses the shell until it is flushed (D447). */
@@ -55,6 +73,18 @@ const CLOSE_PROTOCOL = 1003
 const CLOSE_POLICY = 1008
 const CLOSE_TOO_BIG = 1009
 const CLOSE_INTERNAL = 1011
+/** The part of a session id a log line may carry. */
+const SESSION_LOG_PREFIX = 6
+/** 192 random bits: unguessable. */
+const SESSION_ID_BYTES = 24
+
+/** Run `fn` after `ms`; the result cancels it. A spec supplies a fake clock. */
+export type TerminalSchedule = (fn: () => void, ms: number) => () => void
+
+const realSchedule: TerminalSchedule = (fn, ms) => {
+  const timer = setTimeout(fn, ms)
+  return () => clearTimeout(timer)
+}
 
 export interface TerminalDeps {
   readonly registry: HostRegistry
@@ -67,17 +97,25 @@ export interface TerminalDeps {
   readonly reach?: ReachPort
   readonly nodeStreams?: AddonNodeStreams
   readonly idleMs?: number
+  readonly graceMs?: number
+  readonly tailBytes?: number
   readonly maxTerminals?: number
   readonly maxTerminalsPerUser?: number
+  readonly maxTerminalsPerHost?: number
   readonly now?: () => number
+  readonly schedule?: TerminalSchedule
   /** Replaceable so a spec can supply a shell without a network. */
   readonly openShell?: OpenShell
 }
 
 export interface TerminalService {
   readonly upgrade: DataPlaneUpgradeHandler
-  /** Shells open now. */
+  /** Shells open now, held ones included. */
   active(): number
+  /** The caller's own shells and the limits (`net-hosts.listMyShells`). */
+  listShells(userId: string): NetShellList
+  /** End one of the caller's own shells; `false` for an id that is not theirs or is gone. */
+  closeShell(userId: string, sessionId: string): boolean
   /** End every shell (addon shutdown). */
   closeAll(): void
 }
@@ -85,6 +123,9 @@ export interface TerminalService {
 type EndReason =
   | 'exit'
   | 'socket-closed'
+  | 'client-close'
+  | 'owner-close'
+  | 'grace-expired'
   | 'idle-timeout'
   | 'shell-error'
   | 'bad-control'
@@ -92,10 +133,64 @@ type EndReason =
   | 'shutdown'
   | `refused:${string}`
 
-interface TerminalAddress {
+/** Ways a shell ends that are not a fault: logged at info, no `error` frame. */
+const QUIET_END: ReadonlySet<EndReason> = new Set<EndReason>([
+  'exit',
+  'socket-closed',
+  'client-close',
+  'owner-close',
+  'grace-expired',
+  'shutdown',
+])
+
+interface DialAddress {
+  readonly kind: 'dial'
   readonly hostId: string
   readonly cols: number
   readonly rows: number
+}
+
+interface AttachAddress {
+  readonly kind: 'attach'
+  readonly sessionId: string
+  readonly cols: number
+  readonly rows: number
+}
+
+type TerminalAddress = DialAddress | AttachAddress
+
+interface Attachment {
+  readonly ws: WebSocket
+}
+
+interface ShellExit {
+  readonly code?: number
+  readonly signal?: string
+}
+
+type LogTags = { hostId: string; nodeId?: string }
+
+/** One shell the hub holds; it outlives the socket that opened it. */
+interface HeldSession {
+  readonly id: string
+  readonly userId: string
+  readonly user: string
+  readonly hostId: string
+  readonly startedAt: number
+  readonly ring: TailRing
+  logTags: LogTags
+  shell: TerminalShell | null
+  attachment: Attachment | null
+  lastActivityAt: number
+  detachedUntil: number | null
+  exitFrame: TerminalServerControl | null
+  exit: ShellExit | null
+  /** The shell ended while nobody was attached; its tail waits for one replay. */
+  exited: boolean
+  paused: boolean
+  cancelIdle: (() => void) | null
+  cancelGrace: (() => void) | null
+  ended: boolean
 }
 
 function dimension(raw: string | null, fallback: number): number {
@@ -106,13 +201,13 @@ function dimension(raw: string | null, fallback: number): number {
 function parseAddress(url: string | undefined): TerminalAddress | null {
   const query = (url ?? '').split('?')[1] ?? ''
   const params = new URLSearchParams(query)
+  const cols = dimension(params.get('cols'), TERMINAL_DEFAULT_COLS)
+  const rows = dimension(params.get('rows'), TERMINAL_DEFAULT_ROWS)
+  const sessionId = params.get('sessionId')
+  if (sessionId !== null && sessionId.length > 0) return { kind: 'attach', sessionId, cols, rows }
   const hostId = params.get('hostId')
   if (hostId === null || hostId.length === 0) return null
-  return {
-    hostId,
-    cols: dimension(params.get('cols'), TERMINAL_DEFAULT_COLS),
-    rows: dimension(params.get('rows'), TERMINAL_DEFAULT_ROWS),
-  }
+  return { kind: 'dial', hostId, cols, rows }
 }
 
 function userOf(req: IncomingMessage): string {
@@ -137,21 +232,39 @@ function toBuffer(data: RawData): Buffer {
   return Buffer.from(data)
 }
 
+function closeCodeOf(reason: EndReason): number {
+  if (reason === 'bad-control') return CLOSE_PROTOCOL
+  if (reason === 'protocol-violation') return CLOSE_TOO_BIG
+  if (reason.startsWith('refused:') || reason === 'idle-timeout') return CLOSE_POLICY
+  if (reason === 'shell-error') return CLOSE_INTERNAL
+  return CLOSE_NORMAL
+}
+
+function sendTo(ws: WebSocket, control: TerminalHubFrame): void {
+  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(control))
+}
+
 export function createTerminalService(deps: TerminalDeps): TerminalService {
   const { logger } = deps
   const idleMs = deps.idleMs ?? TERMINAL_IDLE_MS
-  const maxTerminals = deps.maxTerminals ?? MAX_TERMINALS
-  const maxPerUser = deps.maxTerminalsPerUser ?? MAX_TERMINALS_PER_USER
+  const graceMs = deps.graceMs ?? TERMINAL_GRACE_MS
+  const tailBytes = deps.tailBytes ?? TERMINAL_TAIL_BYTES
+  const limits: NetShellLimits = {
+    perHost: deps.maxTerminalsPerHost ?? MAX_TERMINALS_PER_HOST,
+    perUser: deps.maxTerminalsPerUser ?? MAX_TERMINALS_PER_USER,
+    hub: deps.maxTerminals ?? MAX_TERMINALS,
+  }
   const now = deps.now ?? Date.now
+  const schedule = deps.schedule ?? realSchedule
   const openShell = deps.openShell ?? openPinnedShell
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_CLIENT_FRAME_BYTES,
   })
-  const sessions = new Set<{
-    readonly userId: string
-    end(reason: EndReason): void
-  }>()
+  /** Every shell that counts against a limit: opening, attached, detached, exited and held. */
+  const sessions = new Map<string, HeldSession>()
+
+  const sid = (s: HeldSession): string => s.id.slice(0, SESSION_LOG_PREFIX)
 
   /** Why a host cannot be given a shell from here, or what the shell needs. */
   const prepare = async (owner: string, hostId: string) => {
@@ -181,94 +294,245 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     return { kind: 'ready' as const, credentials, remoteNodeId }
   }
 
-  const run = async (ws: WebSocket, req: IncomingMessage): Promise<void> => {
-    const startedAt = now()
-    const user = userOf(req)
-    const caller = callerOf(req)
-    const address = parseAddress(req.url)
-    const hostId = address?.hostId ?? ''
-    // Every line names the host; the node joins once the host is resolved.
-    let logTags: { hostId: string; nodeId?: string } = { hostId }
-    let shell: TerminalShell | null = null
-    let idle: ReturnType<typeof setTimeout> | null = null
-    let ended: EndReason | null = null
-    let exitFrame: TerminalServerControl | null = null
+  // ---- one shell's lifecycle -------------------------------------------------------------
 
-    const send = (control: TerminalServerControl): void => {
-      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(control))
-    }
-    const session = {
-      userId: caller?.userId ?? '',
-      end: (reason: EndReason): void => end(reason),
-    }
-    // One teardown, one log line, for every way a terminal stops (D391).
-    function end(reason: EndReason, detail?: string): void {
-      if (ended !== null) return
-      ended = reason
-      if (idle !== null) clearTimeout(idle)
-      idle = null
-      sessions.delete(session)
-      const fatal = reason !== 'exit' && reason !== 'socket-closed'
-      if (fatal && reason !== 'shutdown')
-        send({
+  const touch = (s: HeldSession): void => {
+    if (s.ended) return
+    s.lastActivityAt = now()
+    // A shell that already exited has no clock but the grace window.
+    if (s.exited) return
+    s.cancelIdle?.()
+    s.cancelIdle = schedule(() => end(s, 'idle-timeout'), idleMs)
+  }
+
+  /** One teardown, one log line, for every way a terminal stops (D391). */
+  function end(s: HeldSession, reason: EndReason, detail?: string): void {
+    if (s.ended) return
+    s.ended = true
+    s.cancelIdle?.()
+    s.cancelGrace?.()
+    s.cancelIdle = null
+    s.cancelGrace = null
+    sessions.delete(s.id)
+    const attachment = s.attachment
+    s.attachment = null
+    const fatal = !QUIET_END.has(reason)
+    if (attachment !== null) {
+      if (fatal || reason === 'owner-close')
+        sendTo(attachment.ws, {
           type: 'error',
-          reason: reason.replace(/^refused:/, ''),
+          reason: reason === 'owner-close' ? 'closed' : reason.replace(/^refused:/, ''),
           ...(detail ? { detail } : {}),
         })
-      else if (exitFrame !== null) send(exitFrame)
-      shell?.stream.destroy()
-      shell?.close()
+      else if (s.exitFrame !== null) sendTo(attachment.ws, s.exitFrame)
+    }
+    s.shell?.stream.destroy()
+    s.shell?.close()
+    if (attachment !== null) {
       // A paused socket would never read the peer's close reply.
-      ws.resume()
-      if (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING)
-        ws.close(
-          reason === 'bad-control'
-            ? CLOSE_PROTOCOL
-            : reason === 'protocol-violation'
-              ? CLOSE_TOO_BIG
-              : reason.startsWith('refused:') || reason === 'idle-timeout'
-                ? CLOSE_POLICY
-                : reason === 'shell-error'
-                  ? CLOSE_INTERNAL
-                  : CLOSE_NORMAL,
-        )
-      const log = fatal && reason !== 'shutdown' ? logger.warn : logger.info
-      log.call(logger, 'net-terminal: closed', {
-        tags: logTags,
-        meta: { user, reason, durationMs: now() - startedAt },
-      })
+      attachment.ws.resume()
+      if (
+        attachment.ws.readyState === attachment.ws.OPEN ||
+        attachment.ws.readyState === attachment.ws.CONNECTING
+      )
+        attachment.ws.close(closeCodeOf(reason))
     }
-    sessions.add(session)
-    const touch = (): void => {
-      if (ended !== null) return
-      if (idle !== null) clearTimeout(idle)
-      idle = setTimeout(() => end('idle-timeout'), idleMs)
-    }
+    const log = fatal ? logger.warn : logger.info
+    log.call(logger, 'net-terminal: closed', {
+      tags: s.logTags,
+      meta: {
+        user: s.user,
+        reason,
+        session: sid(s),
+        durationMs: now() - s.startedAt,
+      },
+    })
+  }
 
-    ws.once('close', () => end('socket-closed'))
+  /** A refusal that needs no session: the error, the close, the line. */
+  const refuse = (
+    ws: WebSocket,
+    user: string,
+    reason: string,
+    tags: { hostId?: string },
+    startedAt: number,
+  ): void => {
+    sendTo(ws, { type: 'error', reason })
+    ws.resume()
+    if (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING) ws.close(CLOSE_POLICY)
+    logger.warn('net-terminal: closed', {
+      tags,
+      meta: {
+        user,
+        reason: `refused:${reason}`,
+        durationMs: now() - startedAt,
+      },
+    })
+  }
+
+  /** The socket went away without a `close`: hold the shell for a re-attach. */
+  const detach = (s: HeldSession): void => {
+    if (s.ended || s.attachment === null) return
+    s.attachment = null
+    // A held shell gives no backpressure to the pty: the ring just overwrites.
+    if (s.paused) {
+      s.paused = false
+      s.shell?.stream.resume()
+    }
+    s.detachedUntil = now() + graceMs
+    s.cancelGrace?.()
+    s.cancelGrace = schedule(() => end(s, 'grace-expired'), graceMs)
+    logger.info('net-terminal: detached', {
+      tags: s.logTags,
+      meta: { user: s.user, session: sid(s), graceMs },
+    })
+  }
+
+  /** The shell ended while nobody was attached: keep its tail for one replay. */
+  const markExited = (s: HeldSession): void => {
+    if (s.ended || s.exited) return
+    s.exited = true
+    s.cancelIdle?.()
+    s.cancelIdle = null
+    s.exitFrame ??= { type: 'exit' }
+    s.shell?.stream.destroy()
+    s.shell?.close()
+    logger.info('net-terminal: exited while detached', {
+      tags: s.logTags,
+      meta: { user: s.user, session: sid(s) },
+    })
+  }
+
+  const onData = (s: HeldSession, chunk: Buffer): void => {
+    touch(s)
+    const attachment = s.attachment
+    const stream = s.shell?.stream
+    if (attachment === null || stream === undefined) {
+      s.ring.push(chunk)
+      return
+    }
+    const { ws } = attachment
+    // shell → socket: no chunk the socket has not taken (D447).
+    ws.send(chunk, { binary: true }, () => {
+      if (s.paused && s.attachment === attachment && ws.bufferedAmount <= SEND_LOW_WATER_BYTES) {
+        s.paused = false
+        stream.resume()
+      }
+    })
+    if (!s.paused && ws.bufferedAmount > SEND_HIGH_WATER_BYTES) {
+      s.paused = true
+      stream.pause()
+    }
+  }
+
+  const wireStream = (s: HeldSession, shell: TerminalShell): void => {
+    const { stream } = shell
+    stream.on('data', (chunk: Buffer) => onData(s, chunk))
+    stream.once('exit', (code?: number, signal?: string) => {
+      const exit: ShellExit = {
+        ...(typeof code === 'number' ? { code } : {}),
+        ...(typeof signal === 'string' ? { signal } : {}),
+      }
+      s.exit = exit
+      s.exitFrame = { type: 'exit', ...exit }
+    })
+    stream.once('close', () => (s.attachment !== null ? end(s, 'exit') : markExited(s)))
+    stream.once('error', () => end(s, 'shell-error'))
+  }
+
+  /** Listen to one socket for as long as it is the shell's attachment. */
+  const wireSocket = (s: HeldSession, attachment: Attachment): void => {
+    const { ws } = attachment
+    const current = (): boolean => s.attachment === attachment && !s.ended
+    const gone = (): void => {
+      if (!current()) return
+      // The shell is not open yet: nobody holds a session id, so the dial is simply abandoned.
+      if (s.shell === null) end(s, 'socket-closed')
+      else detach(s)
+    }
+    ws.once('close', gone)
     // A frame over the cap makes ws emit 'error' itself: the peer broke the protocol, which is
     // not the same as it going away.
-    ws.on('error', (err: Error) =>
-      end(isOversizedFrame(err) ? 'protocol-violation' : 'socket-closed'),
-    )
-    // Frames that arrive while the shell is still opening wait in the socket.
-    ws.pause()
+    ws.on('error', (err: Error) => {
+      if (!current()) return
+      if (isOversizedFrame(err)) end(s, 'protocol-violation')
+      else gone()
+    })
+    // socket → shell
+    ws.on('message', (data: RawData, isBinary: boolean) => {
+      if (!current()) return
+      touch(s)
+      const stream = s.shell?.stream
+      if (isBinary) {
+        if (stream === undefined || stream.write(toBuffer(data))) return
+        ws.pause()
+        stream.once('drain', () => ws.resume())
+        return
+      }
+      const control = parseClientControl(toBuffer(data).toString('utf8'))
+      if (control === null) return end(s, 'bad-control')
+      if (control.type === 'close') return end(s, 'client-close')
+      s.shell?.resize({ cols: control.cols, rows: control.rows })
+    })
+  }
 
-    if (caller === null) return end('refused:no-caller')
-    if (address === null) return end('refused:bad-request')
-    if (sessions.size > maxTerminals) return end('refused:too-many-terminals')
-    // A person is bounded per user; an administrator only by the hub total.
-    if (
-      !caller.isAdmin &&
-      [...sessions].filter((s) => s.userId === caller.userId).length > maxPerUser
-    )
-      return end('refused:too-many-terminals-for-user')
-    logger.info('net-terminal: opening', { tags: logTags, meta: { user } })
-    touch()
+  const newSession = (user: string, userId: string, hostId: string): HeldSession => ({
+    id: randomBytes(SESSION_ID_BYTES).toString('base64url'),
+    userId,
+    user,
+    hostId,
+    startedAt: now(),
+    ring: new TailRing(tailBytes),
+    logTags: { hostId },
+    shell: null,
+    attachment: null,
+    lastActivityAt: now(),
+    detachedUntil: null,
+    exitFrame: null,
+    exit: null,
+    exited: false,
+    paused: false,
+    cancelIdle: null,
+    cancelGrace: null,
+    ended: false,
+  })
+
+  // ---- the two ways in -------------------------------------------------------------------
+
+  const dial = async (
+    ws: WebSocket,
+    req: IncomingMessage,
+    caller: CapCaller,
+    address: DialAddress,
+    startedAt: number,
+  ): Promise<void> => {
+    const user = userOf(req)
+    const mine = [...sessions.values()].filter((s) => s.userId === caller.userId)
+    const tags = { hostId: address.hostId }
+    // The owner's own count is checked before anything of the host is read.
+    if (mine.filter((s) => s.hostId === address.hostId).length >= limits.perHost)
+      return refuse(ws, user, 'too-many-terminals-host', tags, startedAt)
+    if (mine.length >= limits.perUser)
+      return refuse(ws, user, 'too-many-terminals-user', tags, startedAt)
+    if (sessions.size >= limits.hub) return refuse(ws, user, 'too-many-terminals', tags, startedAt)
+    // Reserved now, so two dials racing through `prepare` cannot both take the last slot.
+    const s = newSession(user, caller.userId, address.hostId)
+    const attachment: Attachment = { ws }
+    s.attachment = attachment
+    sessions.set(s.id, s)
+    wireSocket(s, attachment)
+    logger.info('net-terminal: opening', {
+      tags: s.logTags,
+      meta: { user, session: sid(s) },
+    })
+    touch(s)
     const prepared = await prepare(caller.userId, address.hostId)
-    if (ended !== null) return
-    if (prepared.kind !== 'ready') return end(`refused:${prepared.reason}`)
-    logTags = { hostId, nodeId: prepared.remoteNodeId ?? deps.ownNodeId }
+    if (s.ended) return
+    if (prepared.kind !== 'ready') return end(s, `refused:${prepared.reason}`)
+    s.logTags = {
+      hostId: address.hostId,
+      nodeId: prepared.remoteNodeId ?? deps.ownNodeId,
+    }
     const open: OpenShell =
       prepared.remoteNodeId !== null && deps.reach !== undefined && deps.nodeStreams !== undefined
         ? openRemoteShell(
@@ -282,59 +546,106 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
       rows: address.rows,
     })
     if (opened.kind !== 'shell') {
-      if (ended === null)
-        end(`refused:${opened.reason}`, 'detail' in opened ? opened.detail : undefined)
+      if (!s.ended)
+        end(s, `refused:${opened.reason}`, 'detail' in opened ? opened.detail : undefined)
       return
     }
-    if (ended !== null) {
+    if (s.ended) {
       // The socket went away while the connection was being made.
       opened.shell.stream.destroy()
       opened.shell.close()
       return
     }
-    shell = opened.shell
-    const { stream } = shell
-    logger.info('net-terminal: opened', { tags: logTags, meta: { user } })
-
-    // shell → socket: no chunk the socket has not taken (D447).
-    let paused = false
-    stream.on('data', (chunk: Buffer) => {
-      touch()
-      ws.send(chunk, { binary: true }, () => {
-        if (paused && ws.bufferedAmount <= SEND_LOW_WATER_BYTES) {
-          paused = false
-          stream.resume()
-        }
-      })
-      if (!paused && ws.bufferedAmount > SEND_HIGH_WATER_BYTES) {
-        paused = true
-        stream.pause()
-      }
+    s.shell = opened.shell
+    sendTo(ws, {
+      type: 'session',
+      sessionId: s.id,
+      graceMs,
+      tailBytes,
+      limits,
     })
-    stream.once('exit', (code?: number, signal?: string) => {
-      exitFrame = {
-        type: 'exit',
-        ...(typeof code === 'number' ? { code } : {}),
-        ...(typeof signal === 'string' ? { signal } : {}),
-      }
-    })
-    stream.once('close', () => end('exit'))
-    stream.once('error', () => end('shell-error'))
-
-    // socket → shell
-    ws.on('message', (data: RawData, isBinary: boolean) => {
-      touch()
-      if (isBinary) {
-        if (stream.write(toBuffer(data))) return
-        ws.pause()
-        stream.once('drain', () => ws.resume())
-        return
-      }
-      const control = parseClientControl(toBuffer(data).toString('utf8'))
-      if (control === null) return end('bad-control')
-      shell?.resize({ cols: control.cols, rows: control.rows })
+    wireStream(s, opened.shell)
+    logger.info('net-terminal: opened', {
+      tags: s.logTags,
+      meta: { user, session: sid(s) },
     })
     ws.resume()
+  }
+
+  const attach = (
+    ws: WebSocket,
+    req: IncomingMessage,
+    caller: CapCaller,
+    address: AttachAddress,
+    startedAt: number,
+  ): void => {
+    const user = userOf(req)
+    const s = sessions.get(address.sessionId)
+    // A session still being opened has no id any client holds, so only a shell is found here.
+    if (s === undefined || s.ended || s.shell === null)
+      return refuse(ws, user, 'session-gone', {}, startedAt)
+    // An administrator gets no exception: a shell is its owner's, whoever asks.
+    if (s.userId !== caller.userId) return refuse(ws, user, 'session-not-yours', {}, startedAt)
+    const previous = s.attachment
+    if (previous !== null) {
+      s.attachment = null
+      sendTo(previous.ws, { type: 'error', reason: 'taken-over' })
+      previous.ws.resume()
+      if (previous.ws.readyState === previous.ws.OPEN) previous.ws.close(CLOSE_POLICY)
+      if (s.paused) {
+        s.paused = false
+        s.shell.stream.resume()
+      }
+      logger.info('net-terminal: taken over', {
+        tags: s.logTags,
+        meta: { user, session: sid(s) },
+      })
+    }
+    s.cancelGrace?.()
+    s.cancelGrace = null
+    s.detachedUntil = null
+    const attachment: Attachment = { ws }
+    s.attachment = attachment
+    wireSocket(s, attachment)
+    const tail = s.ring.take()
+    for (const frame of tail.frames) ws.send(frame, { binary: true })
+    sendTo(ws, {
+      type: 'attached',
+      sessionId: s.id,
+      replayedBytes: tail.bytes,
+      truncated: tail.truncated,
+    })
+    logger.info('net-terminal: re-attached', {
+      tags: s.logTags,
+      meta: {
+        user,
+        session: sid(s),
+        replayedBytes: tail.bytes,
+        truncated: tail.truncated,
+        exited: s.exited,
+      },
+    })
+    if (s.exited) {
+      // Its tail has been replayed once: the exit follows it, and the session is gone.
+      end(s, 'exit')
+      return
+    }
+    s.shell.resize({ cols: address.cols, rows: address.rows })
+    touch(s)
+    ws.resume()
+  }
+
+  const run = async (ws: WebSocket, req: IncomingMessage): Promise<void> => {
+    const startedAt = now()
+    const user = userOf(req)
+    const caller = callerOf(req)
+    const address = parseAddress(req.url)
+    // Frames that arrive while the shell is still opening wait in the socket.
+    ws.pause()
+    if (caller === null) return refuse(ws, user, 'no-caller', {}, startedAt)
+    if (address === null) return refuse(ws, user, 'bad-request', {}, startedAt)
+    if (address.kind === 'attach') return attach(ws, req, caller, address, startedAt)
+    await dial(ws, req, caller, address, startedAt)
   }
 
   return {
@@ -349,8 +660,33 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
       })
     },
     active: () => sessions.size,
+    listShells: (userId) => {
+      const own = [...sessions.values()].filter((s) => s.userId === userId)
+      const shells: NetShell[] = own
+        .filter((s) => s.shell !== null)
+        .map((s) => ({
+          sessionId: s.id,
+          hostId: s.hostId,
+          startedAt: s.startedAt,
+          lastActivityAt: s.lastActivityAt,
+          attached: s.attachment !== null,
+          ...(s.detachedUntil !== null ? { detachedUntil: s.detachedUntil } : {}),
+          ...(s.exited ? { exited: { ...s.exit } } : {}),
+        }))
+      return {
+        shells,
+        limits,
+        inUse: { user: own.length, hub: sessions.size },
+      }
+    },
+    closeShell: (userId, sessionId) => {
+      const s = sessions.get(sessionId)
+      if (s === undefined || s.userId !== userId || s.shell === null) return false
+      end(s, 'owner-close')
+      return true
+    },
     closeAll: () => {
-      for (const s of [...sessions]) s.end('shutdown')
+      for (const s of [...sessions.values()]) end(s, 'shutdown')
     },
   }
 }
