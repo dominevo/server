@@ -10,7 +10,7 @@
   "sensor.state.unlocked": "sbloccato",
   "sensor.state.door-open": "aperta",
   "lock.method.pin": "codice PIN",
-  "lock.method.rfid": "badge",
+  "lock.method.rfid": "tessera",
   "lock.method.fingerprint": "impronta",
   "lock.method.finger-vein": "vena del dito",
   "lock.method.face": "volto",

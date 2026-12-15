@@ -44,6 +44,10 @@ describe('whenScopeVariables', () => {
       { name: 'deviceId', hint: 'flow.scope.becomesDeviceId' },
       { name: 'from', hint: 'flow.scope.from' },
       { name: 'to', hint: 'flow.scope.to' },
+      // Empty unless the leaf filters a lock by user or method (planning#1234).
+      { name: 'principalName', hint: 'flow.scope.principalName' },
+      { name: 'principalMethod', hint: 'flow.scope.principalMethod' },
+      { name: 'principalUserRef', hint: 'flow.scope.principalUserRef' },
     ])
     expect(whenScopeVariables({ kind: 'any', children: [becomes, detection] }, keyed)).toEqual([
       { name: 'deviceId', hint: 'flow.scope.triggerDeviceId' },
