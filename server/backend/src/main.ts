@@ -92,6 +92,7 @@ import { clusterBaseUrlResolver, resolveHubBaseUrl } from './api/hub-cluster-url
 import { buildModelDistributorProvider } from './api/model-distributor.js'
 import { createNodeStreamsHub } from './api/node-streams/node-streams-hub.js'
 import { dataPlaneReplayBody } from './api/data-plane/form-body.js'
+import { registerRawBodyParsers } from './api/data-plane/raw-body-parsers.js'
 import { canonicalPathOf, registerAddonPathGuard } from './api/data-plane/addon-path-guard.js'
 import { createAddonWsUpgradeHandler } from './api/data-plane/addon-ws-upgrade.js'
 import { createSocketTicketStore } from './auth/socket-ticket-store.js'
@@ -546,15 +547,8 @@ async function bootstrap() {
   })
   await fastify.register(fastifyCompress, { global: true, threshold: 1024 })
 
-  // Data-plane POST bodies: the addon reverse-proxy (`proxyToUpstream`) pipes
-  // `request.raw` upstream, but Fastify's default application/json parser would
-  // drain it first, so a POST body would reach the addon empty. Register a
-  // passthrough parser for application/octet-stream (used by data-plane POST
-  // clients, e.g. the app log shipper → stream-broker `clientlog`) that leaves
-  // the raw stream intact for piping. No effect on JSON API routes.
-  fastify.addContentTypeParser('application/octet-stream', (_req, _payload, done) =>
-    done(null, undefined),
-  )
+  // Data-plane bodies stay unread so the addon reverse-proxy can pipe them.
+  registerRawBodyParsers(fastify)
 
   // Make LocationManager available to StorageService before lifecycle hooks run
   const storageService = app.get(StorageService)
