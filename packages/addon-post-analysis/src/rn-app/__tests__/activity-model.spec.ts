@@ -213,6 +213,33 @@ describe('joinActivity', () => {
   })
 })
 
+describe('file-only cards and scope', () => {
+  const lone = file('night', 3000, { kind: 'timelapse', title: 'Night' })
+  const base = (over: Partial<ActivityReads> = {}): ActivityReads =>
+    reads({
+      history: [answered({ entries: [entry('d1', 5000, { artifactIds: ['mine'] })], cut: false })],
+      files: [answered({ files: [file('mine', 4990), lone], partial: false })],
+      ...over,
+    })
+
+  it('on Mine keeps only the files of the caller\'s own deliveries: another user\'s file is no card', () => {
+    const view = joinActivity(base(), 'mine')
+    expect(view.items.map((i) => i.id)).toEqual(['delivery:d1'])
+    expect(view.items[0]?.files.map((f) => f.id)).toEqual(['mine'])
+  })
+
+  it('on Everyone keeps every file', () => {
+    expect(joinActivity(base(), 'everyone').items.map((i) => i.id)).toEqual(['delivery:d1', 'file:night'])
+  })
+
+  it('shows no file-only card while the deliveries are failed or pending, so a delivery\'s files never show twice', () => {
+    for (const history of [[failed('down')], [READ_PENDING]]) {
+      const view = joinActivity(base({ history }), 'everyone')
+      expect(view.items).toEqual([])
+    }
+  })
+})
+
 describe('the day readers', () => {
   const day = { fromMs: 0, toMs: 10_000 }
 

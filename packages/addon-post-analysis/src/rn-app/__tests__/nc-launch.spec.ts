@@ -55,9 +55,16 @@ describe('kit gate', () => {
   })
 
   it('offers the Activity timeline only when the timeline, the viewer and the download are all there', () => {
-    const all = { Timeline: () => 1, MediaViewer: () => 1, useMediaDownload: () => 1 }
-    expect(supportsActivity(all)).toBe(true)
+    const memo = { $$typeof: Symbol.for('react.memo'), type: () => null }
+    // The real host exports `MediaViewer` as a memo component: an object, not a function.
+    for (const viewer of [() => 1, memo]) {
+      const all = { Timeline: () => 1, MediaViewer: viewer, useMediaDownload: () => 1 }
+      expect(supportsActivity(all)).toBe(true)
+    }
+    const all = { Timeline: () => 1, MediaViewer: memo, useMediaDownload: () => 1 }
     expect(supportsActivity({ ...all, Timeline: undefined })).toBe(false)
+    expect(supportsActivity({ ...all, MediaViewer: {} })).toBe(false)
+    expect(supportsActivity({ ...all, useMediaDownload: memo })).toBe(false)
     expect(supportsActivity({ Timeline: () => 1 })).toBe(false)
     expect(supportsActivity({})).toBe(false)
   })

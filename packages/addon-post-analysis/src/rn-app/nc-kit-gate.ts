@@ -11,7 +11,17 @@ export const PHONE_KIT_EXPORTS = ['useKitPushStatus', 'useKitSendTestPush'] as c
 export const LAUNCH_KIT_EXPORTS = ['useKitLaunchParams'] as const
 
 /** The exports that make the Activity timeline possible (host API 7): the timeline, the media viewer and the hand-over of a file. */
-export const ACTIVITY_KIT_EXPORTS = ['Timeline', 'MediaViewer', 'useMediaDownload'] as const
+export const ACTIVITY_KIT_COMPONENTS = ['Timeline', 'MediaViewer'] as const
+export const ACTIVITY_KIT_HOOKS = ['useMediaDownload'] as const
+
+/** A component is a function, or an object React made of one (`memo`, `forwardRef`: it carries `$$typeof`). */
+function hasComponents(kit: Readonly<Record<string, unknown>>, names: readonly string[]): boolean {
+  return names.every((name) => {
+    const value = kit[name]
+    if (typeof value === 'function') return true
+    return typeof value === 'object' && value !== null && '$$typeof' in value
+  })
+}
 
 function hasFunctions(kit: Readonly<Record<string, unknown>>, names: readonly string[]): boolean {
   return names.every((name) => typeof kit[name] === 'function')
@@ -27,5 +37,7 @@ export function supportsLaunchParams(kit: Readonly<Record<string, unknown>>): bo
 
 /** An older host keeps the History list: the Activity timeline needs the timeline core and the media hand-over. */
 export function supportsActivity(kit: Readonly<Record<string, unknown>>): boolean {
-  return hasFunctions(kit, ACTIVITY_KIT_EXPORTS)
+  return (
+    hasComponents(kit, ACTIVITY_KIT_COMPONENTS) && hasFunctions(kit, ACTIVITY_KIT_HOOKS)
+  )
 }

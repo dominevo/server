@@ -63,8 +63,10 @@ export function ActivityTab({
     reload()
   }, [reload])
 
-  const view = useMemo(() => joinActivity(state.reads), [state.reads])
-  const shown = useMemo(() => applyActivityFilters(view.items, filters), [view.items, filters])
+  const view = useMemo(
+    () => joinActivity(state.reads, everyone ? 'everyone' : 'mine'),
+    [state.reads, everyone],
+  )
   const byId = useMemo(() => new Map(view.items.map((i) => [i.id, i])), [view.items])
 
   const cameraName = useCallback(
@@ -78,6 +80,13 @@ export function ActivityTab({
     (id: string): string =>
       targetNameOf(id, notifiers.data ?? [], bucketNames, t('app.history.removedDevice')),
     [notifiers.data, bucketNames, t],
+  )
+  const shown = useMemo(
+    () =>
+      applyActivityFilters(view.items, filters, (i) =>
+        i.targetId === undefined ? [] : [targetName(i.targetId)],
+      ),
+    [view.items, filters, targetName],
   )
   const titleOf = useCallback(
     (item: ActivityItem): string => {

@@ -206,7 +206,7 @@ export function cardFiles(files: readonly ActivityFile[]): readonly ActivityFile
  * merged. Files resolve by the delivery's `artifactIds`, across every loaded day (a file is captured when
  * its event happened, a delivery fires when it was sent: they can sit in neighbouring days).
  */
-export function joinActivity(reads: ActivityReads): ActivityView {
+export function joinActivity(reads: ActivityReads, scope: 'mine' | 'everyone' = 'everyone'): ActivityView {
   const histories = sourceState(reads.history)
   const fileReads = sourceState(reads.files)
   const exportReads = sourceState([reads.exports])
@@ -261,7 +261,11 @@ export function joinActivity(reads: ActivityReads): ActivityView {
 
   const posterOfAnother = new Set<string>()
   for (const f of files.values()) if (f.posterArtifactId !== undefined) posterOfAnother.add(f.posterArtifactId)
-  for (const f of files.values()) {
+  // A file nobody delivered is a card only where it is certain to be nobody's: the files list is not scoped
+  // to the caller, so "Mine" shows only the files of the caller's own deliveries, and while the deliveries
+  // are not all known a delivery's own files would show up twice.
+  const deliveriesKnown = histories.asked && !histories.pending && histories.errors.length === 0
+  for (const f of scope === 'everyone' && deliveriesKnown ? files.values() : []) {
     if (claimed.has(f.id) || posterOfAnother.has(f.id)) continue
     // A companion (a clip's audio) is never a card of its own.
     if (f.kind === 'event-audio') continue
@@ -475,6 +479,8 @@ function within(chosen: readonly string[], value: string | undefined): boolean {
 export function applyActivityFilters(
   items: readonly ActivityItem[],
   f: ActivityFilterState,
+  /** Further words the search matches (the target's name, which the item holds only as an id). */
+  extraText: (item: ActivityItem) => readonly string[] = () => [],
 ): readonly ActivityItem[] {
   const query = fold(f.search.trim())
   return items.filter((i) => {
@@ -484,7 +490,7 @@ export function applyActivityFilters(
     if (!within(f.deviceIds, String(i.deviceId))) return false
     if (!within(f.statuses, i.status)) return false
     if (query === '') return true
-    const hay = [i.title, i.body, i.ruleName, i.error, ...i.files.map((x) => x.title)]
+    const hay = [i.title, i.body, i.ruleName, i.error, ...i.files.map((x) => x.title), ...extraText(i)]
       .filter((x): x is string => x !== undefined && x !== null)
       .join('\n')
     return fold(hay).includes(query)
