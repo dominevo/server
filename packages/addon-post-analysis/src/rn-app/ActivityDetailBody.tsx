@@ -20,7 +20,8 @@ import {
   payloadOf,
   pickPreview,
 } from './activity-detail-model.js'
-import { copyText, shareJsonFile, shareText, type SendOutcome } from './share-content.js'
+import { KitRichText, useClipboard, useShareFile } from './kit-extras.js'
+import { shareText, type SendOutcome } from './share-content.js'
 import type { EntryActions } from './use-entry-actions.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcLanguage, useNcT } from './use-nc-t.js'
@@ -71,6 +72,8 @@ export function ActivityDetailBody({
   const language = useNcLanguage()
   const { colors } = useKitTheme()
   const notice = useNotice()
+  const clipboard = useClipboard()
+  const fileShare = useShareFile()
   const [raw, setRaw] = useState(false)
   const [payloadShown, setPayloadShown] = useState(false)
   const [selected, setSelected] = useState<string | undefined>(undefined)
@@ -86,7 +89,7 @@ export function ActivityDetailBody({
     notice({ title: t(`app.activity.send.${outcome}`) })
   }
   const copy = async (text: string): Promise<void> => {
-    tell((await copyText(text)) ? 'copied' : await shareText(text, names.title))
+    tell((await clipboard.copy(text)) ? 'copied' : await shareText(text, names.title))
   }
 
   return (
@@ -121,7 +124,11 @@ export function ActivityDetailBody({
         <ActionButton
           label={t('app.activity.send.exportJson')}
           icon="file-text"
-          onPress={() => void shareJsonFile(exportFileName(item), entryExportJson(item, names)).then(tell)}
+          onPress={() =>
+            void fileShare
+              .share({ name: exportFileName(item), mimeType: 'application/json', text: entryExportJson(item, names) })
+              .then((o) => tell(o === 'downloaded' ? 'saved' : o))
+          }
         />
         <ActionButton
           label={t('app.activity.send.copyJson')}
@@ -146,9 +153,13 @@ export function ActivityDetailBody({
       {item.body === undefined ? null : (
         <CardRow first>
           <View style={styles.bodyBox}>
-            <Text selectable style={[raw ? styles.source : styles.body, { color: colors.foreground }]}>
-              {raw ? item.body : formatBody(item.body)}
-            </Text>
+            {!raw && KitRichText !== undefined ? (
+              <KitRichText text={item.body} size={TYPOGRAPHY.size.md} selectable />
+            ) : (
+              <Text selectable style={[raw ? styles.source : styles.body, { color: colors.foreground }]}>
+                {raw ? item.body : formatBody(item.body)}
+              </Text>
+            )}
           </View>
         </CardRow>
       )}

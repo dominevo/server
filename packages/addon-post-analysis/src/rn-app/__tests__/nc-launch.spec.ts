@@ -6,7 +6,14 @@ import {
   NO_LAUNCH,
   parseLaunch,
 } from '../nc-launch.js'
-import { supportsActivity, supportsLaunchParams, supportsPhone } from '../nc-kit-gate.js'
+import {
+  supportsActivity,
+  supportsClipboard,
+  supportsLaunchParams,
+  supportsPhone,
+  supportsRichText,
+  supportsShareFile,
+} from '../nc-kit-gate.js'
 
 const user = { role: 'user', phone: true } as const
 const admin = { role: 'admin', phone: true } as const
@@ -67,6 +74,22 @@ describe('kit gate', () => {
     expect(supportsActivity({ ...all, useMediaDownload: memo })).toBe(false)
     expect(supportsActivity({ Timeline: () => 1 })).toBe(false)
     expect(supportsActivity({})).toBe(false)
+  })
+})
+
+describe('kit gate: optional text and hand-over exports', () => {
+  it('detects each by presence', () => {
+    const memo = { $$typeof: Symbol.for('react.memo'), type: () => null }
+    expect(supportsRichText({ KitRichText: () => 1 })).toBe(true)
+    expect(supportsRichText({ KitRichText: memo })).toBe(true)
+    expect(supportsRichText({ KitRichText: {} })).toBe(false)
+    expect(supportsRichText({})).toBe(false)
+    expect(supportsClipboard({ useKitClipboard: () => ({}) })).toBe(true)
+    expect(supportsClipboard({ useKitClipboard: memo })).toBe(false)
+    expect(supportsClipboard({})).toBe(false)
+    expect(supportsShareFile({ useKitShareFile: () => ({}) })).toBe(true)
+    expect(supportsShareFile({ useKitShareFile: undefined })).toBe(false)
+    expect(supportsShareFile({})).toBe(false)
   })
 })
 

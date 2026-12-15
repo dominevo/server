@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications Activity: the timeline draws flat, entry bodies render formatted, and Copy / Export JSON use the phone clipboard and a real .json share, on viewers that offer them
+
 ## [0.1.55] - 2026-12-15
 
 ### Changed

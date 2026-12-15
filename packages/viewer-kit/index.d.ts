@@ -1031,6 +1031,8 @@ export interface TimelineProps {
   readonly zoomIndex?: number
   /** Drawn over the empty axis: loading, nothing found, failed. An empty axis alone means nothing was found. */
   readonly overlay?: ReactNode
+  /** `true` draws the axis flat (no card offset by overlap). Absent on a viewer that predates it: the prop is ignored there. */
+  readonly flat?: boolean
 }
 /** Newest at the top, scrolling down goes back in time. Fills the height its parent gives it. */
 export declare function Timeline(props: TimelineProps): ReactElement
@@ -1148,3 +1150,28 @@ export declare function useKitSendTestPush(): KitSendTestPush
 
 /** Host API 10: the query the app was opened with (`{ section: 'history' }`); stable for one launch, new when a new launch carries other params. */
 export declare function useKitLaunchParams(): Readonly<Record<string, string>>
+
+// Additive text and hand-over exports (host API 10, no new module id). Each is detected by presence
+// (`typeof kit.useKitClipboard === 'function'`); a viewer without it keeps the bundle's own fallback.
+export interface KitRichTextProps {
+  readonly text: string
+  readonly size?: number
+  readonly muted?: boolean
+  readonly numberOfLines?: number
+  readonly selectable?: boolean
+  readonly onLinkPress?: (href: string) => void
+  readonly testID?: string
+}
+/** A message body with its markup rendered (bold, links, lists). A component: a function or a memo object. Absent on an older viewer. */
+export declare const KitRichText: ((props: KitRichTextProps) => ReactElement) | undefined
+/** The system clipboard, native included. Absent on an older viewer: guard with `typeof useKitClipboard === 'function'`. */
+export declare const useKitClipboard: (() => { copy(text: string): Promise<boolean> }) | undefined
+export interface KitShareFileInput {
+  readonly name: string
+  readonly mimeType: string
+  readonly text: string
+}
+/** Hands a text file to the person (share sheet on native, a download on the web). Absent on an older viewer. */
+export declare const useKitShareFile:
+  | (() => { share(file: KitShareFileInput): Promise<'shared' | 'downloaded' | 'failed'> })
+  | undefined

@@ -11,6 +11,7 @@ import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { FileTile } from './ActivityThumb.js'
 import { activityRow, isNearEnd, pickPreview, type ActivityGlyph } from './activity-detail-model.js'
 import type { ActivityItem } from './activity-model.js'
+import { KitRichText } from './kit-extras.js'
 import { fileKindText } from './ActivityDetailBody.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcLanguage, useNcT } from './use-nc-t.js'
@@ -134,7 +135,9 @@ function Row({
           <Text numberOfLines={1} style={[styles.title, { color: colors.foreground }]}>
             {title}
           </Text>
-          {row.bodyLine === undefined ? null : (
+          {row.bodyLine === undefined ? null : KitRichText !== undefined && item.body !== undefined ? (
+            <KitRichText text={item.body} size={TYPOGRAPHY.size.sm} muted numberOfLines={1} />
+          ) : (
             <Text numberOfLines={1} style={[styles.bodyLine, { color: colors.foregroundMuted }]}>
               {row.bodyLine}
             </Text>

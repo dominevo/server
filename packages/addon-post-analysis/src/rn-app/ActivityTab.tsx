@@ -250,6 +250,7 @@ export function ActivityTab({
           items={timelineItems}
           window={window}
           merge={false}
+          flat
           zoomIndex={COARSEST_ZOOM}
           renderThumb={({ item, width, height }) => {
             const entry = byId.get(item.id)

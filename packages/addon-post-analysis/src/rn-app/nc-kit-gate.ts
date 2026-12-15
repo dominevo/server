@@ -41,3 +41,16 @@ export function supportsActivity(kit: Readonly<Record<string, unknown>>): boolea
     hasComponents(kit, ACTIVITY_KIT_COMPONENTS) && hasFunctions(kit, ACTIVITY_KIT_HOOKS)
   )
 }
+
+/** The optional text and hand-over exports: each is used when present, the app keeps its own fallback otherwise. */
+export function supportsRichText(kit: Readonly<Record<string, unknown>>): boolean {
+  return hasComponents(kit, ['KitRichText'])
+}
+
+export function supportsClipboard(kit: Readonly<Record<string, unknown>>): boolean {
+  return hasFunctions(kit, ['useKitClipboard'])
+}
+
+export function supportsShareFile(kit: Readonly<Record<string, unknown>>): boolean {
+  return hasFunctions(kit, ['useKitShareFile'])
+}
