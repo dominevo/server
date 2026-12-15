@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.55] - 2026-12-15
+
 ### Changed
 
 - The Notifications app's History section becomes Activity: one timeline of notifications and recording exports, with their files, a detail view to play, download and delete them, and filters (the filters apply to the days loaded so far)
