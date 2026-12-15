@@ -66,13 +66,60 @@ export async function writeFontSize(
   }
 }
 
+const isFontStorage = (value: unknown): value is FontStorage =>
+  typeof value === 'object' &&
+  value !== null &&
+  'getItem' in value &&
+  typeof value.getItem === 'function' &&
+  'setItem' in value &&
+  typeof value.setItem === 'function'
+
+const defaultOf = (value: unknown): unknown =>
+  typeof value === 'object' && value !== null && 'default' in value ? value.default : undefined
+
+/**
+ * The storage inside a dynamically imported module. The shape depends on the bundler's interop:
+ * `{ default: storage }`, the storage itself, or `{ default: { default: storage } }` (a CommonJS
+ * module wrapped twice). `null` when none of them has `getItem`.
+ */
+export function resolveFontStorage(imported: unknown): FontStorage | null {
+  const once = defaultOf(imported)
+  if (isFontStorage(once)) return once
+  if (isFontStorage(imported)) return imported
+  const twice = defaultOf(once)
+  return isFontStorage(twice) ? twice : null
+}
+
 let hostStorage: Promise<FontStorage | null> | null = null
+let reportedUnavailable = false
+
+/** Said once, at debug: an absent store is a normal build, not a failure to repeat on every read. */
+function reportUnavailable(reason: string): void {
+  if (reportedUnavailable) return
+  reportedUnavailable = true
+  console.debug(`net-tools: terminal font storage unavailable (${reason})`)
+}
+
+/** Test seam: forget the loaded storage and the once-only report. */
+export function resetHostFontStorage(): void {
+  hostStorage = null
+  reportedUnavailable = false
+}
 
 /** The host's async-storage, loaded on first use; a binary without it just forgets the size. */
-export function loadHostFontStorage(): Promise<FontStorage | null> {
-  hostStorage ??= import('@react-native-async-storage/async-storage').then(
-    (m): FontStorage | null => m.default,
-    (): null => null,
+export function loadHostFontStorage(
+  load: () => Promise<unknown> = () => import('@react-native-async-storage/async-storage'),
+): Promise<FontStorage | null> {
+  hostStorage ??= load().then(
+    (m): FontStorage | null => {
+      const storage = resolveFontStorage(m)
+      if (storage === null) reportUnavailable('the module has no getItem')
+      return storage
+    },
+    (error: unknown): null => {
+      reportUnavailable(error instanceof Error ? error.message : String(error))
+      return null
+    },
   )
   return hostStorage
 }

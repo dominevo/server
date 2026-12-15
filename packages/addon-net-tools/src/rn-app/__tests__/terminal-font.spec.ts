@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EN, IT } from '../i18n/index.js'
 import {
   clampFontSize,
+  loadHostFontStorage,
+  resetHostFontStorage,
+  resolveFontStorage,
   parseFontSize,
   readFontSize,
   stepFontSize,
@@ -79,5 +82,30 @@ describe('keeping the size on the device', () => {
       expect(EN.strings[`net.terminal.font.${id}`]).toBeDefined()
       expect(IT.strings[`net.terminal.font.${id}`]).toBeDefined()
     }
+  })
+})
+
+describe('the host storage, whatever shape the dynamic import gives', () => {
+  afterEach(() => {
+    resetHostFontStorage()
+    vi.restoreAllMocks()
+  })
+  const store = memory()
+
+  it('resolves { default: storage }, the storage itself, and { default: { default: storage } }', () => {
+    expect(resolveFontStorage({ default: store })).toBe(store)
+    expect(resolveFontStorage(store)).toBe(store)
+    expect(resolveFontStorage({ default: { default: store } })).toBe(store)
+  })
+
+  it('is unavailable when no shape has getItem, and says so once at debug', async () => {
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(resolveFontStorage({ default: { getItem: 1 } })).toBeNull()
+    expect(resolveFontStorage(undefined)).toBeNull()
+    expect(await loadHostFontStorage(async () => ({ default: {} }))).toBeNull()
+    expect(await loadHostFontStorage(async () => ({}))).toBeNull()
+    expect(debug).toHaveBeenCalledTimes(1)
+    expect(warn).not.toHaveBeenCalled()
   })
 })
