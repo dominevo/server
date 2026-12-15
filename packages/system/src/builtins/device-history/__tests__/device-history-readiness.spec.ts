@@ -185,7 +185,15 @@ describe('device-history readiness', () => {
     })
     expect(
       await call('device-removal-hook', 'onDeviceRemoved', { deviceId: 7, deletedAt: Date.now() }),
-    ).toEqual({ counts: { series: 0, deviceRuns: 0, deviceTransitions: 0, deviceEventFires: 1 } })
+    ).toEqual({
+      counts: {
+        series: 0,
+        deviceRuns: 0,
+        deviceTransitions: 0,
+        deviceEventFires: 1,
+        deviceLockOperations: 0,
+      },
+    })
     await addon.shutdown()
     expect(handlers.has(EventCategory.EventEmitted)).toBe(false)
   })
