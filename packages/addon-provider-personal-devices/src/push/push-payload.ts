@@ -5,6 +5,7 @@ import {
   NOTIFICATION_CATEGORY_SPECS,
   type NotificationCategory,
   type NotificationSchema,
+  type TypedPushAction,
 } from '@dominevo/types'
 import type { z } from 'zod'
 import { PERSONAL_DEVICES_ROUTE_ID } from '../notify/app-kind-icon.js'
@@ -30,6 +31,20 @@ interface PlainAction {
   readonly title: string
   readonly destructive?: boolean
   readonly authenticationRequired?: boolean
+}
+
+/**
+ * A typed action: no URL and no title on the wire (the phone words it locally), answered by the
+ * hub's push-action route with the capability `k` the push carries (planning#1263).
+ */
+type TypedPlainAction = TypedPushAction
+
+/** What a phone that answers typed actions needs: the hub it posts to and the capability. */
+export interface TypedActionAccess {
+  /** The `publicEndpoint` base, an https origin without a trailing slash. */
+  readonly hub: string
+  /** The stateless capability of THIS notification for THIS person. */
+  readonly k: string
 }
 
 /**
@@ -81,7 +96,11 @@ interface PlainPayload {
   readonly bdy: string
   readonly att?: readonly string[]
   readonly tap?: { readonly type: 'NAVIGATE'; readonly value: string }
-  readonly act?: readonly PlainAction[]
+  readonly act?: readonly (PlainAction | TypedPlainAction)[]
+  /** The hub a typed action posts to, sealed with `k`. */
+  readonly h?: string
+  /** The capability of a typed action (`n` + person + expiry), one per notification. */
+  readonly k?: string
   /** Where the phone fetches the full content this trimmed push left out (one shot). */
   readonly more?: string
   /** UTC epoch seconds after which the phone's extension drops this push (`apns-expiration`'s twin). */
@@ -93,9 +112,16 @@ interface PlainPayload {
  * url by navigation opens it, one that does not interrupt posts to it in the background.
  * A confirm button with an `unlock` url runs that url after the phone's own unlock.
  */
-function actionsOf(notification: CanonicalNotification): PlainAction[] {
-  const actions: PlainAction[] = []
+function actionsOf(
+  notification: CanonicalNotification,
+  typed: TypedActionAccess | undefined,
+): (PlainAction | TypedPlainAction)[] {
+  const actions: (PlainAction | TypedPlainAction)[] = []
   for (const action of notification.actions ?? []) {
+    if (typed !== undefined && action.typed !== undefined) {
+      actions.push(action.typed)
+      continue
+    }
     if (action.unlock !== undefined) {
       actions.push({
         type: 'BACKGROUND_CALL',
@@ -182,10 +208,11 @@ export function shrinkingPlaintexts(
   bucket?: BucketPushIdentity,
   expiration?: number,
   more?: string,
+  typed?: TypedActionAccess,
 ): PlainPayload[] {
   const tit = notification.title
   const att = attachmentsOf(notification)
-  const act = actionsOf(notification)
+  const act = actionsOf(notification, typed)
   const tap =
     notification.clickUrl === undefined
       ? undefined
@@ -193,7 +220,7 @@ export function shrinkingPlaintexts(
   const make = (parts: {
     body: string
     att: readonly string[]
-    act: readonly PlainAction[]
+    act: readonly (PlainAction | TypedPlainAction)[]
     tap: boolean
     /** The name, icon and colour go before the id does: the id is what files the push under its bucket. */
     bucketLook?: boolean
@@ -212,6 +239,8 @@ export function shrinkingPlaintexts(
     bdy: parts.body,
     ...(parts.att.length === 0 ? {} : { att: parts.att }),
     ...(parts.act.length === 0 ? {} : { act: parts.act }),
+    // `h` and `k` ride with the typed entries only, so a step that sheds them sheds both.
+    ...(typed !== undefined && parts.act.some((a) => 't' in a) ? { h: typed.hub, k: typed.k } : {}),
     ...(parts.tap && tap !== undefined ? { tap } : {}),
   })
   const body = notification.body
@@ -321,6 +350,8 @@ export async function buildRelayPush(input: {
   readonly nowMs?: number
   /** Where the full content is parked when the push has to be trimmed. Absent: a plain trim. */
   readonly more?: MoreTarget
+  /** Typed actions answered by the hub; absent: every action is a URL button, as before. */
+  readonly typed?: TypedActionAccess
 }): Promise<BuiltRelayPush> {
   const { notification } = input
   const expiration = pushExpirationOf(notification, input.nowMs ?? Date.now())
@@ -341,7 +372,7 @@ export async function buildRelayPush(input: {
       : `${base.replace(/\/+$/, '')}${MORE_URL_PREFIX}${ref}`
   const attempt = async (withMore: boolean): Promise<BuiltRelayPush | null> => {
     const url = withMore ? moreUrl : undefined
-    const steps = shrinkingPlaintexts(notification, input.bucket, expiration, url)
+    const steps = shrinkingPlaintexts(notification, input.bucket, expiration, url, input.typed)
     let fullSealed: string | undefined
     for (const [index, plain] of steps.entries()) {
       const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)

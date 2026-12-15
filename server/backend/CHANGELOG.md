@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- The notification rules capability serves typed push actions (snooze, delete) for the app push.
 
 ## [0.1.142] - 2026-12-15
 

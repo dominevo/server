@@ -46,6 +46,8 @@ import type {
   NcMintDeviceCommandButtonsInput,
   NcMintDeviceCommandButtonsResult,
   NcProduceTestMediaInput,
+  NcPushActionInput,
+  NcPushActionResult,
   NcProduceTestMediaResult,
   IScopedLogger,
   NcAlarmConfig,
@@ -226,6 +228,8 @@ export interface RulesProviderHost {
   ): Promise<NcMintDeviceCommandButtonsResult>
   /** The media of one camera, now, as links for a test notification. */
   produceTestMedia(input: NcProduceTestMediaInput): Promise<NcProduceTestMediaResult>
+  /** One typed push action of a delivered notification, for the person the route verified. */
+  applyPushAction(input: NcPushActionInput): Promise<NcPushActionResult>
 }
 
 /** The summary, timelapse, calendar-events and device-report stores, as the tags read needs them. */
@@ -467,6 +471,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
         ...(audienceUserId !== undefined ? { audienceUserId } : {}),
         ...(liveUserId !== undefined ? { liveUserId } : {}),
       }),
+    applyPushAction: async (input) => host.applyPushAction(input),
     getHistory: async ({ filter }) => {
       const entries = await host.outbox.queryHistory({
         ...(filter.ruleId !== undefined ? { ruleId: filter.ruleId } : {}),

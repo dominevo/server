@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A camera's JPEG live picture can be requested as a signed, expiring link (cameraStreams.getJpegLiveGrant) for surfaces that cannot run WebRTC.
 - Notification categories gain Home; System is shown as Admin with a gear icon, and Detections no longer carries an icon
 - Notification snooze buttons now default to 30 minutes, 2 hours and 24 hours when a rule does not choose its own
+- Notifications gain a typed action form and a push-action method on the notification rules capability.
 
 ## [0.1.87] - 2026-12-15
 

@@ -280,6 +280,7 @@ import {
 } from './own-history.js'
 import type { RulesProviderHost, NcSnoozeCaller } from './rules-provider.js'
 import { mintDeviceCommandButtons as runMintDeviceCommandButtons } from './device-command-buttons.js'
+import { applyPushAction as runApplyPushAction } from './push-actions.js'
 import { type NcTestMediaDeps, produceTestMedia as runProduceTestMedia } from './test-media.js'
 import {
   buildEntries as runBuildEntries,
@@ -2786,6 +2787,17 @@ export class NotificationCenter implements NcEventConsumer {
           input,
         ),
       produceTestMedia: (input) => runProduceTestMedia(self.testMediaDeps(), input),
+      applyPushAction: (input) =>
+        runApplyPushAction(
+          {
+            logger: self.logger,
+            now: self.now,
+            outbox: self.outbox,
+            snoozeOwnerOf: (targetId) => self.dispatcher.snoozeOwnerOf(targetId),
+            applyGrantedSnooze: (grant) => self.applyGrantedSnooze(grant),
+          },
+          input,
+        ),
     }
   }
   /** The media tests still running (`produceTestMedia` allows one per user, or per camera). */

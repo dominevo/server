@@ -1094,6 +1094,32 @@ export class NcOutbox {
   }
 
   /**
+   * ONE delivery by its row id, pending or already stored; `null` when there is no such row.
+   * A failed read is `null` too (the caller then says "unknown", it never acts on a guess).
+   */
+  async getEntry(id: string): Promise<NcOutboxEntry | null> {
+    return this.pending.get(id) ?? (await this.readRow(id))
+  }
+
+  /**
+   * Remove a delivery's record completely (the person deleted that notification). The id stays
+   * in the in-memory dedup horizon, so nothing re-enqueues it while this process runs.
+   * Returns whether a row was removed; a failed delete throws and removes nothing.
+   */
+  async deleteEntry(id: string): Promise<boolean> {
+    const entry = await this.getEntry(id)
+    if (entry === null) return false
+    this.pending.delete(id)
+    this.retryLoggedAt.delete(id)
+    await this.rows.delete(id)
+    this.logger.info('delivery record deleted by its recipient', {
+      tags: { deviceId: entry.deviceId },
+      meta: { id, ruleId: entry.ruleId, targetId: entry.targetId, status: entry.status },
+    })
+    return true
+  }
+
+  /**
    * Whether this id is already in the dedup horizon (pending, sent or dead).
    * A group-window restart uses it to see a summary that already left `pending`.
    */

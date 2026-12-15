@@ -14,10 +14,10 @@ function parseVersion(version: string): readonly number[] | null {
   return [Number(match[1]), Number(match[2]), Number(match[3])]
 }
 
-/** True only for a version that parses and is at least {@link AUDIO_MIN_APP_VERSION}. */
-export function appOpensAudio(appVersion: string): boolean {
+/** True only for a version that parses and is at least `minimum`. */
+function appAtLeast(appVersion: string, minimum: string): boolean {
   const have = parseVersion(appVersion)
-  const need = parseVersion(AUDIO_MIN_APP_VERSION)
+  const need = parseVersion(minimum)
   if (have === null || need === null) return false
   for (let i = 0; i < need.length; i += 1) {
     const a = have[i] ?? 0
@@ -25,6 +25,23 @@ export function appOpensAudio(appVersion: string): boolean {
     if (a !== b) return a > b
   }
   return true
+}
+
+/** True only for a version that parses and is at least {@link AUDIO_MIN_APP_VERSION}. */
+export function appOpensAudio(appVersion: string): boolean {
+  return appAtLeast(appVersion, AUDIO_MIN_APP_VERSION)
+}
+
+/**
+ * The first app version that answers a typed action (`{t, v}`, planning#1263). An older
+ * extension DROPS an action it cannot parse (`droppedActionCount`), so a phone below this gets
+ * the signed URL buttons it always had. Set to the first release that carries the phone side.
+ */
+export const TYPED_ACTIONS_MIN_APP_VERSION = '0.1.106'
+
+/** True only for a version that parses and is at least {@link TYPED_ACTIONS_MIN_APP_VERSION}. */
+export function appAnswersTypedActions(appVersion: string): boolean {
+  return appAtLeast(appVersion, TYPED_ACTIONS_MIN_APP_VERSION)
 }
 
 function isLive(attachment: Attachment): boolean {

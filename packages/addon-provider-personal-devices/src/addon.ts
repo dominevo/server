@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
 import {
   type AddonInitResult,
   BUCKET_TARGET_KIND,
@@ -9,6 +10,7 @@ import {
   type CreateDeviceSpec,
   type DeviceConstructor,
   DeviceType,
+  isSecretMarker,
   type IDevice,
   type IPersonalDeviceAppProvider,
   type PersonalDeviceRegisterInput,
@@ -61,6 +63,8 @@ import { personalDeviceRegistry } from './personal-device-registry.js'
 import { PersonalDeviceService } from './personal-device-service.js'
 import { MoreStore } from './push/more-store.js'
 import { moreRoutes } from './push/more-route.js'
+import { pushActionRoutes } from './push/push-action-route.js'
+import { newPushActionKey } from './push/push-action-token.js'
 import { PersonalPushService } from './push/personal-push-service.js'
 import { PushHubId, personalDevicePushHubRecordKinds } from './push/push-hub-id.js'
 import { personalDevicePushRecordKinds } from './push/push-record-kinds.js'
@@ -84,6 +88,12 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   private service: PersonalDeviceService | null = null
   private push: PersonalPushService | null = null
   private readonly moreStore = new MoreStore(() => Date.now())
+  /**
+   * The HMAC key of the typed push actions (planning#1263): minted once, hidden state, a
+   * keychain secret. Never an env var, never logged, never returned by a route.
+   */
+  protected override readonly secretStatePaths: readonly string[] = ['pushActionKey']
+  private readonly pushActionKeyState = this.state('pushActionKey', z.string(), '')
   private callLists: DoorbellCallSettingsStore | null = null
 
   constructor() {
@@ -98,6 +108,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         'provider-personal-devices needs ctx.records — check execution.placement (hub-only)',
       )
     }
+    await this.ensurePushActionKey()
     await records.declare(personalDevicePushRecordKinds)
     await records.declare(personalDevicePushHubRecordKinds)
     await records.declare(personalDeviceBucketRecordKinds)
@@ -265,6 +276,14 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const iconRoutes = buildAddonRouteProvider(PERSONAL_DEVICES_ROUTE_ID, [
       ...appKindIconRoutes([DOMINEVO_APP_KIND, BUCKET_TARGET_KIND]),
       ...moreRoutes(this.moreStore, this.ctx.logger),
+      ...pushActionRoutes({
+        logger: this.ctx.logger,
+        now: () => Date.now(),
+        key: () => this.pushActionKey(),
+        ownerOf: async (deviceId) =>
+          (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
+        apply: (input) => this.ctx.api.notificationRules.applyPushAction.mutate(input),
+      }),
     ])
     return {
       providers: [
@@ -278,6 +297,19 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         { capability: doorbellCallCapability, provider: doorbellCall },
       ],
     }
+  }
+
+  /** The signing key, or null while the keychain cannot serve it (a marker is never a key). */
+  private async pushActionKey(): Promise<string | null> {
+    const key = await this.pushActionKeyState.get()
+    return key === '' || isSecretMarker(key) ? null : key
+  }
+
+  /** Mint the key once. A key the keychain holds but cannot serve is NOT replaced. */
+  private async ensurePushActionKey(): Promise<void> {
+    if ((await this.pushActionKeyState.get()) !== '') return
+    await this.pushActionKeyState.set(newPushActionKey())
+    this.ctx.logger.info('personal device push: typed-action signing key created')
   }
 
   /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
@@ -425,6 +457,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         )
       },
       now: () => Date.now(),
+      actions: { key: () => this.pushActionKey() },
       more: {
         store: this.moreStore,
         baseUrl: async () =>

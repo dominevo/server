@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1778 of 1793 methods.
+ * Coverage: 1779 of 1794 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -981,6 +981,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationOutput.send": "Deliver a notification to one target.",
   "notificationOutput.testTarget": "Send a test notification to one target and report the outcome.",
   "notificationRules.activateAlarmProfile": "Make this profile active: its membership/delays blob is applied to the panel so the next arm uses it.",
+  "notificationRules.applyPushAction": "Run ONE typed push action (planning#1263) on a delivery the hub already made: the phone posts {n, k, t, v} to the personal-devices route, which checks k and calls this with the person k names. SNOOZE opens the same per-rule window the snooze button of that notification opens; DELETE removes the delivery's history and outbox record. A type the centre does not serve yet (POSTPONE, MARK_AS_READ) is refused not-allowed, and a delivery that is not addressed to userId is refused not-allowed too.",
   "notificationRules.cancelSnooze": "End a window NOW. The digest still goes out (what was hidden while it was open is still what the operator missed); only the silence stops. A user may cancel their own; an admin may cancel any.",
   "notificationRules.createAlarmProfile": "Create a named profile. Without cloneFromId the new profile starts at system defaults (empty memberships); with it, a copy of that profile. Does not activate — the operator switches explicitly.",
   "notificationRules.createRule": "Create a notification rule.",

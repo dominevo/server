@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Snooze buttons default to 30 minutes, 2 hours and 24 hours
+- A snooze pressed from a typed push action opens the same per-rule snooze as the link button, and Delete removes the delivery's history record.
 
 ## [0.1.57] - 2026-12-15
 

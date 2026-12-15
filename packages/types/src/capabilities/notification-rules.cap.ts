@@ -12,6 +12,7 @@ import {
   AttachmentMediaTypeSchema,
   NotificationActionIconSchema,
   NotificationActionSchema,
+  PushActionTypeSchema,
 } from './notification-output.cap.js'
 import { CamProfileSchema } from './schemas/streaming-shared.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
@@ -2306,6 +2307,36 @@ export const NcTestMediaKindSchema = AttachmentMediaTypeSchema.extract([
 export type NcTestMediaKind = z.infer<typeof NcTestMediaKindSchema>
 export const NC_TEST_MEDIA_KINDS_MAX = 4
 
+
+/**
+ * A typed push action as the hub's push-action route hands it over (planning#1263). `n` is the
+ * delivery id the phone got as its notification id; `userId` is the person the route's own
+ * signed capability named. The centre decides what the action does and who may run it.
+ */
+export const NcPushActionInputSchema = z.object({
+  n: z.string().min(1),
+  userId: z.string().min(1),
+  type: PushActionTypeSchema,
+  /** Minutes, for `SNOOZE` and `POSTPONE`. */
+  value: z.number().optional(),
+})
+export type NcPushActionInput = z.infer<typeof NcPushActionInputSchema>
+
+export const NC_PUSH_ACTION_REFUSALS = [
+  'unknown-notification',
+  'expired',
+  'not-allowed',
+  'bad-value',
+] as const
+export const NcPushActionRefusalSchema = z.enum(NC_PUSH_ACTION_REFUSALS)
+export type NcPushActionRefusal = z.infer<typeof NcPushActionRefusalSchema>
+
+export const NcPushActionResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: NcPushActionRefusalSchema }),
+])
+export type NcPushActionResult = z.infer<typeof NcPushActionResultSchema>
+
 /** Why `produceTestMedia` made no link for one kind. Closed: a new cause is a new member. */
 export const NcTestMediaRefusalSchema = z.enum([
   /** The user the media is for may not see the camera. Nothing was produced. */
@@ -4159,6 +4190,19 @@ export const notificationRulesCapability = {
      * an https public endpoint, `no-access` without a user to open it for).
      */
     produceTestMedia: method(NcProduceTestMediaInputSchema, NcProduceTestMediaResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+
+    /**
+     * Run ONE typed push action (planning#1263) on a delivery the hub already made: the phone
+     * posts `{n, k, t, v}` to the personal-devices route, which checks `k` and calls this with
+     * the person `k` names. `SNOOZE` opens the same per-rule window the snooze button of that
+     * notification opens; `DELETE` removes the delivery's history and outbox record. A type
+     * the centre does not serve yet (`POSTPONE`, `MARK_AS_READ`) is refused `not-allowed`, and a
+     * delivery that is not addressed to `userId` is refused `not-allowed` too.
+     */
+    applyPushAction: method(NcPushActionInputSchema, NcPushActionResultSchema, {
       kind: 'mutation',
       auth: 'admin',
     }),

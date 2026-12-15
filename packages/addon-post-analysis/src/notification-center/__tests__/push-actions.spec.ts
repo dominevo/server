@@ -1,0 +1,149 @@
+/**
+ * planning#1263: the typed push actions the hub serves for a delivered notification.
+ * Disarm: drop the owner check -> the "other person" rows fail; drop the range check -> the
+ * bad-value rows fail; make DELETE a no-op -> the record row fails; make `deleteEntry` skip
+ * the pending map -> the pending-row case fails.
+ */
+import { NC_SNOOZE_MAX_MINUTES, type NcPushActionInput } from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import type { NcSnoozeGrant } from '../action-token.js'
+import type { NcSnoozeOwnerRead } from '../dispatcher.js'
+import { NcOutbox, type NcOutboxEnqueueInput } from '../outbox.js'
+import { applyPushAction } from '../push-actions.js'
+import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import { makeNcRecords } from './support/nc-test-deps.js'
+
+const T0 = 1_000_000
+
+function enqueueInput(): NcOutboxEnqueueInput {
+  return {
+    ruleId: 'rule-1',
+    targetId: 'tgt-1',
+    deviceId: 104,
+    recordKind: 'object-event',
+    recordId: 'ev-1',
+    trackId: 't1',
+    payload: {
+      ruleName: 'Garden',
+      delivery: 'immediate',
+      priority: 3,
+      media: 'best',
+      subject: {
+        deviceId: 104,
+        trackId: 't1',
+        eventId: 'ev-1',
+        className: 'person',
+        zones: [],
+        timestamp: 1_000,
+      },
+    },
+  }
+}
+
+async function harness(opts: { owner?: NcSnoozeOwnerRead; snoozeThrows?: boolean } = {}) {
+  const world = makeNcRecords()
+  const outbox = new NcOutbox({
+    records: world.records,
+    logger: makeSilentLogger(),
+    deliver: async () => ({ ok: false, error: 'later', permanent: false }),
+    now: () => T0,
+    backoffBaseMs: 1_000,
+    backoffCapMs: 1_000,
+  })
+  await outbox.enqueue([enqueueInput()])
+  const entry = outbox.pendingEntries()[0]
+  if (entry === undefined) throw new Error('no entry')
+  const grants: NcSnoozeGrant[] = []
+  const owner = opts.owner ?? { known: true, ownerUserId: 'user-1' }
+  const host = {
+    logger: makeSilentLogger(),
+    now: () => T0,
+    outbox,
+    snoozeOwnerOf: async () => owner,
+    applyGrantedSnooze: async (g: NcSnoozeGrant) => {
+      if (opts.snoozeThrows === true) throw new Error('alarm rule')
+      grants.push(g)
+    },
+  }
+  const run = (over: Partial<NcPushActionInput> & Pick<NcPushActionInput, 'type'>) =>
+    applyPushAction(host, { n: entry.id, userId: 'user-1', ...over })
+  return { outbox, entry, grants, run, host }
+}
+
+describe('SNOOZE', () => {
+  it('opens the per-rule snooze for the camera and the subject class, as the recipient', async () => {
+    const h = await harness()
+    expect(await h.run({ type: 'SNOOZE', value: 30 })).toEqual({ ok: true })
+    expect(h.grants).toHaveLength(1)
+    expect(h.grants[0]).toMatchObject({
+      kind: 'snooze',
+      ruleId: 'rule-1',
+      userId: 'user-1',
+      minutes: 30,
+      classes: ['person'],
+      deviceId: 104,
+      targetId: 'tgt-1',
+    })
+  })
+  it('refuses a value outside 1..max, a fraction or a missing one with bad-value', async () => {
+    const h = await harness()
+    for (const value of [0, -5, 1.5, NC_SNOOZE_MAX_MINUTES + 1, undefined]) {
+      expect(
+        await h.run(value === undefined ? { type: 'SNOOZE' } : { type: 'SNOOZE', value }),
+      ).toEqual({ ok: false, reason: 'bad-value' })
+    }
+    expect(await h.run({ type: 'SNOOZE', value: NC_SNOOZE_MAX_MINUTES })).toEqual({ ok: true })
+    expect(h.grants).toHaveLength(1)
+  })
+  it('an alarm rule (the snooze throws) is not-allowed', async () => {
+    const h = await harness({ snoozeThrows: true })
+    expect(await h.run({ type: 'SNOOZE', value: 10 })).toEqual({ ok: false, reason: 'not-allowed' })
+  })
+})
+
+describe('who may act', () => {
+  it('another person, an ownerless target and an unreadable target are not-allowed', async () => {
+    for (const owner of [
+      { known: true as const, ownerUserId: 'user-2' },
+      { known: true as const },
+      { known: false as const, reason: 'target-not-found' },
+    ]) {
+      const h = await harness({ owner })
+      expect(await h.run({ type: 'SNOOZE', value: 10 })).toEqual({
+        ok: false,
+        reason: 'not-allowed',
+      })
+      expect(await h.run({ type: 'DELETE' })).toEqual({ ok: false, reason: 'not-allowed' })
+      expect(h.grants).toHaveLength(0)
+      expect(await h.outbox.getEntry(h.entry.id)).not.toBeNull()
+    }
+  })
+  it('an unknown notification is unknown-notification', async () => {
+    const h = await harness()
+    expect(await applyPushAction(h.host, { n: 'nope', userId: 'user-1', type: 'DELETE' })).toEqual({
+      ok: false,
+      reason: 'unknown-notification',
+    })
+  })
+})
+
+describe('DELETE', () => {
+  it('removes the delivery record, and a second press is unknown-notification', async () => {
+    const h = await harness()
+    expect(await h.outbox.getEntry(h.entry.id)).not.toBeNull()
+    expect(await h.run({ type: 'DELETE' })).toEqual({ ok: true })
+    expect(await h.outbox.getEntry(h.entry.id)).toBeNull()
+    expect(h.outbox.pendingCount()).toBe(0)
+    expect(await h.run({ type: 'DELETE' })).toEqual({ ok: false, reason: 'unknown-notification' })
+  })
+})
+
+describe('what the hub does not serve yet', () => {
+  it('POSTPONE, MARK_AS_READ and OPEN_NOTIFICATION are not-allowed and leave the record', async () => {
+    const h = await harness()
+    for (const type of ['POSTPONE', 'MARK_AS_READ', 'OPEN_NOTIFICATION'] as const) {
+      expect(await h.run({ type, value: 60 })).toEqual({ ok: false, reason: 'not-allowed' })
+    }
+    expect(await h.outbox.getEntry(h.entry.id)).not.toBeNull()
+  })
+})

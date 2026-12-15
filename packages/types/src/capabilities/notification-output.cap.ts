@@ -151,6 +151,28 @@ export const NotificationActionIconSchema = z.enum([
 ])
 export type NotificationActionIcon = z.infer<typeof NotificationActionIconSchema>
 
+/**
+ * The typed push actions (planning#1263): a phone answers them with ONE hub route, resolved
+ * from the notification id, so a push carries `{t, v}` instead of a signed URL per button.
+ * `OPEN_NOTIFICATION` is client-only and never reaches the hub.
+ */
+export const PUSH_ACTION_TYPES = [
+  'SNOOZE',
+  'POSTPONE',
+  'DELETE',
+  'MARK_AS_READ',
+  'OPEN_NOTIFICATION',
+] as const
+export const PushActionTypeSchema = z.enum(PUSH_ACTION_TYPES)
+export type PushActionType = z.infer<typeof PushActionTypeSchema>
+
+/** A typed push action: `v` is minutes for `SNOOZE` / `POSTPONE`, absent otherwise. */
+export const TypedPushActionSchema = z.object({
+  t: PushActionTypeSchema,
+  v: z.number().int().positive().optional(),
+})
+export type TypedPushAction = z.infer<typeof TypedPushActionSchema>
+
 /** A single tap-through action button. */
 export const NotificationActionSchema = z.object({
   id: z.string(),
@@ -191,6 +213,12 @@ export const NotificationActionSchema = z.object({
    * stays the confirm-page link. The URL's authority is still its token (D47).
    */
   unlock: z.object({ url: z.string() }).optional(),
+  /**
+   * The same button as a typed action. Set next to `url`: a notifier that renders URL buttons
+   * ignores it, and the phone push turns it into a compact `{t, v}` entry for an app that
+   * answers it through the hub's push-action route (the URL then does not travel).
+   */
+  typed: TypedPushActionSchema.optional(),
 })
 export type NotificationAction = z.infer<typeof NotificationActionSchema>
 
@@ -250,6 +278,11 @@ export const NotificationSchema = z.object({
   category: NotificationCategorySchema.optional(),
   deviceId: z.number().optional(),
   eventId: z.string().optional(),
+  /**
+   * The durable id of THIS delivery on the hub (the notification-center outbox row). A phone
+   * push uses it as its notification id, so a typed action resolves back to the delivery.
+   */
+  deliveryId: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   /**
    * Values for the parameters the target's kind DECLARES in

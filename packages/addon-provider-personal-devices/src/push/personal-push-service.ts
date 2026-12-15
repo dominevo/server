@@ -18,17 +18,24 @@ import {
 } from '@dominevo/types'
 import { identityOf } from '../buckets/bucket-fanout.js'
 import { personalDeviceError } from '../personal-device-errors.js'
-import { AUDIO_MIN_APP_VERSION, restrictForApp } from './app-media-support.js'
+import {
+  AUDIO_MIN_APP_VERSION,
+  appAnswersTypedActions,
+  restrictForApp,
+} from './app-media-support.js'
 import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
 import {
   type BucketPushIdentity,
   type CanonicalNotification,
+  type TypedActionAccess,
   categoryPushIdentity,
   pushFaceCategoryOf,
   PayloadTooLargeError,
   buildRelayPush,
 } from './push-payload.js'
 import type { MoreStore } from './more-store.js'
+import { signPushActionToken } from './push-action-token.js'
+import { pushExpirationOf } from './push-ttl.js'
 import type { PushRegistrationBody } from './push-record-kinds.js'
 import type { PushRegistrationStore } from './push-registration-store.js'
 import type { RelayClient } from './relay-client.js'
@@ -39,6 +46,9 @@ import {
   gatherTestMedia,
   reportTestMedia,
 } from './test-push-media.js'
+
+/** A typed action's capability lives at least this long, as long as a URL snooze button (1 h). */
+const TYPED_ACTION_MIN_LIFE_SEC = 3600
 
 /** A provider input carries the session the router injected; it is never in the wire schema. */
 interface Called {
@@ -79,6 +89,13 @@ export interface PersonalPushPorts {
     readonly store: MoreStore
     /** The hub's `publicEndpoint` base, or null; only an https hub address is used. */
     baseUrl(): Promise<string | null>
+  }
+  /**
+   * Typed push actions (planning#1263). `key` is the hub's HMAC key, or null while the keychain
+   * cannot serve it. Absent: every action is a URL button.
+   */
+  readonly actions?: {
+    key(): Promise<string | null>
   }
   /** The bucket records a test push can be posted as. Absent: a `bucketId` is refused. */
   readonly buckets?: PersonalPushBuckets
@@ -356,6 +373,50 @@ export class PersonalPushService {
   }
 
   /**
+   * The capability and hub of a phone that answers typed actions, or null: the notification has
+   * no typed action or no delivery id, the phone is older than the typed protocol, there is no
+   * https hub address, no owner, or the key is unavailable. Null means the URL buttons travel,
+   * as before; the reason is logged only when a typed action was lost to it.
+   */
+  private async typedAccess(
+    deviceId: number,
+    notification: CanonicalNotification,
+    hub: string | null,
+  ): Promise<{ readonly access: TypedActionAccess } | null> {
+    const actions = this.ports.actions
+    const deliveryId = notification.deliveryId
+    if (actions === undefined || deliveryId === undefined) return null
+    if (!(notification.actions ?? []).some((action) => action.typed !== undefined)) return null
+    const fallback = (reason: string): null => {
+      this.ports.logger.info('personal device push: typed actions sent as URL buttons', {
+        tags: { deviceId },
+        meta: { reason },
+      })
+      return null
+    }
+    if (!appAnswersTypedActions(this.ports.device(deviceId)?.appVersion ?? '')) {
+      return fallback('app-too-old')
+    }
+    if (hub === null) return fallback('no-hub-address')
+    const owner = await this.ports.ownerOf(deviceId)
+    if (owner === null) return fallback('no-owner')
+    const key = await actions.key()
+    if (key === null) return fallback('no-key')
+    const nowMs = this.ports.now()
+    // The URL buttons live an hour; a typed action is never shorter than that.
+    const expiresAtSec = Math.max(
+      pushExpirationOf(notification, nowMs),
+      Math.floor(nowMs / 1000) + TYPED_ACTION_MIN_LIFE_SEC,
+    )
+    return {
+      access: {
+        hub,
+        k: signPushActionToken(key, { n: deliveryId, userId: owner, deviceId, expiresAtSec }),
+      },
+    }
+  }
+
+  /**
    * The hub origin a phone fetches parked content from: the `publicEndpoint` role (the one
    * attachments and artifact links use) when it is an https address. Logged once while none is
    * usable.
@@ -453,6 +514,7 @@ export class PersonalPushService {
         ? undefined
         : await this.categoryFaceFor(deviceId, restricted.notification.category))
     const moreBase = this.ports.more === undefined ? null : await this.moreBase(deviceId)
+    const typed = await this.typedAccess(deviceId, restricted.notification, moreBase)
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
@@ -465,6 +527,10 @@ export class PersonalPushService {
         ...(this.ports.more === undefined
           ? {}
           : { more: { store: this.ports.more.store, deviceId, baseUrl: moreBase } }),
+        ...(typed === null ? {} : { typed: typed.access }),
+        ...(restricted.notification.deliveryId === undefined
+          ? {}
+          : { notificationId: restricted.notification.deliveryId }),
       })
     } catch (err: unknown) {
       const reason =

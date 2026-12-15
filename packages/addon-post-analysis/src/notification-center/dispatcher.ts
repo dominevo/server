@@ -359,6 +359,8 @@ export interface NcNotificationInput {
   readonly category?: NotificationCategory
   readonly deviceId?: number
   readonly eventId?: string
+  /** The outbox row of THIS delivery: a phone push names its notification by it. */
+  readonly deliveryId?: string
   /**
    * Tap-through buttons, each already carrying a minted single-use callback.
    *
@@ -1397,7 +1399,7 @@ export class NcDispatcher {
       const result = await this.deps.send({
         addonId: target.addonId,
         targetId: target.id,
-        notification,
+        notification: { ...notification, deliveryId: entry.id },
       })
       if (!result.success) {
         return { ok: false, error: result.error ?? 'send failed', permanent: false }

@@ -201,6 +201,9 @@ export function buildSnoozeButtons(input: BuildSnoozeButtonsInput): readonly Not
       url: input.mintUrl({ actionId, minutes }),
       icon: 'silence',
       mode: 'background',
+      // The rule-wide window only: a phone that answers typed actions runs it by minutes
+      // through the hub's push-action route. A subject window keeps its signed URL.
+      ...(input.scope === 'subject' ? {} : { typed: { t: 'SNOOZE' as const, v: minutes } }),
     }
   })
 }

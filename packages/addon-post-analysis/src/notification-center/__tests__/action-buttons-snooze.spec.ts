@@ -106,3 +106,15 @@ describe('the two refusals', () => {
     ).toBeGreaterThan(0)
   })
 })
+
+describe('the typed form of a snooze button (planning#1263)', () => {
+  it('a rule-wide snooze carries {t:SNOOZE, v}; a subject-scoped one stays URL-only', () => {
+    const wide = buildSnoozeButtons({ rule: rule(), mintUrl, label })
+    expect(wide.map((b) => b.typed)).toEqual(
+      NC_DEFAULT_SNOOZE_MINUTES.map((m) => ({ t: 'SNOOZE', v: m })),
+    )
+    const subject = buildSnoozeButtons({ rule: rule(), mintUrl, label, scope: 'subject' })
+    expect(subject.length).toBeGreaterThan(0)
+    expect(subject.every((b) => b.typed === undefined)).toBe(true)
+  })
+})

@@ -11675,6 +11675,15 @@ export function createCapRouter_notificationRules(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.produceTestMedia(methodInput as any)
       }),
+    applyPushAction: adminProcedure
+      .input(notificationRulesCapability.methods.applyPushAction.input.loose())
+      .output(notificationRulesCapability.methods.applyPushAction.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.applyPushAction(methodInput as any)
+      }),
     listSnoozes: protectedProcedure
       .input(notificationRulesCapability.methods.listSnoozes.input.loose())
       .output(notificationRulesCapability.methods.listSnoozes.output)

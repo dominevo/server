@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- App push notifications can carry compact typed Snooze actions (one signed token per notification) instead of a signed link per button; phones that cannot answer them keep the link buttons.
+
 ## [0.1.16] - 2026-12-15
 
 ### Changed
