@@ -35,13 +35,15 @@ import type { ConditionFormScopes } from '../ConditionForm.js'
 import type { NcRuleFormState } from '../../form/rule-editor.js'
 import { isStateSummaryForm } from '../../form/system-event-delivery.js'
 import { SectionLabel } from '../../ui/SectionLabel.js'
+import { canDryRun, canTestNow } from '../../form/rule-test-result.js'
+import { RuleDryRunCard, RuleTestNowCard } from '../RuleTestCards.js'
 
 /** The form's scope drafts over string ids — the ones this section binds. */
 type ScopeDraftKey = {
   [K in keyof NcRuleFormState]: NcRuleFormState[K] extends RuleScopeDraft<string> ? K : never
 }[keyof NcRuleFormState]
 
-export function ConditionsSection({ draft, patch, kind, catalog }: RuleSectionProps) {
+export function ConditionsSection({ draft, patch, kind, catalog, rule }: RuleSectionProps) {
   const t = useNcT()
   const { colors } = useKitTheme()
   const taxonomyQuery = useNcConditionTaxonomy()
@@ -149,6 +151,10 @@ export function ConditionsSection({ draft, patch, kind, catalog }: RuleSectionPr
           onChange={(next) => patch({ schedule: next })}
         />
       ) : null}
+
+      {/* Admin tests: the dry-run of the unsaved draft, and Test now of the saved rule. */}
+      {canDryRun(verdict, kind) ? <RuleDryRunCard form={form} rule={rule} catalog={catalog} /> : null}
+      {canTestNow(verdict, rule?.readOnly === true, rule) ? <RuleTestNowCard rule={rule} /> : null}
     </View>
   )
 }

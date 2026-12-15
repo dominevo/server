@@ -8,6 +8,7 @@ import {
   NEW_RULE_ID,
   resolveDraftSource,
   ruleFormProblems,
+  ruleDryRunInput,
   ruleSaveRequest,
   seedFormForKind,
 } from '../rule-draft-source.js'
@@ -294,5 +295,27 @@ describe('new-rule signal for the fault-severity seed (planning#985)', () => {
     expect(
       seedNewRuleFaultSeverities('device-events', picked, isNewRuleDraft(existing.draft)),
     ).toEqual(picked)
+  })
+})
+
+describe('ruleDryRunInput', () => {
+  it('is the update patch a save would send, never a second conversion', () => {
+    const rule = makeRule()
+    const source = resolveDraftSource({ id: 'r1' }, [rule])
+    if (source.status !== 'ready') throw new Error('not ready')
+    const form = { ...source.draft.form, name: 'Renamed' }
+    const options = { ownTargetIds: ['t1'], catalog: [], isAdmin: true }
+    const request = ruleSaveRequest(form, rule, options)
+    if (request.mode !== 'update') throw new Error('not an update')
+    expect(ruleDryRunInput(form, rule, options)).toEqual(request.patch)
+    expect(ruleDryRunInput(form, rule, options).name).toBe('Renamed')
+  })
+
+  it('is the create input for a new rule', () => {
+    const form = { ...emptyRuleForm(), name: 'Fresh' }
+    const options = { ownTargetIds: [], catalog: [], isAdmin: true }
+    const request = ruleSaveRequest(form, null, options)
+    if (request.mode !== 'create') throw new Error('not a create')
+    expect(ruleDryRunInput(form, null, options)).toEqual(request.input)
   })
 })
