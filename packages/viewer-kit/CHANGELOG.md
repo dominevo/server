@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-15
+
 ### Changed
 
 - Apps can use the viewer's flat timeline, formatted text, clipboard and file sharing when the viewer offers them (optional exports)
