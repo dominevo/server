@@ -41,7 +41,7 @@ function tuplePaths(node: unknown, path: string, out: string[]): string[] {
     node.forEach((child, i) => tuplePaths(child, `${path}/${i}`, out))
   } else if (typeof node === 'object' && node !== null) {
     for (const [key, child] of Object.entries(node)) {
-      if (key === 'items' && Array.isArray(child)) out.push(path)
+      if ((key === 'items' && Array.isArray(child)) || key === 'prefixItems') out.push(path)
       tuplePaths(child, `${path}/${key}`, out)
     }
   }
