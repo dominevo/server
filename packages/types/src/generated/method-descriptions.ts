@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1771 of 1786 methods.
+ * Coverage: 1774 of 1789 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -742,6 +742,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "lockCredentials.refreshUsers": "Walk the lock's user table and replace the slice with what it holds. Only when the operator asks: a battery lock is woken by every read, so nothing calls this on a timer.",
   "lockCredentials.setCredential": "Set the user's PIN (adds it, or replaces the one it holds). The PIN is written to the lock and nowhere else. Fingerprints and faces are enrolled on the lock.",
   "lockCredentials.setUserEnabled": "Enable or disable a user without touching its credentials.",
+  "lockGuestAccess.createGuestAccess": "Write a PIN to a disabled user of the lock, valid between startsAt and endsAt. The PIN is not kept. A failed write leaves nothing on the lock.",
+  "lockGuestAccess.listGuestAccess": "The grants of one lock, or of every lock.",
+  "lockGuestAccess.revokeGuestAccess": "End a grant now: disable, clear and delete the user. Idempotent.",
   "logChannels.apply": "Refresh this process's mirror from the document's FULL set of armed windows.",
   "logChannels.list": "The channels this addon declares. Inert: no value, no state.",
   "logDestination.cancelRead": "Cancel a running log read.",

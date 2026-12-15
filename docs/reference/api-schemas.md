@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1419 shared schemas.**
+**1423 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3392,6 +3392,34 @@ Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alar
 - `included`: `number`
 - `excluded`: `number`
 - `total`: `number`
+
+### `GuestAccessRefusalSchema`
+
+- `LockCredentialsRefusalSchema`
+- `"invalid-window" \| "unreachable" \| "grant-not-found"`
+
+### `GuestAccessResultSchema`
+
+- `{ ok: true; grant: GuestGrantSchema }`
+- `{ ok: false; reason: GuestAccessRefusalSchema; code: number \| null }`
+
+### `GuestAccessStateSchema`
+
+Enum: `"scheduled" \| "active" \| "revoke-pending" \| "revoked" \| "failed"`
+
+### `GuestGrantSchema`
+
+- `grantId`: `string`
+- `deviceId`: `number`
+- `userIndex`: `number`
+- `name`: `string`
+- `startsAt`: `number`
+- `endsAt`: `number`
+- `state`: `GuestAccessStateSchema`
+- `lastError?`: `string`
+- `revokeAttempts?`: `number`
+- `nextRevokeAt?`: `number`
+- `revokeAlerted?`: `boolean`
 
 ### `HealthStatusSchema`
 

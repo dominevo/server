@@ -161,6 +161,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'ir-library',
   // planning#1234 (D1182): a lock's users and their credentials.
   'lock-credentials',
+  // planning#1234 (D1182): temporary guest PINs on a lock.
+  'lock-guest-access',
 ]
 
 /**

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1786 method paths across 242 capabilities.
+ * Coverage: 1789 method paths across 243 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -771,6 +771,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'lockCredentials.renameUser': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'lockCredentials.setCredential': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'lockCredentials.setUserEnabled': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'lockGuestAccess.createGuestAccess': { capName: "lock-guest-access", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'lockGuestAccess.listGuestAccess': { capName: "lock-guest-access", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'lockGuestAccess.revokeGuestAccess': { capName: "lock-guest-access", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'logChannels.apply': { capName: "log-channels", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'logChannels.list': { capName: "log-channels", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'logDestination.cancelRead': { capName: "log-destination", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1935,6 +1938,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "location",
   "lock-control",
   "lock-credentials",
+  "lock-guest-access",
   "log-channels",
   "log-destination",
   "login-method",
@@ -2241,6 +2245,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "llm-runtime",
   "load-contribution",
   "local-network",
+  "lock-guest-access",
   "log-channels",
   "log-destination",
   "login-method",

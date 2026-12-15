@@ -80,6 +80,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'location',
     'lockControl',
     'lockCredentials',
+    'lockGuestAccess',
     'lowPowerSleep',
     'mediaPlayer',
     'meter',

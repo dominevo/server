@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 700 methods carry a device reference, of which
- * 232 are on SYSTEM-scope caps.
+ * Coverage: 702 methods carry a device reference, of which
+ * 234 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -327,6 +327,8 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'lockCredentials.renameUser': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockCredentials.setCredential': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockCredentials.setUserEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockGuestAccess.createGuestAccess': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockGuestAccess.listGuestAccess': [{ name: "deviceId", form: "single", optional: true }] as const,
   'logDestination.read': [{ name: "deviceId", form: "single", optional: true }] as const,
   'lowPowerSleep.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lowPowerSleep.wakeUp': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -843,6 +845,8 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "heroLayout.getHeroModel",
   "heroLayout.getRowModels",
   "keychain.deleteDeviceScope",
+  "lockGuestAccess.createGuestAccess",
+  "lockGuestAccess.listGuestAccess",
   "logDestination.read",
   "networkQuality.getDeviceStats",
   "networkQuality.reportClientStats",

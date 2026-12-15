@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**242 capabilities · 1786 methods.**
+**243 capabilities · 1789 methods.**
 
 ## Method index
 
@@ -760,6 +760,9 @@
 | `lockCredentials.deleteUser` | mutation | admin | lock-credentials |
 | `lockCredentials.setCredential` | mutation | admin | lock-credentials |
 | `lockCredentials.clearCredential` | mutation | admin | lock-credentials |
+| `lockGuestAccess.createGuestAccess` | mutation | admin | lock-guest-access |
+| `lockGuestAccess.listGuestAccess` | query | admin | lock-guest-access |
+| `lockGuestAccess.revokeGuestAccess` | mutation | admin | lock-guest-access |
 | `logChannels.list` | query | admin | log-channels |
 | `logChannels.apply` | mutation | admin | log-channels |
 | `logDestination.write` | mutation | admin | log-destination |
@@ -3818,6 +3821,19 @@
 | deleteUser | `lockCredentials.deleteUser` | mutation | admin | `{ deviceId: number; userIndex: number }` | `LockCredentialsChangeResultSchema` |
 | setCredential | `lockCredentials.setCredential` | mutation | admin | `{ deviceId: number; userIndex: number; kind: "pin"; pin: string }` | `LockCredentialsChangeResultSchema` |
 | clearCredential | `lockCredentials.clearCredential` | mutation | admin | `{ deviceId: number; userIndex: number; kind: LockCredentialKindSchema; index?: number }` | `LockCredentialsChangeResultSchema` |
+
+### `lock-guest-access` → `lockGuestAccess.*`
+
+- **Source:** `packages/types/src/capabilities/lock-guest-access.cap.ts:80`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `ILockGuestAccessProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| createGuestAccess | `lockGuestAccess.createGuestAccess` | mutation | admin | `{ deviceId: number; name: string; pin: string; startsAt: number; endsAt: number }` | `GuestAccessResultSchema` |
+| listGuestAccess | `lockGuestAccess.listGuestAccess` | query | admin | `{ deviceId?: number }` | `GuestGrantSchema[]` |
+| revokeGuestAccess | `lockGuestAccess.revokeGuestAccess` | mutation | admin | `{ grantId: string }` | `GuestAccessResultSchema` |
 
 ### `log-channels` → `logChannels.*`
 

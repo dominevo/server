@@ -63,6 +63,7 @@ const REFINED: ReadonlySet<string> = new Set([
   'pipeline-orchestrator.setAgentReachableHost',
   // The PIN is a 4-10 digit pattern; an empty string does not pass it.
   'lock-credentials.setCredential',
+  'lock-guest-access.createGuestAccess',
 ])
 
 interface AuditResult {
