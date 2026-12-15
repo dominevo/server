@@ -7,6 +7,7 @@ import {
   NcActivityFilesAnswerSchema,
   NO_ACTIVITY_FILTERS,
   activityDay,
+  activityTopMs,
   answered,
   applyActivityFilters,
   failed,
@@ -356,5 +357,16 @@ describe('a file as the card draws it', () => {
     expect(fileNameOf(file('v', 1))).toBe('v.mp4')
     expect(fileNameOf(file('g', 1, { mime: 'image/gif', mediaType: 'gif' }))).toBe('g.gif')
     expect(fileNameOf(file('u', 1, { mime: 'application/zip' }))).toBe('u.zip')
+  })
+})
+
+describe('activityTopMs', () => {
+  it('opens the axis just above the newest entry, not at now', () => {
+    const now = 10 * 3_600_000
+    expect(activityTopMs([{ atMs: 2 * 3_600_000 }, { atMs: 3 * 3_600_000 }], now)).toBe(3 * 3_600_000 + 60_000)
+  })
+  it('never goes past now, and falls back to now with nothing shown', () => {
+    expect(activityTopMs([{ atMs: 1_000_000 }], 1_000_010)).toBe(1_000_010)
+    expect(activityTopMs([], 5_000)).toBe(5_000)
   })
 })

@@ -13,12 +13,14 @@ import { SegmentedTabs, Timeline, type TimelineItem } from '@dominevo/viewer-kit
 import { targetNameOf } from './nc-bucket-targets.js'
 import type { NcCamera, NcTargetInstance } from './nc-model.js'
 import type { NcData } from './nc-api.js'
+import { BottomInsetSpacer } from './bottom-inset.js'
 import { ActionButton, Muted, ReadWarning, SectionRoot } from './NcUi.js'
 import { ActivityEntrySheet, fileKindText, type ActivityEntryNames } from './ActivityEntrySheet.js'
 import { ActivityFilters, type ActivityFilterOptions } from './ActivityFilters.js'
 import { ActivityThumb } from './ActivityThumb.js'
 import {
   activityDay,
+  activityTopMs,
   activityFiltersActive,
   applyActivityFilters,
   joinActivity,
@@ -35,6 +37,8 @@ import { useNcT } from './use-nc-t.js'
 
 type ActivityScope = 'mine' | 'everyone'
 
+/** The coarsest zoom of the kit's table (30-minute rows): a day is a few dozen rows, not 1,440. */
+const COARSEST_ZOOM = 0
 const STATUS_ORDER = ['sent', 'pending', 'dead', 'gone'] as const
 
 export function ActivityTab({
@@ -103,8 +107,8 @@ export function ActivityTab({
     [shown, titleOf],
   )
   const window = useMemo(
-    () => ({ fromMs: activityDay(now, days - 1).fromMs, toMs: now }),
-    [now, days],
+    () => ({ fromMs: activityDay(now, days - 1).fromMs, toMs: activityTopMs(shown, now) }),
+    [now, days, shown],
   )
 
   const options = useMemo((): ActivityFilterOptions => {
@@ -197,6 +201,7 @@ export function ActivityTab({
             items={timelineItems}
             window={window}
             merge={false}
+            zoomIndex={COARSEST_ZOOM}
             renderThumb={({ item, width, height }) => {
               const entry = byId.get(item.id)
               return entry === undefined ? (
@@ -230,6 +235,7 @@ export function ActivityTab({
             onPress={() => setDays((d) => d + 1)}
           />
         </View>
+        <BottomInsetSpacer />
       </View>
       {opened === undefined ? null : (
         <ActivityEntrySheet

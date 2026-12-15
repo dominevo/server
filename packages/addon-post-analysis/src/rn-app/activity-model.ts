@@ -334,6 +334,18 @@ export function joinActivity(reads: ActivityReads, scope: 'mine' | 'everyone' = 
   }
 }
 
+/** Room above the newest card on the axis. */
+const TOP_MARGIN_MS = 60_000
+
+/**
+ * The instant at the top of the axis: just above the newest entry shown, never later than `now`. A quiet
+ * household would otherwise open on empty rows with its newest card scrolled out of sight.
+ */
+export function activityTopMs(items: readonly { readonly atMs: number }[], now: number): number {
+  const newest = items.reduce((max, i) => Math.max(max, i.atMs), 0)
+  return newest > 0 ? Math.min(now, newest + TOP_MARGIN_MS) : now
+}
+
 // ── Day windows ───────────────────────────────────────────────────────────────
 
 export interface ActivityDay {
