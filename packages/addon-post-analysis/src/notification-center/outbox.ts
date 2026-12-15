@@ -70,8 +70,10 @@ import type { NcOutboxTargetSettings } from './target-settings.js'
  *   retention="delivery does NOT remove a row — success flips it to 'sent' and history is
  *     a read-only view over the same table. Only two things delete: the boot pass
  *     `pruneBefore(now - 7d)` in `NotificationCenter.start`, which drops TERMINAL
- *     (sent/dead) rows older than 7 days, ≤5,000 per pass and only at boot; and
- *     `supersede`, which drops still-PENDING rows an alarm's combined delivery replaced.
+ *     (sent/dead/deleted) rows older than 7 days, ≤5,000 per pass and only at boot; and
+ *     `supersede`, which drops still-PENDING rows an alarm's combined delivery replaced. A
+ *     delivery its recipient deleted is rewritten as a tombstone (`status:'deleted'`, no
+ *     payload) that the same boot prune collects at the same age.
  *     A pending row is never aged out — it retries to `dead` (8 attempts) first."
  */
 export const NC_OUTBOX_COLLECTION = 'notification-center:outbox'
@@ -96,6 +98,9 @@ export const NC_META_COLLECTION = 'notification-center:meta'
 const NC_WATERMARK_KEY = 'watermark'
 
 export type NcOutboxStatus = 'pending' | 'sent' | 'dead'
+
+/** The status a deleted delivery's tombstone row carries; never an {@link NcOutboxStatus}. */
+const NC_OUTBOX_TOMBSTONE_STATUS = 'deleted'
 
 /** The evaluated record kind an outbox row descends from (one per trigger).
  *  `audio-event` is an INTERNAL engine kind (classified-audio, immediate
@@ -1102,16 +1107,32 @@ export class NcOutbox {
   }
 
   /**
-   * Remove a delivery's record completely (the person deleted that notification). The id stays
-   * in the in-memory dedup horizon, so nothing re-enqueues it while this process runs.
-   * Returns whether a row was removed; a failed delete throws and removes nothing.
+   * Remove a delivery from history and the queue (the person deleted that notification), and
+   * leave a TOMBSTONE under the same id: `{status:'deleted', deletedAt}`, no payload. The boot
+   * reconcile replays persisted events through `enqueue`, which upserts, so a plain delete would
+   * let the replay insert the row again after a restart and notify the person a second time.
+   * The tombstone parses as no entry (`rowToEntry` refuses its status), so no read lists it;
+   * `load` and the cold-horizon check still see the id, and `pruneBefore` collects it at the
+   * same horizon as a sent row. It keeps the row's `createdAt` so it ages with it.
+   * Returns whether a delivery was deleted; a failed write throws and removes nothing.
    */
   async deleteEntry(id: string): Promise<boolean> {
     const entry = await this.getEntry(id)
     if (entry === null) return false
+    await this.rows.put({
+      id,
+      deviceId: entry.deviceId,
+      data: {
+        ruleId: entry.ruleId,
+        deviceId: entry.deviceId,
+        status: NC_OUTBOX_TOMBSTONE_STATUS,
+        createdAt: entry.createdAt,
+        deletedAt: this.now(),
+      },
+    })
     this.pending.delete(id)
     this.retryLoggedAt.delete(id)
-    await this.rows.delete(id)
+    this.knownIds.add(id)
     this.logger.info('delivery record deleted by its recipient', {
       tags: { deviceId: entry.deviceId },
       meta: { id, ruleId: entry.ruleId, targetId: entry.targetId, status: entry.status },
@@ -1905,7 +1926,9 @@ export class NcOutbox {
       )
       for (const row of rows) {
         const status = row.data['status']
-        if (status !== 'sent' && status !== 'dead') continue
+        if (status !== 'sent' && status !== 'dead' && status !== NC_OUTBOX_TOMBSTONE_STATUS) {
+          continue
+        }
         await this.rows.delete(row.id)
         this.knownIds.delete(row.id)
         pruned += 1
