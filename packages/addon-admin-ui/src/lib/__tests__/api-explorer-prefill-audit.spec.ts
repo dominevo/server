@@ -55,6 +55,7 @@ const REFINED: ReadonlySet<string> = new Set([
   'core-blocks.compile',
   'recording-export.createExport',
   'remote.sendCommand',
+  'remote.holdStart',
   'storage-migration.plan',
   'storage-migration.start',
   'tags.setStyle',
