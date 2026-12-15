@@ -7169,7 +7169,6 @@
     "automationList": {
       "deleteThisAutomation": "Delete this automation?",
       "thisBlockCannotBeOpened": "This block cannot be opened visually",
-      "runActions": "Run actions",
       "logs": "Logs",
       "noAutomationsYet": "No automations yet.",
       "newAutomation": "New automation",
@@ -7179,8 +7178,7 @@
       "neverRan": "Never ran",
       "lastRunFailed": "Failed",
       "disableNamed": "Disable {{name}}",
-      "enableNamed": "Enable {{name}}",
-      "runNotAvailable": "Not available yet"
+      "enableNamed": "Enable {{name}}"
     },
     "conditionRow": {
       "comparison": "Comparison",
@@ -7640,13 +7638,15 @@
       "evaluateConditions": "Evaluate the conditions",
       "evaluateHint": "When a condition is false the actions do not run, and the history says which one. Untick it to run the actions regardless.",
       "run": "Run now",
-      "requested": "Run requested",
       "refused": {
         "disabled": "{{name}} is disabled: enable it to run it.",
         "notRunning": "{{name}} is not running yet: its engine is not up.",
         "other": "{{name}} cannot be run by hand."
       },
-      "disabledHint": "Enable the automation to run it"
+      "disabledHint": "Enable the automation to run it",
+      "waiting": "Requested. Waiting for the run to appear in the history…",
+      "seen": "The run is in the history.",
+      "missing": "No run appeared in the history. The request was accepted but the automation did not answer: it may be busy or restarting. Open its history and try again."
     }
   },
   "accessDenied": {

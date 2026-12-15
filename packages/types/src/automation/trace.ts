@@ -229,12 +229,29 @@ export const AutomationRunTraceSchema: z.ZodType<AutomationRunTrace> = runTraceO
  * What the hub's `runs` ledger holds for one owner (`automation:<blockId>` or
  * `action:<actionId>`): the cooldown stamp and the trace ring.
  */
+/** How long a manual-run request waits to be claimed: a stale click never fires hours later. */
+export const MANUAL_RUN_TTL_MS = 60_000
+
+/** The most manual-run requests one automation holds unclaimed. */
+export const MAX_PENDING_MANUAL_RUNS = 5
+
+/** One "run it now" the operator asked for and the block has not claimed yet. */
+export const PendingManualRunSchema = z.object({
+  requestId: z.string().min(1),
+  requestedAt: z.number(),
+  /** Judge the conditions (true) or run the actions past them (false). */
+  evaluateConditions: z.boolean(),
+})
+export type PendingManualRun = z.infer<typeof PendingManualRunSchema>
+
 export const AutomationStateDocSchema = z.object({
   version: z.literal(1),
   lastRunStartedAt: z.number().nullable(),
   traces: z.array(AutomationRunTraceSchema),
   /** The devices the block turned on and still owes an off (`on-for.ts`). Absent = none. */
   onForHolds: OnForHoldsSchema.optional(),
+  /** Manual runs asked for and not yet claimed by the block; claimed once, expired after `MANUAL_RUN_TTL_MS`. */
+  pendingRuns: z.array(PendingManualRunSchema).optional(),
 })
 export type AutomationStateDoc = z.infer<typeof AutomationStateDocSchema>
 

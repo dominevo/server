@@ -1,4 +1,9 @@
-import { type AutomationRunTrace, coreBlockAddonId, createRecordsAccess } from '@dominevo/types'
+import {
+  type AutomationRunTrace,
+  coreBlockAddonId,
+  createRecordsAccess,
+  MANUAL_RUN_TTL_MS,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
@@ -24,7 +29,7 @@ function trace(
   }
 }
 
-async function world() {
+async function world(now?: () => number) {
   const w = makeRecordsWorld()
   await w.provider.init()
   const records = createRecordsAccess({
@@ -37,6 +42,7 @@ async function world() {
   const ledger = new RunsLedger({
     runs: records.kind(coreBlocksRecordKinds.runs),
     logger: log.logger,
+    ...(now === undefined ? {} : { now }),
   })
   return { api: buildRunsApi(ledger, log.logger), ledger, log, records }
 }
@@ -127,6 +133,57 @@ describe('runs api — a block writes only its own row', () => {
     const released = await w.api.getAutomationRunState({ blockId: 'b1', ...asBlock('b1') })
     expect(released.onForHolds).toEqual([])
     expect(released.traces).toHaveLength(1)
+  })
+})
+
+describe('manual run requests are durable, claimed once, and expire', () => {
+  const request = (requestId: string, requestedAt: number) => ({
+    requestId,
+    requestedAt,
+    evaluateConditions: true,
+  })
+
+  it('a request waits in the ledger until the block claims it, then it is gone', async () => {
+    let clock = 1_000
+    const w = await world(() => clock)
+    await w.ledger.requestRun(automationOwner('b1'), request('q1', 1_000))
+    clock = 5_000
+    const first = await w.api.claimManualRuns({ blockId: 'b1', ...asBlock('b1') })
+    expect(first.runs.map((r) => r.requestId)).toEqual(['q1'])
+    const second = await w.api.claimManualRuns({ blockId: 'b1', ...asBlock('b1') })
+    expect(second.runs).toEqual([])
+  })
+
+  it('two claims racing hand the request to exactly one of them', async () => {
+    const w = await world(() => 1_000)
+    await w.ledger.requestRun(automationOwner('b1'), request('q1', 1_000))
+    const [a, b] = await Promise.all([
+      w.api.claimManualRuns({ blockId: 'b1', ...asBlock('b1') }),
+      w.api.claimManualRuns({ blockId: 'b1', ...asBlock('b1') }),
+    ])
+    expect(a.runs.length + b.runs.length).toBe(1)
+  })
+
+  it('a request older than the TTL is dropped unrun', async () => {
+    let clock = 1_000
+    const w = await world(() => clock)
+    await w.ledger.requestRun(automationOwner('b1'), request('old', 1_000))
+    clock = 1_000 + MANUAL_RUN_TTL_MS + 1
+    const claimed = await w.api.claimManualRuns({ blockId: 'b1', ...asBlock('b1') })
+    expect(claimed.runs).toEqual([])
+  })
+
+  it('a report keeps the pending request, and only the block itself may claim', async () => {
+    const w = await world(() => 1_000)
+    await w.ledger.requestRun(automationOwner('b1'), request('q1', 1_000))
+    await w.api.reportAutomationRun({ blockId: 'b1', trace: trace('r1', 'ran'), ...asBlock('b1') })
+    await expect(w.api.claimManualRuns({ blockId: 'b1', ...asBlock('b2') })).rejects.toThrow(
+      /refused/,
+    )
+    const claimed = await w.api.claimManualRuns({ blockId: 'b1', ...asBlock('b1') })
+    expect(claimed.runs.map((r) => r.requestId)).toEqual(['q1'])
+    const state = await w.api.getAutomationRunState({ blockId: 'b1', ...asBlock('b1') })
+    expect(state.traces.map((t) => t.runId)).toEqual(['r1'])
   })
 })
 

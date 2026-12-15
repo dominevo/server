@@ -175,7 +175,7 @@ Singleton or collection providers, addressed without a device.
 | `climate-window` | 4 | — | — | — | — | — |
 | `cluster-update` | 3 | — | — | — | — | — |
 | `composer` | 2 | — | — | — | ✓ | `composer` |
-| `core-blocks` | 27 | — | — | — | — | `core-blocks` |
+| `core-blocks` | 28 | — | — | — | — | `core-blocks` |
 | `custom-model-registry` | 2 | — | — | — | ✓ | `model-studio` |
 | `data-store-provider` | 18 | — | — | — | ✓ | `sqlite-settings` |
 | `database-snapshot` | 2 | — | — | — | ✓ | `sqlite-settings` |

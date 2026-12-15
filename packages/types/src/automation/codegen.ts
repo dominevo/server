@@ -362,9 +362,10 @@ ${
   }`
     }
     case 'manual':
-      return `  // event leaf ${path}: manual — fired by automation-control.trigger
-  // ("Run actions"), which runs the THEN half with an EMPTY vars bag. A manual
-  // run bypasses only the cooldown wait, never the single/queued limits.`
+      return `  // event leaf ${path}: manual — a run by hand (core-blocks.runNow). The hub writes
+  // a pending request into this block's ledger row and announces it; the block claims
+  // it (once, within a TTL), skips the trigger and runs the THEN half with an EMPTY
+  // vars bag. A manual run bypasses only the cooldown wait, never the single/queued limits.`
     case 'interval':
       return `  // event leaf ${path}: interval — every ${trigger.minutes} min, first run jittered so
   // blocks restarted together do not all fire on the same second.
@@ -1655,6 +1656,21 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
     accepted = true,
     evaluateConditions = true,
   ): Promise<void> {
+    try {
+      await admitAndRun(trigger, reason, accepted, evaluateConditions)
+    } finally {
+      // a manual run answers an operator: its skip (a refusal by the single limit
+      // included) is on the record now, not after the coalescing wait
+      if (trigger['kind'] === 'manual') flushSkip()
+    }
+  }
+
+  async function admitAndRun(
+    trigger: Record<string, unknown>,
+    reason: string,
+    accepted: boolean,
+    evaluateConditions: boolean,
+  ): Promise<void> {
     await ready
     if (stopped) return
     if (!accepted) {
@@ -1683,8 +1699,6 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
         break
     }
     await execute(trigger, reason, verdict, evaluateConditions)
-    // a manual run answers an operator: its skip is on the record now, not after the coalescing wait
-    if (trigger['kind'] === 'manual') flushSkip()
   }
 
   const ready: Promise<void> = (async () => {
@@ -1756,19 +1770,34 @@ ${
 `
     : ''
 }
-  // a manual run (core-blocks.runNow): the trigger is skipped, the conditions only when asked
+  // a manual run (core-blocks.runNow): the trigger is skipped, the conditions only when asked.
+  // Delivery is durable: the hub keeps the request in this block's ledger row and the
+  // event is only the fast path, so the block CLAIMS the pending requests (consumed
+  // once, expired ones dropped by the hub) on the event and once at start.
+  async function claimManualRuns(): Promise<void> {
+    try {
+      const { runs } = await ctx.api.coreBlocks.claimManualRuns.mutate({ blockId: BLOCK_ID })
+      for (const request of runs) {
+        void run(
+          { kind: 'manual', at: Date.now() },
+          request.evaluateConditions ? 'run by hand, conditions evaluated' : 'run by hand, conditions skipped',
+          true,
+          request.evaluateConditions,
+        )
+      }
+    } catch (error) {
+      ctx.logger.warn('could not claim the manual run requests', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
   disposers.push(
     ctx.eventBus.subscribe({ category: EventCategory.AutomationRunRequested }, (event) => {
       if (event.data['blockId'] !== BLOCK_ID) return
-      const evaluate = event.data['evaluateConditions'] !== false
-      void run(
-        { kind: 'manual', at: Date.now() },
-        evaluate ? 'run by hand, conditions evaluated' : 'run by hand, conditions skipped',
-        true,
-        evaluate,
-      )
+      void claimManualRuns()
     }),
   )
+  void claimManualRuns()
 
 ${eventLeaves.map(({ leaf, path }) => emitLeaf(leaf, path)).join('\n\n')}
 

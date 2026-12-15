@@ -540,7 +540,7 @@ function judgeStationaryPresent(
 interface EvalState {
   /** The path of the event leaf that occurred; every other event leaf is false. */
   readonly firedPath: string | undefined
-  /** A run by hand: the trigger was skipped, so every event leaf counts as having occurred. */
+  /** A run by hand: the trigger was skipped, so every event leaf is neutral (the state leaves decide). */
   readonly triggerSkipped: boolean
   /** Where a leaf's `for` keeps its clock; absent, a hold cannot be judged. */
   readonly holds: HoldTracker | undefined
@@ -604,21 +604,33 @@ function judgeHold(
   }
 }
 
+/**
+ * An event leaf is an instant: true only when it is the one that fired. In a run by
+ * hand the trigger is skipped, so it is NEUTRAL (`null`): it says nothing either way
+ * and the state leaves around it decide.
+ */
 function evalEventLeaf(
   cond: AutomationEventLeaf,
   path: string,
   state: EvalState,
   out: AutomationConditionTraceNode[],
-): boolean {
-  const occurred = state.triggerSkipped || state.firedPath === path
+): boolean | null {
+  if (state.triggerSkipped) {
+    out.push({
+      path,
+      kind: cond.kind,
+      outcome: 'not-evaluated',
+      reason: `${cond.kind}: trigger skipped, run by hand`,
+    })
+    return null
+  }
+  const occurred = state.firedPath === path
   out.push({
     path,
     kind: cond.kind,
     outcome: occurred ? 'pass' : 'fail',
     reason: occurred
-      ? state.triggerSkipped
-        ? `${cond.kind} skipped, run by hand → pass`
-        : `${cond.kind} occurred → pass`
+      ? `${cond.kind} occurred → pass`
       : `${cond.kind} is an instant and did not occur now → fail`,
   })
   return occurred
@@ -631,7 +643,7 @@ function evalNode(
   now: number,
   out: AutomationConditionTraceNode[],
   state: EvalState,
-): boolean {
+): boolean | null {
   if (isEventLeaf(cond)) return evalEventLeaf(cond, path, state, out)
   switch (cond.kind) {
     case 'device-is': {
@@ -833,6 +845,15 @@ function evalNode(
       const at = out.length
       out.push({ path, kind: 'not', outcome: 'not-evaluated', reason: '' })
       const inner = evalNode(cond.child, `${path}.0`, reader, now, out, state)
+      if (inner === null) {
+        out.splice(at, 1, {
+          path,
+          kind: 'not',
+          outcome: 'not-evaluated',
+          reason: 'trigger skipped: nothing to negate',
+        })
+        return null
+      }
       const ok = !inner
       out.splice(at, 1, {
         path,
@@ -848,6 +869,7 @@ function evalNode(
       const at = out.length
       out.push({ path, kind: cond.kind, outcome: 'not-evaluated', reason: '' })
       let decided: number | null = null
+      let judged = 0
       for (let i = 0; i < cond.children.length; i += 1) {
         const child = cond.children[i]
         if (child === undefined) continue
@@ -856,7 +878,18 @@ function evalNode(
           continue
         }
         const ok = evalNode(child, `${path}.${i}`, reader, now, out, state)
+        if (ok === null) continue // a skipped trigger: the siblings decide
+        judged += 1
         if (isAll ? !ok : ok) decided = i
+      }
+      if (judged === 0 && cond.children.length > 0) {
+        out.splice(at, 1, {
+          path,
+          kind: cond.kind,
+          outcome: 'not-evaluated',
+          reason: 'trigger skipped: nothing but triggers here',
+        })
+        return null
       }
       const ok = isAll ? decided === null : decided !== null
       const reason = isAll
@@ -876,7 +909,7 @@ function evalNode(
 export interface WhenEvaluationOptions {
   /** The path of the event leaf that occurred (`when.0`); absent for a state-only tree. */
   readonly firedPath?: string
-  /** A run by hand skips the trigger: every event leaf counts as having occurred, the state leaves are judged as always. */
+  /** A run by hand skips the trigger: every event leaf is neutral (not evaluated), the state leaves are judged as always. */
   readonly triggerSkipped?: boolean
   /** Keeps the clock of every `for` in the tree. Without it a hold cannot be judged (unknown). */
   readonly holds?: HoldTracker
@@ -917,7 +950,8 @@ export function evaluateWhenTree(
       leafId: options.firedPath === undefined ? null : eventLeafIdAt(when, options.firedPath),
     },
   }
-  const pass = evalNode(when, options.rootPath ?? 'when', reader, now, nodes, state)
+  // a tree of nothing but skipped triggers has no condition left to fail
+  const pass = evalNode(when, options.rootPath ?? 'when', reader, now, nodes, state) !== false
   return {
     pass,
     unknown: state.unknown,

@@ -67,6 +67,8 @@ interface Harness {
   /** Every `switch.setState` / `switch.toggle` the block sent, in order. */
   readonly switchCalls: Array<{ method: string; input: Record<string, unknown> }>
   emit(category: string, data: Record<string, unknown>, deviceId?: number): void
+  /** `core-blocks.runNow`: the hub keeps the request, then announces it (the event may be lost). */
+  request(evaluateConditions: boolean, options?: { readonly announce?: boolean }): void
   traces(): AutomationRunTrace[]
   stop(): void
 }
@@ -124,6 +126,12 @@ async function load(input: RecipeInput, name = 'Test automation'): Promise<Block
 }
 
 interface Options {
+  /** Manual run requests the hub already holds for this block when it starts (asked while it was down). */
+  readonly pending?: ReadonlyArray<{
+    requestId: string
+    requestedAt: number
+    evaluateConditions: boolean
+  }>
   /** The effective view while a command is held (D1061): what a read WITHOUT `confirmed` answers. */
   readonly heldSlices?: Record<string, object>
   readonly slices?: Record<string, object>
@@ -169,6 +177,8 @@ function start(block: BlockFn, options: Options = {}): Harness {
   const notificationSends: Array<Record<string, unknown>> = []
   const sliceReads = { count: 0, unconfirmed: 0 }
   const mutate = vi.fn(async () => undefined)
+  const pending = [...(options.pending ?? [])]
+  let requestSeq = 0
   const switchCalls: Array<{ method: string; input: Record<string, unknown> }> = []
   const switchCall = (method: string) => ({
     mutate: async (input: Record<string, unknown>) => {
@@ -197,6 +207,13 @@ function start(block: BlockFn, options: Options = {}): Harness {
           query: async () => {
             if (options.failStampRead === true) throw new Error('hub busy')
             return ledger.doc
+          },
+        },
+        // the hub's claim: every unexpired request, handed over ONCE (TTL = 60 s)
+        claimManualRuns: {
+          mutate: async () => {
+            const taken = pending.splice(0, pending.length)
+            return { runs: taken.filter((r) => r.requestedAt > Date.now() - 60_000) }
           },
         },
         reportAutomationRun: {
@@ -327,6 +344,19 @@ function start(block: BlockFn, options: Options = {}): Harness {
       for (const h of [...handlers]) {
         if (h.category === category && (h.deviceId === undefined || h.deviceId === deviceId))
           h.handler({ category, deviceId, data })
+      }
+    },
+    request: (evaluateConditions, requestOptions) => {
+      requestSeq += 1
+      pending.push({
+        requestId: `q${String(requestSeq)}`,
+        requestedAt: Date.now(),
+        evaluateConditions,
+      })
+      if (requestOptions?.announce === false) return
+      for (const h of [...handlers]) {
+        if (h.category === 'automation.run-requested')
+          h.handler({ category: h.category, deviceId: undefined, data: { blockId: 'test-block' } })
       }
     },
     traces: () => ledger.doc.traces,
@@ -3188,7 +3218,7 @@ describe('a manual run (planning#1265): the trigger is skipped, the conditions o
   it('conditions false + evaluate: skipped, with the reason, traced as a manual trigger at once', async () => {
     const h = start(await load(gated), EMPTY_BOWL)
     await settle()
-    h.emit(CATEGORY, { blockId: BLOCK, evaluateConditions: true })
+    h.request(true)
     await settle()
     expect(h.mutate).not.toHaveBeenCalled()
     // no coalescing wait: the operator clicked, the answer is on the record now
@@ -3203,7 +3233,7 @@ describe('a manual run (planning#1265): the trigger is skipped, the conditions o
   it('conditions false + skip: the actions run, and the trace says the conditions were skipped', async () => {
     const h = start(await load(gated), EMPTY_BOWL)
     await settle()
-    h.emit(CATEGORY, { blockId: BLOCK, evaluateConditions: false })
+    h.request(false)
     await settle()
     expect(h.mutate).toHaveBeenCalledTimes(1)
     const t = h.traces()[0]
@@ -3215,10 +3245,54 @@ describe('a manual run (planning#1265): the trigger is skipped, the conditions o
   it('conditions true + evaluate: runs', async () => {
     const h = start(await load(gated), { slices: { '3|sensor': { bowl: 9 } } })
     await settle()
-    h.emit(CATEGORY, { blockId: BLOCK, evaluateConditions: true })
+    h.request(true)
     await settle()
     expect(h.mutate).toHaveBeenCalledTimes(1)
     expect(h.traces()[0]).toMatchObject({ outcome: 'ran', trigger: { kind: 'manual' } })
+  })
+
+  const BOWL_GTE_5 = {
+    kind: 'device-is',
+    deviceId: 3,
+    cap: 'sensor',
+    fieldPath: 'bowl',
+    operator: 'gte',
+    value: 5,
+  } as const
+
+  it('any(event, state=false) evaluated by hand does NOT run: the skipped trigger is neutral', async () => {
+    const h = start(
+      await load({ when: { kind: 'any', children: [MOTION, BOWL_GTE_5] }, actions: [SIREN] }),
+      EMPTY_BOWL,
+    )
+    await settle()
+    h.request(true)
+    await settle()
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(h.traces()[0]).toMatchObject({
+      outcome: 'skipped-conditions',
+      trigger: { kind: 'manual' },
+    })
+  })
+
+  it('all(any(event, event), state=true) evaluated by hand runs: events only decide nothing', async () => {
+    const h = start(
+      await load({
+        when: {
+          kind: 'all',
+          children: [
+            { kind: 'any', children: [MOTION, { kind: 'interval', minutes: 5 }] },
+            BOWL_GTE_5,
+          ],
+        },
+        actions: [SIREN],
+      }),
+      { slices: { '3|sensor': { bowl: 9 } } },
+    )
+    await settle()
+    h.request(true)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
   })
 
   it('a request for another block is not this automation', async () => {
@@ -3228,5 +3302,49 @@ describe('a manual run (planning#1265): the trigger is skipped, the conditions o
     await settle()
     expect(h.mutate).not.toHaveBeenCalled()
     expect(h.traces()).toEqual([])
+  })
+
+  it('a request made while the block was down (the event lost) is claimed at start', async () => {
+    const h = start(await load(gated), {
+      slices: { '3|sensor': { bowl: 9 } },
+      pending: [{ requestId: 'q0', requestedAt: Date.now(), evaluateConditions: true }],
+    })
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    expect(h.traces()[0]).toMatchObject({ outcome: 'ran', trigger: { kind: 'manual' } })
+  })
+
+  it('an event with no request behind it, and a claim already taken, run once', async () => {
+    const h = start(await load(gated), { slices: { '3|sensor': { bowl: 9 } } })
+    await settle()
+    h.request(true)
+    h.emit(CATEGORY, { blockId: BLOCK })
+    h.emit(CATEGORY, { blockId: BLOCK })
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+  })
+
+  it('a request older than its TTL never runs', async () => {
+    const h = start(await load(gated), {
+      slices: { '3|sensor': { bowl: 9 } },
+      pending: [{ requestId: 'old', requestedAt: Date.now() - 61_000, evaluateConditions: true }],
+    })
+    await settle()
+    h.emit(CATEGORY, { blockId: BLOCK })
+    await settle()
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(h.traces()).toEqual([])
+  })
+
+  it('a click refused by the single limit is on the record at once, not after the coalescing wait', async () => {
+    const h = start(await load({ ...gated, actions: [SIREN, { kind: 'wait', seconds: 30 }] }), {
+      slices: { '3|sensor': { bowl: 9 } },
+    })
+    await settle()
+    h.request(true)
+    await settle()
+    h.request(true)
+    await settle()
+    expect(h.traces().some((t) => t.outcome === 'skipped-overlap')).toBe(true)
   })
 })

@@ -1303,6 +1303,7 @@ export class CoreBlocksAddon extends BaseAddon {
           {
             block: this.requireStore().get(input.blockId),
             eventBus: this.ctx.eventBus,
+            ledger: this.requireActions().ledger,
             logger: this.ctx.logger,
           },
           input,

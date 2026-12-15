@@ -63,6 +63,8 @@ export type RunsRowBody = {
   readonly updatedAt: number
   /** The devices an automation turned on and owes an off ("on for a time"). */
   readonly onForHolds?: z.infer<typeof AutomationStateDocSchema>['onForHolds']
+  /** Manual runs asked for and not yet claimed by the block (consumed once, expire). */
+  readonly pendingRuns?: z.infer<typeof AutomationStateDocSchema>['pendingRuns']
 }
 export const RunsRowBodySchema: z.ZodType<RunsRowBody> = AutomationStateDocSchema.extend({
   lastError: z.string().nullable(),

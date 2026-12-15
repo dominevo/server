@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { collectMirrorSources, ConditionMirror, evaluateConditionTree } from '../condition-eval.js'
+import {
+  collectMirrorSources,
+  ConditionMirror,
+  evaluateConditionTree,
+  evaluateWhenTree,
+} from '../condition-eval.js'
+import type { AutomationWhen } from '../when.js'
 import type { LegacyCondition as AutomationCondition } from '../legacy-recipe.js'
 
 const leaf = (
@@ -139,5 +145,53 @@ describe('a leaf that was never normalised', () => {
     const r = evaluateConditionTree(raw, m, 0)
     expect(r.pass).toBe(false)
     expect(r.nodes[0]?.reason).toContain('unit was never converted')
+  })
+})
+
+describe('a run by hand: event leaves are neutral (planning#1265)', () => {
+  const EVENT: AutomationWhen = { kind: 'manual' }
+  const state = (): AutomationWhen => ({
+    kind: 'device-is',
+    deviceId: 3,
+    cap: 'sensor',
+    fieldPath: 'bowl',
+    operator: 'gte',
+    value: 5,
+  })
+  const run = (when: AutomationWhen, bowl: number) => {
+    const m = new ConditionMirror([{ kind: 'device', deviceId: 3, cap: 'sensor' }])
+    m.apply(3, 'sensor', { bowl })
+    return evaluateWhenTree(when, m, 0, { triggerSkipped: true })
+  }
+
+  it('any(event, state=false) is false: the skipped trigger does not make it true', () => {
+    expect(run({ kind: 'any', children: [EVENT, state()] }, 1).pass).toBe(false)
+    expect(run({ kind: 'any', children: [EVENT, state()] }, 9).pass).toBe(true)
+  })
+
+  it('all(event, state) is the state', () => {
+    expect(run({ kind: 'all', children: [EVENT, state()] }, 1).pass).toBe(false)
+    expect(run({ kind: 'all', children: [EVENT, state()] }, 9).pass).toBe(true)
+  })
+
+  it('not(event) is neutral and passes; not(state) still negates', () => {
+    const r = run({ kind: 'not', child: EVENT }, 0)
+    expect(r.pass).toBe(true)
+    expect(r.nodes.map((n) => n.outcome)).toEqual(['not-evaluated', 'not-evaluated'])
+    expect(run({ kind: 'not', child: state() }, 9).pass).toBe(false)
+  })
+
+  it('a tree of events only passes, and traces them as not evaluated with the reason', () => {
+    const r = run({ kind: 'any', children: [EVENT, { kind: 'interval', minutes: 5 }] }, 0)
+    expect(r.pass).toBe(true)
+    for (const n of r.nodes) {
+      expect(n.outcome).toBe('not-evaluated')
+      expect(n.reason).toContain('trigger skipped')
+    }
+  })
+
+  it('without the flag an event leaf that did not fire is false, as before', () => {
+    const m = new ConditionMirror([])
+    expect(evaluateWhenTree(EVENT, m, 0).pass).toBe(false)
   })
 })

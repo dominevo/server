@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Automations can be run by hand: Run now on the Build page skips the trigger and optionally the conditions, and the run is recorded as manual
+- A manual run of an automation is kept until the automation takes it, so a run requested while its engine restarts is not lost; a request older than a minute is dropped
 
 ## [0.1.143] - 2026-12-15
 

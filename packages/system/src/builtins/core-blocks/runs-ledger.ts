@@ -25,7 +25,10 @@ import {
   EMPTY_AUTOMATION_STATE,
   type IScopedLogger,
   type OnForHold,
+  MANUAL_RUN_TTL_MS,
+  MAX_PENDING_MANUAL_RUNS,
   MAX_TRACE_KEEP,
+  type PendingManualRun,
   type RecordKindHandle,
 } from '@dominevo/types'
 import type { RunsRowBody } from './record-kinds.js'
@@ -97,6 +100,7 @@ export class RunsLedger {
       traces: row.data.traces,
       lastError: row.data.lastError,
       ...(row.data.onForHolds === undefined ? {} : { onForHolds: row.data.onForHolds }),
+      ...(row.data.pendingRuns === undefined ? {} : { pendingRuns: row.data.pendingRuns }),
     }
   }
 
@@ -112,6 +116,7 @@ export class RunsLedger {
         traces: row.data.traces,
         lastError: row.data.lastError,
         ...(row.data.onForHolds === undefined ? {} : { onForHolds: row.data.onForHolds }),
+        ...(row.data.pendingRuns === undefined ? {} : { pendingRuns: row.data.pendingRuns }),
       })
     }
     return out
@@ -119,9 +124,48 @@ export class RunsLedger {
 
   /** Fold one report into the owner's row. Reports to one owner run one at a time. */
   report(owner: string, report: RunsReport): Promise<void> {
+    return this.enqueue(owner, () => this.apply(owner, report))
+  }
+
+  /**
+   * Record a manual run the operator asked for. Expired and overflowing requests
+   * are dropped here too, so the list never grows with clicks nobody claimed.
+   */
+  requestRun(owner: string, request: PendingManualRun): Promise<void> {
+    return this.enqueue(owner, async () => {
+      const current = await this.get(owner)
+      const live = this.livePending(current.pendingRuns)
+      const pendingRuns = [...live, request].slice(-MAX_PENDING_MANUAL_RUNS)
+      await this.write(owner, current, { pendingRuns })
+    })
+  }
+
+  /**
+   * Hand the unexpired pending requests to the caller and remove ALL of them:
+   * a claimed request is consumed once, an expired one is dropped unrun.
+   */
+  claimRuns(owner: string): Promise<PendingManualRun[]> {
+    return this.enqueue(owner, async () => {
+      const current = await this.get(owner)
+      if (current.pendingRuns === undefined || current.pendingRuns.length === 0) return []
+      const claimed = this.livePending(current.pendingRuns)
+      await this.write(owner, current, { pendingRuns: [] })
+      return claimed
+    })
+  }
+
+  private livePending(pending: readonly PendingManualRun[] | undefined): PendingManualRun[] {
+    const cutoff = this.now() - MANUAL_RUN_TTL_MS
+    return (pending ?? []).filter((p) => p.requestedAt > cutoff)
+  }
+
+  private enqueue<T>(owner: string, job: () => Promise<T>): Promise<T> {
     const previous = this.chains.get(owner) ?? Promise.resolve()
-    const next = previous.then(() => this.apply(owner, report))
-    const settled = next.catch(() => undefined)
+    const next = previous.then(job)
+    const settled = next.then(
+      () => undefined,
+      () => undefined,
+    )
     this.chains.set(owner, settled)
     void settled.then(() => {
       if (this.chains.get(owner) === settled) this.chains.delete(owner)
@@ -149,6 +193,27 @@ export class RunsLedger {
         lastError: lastError ?? null,
         updatedAt: this.now(),
         ...(onForHolds === undefined ? {} : { onForHolds: [...onForHolds] }),
+        ...(current.pendingRuns === undefined ? {} : { pendingRuns: [...current.pendingRuns] }),
+      },
+    })
+  }
+
+  /** Rewrite the row from `current`, changing only `change`. */
+  private async write(
+    owner: string,
+    current: RunsLedgerView,
+    change: { readonly pendingRuns: PendingManualRun[] },
+  ): Promise<void> {
+    await this.runs.put({
+      id: owner,
+      data: {
+        version: 1,
+        lastRunStartedAt: current.lastRunStartedAt,
+        traces: [...current.traces],
+        lastError: current.lastError,
+        updatedAt: this.now(),
+        ...(current.onForHolds === undefined ? {} : { onForHolds: [...current.onForHolds] }),
+        pendingRuns: change.pendingRuns,
       },
     })
   }

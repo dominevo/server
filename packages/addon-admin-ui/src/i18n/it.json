@@ -7244,7 +7244,6 @@
     "automationList": {
       "deleteThisAutomation": "Eliminare questa automazione?",
       "thisBlockCannotBeOpened": "Questo blocco non può essere aperto in modo visuale",
-      "runActions": "Esegui azioni",
       "logs": "Log",
       "noAutomationsYet": "Nessuna automazione.",
       "newAutomation": "Nuova automazione",
@@ -7254,8 +7253,7 @@
       "neverRan": "Mai eseguita",
       "lastRunFailed": "Fallita",
       "disableNamed": "Disattiva {{name}}",
-      "enableNamed": "Attiva {{name}}",
-      "runNotAvailable": "Non ancora disponibile"
+      "enableNamed": "Attiva {{name}}"
     },
     "conditionRow": {
       "comparison": "Confronto",
@@ -7715,13 +7713,15 @@
       "evaluateConditions": "Valuta le condizioni",
       "evaluateHint": "Se una condizione è falsa le azioni non partono e lo storico dice quale. Togli la spunta per eseguire comunque le azioni.",
       "run": "Esegui ora",
-      "requested": "Esecuzione richiesta",
       "refused": {
         "disabled": "{{name}} è disattivata: attivala per eseguirla.",
         "notRunning": "{{name}} non è ancora in esecuzione: il suo motore non è attivo.",
         "other": "{{name}} non può essere eseguita a mano."
       },
-      "disabledHint": "Attiva l'automazione per eseguirla"
+      "disabledHint": "Attiva l'automazione per eseguirla",
+      "waiting": "Richiesto. In attesa che l'esecuzione compaia nella cronologia…",
+      "seen": "L'esecuzione è nella cronologia.",
+      "missing": "Nessuna esecuzione è comparsa nella cronologia. La richiesta è stata accettata ma l'automazione non ha risposto: potrebbe essere occupata o in riavvio. Apri la sua cronologia e riprova."
     }
   },
   "accessDenied": {

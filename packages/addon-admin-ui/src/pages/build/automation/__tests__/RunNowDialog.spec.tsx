@@ -32,6 +32,36 @@ describe('RunNowDialog', () => {
   })
 })
 
+describe('RunNowDialog after the request', () => {
+  const dialog = (watch: 'waiting' | 'seen' | 'missing') =>
+    render(
+      <RunNowDialog
+        automationName="Feed the cat"
+        running={false}
+        watch={watch}
+        onRun={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+
+  it('says Requested while the run has not appeared, with no Run button to press twice', () => {
+    dialog('waiting')
+    expect(screen.getByRole('status')).toHaveTextContent(/requested/i)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: /run now/i })).toBeNull()
+  })
+
+  it('shows a visible alert when no run appeared', () => {
+    dialog('missing')
+    expect(screen.getByRole('alert')).toHaveTextContent(/no run appeared/i)
+  })
+
+  it('confirms once the run is in the history', () => {
+    dialog('seen')
+    expect(screen.getByRole('status')).toHaveTextContent(/in the history/i)
+  })
+})
+
 describe('AutomationActions run item', () => {
   const open = (enabled: boolean, onRun = vi.fn()) => {
     render(

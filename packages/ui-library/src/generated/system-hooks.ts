@@ -677,6 +677,9 @@ export const useCoreBlocksGetAutomationRunState: typeof trpc.coreBlocks.getAutom
 /** Generated alias around `trpc.coreBlocks.runNow.useMutation`. */
 export const useCoreBlocksRunNow: typeof trpc.coreBlocks.runNow.useMutation = /*#__PURE__*/ alias(() => trpc.coreBlocks.runNow.useMutation)
 
+/** Generated alias around `trpc.coreBlocks.claimManualRuns.useMutation`. */
+export const useCoreBlocksClaimManualRuns: typeof trpc.coreBlocks.claimManualRuns.useMutation = /*#__PURE__*/ alias(() => trpc.coreBlocks.claimManualRuns.useMutation)
+
 /** Generated alias around `trpc.coreBlocks.getTraces.useQuery`. */
 export const useCoreBlocksGetTraces: typeof trpc.coreBlocks.getTraces.useQuery = /*#__PURE__*/ alias(() => trpc.coreBlocks.getTraces.useQuery)
 

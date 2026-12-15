@@ -13,6 +13,7 @@ import {
   coreBlockAddonId,
   type IScopedLogger,
   type OnForHold,
+  type PendingManualRun,
 } from '@dominevo/types'
 import { automationOwner, type RunsLedger } from './runs-ledger.js'
 
@@ -28,6 +29,7 @@ export interface ReportAutomationRunInput {
 export interface RunsApi {
   reportAutomationRun(input: ReportAutomationRunInput): Promise<void>
   getAutomationRunState(input: { readonly blockId: string }): Promise<AutomationStateDoc>
+  claimManualRuns(input: { readonly blockId: string }): Promise<{ runs: PendingManualRun[] }>
   getTraces(input: {
     readonly blockId: string
   }): Promise<{ traces: AutomationRunTrace[]; lastError: string | null }>
@@ -81,6 +83,11 @@ export function buildRunsApi(ledger: RunsLedger, logger: IScopedLogger): RunsApi
         traces: [...view.traces],
         ...(view.onForHolds === undefined ? {} : { onForHolds: [...view.onForHolds] }),
       }
+    },
+
+    async claimManualRuns(input) {
+      requireOwner(input, 'claimManualRuns')
+      return { runs: await ledger.claimRuns(automationOwner(input.blockId)) }
     },
 
     async getTraces(input) {

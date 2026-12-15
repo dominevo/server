@@ -33,6 +33,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AutomationEditor } from './automation/AutomationEditor'
 import { RunNowDialog } from './automation/RunNowDialog'
+import { useManualRunWatch } from './automation/useManualRunWatch'
 import {
   AutomationActions,
   AutomationEmptyState,
@@ -96,6 +97,8 @@ export function AutomationsTab({
   /** The automation whose quick modal (row click) is open. */
   const [quickModalId, setQuickModalId] = useState<string | null>(null)
   const [runNowId, setRunNowId] = useState<string | null>(null)
+  // the accepted request the dialog keeps watching: asked for is not run
+  const [asked, setAsked] = useState<{ blockId: string; requestedAt: number } | null>(null)
   const [chooserOpen, setChooserOpen] = useState(false)
   const [fromTemplate, setFromTemplate] = useState<string | null>(null)
   const [templateError, setTemplateError] = useState<string | null>(null)
@@ -210,15 +213,12 @@ export function AutomationsTab({
       { blockId: block.id, evaluateConditions },
       {
         onSuccess: (result) => {
-          setRunNowId(null)
           if (result.status === 'requested') {
-            pushToast({
-              title: t('automation.runNow.requested', 'Run requested'),
-              message: block.name,
-              severity: 'info',
-            })
+            // the dialog stays open and follows the history: the click is answered by a trace
+            setAsked({ blockId: block.id, requestedAt: result.requestedAt })
             return
           }
+          setRunNowId(null)
           pushToast({
             title: t('automation.runNow.run', 'Run now'),
             message:
@@ -243,14 +243,17 @@ export function AutomationsTab({
       },
     )
   }
+  const runWatch = useManualRunWatch(asked !== null && asked.blockId === runNowId ? asked : null)
   const runNowDialog =
     runNowBlock === null ? null : (
       <RunNowDialog
         automationName={runNowBlock.name}
         running={runNow.isPending}
+        {...(runWatch === null ? {} : { watch: runWatch })}
         onRun={(evaluateConditions) => requestRun(runNowBlock, evaluateConditions)}
         onCancel={() => {
           runNow.reset()
+          setAsked(null)
           setRunNowId(null)
         }}
       />

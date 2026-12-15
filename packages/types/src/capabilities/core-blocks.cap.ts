@@ -4,7 +4,11 @@ import {
   TemplateInputValuesSchema,
   TemplateInstanceProblemSchema,
 } from '../automation/template-link.js'
-import { AutomationRunTraceSchema, AutomationStateDocSchema } from '../automation/trace.js'
+import {
+  AutomationRunTraceSchema,
+  AutomationStateDocSchema,
+  PendingManualRunSchema,
+} from '../automation/trace.js'
 import { OnForHoldsSchema } from '../automation/on-for.js'
 import {
   CapLinksReadSchema,
@@ -443,7 +447,8 @@ export const AutomationRunNowRefusalSchema = z.enum([
 export type AutomationRunNowRefusal = z.infer<typeof AutomationRunNowRefusalSchema>
 
 export const AutomationRunNowResultSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('requested') }),
+  /** `requestedAt` is the hub's clock: a trace started at or after it answers this click. */
+  z.object({ status: z.literal('requested'), requestedAt: z.number() }),
   z.object({ status: z.literal('refused'), reason: AutomationRunNowRefusalSchema }),
 ])
 export type AutomationRunNowResult = z.infer<typeof AutomationRunNowResultSchema>
@@ -742,6 +747,17 @@ export const coreBlocksCapability = {
     runNow: method(
       z.object({ blockId: z.string().min(1), evaluateConditions: z.boolean() }),
       AutomationRunNowResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * The manual runs asked for (`runNow`) and not yet claimed, handed to the block ONCE:
+     * a claimed request is gone, an expired one (older than `MANUAL_RUN_TTL_MS`) is dropped
+     * unrun. The block calls it when the request event reaches it and once at start, so a
+     * request made while the block was down or not yet subscribed is not lost. Owner-only.
+     */
+    claimManualRuns: method(
+      z.object({ blockId: z.string().min(1) }),
+      z.object({ runs: z.array(PendingManualRunSchema) }),
       { kind: 'mutation', auth: 'admin' },
     ),
     /** An automation's run traces, newest last. The operator's read. */

@@ -3122,6 +3122,16 @@ export function createCapRouter_coreBlocks(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.runNow(methodInput as any)
       }),
+    claimManualRuns: adminProcedure
+      .input(coreBlocksCapability.methods.claimManualRuns.input.loose())
+      .output(coreBlocksCapability.methods.claimManualRuns.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('core-blocks', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.claimManualRuns(methodInput as any)
+      }),
     getTraces: adminProcedure
       .input(coreBlocksCapability.methods.getTraces.input.loose())
       .output(coreBlocksCapability.methods.getTraces.output)
