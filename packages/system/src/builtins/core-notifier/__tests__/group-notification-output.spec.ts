@@ -459,7 +459,7 @@ describe('group kind caps', () => {
     const [kind] = await provider.listTargetKinds({})
     expect(kind?.kind).toBe('group')
     expect(kind?.caps).toEqual(GROUP_CAPS)
-    expect(kind?.caps.attachments.mediaTypes).toEqual(['image', 'video', 'gif', 'audio', 'icon'])
+    expect(kind?.caps.attachments.mediaTypes).toEqual(['image', 'video', 'gif', 'audio', 'icon', 'live-grant'])
     expect(reads).toBe(0)
   })
 
