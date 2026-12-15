@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1441 shared schemas.**
+**1442 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -8032,6 +8032,11 @@ Enum: `"continuous" \| "motion" \| "person" \| "vehicle" \| "animal" \| "lineCro
 - `layoutTemplateId`: `string \| null`
 - `commands`: `RemoteBoundCommandSchema[]`
 - `sources`: `({ id: string; name: string; kind: "digits"; number: string } \| { id: string; name: string; kind: "sequence"; steps: string[] } \| { id: string; name: string; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: { carrierHz?: number; dutyCyclePercent?: number; repeat?: number; repeatDelayMs?: number } } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[]`
+
+### `RemoteHoldStartResultSchema`
+
+- `{ status: "started"; holdId: string; leaseMs: number; periodMs: number }`
+- `{ status: "refused"; reason: "unbound-role" \| "not-repeatable"; detail?: string }`
 
 ### `RemoteMediaCommandResultSchema`
 

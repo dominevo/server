@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1779 of 1794 methods.
+ * Coverage: 1782 of 1797 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1415,6 +1415,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "remote.getAssumedStatus": "The state the remote ASSUMES for the device (what it last sent), or null when it knows none. Power is NOT read here from a plug: that is the media-player status's own composition (D967 amendment).",
   "remote.getConfig": "The remote-control button layout bound to a device.",
   "remote.getLayout": "The button grid of the layout template linked to a device, or null when none is linked or the template is gone. The narrow read a remote screen draws from, so it never needs the whole template list.",
+  "remote.holdRenew": "Extends a hold's lease; active: false when it is already over.",
+  "remote.holdStart": "Holds a key like a physical remote: the hub sends the binding now and then every periodMs (one send in flight, a slow one skips ticks) until holdStop, a lease the client stopped renewing, or a hard maximum. One hold per device: a new one replaces the old.",
+  "remote.holdStop": "Ends a hold; stopped: false when it was already over.",
   "remote.listCommands": "List the commands a device's remote can send.",
   "remote.sendCommand": "Send a remote button role to the device, optionally repeated.",
   "remote.sendMediaCommand": "Send a media command (play, pause, volume, source, channel) to the device's remote.",

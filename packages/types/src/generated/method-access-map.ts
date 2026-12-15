@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1794 method paths across 245 capabilities.
+ * Coverage: 1797 method paths across 245 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1445,6 +1445,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'remote.getAssumedStatus': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "device.remote" } as const,
   'remote.getConfig': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'remote.getLayout': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "device.remote" } as const,
+  'remote.holdRenew': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
+  'remote.holdStart': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
+  'remote.holdStop': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
   'remote.listCommands': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "device.remote" } as const,
   'remote.sendCommand': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
   'remote.sendMediaCommand': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
