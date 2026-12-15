@@ -48,7 +48,7 @@ function fakeTimers() {
     }
     now = end
   }
-  return { timers, advance }
+  return { timers, advance, live: () => items.filter((i) => i.live).length }
 }
 
 const flush = async (): Promise<void> => {
@@ -205,13 +205,17 @@ describe('RemoteService.holdStart', () => {
   function service(config: RemoteConfig) {
     const t = fakeTimers()
     const calls: number[] = []
+    const slice = { writes: 0 }
     const log = recordingLogger()
     const service = new RemoteService({
       store: { read: async () => config, write: async () => undefined },
       assumptions: { read: async () => null, write: async () => undefined },
       slice: { devices: async () => [], publish: async () => undefined },
       hasNative: () => false,
-      plugDeviceOf: async () => null,
+      plugDeviceOf: async () => {
+        slice.writes += 1
+        return null
+      },
       invoke: async () => {
         calls.push(calls.length)
       },
@@ -225,7 +229,7 @@ describe('RemoteService.holdStart', () => {
       logger: log.logger,
       holdTimers: t.timers,
     })
-    return { service, t, calls, log: log.lines }
+    return { service, t, calls, slice, log: log.lines }
   }
   const binding = (extra: { holdPeriodMs?: number } = {}) => ({
     action: { kind: 'cap' as const, deviceId: 3, cap: 'ir-transmitter', method: 'send' },
@@ -281,6 +285,82 @@ describe('RemoteService.holdStart', () => {
     w.t.advance(1000)
     await flush()
     expect(w.calls.length).toBe(before)
+  })
+
+  async function begin(w: ReturnType<typeof service>, role = 'left') {
+    const started = await w.service.holdStart({ deviceId: 12, role })
+    if (started.status !== 'started') throw new Error('expected a started hold')
+    await flush()
+    return started
+  }
+  const twoKeys = {
+    ...EMPTY_REMOTE_CONFIG,
+    bindings: { left: binding(), power: binding() },
+  }
+
+  it('refreshes the slice once at the stop, never per tick', async () => {
+    const w = service(twoKeys)
+    const { holdId } = await begin(w)
+    for (let i = 0; i < 4; i += 1) {
+      w.t.advance(REMOTE_HOLD_DEFAULT_PERIOD_MS)
+      await flush()
+    }
+    expect(w.calls.length).toBeGreaterThan(3)
+    expect(w.slice.writes).toBe(0)
+    await w.service.holdStop({ holdId })
+    await flush()
+    expect(w.slice.writes).toBe(1)
+  })
+
+  it('leaves no timer after shutdown', async () => {
+    const w = service(twoKeys)
+    await begin(w)
+    w.service.shutdown()
+    const before = w.calls.length
+    w.t.advance(REMOTE_HOLD_MAX_MS * 2)
+    await flush()
+    expect(w.calls.length).toBe(before)
+    expect(w.t.live()).toBe(0)
+    expect(w.slice.writes).toBe(0)
+  })
+
+  it('ends the hold when the device config is saved', async () => {
+    const w = service(twoKeys)
+    await begin(w)
+    await w.service.setConfig({ deviceId: 12, config: { ...twoKeys, bindings: {} } })
+    const before = w.calls.length
+    w.t.advance(1000)
+    await flush()
+    expect(w.calls.length).toBe(before)
+    expect(w.log.some((l) => JSON.stringify(l.extras).includes('config-changed'))).toBe(true)
+  })
+
+  it('ends the hold when the device is removed, without a refresh', async () => {
+    const w = service(twoKeys)
+    await begin(w)
+    w.service.onDeviceRemoved(12)
+    const before = w.calls.length
+    w.t.advance(1000)
+    await flush()
+    expect(w.calls.length).toBe(before)
+    expect(w.slice.writes).toBe(0)
+  })
+
+  it('names holds with a random uuid', async () => {
+    const w = service(twoKeys)
+    const { holdId } = await begin(w)
+    expect(holdId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+  })
+
+  it('a power press during a hold stops the repeats', async () => {
+    const w = service(twoKeys)
+    await begin(w)
+    await w.service.sendCommand({ deviceId: 12, role: 'power', repeat: 1 })
+    const before = w.calls.length
+    w.t.advance(1000)
+    await flush()
+    expect(w.calls.length).toBe(before)
+    expect(w.log.some((l) => JSON.stringify(l.extras).includes('superseded'))).toBe(true)
   })
 
   it('keeps the repeatable set equal to the viewer list', () => {

@@ -29,7 +29,7 @@ import { RemoteSourceSchema } from '../remote/remote-sources.js'
 
 export const REMOTE_MAX_REPEAT = 50
 
-export const REMOTE_HOLD_REFUSAL_REASONS = ['no-remote', 'unbound-role', 'not-repeatable'] as const
+export const REMOTE_HOLD_REFUSAL_REASONS = ['unbound-role', 'not-repeatable'] as const
 export const RemoteHoldStartResultSchema = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('started'),

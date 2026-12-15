@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { IScopedLogger, RemoteSendResult } from '@dominevo/types'
 
 /**
@@ -62,6 +63,13 @@ export type HoldStopReason =
   | 'max-duration'
   | 'send-failures'
   | 'replaced'
+  | 'superseded'
+  | 'config-changed'
+  | 'device-removed'
+  | 'shutdown'
+
+/** Ends where nothing is left to refresh or write: the device or the service is going away. */
+const QUIET_REASONS: ReadonlySet<HoldStopReason> = new Set(['device-removed', 'shutdown'])
 
 interface ActiveHold {
   readonly holdId: string
@@ -81,6 +89,8 @@ interface ActiveHold {
 export interface RemoteHoldsDeps {
   readonly logger: IScopedLogger
   readonly timers?: HoldTimers
+  /** A hold of the device ended (never for a removed device or a shutdown): the slice catches up once. */
+  readonly onEnd?: (deviceId: number) => void
 }
 
 export interface HoldStartInput {
@@ -95,7 +105,6 @@ export class RemoteHolds {
   private readonly timers: HoldTimers
   private readonly byDevice = new Map<number, ActiveHold>()
   private readonly byId = new Map<string, ActiveHold>()
-  private counter = 0
 
   constructor(private readonly deps: RemoteHoldsDeps) {
     this.timers = deps.timers ?? realHoldTimers
@@ -108,8 +117,7 @@ export class RemoteHolds {
   start(input: HoldStartInput): { readonly holdId: string; readonly leaseMs: number } {
     const previous = this.byDevice.get(input.deviceId)
     if (previous !== undefined) this.end(previous, 'replaced')
-    this.counter += 1
-    const holdId = `hold-${this.counter}`
+    const holdId = randomUUID()
     const hold: ActiveHold = {
       holdId,
       deviceId: input.deviceId,
@@ -152,6 +160,17 @@ export class RemoteHolds {
   /** Ends a hold; false when it was already gone. */
   stop(holdId: string): boolean {
     return this.endById(holdId, 'released')
+  }
+
+  /** Ends the device's hold, if any. */
+  stopDevice(deviceId: number, reason: HoldStopReason): void {
+    const hold = this.byDevice.get(deviceId)
+    if (hold !== undefined) this.end(hold, reason)
+  }
+
+  /** Ends every hold: no timer is left. */
+  stopAll(reason: HoldStopReason): void {
+    for (const hold of [...this.byId.values()]) this.end(hold, reason)
   }
 
   private tick(holdId: string): void {
@@ -203,5 +222,6 @@ export class RemoteHolds {
         skipped: hold.skipped,
       },
     })
+    if (!QUIET_REASONS.has(reason)) this.deps.onEnd?.(hold.deviceId)
   }
 }

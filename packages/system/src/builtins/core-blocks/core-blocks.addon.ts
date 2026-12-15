@@ -843,17 +843,18 @@ export class CoreBlocksAddon extends BaseAddon {
   /** The removal hook, plus the climate-window cleanup the tombstone drives. */
   private withClimateWindowRemoval(hook: IDeviceRemovalHookProvider): IDeviceRemovalHookProvider {
     const climateWindow = this.climateWindow
-    if (climateWindow === null) return hook
     return {
       ...hook,
       onDeviceRemoved: async (input) => {
+        this.remoteRuntime?.remote.onDeviceRemoved(input.deviceId)
         const result = await hook.onDeviceRemoved(input)
+        if (climateWindow === null) return result
         const counts = await climateWindow.onDeviceRemoved(input.deviceId)
         return { counts: { ...result.counts, ...counts } }
       },
       listDeviceData: async () => [
         ...(await hook.listDeviceData()),
-        ...(await climateWindow.listDeviceData()),
+        ...(climateWindow === null ? [] : await climateWindow.listDeviceData()),
       ],
     }
   }
@@ -884,6 +885,7 @@ export class CoreBlocksAddon extends BaseAddon {
 
   protected async onShutdown(): Promise<void> {
     this.ctx.kernel?.capabilityRegistry?.setDeviceCallRedirect(null)
+    this.remoteRuntime?.remote.shutdown()
     this.remoteRuntime = null
     this.fanPresets = null
     this.climateWindow = null

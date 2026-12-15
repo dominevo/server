@@ -197,6 +197,9 @@ export class RemoteService implements IRemoteProvider {
     this.lockTimeoutMs = deps.lockTimeoutMs ?? REMOTE_LOCK_TIMEOUT_MS
     this.holds = new RemoteHolds({
       logger: deps.logger,
+      onEnd: (deviceId) => {
+        void this.refreshSlice(deviceId)
+      },
       ...(deps.holdTimers === undefined ? {} : { timers: deps.holdTimers }),
     })
   }
@@ -223,9 +226,19 @@ export class RemoteService implements IRemoteProvider {
       deviceId,
       role,
       periodMs,
-      send: () => this.run(deviceId, config, role, 1),
+      send: () => this.withLock(deviceId, () => this.runRole(deviceId, config, role, 1, false)),
     })
     return { status: 'started', ...started, periodMs }
+  }
+
+  /** The device is gone: its hold ends and nothing is refreshed. */
+  onDeviceRemoved(deviceId: number): void {
+    this.holds.stopDevice(deviceId, 'device-removed')
+  }
+
+  /** Ends every hold; no timer outlives the provider. */
+  shutdown(): void {
+    this.holds.stopAll('shutdown')
   }
 
   readonly holdRenew: IRemoteProvider['holdRenew'] = async ({ holdId }) => ({
@@ -257,6 +270,7 @@ export class RemoteService implements IRemoteProvider {
         detail: `no template "${config.layoutTemplateId}"`,
       }
     }
+    this.holds.stopDevice(deviceId, 'config-changed')
     await this.deps.store.write(deviceId, config)
     await this.refreshSlice(deviceId)
     return { status: 'saved' }
@@ -303,6 +317,7 @@ export class RemoteService implements IRemoteProvider {
   }
 
   readonly sendCommand: IRemoteProvider['sendCommand'] = async ({ deviceId, role, repeat }) => {
+    this.holds.stopDevice(deviceId, 'superseded')
     const config = await this.deps.store.read(deviceId)
     const result = await this.run(deviceId, config, role, repeat)
     this.logKey(deviceId, role, result, this.boundFor(config, role))
@@ -365,6 +380,7 @@ export class RemoteService implements IRemoteProvider {
 
   readonly sendMediaCommand: IRemoteProvider['sendMediaCommand'] = async (input) => {
     const { deviceId, repeat } = input
+    this.holds.stopDevice(deviceId, 'superseded')
     const config = await this.deps.store.read(deviceId)
     if (input.command === 'selectSource') {
       return this.selectSource(deviceId, config, input.source)
@@ -852,6 +868,7 @@ export class RemoteService implements IRemoteProvider {
     config: RemoteConfig,
     role: string,
     repeat: number,
+    refresh = true,
   ): Promise<RemoteSendResult> {
     // Explicit on / off exist only when BOTH are bound; otherwise a bound `power`
     // toggles against the known (or assumed) state.
@@ -903,7 +920,7 @@ export class RemoteService implements IRemoteProvider {
       }
     }
     await this.moveAssumption(deviceId, role, wantsState)
-    await this.refreshSlice(deviceId)
+    if (refresh) await this.refreshSlice(deviceId)
     return { status: 'sent', sends: times }
   }
 
