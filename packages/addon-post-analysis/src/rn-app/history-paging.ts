@@ -116,13 +116,14 @@ export function historySelectionKey(selection: TableFilterSelection): string {
  * filters and the SAME `now` (the caller pins it per selection, so the window does not slide between pages).
  * The page behind is where the hub says to resume when its last answer was cut (`resumeUntil`: rows it
  * scanned that matched nothing), else the oldest row held. The cursor replaces the window's upper bound (it
- * is always inside it).
+ * is always inside it). `allUsers` (an administrator's Everyone scope) is sent only as `true`.
  */
 export function historyRequest(
   held: readonly NcHistoryEntry[] | undefined,
   selection: TableFilterSelection,
   now: number,
   resumeUntil?: number,
+  allUsers = false,
 ): Readonly<Record<string, unknown>> {
   const cursor =
     held === undefined
@@ -132,6 +133,8 @@ export function historyRequest(
         : nextHistoryCursor(held)
   return {
     limit: HISTORY_PAGE_SIZE,
+    // Only a confirmed administrator who chose "Everyone" sends it; the hub refuses it for anyone else.
+    ...(allUsers ? { allUsers: true } : {}),
     ...historyFiltersOf(selection, now),
     ...(cursor !== undefined ? cursor : {}),
   }

@@ -37,6 +37,11 @@ const page = (from: number, n: number): NcHistoryEntry[] =>
 describe('history paging', () => {
   it('asks the first page with no cursor', () => {
     expect(historyRequest(undefined, {}, NOW)).toEqual({ limit: HISTORY_PAGE_SIZE })
+    expect(historyRequest(undefined, {}, NOW, undefined, false)).not.toHaveProperty('allUsers')
+    expect(historyRequest(undefined, {}, NOW, undefined, true)).toEqual({
+      limit: HISTORY_PAGE_SIZE,
+      allUsers: true,
+    })
   })
 
   it('asks Older with the oldest held row as the cursor', () => {

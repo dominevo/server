@@ -37,6 +37,7 @@ import {
 import { targetSaveContext } from '../form/target-ownership.js'
 import { NEW_RULE_ID } from '../form/rule-draft-source.js'
 import { EditorNotice } from './EditorNotice.js'
+import { PruneBanner } from './PruneBanner.js'
 import { RuleErrorBanner, SaveBlockedNotice } from './RuleFormFields.js'
 import { RuleDevicesList } from './RuleDevicesList.js'
 import { TabStrip } from '../ui/TabStrip.js'
@@ -313,6 +314,9 @@ function EditorPages({
 
   const banners = (
     <>
+      {rule !== null ? (
+        <PruneBanner kind="rule" ruleId={rule.id} enabled={rule.enabled} updatedAt={rule.updatedAt} />
+      ) : null}
       {editor.error !== null ? <RuleErrorBanner message={editor.error} /> : null}
       {problems.length > 0 ? (
         <RuleErrorBanner

@@ -322,6 +322,8 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.cooldownHint':
     'After a notification, the same rule stays quiet for this many seconds. 0 = no pause.',
   'v2.nc.rules.editor.cooldownLabel': 'Cooldown (s)',
+  'v2.nc.prune.device': 'Disabled on {{date}}: its last device (#{{id}}) was deleted.',
+  'v2.nc.prune.target': 'Disabled on {{date}}: its last delivery target ({{id}}) was deleted.',
   'v2.nc.rules.editor.create': 'Create rule',
   'v2.nc.rules.editor.createTitle': 'New rule',
   'v2.nc.rules.editor.crossing.any': 'Either',

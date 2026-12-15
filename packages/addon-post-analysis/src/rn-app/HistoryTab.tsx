@@ -12,7 +12,15 @@
 import { targetNameOf } from './nc-bucket-targets.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { DataList, DataListRow, useCapClient, useKitLanguage } from '@dominevo/viewer-kit'
+import {
+  DataList,
+  DataListRow,
+  SegmentedTabs,
+  useAuthHeaders,
+  useCapClient,
+  useHubUrl,
+  useKitLanguage,
+} from '@dominevo/viewer-kit'
 import { useDataTable, type TableFilterSelection } from '@dominevo/ui-library/headless'
 import {
   errorText,
@@ -23,7 +31,7 @@ import {
   type NcHistoryEntry,
   type NcTargetInstance,
 } from './nc-model.js'
-import { callNcAction, useNcAction, type NcData } from './nc-api.js'
+import { callNcAction, useNcAction, useNcRead, type NcData } from './nc-api.js'
 import { ActionButton, CardRow, Muted, Primary, SectionRoot } from './NcUi.js'
 import {
   applyHistoryPage,
@@ -31,6 +39,7 @@ import {
   historySelectionKey,
   selectionOfFilters,
 } from './history-paging.js'
+import { artifactThumbPath, NcGetArtifactAnswerSchema } from './nc-artifact-thumb.js'
 import { SheetFrame } from './SheetFrame.js'
 import {
   buildHistoryRows,
@@ -49,6 +58,8 @@ import { SPACING } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 import { useNow } from './use-now.js'
 
+type HistoryScope = 'mine' | 'everyone'
+
 const TICK_MS = 60_000
 const NO_INPUT = {}
 
@@ -56,12 +67,17 @@ export function HistoryTab({
   notifiers,
   bucketNames,
   cameras,
+  isAdmin,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
   readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: NcData<readonly NcCamera[]>
+  /** A confirmed administrator also gets the Mine / Everyone scope. */
+  readonly isAdmin: boolean
 }): React.JSX.Element {
   const t = useNcT()
+  const [scope, setScope] = useState<HistoryScope>('mine')
+  const everyone = isAdmin && scope === 'everyone'
   const language = useKitLanguage().resolved
   const client = useCapClient()
   const now = useNow(TICK_MS)
@@ -91,7 +107,7 @@ export function HistoryTab({
         const answer = await callNcAction(
           client,
           'nc.listHistory',
-          historyRequest(held, selection, pinnedNow.current, resume),
+          historyRequest(held, selection, pinnedNow.current, resume, everyone),
           NcHistoryAnswerSchema,
         )
         // An answer to a question the person has since changed is not shown.
@@ -109,7 +125,7 @@ export function HistoryTab({
         if (asked.current === ticket) setBusy(false)
       }
     },
-    [client],
+    [client, everyone],
   )
 
   const rows = useMemo(() => buildHistoryRows(entries ?? [], now), [entries, now])
@@ -153,6 +169,7 @@ export function HistoryTab({
   const selectionRef = useRef(selection)
   selectionRef.current = selection
   const selectionKey = historySelectionKey(selection)
+  // A new scope changes `load`, so the first page is asked again with it.
   useEffect(() => {
     void load(undefined, selectionRef.current)
   }, [load, selectionKey])
@@ -196,6 +213,17 @@ export function HistoryTab({
   return (
     <SectionRoot title={t('app.sections.history')} scroll={false}>
       <View style={styles.fill}>
+        {isAdmin ? (
+          <SegmentedTabs<HistoryScope>
+            testID="nc-history-scope"
+            options={[
+              { id: 'mine', label: t('app.history.scopeMine') },
+              { id: 'everyone', label: t('app.history.scopeEveryone') },
+            ]}
+            value={scope}
+            onChange={setScope}
+          />
+        ) : null}
         <DataList
           table={table}
           sortColumns={sortColumns}
@@ -212,20 +240,11 @@ export function HistoryTab({
           empty={{ icon: 'bell', title: cut ? t('app.history.cutEmpty') : t('app.history.none') }}
           onRowPress={setOpened}
           renderRow={(row: HistoryRow, fold) => (
-            <DataListRow
-              title={row.title}
-              titleLines={2}
-              subtitle={historyRowLine(row, fold.detail)}
-              thumbnail={{ glyph: 'bell' }}
-              status={historyTone(row.status)}
-              onPress={() => setOpened(row)}
-              badges={[
-                {
-                  label: t(`app.history.status.${row.status}`),
-                  tone: historyTone(row.status),
-                },
-                ...(row.error === undefined ? [] : [{ label: row.error, tone: 'danger' as const }]),
-              ]}
+            <HistoryListRow
+              row={row}
+              detail={fold.detail}
+              statusLabel={t(`app.history.status.${row.status}`)}
+              onOpen={setOpened}
             />
           )}
         />
@@ -275,6 +294,51 @@ export function HistoryTab({
         </SheetFrame>
       )}
     </SectionRoot>
+  )
+}
+
+/**
+ * One row: the delivery's still when it carried an artifact (read over `nc.getArtifact`, drawn with the hub
+ * address and credential of the host), else the bell. A missing record, a video without a poster or an image
+ * that fails to load falls back to the bell, never to a broken-image glyph.
+ */
+function HistoryListRow({
+  row,
+  detail,
+  statusLabel,
+  onOpen,
+}: {
+  readonly row: HistoryRow
+  readonly detail: string
+  readonly statusLabel: string
+  readonly onOpen: (row: HistoryRow) => void
+}): React.JSX.Element {
+  const client = useCapClient()
+  const hubUrl = useHubUrl()
+  const authHeaders = useAuthHeaders()
+  const artifact = useNcRead(row.artifactId === undefined ? null : `artifact:${row.artifactId}`, () =>
+    callNcAction(client, 'nc.getArtifact', { artifactId: row.artifactId }, NcGetArtifactAnswerSchema),
+  )
+  const path = artifactThumbPath(artifact.data?.artifact ?? null)
+  const uri = path === null ? undefined : hubUrl(path)
+  const headers = uri === undefined ? undefined : authHeaders(uri)
+  return (
+    <DataListRow
+      title={row.title}
+      titleLines={2}
+      subtitle={historyRowLine(row, detail)}
+      thumbnail={{
+        glyph: 'bell',
+        ...(uri === undefined ? {} : { uri }),
+        ...(headers === undefined ? {} : { headers }),
+      }}
+      status={historyTone(row.status)}
+      onPress={() => onOpen(row)}
+      badges={[
+        { label: statusLabel, tone: historyTone(row.status) },
+        ...(row.error === undefined ? [] : [{ label: row.error, tone: 'danger' as const }]),
+      ]}
+    />
   )
 }
 

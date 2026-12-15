@@ -27,6 +27,8 @@ export interface FamilyEditorFrameProps {
   readonly saveBlock: SaveBlockReason | undefined
   /** A hub refusal verbatim, or an app error already translated. */
   readonly error: string | null
+  /** Drawn above the error (the prune banner). */
+  readonly notice?: React.ReactNode
   readonly onSave: () => void
   readonly onClose: () => void
   readonly children: React.ReactNode
@@ -41,6 +43,7 @@ export function FamilyEditorFrame({
   isNew,
   saveBlock,
   error,
+  notice,
   onSave,
   onClose,
   children,
@@ -95,6 +98,7 @@ export function FamilyEditorFrame({
             {t('v2.nc.rules.editor.readOnly')}
           </Text>
         ) : null}
+        {notice}
         {error !== null ? <RuleErrorBanner message={error} /> : null}
         <View pointerEvents={readOnly ? 'none' : 'auto'}>{children}</View>
       </View>

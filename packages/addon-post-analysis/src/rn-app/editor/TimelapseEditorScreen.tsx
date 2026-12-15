@@ -31,6 +31,7 @@ import { EditorNotice } from './EditorNotice.js'
 import { targetOptionOf } from './RuleFormFields.js'
 import { useAdminVerdict, useNcTargets } from './editor-data.js'
 import { FamilyEditorFrame } from './FamilyEditorFrame.js'
+import { PruneBanner } from './PruneBanner.js'
 import { useFamilyWrites, useNcTimelapseRules } from './family-data.js'
 import { TimelapseFormSections } from './TimelapseFormSections.js'
 
@@ -177,6 +178,11 @@ function TimelapseEditorForm({
       isNew={rule === null}
       saveBlock={readOnly ? undefined : blockReason}
       error={ncErrorText(failure, t)}
+      notice={
+        rule !== null ? (
+          <PruneBanner kind="timelapse" ruleId={rule.id} enabled={rule.enabled} updatedAt={rule.updatedAt} />
+        ) : null
+      }
       onSave={save}
       onClose={onClose}
     >

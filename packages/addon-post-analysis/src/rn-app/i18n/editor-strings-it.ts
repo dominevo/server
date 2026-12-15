@@ -325,6 +325,8 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.cooldownHint':
     'Dopo un avviso, la stessa regola tace per questi secondi. 0 = nessuna pausa.',
   'v2.nc.rules.editor.cooldownLabel': 'Pausa (s)',
+  'v2.nc.prune.device': 'Disattivata il {{date}}: il suo ultimo dispositivo (#{{id}}) è stato eliminato.',
+  'v2.nc.prune.target': 'Disattivata il {{date}}: la sua ultima destinazione ({{id}}) è stata eliminata.',
   'v2.nc.rules.editor.create': 'Crea regola',
   'v2.nc.rules.editor.createTitle': 'Nuova regola',
   'v2.nc.rules.editor.crossing.any': 'Entrambe',

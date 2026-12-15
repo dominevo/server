@@ -3,7 +3,7 @@
  * page, a rule, or a rule's delivery history. Pure: it turns the raw query into a validated place and drops
  * what this person or this viewer cannot show (the Alarm page is admin only, "This phone" needs API 10).
  */
-import type { NcRole, NcSectionId, NcSettingsPageId } from './nc-model.js'
+import { NC_SECTIONS, type NcRole, type NcSectionId, type NcSettingsPageId } from './nc-model.js'
 
 export type NcRuleFamilyId = 'event' | 'timelapse' | 'summary'
 
@@ -18,7 +18,8 @@ export interface NcLaunch {
 
 export const NO_LAUNCH: NcLaunch = { section: null, settingsPage: null, rule: null, ruleHistory: null }
 
-const SECTIONS: readonly NcSectionId[] = ['history', 'rules', 'settings']
+/** Every section the app has: a new `NC_SECTIONS` row is a launch target with no edit here. */
+const SECTIONS: readonly NcSectionId[] = NC_SECTIONS.map((s) => s.id)
 const PAGES: readonly NcSettingsPageId[] = ['phone', 'targets', 'snooze', 'alarm']
 const FAMILIES: readonly NcRuleFamilyId[] = ['event', 'timelapse', 'summary']
 

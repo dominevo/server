@@ -233,3 +233,14 @@ describe('historyRowLine', () => {
     expect(historyRowLine(row('  \n '), 'fold')).toBe('fold')
   })
 })
+
+describe('the row picture', () => {
+  it('is the first artifact the delivery carried, none without one', () => {
+    const [withArt, without] = buildHistoryRows(
+      [entry('a', { artifactIds: ['art-1', 'art-2'] }), entry('b')],
+      NOW,
+    )
+    expect(withArt?.artifactId).toBe('art-1')
+    expect(without?.artifactId).toBeUndefined()
+  })
+})

@@ -77,6 +77,8 @@ export interface HistoryRow {
   readonly status: NcHistoryEntry['status']
   readonly createdAt: number
   readonly error: string | undefined
+  /** The first artifact the delivery carried: its still is the row's picture. */
+  readonly artifactId: string | undefined
   readonly age: HistoryAge
 }
 
@@ -98,6 +100,7 @@ export function buildHistoryRows(
     status: e.status,
     createdAt: e.createdAt,
     error: e.error,
+    artifactId: e.artifactIds?.[0],
     age: historyAge(e.createdAt, now),
   }))
 }

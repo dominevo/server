@@ -1,0 +1,45 @@
+/**
+ * nc-artifact-thumb — the picture on a History row. `nc.getArtifact` answers the artifact's record for any
+ * signed-in person; the picture is the record's own bytes when it is an image or a gif, and the poster
+ * companion of a video. Pure: the hub address and the credential are added by the host's `useHubUrl` and
+ * `useAuthHeaders` where the row draws.
+ */
+import { z } from 'zod'
+
+/** The fields of an artifact record this app reads. */
+export const NcArtifactThumbRecordSchema = z.object({
+  id: z.string().min(1),
+  mediaType: z.string(),
+  /** RELATIVE hub path for the bytes. */
+  downloadPath: z.string().min(1),
+  posterArtifactId: z.string().optional(),
+})
+export type NcArtifactThumbRecord = z.infer<typeof NcArtifactThumbRecordSchema>
+
+/** `nc.getArtifact` answers `null` when the row is gone (expired, deleted). */
+export const NcGetArtifactAnswerSchema = z.object({
+  artifact: NcArtifactThumbRecordSchema.nullable(),
+})
+
+/**
+ * The read path of a sibling artifact (the poster of a video), derived from the record's own path by
+ * swapping the last segment; the record is the authority on where its bytes live. A `?query` tail belongs
+ * to the record, not to its poster.
+ */
+export function siblingArtifactPath(downloadPath: string, artifactId: string): string | null {
+  if (artifactId.length === 0) return null
+  const path = downloadPath.split('?')[0] ?? ''
+  const cut = path.lastIndexOf('/')
+  return cut < 0 ? null : `${path.slice(0, cut + 1)}${artifactId}`
+}
+
+/**
+ * The path of the still a row draws, or `null` when there is none (a video without a poster draws the
+ * icon, never a video element on a list row).
+ */
+export function artifactThumbPath(record: NcArtifactThumbRecord | null): string | null {
+  if (record === null) return null
+  if (record.mediaType === 'image' || record.mediaType === 'gif') return record.downloadPath
+  if (record.posterArtifactId === undefined) return null
+  return siblingArtifactPath(record.downloadPath, record.posterArtifactId)
+}

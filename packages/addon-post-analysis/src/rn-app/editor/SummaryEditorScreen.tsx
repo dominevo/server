@@ -32,6 +32,7 @@ import { EditorNotice } from './EditorNotice.js'
 import { targetOptionOf } from './RuleFormFields.js'
 import { useAdminVerdict, useNcTargets } from './editor-data.js'
 import { FamilyEditorFrame } from './FamilyEditorFrame.js'
+import { PruneBanner } from './PruneBanner.js'
 import { useFamilyWrites, useNcSummaryRules } from './family-data.js'
 import { SummaryFormSections } from './SummaryFormSections.js'
 
@@ -177,6 +178,11 @@ function SummaryEditorForm({
       isNew={rule === null}
       saveBlock={readOnly ? undefined : blockReason}
       error={ncErrorText(failure, t)}
+      notice={
+        rule !== null ? (
+          <PruneBanner kind="summary" ruleId={rule.id} enabled={rule.enabled} updatedAt={rule.updatedAt} />
+        ) : null
+      }
       onSave={save}
       onClose={onClose}
     >
