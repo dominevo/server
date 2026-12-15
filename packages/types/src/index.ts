@@ -3354,9 +3354,11 @@ export {
   clampToCaps,
   decideMember,
   escalationNeeded,
+  GroupLookSchema,
   GroupMemberFilterSchema,
   GroupMemberSchema,
   GroupMemberWhenSchema,
+  groupFaceOf,
   groupMembersOf,
   NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
@@ -3370,6 +3372,7 @@ export {
   shapeForMember,
 } from './notification/notifier-group.js'
 export type {
+  GroupLook,
   GroupMember,
   GroupMemberFilter,
   GroupMembersRead,

@@ -44,12 +44,12 @@ import {
   vocabTextFor,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
-import type { MintLiveViewGrantResult } from './live-view-grant.js'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcVerdictSourceMedia } from './action-token.js'
 import { deliverableNotification } from './deliverable-fields.js'
 import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
+import type { MintLiveViewGrantResult } from './live-view-grant.js'
 import { localizedRowParams } from './localized-text-params.js'
 import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
 
@@ -60,11 +60,11 @@ export type { NcConfirmGateInput } from './confirm-gate.js'
 
 import { ALERT_OPEN_BUTTON_ID } from './alert-action-buttons.js'
 import {
+  durationText,
   NC_EMPTY_CYCLE_VARS,
   NC_UNKNOWN_CYCLE_FACTS,
   type NcApplianceCycleFacts,
   type NcResolveApplianceCycleFacts,
-  durationText,
   ncApplianceCycleVars,
   ruleCycleFloorReason,
 } from './appliance-cycle.js'
@@ -99,6 +99,7 @@ import {
   readOutboxGroup,
 } from './grouped/grouped-payload.js'
 import { ncGroupSubjectText } from './grouped/grouped-text.js'
+import { lockPrincipalVars } from './lock-principal-vars.js'
 import {
   anchorFellBack,
   mediaAnchor,
@@ -147,7 +148,6 @@ import {
   type NcSensorDwellFact,
   type NcSystemEventSubject,
 } from './rule-engine.js'
-import { lockPrincipalVars } from './lock-principal-vars.js'
 import { localizedSensorState, sensorStateToken } from './sensor-state-label.js'
 import {
   type MosaicRenderRequest,
@@ -261,6 +261,11 @@ export interface NcTargetRef {
   readonly fields?: readonly NotificationField[]
   /** The KIND declares the `live-grant` attachment (`caps.attachments.mediaTypes`). Absent = no. */
   readonly liveGrant?: boolean
+  /**
+   * A group's members, by target id (`group` kind only). A live view through a group is minted
+   * per member, for that member's owner (planning#1259); absent = not a group.
+   */
+  readonly memberIds?: readonly string[]
 }
 
 /**
@@ -275,6 +280,18 @@ export interface NcTargetRef {
  */
 /** A held live grant is reused only while it has at least this long left: a push must not arrive dead. */
 const LIVE_GRANT_REUSE_MIN_REMAINING_MS = 60_000
+
+/** What a delivery's live-view step returns: its own attachments, a group's per member, or why none. */
+interface LiveGrantResult {
+  readonly attachments: readonly NcNotificationAttachment[]
+  readonly memberAttachments?: Readonly<Record<string, readonly NcNotificationAttachment[]>>
+  readonly omitted?: NcLiveOmittedReason
+}
+
+/** One grant per (row, target): a retry of a row reuses each target's own grant. */
+function liveGrantKey(entry: NcOutboxEntry, target: NcTargetRef): string {
+  return `${entry.id}\u0000${target.id}`
+}
 
 /** What the live-grant minter is told about one delivery. */
 export interface NcLiveGrantRequest {
@@ -370,6 +387,11 @@ export interface NcNotificationInput {
    */
   readonly actions?: ReadonlyArray<NotificationAction>
   readonly attachments?: ReadonlyArray<NcNotificationAttachment>
+  /**
+   * A group's members' own attachments by member target id: each member's live-view grant, minted
+   * for that member's owner. The group appends a member's entries to its attachments (planning#1259).
+   */
+  readonly memberAttachments?: Readonly<Record<string, ReadonlyArray<NcNotificationAttachment>>>
   /** Declared delivery parameters the rule set for THIS target (D938). */
   readonly delivery?: Readonly<Record<string, DeliveryParamValue>>
   /** What the notification is about (rule, event kind, class) plus a system event's own data. */
@@ -2258,11 +2280,53 @@ export class NcDispatcher {
   private async liveGrantAttachment(
     entry: NcOutboxEntry,
     target: NcTargetRef,
-  ): Promise<{
-    readonly attachments: readonly NcNotificationAttachment[]
-    readonly omitted?: NcLiveOmittedReason
-  }> {
+  ): Promise<LiveGrantResult> {
     if (entry.payload.mediaLive !== true) return { attachments: [] }
+    if (target.memberIds !== undefined) return this.groupLiveGrants(entry, target)
+    return this.liveGrantOf(entry, target)
+  }
+
+  /**
+   * A live view through a group (planning#1259): each member that can show one gets its OWN grant,
+   * minted for that member's owner by the same per-target rule a direct send follows. The group
+   * itself carries none; a member that cannot (kind, no owner, no endpoint) is named in the log
+   * by that rule and the others are unaffected. The row reports a reason only when no member got one.
+   */
+  private async groupLiveGrants(
+    entry: NcOutboxEntry,
+    group: NcTargetRef,
+  ): Promise<LiveGrantResult> {
+    const memberAttachments: Record<string, readonly NcNotificationAttachment[]> = {}
+    let firstOmitted: NcLiveOmittedReason | undefined
+    for (const memberId of group.memberIds ?? []) {
+      let member: NcTargetRef | null = null
+      try {
+        member = await this.resolveTarget(memberId)
+      } catch (err) {
+        this.deps.logger.info('notification goes without its live view', {
+          tags: { deviceId: entry.deviceId },
+          meta: {
+            ruleId: entry.ruleId,
+            groupId: group.id,
+            targetId: memberId,
+            reason: 'mint-failed',
+            error: String(err),
+          },
+        })
+        firstOmitted ??= 'mint-failed'
+        continue
+      }
+      if (member === null || !member.enabled) continue
+      const live = await this.liveGrantOf(entry, member)
+      if (live.attachments.length > 0) memberAttachments[member.id] = live.attachments
+      else firstOmitted ??= live.omitted
+    }
+    if (Object.keys(memberAttachments).length > 0) return { attachments: [], memberAttachments }
+    return { attachments: [], ...(firstOmitted !== undefined ? { omitted: firstOmitted } : {}) }
+  }
+
+  /** The live-view attachment ONE target gets: the kind, an owner, an endpoint, each a named miss. */
+  private async liveGrantOf(entry: NcOutboxEntry, target: NcTargetRef): Promise<LiveGrantResult> {
     const omit = (reason: NcLiveOmittedReason, error?: string) => {
       this.deps.logger.info('notification goes without its live view', {
         tags: { deviceId: entry.deviceId },
@@ -2279,7 +2343,8 @@ export class NcDispatcher {
     if (target.ownerUserId === undefined) return omit('no-owner')
     const mint = this.deps.buildLiveGrant
     if (mint === undefined) return omit('no-public-endpoint')
-    const reusable = this.reusableLiveGrant(entry)
+    const grantKey = liveGrantKey(entry, target)
+    const reusable = this.reusableLiveGrant(grantKey)
     if (reusable !== null) {
       this.deps.logger.info('notification reuses its live view grant on retry', {
         tags: { deviceId: entry.deviceId },
@@ -2300,7 +2365,7 @@ export class NcDispatcher {
         targetId: target.id,
       })
       if (!grant.ok) return omit(grant.reason)
-      this.rowLiveGrants.set(entry.id, {
+      this.rowLiveGrants.set(grantKey, {
         grantId: grant.grantId,
         url: grant.url,
         expiresAt: grant.expiresAt,
@@ -2330,13 +2395,13 @@ export class NcDispatcher {
    * bounds the map by the rows sent inside one grant window.
    */
   private reusableLiveGrant(
-    entry: NcOutboxEntry,
+    grantKey: string,
   ): { readonly grantId: string; readonly url: string; readonly expiresAt: number } | null {
     const now = this.now()
-    for (const [rowId, held] of this.rowLiveGrants) {
-      if (rowId !== entry.id && held.expiresAt <= now) this.rowLiveGrants.delete(rowId)
+    for (const [heldKey, held] of this.rowLiveGrants) {
+      if (heldKey !== grantKey && held.expiresAt <= now) this.rowLiveGrants.delete(heldKey)
     }
-    const held = this.rowLiveGrants.get(entry.id)
+    const held = this.rowLiveGrants.get(grantKey)
     if (held === undefined) return null
     if (
       held.expiresAt - now > LIVE_GRANT_REUSE_MIN_REMAINING_MS &&
@@ -2344,7 +2409,7 @@ export class NcDispatcher {
     ) {
       return held
     }
-    this.rowLiveGrants.delete(entry.id)
+    this.rowLiveGrants.delete(grantKey)
     return null
   }
 
@@ -2764,6 +2829,9 @@ export class NcDispatcher {
         ...contentMetadataOf(entry),
       },
       ...(attachments.length > 0 ? { attachments } : {}),
+      ...(live.memberAttachments !== undefined
+        ? { memberAttachments: live.memberAttachments }
+        : {}),
       ...(actions.length > 0 ? { actions } : {}),
     }
     return {

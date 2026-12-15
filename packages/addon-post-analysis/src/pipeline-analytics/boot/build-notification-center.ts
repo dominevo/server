@@ -767,7 +767,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           // `attachments` and `actions` are copied out of their readonly types:
           // the cap's Zod-inferred input wants mutable arrays, and spreading is
           // the whole conversion.
-          const { attachments, actions, ...notification } = input.notification
+          const { attachments, actions, memberAttachments, ...notification } = input.notification
           return api.notificationOutput.send.mutate({
             addonId: input.addonId,
             targetId: input.targetId,
@@ -775,6 +775,13 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
               ...notification,
               ...(attachments !== undefined ? { attachments: [...attachments] } : {}),
               ...(actions !== undefined ? { actions: [...actions] } : {}),
+              ...(memberAttachments !== undefined
+                ? {
+                    memberAttachments: Object.fromEntries(
+                      Object.entries(memberAttachments).map(([id, list]) => [id, [...list]]),
+                    ),
+                  }
+                : {}),
             },
           })
         },

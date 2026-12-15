@@ -4,11 +4,12 @@
  * twice, and when a member is itself a group (nesting is never delivered; the send skips it as well).
  */
 import {
+  GroupLookSchema,
   type GroupMember,
-  type IIntegrationInstancesProvider,
   GroupMemberSchema,
-  type NotificationTargetInstancesSpec,
+  type IIntegrationInstancesProvider,
   NOTIFIER_GROUP_KIND,
+  type NotificationTargetInstancesSpec,
 } from '@dominevo/types'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 
@@ -51,6 +52,18 @@ export function validateGroupMembers(
   return members
 }
 
+/** The look of a form body (icon, colour), or the reason it cannot be saved. */
+export function validateGroupLook(config: Readonly<Record<string, unknown>>): void {
+  const look = Object.fromEntries(
+    ['glyph', 'color'].flatMap((key) =>
+      config[key] === undefined || config[key] === '' ? [] : [[key, config[key]]],
+    ),
+  )
+  if (!GroupLookSchema.safeParse(look).success) {
+    throw new Error('A group look needs a known icon and a #RRGGBB colour')
+  }
+}
+
 /** The save rule that needs no other record: rows readable, no duplicate. Nesting is checked against the store. */
 const NO_GROUPS: ReadonlySet<string> = new Set()
 
@@ -67,6 +80,7 @@ export function groupInstancesSpec(deps: GroupInstancesDeps): NotificationTarget
     validate: ({ kind, config }) => {
       if (kind !== NOTIFIER_GROUP_KIND) return undefined
       validateGroupMembers(config, NO_GROUPS)
+      validateGroupLook(config)
       return undefined
     },
   }

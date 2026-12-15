@@ -21,18 +21,19 @@ import {
   type GroupMember,
   type GroupMemberOutcome,
   type GroupSkipReason,
+  groupFaceOf,
   groupMembersOf,
+  hostTimeZone,
   type INotificationOutputProvider,
   type IScopedLogger,
-  type Notification,
   NOTIFIER_GROUP_KIND,
+  type Notification,
   type NotificationTargetRef,
   type NotificationTargetStore,
   type SendResult,
   type SiteModesReading,
-  siteOfModes,
-  hostTimeZone,
   shapeForMember,
+  siteOfModes,
   type Target,
   type TargetKind,
   type TargetKindCaps,
@@ -100,6 +101,26 @@ const CANNED: Notification = {
   body: 'This is a Dominevo test notification.',
   format: 'text',
   priority: 3,
+}
+
+/**
+ * What ONE member is handed (planning#1259): the notification with the member's own attachments
+ * (a live-view grant minted for that member's owner) appended, the map itself never forwarded, and
+ * the group's face on it only when the member's kind shows a sender face (`caps.senderFace`).
+ */
+function notificationForMember(
+  group: Target,
+  member: GroupMember,
+  notification: Notification,
+  ownCaps: TargetKindCaps | undefined,
+): Notification {
+  const { memberAttachments, face: _upstreamFace, ...rest } = notification
+  const own = memberAttachments?.[member.targetId] ?? []
+  return {
+    ...rest,
+    ...(own.length > 0 ? { attachments: [...(rest.attachments ?? []), ...own] } : {}),
+    ...(ownCaps?.senderFace === true ? { face: groupFaceOf(group) } : {}),
+  }
 }
 
 function summary(outcomes: readonly MemberOutcome[]): string {
@@ -209,8 +230,11 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     if (deps.ledger.isThrottled(group.id, member.targetId, member.throttleSec)) {
       return skip('throttled')
     }
-    const shaped = shapeForMember(member, notification)
     const ownCaps = byKind.get(target.kind)
+    const shaped = shapeForMember(
+      member,
+      notificationForMember(group, member, notification, ownCaps),
+    )
     try {
       const result = await deps.sendToMember({
         addonId: target.addonId,

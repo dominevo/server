@@ -10,8 +10,10 @@
  */
 import {
   deliverableFields,
+  groupMembersOf,
   type InstanceSource,
   instancesOfCap,
+  NOTIFIER_GROUP_KIND,
   type TargetKind,
 } from '@dominevo/types'
 import type { NcTargetRef, NcUnreadableHolder } from '../../notification-center/dispatcher.js'
@@ -55,6 +57,10 @@ export async function readNcTargets(
       ...(declared !== undefined ? { maxActions: declared.caps.actions } : {}),
       ...(declared?.caps.attachments.mediaTypes.includes('live-grant') === true
         ? { liveGrant: true as const }
+        : {}),
+      // A group's members, so a live view is minted per member (planning#1259).
+      ...(kind.id === NOTIFIER_GROUP_KIND
+        ? { memberIds: groupMembersOf(instance.formValues).members.map((m) => m.targetId) }
         : {}),
       // #483: what this target delivers, from its kind's ONE declaration.
       ...(declared !== undefined ? { fields: deliverableFields(declared.caps) } : {}),

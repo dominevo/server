@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { buildAppNotificationOutput } from '../notify/app-notification-output.js'
 import { appTargetId, DOMINEVO_APP_KIND } from '../notify/app-target-kind.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
+import type { BucketPushIdentity } from '../push/push-payload.js'
 import { spyLogger } from './push-test-support.js'
 
 const NOTIFICATION: Notification = {
@@ -25,7 +26,13 @@ const NOTIFICATION: Notification = {
 
 function setup(result: PushSendResult = { status: 'sent', trimmed: false }) {
   const logger = spyLogger()
-  const send = vi.fn(async (_deviceId: number, _n: Notification): Promise<PushSendResult> => result)
+  const send = vi.fn(
+    async (
+      _deviceId: number,
+      _n: Notification,
+      _face?: BucketPushIdentity,
+    ): Promise<PushSendResult> => result,
+  )
   const provider = buildAppNotificationOutput({
     addonId: 'provider-personal-devices',
     logger,
@@ -120,5 +127,30 @@ describe('dominevo-app notification output', () => {
     await provider.testTarget({ targetId: appTargetId(31) })
     expect(send.mock.calls[0]?.[0]).toBe(31)
     expect(send.mock.calls[0]?.[1].body.length).toBeGreaterThan(0)
+  })
+})
+
+describe('dominevo-app group face (planning#1259)', () => {
+  it('hands the face a group put on the notification to the push as the sender identity', async () => {
+    const { provider, send } = setup()
+    await provider.send({
+      targetId: appTargetId(31),
+      notification: {
+        ...NOTIFICATION,
+        face: { id: 'g-1', name: 'Famiglia', glyph: 'home', color: '#10B981' },
+      },
+    })
+    expect(send.mock.calls[0]?.[2]).toEqual({
+      id: 'g-1',
+      name: 'Famiglia',
+      glyph: 'home',
+      color: '#10B981',
+    })
+  })
+
+  it('declares that the kind shows a sender face', async () => {
+    const { provider } = setup()
+    const kinds = await provider.listTargetKinds({})
+    expect(kinds[0]?.caps.senderFace).toBe(true)
   })
 })

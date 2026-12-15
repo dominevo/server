@@ -1,0 +1,125 @@
+/**
+ * A group's face and per-member live view (planning#1259).
+ *
+ * Disarm: drop `notificationForMember` and the app member gets no face and no member grant, and
+ * `memberAttachments` leaks to the member; drop the `senderFace` check and the chat member gets a face.
+ */
+import type {
+  IScopedLogger,
+  Notification,
+  NotificationTargetRef,
+  SendResult,
+  Target,
+  TargetKindCaps,
+} from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import { GROUP_CAPS } from '../group-descriptor.js'
+import { createGroupNotificationOutputProvider } from '../group-notification-output.js'
+import { MemberLedger } from '../member-ledger.js'
+
+const logger: IScopedLogger = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+  child: () => logger,
+  withTags: () => logger,
+}
+
+const APP_CAPS: TargetKindCaps = { ...GROUP_CAPS, senderFace: true }
+const CHAT_CAPS: TargetKindCaps = { ...GROUP_CAPS }
+
+const NOTIFICATION: Notification = {
+  title: 'Door',
+  body: 'Papa is back',
+  format: 'text',
+  priority: 3,
+  eventId: 'evt-1',
+  attachments: [{ mediaType: 'image', url: '/a.jpg' }],
+  memberAttachments: {
+    'phone-a': [{ mediaType: 'live-grant', url: 'https://hub/grant-a' }],
+    'phone-b': [{ mediaType: 'live-grant', url: 'https://hub/grant-b' }],
+  },
+}
+
+function ref(id: string, kind: string): NotificationTargetRef {
+  return { id, name: id, kind, addonId: `addon-${kind}`, enabled: true }
+}
+
+const famiglia: Target = {
+  id: '238084fd-c2ea-4281-9690-0356efc0c40f',
+  name: 'Famiglia',
+  kind: 'group',
+  addonId: 'core-notifier',
+  enabled: true,
+  config: {
+    glyph: 'home',
+    color: '#10B981',
+    members: [{ targetId: 'phone-a' }, { targetId: 'phone-b' }, { targetId: 'chat' }],
+  },
+}
+
+async function run(config: Target['config'] = famiglia.config) {
+  const sent: { targetId: string; notification: Notification }[] = []
+  const group: Target = { ...famiglia, config }
+  const { provider } = createGroupNotificationOutputProvider({
+    store: { list: async () => [group], getById: async () => group },
+    listTargets: async () => ({
+      targets: [
+        ref('phone-a', 'dominevo-app'),
+        ref('phone-b', 'dominevo-app'),
+        ref('chat', 'zentik'),
+      ],
+      unreadable: [],
+    }),
+    listMemberKinds: async () => [
+      { kind: 'dominevo-app', caps: APP_CAPS },
+      { kind: 'zentik', caps: CHAT_CAPS },
+    ],
+    sendToMember: async (input): Promise<SendResult> => {
+      sent.push({ targetId: input.targetId, notification: input.notification })
+      return { success: true }
+    },
+    readAlarmState: async () => null,
+    ledger: new MemberLedger({ now: () => 0 }),
+    now: () => 0,
+    logger,
+  })
+  await provider.send({ targetId: group.id, notification: NOTIFICATION })
+  return sent
+}
+
+describe('group face and member live view', () => {
+  it('puts the group id, name, glyph and colour on an app member, and none on a member that shows no face', async () => {
+    const sent = await run()
+    const app = sent.find((s) => s.targetId === 'phone-a')?.notification
+    expect(app?.face).toEqual({
+      id: famiglia.id,
+      name: 'Famiglia',
+      glyph: 'home',
+      color: '#10B981',
+    })
+    expect(sent.find((s) => s.targetId === 'chat')?.notification.face).toBeUndefined()
+  })
+
+  it('falls back to the default colour and no icon when the group chose none', async () => {
+    const sent = await run({ members: famiglia.config['members'] })
+    expect(sent[0]?.notification.face).toEqual({
+      id: famiglia.id,
+      name: 'Famiglia',
+      color: '#3B82F6',
+    })
+  })
+
+  it('hands each member only its own grant, and never forwards the map', async () => {
+    const sent = await run()
+    const live = (id: string): string[] =>
+      (sent.find((s) => s.targetId === id)?.notification.attachments ?? [])
+        .filter((a) => a.mediaType === 'live-grant')
+        .map((a) => a.url ?? '')
+    expect(live('phone-a')).toEqual(['https://hub/grant-a'])
+    expect(live('phone-b')).toEqual(['https://hub/grant-b'])
+    expect(live('chat')).toEqual([])
+    for (const s of sent) expect(s.notification.memberAttachments).toBeUndefined()
+  })
+})

@@ -10,16 +10,18 @@
  */
 import { z } from 'zod'
 import { AlarmStateSchema } from '../capabilities/alarm-panel.cap.js'
-import type { Notification } from '../interfaces/notification.js'
 import {
   type GroupMemberOutcome,
   type GroupSkipReason,
+  type NotificationFace,
   type NotificationField,
   NotificationFieldSchema,
   type TargetKindCaps,
 } from '../capabilities/notification-output.cap.js'
 import { NcScheduleSchema } from '../capabilities/notification-rules.cap.js'
+import type { Notification } from '../interfaces/notification.js'
 import type { TimeSite } from '../time/time-spec.js'
+import { BUCKET_DEFAULT_COLOR, BucketColorSchema, BucketGlyphSchema } from './buckets.js'
 import { isScheduleActive } from './schedule.js'
 
 /** The target kind a group is. */
@@ -105,6 +107,36 @@ export const GroupMemberSchema = z.object({
   onlyIfUndelivered: z.array(z.string().min(1)).min(1).optional(),
 })
 export type GroupMember = z.infer<typeof GroupMemberSchema>
+
+/**
+ * The LOOK of a group (planning#1259): an icon from the bucket glyph list and a `#RRGGBB` colour,
+ * both optional, stored in the group's config beside `members`. The name is the group's own.
+ */
+export const GroupLookSchema = z.object({
+  glyph: BucketGlyphSchema.optional(),
+  color: BucketColorSchema.optional(),
+})
+export type GroupLook = z.infer<typeof GroupLookSchema>
+
+/**
+ * The sender face a group's push wears: its id (the phone files the push under it), its name, its
+ * glyph and its colour (the bucket default when none was chosen). An unreadable look field is
+ * left out, never guessed.
+ */
+export function groupFaceOf(group: {
+  readonly id: string
+  readonly name: string
+  readonly config: Readonly<Record<string, unknown>>
+}): NotificationFace {
+  const glyph = BucketGlyphSchema.safeParse(group.config['glyph'])
+  const color = BucketColorSchema.safeParse(group.config['color'])
+  return {
+    id: group.id,
+    name: group.name,
+    ...(glyph.success ? { glyph: glyph.data } : {}),
+    color: color.success ? color.data : BUCKET_DEFAULT_COLOR,
+  }
+}
 
 /** The members a group's config holds, and how many rows could not be read. */
 export interface GroupMembersRead {

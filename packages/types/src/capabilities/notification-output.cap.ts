@@ -1,6 +1,7 @@
 import { z } from 'zod'
-import { NotificationCategorySchema } from '../notification/category.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
+import { BucketColorSchema, BucketGlyphSchema } from '../notification/buckets.js'
+import { NotificationCategorySchema } from '../notification/category.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
 /**
@@ -252,6 +253,20 @@ export const DeliveryParamSchema = z.object({
 export type DeliveryParam = z.infer<typeof DeliveryParamSchema>
 
 /**
+ * The sender identity a notification asks a push channel to show (planning#1259): a notification
+ * group's name, icon and colour, in the shape a bucket's face had. `id` files the push under the
+ * group (the phone's thread and sender id). A kind that has no face for a sender ignores it.
+ */
+export const NotificationFaceSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  /** Absent: the face has no icon, and the phone draws the sender's initials. */
+  glyph: BucketGlyphSchema.optional(),
+  color: BucketColorSchema,
+})
+export type NotificationFace = z.infer<typeof NotificationFaceSchema>
+
+/**
  * The canonical notification. `body` is the only hard field (Apprise model).
  * `priority` is a 5-level ORDINAL (1=lowest … 3=normal(default) … 5=urgent),
  * NOT a fixed severity enum — each kind declares its own `caps.levels` and
@@ -276,6 +291,14 @@ export const NotificationSchema = z.object({
    * It drives the sender identity, the grouping and the default audience. Absent means `system`.
    */
   category: NotificationCategorySchema.optional(),
+  /** The sender face a group puts on what it fans out (planning#1259). */
+  face: NotificationFaceSchema.optional(),
+  /**
+   * Attachments that belong to ONE member of a group, by member target id: the live-view grant is
+   * minted for that member's owner (planning#1259). The group appends a member's entries to its own
+   * attachments and never forwards the map.
+   */
+  memberAttachments: z.record(z.string(), z.array(AttachmentSchema)).optional(),
   deviceId: z.number().optional(),
   eventId: z.string().optional(),
   /**
@@ -375,6 +398,11 @@ export const TargetKindCapsSchema = z.object({
    * stays a link to the confirm page.
    */
   actionUnlock: z.boolean().optional(),
+  /**
+   * Whether this kind shows a sender face (`Notification.face`): a group puts its name, icon and
+   * colour only on members that declare it (planning#1259). `.optional()`; absent reads as false.
+   */
+  senderFace: z.boolean().optional(),
   levels: z.array(TargetKindLevelSchema),
   format: z.array(NotificationFormatSchema),
   clickUrl: z.boolean(),

@@ -2,33 +2,32 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
   type AddonInitResult,
-  BUCKET_TARGET_KIND,
   addonRoutesCapability,
-  buildAddonRouteProvider,
+  armRemovalReconcile,
   BaseDeviceProvider,
+  BUCKET_TARGET_KIND,
+  buildAddonRouteProvider,
   type ConfigUISchema,
   type CreateDeviceSpec,
+  createEvent,
   type DeviceConstructor,
   DeviceType,
   isSecretMarker,
+  deviceRemovalHookCapability,
+  doorbellCallCapability,
+  EventCategory,
   type IDevice,
   type IPersonalDeviceAppProvider,
-  type PersonalDeviceRegisterInput,
-  armRemovalReconcile,
-  EventCategory,
-  createEvent,
-  deviceRemovalHookCapability,
   integrationInstancesCapability,
   notificationBucketsCapability,
   notificationOutputCapability,
-  doorbellCallCapability,
+  type PersonalDeviceRegisterInput,
   personalDeviceAppCapability,
 } from '@dominevo/types'
 import { installedCatalogLookup } from '@dominevo/types/node'
 import { BucketFanout } from './buckets/bucket-fanout.js'
-import { externalPostOf } from './buckets/external-post.js'
-import { personalDeviceBucketRecordKinds } from './buckets/bucket-records.js'
 import { BucketPostStore } from './buckets/bucket-post-store.js'
+import { personalDeviceBucketRecordKinds } from './buckets/bucket-records.js'
 import {
   BucketSendLimiter,
   SENDER_SEND_BURST,
@@ -36,41 +35,42 @@ import {
 } from './buckets/bucket-send-limiter.js'
 import { BucketService } from './buckets/bucket-service.js'
 import { BucketStore } from './buckets/bucket-store.js'
+import { externalPostOf } from './buckets/external-post.js'
 import { CallPushSender } from './call/call-push-sender.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
-import { SelfTestCallService } from './call/self-test-call.js'
 import { readDoorbellCallTexts } from './call/doorbell-call-texts.js'
 import {
-  type CameraDeviceLookup,
   armDoorbellCalls,
   buildCallReplies,
+  type CameraDeviceLookup,
   callerCanView,
   cameraOf,
 } from './call/doorbell-call-wiring.js'
+import { SelfTestCallService } from './call/self-test-call.js'
+import { PersonalDevice } from './devices/personal-device.js'
+import { appKindIconRoutes, PERSONAL_DEVICES_ROUTE_ID } from './notify/app-kind-icon.js'
 import {
   APP_TARGET_TEST_NOTIFICATION,
   buildAppNotificationOutput,
   sendResultOf,
 } from './notify/app-notification-output.js'
-import { DOMINEVO_APP_KIND } from './notify/app-target-kind.js'
-import { PERSONAL_DEVICES_ROUTE_ID, appKindIconRoutes } from './notify/app-kind-icon.js'
 import { buildAppTargetInstances } from './notify/app-target-instances.js'
-import { PersonalDevice } from './devices/personal-device.js'
+import { DOMINEVO_APP_KIND } from './notify/app-target-kind.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 import { personalDeviceRegistry } from './personal-device-registry.js'
 import { PersonalDeviceService } from './personal-device-service.js'
-import { MoreStore } from './push/more-store.js'
 import { moreRoutes } from './push/more-route.js'
 import { pushActionRoutes } from './push/push-action-route.js'
 import { newPushActionKey } from './push/push-action-token.js'
+import { MoreStore } from './push/more-store.js'
 import { PersonalPushService } from './push/personal-push-service.js'
 import { PushHubId, personalDevicePushHubRecordKinds } from './push/push-hub-id.js'
 import { personalDevicePushRecordKinds } from './push/push-record-kinds.js'
-import { PUBLIC_RELAY_BASE_URL } from './push/relay-config.js'
 import { PushRegistrationStore } from './push/push-registration-store.js'
 import { RelayClient } from './push/relay-client.js'
+import { PUBLIC_RELAY_BASE_URL } from './push/relay-config.js'
 import { buildPersonalDeviceRemovalHook } from './removal-hook.js'
 
 /**
@@ -270,7 +270,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const appOutput = buildAppNotificationOutput({
       addonId: this.addonId,
       logger: this.ctx.logger,
-      send: (deviceId, notification) => push.send(deviceId, notification),
+      send: (deviceId, notification, face) => push.send(deviceId, notification, face),
       buckets: { get: (id) => bucketStore.get(id), deliver: (b, n) => fanout.deliver(b, n) },
     })
     const iconRoutes = buildAddonRouteProvider(PERSONAL_DEVICES_ROUTE_ID, [

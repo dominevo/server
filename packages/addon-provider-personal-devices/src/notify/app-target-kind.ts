@@ -64,6 +64,8 @@ const APP_KIND_CAPS: TargetKind['caps'] = {
   },
   actions: 99, // unbounded: the push fallback (planning#1261) sheds actions only as a last resort
   actionIcons: false,
+  // A group's push wears the group's name, icon and colour as its sender (planning#1259).
+  senderFace: true,
   levels: [],
   format: ['text'],
   clickUrl: true,

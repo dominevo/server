@@ -1431,6 +1431,8 @@ export {
   GroupMemberOutcomeSchema,
   type GroupSkipReason,
   GroupSkipReasonSchema,
+  type NotificationFace,
+  NotificationFaceSchema,
   type SendResult,
   SendResultSchema,
   type Target,

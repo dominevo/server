@@ -1,17 +1,18 @@
 import {
-  type INotificationOutputProvider,
-  type NotificationBucket,
-  type RecipientTarget,
   audienceOfTarget,
   bucketIdOfTarget,
-  legacySystemBucketRoute,
+  type INotificationOutputProvider,
   type IScopedLogger,
+  legacySystemBucketRoute,
   type Notification,
-  type SendResult,
+  type NotificationBucket,
   prepareNotification,
+  type RecipientTarget,
+  type SendResult,
 } from '@dominevo/types'
 import type { BucketDeliveryReport } from '../buckets/bucket-fanout.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
+import type { BucketPushIdentity } from '../push/push-payload.js'
 import {
   deviceIdOfAppTarget,
   dominevoAppTargetKind,
@@ -22,7 +23,11 @@ import {
 export interface AppNotificationOutputPorts {
   readonly addonId: string
   readonly logger: IScopedLogger
-  send(deviceId: number, notification: Notification): Promise<PushSendResult>
+  send(
+    deviceId: number,
+    notification: Notification,
+    face?: BucketPushIdentity,
+  ): Promise<PushSendResult>
   /** The bucket targets; absent when the addon contributes none. */
   readonly buckets?: {
     get(bucketId: string): Promise<NotificationBucket | null>
@@ -133,7 +138,17 @@ export function buildAppNotificationOutput(
       })
     }
     try {
-      const result = sendResultOf(await ports.send(deviceId, notification))
+      // A group puts its own face on what it fans out: the push is filed under the group.
+      const face: BucketPushIdentity | undefined =
+        raw.face === undefined
+          ? undefined
+          : {
+              id: raw.face.id,
+              name: raw.face.name,
+              ...(raw.face.glyph === undefined ? {} : { glyph: raw.face.glyph }),
+              color: raw.face.color,
+            }
+      const result = sendResultOf(await ports.send(deviceId, notification, face))
       return { ...result, renderedAs: prepared.renderedAs }
     } catch (err: unknown) {
       ports.logger.warn('dominevo-app push threw', {

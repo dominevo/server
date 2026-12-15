@@ -4,10 +4,11 @@
  * name, a switch and the `members` rows, and every member keeps its own credentials.
  */
 import {
+  BUCKET_GLYPHS,
   NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
-  notificationTargetKinds,
   type NotificationTargetRecordKind,
+  notificationTargetKinds,
   type TargetKind,
   type TargetKindCaps,
 } from '@dominevo/types'
@@ -16,6 +17,30 @@ import {
 export function groupConfigSchema(): TargetKind['configSchema'] {
   return {
     sections: [
+      {
+        id: 'look',
+        title: 'Look',
+        titleKey: 'server:groupConfig.s_look.title',
+        fields: [
+          {
+            type: 'select',
+            key: 'glyph',
+            label: 'Icon',
+            labelKey: 'server:groupConfig.s_look.glyph.label',
+            description: 'The icon an app shows for this group.',
+            descriptionKey: 'server:groupConfig.s_look.glyph.description',
+            options: BUCKET_GLYPHS.map((glyph) => ({ value: glyph, label: glyph })),
+          },
+          {
+            type: 'text',
+            key: 'color',
+            label: 'Colour',
+            labelKey: 'server:groupConfig.s_look.color.label',
+            description: 'The colour an app shows for this group, as #RRGGBB.',
+            descriptionKey: 'server:groupConfig.s_look.color.description',
+          },
+        ],
+      },
       {
         id: 'members',
         title: 'Members',
@@ -58,7 +83,7 @@ export function groupConfigSchema(): TargetKind['configSchema'] {
 export const GROUP_CAPS: TargetKindCaps = {
   text: { title: true, body: true },
   attachments: {
-    mediaTypes: ['image', 'video', 'gif', 'audio', 'icon'],
+    mediaTypes: ['image', 'video', 'gif', 'audio', 'icon', 'live-grant'],
     mode: 'both',
     max: 10,
   },
