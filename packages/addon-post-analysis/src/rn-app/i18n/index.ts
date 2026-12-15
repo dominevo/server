@@ -1,12 +1,13 @@
 import { APP_EN, APP_IT } from './app-strings.js'
 import { ALARM_EN, ALARM_IT } from './alarm-strings.js'
+import { RULE_HISTORY_EN, RULE_HISTORY_IT } from './rule-history-strings.js'
 import { EDITOR_EN } from './editor-strings-en.js'
 import { EDITOR_IT } from './editor-strings-it.js'
 import { createTranslate, type NcCatalog, type Translate } from './translate.js'
 
 /** The app's own strings, one flat map per language. */
-export const EN: NcCatalog = { locale: 'en', strings: { ...APP_EN, ...EDITOR_EN, ...ALARM_EN } }
-export const IT: NcCatalog = { locale: 'it', strings: { ...APP_IT, ...EDITOR_IT, ...ALARM_IT } }
+export const EN: NcCatalog = { locale: 'en', strings: { ...APP_EN, ...EDITOR_EN, ...ALARM_EN, ...RULE_HISTORY_EN } }
+export const IT: NcCatalog = { locale: 'it', strings: { ...APP_IT, ...EDITOR_IT, ...ALARM_IT, ...RULE_HISTORY_IT } }
 
 const CATALOGS: readonly NcCatalog[] = [EN, IT]
 

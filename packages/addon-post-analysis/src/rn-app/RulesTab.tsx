@@ -64,6 +64,11 @@ import {
 } from './rules-table.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
+import { RuleHistoryPage } from './RuleHistoryPage.js'
+import { useRuleLastRuns } from './rule-history-api.js'
+import { relativeTimeOf } from './form/rule-history-reads.js'
+import { lastRunBadge, ruleLastRunLine } from './form/rule-last-run.js'
+import { useNow } from './use-now.js'
 
 const SCOPE_MANAGE = { scope: 'manage' } as const
 
@@ -76,6 +81,7 @@ export function RulesTab({
   cameras,
   isAdmin,
   initialEdit = null,
+  initialHistory = null,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
   readonly bucketNames: ReadonlyMap<string, string>
@@ -91,6 +97,10 @@ export function RulesTab({
   const timelapse = useNcTimelapseRules()
   const summary = useNcSummaryRules()
   const [editing, setEditing] = useState<Editing>(initialEdit)
+  // A rule's delivery history (admin) takes the editor's place, the table staying mounted under it.
+  const [history, setHistory] = useState<{ readonly ruleId: string; readonly name?: string } | null>(
+    initialHistory === null || initialEdit !== null ? null : { ruleId: initialHistory },
+  )
   const [picking, setPicking] = useState(false)
 
   const reloadEvents = events.reload
@@ -148,7 +158,17 @@ export function RulesTab({
         />
       )}
       {/* The table stays mounted under the editor so its search, filters and sort come back as they were. */}
-      <View style={editing === null ? styles.fill : styles.hidden}>
+      {history === null || editing !== null ? null : (
+        <RuleHistoryPage
+          ruleId={history.ruleId}
+          {...(history.name === undefined ? {} : { name: history.name })}
+          cameras={cameras.data ?? []}
+          notifiers={notifiers.data ?? []}
+          bucketNames={bucketNames}
+          onClose={() => setHistory(null)}
+        />
+      )}
+      <View style={editing === null && history === null ? styles.fill : styles.hidden}>
         <SectionRoot
           title={t('app.sections.rules')}
           subtitle={loading ? undefined : t('app.rules.subtitle', { count: rows.length, off })}
@@ -166,6 +186,7 @@ export function RulesTab({
             cameras={cameras.data ?? []}
             isAdmin={isAdmin}
             onOpen={(row) => setEditing({ family: row.family, ruleId: row.ruleId })}
+            onHistory={(row) => setHistory({ ruleId: row.ruleId, name: row.name })}
             onChanged={reload}
             onCreate={() => setPicking(true)}
           />
@@ -221,6 +242,7 @@ function RulesTable({
   cameras,
   isAdmin,
   onOpen,
+  onHistory,
   onChanged,
   onCreate,
 }: {
@@ -233,6 +255,7 @@ function RulesTable({
   readonly cameras: readonly NcCamera[]
   readonly isAdmin: boolean
   readonly onOpen: (row: RuleRow) => void
+  readonly onHistory: (row: RuleRow) => void
   readonly onChanged: () => void
   readonly onCreate: () => void
 }): React.JSX.Element {
@@ -245,6 +268,8 @@ function RulesTable({
   const rowActions = useRuleRowActions(onChanged)
   const snoozes = useNcAction('nc.listSnoozes', NO_INPUT, NcSnoozesAnswerSchema)
   const reloadSnoozes = snoozes.reload
+  const lastRuns = useRuleLastRuns(isAdmin)
+  const now = useNow(60_000)
   // The switch the person flipped, shown at once; put back when the hub refuses. Keyed by row.
   const [optimistic, setOptimistic] = useState<Readonly<Record<string, boolean>>>({})
   const [menuFor, setMenuFor] = useState<RuleRow | null>(null)
@@ -398,6 +423,18 @@ function RulesTable({
             onPress: () => void rowActions.toggleNotify(row, targetId, optedOut),
           }
         })
+    // The delivery history is admin (`getHistory`): the way in is offered only to an admin.
+    const deliveries = isAdmin
+      ? [
+          {
+            id: 'history',
+            label: t('v2.nc.rules.history.action'),
+            icon: 'scroll-text',
+            destructive: false,
+            onPress: () => onHistory(row),
+          },
+        ]
+      : []
     const manage = row.readOnly
       ? []
       : [
@@ -416,8 +453,24 @@ function RulesTable({
             onPress: () => void rowActions.remove(row),
           },
         ]
-    const items = [...snooze, ...notify, ...manage]
+    const items = [...snooze, ...notify, ...deliveries, ...manage]
     return items.length === 0 ? undefined : items
+  }
+
+  /** The "Last run" line of a rule: what a read that ANSWERED may claim, nothing for a viewer who is not asked. */
+  const lastRunBadgesOf = (ruleId: string): readonly { readonly label: string; readonly tone: 'success' | 'warning' | 'danger' | 'neutral' }[] => {
+    const badge = lastRunBadge(ruleLastRunLine(lastRuns, ruleId), {
+      label: t('v2.nc.rules.lastRun.label'),
+      when: (at) => {
+        const relative = relativeTimeOf(at, now)
+        return relative === null
+          ? new Date(at).toLocaleDateString(language)
+          : t(relative.key, relative.count === undefined ? undefined : { count: relative.count })
+      },
+      word: (key, count) => t(key, count === undefined ? undefined : { count }),
+      unavailable: t('v2.nc.rules.lastRun.unavailable'),
+    })
+    return badge === undefined ? [] : [badge]
   }
 
   const plain = rulePlainColumns(labels, language)
@@ -515,7 +568,7 @@ function RulesTable({
                     onChange: (next: boolean) => setEnabled(row, next),
                   },
                 })}
-            badges={badgesOf(row, isAdmin, t)}
+            badges={[...badgesOf(row, isAdmin, t), ...lastRunBadgesOf(row.ruleId)]}
             {...menuProp(row)}
           />
         )}
