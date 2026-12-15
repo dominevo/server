@@ -7,6 +7,10 @@
  *  - `POST push`  Bearer credential, `{ payload, priority }`: 200 sent, 400 invalid-payload,
  *    401 unknown credential, 403 revoked | hub-blocked | app-not-allowed, 410 gone,
  *    429 rate-limited, 502 failed, 404 the relay feature is off.
+ *  - R0 (planning#1242): an alert push also carries `expiration` (`apns-expiration`, epoch seconds)
+ *    and `collapseId` (`apns-collapse-id`, <= 64 bytes) beside `payload` and `priority`; the sealed
+ *    plaintext carries `exp` (the same epoch seconds) for the phone's extension. A relay without R0
+ *    ignores `expiration` on an alert push and refuses `collapseId` with a bare 400.
  *  - `POST push` with `pushType: 'voip'` (D1160): `{ payload: { e, n, f }, priority: 10,
  *    pushType: 'voip', expiration }`, no `aps`. The relay sends it to the CALL token of the relay
  *    device, as a call push. Besides the answers above it says 422 `no-voip-token` (the phone
@@ -58,6 +62,16 @@ export interface RelaySendRequest {
   readonly credential: string
   readonly payload: RelayPayload
   readonly priority: 5 | 10
+  /**
+   * `apns-expiration`, UTC epoch seconds. An alert push has carried none until R0: the relay
+   * ignored the field on an alert push, so an older relay still answers as it always did.
+   */
+  readonly expiration?: number
+  /**
+   * `apns-collapse-id`, at most 64 bytes. A relay older than R0 refuses the unknown field with a
+   * 400; the client then sends again without it, once, and remembers.
+   */
+  readonly collapseId?: string
 }
 
 /** Which of the phone's two tokens a `gone` answer is about. */
@@ -139,11 +153,26 @@ function retryAfterOf(body: Record<string, unknown>): number | null {
 export class RelayClient {
   constructor(private readonly doFetch: RelayFetch) {}
 
-  send(request: RelaySendRequest): Promise<RelaySendOutcome> {
-    return this.post(request.baseUrl, request.credential, {
+  /** Relays seen to refuse `collapseId` (a 400 that is not the relay's own `invalid-payload`). */
+  private readonly withoutCollapseId = new Set<string>()
+
+  async send(request: RelaySendRequest): Promise<RelaySendOutcome> {
+    const sendCollapse =
+      request.collapseId !== undefined && !this.withoutCollapseId.has(request.baseUrl)
+    const body = {
       payload: request.payload,
       priority: request.priority,
+      ...(request.expiration === undefined ? {} : { expiration: request.expiration }),
+    }
+    if (!sendCollapse) return this.post(request.baseUrl, request.credential, body)
+    const outcome = await this.post(request.baseUrl, request.credential, {
+      ...body,
+      collapseId: request.collapseId,
     })
+    // The relay's own invalid-payload answer names its status; a bare validation 400 is an older relay.
+    if (outcome.kind !== 'invalid-payload' || outcome.problems.length > 0) return outcome
+    this.withoutCollapseId.add(request.baseUrl)
+    return this.post(request.baseUrl, request.credential, body)
   }
 
   /** A call push to the phone's call token: top priority, and an expiry. */

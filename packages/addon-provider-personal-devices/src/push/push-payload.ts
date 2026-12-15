@@ -8,6 +8,7 @@ import {
 } from '@dominevo/types'
 import type { z } from 'zod'
 import { encryptWithPublicKey } from './envelope-encryptor.js'
+import { PUSH_EXPIRY_PLAIN_KEY, pushCollapseIdOf, pushExpirationOf } from './push-ttl.js'
 import type { RelayPayload } from './relay-client.js'
 
 /** The canonical notification, after the cap's validation. */
@@ -69,6 +70,8 @@ interface PlainPayload {
   readonly att?: readonly string[]
   readonly tap?: { readonly type: 'NAVIGATE'; readonly value: string }
   readonly act?: readonly PlainAction[]
+  /** UTC epoch seconds after which the phone's extension drops this push (`apns-expiration`'s twin). */
+  readonly [PUSH_EXPIRY_PLAIN_KEY]?: number
 }
 
 /**
@@ -163,6 +166,7 @@ function keepFirstMedia(items: readonly string[], keep: number): string[] {
 export function shrinkingPlaintexts(
   notification: CanonicalNotification,
   bucket?: BucketPushIdentity,
+  expiration?: number,
 ): PlainPayload[] {
   const tit = notification.title
   const att = attachmentsOf(notification)
@@ -188,6 +192,7 @@ export function shrinkingPlaintexts(
           bc: bucket.color,
           ...(bucket.subtitle === undefined ? {} : { sub: bucket.subtitle }),
         }),
+    ...(expiration === undefined ? {} : { [PUSH_EXPIRY_PLAIN_KEY]: expiration }),
     ...(tit === undefined ? {} : { tit }),
     bdy: parts.body,
     ...(parts.att.length === 0 ? {} : { att: parts.att }),
@@ -226,10 +231,27 @@ function cutMediaOf(notification: CanonicalNotification, step: number): string[]
 export interface BuiltRelayPush {
   readonly payload: RelayPayload
   readonly priority: 5 | 10
+  /** `apns-expiration`: UTC epoch seconds after which the push service drops the push. */
+  readonly expiration: number
+  /** `apns-collapse-id` (rule + device); absent when the push names no rule or no device. */
+  readonly collapseId?: string
   /** What was left out to fit the budget, for the log. */
   readonly trimmed: boolean
   /** The media entries the shrink cut (prefix and position), bottom first, for the log. */
   readonly cutMedia: readonly string[]
+}
+
+/**
+ * The OS groups a notification by `thread-id`: the device it is about (so one camera's alerts
+ * stack together and the app can clear them when it opens that camera), else the bucket, the
+ * caller's tag, then the phone itself.
+ */
+function threadIdOf(
+  notification: CanonicalNotification,
+  input: { readonly bucket?: BucketPushIdentity; readonly threadId: string },
+): string {
+  if (notification.deviceId !== undefined) return `device-${notification.deviceId}`
+  return input.bucket?.id ?? notification.tag ?? input.threadId
 }
 
 export class PayloadTooLargeError extends Error {
@@ -253,20 +275,21 @@ export async function buildRelayPush(input: {
   readonly notificationId?: string
   /** A bucket message: its identity is sealed, and its id is the thread. */
   readonly bucket?: BucketPushIdentity
+  /** The clock, for the expiry; the service passes its own. */
+  readonly nowMs?: number
 }): Promise<BuiltRelayPush> {
   const { notification } = input
+  const expiration = pushExpirationOf(notification, input.nowMs ?? Date.now())
+  const collapseId = pushCollapseIdOf(notification)
   const aps: Record<string, unknown> = {
     alert: { title: NEUTRAL_ALERT_TITLE },
     'mutable-content': 1,
-    'thread-id': (input.bucket?.id ?? notification.tag ?? input.threadId).slice(
-      0,
-      MAX_THREAD_ID_LENGTH,
-    ),
+    'thread-id': threadIdOf(notification, input).slice(0, MAX_THREAD_ID_LENGTH),
     'interruption-level': interruptionLevelOf(notification.priority),
   }
   if (notification.sound !== undefined) aps.sound = notification.sound
   const n = input.notificationId ?? randomUUID()
-  const steps = shrinkingPlaintexts(notification, input.bucket)
+  const steps = shrinkingPlaintexts(notification, input.bucket, expiration)
   for (const [index, plain] of steps.entries()) {
     const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
     const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
@@ -274,6 +297,8 @@ export async function buildRelayPush(input: {
       return {
         payload,
         priority: notification.priority <= 2 ? 5 : 10,
+        expiration,
+        ...(collapseId === undefined ? {} : { collapseId }),
         trimmed: index > 0,
         cutMedia: cutMediaOf(notification, index),
       }

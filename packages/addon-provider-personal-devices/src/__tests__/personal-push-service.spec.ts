@@ -258,7 +258,7 @@ describe('updatePush', () => {
     await world.service.send(DEVICE, { body: 'hi', format: 'text', priority: 3 })
     const sent = world.relay.send.mock.calls[0]?.[0]
     expect(sent?.credential).toBe(NEW_CREDENTIAL)
-    expect(openEnvelope(sent?.payload.e ?? '', next.privateKey)).toEqual({ bdy: 'hi' })
+    expect(openEnvelope(sent?.payload.e ?? '', next.privateKey)).toEqual({ bdy: 'hi', exp: sent?.expiration })
     expect(() => openEnvelope(sent?.payload.e ?? '', key.privateKey)).toThrow()
     // f follows the key that seals, never the previous one.
     expect(sent?.payload.f).toBe('fingerprint-2')
@@ -356,6 +356,7 @@ describe('send', () => {
     const request = world.relay.send.mock.calls[0]?.[0]
     expect(request).toMatchObject({ baseUrl: RELAY, credential: CREDENTIAL, priority: 10 })
     expect(openEnvelope(request?.payload.e ?? '', key.privateKey)).toEqual({
+      exp: request?.expiration,
       tit: 'Gate',
       bdy: 'Motion',
     })
@@ -374,6 +375,22 @@ describe('send', () => {
       bc: '#DC2626',
     })
     expect(request?.payload.aps['thread-id']).toBe('5a7b0c1e-0000-4000-8000-000000000002')
+  })
+
+  it('sends the expiry, the collapse id and the camera thread, and seals the expiry for the phone', async () => {
+    await world.service.registerPush(registerInput())
+    await world.service.send(DEVICE, {
+      ...message,
+      deviceId: 12,
+      category: 'detections',
+      metadata: { eventKind: 'detection', ruleId: '7' },
+    })
+    const request = world.relay.send.mock.calls[0]?.[0]
+    const expiration = Math.floor(T0 / 1000) + 300
+    expect(request?.expiration).toBe(expiration)
+    expect(request?.collapseId).toBe('7:12')
+    expect(request?.payload.aps['thread-id']).toBe('device-12')
+    expect(openEnvelope(request?.payload.e ?? '', key.privateKey)).toMatchObject({ exp: expiration })
   })
 
   it('drops with a reason and a deviceId tag when the phone has no registration', async () => {

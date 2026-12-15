@@ -1,0 +1,87 @@
+{
+  "note": "Shared with the relay's spec (backend/src/relay-devices/relay-ttl-vector.json). Identical bytes on both sides.",
+  "nowMs": 1800000000000,
+  "cases": [
+    {
+      "name": "motion detection by rule 7 on camera 12",
+      "notification": {
+        "body": "Person",
+        "format": "text",
+        "priority": 3,
+        "deviceId": 12,
+        "metadata": { "eventKind": "detection", "ruleId": "7" }
+      },
+      "relayBody": {
+        "payload": {
+          "aps": {
+            "alert": { "title": "Dominevo" },
+            "mutable-content": 1,
+            "thread-id": "device-12",
+            "interruption-level": "active"
+          },
+          "e": "ENVELOPE",
+          "n": "N",
+          "f": "FP"
+        },
+        "priority": 10,
+        "expiration": 1800000300,
+        "collapseId": "7:12"
+      },
+      "sealedExp": 1800000300
+    },
+    {
+      "name": "doorbell press, no rule: no collapse id, 60 s",
+      "notification": {
+        "body": "Ding",
+        "format": "text",
+        "priority": 3,
+        "deviceId": 4,
+        "metadata": { "eventKind": "device-event" }
+      },
+      "relayBody": {
+        "payload": {
+          "aps": {
+            "alert": { "title": "Dominevo" },
+            "mutable-content": 1,
+            "thread-id": "device-4",
+            "interruption-level": "active"
+          },
+          "e": "ENVELOPE",
+          "n": "N",
+          "f": "FP"
+        },
+        "priority": 10,
+        "expiration": 1800000060
+      },
+      "sealedExp": 1800000060
+    },
+    {
+      "name": "alarm: 30 min",
+      "notification": {
+        "body": "Intrusion",
+        "format": "text",
+        "priority": 5,
+        "category": "alarm",
+        "deviceId": 2,
+        "metadata": { "ruleId": "9" }
+      },
+      "relayBody": {
+        "payload": {
+          "aps": {
+            "alert": { "title": "Dominevo" },
+            "mutable-content": 1,
+            "thread-id": "device-2",
+            "interruption-level": "time-sensitive"
+          },
+          "e": "ENVELOPE",
+          "n": "N",
+          "f": "FP"
+        },
+        "priority": 10,
+        "expiration": 1800001800,
+        "collapseId": "9:2"
+      },
+      "sealedExp": 1800001800
+    }
+  ]
+}

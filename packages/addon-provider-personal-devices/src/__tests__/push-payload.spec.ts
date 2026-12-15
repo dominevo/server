@@ -85,6 +85,7 @@ describe('buildRelayPush', () => {
     expect(JSON.stringify(built.payload)).not.toContain('Cancello')
     expect(JSON.stringify(built.payload)).not.toContain('Movimento')
     expect(openEnvelope(built.payload.e, key.privateKey)).toEqual({
+      exp: built.expiration,
       tit: 'Cancello',
       bdy: 'Movimento 🚪',
     })
@@ -298,6 +299,7 @@ describe('buildRelayPush', () => {
     })
     const plain = openEnvelope(built.payload.e, key.privateKey)
     expect(plain).toEqual({
+      exp: built.expiration,
       bdy: 'Movimento 🚪',
       att: ['IMAGE:https://hub.test/snap.jpg'],
       tap: { type: 'NAVIGATE', value: 'https://hub.test/open/1' },

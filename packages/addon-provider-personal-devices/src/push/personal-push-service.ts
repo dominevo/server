@@ -386,6 +386,7 @@ export class PersonalPushService {
         publicKeyJwk: row.body.publicKeyJwk,
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,
+        nowMs: this.ports.now(),
         ...(identity === undefined ? {} : { bucket: identity }),
       })
     } catch (err: unknown) {
@@ -413,6 +414,8 @@ export class PersonalPushService {
       credential: row.sendCredential,
       payload: built.payload,
       priority: built.priority,
+      expiration: built.expiration,
+      ...(built.collapseId === undefined ? {} : { collapseId: built.collapseId }),
     })
     switch (outcome.kind) {
       case 'sent':
