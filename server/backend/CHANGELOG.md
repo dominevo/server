@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The notification rules capability serves typed push actions (snooze, delete) for the app push.
+### Changed
+
+- A held remote key repeats on the hub at the IR protocol period (about 108 ms), so a TV sees a held key and accelerates a scrub
 
 ## [0.1.143] - 2026-12-15
 

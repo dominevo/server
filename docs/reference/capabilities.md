@@ -246,7 +246,7 @@ Singleton or collection providers, addressed without a device.
 | `recording-archive` | 34 | ✓ | — | — | — | `recorder` |
 | `recording-export` | 7 | — | — | — | — | `recorder` |
 | `records` | 17 | — | — | — | ✓ | `sqlite-settings` |
-| `remote` | 7 | — | — | — | — | `core-blocks` |
+| `remote` | 10 | — | — | — | — | `core-blocks` |
 | `remote-layout-components` | 1 | — | — | — | — | `core-blocks` |
 | `retention-source` | 1 | — | — | — | ✓ | `device-history` `alert-center` |
 | `schedulers` | 10 | — | — | — | — | `core-blocks` |

@@ -3857,6 +3857,15 @@ export const useRemoteGetLayout: typeof trpc.remote.getLayout.useQuery = /*#__PU
 /** Generated alias around `trpc.remote.sendCommand.useMutation`. */
 export const useRemoteSendCommand: typeof trpc.remote.sendCommand.useMutation = /*#__PURE__*/ alias(() => trpc.remote.sendCommand.useMutation)
 
+/** Generated alias around `trpc.remote.holdStart.useMutation`. */
+export const useRemoteHoldStart: typeof trpc.remote.holdStart.useMutation = /*#__PURE__*/ alias(() => trpc.remote.holdStart.useMutation)
+
+/** Generated alias around `trpc.remote.holdRenew.useMutation`. */
+export const useRemoteHoldRenew: typeof trpc.remote.holdRenew.useMutation = /*#__PURE__*/ alias(() => trpc.remote.holdRenew.useMutation)
+
+/** Generated alias around `trpc.remote.holdStop.useMutation`. */
+export const useRemoteHoldStop: typeof trpc.remote.holdStop.useMutation = /*#__PURE__*/ alias(() => trpc.remote.holdStop.useMutation)
+
 /** Generated alias around `trpc.remote.getAssumedStatus.useQuery`. */
 export const useRemoteGetAssumedStatus: typeof trpc.remote.getAssumedStatus.useQuery = /*#__PURE__*/ alias(() => trpc.remote.getAssumedStatus.useQuery)
 

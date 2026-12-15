@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notifications gain a typed action form and a push-action method on the notification rules capability.
+### Changed
+
+- remote: holdStart, holdRenew and holdStop let the hub repeat a held key at the protocol period; a binding may set holdPeriodMs
 
 ## [0.1.88] - 2026-12-15
 

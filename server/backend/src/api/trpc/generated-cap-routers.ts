@@ -15711,6 +15711,33 @@ export function createCapRouter_remote(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.sendCommand(methodInput as any)
       }),
+    holdStart: protectedProcedure
+      .input(remoteCapability.methods.holdStart.input.loose())
+      .output(remoteCapability.methods.holdStart.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('remote', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.holdStart(methodInput as any)
+      }),
+    holdRenew: protectedProcedure
+      .input(remoteCapability.methods.holdRenew.input.loose())
+      .output(remoteCapability.methods.holdRenew.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('remote', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.holdRenew(methodInput as any)
+      }),
+    holdStop: protectedProcedure
+      .input(remoteCapability.methods.holdStop.input.loose())
+      .output(remoteCapability.methods.holdStop.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('remote', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.holdStop(methodInput as any)
+      }),
     getAssumedStatus: protectedProcedure
       .input(remoteCapability.methods.getAssumedStatus.input.loose())
       .output(remoteCapability.methods.getAssumedStatus.output)

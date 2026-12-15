@@ -29,6 +29,24 @@ import { RemoteSourceSchema } from '../remote/remote-sources.js'
 
 export const REMOTE_MAX_REPEAT = 50
 
+export const REMOTE_HOLD_REFUSAL_REASONS = ['no-remote', 'unbound-role', 'not-repeatable'] as const
+export const RemoteHoldStartResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('started'),
+    holdId: z.string().min(1),
+    /** The hold ends this long after the last renewal; renew well within it. */
+    leaseMs: z.number().int().positive(),
+    /** The hub's repeat period for this key. */
+    periodMs: z.number().int().positive(),
+  }),
+  z.object({
+    status: z.literal('refused'),
+    reason: z.enum(REMOTE_HOLD_REFUSAL_REASONS),
+    detail: z.string().optional(),
+  }),
+])
+export type RemoteHoldStartResult = z.infer<typeof RemoteHoldStartResultSchema>
+
 export const RemoteBoundCommandSchema = z.object({
   role: RemoteRoleSchema,
   /** The operator's name for a custom button; absent for a known role. */
@@ -200,6 +218,26 @@ export const remoteCapability = {
       RemoteSendResultSchema,
       { kind: 'mutation', auth: 'protected' },
     ),
+    /**
+     * Holds a key like a physical remote: the hub sends the binding now and then
+     * every `periodMs` (one send in flight, a slow one skips ticks) until
+     * `holdStop`, a lease the client stopped renewing, or a hard maximum. One hold
+     * per device: a new one replaces the old.
+     */
+    holdStart: method(deviceInput.extend({ role: RemoteRoleSchema }), RemoteHoldStartResultSchema, {
+      kind: 'mutation',
+      auth: 'protected',
+    }),
+    /** Extends a hold's lease; `active: false` when it is already over. */
+    holdRenew: method(z.object({ holdId: z.string().min(1) }), z.object({ active: z.boolean() }), {
+      kind: 'mutation',
+      auth: 'protected',
+    }),
+    /** Ends a hold; `stopped: false` when it was already over. */
+    holdStop: method(z.object({ holdId: z.string().min(1) }), z.object({ stopped: z.boolean() }), {
+      kind: 'mutation',
+      auth: 'protected',
+    }),
     /**
      * A media-player command, offered to the remote first. Answers `not-routed`
      * when the command's role is not bound, so the caller runs the native cap.

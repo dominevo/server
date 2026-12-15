@@ -41,6 +41,12 @@ export type RemoteBindingAction = z.infer<typeof RemoteBindingActionSchema>
 
 export const RemoteBindingSchema = z.object({
   action: RemoteBindingActionSchema,
+  /**
+   * The pause between two sends while the key is HELD (ms). Absent: the hub's
+   * default, a physical remote's repeat period. A protocol that repeats slower
+   * or faster says so here.
+   */
+  holdPeriodMs: z.number().int().min(40).max(1000).optional(),
 })
 export type RemoteBinding = z.infer<typeof RemoteBindingSchema>
 

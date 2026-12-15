@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 704 methods carry a device reference, of which
- * 234 are on SYSTEM-scope caps.
+ * Coverage: 705 methods carry a device reference, of which
+ * 235 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -603,6 +603,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'remote.getAssumedStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.getConfig': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.getLayout': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'remote.holdStart': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.listCommands': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.sendCommand': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.sendMediaCommand': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -948,6 +949,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "remote.getAssumedStatus",
   "remote.getConfig",
   "remote.getLayout",
+  "remote.holdStart",
   "remote.listCommands",
   "remote.sendCommand",
   "remote.sendMediaCommand",

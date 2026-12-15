@@ -35,6 +35,7 @@
  *    remote when its role is bound, else answers `not-routed` so the native
  *    cap runs. The dispatch redirect asks this for every caller.
  */
+import { type HoldTimers, REMOTE_HOLD_DEFAULT_PERIOD_MS, RemoteHolds } from './remote-hold.js'
 import {
   type CapCall,
   customKeyOfRole,
@@ -118,6 +119,8 @@ export interface RemoteServiceDeps {
   readonly sleep?: (ms: number) => Promise<void>
   /** How long one press (or one whole source) may run under the device lock. */
   readonly lockTimeoutMs?: number
+  /** Timers of the hold-to-repeat; a spec drives them. */
+  readonly holdTimers?: HoldTimers
 }
 
 /** A sequence is at most 16 steps of 3 s; a press that outlasts this is hung. */
@@ -173,6 +176,8 @@ function errorText(err: unknown): string {
 }
 
 export class RemoteService implements IRemoteProvider {
+  private readonly holds: RemoteHolds
+
   private readonly now: () => number
   private readonly sleep: (ms: number) => Promise<void>
   private readonly lockTimeoutMs: number
@@ -190,7 +195,46 @@ export class RemoteService implements IRemoteProvider {
     this.now = deps.now ?? Date.now
     this.sleep = deps.sleep ?? realSleep
     this.lockTimeoutMs = deps.lockTimeoutMs ?? REMOTE_LOCK_TIMEOUT_MS
+    this.holds = new RemoteHolds({
+      logger: deps.logger,
+      ...(deps.holdTimers === undefined ? {} : { timers: deps.holdTimers }),
+    })
   }
+
+  readonly holdStart: IRemoteProvider['holdStart'] = async ({ deviceId, role }) => {
+    if (!RemoteHolds.repeatable(role)) {
+      this.deps.logger.warn('remote: hold refused, the key does not repeat', {
+        tags: { deviceId },
+        meta: { role },
+      })
+      return { status: 'refused', reason: 'not-repeatable', detail: `${role} does not repeat` }
+    }
+    const config = await this.deps.store.read(deviceId)
+    const bound = this.boundFor(config, role)
+    if (bound === undefined) {
+      this.deps.logger.warn('remote: hold refused, the role is not bound', {
+        tags: { deviceId },
+        meta: { role },
+      })
+      return { status: 'refused', reason: 'unbound-role', detail: `${role} is not bound` }
+    }
+    const periodMs = bound.holdPeriodMs ?? REMOTE_HOLD_DEFAULT_PERIOD_MS
+    const started = this.holds.start({
+      deviceId,
+      role,
+      periodMs,
+      send: () => this.run(deviceId, config, role, 1),
+    })
+    return { status: 'started', ...started, periodMs }
+  }
+
+  readonly holdRenew: IRemoteProvider['holdRenew'] = async ({ holdId }) => ({
+    active: this.holds.renew(holdId),
+  })
+
+  readonly holdStop: IRemoteProvider['holdStop'] = async ({ holdId }) => ({
+    stopped: this.holds.stop(holdId),
+  })
 
   readonly getConfig: IRemoteProvider['getConfig'] = async ({ deviceId }) =>
     this.deps.store.read(deviceId)
