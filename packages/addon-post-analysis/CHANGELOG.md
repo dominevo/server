@@ -7,13 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A snooze pressed from a typed push action opens the same per-rule snooze as the link button, and Delete removes the delivery's history record.
+- A notification deleted from the app stays deleted after a hub restart: the delete leaves a tombstone that the boot replay respects, collected at the usual history age.
+- Deleting a delivery from the app no longer skews history pages or the rules last-run read, a send finishing mid-delete cannot bring it back, and the app can only snooze for the durations the rule offers.
+
 ## [0.1.58] - 2026-12-15
 
 ### Changed
 
 - Snooze buttons default to 30 minutes, 2 hours and 24 hours
-- A snooze pressed from a typed push action opens the same per-rule snooze as the link button, and Delete removes the delivery's history record.
-- A notification deleted from the app stays deleted after a hub restart: the delete leaves a tombstone that the boot replay respects, collected at the usual history age.
 
 ## [0.1.57] - 2026-12-15
 

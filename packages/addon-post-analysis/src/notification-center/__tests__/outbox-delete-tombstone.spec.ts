@@ -150,26 +150,26 @@ describe('a send that completes while its delivery is being deleted', () => {
     })
     // The `sent` write is held: it is already in flight when the delete lands, and reaches the
     // store AFTER the tombstone.
-    const slowTombstone = {
-      ...world.records,
-      kind: (name: Parameters<typeof world.records.kind>[0]) => {
-        const handle = world.records.kind(name)
-        return new Proxy(handle, {
-          get(target, prop) {
-            if (prop === 'put') {
-              return async (row: Parameters<typeof handle.put>[0]) => {
-                if (row.data['status'] === 'sent') await putGate
-                return target.put(row)
-              }
+    const kind: typeof world.records.kind = (...args) => {
+      const handle = world.records.kind(...args)
+      return new Proxy(handle, {
+        get(target, prop) {
+          if (prop === 'put') {
+            return async (row: Parameters<typeof target.put>[0]) => {
+              const data: unknown = row.data
+              const status =
+                typeof data === 'object' && data !== null && 'status' in data ? data.status : null
+              if (status === 'sent') await putGate
+              return target.put(row)
             }
-            const value = Reflect.get(target, prop)
-            return typeof value === 'function' ? value.bind(target) : value
-          },
-        })
-      },
+          }
+          const value = Reflect.get(target, prop)
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      })
     }
     const outbox = new NcOutbox({
-      records: slowTombstone,
+      records: { kind },
       logger: makeSilentLogger(),
       deliver: () => delivering,
       now: () => clock.now,
