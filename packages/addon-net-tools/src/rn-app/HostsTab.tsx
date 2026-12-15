@@ -49,7 +49,7 @@ import {
   plainColumn,
   type HostTableLabels,
 } from './net-tables.js'
-import { SPACING, TYPOGRAPHY } from './net-tokens.js'
+import { CONTROL, SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
 type HostRoute =
@@ -334,7 +334,6 @@ export function HostsTab({
                   <DataListRow
                     title={row.label}
                     subtitle={fold.detail}
-                    trailing={<KeyPill state={row.keyState} />}
                     onPress={() => open(row.host)}
                     menu={[
                       {
@@ -360,6 +359,9 @@ export function HostsTab({
                   />
                 </View>
               </View>
+              <View style={styles.pillRow}>
+                <KeyPill state={row.keyState} />
+              </View>
             </Section>
           )}
         />
@@ -380,6 +382,11 @@ function KeyPill({ state }: { readonly state: HostRow['keyState'] }): React.JSX.
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  pillRow: {
+    alignItems: 'flex-start',
+    paddingLeft: SPACING.lg + CONTROL.md + SPACING.lg + SPACING.lg,
+    paddingBottom: SPACING.lg,
+  },
   hostRow: {
     flexDirection: 'row',
     alignItems: 'center',
