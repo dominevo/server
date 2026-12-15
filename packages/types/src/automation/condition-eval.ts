@@ -540,6 +540,8 @@ function judgeStationaryPresent(
 interface EvalState {
   /** The path of the event leaf that occurred; every other event leaf is false. */
   readonly firedPath: string | undefined
+  /** A run by hand: the trigger was skipped, so every event leaf counts as having occurred. */
+  readonly triggerSkipped: boolean
   /** Where a leaf's `for` keeps its clock; absent, a hold cannot be judged. */
   readonly holds: HoldTracker | undefined
   unknown: boolean
@@ -608,13 +610,15 @@ function evalEventLeaf(
   state: EvalState,
   out: AutomationConditionTraceNode[],
 ): boolean {
-  const occurred = state.firedPath === path
+  const occurred = state.triggerSkipped || state.firedPath === path
   out.push({
     path,
     kind: cond.kind,
     outcome: occurred ? 'pass' : 'fail',
     reason: occurred
-      ? `${cond.kind} occurred → pass`
+      ? state.triggerSkipped
+        ? `${cond.kind} skipped, run by hand → pass`
+        : `${cond.kind} occurred → pass`
       : `${cond.kind} is an instant and did not occur now → fail`,
   })
   return occurred
@@ -872,6 +876,8 @@ function evalNode(
 export interface WhenEvaluationOptions {
   /** The path of the event leaf that occurred (`when.0`); absent for a state-only tree. */
   readonly firedPath?: string
+  /** A run by hand skips the trigger: every event leaf counts as having occurred, the state leaves are judged as always. */
+  readonly triggerSkipped?: boolean
   /** Keeps the clock of every `for` in the tree. Without it a hold cannot be judged (unknown). */
   readonly holds?: HoldTracker
   /** The root path (default `when`; the legacy wrapper keeps `conditions`). */
@@ -901,6 +907,7 @@ export function evaluateWhenTree(
   const nodes: AutomationConditionTraceNode[] = []
   const state: EvalState = {
     firedPath: options.firedPath,
+    triggerSkipped: options.triggerSkipped === true,
     holds: options.holds,
     unknown: false,
     holdDueInMs: undefined,
@@ -951,6 +958,7 @@ export function observeHoldLeaves(
         return
       const state: EvalState = {
         firedPath: undefined,
+        triggerSkipped: false,
         holds,
         unknown: false,
         holdDueInMs: undefined,

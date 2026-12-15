@@ -62,6 +62,7 @@ import {
   SUPPORTED_LOCALES,
 } from '@dominevo/types'
 import { isRecord, parseConfirmedStateChanged } from '../shared/device-state-changed.js'
+import { requestAutomationRun } from './automation-run-now.js'
 import { armTimedRuns, buildTimedRunService } from './timed-run/timed-run-wiring.js'
 import { DaylightPhaseService } from './daylight/daylight-phase-service.js'
 import { SiteModesService } from './site-modes/site-modes-service.js'
@@ -1296,6 +1297,16 @@ export class CoreBlocksAddon extends BaseAddon {
       },
 
       ...this.requireActions().runsApi,
+
+      runNow: async (input) =>
+        requestAutomationRun(
+          {
+            block: this.requireStore().get(input.blockId),
+            eventBus: this.ctx.eventBus,
+            logger: this.ctx.logger,
+          },
+          input,
+        ),
 
       ...this.sharedCompositionApi(),
 

@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- Build > Automations: Run now is enabled, with a choice to evaluate the conditions
 
 ## [0.1.112] - 2026-12-15
 

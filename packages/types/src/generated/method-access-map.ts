@@ -254,6 +254,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'coreBlocks.proposeRunningThreshold': { capName: "core-blocks", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'coreBlocks.reportAutomationRun': { capName: "core-blocks", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'coreBlocks.restart': { capName: "core-blocks", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'coreBlocks.runNow': { capName: "core-blocks", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'coreBlocks.setEnabled': { capName: "core-blocks", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'coreBlocks.update': { capName: "core-blocks", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'coreBlocks.updateBlockSettings': { capName: "core-blocks", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

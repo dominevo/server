@@ -7633,6 +7633,20 @@
       "users": "Operated by",
       "methods": "Operated with",
       "hint": "Only fire when the lock says one of these users, or one of these ways, operated it."
+    },
+    "runNow": {
+      "title": "Run {{name}} now",
+      "description": "The trigger is skipped and the actions run now. The run is recorded in the history as a manual run.",
+      "evaluateConditions": "Evaluate the conditions",
+      "evaluateHint": "When a condition is false the actions do not run, and the history says which one. Untick it to run the actions regardless.",
+      "run": "Run now",
+      "requested": "Run requested",
+      "refused": {
+        "disabled": "{{name}} is disabled: enable it to run it.",
+        "notRunning": "{{name}} is not running yet: its engine is not up.",
+        "other": "{{name}} cannot be run by hand."
+      },
+      "disabledHint": "Enable the automation to run it"
     }
   },
   "accessDenied": {

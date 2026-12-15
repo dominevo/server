@@ -32,6 +32,7 @@ import { Workflow } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AutomationEditor } from './automation/AutomationEditor'
+import { RunNowDialog } from './automation/RunNowDialog'
 import {
   AutomationActions,
   AutomationEmptyState,
@@ -94,6 +95,7 @@ export function AutomationsTab({
   const [quickEditId, setQuickEditId] = useState<string | null>(null)
   /** The automation whose quick modal (row click) is open. */
   const [quickModalId, setQuickModalId] = useState<string | null>(null)
+  const [runNowId, setRunNowId] = useState<string | null>(null)
   const [chooserOpen, setChooserOpen] = useState(false)
   const [fromTemplate, setFromTemplate] = useState<string | null>(null)
   const [templateError, setTemplateError] = useState<string | null>(null)
@@ -197,6 +199,62 @@ export function AutomationsTab({
       system.trpcClient.coreBlocks.setEnabled.mutate(input),
     onSuccess: refresh,
   })
+  const runNow = useMutation({
+    mutationFn: (input: { blockId: string; evaluateConditions: boolean }) =>
+      system.trpcClient.coreBlocks.runNow.mutate(input),
+  })
+  const runNowBlock =
+    runNowId === null ? null : ((blocksQuery.data ?? []).find((b) => b.id === runNowId) ?? null)
+  const requestRun = (block: CoreBlock, evaluateConditions: boolean): void => {
+    runNow.mutate(
+      { blockId: block.id, evaluateConditions },
+      {
+        onSuccess: (result) => {
+          setRunNowId(null)
+          if (result.status === 'requested') {
+            pushToast({
+              title: t('automation.runNow.requested', 'Run requested'),
+              message: block.name,
+              severity: 'info',
+            })
+            return
+          }
+          pushToast({
+            title: t('automation.runNow.run', 'Run now'),
+            message:
+              result.reason === 'disabled'
+                ? t(
+                    'automation.runNow.refused.disabled',
+                    '{{name}} is disabled: enable it to run it.',
+                    { name: block.name },
+                  )
+                : result.reason === 'not-running'
+                  ? t(
+                      'automation.runNow.refused.notRunning',
+                      '{{name}} is not running yet: its engine is not up.',
+                      { name: block.name },
+                    )
+                  : t('automation.runNow.refused.other', '{{name}} cannot be run by hand.', {
+                      name: block.name,
+                    }),
+            severity: 'critical',
+          })
+        },
+      },
+    )
+  }
+  const runNowDialog =
+    runNowBlock === null ? null : (
+      <RunNowDialog
+        automationName={runNowBlock.name}
+        running={runNow.isPending}
+        onRun={(evaluateConditions) => requestRun(runNowBlock, evaluateConditions)}
+        onCancel={() => {
+          runNow.reset()
+          setRunNowId(null)
+        }}
+      />
+    )
   const eject = useMutation({
     mutationFn: (block: CoreBlock) =>
       system.trpcClient.coreBlocks.update.mutate({
@@ -332,6 +390,8 @@ export function AutomationsTab({
           return (
             <AutomationActions
               unreadable={recipe.ok ? null : recipe.reason}
+              enabled={block.enabled}
+              onRun={() => setRunNowId(block.id)}
               onEdit={() => openEdit(block.id)}
               onToggleLogs={() => setLogsFor(logsFor === block.id ? null : block.id)}
               onDelete={() => {
@@ -581,6 +641,7 @@ export function AutomationsTab({
       />
       {quickEditDialog}
       {quickModal}
+      {runNowDialog}
     </div>
   )
 }

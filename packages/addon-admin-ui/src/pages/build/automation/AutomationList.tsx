@@ -9,10 +9,9 @@
  * Re-deriving any of that here would produce a second opinion about the same
  * process.
  *
- * **"Run actions" is rendered and refused.** The authority that fires an
- * automation by hand — `automation-control.trigger` — is not wired yet, and this
- * surface does not get to invent a second way to execute one. The menu item is
- * present and honestly disabled; it never does anything else.
+ * **"Run now" asks the server, and says why not.** The authority that runs an
+ * automation by hand is `coreBlocks.runNow`: this menu only asks for it. A
+ * disabled automation shows the item disabled, with the reason beside it.
  */
 
 import {
@@ -226,6 +225,9 @@ export function AutomationEnabledSwitch({
 
 export interface AutomationActionsProps {
   readonly unreadable: string | null
+  /** A disabled automation cannot be run by hand: the item says so. */
+  readonly enabled: boolean
+  readonly onRun: () => void
   readonly onEdit: () => void
   readonly onToggleLogs: () => void
   readonly onDelete: () => void
@@ -234,6 +236,8 @@ export interface AutomationActionsProps {
 /** The row-actions menu. Its trigger swallows the row click. */
 export function AutomationActions({
   unreadable,
+  enabled,
+  onRun,
   onEdit,
   onToggleLogs,
   onDelete,
@@ -263,11 +267,13 @@ export function AutomationActions({
           },
           {
             id: 'run',
-            label: t('automation.automationList.runActions', 'Run actions'),
+            label: t('automation.runNow.run', 'Run now'),
             icon: Play,
-            disabled: true,
-            description: t('automation.automationList.runNotAvailable', 'Not available yet'),
-            onClick: () => undefined,
+            disabled: !enabled,
+            description: enabled
+              ? undefined
+              : t('automation.runNow.disabledHint', 'Enable the automation to run it'),
+            onClick: onRun,
           },
           {
             id: 'logs',

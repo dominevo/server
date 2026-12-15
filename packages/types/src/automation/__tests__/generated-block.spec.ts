@@ -3161,3 +3161,72 @@ describe('on for a duration (command.onFor)', () => {
     expect(second.switchCalls).toEqual([OFF])
   })
 })
+
+describe('a manual run (planning#1265): the trigger is skipped, the conditions only when asked', () => {
+  const CATEGORY = 'automation.run-requested'
+  const BLOCK = 'test-block'
+  /** Event leaf + a state leaf the mirror reads as FALSE (bowl 1 < 5). */
+  const gated: AutomationRecipe = {
+    when: {
+      kind: 'all',
+      children: [
+        MOTION,
+        {
+          kind: 'device-is',
+          deviceId: 3,
+          cap: 'sensor',
+          fieldPath: 'bowl',
+          operator: 'gte',
+          value: 5,
+        },
+      ],
+    },
+    actions: [SIREN],
+  }
+  const EMPTY_BOWL = { slices: { '3|sensor': { bowl: 1 } } }
+
+  it('conditions false + evaluate: skipped, with the reason, traced as a manual trigger at once', async () => {
+    const h = start(await load(gated), EMPTY_BOWL)
+    await settle()
+    h.emit(CATEGORY, { blockId: BLOCK, evaluateConditions: true })
+    await settle()
+    expect(h.mutate).not.toHaveBeenCalled()
+    // no coalescing wait: the operator clicked, the answer is on the record now
+    const t = h.traces()[0]
+    expect(t).toMatchObject({ outcome: 'skipped-conditions', trigger: { kind: 'manual' } })
+    expect(t?.conditions.find((n) => n.kind === 'device-is')).toMatchObject({
+      outcome: 'fail',
+      reason: expect.stringContaining('bowl'),
+    })
+  })
+
+  it('conditions false + skip: the actions run, and the trace says the conditions were skipped', async () => {
+    const h = start(await load(gated), EMPTY_BOWL)
+    await settle()
+    h.emit(CATEGORY, { blockId: BLOCK, evaluateConditions: false })
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    const t = h.traces()[0]
+    expect(t).toMatchObject({ outcome: 'ran', trigger: { kind: 'manual', outcome: 'pass' } })
+    expect(t?.trigger.reason).toContain('conditions skipped')
+    expect(t?.conditions).toEqual([])
+  })
+
+  it('conditions true + evaluate: runs', async () => {
+    const h = start(await load(gated), { slices: { '3|sensor': { bowl: 9 } } })
+    await settle()
+    h.emit(CATEGORY, { blockId: BLOCK, evaluateConditions: true })
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    expect(h.traces()[0]).toMatchObject({ outcome: 'ran', trigger: { kind: 'manual' } })
+  })
+
+  it('a request for another block is not this automation', async () => {
+    const h = start(await load(gated), EMPTY_BOWL)
+    await settle()
+    h.emit(CATEGORY, { blockId: 'someone-else', evaluateConditions: false })
+    await settle()
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(h.traces()).toEqual([])
+  })
+})

@@ -7708,6 +7708,20 @@
       "users": "Aperto da",
       "methods": "Aperto con",
       "hint": "Scatta solo quando la serratura indica uno di questi utenti, o uno di questi modi, come autore."
+    },
+    "runNow": {
+      "title": "Esegui {{name}} ora",
+      "description": "Il trigger viene saltato e le azioni partono subito. L'esecuzione resta nello storico come esecuzione manuale.",
+      "evaluateConditions": "Valuta le condizioni",
+      "evaluateHint": "Se una condizione è falsa le azioni non partono e lo storico dice quale. Togli la spunta per eseguire comunque le azioni.",
+      "run": "Esegui ora",
+      "requested": "Esecuzione richiesta",
+      "refused": {
+        "disabled": "{{name}} è disattivata: attivala per eseguirla.",
+        "notRunning": "{{name}} non è ancora in esecuzione: il suo motore non è attivo.",
+        "other": "{{name}} non può essere eseguita a mano."
+      },
+      "disabledHint": "Attiva l'automazione per eseguirla"
     }
   },
   "accessDenied": {

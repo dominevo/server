@@ -525,6 +525,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'system',
     'Season or holiday changed',
   ),
+  [EventCategory.AutomationRunRequested]: e(
+    EventCategory.AutomationRunRequested,
+    'system',
+    'Automation run requested',
+  ),
   [EventCategory.DeviceCommandSettled]: e(
     EventCategory.DeviceCommandSettled,
     'devices',

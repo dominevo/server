@@ -433,6 +433,21 @@ export const ListTemplateInstancesOutputSchema = z.object({
   instances: z.array(TemplateInstanceSchema),
 })
 
+/** Why a manual run of an automation was not handed to its block. */
+export const AutomationRunNowRefusalSchema = z.enum([
+  'not-found',
+  'not-an-automation',
+  'disabled',
+  'not-running',
+])
+export type AutomationRunNowRefusal = z.infer<typeof AutomationRunNowRefusalSchema>
+
+export const AutomationRunNowResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('requested') }),
+  z.object({ status: z.literal('refused'), reason: AutomationRunNowRefusalSchema }),
+])
+export type AutomationRunNowResult = z.infer<typeof AutomationRunNowResultSchema>
+
 export const coreBlocksCapability = {
   name: 'core-blocks',
   scope: 'system',
@@ -714,6 +729,20 @@ export const coreBlocksCapability = {
       z.object({ blockId: z.string().min(1) }),
       AutomationStateDocSchema,
       { auth: 'admin' },
+    ),
+    /**
+     * Run an automation by hand (planning#1265): the trigger is skipped, the
+     * conditions are judged only when `evaluateConditions`, then the same
+     * actions run through the same executor, and the run lands in the run
+     * history with a `manual` trigger. The answer says the request was handed
+     * to the block, not how the run ended: the outcome is the new trace
+     * (`getTraces`). A request that cannot be honoured is refused by name,
+     * never silently dropped.
+     */
+    runNow: method(
+      z.object({ blockId: z.string().min(1), evaluateConditions: z.boolean() }),
+      AutomationRunNowResultSchema,
+      { kind: 'mutation', auth: 'admin' },
     ),
     /** An automation's run traces, newest last. The operator's read. */
     getTraces: method(

@@ -132,6 +132,7 @@
   "eventCategory.agent.ws.connected": "Agent socket connected",
   "eventCategory.agent.ws.disconnected": "Agent socket disconnected",
   "eventCategory.alert.episode": "Alert episode",
+  "eventCategory.automation.run-requested": "Automation run requested",
   "eventCategory.backup.completed": "Backup completed",
   "eventCategory.backup.restored": "Backup restored",
   "eventCategory.backup.run-completed": "Backup run completed",

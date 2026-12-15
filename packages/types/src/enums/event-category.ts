@@ -536,6 +536,14 @@ export enum EventCategory {
    */
   SiteModesChanged = 'site-modes.changed',
   /**
+   * The operator asked an automation to run by hand (`core-blocks.runNow`,
+   * planning#1265). Payload: `{ blockId, evaluateConditions }`. Owner-only: the
+   * one block whose id matches runs its actions with a `manual` trigger. A lost
+   * request is a click the operator sees did nothing in the run history, never
+   * durable state (D8).
+   */
+  AutomationRunRequested = 'automation.run-requested',
+  /**
    * A device COMMAND (a vocabulary action, D920/D983) completed, as the hub's
    * command audit saw it (D1022, D1084): the call returned (`ok`) or threw
    * (`failed`). Never a device's own change, and never proof the device obeyed. Payload: `DeviceCommandSettledEvent`
@@ -1004,6 +1012,7 @@ export enum EventCategory {
  */
 export const OWNER_ONLY_EVENT_CATEGORIES: ReadonlySet<string> = new Set<string>([
   EventCategory.DeviceNativeShadowChanged,
+  EventCategory.AutomationRunRequested,
 ])
 
 export function isOwnerOnlyEventCategory(category: string): boolean {

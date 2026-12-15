@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The notification rules capability serves typed push actions (snooze, delete) for the app push.
+### Changed
+
+- Automations can be run by hand: Run now on the Build page skips the trigger and optionally the conditions, and the run is recorded as manual
 
 ## [0.1.143] - 2026-12-15
 

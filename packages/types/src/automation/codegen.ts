@@ -964,6 +964,7 @@ ${
     readonly trigger: Record<string, unknown>
     readonly reason: string
     readonly queuedAt: number
+    readonly evaluateConditions: boolean
   }
 
   /** Sleep that a restart can cut short. */
@@ -1551,6 +1552,7 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
     trigger: Record<string, unknown>,
     reason: string,
     admission: AutomationRunVerdict,
+    evaluateConditions = true,
   ): Promise<void> {
     const token: RunToken = { aborted: false, wakes: new Set() }
     runningTokens.add(token)
@@ -1562,26 +1564,30 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
     let steps: AutomationStepTrace[] = []
     let runError: string | undefined
     try {
-      const firedLeaf = trigger['leaf']
-      const evaluation = evaluateWhenTree(WHEN, mirror, Date.now(), {
-        holds,${hasTime ? '\n        ...(site === undefined ? {} : { site }),' : ''}
-        ...(typeof firedLeaf === 'string' ? { firedPath: firedLeaf } : {}),
-      })
-      nodes = [...evaluation.nodes]
-      for (const node of nodes) {
-        if (node.kind === 'device-is' && node.observed === null && node.deviceId !== undefined) {
-          ctx.logger.warn('condition leaf value unknown — treated as false', {
-            tags: { deviceId: node.deviceId },
-            path: node.path,
-            cap: node.cap,
-            fieldPath: node.fieldPath,
-          })
+      // a manual run may skip the conditions when the operator said so; the trace carries no condition nodes then
+      if (evaluateConditions) {
+        const firedLeaf = trigger['leaf']
+        const evaluation = evaluateWhenTree(WHEN, mirror, Date.now(), {
+          holds,${hasTime ? '\n          ...(site === undefined ? {} : { site }),' : ''}
+          ...(typeof firedLeaf === 'string' ? { firedPath: firedLeaf } : {}),
+          ...(trigger['kind'] === 'manual' ? { triggerSkipped: true } : {}),
+        })
+        nodes = [...evaluation.nodes]
+        for (const node of nodes) {
+          if (node.kind === 'device-is' && node.observed === null && node.deviceId !== undefined) {
+            ctx.logger.warn('condition leaf value unknown — treated as false', {
+              tags: { deviceId: node.deviceId },
+              path: node.path,
+              cap: node.cap,
+              fieldPath: node.fieldPath,
+            })
+          }
         }
-      }
-      if (!evaluation.pass) {
-        outcome = 'skipped-conditions'
-        ctx.logger.debug('automation did not run — the rule tree was false at that instant', { trigger, ...deviceTags(trigger) })
-        return
+        if (!evaluation.pass) {
+          outcome = 'skipped-conditions'
+          ctx.logger.debug('automation did not run — the rule tree was false at that instant', { trigger, ...deviceTags(trigger) })
+          return
+        }
       }
       const letThrough = stampUnknown && RUN_MODE.mode === 'cooldown'
       const cooldown = letThrough
@@ -1635,7 +1641,7 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
             mode: RUN_MODE,
             decision: 'queued',
             reason: 'queued, then ran after waiting ' + (Date.now() - next.queuedAt) + ' ms',
-          })
+          }, next.evaluateConditions)
         }
       }
     }
@@ -1647,6 +1653,7 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
     trigger: Record<string, unknown>,
     reason = 'fired',
     accepted = true,
+    evaluateConditions = true,
   ): Promise<void> {
     await ready
     if (stopped) return
@@ -1663,7 +1670,7 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
         return
       case 'queued':
         ctx.logger.info('automation trigger queued — ' + admission.reason, deviceTags(trigger))
-        queue.push({ trigger, reason, queuedAt: Date.now() })
+        queue.push({ trigger, reason, queuedAt: Date.now(), evaluateConditions })
         return
       case 'restart':
         ctx.logger.info('automation restarting — ' + admission.reason, deviceTags(trigger))
@@ -1675,7 +1682,9 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
       case 'run':
         break
     }
-    await execute(trigger, reason, verdict)
+    await execute(trigger, reason, verdict, evaluateConditions)
+    // a manual run answers an operator: its skip is on the record now, not after the coalescing wait
+    if (trigger['kind'] === 'manual') flushSkip()
   }
 
   const ready: Promise<void> = (async () => {
@@ -1747,6 +1756,20 @@ ${
 `
     : ''
 }
+  // a manual run (core-blocks.runNow): the trigger is skipped, the conditions only when asked
+  disposers.push(
+    ctx.eventBus.subscribe({ category: EventCategory.AutomationRunRequested }, (event) => {
+      if (event.data['blockId'] !== BLOCK_ID) return
+      const evaluate = event.data['evaluateConditions'] !== false
+      void run(
+        { kind: 'manual', at: Date.now() },
+        evaluate ? 'run by hand, conditions evaluated' : 'run by hand, conditions skipped',
+        true,
+        evaluate,
+      )
+    }),
+  )
+
 ${eventLeaves.map(({ leaf, path }) => emitLeaf(leaf, path)).join('\n\n')}
 
   return () => {

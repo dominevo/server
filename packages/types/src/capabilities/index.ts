@@ -356,6 +356,10 @@ export {
   UnreleasedClaimSchema,
 } from './composer.cap.js'
 export {
+  type AutomationRunNowRefusal,
+  AutomationRunNowRefusalSchema,
+  type AutomationRunNowResult,
+  AutomationRunNowResultSchema,
   CORE_BLOCK_ADDON_PREFIX,
   CORE_BLOCKS_ADDON_ID,
   type CompositionBlockInput,
