@@ -216,7 +216,7 @@ function fakeKit(host: FakeHost): Readonly<Record<string, unknown>> {
       return null
     },
     useKitIsAdmin: () => true,
-    useKitBottomInset: () => 0,
+    KitScreenScroll: passthrough('ScrollView'),
     useHubUrl: () => (path: string) => `hub:${path}`,
     useAuthHeaders: () => (): Record<string, string> => ({ Authorization: 'Bearer test' }),
     useKitLanguage: () => ({ preference: 'en', resolved: 'en' }),

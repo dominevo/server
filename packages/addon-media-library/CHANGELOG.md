@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Settings screen scrolls in the kit screen scroller (host API 13) so its last rows are never hidden behind the bottom nav; it needs a viewer with host API 13
+
 ## [0.1.44] - 2026-12-15
 
 ### Changed

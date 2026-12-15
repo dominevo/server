@@ -5,7 +5,7 @@
  * picker of several networks is the Settings entry the kit appends.
  */
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet } from 'react-native'
+import { StyleSheet } from 'react-native'
 import {
   AppSections,
   EmptyState,
@@ -13,6 +13,7 @@ import {
   SelectRow,
   SkeletonBox,
   type KitAppSection,
+  KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import type { MeshPageNetwork } from '@dominevo/types'
 import type { MeshApi } from './mesh-client.js'
@@ -27,7 +28,6 @@ import { errorText, useMeshSnapshot } from './use-mesh.js'
 import { sectionsFor, Z2M_INITIAL_SECTION, type Z2mSectionId } from './z2m-sections.js'
 import { SCREEN_GUTTER, SPACING } from './z2m-tokens.js'
 import { useZ2mT } from './use-z2m-t.js'
-import { BottomInsetSpacer } from './bottom-inset.js'
 
 export interface NetworkAppProps {
   readonly api: MeshApi
@@ -106,7 +106,7 @@ export function NetworkApp({
       case 'pairing':
         return (
           <Z2mPage title={title} subtitle={subtitle} onReload={refresh}>
-            <ScrollView contentContainerStyle={styles.content}>
+            <KitScreenScroll contentContainerStyle={styles.content}>
               <JoinSection
                 api={api}
                 networkId={networkId}
@@ -116,18 +116,16 @@ export function NetworkApp({
                 clockOffsetMs={clockOffsetMs}
                 onChanged={reload}
               />
-              <BottomInsetSpacer />
-            </ScrollView>
+            </KitScreenScroll>
           </Z2mPage>
         )
       case 'network':
         return (
           <Z2mPage title={title} subtitle={subtitle} onReload={refresh}>
-            <ScrollView contentContainerStyle={styles.content}>
+            <KitScreenScroll contentContainerStyle={styles.content}>
               <KpiRow stats={meshStats(topology)} />
               <ScanSection snapshot={snapshot} actionError={actionError} onStart={startScan} />
-              <BottomInsetSpacer />
-            </ScrollView>
+            </KitScreenScroll>
           </Z2mPage>
         )
     }

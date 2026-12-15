@@ -54,6 +54,7 @@ export function MediaSeriesInfoSheet({
       ]}
     >
       <SheetHeader title={heading ?? t('media.series.info')} onClose={onClose} />
+      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
           {info?.title ?? ''}

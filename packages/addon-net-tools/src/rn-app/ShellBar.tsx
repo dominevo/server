@@ -41,6 +41,7 @@ export function ShellBar({
       : null
   return (
     <View style={styles.wrap} testID="net-shell-bar">
+      {/* scroll-inset-ok: a horizontal strip, not a screen scroller */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

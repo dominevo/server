@@ -333,6 +333,7 @@ export function MediaSeriesScreen({
         <MediaCastRow details={details.data} resolve={urls.resolve} headersFor={urls.headersFor} />
 
         {seasonCount > 1 ? (
+          // scroll-inset-ok: a horizontal strip, not a screen scroller
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -446,6 +447,7 @@ export function MediaSeriesScreen({
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
+      {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
       <FlatList
         ref={listRef}
         data={episodes.data ?? []}

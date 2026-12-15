@@ -64,6 +64,7 @@ export function DeviceFilterBar({
         }}
       />
       {typeOptions.length > 1 ? (
+        // scroll-inset-ok: a horizontal strip, not a screen scroller
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

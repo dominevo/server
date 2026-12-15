@@ -4,5 +4,5 @@
  */
 import { CcuPluginApp } from './CcuPluginApp.js'
 
-export const hostApi = 4
+export const hostApi = 13
 export default CcuPluginApp

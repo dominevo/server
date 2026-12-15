@@ -5,7 +5,7 @@
  * Save / Discard).
  */
 import React, { useEffect, useMemo } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { SCREEN_GUTTER, SPACING } from './media-tokens.js'
 import { useMediaPrefsStore } from './media-prefs-store.js'
 import { STILL_WATCHING_OPTIONS } from './media-next-episode.js'
@@ -17,6 +17,7 @@ import {
   useKitLanguage,
   useKitTheme,
   type SelectOption,
+  KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { MediaAdminSection } from './MediaAdminSection.js'
 import { useMediaHeader } from './use-media-nav.js'
@@ -61,7 +62,7 @@ export function MediaSettingsScreen(): React.JSX.Element {
   }, [hydrate])
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         {/* save-discard: a device display preference, applies at once and is not a hub setting */}
         <Section title={t('media.settings.playback')}>
           <ToggleRow
@@ -99,7 +100,7 @@ export function MediaSettingsScreen(): React.JSX.Element {
           />
         </Section>
         <MediaAdminSection />
-      </ScrollView>
+      </KitScreenScroll>
     </View>
   )
 }

@@ -220,6 +220,7 @@ export function DeviceValueSheet({
               {t('v2.common.back')}
             </Text>
           </Pressable>
+          {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
           <ScrollView keyboardShouldPersistTaps="handled">
             {drilled.values.map((option: DeviceValueOption) => {
               const candidate = pickFromOption(drilled, option)
@@ -282,6 +283,7 @@ export function DeviceValueSheet({
               </Pressable>
             </View>
           ) : (
+            // scroll-inset-ok: the body of a sheet, bounded by the sheet
             <ScrollView keyboardShouldPersistTaps="handled">
               {items.length === 0 ? (
                 <Text

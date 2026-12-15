@@ -5,8 +5,8 @@
  * own `ScreenToolbar`.
  */
 import React, { useMemo } from 'react'
-import { ScrollView, StyleSheet } from 'react-native'
-import { AppSections, type KitAppSection } from '@dominevo/viewer-kit'
+import { StyleSheet } from 'react-native'
+import { AppSections, type KitAppSection, KitScreenScroll } from '@dominevo/viewer-kit'
 import { HostsTab } from './HostsTab.js'
 import { KeysTab } from './KeysTab.js'
 import { BlockSkeleton, NetRefreshContext, ReadWarning } from './NetUi.js'
@@ -50,16 +50,16 @@ export function NetPluginApp(): React.JSX.Element {
 
   if (me.error !== null) {
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         <ReadWarning title={t('net.loadFailed')} message={me.error} onRetry={me.reload} />
-      </ScrollView>
+      </KitScreenScroll>
     )
   }
   if (me.data === undefined) {
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         <BlockSkeleton />
-      </ScrollView>
+      </KitScreenScroll>
     )
   }
 

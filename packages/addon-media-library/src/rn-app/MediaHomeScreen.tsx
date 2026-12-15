@@ -134,6 +134,7 @@ export function MediaHomeScreen(): React.JSX.Element {
   }
 
   return (
+    // scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area)
     <ScrollView contentContainerStyle={[styles.page, { paddingBottom: bottomPadding }]}>
       {pending ? (
         <View style={styles.skeletons}>

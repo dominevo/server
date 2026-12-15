@@ -41,6 +41,7 @@ export function SheetFrame({
         </Pressable>
       }
     >
+      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView
         contentContainerStyle={styles.content}
         automaticallyAdjustKeyboardInsets

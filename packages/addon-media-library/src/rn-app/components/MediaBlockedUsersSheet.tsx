@@ -96,6 +96,7 @@ export function MediaBlockedUsersSheet({
       onClose={onClose}
       headerRight={<SheetCloseButton onPress={onClose} />}
     >
+      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView contentContainerStyle={styles.list}>
         <Text style={[styles.hint, { color: colors.foregroundMuted }]}>
           {t('media.blocks.sheetHint')}

@@ -132,6 +132,7 @@ export function MediaSubtitleSheet({
       testID="media-subtitle-style-sheet"
       onClose={onClose}
     >
+      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView contentContainerStyle={styles.list}>
         {textTracks.length + externalSubtitles.length > 0 ? (
           <View>
@@ -267,6 +268,7 @@ export function MediaChaptersSheet({
   const numbered = (n: number): string => t('media.player.chapterNumber', { number: n })
   return (
     <SheetFrame title={t('media.player.chapters')} testID="media-chapters-sheet" onClose={onClose}>
+      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView contentContainerStyle={styles.list}>
         {chapters.map((chapter, index) => (
           <MenuRow

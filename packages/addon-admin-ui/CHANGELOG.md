@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Build > Automations: Run now is enabled, with a choice to evaluate the conditions
 - The Run now dialog stays open after the request and says when the run appears in the history, or that none did
+- The app scrolls its screens in the kit screen scroller (host API 13), so the last rows are never hidden behind the bottom nav; it needs a viewer with host API 13
 
 ## [0.1.113] - 2026-12-15
 

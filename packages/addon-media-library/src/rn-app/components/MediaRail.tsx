@@ -20,6 +20,7 @@ export function MediaRail({ title, children, testID }: MediaRailProps): React.JS
       <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
         {title}
       </Text>
+      {/* scroll-inset-ok: a horizontal strip, not a screen scroller */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

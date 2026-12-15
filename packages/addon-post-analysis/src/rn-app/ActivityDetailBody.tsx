@@ -216,6 +216,7 @@ export function ActivityDetailBody({
             />
           )}
           {item.files.length > 1 ? (
+            // scroll-inset-ok: a horizontal strip, not a screen scroller
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
               {item.files.map((file) => (
                 <View

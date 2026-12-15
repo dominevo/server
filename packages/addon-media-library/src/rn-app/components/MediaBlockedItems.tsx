@@ -97,6 +97,7 @@ function AddSearchSheet({
           ]}
         />
       </View>
+      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView contentContainerStyle={styles.list}>{body}</ScrollView>
     </PickerSheet>
   )

@@ -5,7 +5,6 @@
  */
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
-import { BottomInsetSpacer } from './bottom-inset.js'
 import { Muted } from './NcUi.js'
 import { SheetFrame } from './SheetFrame.js'
 import { ActivityDetailBody, type ActivityEntryNames } from './ActivityDetailBody.js'
@@ -57,7 +56,6 @@ export function ActivityDetailPane({
     <View style={styles.pane} testID="nc-activity-pane">
       <ActivityDetailBody item={item} names={names} actions={actions} />
       <ActivityViewer item={item} names={names} isAdmin={isAdmin} actions={actions} />
-      <BottomInsetSpacer />
     </View>
   )
 }

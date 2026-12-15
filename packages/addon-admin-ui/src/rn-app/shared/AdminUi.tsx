@@ -5,7 +5,7 @@
  * from `useKitTheme`.
  */
 import React from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import {
   EmptyState,
   Icon,
@@ -19,6 +19,7 @@ import {
   type DataListStatusTone,
   type KitHeaderAction,
   type KitIconComponent,
+  KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import type { AdminRead } from './admin-read.js'
 import {
@@ -31,7 +32,6 @@ import {
 import { BAR_GLYPH, GLYPH, type GlyphName } from './glyphs.js'
 import type { ReadState } from './read-model.js'
 import { useAdminT } from './use-admin-t.js'
-import { BottomInsetSpacer } from './bottom-inset.js'
 
 /** The scrolling body of a screen, under its toolbar: the page gutter and the gap between blocks. */
 export function ScreenBody({
@@ -40,10 +40,9 @@ export function ScreenBody({
   readonly children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <ScrollView style={styles.fill} contentContainerStyle={styles.body}>
+    <KitScreenScroll style={styles.fill} contentContainerStyle={styles.body}>
       {children}
-      <BottomInsetSpacer />
-    </ScrollView>
+    </KitScreenScroll>
   )
 }
 

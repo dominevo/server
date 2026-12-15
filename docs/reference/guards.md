@@ -4,12 +4,12 @@
 
 # Guards
 
-289 repository guards: 284 in `scripts/`,
+290 repository guards: 285 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (275)
+## Enforced by CI checks (276)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -231,6 +231,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-requires-declared.ts` | Every package a node installs separately from the server declares the server it needs (D989). |
 | `scripts/check-reserved-collection-sources.ts` | A RESERVED collection source id is spelled by its OWNER and by nobody else (D625). |
 | `scripts/check-retention-settings-consumed.ts` | Retention-settings guard — **an operator-visible retention value has exactly one consumer, and a retired one does not come back.** ## The failure this catches D61 collapsed retention into one age sweep over tracks. It did not touch the s… |
+| `scripts/check-rn-app-scroll-inset.ts` | An rn-app keeps its scrolling content clear of the viewer's bottom nav (planning#1268). |
 | `scripts/check-runner-barrel-free.ts` | Runner-footprint guard (D28) — fail the build if the addon-runner's transitive SOURCE closure imports a runtime VALUE from the `@dominevo/types` root barrel. |
 | `scripts/check-runner-group-isolation.ts` | Runner-group guard — a DEVICE PROVIDER never shares a runner (D29). |
 | `scripts/check-runtime-deps-reachable-from-dist.ts` | A published package declares as a runtime `dependency` only what its shipped artefact `require`s or `import`s at run time (D479, extending D477). A UI whose `files` is a bundled `dist` — the bundler, framework, icon set, editor, or playe… |

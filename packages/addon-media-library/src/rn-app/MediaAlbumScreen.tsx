@@ -97,6 +97,7 @@ export function MediaAlbumScreen({ albumId }: MediaAlbumScreenProps): React.JSX.
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
+      {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
       <FlatList
         data={list ?? []}
         keyExtractor={(video) => video.id}

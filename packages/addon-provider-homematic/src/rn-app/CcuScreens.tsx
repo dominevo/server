@@ -5,16 +5,16 @@
  * while it is mounted the section selector is hidden and the host Back pops it before it leaves the app.
  */
 import React, { createContext, useContext } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import {
   ScreenToolbar,
   useAppSectionsHidden,
   useHostBack,
   type KitHeaderAction,
+  KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { SCREEN_GUTTER, SPACING } from './ccu-tokens.js'
 import { useCcuT } from './use-ccu-t.js'
-import { BottomInsetSpacer } from './bottom-inset.js'
 
 /** The app-level reload, set by the root: every section toolbar offers it behind `⋯`. */
 export const CcuRefreshContext = createContext<(() => void) | null>(null)
@@ -65,14 +65,13 @@ export function SectionRoot({
         actions={all}
       />
       {scroll ? (
-        <ScrollView
+        <KitScreenScroll
           contentContainerStyle={styles.content}
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
         >
           {children}
-          <BottomInsetSpacer />
-        </ScrollView>
+        </KitScreenScroll>
       ) : (
         <View style={styles.list}>{children}</View>
       )}
@@ -111,13 +110,13 @@ export function PushedFrame({
         onBack={onBack}
         actions={actions.map((action) => ({ ...action, overflow: true }))}
       />
-      <ScrollView
+      <KitScreenScroll
         contentContainerStyle={styles.content}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.stack}>{children}</View>
-      </ScrollView>
+      </KitScreenScroll>
     </View>
   )
 }

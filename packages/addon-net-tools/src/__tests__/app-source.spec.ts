@@ -14,11 +14,11 @@ describe('the Net tools app declaration', () => {
     expect(app?.adminOnly).toBe(false)
     expect(app?.entry.kind).toBe('rn-plugin')
   })
-  it('declares host API 5 and carries the build version as the cache key', () => {
+  it('declares host API 13 and carries the build version as the cache key', () => {
     const [app] = buildApp('1.0.0+abc')
-    expect(PLUGIN_HOST_API).toBe(5)
+    expect(PLUGIN_HOST_API).toBe(13)
     expect(app?.entry.kind === 'rn-plugin' ? [app.entry.hostApi, app.entry.version] : null).toEqual(
-      [5, '1.0.0+abc'],
+      [13, '1.0.0+abc'],
     )
   })
 })

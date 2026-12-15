@@ -7,7 +7,7 @@
  */
 import React, { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { Icon, useKitTheme } from '@dominevo/viewer-kit'
+import { Icon, useKitTheme, KitScreenScroll } from '@dominevo/viewer-kit'
 import { FileTile } from './ActivityThumb.js'
 import { activityRow, isNearEnd, pickPreview, type ActivityGlyph } from './activity-detail-model.js'
 import type { ActivityItem } from './activity-model.js'
@@ -47,7 +47,7 @@ export function ActivityList({
 }): React.JSX.Element {
   const [shown, setShown] = useState<Readonly<Record<string, string>>>({})
   return (
-    <ScrollView
+    <KitScreenScroll
       contentContainerStyle={styles.content}
       scrollEventThrottle={64}
       onScroll={(e) => {
@@ -77,7 +77,7 @@ export function ActivityList({
         />
       ))}
       {footer}
-    </ScrollView>
+    </KitScreenScroll>
   )
 }
 
@@ -156,6 +156,7 @@ function Row({
             onPress={onSelect}
           />
           {row.files.length > 1 ? (
+            // scroll-inset-ok: a horizontal strip, not a screen scroller
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
               {row.files.map((file) => (
                 <View

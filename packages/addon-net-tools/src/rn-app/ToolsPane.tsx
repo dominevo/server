@@ -3,7 +3,8 @@
  * transfers of the caller.
  */
 import React from 'react'
-import { ScrollView, StyleSheet } from 'react-native'
+import { StyleSheet } from 'react-native'
+import { KitScreenScroll } from '@dominevo/viewer-kit'
 import { HostStatus } from './HostStatus.js'
 import { TransfersList } from './TransfersList.js'
 import type { NetHostRow, NetKnownHostRow } from './net-schemas.js'
@@ -28,7 +29,7 @@ export function ToolsPane({
   readonly onChanged: () => void
 }): React.JSX.Element {
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <KitScreenScroll contentContainerStyle={styles.page}>
       <HostStatus
         host={host}
         fingerprint={pinOf(host, known)?.hostKey.sha256 ?? null}
@@ -39,7 +40,7 @@ export function ToolsPane({
         onChanged={onChanged}
       />
       <TransfersList hosts={hosts} active />
-    </ScrollView>
+    </KitScreenScroll>
   )
 }
 

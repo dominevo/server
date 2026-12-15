@@ -36,6 +36,7 @@ export function TabStrip<T extends string>({
 }: TabStripProps<T>): React.JSX.Element {
   const { colors } = useKitTheme()
   return (
+    // scroll-inset-ok: a horizontal strip, not a screen scroller
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}

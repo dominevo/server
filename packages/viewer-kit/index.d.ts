@@ -12,10 +12,10 @@
  * export by name is declared here only to describe a signature; it is not a runtime name.
  */
 import type { ComponentType, ReactElement, ReactNode } from 'react'
-import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
+import type { LayoutChangeEvent, ScrollViewProps, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 10`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Type only: the host exports no such value. */
-export type HOST_API = 10
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 13`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Type only: the host exports no such value. */
+export type HOST_API = 13
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -172,6 +172,14 @@ export declare const useKitBottomInset: (() => number) | undefined
 
 /** `base` plus the bar `inset`: a scroller's bottom padding. Absent on a viewer older than host API 8. */
 export declare const kitScrollBottomPadding: ((base: number, inset: number) => number) | undefined
+
+/** `ScrollView` props, nothing extra. */
+export type KitScreenScrollProps = ScrollViewProps
+
+/**
+ * A screen-level ScrollView: under `AppSections` it adds the bottom bar's inset to the content's bottom padding (base = `paddingBottom` ?? `paddingVertical` ?? `padding` ?? 0, numbers only), keeps every other style key, and adds 0 outside `AppSections` or with the side rail. Use it for every screen scroller instead of `ScrollView`; a `FlatList` keeps `kitScrollBottomPadding(base, useKitBottomInset())`. Host API 13: an app that uses it declares `hostApi: 13`.
+ */
+export declare function KitScreenScroll(props: KitScreenScrollProps): ReactElement
 
 /** Whether the hub has confirmed the signed-in user is an admin (`auth.me`). `false` while unanswered or on a hub that cannot say. */
 export declare function useKitIsAdmin(): boolean

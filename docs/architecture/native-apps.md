@@ -12,7 +12,7 @@ covers:
   - packages/addon-admin-ui/src/rn-app/**
   - server/backend/src/api/static/addon-asset-response.ts
   - scripts/check-viewer-kit-parity.ts
-last-verified: 2026-12-14
+last-verified: 2026-12-15
 ---
 
 # Native apps in the viewer shell
@@ -100,8 +100,11 @@ What each step guarantees:
   shell strip above it. The strip already spends the top safe-area inset, so the app sees an inset of
   zero there and must not pad the top again. The bottom is the host's too, since host API 8: `AppSections`
   runs the app body to the window edge and floats its bar over it, so a page scrolls UNDER the bar. A
-  kit `DataList` and the Settings page pad themselves; a hand-rolled `ScrollView` / `FlatList` ends with
-  `useKitBottomInset()` (a spacer, or `kitScrollBottomPadding(base, inset)`). The bar is absent while a
+  kit `DataList` and the Settings page pad themselves; a screen scroller is the kit's `KitScreenScroll`
+  (host API 13: it adds the inset to its own bottom padding, and an app that uses it declares `hostApi: 13`);
+  a `FlatList` / `SectionList` pads with `kitScrollBottomPadding(base, useKitBottomInset())`. A raw
+  `ScrollView` or an unpadded list in an rn-app fails `scripts/check-rn-app-scroll-inset.ts`; a horizontal
+  strip or a sheet body carries `// scroll-inset-ok: <reason>`. The bar is absent while a
   pushed screen hides it, and the inset is then 0.
 
 ### The refusal paths
@@ -215,7 +218,7 @@ numbers. Exports, grouped:
 | Identity and language | `useKitIsAdmin()`, `useKitLanguage()`, `useT()` (the viewer's catalog first, your fallback text second) |
 | Theme | `useKitTheme()`: `colors`, `spacing`, `radius`, `typography`; no hex values in an app |
 | App structure (API 4) | `AppSections` (1 to 4 sections plus the Settings entry), `useAppSectionsHidden`, `useAppSectionsSettingsAction` |
-| Bottom bar inset (API 8) | `useKitBottomInset()` (points the floating bar covers; 0 without a bar), `kitScrollBottomPadding(base, inset)` |
+| Bottom bar inset (API 8, 13) | `useKitBottomInset()` (points the floating bar covers; 0 without a bar), `kitScrollBottomPadding(base, inset)` for a list; `KitScreenScroll` (API 13), a ScrollView that adds the inset itself |
 | Toolbar and shell bar | `ScreenToolbar`, `useKitShellHeader` (deprecated), `useKitShellImmersive`, `useKitShellTopInset`, `useHostBack`, `useNonRestorableRoute` |
 | Lists and tables | `DataList`, `DataListRow` (API 4: columns, groups, row controls, menus), `EmptyState`, `SkeletonBox`, `MenuRow` |
 | Forms and sheets | `Section`, `ToggleRow`, `SelectRow`, `SheetModal`, `SheetHeader`, `PickerSheet`, `GlassSurface`, `SettingsSchemaForm` (an addon's settings drawn from the hub's schema, admin only) |

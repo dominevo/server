@@ -145,6 +145,8 @@ export const Icon = (p: { readonly name: string }): ReturnType<typeof createElem
 export const SkeletonBox = (): ReturnType<typeof createElement> =>
   createElement('div', { 'data-skeleton': '' })
 export const GlassSurface = div
+/** The kit's screen scroller (host API 13): a plain container here. */
+export const KitScreenScroll = div
 export const Section = (p: Kids & { readonly title?: string }): ReturnType<typeof createElement> =>
   createElement('section', null, p.title, p.children)
 export const SheetHeader = (p: { readonly title?: string }): ReturnType<typeof createElement> =>

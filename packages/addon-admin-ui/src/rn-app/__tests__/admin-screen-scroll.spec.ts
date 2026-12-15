@@ -1,12 +1,10 @@
 /**
- * The scrolling body of the Admin screen body ends with the room the shell's bottom bar takes (host API 8, planning#1241),
- * and draws nothing extra on a host that has no `useKitBottomInset` (host API 7 pads the body itself).
+ * The scrolling body of an Admin screen is the kit's `KitScreenScroll` (host API 13, planning#1268), which
+ * clears the shell's bottom bar itself: the body draws no spacer of its own and a raw ScrollView is never used.
  */
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const host: { inset: (() => number) | undefined } = { inset: () => 80 }
+import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-native', () => {
   const el =
@@ -19,7 +17,6 @@ vi.mock('react-native', () => {
       )
   return {
     View: el('div'),
-    ScrollView: el('main'),
     Text: el('span'),
     Pressable: el('button'),
     TextInput: el('input'),
@@ -27,9 +24,8 @@ vi.mock('react-native', () => {
   }
 })
 vi.mock('@dominevo/viewer-kit', () => ({
-  get useKitBottomInset() {
-    return host.inset
-  },
+  KitScreenScroll: (p: { children?: React.ReactNode }) =>
+    React.createElement('main', { 'data-testid': 'kit-screen-scroll' }, p.children),
   ScreenToolbar: () => null,
   EmptyState: () => null,
   Section: (p: { children?: React.ReactNode }) => React.createElement('div', null, p.children),
@@ -46,18 +42,11 @@ import { ScreenBody } from '../shared/AdminUi.js'
 const draw = (): string =>
   renderToStaticMarkup(React.createElement(ScreenBody, { children: React.createElement('i') }))
 
-beforeEach(() => {
-  host.inset = () => 80
-})
-
-describe('the Admin screen body: bottom bar inset', () => {
-  it('ends with a spacer as tall as the bar', () => {
-    expect(draw()).toMatch(
-      /data-testid="bottom-inset-spacer"[^>]*data-height="80"|data-height="80"[^>]*data-testid="bottom-inset-spacer"/,
-    )
+describe('the Admin screen body: screen scroller', () => {
+  it('scrolls inside the kit screen scroller', () => {
+    expect(draw()).toContain('data-testid="kit-screen-scroll"')
   })
-  it('draws no spacer on a host without useKitBottomInset', () => {
-    host.inset = undefined
+  it('draws no spacer of its own under it', () => {
     expect(draw()).not.toContain('bottom-inset-spacer')
   })
 })

@@ -231,6 +231,7 @@ jobs:
             scripts/check-viewer-web-build.ts \
             scripts/check-viewer-pin-resolves.ts \
             scripts/check-viewer-kit-parity.ts \
+            scripts/check-rn-app-scroll-inset.ts \
             scripts/check-single-recorded-surface.ts \
             scripts/check-single-copy-layout.ts \
             scripts/check-silent-observation-drop.ts \

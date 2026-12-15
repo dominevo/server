@@ -4,8 +4,8 @@
  * chip with a single option is not drawn.
  */
 import React from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
-import { SearchField } from '@dominevo/viewer-kit'
+import { StyleSheet, View } from 'react-native'
+import { SearchField, KitScreenScroll } from '@dominevo/viewer-kit'
 import { ActionButton } from './NcUi.js'
 import { ChipMultiselect, type ChipOption } from './ui/ChipMultiselect.js'
 import { SectionLabel } from './ui/SectionLabel.js'
@@ -54,7 +54,7 @@ export function ActivityFilters({
       </View>
     )
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KitScreenScroll contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <SearchField
         value={state.search}
         onChange={(search) => onChange({ ...state, search })}
@@ -81,7 +81,7 @@ export function ActivityFilters({
         ) : null}
         <ActionButton label={t('app.activity.filterDone')} tone="primary" onPress={onClose} />
       </View>
-    </ScrollView>
+    </KitScreenScroll>
   )
 }
 

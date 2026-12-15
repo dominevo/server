@@ -6,7 +6,7 @@
  * shell survives a change of section or of host.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import {
   AppSections,
   logger,
@@ -17,6 +17,7 @@ import {
   useKitTheme,
   useNotice,
   type KitAppSection,
+  KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { FilesTab } from './FilesTab.js'
 import { HostForm } from './HostForm.js'
@@ -268,15 +269,15 @@ export function NetShell(): React.JSX.Element {
 
   if (me.error !== null)
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         <ReadWarning title={t('net.loadFailed')} message={me.error} onRetry={me.reload} />
-      </ScrollView>
+      </KitScreenScroll>
     )
   if (me.data === undefined || !loaded)
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         <BlockSkeleton />
-      </ScrollView>
+      </KitScreenScroll>
     )
   if (activeTab === undefined)
     return (

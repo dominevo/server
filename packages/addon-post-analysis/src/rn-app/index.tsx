@@ -4,5 +4,5 @@
  */
 import { NcPluginApp } from './NcPluginApp.js'
 
-export const hostApi = 4
+export const hostApi = 13
 export default NcPluginApp

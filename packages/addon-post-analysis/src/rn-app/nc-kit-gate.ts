@@ -1,7 +1,6 @@
 /**
- * nc-kit-gate — which host API 10 exports does this viewer carry? The bundle keeps its older `hostApi` so an old
- * viewer still loads the app; "This phone" and the launch parameters appear only when the exports are really
- * there. Detecting the exports (never a version number) is the pattern the host API documents for later additions.
+ * nc-kit-gate — which host API 10 exports does this viewer carry? The bundle declares `hostApi` 13 (planning#1268), so an older viewer does not load it; "This phone" and
+ * the launch parameters still appear only when the exports are really there. Detecting the exports (never a version number) is the pattern the host API documents for later additions.
  */
 
 /** The exports that make the "This phone" page possible. */

@@ -14,7 +14,6 @@ interface FakeSection {
 }
 
 const state: { snapshot: MeshPageSnapshot | undefined } = { snapshot: undefined }
-const host: { inset: (() => number) | undefined } = { inset: () => 80 }
 const sectionsSeen: { initial?: string; ids: string[] } = { ids: [] }
 
 vi.mock('react-native', () => {
@@ -22,15 +21,13 @@ vi.mock('react-native', () => {
     React.createElement(tag, { 'data-testid': props.testID }, props.children)
   return {
     View: el('div'),
-    ScrollView: el('div'),
     Text: el('span'),
     StyleSheet: { create: <T,>(s: T): T => s, hairlineWidth: 1 },
   }
 })
 vi.mock('@dominevo/viewer-kit', () => ({
-  get useKitBottomInset() {
-    return host.inset
-  },
+  KitScreenScroll: (props: { children?: React.ReactNode }) =>
+    React.createElement('div', { 'data-testid': 'kit-screen-scroll' }, props.children),
   AppSections: (props: {
     sections: readonly FakeSection[]
     initial?: string
@@ -112,7 +109,6 @@ function blocksOf(container: HTMLElement, id: string): string[] {
 
 afterEach(() => {
   cleanup()
-  host.inset = () => 80
 })
 
 describe('the Zigbee app on AppSections', () => {
@@ -154,20 +150,14 @@ describe('the Zigbee app on AppSections', () => {
     for (const section of Z2M_SECTIONS) expect(section.icon).not.toBe('')
   })
 
-  it('ends the scrolling Pairing and Network pages with the shell bar inset (host API 8)', () => {
+  it('scrolls the Pairing and Network pages inside the kit screen scroller (host API 13)', () => {
     state.snapshot = snapshot(true)
     const { container } = mount()
     for (const id of ['pairing', 'network']) {
       expect(
-        container.querySelector(`[data-section="${id}"] [data-testid="bottom-inset-spacer"]`),
+        container.querySelector(`[data-section="${id}"] [data-testid="kit-screen-scroll"]`),
       ).not.toBeNull()
     }
-  })
-
-  it('adds no spacer on a host without useKitBottomInset (host API 7)', () => {
-    host.inset = undefined
-    state.snapshot = snapshot(true)
-    const { container } = mount()
     expect(container.querySelector('[data-testid="bottom-inset-spacer"]')).toBeNull()
   })
 })

@@ -52,6 +52,7 @@ export function MediaPosterGrid({
   const tileHeight = Math.round(tileWidth * 1.5)
   return (
     <>
+      {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
       <FlatList
         key={columns}
         data={items}

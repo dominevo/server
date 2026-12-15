@@ -67,6 +67,7 @@ export function MediaCastRow({
       <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
         {t('media.cast.title')}
       </Text>
+      {/* scroll-inset-ok: a horizontal strip, not a screen scroller */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -157,6 +158,7 @@ function MediaCastSheet({
       ]}
     >
       <SheetHeader title={t('media.cast.all')} onClose={onClose} />
+      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView contentContainerStyle={styles.list}>
         {details.cast.map((member) => (
           <CastLine key={member.id} member={member} resolve={resolve} headersFor={headersFor} />

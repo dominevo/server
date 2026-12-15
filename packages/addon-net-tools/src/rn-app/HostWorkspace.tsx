@@ -6,8 +6,8 @@
  * state. Each connection view keeps its own state and is keyed by host and connection (`connectionKey`).
  */
 import React, { useCallback, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
-import { ScreenToolbar, useAppSectionsHidden, useHostBack } from '@dominevo/viewer-kit'
+import { StyleSheet, View } from 'react-native'
+import { ScreenToolbar, useAppSectionsHidden, useHostBack, KitScreenScroll } from '@dominevo/viewer-kit'
 import { FilesTab } from './FilesTab.js'
 import { HostConnections, connectionKey, type ConnectionRef } from './HostConnections.js'
 import { HostDetails } from './HostDetails.js'
@@ -32,7 +32,6 @@ import type {
 } from './net-schemas.js'
 import { SCREEN_GUTTER, SPACING } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
-import { BottomInsetSpacer } from './bottom-inset.js'
 
 export interface HostWorkspaceProps {
   readonly host: NetHostRow
@@ -221,7 +220,7 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
   return (
     <View style={styles.fill} testID="net-host-workspace">
       <ScreenToolbar title={host.label} subtitle={host.address} onBack={onClose} />
-      <ScrollView contentContainerStyle={styles.page}>
+      <KitScreenScroll contentContainerStyle={styles.page}>
         <HostStatus
           host={host}
           fingerprint={pin?.hostKey.sha256 ?? null}
@@ -248,8 +247,7 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
           onEdit={onEdit}
           onRemove={() => setOverlay({ kind: 'remove' })}
         />
-        <BottomInsetSpacer />
-      </ScrollView>
+      </KitScreenScroll>
     </View>
   )
 }

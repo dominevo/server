@@ -153,6 +153,7 @@ export function MediaOnlineSubtitleSheet({
       onClose={onClose}
       headerRight={<SheetCloseButton onPress={onClose} />}
     >
+      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView contentContainerStyle={styles.list}>
         {quotaText === null ? null : (
           <Text testID="media-online-quota" style={quotaStyle}>

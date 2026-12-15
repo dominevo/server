@@ -50,6 +50,7 @@ export function MediaSearchScreen(): React.JSX.Element {
       ) : results.isError ? (
         <MediaErrorState title={t('media.search.failed')} onRetry={() => void results.refetch()} />
       ) : results.data === undefined ? null : results.data.length === 0 ? (
+        // scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area)
         <ScrollView
           contentContainerStyle={{
             paddingBottom: bottomInset,

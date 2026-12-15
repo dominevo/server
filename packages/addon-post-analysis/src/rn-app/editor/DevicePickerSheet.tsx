@@ -213,6 +213,7 @@ export function DevicePickerSheet<Id extends PickerId = number>({
               selected: value.length,
             })}
           </Text>
+          {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
           <FlatList<PickerRow<Id>>
             testID="device-picker-list"
             data={rows}

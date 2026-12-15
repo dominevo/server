@@ -8,7 +8,7 @@
  * `EditorChromeContext`, provided by the host that opened the editor; a screen outside it has neither.
  */
 import React, { createContext, useContext } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import {
   ScreenToolbar,
   Section,
@@ -17,6 +17,7 @@ import {
   useHostBack,
   useKitTheme,
   type KitHeaderAction,
+  KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import type { NotifyTarget } from './rule-editor-access.js'
 import { SCREEN_GUTTER, SPACING } from './nc-tokens.js'
@@ -73,7 +74,7 @@ export function PushedFrame({
         actions={actions}
       />
       {header}
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         <View style={styles.stack}>
           {chrome === null || chrome.notify.length === 0 ? null : (
             <Section title={t('app.rules.editor.yourNotifiers')}>
@@ -90,7 +91,7 @@ export function PushedFrame({
           )}
           {children}
         </View>
-      </ScrollView>
+      </KitScreenScroll>
       {footer === undefined ? null : (
         <View
           style={[

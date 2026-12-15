@@ -4,7 +4,7 @@
  * the kit's theme tokens, like the viewer's own rows.
  */
 import React, { createContext, useContext } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import {
   Icon,
   ScreenToolbar,
@@ -14,10 +14,10 @@ import {
   useHostBack,
   useKitTheme,
   type KitHeaderAction,
+  KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
-import { BottomInsetSpacer } from './bottom-inset.js'
 
 export interface ActionButtonProps {
   readonly label: string
@@ -311,10 +311,9 @@ export function SectionRoot({
         actions={all}
       />
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.content}>
+        <KitScreenScroll contentContainerStyle={styles.content}>
           <View style={styles.stack}>{children}</View>
-          <BottomInsetSpacer />
-        </ScrollView>
+        </KitScreenScroll>
       ) : (
         <View style={styles.root}>{children}</View>
       )}
@@ -358,10 +357,9 @@ export function PushedFrame({
         onBack={onClose}
         actions={actions.map((a) => ({ ...a, overflow: true }))}
       />
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         <View style={styles.stack}>{children}</View>
-        <BottomInsetSpacer />
-      </ScrollView>
+      </KitScreenScroll>
       {footer === undefined ? null : (
         <View
           style={[

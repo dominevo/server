@@ -5,17 +5,17 @@
  */
 import type { TabGuardRef } from './nc-tab-guard.js'
 import React, { createContext, useContext } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import {
   Icon,
   ScreenToolbar,
   SkeletonBox,
   useKitTheme,
   type KitHeaderAction,
+  KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
-import { BottomInsetSpacer } from './bottom-inset.js'
 
 export interface ActionButtonProps {
   readonly label: string
@@ -333,10 +333,9 @@ export function SectionRoot({
       />
       {tabs}
       {scroll ? (
-        <ScrollView contentContainerStyle={sectionStyles.content}>
+        <KitScreenScroll contentContainerStyle={sectionStyles.content}>
           {children}
-          <BottomInsetSpacer />
-        </ScrollView>
+        </KitScreenScroll>
       ) : (
         <View style={sectionStyles.list}>{children}</View>
       )}

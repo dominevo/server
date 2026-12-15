@@ -52,6 +52,7 @@ export function MediaTrackSheet({
       onClose={onClose}
       headerRight={<SheetCloseButton onPress={onClose} />}
     >
+      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView contentContainerStyle={styles.list}>
         {audioTracks.length > 0 ? (
           <View>

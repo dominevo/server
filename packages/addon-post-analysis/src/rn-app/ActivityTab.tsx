@@ -8,9 +8,10 @@
  * source that failed says so and is never drawn as "nothing".
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import {
   KIT_WIDE_BREAKPOINT,
+  KitScreenScroll,
   SegmentedTabs,
   Timeline,
   useCapClient,
@@ -21,7 +22,6 @@ import { errorText, NcHistoryAnswerSchema } from './nc-model.js'
 import { targetNameOf } from './nc-bucket-targets.js'
 import type { NcCamera, NcTargetInstance } from './nc-model.js'
 import type { NcData } from './nc-api.js'
-import { BottomInsetSpacer } from './bottom-inset.js'
 import { ActionButton, Chip, Muted, ReadWarning, SectionRoot } from './NcUi.js'
 import {
   ActivityDetailPane,
@@ -387,7 +387,7 @@ export function ActivityTab({
               {opened === undefined ? (
                 <ActivityPaneHint />
               ) : (
-                <ScrollView key={opened.id}>
+                <KitScreenScroll key={opened.id}>
                   <ActivityDetailPane
                     item={opened}
                     names={names(opened)}
@@ -395,12 +395,11 @@ export function ActivityTab({
                     onChanged={refresh}
                     onClose={() => setOpenedId(null)}
                   />
-                </ScrollView>
+                </KitScreenScroll>
               )}
             </View>
           ) : null}
         </View>
-        <BottomInsetSpacer />
       </View>
       {wide || opened === undefined ? null : (
         <ActivityEntrySheet

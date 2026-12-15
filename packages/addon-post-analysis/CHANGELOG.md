@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A live view sent through a notification group is minted per member for that member's owner; an app member shows the group's name, icon and colour as the sender
 - A scheduled summary notification can use {{item}}: it lists the names of the items it covers, comma-separated and in the operator's language
 
+- The app scrolls its screens in the kit screen scroller (host API 13), so the last rows are never hidden behind the bottom nav; it needs a viewer with host API 13
+
 ## [0.1.59] - 2026-12-15
 
 ### Changed

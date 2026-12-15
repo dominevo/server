@@ -3,8 +3,8 @@
  * subtitle and the close button, over a scrolling body.
  */
 import React from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { Icon, PickerSheet, useKitTheme } from '@dominevo/viewer-kit'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Icon, PickerSheet, useKitTheme, KitScreenScroll } from '@dominevo/viewer-kit'
 import { ChevronLeft } from './ui/glyphs.js'
 import { RADIUS, SPACING } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
@@ -61,9 +61,9 @@ export function SheetFrame({
         </View>
       }
     >
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         <View style={styles.stack}>{children}</View>
-      </ScrollView>
+      </KitScreenScroll>
       {footer === undefined ? null : (
         <View
           style={[

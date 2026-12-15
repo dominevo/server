@@ -12,7 +12,7 @@ import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './plugin-version'
 
 export const ADMIN_NATIVE_APP_ID = 'admin-native'
 /** The host API the plugin bundle is built against (`hostApi` of `rn-app/index.tsx`). */
-export const PLUGIN_HOST_API = 5
+export const PLUGIN_HOST_API = 13
 
 /**
  * `version` is the build's cache key (`readPluginVersion`); a checkout whose bundle is not built

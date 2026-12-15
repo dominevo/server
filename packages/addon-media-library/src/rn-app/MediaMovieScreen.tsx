@@ -104,6 +104,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
+      {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
       <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }}>
         <Pressable
           accessibilityRole="button"

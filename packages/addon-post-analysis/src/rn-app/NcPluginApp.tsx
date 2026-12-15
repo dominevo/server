@@ -5,8 +5,8 @@
  * slots in as further `NC_SECTIONS` / `NC_SETTINGS_PAGES` rows with `minRole: 'admin'`.
  */
 import React, { useCallback, useMemo, useState } from 'react'
-import { ScrollView, StyleSheet } from 'react-native'
-import { AppSections, type KitAppSection } from '@dominevo/viewer-kit'
+import { StyleSheet } from 'react-native'
+import { AppSections, type KitAppSection, KitScreenScroll } from '@dominevo/viewer-kit'
 import { kitSectionId, ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
 import { useNcBucketNames, useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
 import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
@@ -57,16 +57,16 @@ export function NcPluginApp(): React.JSX.Element {
 
   if (me.error !== null) {
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         <ReadWarning title={t('app.loadFailed')} message={me.error} onRetry={me.reload} />
-      </ScrollView>
+      </KitScreenScroll>
     )
   }
   if (me.data === undefined) {
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
         <BlockSkeleton />
-      </ScrollView>
+      </KitScreenScroll>
     )
   }
   const meData = me.data
