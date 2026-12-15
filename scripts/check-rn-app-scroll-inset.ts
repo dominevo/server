@@ -11,10 +11,13 @@
  *
  * ## The rule
  *
- * In any `packages/<addon>/src/rn-app/**` source (specs and ambient typings excluded):
+ * In any `packages/<addon>/src/rn-app/**` `.ts` / `.tsx` source (specs and ambient typings excluded):
  *   - a `<ScrollView` is refused: a screen scroller is `<KitScreenScroll`;
- *   - a `<FlatList` / `<SectionList` whose element does not mention `kitScrollBottomPadding` is refused:
- *     a list pads with `kitScrollBottomPadding(base, useKitBottomInset())`.
+ *   - a `<FlatList` / `<SectionList` whose props do not CALL `kitScrollBottomPadding` is refused (a mention in
+ *     a comment does not count): a list pads with `kitScrollBottomPadding(base, useKitBottomInset())`;
+ *   - an import of ScrollView / FlatList / SectionList from react-native or react-native-gesture-handler that
+ *     renames it (`as X`), `Animated.ScrollView|FlatList|SectionList`, `createAnimatedComponent(...)` of one,
+ *     and `BottomSheetScrollView|FlatList|SectionList` are refused the same way.
  *
  * A scroller that is genuinely not a screen scroller (a horizontal strip, a bounded list inside a sheet)
  * carries `// scroll-inset-ok: <reason>` on its line or the line above (a JSX comment
@@ -34,6 +37,58 @@ export interface ScrollInsetFinding {
 
 const LIST_OPEN = /<(FlatList|SectionList)\b/
 const SCROLL_OPEN = /<ScrollView\b/
+const ANIMATED_OPEN = /<Animated\.(ScrollView|FlatList|SectionList)\b/
+const ANIMATED_FACTORY = /createAnimatedComponent\s*\(\s*(ScrollView|FlatList|SectionList)\b/
+const BOTTOM_SHEET_SCROLLER = /\bBottomSheet(ScrollView|FlatList|SectionList)\b/
+const SCROLLER_IMPORT =
+  /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*['"](?:react-native|react-native-gesture-handler)['"]/g
+const RENAMED = /\b(?:ScrollView|FlatList|SectionList)\s+as\s+\w+/
+
+/** The source with comments and string contents blanked, line for line, so a match is real code. */
+export function stripCommentsAndStrings(source: string, keepStrings = false): string {
+  let out = ''
+  let state: 'code' | 'line' | 'block' | "'" | '"' | '`' = 'code'
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i] ?? ''
+    const next = source[i + 1] ?? ''
+    if (ch === '\n') {
+      out += '\n'
+      if (state === 'line') state = 'code'
+      continue
+    }
+    if (state === 'code') {
+      if (ch === '/' && next === '/') {
+        state = 'line'
+        out += '  '
+        i += 1
+      } else if (ch === '/' && next === '*') {
+        state = 'block'
+        out += '  '
+        i += 1
+      } else if (ch === "'" || ch === '"' || ch === '`') {
+        state = ch
+        out += ch
+      } else out += ch
+    } else if (state === 'block') {
+      if (ch === '*' && next === '/') {
+        state = 'code'
+        out += '  '
+        i += 1
+      } else out += ' '
+    } else if (state === 'line') out += ' '
+    else {
+      // inside a string: keep the quotes, blank the content
+      if (ch === '\\') {
+        out += '  '
+        i += 1
+      } else if (ch === state) {
+        state = 'code'
+        out += ch
+      } else out += keepStrings ? ch : ' '
+    }
+  }
+  return out
+}
 
 /** The text of the JSX element opened at `lines[start]`, up to the line that ends its opening tag. */
 function openingTag(lines: readonly string[], start: number): string {
@@ -52,31 +107,49 @@ function openingTag(lines: readonly string[], start: number): string {
   return text
 }
 
-function allowed(lines: readonly string[], index: number): boolean {
-  return (lines[index] ?? '').includes(MARK) || (lines[index - 1] ?? '').includes(MARK)
+function allowed(original: readonly string[], index: number): boolean {
+  return (original[index] ?? '').includes(MARK) || (original[index - 1] ?? '').includes(MARK)
 }
 
 /** Findings for one source text; exported for the spec. */
 export function scanSource(file: string, source: string): ScrollInsetFinding[] {
-  const lines = source.split('\n')
+  const original = source.split('\n')
+  const code = stripCommentsAndStrings(source)
+  const importCode = stripCommentsAndStrings(source, true)
+  const lines = code.split('\n')
   const findings: ScrollInsetFinding[] = []
+  const add = (index: number, detail: string): void => {
+    if (!allowed(original, index)) findings.push({ file, line: index + 1, detail })
+  }
   lines.forEach((line, index) => {
-    if (SCROLL_OPEN.test(line) && !allowed(lines, index)) {
-      findings.push({
-        file,
-        line: index + 1,
-        detail: 'a raw <ScrollView>: a screen scroller is <KitScreenScroll> (host API 13)',
-      })
+    if (SCROLL_OPEN.test(line)) {
+      add(index, 'a raw <ScrollView>: a screen scroller is <KitScreenScroll> (host API 13)')
+    }
+    if (ANIMATED_OPEN.test(line) || ANIMATED_FACTORY.test(line)) {
+      add(index, 'an animated ScrollView / FlatList / SectionList: use <KitScreenScroll>, or pad the list')
+    }
+    if (BOTTOM_SHEET_SCROLLER.test(line)) {
+      add(index, 'a bottom-sheet scroller: it is not a screen scroller, name why with the escape')
     }
     const list = LIST_OPEN.exec(line)
-    if (list !== null && !allowed(lines, index) && !openingTag(lines, index).includes('kitScrollBottomPadding')) {
+    if (list !== null && !/\bkitScrollBottomPadding\s*\(/.test(openingTag(lines, index))) {
+      add(index, `a <${list[1]}> without a kitScrollBottomPadding(base, useKitBottomInset()) call in its props`)
+    }
+  })
+  for (const match of importCode.matchAll(SCROLLER_IMPORT)) {
+    if (!RENAMED.test(match[1] ?? '')) continue
+    const index = importCode.slice(0, match.index).split('\n').length - 1
+    const last = index + (match[0].split('\n').length - 1)
+    let escaped = false
+    for (let i = index; i <= last; i += 1) if (allowed(original, i)) escaped = true
+    if (!escaped) {
       findings.push({
         file,
         line: index + 1,
-        detail: `a <${list[1]}> without kitScrollBottomPadding(base, useKitBottomInset()) in its content padding`,
+        detail: 'an import that renames ScrollView / FlatList / SectionList hides it from this guard',
       })
     }
-  })
+  }
   return findings
 }
 
@@ -85,7 +158,7 @@ function rnAppSources(dir: string, out: string[] = []): string[] {
     if (name === 'node_modules' || name === 'dist' || name === '__tests__') continue
     const full = path.join(dir, name)
     if (statSync(full).isDirectory()) rnAppSources(full, out)
-    else if (/\.tsx$/.test(name)) out.push(full)
+    else if (/\.tsx?$/.test(name) && !/\.d\.ts$/.test(name)) out.push(full)
   }
   return out
 }
