@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The media library keeps a 90-day audit record of what it did (scans and rescans, imports, matches and pins, follows, subtitles, prunes; refused and skipped actions included) and offers it to the hub's audit view
+
 ## [0.1.43] - 2026-12-14
 
 ### Changed

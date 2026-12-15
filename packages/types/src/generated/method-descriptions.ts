@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1775 of 1790 methods.
+ * Coverage: 1777 of 1792 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -114,6 +114,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "audioCodec.pushPcm": "Push one PCM chunk into an encode session.",
   "audioMetrics.getCurrentSnapshot": "Latest snapshot for this device. Null until the analytics pipeline has processed at least one audio window.",
   "audioMetrics.getHistory": "Time-series view of recent audio-metrics samples. The provider keeps an in-memory ring of ~1Hz samples (matching the slice- write rate) capped at MAX_HISTORY_POINTS_KEPT (provider-side). windowSec selects how far back to read; sampleEveryMs downsamples by bucketed averaging when finer than the kept granularity. Empty points array on freshly-booted providers with no audio yet — same convention as getCurrentSnapshot.",
+  "audit.list": "Every owner's audit rows, newest first.",
+  "auditSource.listAudit": "The owner's rows matching the filters, newest first. Reads only.",
   "authProvider.getLoginUrl": "The provider's sign-in URL for an external login flow, carrying the given state.",
   "authProvider.handleCallback": "Complete an external login flow from the callback parameters.",
   "authProvider.validateCredentials": "Check a username and password with this provider; null when invalid.",

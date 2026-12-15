@@ -243,6 +243,8 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'agentPairing',
     'agents',
     'apiCatalog',
+    'audit',
+    'auditSource',
     'auth',
     'authProvider',
     'capabilities',

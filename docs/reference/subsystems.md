@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 10656 source files · 1794 file(s) in no subsystem.**
+**31 subsystems · 10664 source files · 1796 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -25,7 +25,7 @@ commits. A generated page may not.
 | --- | --- | --- | --- | --- |
 | Kernel, addon lifecycle and boot | 139 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `architecture/overview.md` _(covers)_, +103 more, 14 ADRs | 2026-12-07 | ✅ |
 | Transport and cross-node routing | 121 | `architecture/transport.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/overview.md` _(covers)_, +68 more, 12 ADRs | 2026-10-22 | ✅ |
-| Capability system and codegen | 390 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/capabilities.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +316 more, 51 ADRs | 2026-12-14 | ✅ |
+| Capability system and codegen | 392 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/capabilities.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +317 more, 51 ADRs | 2026-12-14 | ✅ |
 | Device model and the provider contract | 202 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/device-model.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +93 more, 6 ADRs | 2026-12-10 | ✅ |
 | Device providers (per vendor) | 1171 | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `addons/addon-provider-reolink.md` _(covers)_, +105 more, 14 ADRs | 2026-11-26 | ✅ |
 | Decode and the data planes | 82 | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +31 more, 7 ADRs | 2026-10-13 | ⚠️ |
@@ -39,8 +39,8 @@ commits. A generated page may not.
 | Audio analysis and audio delivery | 17 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0660-an-audio-window-waits-for-the-classifier-it-is-never-dropped-for-contention.md`, `decisions/adr-0450-the-audio-plane-carries-the-source-rate-and-the-one-consumer-that-needs-more-resamples-next-to-itself.md`, +10 more | 2026-11-26 | ⚠️ |
 | Zones and zone rules | 5 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md` _(covers)_, `architecture/detection-execution.md` _(covers)_, +3 more, 4 ADRs | 2026-12-07 | ⚠️ |
 | Storage, retention and backup | 143 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0328-the-live-sqlite-file-is-the-bind-the-container-has-open.md`, +65 more, 11 ADRs | 2026-11-02 | ⚠️ |
-| Secrets and the keychain | 29 | `architecture/secrets-keychain.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0787-a-secret-field-stores-a-keychain-marker-and-the-value-lives-in-the-keychain.md`, +28 more, 5 ADRs | 2026-12-10 | ✅ |
-| Auth, scopes and method tiers | 128 | `architecture/authentication.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +48 more, 3 ADRs | 2026-10-21 | ⚠️ |
+| Secrets and the keychain | 30 | `architecture/secrets-keychain.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0787-a-secret-field-stores-a-keychain-marker-and-the-value-lives-in-the-keychain.md`, +28 more, 5 ADRs | 2026-12-10 | ✅ |
+| Auth, scopes and method tiers | 131 | `architecture/authentication.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +49 more, 3 ADRs | 2026-10-21 | ⚠️ |
 | The hub API surface | 205 | `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, +129 more, 18 ADRs | 2026-12-14 | ⚠️ |
 | Shared types, schemas and enums | 114 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md`, `architecture/windows-agent.md`, +41 more, 5 ADRs | 2026-12-10 | ⚠️ |
 | Update, release, OTA and agent delivery | 79 | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, +38 more, 10 ADRs | 2026-12-07 | ✅ |
@@ -81,7 +81,7 @@ Declares what a node can do — every `*.cap.ts`, the routers generated from the
 
 - **Owner doc**: `docs/architecture/capabilities.md`
 - **Code**: `packages/types/src/capabilities/**`, `packages/types/src/generated/**`, `packages/types/src/interfaces/**`, `packages/types/src/cap-call-context.ts`, `packages/system/src/kernel/capability-registry.ts`, `packages/system/src/kernel/capability-handle.ts`, `packages/system/src/kernel/cap-router-builder.ts`, `packages/system/src/kernel/infra-capabilities.ts`, `server/backend/src/core/capability/**`
-- **Files**: 390 (389 claimed by some document)
+- **Files**: 392 (391 claimed by some document)
 - **Uncovered**: `server/backend/src/core/capability` (1)
 
 ### ✅ Device model and the provider contract
@@ -207,7 +207,7 @@ Where every password, token and key lives — encrypted in the hub keychain, a m
 
 - **Owner doc**: `docs/architecture/secrets-keychain.md`
 - **Code**: `packages/system/src/builtins/keychain/**`, `packages/types/src/keychain/**`, `packages/types/src/addon/secret-*.ts`, `packages/types/src/capabilities/keychain.cap.ts`, `packages/types/src/capabilities/keychain-admin.cap.ts`, `packages/system/src/builtins/device-manager/device-config-secrets.ts`, `packages/system/src/logging/log-redactor.ts`, `server/backend/src/boot/platform-keychain-key.ts`, `packages/desktop/src/keychain-platform-key.ts`, `packages/ui-library/src/composites/config-secret-field.tsx`, `packages/addon-admin-ui/src/pages/system/Secrets.tsx`
-- **Files**: 29 (29 claimed by some document)
+- **Files**: 30 (30 claimed by some document)
 - **Uncovered**: —
 
 ### ⚠️ Auth, scopes and method tiers
@@ -216,7 +216,7 @@ Who may call what — the auth providers, the scope presets and the method acces
 
 - **Owner doc**: — none
 - **Code**: `packages/addon-auth/**`, `packages/system/src/auth/**`, `packages/system/src/builtins/local-auth/**`, `packages/types/src/auth/**`, `server/backend/src/auth/**`, `server/backend/src/core/auth/**`
-- **Files**: 128 (127 claimed by some document)
+- **Files**: 131 (130 claimed by some document)
 - **Uncovered**: `server/backend/src/core/auth` (1)
 
 ### ⚠️ The hub API surface
@@ -341,4 +341,4 @@ Everything that measures or builds Dominevo rather than running it — the bench
 The taxonomy has a hole here. This list is the `--max-orphans` ratchet in
 `.github/workflows/ci.yml`; it only ever goes down.
 
-`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src` (75), `packages/addon-media-library/src/rn-app` (62), `packages/addon-net-tools/src/rn-app` (57), `packages/addon-post-analysis/src/rn-app/form` (51), `packages/addon-post-analysis/src/rn-app` (41), +99 more directories
+`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src` (77), `packages/addon-media-library/src/rn-app` (62), `packages/addon-net-tools/src/rn-app` (57), `packages/addon-post-analysis/src/rn-app/form` (51), `packages/addon-post-analysis/src/rn-app` (41), +99 more directories

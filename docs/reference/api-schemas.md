@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1424 shared schemas.**
+**1433 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -614,6 +614,73 @@ Enum: `"f32le" \| "pcmu" \| "pcma"`
 
 - `CamProfileSchema`
 - `"auto"`
+
+### `AuditCursorSchema`
+
+- `at`: `number`
+- `id`: `string`
+
+### `AuditListInputSchema`
+
+- `since?`: `number`
+- `until?`: `number`
+- `action?`: `string`
+- `subjectKind?`: `string`
+- `subjectId?`: `string`
+- `outcome?`: `AuditOutcomeSchema`
+- `source?`: `string`
+- `limit?`: `number`
+- `cursor?`: `Record<string, AuditCursorSchema \| null>`
+
+### `AuditListResultSchema`
+
+- `rows`: `AuditRowSchema[]`
+- `nextCursor`: `Record<string, AuditCursorSchema \| null> \| null`
+- `unanswered`: `AuditUnansweredSchema[]`
+
+### `AuditOutcomeSchema`
+
+Enum: `"ok" \| "failed" \| "skipped"`
+
+### `AuditRowSchema`
+
+- `id`: `string`
+- `at`: `number`
+- `source`: `string`
+- `action`: `string`
+- `actorUserId`: `string`
+- `subject?`: `AuditSubjectSchema`
+- `outcome`: `AuditOutcomeSchema`
+- `reason?`: `string`
+- `detail?`: `Record<string, string \| number \| boolean>`
+- `deviceId?`: `number`
+
+### `AuditSourcePageSchema`
+
+- `rows`: `AuditRowSchema[]`
+- `hasMore`: `boolean`
+
+### `AuditSourceQuerySchema`
+
+- `since?`: `number`
+- `until?`: `number`
+- `action?`: `string`
+- `subjectKind?`: `string`
+- `subjectId?`: `string`
+- `outcome?`: `AuditOutcomeSchema`
+- `limit`: `number`
+- `cursor?`: `AuditCursorSchema`
+
+### `AuditSubjectSchema`
+
+- `kind`: `string`
+- `id`: `string`
+- `label?`: `string`
+
+### `AuditUnansweredSchema`
+
+- `source`: `string`
+- `reason`: `string`
 
 ### `AuthResultSchema`
 

@@ -163,6 +163,9 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'lock-credentials',
   // planning#1234 (D1182): temporary guest PINs on a lock.
   'lock-guest-access',
+  // planning#1240 (D1183): one audit record, merged on read from the owners' rows.
+  'audit-source',
+  'audit',
 ]
 
 /**

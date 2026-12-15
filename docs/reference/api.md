@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**243 capabilities · 1790 methods.**
+**245 capabilities · 1792 methods.**
 
 ## Method index
 
@@ -121,6 +121,8 @@
 | `audioCodec.listActiveSessions` | query | protected | audio-codec |
 | `audioMetrics.getCurrentSnapshot` | query | protected | audio-metrics |
 | `audioMetrics.getHistory` | query | protected | audio-metrics |
+| `audit.list` | query | admin | audit |
+| `auditSource.listAudit` | query | admin | audit-source |
 | `authProvider.validateCredentials` | mutation | admin | auth-provider |
 | `authProvider.getLoginUrl` | query | admin | auth-provider |
 | `authProvider.handleCallback` | mutation | admin | auth-provider |
@@ -2152,6 +2154,28 @@
 |---|---|---|---|---|---|
 | getCurrentSnapshot | `audioMetrics.getCurrentSnapshot` | query | protected | `{ deviceId: number }` | `AudioMetricsSnapshotSchema \| null` |
 | getHistory | `audioMetrics.getHistory` | query | protected | `{ deviceId: number; windowSec?: number; sampleEveryMs?: number }` | `AudioMetricsHistorySchema` |
+
+### `audit` → `audit.*`
+
+- **Source:** `packages/types/src/capabilities/audit.cap.ts:47`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IAuditProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| list | `audit.list` | query | admin | `AuditListInputSchema` | `AuditListResultSchema` |
+
+### `audit-source` → `auditSource.*`
+
+- **Source:** `packages/types/src/capabilities/audit-source.cap.ts:91`
+- **Meta:** scope: `system` · mode: `collection` · mount: `skip`
+- **Archetypes:** internal
+- **Provider interface:** `IAuditSourceProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listAudit | `auditSource.listAudit` | query | admin | `AuditSourceQuerySchema` | `AuditSourcePageSchema` |
 
 ### `auth-provider` → `authProvider.*`
 

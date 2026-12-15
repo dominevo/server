@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1790 method paths across 243 capabilities.
+ * Coverage: 1792 method paths across 245 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -132,6 +132,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'audioCodec.pushPcm': { capName: "audio-codec", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'audioMetrics.getCurrentSnapshot': { capName: "audio-metrics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'audioMetrics.getHistory': { capName: "audio-metrics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'audit.list': { capName: "audit", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'auditSource.listAudit': { capName: "audit-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'authProvider.getLoginUrl': { capName: "auth-provider", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'authProvider.handleCallback': { capName: "auth-provider", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'authProvider.validateCredentials': { capName: "auth-provider", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1841,6 +1843,8 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "audio-analyzer",
   "audio-codec",
   "audio-metrics",
+  "audit",
+  "audit-source",
   "auth-provider",
   "automation-control",
   "backup",
@@ -2202,6 +2206,8 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "apps",
   "audio-analyzer",
   "audio-codec",
+  "audit",
+  "audit-source",
   "auth-provider",
   "backup",
   "board-key-source",
