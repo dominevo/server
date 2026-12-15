@@ -1,4 +1,4 @@
-import { NcTemplatePreviewInputSchema } from '@dominevo/types'
+import { type NcTemplatePreviewInput, NcTemplatePreviewInputSchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { previewTemplate } from '../template-preview.js'
 import { NcTextCatalog } from '../text-catalog.js'
@@ -65,5 +65,24 @@ describe('previewTemplate', () => {
     })
     expect(out.unknown).toEqual([])
     expect(out.body).toBe('3 auto')
+  })
+  it('knows {{item}} in a scheduled summary and previews it as a list (planning#1256)', () => {
+    const draft = (systemEventDelivery: 'instant' | 'summary'): NcTemplatePreviewInput => ({
+      context: {
+        family: 'rule',
+        field: 'title',
+        kind: 'system',
+        systemEventKinds: ['device-consumable-low'],
+        systemEventDelivery,
+      },
+      template: { title: 'Sostituire {{item}}' },
+    })
+    const summary = previewTemplate(it_, draft('summary'))
+    expect(summary.unknown).toEqual([])
+    expect(summary.title).toBe('Sostituire Filtro, Spazzola')
+    // The instant send keeps its one item.
+    const instant = previewTemplate(it_, draft('instant'))
+    expect(instant.unknown).toEqual([])
+    expect(instant.title).toBe('Sostituire Filtro')
   })
 })

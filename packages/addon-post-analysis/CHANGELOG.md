@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Notifications app: Settings pages are tabs, Activity shows only your own notifications, clusters close notifications into one card and pages older days on scroll, and a link to a rule's history opens Activity filtered to it
+- A scheduled summary notification can use {{item}}: it lists the names of the items it covers, comma-separated and in the operator's language
 
 ## [0.1.59] - 2026-12-15
 

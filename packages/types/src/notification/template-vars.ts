@@ -737,13 +737,15 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
   {
     name: 'item',
     label: 'Consumable',
-    description: "The device's own name for the item: a filter, a brush, the salt, a tank.",
+    description:
+      "The device's own name for the item: a filter, a brush, the salt, a tank. In a scheduled summary, the names of every item it covers, comma-separated.",
     example: 'Filtro',
     group: 'system',
     families: ['rule'],
     fields: [...RULE_TEXT],
     kinds: ['system'],
     systemEventKinds: [...CONSUMABLE],
+    systemEventDeliveries: ['instant', 'summary'],
   },
   {
     name: 'profile',

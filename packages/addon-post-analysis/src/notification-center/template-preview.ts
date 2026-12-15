@@ -32,12 +32,17 @@ const PREVIEW_TIME_ZONE = 'UTC'
  * real composers so the preview speaks the hub's language exactly as a
  * delivered notification would.
  */
-function exampleVars(texts: NcTextCatalog): Readonly<Record<string, string>> {
+function exampleVars(
+  texts: NcTextCatalog,
+  delivery: NcTemplatePreviewInput['context']['systemEventDelivery'],
+): Readonly<Record<string, string>> {
   const plain = Object.fromEntries(
     NC_TEMPLATE_VARS.filter((d) => d.dynamic === undefined).map((d) => [d.name, d.example]),
   )
   return {
     ...plain,
+    // A scheduled summary covers several items: `{{item}}` is their names, comma-joined.
+    ...(delivery === 'summary' ? { item: SUMMARY_ITEM_EXAMPLE } : {}),
     subject: ncSubjectText(texts, { className: 'person', label: 'Mario', labelKind: 'identity' }),
     inZones: ncInZonesText(texts, ['Cancello']),
     op: ncOccupancyOp(texts, true),
@@ -52,6 +57,7 @@ function exampleVars(texts: NcTextCatalog): Readonly<Record<string, string>> {
 }
 
 const DYNAMIC_EXAMPLE = '3'
+const SUMMARY_ITEM_EXAMPLE = 'Filtro, Spazzola'
 
 export function previewTemplate(
   texts: NcTextCatalog,
@@ -59,7 +65,7 @@ export function previewTemplate(
 ): NcTemplatePreview {
   const ctx = input.context
   const allowed = new Set(templateVarsFor(ctx).map((d) => d.name))
-  const examples = exampleVars(texts)
+  const examples = exampleVars(texts, ctx.systemEventDelivery)
   const used = [input.template.title ?? '', input.template.body ?? ''].flatMap((t) => [
     ...templatePlaceholders(t),
   ])

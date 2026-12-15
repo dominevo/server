@@ -145,6 +145,8 @@ export interface NcStateSectionText {
   /** Items in the section — `0` for an unavailable one. */
   readonly count: number
   readonly status: NcStateSectionResult['status']
+  /** The localized names of this section's named items, de-duplicated, in listed order. */
+  readonly itemNames: readonly string[]
 }
 
 /** The summary as a notification says it. */
@@ -155,6 +157,11 @@ export interface NcStateSummaryText {
   readonly count: number
   /** One variable per section (`{{summaryBattery}}`, ...) — `''` when it has nothing. */
   readonly sectionVars: Readonly<Record<string, string>>
+  /**
+   * The localized names of the items the summary covers, de-duplicated, in the
+   * order the summary lists them — `{{item}}` (planning#1256).
+   */
+  readonly itemNames: readonly string[]
   /** The sections that have something to say, in section order — what a split sends. */
   readonly sections: readonly NcStateSectionText[]
 }
@@ -224,18 +231,50 @@ function sectionTitle(input: NcStateSummaryTextInput, section: NcStateSectionRes
 function wordsOf(
   input: NcStateSummaryTextInput,
   section: NcStateSectionResult,
-): { readonly block: string; readonly body: string } | null {
+): {
+  readonly block: string
+  readonly body: string
+  readonly itemNames: readonly string[]
+} | null {
   const title = sectionTitle(input, section)
   if (section.status === 'unavailable') {
     const sentence = input.texts.text({
       key: 'summary.section.unavailable',
       vars: { section: title },
     })
-    return { block: sentence, body: sentence }
+    return { block: sentence, body: sentence, itemNames: [] }
   }
   if (section.items.length === 0) return null
-  const lines = linesOf(input, section.items)
-  return { block: `${title}:\n${lines}`, body: lines }
+  const ordered = listedOrder(section.items, input.texts.language)
+  const lines = linesOf(input, ordered)
+  return { block: `${title}:\n${lines}`, body: lines, itemNames: itemNamesOf(input, ordered) }
+}
+
+/** The items in the order the section LISTS them: per node or per device when it groups, else as read. */
+function listedOrder(items: readonly NcStateItem[], language: string): readonly NcStateItem[] {
+  if (items.some((item) => item.node !== undefined)) {
+    return groupByNode(items, language).flatMap((group) => group.items)
+  }
+  if (items.some((item) => item.device !== undefined)) {
+    return groupByDevice(items, language).flatMap((group) => group.items)
+  }
+  return items
+}
+
+/**
+ * `{{item}}` of a summary: the item names, in the notification language, the
+ * way the single alert words them (`localizedRowParams`), de-duplicated.
+ */
+function itemNamesOf(
+  input: NcStateSummaryTextInput,
+  items: readonly NcStateItem[],
+): readonly string[] {
+  const names: string[] = []
+  for (const item of items) {
+    const name = localizedRowParams(input.texts, item.params)['item'] ?? item.params['item'] ?? ''
+    if (name.length > 0 && !names.includes(name)) names.push(name)
+  }
+  return names
 }
 
 /** One bullet per item; an item with a `node` is listed under its node's heading (D708). */
@@ -319,12 +358,14 @@ export function stateSummaryText(input: NcStateSummaryTextInput): NcStateSummary
       body: words.body,
       count: section.items.length,
       status: section.status,
+      itemNames: words.itemNames,
     })
   }
   return {
     text: sections.map((section) => section.text).join('\n'),
     count: input.summary.itemCount,
     sectionVars,
+    itemNames: [...new Set(sections.flatMap((section) => section.itemNames))],
     sections,
   }
 }
