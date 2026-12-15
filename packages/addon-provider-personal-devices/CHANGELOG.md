@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-15
+
 ### Changed
 
 - A notification sent straight to a phone is filed under its category face: Admin with a gear for system, Home for device events and device facts, Detections and Alarm; Home and Detections show no icon; a person can rename each in the app

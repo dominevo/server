@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.57] - 2026-12-15
+
 ### Changed
 
 - Device events, appliance and calendar notifications and device facts (battery, consumables, window open) are the Home category; timelapse, summary and export notifications are Detections
