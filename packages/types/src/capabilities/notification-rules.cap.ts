@@ -592,16 +592,15 @@ export const NC_SNOOZE_MAX_MINUTES = 1440
 /**
  * The durations a notification offers when its rule does not say otherwise.
  *
- * MINUTES, and short ones: a snooze button is answered on a lock screen, and
- * the three choices that fit there are "the next few minutes", "the next half
- * hour" and "the next hour". Anything longer is a decision somebody sits down
- * to make, which is what the app's own snooze surface is for.
+ * MINUTES: half an hour, two hours and a day (operator, 2026-12-15). A quiet
+ * spell shorter than half an hour is rarely worth a button, and a day is the
+ * ceiling ({@link NC_SNOOZE_MAX_MINUTES}).
  *
  * Resolved in CODE (`snoozeChoices`), never as a Zod default — see
  * {@link NcRuleInputSchema.shape.snoozeOptions} for why the distinction is
  * load-bearing.
  */
-export const NC_DEFAULT_SNOOZE_MINUTES: readonly number[] = [10, 30, 60]
+export const NC_DEFAULT_SNOOZE_MINUTES: readonly number[] = [30, 120, 1440]
 
 /** One weekly activation window. `startMinute > endMinute` crosses midnight; `endMinute` 1440 is the end of the day. */
 export const NcScheduleWindowSchema = z.object({

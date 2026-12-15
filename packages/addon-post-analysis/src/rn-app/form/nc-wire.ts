@@ -358,8 +358,6 @@ export type NcThrottle = z.infer<typeof NcThrottleSchema>
  *  outage the operator asked for once and forgot. */
 export const NC_SNOOZE_OPTIONS_MAX = 4
 
-/** The durations a notification offers when its rule does not say otherwise.
- *  Mirrors the cap's `NC_DEFAULT_SNOOZE_MINUTES`. */
 export const NcNotificationActionIconSchema = z.enum([
   'acknowledge',
   'dismiss',

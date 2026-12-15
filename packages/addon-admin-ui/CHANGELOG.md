@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The rule editor shows the new default snooze choices: 30 minutes, 2 hours and 24 hours
+
 ## [0.1.111] - 2026-12-15
 
 ### Changed

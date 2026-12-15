@@ -260,7 +260,7 @@ export interface NcRuleFormState {
  * The palette is a superset, not a second policy: the hub bounds the list
  * (`.max(4)`, 1..NC_SNOOZE_MAX_MINUTES) and this only decides what is offered.
  */
-export const NC_DEFAULT_SNOOZE_MINUTES: readonly number[] = [10, 30, 60]
+export const NC_DEFAULT_SNOOZE_MINUTES: readonly number[] = [30, 120, 1440]
 
 export const NC_SNOOZE_BUTTON_CHOICES: readonly number[] = [5, 10, 15, 30, 60, 120, 240, 480]
 
