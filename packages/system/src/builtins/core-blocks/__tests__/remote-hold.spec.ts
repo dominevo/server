@@ -363,6 +363,20 @@ describe('RemoteService.holdStart', () => {
     expect(w.log.some((l) => JSON.stringify(l.extras).includes('superseded'))).toBe(true)
   })
 
+  it('a media command during a hold stops the repeats', async () => {
+    const w = service({
+      ...EMPTY_REMOTE_CONFIG,
+      bindings: { left: binding(), volume_up: binding() },
+    })
+    await begin(w)
+    await w.service.sendMediaCommand({ deviceId: 12, command: 'volumeUp', repeat: 1 })
+    const before = w.calls.length
+    w.t.advance(1000)
+    await flush()
+    expect(w.calls.length).toBe(before)
+    expect(w.log.some((l) => JSON.stringify(l.extras).includes('superseded'))).toBe(true)
+  })
+
   it('keeps the repeatable set equal to the viewer list', () => {
     expect([...REMOTE_HOLD_ROLES].sort()).toEqual(
       [
