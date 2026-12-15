@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A camera's JPEG live picture can be requested as a signed, expiring link (cameraStreams.getJpegLiveGrant) for surfaces that cannot run WebRTC.
+
 ## [0.1.87] - 2026-12-15
 
 ### Changed

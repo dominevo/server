@@ -2155,6 +2155,13 @@ export {
   SubscribeAudioChunksInputSchema,
   SubscribeAudioChunksResultSchema,
   selectAssignedProfileSlots,
+  JPEG_LIVE_MAX_FPS,
+  JPEG_LIVE_MIN_FPS,
+  JPEG_LIVE_WIDTH_LADDER,
+  type JpegLiveGrant,
+  JpegLiveGrantRequestSchema,
+  type JpegLiveGrantRequest,
+  JpegLiveGrantSchema,
 } from './schemas/streaming-shared.js'
 export {
   buildEventKindDescriptor,

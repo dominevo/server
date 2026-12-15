@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**245 capabilities · 1792 methods.**
+**245 capabilities · 1793 methods.**
 
 ## Method index
 
@@ -190,6 +190,7 @@
 | `cameraStreams.getRtspEntries` | query | protected | camera-streams |
 | `cameraStreams.getProfileRtspEntries` | query | protected | camera-streams |
 | `cameraStreams.pickStream` | query | protected | camera-streams |
+| `cameraStreams.getJpegLiveGrant` | query | protected | camera-streams |
 | `carbonMonoxide.getStatus` | query | protected | carbon-monoxide (auto) |
 | `climateControl.getStatus` | query | protected | climate-control (auto) |
 | `climateControl.setMode` | mutation | protected | climate-control |
@@ -2397,7 +2398,7 @@
 
 ### `camera-streams` → `cameraStreams.*`
 
-- **Source:** `packages/types/src/capabilities/camera-streams.cap.ts:209`
+- **Source:** `packages/types/src/capabilities/camera-streams.cap.ts:211`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** runtimeState · wrapper(defaultActive)
 - **Provider interface:** `ICameraStreamsProvider`
@@ -2411,6 +2412,7 @@
 | getRtspEntries | `cameraStreams.getRtspEntries` | query | protected | `{ deviceId: number; hostname?: string }` | `RtspRestreamEntrySchema[]` |
 | getProfileRtspEntries | `cameraStreams.getProfileRtspEntries` | query | protected | `{ deviceId: number; hostname?: string }` | `ProfileRtspEntrySchema[]` |
 | pickStream | `cameraStreams.pickStream` | query | protected | `{ deviceId: number; requirements: { acceptCodecs?: StreamCodecSchema[]; minHeight?: number; maxHeight?: number; minWidth?: number; excludeDerived?: boolean; requireSiblingCodec?: StreamCodecSchema[]; allowTranscode?: boolean; requireProfileBound?: boolean }; preferences?: { preferredProviders?: string[]; resolutionPreference?: "highest" \| "lowest"; targetHeight?: number } }` | `PickedCamStreamSchema \| null` |
+| getJpegLiveGrant | `cameraStreams.getJpegLiveGrant` | query | protected | `JpegLiveGrantRequestSchema` | `JpegLiveGrantSchema` |
 
 ### `carbon-monoxide` → `carbonMonoxide.*`
 

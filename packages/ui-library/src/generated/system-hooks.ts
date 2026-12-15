@@ -509,6 +509,9 @@ export const useCameraStreamsGetProfileRtspEntries: typeof trpc.cameraStreams.ge
 /** Generated alias around `trpc.cameraStreams.pickStream.useQuery`. */
 export const useCameraStreamsPickStream: typeof trpc.cameraStreams.pickStream.useQuery = /*#__PURE__*/ alias(() => trpc.cameraStreams.pickStream.useQuery)
 
+/** Generated alias around `trpc.cameraStreams.getJpegLiveGrant.useQuery`. */
+export const useCameraStreamsGetJpegLiveGrant: typeof trpc.cameraStreams.getJpegLiveGrant.useQuery = /*#__PURE__*/ alias(() => trpc.cameraStreams.getJpegLiveGrant.useQuery)
+
 /** Generated alias around `trpc.carbonMonoxide.getStatus.useQuery`. */
 export const useCarbonMonoxideGetStatus: typeof trpc.carbonMonoxide.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.carbonMonoxide.getStatus.useQuery)
 

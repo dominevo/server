@@ -13,6 +13,8 @@ import {
   ProfileSlotSchema,
   ProfileSlotStatusSchema,
   ProfileRtspEntrySchema,
+  JpegLiveGrantRequestSchema,
+  JpegLiveGrantSchema,
 } from './schemas/streaming-shared.js'
 import { RtspRestreamEntrySchema } from './stream-broker.cap.js'
 // ── pickStream request / response ─────────────────────────────────────
@@ -281,6 +283,23 @@ export const cameraStreamsCapability = {
       }),
       PickedCamStreamSchema.nullable(),
     ),
+    /**
+     * Mint a signed, expiring link to a camera's JPEG live picture (device,
+     * slot, width, fps). The link is served by the stream-broker addon's `jpeg`
+     * data plane; the picture is produced by ONE shared, refcounted ffmpeg child per
+     * (device, slot, width, fps) and released when the last poller goes idle.
+     *
+     * Permission: this is a DEVICE-scope cap (the system-scope `stream-broker`
+     * cap is unreachable by a device grant), and `deviceId` is top-level, so a
+     * non-admin is refused a camera outside their reach. Minting spends no camera
+     * resource: the child starts on the first fetch, and a sleeping battery
+     * camera is only woken when the grant carries `liveIntent`.
+     */
+    getJpegLiveGrant: method(JpegLiveGrantRequestSchema, JpegLiveGrantSchema, {
+      // A person with the camera may open its live picture: the same reach as
+      // the snapshot link they already hold (`snapshot.getSnapshotLinks`).
+      role: 'device',
+    }),
   },
   events: {
     /** Fires on publishCameraStream / retractCameraStream. */

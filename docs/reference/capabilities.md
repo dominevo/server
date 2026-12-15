@@ -37,7 +37,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `camera-credentials` | 2 | ✓ | — | — | — | — |
 | `camera-grid-layout` | 5 | — | — | — | — | `camera-grid` |
 | `camera-pipeline-config` | 3 | — | — | — | — | `pipeline-orchestrator` |
-| `camera-streams` | 5 | — | ✓ | none | — | `stream-broker` |
+| `camera-streams` | 6 | — | ✓ | none | — | `stream-broker` |
 | `carbon-monoxide` | 1 | ✓ | ✓ | 1 series | — | — |
 | `climate-control` | 9 | ✓ | ✓ | 6 series | — | `bosch-homecom` |
 | `color` | 2 | ✓ | ✓ | none | — | — |
