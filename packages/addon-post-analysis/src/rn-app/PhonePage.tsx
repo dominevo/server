@@ -61,6 +61,8 @@ export function PhonePage({
     ...cameraOptions(cameras.data ?? []),
   ]
 
+  const mediaHint = mediaHintKey(draft.media)
+
   // One explicit tap sends one notification: a one-shot action, never a stored setting (planning#675).
   const send = async (): Promise<void> => {
     setOutcome({ kind: 'sending' })
@@ -108,10 +110,8 @@ export function PhonePage({
               onToggle={(medium) => setDraft({ ...draft, media: toggleMedia(draft.media, medium) })}
               disabled={sending}
             />
-            {mediaHintKey(draft.media) === null ? null : (
-              <Text style={{ color: colors.foregroundMuted, fontSize: TYPOGRAPHY.size.sm }}>
-                {t(mediaHintKey(draft.media) ?? '')}
-              </Text>
+            {mediaHint === null ? null : (
+              <Text style={{ color: colors.foregroundMuted, fontSize: TYPOGRAPHY.size.sm }}>{t(mediaHint)}</Text>
             )}
           </View>
         </CardRow>
