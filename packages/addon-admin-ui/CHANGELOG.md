@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A lock's Interactions history now shows who operated it (user name or slot, and how: PIN, fingerprint, card ...)
+
 ## [0.1.108] - 2026-12-15
 
 ### Changed

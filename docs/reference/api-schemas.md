@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1411 shared schemas.**
+**1412 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2692,6 +2692,7 @@ Enum: `"image" \| "text"`
 - `data`: `Record<string, unknown> \| null`
 - `timestamp`: `number`
 - `seq`: `number`
+- `principal?`: `{ kind: "lock-user"; userRef: string \| null; name: string \| null; method: "pin" \| "rfid" \| "fingerprint" \| "finger-vein" \| "face" \| "biometric" \| "manual" \| "remote" \| "auto" \| "schedule" \| "unknown"; source: string }`
 
 ### `EventKindCategorySchema`
 
@@ -4465,7 +4466,14 @@ Enum: `"guardrail" \| "model"`
 
 - `state`: `LockStateSchema`
 - `codeRequired?`: `boolean \| null`
+- `lastOperation?`: `LockOperationSchema \| null`
 - `lastChangedAt`: `number`
+
+### `LockOperationSchema`
+
+- `operation`: `"lock" \| "unlock" \| "unbolt" \| "unlatch" \| "unknown"`
+- `at`: `number`
+- `principal`: `{ kind: "lock-user"; userRef: string \| null; name: string \| null; method: "pin" \| "rfid" \| "fingerprint" \| "finger-vein" \| "face" \| "biometric" \| "manual" \| "remote" \| "auto" \| "schedule" \| "unknown"; source: string } \| null`
 
 ### `LockStateSchema`
 

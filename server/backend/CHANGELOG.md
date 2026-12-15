@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A group of covers now reports a position (the mean of its covers, rounded) so Alexa, HomeKit and the app show a percentage for it; the position stays unknown while any cover in the group reports none.
+- Smart locks: a Matter lock operation now carries who did it (the lock's user slot, its name from the lock's own table, and how: PIN, RFID, fingerprint, face), on the fire, the device history row and the lock's last operation
 
 ## [0.1.137] - 2026-12-15
 
