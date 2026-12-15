@@ -344,6 +344,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     if ((await this.pushActionKeyState.get()) !== '') return
     await this.pushActionKeyState.set(newPushActionKey())
     this.ctx.logger.info('personal device push: typed-action signing key created')
+  }
+
   /**
    * The byte plane of the bucket and group images: `GET bucket-asset/<hash12>` for any signed-in
    * person, `PUT bucket-asset/upload/<ticket>` for the one a `requestImageUpload` ticket was
