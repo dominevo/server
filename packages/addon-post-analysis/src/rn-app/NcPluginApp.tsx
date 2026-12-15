@@ -11,6 +11,7 @@ import { ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js
 import { useNcBucketNames, useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
 import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
 import { HistoryTab } from './HistoryTab.js'
+import { PhonePage } from './PhonePage.js'
 import { RulesTab } from './RulesTab.js'
 import { SettingsTab } from './SettingsTab.js'
 import { supportsPhone } from './nc-kit-gate.js'
@@ -87,6 +88,7 @@ export function NcPluginApp(): React.JSX.Element {
             cameras={cameras}
             phone={HAS_PHONE}
             initialPage={launch.settingsPage}
+            extraPage={(id) => (id === 'phone' ? <PhonePage cameras={cameras} /> : null)}
           />
         )
     }
