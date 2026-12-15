@@ -61,6 +61,8 @@ const REFINED: ReadonlySet<string> = new Set([
   'ir-transmitter.send',
   'media-library.follow',
   'pipeline-orchestrator.setAgentReachableHost',
+  // The PIN is a 4-10 digit pattern; an empty string does not pass it.
+  'lock-credentials.setCredential',
 ])
 
 interface AuditResult {
