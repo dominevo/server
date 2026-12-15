@@ -164,6 +164,10 @@ describe('the package keeps the contract spellings plugins rely on', () => {
     expect(dts).toMatch(/readonly staleTimeMs\?: number/)
     expect(dts).toMatch(/readonly body\?: string/)
     expect(dts).toMatch(/useAuthHeaders\(\): \(url: string\)/)
-    expect(dts).not.toMatch(/isDark|readonly text: string/)
+    expect(dts).not.toMatch(/isDark/)
+    // The theme names its ink `foreground`, never `text`; other props (rich text, a shared file) may say `text`.
+    const colorTokens = dts.match(/export interface ColorTokens \{[^}]*\}/)?.[0] ?? ''
+    expect(colorTokens).toMatch(/readonly foreground: string/)
+    expect(colorTokens).not.toMatch(/readonly text: string/)
   })
 })
