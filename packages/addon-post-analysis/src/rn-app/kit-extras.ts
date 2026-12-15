@@ -8,7 +8,8 @@ import * as kit from '@dominevo/viewer-kit'
 import { supportsClipboard, supportsRichText, supportsShareFile } from './nc-kit-gate.js'
 import { copyText, shareJsonFile } from './share-content.js'
 
-export type ShareFileOutcome = 'shared' | 'downloaded' | 'failed'
+/** The kit hook never returns 'copied'; the fallback does, when the share sheet failed and the clipboard took it. */
+export type ShareFileOutcome = 'shared' | 'downloaded' | 'copied' | 'failed'
 
 export interface ClipboardApi {
   copy(text: string): Promise<boolean>
@@ -26,7 +27,7 @@ function useFallbackShareFile(): ShareFileApi {
   return {
     share: async (file) => {
       const outcome = await shareJsonFile(file.name, file.text)
-      return outcome === 'failed' ? 'failed' : outcome === 'saved' ? 'downloaded' : 'shared'
+      return outcome === 'saved' ? 'downloaded' : outcome
     },
   }
 }

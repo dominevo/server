@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const shareJsonFile = vi.fn()
+const copyText = vi.fn()
+vi.mock('../share-content.js', () => ({ shareJsonFile, copyText }))
+
+const kitClipboard = (): { copy(text: string): Promise<boolean> } => ({ copy: async () => true })
+const kitShareFile = (): { share(): Promise<'shared'> } => ({ share: async () => 'shared' })
+const KitRichText = (): null => null
+
+async function load(kit: Record<string, unknown>): Promise<typeof import('../kit-extras.js')> {
+  vi.resetModules()
+  vi.doMock('@dominevo/viewer-kit', () => kit)
+  return import('../kit-extras.js')
+}
+
+/** An older kit: the names resolve to undefined (the mock refuses a name it does not list). */
+const ABSENT = { useKitClipboard: undefined, useKitShareFile: undefined, KitRichText: undefined }
+const FILE = { name: 'a.json', mimeType: 'application/json', text: '{}' }
+
+beforeEach(() => {
+  shareJsonFile.mockReset()
+  copyText.mockReset()
+})
+
+describe('kit-extras with the kit extras', () => {
+  it('picks the kit hooks and the rich text', async () => {
+    const m = await load({ useKitClipboard: kitClipboard, useKitShareFile: kitShareFile, KitRichText })
+    expect(m.useClipboard).toBe(kitClipboard)
+    expect(m.useShareFile).toBe(kitShareFile)
+    expect(m.KitRichText).toBe(KitRichText)
+  })
+})
+
+describe('kit-extras without the kit extras', () => {
+  it('has no rich text and falls back for clipboard and file share', async () => {
+    const m = await load(ABSENT)
+    expect(m.KitRichText).toBeUndefined()
+    expect(m.useClipboard).not.toBe(kitClipboard)
+    expect(m.useShareFile).not.toBe(kitShareFile)
+    copyText.mockResolvedValue(true)
+    await expect(m.useClipboard().copy('x')).resolves.toBe(true)
+    expect(copyText).toHaveBeenCalledWith('x')
+  })
+
+  it.each([
+    ['saved', 'downloaded'],
+    ['shared', 'shared'],
+    ['copied', 'copied'],
+    ['failed', 'failed'],
+  ] as const)('maps the old outcome %s to %s', async (old, expected) => {
+    const m = await load(ABSENT)
+    shareJsonFile.mockResolvedValue(old)
+    await expect(m.useShareFile().share(FILE)).resolves.toBe(expected)
+    expect(shareJsonFile).toHaveBeenCalledWith('a.json', '{}')
+  })
+})
