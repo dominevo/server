@@ -356,15 +356,11 @@ export class PersonalPushService {
   }
 
   /**
-   * The category's face for this phone, wearing the name its OWNER gave that system bucket (the
-   * same `customName` a bucket push applies). A failed read falls back to the default name.
-   */
-  /**
    * The hub origin a phone fetches parked content from: the `publicEndpoint` role (the one
    * attachments and artifact links use) when it is an https address. Logged once while none is
    * usable.
    */
-  private async moreBase(): Promise<string | null> {
+  private async moreBase(deviceId: number): Promise<string | null> {
     const more = this.ports.more
     if (more === undefined) return null
     let raw: string | null = null
@@ -373,6 +369,7 @@ export class PersonalPushService {
     } catch (err: unknown) {
       this.ports.logger.warn(
         `personal device push: notification address unreadable: ${errorText(err)}`,
+        { tags: { deviceId } },
       )
     }
     let origin: string | null = null
@@ -388,12 +385,17 @@ export class PersonalPushService {
       this.noMoreBaseLogged = true
       this.ports.logger.info(
         'personal device push: no public endpoint is set on the Network page; trimmed pushes cannot offer their full content',
+        { tags: { deviceId } },
       )
     }
     if (origin !== null) this.noMoreBaseLogged = false
     return origin
   }
 
+  /**
+   * The category's face for this phone, wearing the name its OWNER gave that system bucket (the
+   * same `customName` a bucket push applies). A failed read falls back to the default name.
+   */
   private async categoryFaceFor(
     deviceId: number,
     category: NotificationCategory,
@@ -450,7 +452,7 @@ export class PersonalPushService {
       (restricted.notification.category === undefined
         ? undefined
         : await this.categoryFaceFor(deviceId, restricted.notification.category))
-    const moreBase = this.ports.more === undefined ? null : await this.moreBase()
+    const moreBase = this.ports.more === undefined ? null : await this.moreBase(deviceId)
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({

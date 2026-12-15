@@ -7,6 +7,8 @@ import {
   type NotificationSchema,
 } from '@dominevo/types'
 import type { z } from 'zod'
+import { PERSONAL_DEVICES_ROUTE_ID } from '../notify/app-kind-icon.js'
+import { MORE_ROUTE_BASE } from './more-route.js'
 import { type MoreStore, newMoreRef } from './more-store.js'
 import { encryptWithPublicKey } from './envelope-encryptor.js'
 import { PUSH_EXPIRY_PLAIN_KEY, pushCollapseIdOf, pushExpirationOf } from './push-ttl.js'
@@ -263,7 +265,10 @@ export interface BuiltRelayPush {
 /** `not-trimmed`: nothing to fall back from. */
 export type MoreFallback =
   | { readonly parked: true; readonly url: string }
-  | { readonly parked: false; readonly reason: 'not-trimmed' | 'no-store' | 'no-base' }
+  | {
+      readonly parked: false
+      readonly reason: 'not-trimmed' | 'no-store' | 'no-base' | 'too-big-with-link'
+    }
 
 /** Where trimmed content is parked, and the hub address a phone fetches it from. */
 export interface MoreTarget {
@@ -274,7 +279,7 @@ export interface MoreTarget {
 }
 
 /** The route the phone fetches; the addon route prefix plus `/more/<ref>`. */
-export const MORE_URL_PREFIX = '/addon/provider-personal-devices/more/'
+export const MORE_URL_PREFIX = `/addon/${PERSONAL_DEVICES_ROUTE_ID}${MORE_ROUTE_BASE}/`
 
 /**
  * The OS groups a notification by `thread-id`: the bucket (a bucket push stays grouped by it), the
@@ -328,22 +333,27 @@ export async function buildRelayPush(input: {
   }
   if (notification.sound !== undefined) aps.sound = notification.sound
   const n = input.notificationId ?? randomUUID()
-  const ref = input.more?.baseUrl == null ? undefined : newMoreRef()
+  const base = input.more?.baseUrl
+  const ref = base == null ? undefined : newMoreRef()
   const moreUrl =
-    ref === undefined || input.more?.baseUrl == null
+    ref === undefined || base == null
       ? undefined
-      : `${input.more.baseUrl.replace(/\/+$/, '')}${MORE_URL_PREFIX}${ref}`
-  const steps = shrinkingPlaintexts(notification, input.bucket, expiration, moreUrl)
-  let fullSealed: string | undefined
-  for (const [index, plain] of steps.entries()) {
-    const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
-    if (index === 0) fullSealed = e
-    const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
-    if (Buffer.byteLength(JSON.stringify(payload), 'utf8') <= RELAY_PAYLOAD_BUDGET_BYTES) {
+      : `${base.replace(/\/+$/, '')}${MORE_URL_PREFIX}${ref}`
+  const attempt = async (withMore: boolean): Promise<BuiltRelayPush | null> => {
+    const url = withMore ? moreUrl : undefined
+    const steps = shrinkingPlaintexts(notification, input.bucket, expiration, url)
+    let fullSealed: string | undefined
+    for (const [index, plain] of steps.entries()) {
+      const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
+      if (index === 0) fullSealed = e
+      const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
+      if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > RELAY_PAYLOAD_BUDGET_BYTES) continue
       let fallback: MoreFallback = { parked: false, reason: 'not-trimmed' }
       if (index > 0) {
         if (input.more === undefined) fallback = { parked: false, reason: 'no-store' }
-        else if (ref === undefined || moreUrl === undefined || fullSealed === undefined) {
+        else if (moreUrl === undefined) fallback = { parked: false, reason: 'no-base' }
+        else if (url === undefined) fallback = { parked: false, reason: 'too-big-with-link' }
+        else if (ref === undefined || fullSealed === undefined) {
           fallback = { parked: false, reason: 'no-base' }
         } else {
           input.more.store.park(ref, {
@@ -351,7 +361,7 @@ export async function buildRelayPush(input: {
             sealed: fullSealed,
             expiresAtMs: expiration * 1000,
           })
-          fallback = { parked: true, url: moreUrl }
+          fallback = { parked: true, url }
         }
       }
       return {
@@ -364,6 +374,12 @@ export async function buildRelayPush(input: {
         cutMedia: cutMediaOf(notification, index),
       }
     }
+    return null
   }
+  const withLink = await attempt(true)
+  if (withLink !== null) return withLink
+  // The link itself can be what tips the last step over: a plain trim is better than a drop.
+  const plain = moreUrl === undefined ? null : await attempt(false)
+  if (plain !== null) return plain
   throw new PayloadTooLargeError()
 }

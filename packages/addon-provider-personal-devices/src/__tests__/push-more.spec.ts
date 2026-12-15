@@ -91,6 +91,16 @@ describe('the full-content fallback of a trimmed push', () => {
     expect(built.fallback).toEqual({ parked: false, reason: 'no-base' })
   })
 
+  it('a link too big for any step falls back to the plain trim, never a drop', async () => {
+    const store = new MoreStore(() => T0)
+    const huge = `${BASE}/${'h'.repeat(3600)}`
+    const built = await build(store, camera(), huge)
+    expect(built.trimmed).toBe(true)
+    expect(openEnvelope(built.payload.e, key.privateKey).more).toBeUndefined()
+    expect(store.size()).toBe(0)
+    expect(built.fallback).toEqual({ parked: false, reason: 'too-big-with-link' })
+  })
+
   it('an entry lives for the push expiry, capped at 15 minutes', async () => {
     let now = T0
     const store = new MoreStore(() => now)
