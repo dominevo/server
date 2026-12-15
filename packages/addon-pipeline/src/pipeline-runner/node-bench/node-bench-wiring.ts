@@ -24,6 +24,7 @@ import type { SessionHwaccelOffer } from '../../session-decode/session-hwaccel.j
 import type { VideoFrameSource } from '../../session-decode/video-frame-generator.js'
 import { getSharp } from '../../shared/lazy-sharp.js'
 import { startStallSampler } from '../capacity/stall-sampler.js'
+import { createRamProbe, judgeRamFree } from './available-memory.js'
 import { type BenchFrameDeps, ensureBenchClip, loadBenchFrames } from './bench-frames.js'
 import { type DecodeBenchMotionPass, openDecodeBenchRig } from './decode-bench-rig.js'
 import { ensureDecodeBenchSource, runFfmpegToFile } from './decode-bench-source.js'
@@ -48,12 +49,23 @@ export interface NodeBenchDecodePath {
   readonly refresh: () => Promise<void>
 }
 
-/** Refuse the next decode worker while the node is under the free-RAM limit. */
-function ramAdmission(): string | null {
-  const freePct = Math.round((os.freemem() / os.totalmem()) * 1000) / 10
-  return freePct < PIPELINE_RAM_FREE_MIN_PCT
-    ? `ram free ${Math.round(freePct)}% < ${PIPELINE_RAM_FREE_MIN_PCT}%`
-    : null
+/**
+ * Refuse the next decode worker while the node is under the free-RAM limit.
+ * Available RAM that could not be measured admits the worker (a probe fault
+ * must not abort a run) and says so once per transition.
+ */
+export function createRamAdmission(
+  freePct: () => number | null,
+  onUnmeasured: (reason: string) => void,
+): () => string | null {
+  let unmeasured = false
+  return () => {
+    const verdict = judgeRamFree(freePct(), PIPELINE_RAM_FREE_MIN_PCT)
+    const nowUnmeasured = !verdict.fail && verdict.reason !== null
+    if (nowUnmeasured && !unmeasured && verdict.reason !== null) onUnmeasured(verdict.reason)
+    unmeasured = nowUnmeasured
+    return verdict.fail ? verdict.reason : null
+  }
 }
 
 export function createNodeBenchHost(deps: {
@@ -70,6 +82,10 @@ export function createNodeBenchHost(deps: {
   }
   const pin = () => nodePin(deps.nodeId)
   const log = deps.ctx().logger
+  const ramProbe = createRamProbe()
+  const ramAdmission = createRamAdmission(ramProbe.freePct, (reason) =>
+    log.warn(`node bench: ${reason}`, { meta: { nodeId: deps.nodeId } }),
+  )
 
   const decodeJpeg = async (jpeg: Uint8Array, maxWidth: number): Promise<BenchFrame> => {
     const sharp = await getSharp()
@@ -145,6 +161,7 @@ export function createNodeBenchHost(deps: {
       )
       if (prepared.kind === 'skipped') return prepared
       await deps.decode.refresh()
+      await ramProbe.warm()
       const rig = await openDecodeBenchRig({
         source: prepared.source,
         motionFps: input.fpsPerStream,

@@ -21,6 +21,7 @@
  * detail-plane work it triggers — varies like a real scene. Nothing here
  * writes: the executor is called directly, no result is emitted on the bus.
  */
+import { judgeRamFree } from './available-memory.js'
 import {
   DEVICE_RAMP,
   type NodeBenchCell,
@@ -75,7 +76,7 @@ export interface NodeBenchDriverDeps {
   readonly stallSnapshot: () => CapacityStallWindow
   readonly rssMb: () => number
   /** Node CPU % since the previous call, and free RAM %. */
-  readonly sampleSystem: () => { readonly cpuPct: number; readonly ramFreePct: number }
+  readonly sampleSystem: () => { readonly cpuPct: number; readonly ramFreePct: number | null }
   readonly onProgress: (progress: NodeBenchProgress) => void
   readonly onCell: (cell: NodeBenchCell) => void
 }
@@ -113,7 +114,7 @@ export function limitOf(reasons: readonly string[]): NodeBenchLimit {
 function rampStepOf(
   step: CapacityRampStep,
   measureSec: number,
-  system: { cpuPct: number; ramFreePct: number } | null,
+  system: { cpuPct: number; ramFreePct: number | null } | null,
 ): NodeBenchRampStep {
   return {
     load: step.cameras,
@@ -179,12 +180,12 @@ export class NodeBenchDriver {
     readonly label: Omit<NodeBenchProgress, 'cellsDone' | 'cellsTotal' | 'load' | 'message'>
   }): Promise<{
     steps: CapacityRampStep[]
-    system: Map<number, { cpuPct: number; ramFreePct: number }>
+    system: Map<number, { cpuPct: number; ramFreePct: number | null }>
     aborted: boolean
   }> {
     const { input } = this.deps
     const frameIntervalMs = 1000 / input.fpsPerStream
-    const system = new Map<number, { cpuPct: number; ramFreePct: number }>()
+    const system = new Map<number, { cpuPct: number; ramFreePct: number | null }>()
     const dispatch = async (): Promise<CapacityDispatchOutcome> => {
       const r = await this.deps.dispatch({
         steps: opts.steps,
@@ -220,9 +221,8 @@ export class NodeBenchDriver {
               if (s.cpuPct > PIPELINE_CPU_MAX_PCT) {
                 out.push(`cpu ${Math.round(s.cpuPct)}% > ${PIPELINE_CPU_MAX_PCT}%`)
               }
-              if (s.ramFreePct < PIPELINE_RAM_FREE_MIN_PCT) {
-                out.push(`ram free ${Math.round(s.ramFreePct)}% < ${PIPELINE_RAM_FREE_MIN_PCT}%`)
-              }
+              const ram = judgeRamFree(s.ramFreePct, PIPELINE_RAM_FREE_MIN_PCT)
+              if (ram.fail && ram.reason !== null) out.push(ram.reason)
               return out
             },
             onMeasureStartHook: () => {

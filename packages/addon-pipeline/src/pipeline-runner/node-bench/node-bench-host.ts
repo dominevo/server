@@ -12,6 +12,7 @@
  * named in `skipped` with its reason — an absent cell is never left unexplained.
  */
 import os from 'node:os'
+import { createRamProbe, type RamProbe } from './available-memory.js'
 import {
   decodeProfileId,
   type NodeBenchCell,
@@ -30,11 +31,18 @@ import type { BenchFrameSet } from './bench-frames.js'
 import { DecodeBenchDriver, type DecodeRigOutcome } from './decode-bench-driver.js'
 import { type BenchDispatchResult, type BenchFrame, NodeBenchDriver } from './node-bench-driver.js'
 
-/** Node CPU % between two calls (all cores), and free RAM %. */
-export function createSystemSampler(): () => {
+/**
+ * Node CPU % between two calls (all cores), and AVAILABLE RAM % (what an
+ * allocation could get, per platform — not `os.freemem()`). `ramFreePct` is
+ * null when it could not be measured; `onUnmeasured` is told once per
+ * transition into that state.
+ */
+export type NodeSystemSampler = () => {
   cpuPct: number
-  ramFreePct: number
-} {
+  ramFreePct: number | null
+}
+
+export function createSystemSampler(probe: RamProbe, onUnmeasured: () => void): NodeSystemSampler {
   const totals = (): { idle: number; total: number } =>
     os.cpus().reduce(
       (acc, c) => {
@@ -47,13 +55,16 @@ export function createSystemSampler(): () => {
       { idle: 0, total: 0 },
     )
   let prev = totals()
+  let unmeasured = false
   return () => {
     const now = totals()
     const total = now.total - prev.total
     const idle = now.idle - prev.idle
     prev = now
     const cpuPct = total > 0 ? Math.round((1 - idle / total) * 1000) / 10 : 0
-    const ramFreePct = Math.round((os.freemem() / os.totalmem()) * 1000) / 10
+    const ramFreePct = probe.freePct()
+    if (ramFreePct === null && !unmeasured) onUnmeasured()
+    unmeasured = ramFreePct === null
     return { cpuPct, ramFreePct }
   }
 }
@@ -90,7 +101,7 @@ export interface NodeBenchHostDeps {
     snapshot: () => CapacityStallWindow
     stop: () => void
   }
-  readonly sampleSystem?: () => { cpuPct: number; ramFreePct: number }
+  readonly sampleSystem?: () => { cpuPct: number; ramFreePct: number | null }
   readonly log: (level: 'info' | 'warn', message: string, meta?: Record<string, unknown>) => void
   readonly now?: () => number
   /** Test seam: the pacer's sleep (default a real unref'd timer). */
@@ -221,8 +232,23 @@ export class NodeBenchHost {
   private noteActiveCameras(state: RunState): void {
     const seen = new Set([...state.status.activeCameraIds, ...this.deps.activeCameraIds()])
     if (seen.size !== state.status.activeCameraIds.length) {
-      this.patch(state, { activeCameraIds: [...seen].toSorted((a, b) => a - b) })
+      this.patch(state, {
+        activeCameraIds: [...seen].toSorted((a, b) => a - b),
+      })
     }
+  }
+
+  /** The real sampler: available RAM is measured once up front, then served from the probe. */
+  private async defaultSampler(runId: string): Promise<NodeSystemSampler> {
+    const probe = createRamProbe()
+    await probe.warm()
+    return createSystemSampler(probe, () =>
+      this.deps.log(
+        'warn',
+        'node bench: available RAM could not be measured; the free-RAM limit is not applied',
+        { runId },
+      ),
+    )
   }
 
   private async execute(input: NodeBenchRunnerInput, state: RunState): Promise<void> {
@@ -236,7 +262,7 @@ export class NodeBenchHost {
           const timer = setTimeout(resolve, Math.max(0, t - this.now()))
           timer.unref?.()
         }))
-    const sampleSystem = this.deps.sampleSystem ?? createSystemSampler()
+    const sampleSystem = this.deps.sampleSystem ?? (await this.defaultSampler(input.runId))
     const detectorCells = detectorCellCount(input)
     const cellsTotal = detectorCells + decodeCellCount(input)
     try {

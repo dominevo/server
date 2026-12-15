@@ -34,6 +34,7 @@ import {
   type NodeDecodeProfile,
 } from '@dominevo/types'
 import type { CapacityStallWindow } from '../capacity/capacity-runner.js'
+import { judgeRamFree } from './available-memory.js'
 import { PIPELINE_CPU_MAX_PCT, PIPELINE_RAM_FREE_MIN_PCT } from './node-bench-driver.js'
 
 /** One stream over the accounted window. */
@@ -73,7 +74,8 @@ export type DecodeBenchProgress = Omit<NodeBenchProgress, 'cellsDone' | 'cellsTo
 
 export interface DecodeSystemSample {
   readonly cpuPct: number
-  readonly ramFreePct: number
+  /** null = available RAM could not be measured (never 0, D393). */
+  readonly ramFreePct: number | null
 }
 
 export interface DecodeBenchDriverDeps {
@@ -132,9 +134,8 @@ export function evaluateDecodeStep(step: StepInput): NodeBenchDecodeRampStep {
   if (system.cpuPct > PIPELINE_CPU_MAX_PCT) {
     failReasons.push(`cpu ${Math.round(system.cpuPct)}% > ${PIPELINE_CPU_MAX_PCT}%`)
   }
-  if (system.ramFreePct < PIPELINE_RAM_FREE_MIN_PCT) {
-    failReasons.push(`ram free ${Math.round(system.ramFreePct)}% < ${PIPELINE_RAM_FREE_MIN_PCT}%`)
-  }
+  const ram = judgeRamFree(system.ramFreePct, PIPELINE_RAM_FREE_MIN_PCT)
+  if (ram.fail && ram.reason !== null) failReasons.push(ram.reason)
   return {
     load: step.load,
     pass: failReasons.length === 0,
