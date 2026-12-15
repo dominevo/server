@@ -21,7 +21,7 @@ Pages wired down:                        318442.
 Pages purgeable:                           3429.
 "Translation faults":               51273289465.
 `
-const PAGES = 79670 + 582731 + 3429 + 45009
+const PAGES = 79670 + 582731 + 45009
 const TOTAL = 16 * 1024 ** 3
 
 function deps(over: Partial<AvailableMemoryDeps>): AvailableMemoryDeps {
@@ -36,7 +36,7 @@ function deps(over: Partial<AvailableMemoryDeps>): AvailableMemoryDeps {
 }
 
 describe('available memory', () => {
-  it('sums free + inactive + purgeable + speculative pages of a vm_stat sample', () => {
+  it('sums free + inactive + speculative pages (purgeable is already inside them) of a vm_stat sample', () => {
     expect(parseVmStatAvailableBytes(VM_STAT)).toBe(PAGES * 16384)
   })
 

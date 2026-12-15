@@ -5,7 +5,7 @@
  * purgeable and speculative pages as file cache and counts none of them as
  * free, so a healthy 16 GB Mac reads 6-7% "free" and the decode phase was
  * refused. Here the figure is what an allocation could actually get:
- *   darwin: `vm_stat` free + inactive + purgeable + speculative pages;
+ *   darwin: `vm_stat` free + inactive + speculative pages (purgeable pages sit inside active/inactive, so they are not added again);
  *   linux:  `MemAvailable` from /proc/meminfo;
  *   other:  `os.freemem()` (the platform's own definition of free).
  * A measurement that failed is `null`, never `0` (D393): the caller decides
@@ -33,9 +33,9 @@ export function parseVmStatAvailableBytes(output: string): number | null {
   const free = readPages(output, 'Pages free')
   const inactive = readPages(output, 'Pages inactive')
   const speculative = readPages(output, 'Pages speculative')
-  const purgeable = readPages(output, 'Pages purgeable')
-  if (free === null || inactive === null || speculative === null || purgeable === null) return null
-  return (free + inactive + speculative + purgeable) * pageSize
+  // Purgeable pages are already counted inside active/inactive: adding them would count them twice.
+  if (free === null || inactive === null || speculative === null) return null
+  return (free + inactive + speculative) * pageSize
 }
 
 /** `MemAvailable` of /proc/meminfo, in bytes; null when absent. */
