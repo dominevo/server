@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Notifications app: an admin can dry-run a rule's draft against the last hour and fire a saved rule with Test now, as in the viewer
 - The Notifications app: an alarm rule's editor links to Settings > Alarm (asks first when the rule has unsaved edits)
 - The Notifications app: on a hub that does not accept a digest write, every digest rule row is read-only
+- The Notifications app's History section becomes Activity: one timeline of notifications and recording exports, with their files, a detail view to play, download and delete them, and filters
 
 ## [0.1.53] - 2026-12-15
 

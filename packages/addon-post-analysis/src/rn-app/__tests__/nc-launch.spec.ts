@@ -6,7 +6,7 @@ import {
   NO_LAUNCH,
   parseLaunch,
 } from '../nc-launch.js'
-import { supportsLaunchParams, supportsPhone } from '../nc-kit-gate.js'
+import { supportsActivity, supportsLaunchParams, supportsPhone } from '../nc-kit-gate.js'
 
 const user = { role: 'user', phone: true } as const
 const admin = { role: 'admin', phone: true } as const
@@ -52,6 +52,14 @@ describe('kit gate', () => {
     expect(supportsPhone({ useKitPushStatus: () => 1 })).toBe(false)
     expect(supportsLaunchParams({})).toBe(false)
     expect(supportsLaunchParams({ useKitLaunchParams: () => ({}) })).toBe(true)
+  })
+
+  it('offers the Activity timeline only when the timeline, the viewer and the download are all there', () => {
+    const all = { Timeline: () => 1, MediaViewer: () => 1, useMediaDownload: () => 1 }
+    expect(supportsActivity(all)).toBe(true)
+    expect(supportsActivity({ ...all, Timeline: undefined })).toBe(false)
+    expect(supportsActivity({ Timeline: () => 1 })).toBe(false)
+    expect(supportsActivity({})).toBe(false)
   })
 })
 

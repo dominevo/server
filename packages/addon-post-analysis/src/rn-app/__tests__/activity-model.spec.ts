@@ -10,6 +10,8 @@ import {
   answered,
   applyActivityFilters,
   failed,
+  fileNameOf,
+  fileThumbPath,
   isBell,
   joinActivity,
   readFilesDay,
@@ -312,5 +314,20 @@ describe('applyActivityFilters', () => {
     expect(ids({ kinds: ['export'] })).toEqual(['export:x'])
     expect(ids({ ruleIds: ['r2'], deviceIds: ['7'] })).toEqual(['delivery:b'])
     expect(ids({ search: 'GARDEN' })).toEqual(['delivery:b'])
+  })
+})
+
+describe('a file as the card draws it', () => {
+  it('draws a picture by its own bytes and a video by its poster, and a posterless video not at all', () => {
+    expect(fileThumbPath(file('a', 1, { mediaType: 'image', mime: 'image/jpeg' }))).toBe('/addon/x/nc-artifact-read/a')
+    expect(fileThumbPath(file('v', 1, { posterArtifactId: 'p' }))).toBe('/addon/x/nc-artifact-read/p')
+    expect(fileThumbPath(file('v', 1))).toBeNull()
+    expect(fileThumbPath(file('s', 1, { mediaType: 'audio', mime: 'audio/aac' }))).toBeNull()
+  })
+
+  it('names a file by the extension its mime says', () => {
+    expect(fileNameOf(file('v', 1))).toBe('v.mp4')
+    expect(fileNameOf(file('g', 1, { mime: 'image/gif', mediaType: 'gif' }))).toBe('g.gif')
+    expect(fileNameOf(file('u', 1, { mime: 'application/zip' }))).toBe('u.zip')
   })
 })

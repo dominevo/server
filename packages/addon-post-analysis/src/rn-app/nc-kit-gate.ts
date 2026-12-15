@@ -10,6 +10,9 @@ export const PHONE_KIT_EXPORTS = ['useKitPushStatus', 'useKitSendTestPush'] as c
 /** The export that opens the app at a place. */
 export const LAUNCH_KIT_EXPORTS = ['useKitLaunchParams'] as const
 
+/** The exports that make the Activity timeline possible (host API 7): the timeline, the media viewer and the hand-over of a file. */
+export const ACTIVITY_KIT_EXPORTS = ['Timeline', 'MediaViewer', 'useMediaDownload'] as const
+
 function hasFunctions(kit: Readonly<Record<string, unknown>>, names: readonly string[]): boolean {
   return names.every((name) => typeof kit[name] === 'function')
 }
@@ -20,4 +23,9 @@ export function supportsPhone(kit: Readonly<Record<string, unknown>>): boolean {
 
 export function supportsLaunchParams(kit: Readonly<Record<string, unknown>>): boolean {
   return hasFunctions(kit, LAUNCH_KIT_EXPORTS)
+}
+
+/** An older host keeps the History list: the Activity timeline needs the timeline core and the media hand-over. */
+export function supportsActivity(kit: Readonly<Record<string, unknown>>): boolean {
+  return hasFunctions(kit, ACTIVITY_KIT_EXPORTS)
 }

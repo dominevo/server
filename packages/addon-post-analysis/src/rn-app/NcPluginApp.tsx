@@ -1,6 +1,6 @@
 /**
  * NcPluginApp — the root of the Notifications app. It asks the hub who is signed in, derives the role,
- * and offers the sections that role sees (`sectionsFor`) through the kit's `AppSections`: History, Rules and Settings. It opens on History, or where the launch
+ * and offers the sections that role sees (`sectionsFor`) through the kit's `AppSections`: History (the Activity timeline on a host that has one), Rules and Settings. It opens on History, or where the launch
  * parameters point (`useNcLaunch`). Each section draws its own `ScreenToolbar` (`SectionRoot`). An admin part
  * slots in as further `NC_SECTIONS` / `NC_SETTINGS_PAGES` rows with `minRole: 'admin'`.
  */
@@ -10,12 +10,13 @@ import { AppSections, type KitAppSection } from '@dominevo/viewer-kit'
 import { kitSectionId, ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
 import { useNcBucketNames, useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
 import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
+import { ActivityTab } from './ActivityTab.js'
 import { HistoryTab } from './HistoryTab.js'
 import { AlarmSettingsPage } from './AlarmSettingsPage.js'
 import { PhonePage } from './PhonePage.js'
 import { RulesTab } from './RulesTab.js'
 import { SettingsTab } from './SettingsTab.js'
-import { supportsPhone } from './nc-kit-gate.js'
+import { supportsActivity, supportsPhone } from './nc-kit-gate.js'
 import { launchForSettingsPage, launchStateKey, type NcLaunch } from './nc-launch.js'
 import { NcJumpContext } from './nc-jump.js'
 import type { NcSettingsPageId } from './nc-model.js'
@@ -26,6 +27,8 @@ import { useNcT } from './use-nc-t.js'
 
 /** Fixed for the life of the bundle: a viewer does not gain exports while running. */
 const HAS_PHONE = supportsPhone(kit)
+/** The Activity timeline needs the host's timeline core and media hand-over; an older host keeps the History list. */
+const HAS_ACTIVITY = supportsActivity(kit)
 
 export function NcPluginApp(): React.JSX.Element {
   const t = useNcT()
@@ -75,7 +78,14 @@ export function NcPluginApp(): React.JSX.Element {
   const render = (id: NcSectionId): React.ReactElement => {
     switch (id) {
       case 'history':
-        return (
+        return HAS_ACTIVITY ? (
+          <ActivityTab
+            notifiers={notifiers}
+            bucketNames={bucketNames}
+            cameras={cameras}
+            isAdmin={roleOf(meData) === 'admin'}
+          />
+        ) : (
           <HistoryTab
             notifiers={notifiers}
             bucketNames={bucketNames}
@@ -113,7 +123,7 @@ export function NcPluginApp(): React.JSX.Element {
   }
   const sections: readonly KitAppSection[] = sectionsFor(roleOf(meData)).map((s) => ({
     id: kitSectionId(s.id),
-    label: t(s.labelKey),
+    label: s.id === 'history' && HAS_ACTIVITY ? t('app.sections.activity') : t(s.labelKey),
     icon: s.icon,
     render: () => render(s.id),
   }))

@@ -15,6 +15,7 @@ import { z } from 'zod'
 import type { NcHistoryEntry } from './nc-model.js'
 import { HISTORY_PAGE_SIZE, errorText, nextHistoryCursor } from './nc-model.js'
 import { applyHistoryPage } from './history-paging.js'
+import { siblingArtifactPath } from './nc-artifact-thumb.js'
 
 // ── Reads ─────────────────────────────────────────────────────────────────────
 
@@ -520,4 +521,31 @@ export function toTimelineItem(item: ActivityItem, caption: string | null): Acti
 /** A card with no file: the bell. Red when the dispatch failed. */
 export function isBell(item: ActivityItem): boolean {
   return item.type === 'delivery' && item.files.length === 0
+}
+
+// ── A file as the card and the viewer need it ─────────────────────────────────
+
+/** The still a card draws for a file: its own bytes for a picture or a gif, the poster of a video, else none. */
+export function fileThumbPath(file: ActivityFile): string | null {
+  if (file.mediaType === 'image' || file.mediaType === 'gif') return file.downloadPath
+  if (file.mediaType === 'video' && file.posterArtifactId !== undefined) {
+    return siblingArtifactPath(file.downloadPath, file.posterArtifactId)
+  }
+  return null
+}
+
+const MIME_EXTENSION: Readonly<Record<string, string>> = {
+  'video/mp4': 'mp4',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'audio/aac': 'aac',
+  'audio/mp4': 'm4a',
+  'audio/mpeg': 'mp3',
+}
+
+/** The cache and share name of a file: its id and the extension its mime says. */
+export function fileNameOf(file: ActivityFile): string {
+  const ext = MIME_EXTENSION[file.mime] ?? file.mime.split('/')[1]?.replace(/[^a-z0-9]/gi, '') ?? 'bin'
+  return `${file.id}.${ext === '' ? 'bin' : ext}`
 }

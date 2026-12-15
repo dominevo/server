@@ -251,6 +251,14 @@ declare module 'react-native' {
     ScrollViewProps & RefAttributes<ScrollViewHandle>
   >
   export const TextInput: ComponentType<TextInputProps>
+  export interface ImageProps {
+    readonly source: { readonly uri: string; readonly headers?: Record<string, string> }
+    readonly style?: StyleProp<ViewStyle>
+    readonly resizeMode?: 'cover' | 'contain' | 'stretch' | 'center'
+    readonly onError?: () => void
+    readonly accessibilityIgnoresInvertColors?: boolean
+  }
+  export const Image: ComponentType<ImageProps>
   export const ActivityIndicator: ComponentType<ActivityIndicatorProps>
   export function FlatList<TItem>(props: FlatListProps<TItem>): ReactNode
 
