@@ -196,7 +196,12 @@ export class PersonalDeviceService {
       const snapshot = handle.snapshot()
       if (snapshot.installationId !== input.installationId || snapshot.userId !== userId) continue
       if (!(await this.isOwnedBy(handle.deviceId, userId))) continue
+      const appVersionFrom = snapshot.appVersion
       await handle.refreshInfo(input)
+      this.ports.logger.info('personal device registration: info refreshed', {
+        tags: { deviceId: handle.deviceId },
+        meta: { outcome: 'matched', appVersionFrom, appVersionTo: input.appVersion },
+      })
       return { deviceId: handle.deviceId }
     }
     const handle = await this.ports.createDevice(input, userId)
@@ -221,6 +226,10 @@ export class PersonalDeviceService {
     this.ports.logger.info('personal device registered', {
       tags: { deviceId: handle.deviceId },
       meta: { kind: input.kind, userId },
+    })
+    this.ports.logger.info('personal device registration: device created', {
+      tags: { deviceId: handle.deviceId },
+      meta: { outcome: 'created', appVersionFrom: null, appVersionTo: input.appVersion },
     })
     return { deviceId: handle.deviceId }
   }

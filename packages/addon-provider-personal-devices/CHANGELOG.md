@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Every app registration logs whether it refreshed or created the phone and the app version change
+
 ## [0.1.18] - 2026-12-15
 
 ### Changed

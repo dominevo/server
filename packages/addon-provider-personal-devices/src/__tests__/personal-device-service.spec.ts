@@ -139,6 +139,24 @@ function report(
 }
 
 describe('register', () => {
+  it('logs every registration that reaches the hub, created then refreshed', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    await h.service.register({
+      ...registration('inst-a'),
+      appVersion: '2.0.0',
+      caller: alice,
+    })
+    expect(h.log.info).toHaveBeenCalledWith('personal device registration: device created', {
+      tags: { deviceId },
+      meta: { outcome: 'created', appVersionFrom: null, appVersionTo: '1.0.0' },
+    })
+    expect(h.log.info).toHaveBeenCalledWith('personal device registration: info refreshed', {
+      tags: { deviceId },
+      meta: { outcome: 'matched', appVersionFrom: '1.0.0', appVersionTo: '2.0.0' },
+    })
+  })
+
   it('creates a device owned by the caller', async () => {
     const h = harness()
     const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
