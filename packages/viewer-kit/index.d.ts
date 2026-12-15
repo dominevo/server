@@ -286,6 +286,7 @@ export interface ScreenHeaderProps {
 export declare function ScreenHeader(props: ScreenHeaderProps): ReactElement | null
 
 export interface KitAppSection {
+  /** Unique within the app. `'settings'` is reserved for the host's own Settings entry: a section using it is dropped (and throws in development), so name yours differently. */
   readonly id: string
   /** Already translated. */
   readonly label: string

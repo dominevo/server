@@ -7,7 +7,7 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
 import { AppSections, type KitAppSection } from '@dominevo/viewer-kit'
-import { ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
+import { kitSectionId, ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
 import { useNcBucketNames, useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
 import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
 import { HistoryTab } from './HistoryTab.js'
@@ -112,7 +112,7 @@ export function NcPluginApp(): React.JSX.Element {
     }
   }
   const sections: readonly KitAppSection[] = sectionsFor(roleOf(meData)).map((s) => ({
-    id: s.id,
+    id: kitSectionId(s.id),
     label: t(s.labelKey),
     icon: s.icon,
     render: () => render(s.id),
@@ -123,7 +123,7 @@ export function NcPluginApp(): React.JSX.Element {
       <NcJumpContext.Provider value={jump}>
         <AppSections
           sections={sections}
-          initial={launch.section ?? 'history'}
+          initial={kitSectionId(launch.section ?? 'history')}
           stateKey={launchStateKey(launch)}
         />
       </NcJumpContext.Provider>
