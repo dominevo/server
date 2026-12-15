@@ -1,6 +1,6 @@
 /**
  * ActivityThumb — the picture of one timeline card. A card's thumbnails are its files: up to three side by
- * side (a picture by its bytes, a video by its poster). A card with no file draws the bell, in the danger
+ * side (a picture by its bytes, a video by its poster). A card with no file draws the bell on the card surface, in the danger
  * colour when the dispatch failed; an export draws the film. A file that has no still, or whose still fails
  * to load, draws its kind's glyph, never a broken-image mark.
  */
@@ -12,6 +12,9 @@ import { RADIUS } from './nc-tokens.js'
 
 /** How many of a card's files its picture shows. */
 export const THUMB_FILES = 3
+
+/** The bell / film glyph is one fixed size on every card, whatever width the card is drawn at. */
+const GLYPH_SIZE = 28
 
 function glyphOf(file: ActivityFile): string {
   if (file.mediaType === 'audio') return 'volume-2'
@@ -77,17 +80,8 @@ export function ActivityThumb({
   if (isBell(item) || item.type === 'export') {
     const glyph = item.type === 'export' ? 'film' : 'bell'
     return (
-      <View
-        style={[
-          styles.center,
-          { width, height, backgroundColor: failed ? colors.dangerFill : colors.surface },
-        ]}
-      >
-        <Icon
-          name={glyph}
-          size={Math.round(Math.min(width, height) / 3)}
-          color={failed ? colors.dangerOn : colors.foregroundMuted}
-        />
+      <View style={[styles.center, { width, height, backgroundColor: colors.surface }]}>
+        <Icon name={glyph} size={GLYPH_SIZE} color={failed ? colors.danger : colors.foregroundMuted} />
       </View>
     )
   }

@@ -39,6 +39,9 @@ type ActivityScope = 'mine' | 'everyone'
 
 /** The coarsest zoom of the kit's table (30-minute rows): a day is a few dozen rows, not 1,440. */
 const COARSEST_ZOOM = 0
+/** The camera timeline's rail width on a wide screen (the viewer's `TIMELINE_RAIL_WIDTH`). */
+const TIMELINE_RAIL_WIDTH = 420
+
 const STATUS_ORDER = ['sent', 'pending', 'dead', 'gone'] as const
 
 export function ActivityTab({
@@ -196,7 +199,7 @@ export function ActivityTab({
             ))}
           </View>
         )}
-        <View style={styles.fill}>
+        <View style={styles.axis}>
           <Timeline
             items={timelineItems}
             window={window}
@@ -252,6 +255,9 @@ export function ActivityTab({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
+  // The kit sizes a card as a fraction of the Timeline's width, so on a wide screen the width is capped at the
+  // camera timeline's own rail (420) and the cards keep the size they have there.
+  axis: { flex: 1, minHeight: 0, width: '100%', maxWidth: TIMELINE_RAIL_WIDTH, alignSelf: 'center' },
   warning: { padding: SPACING.xl, gap: SPACING.md },
   note: { paddingHorizontal: SPACING.xl, paddingBottom: SPACING.md },
   more: { padding: SPACING.xl },
