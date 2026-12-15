@@ -1,0 +1,316 @@
+import { describe, expect, it } from 'vitest'
+import { NcHistoryEntrySchema } from '@dominevo/types/client'
+import { NcHistoryAnswerSchema, type NcHistoryEntry } from '../nc-model.js'
+import {
+  ACTIVITY_FILE_KINDS,
+  ACTIVITY_MAX_PAGES,
+  NcActivityFilesAnswerSchema,
+  NO_ACTIVITY_FILTERS,
+  activityDay,
+  answered,
+  applyActivityFilters,
+  failed,
+  isBell,
+  joinActivity,
+  readFilesDay,
+  readHistoryDay,
+  READ_OFF,
+  READ_PENDING,
+  type ActivityExport,
+  type ActivityFile,
+  type ActivityReads,
+} from '../activity-model.js'
+
+function entry(id: string, createdAt: number, extra: Partial<NcHistoryEntry> = {}): NcHistoryEntry {
+  return NcHistoryEntrySchema.parse({
+    id,
+    ruleId: 'r1',
+    ruleName: 'Front door',
+    delivery: 'immediate',
+    targetId: 't1',
+    deviceId: 7,
+    recordKind: 'object-event',
+    recordId: `rec-${id}`,
+    status: 'sent',
+    attempts: 1,
+    createdAt,
+    updatedAt: createdAt,
+    subject: { className: 'person', zones: [], timestamp: createdAt },
+    ...extra,
+  })
+}
+
+function file(id: string, capturedAt: number, extra: Partial<ActivityFile> = {}): ActivityFile {
+  return {
+    id,
+    kind: 'event-clip',
+    mediaType: 'video',
+    mime: 'video/mp4',
+    sizeBytes: 10,
+    createdAt: capturedAt,
+    capturedAt,
+    deviceId: 7,
+    downloadPath: `/addon/x/nc-artifact-read/${id}`,
+    ...extra,
+  }
+}
+
+const exportRow = (id: string, fromMs: number, state: ActivityExport['state'] = 'ready'): ActivityExport => ({
+  id,
+  deviceId: 7,
+  profile: 'main',
+  fromMs,
+  toMs: fromMs + 60_000,
+  state,
+  fileBytes: 1,
+  createdAt: fromMs,
+  error: null,
+})
+
+const reads = (over: Partial<ActivityReads> = {}): ActivityReads => ({
+  history: [answered({ entries: [], cut: false })],
+  files: [answered({ files: [], partial: false })],
+  exports: READ_OFF,
+  ...over,
+})
+
+describe('joinActivity', () => {
+  it('joins a delivery to its files through artifactIds: one card, the files are its thumbnails', () => {
+    const view = joinActivity(
+      reads({
+        history: [answered({ entries: [entry('d1', 1000, { artifactIds: ['a', 'b'] })], cut: false })],
+        files: [answered({ files: [file('a', 990), file('b', 995, { kind: 'event-gif', mediaType: 'gif' })], partial: false })],
+      }),
+    )
+    expect(view.items).toHaveLength(1)
+    expect(view.items[0]?.files.map((f) => f.id)).toEqual(['a', 'b'])
+    expect(view.items[0]?.fileOnly).toBe(false)
+  })
+
+  it('shows a video through its poster instead of two thumbnails', () => {
+    const view = joinActivity(
+      reads({
+        history: [answered({ entries: [entry('d1', 1000, { artifactIds: ['still', 'clip'] })], cut: false })],
+        files: [
+          answered({
+            files: [
+              file('still', 990, { kind: 'event-still', mediaType: 'image', mime: 'image/jpeg' }),
+              file('clip', 991, { posterArtifactId: 'still' }),
+            ],
+            partial: false,
+          }),
+        ],
+      }),
+    )
+    expect(view.items[0]?.files.map((f) => f.id)).toEqual(['clip'])
+  })
+
+  it('a dispatch with no file is a bell card, and a failed one keeps its status', () => {
+    const view = joinActivity(
+      reads({
+        history: [answered({ entries: [entry('d1', 1000), entry('d2', 900, { status: 'dead', error: 'boom' })], cut: false })],
+      }),
+    )
+    const [first, second] = view.items
+    expect(first && isBell(first)).toBe(true)
+    expect(second && isBell(second)).toBe(true)
+    expect(second?.status).toBe('dead')
+    expect(second?.error).toBe('boom')
+    expect(view.items.every((i) => !i.fileOnly)).toBe(true)
+  })
+
+  it('makes a file no delivery names its own entry, never a poster or a companion audio', () => {
+    const view = joinActivity(
+      reads({
+        history: [answered({ entries: [entry('d1', 5000, { artifactIds: ['mine'] })], cut: false })],
+        files: [
+          answered({
+            files: [
+              file('mine', 4990),
+              file('night', 3000, { kind: 'timelapse', title: 'Night' }),
+              file('night-prev', 3000, { kind: 'timelapse-preview', mediaType: 'image', mime: 'image/jpeg' }),
+              file('night', 3000, { kind: 'timelapse', title: 'Night', posterArtifactId: 'night-prev' }),
+              file('clip-audio', 4000, { kind: 'event-audio', mediaType: 'audio', mime: 'audio/aac' }),
+            ],
+            partial: false,
+          }),
+        ],
+      }),
+    )
+    expect(view.items.map((i) => i.id)).toEqual(['delivery:d1', 'file:night'])
+    expect(view.items[1]).toMatchObject({ fileOnly: true, title: 'Night', atMs: 3000 })
+  })
+
+  it('never merges two entries and orders newest first, a shared instant broken by id', () => {
+    const view = joinActivity(
+      reads({
+        history: [answered({ entries: [entry('a', 1000), entry('b', 1000), entry('c', 2000)], cut: false })],
+        exports: answered([exportRow('x', 1500)]),
+      }),
+    )
+    expect(view.items.map((i) => i.id)).toEqual(['delivery:c', 'export:x', 'delivery:b', 'delivery:a'])
+  })
+
+  it('joins across days: a file captured in the previous day still belongs to its delivery', () => {
+    const view = joinActivity(
+      reads({
+        history: [answered({ entries: [entry('d1', 100, { artifactIds: ['a'] })], cut: false }), answered({ entries: [], cut: false })],
+        files: [answered({ files: [], partial: false }), answered({ files: [file('a', 90)], partial: false })],
+      }),
+    )
+    expect(view.items).toHaveLength(1)
+    expect(view.items[0]?.files).toHaveLength(1)
+  })
+
+  describe('a failed read is never an empty one (D315)', () => {
+    it('says empty only when every asked source answered with nothing', () => {
+      expect(joinActivity(reads()).empty).toBe(true)
+    })
+
+    it('a failed files read is a failure, not an empty list, and the deliveries still show', () => {
+      const view = joinActivity(
+        reads({
+          history: [answered({ entries: [entry('d1', 1000, { artifactIds: ['a'] })], cut: false })],
+          files: [failed('boom')],
+        }),
+      )
+      expect(view.failed).toEqual([{ source: 'files', error: 'boom' }])
+      expect(view.empty).toBe(false)
+      expect(view.items[0]?.filesUnknown).toBe(true)
+      expect(view.items[0]?.missingFileIds).toEqual([])
+    })
+
+    it('a failed history read with nothing else is not "nothing sent"', () => {
+      const view = joinActivity(reads({ history: [failed('down')] }))
+      expect(view.items).toEqual([])
+      expect(view.empty).toBe(false)
+      expect(view.failed[0]?.source).toBe('history')
+    })
+
+    it('a pending read is not empty either', () => {
+      const view = joinActivity(reads({ history: [READ_PENDING] }))
+      expect(view.empty).toBe(false)
+      expect(view.pending).toEqual(['history'])
+    })
+
+    it('names an id the answered files read did not return as missing', () => {
+      const view = joinActivity(
+        reads({ history: [answered({ entries: [entry('d1', 1000, { artifactIds: ['gone'] })], cut: false })] }),
+      )
+      expect(view.items[0]?.missingFileIds).toEqual(['gone'])
+      expect(view.items[0]?.filesUnknown).toBe(false)
+    })
+  })
+
+  it('maps an export state to a status and keeps the span', () => {
+    const view = joinActivity(
+      reads({ exports: answered([exportRow('x', 1000, 'rendering'), exportRow('y', 500, 'failed'), exportRow('z', 100, 'expired')]) }),
+    )
+    expect(view.items.map((i) => i.status)).toEqual(['pending', 'dead', 'gone'])
+    expect(view.items[0]?.endMs).toBe(61_000)
+  })
+})
+
+describe('the day readers', () => {
+  const day = { fromMs: 0, toMs: 10_000 }
+
+  it('reads history day pages with the day as the window until a short page', async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const full = Array.from({ length: 30 }, (_, i) => entry(`e${i}`, 9000 - i))
+    const result = await readHistoryDay(
+      async (input) => {
+        calls.push(input)
+        return { entries: calls.length === 1 ? full : [entry('last', 100)] }
+      },
+      (raw) => NcHistoryAnswerSchema.parse(raw),
+      day,
+      false,
+    )
+    expect(calls[0]).toMatchObject({ since: 0, until: 10_000 })
+    expect(calls[1]).toMatchObject({ since: 0, until: 9000 - 29, untilId: 'e29' })
+    expect(result.state === 'answered' && result.data.entries).toHaveLength(31)
+  })
+
+  it('a thrown history read is failed, never an empty answer', async () => {
+    const result = await readHistoryDay(
+      async () => {
+        throw new Error('offline')
+      },
+      (raw) => NcHistoryAnswerSchema.parse(raw),
+      day,
+      false,
+    )
+    expect(result).toEqual({ state: 'failed', error: expect.stringContaining('offline') })
+  })
+
+  it('a history read that never ends says it is cut', async () => {
+    const full = Array.from({ length: 30 }, (_, i) => entry(`e${i}`, 9000 - i))
+    let n = 0
+    const result = await readHistoryDay(
+      async () => ({ entries: full.map((e) => ({ ...e, id: `${e.id}-${n++}` })) }),
+      (raw) => NcHistoryAnswerSchema.parse(raw),
+      day,
+      true,
+    )
+    expect(result.state === 'answered' && result.data.cut).toBe(true)
+    expect(n).toBe(ACTIVITY_MAX_PAGES * 30)
+  })
+
+  it('asks every file kind over the day on capture time and pages by offset', async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const result = await readFilesDay(
+      async (input) => {
+        calls.push(input)
+        return { artifacts: [file(`f${calls.length}`, 1)], total: 2, hasMore: calls.length === 1 }
+      },
+      (raw) => NcActivityFilesAnswerSchema.parse(raw),
+      day,
+    )
+    expect(calls[0]).toMatchObject({ kinds: ACTIVITY_FILE_KINDS, fromMs: 0, toMs: 10_000, offset: 0 })
+    expect(calls[1]).toMatchObject({ offset: 1 })
+    expect(result.state === 'answered' && result.data.files).toHaveLength(2)
+  })
+
+  it('a malformed files answer fails the read', async () => {
+    const result = await readFilesDay(
+      async () => ({ nope: true }),
+      (raw) => NcActivityFilesAnswerSchema.parse(raw),
+      day,
+    )
+    expect(result.state).toBe('failed')
+  })
+
+  it('cuts local days at midnight, today ending now', () => {
+    const now = new Date(2026, 11, 15, 14, 30).getTime()
+    const today = activityDay(now, 0)
+    expect(today.fromMs).toBe(new Date(2026, 11, 15).getTime())
+    expect(today.toMs).toBe(now)
+    const yesterday = activityDay(now, 1)
+    expect(yesterday.toMs).toBe(today.fromMs - 1)
+  })
+})
+
+describe('applyActivityFilters', () => {
+  const view = joinActivity(
+    reads({
+      history: [
+        answered({
+          entries: [entry('a', 3, { targetId: 't1' }), entry('b', 2, { targetId: 't2', status: 'dead', ruleId: 'r2', ruleName: 'Garden' })],
+          cut: false,
+        }),
+      ],
+      exports: answered([exportRow('x', 1)]),
+    }),
+  )
+
+  it('narrows by chip (AND) and widens by value (OR)', () => {
+    const ids = (f: Partial<typeof NO_ACTIVITY_FILTERS>): string[] =>
+      applyActivityFilters(view.items, { ...NO_ACTIVITY_FILTERS, ...f }).map((i) => i.id)
+    expect(ids({})).toEqual(['delivery:a', 'delivery:b', 'export:x'])
+    expect(ids({ statuses: ['dead'] })).toEqual(['delivery:b'])
+    expect(ids({ targetIds: ['t1', 't2'] })).toEqual(['delivery:a', 'delivery:b'])
+    expect(ids({ kinds: ['export'] })).toEqual(['export:x'])
+    expect(ids({ ruleIds: ['r2'], deviceIds: ['7'] })).toEqual(['delivery:b'])
+    expect(ids({ search: 'GARDEN' })).toEqual(['delivery:b'])
+  })
+})
