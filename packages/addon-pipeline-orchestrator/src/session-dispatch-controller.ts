@@ -469,6 +469,13 @@ export class SessionDispatchController {
   private readonly activeRefireCountByDevice = new Map<number, number>()
 
   /**
+   * Cameras whose `object-detection` switch is off and whose motion has been
+   * refused for it — so the refusal is said ONCE per transition (off), not
+   * once per motion tick. Cleared when the switch is seen on again.
+   */
+  private readonly switchedOffSaid = new Set<number>()
+
+  /**
    * Per `${deviceId}:${trigger}` count of motion events dropped because the
    * camera's `motionSources` does not list the trigger. Drives the SAMPLED
    * drop line ({@link noteSourceGateDrop}).
@@ -928,6 +935,14 @@ export class SessionDispatchController {
       return
     }
 
+    // The `object-detection` switch is the authority (D62) and a session serves
+    // detection only (audio has its own subscription, `startDetection` makes
+    // no standing attach for a switched-off camera). With it off there is
+    // nothing for a session to do: it would run a no-op pipeline, show in
+    // `getPipelineAssignments` and count in `sessionsNow`. A session that is
+    // already open is left to its own close path.
+    if (this.refuseSwitchedOff(deviceId, config, trigger)) return
+
     const action = decideSessionAction({
       detectionMode: config.detectionMode,
       detected,
@@ -970,6 +985,7 @@ export class SessionDispatchController {
         const lockAcquiredAt = Date.now()
         const cur = this.deps.getActiveDetectionConfig(deviceId)
         if (!cur || cur.detectionMode !== 'on-motion') return
+        if (this.refuseSwitchedOff(deviceId, cur, trigger)) return
         // Same gate on the re-read config: the list may have changed while
         // this event queued behind the lock.
         if (!cur.motionSources.includes(trigger)) {
@@ -1041,6 +1057,34 @@ export class SessionDispatchController {
     await this.sessionLocks.run(deviceId, async () => {
       await this.resolveSessionLifecycleLocked(deviceId, 'motion_cleared')
     })
+  }
+
+  /**
+   * True when the camera's object-detection switch is off and no session is
+   * open for it: the motion opens nothing. Said once per off transition; seeing
+   * the switch on again re-arms the line.
+   */
+  private refuseSwitchedOff(
+    deviceId: number,
+    config: CameraDetectionConfig,
+    trigger: MotionSource,
+  ): boolean {
+    if (config.pipelineEnabled) {
+      this.switchedOffSaid.delete(deviceId)
+      return false
+    }
+    if (this.sessionRegistry.has(deviceId)) return false
+    if (!this.switchedOffSaid.has(deviceId)) {
+      this.switchedOffSaid.add(deviceId)
+      this.deps.logger.info(
+        'session motion dropped — object detection is switched off for this camera',
+        {
+          tags: { deviceId },
+          meta: { trigger, detectionMode: config.detectionMode },
+        },
+      )
+    }
+    return true
   }
 
   /**

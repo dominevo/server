@@ -79,23 +79,31 @@ export interface Harness {
   readonly attached: RunnerCameraConfig[]
   readonly detectionConfig: () => CameraDetectionConfig
   readonly setSources: (next: MotionSources) => void
+  /** Flip the camera's `object-detection` switch (the config's `pipelineEnabled`). */
+  readonly setPipelineEnabled: (next: boolean) => void
   /** Holds every `attachOn` until the returned release is called. */
   readonly holdAttach: () => () => void
 }
 
 interface HarnessOptions {
   readonly sources: MotionSources
+  readonly pipelineEnabled?: boolean
 }
 
 interface HarnessState {
   sources: MotionSources
+  pipelineEnabled: boolean
   attachGate: Promise<void> | undefined
 }
 
 export function makeHarness(opts: HarnessOptions): Harness {
   const lines: LogLine[] = []
   const attached: RunnerCameraConfig[] = []
-  const h: HarnessState = { sources: opts.sources, attachGate: undefined }
+  const h: HarnessState = {
+    sources: opts.sources,
+    pipelineEnabled: opts.pipelineEnabled ?? true,
+    attachGate: undefined,
+  }
   const deps: SessionDispatchControllerDeps = {
     ledger: {
       hasAssignment: () => false,
@@ -133,7 +141,11 @@ export function makeHarness(opts: HarnessOptions): Harness {
     recordAssignment: () => {},
     dropAssignment: () => {},
     reconcilePlacementFromRunners: async () => {},
-    getActiveDetectionConfig: () => ({ ...fakeDetectionConfig(), motionSources: h.sources }),
+    getActiveDetectionConfig: () => ({
+      ...fakeDetectionConfig(),
+      motionSources: h.sources,
+      pipelineEnabled: h.pipelineEnabled,
+    }),
     dropActiveDetection: () => {},
     listZones: async () => [],
     readPipelinePin: async () => null,
@@ -146,6 +158,9 @@ export function makeHarness(opts: HarnessOptions): Harness {
     detectionConfig: () => ({ ...fakeDetectionConfig(), motionSources: h.sources }),
     setSources: (next) => {
       h.sources = next
+    },
+    setPipelineEnabled: (next) => {
+      h.pipelineEnabled = next
     },
     holdAttach: () => {
       let release: () => void = () => {}
