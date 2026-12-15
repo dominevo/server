@@ -4,6 +4,7 @@ import {
   BucketGlyphSchema,
   BucketGrantsSchema,
   BucketMessageSchema,
+  BucketMuteInputSchema,
   BucketNameSchema,
   BucketPostViewSchema,
   BucketSendSummarySchema,
@@ -43,7 +44,10 @@ export type NotificationBucketUpdateInput = z.infer<typeof NotificationBucketUpd
 
 export const NotificationBucketSetMyStateInputSchema = z.object({
   id: z.string().min(1),
+  /** Legacy alias of `mute`: true is forever, false is off. `mute` wins when both are given. */
   muted: z.boolean().optional(),
+  /** Absent keeps the mute. "Until tomorrow" is the client's to compute: it knows the timezone. */
+  mute: BucketMuteInputSchema.optional(),
   /** Absent keeps it; null clears it. */
   customName: z.string().trim().min(1).max(BUCKET_CUSTOM_NAME_MAX).nullable().optional(),
 })
@@ -89,6 +93,8 @@ export const NOTIFICATION_BUCKET_ERROR_CODES = [
   'name-reserved',
   /** The owner already has the most buckets one person may own. */
   'too-many-buckets',
+  /** A timed mute must end in the future, within 366 days. */
+  'invalid-mute',
 ] as const
 
 export const notificationBucketsCapability = {

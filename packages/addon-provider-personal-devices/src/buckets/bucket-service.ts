@@ -1,5 +1,7 @@
 import {
   type BucketGrant,
+  type BucketMuteInput,
+  type BucketUserState,
   type BucketMessage,
   type BucketPerson,
   type BucketPostView,
@@ -18,6 +20,7 @@ import {
   type NotificationBucketSetMyStateInput,
   type NotificationBucketUpdateInput,
   bucketManagedBy,
+  bucketMuteAt,
   bucketReaches,
   bucketTargetId,
   bucketVisibleTo,
@@ -181,10 +184,15 @@ export class BucketService implements INotificationBucketsProvider {
     const person = personOf(input.caller)
     const bucket = await this.visible(input.id, person)
     const previous = await this.ports.store.getState(bucket.id, person.userId)
-    const next = {
+    const now = this.ports.now()
+    const mute = muteRequested(input)
+    if (mute?.mode === 'until' && (mute.until <= now || mute.until > now + BUCKET_MUTE_MAX_MS)) {
+      throw bucketError('invalid-mute')
+    }
+    const next: BucketUserState = {
       bucketId: bucket.id,
       userId: person.userId,
-      muted: input.muted ?? previous?.muted ?? false,
+      ...muteFields(mute, previous),
       customName:
         input.customName === undefined ? (previous?.customName ?? null) : input.customName,
     }
@@ -380,9 +388,10 @@ export class BucketService implements INotificationBucketsProvider {
   private viewOf(
     bucket: NotificationBucket,
     person: BucketPerson,
-    state: { readonly muted: boolean; readonly customName: string | null } | undefined,
+    state: BucketUserState | undefined,
   ): BucketView {
     const canManage = bucketManagedBy(bucket, person)
+    const mute = bucketMuteAt(state, this.ports.now())
     return {
       ...bucket,
       grants: canManage
@@ -390,7 +399,8 @@ export class BucketService implements INotificationBucketsProvider {
         : bucket.grants.filter(
             (grant) => grant.userId === person.userId || grant.userId === BUCKET_EVERY_USER,
           ),
-      muted: state?.muted ?? false,
+      muted: mute.muted,
+      mutedUntil: mute.until,
       customName: state?.customName ?? null,
       canManage,
     }
@@ -407,5 +417,32 @@ export class BucketService implements INotificationBucketsProvider {
     const bucket = await this.visible(id, person)
     if (!bucketManagedBy(bucket, person)) throw bucketError('not-allowed')
     return bucket
+  }
+}
+
+/** A mute set further ahead than this is refused: a snooze, not a second `forever`. */
+const BUCKET_MUTE_MAX_MS = 366 * 24 * 60 * 60 * 1000
+
+/** What the call asks of the mute: `mute` wins over the legacy `muted` flag; undefined keeps it. */
+function muteRequested(input: NotificationBucketSetMyStateInput): BucketMuteInput | undefined {
+  if (input.mute !== undefined) return input.mute
+  if (input.muted === undefined) return undefined
+  return { mode: input.muted ? 'forever' : 'off' }
+}
+
+/** The mute columns of the row to write: the request, or the previous row untouched. */
+function muteFields(
+  mute: BucketMuteInput | undefined,
+  previous: BucketUserState | null | undefined,
+): Pick<BucketUserState, 'muted' | 'mutedUntil'> {
+  switch (mute?.mode) {
+    case 'off':
+      return { muted: false, mutedUntil: null }
+    case 'forever':
+      return { muted: true, mutedUntil: null }
+    case 'until':
+      return { muted: true, mutedUntil: mute.until }
+    case undefined:
+      return { muted: previous?.muted ?? false, mutedUntil: previous?.mutedUntil ?? null }
   }
 }

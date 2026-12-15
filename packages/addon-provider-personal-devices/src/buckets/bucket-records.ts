@@ -33,7 +33,8 @@ export const personalDeviceBucketRecordKinds = defineRecordKinds({
   'notification-bucket-user-state': {
     schema: BucketStateRowSchema,
     class: 'config',
-    writeTrigger: 'a person mutes a bucket or gives it their own name',
+    writeTrigger:
+      'a person mutes a bucket (forever or until an instant) or gives it their own name; an elapsed mute is read as expired, never rewritten',
     device: 'none',
     at: 'none',
     retention: {

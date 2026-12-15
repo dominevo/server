@@ -180,6 +180,84 @@ describe('my state', () => {
     })
   })
 
+  it('mutes in each mode, and a legacy muted flag means forever or off', async () => {
+    const { service } = await setup()
+    const made = await service.create({
+      name: 'Family',
+      glyph: 'home',
+      grants: [{ userId: 'bob', level: 'receive' }],
+      caller: ann,
+    })
+    const until = await service.setMyState({
+      id: made.id,
+      mute: { mode: 'until', until: 1_000 + 3_600_000 },
+      caller: bob,
+    })
+    expect(until).toMatchObject({ muted: true, mutedUntil: 1_000 + 3_600_000 })
+    expect(
+      await service.setMyState({ id: made.id, mute: { mode: 'forever' }, caller: bob }),
+    ).toMatchObject({
+      muted: true,
+      mutedUntil: null,
+    })
+    expect(
+      await service.setMyState({ id: made.id, mute: { mode: 'off' }, caller: bob }),
+    ).toMatchObject({
+      muted: false,
+      mutedUntil: null,
+    })
+    expect(await service.setMyState({ id: made.id, muted: true, caller: bob })).toMatchObject({
+      muted: true,
+      mutedUntil: null,
+    })
+    expect(await service.setMyState({ id: made.id, muted: false, caller: bob })).toMatchObject({
+      muted: false,
+      mutedUntil: null,
+    })
+    expect(
+      await service.setMyState({
+        id: made.id,
+        muted: false,
+        mute: { mode: 'forever' },
+        caller: bob,
+      }),
+    ).toMatchObject({ muted: true })
+  })
+
+  it('refuses an until in the past or more than 366 days ahead', async () => {
+    const { service } = await setup()
+    const made = await service.create({ name: 'F', glyph: 'home', caller: ann })
+    for (const until of [1_000, 999, 1_000 + 367 * 86_400_000]) {
+      await expect(
+        service.setMyState({ id: made.id, mute: { mode: 'until', until }, caller: ann }),
+      ).rejects.toThrow(/mute/i)
+    }
+  })
+
+  it('a mute-only call leaves the custom name, and a name-only call leaves the mute', async () => {
+    const { service } = await setup()
+    const made = await service.create({ name: 'F', glyph: 'home', caller: ann })
+    await service.setMyState({ id: made.id, customName: 'Casa', caller: ann })
+    expect(
+      await service.setMyState({ id: made.id, mute: { mode: 'forever' }, caller: ann }),
+    ).toMatchObject({ customName: 'Casa', muted: true })
+    expect(await service.setMyState({ id: made.id, customName: 'Dom', caller: ann })).toMatchObject(
+      {
+        muted: true,
+        mutedUntil: null,
+      },
+    )
+  })
+
+  it('a mute that has expired reads as not muted, with no write', async () => {
+    const { service, tick } = await setup()
+    const made = await service.create({ name: 'F', glyph: 'home', caller: ann })
+    await service.setMyState({ id: made.id, mute: { mode: 'until', until: 2_000 }, caller: ann })
+    tick(5_000)
+    const view = (await service.list({ caller: ann })).buckets.find((b) => b.id === made.id)
+    expect(view).toMatchObject({ muted: false, mutedUntil: null })
+  })
+
   it('refuses a bucket the caller cannot see', async () => {
     const { service } = await setup()
     const made = await service.create({ name: 'F', glyph: 'home', caller: ann })

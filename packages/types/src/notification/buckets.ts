@@ -83,18 +83,54 @@ export const NotificationBucketSchema = z.object({
 })
 export type NotificationBucket = z.infer<typeof NotificationBucketSchema>
 
-/** One user's own settings of one bucket. No snooze: a muted bucket is silent for that user only. */
+/**
+ * One user's own settings of one bucket. A muted bucket is silent for that user only. `muted` with
+ * no `mutedUntil` is muted forever (every row written before the snooze); a `mutedUntil` is an
+ * instant in epoch ms and nothing flips at it: `bucketMuteAt` reads the row against the clock.
+ */
 export const BucketUserStateSchema = z.object({
   bucketId: z.string().min(1),
   userId: z.string().min(1),
   muted: z.boolean(),
+  mutedUntil: z.number().nullable().optional(),
   customName: z.string().max(BUCKET_CUSTOM_NAME_MAX).nullable(),
 })
 export type BucketUserState = z.infer<typeof BucketUserStateSchema>
 
+/** What a caller asks of the mute of one bucket: off, forever, or until an instant. */
+export const BucketMuteInputSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('off') }),
+  z.object({ mode: z.literal('forever') }),
+  z.object({ mode: z.literal('until'), until: z.number().int().positive() }),
+])
+export type BucketMuteInput = z.infer<typeof BucketMuteInputSchema>
+
+/** The mute of a bucket at one instant: `until` is null when it is forever or not muted. */
+export interface BucketMuteReading {
+  readonly muted: boolean
+  readonly until: number | null
+}
+
+/**
+ * The ONE interpreter of a user's mute row. Not muted unless `muted`; muted forever without a
+ * `mutedUntil`; otherwise muted strictly before it (the instant itself is already unmuted).
+ */
+export function bucketMuteAt(
+  state: Pick<BucketUserState, 'muted' | 'mutedUntil'> | null | undefined,
+  now: number,
+): BucketMuteReading {
+  if (state?.muted !== true) return { muted: false, until: null }
+  const until = state.mutedUntil
+  if (until === null || until === undefined) return { muted: true, until: null }
+  return until > now ? { muted: true, until } : { muted: false, until: null }
+}
+
 /** A bucket as the caller sees it: the record, their own state and what they may do with it. */
 export const BucketViewSchema = NotificationBucketSchema.extend({
+  /** Derived at read time: an expired timed mute reads false. */
   muted: z.boolean(),
+  /** When a timed mute ends (epoch ms); null when forever or not muted. */
+  mutedUntil: z.number().nullable(),
   customName: z.string().nullable(),
   /** The caller edits the bucket and posts to it. */
   canManage: z.boolean(),

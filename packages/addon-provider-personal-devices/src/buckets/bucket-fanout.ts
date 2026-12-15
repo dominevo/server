@@ -9,6 +9,7 @@ import {
   type RecipientTarget,
   type BucketUserState,
   audienceDeviceFallback,
+  bucketMuteAt,
   categoryForTarget,
   errMsg,
   isAudienceTarget,
@@ -152,10 +153,11 @@ export class BucketFanout {
       byUser.set(userId, mine)
       for (const deviceId of userPhones) {
         const targetId = appTargetId(deviceId)
-        if (state?.muted === true) {
+        const mute = bucketMuteAt(state, this.ports.now())
+        if (mute.muted) {
           logger.info('bucket send skipped: the recipient muted the bucket', {
             tags: { deviceId },
-            meta: { bucketId: scopeId, userId },
+            meta: { bucketId: scopeId, userId, mutedUntil: mute.until },
           })
           mine.push({ targetId, status: 'skipped', reason: 'recipient-muted' })
           continue

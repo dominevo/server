@@ -56,6 +56,7 @@ interface Setup {
   readonly phoneReads: { count: number; failFor: string | null }
   readonly stateFails: Set<string>
   readonly phones: Record<string, number[]>
+  readonly clock: { now: number }
 }
 
 function setup(): Setup {
@@ -68,9 +69,10 @@ function setup(): Setup {
   const disabled = new Set<string>()
   const phoneReads: Setup['phoneReads'] = { count: 0, failFor: null }
   const stateFails = new Set<string>()
+  const clock = { now: 1_000 }
   const ports: BucketFanoutPorts = {
     logger,
-    now: () => 1_000,
+    now: () => clock.now,
     users: async () =>
       [
         { id: 'ann', isAdmin: false },
@@ -108,6 +110,7 @@ function setup(): Setup {
     phoneReads,
     stateFails,
     phones,
+    clock,
     fanout: new BucketFanout(ports),
   }
 }
@@ -253,6 +256,26 @@ describe('the mute', () => {
       expect.stringMatching(/muted/i),
       expect.objectContaining({ tags: { deviceId: 2 } }),
     )
+  })
+})
+
+describe('a timed mute', () => {
+  it('skips the muted user before the instant and pushes after it, with no write in between', async () => {
+    const s = setup()
+    s.states.set('fam:bob', {
+      bucketId: 'fam',
+      userId: 'bob',
+      muted: true,
+      mutedUntil: 5_000,
+      customName: null,
+    })
+    s.clock.now = 4_999
+    await s.fanout.deliver(family, NOTE)
+    expect(s.sent.map((x) => x.deviceId).sort()).toEqual([1, 4])
+    s.sent.length = 0
+    s.clock.now = 5_001
+    await s.fanout.deliver(family, { ...NOTE, body: 'Again' })
+    expect(s.sent.map((x) => x.deviceId).sort()).toEqual([1, 2, 3, 4])
   })
 })
 

@@ -55,5 +55,11 @@ export function bucketError(code: BucketErrorCode, retryAfterSec = 0): Error {
         undefined,
         'You already own the most buckets one person can have',
       )
+    case 'invalid-mute':
+      return userError(
+        'notification-bucket.invalid-mute',
+        undefined,
+        'A mute must end in the future, within a year',
+      )
   }
 }
