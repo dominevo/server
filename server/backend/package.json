@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.139",
+  "version": "0.1.140",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,9 +68,9 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.110",
-        "@dominevo/addon-agent-ui": ">=0.1.64",
-        "@dominevo/addon-media-library": ">=0.1.44"
+        "@dominevo/addon-admin-ui": ">=0.1.111",
+        "@dominevo/addon-provider-esphome": ">=0.1.9",
+        "@dominevo/addon-provider-personal-devices": ">=0.1.13"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
