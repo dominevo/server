@@ -5,7 +5,7 @@
  * the serving row fails.
  */
 import { gunzipSync } from 'node:zlib'
-import { BUCKET_TARGET_KIND, type AddonHttpReply } from '@dominevo/types'
+import { BUCKET_TARGET_KIND, type AddonHttpReply, prepareNotification } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   APP_KIND_ICON_MEDIA_TYPE,
@@ -82,6 +82,25 @@ describe('the Dominevo logo on the target kinds', () => {
         expect(text).toBe(DOMINEVO_LOGO_SVG)
         expect(text.startsWith('<svg')).toBe(true)
       }
+    }
+  })
+})
+
+describe('the app kind action budget', () => {
+  it('keeps more than 4 action buttons through prepare, for both kinds', () => {
+    const actions = Array.from({ length: 7 }, (_v, n) => ({
+      id: `a${n}`,
+      label: `Action ${n}`,
+      url: `https://hub.example.com/a/${n}`,
+    }))
+    for (const kind of [dominevoAppTargetKind('x'), dominevoBucketTargetKind('x')]) {
+      const prepared = prepareNotification(kind.caps, {
+        body: 'x',
+        format: 'text',
+        priority: 3,
+        actions,
+      })
+      expect(prepared.actions).toHaveLength(7)
     }
   })
 })

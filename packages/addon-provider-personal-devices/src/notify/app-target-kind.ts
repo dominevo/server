@@ -62,7 +62,7 @@ const APP_KIND_CAPS: TargetKind['caps'] = {
     mode: 'url',
     max: 8,
   },
-  actions: 3,
+  actions: 99, // unbounded: the push fallback (planning#1261) sheds actions only as a last resort
   actionIcons: false,
   levels: [],
   format: ['text'],
