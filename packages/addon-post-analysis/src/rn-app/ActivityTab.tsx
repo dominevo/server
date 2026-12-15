@@ -7,7 +7,7 @@
  * administrator also gets the Mine / Everyone scope, like the History list this replaces on a host that has
  * the timeline.
  */
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { KIT_WIDE_BREAKPOINT, SegmentedTabs, Timeline, type TimelineItem } from '@dominevo/viewer-kit'
 import { targetNameOf } from './nc-bucket-targets.js'
@@ -55,6 +55,8 @@ const TIMELINE_RAIL_WIDTH = 420
 const WIDE_FALLBACK = 900
 /** The list loads at most this many days back by itself. */
 const MAX_DAYS = 30
+/** An empty list looks this many days back by itself before it leaves the rest to the button. */
+const EMPTY_AUTOLOAD_DAYS = 7
 
 const STATUS_ORDER = ['sent', 'pending', 'dead', 'gone'] as const
 
@@ -201,6 +203,24 @@ export function ActivityTab({
     }
   }, [view.pending.length, failure, days])
 
+  // An empty list has no end to scroll to: while a mode that is a list shows nothing, it asks for the
+  // previous day itself (a few days, then the button).
+  const listEmpty = prefs.mode === 'list' && shown.length === 0
+  useEffect(() => {
+    if (
+      listEmpty &&
+      shouldLoadPrevious({
+        endReached: true,
+        pending: view.pending.length > 0,
+        failed: failure !== null,
+        days,
+        maxDays: EMPTY_AUTOLOAD_DAYS,
+      })
+    ) {
+      setDays((d) => d + 1)
+    }
+  }, [listEmpty, view.pending.length, failure, days])
+
   const filtersPanel = (close: () => void): React.JSX.Element => (
     <ActivityFilters state={filters} options={options} onChange={setFilters} onClose={close} />
   )
@@ -260,13 +280,16 @@ export function ActivityTab({
           onPress={() => setListFiltersOpen(true)}
         />
         <Chip
-          label={t('app.activity.previews')}
+          label={t(prefs.previews ? 'app.activity.previewsHide' : 'app.activity.previewsShow')}
           selected={prefs.previews}
           onPress={() => prefs.setPreviews(!prefs.previews)}
         />
       </View>
       {shown.length === 0 && overlay !== undefined ? (
-        <View style={styles.listEmpty}>{overlay}</View>
+        <>
+          <View style={styles.listEmpty}>{overlay}</View>
+          {footer}
+        </>
       ) : (
         <ActivityList
           items={shown}

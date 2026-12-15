@@ -100,7 +100,7 @@ function Row({
   const t = useNcT()
   const language = useNcLanguage()
   const { colors } = useKitTheme()
-  const row = activityRow(item)
+  const row = activityRow(item, title)
   const failed = row.status === 'dead'
   const statusColor = failed ? colors.danger : row.status === 'pending' ? colors.warning : colors.success
   const preview = previews ? pickPreview(row.files, previewId) : undefined

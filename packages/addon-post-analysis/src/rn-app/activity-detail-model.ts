@@ -3,6 +3,7 @@
  * list row says, which preview a row shows, when the list asks for the previous day, how a body reads
  * formatted, and the JSON an entry exports. No React in here.
  */
+import type { NcHistoryEntry } from './nc-model.js'
 import { fileNameOf, type ActivityFile, type ActivityItem } from './activity-model.js'
 
 // ── What the device remembers ─────────────────────────────────────────────────
@@ -45,7 +46,18 @@ function glyphOf(item: ActivityItem): ActivityGlyph {
   return first.mediaType === 'gif' ? 'image' : first.mediaType
 }
 
-export function activityRow(item: ActivityItem): ActivityRow {
+/** A line that only repeats the title (trimmed, case ignored) is not shown under it. */
+export function repeatsTitle(line: string | undefined, title: string): boolean {
+  return line !== undefined && line.trim().toLowerCase() === title.trim().toLowerCase()
+}
+
+/** The subtitle of an entry: what was detected, unless the title already says it. */
+export function subtitleOf(item: ActivityItem, title: string): string | undefined {
+  const label = item.entry?.subject.label
+  return label === undefined || repeatsTitle(label, title) ? undefined : label
+}
+
+export function activityRow(item: ActivityItem, title: string = item.title ?? ''): ActivityRow {
   const first = item.body === undefined ? undefined : formatBody(item.body).split('\n').find((l) => l.trim() !== '')
   const line = first?.trim()
   return {
@@ -54,7 +66,7 @@ export function activityRow(item: ActivityItem): ActivityRow {
     ruleName: item.ruleName,
     title: item.title,
     bodyLine:
-      line === undefined || line === ''
+      line === undefined || line === '' || repeatsTitle(line, title)
         ? undefined
         : line.length > BODY_LINE_MAX
           ? `${line.slice(0, BODY_LINE_MAX)}…`
@@ -145,6 +157,22 @@ export interface ActivityExportNames {
   readonly target: string | undefined
 }
 
+/** The entry without the people in it: a bucket post keeps each recipient's outcome, not who they are. */
+function redactEntry(entry: NcHistoryEntry): unknown {
+  const post = entry.bucketPost
+  if (post === undefined) return entry
+  return {
+    ...entry,
+    bucketPost: {
+      bucketId: post.bucketId,
+      bucketName: post.bucketName,
+      priority: post.priority,
+      mine: post.mine,
+      recipients: post.recipients.map((r) => ({ status: r.status, ...(r.reason === undefined ? {} : { reason: r.reason }) })),
+    },
+  }
+}
+
 /** The whole entry as the app holds it: every parameter of the record, its joined files and the names resolved. */
 export function entryExportJson(item: ActivityItem, names: ActivityExportNames): string {
   return JSON.stringify(
@@ -161,7 +189,7 @@ export function entryExportJson(item: ActivityItem, names: ActivityExportNames):
       camera: { id: item.deviceId, name: names.camera },
       title: item.title,
       body: item.body ?? null,
-      entry: item.entry ?? null,
+      entry: item.entry === undefined ? null : redactEntry(item.entry),
       export: item.export ?? null,
       files: item.files.map((f) => ({ ...f, fileName: fileNameOf(f) })),
       missingFileIds: item.missingFileIds,

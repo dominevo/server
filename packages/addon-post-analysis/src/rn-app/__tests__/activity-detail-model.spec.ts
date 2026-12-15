@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { NcHistoryEntrySchema } from '@dominevo/types/client'
 import {
   activityRow,
   contentText,
@@ -9,6 +10,8 @@ import {
   parseFlag,
   parseViewMode,
   payloadOf,
+  repeatsTitle,
+  subtitleOf,
   pickPreview,
   shouldLoadPrevious,
 } from '../activity-detail-model.js'
@@ -26,6 +29,25 @@ function file(id: string, mediaType: ActivityFile['mediaType'] = 'image'): Activ
     deviceId: 7,
     downloadPath: `/p/${id}`,
   }
+}
+
+function entryOf(extra: Record<string, unknown>): ActivityItem['entry'] {
+  return NcHistoryEntrySchema.parse({
+    id: 'd1',
+    ruleId: 'r1',
+    ruleName: 'Front door',
+    delivery: 'immediate',
+    targetId: 't1',
+    deviceId: 7,
+    recordKind: 'object-event',
+    recordId: 'rec',
+    status: 'sent',
+    attempts: 1,
+    createdAt: 1,
+    updatedAt: 1,
+    subject: { className: 'person', zones: [], timestamp: 1 },
+    ...extra,
+  })
 }
 
 function item(over: Partial<ActivityItem> = {}): ActivityItem {
@@ -159,5 +181,45 @@ describe('isNearEnd', () => {
     expect(at(1100)).toBe(false)
     expect(at(1200)).toBe(true)
     expect(isNearEnd({ offsetY: 0, viewHeight: 600, contentHeight: 0, threshold: 200 })).toBe(false)
+  })
+})
+
+describe('a line that repeats the title', () => {
+  it('is not shown under it, whatever its case or spacing', () => {
+    expect(repeatsTitle('  Person at the Door ', 'person at the door')).toBe(true)
+    expect(repeatsTitle('Person near the door', 'person at the door')).toBe(false)
+    expect(repeatsTitle(undefined, 'x')).toBe(false)
+  })
+  it('hides the body line and the subtitle when they say the title again', () => {
+    expect(activityRow(item({ body: 'Person at the door\nmore' }), 'person at the door').bodyLine).toBeUndefined()
+    expect(activityRow(item({ body: 'Seen at 06:41' }), 'Person at the door').bodyLine).toBe('Seen at 06:41')
+    const withLabel = item({
+      entry: entryOf({ subject: { label: 'Person at the door', className: 'person', zones: [], timestamp: 1 } }),
+    })
+    expect(subtitleOf(withLabel, 'person at the door ')).toBeUndefined()
+    expect(subtitleOf(withLabel, 'Visitor')).toBe('Person at the door')
+  })
+})
+
+describe('the JSON export keeps no person', () => {
+  it('drops the sender and each recipient id of a bucket post, keeping their outcomes', () => {
+    const post = {
+      bucketId: 'b',
+      bucketName: 'Family',
+      priority: 1,
+      senderUserId: 'u-sender',
+      mine: null,
+      recipients: [{ userId: 'u-1', status: 'sent' }, { userId: 'u-2', status: 'dead', reason: 'no token' }],
+    }
+    const json = entryExportJson(
+      item({ entry: entryOf({ bucketPost: post }) }),
+      { camera: 'c', target: undefined },
+    )
+    expect(json).not.toContain('u-sender')
+    expect(json).not.toContain('u-1')
+    expect(json).not.toContain('u-2')
+    expect(JSON.parse(json)).toMatchObject({
+      entry: { bucketPost: { recipients: [{ status: 'sent' }, { status: 'dead', reason: 'no token' }] } },
+    })
   })
 })

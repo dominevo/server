@@ -7,7 +7,7 @@
 import React, { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useKitTheme, useNotice } from '@dominevo/viewer-kit'
-import { ActionButton, CardRow, Muted, Primary } from './NcUi.js'
+import { ActionButton, CardRow, Muted } from './NcUi.js'
 import { FileTile } from './ActivityThumb.js'
 import type { ActivityFile, ActivityItem } from './activity-model.js'
 import {
@@ -16,6 +16,7 @@ import {
   exportFileName,
   formatBody,
   hasMarkup,
+  subtitleOf,
   payloadOf,
   pickPreview,
 } from './activity-detail-model.js'
@@ -58,10 +59,13 @@ export function ActivityDetailBody({
   item,
   names,
   actions,
+  head = true,
 }: {
   readonly item: ActivityItem
   readonly names: ActivityEntryNames
   readonly actions: EntryActions
+  /** Draw the title and the date: off inside the sheet, whose own header already says them. */
+  readonly head?: boolean
 }): React.JSX.Element {
   const t = useNcT()
   const language = useNcLanguage()
@@ -76,7 +80,7 @@ export function ActivityDetailBody({
   const markup = item.body !== undefined && hasMarkup(item.body)
   const payload = payloadOf(item)
   const preview = pickPreview(item.files, selected)
-  const subtitle = entry?.subject.label
+  const subtitle = subtitleOf(item, names.title)
 
   const tell = (outcome: SendOutcome): void => {
     notice({ title: t(`app.activity.send.${outcome}`) })
@@ -87,23 +91,61 @@ export function ActivityDetailBody({
 
   return (
     <View style={styles.root}>
-      <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.foreground }]}>{names.title}</Text>
-        {subtitle === undefined ? null : <Muted text={subtitle} />}
-        <Muted text={when(item.atMs)} />
+      {head ? (
+        <View style={styles.head}>
+          <Text style={[styles.title, { color: colors.foreground }]}>{names.title}</Text>
+          {subtitle === undefined ? null : <Muted text={subtitle} />}
+          <Muted text={when(item.atMs)} />
+        </View>
+      ) : subtitle === undefined ? null : (
+        <Muted text={subtitle} />
+      )}
+      <View style={styles.sendRow}>
+        {markup ? (
+          <ActionButton
+            label={raw ? t('app.activity.body.formatted') : t('app.activity.body.source')}
+            icon={raw ? 'type' : 'code'}
+            onPress={() => setRaw((v) => !v)}
+          />
+        ) : null}
+        <ActionButton
+          label={t('app.activity.send.copyContent')}
+          icon="copy"
+          onPress={() => void copy(contentText(names.title, item.body))}
+        />
+        <ActionButton
+          label={t('app.activity.send.shareContent')}
+          icon="share"
+          onPress={() => void shareText(contentText(names.title, item.body), names.title).then(tell)}
+        />
+        <ActionButton
+          label={t('app.activity.send.exportJson')}
+          icon="file-text"
+          onPress={() => void shareJsonFile(exportFileName(item), entryExportJson(item, names)).then(tell)}
+        />
+        <ActionButton
+          label={t('app.activity.send.copyJson')}
+          icon="braces"
+          onPress={() => void copy(entryExportJson(item, names))}
+        />
+        {payload === undefined ? null : (
+          <ActionButton
+            label={payloadShown ? t('app.activity.payload.hide') : t('app.activity.payload.show')}
+            icon="package"
+            onPress={() => setPayloadShown((v) => !v)}
+          />
+        )}
       </View>
+      {payload !== undefined && payloadShown ? (
+        <View style={[styles.payload, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text selectable style={[styles.source, { color: colors.foreground }]}>
+            {JSON.stringify(payload, null, 2)}
+          </Text>
+        </View>
+      ) : null}
       {item.body === undefined ? null : (
         <CardRow first>
           <View style={styles.bodyBox}>
-            {markup ? (
-              <View style={styles.toggle}>
-                <ActionButton
-                  label={raw ? t('app.activity.body.formatted') : t('app.activity.body.source')}
-                  icon={raw ? 'type' : 'code'}
-                  onPress={() => setRaw((v) => !v)}
-                />
-              </View>
-            ) : null}
             <Text selectable style={[raw ? styles.source : styles.body, { color: colors.foreground }]}>
               {raw ? item.body : formatBody(item.body)}
             </Text>
@@ -197,71 +239,46 @@ export function ActivityDetailBody({
       ) : (
         <Muted text={t('app.activity.detail.exportNoFile')} />
       )}
-      <View style={styles.sendRow}>
-        <ActionButton
-          label={t('app.activity.send.copyContent')}
-          icon="copy"
-          onPress={() => void copy(contentText(names.title, item.body))}
-        />
-        <ActionButton
-          label={t('app.activity.send.shareContent')}
-          icon="share"
-          onPress={() => void shareText(contentText(names.title, item.body), names.title).then(tell)}
-        />
-        <ActionButton
-          label={t('app.activity.send.exportJson')}
-          icon="file-text"
-          onPress={() =>
-            void shareJsonFile(exportFileName(item), entryExportJson(item, names)).then(tell)
-          }
-        />
-        <ActionButton
-          label={t('app.activity.send.copyJson')}
-          icon="braces"
-          onPress={() => void copy(entryExportJson(item, names))}
-        />
-        {payload === undefined ? null : (
-          <ActionButton
-            label={payloadShown ? t('app.activity.payload.hide') : t('app.activity.payload.show')}
-            icon="package"
-            onPress={() => setPayloadShown((v) => !v)}
-          />
-        )}
-      </View>
-      {payload !== undefined && payloadShown ? (
-        <View style={[styles.payload, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text selectable style={[styles.source, { color: colors.foreground }]}>
-            {JSON.stringify(payload, null, 2)}
-          </Text>
-        </View>
-      ) : null}
     </View>
   )
 }
 
 function Fact({ label, value }: { readonly label: string; readonly value: string }): React.JSX.Element {
+  const { colors } = useKitTheme()
   return (
-    <CardRow first={false}>
-      <View style={styles.fact}>
-        <Muted text={label} />
-        <Primary text={value} />
-      </View>
-    </CardRow>
+    <View style={[styles.fact, { borderColor: colors.borderSubtle }]}>
+      <Text style={[styles.factLabel, { color: colors.foregroundSubtle }]} numberOfLines={1}>
+        {label}
+      </Text>
+      <Text selectable style={[styles.factValue, { color: colors.foreground }]}>
+        {value}
+      </Text>
+    </View>
   )
 }
+
+/** The label column of a fact: wide enough for the longest label on one line. */
+const FACT_LABEL_WIDTH = 120
 
 const styles = StyleSheet.create({
   root: { gap: SPACING.md },
   head: { gap: SPACING.sm, paddingBottom: SPACING.md },
   title: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
   bodyBox: { flex: 1, gap: SPACING.md },
-  toggle: { alignItems: 'flex-start' },
   body: { fontSize: TYPOGRAPHY.size.md, lineHeight: 20 },
   source: { fontSize: TYPOGRAPHY.size.sm, lineHeight: 18 },
-  fact: { flex: 1, gap: SPACING.sm },
+  fact: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  factLabel: { width: FACT_LABEL_WIDTH, fontSize: TYPOGRAPHY.size.sm },
+  factValue: { flex: 1, fontSize: TYPOGRAPHY.size.md },
   files: { gap: SPACING.md },
   strip: { gap: SPACING.md },
   thumb: { borderWidth: 2, borderRadius: RADIUS.md, overflow: 'hidden' },
-  sendRow: { gap: SPACING.md, paddingTop: SPACING.md },
+  sendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   payload: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md },
 })
