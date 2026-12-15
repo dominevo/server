@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.59] - 2026-12-15
+
 ### Changed
 
 - A snooze pressed from a typed push action opens the same per-rule snooze as the link button, and Delete removes the delivery's history record.

@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-15
+
 ### Changed
+
 - App push notifications can carry compact typed Snooze actions (one signed token per notification) instead of a signed link per button; phones that cannot answer them keep the link buttons.
 - App pushes with typed actions now include a Delete action, dropped first when the push is tight, and typed actions need an app at least 0.1.105.
 - App push action tokens now reject non-canonical numbers in their device and expiry fields.
