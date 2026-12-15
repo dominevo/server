@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1436 shared schemas.**
+**1441 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -940,7 +940,7 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 
 ### `BucketGlyphSchema`
 
-Enum: `"bell" \| "shield" \| "alarm" \| "home" \| "camera" \| "door" \| "package" \| "car" \| "flame" \| "droplet" \| "thermometer" \| "users" \| "star" \| "megaphone"`
+Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \| "package" \| "car" \| "flame" \| "droplet" \| "thermometer" \| "users" \| "star" \| "megaphone"`
 
 ### `BucketGrantLevelSchema`
 
@@ -5864,6 +5864,22 @@ Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
 
 - `media`: `NcTestMediaItemSchema[]`
 
+### `NcPushActionInputSchema`
+
+- `n`: `string`
+- `userId`: `string`
+- `type`: `PushActionTypeSchema`
+- `value?`: `number`
+
+### `NcPushActionRefusalSchema`
+
+Enum: `"unknown-notification" \| "expired" \| "not-allowed" \| "bad-value"`
+
+### `NcPushActionResultSchema`
+
+- `{ ok: true }`
+- `{ ok: false; reason: NcPushActionRefusalSchema }`
+
 ### `NcRuleActionsSchema`
 
 - `onActivation?`: `NcHookActionIdsSchema`
@@ -6780,10 +6796,11 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `destructive?`: `boolean`
 - `mode?`: `"navigate" \| "background"`
 - `unlock?`: `{ url: string }`
+- `typed?`: `TypedPushActionSchema`
 
 ### `NotificationCategorySchema`
 
-Enum: `"alarm" \| "detections" \| "media" \| "system"`
+Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
 
 ### `NotificationFormatSchema`
 
@@ -6805,6 +6822,7 @@ Enum: `"text" \| "markdown" \| "html"`
 - `category?`: `NotificationCategorySchema`
 - `deviceId?`: `number`
 - `eventId?`: `string`
+- `deliveryId?`: `string`
 - `metadata?`: `Record<string, unknown>`
 - `delivery?`: `Record<string, DeliveryParamValueSchema>`
 
@@ -7654,6 +7672,10 @@ Enum: `"home" \| "day-mode" \| "night-mode" \| "day-night-auto" \| "set-limits" 
 - `onTime`: `number \| null`
 - `offTime`: `number \| null`
 - `lastFetchedAt`: `number`
+
+### `PushActionTypeSchema`
+
+Enum: `"SNOOZE" \| "POSTPONE" \| "DELETE" \| "MARK_AS_READ" \| "OPEN_NOTIFICATION"`
 
 ### `QueryFilterSchema`
 
@@ -10001,6 +10023,11 @@ Enum: `"http" \| "ws" \| "mesh" \| "unknown"`
 - `urls`: `string \| string[]`
 - `username?`: `string`
 - `credential?`: `string`
+
+### `TypedPushActionSchema`
+
+- `t`: `PushActionTypeSchema`
+- `v?`: `number`
 
 ### `UnexposeEntityInputSchema`
 

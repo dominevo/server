@@ -23,6 +23,9 @@ import {
   PersonalDeviceRegisterPushInputSchema,
 } from '@dominevo/types'
 import { personalDevicePushRecordKinds } from '../push/push-record-kinds.js'
+import { MoreStore } from '../push/more-store.js'
+import { TYPED_ACTIONS_MIN_APP_VERSION } from '../push/app-media-support.js'
+import { newPushActionKey } from '../push/push-action-token.js'
 import { CallPushSender } from '../call/call-push-sender.js'
 import { PushRegistrationStore } from '../push/push-registration-store.js'
 import type { RelayClient, RelaySendOutcome } from '../push/relay-client.js'
@@ -67,7 +70,10 @@ function registerInput(
   }
 }
 
-async function setup(buckets?: PersonalPushPorts['buckets']) {
+async function setup(
+  buckets?: PersonalPushPorts['buckets'],
+  extra: Partial<Pick<PersonalPushPorts, 'more' | 'actions'>> = {},
+) {
   const memory = makeInMemoryRecords('provider-personal-devices', { now: () => T0 })
   await memory.records.declare(personalDevicePushRecordKinds)
   const store = PushRegistrationStore.of(memory.records)
@@ -99,6 +105,7 @@ async function setup(buckets?: PersonalPushPorts['buckets']) {
   )
   const service = new PersonalPushService({
     testMedia,
+    ...extra,
     ...(buckets === undefined ? {} : { buckets }),
     logger,
     store,
@@ -1487,5 +1494,74 @@ describe('sendSelfTest as a bucket post (planning#1233)', () => {
       tit: 'Dominevo',
       bdy: 'Test notification',
     })
+  })
+})
+
+describe('typed actions or URL buttons (planning#1263)', () => {
+  const snooze = {
+    id: 'snooze-30',
+    label: 'Snooze 30m',
+    url: 'https://hub.test/nc-action/snooze-30',
+    mode: 'background' as const,
+    typed: { t: 'SNOOZE' as const, v: 30 },
+  }
+  const message = {
+    body: 'Person',
+    format: 'text' as const,
+    priority: 3,
+    deliveryId: 'rule:track:target',
+    actions: [snooze],
+  }
+  const HUB_URL = 'https://hub.example.com:4443'
+
+  interface Setup {
+    version?: string
+    hub?: string | null
+    key?: string | null
+    deliveryId?: boolean
+  }
+  async function actFor(over: Setup): Promise<{ plain: ReturnType<typeof openEnvelope>; world: World }> {
+    const world = await setup(undefined, {
+      more: {
+        store: new MoreStore(() => T0),
+        baseUrl: async () => (over.hub === undefined ? HUB_URL : over.hub),
+      },
+      actions: { key: async () => (over.key === undefined ? newPushActionKey() : over.key) },
+    })
+    world.appVersions.set(DEVICE, over.version ?? TYPED_ACTIONS_MIN_APP_VERSION)
+    await world.service.registerPush(registerInput())
+    const { deliveryId: _unused, ...rest } = message
+    await world.service.send(DEVICE, over.deliveryId === false ? rest : message)
+    const request = world.relay.send.mock.calls[0]?.[0]
+    return { plain: openEnvelope(String(request?.payload.e), key.privateKey), world }
+  }
+
+  it('an app at the minimum with a hub, an owner, a key and a delivery id gets typed entries', async () => {
+    const { plain, world } = await actFor({})
+    expect(plain.act).toEqual([{ t: 'SNOOZE', v: 30 }, { t: 'DELETE' }])
+    expect(plain.h).toBe(HUB_URL)
+    expect(typeof plain.k).toBe('string')
+    expect(logged(world)).not.toContain('sent as URL buttons')
+  })
+
+  it.each([
+    ['app-too-old', { version: '0.1.104' }],
+    ['no-hub-address', { hub: null }],
+    ['no-hub-address', { hub: 'http://hub.example.com' }],
+    ['no-key', { key: null }],
+  ] as const)('%s: URL buttons and the logged reason', async (reason, over) => {
+    const { plain, world } = await actFor(over)
+    expect(JSON.stringify(plain.act)).toContain('BACKGROUND_CALL')
+    expect(JSON.stringify(plain.act)).not.toContain('"t":')
+    expect(plain.h).toBeUndefined()
+    expect(plain.k).toBeUndefined()
+    const line = world.logger.info.mock.calls.find((c) => String(c[0]).includes('as URL buttons'))
+    expect(line?.[1]).toMatchObject({ tags: { deviceId: DEVICE }, meta: { reason } })
+  })
+
+  it('no delivery id: URL buttons, nothing to address', async () => {
+    const { plain } = await actFor({ deliveryId: false })
+    expect(JSON.stringify(plain.act)).toContain('BACKGROUND_CALL')
+    expect(plain.k).toBeUndefined()
   })
 })

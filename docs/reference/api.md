@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**245 capabilities · 1793 methods.**
+**245 capabilities · 1794 methods.**
 
 ## Method index
 
@@ -1020,6 +1020,7 @@
 | `notificationRules.resolveArtifactUrl` | query | admin | notification-rules |
 | `notificationRules.mintDeviceCommandButtons` | mutation | admin | notification-rules |
 | `notificationRules.produceTestMedia` | mutation | admin | notification-rules |
+| `notificationRules.applyPushAction` | mutation | admin | notification-rules |
 | `notificationRules.listSnoozes` | query | protected | notification-rules |
 | `notificationRules.createSnooze` | mutation | protected | notification-rules |
 | `notificationRules.cancelSnooze` | mutation | protected | notification-rules |
@@ -4407,7 +4408,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:531`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:564`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -4422,7 +4423,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3909`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3939`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
@@ -4450,6 +4451,7 @@
 | resolveArtifactUrl | `notificationRules.resolveArtifactUrl` | query | admin | `{ artifactId: string }` | `{ url: string \| null }` |
 | mintDeviceCommandButtons | `notificationRules.mintDeviceCommandButtons` | mutation | admin | `NcMintDeviceCommandButtonsInputSchema` | `NcMintDeviceCommandButtonsResultSchema` |
 | produceTestMedia | `notificationRules.produceTestMedia` | mutation | admin | `NcProduceTestMediaInputSchema` | `NcProduceTestMediaResultSchema` |
+| applyPushAction | `notificationRules.applyPushAction` | mutation | admin | `NcPushActionInputSchema` | `NcPushActionResultSchema` |
 | listSnoozes | `notificationRules.listSnoozes` | query | protected | `{}` | `{ snoozes: NcSnoozeSchema[] }` |
 | createSnooze | `notificationRules.createSnooze` | mutation | protected | `{ snooze: NcSnoozeInputSchema }` | `{ snooze: NcSnoozeSchema }` |
 | cancelSnooze | `notificationRules.cancelSnooze` | mutation | protected | `{ snoozeId: string }` | `{ success: true }` |

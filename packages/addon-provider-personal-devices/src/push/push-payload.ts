@@ -197,6 +197,14 @@ function keepFirstMedia(items: readonly string[], keep: number): string[] {
   })
 }
 
+/** Delete rides with the typed entries, never alone and never on a push the phone cannot answer. */
+function offersDelete(
+  rulesAct: readonly (PlainAction | TypedPlainAction)[],
+  typed: TypedActionAccess | undefined,
+): boolean {
+  return typed !== undefined && rulesAct.some((a) => 't' in a)
+}
+
 /**
  * The plaintext in shrinking steps: the full one first, then the media dropped one at a time from
  * the tail (the first still survives longest) down to the live entries only, then without any attachment, then without every action but
@@ -212,7 +220,13 @@ export function shrinkingPlaintexts(
 ): PlainPayload[] {
   const tit = notification.title
   const att = attachmentsOf(notification)
-  const act = actionsOf(notification, typed)
+  const rulesAct = actionsOf(notification, typed)
+  // Every push that carries typed actions also carries Delete, after the rule's own buttons.
+  // It goes FIRST when the budget is tight (before any media), and dropping it is not a trim:
+  // nothing of the notification's content was lost, so no `more` fallback is parked for it.
+  const deleteEntry: TypedPlainAction = { t: 'DELETE' }
+  const hasDelete = offersDelete(rulesAct, typed)
+  const act = hasDelete ? [...rulesAct, deleteEntry] : rulesAct
   const tap =
     notification.clickUrl === undefined
       ? undefined
@@ -247,12 +261,13 @@ export function shrinkingPlaintexts(
   const mediaCount = att.filter((item) => !isLiveEntry(item)).length
   const mediaSteps: PlainPayload[] = []
   for (let keep = mediaCount; keep >= 0; keep -= 1) {
-    mediaSteps.push(make({ body, att: keepFirstMedia(att, keep), act, tap: true }))
+    mediaSteps.push(make({ body, att: keepFirstMedia(att, keep), act: rulesAct, tap: true }))
   }
   const steps = [
+    ...(hasDelete ? [make({ body, att, act, tap: true })] : []),
     ...mediaSteps,
-    make({ body, att: [], act, tap: true }),
-    make({ body, att: [], act: act.slice(0, 1), tap: true }),
+    make({ body, att: [], act: rulesAct, tap: true }),
+    make({ body, att: [], act: rulesAct.slice(0, 1), tap: true }),
     make({ body, att: [], act: [], tap: true }),
     make({ body: body.slice(0, 600), att: [], act: [], tap: false }),
     make({ body: body.slice(0, 200), att: [], act: [], tap: false }),
@@ -260,10 +275,11 @@ export function shrinkingPlaintexts(
       ? []
       : [make({ body: body.slice(0, 200), att: [], act: [], tap: false, bucketLook: false })]),
   ]
+  const untrimmedSteps = hasDelete ? 2 : 1
   // Every trimmed step points at the full content; the first (full) one never does.
   return more === undefined
     ? steps
-    : steps.map((step, index) => (index === 0 ? step : { ...step, more }))
+    : steps.map((step, index) => (index <= untrimmedSteps - 1 ? step : { ...step, more }))
 }
 
 /** The media prefixes the first `step` shrink steps cut, in the order they were cut (tail first). */
@@ -374,13 +390,16 @@ export async function buildRelayPush(input: {
     const url = withMore ? moreUrl : undefined
     const steps = shrinkingPlaintexts(notification, input.bucket, expiration, url, input.typed)
     let fullSealed: string | undefined
+    // Step 1 of a push that offers Delete is the same content without it: not a trim.
+    const deleteShift = offersDelete(actionsOf(notification, input.typed), input.typed) ? 1 : 0
     for (const [index, plain] of steps.entries()) {
+      const trimStep = Math.max(0, index - deleteShift)
       const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
       if (index === 0) fullSealed = e
       const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
       if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > RELAY_PAYLOAD_BUDGET_BYTES) continue
       let fallback: MoreFallback = { parked: false, reason: 'not-trimmed' }
-      if (index > 0) {
+      if (trimStep > 0) {
         if (input.more === undefined) fallback = { parked: false, reason: 'no-store' }
         else if (moreUrl === undefined) fallback = { parked: false, reason: 'no-base' }
         else if (url === undefined) fallback = { parked: false, reason: 'too-big-with-link' }
@@ -401,8 +420,8 @@ export async function buildRelayPush(input: {
         priority: notification.priority <= 2 ? 5 : 10,
         expiration,
         ...(collapseId === undefined ? {} : { collapseId }),
-        trimmed: index > 0,
-        cutMedia: cutMediaOf(notification, index),
+        trimmed: trimStep > 0,
+        cutMedia: cutMediaOf(notification, trimStep),
       }
     }
     return null

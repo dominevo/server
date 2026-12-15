@@ -17,6 +17,7 @@ import {
   type CanonicalNotification,
   RELAY_PAYLOAD_BUDGET_BYTES,
   buildRelayPush,
+  shrinkingPlaintexts,
 } from '../push/push-payload.js'
 import { openEnvelope, phoneKey, spyLogger } from './push-test-support.js'
 
@@ -111,6 +112,7 @@ describe('the sealed payload', () => {
       { t: 'SNOOZE', v: 10 },
       { t: 'SNOOZE', v: 30 },
       { t: 'SNOOZE', v: 60 },
+      { t: 'DELETE' },
     ])
     expect(plain.h).toBe(HUB)
     expect(typeof plain.k).toBe('string')
@@ -147,6 +149,42 @@ describe('the sealed payload', () => {
     }
     expect(Buffer.byteLength(JSON.stringify(built.payload), 'utf8')).toBeLessThanOrEqual(
       RELAY_PAYLOAD_BUDGET_BYTES,
+    )
+  })
+})
+
+describe('Delete rides with every typed push', () => {
+  const MORE = 'https://hub.example.com/m/ref'
+  const withMedia = (): CanonicalNotification => ({
+    ...snoozeNotification(),
+    attachments: [1, 2].map((i) => ({
+      mediaType: 'image' as const,
+      url: `https://hub.example.com/a/${i}.jpg`,
+    })),
+  })
+  const typedAccess = { hub: HUB, k: signPushActionToken(KEY, claims()) }
+  it('is the last entry, and the first thing the shrink steps drop (before any media)', () => {
+    const steps = shrinkingPlaintexts(withMedia(), undefined, undefined, MORE, typedAccess)
+    expect(steps[0]?.act?.at(-1)).toEqual({ t: 'DELETE' })
+    expect(steps[0]?.more).toBeUndefined()
+    // Same media, same rule buttons, no Delete, and still not a trim: no fallback link.
+    expect(steps[1]?.att).toEqual(steps[0]?.att)
+    expect(steps[1]?.act).toEqual(steps[0]?.act?.slice(0, -1))
+    expect(steps[1]?.more).toBeUndefined()
+    expect(steps[1]?.h).toBe(HUB)
+    // The first media cut comes after, and links the full content.
+    expect(steps[2]?.att?.length).toBeLessThan(steps[1]?.att?.length ?? 0)
+    expect(steps[2]?.more).toBe(MORE)
+    for (const step of steps.slice(1)) {
+      expect(JSON.stringify(step.act ?? [])).not.toContain('DELETE')
+    }
+  })
+  it('is not offered to a phone that gets URL buttons, nor without a rule button', () => {
+    const urlSteps = shrinkingPlaintexts(withMedia())
+    expect(JSON.stringify(urlSteps)).not.toContain('DELETE')
+    const bare = { ...withMedia(), actions: [] }
+    expect(JSON.stringify(shrinkingPlaintexts(bare, undefined, undefined, undefined, typedAccess))).not.toContain(
+      'DELETE',
     )
   })
 })

@@ -33,11 +33,13 @@ export function appOpensAudio(appVersion: string): boolean {
 }
 
 /**
- * The first app version that answers a typed action (`{t, v}`, planning#1263). An older
- * extension DROPS an action it cannot parse (`droppedActionCount`), so a phone below this gets
- * the signed URL buttons it always had. Set to the first release that carries the phone side.
+ * The first native release with the notification extension's typed actions (`{t, v}`,
+ * planning#1263), compared as a version (>=). The app reports its native runtimeVersion:
+ * 0.1.104 is the binary that exists today, and 0.1.105 is OTA-only and never reported by a
+ * binary, so every native release above 0.1.104 qualifies. An older extension DROPS an action
+ * it cannot parse (`droppedActionCount`), so a phone below this gets the signed URL buttons.
  */
-export const TYPED_ACTIONS_MIN_APP_VERSION = '0.1.106'
+export const TYPED_ACTIONS_MIN_APP_VERSION = '0.1.105'
 
 /** True only for a version that parses and is at least {@link TYPED_ACTIONS_MIN_APP_VERSION}. */
 export function appAnswersTypedActions(appVersion: string): boolean {
