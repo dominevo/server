@@ -1683,6 +1683,10 @@ send to it answers `success: false` with `push-lost: <reason>`.
   'live-grant']`, `max: 8` (`APP_KIND_CAPS` in `app-target-kind.ts`). They travel as links in the
   sealed relay payload (still, GIF, clip, audio, the other cameras, a live grant), bounded by the
   ~3900-byte push budget; the phone shows the first picture and offers the rest.
+- A phone whose registered app is older than `AUDIO_MIN_APP_VERSION` (0.1.83) gets at most 4
+  media and no audio (`restrictForApp`, `push/app-media-support.ts`; an unknown version counts
+  as old). What was withheld is logged per phone: `personal device push: media withheld`, with
+  the audio and overflow counts and the app version that opens them.
 - Delete and edit are not offered for a phone (`allows: {edit: false, delete: false}` on the
   instance) and the provider refuses them anyway.
 - A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule
