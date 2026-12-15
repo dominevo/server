@@ -79,7 +79,10 @@ export interface WorkerRefusal {
 }
 
 const EventSchema = z.union([
-  z.object({ event: z.literal('opened'), size: z.number().int().nonnegative().optional() }),
+  z.object({
+    event: z.literal('opened'),
+    size: z.number().int().nonnegative().optional(),
+  }),
   z.object({ ok: z.literal(true), bytes: z.number().int().nonnegative() }),
   RefusalBodySchema,
 ])
@@ -88,8 +91,16 @@ type WorkerEvent = z.infer<typeof EventSchema>
 /** What a request asks; every field beyond the connection is the operation's own. */
 export type SmbRequest =
   | { readonly op: 'list' | 'stat' | 'exists' | 'mkdir'; readonly path: string }
-  | { readonly op: 'remove'; readonly path: string; readonly recursive: boolean }
-  | { readonly op: 'rename' | 'replace'; readonly from: string; readonly to: string }
+  | {
+      readonly op: 'remove'
+      readonly path: string
+      readonly recursive: boolean
+    }
+  | {
+      readonly op: 'rename' | 'replace'
+      readonly from: string
+      readonly to: string
+    }
   | { readonly op: 'probe' }
   | { readonly op: 'read'; readonly path: string }
   | {
@@ -117,7 +128,10 @@ const refusal = (reason: WorkerRefusalReason, detail: string, status?: string): 
 
 /** A short operation answered `ok`; `body` is the whole JSON object for the caller to parse. */
 export type SmbShortResult =
-  | { readonly kind: 'answer'; readonly body: Readonly<Record<string, unknown>> }
+  | {
+      readonly kind: 'answer'
+      readonly body: Readonly<Record<string, unknown>>
+    }
   | WorkerRefusal
 
 export type SmbReadOpen =
@@ -150,7 +164,21 @@ export interface SmbWorker {
   ): Promise<SmbWriteOpen>
 }
 
+/**
+ * The `status` a refusal carries when the worker PROCESS failed, not the server: told apart in the
+ * log from an NT status (`LOGON_FAILURE`) so a missing library never reads as a wrong password.
+ */
+export const WORKER_STATUS = {
+  spawn: 'WORKER_SPAWN',
+  import: 'WORKER_IMPORT',
+  protocol: 'WORKER_PROTOCOL',
+  exit: 'WORKER_EXIT',
+} as const
+
+const IMPORT_FAILURE = /ModuleNotFoundError|ImportError|No module named/
+
 interface Closed {
+  readonly spawnError: string | null
   readonly code: number | null
   readonly outcome: WorkerEvent | null
   readonly tail: string
@@ -218,15 +246,20 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
     child.stdin.on('error', () => undefined)
     const closed = new Promise<Closed>((resolve) => {
       let done = false
-      const end = (code: number | null, extra: string): void => {
+      const end = (code: number | null, spawnError: string | null): void => {
         if (done) return
         done = true
         if (stderrBuffer !== '') acceptLine(stderrBuffer)
         seen(null)
-        resolve({ code, outcome, tail: scrub(`${tail}${extra}`).slice(-STDERR_TAIL) })
+        resolve({
+          spawnError,
+          code,
+          outcome,
+          tail: scrub(tail).slice(-STDERR_TAIL),
+        })
       }
-      child.on('close', (code) => end(code, ''))
-      child.on('error', (err) => end(null, `cannot start the SMB worker: ${scrub(err.message)}`))
+      child.on('close', (code) => end(code, null))
+      child.on('error', (err) => end(null, scrub(err.message)))
     })
     const { signIn, ...rest } = conn
     child.stdin.write(
@@ -245,11 +278,26 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
     return { child, first, closed, scrub }
   }
 
-  const exitedWithout = (closed: Closed): WorkerRefusal =>
-    refusal(
+  const exitedWithout = (closed: Closed): WorkerRefusal => {
+    if (closed.spawnError !== null)
+      return refusal(
+        'failed',
+        `the SMB worker could not start (${deps.pythonPath}): ${closed.spawnError}`,
+        WORKER_STATUS.spawn,
+      )
+    const output = closed.tail.trim() || 'no output'
+    if (IMPORT_FAILURE.test(closed.tail))
+      return refusal(
+        'failed',
+        `the SMB client library does not import: ${output}`,
+        WORKER_STATUS.import,
+      )
+    return refusal(
       'failed',
-      `the SMB worker exited (${closed.code ?? 'no code'}) without an answer: ${closed.tail.trim() || 'no output'}`,
+      `the SMB worker exited (${closed.code ?? 'no code'}) without an answer: ${output}`,
+      WORKER_STATUS.exit,
     )
+  }
 
   /** Defence in depth: the worker scrubs its own text, and the node masks the password again. */
   const refusalOf = (event: WorkerEvent, scrub: (text: string) => string): WorkerRefusal | null =>
@@ -283,19 +331,31 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       try {
         json = JSON.parse(line)
       } catch {
-        return refusal('failed', 'the SMB worker answered something that is not JSON')
+        return refusal(
+          'failed',
+          `the SMB worker answered something that is not JSON: ${scrub(line.slice(0, 120))}`,
+          WORKER_STATUS.protocol,
+        )
       }
       const failed = RefusalBodySchema.safeParse(json)
       if (failed.success)
         return refusal(failed.data.reason, scrub(failed.data.detail), failed.data.status)
       const answered = z.looseObject({ ok: z.literal(true) }).safeParse(json)
-      if (!answered.success) return refusal('failed', 'the SMB worker answered an unknown shape')
+      if (!answered.success)
+        return refusal(
+          'failed',
+          `the SMB worker answered an unknown shape: ${scrub(line.slice(0, 120))}`,
+          WORKER_STATUS.protocol,
+        )
       return { kind: 'answer', body: answered.data }
     },
     openRead: async (conn, path) => {
       const noSignIn = signInRefusal(conn.signIn)
       if (noSignIn !== null) return noSignIn
-      const { child, first, closed, scrub } = launch(conn, { op: 'read', path })
+      const { child, first, closed, scrub } = launch(conn, {
+        op: 'read',
+        path,
+      })
       child.stdin.end()
       const head = await first
       if (head === null) return exitedWithout(await closed)

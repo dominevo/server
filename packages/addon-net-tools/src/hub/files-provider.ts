@@ -16,7 +16,7 @@ import type {
   NodeStreamOffer,
   PeerBytesTicket,
 } from '@dominevo/types'
-import { shareBackends, unservedOnNodeDetail } from '../reach/share-backend.js'
+import { refusalLogMeta, shareBackends, unservedOnNodeDetail } from '../reach/share-backend.js'
 import { type HostRegistry, shareIdentityId } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
 import { resolveRouteCredentials, resolveSignIn } from '../hosts/route-credentials.js'
@@ -221,7 +221,11 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   const logOutcome = (
     op: string,
     hostId: string,
-    result: { readonly kind: string; readonly reason?: string },
+    result: {
+      readonly kind: string
+      readonly reason?: string
+      readonly detail?: string
+    },
   ): void => {
     if (result.kind !== 'refused') {
       if (op !== 'list')
@@ -232,7 +236,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     }
     const log = result.reason === 'host-key-changed' ? logger.error : logger.warn
     log.call(logger, `net-files: ${op} refused`, {
-      meta: { hostId, reason: result.reason },
+      meta: { hostId, ...refusalLogMeta(result) },
     })
   }
 
@@ -283,7 +287,11 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       logger.warn(`net-files: ${op} refused, the reach node is offline`, {
         tags: { hostId, nodeId: host.reachNodeId },
       })
-      return { kind: 'refused', reason: 'node-offline', detail: host.reachNodeId }
+      return {
+        kind: 'refused',
+        reason: 'node-offline',
+        detail: host.reachNodeId,
+      }
     }
     const r = await route(
       owner,
@@ -390,7 +398,11 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
         logger.warn('net-files: checkFile refused, the reach node is offline', {
           tags: { hostId, nodeId: r.reachNodeId },
         })
-        return { kind: 'refused', reason: 'node-offline', detail: r.reachNodeId }
+        return {
+          kind: 'refused',
+          reason: 'node-offline',
+          detail: r.reachNodeId,
+        }
       }
       let listed: NetReachListResult
       try {

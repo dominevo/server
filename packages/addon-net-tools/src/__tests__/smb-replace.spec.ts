@@ -16,7 +16,11 @@ const conn: SmbConnection = {
 function rig(initial: Record<string, string>, options: FakeSmbOptions = {}) {
   const smb = fakeSmb(initial, options)
   const backend = createSmbShareBackend(
-    createSmbWorker({ pythonPath: 'p', scriptPath: 's', spawnWorker: smb.spawn }),
+    createSmbWorker({
+      pythonPath: 'p',
+      scriptPath: 's',
+      spawnWorker: smb.spawn,
+    }),
   )
   return { smb, backend }
 }
@@ -87,7 +91,10 @@ describe('smb staged write: replace', () => {
       },
     )
     const r = await put(backend, '/a.txt', 'replace', 'new')
-    expect('commit' in r && r.commit).toMatchObject({ kind: 'refused', detail: 'disk full' })
+    expect('commit' in r && r.commit).toMatchObject({
+      kind: 'refused',
+      detail: 'disk full [DISK_FULL]',
+    })
     expect(smb.files.get('/a.txt')?.toString()).toBe('old')
     if ('open' in r) expect(await r.open.discard()).toEqual({ kind: 'removed' })
     expect(names(smb)).toEqual(['/a.txt'])
@@ -100,9 +107,17 @@ describe('smb staged write: replace', () => {
       {
         refuse: (op, req) => {
           if (op === 'replace')
-            return { reason: 'failed', detail: 'denied', status: 'SHARING_VIOLATION' }
+            return {
+              reason: 'failed',
+              detail: 'denied',
+              status: 'SHARING_VIOLATION',
+            }
           if (op === 'remove' && String(req['path']).includes('.bak-'))
-            return { reason: 'failed', detail: 'busy', status: 'SHARING_VIOLATION' }
+            return {
+              reason: 'failed',
+              detail: 'busy',
+              status: 'SHARING_VIOLATION',
+            }
           return null
         },
       },

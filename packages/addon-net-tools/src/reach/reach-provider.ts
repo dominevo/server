@@ -24,6 +24,7 @@ import {
   connectionOf,
   unservedOnNodeDetail,
   shareBackends,
+  refusalLogMeta,
 } from './share-backend.js'
 import { tcpProbe } from './tcp-probe.js'
 import { offerShell } from './shell-offer.js'
@@ -132,7 +133,7 @@ function shareOperations(deps: ReachProviderDeps) {
       const result = await backend.list(conn, path)
       if (result.kind === 'refused')
         logger.warn(`net-reach: ${backend.protocol} list refused`, {
-          meta: { address: conn.target.address, reason: result.reason },
+          meta: { address: conn.target.address, ...refusalLogMeta(result) },
         })
       return result
     },
@@ -159,14 +160,23 @@ function shareOperations(deps: ReachProviderDeps) {
     ) => {
       const result = await backend.remove(conn, path, { recursive })
       logger.info(`net-reach: ${backend.protocol} remove`, {
-        meta: { address: conn.target.address, recursive, outcome: outcome(result) },
+        meta: {
+          address: conn.target.address,
+          recursive,
+          outcome: outcome(result),
+        },
       })
       return result
     },
     probe: async (backend: ShareBackend, conn: ShareConnection) => {
       const result = await backend.probe(conn)
-      logger.info(`net-reach: ${backend.protocol} probe`, {
-        meta: { address: conn.target.address, outcome: outcome(result) },
+      const log = result.kind === 'refused' ? logger.warn : logger.info
+      log.call(logger, `net-reach: ${backend.protocol} probe`, {
+        meta: {
+          address: conn.target.address,
+          outcome: outcome(result),
+          ...(result.kind === 'refused' ? refusalLogMeta(result) : {}),
+        },
       })
       return result
     },
@@ -194,20 +204,41 @@ function shareOperations(deps: ReachProviderDeps) {
         handler: fileOfferHandler(deps, backend, conn, path, stat.size),
       })
       if (offer.kind !== 'ticket') {
-        logger.warn('net-reach: peer-bytes offer refused', { meta: { code: offer.code } })
-        return { kind: 'refused', reason: 'failed', detail: `offer refused: ${offer.code}` }
+        logger.warn('net-reach: peer-bytes offer refused', {
+          meta: { code: offer.code },
+        })
+        return {
+          kind: 'refused',
+          reason: 'failed',
+          detail: `offer refused: ${offer.code}`,
+        }
       }
-      return { kind: 'offered', name: stat.name, size: stat.size, ticket: offer.ticket }
+      return {
+        kind: 'offered',
+        name: stat.name,
+        size: stat.size,
+        ticket: offer.ticket,
+      }
     },
     offerDownload: (backend: ShareBackend, hostId: string, conn: ShareConnection, path: string) =>
-      offerDownloadStream(offerDeps(backend), { hostId, connection: conn, path }),
+      offerDownloadStream(offerDeps(backend), {
+        hostId,
+        connection: conn,
+        path,
+      }),
     offerUpload: (
       backend: ShareBackend,
       hostId: string,
       conn: ShareConnection,
       path: string,
       mode: NetShareWriteMode,
-    ) => offerUploadStream(offerDeps(backend), { hostId, connection: conn, path, mode }),
+    ) =>
+      offerUploadStream(offerDeps(backend), {
+        hostId,
+        connection: conn,
+        path,
+        mode,
+      }),
     writeFromTicket: async (
       backend: ShareBackend,
       conn: ShareConnection,
@@ -243,7 +274,11 @@ function shareOperations(deps: ReachProviderDeps) {
         logger.warn(`net-reach: ${backend.protocol} write could not open its source`, {
           meta: { address, code: body.code },
         })
-        return { kind: 'refused', reason: 'failed', detail: `source refused: ${body.code}` }
+        return {
+          kind: 'refused',
+          reason: 'failed',
+          detail: `source refused: ${body.code}`,
+        }
       }
       let bytes = 0
       body.body.stream.on('data', (chunk: Buffer) => {

@@ -179,3 +179,22 @@ export function createShareBackendRegistry(
 }
 
 export const shareBackends: ShareBackendRegistry = createShareBackendRegistry()
+
+const TRAILING_STATUS = /\[([A-Z][A-Z0-9_]+)\]$/
+
+/**
+ * What a log line about a refused operation carries: the reason, the worker's detail (already
+ * scrubbed of the password) and the status it closes with (`LOGON_FAILURE`, `WORKER_IMPORT`, ...).
+ */
+export function refusalLogMeta(result: {
+  readonly reason?: string
+  readonly detail?: string
+}): Readonly<Record<string, string>> {
+  const detail = result.detail ?? ''
+  const status = TRAILING_STATUS.exec(detail)?.[1]
+  return {
+    reason: result.reason ?? 'refused',
+    ...(detail === '' ? {} : { detail }),
+    ...(status === undefined ? {} : { status }),
+  }
+}

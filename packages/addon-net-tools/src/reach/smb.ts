@@ -24,11 +24,18 @@ import {
 } from './smb-worker.js'
 import { swapOver } from './swap-over.js'
 
-/** The refusal a worker answer becomes on the wire; the NT status stays in the detail the worker wrote. */
+/**
+ * The refusal a worker answer becomes on the wire. The wire has no status field, so a status the
+ * detail does not already name (an NT status, or a `WORKER_*` process failure) closes the detail
+ * as `[STATUS]`; `refusalLogMeta` reads it back for the log.
+ */
 const toRefusal = (refusal: WorkerRefusal): NetReachRefusal => ({
   kind: 'refused',
   reason: refusal.reason,
-  detail: refusal.detail,
+  detail:
+    refusal.status === undefined || refusal.detail.includes(refusal.status)
+      ? refusal.detail
+      : `${refusal.detail} [${refusal.status}]`,
 })
 
 /** The server states for which a rename-over is retried as the aside dance. */
@@ -38,7 +45,10 @@ const REPLACE_FALLBACK_STATUSES: ReadonlySet<string> = new Set([
 ])
 
 const ListAnswerSchema = z.object({ entries: z.array(NetFileEntrySchema) })
-const StatAnswerSchema = z.object({ name: z.string(), size: z.number().int().nonnegative() })
+const StatAnswerSchema = z.object({
+  name: z.string(),
+  size: z.number().int().nonnegative(),
+})
 const ExistsAnswerSchema = z.object({ exists: z.boolean() })
 
 /** The temporary name a staged write fills before it is committed. */
@@ -85,7 +95,11 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
     const parsed = ExistsAnswerSchema.safeParse(result.body)
     return parsed.success
       ? parsed.data.exists
-      : { kind: 'refused', reason: 'failed', detail: 'the SMB worker answered an unknown shape' }
+      : {
+          kind: 'refused',
+          reason: 'failed',
+          detail: 'the SMB worker answered an unknown shape',
+        }
   }
 
   const stat = (c: ShareConnection, path: string): Promise<ShareFileStat> =>
@@ -99,13 +113,22 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
           reason: 'failed',
           detail: 'the SMB worker answered an unknown shape',
         }
-      return { kind: 'file', name: posix.basename(parsed.data.name), size: parsed.data.size }
+      return {
+        kind: 'file',
+        name: posix.basename(parsed.data.name),
+        size: parsed.data.size,
+      }
     })
 
   const openWrite: ShareBackend['openWrite'] = (c, path, mode, onLeftover) =>
     onSmb(c, async (_smb, wc): Promise<ShareWriteOpen> => {
       const part = partPathOf(path)
-      const upload = await worker.openWrite(wc, { op: 'write', path: part, target: path, mode })
+      const upload = await worker.openWrite(wc, {
+        op: 'write',
+        path: part,
+        target: path,
+        mode,
+      })
       if (upload.kind === 'refused') return toRefusal(upload)
       let keepPart = false
       let stopped = false
@@ -121,7 +144,11 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
           const wrote = await upload.finished()
           if (wrote !== null) return toRefusal(wrote)
           if (mode === 'create') return done(wc, { op: 'rename', from: part, to: path })
-          const atomic = await worker.call(wc, { op: 'replace', from: part, to: path })
+          const atomic = await worker.call(wc, {
+            op: 'replace',
+            from: part,
+            to: path,
+          })
           if (atomic.kind !== 'refused') return { kind: 'done' }
           if (atomic.status === undefined || !REPLACE_FALLBACK_STATUSES.has(atomic.status))
             return toRefusal(atomic)
@@ -135,7 +162,11 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
               },
               exists: (p) => exists(wc, p),
               unlink: async (p) => {
-                const r = await done(wc, { op: 'remove', path: p, recursive: false })
+                const r = await done(wc, {
+                  op: 'remove',
+                  path: p,
+                  recursive: false,
+                })
                 return r.kind === 'done' ? null : r
               },
             },
@@ -148,8 +179,16 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
         },
         discard: async () => {
           await stop()
-          if (keepPart) return { kind: 'failed', detail: `the new copy is kept at ${part}` }
-          const removed = await worker.call(wc, { op: 'remove', path: part, recursive: false })
+          if (keepPart)
+            return {
+              kind: 'failed',
+              detail: `the new copy is kept at ${part}`,
+            }
+          const removed = await worker.call(wc, {
+            op: 'remove',
+            path: part,
+            recursive: false,
+          })
           if (removed.kind === 'refused' && removed.reason !== 'not-found')
             return { kind: 'failed', detail: removed.detail }
           return { kind: 'removed' }

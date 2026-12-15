@@ -6,6 +6,7 @@ import type { IdentityVault } from '../hosts/identity-vault.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import { MAX_TERMINALS, MAX_TERMINALS_PER_HOST, MAX_TERMINALS_PER_USER } from './terminal.js'
 import type { ReachPort } from '../reach-port.js'
+import { failedStepMeta } from './failed-step-meta.js'
 
 /** The shells the terminal plane holds, as the owner sees them. Absent where no data plane serves one. */
 export interface ShellsPort {
@@ -147,10 +148,13 @@ export function createHostsProvider(deps: HostsProviderDeps): INetHostsProvider 
         },
       )
       // Outcomes only: never an address' secret, never a sign-in.
-      logger.info('net-hosts: connection test', {
+      const log = result.steps.some((step) => step.outcome === 'failed') ? logger.warn : logger.info
+      log.call(logger, 'net-hosts: connection test', {
         meta: {
           ...(ownHostId === undefined ? {} : { hostId: ownHostId }),
           outcomes: result.steps.map((step) => `${step.step}:${step.outcome}`).join(' '),
+          // The failing step's own words (the worker's detail, its NT status or `WORKER_*`): never a sign-in.
+          ...failedStepMeta(result.steps),
         },
       })
       return result

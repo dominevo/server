@@ -401,7 +401,18 @@ def main(
     secret = str(req.get("password") or "")
     transfer = op in ("read", "write")
     if smbclient is None:
-        import smbclient as real_smbclient  # imported late: a missing library is an answer, not a crash
+        try:
+            import smbclient as real_smbclient  # imported late: a missing library is an answer, not a crash
+        except Exception as exc:  # noqa: BLE001 - the library is absent or broken
+            body = refusal_body(
+                Refusal("failed", "the SMB client library does not import: %s" % exc, "WORKER_IMPORT")
+            )
+            if transfer:
+                event(stderr, body)
+            else:
+                stdout.write((json.dumps(body) + "\n").encode("utf-8"))
+                stdout.flush()
+            return 1 if transfer else 0
 
         smbclient = real_smbclient
     try:
