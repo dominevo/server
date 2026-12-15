@@ -49,7 +49,7 @@ export function ActionButton({
       accessibilityState={{ disabled }}
       style={[
         styles.button,
-        { backgroundColor: fill, borderColor: colors.border, opacity: disabled ? 0.5 : 1 },
+        { backgroundColor: fill, borderColor: colors.border, opacity: disabled ? 0.4 : 1 },
       ]}
     >
       {icon === undefined ? null : <Icon name={icon} size={16} color={ink} />}

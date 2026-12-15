@@ -19,6 +19,7 @@ import {
   modeDelayView,
   setModeDelayDefault,
   typeModeDelay,
+  alarmFooterState,
   draftVisiblyDiffers,
   EMPTY_ALARM_EDITS,
   effectiveAlarmSettings,
@@ -363,5 +364,20 @@ describe('per-mode delays (D697, plan M6): the PRESENCE of the override decides,
     expect(alarmEditsEmpty(edits)).toBe(false)
     expect(alarmSettingsChanged(SETTINGS, WITH_OVERRIDE)).toBe(true)
     expect(draftVisiblyDiffers(SETTINGS, edits)).toBe(true)
+  })
+})
+
+describe('alarmFooterState', () => {
+  it('disables Discard and Save together when there is no draft', () => {
+    expect(alarmFooterState(SETTINGS, EMPTY_ALARM_EDITS, false)).toEqual({ saveDisabled: true, discardDisabled: true })
+  })
+  it('keeps an emptied box discardable while Save stays off', () => {
+    const edits = typeDelay(EMPTY_ALARM_EDITS, 'exitDelaySec', '')
+    expect(alarmFooterState(SETTINGS, edits, false)).toEqual({ saveDisabled: true, discardDisabled: false })
+  })
+  it('enables both for a real change, and neither while busy', () => {
+    const edits = typeDelay(EMPTY_ALARM_EDITS, 'exitDelaySec', '45')
+    expect(alarmFooterState(SETTINGS, edits, false)).toEqual({ saveDisabled: false, discardDisabled: false })
+    expect(alarmFooterState(SETTINGS, edits, true)).toEqual({ saveDisabled: true, discardDisabled: true })
   })
 })

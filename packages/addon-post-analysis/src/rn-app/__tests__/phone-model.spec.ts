@@ -44,3 +44,14 @@ describe('This phone', () => {
     expect(testPushInputOf({ media: ['video'], cameraId: 4 })).toEqual({ media: ['video'], cameraId: 4 })
   })
 })
+
+describe('test notification media hint', () => {
+  it('says what is sent when nothing is attached, and stays silent once a medium is picked', async () => {
+    const { mediaHintKey } = await import('../phone-model.js')
+    expect(mediaHintKey([])).toBe('app.phone.mediaNoneHint')
+    expect(mediaHintKey(['image'])).toBeNull()
+    for (const lang of ['en', 'it']) {
+      expect(translatorFor(lang)('app.phone.mediaNoneHint')).not.toBe('app.phone.mediaNoneHint')
+    }
+  })
+})

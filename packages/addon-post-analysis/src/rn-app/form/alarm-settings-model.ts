@@ -520,3 +520,24 @@ export function alarmDeviceLabel(
   if (row?.name !== undefined) return { kind: 'named', name: row.name }
   return { kind: 'unnamed' }
 }
+
+export interface AlarmFooterState {
+  readonly saveDisabled: boolean
+  readonly discardDisabled: boolean
+}
+
+/**
+ * The Discard / Save bar's enablement, from ONE read of the draft. Save needs a patch to send; Discard
+ * needs the form to show anything other than the stored settings (a superset: an emptied box sends
+ * nothing yet must be discardable). Neither is enabled while busy.
+ */
+export function alarmFooterState(
+  latest: NcAlarmSettings,
+  edits: AlarmSettingsEdits,
+  busy: boolean,
+): AlarmFooterState {
+  return {
+    saveDisabled: busy || alarmSettingsPatch(latest, edits) === null,
+    discardDisabled: busy || !draftVisiblyDiffers(latest, edits),
+  }
+}

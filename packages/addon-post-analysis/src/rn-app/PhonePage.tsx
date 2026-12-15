@@ -19,6 +19,7 @@ import {
   phoneStateView,
   testPushInputOf,
   testPushReady,
+  mediaHintKey,
   toggleMedia,
   type PhoneTone,
   type TestPushDraft,
@@ -107,6 +108,11 @@ export function PhonePage({
               onToggle={(medium) => setDraft({ ...draft, media: toggleMedia(draft.media, medium) })}
               disabled={sending}
             />
+            {mediaHintKey(draft.media) === null ? null : (
+              <Text style={{ color: colors.foregroundMuted, fontSize: TYPOGRAPHY.size.sm }}>
+                {t(mediaHintKey(draft.media) ?? '')}
+              </Text>
+            )}
           </View>
         </CardRow>
         {choices.length > 1 ? (

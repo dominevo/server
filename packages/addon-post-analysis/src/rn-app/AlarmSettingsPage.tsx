@@ -68,7 +68,7 @@ import {
   blockingFor,
   commitDelay,
   commitModeDelay,
-  draftVisiblyDiffers,
+  alarmFooterState,
   effectiveAlarmSettings,
   EMPTY_ALARM_EDITS,
   modeDelayView,
@@ -315,6 +315,7 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
   const dirty = patch !== null
   const changedElsewhere = changedWhileEditing(origin, edits, latest)
   const busy = save.pending || refreshing
+  const footerState = alarmFooterState(latest, edits, busy)
 
   const edit = (change: (prev: AlarmSettingsEdits) => AlarmSettingsEdits): void => {
     setOrigin((prev) => prev ?? latest)
@@ -388,10 +389,10 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
     <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: SPACING.md }}>
       <ActionButton
         label={t('v2.nc.alarm.discard')}
-        disabled={!draftVisiblyDiffers(latest, edits) || busy}
+        disabled={footerState.discardDisabled}
         onPress={reset}
       />
-      <ActionButton label={t('v2.nc.alarm.save')} tone="primary" disabled={!dirty || busy} onPress={onSave} />
+      <ActionButton label={t('v2.nc.alarm.save')} tone="primary" disabled={footerState.saveDisabled} onPress={onSave} />
     </View>
   )
 

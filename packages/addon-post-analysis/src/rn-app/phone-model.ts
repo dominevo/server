@@ -59,6 +59,11 @@ export function toggleMedia(
   return PHONE_TEST_MEDIA.filter((m) => next.includes(m))
 }
 
+/** The hint under the chips: with nothing attached, say what will be sent. Null once a medium is picked. */
+export function mediaHintKey(media: readonly KitTestPushMedia[]): string | null {
+  return media.length === 0 ? 'app.phone.mediaNoneHint' : null
+}
+
 /** A medium needs a camera to render from; the plain test needs none. */
 export function testPushReady(draft: TestPushDraft): boolean {
   return draft.media.length === 0 || draft.cameraId !== null
