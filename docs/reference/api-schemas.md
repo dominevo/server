@@ -698,6 +698,15 @@ Enum: `"ok" \| "failed" \| "skipped"`
 - `lastError`: `string \| null`
 - `lastChangedAt`: `number`
 
+### `AutomationRunNowRefusalSchema`
+
+Enum: `"not-found" \| "not-an-automation" \| "disabled" \| "not-running"`
+
+### `AutomationRunNowResultSchema`
+
+- `{ status: "requested"; requestedAt: number }`
+- `{ status: "refused"; reason: AutomationRunNowRefusalSchema }`
+
 ### `AutoUpdateSettingsSchema`
 
 - `channel`: `"off" \| "latest" \| "beta"`
