@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1764 of 1778 methods.
+ * Coverage: 1771 of 1786 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -735,6 +735,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "lockControl.lock": "Lock the lock, with a PIN code when it needs one.",
   "lockControl.open": "Release the latch so the door can be opened.",
   "lockControl.unlock": "Unlock the lock, with a PIN code when it needs one.",
+  "lockCredentials.clearCredential": "Clear one credential of the user, or every one of that kind when index is omitted. Works for any kind, including a fingerprint or a face enrolled on the lock.",
+  "lockCredentials.createUser": "Add a user in the first free slot. Enabled unless enabled: false. Needs a refreshed table.",
+  "lockCredentials.deleteUser": "Remove the user and every credential it holds.",
+  "lockCredentials.getStatus": "The users as last read from the lock. Never touches the lock.",
+  "lockCredentials.refreshUsers": "Walk the lock's user table and replace the slice with what it holds. Only when the operator asks: a battery lock is woken by every read, so nothing calls this on a timer.",
+  "lockCredentials.setCredential": "Set the user's PIN (adds it, or replaces the one it holds). The PIN is written to the lock and nowhere else. Fingerprints and faces are enrolled on the lock.",
+  "lockCredentials.setUserEnabled": "Enable or disable a user without touching its credentials.",
   "logChannels.apply": "Refresh this process's mirror from the document's FULL set of armed windows.",
   "logChannels.list": "The channels this addon declares. Inert: no value, no state.",
   "logDestination.cancelRead": "Cancel a running log read.",

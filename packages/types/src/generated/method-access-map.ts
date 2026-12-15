@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1778 method paths across 241 capabilities.
+ * Coverage: 1786 method paths across 242 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -763,6 +763,14 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'lockControl.lock': { capName: "lock-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'lockControl.open': { capName: "lock-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'lockControl.unlock': { capName: "lock-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'lockCredentials.clearCredential': { capName: "lock-credentials", capScope: "device", addonId: null, access: "delete", role: "admin", featureId: null } as const,
+  'lockCredentials.createUser': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'lockCredentials.deleteUser': { capName: "lock-credentials", capScope: "device", addonId: null, access: "delete", role: "admin", featureId: null } as const,
+  'lockCredentials.getStatus': { capName: "lock-credentials", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'lockCredentials.refreshUsers': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'lockCredentials.renameUser': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'lockCredentials.setCredential': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'lockCredentials.setUserEnabled': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'logChannels.apply': { capName: "log-channels", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'logChannels.list': { capName: "log-channels", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'logDestination.cancelRead': { capName: "log-destination", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1926,6 +1934,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "local-network",
   "location",
   "lock-control",
+  "lock-credentials",
   "log-channels",
   "log-destination",
   "login-method",
@@ -2110,6 +2119,7 @@ export const DEVICE_CAP_NAMES: readonly string[] = [
   "lawn-mower-control",
   "location",
   "lock-control",
+  "lock-credentials",
   "low-power-sleep",
   "media-player",
   "meter",

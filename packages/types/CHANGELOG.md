@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Composition aggregates can require every member (complete), round, and publish labels; a cover group carries a cover feature with the mean position and tilt
+- New lock-credentials capability: a lock's users and their PINs and other credentials (list, create, rename, enable, delete, set or clear a credential)
 
 ## [0.1.84] - 2026-12-14
 

@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 692 methods carry a device reference, of which
+ * Coverage: 700 methods carry a device reference, of which
  * 232 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -319,6 +319,14 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'lockControl.lock': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockControl.open': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockControl.unlock': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.clearCredential': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.createUser': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.deleteUser': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.refreshUsers': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.renameUser': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.setCredential': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.setUserEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'logDestination.read': [{ name: "deviceId", form: "single", optional: true }] as const,
   'lowPowerSleep.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lowPowerSleep.wakeUp': [{ name: "deviceId", form: "single", optional: false }] as const,

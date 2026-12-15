@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**241 capabilities · 1778 methods.**
+**242 capabilities · 1786 methods.**
 
 ## Method index
 
@@ -752,6 +752,14 @@
 | `lockControl.lock` | mutation | protected | lock-control |
 | `lockControl.unlock` | mutation | protected | lock-control |
 | `lockControl.open` | mutation | protected | lock-control |
+| `lockCredentials.getStatus` | query | admin | lock-credentials |
+| `lockCredentials.refreshUsers` | mutation | admin | lock-credentials |
+| `lockCredentials.createUser` | mutation | admin | lock-credentials |
+| `lockCredentials.renameUser` | mutation | admin | lock-credentials |
+| `lockCredentials.setUserEnabled` | mutation | admin | lock-credentials |
+| `lockCredentials.deleteUser` | mutation | admin | lock-credentials |
+| `lockCredentials.setCredential` | mutation | admin | lock-credentials |
+| `lockCredentials.clearCredential` | mutation | admin | lock-credentials |
 | `logChannels.list` | query | admin | log-channels |
 | `logChannels.apply` | mutation | admin | log-channels |
 | `logDestination.write` | mutation | admin | log-destination |
@@ -3791,6 +3799,25 @@
 | lock | `lockControl.lock` | mutation | protected | `{ deviceId: number; code?: string }` | `void` |
 | unlock | `lockControl.unlock` | mutation | protected | `{ deviceId: number; code?: string; confirm?: boolean }` | `void` |
 | open | `lockControl.open` | mutation | protected | `{ deviceId: number }` | `void` |
+
+### `lock-credentials` → `lockCredentials.*`
+
+- **Source:** `packages/types/src/capabilities/lock-credentials.cap.ts:106`
+- **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `lock`
+- **Archetypes:** status(command-driven) · runtimeState
+- **Provider interface:** `ILockCredentialsProvider`
+- **runtimeState:** `LockCredentialsStatusSchema`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getStatus | `lockCredentials.getStatus` | query | admin | `{ deviceId: number }` | `LockCredentialsStatusSchema` |
+| refreshUsers | `lockCredentials.refreshUsers` | mutation | admin | `{ deviceId: number }` | `LockCredentialsRefreshResultSchema` |
+| createUser | `lockCredentials.createUser` | mutation | admin | `{ deviceId: number; name: string; enabled?: boolean = true }` | `LockCredentialsChangeResultSchema` |
+| renameUser | `lockCredentials.renameUser` | mutation | admin | `{ deviceId: number; userIndex: number; name: string }` | `LockCredentialsChangeResultSchema` |
+| setUserEnabled | `lockCredentials.setUserEnabled` | mutation | admin | `{ deviceId: number; userIndex: number; enabled: boolean }` | `LockCredentialsChangeResultSchema` |
+| deleteUser | `lockCredentials.deleteUser` | mutation | admin | `{ deviceId: number; userIndex: number }` | `LockCredentialsChangeResultSchema` |
+| setCredential | `lockCredentials.setCredential` | mutation | admin | `{ deviceId: number; userIndex: number; kind: "pin"; pin: string }` | `LockCredentialsChangeResultSchema` |
+| clearCredential | `lockCredentials.clearCredential` | mutation | admin | `{ deviceId: number; userIndex: number; kind: LockCredentialKindSchema; index?: number }` | `LockCredentialsChangeResultSchema` |
 
 ### `log-channels` → `logChannels.*`
 

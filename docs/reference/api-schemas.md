@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1412 shared schemas.**
+**1419 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4469,6 +4469,36 @@ Enum: `"guardrail" \| "model"`
 - `lastOperation?`: `LockOperationSchema \| null`
 - `lastChangedAt`: `number`
 
+### `LockCredentialKindSchema`
+
+Enum: `"pin" \| "rfid" \| "fingerprint" \| "fingervein" \| "face"`
+
+### `LockCredentialsChangeResultSchema`
+
+- `{ ok: true; userIndex: number }`
+- `{ ok: false; reason: LockCredentialsRefusalSchema; code: number \| null }`
+
+### `LockCredentialSchema`
+
+- `kind`: `LockCredentialKindSchema`
+- `index`: `number`
+
+### `LockCredentialsRefreshResultSchema`
+
+- `{ ok: true; status: LockCredentialsStatusSchema }`
+- `{ ok: false; reason: LockCredentialsRefusalSchema; code: number \| null }`
+
+### `LockCredentialsRefusalSchema`
+
+Enum: `"unsupported" \| "read-only" \| "not-found" \| "refresh-first" \| "no-free-slot" \| "stale-table" \| "rejected"`
+
+### `LockCredentialsStatusSchema`
+
+- `supported`: `boolean \| null`
+- `users`: `LockUserSchema[]`
+- `maxUsers`: `number \| null`
+- `refreshedAt`: `number \| null`
+
 ### `LockOperationSchema`
 
 - `operation`: `"lock" \| "unlock" \| "unbolt" \| "unlatch" \| "unknown"`
@@ -4478,6 +4508,14 @@ Enum: `"guardrail" \| "model"`
 ### `LockStateSchema`
 
 Enum: `"locked" \| "unlocked" \| "locking" \| "unlocking" \| "jammed" \| "door-open"`
+
+### `LockUserSchema`
+
+- `userIndex`: `number`
+- `name`: `string \| null`
+- `enabled`: `boolean`
+- `credentials`: `LockCredentialSchema[]`
+- `readOnly`: `boolean \| null`
 
 ### `LogChannelApplyResultSchema`
 
