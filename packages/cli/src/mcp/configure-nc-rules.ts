@@ -940,7 +940,14 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
     SAVE_RULE_TOOL,
     `Create a notification rule (the \`rule\` of a ready questionnaire), or update the one named by ruleId (the full conditions are sent, so keys the interview does not author are kept). ${GATE_HOW}`,
     {
-      rule: NcRuleInputSchema,
+      // Advertised loosely on purpose: the full rule schema holds a `[low, high]` tuple, which JSON
+      // Schema draft-07 writes as an `items` array and a strictly validating host refuses, dropping
+      // the whole tool from its list. The rule is checked against NcRuleInputSchema below.
+      rule: z
+        .record(z.string(), z.unknown())
+        .describe(
+          'The `rule` of a ready configure_notification_rule_questionnaire, sent as returned (name, delivery, conditions, schedule, targets, media, throttle, priority). Checked against the hub rule schema before the preview.',
+        ),
       ruleId: z.string().optional(),
       allowNoTargets: z
         .boolean()
@@ -948,17 +955,29 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
         .describe('Save a rule that names no target; it stores but tells nobody.'),
       confirm_token: ConfirmTokenSchema,
     },
-    async ({ rule, ruleId, allowNoTargets, confirm_token }): Promise<ToolTextResult> =>
-      text(
+    async ({ rule, ruleId, allowNoTargets, confirm_token }): Promise<ToolTextResult> => {
+      const parsed = NcRuleInputSchema.safeParse(rule)
+      if (!parsed.success) {
+        return text({
+          status: 'refused',
+          reason: 'the rule does not match the notification rule schema',
+          problems: parsed.error.issues.map((i) => ({
+            field: i.path.join('.'),
+            problem: i.message,
+          })),
+        })
+      }
+      return text(
         await saveRule(
           ctx,
           {
-            rule,
+            rule: parsed.data,
             ...(ruleId !== undefined ? { ruleId } : {}),
             ...(allowNoTargets !== undefined ? { allowNoTargets } : {}),
           },
           confirm_token,
         ),
-      ),
+      )
+    },
   )
 }

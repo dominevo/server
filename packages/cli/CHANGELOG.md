@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists cameraStreams.getJpegLiveGrant
+- configure_notification_target_test reaches targets owned by another provider (Home Assistant), and configure_notification_rule_save no longer advertises a schema form that strict MCP hosts refuse
 
 ## [0.1.40] - 2026-12-15
 
