@@ -1694,7 +1694,7 @@ describe('state-summary rows ↔ catalog (D647)', () => {
           data: {},
         },
         lineKey: 'summary.line.device-offline',
-        params: { deviceName: `item of ${id}` },
+        params: { deviceName: `item of ${id}`, item: `part of ${id}` },
         since: AT - 60_000,
       },
     ],
