@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1782 of 1797 methods.
+ * Coverage: 1784 of 1799 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -215,6 +215,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "control.next": "Select one step forward through options (#544). providerOptional (hence optionalMethod): only a kind: 'select' provider implements it — the stepping math is NOT re-derived per provider, it is the one shared helper selectNavigationMethods (control-select-navigation.ts) every select-kind driver spreads in.",
   "control.previous": "Select one step backward through options (#544) — mirrors next.",
   "control.setValue": "Set the value of the control (number, selection, text or date).",
+  "coreBlocks.claimManualRuns": "The manual runs asked for (runNow) and not yet claimed, handed to the block ONCE: a claimed request is gone, an expired one (older than MANUAL_RUN_TTL_MS) is dropped unrun. The block calls it when the request event reaches it and once at start, so a request made while the block was down or not yet subscribed is not lost. Owner-only.",
   "coreBlocks.compile": "Type-check without saving — what the editor calls as the author types, so the compiler's verdict is the same one the server will reach. Accepts { code } or { files, entry } (multi-file project).",
   "coreBlocks.create": "Create a block. The code is COMPILED first: storing source that does not compile turns an editor error into a fork failure the operator meets minutes later in a log.",
   "coreBlocks.createComposition": "Create a composition block (D659). VALIDATED first against the live sources and every stored composition; a refusal names every problem by path and reason (D391) and stores nothing.",
