@@ -82,7 +82,7 @@ describe('the full-content fallback of a trimmed push', () => {
     expect(full.act).toHaveLength(3)
   })
 
-  it('without a notificationTaps base it is a plain trim: no more, nothing parked', async () => {
+  it('without a publicEndpoint base it is a plain trim: no more, nothing parked', async () => {
     const store = new MoreStore(() => T0)
     const built = await build(store, camera(), null)
     expect(built.trimmed).toBe(true)

@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Dominevo app now receives every action button the rule builds
-- A push too big for the relay now carries a one-shot link the phone uses to fetch the full notification (media and buttons), instead of dropping them; needs a hub address flagged for notification taps
+- A push too big for the relay now carries a one-shot link the phone uses to fetch the full notification (media and buttons), instead of dropping them; needs the public endpoint set on the Network page
 
 ## [0.1.15] - 2026-12-15
 

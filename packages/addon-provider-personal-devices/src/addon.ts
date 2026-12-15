@@ -428,7 +428,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       more: {
         store: this.moreStore,
         baseUrl: async () =>
-          (await this.ctx.api.localNetwork.getAddresses.query()).roles.notificationTaps.resolved,
+          (await this.ctx.api.localNetwork.getAddresses.query()).roles.publicEndpoint.resolved,
       },
       // The media of a test push is the notification centre's to make: links only (D613).
       testMedia: (input) => this.ctx.api.notificationRules.produceTestMedia.mutate(input),

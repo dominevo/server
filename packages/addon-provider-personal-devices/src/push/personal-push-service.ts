@@ -15,7 +15,6 @@ import {
   type PersonalDeviceUnregisterPushResult,
   type PersonalDeviceUpdatePushInput,
   type IScopedLogger,
-  isAppLinkBase,
 } from '@dominevo/types'
 import { identityOf } from '../buckets/bucket-fanout.js'
 import { personalDeviceError } from '../personal-device-errors.js'
@@ -78,7 +77,7 @@ export interface PersonalPushPorts {
   /** Parks the full content of a trimmed push. Absent: a trimmed push is only trimmed. */
   readonly more?: {
     readonly store: MoreStore
-    /** The hub's `notificationTaps` base, or null; only an https hub address is used. */
+    /** The hub's `publicEndpoint` base, or null; only an https hub address is used. */
     baseUrl(): Promise<string | null>
   }
   /** The bucket records a test push can be posted as. Absent: a `bucketId` is refused. */
@@ -361,9 +360,9 @@ export class PersonalPushService {
    * same `customName` a bucket push applies). A failed read falls back to the default name.
    */
   /**
-   * The hub origin a phone fetches parked content from: the `notificationTaps` role when it is a
-   * hub address over https. The Dominevo app link (the automatic answer) is not a hub, so it is
-   * no base. Logged once while none is usable.
+   * The hub origin a phone fetches parked content from: the `publicEndpoint` role (the one
+   * attachments and artifact links use) when it is an https address. Logged once while none is
+   * usable.
    */
   private async moreBase(): Promise<string | null> {
     const more = this.ports.more
@@ -377,7 +376,7 @@ export class PersonalPushService {
       )
     }
     let origin: string | null = null
-    if (raw !== null && !isAppLinkBase(raw)) {
+    if (raw !== null) {
       try {
         const url = new URL(raw)
         origin = url.protocol === 'https:' ? url.origin : null
@@ -388,7 +387,7 @@ export class PersonalPushService {
     if (origin === null && !this.noMoreBaseLogged) {
       this.noMoreBaseLogged = true
       this.ports.logger.info(
-        'personal device push: no hub address flagged for notification taps; trimmed pushes cannot offer their full content',
+        'personal device push: no public endpoint is set on the Network page; trimmed pushes cannot offer their full content',
       )
     }
     if (origin !== null) this.noMoreBaseLogged = false

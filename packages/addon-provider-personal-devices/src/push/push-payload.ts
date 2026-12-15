@@ -269,7 +269,7 @@ export type MoreFallback =
 export interface MoreTarget {
   readonly store: MoreStore
   readonly deviceId: number
-  /** The hub's `notificationTaps` base, an https origin; null = none usable. */
+  /** The hub's `publicEndpoint` base, an https origin; null = none usable. */
   readonly baseUrl: string | null
 }
 
