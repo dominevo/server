@@ -92,7 +92,14 @@ describe('alarmSensorsRefetchMs', () => {
 
 describe('readAlarmSensorsChunked', () => {
   const answer = (ids: readonly number[], readAt: number) => ({
-    sensors: ids.map((deviceId) => ({ deviceId, kind: 'contact' as const, open: false, readAt, state: 'closed' })),
+    sensors: ids.map((deviceId) => ({
+      deviceId,
+      reading: 'closed' as const,
+      state: 'closed',
+      unknownWhy: null,
+      online: true,
+      controllable: false,
+    })),
     readAt,
   })
 
