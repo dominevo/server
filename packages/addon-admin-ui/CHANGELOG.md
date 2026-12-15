@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.114] - 2026-12-15
+
 ### Changed
 
 - Build > Automations: Run now is enabled, with a choice to evaluate the conditions

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.90] - 2026-12-15
+
 ### Changed
 
 - remote: holdStart, holdRenew and holdStop let the hub repeat a held key at the protocol period; a binding may set holdPeriodMs
