@@ -78,3 +78,11 @@ export function launchStateKey(launch: NcLaunch): string {
     ? 'notifications'
     : `notifications:${launch.section ?? ''}:${launch.settingsPage ?? ''}:${launch.rule?.ruleId ?? ''}:${launch.ruleHistory ?? ''}`
 }
+
+/**
+ * Where an in-app jump to a Settings page lands: the Settings section with that page open and nothing else
+ * named, so it is a place of its own (its own state key) and never the rule editor the person came from.
+ */
+export function launchForSettingsPage(page: NcSettingsPageId): NcLaunch {
+  return { ...NO_LAUNCH, section: 'settings', settingsPage: page }
+}

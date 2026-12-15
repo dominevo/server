@@ -4,7 +4,7 @@
  * parameters point (`useNcLaunch`). Each section draws its own `ScreenToolbar` (`SectionRoot`). An admin part
  * slots in as further `NC_SECTIONS` / `NC_SETTINGS_PAGES` rows with `minRole: 'admin'`.
  */
-import React, { useMemo } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
 import { AppSections, type KitAppSection } from '@dominevo/viewer-kit'
 import { ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
@@ -16,7 +16,9 @@ import { PhonePage } from './PhonePage.js'
 import { RulesTab } from './RulesTab.js'
 import { SettingsTab } from './SettingsTab.js'
 import { supportsPhone } from './nc-kit-gate.js'
-import { launchStateKey } from './nc-launch.js'
+import { launchForSettingsPage, launchStateKey, type NcLaunch } from './nc-launch.js'
+import { NcJumpContext } from './nc-jump.js'
+import type { NcSettingsPageId } from './nc-model.js'
 import { useNcLaunch } from './use-nc-launch.js'
 import * as kit from '@dominevo/viewer-kit'
 import { SCREEN_GUTTER, SPACING } from './nc-tokens.js'
@@ -32,7 +34,11 @@ export function NcPluginApp(): React.JSX.Element {
   const rows = useNcNotifiers()
   const bucketNames = useNcBucketNames()
 
-  const launch = useNcLaunch(me.data === undefined ? 'user' : roleOf(me.data), HAS_PHONE)
+  const opened = useNcLaunch(me.data === undefined ? 'user' : roleOf(me.data), HAS_PHONE)
+  // An in-app jump (a link inside a screen) replaces the place the app was opened at.
+  const [jumped, setJumped] = useState<NcLaunch | null>(null)
+  const launch = jumped ?? opened
+  const jump = useCallback((page: NcSettingsPageId): void => setJumped(launchForSettingsPage(page)), [])
 
   const reloadMe = me.reload
   const reloadCameras = cameras.reload
@@ -114,11 +120,13 @@ export function NcPluginApp(): React.JSX.Element {
 
   return (
     <NcRefreshContext.Provider value={refresh}>
-      <AppSections
-        sections={sections}
-        initial={launch.section ?? 'history'}
-        stateKey={launchStateKey(launch)}
-      />
+      <NcJumpContext.Provider value={jump}>
+        <AppSections
+          sections={sections}
+          initial={launch.section ?? 'history'}
+          stateKey={launchStateKey(launch)}
+        />
+      </NcJumpContext.Provider>
     </NcRefreshContext.Provider>
   )
 }

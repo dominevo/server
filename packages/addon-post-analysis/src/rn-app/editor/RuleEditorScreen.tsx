@@ -10,12 +10,14 @@
  * A READ-ONLY rule (an admin rule for a non-admin, or a `mixed` rule) shows its sections as plain lines,
  * with no tabs and no Save.
  */
-import React, { useMemo, useState } from 'react'
+import React, { useContext, useMemo, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import type { NcRuleEditorSectionKey, NcRuleKind } from '@dominevo/types'
 import { PushedFrame } from '../PushedFrame.js'
 import { ActionButton } from '../NcUi.js'
+import { NcJumpContext } from '../nc-jump.js'
+import type { NcSettingsPageId } from '../nc-model.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../nc-tokens.js'
 import { useNcT } from '../use-nc-t.js'
 import { ChevronRight } from '../ui/glyphs.js'
@@ -198,20 +200,36 @@ function EditorPages({
     [targetsQuery.data, rule, taxonomyQuery.data, kind],
   )
 
+  /** Ask before unsaved edits are dropped; true when the person may go. */
+  const confirmLeave = async (): Promise<boolean> => {
+    if (!dirty) return true
+    return confirm({
+      title: t('v2.nc.rules.editor.unsaved.title'),
+      message: t('v2.nc.rules.editor.unsaved.body'),
+      confirmLabel: t('v2.nc.rules.editor.unsaved.discard'),
+      cancelLabel: t('v2.nc.rules.editor.unsaved.keep'),
+      destructive: true,
+    })
+  }
   const leave = async (): Promise<void> => {
-    if (dirty) {
-      const ok = await confirm({
-        title: t('v2.nc.rules.editor.unsaved.title'),
-        message: t('v2.nc.rules.editor.unsaved.body'),
-        confirmLabel: t('v2.nc.rules.editor.unsaved.discard'),
-        cancelLabel: t('v2.nc.rules.editor.unsaved.keep'),
-        destructive: true,
-      })
-      if (!ok) return
-    }
+    if (!(await confirmLeave())) return
     editor.discard()
     onClose()
   }
+  // A jump to another Settings page leaves this editor, so it asks like a close does.
+  const baseJump = useContext(NcJumpContext)
+  const guardedJump = useMemo(
+    () =>
+      baseJump === null
+        ? null
+        : (page: NcSettingsPageId): void => {
+            void confirmLeave().then((ok) => {
+              if (ok) baseJump(page)
+            })
+          },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baseJump, dirty],
+  )
   const save = (): void => {
     editor.save().then(
       () => onSaved(),
@@ -374,15 +392,17 @@ function EditorPages({
   )
 
   return (
-    <PushedFrame
-      title={heading}
-      testID="nc-rule-editor"
-      onClose={() => void leave()}
-      {...(header === undefined ? {} : { header })}
-      {...(footer === undefined ? {} : { footer })}
-    >
-      {content}
-    </PushedFrame>
+    <NcJumpContext.Provider value={guardedJump}>
+      <PushedFrame
+        title={heading}
+        testID="nc-rule-editor"
+        onClose={() => void leave()}
+        {...(header === undefined ? {} : { header })}
+        {...(footer === undefined ? {} : { footer })}
+      >
+        {content}
+      </PushedFrame>
+    </NcJumpContext.Provider>
   )
 }
 

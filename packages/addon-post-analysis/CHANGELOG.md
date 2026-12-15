@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: Settings > Alarm (admin) with the panel, per-mode sensor tables and delays
 - Notifications app: an admin sees each rule's last run and its delivery history from the rule menu
 - The Notifications app: an admin can dry-run a rule's draft against the last hour and fire a saved rule with Test now, as in the viewer
+- The Notifications app: an alarm rule's editor links to Settings > Alarm (asks first when the rule has unsaved edits)
 
 ## [0.1.53] - 2026-12-15
 

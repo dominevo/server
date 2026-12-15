@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { isEmptyLaunch, NO_LAUNCH, parseLaunch } from '../nc-launch.js'
+import {
+  isEmptyLaunch,
+  launchForSettingsPage,
+  launchStateKey,
+  NO_LAUNCH,
+  parseLaunch,
+} from '../nc-launch.js'
 import { supportsLaunchParams, supportsPhone } from '../nc-kit-gate.js'
 
 const user = { role: 'user', phone: true } as const
@@ -57,5 +63,27 @@ describe('launchStateKey', () => {
     const b = launchStateKey(parseLaunch({ section: 'history' }, user))
     expect(a).not.toBe('notifications')
     expect(a).not.toBe(b)
+  })
+})
+
+describe('launchForSettingsPage', () => {
+  it('lands on the Settings section with that page and nothing else named', () => {
+    expect(launchForSettingsPage('alarm')).toEqual({
+      section: 'settings',
+      settingsPage: 'alarm',
+      rule: null,
+      ruleHistory: null,
+    })
+  })
+
+  it('is a place of its own, so the section the person left the app on cannot override it', () => {
+    expect(launchStateKey(launchForSettingsPage('alarm'))).not.toBe(launchStateKey(NO_LAUNCH))
+    expect(launchStateKey(launchForSettingsPage('alarm'))).not.toBe(launchStateKey(launchForSettingsPage('phone')))
+  })
+
+  it('round-trips through the query parser an admin gets', () => {
+    expect(parseLaunch({ settingsPage: 'alarm' }, { role: 'admin', phone: true })).toEqual(
+      launchForSettingsPage('alarm'),
+    )
   })
 })

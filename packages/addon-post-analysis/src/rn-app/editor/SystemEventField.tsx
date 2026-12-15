@@ -19,7 +19,7 @@
  * {@link MixedSystemEventSummary} as a plain line of its kinds.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
 import { NC_CONSUMABLE_LOW_PERCENT_DEFAULT } from '@dominevo/types/client'
@@ -29,6 +29,9 @@ import { RADIUS, SPACING } from '../nc-tokens.js'
 import { DeviceValueField } from './DeviceValueField.js'
 import { CAMERA_REQUIRES, deviceIdsOf, pickedDevices } from '../form/picked-devices.js'
 import { Hint } from '../ui/FieldHint.js'
+import { ActionButton } from '../NcUi.js'
+import { NcJumpContext } from '../nc-jump.js'
+import { useAdminVerdict } from './editor-data.js'
 import { AddonEventKindPicker, NodePicker, PackagePicker } from './ScopePickers.js'
 import {
   NC_DEVICE_TYPE_OPTIONS,
@@ -122,9 +125,21 @@ interface FamilyLinksProps {
 function FamilyLinks({ family, kinds }: FamilyLinksProps) {
   const t = useNcT()
   if (family === 'device-events') return <Hint text={t(`${FILTERS}.thresholdsHint`)} />
+  const jump = useContext(NcJumpContext)
+  const verdict = useAdminVerdict()
   if (family !== 'alarm') return null
   return (
     <View style={{ gap: SPACING.xs }}>
+      {/* The Alarm page is admin only (`parseLaunch` drops it for anyone else); only a confirmed admin is offered it. */}
+      {jump !== null && verdict === 'admin' ? (
+        <View testID="system-event-alarm-settings-link" style={{ alignItems: 'flex-start' }}>
+          <ActionButton
+            label={t(`${FILTERS}.alarmSettings`)}
+            icon="settings"
+            onPress={() => jump('alarm')}
+          />
+        </View>
+      ) : null}
       {kinds.includes('alarm-triggered') ? (
         <View testID="system-event-alarm-triggered-media">
           <Hint text={t(`${FILTERS}.alarmTriggeredMedia`)} />
