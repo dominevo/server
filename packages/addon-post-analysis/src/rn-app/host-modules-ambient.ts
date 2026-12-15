@@ -143,6 +143,7 @@ declare module 'react-native' {
   export interface TextProps extends AccessibilityProps {
     readonly style?: StyleProp<TextStyle>
     readonly numberOfLines?: number
+    readonly selectable?: boolean
     readonly children?: ReactNode
   }
   export interface PressableProps extends AccessibilityProps {
@@ -168,7 +169,14 @@ declare module 'react-native' {
     readonly keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'
     readonly nestedScrollEnabled?: boolean
     readonly showsHorizontalScrollIndicator?: boolean
+    readonly onScroll?: (event: NativeSyntheticEvent<ScrollEventData>) => void
+    readonly scrollEventThrottle?: number
     readonly children?: ReactNode
+  }
+  export interface ScrollEventData {
+    readonly contentOffset: { readonly x: number; readonly y: number }
+    readonly contentSize: { readonly width: number; readonly height: number }
+    readonly layoutMeasurement: { readonly width: number; readonly height: number }
   }
   /** The imperative handle of a ScrollView ref. */
   export interface ScrollViewHandle {
@@ -268,6 +276,10 @@ declare module 'react-native' {
     readonly create: <T extends Readonly<Record<string, ViewStyle | TextStyle>>>(styles: T) => T
   }
   export const Platform: { readonly OS: string }
+  /** The share sheet: a text message (the web build answers through `navigator.share`, and rejects without it). */
+  export const Share: {
+    readonly share: (content: { readonly message: string; readonly title?: string }) => Promise<unknown>
+  }
   export const AppState: {
     readonly addEventListener: (
       type: 'change',

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Notifications app: on a hub that does not accept a digest write, every digest rule row is read-only
 - The Notifications app's History section becomes Activity: one timeline of notifications and recording exports, with their files, a detail view to play, download and delete them, and filters (the filters apply to the days loaded so far)
 - The Activity timeline opens at its newest entry in 30-minute rows, and its footer clears the bottom bar
+- The Notifications app's Activity has a Timeline and a List view (remembered per device), the entry detail opens beside the list on a wide screen, and an entry can be copied, shared or exported as JSON
 
 ## [0.1.53] - 2026-12-15
 

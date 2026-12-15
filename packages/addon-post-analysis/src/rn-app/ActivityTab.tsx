@@ -8,14 +8,23 @@
  * the timeline.
  */
 import React, { useCallback, useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { SegmentedTabs, Timeline, type TimelineItem } from '@dominevo/viewer-kit'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { KIT_WIDE_BREAKPOINT, SegmentedTabs, Timeline, type TimelineItem } from '@dominevo/viewer-kit'
 import { targetNameOf } from './nc-bucket-targets.js'
 import type { NcCamera, NcTargetInstance } from './nc-model.js'
 import type { NcData } from './nc-api.js'
 import { BottomInsetSpacer } from './bottom-inset.js'
-import { ActionButton, Muted, ReadWarning, SectionRoot } from './NcUi.js'
-import { ActivityEntrySheet, fileKindText, type ActivityEntryNames } from './ActivityEntrySheet.js'
+import { ActionButton, Chip, Muted, ReadWarning, SectionRoot } from './NcUi.js'
+import {
+  ActivityDetailPane,
+  ActivityEntrySheet,
+  ActivityPaneHint,
+  fileKindText,
+  type ActivityEntryNames,
+} from './ActivityEntrySheet.js'
+import { ActivityList } from './ActivityList.js'
+import { shouldLoadPrevious, type ActivityViewMode } from './activity-detail-model.js'
+import { useActivityPrefs } from './use-activity-prefs.js'
 import { ActivityFilters, type ActivityFilterOptions } from './ActivityFilters.js'
 import { ActivityThumb } from './ActivityThumb.js'
 import {
@@ -42,6 +51,11 @@ const COARSEST_ZOOM = 0
 /** The camera timeline's rail width on a wide screen (the viewer's `TIMELINE_RAIL_WIDTH`). */
 const TIMELINE_RAIL_WIDTH = 420
 
+/** A host older than host API 9 has no wide breakpoint: the width at which the detail moves beside the list. */
+const WIDE_FALLBACK = 900
+/** The list loads at most this many days back by itself. */
+const MAX_DAYS = 30
+
 const STATUS_ORDER = ['sent', 'pending', 'dead', 'gone'] as const
 
 export function ActivityTab({
@@ -63,6 +77,9 @@ export function ActivityTab({
   const [now, setNow] = useState(() => Date.now())
   const [filters, setFilters] = useState<ActivityFilterState>(NO_ACTIVITY_FILTERS)
   const [openedId, setOpenedId] = useState<string | null>(null)
+  const [listFiltersOpen, setListFiltersOpen] = useState(false)
+  const prefs = useActivityPrefs()
+  const wide = useWindowDimensions().width >= (typeof KIT_WIDE_BREAKPOINT === 'number' ? KIT_WIDE_BREAKPOINT : WIDE_FALLBACK)
   const state = useActivityReads(everyone, days, now)
   const reload = state.reload
   const refresh = useCallback((): void => {
@@ -170,6 +187,115 @@ export function ActivityTab({
       <Muted text={t('app.activity.noMatch')} />
     ) : undefined
 
+  const loadPrevious = useCallback((): void => {
+    if (
+      shouldLoadPrevious({
+        endReached: true,
+        pending: view.pending.length > 0,
+        failed: failure !== null,
+        days,
+        maxDays: MAX_DAYS,
+      })
+    ) {
+      setDays((d) => d + 1)
+    }
+  }, [view.pending.length, failure, days])
+
+  const filtersPanel = (close: () => void): React.JSX.Element => (
+    <ActivityFilters state={filters} options={options} onChange={setFilters} onClose={close} />
+  )
+
+  const footer = (
+    <>
+      {view.partial ? (
+        <View style={styles.note}>
+          <Muted text={t('app.activity.partial')} />
+        </View>
+      ) : null}
+      <View style={styles.more}>
+        <ActionButton
+          label={t('app.activity.earlier')}
+          icon="chevron-down"
+          disabled={view.pending.length > 0}
+          onPress={() => setDays((d) => d + 1)}
+        />
+      </View>
+    </>
+  )
+
+  const timeline = (
+    <View style={styles.fill}>
+      <View style={styles.axis}>
+        <Timeline
+          items={timelineItems}
+          window={window}
+          merge={false}
+          zoomIndex={COARSEST_ZOOM}
+          renderThumb={({ item, width, height }) => {
+            const entry = byId.get(item.id)
+            return entry === undefined ? <View /> : <ActivityThumb item={entry} width={width} height={height} />
+          }}
+          captionFor={(item) => item.caption ?? item.kind}
+          onItemPress={(item) => setOpenedId(item.id)}
+          filters={{
+            label: t('app.activity.filters'),
+            active: activityFiltersActive(filters),
+            render: filtersPanel,
+          }}
+          {...(overlay === undefined ? {} : { overlay })}
+        />
+      </View>
+      {footer}
+    </View>
+  )
+
+  const list = listFiltersOpen ? (
+    <View style={styles.fill}>{filtersPanel(() => setListFiltersOpen(false))}</View>
+  ) : (
+    <View style={styles.fill}>
+      <View style={styles.listBar}>
+        <Chip
+          label={t('app.activity.filters')}
+          selected={activityFiltersActive(filters)}
+          onPress={() => setListFiltersOpen(true)}
+        />
+        <Chip
+          label={t('app.activity.previews')}
+          selected={prefs.previews}
+          onPress={() => prefs.setPreviews(!prefs.previews)}
+        />
+      </View>
+      {shown.length === 0 && overlay !== undefined ? (
+        <View style={styles.listEmpty}>{overlay}</View>
+      ) : (
+        <ActivityList
+          items={shown}
+          titleOf={titleOf}
+          selectedId={openedId}
+          previews={prefs.previews}
+          onSelect={(item) => setOpenedId(item.id)}
+          onEnd={loadPrevious}
+          footer={footer}
+        />
+      )}
+    </View>
+  )
+
+  const left = (
+    <View style={wide ? styles.leftColumn : styles.fill}>
+      <SegmentedTabs<ActivityViewMode>
+        testID="nc-activity-view"
+        options={[
+          { id: 'timeline', label: t('app.activity.view.timeline') },
+          { id: 'list', label: t('app.activity.view.list') },
+        ]}
+        value={prefs.mode}
+        onChange={prefs.setMode}
+      />
+      {prefs.mode === 'timeline' ? timeline : list}
+    </View>
+  )
+
   return (
     <SectionRoot title={t('app.sections.activity')} scroll={false}>
       <View style={styles.fill}>
@@ -199,48 +325,29 @@ export function ActivityTab({
             ))}
           </View>
         )}
-        <View style={styles.axis}>
-          <Timeline
-            items={timelineItems}
-            window={window}
-            merge={false}
-            zoomIndex={COARSEST_ZOOM}
-            renderThumb={({ item, width, height }) => {
-              const entry = byId.get(item.id)
-              return entry === undefined ? (
-                <View />
+        <View style={wide ? styles.split : styles.fill}>
+          {left}
+          {wide ? (
+            <View style={styles.rightPane}>
+              {opened === undefined ? (
+                <ActivityPaneHint />
               ) : (
-                <ActivityThumb item={entry} width={width} height={height} />
-              )
-            }}
-            captionFor={(item) => item.caption ?? item.kind}
-            onItemPress={(item) => setOpenedId(item.id)}
-            filters={{
-              label: t('app.activity.filters'),
-              active: activityFiltersActive(filters),
-              render: (close) => (
-                <ActivityFilters state={filters} options={options} onChange={setFilters} onClose={close} />
-              ),
-            }}
-            {...(overlay === undefined ? {} : { overlay })}
-          />
-        </View>
-        {view.partial ? (
-          <View style={styles.note}>
-            <Muted text={t('app.activity.partial')} />
-          </View>
-        ) : null}
-        <View style={styles.more}>
-          <ActionButton
-            label={t('app.activity.earlier')}
-            icon="chevron-down"
-            disabled={view.pending.length > 0}
-            onPress={() => setDays((d) => d + 1)}
-          />
+                <ScrollView key={opened.id}>
+                  <ActivityDetailPane
+                    item={opened}
+                    names={names(opened)}
+                    isAdmin={isAdmin}
+                    onChanged={refresh}
+                    onClose={() => setOpenedId(null)}
+                  />
+                </ScrollView>
+              )}
+            </View>
+          ) : null}
         </View>
         <BottomInsetSpacer />
       </View>
-      {opened === undefined ? null : (
+      {wide || opened === undefined ? null : (
         <ActivityEntrySheet
           item={opened}
           names={names(opened)}
@@ -255,9 +362,14 @@ export function ActivityTab({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
-  // The kit sizes a card as a fraction of the Timeline's width, so on a wide screen the width is capped at the
-  // camera timeline's own rail (420) and the cards keep the size they have there.
-  axis: { flex: 1, minHeight: 0, width: '100%', maxWidth: TIMELINE_RAIL_WIDTH, alignSelf: 'center' },
+  split: { flex: 1, minHeight: 0, flexDirection: 'row' },
+  // On a wide screen the list or timeline is the camera timeline's own rail width (the kit sizes a card as a
+  // fraction of its container), pinned left, and the entry's detail takes the rest.
+  leftColumn: { width: TIMELINE_RAIL_WIDTH, minHeight: 0 },
+  rightPane: { flex: 1, minHeight: 0 },
+  axis: { flex: 1, minHeight: 0 },
+  listBar: { flexDirection: 'row', gap: SPACING.md, padding: SPACING.md },
+  listEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   warning: { padding: SPACING.xl, gap: SPACING.md },
   note: { paddingHorizontal: SPACING.xl, paddingBottom: SPACING.md },
   more: { padding: SPACING.xl },

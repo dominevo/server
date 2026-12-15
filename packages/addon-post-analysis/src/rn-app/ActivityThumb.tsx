@@ -27,10 +27,13 @@ export function FileTile({
   file,
   onPress,
   label,
+  large = false,
 }: {
   readonly file: ActivityFile
   readonly onPress?: () => void
   readonly label?: string
+  /** The big preview of a gallery or a list row: the card's width at 16:9, not the thumb strip's fixed tile. */
+  readonly large?: boolean
 }): React.JSX.Element {
   const { colors } = useKitTheme()
   const hubUrl = useHubUrl()
@@ -51,7 +54,7 @@ export function FileTile({
       />
     )
   const tile = (
-    <View style={[styles.tile, { backgroundColor: colors.surface }]}>{body}</View>
+    <View style={[large ? styles.largeTile : styles.tile, { backgroundColor: colors.surface }]}>{body}</View>
   )
   if (onPress === undefined) return tile
   return (
@@ -59,7 +62,7 @@ export function FileTile({
       onPress={onPress}
       accessibilityRole="button"
       {...(label === undefined ? {} : { accessibilityLabel: label })}
-      style={styles.strip}
+      style={large ? styles.large : styles.strip}
     >
       {tile}
     </Pressable>
@@ -101,6 +104,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1, alignSelf: 'stretch' },
   tile: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   strip: { width: 96, height: 72, borderRadius: RADIUS.md, overflow: 'hidden' },
+  large: { width: '100%', aspectRatio: 16 / 9, borderRadius: RADIUS.md, overflow: 'hidden' },
+  largeTile: { width: '100%', aspectRatio: 16 / 9, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row' },
   cell: { flex: 1 },
