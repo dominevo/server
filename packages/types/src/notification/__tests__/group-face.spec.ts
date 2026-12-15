@@ -19,4 +19,15 @@ describe('groupFaceOf (planning#1259)', () => {
       color: '#3B82F6',
     })
   })
+  it('carries the image a group stored, and leaves a malformed or cleared one out (planning#1281)', () => {
+    const image = { hash: 'a1b2c3d4e5f6', mime: 'image/png' }
+    expect(groupFaceOf(group({ glyph: 'camera', image }))).toMatchObject({ image })
+    expect(
+      groupFaceOf(group({ image: { hash: 'A1B2C3D4E5F6', mime: 'image/png' } })),
+    ).not.toHaveProperty('image')
+    expect(
+      groupFaceOf(group({ image: { hash: 'a1b2c3d4e5f6', mime: 'image/gif' } })),
+    ).not.toHaveProperty('image')
+    expect(groupFaceOf(group({ image: null }))).not.toHaveProperty('image')
+  })
 })

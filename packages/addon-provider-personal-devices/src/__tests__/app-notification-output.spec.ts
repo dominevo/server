@@ -148,6 +148,19 @@ describe('dominevo-app group face (planning#1259)', () => {
     })
   })
 
+  it('carries the image of the face to the push (planning#1281)', async () => {
+    const { provider, send } = setup()
+    const image = { hash: '0123456789ab', mime: 'image/png' as const }
+    await provider.send({
+      targetId: appTargetId(31),
+      notification: {
+        ...NOTIFICATION,
+        face: { id: 'g-1', name: 'Famiglia', glyph: 'home', image, color: '#10B981' },
+      },
+    })
+    expect(send.mock.calls[0]?.[2]).toMatchObject({ image })
+  })
+
   it('declares that the kind shows a sender face', async () => {
     const { provider } = setup()
     const kinds = await provider.listTargetKinds({})

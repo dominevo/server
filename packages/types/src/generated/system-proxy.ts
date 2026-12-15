@@ -150,7 +150,7 @@ export interface SystemProxy {
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
-  readonly notificationBuckets: Pick<InferProvider<typeof notificationBucketsCapability>, 'list' | 'create' | 'update' | 'delete' | 'setMyState' | 'sendMessage' | 'history' | 'usableBy'>
+  readonly notificationBuckets: Pick<InferProvider<typeof notificationBucketsCapability>, 'list' | 'create' | 'update' | 'delete' | 'requestImageUpload' | 'clearImage' | 'setMyState' | 'sendMessage' | 'history' | 'usableBy'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
@@ -884,6 +884,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     create: (input?: unknown) => dispatch('notificationBuckets', 'create', 'mutation', input),
     update: (input?: unknown) => dispatch('notificationBuckets', 'update', 'mutation', input),
     delete: (input?: unknown) => dispatch('notificationBuckets', 'delete', 'mutation', input),
+    requestImageUpload: (input?: unknown) => dispatch('notificationBuckets', 'requestImageUpload', 'mutation', input),
+    clearImage: (input?: unknown) => dispatch('notificationBuckets', 'clearImage', 'mutation', input),
     setMyState: (input?: unknown) => dispatch('notificationBuckets', 'setMyState', 'mutation', input),
     sendMessage: (input?: unknown) => dispatch('notificationBuckets', 'sendMessage', 'mutation', input),
     history: (input?: unknown) => dispatch('notificationBuckets', 'history', 'query', input),

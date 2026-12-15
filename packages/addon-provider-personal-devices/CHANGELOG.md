@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A live view sent through a notification group is minted per member for that member's owner; an app member shows the group's name, icon and colour as the sender
+- A notification bucket or group can carry a PNG image (at most 512 KB) in place of its icon: the push says asset:<hash>, and signed-in users fetch it from /addon/provider-personal-devices/bucket-asset/<hash>. An image nothing references any more is deleted.
 
 ## [0.1.17] - 2026-12-15
 

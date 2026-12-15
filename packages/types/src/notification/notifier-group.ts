@@ -21,7 +21,12 @@ import {
 import { NcScheduleSchema } from '../capabilities/notification-rules.cap.js'
 import type { Notification } from '../interfaces/notification.js'
 import type { TimeSite } from '../time/time-spec.js'
-import { BUCKET_DEFAULT_COLOR, BucketColorSchema, BucketGlyphSchema } from './buckets.js'
+import {
+  BUCKET_DEFAULT_COLOR,
+  BucketColorSchema,
+  BucketGlyphSchema,
+  BucketImageSchema,
+} from './buckets.js'
 import { isScheduleActive } from './schedule.js'
 
 /** The target kind a group is. */
@@ -115,6 +120,8 @@ export type GroupMember = z.infer<typeof GroupMemberSchema>
 export const GroupLookSchema = z.object({
   glyph: BucketGlyphSchema.optional(),
   color: BucketColorSchema.optional(),
+  /** An image drawn in place of the glyph (planning#1281); the bytes sit in the personal devices' asset store. */
+  image: BucketImageSchema.optional(),
 })
 export type GroupLook = z.infer<typeof GroupLookSchema>
 
@@ -130,10 +137,12 @@ export function groupFaceOf(group: {
 }): NotificationFace {
   const glyph = BucketGlyphSchema.safeParse(group.config['glyph'])
   const color = BucketColorSchema.safeParse(group.config['color'])
+  const image = BucketImageSchema.safeParse(group.config['image'])
   return {
     id: group.id,
     name: group.name,
     ...(glyph.success ? { glyph: glyph.data } : {}),
+    ...(image.success ? { image: image.data } : {}),
     color: color.success ? color.data : BUCKET_DEFAULT_COLOR,
   }
 }

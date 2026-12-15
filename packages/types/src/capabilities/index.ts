@@ -4450,6 +4450,8 @@ export {
   type INotificationBucketsProvider,
   NOTIFICATION_BUCKET_ERROR_CODES,
   type NotificationBucketCreateInput,
+  type NotificationBucketImageTarget,
+  NotificationBucketImageTargetSchema,
   type NotificationBucketSendMessageInput,
   type NotificationBucketSetMyStateInput,
   type NotificationBucketUpdateInput,

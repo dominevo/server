@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import {
   type AttachmentMediaType,
   type BucketGlyph,
+  type BucketImage,
+  bucketImagePushRef,
   NOTIFICATION_CATEGORY_SPECS,
   type NotificationCategory,
   type NotificationSchema,
@@ -57,8 +59,18 @@ export interface BucketPushIdentity {
   readonly name: string
   /** Absent: the face has no icon, and the phone draws the sender's initials. */
   readonly glyph?: BucketGlyph
+  /** An image drawn in place of the glyph (planning#1281); the push says `asset:<hash>`. */
+  readonly image?: BucketImage
   readonly color: string
   readonly subtitle?: string
+}
+
+/** The `bi` of a face: its image when it has one, else its glyph, else nothing. */
+export function bucketIconRef(
+  face: Pick<BucketPushIdentity, 'glyph' | 'image'>,
+): string | undefined {
+  if (face.image !== undefined) return bucketImagePushRef(face.image)
+  return face.glyph === undefined ? undefined : `glyph:${face.glyph}`
 }
 
 /**
@@ -231,6 +243,7 @@ export function shrinkingPlaintexts(
     notification.clickUrl === undefined
       ? undefined
       : ({ type: 'NAVIGATE', value: notification.clickUrl } as const)
+  const icon = bucket === undefined ? undefined : bucketIconRef(bucket)
   const make = (parts: {
     body: string
     att: readonly string[]
@@ -244,7 +257,7 @@ export function shrinkingPlaintexts(
       ? {}
       : {
           bn: bucket.name,
-          ...(bucket.glyph === undefined ? {} : { bi: `glyph:${bucket.glyph}` }),
+          ...(icon === undefined ? {} : { bi: icon }),
           bc: bucket.color,
           ...(bucket.subtitle === undefined ? {} : { sub: bucket.subtitle }),
         }),

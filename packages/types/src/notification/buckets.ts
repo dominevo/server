@@ -28,6 +28,25 @@ export const BUCKET_GLYPHS = [
 export const BucketGlyphSchema = z.enum(BUCKET_GLYPHS)
 export type BucketGlyph = z.infer<typeof BucketGlyphSchema>
 
+/** The mime of a bucket or group image: a PNG, the only format the phone's notification extension draws. */
+export const BUCKET_IMAGE_MIME = 'image/png'
+/** The largest image a bucket or group may carry (planning#1281). */
+export const BUCKET_IMAGE_MAX_BYTES = 512 * 1024
+/** An image's hash: the first 12 lowercase hex characters of the sha256 of its PNG bytes. */
+export const BUCKET_IMAGE_HASH_PATTERN = /^[0-9a-f]{12}$/
+
+/** An image in place of a glyph: its content address and its mime. The bytes sit in the provider's asset store. */
+export const BucketImageSchema = z.object({
+  hash: z.string().regex(BUCKET_IMAGE_HASH_PATTERN),
+  mime: z.literal(BUCKET_IMAGE_MIME),
+})
+export type BucketImage = z.infer<typeof BucketImageSchema>
+
+/** What the push's `bi` key says for an image: the phone fetches it from the bucket-asset route. */
+export function bucketImagePushRef(image: BucketImage): string {
+  return `asset:${image.hash}`
+}
+
 /** The buckets every hub has: seeded once, never overwritten, never deleted. */
 export const SYSTEM_BUCKET_IDS = {
   admin: '5a7b0c1e-0000-4000-8000-000000000001',
@@ -78,6 +97,8 @@ export const NotificationBucketSchema = z.object({
   name: BucketNameSchema,
   glyph: BucketGlyphSchema,
   color: BucketColorSchema,
+  /** An image drawn in place of the glyph; absent = the glyph. */
+  image: BucketImageSchema.optional(),
   system: z.boolean(),
   ownerUserId: z.string().nullable(),
   grants: BucketGrantsSchema,

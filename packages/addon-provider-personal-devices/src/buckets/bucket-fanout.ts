@@ -306,10 +306,21 @@ export function identityOf(
   state: BucketUserState | null,
 ): BucketPushIdentity {
   const category = categoryForTarget(target, notification)
-  if (isAudienceTarget(target) || target.system) {
+  if (isAudienceTarget(target)) {
     return categoryPushIdentity(category, state?.customName ? { name: state.customName } : {})
   }
-  return categoryPushIdentity(category, { subtitle: state?.customName ?? target.name })
+  // The image of a bucket row is drawn in place of the category's glyph.
+  const image = target.image === undefined ? {} : { image: target.image }
+  if (target.system) {
+    return {
+      ...categoryPushIdentity(category, state?.customName ? { name: state.customName } : {}),
+      ...image,
+    }
+  }
+  return {
+    ...categoryPushIdentity(category, { subtitle: state?.customName ?? target.name }),
+    ...image,
+  }
 }
 
 /** The key a send's mute, ledger and logs sit on: the group's id, or the category's id for an audience. */

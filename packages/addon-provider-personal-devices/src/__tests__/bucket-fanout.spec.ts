@@ -155,6 +155,19 @@ describe('recipients', () => {
     expect(s.sent.find((x) => x.deviceId === 1)?.identity?.subtitle).toBe('Family')
   })
 
+  it('a bucket with an image carries it on the identity; one without leaves it out (planning#1281)', async () => {
+    const image = { hash: '0123456789ab', mime: 'image/png' as const }
+    const s = setup()
+    await s.fanout.deliver({ ...family, image }, { ...NOTE, category: 'detections' })
+    expect(s.sent[0]?.identity).toMatchObject({ subtitle: 'Family', image })
+    const t = setup()
+    await t.fanout.deliver(family, { ...NOTE, category: 'detections' })
+    expect(t.sent[0]?.identity).not.toHaveProperty('image')
+    const u = setup()
+    await u.fanout.deliver({ ...regular, image }, { ...NOTE, category: 'detections' })
+    expect(u.sent[0]?.identity).toMatchObject({ image })
+  })
+
   it('a group message with no category is a system one', async () => {
     const s = setup()
     await s.fanout.deliver(family, NOTE)

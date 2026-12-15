@@ -17,6 +17,7 @@ import {
   type IScopedLogger,
   type NotificationBucket,
   type NotificationBucketCreateInput,
+  type NotificationBucketImageTarget,
   type NotificationBucketSetMyStateInput,
   type NotificationBucketUpdateInput,
   bucketManagedBy,
@@ -29,6 +30,7 @@ import {
   audienceTargetId,
 } from '@dominevo/types'
 import { bucketError } from './bucket-errors.js'
+import type { BucketImageService } from './bucket-image-service.js'
 import type { BucketPostStore } from './bucket-post-store.js'
 import type { BucketSendLimiter } from './bucket-send-limiter.js'
 import type { BucketStore } from './bucket-store.js'
@@ -66,6 +68,8 @@ export interface BucketServicePorts {
   readonly now: () => number
   readonly newId: () => string
   readonly logger: IScopedLogger
+  /** The images of buckets and groups; absent, a bucket's image is neither set nor swept. */
+  readonly images?: BucketImageService
 }
 
 /** Grants without the owner, one per user, `manage` winning over `receive`. */
@@ -173,11 +177,27 @@ export class BucketService implements INotificationBucketsProvider {
     if (bucket.system) throw bucketError('system-bucket')
     if (!person.isAdmin && bucket.ownerUserId !== person.userId) throw bucketError('not-allowed')
     await this.ports.store.delete(bucket.id)
+    // The bucket's image goes with it unless another bucket or a group still shows it.
+    await this.ports.images?.sweep()
     this.ports.limiter.forget(bucket.id)
     this.ports.logger.info('notification bucket deleted', {
       meta: { bucketId: bucket.id, by: person.userId },
     })
     return { deleted: true as const }
+  }
+
+  async requestImageUpload(input: {
+    readonly target: NotificationBucketImageTarget
+    readonly caller: CapCaller
+  }) {
+    return this.images().requestUpload(input)
+  }
+
+  async clearImage(input: {
+    readonly target: NotificationBucketImageTarget
+    readonly caller: CapCaller
+  }) {
+    return this.images().clear(input)
   }
 
   async setMyState(input: NotificationBucketSetMyStateInput & { readonly caller: CapCaller }) {
@@ -404,6 +424,12 @@ export class BucketService implements INotificationBucketsProvider {
       customName: state?.customName ?? null,
       canManage,
     }
+  }
+
+  private images(): BucketImageService {
+    const images = this.ports.images
+    if (images === undefined) throw new Error('notification buckets: no image store is wired')
+    return images
   }
 
   /** The bucket, or `not-found` when it does not exist or the caller can neither receive nor manage it. */

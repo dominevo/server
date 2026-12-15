@@ -397,6 +397,21 @@ describe('send', () => {
     expect(request?.payload.aps['thread-id']).toBe('group:grp-1')
   })
 
+  it('a face with an image says bi = asset:<hash12>, over its glyph; without one it stays glyph:<name> (planning#1281)', async () => {
+    await world.service.registerPush(registerInput())
+    const face = { id: 'group:grp-1', name: 'Famiglia', glyph: 'home', color: '#8B5CF6' } as const
+    await world.service.send(DEVICE, message, {
+      ...face,
+      image: { hash: '0123456789ab', mime: 'image/png' },
+    })
+    await world.service.send(DEVICE, message, face)
+    const [withImage, withoutImage] = world.relay.send.mock.calls.map((call) =>
+      openEnvelope(call[0].payload.e, key.privateKey),
+    )
+    expect(withImage).toMatchObject({ bid: 'group:grp-1', bi: 'asset:0123456789ab' })
+    expect(withoutImage).toMatchObject({ bi: 'glyph:home' })
+  })
+
   it.each([
     ['system', SYSTEM_BUCKET_IDS.admin, 'Admin', 'glyph:gear', '#6B7280'],
     ['home', SYSTEM_BUCKET_IDS.home, 'Home', undefined, '#16A34A'],

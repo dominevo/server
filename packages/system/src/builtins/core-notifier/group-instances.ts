@@ -52,15 +52,20 @@ export function validateGroupMembers(
   return members
 }
 
-/** The look of a form body (icon, colour), or the reason it cannot be saved. */
+/**
+ * The look of a form body (icon, colour, image), or the reason it cannot be saved. An image the
+ * hub wrote reads back as `null` once cleared, which is no image.
+ */
 export function validateGroupLook(config: Readonly<Record<string, unknown>>): void {
   const look = Object.fromEntries(
-    ['glyph', 'color'].flatMap((key) =>
-      config[key] === undefined || config[key] === '' ? [] : [[key, config[key]]],
+    ['glyph', 'color', 'image'].flatMap((key) =>
+      config[key] === undefined || config[key] === '' || config[key] === null
+        ? []
+        : [[key, config[key]]],
     ),
   )
   if (!GroupLookSchema.safeParse(look).success) {
-    throw new Error('A group look needs a known icon and a #RRGGBB colour')
+    throw new Error('A group look needs a known icon, a #RRGGBB colour and a PNG image reference')
   }
 }
 

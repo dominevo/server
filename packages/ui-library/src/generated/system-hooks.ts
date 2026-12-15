@@ -2579,6 +2579,12 @@ export const useNotificationBucketsUpdate: typeof trpc.notificationBuckets.updat
 /** Generated alias around `trpc.notificationBuckets.delete.useMutation`. */
 export const useNotificationBucketsDelete: typeof trpc.notificationBuckets.delete.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.delete.useMutation)
 
+/** Generated alias around `trpc.notificationBuckets.requestImageUpload.useMutation`. */
+export const useNotificationBucketsRequestImageUpload: typeof trpc.notificationBuckets.requestImageUpload.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.requestImageUpload.useMutation)
+
+/** Generated alias around `trpc.notificationBuckets.clearImage.useMutation`. */
+export const useNotificationBucketsClearImage: typeof trpc.notificationBuckets.clearImage.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.clearImage.useMutation)
+
 /** Generated alias around `trpc.notificationBuckets.setMyState.useMutation`. */
 export const useNotificationBucketsSetMyState: typeof trpc.notificationBuckets.setMyState.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.setMyState.useMutation)
 

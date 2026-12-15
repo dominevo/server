@@ -98,3 +98,22 @@ describe('a posted message click url', () => {
     }
   })
 })
+
+describe('bucket image (planning#1281)', () => {
+  it('accepts a 12-hex hash of image/png and refuses anything else', async () => {
+    const { BucketImageSchema, bucketImagePushRef } = await import('../buckets.js')
+    const ok = { hash: '0123456789ab', mime: 'image/png' }
+    expect(BucketImageSchema.safeParse(ok).success).toBe(true)
+    expect(bucketImagePushRef(BucketImageSchema.parse(ok))).toBe('asset:0123456789ab')
+    for (const hash of [
+      '0123456789a',
+      '0123456789abc',
+      '0123456789AB',
+      '../etc/passwd',
+      '0123456789a/',
+    ]) {
+      expect(BucketImageSchema.safeParse({ hash, mime: 'image/png' }).success).toBe(false)
+    }
+    expect(BucketImageSchema.safeParse({ hash: ok.hash, mime: 'image/jpeg' }).success).toBe(false)
+  })
+})

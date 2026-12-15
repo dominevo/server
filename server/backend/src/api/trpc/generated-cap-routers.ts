@@ -11401,6 +11401,24 @@ export function createCapRouter_notificationBuckets(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.delete(methodInput as any)
       }),
+    requestImageUpload: protectedProcedure
+      .input(notificationBucketsCapability.methods.requestImageUpload.input.loose())
+      .output(notificationBucketsCapability.methods.requestImageUpload.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-buckets', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.requestImageUpload(methodInput as any)
+      }),
+    clearImage: protectedProcedure
+      .input(notificationBucketsCapability.methods.clearImage.input.loose())
+      .output(notificationBucketsCapability.methods.clearImage.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-buckets', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.clearImage(methodInput as any)
+      }),
     setMyState: protectedProcedure
       .input(notificationBucketsCapability.methods.setMyState.input.loose())
       .output(notificationBucketsCapability.methods.setMyState.output)

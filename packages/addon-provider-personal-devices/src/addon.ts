@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { join } from 'node:path'
 import {
   type AddonInitResult,
   addonRoutesCapability,
   armRemovalReconcile,
   BaseDeviceProvider,
   BUCKET_TARGET_KIND,
+  BucketImageSchema,
   buildAddonRouteProvider,
   type ConfigUISchema,
   type CreateDeviceSpec,
@@ -19,12 +21,22 @@ import {
   type IDevice,
   type IPersonalDeviceAppProvider,
   integrationInstancesCapability,
+  NOTIFIER_GROUP_ADDON_ID,
+  NOTIFIER_GROUP_KIND,
   notificationBucketsCapability,
   notificationOutputCapability,
   type PersonalDeviceRegisterInput,
   personalDeviceAppCapability,
 } from '@dominevo/types'
 import { installedCatalogLookup } from '@dominevo/types/node'
+import { createBucketAssetHandler } from './buckets/bucket-asset-plane.js'
+import { BucketAssetStore } from './buckets/bucket-asset-store.js'
+import { BucketImageTickets } from './buckets/bucket-asset-tickets.js'
+import {
+  BUCKET_ASSET_PREFIX,
+  type BucketGroupImages,
+  BucketImageService,
+} from './buckets/bucket-image-service.js'
 import { BucketFanout } from './buckets/bucket-fanout.js'
 import { BucketPostStore } from './buckets/bucket-post-store.js'
 import { personalDeviceBucketRecordKinds } from './buckets/bucket-records.js'
@@ -95,6 +107,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   protected override readonly secretStatePaths: readonly string[] = ['pushActionKey']
   private readonly pushActionKeyState = this.state('pushActionKey', z.string(), '')
   private callLists: DoorbellCallSettingsStore | null = null
+  private images: BucketImageService | null = null
 
   constructor() {
     super({})
@@ -233,7 +246,27 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       stateOf: (bucketId, userId) => bucketStore.getState(bucketId, userId),
       send: (deviceId, notification, identity) => push.send(deviceId, notification, identity),
     })
+    const images = new BucketImageService({
+      store: bucketStore,
+      groups: this.groupImages(),
+      assets: new BucketAssetStore(join(this.ctx.dataDir, 'bucket-assets')),
+      tickets: new BucketImageTickets(() => Date.now()),
+      routeBase: `/addon/${PERSONAL_DEVICES_ROUTE_ID}`,
+      now: () => Date.now(),
+      logger: this.ctx.logger,
+    })
+    this.images = images
+    await this.serveBucketAssets(images)
+    // A group deleted in core-notifier leaves its image behind: the next change of the instances
+    // sweeps it (an event may be dropped; the sweep also runs at start and after every image change).
+    const sweepOnChange = (): void => void images.sweep()
+    this.ctx.eventBus.subscribe({ category: EventCategory.IntegrationDeleted }, sweepOnChange)
+    this.ctx.eventBus.subscribe(
+      { category: EventCategory.IntegrationInstancesChanged },
+      sweepOnChange,
+    )
     const buckets = new BucketService({
+      images,
       store: bucketStore,
       posts: BucketPostStore.of(records, this.ctx.logger),
       users: hubUsers,
@@ -310,6 +343,52 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     if ((await this.pushActionKeyState.get()) !== '') return
     await this.pushActionKeyState.set(newPushActionKey())
     this.ctx.logger.info('personal device push: typed-action signing key created')
+  /**
+   * The byte plane of the bucket and group images: `GET bucket-asset/<hash12>` for any signed-in
+   * person, `PUT bucket-asset/upload/<ticket>` for the one a `requestImageUpload` ticket was
+   * handed to. The plane is the hub's; an addon without it keeps the glyphs and says so.
+   */
+  private async serveBucketAssets(images: BucketImageService): Promise<void> {
+    const plane = this.ctx.dataPlane
+    if (plane === undefined) {
+      this.ctx.logger.warn(
+        'personal devices: no data plane, bucket and group images are not served and cannot be uploaded',
+      )
+      return
+    }
+    await plane.serve({
+      prefix: BUCKET_ASSET_PREFIX,
+      access: 'viewer',
+      handler: createBucketAssetHandler({
+        images,
+        assets: images.assetStore,
+        logger: this.ctx.logger,
+      }),
+    })
+  }
+
+  /** The image of each notifier group, which core-notifier owns: read and written through its instances. */
+  private groupImages(): BucketGroupImages {
+    return {
+      list: async () => {
+        const rows = await this.ctx.api.integrationInstances.listInstances.query({
+          addonId: NOTIFIER_GROUP_ADDON_ID,
+        })
+        return rows
+          .filter((row) => row.kind === NOTIFIER_GROUP_KIND)
+          .map((row) => {
+            const image = BucketImageSchema.safeParse(row.formValues['image'])
+            return { id: row.id, image: image.success ? image.data : null }
+          })
+      },
+      set: async (id, image) => {
+        await this.ctx.api.integrationInstances.updateInstance.mutate({
+          addonId: NOTIFIER_GROUP_ADDON_ID,
+          id,
+          values: { image },
+        })
+      },
+    }
   }
 
   /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
@@ -324,6 +403,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     // A load that failed at boot (the hub was not reachable yet) is repeated here.
     void this.callLists?.load()
+    // An image a deleted group left behind while this addon was down.
+    void this.images?.sweep()
     const push = this.push
     if (push === null) throw new Error('provider-personal-devices: the push service is not built')
     const hook = buildPersonalDeviceRemovalHook(this.ctx.logger, push)

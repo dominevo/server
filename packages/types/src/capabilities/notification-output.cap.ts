@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
-import { BucketColorSchema, BucketGlyphSchema } from '../notification/buckets.js'
+import { BucketColorSchema, BucketGlyphSchema, BucketImageSchema } from '../notification/buckets.js'
 import { NotificationCategorySchema } from '../notification/category.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
@@ -262,6 +262,8 @@ export const NotificationFaceSchema = z.object({
   name: z.string().min(1),
   /** Absent: the face has no icon, and the phone draws the sender's initials. */
   glyph: BucketGlyphSchema.optional(),
+  /** An image drawn in place of the glyph (planning#1281). */
+  image: BucketImageSchema.optional(),
   color: BucketColorSchema,
 })
 export type NotificationFace = z.infer<typeof NotificationFaceSchema>

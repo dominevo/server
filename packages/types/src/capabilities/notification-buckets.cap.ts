@@ -78,6 +78,26 @@ export const NotificationBucketHistoryInputSchema = z.object({
   limit: z.number().int().min(1).max(200).default(100),
 })
 
+/** What an image is set on: a bucket, or a notifier group (planning#1281). */
+export const NotificationBucketImageTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('bucket'), id: z.string().min(1) }),
+  z.object({ kind: z.literal('group'), id: z.string().min(1) }),
+])
+export type NotificationBucketImageTarget = z.infer<typeof NotificationBucketImageTargetSchema>
+
+export const NotificationBucketImageTargetInputSchema = z.object({
+  target: NotificationBucketImageTargetSchema,
+})
+
+export const NotificationBucketImageUploadSchema = z.object({
+  /** The root-relative route the PNG is PUT to, once, with the caller's own session. */
+  path: z.string(),
+  /** Epoch ms after which the ticket in the path is no longer taken. */
+  expiresAt: z.number(),
+  /** The largest body the route takes. */
+  maxBytes: z.number().int().positive(),
+})
+
 export const NOTIFICATION_BUCKET_ERROR_CODES = [
   'not-found',
   'not-allowed',
@@ -140,6 +160,34 @@ export const notificationBucketsCapability = {
       access: 'delete',
       caller: 'required',
     }),
+    /**
+     * Set the image of a bucket the caller manages, or of a group (an administrator). The PNG never
+     * rides this call: it answers a one-shot upload path, and the bytes are PUT there with the
+     * caller's own session (at most 512 KB, a real PNG). The upload names the image and sets it.
+     */
+    requestImageUpload: method(
+      NotificationBucketImageTargetInputSchema,
+      NotificationBucketImageUploadSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        access: 'create',
+        caller: 'required',
+      },
+    ),
+    /** Remove the image of a bucket the caller manages, or of a group (an administrator): the glyph shows again. */
+    clearImage: method(
+      NotificationBucketImageTargetInputSchema,
+      z.object({ cleared: z.literal(true) }),
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        access: 'create',
+        caller: 'required',
+      },
+    ),
     /** The caller's own mute and display name for one bucket they can see. */
     setMyState: method(NotificationBucketSetMyStateInputSchema, BucketViewSchema, {
       role: 'baseline',

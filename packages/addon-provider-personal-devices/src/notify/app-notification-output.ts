@@ -146,6 +146,7 @@ export function buildAppNotificationOutput(
               id: raw.face.id,
               name: raw.face.name,
               ...(raw.face.glyph === undefined ? {} : { glyph: raw.face.glyph }),
+              ...(raw.face.image === undefined ? {} : { image: raw.face.image }),
               color: raw.face.color,
             }
       const result = sendResultOf(await ports.send(deviceId, notification, face))
