@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A group of covers now reports a position (the mean of its covers, rounded) so Alexa, HomeKit and the app show a percentage for it; the position stays unknown while any cover in the group reports none.
+
 ## [0.1.137] - 2026-12-15
 
 ### Changed
