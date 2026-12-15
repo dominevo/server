@@ -7,12 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Phone pushes now expire (alarm 30 min, motion 5 min, doorbell 2 min), collapse per rule and camera, and thread per camera, so a phone that was offline no longer wakes to a flood of old alerts
+
 ## [0.1.13] - 2026-12-15
 
 ### Changed
 - Muting a notification bucket can now last until a chosen time; an elapsed mute stops silencing the bucket without any change on your side
-- Phone pushes now expire (alarm 30 min, motion 5 min, doorbell 60 s), collapse per rule and camera, and thread per camera, so a phone that was offline no longer wakes to a flood of old alerts
-- Phone pushes now expire (alarm 30 min, motion 5 min, doorbell 2 min), collapse per rule and camera, and thread per camera, so a phone that was offline no longer wakes to a flood of old alerts
 
 
 ## [0.1.12] - 2026-12-14

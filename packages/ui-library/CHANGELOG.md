@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks include cameraStreams.getJpegLiveGrant
+
 ## [0.1.67] - 2026-12-15
 
 ### Changed
