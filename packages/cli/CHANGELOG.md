@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the timed mute of a notification bucket (setMyState mute, mutedUntil)
+
 ## [0.1.39] - 2026-12-15
 
 ### Changed
