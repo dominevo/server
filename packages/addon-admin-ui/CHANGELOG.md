@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Build > Automations: Run now is enabled, with a choice to evaluate the conditions
+- The Run now dialog stays open after the request and says when the run appears in the history, or that none did
+
 ## [0.1.113] - 2026-12-15
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
-- Build > Automations: Run now is enabled, with a choice to evaluate the conditions
-- The Run now dialog stays open after the request and says when the run appears in the history, or that none did
 
 ## [0.1.112] - 2026-12-15
 
