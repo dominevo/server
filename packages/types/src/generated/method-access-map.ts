@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1799 method paths across 245 capabilities.
+ * Coverage: 1801 method paths across 245 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -999,10 +999,12 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'nodes.topology': { capName: "nodes", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'nodes.undeployAddon': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'nodeStreams.open': { capName: "node-streams", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'notificationBuckets.clearImage': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationBuckets.create': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationBuckets.delete': { capName: "notification-buckets", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'notificationBuckets.history': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'notificationBuckets.list': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'notificationBuckets.requestImageUpload': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationBuckets.sendMessage': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationBuckets.setMyState': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationBuckets.update': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,

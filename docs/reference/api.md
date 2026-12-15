@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**245 capabilities · 1799 methods.**
+**245 capabilities · 1801 methods.**
 
 ## Method index
 
@@ -992,6 +992,8 @@
 | `notificationBuckets.create` | mutation | protected | notification-buckets |
 | `notificationBuckets.update` | mutation | protected | notification-buckets |
 | `notificationBuckets.delete` | mutation | protected | notification-buckets |
+| `notificationBuckets.requestImageUpload` | mutation | protected | notification-buckets |
+| `notificationBuckets.clearImage` | mutation | protected | notification-buckets |
 | `notificationBuckets.setMyState` | mutation | protected | notification-buckets |
 | `notificationBuckets.sendMessage` | mutation | protected | notification-buckets |
 | `notificationBuckets.history` | query | protected | notification-buckets |
@@ -4397,7 +4399,7 @@
 
 ### `notification-buckets` → `notificationBuckets.*`
 
-- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:100`
+- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:122`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationBucketsProvider`
@@ -4408,6 +4410,8 @@
 | create | `notificationBuckets.create` | mutation | protected | `{ name: string; glyph: BucketGlyphSchema; color?: string; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
 | update | `notificationBuckets.update` | mutation | protected | `{ id: string; name?: string; glyph?: BucketGlyphSchema; color?: string; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
 | delete | `notificationBuckets.delete` | mutation | protected | `{ id: string }` | `{ deleted: true }` |
+| requestImageUpload | `notificationBuckets.requestImageUpload` | mutation | protected | `{ target: NotificationBucketImageTargetSchema }` | `{ path: string; expiresAt: number; maxBytes: number }` |
+| clearImage | `notificationBuckets.clearImage` | mutation | protected | `{ target: NotificationBucketImageTargetSchema }` | `{ cleared: true }` |
 | setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; mute?: BucketMuteInputSchema; customName?: string \| null }` | `BucketViewSchema` |
 | sendMessage | `notificationBuckets.sendMessage` | mutation | protected | `{ id: string; message: BucketMessageSchema }` | `BucketSendSummarySchema` |
 | history | `notificationBuckets.history` | query | protected | `{ userId?: string; all?: boolean; since?: number; until?: number; limit?: number = 100 }` | `{ posts: BucketPostViewSchema[] }` |
@@ -4415,7 +4419,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:592`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:594`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`

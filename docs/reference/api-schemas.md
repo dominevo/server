@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1445 shared schemas.**
+**1447 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -964,6 +964,11 @@ Enum: `"receive" \| "manage"`
 
 Array of `BucketGrantSchema`
 
+### `BucketImageSchema`
+
+- `hash`: `string`
+- `mime`: `"image/png"`
+
 ### `BucketMessageSchema`
 
 - `title?`: `string`
@@ -1009,6 +1014,7 @@ Array of `BucketGrantSchema`
 - `name`: `string`
 - `glyph`: `BucketGlyphSchema`
 - `color`: `string`
+- `image?`: `BucketImageSchema`
 - `system`: `boolean`
 - `ownerUserId`: `string \| null`
 - `grants`: `BucketGrantsSchema`
@@ -6807,6 +6813,11 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `unlock?`: `{ url: string }`
 - `typed?`: `TypedPushActionSchema`
 
+### `NotificationBucketImageTargetSchema`
+
+- `{ kind: "bucket"; id: string }`
+- `{ kind: "group"; id: string }`
+
 ### `NotificationCategorySchema`
 
 Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
@@ -6816,6 +6827,7 @@ Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
 - `id`: `string`
 - `name`: `string`
 - `glyph?`: `BucketGlyphSchema`
+- `image?`: `BucketImageSchema`
 - `color`: `string`
 
 ### `NotificationFormatSchema`
