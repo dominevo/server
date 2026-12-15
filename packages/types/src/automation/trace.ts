@@ -225,10 +225,6 @@ const runTraceObject = z.object({
 export interface AutomationRunTrace extends z.infer<typeof runTraceObject> {}
 export const AutomationRunTraceSchema: z.ZodType<AutomationRunTrace> = runTraceObject
 
-/**
- * What the hub's `runs` ledger holds for one owner (`automation:<blockId>` or
- * `action:<actionId>`): the cooldown stamp and the trace ring.
- */
 /** How long a manual-run request waits to be claimed: a stale click never fires hours later. */
 export const MANUAL_RUN_TTL_MS = 60_000
 
@@ -244,6 +240,10 @@ export const PendingManualRunSchema = z.object({
 })
 export type PendingManualRun = z.infer<typeof PendingManualRunSchema>
 
+/**
+ * What the hub's `runs` ledger holds for one owner (`automation:<blockId>` or
+ * `action:<actionId>`): the cooldown stamp and the trace ring.
+ */
 export const AutomationStateDocSchema = z.object({
   version: z.literal(1),
   lastRunStartedAt: z.number().nullable(),
