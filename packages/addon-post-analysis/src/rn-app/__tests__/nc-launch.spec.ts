@@ -55,7 +55,6 @@ describe('kit gate', () => {
   })
 })
 
-import { launchStateKey } from '../nc-launch.js'
 describe('launchStateKey', () => {
   it('keeps the plain key without a launch and separates a launch from it', () => {
     expect(launchStateKey(NO_LAUNCH)).toBe('notifications')

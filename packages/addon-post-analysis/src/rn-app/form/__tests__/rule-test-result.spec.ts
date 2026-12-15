@@ -16,13 +16,17 @@ import {
   withoutActions,
 } from '../rule-test-result.js'
 
+function outcome(over: Partial<NcRuleTestResult['outcomes'][number]> = {}): NcRuleTestResult['outcomes'][number] {
+  return { ruleId: 'r1', ruleName: 'Rule', matched: true, cooldown: 'clear', enqueued: 2, targetIds: ['a', 'b'], ...over }
+}
+
 function result(over: Partial<NcRuleTestResult> = {}): NcRuleTestResult {
   return {
     recordId: 'synthetic:1',
     origin: 'synthetic',
     delivery: 'immediate',
     candidates: 1,
-    outcomes: [{ ruleId: 'r1', matched: true, enqueued: 2, targetIds: ['a', 'b'] }],
+    outcomes: [outcome()],
     still: 'none',
     notes: [],
     trigger: 'person',
@@ -68,11 +72,11 @@ describe('Test now lines', () => {
     expect(ruleTestNowLines(result({ outcomes: [] }))[0]?.key).toBe('v2.nc.rules.test.now.notCandidate')
     expect(
       ruleTestNowLines(
-        result({ outcomes: [{ ruleId: 'r1', matched: false, failedCondition: 'zones', enqueued: 0, targetIds: [] }] }),
+        result({ outcomes: [outcome({ matched: false, failedCondition: 'zones', enqueued: 0, targetIds: [] })] }),
       )[0],
     ).toEqual({ key: 'v2.nc.rules.test.failed', params: { condition: 'zones' } })
     expect(
-      ruleTestNowLines(result({ outcomes: [{ ruleId: 'r1', matched: true, enqueued: 0, targetIds: [] }] }))[0]?.key,
+      ruleTestNowLines(result({ outcomes: [outcome({ enqueued: 0, targetIds: [] })] }))[0]?.key,
     ).toBe('v2.nc.rules.test.now.noneQueued')
   })
 
@@ -90,8 +94,9 @@ describe('Test now lines', () => {
     const lines = ruleTestNowLines(
       result({
         stateSummary: {
+          recordId: 'synthetic:1',
           nothingToReport: true,
-          split: 'single',
+          split: 'rule',
           sections: [
             { id: 'battery', status: 'read', items: 0 },
             { id: 'streams', status: 'unavailable', items: 0 },
