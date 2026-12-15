@@ -76,7 +76,6 @@ export const NcActivityExportSchema = z.object({
   error: z.string().nullable(),
 })
 export type ActivityExport = z.infer<typeof NcActivityExportSchema>
-export const NcActivityExportsAnswerSchema = z.array(NcActivityExportSchema)
 
 /** The kinds an artifact index keeps only as companions of another file. */
 export const ACTIVITY_POSTER_KINDS: readonly string[] = ['timelapse-preview', 'event-still', 'event-audio']
@@ -474,14 +473,6 @@ export async function readFilesDay(
   } catch (err) {
     return failed(errorText(err))
   }
-}
-
-/** The recording exports whose footage starts in the loaded span; the list itself is not windowed. */
-export function exportsInSpan(
-  all: readonly ActivityExport[],
-  span: { readonly fromMs: number; readonly toMs: number },
-): readonly ActivityExport[] {
-  return all.filter((x) => x.fromMs >= span.fromMs && x.fromMs <= span.toMs)
 }
 
 // ── Filters ───────────────────────────────────────────────────────────────────

@@ -42,8 +42,9 @@ import {
   type AlarmNameOf,
   type AlarmReadState,
 } from './AlarmSettingsSections.js'
-import { ActionButton, BlockSkeleton, NcBackContext, NcTabsContext } from './NcUi.js'
+import { ActionButton, BlockSkeleton, NcBackContext, NcTabGuardContext, NcTabsContext } from './NcUi.js'
 import { useNcMe } from './nc-api.js'
+import { draftGuard } from './nc-tab-guard.js'
 import { PushedFrame } from './PushedFrame.js'
 import { useAdminVerdict } from './editor/editor-data.js'
 import { SPACING } from './nc-tokens.js'
@@ -368,20 +369,31 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
     )
   }
 
+  const askLeave = (): Promise<boolean> =>
+    confirm({
+      title: t('v2.nc.alarm.leave.title'),
+      message: t('v2.nc.alarm.leave.body'),
+      confirmLabel: t('v2.nc.alarm.leave.discard'),
+      cancelLabel: t('v2.nc.alarm.leave.keep'),
+      destructive: true,
+    })
   const leave = async (): Promise<void> => {
-    if (leaveNeedsConfirm(dirty)) {
-      const ok = await confirm({
-        title: t('v2.nc.alarm.leave.title'),
-        message: t('v2.nc.alarm.leave.body'),
-        confirmLabel: t('v2.nc.alarm.leave.discard'),
-        cancelLabel: t('v2.nc.alarm.leave.keep'),
-        destructive: true,
-      })
-      if (!ok) return
-    }
+    if (!(await draftGuard(() => leaveNeedsConfirm(dirty), askLeave)())) return
     leaving.current = true
     onClose()
   }
+  // Switching to another Settings tab leaves this page too: the strip asks the same question first.
+  const tabGuard = useContext(NcTabGuardContext)
+  // Registered on every render (it closes over the current draft) and cleared on unmount.
+  useEffect(() => {
+    if (tabGuard !== null) tabGuard.current = draftGuard(() => leaveNeedsConfirm(dirty), askLeave)
+  })
+  useEffect(
+    () => () => {
+      if (tabGuard !== null) tabGuard.current = null
+    },
+    [tabGuard],
+  )
 
   const activeRow =
     config.coverage.find((c) => c.mode === modeTab) ??

@@ -3,6 +3,7 @@
  * field, "label, value" fact, a titled block and the warning line a failed read shows. Drawn from the
  * kit's theme tokens, like the viewer's own rows.
  */
+import type { TabGuardRef } from './nc-tab-guard.js'
 import React, { createContext, useContext } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import {
@@ -283,6 +284,9 @@ export const NcBackContext = createContext<(() => void) | null>(null)
  * when present, and the strip IS the navigation, so the toolbar shows no Back then.
  */
 export const NcTabsContext = createContext<React.ReactNode>(null)
+
+/** Where a page under the tab strip registers its leave guard (`nc-tab-guard`). Absent outside the strip. */
+export const NcTabGuardContext = createContext<TabGuardRef | null>(null)
 
 export interface SectionRootProps {
   readonly title: string

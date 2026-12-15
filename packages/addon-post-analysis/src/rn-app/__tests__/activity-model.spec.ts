@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { NcHistoryEntrySchema } from '@dominevo/types/client'
 import { NcHistoryAnswerSchema, type NcHistoryEntry } from '../nc-model.js'
 import {
@@ -374,6 +374,15 @@ describe('activityTopMs', () => {
 })
 
 describe('loadActivityDay — the Timeline\'s day read', () => {
+  // The DST spec needs a zone that has one.
+  const zone = process.env['TZ']
+  beforeAll(() => {
+    process.env['TZ'] = 'Europe/Rome'
+  })
+  afterAll(() => {
+    if (zone === undefined) delete process.env['TZ']
+    else process.env['TZ'] = zone
+  })
   const start = new Date(2026, 5, 10, 0, 0, 0, 0).getTime()
   const parse = {
     history: (raw: unknown) => NcHistoryAnswerSchema.parse(raw),
@@ -430,8 +439,10 @@ describe('loadActivityDay — the Timeline\'s day read', () => {
     ).rejects.toThrow(/offline/)
   })
 
-  it('a day is 24 h away from a DST change and ends at the next local midnight', () => {
-    const day = activityDayAt(start)
-    expect(day.toMs - day.fromMs + 1).toBe(24 * 3_600_000)
+  it('follows the local calendar over a DST change: 23 h in spring, 25 h in autumn', () => {
+    const spring = activityDayAt(new Date(2026, 2, 29, 0, 0, 0, 0).getTime())
+    const autumn = activityDayAt(new Date(2026, 9, 25, 0, 0, 0, 0).getTime())
+    expect(spring.toMs - spring.fromMs + 1).toBe(23 * 3_600_000)
+    expect(autumn.toMs - autumn.fromMs + 1).toBe(25 * 3_600_000)
   })
 })
