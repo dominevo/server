@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The stream-broker serves a signed JPEG live plane (one shared ffmpeg per camera, slot, width and rate, released when idle); a sleeping battery camera is never woken unless the link was minted for an event.
+
 ## [0.1.17] - 2026-12-13
 
 ### Changed

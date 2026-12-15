@@ -51,6 +51,8 @@ import {
   DeviceType,
   type EgressTranscode,
   type EgressTranscodeRequest,
+  type JpegLiveGrant,
+  type JpegLiveGrantRequest,
   type EncodeProfile,
   EncodeProfileSchema,
   EventCategory,
@@ -84,6 +86,7 @@ import {
   DeviceStreamOutages,
   type DeviceOutage,
 } from './device-stream-outages.js'
+import { decideJpegAdmission } from '../jpeg-live/jpeg-live-admission.js'
 import { sentryEligible } from './sentry-eligibility.js'
 import { nextEnabledSignals } from './sentry-signal-selection.js'
 import { DEFAULT_WAKE_HOLD_MS } from './wake-hold.js'
@@ -154,6 +157,12 @@ import {
   resolveWithQuarantine,
 } from './dead-decode-backends.js'
 import type { EgressChild, EgressChildSpec, EgressPushSink } from './egress-transcode-manager.js'
+import type {
+  JpegAdmission,
+  JpegAdmissionInput,
+  JpegFrameHandle,
+  JpegFrameRequest,
+} from './egress-transcode-manager.js'
 import { EgressTranscodeManager, normaliseSourceCodec } from './egress-transcode-manager.js'
 import { EventMediaStore } from './event-media-store.js'
 import type { FfmpegHwAccelSetting, FfmpegSystemConfig } from './ffmpeg-invocation.js'
@@ -1223,6 +1232,8 @@ export class StreamBrokerManager {
    * `low-power-sleep.wakeUp` mutation.
    */
   private readonly batteryWakeOnPlay = new BatteryWakeOnPlaySingleFlight()
+  /** Mints a JPEG live link; set by the addon once the `jpeg` plane is served. */
+  private jpegGrantMinter: ((input: JpegLiveGrantRequest) => Promise<JpegLiveGrant>) | null = null
   /**
    * brokerId → the profile tier a remote-ensured adapter was created for
    * (Slice 3b Task 2). `this.assignments` only tracks LOCALLY-owned devices,
@@ -1429,6 +1440,14 @@ export class StreamBrokerManager {
         cameraStreamLookup: (deviceId) => this.getCameraStreamsForDevice(deviceId),
         resolveProfileSource: (deviceId, profile) =>
           this.assignments.get(deviceId)?.map[profile] ?? null,
+        profileSlots: (deviceId) => this.snapshotProfileSlots(deviceId),
+        jpegAdmission: (input) => this.admitJpegLive(input),
+        prepareJpegSource: (deviceId, camStreamId) =>
+          this.ensureBrokerForWebrtcSession(
+            deviceId,
+            makeSourceBrokerId(deviceId, camStreamId),
+            camStreamId,
+          ),
         rtspEntryLookup: (brokerId) => {
           // IN-PROCESS consumer: rides the internal alias of a camera whose
           // external token is held back (D870), never the consumer URL.
@@ -1740,6 +1759,65 @@ export class StreamBrokerManager {
     pipelineKey: string
   }): Promise<{ released: boolean; refcount: number }> {
     return this.getEgressTranscodeManager().release(input)
+  }
+
+  // ── JPEG live: the grant (cap method) and the in-process producer ────
+
+  /**
+   * Mint a signed link to this camera's JPEG live picture. The signing secret
+   * and the plane prefix belong to the addon that serves the `jpeg` data plane;
+   * it hands the minter in once the plane is up. Until then the answer is a
+   * thrown, named error — never a link nothing serves.
+   */
+  async getJpegLiveGrant(input: JpegLiveGrantRequest): Promise<JpegLiveGrant> {
+    const mint = this.jpegGrantMinter
+    if (mint === null) {
+      this.logger.warn('jpeg live: grant refused — the jpeg plane is not served', {
+        tags: { deviceId: input.deviceId },
+        meta: { slot: input.slot },
+      })
+      throw new Error('jpeg live is not available: the jpeg data plane is not served on this node')
+    }
+    return mint(input)
+  }
+
+  /** Wire the grant minter. Called by the addon once the `jpeg` plane is served. */
+  setJpegLiveGrantMinter(
+    mint: ((input: JpegLiveGrantRequest) => Promise<JpegLiveGrant>) | null,
+  ): void {
+    this.jpegGrantMinter = mint
+  }
+
+  /** In-process: the `jpeg` data plane's lease takes a reference here. */
+  async acquireJpegFrames(request: JpegFrameRequest): Promise<JpegFrameHandle> {
+    return this.getEgressTranscodeManager().acquireJpegFrames(request)
+  }
+
+  /** The admission policy lives in `decideJpegAdmission`; this binds its ports. */
+  private admitJpegLive(input: JpegAdmissionInput): Promise<JpegAdmission> {
+    return decideJpegAdmission(
+      {
+        isDisabled: (deviceId) => this.disabledDevices.has(deviceId),
+        isSleeper: (deviceId) => this.isSleeper(deviceId),
+        readSleeping: async (deviceId) =>
+          (await this.readBatterySleepFacts(deviceId))?.sleeping ?? null,
+        wake: async (deviceId, camStreamId) => {
+          try {
+            await this.wakeBatteryDeviceOnPlay(
+              deviceId,
+              makeSourceBrokerId(deviceId, camStreamId),
+              camStreamId,
+            )
+            return null
+          } catch (err) {
+            if (err instanceof BatteryStreamUnavailableError) return err.message
+            throw err
+          }
+        },
+        info: (message, deviceId, meta) => this.logger.info(message, { tags: { deviceId }, meta }),
+      },
+      input,
+    )
   }
 
   // ── Setters (wiring from the addon) ──────────────────────────────────

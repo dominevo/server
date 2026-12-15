@@ -95,6 +95,7 @@ import type {
   PushAudioInfo,
   CameraStream,
   CamProfile,
+  ProfileSlot,
   EgressTranscode,
   EgressTranscodeRequest,
   EgressTransport,
@@ -135,6 +136,10 @@ import {
 import { Fmp4FragmentChild, Fmp4FragmentPlane } from '@dominevo/types/node'
 import { isDecodeBackendFailure } from './decode-failure-attribution.js'
 import { deliveredGeometry } from './egress-geometry.js'
+import { JpegFrameChild } from '../jpeg-live/jpeg-frame-child.js'
+import { JpegFramePlane } from '../jpeg-live/jpeg-frame-plane.js'
+import { JpegLiveRefusedError, type JpegLiveRefusalReason } from '../jpeg-live/jpeg-live-errors.js'
+import { resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
 import { waitForSourceMedia } from './egress-source-readiness.js'
 import { substituteRtspHost } from './rtsp-host.js'
 import { type EgressChannel, TranscodeEgress } from './transcode-egress.js'
@@ -217,6 +222,44 @@ export interface EgressChildSpec {
    * call this.
    */
   readonly onDied?: (error: Error) => void
+}
+
+/** What the admission gate is asked. */
+export interface JpegAdmissionInput {
+  readonly deviceId: number
+  readonly camStreamId: string
+  readonly liveIntent: boolean
+}
+
+export type JpegAdmission =
+  | { readonly admit: true }
+  | { readonly admit: false; readonly reason: JpegLiveRefusalReason; readonly detail: string }
+
+/** Everything a JPEG child needs, resolved. */
+export interface JpegChildSpec {
+  readonly brokerId: string
+  readonly deviceId: number
+  readonly sourceUrl: string
+  readonly width: number
+  readonly fps: number
+  readonly plane: JpegFramePlane
+  readonly onDied: (error: Error) => void
+}
+
+/** What a JPEG live consumer asks for. The key is (device, slot, width, fps). */
+export interface JpegFrameRequest {
+  readonly deviceId: number
+  readonly slot: CamProfile
+  readonly width: number
+  readonly fps: number
+  /** Carried by a request that exists because of an event; never part of the key. */
+  readonly liveIntent: boolean
+}
+
+export interface JpegFrameHandle {
+  /** The release handle — the SAME `releaseEgressTranscode` refcount. */
+  readonly pipelineKey: string
+  readonly plane: JpegFramePlane
 }
 
 type CameraStreamLookup = (deviceId: number) => readonly CameraStream[]
@@ -313,6 +356,25 @@ export interface EgressTranscodeManagerOptions {
     width: number
     height: number
   }) => Promise<EgressPushSink | null>
+  /**
+   * The device's profile slots, the vocabulary the WebRTC session resolves a
+   * tier through. Read by the JPEG live transport only; absent ⇒ that transport
+   * refuses with `no-source`.
+   */
+  readonly profileSlots?: (deviceId: number) => readonly ProfileSlot[]
+  /**
+   * Whether a JPEG live child may be STARTED for this device now. The one place
+   * that knows about sleeping battery cameras: it refuses one that sleeps unless
+   * the request carries live intent, and it performs the wake when it does.
+   * Absent ⇒ admitted.
+   */
+  readonly jpegAdmission?: (input: JpegAdmissionInput) => Promise<JpegAdmission>
+  /** Make the slot's source dialled (the WebRTC session's `ensureBroker`). */
+  readonly prepareJpegSource?: (deviceId: number, camStreamId: string) => Promise<void>
+  /** Injected by tests; production builds a {@link JpegFrameChild}. */
+  readonly createJpegChild?: (spec: JpegChildSpec) => EgressChild
+  /** Overrides the first-frame bound of a JPEG child. Tests only. */
+  readonly jpegFirstFrameTimeoutMs?: number
   /** Injected by tests; production builds a {@link TranscodeEgress}. */
   readonly createChild?: (spec: EgressChildSpec) => EgressChild
   /** Injected by tests; production builds an {@link FfmpegPushReader}. */
@@ -364,6 +426,8 @@ interface EgressEntry {
   readonly handle: EgressTranscode
   /** Non-null for the `fragments` transport — what its consumers subscribe to. */
   readonly fragments: Fmp4FragmentPlane | null
+  /** Non-null for the JPEG live transport — the newest frame and its sequence. */
+  readonly jpeg?: JpegFramePlane | null
   refcount: number
   releaseTimer: NodeJS.Timeout | null
 }
@@ -414,6 +478,14 @@ interface ResolvedEgressSource {
   readonly width: number
   readonly height: number
   readonly facts: EgressSourceFacts
+}
+
+/** The part of a request that names a source — all `resolveSource` reads. */
+type SourceRequest = Pick<EgressTranscodeRequest, 'deviceId' | 'source'>
+
+/** The sharing key of a JPEG live child: (device, slot, width, fps), never the intent. */
+export function jpegFrameSharingKey(request: JpegFrameRequest): string {
+  return `egress:jpeg:${String(request.deviceId)}:${request.slot}:${String(request.width)}:${String(request.fps)}`
 }
 
 const DEFAULT_RELEASE_GRACE_MS = 5_000
@@ -556,6 +628,168 @@ export class EgressTranscodeManager {
   }
 
   /**
+   * Acquire a live JPEG picture — the fourth transport, for a consumer that
+   * cannot take WebRTC (a watch, a widget, a notification extension). Same map,
+   * same refcount, same release grace, same liveness removal as the others;
+   * released through the same {@link release}.
+   *
+   * Keyed `(device, slot, width, fps)` and nothing else: `liveIntent` decides
+   * only whether a SLEEPING battery camera may be woken to START the child, so
+   * it is not part of the key — a second consumer joins a running child whatever
+   * it carries, and one without intent can never start (and so wake) one.
+   *
+   * In-process, like fragments: the plane is a live object. The hub-facing
+   * surface is the `jpeg` data plane, which holds the lease.
+   */
+  async acquireJpegFrames(request: JpegFrameRequest): Promise<JpegFrameHandle> {
+    const key = jpegFrameSharingKey(request)
+    const entry = this.share(await this.entryForStart(key, () => this.startJpegChild(key, request)))
+    if (entry.jpeg === undefined || entry.jpeg === null) {
+      // Unreachable by construction — the key names the transport — and stated
+      // rather than asserted with `!`.
+      throw new Error(`acquireJpegFrames: entry ${key} has no JPEG plane`)
+    }
+    return { pipelineKey: key, plane: entry.jpeg }
+  }
+
+  private async startJpegChild(key: string, request: JpegFrameRequest): Promise<EgressEntry> {
+    const { deviceId } = request
+    const refuse = (reason: JpegLiveRefusalReason, detail: string): JpegLiveRefusedError => {
+      this.opts.logger.warn('jpeg live: refused', {
+        tags: { deviceId },
+        meta: {
+          pipelineKey: key,
+          reason,
+          detail,
+          slot: request.slot,
+          liveIntent: request.liveIntent,
+        },
+      })
+      return new JpegLiveRefusedError(deviceId, reason, detail)
+    }
+
+    const hit = resolveTierSlot(this.opts.profileSlots?.(deviceId) ?? [], deviceId, request.slot)
+    if (hit === null)
+      throw refuse('no-source', `no profile slot is assigned (asked ${request.slot})`)
+
+    const admission = await (this.opts.jpegAdmission?.({
+      deviceId,
+      camStreamId: hit.camStreamId,
+      liveIntent: request.liveIntent,
+    }) ?? Promise.resolve<JpegAdmission>({ admit: true }))
+    if (!admission.admit) throw refuse(admission.reason, admission.detail)
+
+    await this.opts.prepareJpegSource?.(deviceId, hit.camStreamId)
+    let source: ResolvedEgressSource
+    try {
+      source = this.resolveSource({
+        deviceId,
+        source: { kind: 'cam-stream', camStreamId: hit.camStreamId },
+      })
+    } catch (err) {
+      throw refuse('source-unavailable', errMsg(err))
+    }
+    await this.awaitSourceMedia(deviceId, key, source)
+
+    const brokerId = `egress:${deviceId}:${randomUUID().slice(0, 8)}`
+    const plane = new JpegFramePlane()
+    const spec: JpegChildSpec = {
+      brokerId,
+      deviceId,
+      sourceUrl: source.url,
+      width: request.width,
+      fps: request.fps,
+      plane,
+      onDied: (error) => this.onChildDied(key, error),
+    }
+    let child: EgressChild
+    try {
+      child = this.createJpegChild(spec)
+    } catch (err) {
+      plane.end('the jpeg child could not be created')
+      throw refuse('producer-failed', errMsg(err))
+    }
+    try {
+      await child.start()
+    } catch (err) {
+      plane.end('the jpeg child failed to start')
+      throw refuse('producer-failed', errMsg(err))
+    }
+    const entry: EgressEntry = {
+      key,
+      deviceId,
+      child,
+      localUrl: '',
+      dialable: false,
+      fragments: null,
+      jpeg: plane,
+      handle: {
+        url: '',
+        pipelineKey: key,
+        videoCodec: 'H264',
+        resolution: { width: request.width, height: source.height },
+        transcoded: true,
+        camStreamId: null,
+        encoder: 'mjpeg',
+        decodeHwAccel: null,
+      },
+      refcount: 0,
+      releaseTimer: null,
+    }
+    this.entries.set(key, entry)
+    this.opts.logger.info('jpeg live: started', {
+      tags: { deviceId },
+      meta: {
+        pipelineKey: key,
+        brokerId,
+        slot: request.slot,
+        resolvedStream: hit.camStreamId,
+        width: request.width,
+        fps: request.fps,
+        sourceUrl: maskUrlCredentials(source.url),
+      },
+    })
+    return entry
+  }
+
+  private createJpegChild(spec: JpegChildSpec): EgressChild {
+    if (this.opts.createJpegChild) return this.opts.createJpegChild(spec)
+    const ffmpegBinaryPath = requireBrokerFfmpeg(this.opts.ffmpegConfig().binaryPath, {
+      logger: this.opts.logger,
+      deviceId: spec.deviceId,
+      purpose: 'jpeg live',
+      ...(this.opts.onFfmpegMissing === undefined ? {} : { onMissing: this.opts.onFfmpegMissing }),
+    })
+    const child = new JpegFrameChild(
+      {
+        logger: this.opts.logger.child('jpeg-live'),
+        ffmpegBinaryPath,
+        spawnFn: this.opts.spawnFn ?? defaultFfmpegSpawn,
+        ...(this.opts.jpegFirstFrameTimeoutMs === undefined
+          ? {}
+          : { firstFrameTimeoutMs: this.opts.jpegFirstFrameTimeoutMs }),
+        onChildExit: spec.onDied,
+      },
+      {
+        sourceId: spec.brokerId,
+        deviceId: spec.deviceId,
+        sourceUrl: spec.sourceUrl,
+        width: spec.width,
+        fps: spec.fps,
+        plane: spec.plane,
+      },
+    )
+    return {
+      start: async () => {
+        await child.start()
+        return ''
+      },
+      stop: () => child.stop(),
+      decodeHwAccel: () => null,
+    }
+  }
+
+  /**
    * `source` ("whatever the source speaks") is an operator-profile codec, not an
    * egress one. It is resolved HERE, once, against the source stream's declared
    * codec, so the sharing key, the copy decision, the published record and the
@@ -588,7 +822,21 @@ export class EgressTranscodeManager {
     const inflight = this.pending.get(key)
     if (inflight) return inflight
 
-    const start = this.startChild(key, request, delivery)
+    return this.entryForStart(key, () => this.startChild(key, request, delivery))
+  }
+
+  /** The single-flight half of {@link entryFor}, shared by every transport. */
+  private async entryForStart(
+    key: string,
+    begin: () => Promise<EgressEntry>,
+  ): Promise<EgressEntry> {
+    const existing = this.entries.get(key)
+    if (existing) return existing
+
+    const inflight = this.pending.get(key)
+    if (inflight) return inflight
+
+    const start = begin()
     this.pending.set(key, start)
     try {
       return await start
@@ -1040,7 +1288,7 @@ export class EgressTranscodeManager {
   }
 
   /** The cam stream a request resolves to, or `null` when it names none. */
-  private resolvedCamStreamId(request: EgressTranscodeRequest): string | null {
+  private resolvedCamStreamId(request: SourceRequest): string | null {
     return request.source.kind === 'profile'
       ? this.opts.resolveProfileSource(request.deviceId, request.source.profile)
       : request.source.camStreamId
@@ -1604,7 +1852,7 @@ export class EgressTranscodeManager {
     })
   }
 
-  private resolveSource(request: EgressTranscodeRequest): ResolvedEgressSource {
+  private resolveSource(request: SourceRequest): ResolvedEgressSource {
     const deviceId = request.deviceId
     const camStreamId = this.resolvedCamStreamId(request)
     if (camStreamId === null || camStreamId === undefined || camStreamId.length === 0) {

@@ -150,6 +150,35 @@ A link is a bearer of its own: it stays valid until it expires (2-12 h) even aft
 blocked or removed, the same trade-off as D720. A REMOVED item stops serving at once, because the
 delegated file and subtitle handlers look the item up on every request.
 
+## A signed JPEG live link for a watch or a widget: stream-broker `jpeg`
+
+A surface that cannot run WebRTC (a watch, a widget, a notification extension) asks for a camera's
+low-rate picture as plain JPEGs. `cameraStreams.getJpegLiveGrant({ deviceId, slot = 'low', width =
+320, fps = 2, liveIntent? })` returns `{ url, expiresAt, slot, width, fps, liveIntent }`; `url` is a
+root-relative path on the `public` stream-broker plane `/addon/stream-broker/jpeg/<deviceId>.jpg?slot&w&fps[&intent=1]&exp&sig`.
+The method sits on the device-scope `camera-streams` cap (role `device`, access `view`), not on the
+system-scope `stream-broker` cap: a device grant can never reach a system-scope method, so there a
+scoped user could not have minted one. The signature is the snapshot link plane's (`signExpiringUrl`,
+`?exp&sig`, expiry rounded up to a minute so a re-mint is byte-identical, one `404` for every
+refusal) over `(device, slot, width, fps, liveIntent)`; the secret is a stream-broker hidden-state
+secret (`secretStatePaths`, keychain), never the snapshot addon's.
+
+The holder polls `GET <url>&after=<seq>` (or `If-None-Match: "<seq>"`). One request is one frame, no
+multipart: it is answered at once with the newest frame past `after`, otherwise it parks up to 8 s
+for the next one, then `304` (`204` for a poller holding nothing). `ETag` and `X-Frame-Seq` carry
+the sequence. A producer that ends answers `503`; a refusal answers `503` with
+`X-Jpeg-Live-Refusal: battery-asleep | battery-unavailable | source-unavailable | producer-failed`
+and `Retry-After`, or `404` for a camera with no slot.
+
+The producer is `EgressTranscodeManager.acquireJpegFrames`, the third in-process transport next to
+`acquireFragments`: ONE ffmpeg child per `(device, slot, width, fps)` (`fps` + `scale` + `mjpeg` to
+`image2pipe`), refcounted through the same `releaseEgressTranscode`, keeping only the newest JPEG and
+a sequence (no queue: a slow poller is served the newest picture, never a backlog; D9/D18 hold, no
+frame leaves the process). The plane holds one lease per key and releases it after 10 s with no poll
+and no parked poller. A sleeping battery camera is refused unless the link was minted with
+`liveIntent` (signed, so a holder cannot add it); only then is it woken, through
+`wakeBatteryDeviceOnPlay`. Each acquire, release and refusal logs with `tags: { deviceId }`.
+
 ## Streaming
 
 `packages/addon-pipeline/src/stream-broker/` does RTSP read, pre-buffer, WebRTC and

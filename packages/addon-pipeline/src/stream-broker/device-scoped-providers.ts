@@ -1,5 +1,7 @@
 import { makeSourceBrokerId, rankStreams } from '@dominevo/types'
 import type {
+  JpegLiveGrant,
+  JpegLiveGrantRequest,
   CameraStream,
   ProfileSlot,
   CamProfile,
@@ -72,8 +74,9 @@ const PROVIDER_PREFIX_DEFAULTS: readonly string[] = ['native:']
 
 /**
  * Device-scoped facade over the broker's cam-stream registry.
- * Implements `cameraStreamsCapability` (reads only — every mutation
- * lives on the system-scope `stream-broker` cap).
+ * Implements `cameraStreamsCapability` (reads, plus the JPEG live grant —
+ * a signed link to a picture, minting nothing durable; every mutation lives
+ * on the system-scope `stream-broker` cap).
  */
 export class CameraStreamsProvider {
   constructor(private readonly manager: StreamBrokerManager) {}
@@ -91,6 +94,10 @@ export class CameraStreamsProvider {
     hostname?: string
   }): Promise<readonly RtspRestreamEntry[]> {
     return this.manager.getRtspEntriesForDevice(input.deviceId, input.hostname)
+  }
+
+  async getJpegLiveGrant(input: JpegLiveGrantRequest): Promise<JpegLiveGrant> {
+    return this.manager.getJpegLiveGrant(input)
   }
 
   async getProfileRtspEntries(input: {
