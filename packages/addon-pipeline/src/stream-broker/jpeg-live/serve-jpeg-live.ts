@@ -55,14 +55,12 @@ export function createJpegSecretProvider(
   logger: IScopedLogger,
 ): () => Promise<string | null> {
   let cached: string | null = null
-  return async () => {
-    if (cached !== null) return cached
+  let inflight: Promise<string | null> | null = null
+
+  const establish = async (): Promise<string | null> => {
     try {
       const stored = await state.get()
-      if (stored !== '') {
-        cached = stored
-        return stored
-      }
+      if (stored !== '') return stored
       const minted = randomUUID().replace(/-/g, '')
       await state.set(minted)
       // The read-back is the gate: a store that did not take the write must not
@@ -74,7 +72,6 @@ export function createJpegSecretProvider(
         })
         return null
       }
-      cached = minted
       return minted
     } catch (err) {
       logger.warn('jpeg live: could not establish the signing secret', {
@@ -82,6 +79,18 @@ export function createJpegSecretProvider(
       })
       return null
     }
+  }
+
+  return async () => {
+    if (cached !== null) return cached
+    // Single-flight: concurrent first calls share ONE mint, or two of them
+    // would each write a secret and sign with the loser's.
+    inflight ??= establish().finally(() => {
+      inflight = null
+    })
+    const secret = await inflight
+    if (secret !== null) cached = secret
+    return secret
   }
 }
 

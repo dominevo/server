@@ -57,6 +57,29 @@ describe('the jpeg signing secret', () => {
   })
 })
 
+describe('the jpeg signing secret — concurrent first calls', () => {
+  it('share ONE mint, not one each', async () => {
+    let value = ''
+    let writes = 0
+    const state: JpegSecretState = {
+      get: async () => {
+        await new Promise((r) => setTimeout(r, 5))
+        return value
+      },
+      set: async (next) => {
+        writes += 1
+        await new Promise((r) => setTimeout(r, 5))
+        value = next
+      },
+    }
+    const provider = createJpegSecretProvider(state, logger())
+    const results = await Promise.all([provider(), provider(), provider()])
+    expect(writes).toBe(1)
+    expect(new Set(results).size).toBe(1)
+    expect(results[0]).not.toBeNull()
+  })
+})
+
 describe('serveJpegLive', () => {
   function manager() {
     let minter: ((input: JpegLiveGrantRequest) => Promise<JpegLiveGrant>) | null = null

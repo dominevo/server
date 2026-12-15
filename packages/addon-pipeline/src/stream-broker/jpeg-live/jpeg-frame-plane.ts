@@ -23,6 +23,8 @@ export type JpegWaitResult =
   | { readonly kind: 'frame'; readonly frame: JpegFrame }
   | { readonly kind: 'timeout' }
   | { readonly kind: 'ended'; readonly reason: string }
+  /** The caller gave up (its connection closed): its waiter is gone. */
+  | { readonly kind: 'aborted' }
 
 interface Waiter {
   readonly after: number
@@ -72,7 +74,7 @@ export class JpegFramePlane {
    * as soon as one is published, `timeout` after `timeoutMs`, or `ended` when
    * the producer is gone.
    */
-  waitForNext(after: number, timeoutMs: number): Promise<JpegWaitResult> {
+  waitForNext(after: number, timeoutMs: number, signal?: AbortSignal): Promise<JpegWaitResult> {
     const latest = this.latestFrame
     if (latest !== null && latest.seq > after) {
       return Promise.resolve({ kind: 'frame', frame: latest })
@@ -80,17 +82,28 @@ export class JpegFramePlane {
     if (this.endedReason !== null) {
       return Promise.resolve({ kind: 'ended', reason: this.endedReason })
     }
+    if (signal?.aborted === true) return Promise.resolve({ kind: 'aborted' })
     return new Promise<JpegWaitResult>((resolve) => {
+      const onAbort = (): void => {
+        clearTimeout(waiter.timer)
+        this.waiters.delete(waiter)
+        resolve({ kind: 'aborted' })
+      }
       const waiter: Waiter = {
         after,
-        resolve,
+        resolve: (result) => {
+          signal?.removeEventListener('abort', onAbort)
+          resolve(result)
+        },
         timer: setTimeout(() => {
           this.waiters.delete(waiter)
+          signal?.removeEventListener('abort', onAbort)
           resolve({ kind: 'timeout' })
         }, timeoutMs),
       }
       waiter.timer.unref?.()
       this.waiters.add(waiter)
+      signal?.addEventListener('abort', onAbort, { once: true })
     })
   }
 

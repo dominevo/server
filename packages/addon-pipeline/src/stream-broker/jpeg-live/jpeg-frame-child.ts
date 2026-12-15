@@ -120,6 +120,9 @@ export class JpegFrameChild {
         else resolve()
       }
       const timer = setTimeout(() => {
+        // Stopped BEFORE the kill: the exit it causes is the start failing, not
+        // a live child dying, and must not be reported as one.
+        this.stopped = true
         settle(new Error(`jpeg live child: no frame within ${String(timeoutMs)}ms`))
         this.killChild()
       }, timeoutMs)
@@ -144,9 +147,12 @@ export class JpegFrameChild {
             tags: { deviceId: this.args.deviceId },
             meta: { sourceId: this.args.sourceId, framesOut: this.framesOut, reason: fault },
           })
+          const wasLive = settled && !this.stopped
+          // Stopped before the kill, so the exit it causes is not a second death.
+          this.stopped = true
           this.killChild()
           if (!settled) settle(error)
-          else if (!this.stopped) {
+          else if (wasLive) {
             this.args.plane.end('the jpeg child produced unsplittable output')
             this.deps.onChildExit?.(error)
           }

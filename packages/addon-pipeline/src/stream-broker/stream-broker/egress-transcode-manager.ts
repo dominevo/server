@@ -138,6 +138,10 @@ import { isDecodeBackendFailure } from './decode-failure-attribution.js'
 import { deliveredGeometry } from './egress-geometry.js'
 import { JpegFrameChild } from '../jpeg-live/jpeg-frame-child.js'
 import { JpegFramePlane } from '../jpeg-live/jpeg-frame-plane.js'
+import {
+  JPEG_LIVE_MAX_CHILDREN_PER_DEVICE,
+  JPEG_LIVE_MAX_CHILDREN_PER_NODE,
+} from '../jpeg-live/jpeg-live-limits.js'
 import { JpegLiveRefusedError, type JpegLiveRefusalReason } from '../jpeg-live/jpeg-live-errors.js'
 import { resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
 import { waitForSourceMedia } from './egress-source-readiness.js'
@@ -570,6 +574,8 @@ export class EgressTranscodeManager {
   private readonly entries = new Map<string, EgressEntry>()
   /** In-flight starts, keyed by sharing key — concurrent acquires share one. */
   private readonly pending = new Map<string, Promise<EgressEntry>>()
+  /** JPEG children being STARTED, key -> device: counted by the budget before they are entries. */
+  private readonly jpegStarting = new Map<string, number>()
   private readonly releaseGraceMs: number
 
   /** Live egress transcodes (ffmpeg children), for the `[broker-mem]` probe. */
@@ -671,6 +677,52 @@ export class EgressTranscodeManager {
     const hit = resolveTierSlot(this.opts.profileSlots?.(deviceId) ?? [], deviceId, request.slot)
     if (hit === null)
       throw refuse('no-source', `no profile slot is assigned (asked ${request.slot})`)
+
+    // The ffmpeg budget comes BEFORE the admission gate, so a refused request
+    // never wakes a battery camera. The key is reserved while it starts: a
+    // burst of distinct keys cannot all pass the check before any is an entry.
+    const capacity = this.jpegCapacityRefusal(key, deviceId)
+    if (capacity !== null) throw refuse('capacity', capacity)
+    this.jpegStarting.set(key, deviceId)
+    try {
+      return await this.startJpegChildReserved(key, request, hit.camStreamId, refuse)
+    } finally {
+      this.jpegStarting.delete(key)
+    }
+  }
+
+  /** Why a NEW jpeg child may not start, or null. Counts running and starting children. */
+  private jpegCapacityRefusal(key: string, deviceId: number): string | null {
+    let node = 0
+    let device = 0
+    const count = (otherKey: string, otherDevice: number): void => {
+      if (otherKey === key) return
+      node += 1
+      if (otherDevice === deviceId) device += 1
+    }
+    for (const [entryKey, entry] of this.entries) {
+      if (entry.jpeg !== undefined && entry.jpeg !== null) count(entryKey, entry.deviceId)
+    }
+    for (const [startingKey, startingDevice] of this.jpegStarting) {
+      count(startingKey, startingDevice)
+    }
+    if (device >= JPEG_LIVE_MAX_CHILDREN_PER_DEVICE) {
+      return `this camera already has ${String(device)} jpeg children (max ${String(JPEG_LIVE_MAX_CHILDREN_PER_DEVICE)})`
+    }
+    if (node >= JPEG_LIVE_MAX_CHILDREN_PER_NODE) {
+      return `this node already runs ${String(node)} jpeg children (max ${String(JPEG_LIVE_MAX_CHILDREN_PER_NODE)})`
+    }
+    return null
+  }
+
+  private async startJpegChildReserved(
+    key: string,
+    request: JpegFrameRequest,
+    camStreamId: string,
+    refuse: (reason: JpegLiveRefusalReason, detail: string) => JpegLiveRefusedError,
+  ): Promise<EgressEntry> {
+    const { deviceId } = request
+    const hit = { camStreamId }
 
     const admission = await (this.opts.jpegAdmission?.({
       deviceId,

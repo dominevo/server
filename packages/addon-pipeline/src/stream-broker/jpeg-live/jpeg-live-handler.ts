@@ -37,6 +37,10 @@ import type { JpegFrame } from './jpeg-frame-plane.js'
 export const JPEG_LIVE_LONG_POLL_MS = 8_000
 /** Idle time after which an unpolled lease is released. */
 export const JPEG_LIVE_IDLE_RELEASE_MS = 10_000
+/** A peer that has not taken a whole frame this long after it was written is cut. */
+export const JPEG_LIVE_WRITE_DEADLINE_MS = 10_000
+/** At most one "link refused" line per window: a public route is not a log oracle either. */
+export const JPEG_LIVE_REFUSAL_LOG_WINDOW_MS = 10_000
 
 export interface JpegLiveHandlerDeps {
   readonly logger: IScopedLogger
@@ -47,6 +51,8 @@ export interface JpegLiveHandlerDeps {
   readonly now?: () => number
   readonly longPollMs?: number
   readonly idleReleaseMs?: number
+  readonly writeDeadlineMs?: number
+  readonly refusalLogWindowMs?: number
 }
 
 export interface JpegLiveHandler {
@@ -90,6 +96,8 @@ export function createJpegLiveHandler(deps: JpegLiveHandlerDeps): JpegLiveHandle
   const now = deps.now ?? Date.now
   const longPollMs = deps.longPollMs ?? JPEG_LIVE_LONG_POLL_MS
   const idleReleaseMs = deps.idleReleaseMs ?? JPEG_LIVE_IDLE_RELEASE_MS
+  const writeDeadlineMs = deps.writeDeadlineMs ?? JPEG_LIVE_WRITE_DEADLINE_MS
+  const refusalLogWindowMs = deps.refusalLogWindowMs ?? JPEG_LIVE_REFUSAL_LOG_WINDOW_MS
   const leases = new Map<string, Lease>()
   const acquiring = new Map<string, Promise<Lease>>()
 
@@ -158,7 +166,39 @@ export function createJpegLiveHandler(deps: JpegLiveHandlerDeps): JpegLiveHandle
     }
   }
 
-  const sendFrame = (req: IncomingMessage, res: ServerResponse, frame: JpegFrame): void => {
+  const logExit = (
+    claims: JpegLiveLinkClaims,
+    outcome: string,
+    meta: Record<string, unknown> = {},
+  ): void => {
+    deps.logger.debug('jpeg live: request answered', {
+      tags: { deviceId: claims.deviceId },
+      meta: { outcome, slot: claims.slot, width: claims.width, fps: claims.fps, ...meta },
+    })
+  }
+
+  // A forged, expired or malformed link is one line per window, with a count
+  // of the ones suppressed — never the url or the signature, and never which of
+  // the three it was (the answer does not say either).
+  let lastRefusedLogAt = Number.NEGATIVE_INFINITY
+  let suppressedRefusals = 0
+  const logRefusedLink = (): void => {
+    const at = now()
+    if (at - lastRefusedLogAt < refusalLogWindowMs) {
+      suppressedRefusals += 1
+      return
+    }
+    deps.logger.debug('jpeg live: link refused', { meta: { suppressed: suppressedRefusals } })
+    lastRefusedLogAt = at
+    suppressedRefusals = 0
+  }
+
+  const sendFrame = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    claims: JpegLiveLinkClaims,
+    frame: JpegFrame,
+  ): void => {
     res.writeHead(200, {
       'Content-Type': 'image/jpeg',
       'Content-Length': String(frame.data.length),
@@ -168,14 +208,27 @@ export function createJpegLiveHandler(deps: JpegLiveHandlerDeps): JpegLiveHandle
       // A live picture: a shared cache must never serve yesterday's frame.
       'Cache-Control': 'private, no-store',
     })
+    // A peer that never drains must not hold a frame in memory for ever: the
+    // frame is whole in the socket's buffer or the peer is cut.
+    const deadline = setTimeout(() => {
+      if (res.writableFinished) return
+      deps.logger.warn('jpeg live: peer did not drain', {
+        tags: { deviceId: claims.deviceId },
+        meta: { bytes: frame.data.length, deadlineMs: writeDeadlineMs },
+      })
+      res.destroy()
+    }, writeDeadlineMs)
+    deadline.unref?.()
+    const clear = (): void => clearTimeout(deadline)
+    res.once('finish', clear)
+    res.once('close', clear)
     res.end(req.method === 'HEAD' ? undefined : frame.data)
+    logExit(claims, 'frame', { seq: frame.seq, bytes: frame.data.length })
   }
 
   const handler: DataPlaneHandler = async (req, res) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      res.writeHead(405, { Allow: 'GET, HEAD' }).end()
-      return
-    }
+    // The signature is checked FIRST, whatever the method: an unsigned caller
+    // learns nothing about the route, not even which methods it takes.
     const secret = await deps.secret()
     const parsed =
       secret === null
@@ -184,51 +237,80 @@ export function createJpegLiveHandler(deps: JpegLiveHandlerDeps): JpegLiveHandle
     if (parsed === null) {
       // One answer for malformed, unsigned, forged and expired alike: a public
       // route must not be a signature oracle.
+      logRefusedLink()
       res.writeHead(404).end()
+      return
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { Allow: 'GET, HEAD' }).end()
       return
     }
     const { claims } = parsed
     const header = req.headers['if-none-match']
     const after = Math.max(parsed.after, seqFromEtag(Array.isArray(header) ? header[0] : header))
 
-    let lease: Lease
+    // The peer going away frees its parked waiter at once, instead of at the
+    // end of the long poll.
+    const gone = new AbortController()
+    const onClose = (): void => {
+      // `req` also emits `close` when the request is merely consumed: only a
+      // dead socket with an unfinished response is a departure.
+      if (!res.writableFinished && (res.socket?.destroyed ?? true)) gone.abort()
+    }
+    req.once('close', onClose)
+    res.once('close', onClose)
     try {
-      lease = await leaseFor(claims)
-    } catch (err) {
-      if (err instanceof JpegLiveRefusedError) {
-        res.writeHead(refusalStatus(err), {
-          'X-Jpeg-Live-Refusal': err.reason,
-          'Retry-After': '5',
-          'Cache-Control': 'no-store',
+      let lease: Lease
+      try {
+        lease = await leaseFor(claims)
+      } catch (err) {
+        if (err instanceof JpegLiveRefusedError) {
+          logExit(claims, 'refusal', { reason: err.reason })
+          res.writeHead(refusalStatus(err), {
+            'X-Jpeg-Live-Refusal': err.reason,
+            'Retry-After': '5',
+            'Cache-Control': 'no-store',
+          })
+          res.end()
+          return
+        }
+        deps.logger.error('jpeg live: acquiring the producer failed', {
+          tags: { deviceId: claims.deviceId },
+          meta: { error: errMsg(err) },
         })
-        res.end()
+        logExit(claims, 'refusal', { reason: 'producer-failed' })
+        res.writeHead(503, { 'X-Jpeg-Live-Refusal': 'producer-failed', 'Retry-After': '5' }).end()
         return
       }
-      deps.logger.error('jpeg live: acquiring the producer failed', {
-        tags: { deviceId: claims.deviceId },
-        meta: { error: errMsg(err) },
-      })
-      res.writeHead(503, { 'X-Jpeg-Live-Refusal': 'producer-failed', 'Retry-After': '5' }).end()
-      return
-    }
 
-    const result = await lease.handle.plane.waitForNext(after, longPollMs)
-    lease.lastTouchAt = now()
-    if (result.kind === 'frame') {
-      sendFrame(req, res, result.frame)
-      return
+      const result = await lease.handle.plane.waitForNext(after, longPollMs, gone.signal)
+      lease.lastTouchAt = now()
+      if (result.kind === 'aborted') {
+        logExit(claims, 'abort')
+        return
+      }
+      if (result.kind === 'frame') {
+        sendFrame(req, res, claims, result.frame)
+        return
+      }
+      if (result.kind === 'ended') {
+        void dropLease(leaseKey(claims), 'producer-ended')
+        logExit(claims, 'refusal', { reason: 'producer-ended' })
+        res.writeHead(503, { 'X-Jpeg-Live-Refusal': 'producer-failed', 'Retry-After': '2' }).end()
+        return
+      }
+      // Nothing newer inside the window.
+      if (after > 0) {
+        logExit(claims, '304')
+        res.writeHead(304, { ETag: etagOf(after), 'Cache-Control': 'private, no-store' }).end()
+        return
+      }
+      logExit(claims, '204')
+      res.writeHead(204, { 'Cache-Control': 'no-store' }).end()
+    } finally {
+      req.off('close', onClose)
+      res.off('close', onClose)
     }
-    if (result.kind === 'ended') {
-      void dropLease(leaseKey(claims), 'producer-ended')
-      res.writeHead(503, { 'X-Jpeg-Live-Refusal': 'producer-failed', 'Retry-After': '2' }).end()
-      return
-    }
-    // Nothing newer inside the window.
-    if (after > 0) {
-      res.writeHead(304, { ETag: etagOf(after), 'Cache-Control': 'private, no-store' }).end()
-      return
-    }
-    res.writeHead(204, { 'Cache-Control': 'no-store' }).end()
   }
 
   return {

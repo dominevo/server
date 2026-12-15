@@ -179,6 +179,12 @@ and no parked poller. A sleeping battery camera is refused unless the link was m
 `liveIntent` (signed, so a holder cannot add it); only then is it woken, through
 `wakeBatteryDeviceOnPlay`. Each acquire, release and refusal logs with `tags: { deviceId }`.
 
+The ffmpeg budget is two children per camera and twelve per node (`jpeg-live-limits.ts`), counted
+before the admission gate and including children still starting; beyond it the request is refused
+`503` with `X-Jpeg-Live-Refusal: capacity`. A poller that closes its connection frees its parked
+waiter at once, and a peer that does not take a frame within 10 s is destroyed. The signature is
+checked before the method (`404` before `405`).
+
 ## Streaming
 
 `packages/addon-pipeline/src/stream-broker/` does RTSP read, pre-buffer, WebRTC and

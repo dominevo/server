@@ -565,7 +565,7 @@ export const JPEG_LIVE_MAX_FPS = 5
 
 export const JpegLiveGrantRequestSchema = z.object({
   /** Top-level so the device-scope gate sees it: a non-admin is limited to their cameras. */
-  deviceId: z.number().int().nonnegative(),
+  deviceId: z.number().int().positive(),
   /** Which slot feeds the picture. `low` by default: a watch never needs the big one. */
   slot: CamProfileSchema.default('low'),
   /** Width of the delivered picture. Snapped UP to the next rung of the ladder. */

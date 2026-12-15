@@ -14,6 +14,8 @@ export type JpegLiveRefusalReason =
   | 'source-unavailable'
   /** The pinned ffmpeg is missing or the child could not start. */
   | 'producer-failed'
+  /** The per-camera or per-node ffmpeg budget is spent. */
+  | 'capacity'
 
 export class JpegLiveRefusedError extends Error {
   readonly reason: JpegLiveRefusalReason

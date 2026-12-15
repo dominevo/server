@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { FakeFfmpegChild, makeSpawnFn } from '../../../__tests__/support/spawn-fake-child.js'
 import { JpegLiveRefusedError } from '../../jpeg-live/jpeg-live-errors.js'
+import { JPEG_LIVE_MAX_CHILDREN_PER_NODE } from '../../jpeg-live/jpeg-live-limits.js'
 import {
   EgressTranscodeManager,
   type EgressTranscodeManagerOptions,
@@ -51,17 +52,17 @@ function harness(over: Partial<EgressTranscodeManagerOptions> = {}) {
   const log = logger()
   const manager = new EgressTranscodeManager({
     logger: log,
-    cameraStreamLookup: () => [
+    cameraStreamLookup: (deviceId) => [
       CameraStreamSchema.parse({
         camStreamId: 'native:sub',
-        deviceId: 101,
+        deviceId,
         kind: 'pull-rtsp',
         url: 'rtsp://cam/sub',
         codec: 'h264',
         resolution: { width: 640, height: 360 },
       }),
     ],
-    profileSlots: () => [SLOT_LOW],
+    profileSlots: (deviceId) => [{ ...SLOT_LOW, deviceId, brokerId: `${String(deviceId)}/low` }],
     resolveProfileSource: () => 'native:sub',
     rtspEntryLookup: (brokerId) => ({ url: `rtsp://127.0.0.1:8554/tok-${brokerId}` }),
     ffmpegConfig: () => ({ binaryPath: 'ffmpeg', hwAccel: 'copy', threadCount: 0 }),
@@ -113,11 +114,11 @@ describe('acquireJpegFrames', () => {
     expect(a.pipelineKey).toBe(b.pipelineKey)
   })
 
-  it('gives another width or fps its own child', async () => {
+  it('gives another width or another camera its own child', async () => {
     const h = harness()
     const a = await h.manager.acquireJpegFrames(request())
     const b = await h.manager.acquireJpegFrames(request({ width: 640 }))
-    const c = await h.manager.acquireJpegFrames(request({ fps: 4 }))
+    const c = await h.manager.acquireJpegFrames(request({ deviceId: 202 }))
     expect(h.children).toHaveLength(3)
     expect(new Set([a.pipelineKey, b.pipelineKey, c.pipelineKey]).size).toBe(3)
   })
@@ -183,5 +184,55 @@ describe('acquireJpegFrames', () => {
       'jpeg live: started',
       expect.objectContaining({ tags: { deviceId: 101 } }),
     )
+  })
+
+  describe('the ffmpeg budget', () => {
+    it('refuses a third child for one device, naming capacity, and logs it against the device', async () => {
+      const h = harness()
+      await h.manager.acquireJpegFrames(request({ width: 160 }))
+      await h.manager.acquireJpegFrames(request({ width: 240 }))
+      const failure = await h.manager
+        .acquireJpegFrames(request({ width: 320 }))
+        .catch((e: unknown) => e)
+      expect(failure).toMatchObject({ reason: 'capacity' })
+      expect(h.children).toHaveLength(2)
+      expect(h.log.warn).toHaveBeenCalledWith(
+        'jpeg live: refused',
+        expect.objectContaining({ tags: { deviceId: 101 } }),
+      )
+      // A third consumer of an EXISTING key is not a new child.
+      await h.manager.acquireJpegFrames(request({ width: 160 }))
+      expect(h.children).toHaveLength(2)
+    })
+
+    it('refuses a child beyond the node budget, and frees the slot on release', async () => {
+      const h = harness()
+      const held: string[] = []
+      for (let device = 1; device <= JPEG_LIVE_MAX_CHILDREN_PER_NODE; device += 1) {
+        held.push((await h.manager.acquireJpegFrames(request({ deviceId: device }))).pipelineKey)
+      }
+      expect(h.children).toHaveLength(JPEG_LIVE_MAX_CHILDREN_PER_NODE)
+      const failure = await h.manager
+        .acquireJpegFrames(request({ deviceId: 99 }))
+        .catch((e: unknown) => e)
+      expect(failure).toMatchObject({ reason: 'capacity' })
+      expect(h.log.warn).toHaveBeenCalledWith(
+        'jpeg live: refused',
+        expect.objectContaining({ tags: { deviceId: 99 } }),
+      )
+      await h.manager.release({ pipelineKey: held[0]! })
+      await new Promise((r) => setTimeout(r, 10))
+      await h.manager.acquireJpegFrames(request({ deviceId: 99 }))
+      expect(h.children).toHaveLength(JPEG_LIVE_MAX_CHILDREN_PER_NODE + 1)
+    })
+
+    it('counts children still STARTING, so a burst cannot overshoot the cap', async () => {
+      const h = harness()
+      const results = await Promise.allSettled(
+        [160, 240, 320, 480].map((width) => h.manager.acquireJpegFrames(request({ width }))),
+      )
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(2)
+      expect(h.children).toHaveLength(2)
+    })
   })
 })

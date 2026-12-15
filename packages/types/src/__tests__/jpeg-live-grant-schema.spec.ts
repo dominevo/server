@@ -26,6 +26,10 @@ describe('JpegLiveGrantRequestSchema', () => {
     expect(JpegLiveGrantRequestSchema.safeParse({ deviceId: 5, fps: 0 }).success).toBe(false)
   })
 
+  it('refuses device id 0', () => {
+    expect(JpegLiveGrantRequestSchema.safeParse({ deviceId: 0 }).success).toBe(false)
+  })
+
   it('shares the snapshot link plane ladder', () => {
     expect(JPEG_LIVE_WIDTH_LADDER).toEqual([160, 240, 320, 480, 640, 960])
   })

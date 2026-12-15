@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http'
+import { connect } from 'node:net'
 import type { DataPlaneHandler, IScopedLogger } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -68,6 +69,18 @@ async function get(
     headers: response.headers,
     body: bytes.length > 0 ? bytes : null,
   }
+}
+
+/** Serves `handler` and returns the absolute url for a handler-relative target. */
+async function baseUrl(handler: DataPlaneHandler, target: string): Promise<string> {
+  const server = createServer((req, res) => {
+    void handler(req, res)
+  })
+  servers.push(server)
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  const port = typeof address === 'object' && address !== null ? address.port : 0
+  return `http://127.0.0.1:${String(port)}${target}`
 }
 
 function setup(over: { acquire?: (r: JpegFrameRequest) => Promise<JpegFrameHandle> } = {}) {
@@ -199,5 +212,132 @@ describe('jpeg live handler', () => {
     expect(reply.status).toBe(503)
     await new Promise((r) => setTimeout(r, 5))
     expect(release).toHaveBeenCalled()
+  })
+
+  it('answers the signature (404) BEFORE the method (405)', async () => {
+    const { live } = setup()
+    const forged = await fetch(
+      await baseUrl(live.handler, '/101.jpg?slot=low&w=320&fps=2&exp=1&sig=00'),
+      {
+        method: 'POST',
+      },
+    )
+    expect(forged.status).toBe(404)
+    const signed = await fetch(await baseUrl(live.handler, url()), { method: 'POST' })
+    expect(signed.status).toBe(405)
+  })
+
+  it('logs a refused link once per window, at debug, with no url and no signature', async () => {
+    const log = logger()
+    const live = createJpegLiveHandler({
+      logger: log,
+      secret: async () => SECRET,
+      acquire: vi.fn(),
+      release: vi.fn(async () => undefined),
+    })
+    for (let i = 0; i < 5; i += 1)
+      await get(live.handler, '/101.jpg?slot=low&w=320&fps=2&exp=1&sig=deadbeef')
+    const calls = vi.mocked(log.debug).mock.calls.filter(([m]) => m === 'jpeg live: link refused')
+    expect(calls).toHaveLength(1)
+    expect(JSON.stringify(calls)).not.toMatch(/deadbeef|sig=|101\.jpg/)
+  })
+
+  it('names capacity as a typed 503 with Retry-After', async () => {
+    const { live } = setup({
+      acquire: async () => {
+        throw new JpegLiveRefusedError(101, 'capacity', 'full')
+      },
+    })
+    const reply = await get(live.handler, url())
+    expect(reply.status).toBe(503)
+    expect(reply.headers.get('x-jpeg-live-refusal')).toBe('capacity')
+    expect(reply.headers.get('retry-after')).toBe('5')
+  })
+
+  it('a client that aborts during the long poll frees its parked waiter at once and logs the abort', async () => {
+    const log = logger()
+    const plane = new JpegFramePlane()
+    const first = plane.publish(jpeg(1))
+    const live = createJpegLiveHandler({
+      logger: log,
+      secret: async () => SECRET,
+      acquire: async () => ({ pipelineKey: 'k:101', plane }),
+      release: vi.fn(async () => undefined),
+      longPollMs: 5_000,
+      idleReleaseMs: 60_000,
+    })
+    const target = await baseUrl(live.handler, url(CLAIMS, `&after=${String(first.seq)}`))
+    const controller = new AbortController()
+    const request = fetch(target, { signal: controller.signal }).catch(() => null)
+    for (let i = 0; i < 100 && plane.waiterCount === 0; i += 1)
+      await new Promise((r) => setTimeout(r, 2))
+    expect(plane.waiterCount).toBe(1)
+    controller.abort()
+    await request
+    for (let i = 0; i < 100 && plane.waiterCount > 0; i += 1)
+      await new Promise((r) => setTimeout(r, 2))
+    expect(plane.waiterCount).toBe(0)
+    expect(log.debug).toHaveBeenCalledWith(
+      'jpeg live: request answered',
+      expect.objectContaining({
+        tags: { deviceId: 101 },
+        meta: expect.objectContaining({ outcome: 'abort' }),
+      }),
+    )
+    await live.dispose()
+  })
+
+  it('logs each answered request once, with its outcome, at debug', async () => {
+    const log = logger()
+    const plane = new JpegFramePlane()
+    const frame = plane.publish(jpeg(1))
+    const live = createJpegLiveHandler({
+      logger: log,
+      secret: async () => SECRET,
+      acquire: async () => ({ pipelineKey: 'k:101', plane }),
+      release: vi.fn(async () => undefined),
+      longPollMs: 20,
+      idleReleaseMs: 60_000,
+    })
+    await get(live.handler, url())
+    await get(live.handler, url(), { 'if-none-match': `"${String(frame.seq)}"` })
+    const outcomes = vi
+      .mocked(log.debug)
+      .mock.calls.filter(([m]) => m === 'jpeg live: request answered')
+      .map(([, ctx]) => ctx?.meta?.['outcome'])
+    expect(outcomes).toEqual(['frame', '304'])
+    await live.dispose()
+  })
+
+  it('destroys a peer that does not drain a frame within the write deadline, and logs it', async () => {
+    const log = logger()
+    const plane = new JpegFramePlane()
+    plane.publish(Buffer.alloc(24 * 1024 * 1024, 7))
+    const live = createJpegLiveHandler({
+      logger: log,
+      secret: async () => SECRET,
+      acquire: async () => ({ pipelineKey: 'k:101', plane }),
+      release: vi.fn(async () => undefined),
+      writeDeadlineMs: 80,
+      idleReleaseMs: 60_000,
+    })
+    const server = createServer((req, res) => void live.handler(req, res))
+    servers.push(server)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const address = server.address()
+    const port = typeof address === 'object' && address !== null ? address.port : 0
+    const socket = connect(port, '127.0.0.1')
+    socket.pause()
+    socket.write(`GET ${url()} HTTP/1.1\r\nHost: x\r\n\r\n`)
+    for (let i = 0; i < 200; i += 1) {
+      if (vi.mocked(log.warn).mock.calls.some(([m]) => m === 'jpeg live: peer did not drain')) break
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    expect(log.warn).toHaveBeenCalledWith(
+      'jpeg live: peer did not drain',
+      expect.objectContaining({ tags: { deviceId: 101 } }),
+    )
+    socket.destroy()
+    await live.dispose()
   })
 })
