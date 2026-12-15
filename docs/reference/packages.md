@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.136 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.137 | the update itself | — |
 
 ## Framework (4)
 
@@ -33,7 +33,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.107 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
+| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.108 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
 | `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.62 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
 | `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.5 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor. |
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.9 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
@@ -46,11 +46,11 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-export-onvif` | `packages/addon-export-onvif` | 0.1.3 | addons dir | ExportOnvif — Dominevo addon. |
 | `@dominevo/addon-google-services` | `packages/addon-google-services` | 0.1.5 | addons dir | Google — Google brokers (OAuth2): Calendar as calendar-source, Gmail send as smtp-provider. |
 | `@dominevo/addon-import-alexa` | `packages/addon-import-alexa` | 0.1.5 | addons dir | Alexa device-import provider for Dominevo — imports the smart-home devices in a user's Alexa account via the unofficial alexa-remote2 cookie/token client (the inverse of the Alexa exporter) |
-| `@dominevo/addon-matter-broker` | `packages/addon-matter-broker` | 0.1.15 | addons dir | Matter broker addon for Dominevo — owns a Matter fabric (commissioning + the long-lived controller) via the matter.js controller and brokers commissioned Matter nodes into Dominevo |
+| `@dominevo/addon-matter-broker` | `packages/addon-matter-broker` | 0.1.16 | addons dir | Matter broker addon for Dominevo — owns a Matter fabric (commissioning + the long-lived controller) via the matter.js controller and brokers commissioned Matter nodes into Dominevo |
 | `@dominevo/addon-media-library` | `packages/addon-media-library` | 0.1.43 | addons dir | The self-hosted media library: a catalogue built from the arr apps and plain folders, probed files, per-user progress, direct play with Range and a native /media app in the viewer. |
 | `@dominevo/addon-model-studio` | `packages/addon-model-studio` | 0.1.6 | addons dir | Custom detection model registry, conversion & distribution for Dominevo |
 | `@dominevo/addon-mqtt-broker` | `packages/addon-mqtt-broker` | 0.1.4 | addons dir | MQTT broker registry addon for Dominevo — manages external broker entries + an optional embedded aedes broker. Consumers spin up their own `mqtt.js` clients via the `mqtt-broker` cap. |
-| `@dominevo/addon-net-tools` | `packages/addon-net-tools` | 0.1.12 | addons dir | Hosts on the network: terminal, shares and tools, reached from a chosen node. |
+| `@dominevo/addon-net-tools` | `packages/addon-net-tools` | 0.1.13 | addons dir | Hosts on the network: terminal, shares and tools, reached from a chosen node. |
 | `@dominevo/addon-notifiers` | `packages/addon-notifiers` | 0.1.10 | addons dir (image-seeded) | System notifiers addon for Dominevo — a `notification-output` collection provider hosting per-kind notifier adapters (ntfy, pushover, gotify, telegram, discord, webhook, zentik). |
 | `@dominevo/addon-osd-manager` | `packages/addon-osd-manager` | 0.1.8 | addons dir | Binds camera on-screen-display slots to live state and recognitions |
 | `@dominevo/addon-pipeline` | `packages/addon-pipeline` | 0.1.17 | addons dir (image-seeded) | Pipeline bundle — runner, detection, motion, audio + stream broker. Multi-entry npm package shipping pipeline addons under a single bundle. |
@@ -102,5 +102,5 @@ Build, dev and CLI packages. Not loaded at runtime.
 | `@dominevo/mcp-develop` | `packages/mcp-develop` | 0.1.3 | npm, standalone tool | Library behind `dominevo mcp --toolsets develop`: registers the addon-author tools (catalogue, scaffold, validate, find_example, track review) on an MCP server. The standalone server binary is retired. |
 | `@dominevo/node-root` | `packages/node-root` | _private_ | not published (private) | Dominevo shared node-root boot core — zero-dep starter machinery (state schema/IO, boot plan, semver compare, workspace detect, root update service) bundled INTO each node starter at build time. Never published; never a runtime dependency. |
 | `@dominevo/nx-plugin` | `packages/nx-plugin` | 0.1.1 | npm, standalone tool | Nx plugin for Dominevo addon authors — `deploy` executor and `addon` generator. Drop into any Nx workspace to package + push addons to a running Dominevo hub from the CLI. |
-| `@dominevo/viewer-kit` | `packages/viewer-kit` | 0.1.5 | npm, standalone tool | Types of the viewer's plugin host API: what an addon's React Native app may import from @dominevo/viewer-kit. Types only; the viewer provides the module at runtime. |
+| `@dominevo/viewer-kit` | `packages/viewer-kit` | 0.1.6 | npm, standalone tool | Types of the viewer's plugin host API: what an addon's React Native app may import from @dominevo/viewer-kit. Types only; the viewer provides the module at runtime. |
 | `@dominevo/werift-turn-fix` | `packages/werift-turn-fix` | _private_ | not published (private) | Automated acceptance test scaffold for verifying the werift TURN/NAT relay bug and its patch |

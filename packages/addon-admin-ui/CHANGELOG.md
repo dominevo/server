@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.108] - 2026-12-15
+
 ### Changed
 
 - The Matter pairing dialog shows a dedicated message when the controller picked a node id another paired device already uses.

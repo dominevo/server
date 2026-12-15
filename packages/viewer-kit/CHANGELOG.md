@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-15
+
 ### Changed
 
 - Plugin kit types cover host API 9: useKitStorage, closable and addable tabs, persistent app sections, frame keep-alive, toolbar title press

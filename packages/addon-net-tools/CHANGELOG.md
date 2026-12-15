@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-15
+
 ### Changed
 
 - Net tools in the viewer now has host tabs, a host picker, a Terminal / Files / Tools bar per host, and copy / move between hosts (needs viewer 0.1.100 or newer; older viewers keep the current page). A dropped shell re-attaches only when the hub supports sessions.

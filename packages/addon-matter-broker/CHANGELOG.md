@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-15
+
 ### Changed
 
 - Adding a Matter device after a restart no longer fails with 'Node ID N is already commissioned': new devices now get a random node id, and the rare clash is reported as a node id conflict instead of 'already paired to another fabric'.
