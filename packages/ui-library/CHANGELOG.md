@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks for the audit and audit-source capabilities
+
 ## [0.1.66] - 2026-12-15
 
 ### Changed
