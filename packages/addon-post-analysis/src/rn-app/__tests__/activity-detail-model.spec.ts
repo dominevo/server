@@ -201,6 +201,13 @@ describe('a line that repeats the title', () => {
   })
 })
 
+describe('the rule line above the title', () => {
+  it('is dropped when the rule name is the title, kept when it says something else', () => {
+    expect(activityRow(item({ ruleName: 'Person at the door' }), ' person at the DOOR').ruleName).toBeUndefined()
+    expect(activityRow(item({ ruleName: 'Front door' }), 'Person at the door').ruleName).toBe('Front door')
+  })
+})
+
 describe('the JSON export keeps no person', () => {
   it('drops the sender and each recipient id of a bucket post, keeping their outcomes', () => {
     const post = {

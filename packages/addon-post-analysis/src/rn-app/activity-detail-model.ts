@@ -63,7 +63,8 @@ export function activityRow(item: ActivityItem, title: string = item.title ?? ''
   return {
     id: item.id,
     glyph: glyphOf(item),
-    ruleName: item.ruleName,
+    // The rule's name above the title is dropped when it only says the title again.
+    ruleName: repeatsTitle(item.ruleName, title) ? undefined : item.ruleName,
     title: item.title,
     bodyLine:
       line === undefined || line === '' || repeatsTitle(line, title)
