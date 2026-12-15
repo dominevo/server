@@ -296,4 +296,42 @@ describe('configure_notification_target_test', () => {
       result: { delivered: true },
     })
   })
+
+  it('routes the test to the provider that owns the target (a second provider holds it)', async () => {
+    const hub = gatedHub({
+      'capabilities.getCapability': { providers: ['notifiers', 'provider-homeassistant'] },
+      'integrationInstances.describe': (input: { addonId: string }) => ({
+        kinds:
+          input.addonId === 'provider-homeassistant'
+            ? [{ id: 'homeassistant', functionCap: 'notification-output' }]
+            : [{ id: 'ntfy', functionCap: 'notification-output' }],
+      }),
+      'integrationInstances.listInstances': (input: { addonId: string }) =>
+        input.addonId === 'provider-homeassistant'
+          ? [
+              {
+                id: 'ha-1',
+                name: 'Home Assistant',
+                kind: 'homeassistant',
+                enabled: true,
+                configured: true,
+                formValues: { name: 'Home Assistant', enabled: true },
+              },
+            ]
+          : [],
+      'notificationOutput.listTargetKinds': [ntfyKind],
+      'localNetwork.getAddresses': ADDRESSES,
+      'notificationOutput.testTarget': (input: { addonId?: string }) =>
+        input.addonId === 'provider-homeassistant'
+          ? { success: true }
+          : { success: false, error: "Unknown target 'ha-1'" },
+    })
+    const dry = dryRunOf(await testNotificationTarget(hub.ctx, { targetId: 'ha-1' }, undefined))
+    const sent = await testNotificationTarget(hub.ctx, { targetId: 'ha-1' }, dry.token)
+    expect(sent).toMatchObject({ status: 'executed', result: { delivered: true } })
+    expect(writes(hub.calls)[0]?.input).toMatchObject({
+      addonId: 'provider-homeassistant',
+      targetId: 'ha-1',
+    })
+  })
 })

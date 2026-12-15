@@ -541,9 +541,25 @@ export function testTargetSpec(client: HubClient): GatedToolSpec<TestTargetArgs>
       }
     },
     async execute(args): Promise<TestTargetResult> {
+      // `notification-output` is a collection: the call is routed to the ONE provider that owns the
+      // target by the top-level `addonId`, as the admin UI's test does. Without it the router picks
+      // another provider, which answers "Unknown target".
+      const targets = await readNotificationInstances(client)
+      if (!targets.ok) {
+        return { targetId: args.targetId, delivered: false, error: targets.reason }
+      }
+      const owner = targets.value.find((t) => t.id === args.targetId)
+      if (owner === undefined) {
+        return {
+          targetId: args.targetId,
+          delivered: false,
+          error: `target ${args.targetId} was not found`,
+        }
+      }
       let raw: unknown
       try {
         raw = await client.call('POST', 'notificationOutput.testTarget', {
+          addonId: owner.addonId,
           targetId: args.targetId,
         })
       } catch (err) {
