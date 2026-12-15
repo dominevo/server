@@ -10,5 +10,6 @@ describe('notification bucket glyphs', () => {
   it('maps the two names the catalog lacks to their icons', () => {
     expect(canonicalIconKey('alarm')).toBe('siren')
     expect(canonicalIconKey('door')).toBe('door-closed')
+    expect(canonicalIconKey('gear')).toBe('cog')
   })
 })

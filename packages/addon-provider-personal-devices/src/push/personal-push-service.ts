@@ -2,6 +2,8 @@ import {
   type BucketUserState,
   type CapCaller,
   type NotificationBucket,
+  type NotificationCategory,
+  NOTIFICATION_CATEGORY_SPECS,
   bucketReaches,
   type PersonalDevicePushRelayInfo,
   type PersonalDeviceRef,
@@ -21,6 +23,8 @@ import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
 import {
   type BucketPushIdentity,
   type CanonicalNotification,
+  categoryPushIdentity,
+  pushFaceCategoryOf,
   PayloadTooLargeError,
   buildRelayPush,
 } from './push-payload.js'
@@ -343,6 +347,31 @@ export class PersonalPushService {
     return { kind: 'rate-limited', retryAfter }
   }
 
+  /**
+   * The category's face for this phone, wearing the name its OWNER gave that system bucket (the
+   * same `customName` a bucket push applies). A failed read falls back to the default name.
+   */
+  private async categoryFaceFor(
+    deviceId: number,
+    category: NotificationCategory,
+  ): Promise<BucketPushIdentity> {
+    const face = pushFaceCategoryOf(category)
+    const buckets = this.ports.buckets
+    if (buckets === undefined) return categoryPushIdentity(face)
+    try {
+      const owner = await this.ports.ownerOf(deviceId)
+      if (owner === null) return categoryPushIdentity(face)
+      const state = await buckets.stateOf(NOTIFICATION_CATEGORY_SPECS[face].id, owner)
+      return categoryPushIdentity(face, state?.customName ? { name: state.customName } : {})
+    } catch (err: unknown) {
+      this.ports.logger.warn(
+        `personal device push: the owner's name for the ${face} bucket could not be read, the default name is used: ${errorText(err)}`,
+        { tags: { deviceId } },
+      )
+      return categoryPushIdentity(face)
+    }
+  }
+
   async send(
     deviceId: number,
     notification: CanonicalNotification,
@@ -372,9 +401,12 @@ export class PersonalPushService {
         },
       )
     }
-    // A per-phone push carries no face of its own: the phone shows the app icon and the
-    // notification's own title. Only a push sent to a bucket wears that bucket's face (planning#1259).
-    const identity = bucket
+    // A per-phone push says what KIND it is the same way a bucket push does.
+    const identity =
+      bucket ??
+      (restricted.notification.category === undefined
+        ? undefined
+        : await this.categoryFaceFor(deviceId, restricted.notification.category))
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({

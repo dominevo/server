@@ -1,5 +1,6 @@
 /**
- * The category of ONE notification: alarm, detections, media or system (planning#1042).
+ * The category of ONE notification: alarm, home, detections or system (planning#1042). `media` stays
+ * in the type for declared addon kinds and stored rules, but nothing here returns it.
  *
  * It judges the EVENT, never the rule kind, and it is derived — nothing is stored. The
  * alarm verdict is the very derivation the snooze gate uses ({@link isSnoozeExempt}), so the
@@ -7,7 +8,7 @@
  *
  * The operator's reading of "system" is narrow: health and infrastructure only. A door, a
  * doorbell, a sensor or a low battery is something that happened to a device the person
- * sees, so it is `detections` whenever it names a device.
+ * sees, so it is `home` whenever it names a device.
  */
 import {
   NC_ALARM_SYSTEM_EVENT_KINDS,
@@ -28,7 +29,7 @@ export interface NcCategoryContext {
 
 const ALARM_KINDS: ReadonlySet<string> = new Set(NC_ALARM_SYSTEM_EVENT_KINDS)
 
-/** Facts about a device the person cares about: with a device they can see, these are detections. */
+/** Facts about a device the person cares about: with a device they can see, these are home. */
 const DEVICE_FACT_KINDS: ReadonlySet<NcSystemEventKind> = new Set([
   'device-battery-low',
   'device-battery-normal',
@@ -38,7 +39,7 @@ const DEVICE_FACT_KINDS: ReadonlySet<NcSystemEventKind> = new Set([
   'climate-window-open',
 ])
 
-/** A finished export is a clip the person asked for: media. */
+/** A finished export is a clip the person asked for: detections, the media face folded in. */
 const MEDIA_SYSTEM_KINDS: ReadonlySet<NcSystemEventKind> = new Set(['export-completed'])
 
 function systemCategory(entry: NcOutboxEntry, ctx: NcCategoryContext): NotificationCategory {
@@ -51,8 +52,8 @@ function systemCategory(entry: NcOutboxEntry, ctx: NcCategoryContext): Notificat
         : ctx.addonEventCategory?.(event.addonEventKind)
     return declared ?? 'system'
   }
-  if (MEDIA_SYSTEM_KINDS.has(event.kind)) return 'media'
-  if (DEVICE_FACT_KINDS.has(event.kind) && event.deviceId !== undefined) return 'detections'
+  if (MEDIA_SYSTEM_KINDS.has(event.kind)) return 'detections'
+  if (DEVICE_FACT_KINDS.has(event.kind) && event.deviceId !== undefined) return 'home'
   return 'system'
 }
 
@@ -64,16 +65,16 @@ export function categoryOf(entry: NcOutboxEntry, ctx: NcCategoryContext): Notifi
   switch (eventKindOf(entry)) {
     case 'system-event':
       return systemCategory(entry, ctx)
-    case 'timelapse':
-    case 'summary':
-      return 'media'
-    case 'detection':
-    case 'audio':
     case 'device-event':
-    case 'occupancy':
-    case 'package':
     case 'appliance':
     case 'calendar':
+      return 'home'
+    case 'timelapse':
+    case 'summary':
+    case 'detection':
+    case 'audio':
+    case 'occupancy':
+    case 'package':
       return 'detections'
   }
 }

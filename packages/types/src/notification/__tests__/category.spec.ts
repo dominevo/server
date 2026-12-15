@@ -10,16 +10,26 @@ import {
 import { NotificationSchema } from '../../capabilities/notification-output.cap.js'
 
 describe('notification category', () => {
-  it('has the four categories, each reusing a system bucket id', () => {
-    expect([...NOTIFICATION_CATEGORIES]).toEqual(['alarm', 'detections', 'media', 'system'])
+  it('has the five categories, each filed under a system bucket id', () => {
+    expect([...NOTIFICATION_CATEGORIES]).toEqual(['alarm', 'detections', 'home', 'media', 'system'])
     expect(NOTIFICATION_CATEGORY_SPECS.system.id).toBe(SYSTEM_BUCKET_IDS.admin)
     expect(NOTIFICATION_CATEGORY_SPECS.alarm.id).toBe(SYSTEM_BUCKET_IDS.alarm)
     expect(NOTIFICATION_CATEGORY_SPECS.detections.id).toBe(SYSTEM_BUCKET_IDS.regular)
     expect(NOTIFICATION_CATEGORY_SPECS.media.id).toBe(SYSTEM_BUCKET_IDS.media)
     expect(NOTIFICATION_CATEGORY_SPECS.media.id).toMatch(/0004$/)
+    expect(NOTIFICATION_CATEGORY_SPECS.home.id).toBe(SYSTEM_BUCKET_IDS.home)
+    expect(NOTIFICATION_CATEGORY_SPECS.home.id).toMatch(/0005$/)
   })
 
-  it('every spec has a label, a glyph and a #RRGGBB colour', () => {
+  it('the faces: Admin with a gear, Home and Detections with no icon (planning#1259)', () => {
+    expect(NOTIFICATION_CATEGORY_SPECS.system).toMatchObject({ label: 'Admin', glyph: 'gear', color: '#6B7280' })
+    expect(NOTIFICATION_CATEGORY_SPECS.home).toMatchObject({ label: 'Home', color: '#16A34A' })
+    expect(NOTIFICATION_CATEGORY_SPECS.detections).toMatchObject({ label: 'Detections', color: '#3B82F6' })
+    expect(NOTIFICATION_CATEGORY_SPECS.home.glyph).toBeUndefined()
+    expect(NOTIFICATION_CATEGORY_SPECS.detections.glyph).toBeUndefined()
+  })
+
+  it('every spec has a label and a #RRGGBB colour', () => {
     for (const id of NOTIFICATION_CATEGORIES) {
       const spec = NOTIFICATION_CATEGORY_SPECS[id]
       expect(spec.label.length).toBeGreaterThan(0)

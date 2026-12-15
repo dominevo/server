@@ -149,7 +149,6 @@ describe('recipients', () => {
     expect(bob?.identity).toEqual({
       id: SYSTEM_BUCKET_IDS.regular,
       name: 'Detections',
-      glyph: 'camera',
       color: '#3B82F6',
       subtitle: 'Casa',
     })
@@ -161,7 +160,7 @@ describe('recipients', () => {
     await s.fanout.deliver(family, NOTE)
     expect(s.sent[0]?.identity).toMatchObject({
       id: SYSTEM_BUCKET_IDS.admin,
-      name: 'System',
+      name: 'Admin',
     })
   })
 

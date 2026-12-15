@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Changed
 
-- A notification sent straight to a phone shows the Dominevo app icon and its own title, no longer a category name and icon (Detections, Alarm…)
+- A notification sent straight to a phone is filed under its category face: Admin with a gear for system, Home for device events and device facts, Detections and Alarm; Home and Detections show no icon; a person can rename each in the app
 
 ## [0.1.14] - 2026-12-15
 

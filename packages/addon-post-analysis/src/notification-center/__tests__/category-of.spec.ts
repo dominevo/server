@@ -71,10 +71,12 @@ describe('categoryOf', () => {
     expect(of(entry())).toBe('detections')
   })
 
-  it('a door, a sensor, a doorbell and a low battery are detections when they name a device', () => {
-    expect(of(entry({ delivery: 'device-event' }))).toBe('detections')
-    expect(of(system('device-battery-low', { deviceId: 7 }))).toBe('detections')
-    expect(of(system('device-consumable-low', { deviceId: 7 }))).toBe('detections')
+  it('a door, a sensor, a doorbell and a low battery are home when they name a device', () => {
+    expect(of(entry({ delivery: 'device-event' }))).toBe('home')
+    expect(of(system('device-battery-low', { deviceId: 7 }))).toBe('home')
+    expect(of(system('device-consumable-low', { deviceId: 7 }))).toBe('home')
+    expect(of(system('device-command', { deviceId: 7 }))).toBe('home')
+    expect(of(system('climate-window-open', { deviceId: 7 }))).toBe('home')
   })
 
   it('a device event with no device is system', () => {
@@ -107,10 +109,10 @@ describe('categoryOf', () => {
     expect(of(entry(), ctx)).toBe('detections')
   })
 
-  it('a timelapse, an AI summary and an export are media', () => {
-    expect(of(entry({ delivery: 'timelapse' }))).toBe('media')
-    expect(of(entry({ delivery: 'ai-summary' }))).toBe('media')
-    expect(of(system('export-completed'))).toBe('media')
+  it('a timelapse, an AI summary and an export are detections: media is folded in', () => {
+    expect(of(entry({ delivery: 'timelapse' }))).toBe('detections')
+    expect(of(entry({ delivery: 'ai-summary' }))).toBe('detections')
+    expect(of(system('export-completed'))).toBe('detections')
   })
 
   it('an addon event is system unless its declaration names a category', () => {

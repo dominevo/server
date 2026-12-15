@@ -97,7 +97,12 @@ describe('system buckets', () => {
     const ids = (c: CapCaller) =>
       service.list({ caller: c }).then((r) => r.buckets.map((b) => b.id).sort())
     expect(await ids(ann)).toEqual(
-      [SYSTEM_BUCKET_IDS.alarm, SYSTEM_BUCKET_IDS.regular, SYSTEM_BUCKET_IDS.media].sort(),
+      [
+        SYSTEM_BUCKET_IDS.alarm,
+        SYSTEM_BUCKET_IDS.regular,
+        SYSTEM_BUCKET_IDS.media,
+        SYSTEM_BUCKET_IDS.home,
+      ].sort(),
     )
     expect(await ids(admin)).toContain(SYSTEM_BUCKET_IDS.admin)
   })

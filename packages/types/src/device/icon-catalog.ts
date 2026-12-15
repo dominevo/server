@@ -56,6 +56,7 @@ const KEY_SET: ReadonlySet<string> = new Set<string>(ICON_KEYS)
 const BUCKET_GLYPH_ALIASES: Readonly<Record<string, IconKey>> = {
   alarm: 'siren',
   door: 'door-closed',
+  gear: 'cog',
 }
 
 const ALIAS_TO_KEY: ReadonlyMap<string, IconKey> = new Map<string, IconKey>([

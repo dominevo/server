@@ -12,7 +12,8 @@ export {
 export interface NotificationCategorySpec {
   readonly id: string
   readonly label: string
-  readonly glyph: BucketGlyph
+  /** Absent: no icon, the phone draws the sender's initials. */
+  readonly glyph?: BucketGlyph
   readonly color: string
 }
 
@@ -28,8 +29,12 @@ export const NOTIFICATION_CATEGORY_SPECS: Readonly<
   detections: {
     id: SYSTEM_BUCKET_IDS.regular,
     label: 'Detections',
-    glyph: 'camera',
     color: '#3B82F6',
+  },
+  home: {
+    id: SYSTEM_BUCKET_IDS.home,
+    label: 'Home',
+    color: '#16A34A',
   },
   media: {
     id: SYSTEM_BUCKET_IDS.media,
@@ -39,8 +44,8 @@ export const NOTIFICATION_CATEGORY_SPECS: Readonly<
   },
   system: {
     id: SYSTEM_BUCKET_IDS.admin,
-    label: 'System',
-    glyph: 'shield',
+    label: 'Admin',
+    glyph: 'gear',
     color: '#6B7280',
   },
 }

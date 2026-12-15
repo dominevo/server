@@ -37,9 +37,18 @@ interface PlainAction {
 export interface BucketPushIdentity {
   readonly id: string
   readonly name: string
-  readonly glyph: BucketGlyph
+  /** Absent: the face has no icon, and the phone draws the sender's initials. */
+  readonly glyph?: BucketGlyph
   readonly color: string
   readonly subtitle?: string
+}
+
+/**
+ * The category whose face a per-phone push wears: `media` is folded into Detections for the
+ * operator's eye, while the type keeps it (addon event kinds and stored rules still name it).
+ */
+export function pushFaceCategoryOf(category: NotificationCategory): NotificationCategory {
+  return category === 'media' ? 'detections' : category
 }
 
 /** The sender identity of a category, with an optional group subtitle and a name this user gave it. */
@@ -51,7 +60,7 @@ export function categoryPushIdentity(
   return {
     id: spec.id,
     name: options.name ?? spec.label,
-    glyph: spec.glyph,
+    ...(spec.glyph === undefined ? {} : { glyph: spec.glyph }),
     color: spec.color,
     ...(options.subtitle === undefined ? {} : { subtitle: options.subtitle }),
   }
@@ -188,7 +197,7 @@ export function shrinkingPlaintexts(
       ? {}
       : {
           bn: bucket.name,
-          bi: `glyph:${bucket.glyph}`,
+          ...(bucket.glyph === undefined ? {} : { bi: `glyph:${bucket.glyph}` }),
           bc: bucket.color,
           ...(bucket.subtitle === undefined ? {} : { sub: bucket.subtitle }),
         }),
