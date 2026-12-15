@@ -17,6 +17,7 @@ import {
   isSummaryFormDirty,
   NEW_SUMMARY_ID,
   resolveSummarySource,
+  summaryRowsOf,
   summarySaveRequest,
 } from '../summary-source.js'
 
@@ -118,5 +119,27 @@ describe('isSummaryFormDirty', () => {
     const seed = summaryRuleToForm(RULE)
     expect(isSummaryFormDirty(seed, seed)).toBe(false)
     expect(isSummaryFormDirty({ ...seed, maxTiles: 20 }, seed)).toBe(true)
+  })
+})
+
+describe('summaryRowsOf', () => {
+  it('an older hub (no canAuthor) lists every digest read-only', () => {
+    expect(summaryRowsOf({ rules: [RULE] })[0]?.readOnly).toBe(true)
+    expect(summaryRowsOf({ rules: [RULE], canAuthor: false })[0]?.readOnly).toBe(true)
+  })
+
+  it('a hub that accepts the write keeps the server verdict per row', () => {
+    const rows = summaryRowsOf({
+      rules: [
+        { ...RULE, readOnly: false },
+        { ...RULE, id: 'sum2', readOnly: true },
+      ],
+      canAuthor: true,
+    })
+    expect(rows.map((r) => r.readOnly)).toEqual([false, true])
+  })
+
+  it('an unanswered list shows no rows', () => {
+    expect(summaryRowsOf(undefined)).toEqual([])
   })
 })

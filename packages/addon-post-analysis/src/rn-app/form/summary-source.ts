@@ -29,6 +29,19 @@ import {
 
 export const NEW_SUMMARY_ID = 'new'
 
+/**
+ * The digest rules a LIST shows. A hub that does not accept a digest write at all (`canAuthor` absent) gets
+ * every row read-only: both the server's per-row verdict and the hub's write support must hold for Edit,
+ * Delete or the switch to appear. An unanswered list shows no rows.
+ */
+export function summaryRowsOf(
+  list: NcListSummaryRulesResult | undefined,
+): readonly NcViewerSummaryRule[] {
+  if (list === undefined) return []
+  const canAuthor = list.canAuthor === true
+  return list.rules.map((rule) => ({ ...rule, readOnly: rule.readOnly || !canAuthor }))
+}
+
 export type SummarySource =
   | { readonly status: 'loading' }
   | { readonly status: 'failed' }

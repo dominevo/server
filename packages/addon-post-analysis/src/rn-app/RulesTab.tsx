@@ -38,7 +38,7 @@ import { RowMenuButton, RowMenuSheet } from './RowMenu.js'
 import { RuleEditorHost, type EditingRule } from './RuleEditorHost.js'
 import { useRuleRowActions } from './use-rule-row-actions.js'
 import { useFamilyWrites, useNcSummaryRules, useNcTimelapseRules } from './editor/family-data.js'
-import { NEW_SUMMARY_ID } from './form/summary-source.js'
+import { NEW_SUMMARY_ID, summaryRowsOf } from './form/summary-source.js'
 import { NEW_TIMELAPSE_ID } from './form/timelapse-source.js'
 import { enabledCall, notifyMeCalls } from './rules-actions.js'
 import { activeRuleSnoozeIds, ruleSnoozeInput, ruleSnoozeState } from './rule-snooze.js'
@@ -118,7 +118,7 @@ export function RulesTab({
         {
           events: events.data?.rules ?? [],
           timelapse: timelapse.data ?? [],
-          summary: summary.data?.rules ?? [],
+          summary: summaryRowsOf(summary.data),
         },
         notifiers.data?.map((n) => n.id) ?? [],
       ),
