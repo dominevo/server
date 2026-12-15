@@ -7,6 +7,7 @@ import {
   type NotificationSchema,
 } from '@dominevo/types'
 import type { z } from 'zod'
+import { type MoreStore, newMoreRef } from './more-store.js'
 import { encryptWithPublicKey } from './envelope-encryptor.js'
 import { PUSH_EXPIRY_PLAIN_KEY, pushCollapseIdOf, pushExpirationOf } from './push-ttl.js'
 import type { RelayPayload } from './relay-client.js'
@@ -79,6 +80,8 @@ interface PlainPayload {
   readonly att?: readonly string[]
   readonly tap?: { readonly type: 'NAVIGATE'; readonly value: string }
   readonly act?: readonly PlainAction[]
+  /** Where the phone fetches the full content this trimmed push left out (one shot). */
+  readonly more?: string
   /** UTC epoch seconds after which the phone's extension drops this push (`apns-expiration`'s twin). */
   readonly [PUSH_EXPIRY_PLAIN_KEY]?: number
 }
@@ -176,6 +179,7 @@ export function shrinkingPlaintexts(
   notification: CanonicalNotification,
   bucket?: BucketPushIdentity,
   expiration?: number,
+  more?: string,
 ): PlainPayload[] {
   const tit = notification.title
   const att = attachmentsOf(notification)
@@ -214,7 +218,7 @@ export function shrinkingPlaintexts(
   for (let keep = mediaCount; keep >= 0; keep -= 1) {
     mediaSteps.push(make({ body, att: keepFirstMedia(att, keep), act, tap: true }))
   }
-  return [
+  const steps = [
     ...mediaSteps,
     make({ body, att: [], act, tap: true }),
     make({ body, att: [], act: act.slice(0, 1), tap: true }),
@@ -225,6 +229,10 @@ export function shrinkingPlaintexts(
       ? []
       : [make({ body: body.slice(0, 200), att: [], act: [], tap: false, bucketLook: false })]),
   ]
+  // Every trimmed step points at the full content; the first (full) one never does.
+  return more === undefined
+    ? steps
+    : steps.map((step, index) => (index === 0 ? step : { ...step, more }))
 }
 
 /** The media prefixes the first `step` shrink steps cut, in the order they were cut (tail first). */
@@ -248,7 +256,25 @@ export interface BuiltRelayPush {
   readonly trimmed: boolean
   /** The media entries the shrink cut (prefix and position), bottom first, for the log. */
   readonly cutMedia: readonly string[]
+  /** A trimmed push: was the full content parked for the phone to fetch, and if not why. */
+  readonly fallback: MoreFallback
 }
+
+/** `not-trimmed`: nothing to fall back from. */
+export type MoreFallback =
+  | { readonly parked: true; readonly url: string }
+  | { readonly parked: false; readonly reason: 'not-trimmed' | 'no-store' | 'no-base' }
+
+/** Where trimmed content is parked, and the hub address a phone fetches it from. */
+export interface MoreTarget {
+  readonly store: MoreStore
+  readonly deviceId: number
+  /** The hub's `notificationTaps` base, an https origin; null = none usable. */
+  readonly baseUrl: string | null
+}
+
+/** The route the phone fetches; the addon route prefix plus `/more/<ref>`. */
+export const MORE_URL_PREFIX = '/addon/provider-personal-devices/more/'
 
 /**
  * The OS groups a notification by `thread-id`: the bucket (a bucket push stays grouped by it), the
@@ -288,6 +314,8 @@ export async function buildRelayPush(input: {
   readonly bucket?: BucketPushIdentity
   /** The clock, for the expiry; the service passes its own. */
   readonly nowMs?: number
+  /** Where the full content is parked when the push has to be trimmed. Absent: a plain trim. */
+  readonly more?: MoreTarget
 }): Promise<BuiltRelayPush> {
   const { notification } = input
   const expiration = pushExpirationOf(notification, input.nowMs ?? Date.now())
@@ -300,12 +328,34 @@ export async function buildRelayPush(input: {
   }
   if (notification.sound !== undefined) aps.sound = notification.sound
   const n = input.notificationId ?? randomUUID()
-  const steps = shrinkingPlaintexts(notification, input.bucket, expiration)
+  const ref = input.more?.baseUrl == null ? undefined : newMoreRef()
+  const moreUrl =
+    ref === undefined || input.more?.baseUrl == null
+      ? undefined
+      : `${input.more.baseUrl.replace(/\/+$/, '')}${MORE_URL_PREFIX}${ref}`
+  const steps = shrinkingPlaintexts(notification, input.bucket, expiration, moreUrl)
+  let fullSealed: string | undefined
   for (const [index, plain] of steps.entries()) {
     const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
+    if (index === 0) fullSealed = e
     const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
     if (Buffer.byteLength(JSON.stringify(payload), 'utf8') <= RELAY_PAYLOAD_BUDGET_BYTES) {
+      let fallback: MoreFallback = { parked: false, reason: 'not-trimmed' }
+      if (index > 0) {
+        if (input.more === undefined) fallback = { parked: false, reason: 'no-store' }
+        else if (ref === undefined || moreUrl === undefined || fullSealed === undefined) {
+          fallback = { parked: false, reason: 'no-base' }
+        } else {
+          input.more.store.park(ref, {
+            deviceId: input.more.deviceId,
+            sealed: fullSealed,
+            expiresAtMs: expiration * 1000,
+          })
+          fallback = { parked: true, url: moreUrl }
+        }
+      }
       return {
+        fallback,
         payload,
         priority: notification.priority <= 2 ? 5 : 10,
         expiration,

@@ -15,6 +15,7 @@ import {
   type PersonalDeviceUnregisterPushResult,
   type PersonalDeviceUpdatePushInput,
   type IScopedLogger,
+  isAppLinkBase,
 } from '@dominevo/types'
 import { identityOf } from '../buckets/bucket-fanout.js'
 import { personalDeviceError } from '../personal-device-errors.js'
@@ -28,6 +29,7 @@ import {
   PayloadTooLargeError,
   buildRelayPush,
 } from './push-payload.js'
+import type { MoreStore } from './more-store.js'
 import type { PushRegistrationBody } from './push-record-kinds.js'
 import type { PushRegistrationStore } from './push-registration-store.js'
 import type { RelayClient } from './relay-client.js'
@@ -73,6 +75,12 @@ export interface PersonalPushPorts {
   now(): number
   /** The media of a test push, from the notification centre. Absent: every kind is refused. */
   readonly testMedia?: TestMediaProducer
+  /** Parks the full content of a trimmed push. Absent: a trimmed push is only trimmed. */
+  readonly more?: {
+    readonly store: MoreStore
+    /** The hub's `notificationTaps` base, or null; only an https hub address is used. */
+    baseUrl(): Promise<string | null>
+  }
   /** The bucket records a test push can be posted as. Absent: a `bucketId` is refused. */
   readonly buckets?: PersonalPushBuckets
 }
@@ -154,6 +162,7 @@ export class PersonalPushService {
   /** One registration changes at a time per device. */
   private readonly writes = new Map<number, Promise<undefined>>()
   private readonly selfTests = new SelfTestLimiter()
+  private noMoreBaseLogged = false
 
   constructor(private readonly ports: PersonalPushPorts) {}
 
@@ -351,6 +360,41 @@ export class PersonalPushService {
    * The category's face for this phone, wearing the name its OWNER gave that system bucket (the
    * same `customName` a bucket push applies). A failed read falls back to the default name.
    */
+  /**
+   * The hub origin a phone fetches parked content from: the `notificationTaps` role when it is a
+   * hub address over https. The Dominevo app link (the automatic answer) is not a hub, so it is
+   * no base. Logged once while none is usable.
+   */
+  private async moreBase(): Promise<string | null> {
+    const more = this.ports.more
+    if (more === undefined) return null
+    let raw: string | null = null
+    try {
+      raw = await more.baseUrl()
+    } catch (err: unknown) {
+      this.ports.logger.warn(
+        `personal device push: notification address unreadable: ${errorText(err)}`,
+      )
+    }
+    let origin: string | null = null
+    if (raw !== null && !isAppLinkBase(raw)) {
+      try {
+        const url = new URL(raw)
+        origin = url.protocol === 'https:' ? url.origin : null
+      } catch {
+        origin = null
+      }
+    }
+    if (origin === null && !this.noMoreBaseLogged) {
+      this.noMoreBaseLogged = true
+      this.ports.logger.info(
+        'personal device push: no hub address flagged for notification taps; trimmed pushes cannot offer their full content',
+      )
+    }
+    if (origin !== null) this.noMoreBaseLogged = false
+    return origin
+  }
+
   private async categoryFaceFor(
     deviceId: number,
     category: NotificationCategory,
@@ -407,6 +451,7 @@ export class PersonalPushService {
       (restricted.notification.category === undefined
         ? undefined
         : await this.categoryFaceFor(deviceId, restricted.notification.category))
+    const moreBase = this.ports.more === undefined ? null : await this.moreBase()
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
@@ -416,6 +461,9 @@ export class PersonalPushService {
         threadId: `device-${deviceId}`,
         nowMs: this.ports.now(),
         ...(identity === undefined ? {} : { bucket: identity }),
+        ...(this.ports.more === undefined
+          ? {}
+          : { more: { store: this.ports.more.store, deviceId, baseUrl: moreBase } }),
       })
     } catch (err: unknown) {
       const reason =
@@ -431,10 +479,14 @@ export class PersonalPushService {
       })
       return { status: 'not-sendable', reason }
     }
-    if (built.cutMedia.length > 0) {
-      this.ports.logger.info('personal device push: media cut to fit the payload budget', {
+    if (built.trimmed) {
+      this.ports.logger.info('personal device push: trimmed to fit the payload budget', {
         tags: { deviceId },
-        meta: { cut: built.cutMedia },
+        meta: {
+          cut: built.cutMedia,
+          fallback: built.fallback.parked,
+          ...(built.fallback.parked ? {} : { fallbackReason: built.fallback.reason }),
+        },
       })
     }
     const outcome = await this.ports.relay.send({

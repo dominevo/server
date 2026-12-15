@@ -59,6 +59,8 @@ import { PersonalDevice } from './devices/personal-device.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 import { personalDeviceRegistry } from './personal-device-registry.js'
 import { PersonalDeviceService } from './personal-device-service.js'
+import { MoreStore } from './push/more-store.js'
+import { moreRoutes } from './push/more-route.js'
 import { PersonalPushService } from './push/personal-push-service.js'
 import { PushHubId, personalDevicePushHubRecordKinds } from './push/push-hub-id.js'
 import { personalDevicePushRecordKinds } from './push/push-record-kinds.js'
@@ -81,6 +83,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
 
   private service: PersonalDeviceService | null = null
   private push: PersonalPushService | null = null
+  private readonly moreStore = new MoreStore(() => Date.now())
   private callLists: DoorbellCallSettingsStore | null = null
 
   constructor() {
@@ -259,10 +262,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       send: (deviceId, notification) => push.send(deviceId, notification),
       buckets: { get: (id) => bucketStore.get(id), deliver: (b, n) => fanout.deliver(b, n) },
     })
-    const iconRoutes = buildAddonRouteProvider(
-      PERSONAL_DEVICES_ROUTE_ID,
-      appKindIconRoutes([DOMINEVO_APP_KIND, BUCKET_TARGET_KIND]),
-    )
+    const iconRoutes = buildAddonRouteProvider(PERSONAL_DEVICES_ROUTE_ID, [
+      ...appKindIconRoutes([DOMINEVO_APP_KIND, BUCKET_TARGET_KIND]),
+      ...moreRoutes(this.moreStore, this.ctx.logger),
+    ])
     return {
       providers: [
         ...regs,
@@ -422,6 +425,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         )
       },
       now: () => Date.now(),
+      more: {
+        store: this.moreStore,
+        baseUrl: async () =>
+          (await this.ctx.api.localNetwork.getAddresses.query()).roles.notificationTaps.resolved,
+      },
       // The media of a test push is the notification centre's to make: links only (D613).
       testMedia: (input) => this.ctx.api.notificationRules.produceTestMedia.mutate(input),
     })
