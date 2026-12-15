@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The ops MCP treats notification bucket images as operator-only, like the rest of the bucket API.
+
 ## [0.1.14] - 2026-12-14
 
 ### Changed
