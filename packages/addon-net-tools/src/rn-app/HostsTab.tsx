@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   pillRow: {
     alignItems: 'flex-start',
-    paddingLeft: SPACING.lg + CONTROL.md + SPACING.lg + SPACING.lg,
+    paddingLeft: SPACING.lg + CONTROL.md + SPACING.lg,
     paddingBottom: SPACING.lg,
   },
   hostRow: {
