@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**280 units · 10736 source files · 274 units claimed by at least one document (10717 files).**
+**280 units · 10737 source files · 274 units claimed by at least one document (10718 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-media-library/src/rn-app` | 76 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `decisions/adr-1147-a-cross-origin-video-plays-from-an-addon-signed-expiring-item-scoped-link-never-with-a-bearer.md` | — |
 | `packages/types/src/composition` | 74 | `automations` | `architecture/device-model.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, +24 more | 2026-11-26 |
 | `packages/addon-pipeline` | 70 | `detection-execution`, `tooling` | `architecture/detection-execution.md`, `decisions/adr-0742-a-coreml-package-is-loaded-once-in-a-child-before-the-pool-loads-it-and-a-yolo26-coreml-export-is-static.md`, `decisions/adr-0823-onnx-webgpu-holds-one-inference-session-per-os-process.md`, +20 more | 2026-12-07 |
-| `packages/addon-pipeline/src/pipeline-runner` | 65 | `pipeline-orchestration`, `zones` | `architecture/data-planes.md`, `architecture/detection-execution.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +46 more, 14 ADRs | 2026-12-07 |
+| `packages/addon-pipeline/src/pipeline-runner` | 66 | `pipeline-orchestration`, `zones` | `architecture/data-planes.md`, `architecture/detection-execution.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +46 more, 14 ADRs | 2026-12-07 |
 | `packages/addon-net-tools/src/rn-app` | 64 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, +1 more | 2026-12-15 |
 | `packages/addon-pipeline/src/detection-pipeline` | 64 | `detection-execution` | `architecture/data-planes.md` _(covers)_, `architecture/detection-execution.md`, `decisions/adr-1013-one-instance-model.md`, +54 more, 5 ADRs | 2026-12-07 |
 | `hf` | 62 | `cloud-training` | `architecture/cloud-training.md` | 2026-10-14 |
