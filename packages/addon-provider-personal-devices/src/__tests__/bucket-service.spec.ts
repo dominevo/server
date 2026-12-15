@@ -249,6 +249,21 @@ describe('my state', () => {
     )
   })
 
+  it('a stored legacy row (muted, no mutedUntil) reads muted forever, also after a name-only call', async () => {
+    const { service, store } = await setup()
+    const made = await service.create({ name: 'F', glyph: 'home', caller: ann })
+    await store.putState({ bucketId: made.id, userId: 'ann', muted: true, customName: null })
+    const listed = (await service.list({ caller: ann })).buckets.find((b) => b.id === made.id)
+    expect(listed).toMatchObject({ muted: true, mutedUntil: null })
+    expect(
+      await service.setMyState({ id: made.id, customName: 'Casa', caller: ann }),
+    ).toMatchObject({
+      muted: true,
+      mutedUntil: null,
+      customName: 'Casa',
+    })
+  })
+
   it('a mute that has expired reads as not muted, with no write', async () => {
     const { service, tick } = await setup()
     const made = await service.create({ name: 'F', glyph: 'home', caller: ann })

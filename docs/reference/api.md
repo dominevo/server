@@ -4387,7 +4387,7 @@
 
 ### `notification-buckets` → `notificationBuckets.*`
 
-- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:94`
+- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:100`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationBucketsProvider`
@@ -4398,7 +4398,7 @@
 | create | `notificationBuckets.create` | mutation | protected | `{ name: string; glyph: BucketGlyphSchema; color?: string; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
 | update | `notificationBuckets.update` | mutation | protected | `{ id: string; name?: string; glyph?: BucketGlyphSchema; color?: string; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
 | delete | `notificationBuckets.delete` | mutation | protected | `{ id: string }` | `{ deleted: true }` |
-| setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; customName?: string \| null }` | `BucketViewSchema` |
+| setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; mute?: BucketMuteInputSchema; customName?: string \| null }` | `BucketViewSchema` |
 | sendMessage | `notificationBuckets.sendMessage` | mutation | protected | `{ id: string; message: BucketMessageSchema }` | `BucketSendSummarySchema` |
 | history | `notificationBuckets.history` | query | protected | `{ userId?: string; all?: boolean; since?: number; until?: number; limit?: number = 100 }` | `{ posts: BucketPostViewSchema[] }` |
 | usableBy | `notificationBuckets.usableBy` | query | protected | `{ userId?: string }` | `{ bucketIds: string[]; targetIds: string[] }` |
