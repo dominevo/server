@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1423 shared schemas.**
+**1424 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5552,7 +5552,7 @@ Enum: `"muted" \| "detection-off" \| "offline"`
 - `id`: `string`
 - `group`: `"scope" \| "class" \| "zones" \| "quality" \| "label" \| "schedule" \| "device" \| "package" \| "occupancy" \| "audio" \| "system"`
 - `label`: `string`
-- `valueType`: `"deviceIdList" \| "deviceIdExcludeList" \| "stringList" \| "number01" \| "number" \| "sourceSelect" \| "zoneSelection" \| "zoneIdList" \| "schedule" \| "plateMatcher" \| "packagePhase" \| "crossingSelect" \| "sensorTransition" \| "sensorDwell" \| "applianceCycle" \| "polygonDraw" \| "occupancy" \| "audio" \| "deviceState" \| "deviceReading" \| "scene" \| "systemEvent"`
+- `valueType`: `"deviceIdList" \| "deviceIdExcludeList" \| "stringList" \| "number01" \| "number" \| "sourceSelect" \| "zoneSelection" \| "zoneIdList" \| "schedule" \| "plateMatcher" \| "packagePhase" \| "crossingSelect" \| "sensorTransition" \| "sensorDwell" \| "applianceCycle" \| "lockUsers" \| "lockMethods" \| "polygonDraw" \| "occupancy" \| "audio" \| "deviceState" \| "deviceReading" \| "scene" \| "systemEvent"`
 - `operator`: `"in" \| "notIn" \| "anyOf" \| "allOf" \| "gte" \| "fuzzyIn" \| "withinSchedule"`
 - `appliesTo`: `NcDeliverySchema[]`
 - `phase`: `string`
@@ -5584,6 +5584,8 @@ Enum: `"muted" \| "detection-off" \| "offline"`
 - `sensorKinds?`: `string[]`
 - `sensorTransition?`: `NcSensorTransitionSchema`
 - `applianceCycle?`: `NcApplianceCycleFloorSchema`
+- `lockUsers?`: `NcLockUserMatchSchema[]`
+- `lockMethods?`: `("pin" \| "rfid" \| "fingerprint" \| "finger-vein" \| "face" \| "biometric" \| "manual" \| "remote" \| "auto" \| "schedule" \| "unknown")[]`
 - `sensorDwell?`: `NcSensorDwellSchema`
 - `packagePhase?`: `"delivered" \| "picked-up" \| "both"`
 - `systemEvent?`: `NcSystemEventConditionSchema`
@@ -5704,6 +5706,11 @@ Enum: `"mosaic" \| "each"`
 ### `NcLiveOmittedReasonSchema`
 
 Enum: `"kind-not-supported" \| "no-owner" \| "no-public-endpoint" \| "not-https" \| "mint-failed"`
+
+### `NcLockUserMatchSchema`
+
+- `name?`: `string`
+- `ref?`: `{ deviceId: number; userRef: string }`
 
 ### `NcMediaFrameSchema`
 

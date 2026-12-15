@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1789 method paths across 243 capabilities.
+ * Coverage: 1790 method paths across 243 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -511,6 +511,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceStatus.getStatus': { capName: "device-status", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'deviceTransitions.getStatus': { capName: "device-transitions", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceTransitions.getTransition': { capName: "device-transitions", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'deviceTransitions.listLockPrincipals': { capName: "device-transitions", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'deviceTransitions.listRecentTransitions': { capName: "device-transitions", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceTransitions.listTransitions': { capName: "device-transitions", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'deviceTransitions.record': { capName: "device-transitions", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,

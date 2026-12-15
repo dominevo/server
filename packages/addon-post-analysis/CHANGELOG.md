@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification rules can filter a lock notification by who operated it and how (lockUsers, lockMethods); the lock's operation is awaited briefly after its state edge, and {{lockUserName}} / {{lockMethod}} are available in the text
+
 ## [0.1.52] - 2026-12-14
 
 ### Added

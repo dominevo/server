@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1774 of 1789 methods.
+ * Coverage: 1775 of 1790 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -493,6 +493,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceStatus.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "deviceTransitions.getStatus": "The status of the device transitions tracker.",
   "deviceTransitions.getTransition": "Fetch one stored command by id; null when absent (a derived change has no stored row).",
+  "deviceTransitions.listLockPrincipals": "The users a lock has been seen to name, newest first (planning#1234): the rule editor's picker. Read from the lock-operations ledger device-history keeps for every provider, so it answers for a lock that was never asked for its user table and never wakes one. complete is false when the scan stopped at its bound with older rows unread. An answered empty list means no one has operated this lock yet; a failed read is an error, never an empty list.",
   "deviceTransitions.listRecentTransitions": "The fleet page of stored commands, newest first (derived device changes are per device only). At most ONE of actorKind, outcome per call.",
   "deviceTransitions.listTransitions": "Commands, derived device changes and fired events, newest first. limit is bounded; page with cursor (stable across the three sources). At most ONE of capName, actorKind, outcome per call; outcome (ok | failed) and every actor kind but device select commands only, actorKind: 'device' selects derived changes and fired events, and capName: 'event-emitter' selects fired events.",
   "deviceTransitions.record": "Kernel write: device-manager delivers a batch. Refused for any other caller.",

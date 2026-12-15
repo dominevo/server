@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A lock's Interactions history now shows who operated it (user name or slot, and how: PIN, fingerprint, card ...)
 - A lock's device page has an Access tab (admins, when the lock supports it): list, add, rename, enable, disable and delete its users, set a PIN and clear a credential; users are read from the lock only when you press Read users.
 - A lock's device page has an Access tab: list its users, set or clear a PIN, enable, disable or remove a user (the PIN is written only to the lock)
+- Notification rules and lock automation triggers can be limited to who operated a lock (a user reported by the lock, or a typed name) and how (PIN, card, fingerprint ...); a lock's history can be filtered by user
+- The rule editor offers the lock user and method conditions only on a rule that names the lock kind
 
 ## [0.1.108] - 2026-12-15
 

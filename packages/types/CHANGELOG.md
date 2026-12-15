@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Composition aggregates can require every member (complete), round, and publish labels; a cover group carries a cover feature with the mean position and tilt
 - New lock-credentials capability: a lock's users and their PINs and other credentials (list, create, rename, enable, delete, set or clear a credential)
 - New lock-guest-access capability: temporary guest PINs on a lock, created, listed and revoked by schedule
+- A notification rule can be limited to who operated a lock (a user, or the way: keypad, fingerprint, app) through two new conditions, lockUsers and lockMethods; text variables lockUserName and lockMethod name who and how
+- An automation's device-becomes leaf on a lock can filter by who operated it (principal: users, methods) and hands the run principalName, principalMethod and principalUserRef
 
 ## [0.1.84] - 2026-12-14
 

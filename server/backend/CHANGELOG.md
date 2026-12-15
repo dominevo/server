@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Smart locks: a Matter lock operation now carries who did it (the lock's user slot, its name from the lock's own table, and how: PIN, RFID, fingerprint, face), on the fire, the device history row and the lock's last operation
 - Lock users and credentials: a new lock-credentials capability lists a lock's users on request, creates, renames, enables and deletes them, and sets or clears their PINs (the PIN is never stored or logged)
 - Temporary guest PINs for a lock: a new hub-only lock-guest-access service writes the PIN to a disabled user, enables it at the start and removes it at the end, retries a lock that was offline at expiry and alerts on a stuck revoke or an expired guest's unlock
+- Automations can trigger on a lock only when a given user or method operated it, and rules judge the user the lock names even when its operation arrives just after the state change
 
 ## [0.1.137] - 2026-12-15
 
