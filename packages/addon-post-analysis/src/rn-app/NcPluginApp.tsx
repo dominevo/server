@@ -84,6 +84,7 @@ export function NcPluginApp(): React.JSX.Element {
             bucketNames={bucketNames}
             cameras={cameras}
             isAdmin={roleOf(meData) === 'admin'}
+            initialRuleId={launch.historyRule}
           />
         ) : (
           <HistoryTab

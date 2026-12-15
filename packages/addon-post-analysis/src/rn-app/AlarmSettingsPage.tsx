@@ -42,7 +42,7 @@ import {
   type AlarmNameOf,
   type AlarmReadState,
 } from './AlarmSettingsSections.js'
-import { ActionButton, BlockSkeleton, NcBackContext } from './NcUi.js'
+import { ActionButton, BlockSkeleton, NcBackContext, NcTabsContext } from './NcUi.js'
 import { useNcMe } from './nc-api.js'
 import { PushedFrame } from './PushedFrame.js'
 import { useAdminVerdict } from './editor/editor-data.js'
@@ -97,11 +97,12 @@ function readStateOf(read: { readonly data: unknown; readonly error: string | nu
 export function AlarmSettingsPage(): React.JSX.Element {
   const t = useNcT()
   const back = useContext(NcBackContext)
+  const tabs = useContext(NcTabsContext)
   const verdict = useAdminVerdict()
   const me = useNcMe()
   const close = back ?? ((): void => undefined)
   const framed = (body: React.ReactNode): React.JSX.Element => (
-    <PushedFrame title={t('v2.nc.alarm.title')} testID="nc-alarm-page" onClose={close}>
+    <PushedFrame title={t('v2.nc.alarm.title')} testID="nc-alarm-page" onClose={close} header={tabs}>
       {body}
     </PushedFrame>
   )
@@ -115,9 +116,10 @@ export function AlarmSettingsPage(): React.JSX.Element {
 
 function AlarmSettingsBody({ onClose }: { readonly onClose: () => void }): React.JSX.Element {
   const t = useNcT()
+  const tabs = useContext(NcTabsContext)
   const config = useAlarmConfig()
   const framed = (body: React.ReactNode): React.JSX.Element => (
-    <PushedFrame title={t('v2.nc.alarm.title')} testID="nc-alarm-page" onClose={onClose}>
+    <PushedFrame title={t('v2.nc.alarm.title')} testID="nc-alarm-page" onClose={onClose} header={tabs}>
       {body}
     </PushedFrame>
   )
@@ -200,6 +202,7 @@ interface AlarmSettingsFormProps {
 
 function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsFormProps): React.JSX.Element {
   const t = useNcT()
+  const tabs = useContext(NcTabsContext)
   const confirm = useConfirm()
   const [modeTab, setModeTab] = useState<AlarmArmMode | null>(null)
   const [edits, setEdits] = useState<AlarmSettingsEdits>(EMPTY_ALARM_EDITS)
@@ -401,6 +404,7 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
       title={t('v2.nc.alarm.title')}
       testID="nc-alarm-page"
       onClose={() => void leave()}
+      header={tabs}
       footer={footer}
     >
       <View style={{ gap: SPACING.xl }}>

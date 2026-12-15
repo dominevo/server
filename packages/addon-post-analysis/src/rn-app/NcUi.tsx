@@ -278,6 +278,12 @@ export const NcRefreshContext = createContext<(() => void) | null>(null)
 /** Set by a drill-in page (Settings): the section toolbar then draws Back. Absent at a section root. */
 export const NcBackContext = createContext<(() => void) | null>(null)
 
+/**
+ * The tab strip a section pins under its toolbar (the Settings pages). Every page's `SectionRoot` draws it
+ * when present, and the strip IS the navigation, so the toolbar shows no Back then.
+ */
+export const NcTabsContext = createContext<React.ReactNode>(null)
+
 export interface SectionRootProps {
   readonly title: string
   readonly subtitle?: string
@@ -299,6 +305,7 @@ export function SectionRoot({
   const t = useNcT()
   const refresh = useContext(NcRefreshContext)
   const onBack = useContext(NcBackContext)
+  const tabs = useContext(NcTabsContext)
   const all: readonly KitHeaderAction[] =
     refresh === null
       ? actions
@@ -318,8 +325,9 @@ export function SectionRoot({
         title={title}
         subtitle={subtitle}
         actions={all}
-        onBack={onBack ?? undefined}
+        onBack={tabs === null ? (onBack ?? undefined) : undefined}
       />
+      {tabs}
       {scroll ? (
         <ScrollView contentContainerStyle={sectionStyles.content}>
           {children}

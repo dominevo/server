@@ -1,15 +1,23 @@
 /**
  * ActivityTab — the Notifications app's Activity section (planning#1198): ONE vertical timeline, the camera
- * timeline's own core (`Timeline`, `merge: false`). One card is one entry (a notification dispatch or a
- * recording export) and its thumbnails are its files; a dispatch with no file is a bell card. A tap opens the
- * entry (`ActivityEntrySheet`). The data is read per day (`use-activity-reads`, joined by `activity-model`);
- * the previous day is loaded on request. A source that failed says so and is never drawn as "nothing". An
- * administrator also gets the Mine / Everyone scope, like the History list this replaces on a host that has
- * the timeline.
+ * timeline's own core (`Timeline`, `merge: true`: close entries fold into one cluster card whose members page
+ * through `renderThumb` / `captionFor`). An entry is a notification dispatch and its thumbnails are its files; a
+ * dispatch with no file is a bell card. A tap opens the entry (`ActivityEntrySheet`). It shows the CALLER's
+ * own notifications only, never anyone else's. Today is read per day (`use-activity-reads`, joined by
+ * `activity-model`); the Timeline pages older days itself through `loadDay` (one bounded read per day). A
+ * source that failed says so and is never drawn as "nothing".
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
-import { KIT_WIDE_BREAKPOINT, SegmentedTabs, Timeline, type TimelineItem } from '@dominevo/viewer-kit'
+import {
+  KIT_WIDE_BREAKPOINT,
+  SegmentedTabs,
+  Timeline,
+  useCapClient,
+  type TimelineItem,
+} from '@dominevo/viewer-kit'
+import { callNcAction } from './nc-api.js'
+import { errorText, NcHistoryAnswerSchema } from './nc-model.js'
 import { targetNameOf } from './nc-bucket-targets.js'
 import type { NcCamera, NcTargetInstance } from './nc-model.js'
 import type { NcData } from './nc-api.js'
@@ -33,6 +41,8 @@ import {
   activityFiltersActive,
   applyActivityFilters,
   joinActivity,
+  loadActivityDay,
+  NcActivityFilesAnswerSchema,
   NO_ACTIVITY_FILTERS,
   toTimelineItem,
   type ActivityFilterState,
@@ -43,8 +53,6 @@ import { HISTORY_KINDS } from './history-table.js'
 import { useActivityReads } from './use-activity-reads.js'
 import { SPACING } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
-
-type ActivityScope = 'mine' | 'everyone'
 
 /** The coarsest zoom of the kit's table (30-minute rows): a day is a few dozen rows, not 1,440. */
 const COARSEST_ZOOM = 0
@@ -65,35 +73,41 @@ export function ActivityTab({
   bucketNames,
   cameras,
   isAdmin,
+  initialRuleId,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
   readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: NcData<readonly NcCamera[]>
-  /** A confirmed administrator also gets the Mine / Everyone scope and the recording exports. */
+  /** A confirmed administrator also gets the admin actions on an entry. */
   readonly isAdmin: boolean
+  /** The rule the app was opened at (`section=history&rule=<id>`): the list starts filtered to it. */
+  readonly initialRuleId?: string | null
 }): React.JSX.Element {
   const t = useNcT()
-  const [scope, setScope] = useState<ActivityScope>('mine')
-  const everyone = isAdmin && scope === 'everyone'
+  const client = useCapClient()
   const [days, setDays] = useState(1)
   const [now, setNow] = useState(() => Date.now())
-  const [filters, setFilters] = useState<ActivityFilterState>(NO_ACTIVITY_FILTERS)
+  const [filters, setFilters] = useState<ActivityFilterState>(() =>
+    initialRuleId === undefined || initialRuleId === null
+      ? NO_ACTIVITY_FILTERS
+      : { ...NO_ACTIVITY_FILTERS, ruleIds: [initialRuleId] },
+  )
   const [openedId, setOpenedId] = useState<string | null>(null)
   const [listFiltersOpen, setListFiltersOpen] = useState(false)
   const prefs = useActivityPrefs()
   const wide = useWindowDimensions().width >= (typeof KIT_WIDE_BREAKPOINT === 'number' ? KIT_WIDE_BREAKPOINT : WIDE_FALLBACK)
-  const state = useActivityReads(everyone, days, now)
+  const state = useActivityReads(days, now)
   const reload = state.reload
   const refresh = useCallback((): void => {
     setNow(Date.now())
     reload()
   }, [reload])
 
-  const view = useMemo(
-    () => joinActivity(state.reads, everyone ? 'everyone' : 'mine'),
-    [state.reads, everyone],
-  )
+  const view = useMemo(() => joinActivity(state.reads, 'mine'), [state.reads])
+  // Entries the Timeline paged in (`loadDay`): the card they make is drawn and opened from here.
+  const paged = useRef(new Map<string, ActivityItem>())
   const byId = useMemo(() => new Map(view.items.map((i) => [i.id, i])), [view.items])
+  const itemOf = (id: string): ActivityItem | undefined => byId.get(id) ?? paged.current.get(id)
 
   const cameraName = useCallback(
     (id: number): string =>
@@ -128,6 +142,36 @@ export function ActivityTab({
     (): readonly TimelineItem[] => shown.map((i) => toTimelineItem(i, titleOf(i))),
     [shown, titleOf],
   )
+  // One bounded, caller-scoped read per older day. Its identity restarts the kit's paging, so it changes only
+  // with what changes the answer: the filters (applied here, the kit merges what it gets) and the names.
+  const loadDay = useCallback(
+    async (dayStartMs: number): Promise<readonly TimelineItem[]> => {
+      const items = await loadActivityDay(
+        {
+          history: (input) => callNcAction(client, 'nc.listHistory', input, NcHistoryAnswerSchema),
+          files: (input) => callNcAction(client, 'nc.listArtifacts', input, NcActivityFilesAnswerSchema),
+        },
+        {
+          history: (raw) => NcHistoryAnswerSchema.parse(raw),
+          files: (raw) => NcActivityFilesAnswerSchema.parse(raw),
+        },
+        dayStartMs,
+      )
+      const kept = applyActivityFilters(items, filters, (i) =>
+        i.targetId === undefined ? [] : [targetName(i.targetId)],
+      )
+      for (const i of kept) paged.current.set(i.id, i)
+      return kept.map((i) => toTimelineItem(i, titleOf(i)))
+    },
+    [client, filters, targetName, titleOf],
+  )
+  const onLoadDayError = useCallback((dayStartMs: number, error: unknown): void => {
+    console.warn(`[nc] activity day ${new Date(dayStartMs).toISOString()} could not be loaded: ${errorText(error)}`)
+  }, [])
+  // Props a host older than host API 12 does not have: the kit types do not name them yet and that host
+  // ignores them, so the bundle keeps its lower `hostApi` and an old viewer still loads the app.
+  const paging = { loadDay, onLoadDayError }
+
   const window = useMemo(
     () => ({ fromMs: activityDay(now, days - 1).fromMs, toMs: activityTopMs(shown, now) }),
     [now, days, shown],
@@ -166,7 +210,7 @@ export function ActivityTab({
     }
   }, [view.items, notifiers.data, cameras.data, t, targetName, cameraName])
 
-  const opened = openedId === null ? undefined : byId.get(openedId)
+  const opened = openedId === null ? undefined : itemOf(openedId)
   const names = (item: ActivityItem): ActivityEntryNames => {
     const bucket = item.entry?.bucketPost?.bucketName
     return {
@@ -249,11 +293,11 @@ export function ActivityTab({
         <Timeline
           items={timelineItems}
           window={window}
-          merge={false}
+          merge
           flat
           zoomIndex={COARSEST_ZOOM}
           renderThumb={({ item, width, height }) => {
-            const entry = byId.get(item.id)
+            const entry = itemOf(item.id)
             return entry === undefined ? <View /> : <ActivityThumb item={entry} width={width} height={height} />
           }}
           captionFor={(item) => item.caption ?? item.kind}
@@ -263,6 +307,7 @@ export function ActivityTab({
             active: activityFiltersActive(filters),
             render: filtersPanel,
           }}
+          {...paging}
           {...(overlay === undefined ? {} : { overlay })}
         />
       </View>
@@ -323,20 +368,6 @@ export function ActivityTab({
   return (
     <SectionRoot title={t('app.sections.activity')} scroll={false}>
       <View style={styles.fill}>
-        {isAdmin ? (
-          <SegmentedTabs<ActivityScope>
-            testID="nc-activity-scope"
-            options={[
-              { id: 'mine', label: t('app.history.scopeMine') },
-              { id: 'everyone', label: t('app.history.scopeEveryone') },
-            ]}
-            value={scope}
-            onChange={(next) => {
-              setScope(next)
-              setDays(1)
-            }}
-          />
-        ) : null}
         {failure === null ? null : (
           <View style={styles.warning}>
             {failure.map((f) => (
@@ -391,7 +422,8 @@ const styles = StyleSheet.create({
   // fraction of its container), pinned left, and the entry's detail takes the rest.
   leftColumn: { width: TIMELINE_RAIL_WIDTH, minHeight: 0 },
   rightPane: { flex: 1, minHeight: 0 },
-  axis: { flex: 1, minHeight: 0 },
+  // The list's own gutter: a Timeline card and a List row are the same width.
+  axis: { flex: 1, minHeight: 0, paddingHorizontal: SPACING.md },
   listBar: { flexDirection: 'row', gap: SPACING.md, padding: SPACING.md },
   listEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   warning: { padding: SPACING.xl, gap: SPACING.md },

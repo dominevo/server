@@ -7,6 +7,8 @@ import {
   NcActivityFilesAnswerSchema,
   NO_ACTIVITY_FILTERS,
   activityDay,
+  activityDayAt,
+  loadActivityDay,
   activityTopMs,
   answered,
   applyActivityFilters,
@@ -368,5 +370,68 @@ describe('activityTopMs', () => {
   it('never goes past now, and falls back to now with nothing shown', () => {
     expect(activityTopMs([{ atMs: 1_000_000 }], 1_000_010)).toBe(1_000_010)
     expect(activityTopMs([], 5_000)).toBe(5_000)
+  })
+})
+
+describe('loadActivityDay — the Timeline\'s day read', () => {
+  const start = new Date(2026, 5, 10, 0, 0, 0, 0).getTime()
+  const parse = {
+    history: (raw: unknown) => NcHistoryAnswerSchema.parse(raw),
+    files: (raw: unknown) => NcActivityFilesAnswerSchema.parse(raw),
+  }
+
+  it('bounds both reads to [dayStart, next local midnight) and never asks for everyone', async () => {
+    const history: Array<Record<string, unknown>> = []
+    const files: Array<Record<string, unknown>> = []
+    await loadActivityDay(
+      {
+        history: async (input) => {
+          history.push(input)
+          return { entries: [] }
+        },
+        files: async (input) => {
+          files.push(input)
+          return { artifacts: [], total: 0, hasMore: false }
+        },
+      },
+      parse,
+      start,
+    )
+    const end = new Date(2026, 5, 11, 0, 0, 0, 0).getTime() - 1
+    expect(history[0]).toMatchObject({ since: start, until: end })
+    expect(files[0]).toMatchObject({ fromMs: start, toMs: end })
+    expect(history.every((c) => !('allUsers' in c))).toBe(true)
+  })
+
+  it('returns the day\'s deliveries as items at their fire time', async () => {
+    const items = await loadActivityDay(
+      {
+        history: async () => ({ entries: [entry('a', start + 1000)] }),
+        files: async () => ({ artifacts: [], total: 0, hasMore: false }),
+      },
+      parse,
+      start,
+    )
+    expect(items.map((i) => [i.id, i.atMs])).toEqual([['delivery:a', start + 1000]])
+  })
+
+  it('throws when a source failed, so the Timeline reports it instead of drawing an empty day', async () => {
+    await expect(
+      loadActivityDay(
+        {
+          history: async () => {
+            throw new Error('offline')
+          },
+          files: async () => ({ artifacts: [], total: 0, hasMore: false }),
+        },
+        parse,
+        start,
+      ),
+    ).rejects.toThrow(/offline/)
+  })
+
+  it('a day is 24 h away from a DST change and ends at the next local midnight', () => {
+    const day = activityDayAt(start)
+    expect(day.toMs - day.fromMs + 1).toBe(24 * 3_600_000)
   })
 })

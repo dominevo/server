@@ -1,14 +1,14 @@
 /**
- * SettingsTab — the Settings section: one list of drill-in rows (This phone, Targets, Snooze, and for an
- * admin Alarm). A row opens its page inside the section, with the toolbar's Back; the pages are the screens
- * the app already had, unchanged. A page the launch parameters name opens at once.
+ * SettingsTab — the Settings section: the pages (This phone, Targets, Snooze, and for an admin Alarm) as the
+ * kit's `SegmentedTabs`, the same strip the viewer's General settings → Server uses. The strip sits under each
+ * page's own toolbar (`NcTabsContext`) and is the navigation, so there is no drill-in and no Back. A page the
+ * launch parameters name is the tab that opens first.
  */
 import React, { useMemo, useState } from 'react'
-import { View } from 'react-native'
-import { Icon, MenuRow, useKitTheme } from '@dominevo/viewer-kit'
+import { SegmentedTabs } from '@dominevo/viewer-kit'
 import { settingsPagesFor, type NcCamera, type NcMe, type NcSettingsPageId, type NcTargetInstance, roleOf } from './nc-model.js'
 import type { NcData } from './nc-api.js'
-import { NcBackContext, SectionRoot } from './NcUi.js'
+import { NcBackContext, NcTabsContext } from './NcUi.js'
 import { TargetsTab } from './TargetsTab.js'
 import { SnoozeTab } from './SnoozeTab.js'
 import { useNcT } from './use-nc-t.js'
@@ -34,34 +34,32 @@ export function SettingsTab({
   extraPage,
 }: SettingsTabProps): React.JSX.Element {
   const t = useNcT()
-  const { colors } = useKitTheme()
-  const [page, setPage] = useState<NcSettingsPageId | null>(initialPage)
-  const back = useMemo(() => (): void => setPage(null), [])
-  const rows = settingsPagesFor(roleOf(me), phone).filter(
+  const pages = settingsPagesFor(roleOf(me), phone).filter(
     (p) => p.id === 'targets' || p.id === 'snooze' || extraPage?.(p.id) != null,
   )
-
-  if (page !== null) {
-    const content = renderPage(page, { me, notifiers, cameras, extraPage })
-    if (content !== null) {
-      return <NcBackContext.Provider value={back}>{content}</NcBackContext.Provider>
-    }
-  }
+  const [chosen, setChosen] = useState<NcSettingsPageId | null>(initialPage)
+  // A page that does not exist for this person or viewer falls back to the first one.
+  const page = pages.find((p) => p.id === chosen)?.id ?? pages[0]?.id ?? null
+  const tabs = useMemo(
+    () => (
+      <SegmentedTabs<NcSettingsPageId>
+        testID="nc-settings-tabs"
+        options={pages.map((p) => ({ id: p.id, label: t(p.labelKey), icon: p.icon }))}
+        value={page ?? 'targets'}
+        onChange={setChosen}
+      />
+    ),
+    // `pages` is rebuilt every render from stable inputs: its ids and the language decide the strip.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pages.map((p) => p.id).join(','), page, t],
+  )
+  const content = page === null ? null : renderPage(page, { me, notifiers, cameras, extraPage })
+  // The Alarm page's own Back (leaving its draft) returns to the first tab.
+  const back = useMemo(() => (): void => setChosen(null), [])
   return (
-    <SectionRoot title={t('app.sections.settings')}>
-      <View testID="nc-settings-list">
-        {rows.map((p) => (
-          <MenuRow
-            key={p.id}
-            testID={`nc-settings-${p.id}`}
-            label={t(p.labelKey)}
-            icon={p.icon}
-            trailing={<Icon name="chevron-right" size={16} color={colors.foregroundMuted} />}
-            onPress={() => setPage(p.id)}
-          />
-        ))}
-      </View>
-    </SectionRoot>
+    <NcBackContext.Provider value={back}>
+      <NcTabsContext.Provider value={tabs}>{content}</NcTabsContext.Provider>
+    </NcBackContext.Provider>
   )
 }
 

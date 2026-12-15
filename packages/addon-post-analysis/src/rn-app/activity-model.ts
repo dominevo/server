@@ -364,6 +364,13 @@ export function activityDay(now: number, daysAgo: number): ActivityDay {
   return { fromMs: start.getTime(), toMs: Math.min(next.getTime() - 1, now) }
 }
 
+/** The whole local day that starts at `dayStartMs`: `[start, next local midnight)`, the end inclusive as `start + 24 h - 1` (a DST day is 23 or 25 h). */
+export function activityDayAt(dayStartMs: number): ActivityDay {
+  const next = new Date(dayStartMs)
+  next.setDate(next.getDate() + 1)
+  return { fromMs: dayStartMs, toMs: next.getTime() - 1 }
+}
+
 // ── The readers: one day, one source, paged, with the answer or the failure ───
 
 /** Pages one day of history may take before the read says it is partial. */
@@ -415,6 +422,31 @@ export async function readHistoryDay(
   } catch (err) {
     return failed(errorText(err))
   }
+}
+
+/**
+ * One whole day for the Timeline's `loadDay`: the CALLER's own deliveries and the files of the day, joined.
+ * Never `allUsers`: the hub scopes `nc.listHistory` to the caller's targets, and this read cannot ask for more.
+ * A source that failed throws (the Timeline reports it through `onLoadDayError` and does not retry), so a day
+ * is never drawn empty because a read failed.
+ */
+export async function loadActivityDay(
+  calls: { readonly history: ActionCall; readonly files: ActionCall },
+  parse: {
+    readonly history: (raw: unknown) => z.infer<typeof HistoryPageSchema>
+    readonly files: (raw: unknown) => z.infer<typeof NcActivityFilesAnswerSchema>
+  },
+  dayStartMs: number,
+): Promise<readonly ActivityItem[]> {
+  const day = activityDayAt(dayStartMs)
+  const [history, files] = await Promise.all([
+    readHistoryDay(calls.history, parse.history, day, false),
+    readFilesDay(calls.files, parse.files, day),
+  ])
+  const view = joinActivity({ history: [history], files: [files], exports: READ_OFF }, 'mine')
+  const bad = view.failed[0]
+  if (bad !== undefined) throw new Error(`${bad.source}: ${bad.error}`)
+  return view.items
 }
 
 /** One day of `nc.listArtifacts` over capture time, every kind (posters included), paged. */
