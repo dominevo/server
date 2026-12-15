@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.145] - 2026-12-15
+
 ### Changed
 
 - A held remote key repeats on the hub at the IR protocol period (about 108 ms), so a TV sees a held key and accelerates a scrub

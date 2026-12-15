@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-15
+
 ### Changed
 
 - A live view sent through a notification group is minted per member for that member's owner; an app member shows the group's name, icon and colour as the sender
