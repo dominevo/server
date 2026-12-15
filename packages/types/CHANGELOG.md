@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.85] - 2026-12-15
+
 ### Changed
 
 - Composition aggregates can require every member (complete), round, and publish labels; a cover group carries a cover feature with the mean position and tilt

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-15
+
 ### Changed
 
 - A Home Assistant lock now records who operated it (changed_by read as a name and method) on its last operation

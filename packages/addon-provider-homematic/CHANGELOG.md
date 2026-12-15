@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-15
+
 ### Changed
 
 - A Homematic lock now records its last operation (without a user: the lock does not report one)

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.66] - 2026-12-15
+
 ### Changed
 
 - Device card Interactions rows name who operated a lock, by the principal the device reports

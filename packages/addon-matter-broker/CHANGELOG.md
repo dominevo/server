@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-15
+
 ### Changed
 
 - A Matter lock whose bolt did not fully engage now reads as unlocked instead of jammed; a jam is reported only from the lock's own jam alarm or door-jammed signal and clears on the next locked or unlocked report. Door jammed, forced-open and ajar changes now fire one event each.

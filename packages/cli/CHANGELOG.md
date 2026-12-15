@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.38] - 2026-12-15
+
 ### Changed
 
 - The API catalogue lists the new aggregate source fields (complete, round, labels)

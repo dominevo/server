@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.137",
+  "version": "0.1.138",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,9 +68,13 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.108",
-        "@dominevo/addon-matter-broker": ">=0.1.16",
-        "@dominevo/addon-net-tools": ">=0.1.13"
+        "@dominevo/addon-admin-ui": ">=0.1.109",
+        "@dominevo/addon-agent-ui": ">=0.1.63",
+        "@dominevo/addon-matter-broker": ">=0.1.17",
+        "@dominevo/addon-model-studio": ">=0.1.7",
+        "@dominevo/addon-post-analysis": ">=0.1.53",
+        "@dominevo/addon-provider-homeassistant": ">=0.1.9",
+        "@dominevo/addon-provider-homematic": ">=0.1.22"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
