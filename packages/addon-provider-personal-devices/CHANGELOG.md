@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-15
+
 ### Changed
+
 - Phone pushes now expire (alarm 30 min, motion 5 min, doorbell 2 min), collapse per rule and camera, and thread per camera, so a phone that was offline no longer wakes to a flood of old alerts
 
 ## [0.1.13] - 2026-12-15
