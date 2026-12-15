@@ -1090,10 +1090,6 @@ export interface KitStorage {
 export declare function useKitStorage(namespace: string): KitStorage
 /** Host API 9: the window width from which a kit table shows real columns; use it for your own wide layouts. */
 export declare const KIT_WIDE_BREAKPOINT: number
-/** Host API 8: the points the app's bottom bar covers, for content that draws under it. */
-export declare function useKitBottomInset(): number
-/** Host API 8: a scroller's bottom padding, its own `base` plus the bar's inset. */
-export declare function kitScrollBottomPadding(base: number, inset: number): number
 /** Host API 9: ask the shell to keep this app's frame mounted (hidden) when the user switches app. Call from the app's root. */
 export declare function useKitKeepFrame(enabled?: boolean): void
 /** Host API 9: true while this frame is the app on screen AND the application is in the foreground. */
