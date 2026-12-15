@@ -41,6 +41,8 @@ import { useFamilyWrites, useNcSummaryRules, useNcTimelapseRules } from './edito
 import { NEW_SUMMARY_ID } from './form/summary-source.js'
 import { NEW_TIMELAPSE_ID } from './form/timelapse-source.js'
 import { enabledCall, notifyMeCalls } from './rules-actions.js'
+import { activeRuleSnoozeIds, ruleSnoozeInput, ruleSnoozeState } from './rule-snooze.js'
+import { NcSnoozesAnswerSchema } from './nc-model.js'
 import {
   buildRuleRows,
   buildRuleTable,
@@ -207,6 +209,8 @@ export function RulesTab({
   )
 }
 
+const NO_INPUT = {}
+
 function RulesTable({
   rows,
   loading,
@@ -239,6 +243,8 @@ function RulesTable({
   const notice = useNotice()
   const writes = useFamilyWrites()
   const rowActions = useRuleRowActions(onChanged)
+  const snoozes = useNcAction('nc.listSnoozes', NO_INPUT, NcSnoozesAnswerSchema)
+  const reloadSnoozes = snoozes.reload
   // The switch the person flipped, shown at once; put back when the hub refuses. Keyed by row.
   const [optimistic, setOptimistic] = useState<Readonly<Record<string, boolean>>>({})
   const [menuFor, setMenuFor] = useState<RuleRow | null>(null)
@@ -352,7 +358,32 @@ function RulesTable({
     const menu = menuOf(row)
     return menu === undefined ? {} : { menu }
   }
+  // save-discard: one-shot snooze action from the row menu, applied at once (planning#675)
+  const toggleSnooze = (row: RuleRow, snoozed: boolean): void => {
+    const ids = snoozed ? activeRuleSnoozeIds(snoozes.data?.snoozes ?? [], row.ruleId, Date.now()) : []
+    const calls = snoozed
+      ? ids.map((snoozeId) => callNcAction(client, 'nc.cancelSnooze', { snoozeId }, NcAnySchema))
+      : [callNcAction(client, 'nc.createSnooze', ruleSnoozeInput(row.ruleId), NcAnySchema)]
+    Promise.all(calls).then(
+      () => reloadSnoozes(),
+      (err: unknown) => notice({ title: t('app.write.failedTitle'), message: errorText(err) }),
+    )
+  }
+
   const menuOf = (row: RuleRow) => {
+    const snoozeState = ruleSnoozeState(row, snoozes.data?.snoozes, Date.now())
+    const snooze =
+      snoozeState === 'snoozable' || snoozeState === 'snoozed'
+        ? [
+            {
+              id: 'snooze',
+              label: t(snoozeState === 'snoozed' ? 'app.rules.snoozeEnd' : 'app.rules.snooze30'),
+              icon: 'bell-off',
+              destructive: false,
+              onPress: () => toggleSnooze(row, snoozeState === 'snoozed'),
+            },
+          ]
+        : []
     // A global row that reaches the caller carries its "Notify me" on the switch, so the menu stays empty for it.
     const notify = isNotifyMeRow(row)
       ? []
@@ -385,7 +416,7 @@ function RulesTable({
             onPress: () => void rowActions.remove(row),
           },
         ]
-    const items = [...notify, ...manage]
+    const items = [...snooze, ...notify, ...manage]
     return items.length === 0 ? undefined : items
   }
 

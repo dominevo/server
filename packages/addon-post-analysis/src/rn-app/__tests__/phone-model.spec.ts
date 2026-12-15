@@ -11,12 +11,16 @@ import {
 } from '../phone-model.js'
 import { NC_SETTINGS_PAGES } from '../nc-model.js'
 
-const STATES = ['unsupported', 'not-asked', 'denied', 'registering', 'registered', 'error'] as const
+const STATES = ['unknown', 'unsupported', 'not-asked', 'denied', 'registering', 'registered', 'error'] as const
 
 describe('This phone', () => {
   it('offers Enable only where the permission flow can help', () => {
     const enable = STATES.filter((s) => phoneStateView(s).canEnable)
     expect(enable).toEqual(['not-asked', 'denied', 'error'])
+  })
+  it('shows a not-yet-read state as pending, never as "not asked"', () => {
+    expect(phoneStateView('unknown')).toMatchObject({ tone: 'neutral', canEnable: false })
+    expect(phoneStateView('unknown').labelKey).not.toBe(phoneStateView('not-asked').labelKey)
   })
   it('has a label in both languages for every state, medium and settings page', () => {
     for (const lang of ['en', 'it']) {

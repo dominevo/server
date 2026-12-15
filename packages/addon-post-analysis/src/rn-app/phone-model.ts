@@ -26,6 +26,8 @@ export interface PhoneStateView {
 
 export function phoneStateView(state: KitPushState): PhoneStateView {
   switch (state) {
+    case 'unknown':
+      return { labelKey: 'app.phone.state.unknown', tone: 'neutral', canEnable: false }
     case 'registered':
       return { labelKey: 'app.phone.state.registered', tone: 'success', canEnable: false }
     case 'registering':

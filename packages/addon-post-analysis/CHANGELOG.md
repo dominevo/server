@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: opens on History, with Rules and a Settings section (Targets and Snooze moved under it), and can be opened at a place by launch parameters
 - Notifications app: Settings › This phone shows this phone's push status and sends a test notification (viewers with host API 10)
 - Notifications app: History shows delivery pictures and an admin Mine / Everyone scope; a rule switched off by a deleted device says why
+- Notifications app: a rule's row menu can snooze it for 30 minutes (or end the snooze); This phone shows a pending state until the host has read the push status
 
 ## [0.1.53] - 2026-12-15
 

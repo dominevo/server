@@ -1100,6 +1100,8 @@ export declare function useKitFrameActive(): boolean
 // version number, so it still loads on a host older than API 10 and simply hides what needs them.
 
 export type KitPushState =
+  /** The host has not read the state yet: not an answer (neither "not asked" nor "denied"). */
+  | 'unknown'
   /** The platform cannot receive push (for instance a web build without support). */
   | 'unsupported'
   /** The OS permission was never requested. */
@@ -1126,6 +1128,8 @@ export declare function useKitPushStatus(): KitPushStatus
 
 /** What a test push may carry, as the viewer's test panel offers it. */
 export type KitTestPushMedia = 'image' | 'gif' | 'video' | 'live'
+/** Host API 10: every media kind a test push may carry. */
+export declare const KIT_TEST_PUSH_MEDIA: readonly KitTestPushMedia[]
 export interface KitTestPushInput {
   readonly media: readonly KitTestPushMedia[]
   /** The camera the media is rendered from; required when `media` is not empty. */
