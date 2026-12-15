@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { NcHistoryEntrySchema } from '@dominevo/types/client'
 import { NcHistoryAnswerSchema, type NcHistoryEntry } from '../nc-model.js'
 import {
@@ -375,10 +375,10 @@ describe('activityTopMs', () => {
 
 describe('loadActivityDay — the Timeline\'s day read', () => {
   // The DST spec needs a zone that has one.
+  // Pinned while the describe is COLLECTED: `start` below is computed then,
+  // before any beforeAll runs, and must be a Rome midnight on every host.
   const zone = process.env['TZ']
-  beforeAll(() => {
-    process.env['TZ'] = 'Europe/Rome'
-  })
+  process.env['TZ'] = 'Europe/Rome'
   afterAll(() => {
     if (zone === undefined) delete process.env['TZ']
     else process.env['TZ'] = zone
