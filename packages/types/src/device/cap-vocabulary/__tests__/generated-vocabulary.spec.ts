@@ -159,6 +159,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'net-reach',
   // #1130: the IR code library (Flipper-IRDB, SmartIR) for the remote editor.
   'ir-library',
+  // planning#1234 (D1182): a lock's users and their credentials.
+  'lock-credentials',
 ]
 
 /**
