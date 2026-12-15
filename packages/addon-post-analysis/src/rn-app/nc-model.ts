@@ -58,11 +58,6 @@ export function kitSectionId(id: NcSectionId): string {
   return id === 'settings' ? 'nc-settings' : id
 }
 
-/** The way back: the section a kit id (`initial`, `onChange`) names; `null` for an id the app has no section for. */
-export function ncSectionIdOf(kitId: string): NcSectionId | null {
-  return NC_SECTIONS.find((s) => kitSectionId(s.id) === kitId)?.id ?? null
-}
-
 /** The sections a role sees, in order. The server gates every action regardless; this only hides. */
 export function sectionsFor(role: NcRole): readonly NcSection[] {
   return NC_SECTIONS.filter((s) => s.minRole === 'user' || role === 'admin')
