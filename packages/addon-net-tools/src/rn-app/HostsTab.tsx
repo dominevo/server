@@ -5,14 +5,24 @@
  * host form can create the sign-in it needs without losing its draft). Saving a new host opens its page.
  */
 import React, { useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { DataList, DataListRow, type KitColumn } from '@dominevo/viewer-kit'
+import { StyleSheet, Text, View } from 'react-native'
+import {
+  DataList,
+  DataListRow,
+  Section,
+  StatusPill,
+  type KitColumn,
+  type KitGroupBy,
+  useKitTheme,
+} from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import { HostWorkspace } from './HostWorkspace.js'
 import { HostForm } from './HostForm.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
 import { IdentityEditor } from './IdentityEditor.js'
 import { SectionRoot } from './NetUi.js'
+import { hostChipKind } from './net-chip.js'
+import { ProtocolChip } from './ProtocolChip.js'
 import { RemoveHostScreen } from './RemoveHostScreen.js'
 import { type NetData } from './net-api.js'
 import {
@@ -39,6 +49,7 @@ import {
   plainColumn,
   type HostTableLabels,
 } from './net-tables.js'
+import { SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
 type HostRoute =
@@ -73,6 +84,7 @@ export function HostsTab({
   readonly onSettings?: () => void
 }): React.JSX.Element {
   const t = useNetT()
+  const { colors } = useKitTheme()
   const [stack, setStack] = useState<RouteStack<HostRoute>>([])
   const [draft, setDraft] = useState<HostDraft>(NEW_HOST_DRAFT)
   /** The host just created, until the hub's list carries it: its page opens at once. */
@@ -226,20 +238,51 @@ export function HostsTab({
   const open = (host: NetHostRow): void =>
     onPick === undefined ? push({ kind: 'detail', hostId: host.id }) : onPick(host)
   const columns: readonly KitColumn<HostRow>[] = [
-    plainColumn(definition, 'label', labels.label, 'primary', 'flex'),
+    {
+      ...plainColumn(definition, 'label', labels.label, 'primary', 'flex'),
+      cell: (row: HostRow) => (
+        <View style={styles.nameCell}>
+          <ProtocolChip kind={hostChipKind(row.host)} />
+          <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+            {row.label}
+          </Text>
+        </View>
+      ),
+    },
     plainColumn(definition, 'address', labels.address, 'detail', 180),
     plainColumn(definition, 'system', labels.system, 'detail', 110),
     plainColumn(definition, 'reach', labels.reach, 'hidden', 120),
     plainColumn(definition, 'offers', labels.offers, 'hidden', 140),
-    plainColumn(definition, 'key', labels.key, 'hidden', 140),
+    {
+      ...plainColumn(definition, 'key', labels.key, 'hidden', 140),
+      cell: (row: HostRow) => <KeyPill state={row.keyState} />,
+    },
   ]
+  const groupLabel = (key: string): string => (key === '' ? t('net.sections.hosts') : key)
+  const groupBy: KitGroupBy<HostRow> = {
+    key: (row) => row.group,
+    label: (key) =>
+      t('net.group.count', {
+        name: groupLabel(key).toUpperCase(),
+        count: table.rows.filter((row) => row.group === key).length,
+      }),
+  }
 
   return (
     <SectionRoot
       title={t('net.sections.hosts')}
       {...(loading ? {} : { subtitle: t('net.hosts.subtitle', { count: rows.length }) })}
       actions={[
-        ...(loading ? [] : [{ id: 'add', icon: 'plus', label: t('net.host.add'), onPress: add }]),
+        ...(loading
+          ? []
+          : [
+              {
+                id: 'add',
+                icon: 'plus',
+                label: t('net.host.add'),
+                onPress: add,
+              },
+            ]),
         ...(onSettings === undefined
           ? []
           : [
@@ -260,6 +303,7 @@ export function HostsTab({
           columns={columns}
           keyExtractor={(row: HostRow) => row.key}
           defaultOrder={(row: HostRow) => row.label}
+          groupBy={groupBy}
           searchPlaceholder={t('net.hosts.search')}
           optionLabel={(filterId, value) => {
             if (filterId === HOST_FILTER_SYSTEM) return t(`net.system.${value}`)
@@ -281,34 +325,42 @@ export function HostsTab({
           }}
           onRowPress={(row: HostRow) => open(row.host)}
           renderRow={(row: HostRow, fold) => (
-            <DataListRow
-              title={row.label}
-              subtitle={fold.detail}
-              thumbnail={{ glyph: 'monitor' }}
-              status={row.keyState === 'pinned' ? 'success' : 'warning'}
-              onPress={() => open(row.host)}
-              menu={[
-                {
-                  id: 'edit',
-                  label: t('net.edit'),
-                  icon: 'pencil',
-                  onPress: () => openForm(row.host.id),
-                },
-                {
-                  id: 'key',
-                  label: t('net.key.check'),
-                  icon: 'info',
-                  onPress: () => push({ kind: 'key', hostId: row.host.id }),
-                },
-                {
-                  id: 'remove',
-                  label: t('net.remove'),
-                  icon: 'trash',
-                  destructive: true,
-                  onPress: () => push({ kind: 'remove', hostId: row.host.id }),
-                },
-              ]}
-            />
+            <Section>
+              <View style={styles.hostRow}>
+                <View style={styles.chipSlot}>
+                  <ProtocolChip kind={hostChipKind(row.host)} />
+                </View>
+                <View style={styles.rowFill}>
+                  <DataListRow
+                    title={row.label}
+                    subtitle={fold.detail}
+                    trailing={<KeyPill state={row.keyState} />}
+                    onPress={() => open(row.host)}
+                    menu={[
+                      {
+                        id: 'edit',
+                        label: t('net.edit'),
+                        icon: 'pencil',
+                        onPress: () => openForm(row.host.id),
+                      },
+                      {
+                        id: 'key',
+                        label: t('net.key.check'),
+                        icon: 'info',
+                        onPress: () => push({ kind: 'key', hostId: row.host.id }),
+                      },
+                      {
+                        id: 'remove',
+                        label: t('net.remove'),
+                        icon: 'trash',
+                        destructive: true,
+                        onPress: () => push({ kind: 'remove', hostId: row.host.id }),
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            </Section>
           )}
         />
       </View>
@@ -316,4 +368,29 @@ export function HostsTab({
   )
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } })
+/** The host's fingerprint state as a labelled pill: confirmed is online, not confirmed is degraded. */
+function KeyPill({ state }: { readonly state: HostRow['keyState'] }): React.JSX.Element {
+  const t = useNetT()
+  return state === 'pinned' ? (
+    <StatusPill status="online" label={t('net.key.confirmed')} />
+  ) : (
+    <StatusPill status="degraded" label={t('net.key.pillNotConfirmed')} />
+  )
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  hostRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: SPACING.lg,
+  },
+  chipSlot: { justifyContent: 'center' },
+  rowFill: { flex: 1 },
+  nameCell: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
+  name: {
+    fontSize: TYPOGRAPHY.size.md,
+    fontWeight: TYPOGRAPHY.weight.medium,
+    flexShrink: 1,
+  },
+})

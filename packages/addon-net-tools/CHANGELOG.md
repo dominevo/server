@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Net tools: hosts, keys and files sit in titled cards; status shows as labelled pills and each protocol has its own colour.
+
 ## [0.1.13] - 2026-12-15
 
 ### Changed

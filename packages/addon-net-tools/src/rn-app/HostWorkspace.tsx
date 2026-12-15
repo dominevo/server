@@ -15,7 +15,7 @@ import { HostKeyScreen } from './HostKeyScreen.js'
 import { HostStatus } from './HostStatus.js'
 import { IdentityEditor } from './IdentityEditor.js'
 import { ShareSheet } from './ShareSheet.js'
-import { ProtocolGlyph } from './ProtocolGlyph.js'
+import { ProtocolChip } from './ProtocolChip.js'
 import { RemoveHostScreen } from './RemoveHostScreen.js'
 import { TerminalTab } from './TerminalTab.js'
 import type { ShellRef } from './net-session.js'
@@ -182,7 +182,7 @@ export function HostWorkspace(props: HostWorkspaceProps): React.JSX.Element {
         ) : null}
         {shown && !filesScreen && connection.kind === 'files' && shareOpen !== undefined ? (
           <View style={styles.protocolBar}>
-            <ProtocolGlyph protocol={shareOpen.protocol} withName />
+            <ProtocolChip kind={{ kind: 'share', protocol: shareOpen.protocol }} />
           </View>
         ) : null}
         {connection.kind === 'terminal' ? (
@@ -261,6 +261,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_GUTTER,
     paddingTop: SPACING.lg,
     paddingBottom: SPACING.lg,
+    alignItems: 'flex-start',
   },
   page: { padding: SCREEN_GUTTER, gap: SPACING['2xl'] },
 })

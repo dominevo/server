@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { useKitTheme, useNotice } from '@dominevo/viewer-kit'
+import { StatusPill, useKitTheme, useNotice, type StatusKind } from '@dominevo/viewer-kit'
 import { ActionButton, Block, CardRow, Fingerprint, Muted, Primary } from './NetUi.js'
 import { useNetActions } from './net-api.js'
 import { errorText, refusalKey } from './net-model.js'
@@ -100,7 +100,10 @@ export function HostStatus(props: HostStatusProps): React.JSX.Element {
       (result) => {
         setBusy(false)
         if (result.kind === 'refused') {
-          notice({ title: t('net.key.trustRefused'), message: t(refusalKey(result.reason)) })
+          notice({
+            title: t('net.key.trustRefused'),
+            message: t(refusalKey(result.reason)),
+          })
           return
         }
         onChanged()
@@ -160,23 +163,23 @@ export function HostStatus(props: HostStatusProps): React.JSX.Element {
   )
 }
 
+const TONE_STATUS: Readonly<Record<StateTone, StatusKind>> = {
+  success: 'online',
+  warning: 'degraded',
+  danger: 'failed',
+  muted: 'unknown',
+}
+
+type StateTone = 'success' | 'warning' | 'danger' | 'muted'
+
 function StatusLine({
   label,
   tone,
 }: {
   readonly label: string
-  readonly tone: 'success' | 'warning' | 'danger' | 'muted'
+  readonly tone: StateTone
 }): React.JSX.Element {
-  const { colors } = useKitTheme()
-  const ink =
-    tone === 'success'
-      ? colors.success
-      : tone === 'warning'
-        ? colors.warning
-        : tone === 'danger'
-          ? colors.danger
-          : colors.foregroundMuted
-  return <Text style={[styles.state, { color: ink }]}>{label}</Text>
+  return <StatusPill status={TONE_STATUS[tone]} label={label} />
 }
 
 const STEP_LABEL: Readonly<Record<SetupStep['id'], string>> = {
@@ -213,7 +216,10 @@ function StepRow({
   readonly first: boolean
   readonly running: boolean
   readonly busy: boolean
-  readonly presented: { readonly keyType: string; readonly sha256: string } | null
+  readonly presented: {
+    readonly keyType: string
+    readonly sha256: string
+  } | null
   readonly onAction: (action: SetupAction) => void
 }): React.JSX.Element {
   const t = useNetT()
@@ -264,7 +270,10 @@ function StepRow({
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  state: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
+  head: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   problem: { fontSize: TYPOGRAPHY.size.md, paddingBottom: SPACING.sm },
 })

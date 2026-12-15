@@ -122,6 +122,8 @@ export const IT: NetCatalog = {
     'net.key.title': 'Impronta',
     'net.key.confirmed': 'Confermata',
     'net.key.notConfirmed': 'Non confermata',
+    'net.key.pillNotConfirmed': 'Chiave non confermata',
+    'net.group.count': '{{name}} · {{count}}',
     'net.key.check': 'Verifica impronta',
     'net.key.checkFailed': "Impossibile verificare l'impronta",
     'net.key.confirmBody':

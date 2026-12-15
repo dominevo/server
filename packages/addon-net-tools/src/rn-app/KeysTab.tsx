@@ -5,7 +5,15 @@
  */
 import React, { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { DataList, DataListRow, useConfirm, useNotice, type KitColumn } from '@dominevo/viewer-kit'
+import {
+  DataList,
+  DataListRow,
+  Section,
+  useConfirm,
+  useNotice,
+  type KitColumn,
+  type KitGroupBy,
+} from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import { IdentityEditor } from './IdentityEditor.js'
 import { SectionRoot } from './NetUi.js'
@@ -128,9 +136,19 @@ function IdentityList({
     const users = identityUsers(identity.id, hosts.data ?? [])
     return users.length === 0
       ? t('net.identity.unused')
-      : t('net.identity.usedBy', { hosts: users.map((h) => h.label).join(', ') })
+      : t('net.identity.usedBy', {
+          hosts: users.map((h) => h.label).join(', '),
+        })
   }
 
+  const groupBy: KitGroupBy<NetIdentityRow> = {
+    key: () => '',
+    label: () =>
+      t('net.group.count', {
+        name: t('net.sections.keys').toUpperCase(),
+        count: table.rows.length,
+      }),
+  }
   const loading = identities.data === undefined && identities.error === null
   return (
     <DataList
@@ -142,26 +160,38 @@ function IdentityList({
       emptyText={t('net.identity.noMatch')}
       state={loading ? 'loading' : identities.error !== null ? 'error' : 'ready'}
       error={{ message: identities.error ?? '', onRetry: identities.reload }}
-      empty={{ icon: 'lock', title: t('net.identity.none'), body: t('net.identity.vaultNote') }}
+      empty={{
+        icon: 'lock',
+        title: t('net.identity.none'),
+        body: t('net.identity.vaultNote'),
+      }}
       onRowPress={onEdit}
+      groupBy={groupBy}
       renderRow={(row: NetIdentityRow, fold) => (
-        <DataListRow
-          title={identityLabel(row)}
-          subtitle={fold.detail}
-          thumbnail={{ glyph: 'lock' }}
-          badges={[{ label: usedByText(row), muted: true }]}
-          onPress={() => onEdit(row)}
-          menu={[
-            { id: 'edit', label: t('net.edit'), icon: 'pencil', onPress: () => onEdit(row) },
-            {
-              id: 'remove',
-              label: t('net.remove'),
-              icon: 'trash',
-              destructive: true,
-              onPress: () => void remove(row),
-            },
-          ]}
-        />
+        <Section>
+          <DataListRow
+            title={identityLabel(row)}
+            subtitle={fold.detail}
+            thumbnail={{ glyph: 'lock' }}
+            badges={[{ label: usedByText(row), muted: true }]}
+            onPress={() => onEdit(row)}
+            menu={[
+              {
+                id: 'edit',
+                label: t('net.edit'),
+                icon: 'pencil',
+                onPress: () => onEdit(row),
+              },
+              {
+                id: 'remove',
+                label: t('net.remove'),
+                icon: 'trash',
+                destructive: true,
+                onPress: () => void remove(row),
+              },
+            ]}
+          />
+        </Section>
       )}
     />
   )

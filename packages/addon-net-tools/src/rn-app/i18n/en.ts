@@ -121,6 +121,8 @@ export const EN: NetCatalog = {
     'net.key.title': 'Fingerprint',
     'net.key.confirmed': 'Confirmed',
     'net.key.notConfirmed': 'Not confirmed',
+    'net.key.pillNotConfirmed': 'Key not confirmed',
+    'net.group.count': '{{name}} · {{count}}',
     'net.key.check': 'Check fingerprint',
     'net.key.checkFailed': 'Could not check the fingerprint',
     'net.key.confirmBody':
