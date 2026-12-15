@@ -39,6 +39,12 @@ export function plainColumn<Row>(
 
 // ── Hosts ───────────────────────────────────────────────────────────────────
 
+/**
+ * The one group of a list: its header carries the title and the count. The kit buckets rows by first-seen
+ * key, so a single key keeps the sorted sequence as it is.
+ */
+export const LIST_GROUP_KEY = ''
+
 export const HOST_FILTER_SYSTEM = 'system'
 export const HOST_FILTER_KEY = 'key'
 export const HOST_DEFAULT_SORT: TableSortState = { columnKey: 'label', dir: 'asc' }

@@ -19,22 +19,14 @@ function inkOf(colors: ColorTokens, tone: ChipTone): string {
       return colors.info
     case 'success':
       return colors.success
-    case 'danger':
-      return colors.danger
     default:
       return colors.foregroundMuted
   }
 }
 
-export function ProtocolChip({
-  kind,
-  failed = false,
-}: {
-  readonly kind: ChipKind
-  readonly failed?: boolean
-}): React.JSX.Element {
+export function ProtocolChip({ kind }: { readonly kind: ChipKind }): React.JSX.Element {
   const { colors } = useKitTheme()
-  const ink = inkOf(colors, chipTone(kind, failed))
+  const ink = inkOf(colors, chipTone(kind))
   const label = chipLabel(kind)
   return (
     <View style={styles.chip} accessibilityLabel={label ?? undefined}>

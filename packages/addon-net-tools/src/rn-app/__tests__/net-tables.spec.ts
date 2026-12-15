@@ -7,6 +7,7 @@ import {
   fileSortOf,
   orderedFileRows,
   definitionText,
+  LIST_GROUP_KEY,
 } from '../net-tables.js'
 import { hostFixture, knownFixture } from './net-fixtures.js'
 
@@ -92,5 +93,47 @@ describe('the files table', () => {
   it('reads an unknown column as the default sort', () => {
     expect(fileSortOf({ columnKey: 'nope', dir: 'desc' })).toEqual({ key: 'name', dir: 'asc' })
     expect(fileSortOf(null)).toEqual({ key: 'name', dir: 'asc' })
+  })
+})
+
+describe('the list group', () => {
+  // The kit's DataList buckets rows by first-seen group key and keeps their order inside a bucket.
+  const bucketed = <Row>(rows: readonly Row[], key: (row: Row) => string): readonly Row[] => {
+    const order: string[] = []
+    const byKey = new Map<string, Row[]>()
+    for (const row of rows) {
+      const k = key(row)
+      const list = byKey.get(k)
+      if (list === undefined) {
+        order.push(k)
+        byKey.set(k, [row])
+      } else list.push(row)
+    }
+    return order.flatMap((k) => byKey.get(k) ?? [])
+  }
+  const sorted = buildHostRows(
+    [
+      hostFixture({ id: 'a', label: 'Alpha', group: 'Lab' }),
+      hostFixture({ id: 'b', label: 'Bravo', group: 'Office' }),
+      hostFixture({ id: 'c', label: 'Charlie', group: 'Lab' }),
+    ],
+    [],
+    undefined,
+  )
+
+  it('one group key keeps the sorted sequence exactly as it is', () => {
+    expect(bucketed(sorted, () => LIST_GROUP_KEY).map((r) => r.label)).toEqual([
+      'Alpha',
+      'Bravo',
+      'Charlie',
+    ])
+  })
+
+  it('grouping by the host group would have moved Charlie up', () => {
+    expect(bucketed(sorted, (r) => r.group).map((r) => r.label)).toEqual([
+      'Alpha',
+      'Charlie',
+      'Bravo',
+    ])
   })
 })

@@ -34,23 +34,6 @@ export function ProtocolGlyph({
   )
 }
 
-/** A glyph with a word beside it, for a connection that is not a share (the terminal). */
-export function GlyphLabel({
-  icon,
-  text,
-}: {
-  readonly icon: string
-  readonly text: string
-}): React.JSX.Element {
-  const { colors } = useKitTheme()
-  return (
-    <View style={styles.row} accessibilityLabel={text}>
-      <Icon name={icon} size={ICON.md} color={colors.foregroundMuted} />
-      <Text style={[styles.name, { color: colors.foregroundMuted }]}>{text}</Text>
-    </View>
-  )
-}
-
 export function ProtocolChoice({
   protocol,
   selected,

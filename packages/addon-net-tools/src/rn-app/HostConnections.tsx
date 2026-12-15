@@ -16,8 +16,7 @@ import { useNetT } from './use-net-t.js'
 
 /** The two kinds of connection a host offers; a file connection is one share. */
 export type ConnectionRef =
-  | { readonly kind: 'terminal' }
-  | { readonly kind: 'files'; readonly shareId: string }
+  { readonly kind: 'terminal' } | { readonly kind: 'files'; readonly shareId: string }
 
 /** The key a connection's view is mounted under: host and connection, so several can live side by side. */
 export function connectionKey(hostId: string, ref: ConnectionRef): string {
@@ -66,11 +65,7 @@ export function HostConnections({
             <ProtocolChip kind={{ kind: 'terminal' }} />
             <View style={styles.text}>
               <Primary text={t('net.hostbar.terminal')} />
-              <Muted
-                text={t('net.connections.port', {
-                  port: String(host.terminal.port),
-                })}
-              />
+              <Muted text={t('net.connections.port', { port: String(host.terminal.port) })} />
             </View>
           </View>
         </CardRow>

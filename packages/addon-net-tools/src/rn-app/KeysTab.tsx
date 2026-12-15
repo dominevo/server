@@ -21,7 +21,7 @@ import { useNetActions, type NetData } from './net-api.js'
 import { errorText, identityLabel } from './net-model.js'
 import { identityUsers } from './net-setup.js'
 import type { NetHostRow, NetIdentityRow } from './net-schemas.js'
-import { buildIdentityTable, plainColumn } from './net-tables.js'
+import { buildIdentityTable, LIST_GROUP_KEY, plainColumn } from './net-tables.js'
 import { useNetT } from './use-net-t.js'
 
 export function KeysTab({
@@ -56,12 +56,7 @@ export function KeysTab({
     <SectionRoot
       title={t('net.sections.keys')}
       actions={[
-        {
-          id: 'add',
-          icon: 'plus',
-          label: t('net.identity.new'),
-          onPress: () => setEditing(null),
-        },
+        { id: 'add', icon: 'plus', label: t('net.identity.new'), onPress: () => setEditing(null) },
       ]}
       scroll={false}
     >
@@ -136,13 +131,11 @@ function IdentityList({
     const users = identityUsers(identity.id, hosts.data ?? [])
     return users.length === 0
       ? t('net.identity.unused')
-      : t('net.identity.usedBy', {
-          hosts: users.map((h) => h.label).join(', '),
-        })
+      : t('net.identity.usedBy', { hosts: users.map((h) => h.label).join(', ') })
   }
 
   const groupBy: KitGroupBy<NetIdentityRow> = {
-    key: () => '',
+    key: () => LIST_GROUP_KEY,
     label: () =>
       t('net.group.count', {
         name: t('net.sections.keys').toUpperCase(),
@@ -160,11 +153,7 @@ function IdentityList({
       emptyText={t('net.identity.noMatch')}
       state={loading ? 'loading' : identities.error !== null ? 'error' : 'ready'}
       error={{ message: identities.error ?? '', onRetry: identities.reload }}
-      empty={{
-        icon: 'lock',
-        title: t('net.identity.none'),
-        body: t('net.identity.vaultNote'),
-      }}
+      empty={{ icon: 'lock', title: t('net.identity.none'), body: t('net.identity.vaultNote') }}
       onRowPress={onEdit}
       groupBy={groupBy}
       renderRow={(row: NetIdentityRow, fold) => (
@@ -176,12 +165,7 @@ function IdentityList({
             badges={[{ label: usedByText(row), muted: true }]}
             onPress={() => onEdit(row)}
             menu={[
-              {
-                id: 'edit',
-                label: t('net.edit'),
-                icon: 'pencil',
-                onPress: () => onEdit(row),
-              },
+              { id: 'edit', label: t('net.edit'), icon: 'pencil', onPress: () => onEdit(row) },
               {
                 id: 'remove',
                 label: t('net.remove'),
@@ -197,6 +181,4 @@ function IdentityList({
   )
 }
 
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-})
+const styles = StyleSheet.create({ fill: { flex: 1 } })

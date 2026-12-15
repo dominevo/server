@@ -8,11 +8,12 @@
  */
 import React, { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { StatusPill, useKitTheme, useNotice, type StatusKind } from '@dominevo/viewer-kit'
+import { StatusPill, useKitTheme, useNotice } from '@dominevo/viewer-kit'
 import { ActionButton, Block, CardRow, Fingerprint, Muted, Primary } from './NetUi.js'
 import { useNetActions } from './net-api.js'
 import { errorText, refusalKey } from './net-model.js'
 import type { NetConnectionTestRow, NetHostRow } from './net-schemas.js'
+import { stepStatus } from './net-status.js'
 import { isHostReady, setupSteps, type SetupAction, type SetupStep } from './net-setup.js'
 import { SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
@@ -100,10 +101,7 @@ export function HostStatus(props: HostStatusProps): React.JSX.Element {
       (result) => {
         setBusy(false)
         if (result.kind === 'refused') {
-          notice({
-            title: t('net.key.trustRefused'),
-            message: t(refusalKey(result.reason)),
-          })
+          notice({ title: t('net.key.trustRefused'), message: t(refusalKey(result.reason)) })
           return
         }
         onChanged()
@@ -142,7 +140,7 @@ export function HostStatus(props: HostStatusProps): React.JSX.Element {
         </CardRow>
       ) : ready ? (
         <CardRow first>
-          <StatusLine label={t('net.status.ready')} tone="success" />
+          <StatusPill status="online" label={t('net.status.ready')} />
         </CardRow>
       ) : (
         steps.map((step, index) => (
@@ -161,25 +159,6 @@ export function HostStatus(props: HostStatusProps): React.JSX.Element {
       )}
     </Block>
   )
-}
-
-const TONE_STATUS: Readonly<Record<StateTone, StatusKind>> = {
-  success: 'online',
-  warning: 'degraded',
-  danger: 'failed',
-  muted: 'unknown',
-}
-
-type StateTone = 'success' | 'warning' | 'danger' | 'muted'
-
-function StatusLine({
-  label,
-  tone,
-}: {
-  readonly label: string
-  readonly tone: StateTone
-}): React.JSX.Element {
-  return <StatusPill status={TONE_STATUS[tone]} label={label} />
 }
 
 const STEP_LABEL: Readonly<Record<SetupStep['id'], string>> = {
@@ -216,21 +195,10 @@ function StepRow({
   readonly first: boolean
   readonly running: boolean
   readonly busy: boolean
-  readonly presented: {
-    readonly keyType: string
-    readonly sha256: string
-  } | null
+  readonly presented: { readonly keyType: string; readonly sha256: string } | null
   readonly onAction: (action: SetupAction) => void
 }): React.JSX.Element {
   const t = useNetT()
-  const tone =
-    step.state === 'ok'
-      ? 'success'
-      : step.state === 'failed'
-        ? 'danger'
-        : step.state === 'todo'
-          ? 'warning'
-          : 'muted'
   const state =
     running && step.state === 'unknown'
       ? t('net.status.checking')
@@ -251,7 +219,7 @@ function StepRow({
     <CardRow first={first}>
       <View style={styles.head}>
         <Primary text={t(STEP_LABEL[step.id])} />
-        <StatusLine label={state} tone={tone} />
+        <StatusPill status={stepStatus(step.state)} label={state} />
       </View>
       {sentence === null ? null : <Muted text={sentence} />}
       {presented === null ? null : (
@@ -270,10 +238,6 @@ function StepRow({
 }
 
 const styles = StyleSheet.create({
-  head: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   problem: { fontSize: TYPOGRAPHY.size.md, paddingBottom: SPACING.sm },
 })

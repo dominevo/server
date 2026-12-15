@@ -1,19 +1,18 @@
 /**
  * net-chip — which colour and which label a protocol chip wears. Pure: the chip itself (`ProtocolChip.tsx`)
- * maps a tone to the kit's fill / on-fill tokens. SSH and the terminal are primary, SFTP (a file connection)
- * is info, SMB is success, any other protocol is muted, and a connection that failed is danger.
+ * maps a tone to the tone's theme colour. SSH and the terminal are primary, SFTP (a file connection) is info,
+ * SMB is success and any other protocol is muted.
  */
 import type { NetHostRow, NetShareProtocol } from './net-schemas.js'
 
-export type ChipTone = 'primary' | 'info' | 'success' | 'muted' | 'danger'
+export type ChipTone = 'primary' | 'info' | 'success' | 'muted'
 
 export type ChipKind =
   | { readonly kind: 'terminal' }
   | { readonly kind: 'share'; readonly protocol: NetShareProtocol }
   | { readonly kind: 'none' }
 
-export function chipTone(kind: ChipKind, failed = false): ChipTone {
-  if (failed) return 'danger'
+export function chipTone(kind: ChipKind): ChipTone {
   if (kind.kind === 'terminal') return 'primary'
   if (kind.kind === 'none') return 'muted'
   if (kind.protocol === 'sftp') return 'info'

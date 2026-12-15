@@ -22,6 +22,7 @@ import { HostKeyScreen } from './HostKeyScreen.js'
 import { IdentityEditor } from './IdentityEditor.js'
 import { SectionRoot } from './NetUi.js'
 import { hostChipKind } from './net-chip.js'
+import { keyStatus } from './net-status.js'
 import { ProtocolChip } from './ProtocolChip.js'
 import { RemoveHostScreen } from './RemoveHostScreen.js'
 import { type NetData } from './net-api.js'
@@ -46,10 +47,11 @@ import {
   buildHostTable,
   HOST_FILTER_KEY,
   HOST_FILTER_SYSTEM,
+  LIST_GROUP_KEY,
   plainColumn,
   type HostTableLabels,
 } from './net-tables.js'
-import { CONTROL, SPACING, TYPOGRAPHY } from './net-tokens.js'
+import { SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
 type HostRoute =
@@ -258,13 +260,12 @@ export function HostsTab({
       cell: (row: HostRow) => <KeyPill state={row.keyState} />,
     },
   ]
-  const groupLabel = (key: string): string => (key === '' ? t('net.sections.hosts') : key)
   const groupBy: KitGroupBy<HostRow> = {
-    key: (row) => row.group,
-    label: (key) =>
+    key: () => LIST_GROUP_KEY,
+    label: () =>
       t('net.group.count', {
-        name: groupLabel(key).toUpperCase(),
-        count: table.rows.filter((row) => row.group === key).length,
+        name: t('net.sections.hosts').toUpperCase(),
+        count: table.rows.length,
       }),
   }
 
@@ -273,16 +274,7 @@ export function HostsTab({
       title={t('net.sections.hosts')}
       {...(loading ? {} : { subtitle: t('net.hosts.subtitle', { count: rows.length }) })}
       actions={[
-        ...(loading
-          ? []
-          : [
-              {
-                id: 'add',
-                icon: 'plus',
-                label: t('net.host.add'),
-                onPress: add,
-              },
-            ]),
+        ...(loading ? [] : [{ id: 'add', icon: 'plus', label: t('net.host.add'), onPress: add }]),
         ...(onSettings === undefined
           ? []
           : [
@@ -357,10 +349,10 @@ export function HostsTab({
                       },
                     ]}
                   />
+                  <View style={styles.pillRow}>
+                    <KeyPill state={row.keyState} />
+                  </View>
                 </View>
-              </View>
-              <View style={styles.pillRow}>
-                <KeyPill state={row.keyState} />
               </View>
             </Section>
           )}
@@ -373,31 +365,21 @@ export function HostsTab({
 /** The host's fingerprint state as a labelled pill: confirmed is online, not confirmed is degraded. */
 function KeyPill({ state }: { readonly state: HostRow['keyState'] }): React.JSX.Element {
   const t = useNetT()
-  return state === 'pinned' ? (
-    <StatusPill status="online" label={t('net.key.confirmed')} />
-  ) : (
-    <StatusPill status="degraded" label={t('net.key.pillNotConfirmed')} />
+  return (
+    <StatusPill
+      status={keyStatus(state)}
+      label={state === 'pinned' ? t('net.key.confirmed') : t('net.key.pillNotConfirmed')}
+    />
   )
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  pillRow: {
-    alignItems: 'flex-start',
-    paddingLeft: SPACING.lg + CONTROL.md + SPACING.lg,
-    paddingBottom: SPACING.lg,
-  },
-  hostRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: SPACING.lg,
-  },
-  chipSlot: { justifyContent: 'center' },
+  // The pill shares the text column with the row, inset like the row's own text.
+  pillRow: { alignItems: 'flex-start', paddingLeft: SPACING.lg, paddingBottom: SPACING.lg },
+  hostRow: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: SPACING.lg },
+  chipSlot: { paddingTop: SPACING.md },
   rowFill: { flex: 1 },
   nameCell: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
-  name: {
-    fontSize: TYPOGRAPHY.size.md,
-    fontWeight: TYPOGRAPHY.weight.medium,
-    flexShrink: 1,
-  },
+  name: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium, flexShrink: 1 },
 })

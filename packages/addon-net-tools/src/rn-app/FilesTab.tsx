@@ -48,7 +48,13 @@ import {
 } from './net-model.js'
 import { refusalAction } from './net-setup.js'
 import type { NetBrowsableHostRow, NetHostRow } from './net-schemas.js'
-import { buildFileTable, orderedFileRows, plainColumn, type FileTableLabels } from './net-tables.js'
+import {
+  buildFileTable,
+  LIST_GROUP_KEY,
+  orderedFileRows,
+  plainColumn,
+  type FileTableLabels,
+} from './net-tables.js'
 import { SPACING } from './net-tokens.js'
 import { downloadShareFile, pickFile, uploadShareFile } from './net-transfer.js'
 import { useNetLanguage, useNetT } from './use-net-t.js'
@@ -113,11 +119,7 @@ export function FilesTab({
   const [pasting, setPasting] = useState(false)
 
   const share: ShareChoice | undefined = choices.find((c) => c.shareId === shareId)
-  const caps = fileCapabilities({
-    owner: true,
-    readOnly: share?.readOnly ?? true,
-    web: IS_WEB,
-  })
+  const caps = fileCapabilities({ owner: true, readOnly: share?.readOnly ?? true, web: IS_WEB })
   const reload = useCallback((): void => setNonce((n) => n + 1), [])
 
   const screenOpen = pushed !== null
@@ -207,7 +209,7 @@ export function FilesTab({
   )
 
   const groupBy: KitGroupBy<FileRow> = {
-    key: () => '',
+    key: () => LIST_GROUP_KEY,
     label: () =>
       t('net.group.count', {
         name: t('net.hostbar.files').toUpperCase(),
@@ -225,20 +227,13 @@ export function FilesTab({
   const address = (name: string) =>
     share === undefined
       ? null
-      : {
-          hostId: share.hostId,
-          shareId: share.shareId,
-          path: joinPath(dir, name),
-        }
+      : { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, name) }
 
   const download = (row: FileRow): void => {
     const target = address(row.name)
     if (target === null) return
     downloadShareFile({ hubUrl, headers }, target, row.name).catch((err: unknown) =>
-      notice({
-        title: t('net.file.downloadFailed'),
-        message: errorText(err),
-      }),
+      notice({ title: t('net.file.downloadFailed'), message: errorText(err) }),
     )
   }
 
@@ -247,28 +242,18 @@ export function FilesTab({
       async (file) => {
         if (file === null || share === undefined) return
         if (!isEntryName(file.name)) {
-          notice({
-            title: t('net.file.uploadFailed'),
-            message: t('net.file.badName'),
-          })
+          notice({ title: t('net.file.uploadFailed'), message: t('net.file.badName') })
           return
         }
         try {
           await uploadShareFile(
             { hubUrl, headers },
-            {
-              hostId: share.hostId,
-              shareId: share.shareId,
-              path: joinPath(dir, file.name),
-            },
+            { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, file.name) },
             file,
           )
           reload()
         } catch (err: unknown) {
-          notice({
-            title: t('net.file.uploadFailed'),
-            message: errorText(err),
-          })
+          notice({ title: t('net.file.uploadFailed'), message: errorText(err) })
         }
       },
       (err: unknown) => notice({ title: t('net.file.uploadFailed'), message: errorText(err) }),
@@ -303,16 +288,10 @@ export function FilesTab({
         setPasting(false)
         if (done.kind === 'started') {
           clipboard.setClip(null)
-          notice({
-            title: t('net.paste.started'),
-            message: t('net.paste.startedHint'),
-          })
+          notice({ title: t('net.paste.started'), message: t('net.paste.startedHint') })
           return
         }
-        notice({
-          title: t('net.paste.failed'),
-          message: done.detail ?? done.reason,
-        })
+        notice({ title: t('net.paste.failed'), message: done.detail ?? done.reason })
       },
       (err: unknown) => {
         setPasting(false)
@@ -334,10 +313,7 @@ export function FilesTab({
     try {
       const done = await actions.removeEntry(share.hostId, share.shareId, target.path)
       if (done.kind === 'refused') {
-        notice({
-          title: t('net.removeFailed'),
-          message: t(refusalKey(done.reason)),
-        })
+        notice({ title: t('net.removeFailed'), message: t(refusalKey(done.reason)) })
         return
       }
       reload()
@@ -494,10 +470,7 @@ export function FilesTab({
                   ? 'error'
                   : 'ready'
             }
-            error={{
-              message: listing.kind === 'failed' ? listing.message : '',
-              onRetry: reload,
-            }}
+            error={{ message: listing.kind === 'failed' ? listing.message : '', onRetry: reload }}
             empty={{ icon: 'archive', title: t('net.file.empty') }}
             onRowPress={act}
             groupBy={groupBy}
@@ -506,9 +479,7 @@ export function FilesTab({
                 <DataListRow
                   title={row.name}
                   subtitle={fold.detail}
-                  thumbnail={{
-                    glyph: row.isFolder ? 'archive' : 'scroll-text',
-                  }}
+                  thumbnail={{ glyph: row.isFolder ? 'archive' : 'scroll-text' }}
                   onPress={() => act(row)}
                   menu={[
                     {

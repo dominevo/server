@@ -52,11 +52,7 @@ export function ActionButton({
       accessibilityState={{ disabled }}
       style={[
         styles.button,
-        {
-          backgroundColor: fill,
-          borderColor: colors.border,
-          opacity: disabled ? 0.5 : 1,
-        },
+        { backgroundColor: fill, borderColor: colors.border, opacity: disabled ? 0.5 : 1 },
       ]}
     >
       {icon === undefined ? null : <Icon name={icon} size={16} color={ink} />}
@@ -120,9 +116,7 @@ export function Field({
         <Text
           style={[
             styles.hint,
-            {
-              color: error === undefined ? colors.foregroundSubtle : colors.danger,
-            },
+            { color: error === undefined ? colors.foregroundSubtle : colors.danger },
           ]}
         >
           {error ?? hint}
@@ -132,7 +126,7 @@ export function Field({
   )
 }
 
-/** A titled group of rows: heading, optional action on its right, then the content. */
+/** A titled card of rows (the kit's `Section`); an action closes the card as a row of its own. */
 export function Block({
   title,
   action,
@@ -142,18 +136,11 @@ export function Block({
   readonly action?: React.ReactNode
   readonly children: React.ReactNode
 }): React.JSX.Element {
-  const { colors } = useKitTheme()
-  if (action === undefined) return <Section title={title}>{children}</Section>
   return (
-    <View style={styles.block}>
-      <View style={styles.blockHead}>
-        <Text style={[styles.blockTitle, { color: colors.foregroundMuted }]}>
-          {title.toUpperCase()}
-        </Text>
-        {action}
-      </View>
-      <Section>{children}</Section>
-    </View>
+    <Section title={title}>
+      {children}
+      {action === undefined ? null : <CardRow>{action}</CardRow>}
+    </Section>
   )
 }
 
@@ -174,10 +161,7 @@ export function CardRow({
     styles.cardRow,
     first
       ? null
-      : {
-          borderTopColor: colors.borderSubtle,
-          borderTopWidth: StyleSheet.hairlineWidth,
-        },
+      : { borderTopColor: colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth },
   ]
   if (onPress === undefined) return <View style={style}>{children}</View>
   return (
@@ -382,10 +366,7 @@ export function PushedFrame({
         <View
           style={[
             styles.footer,
-            {
-              borderTopColor: colors.border,
-              backgroundColor: colors.background,
-            },
+            { borderTopColor: colors.border, backgroundColor: colors.background },
           ]}
         >
           {footer}
@@ -399,12 +380,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: SCREEN_GUTTER },
   stack: { gap: SPACING['2xl'] },
-  footer: {
-    padding: SCREEN_GUTTER,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    gap: SPACING.md,
-  },
+  footer: { padding: SCREEN_GUTTER, borderTopWidth: 1, flexDirection: 'row', gap: SPACING.md },
   button: {
     minHeight: 40,
     paddingHorizontal: SPACING.xl,
@@ -415,15 +391,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.md,
   },
-  buttonLabel: {
-    fontSize: TYPOGRAPHY.size.md,
-    fontWeight: TYPOGRAPHY.weight.medium,
-  },
+  buttonLabel: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   field: { gap: SPACING.sm },
-  fieldLabel: {
-    fontSize: TYPOGRAPHY.size.sm,
-    fontWeight: TYPOGRAPHY.weight.medium,
-  },
+  fieldLabel: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
   input: {
     minHeight: 40,
     paddingHorizontal: SPACING.lg,
@@ -448,24 +418,9 @@ const styles = StyleSheet.create({
     fontWeight: TYPOGRAPHY.weight.medium,
     textAlign: 'right',
   },
-  block: { gap: SPACING.md },
-  blockHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-  },
-  blockTitle: {
-    fontSize: TYPOGRAPHY.size.sm,
-    fontWeight: TYPOGRAPHY.weight.medium,
-    flexShrink: 1,
-  },
   cardRow: { padding: SPACING.lg, gap: SPACING.sm },
   muted: { fontSize: TYPOGRAPHY.size.sm },
-  primary: {
-    fontSize: TYPOGRAPHY.size.md,
-    fontWeight: TYPOGRAPHY.weight.medium,
-  },
+  primary: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   mono: { fontFamily: 'monospace' },
   warning: {
     padding: SPACING.lg,
@@ -473,10 +428,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     gap: SPACING.md,
   },
-  warningTitle: {
-    fontSize: TYPOGRAPHY.size.md,
-    fontWeight: TYPOGRAPHY.weight.medium,
-  },
+  warningTitle: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   warningText: { fontSize: TYPOGRAPHY.size.sm },
   skeleton: { height: 64 },
 })
