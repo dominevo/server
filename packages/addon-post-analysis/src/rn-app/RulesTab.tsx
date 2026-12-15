@@ -73,17 +73,22 @@ export function RulesTab({
   bucketNames,
   cameras,
   isAdmin,
+  initialEdit = null,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
   readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: NcData<readonly NcCamera[]>
   readonly isAdmin: boolean
+  /** The rule the app was opened at (launch parameters): its editor opens at once. */
+  readonly initialEdit?: { readonly family: EditingRule['family']; readonly ruleId: string } | null
+  /** The rule whose delivery history the app was opened at (admin). */
+  readonly initialHistory?: string | null
 }): React.JSX.Element {
   const t = useNcT()
   const events = useNcAction('nc.listRules', SCOPE_MANAGE, NcRulesAnswerSchema)
   const timelapse = useNcTimelapseRules()
   const summary = useNcSummaryRules()
-  const [editing, setEditing] = useState<Editing>(null)
+  const [editing, setEditing] = useState<Editing>(initialEdit)
   const [picking, setPicking] = useState(false)
 
   const reloadEvents = events.reload

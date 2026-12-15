@@ -1,8 +1,8 @@
 /**
  * NcPluginApp — the root of the Notifications app. It asks the hub who is signed in, derives the role,
- * and offers the sections that role sees (`sectionsFor`) through the kit's `AppSections`: Rules, Targets,
- * Snooze, History (it opens on Rules). Each section draws its own `ScreenToolbar` (`SectionRoot`). The admin part of
- * planning#927 slots in as further `NC_SECTIONS` rows with `minRole: 'admin'`.
+ * and offers the sections that role sees (`sectionsFor`) through the kit's `AppSections`: History, Rules and Settings. It opens on History, or where the launch
+ * parameters point (`useNcLaunch`). Each section draws its own `ScreenToolbar` (`SectionRoot`). An admin part
+ * slots in as further `NC_SECTIONS` / `NC_SETTINGS_PAGES` rows with `minRole: 'admin'`.
  */
 import React, { useMemo } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
@@ -12,10 +12,16 @@ import { useNcBucketNames, useNcCameras, useNcMe, useNcNotifiers } from './nc-ap
 import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
 import { HistoryTab } from './HistoryTab.js'
 import { RulesTab } from './RulesTab.js'
-import { SnoozeTab } from './SnoozeTab.js'
-import { TargetsTab } from './TargetsTab.js'
+import { SettingsTab } from './SettingsTab.js'
+import { supportsPhone } from './nc-kit-gate.js'
+import { launchStateKey } from './nc-launch.js'
+import { useNcLaunch } from './use-nc-launch.js'
+import * as kit from '@dominevo/viewer-kit'
 import { SCREEN_GUTTER, SPACING } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
+
+/** Fixed for the life of the bundle: a viewer does not gain exports while running. */
+const HAS_PHONE = supportsPhone(kit)
 
 export function NcPluginApp(): React.JSX.Element {
   const t = useNcT()
@@ -23,6 +29,8 @@ export function NcPluginApp(): React.JSX.Element {
   const cameras = useNcCameras()
   const rows = useNcNotifiers()
   const bucketNames = useNcBucketNames()
+
+  const launch = useNcLaunch(me.data === undefined ? 'user' : roleOf(me.data), HAS_PHONE)
 
   const reloadMe = me.reload
   const reloadCameras = cameras.reload
@@ -67,12 +75,20 @@ export function NcPluginApp(): React.JSX.Element {
             bucketNames={bucketNames}
             cameras={cameras}
             isAdmin={roleOf(meData) === 'admin'}
+            initialEdit={launch.rule}
+            initialHistory={launch.ruleHistory}
           />
         )
-      case 'targets':
-        return <TargetsTab notifiers={notifiers} userId={meData.id} />
-      case 'snooze':
-        return <SnoozeTab cameras={cameras} me={meData} />
+      case 'settings':
+        return (
+          <SettingsTab
+            me={meData}
+            notifiers={notifiers}
+            cameras={cameras}
+            phone={HAS_PHONE}
+            initialPage={launch.settingsPage}
+          />
+        )
     }
   }
   const sections: readonly KitAppSection[] = sectionsFor(roleOf(meData)).map((s) => ({
@@ -84,7 +100,11 @@ export function NcPluginApp(): React.JSX.Element {
 
   return (
     <NcRefreshContext.Provider value={refresh}>
-      <AppSections sections={sections} initial="rules" stateKey="notifications" />
+      <AppSections
+        sections={sections}
+        initial={launch.section ?? 'history'}
+        stateKey={launchStateKey(launch)}
+      />
     </NcRefreshContext.Provider>
   )
 }

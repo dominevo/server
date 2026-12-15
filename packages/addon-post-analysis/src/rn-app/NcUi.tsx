@@ -275,6 +275,9 @@ const styles = StyleSheet.create({
 /** The app-level reload, set by the root: every section toolbar offers it behind `⋯`. */
 export const NcRefreshContext = createContext<(() => void) | null>(null)
 
+/** Set by a drill-in page (Settings): the section toolbar then draws Back. Absent at a section root. */
+export const NcBackContext = createContext<(() => void) | null>(null)
+
 export interface SectionRootProps {
   readonly title: string
   readonly subtitle?: string
@@ -295,6 +298,7 @@ export function SectionRoot({
 }: SectionRootProps): React.JSX.Element {
   const t = useNcT()
   const refresh = useContext(NcRefreshContext)
+  const onBack = useContext(NcBackContext)
   const all: readonly KitHeaderAction[] =
     refresh === null
       ? actions
@@ -310,7 +314,12 @@ export function SectionRoot({
         ]
   return (
     <View style={sectionStyles.root}>
-      <ScreenToolbar title={title} subtitle={subtitle} actions={all} />
+      <ScreenToolbar
+        title={title}
+        subtitle={subtitle}
+        actions={all}
+        onBack={onBack ?? undefined}
+      />
       {scroll ? (
         <ScrollView contentContainerStyle={sectionStyles.content}>
           {children}

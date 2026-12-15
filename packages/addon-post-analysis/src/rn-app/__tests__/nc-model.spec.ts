@@ -19,6 +19,7 @@ import {
   remainingLabel,
   roleOf,
   sectionsFor,
+  settingsPagesFor,
   sortSnoozes,
   type NcSnooze,
   type NcViewerRule,
@@ -53,11 +54,26 @@ function snooze(over: Partial<NcSnooze> & { id: string }): NcSnooze {
 
 describe('sections by role', () => {
   it('shows a user the user sections and keeps the order', () => {
-    expect(sectionsFor('user').map((s) => s.id)).toEqual(['rules', 'targets', 'snooze', 'history'])
+    expect(sectionsFor('user').map((s) => s.id)).toEqual(['history', 'rules', 'settings'])
   })
   it('lets an admin see at least what a user sees', () => {
     const admin = sectionsFor('admin').map((s) => s.id)
     for (const s of sectionsFor('user')) expect(admin).toContain(s.id)
+  })
+  it('lists the Settings pages by role and by what the viewer carries', () => {
+    expect(settingsPagesFor('user', true).map((p) => p.id)).toEqual(['phone', 'targets', 'snooze'])
+    expect(settingsPagesFor('user', false).map((p) => p.id)).toEqual(['targets', 'snooze'])
+    expect(settingsPagesFor('admin', true).map((p) => p.id)).toEqual([
+      'phone',
+      'targets',
+      'snooze',
+      'alarm',
+    ])
+    expect(settingsPagesFor('admin', false).map((p) => p.id)).toEqual([
+      'targets',
+      'snooze',
+      'alarm',
+    ])
   })
   it('derives the role from the hub answer', () => {
     expect(roleOf({ id: 'a', username: 'a', isAdmin: true })).toBe('admin')

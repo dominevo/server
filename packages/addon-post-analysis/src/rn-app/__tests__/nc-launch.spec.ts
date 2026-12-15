@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import { isEmptyLaunch, NO_LAUNCH, parseLaunch } from '../nc-launch.js'
+import { supportsLaunchParams, supportsPhone } from '../nc-kit-gate.js'
+
+const user = { role: 'user', phone: true } as const
+const admin = { role: 'admin', phone: true } as const
+
+describe('parseLaunch', () => {
+  it('reads a section', () => {
+    expect(parseLaunch({ section: 'history' }, user).section).toBe('history')
+    expect(parseLaunch({ section: 'nonsense' }, user)).toEqual(NO_LAUNCH)
+  })
+  it('a settings page implies the Settings section', () => {
+    const l = parseLaunch({ section: 'history', settingsPage: 'snooze' }, user)
+    expect(l).toMatchObject({ section: 'settings', settingsPage: 'snooze' })
+  })
+  it('hides Alarm from a non-admin and the phone page from an old viewer', () => {
+    expect(parseLaunch({ settingsPage: 'alarm' }, user)).toEqual(NO_LAUNCH)
+    expect(parseLaunch({ settingsPage: 'alarm' }, admin).settingsPage).toBe('alarm')
+    expect(parseLaunch({ settingsPage: 'phone' }, { role: 'user', phone: false })).toEqual(NO_LAUNCH)
+  })
+  it('opens a rule in its family, defaulting to an event rule', () => {
+    expect(parseLaunch({ rule: 'r1' }, user)).toMatchObject({
+      section: 'rules',
+      rule: { family: 'event', ruleId: 'r1' },
+    })
+    expect(parseLaunch({ rule: 'r1', ruleFamily: 'summary' }, user).rule?.family).toBe('summary')
+    expect(parseLaunch({ rule: 'r1', ruleFamily: 'bogus' }, user).rule?.family).toBe('event')
+  })
+  it('opens a rule history only for an admin', () => {
+    expect(parseLaunch({ ruleHistory: 'r1' }, user).ruleHistory).toBeNull()
+    expect(parseLaunch({ ruleHistory: 'r1' }, admin)).toMatchObject({
+      section: 'rules',
+      ruleHistory: 'r1',
+    })
+  })
+  it('an empty query is no launch', () => {
+    expect(isEmptyLaunch(parseLaunch({}, user))).toBe(true)
+    expect(isEmptyLaunch(parseLaunch({ rule: ' ' }, user))).toBe(true)
+  })
+})
+
+describe('kit gate', () => {
+  it('detects the phone hooks and the launch hook by presence', () => {
+    expect(supportsPhone({ useKitPushStatus: () => 1, useKitSendTestPush: () => 1 })).toBe(true)
+    expect(supportsPhone({ useKitPushStatus: () => 1 })).toBe(false)
+    expect(supportsLaunchParams({})).toBe(false)
+    expect(supportsLaunchParams({ useKitLaunchParams: () => ({}) })).toBe(true)
+  })
+})
+
+import { launchStateKey } from '../nc-launch.js'
+describe('launchStateKey', () => {
+  it('keeps the plain key without a launch and separates a launch from it', () => {
+    expect(launchStateKey(NO_LAUNCH)).toBe('notifications')
+    const a = launchStateKey(parseLaunch({ section: 'rules' }, user))
+    const b = launchStateKey(parseLaunch({ section: 'history' }, user))
+    expect(a).not.toBe('notifications')
+    expect(a).not.toBe(b)
+  })
+})

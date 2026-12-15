@@ -31,7 +31,7 @@ export function roleOf(me: NcMe): NcRole {
 
 // ── Sections: the slots the admin part of planning#927 step 2 fills ─────────
 
-export type NcSectionId = 'rules' | 'history' | 'snooze' | 'targets'
+export type NcSectionId = 'history' | 'rules' | 'settings'
 
 export interface NcSection {
   readonly id: NcSectionId
@@ -43,36 +43,67 @@ export interface NcSection {
   readonly minRole: NcRole
 }
 
+/** History · Rules · Settings. A Buckets section goes after History later (planning#1246). */
 export const NC_SECTIONS: readonly NcSection[] = [
+  { id: 'history', labelKey: 'app.sections.history', icon: 'scroll-text', minRole: 'user' },
+  { id: 'rules', labelKey: 'app.sections.rules', icon: 'bell', minRole: 'user' },
+  { id: 'settings', labelKey: 'app.sections.settings', icon: 'settings', minRole: 'user' },
+]
+
+/** The sections a role sees, in order. The server gates every action regardless; this only hides. */
+export function sectionsFor(role: NcRole): readonly NcSection[] {
+  return NC_SECTIONS.filter((s) => s.minRole === 'user' || role === 'admin')
+}
+
+// ── Settings: the drill-in pages of the Settings section ─────────────────────
+
+export type NcSettingsPageId = 'phone' | 'targets' | 'snooze' | 'alarm'
+
+export interface NcSettingsPage {
+  readonly id: NcSettingsPageId
+  readonly labelKey: string
+  readonly icon: string
+  readonly minRole: NcRole
+  /** Needs a viewer that carries the host API 10 phone hooks. */
+  readonly needsPhone: boolean
+}
+
+export const NC_SETTINGS_PAGES: readonly NcSettingsPage[] = [
   {
-    id: 'rules',
-    labelKey: 'app.sections.rules',
-    icon: 'bell',
+    id: 'phone',
+    labelKey: 'app.settings.phone',
+    icon: 'smartphone',
     minRole: 'user',
+    needsPhone: true,
   },
   {
     id: 'targets',
     labelKey: 'app.sections.targets',
     icon: 'monitor',
     minRole: 'user',
+    needsPhone: false,
   },
   {
     id: 'snooze',
     labelKey: 'app.sections.snooze',
     icon: 'calendar',
     minRole: 'user',
+    needsPhone: false,
   },
   {
-    id: 'history',
-    labelKey: 'app.sections.history',
-    icon: 'scroll-text',
-    minRole: 'user',
+    id: 'alarm',
+    labelKey: 'app.settings.alarm',
+    icon: 'siren',
+    minRole: 'admin',
+    needsPhone: false,
   },
 ]
 
-/** The sections a role sees, in order. The server gates every action regardless; this only hides. */
-export function sectionsFor(role: NcRole): readonly NcSection[] {
-  return NC_SECTIONS.filter((s) => s.minRole === 'user' || role === 'admin')
+/** The Settings rows a person sees: admin pages by role, "This phone" only when the viewer can serve it. */
+export function settingsPagesFor(role: NcRole, phone: boolean): readonly NcSettingsPage[] {
+  return NC_SETTINGS_PAGES.filter(
+    (p) => (p.minRole === 'user' || role === 'admin') && (phone || !p.needsPhone),
+  )
 }
 
 // ── Rules ──────────────────────────────────────────────────────────────────

@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 9`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Type only: the host exports no such value. */
-export type HOST_API = 9
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 10`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Type only: the host exports no such value. */
+export type HOST_API = 10
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -1094,3 +1094,52 @@ export declare const KIT_WIDE_BREAKPOINT: number
 export declare function useKitKeepFrame(enabled?: boolean): void
 /** Host API 9: true while this frame is the app on screen AND the application is in the foreground. */
 export declare function useKitFrameActive(): boolean
+
+// --- host API 10: this phone's push, and opening an app at a place -------------------------------
+// A bundle detects each export by presence (`typeof kit.useKitPushStatus === 'function'`), never by the
+// version number, so it still loads on a host older than API 10 and simply hides what needs them.
+
+export type KitPushState =
+  /** The platform cannot receive push (for instance a web build without support). */
+  | 'unsupported'
+  /** The OS permission was never requested. */
+  | 'not-asked'
+  /** The OS permission was refused. */
+  | 'denied'
+  /** Permission granted, registration with the hub in progress. */
+  | 'registering'
+  /** This phone is registered on this hub and can receive notifications. */
+  | 'registered'
+  /** Registration failed. */
+  | 'error'
+export interface KitPushStatus {
+  readonly state: KitPushState
+  /** A localized, human-readable reason from the viewer's registration runtime. */
+  readonly detail: string | null
+  /** This phone's registered name on the hub, when known. */
+  readonly deviceName: string | null
+  /** Opens the viewer's own permission flow; a no-op when not applicable. */
+  readonly requestPermission: () => void
+}
+/** Host API 10: the push status of THIS phone, from the viewer's registration runtime. */
+export declare function useKitPushStatus(): KitPushStatus
+
+/** What a test push may carry, as the viewer's test panel offers it. */
+export type KitTestPushMedia = 'image' | 'gif' | 'video' | 'live'
+export interface KitTestPushInput {
+  readonly media: readonly KitTestPushMedia[]
+  /** The camera the media is rendered from; required when `media` is not empty. */
+  readonly cameraId: number | null
+}
+export type KitTestPushResult = { readonly ok: true } | { readonly ok: false; readonly error: string }
+export interface KitSendTestPush {
+  /** `false` when this phone is not registered. */
+  readonly available: boolean
+  /** The host fills in this phone's device and installation ids; the app never sees them. */
+  readonly send: (input: KitTestPushInput) => Promise<KitTestPushResult>
+}
+/** Host API 10: send a test notification to THIS phone through the hub. */
+export declare function useKitSendTestPush(): KitSendTestPush
+
+/** Host API 10: the query the app was opened with (`{ section: 'history' }`); stable for one launch, new when a new launch carries other params. */
+export declare function useKitLaunchParams(): Readonly<Record<string, string>>

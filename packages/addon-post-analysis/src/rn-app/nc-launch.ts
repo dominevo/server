@@ -1,0 +1,79 @@
+/**
+ * nc-launch — the places the app can be opened at (host API 10 `useKitLaunchParams`): a section, a Settings
+ * page, a rule, or a rule's delivery history. Pure: it turns the raw query into a validated place and drops
+ * what this person or this viewer cannot show (the Alarm page is admin only, "This phone" needs API 10).
+ */
+import type { NcRole, NcSectionId, NcSettingsPageId } from './nc-model.js'
+
+export type NcRuleFamilyId = 'event' | 'timelapse' | 'summary'
+
+export interface NcLaunch {
+  readonly section: NcSectionId | null
+  readonly settingsPage: NcSettingsPageId | null
+  /** A rule to open in its editor. */
+  readonly rule: { readonly family: NcRuleFamilyId; readonly ruleId: string } | null
+  /** A rule whose delivery history to open (admin). */
+  readonly ruleHistory: string | null
+}
+
+export const NO_LAUNCH: NcLaunch = { section: null, settingsPage: null, rule: null, ruleHistory: null }
+
+const SECTIONS: readonly NcSectionId[] = ['history', 'rules', 'settings']
+const PAGES: readonly NcSettingsPageId[] = ['phone', 'targets', 'snooze', 'alarm']
+const FAMILIES: readonly NcRuleFamilyId[] = ['event', 'timelapse', 'summary']
+
+function pick<T extends string>(options: readonly T[], value: string | undefined): T | null {
+  return options.find((o) => o === value) ?? null
+}
+
+function filled(value: string | undefined): string | null {
+  return value === undefined || value.trim() === '' ? null : value
+}
+
+export interface LaunchContext {
+  readonly role: NcRole
+  readonly phone: boolean
+}
+
+/** The place the query names, narrowed to what this person and viewer can show. */
+export function parseLaunch(
+  params: Readonly<Record<string, string>>,
+  ctx: LaunchContext,
+): NcLaunch {
+  const ruleId = filled(params['rule'])
+  const historyId = ctx.role === 'admin' ? filled(params['ruleHistory']) : null
+  const rawPage = pick(PAGES, params['settingsPage'])
+  const page =
+    rawPage === 'alarm' && ctx.role !== 'admin'
+      ? null
+      : rawPage === 'phone' && !ctx.phone
+        ? null
+        : rawPage
+  const rule =
+    ruleId === null ? null : { family: pick(FAMILIES, params['ruleFamily']) ?? 'event', ruleId }
+  let section = pick(SECTIONS, params['section'])
+  // A named place implies its section.
+  if (page !== null) section = 'settings'
+  else if (rule !== null || historyId !== null) section = 'rules'
+  return { section, settingsPage: page, rule, ruleHistory: historyId }
+}
+
+/** True when the query names nothing the app can open. */
+export function isEmptyLaunch(launch: NcLaunch): boolean {
+  return (
+    launch.section === null &&
+    launch.settingsPage === null &&
+    launch.rule === null &&
+    launch.ruleHistory === null
+  )
+}
+
+/**
+ * Where the kit keeps the active section: a launch that names a place gets its own key, so the section the
+ * person left the app on never overrides the place they were sent to.
+ */
+export function launchStateKey(launch: NcLaunch): string {
+  return isEmptyLaunch(launch)
+    ? 'notifications'
+    : `notifications:${launch.section ?? ''}:${launch.settingsPage ?? ''}:${launch.rule?.ruleId ?? ''}:${launch.ruleHistory ?? ''}`
+}

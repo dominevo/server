@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Host API 10 declarations: useKitPushStatus, useKitSendTestPush, useKitLaunchParams
+
 ## [0.1.6] - 2026-12-15
 
 ### Changed
