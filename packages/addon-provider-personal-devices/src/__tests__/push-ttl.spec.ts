@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { NotificationSchema } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
 import {
   MAX_COLLAPSE_ID_BYTES,
   PUSH_TTL_SECONDS,
@@ -6,7 +7,12 @@ import {
   pushExpirationOf,
   pushTtlKindOf,
 } from '../push/push-ttl.js'
-import { buildRelayPush, type CanonicalNotification } from '../push/push-payload.js'
+import { z } from 'zod'
+import {
+  type BucketPushIdentity,
+  buildRelayPush,
+  type CanonicalNotification,
+} from '../push/push-payload.js'
 import { RelayClient, type RelayFetch } from '../push/relay-client.js'
 import vector from './fixtures/relay-ttl-vector.json'
 import { openEnvelope, phoneKey } from './push-test-support.js'
@@ -16,8 +22,13 @@ function note(extra: Partial<CanonicalNotification>): CanonicalNotification {
 }
 
 describe('the TTL table', () => {
-  it('has one number per kind: doorbell 60 s, motion 5 min, alarm 30 min', () => {
-    expect(PUSH_TTL_SECONDS).toEqual({ alarm: 1800, 'device-event': 60, detection: 300, default: 900 })
+  it('has one number per kind: doorbell 120 s, motion 5 min, alarm 30 min', () => {
+    expect(PUSH_TTL_SECONDS).toEqual({
+      alarm: 1800,
+      'device-event': 120,
+      detection: 300,
+      default: 900,
+    })
   })
 
   it.each([
@@ -33,31 +44,64 @@ describe('the TTL table', () => {
   })
 
   it('expires in whole epoch seconds after now', () => {
-    expect(pushExpirationOf(note({ metadata: { eventKind: 'device-event' } }), 1_800_000_000_999)).toBe(
-      1_800_000_060,
-    )
+    expect(
+      pushExpirationOf(note({ metadata: { eventKind: 'device-event' } }), 1_800_000_000_999),
+    ).toBe(1_800_000_120)
   })
 })
 
 describe('the collapse id', () => {
   it('is rule + device, and absent when either is missing', () => {
-    expect(pushCollapseIdOf(note({ deviceId: 12, metadata: { ruleId: '7' } }))).toBe('7:12')
+    const doorbell = { eventKind: 'device-event', ruleId: '7' }
+    expect(pushCollapseIdOf(note({ deviceId: 12, metadata: doorbell }))).toBe('7:12')
     expect(pushCollapseIdOf(note({ deviceId: 12 }))).toBeUndefined()
     expect(pushCollapseIdOf(note({ metadata: { ruleId: '7' } }))).toBeUndefined()
   })
 
+  it('keeps two detections of one rule and camera apart, and an update of one together', () => {
+    const detection = { eventKind: 'detection', ruleId: '7' }
+    const of = (eventId?: string) =>
+      pushCollapseIdOf(
+        note({
+          deviceId: 12,
+          metadata: detection,
+          ...(eventId ? { eventId } : {}),
+        }),
+      )
+    expect(of('a')).toBe('7:12:a')
+    expect(of('a')).toBe(of('a'))
+    expect(of('b')).not.toBe(of('a'))
+    expect(of()).toBeUndefined()
+    expect(pushCollapseIdOf(note({ deviceId: 12, metadata: { ...detection, trackId: 9 } }))).toBe(
+      '7:12:9',
+    )
+  })
+
   it('is hashed under the APNs 64-byte limit when the rule id is long', () => {
-    const id = pushCollapseIdOf(note({ deviceId: 1, metadata: { ruleId: 'r'.repeat(200) } }))
+    const id = pushCollapseIdOf(
+      note({
+        deviceId: 1,
+        metadata: { eventKind: 'device-event', ruleId: 'r'.repeat(200) },
+      }),
+    )
     expect(Buffer.byteLength(id ?? '', 'utf8')).toBeLessThanOrEqual(MAX_COLLAPSE_ID_BYTES)
     expect(id).toMatch(/^h:[0-9a-f]{32}$/)
   })
 })
 
+const VectorBucketSchema = z.object({ id: z.string(), name: z.string(), color: z.string() })
+
+function bucketOf(c: object): { bucket?: BucketPushIdentity } {
+  const parsed = VectorBucketSchema.safeParse('bucket' in c ? c.bucket : undefined)
+  return parsed.success ? { bucket: { ...parsed.data, glyph: 'home' } } : {}
+}
+
 describe('the shared relay vector (also run by the relay)', () => {
   const key = phoneKey()
   it.each(vector.cases)('hub builds exactly the wire body for: $name', async (c) => {
     const built = await buildRelayPush({
-      notification: note(c.notification as Partial<CanonicalNotification>),
+      notification: NotificationSchema.parse(c.notification),
+      ...bucketOf(c),
       publicKeyJwk: key.jwk,
       keyFingerprint: 'FP',
       threadId: 'phone-fallback',
@@ -79,7 +123,9 @@ describe('the shared relay vector (also run by the relay)', () => {
     })
     const wire = JSON.parse(calls[0] ?? '{}')
     expect({ ...wire, payload: { ...wire.payload, e: 'ENVELOPE' } }).toEqual(c.relayBody)
-    expect(openEnvelope(built.payload.e, key.privateKey)).toMatchObject({ exp: c.sealedExp })
+    expect(openEnvelope(built.payload.e, key.privateKey)).toMatchObject({
+      exp: c.sealedExp,
+    })
   })
 })
 
@@ -93,13 +139,62 @@ describe('RelayClient and a relay without R0', () => {
     collapseId: '7:12',
   }
 
+  it('a retry that also fails is returned and remembers nothing', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const first = vi.fn()
+    const bare400: RelayFetch = async (_url, init) => {
+      bodies.push(JSON.parse(init.body ?? '{}'))
+      return bodies.length === 1
+        ? { status: 400, text: async () => JSON.stringify({ message: ['x'] }) }
+        : { status: 502, text: async () => '{}' }
+    }
+    const failing = new RelayClient(bare400, { onCollapseUnsupported: first })
+    expect(await failing.send(request)).toMatchObject({
+      kind: 'failed',
+      status: 502,
+    })
+    expect(first).not.toHaveBeenCalled()
+    await failing.send(request)
+    expect(bodies.map((b) => 'collapseId' in b)).toEqual([true, false, true])
+  })
+
+  it('forgets a relay after an hour and says once per memo that collapse is off', async () => {
+    let now = 0
+    const bodies: Record<string, unknown>[] = []
+    const doFetch: RelayFetch = async (_url, init) => {
+      const body: Record<string, unknown> = JSON.parse(init.body ?? '{}')
+      bodies.push(body)
+      return 'collapseId' in body
+        ? { status: 400, text: async () => JSON.stringify({ message: ['x'] }) }
+        : { status: 200, text: async () => '{}' }
+    }
+    const onOff = vi.fn()
+    const client = new RelayClient(doFetch, {
+      onCollapseUnsupported: onOff,
+      now: () => now,
+    })
+    await client.send(request)
+    await client.send(request)
+    expect(onOff).toHaveBeenCalledTimes(1)
+    expect(onOff).toHaveBeenCalledWith(request.baseUrl)
+    now = 60 * 60 * 1000 + 1
+    await client.send(request)
+    expect(bodies.map((b) => 'collapseId' in b)).toEqual([true, false, false, true, false])
+  })
+
   it('sends again without collapseId on a bare validation 400, and stops sending it', async () => {
     const bodies: Record<string, unknown>[] = []
     const doFetch: RelayFetch = async (_url, init) => {
       const body: Record<string, unknown> = JSON.parse(init.body ?? '{}')
       bodies.push(body)
       return 'collapseId' in body
-        ? { status: 400, text: async () => JSON.stringify({ message: ['property collapseId should not exist'] }) }
+        ? {
+            status: 400,
+            text: async () =>
+              JSON.stringify({
+                message: ['property collapseId should not exist'],
+              }),
+          }
         : { status: 200, text: async () => '{}' }
     }
     const client = new RelayClient(doFetch)
@@ -111,7 +206,11 @@ describe('RelayClient and a relay without R0', () => {
   it("does not retry the relay's own invalid-payload answer", async () => {
     const doFetch: RelayFetch = async () => ({
       status: 400,
-      text: async () => JSON.stringify({ status: 'invalid-payload', problems: ['e must be a non-empty string'] }),
+      text: async () =>
+        JSON.stringify({
+          status: 'invalid-payload',
+          problems: ['e must be a non-empty string'],
+        }),
     })
     expect(await new RelayClient(doFetch).send(request)).toEqual({
       kind: 'invalid-payload',

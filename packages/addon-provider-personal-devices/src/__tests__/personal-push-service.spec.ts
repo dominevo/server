@@ -382,13 +382,13 @@ describe('send', () => {
     await world.service.send(DEVICE, {
       ...message,
       deviceId: 12,
-      category: 'detections',
+      eventId: 'evt-5',
       metadata: { eventKind: 'detection', ruleId: '7' },
     })
     const request = world.relay.send.mock.calls[0]?.[0]
     const expiration = Math.floor(T0 / 1000) + 300
     expect(request?.expiration).toBe(expiration)
-    expect(request?.collapseId).toBe('7:12')
+    expect(request?.collapseId).toBe('7:12:evt-5')
     expect(request?.payload.aps['thread-id']).toBe('device-12')
     expect(openEnvelope(request?.payload.e ?? '', key.privateKey)).toMatchObject({ exp: expiration })
   })

@@ -9,12 +9,18 @@
         "format": "text",
         "priority": 3,
         "deviceId": 12,
-        "metadata": { "eventKind": "detection", "ruleId": "7" }
+        "metadata": {
+          "eventKind": "detection",
+          "ruleId": "7"
+        },
+        "eventId": "evt-5"
       },
       "relayBody": {
         "payload": {
           "aps": {
-            "alert": { "title": "Dominevo" },
+            "alert": {
+              "title": "Dominevo"
+            },
             "mutable-content": 1,
             "thread-id": "device-12",
             "interruption-level": "active"
@@ -25,23 +31,27 @@
         },
         "priority": 10,
         "expiration": 1800000300,
-        "collapseId": "7:12"
+        "collapseId": "7:12:evt-5"
       },
       "sealedExp": 1800000300
     },
     {
-      "name": "doorbell press, no rule: no collapse id, 60 s",
+      "name": "doorbell press, no rule: no collapse id, 120 s",
       "notification": {
         "body": "Ding",
         "format": "text",
         "priority": 3,
         "deviceId": 4,
-        "metadata": { "eventKind": "device-event" }
+        "metadata": {
+          "eventKind": "device-event"
+        }
       },
       "relayBody": {
         "payload": {
           "aps": {
-            "alert": { "title": "Dominevo" },
+            "alert": {
+              "title": "Dominevo"
+            },
             "mutable-content": 1,
             "thread-id": "device-4",
             "interruption-level": "active"
@@ -51,9 +61,9 @@
           "f": "FP"
         },
         "priority": 10,
-        "expiration": 1800000060
+        "expiration": 1800000120
       },
-      "sealedExp": 1800000060
+      "sealedExp": 1800000120
     },
     {
       "name": "alarm: 30 min",
@@ -63,12 +73,16 @@
         "priority": 5,
         "category": "alarm",
         "deviceId": 2,
-        "metadata": { "ruleId": "9" }
+        "metadata": {
+          "ruleId": "9"
+        }
       },
       "relayBody": {
         "payload": {
           "aps": {
-            "alert": { "title": "Dominevo" },
+            "alert": {
+              "title": "Dominevo"
+            },
             "mutable-content": 1,
             "thread-id": "device-2",
             "interruption-level": "time-sensitive"
@@ -82,6 +96,76 @@
         "collapseId": "9:2"
       },
       "sealedExp": 1800001800
+    },
+    {
+      "name": "a bucket push that carries a deviceId stays grouped by its bucket",
+      "notification": {
+        "body": "Hi",
+        "format": "text",
+        "priority": 3,
+        "deviceId": 12,
+        "metadata": {
+          "eventKind": "detection",
+          "ruleId": "7"
+        }
+      },
+      "bucket": {
+        "id": "b-1",
+        "name": "Family",
+        "glyph": "home",
+        "color": "#112233"
+      },
+      "relayBody": {
+        "payload": {
+          "aps": {
+            "alert": {
+              "title": "Dominevo"
+            },
+            "mutable-content": 1,
+            "thread-id": "b-1",
+            "interruption-level": "active"
+          },
+          "e": "ENVELOPE",
+          "n": "N",
+          "f": "FP"
+        },
+        "priority": 10,
+        "expiration": 1800000300
+      },
+      "sealedExp": 1800000300
+    },
+    {
+      "name": "a second person on the same rule and camera is its own banner",
+      "notification": {
+        "body": "Person",
+        "format": "text",
+        "priority": 3,
+        "deviceId": 12,
+        "eventId": "evt-6",
+        "metadata": {
+          "eventKind": "detection",
+          "ruleId": "7"
+        }
+      },
+      "relayBody": {
+        "payload": {
+          "aps": {
+            "alert": {
+              "title": "Dominevo"
+            },
+            "mutable-content": 1,
+            "thread-id": "device-12",
+            "interruption-level": "active"
+          },
+          "e": "ENVELOPE",
+          "n": "N",
+          "f": "FP"
+        },
+        "priority": 10,
+        "expiration": 1800000300,
+        "collapseId": "7:12:evt-6"
+      },
+      "sealedExp": 1800000300
     }
   ]
 }

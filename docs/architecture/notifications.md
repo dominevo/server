@@ -1705,15 +1705,16 @@ colour) and shares them with grants `receive` or `manage`.
 - A send goes to every phone of every recipient the bucket reaches, who may see the camera. A user who
   muted the bucket is skipped (logged with the phone's `deviceId`, `recipient-muted` on the member
   outcome), alarm priority included. `SendResult.members` reports every phone.
-- The sealed push carries `bid`, `bn`, `bi` (`glyph:<name>`), `bc` (`#RRGGBB`); `thread-id` is the camera the push is about (`device-<id>`) when it names one, else `bid`.
+- The sealed push carries `bid`, `bn`, `bi` (`glyph:<name>`), `bc` (`#RRGGBB`); `thread-id` is `bid`; with no bucket it is the caller's tag, then the camera the push is about (`device-<id>`), then the phone.
 - **A push expires (planning#1242 R0).** `push/push-ttl.ts` holds the one TTL table: alarm 30 min,
-  detection/audio/occupancy 5 min, device event (doorbell press) 60 s, anything else 15 min. The
+  detection/audio/occupancy 5 min, device event (doorbell press) 120 s, anything else 15 min. The
   relay request carries `expiration` (`apns-expiration`, UTC epoch seconds) and, when the push names
   a rule and a camera (`metadata.ruleId`, `deviceId`), `collapseId` (`apns-collapse-id`,
-  `<rule>:<camera>`, hashed over 64 bytes). The sealed plaintext carries `exp`, the same epoch
+  `<rule>:<camera>` for an alarm or device event, where the latest state wins; `<rule>:<camera>:<event or
+  track id>` for a detection, so two people stay two banners; none without that id; hashed over 64 bytes). The sealed plaintext carries `exp`, the same epoch
   seconds: the phone's notification service and content extensions drop a push whose `exp` is past
   (show it as missed, never as a fresh alert). A relay without R0 ignores `expiration` on an alert
-  push and answers a bare 400 to `collapseId`; the hub then resends without it and remembers. The
+  push and answers a bare 400 to `collapseId`; the hub then resends without it and, when that send succeeds, remembers for an hour (logged once per relay). The
   wire vector both sides test is `__tests__/fixtures/relay-ttl-vector.json`.
 - External posts: `notificationBuckets.sendMessage`, with a token scoped to the cap, per-bucket and
   per-sender rate limits, manage right on the bucket, `clickUrl` https only.

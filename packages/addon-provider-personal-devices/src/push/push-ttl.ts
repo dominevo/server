@@ -16,7 +16,7 @@ export type PushTtlKind = 'alarm' | 'device-event' | 'detection' | 'default'
 /**
  * Seconds a push of each kind stays deliverable. One table, the only place it is decided:
  *  - `alarm` 30 min: an alarm is still something to act on well after the first minutes.
- *  - `device-event` 60 s: a doorbell press or a contact edge is over by then, answering it later
+ *  - `device-event` 120 s: a doorbell press or a contact edge is over by then, answering it later
  *    helps nobody.
  *  - `detection` 5 min: motion, audio and occupancy; a catch-up inside a few minutes is useful,
  *    an old backlog is noise.
@@ -25,7 +25,7 @@ export type PushTtlKind = 'alarm' | 'device-event' | 'detection' | 'default'
  */
 export const PUSH_TTL_SECONDS: Readonly<Record<PushTtlKind, number>> = {
   alarm: 1800,
-  'device-event': 60,
+  'device-event': 120,
   detection: 300,
   default: 900,
 }
@@ -60,15 +60,30 @@ export function pushExpirationOf(notification: CanonicalNotification, nowMs: num
 }
 
 /**
- * `apns-collapse-id`: one rule on one device is one notification, a newer one replaces the older
- * on the lock screen. Absent when the push names no rule or no device (nothing to collapse by).
+ * `apns-collapse-id`. The latest state wins for an alarm and a device event, so one rule on one
+ * device is one banner (`<rule>:<device>`). A detection, audio or occupancy notification is an
+ * EVENT: an update of the same event replaces it, two different events stay two banners
+ * (`<rule>:<device>:<event or track id>`). Absent when the id needed is missing: nothing to
+ * collapse by, never a guess.
  */
 export function pushCollapseIdOf(notification: CanonicalNotification): string | undefined {
-  const rule = notification.metadata?.[NOTIFICATION_META_RULE_ID]
-  const ruleId = typeof rule === 'string' || typeof rule === 'number' ? String(rule) : ''
+  const ruleId = scalarText(notification.metadata?.[NOTIFICATION_META_RULE_ID])
   if (ruleId === '' || notification.deviceId === undefined) return undefined
-  const id = `${ruleId}:${notification.deviceId}`
+  const kind = pushTtlKindOf(notification)
+  const base = `${ruleId}:${notification.deviceId}`
+  let id = base
+  if (kind === 'detection') {
+    const subject = notification.eventId ?? scalarText(notification.metadata?.trackId)
+    if (subject === '') return undefined
+    id = `${base}:${subject}`
+  } else if (kind === 'default') {
+    return undefined
+  }
   return Buffer.byteLength(id, 'utf8') <= MAX_COLLAPSE_ID_BYTES
     ? id
     : `h:${createHash('sha256').update(id).digest('hex').slice(0, 32)}`
+}
+
+function scalarText(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 }

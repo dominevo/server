@@ -69,7 +69,7 @@ export interface RelaySendRequest {
   readonly expiration?: number
   /**
    * `apns-collapse-id`, at most 64 bytes. A relay older than R0 refuses the unknown field with a
-   * 400; the client then sends again without it, once, and remembers.
+   * 400; the client then sends again without it and, when that succeeds, remembers for an hour.
    */
   readonly collapseId?: string
 }
@@ -99,6 +99,8 @@ export type RelayRevokeOutcome = 'revoked' | 'not-found' | 'gone' | 'unauthorize
 export class RelayRetryableError extends Error {}
 
 const REQUEST_TIMEOUT_MS = 15_000
+/** A relay that refused `collapseId` is asked again after this, so an upgraded relay gets collapse back. */
+const COLLAPSE_MEMO_TTL_MS = 60 * 60 * 1000
 const API_PREFIX = '/api/v1/relay'
 
 function endpoint(baseUrl: string, path: string): string {
@@ -151,28 +153,51 @@ function retryAfterOf(body: Record<string, unknown>): number | null {
 }
 
 export class RelayClient {
-  constructor(private readonly doFetch: RelayFetch) {}
+  /** Relay URL -> epoch ms until which it is not sent `collapseId` (it refused it with a bare 400). */
+  private readonly withoutCollapseId = new Map<string, number>()
 
-  /** Relays seen to refuse `collapseId` (a 400 that is not the relay's own `invalid-payload`). */
-  private readonly withoutCollapseId = new Set<string>()
+  constructor(
+    private readonly doFetch: RelayFetch,
+    private readonly hooks: {
+      /** Called once per relay URL and memo window, when collapse is turned off after a bare 400. */
+      readonly onCollapseUnsupported?: (baseUrl: string) => void
+      readonly now?: () => number
+    } = {},
+  ) {}
+
+  private collapseOff(baseUrl: string): boolean {
+    const until = this.withoutCollapseId.get(baseUrl)
+    if (until === undefined) return false
+    if (until > (this.hooks.now ?? Date.now)()) return true
+    this.withoutCollapseId.delete(baseUrl)
+    return false
+  }
 
   async send(request: RelaySendRequest): Promise<RelaySendOutcome> {
-    const sendCollapse =
-      request.collapseId !== undefined && !this.withoutCollapseId.has(request.baseUrl)
     const body = {
       payload: request.payload,
       priority: request.priority,
       ...(request.expiration === undefined ? {} : { expiration: request.expiration }),
     }
-    if (!sendCollapse) return this.post(request.baseUrl, request.credential, body)
+    if (request.collapseId === undefined || this.collapseOff(request.baseUrl)) {
+      return this.post(request.baseUrl, request.credential, body)
+    }
     const outcome = await this.post(request.baseUrl, request.credential, {
       ...body,
       collapseId: request.collapseId,
     })
-    // The relay's own invalid-payload answer names its status; a bare validation 400 is an older relay.
+    // The relay's own invalid-payload answer lists problems; a bare validation 400 is an older relay.
     if (outcome.kind !== 'invalid-payload' || outcome.problems.length > 0) return outcome
-    this.withoutCollapseId.add(request.baseUrl)
-    return this.post(request.baseUrl, request.credential, body)
+    const retry = await this.post(request.baseUrl, request.credential, body)
+    // Only a retry that SUCCEEDS proves collapseId was the cause.
+    if (retry.kind === 'sent') {
+      this.withoutCollapseId.set(
+        request.baseUrl,
+        (this.hooks.now ?? Date.now)() + COLLAPSE_MEMO_TTL_MS,
+      )
+      this.hooks.onCollapseUnsupported?.(request.baseUrl)
+    }
+    return retry
   }
 
   /** A call push to the phone's call token: top priority, and an expiry. */

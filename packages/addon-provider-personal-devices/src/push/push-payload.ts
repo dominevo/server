@@ -242,16 +242,18 @@ export interface BuiltRelayPush {
 }
 
 /**
- * The OS groups a notification by `thread-id`: the device it is about (so one camera's alerts
- * stack together and the app can clear them when it opens that camera), else the bucket, the
- * caller's tag, then the phone itself.
+ * The OS groups a notification by `thread-id`: the bucket (a bucket push stays grouped by it), the
+ * caller's tag, the camera it is about (so its alerts stack and the app can clear them when it
+ * opens that camera), then the phone itself.
  */
 function threadIdOf(
   notification: CanonicalNotification,
   input: { readonly bucket?: BucketPushIdentity; readonly threadId: string },
 ): string {
+  if (input.bucket !== undefined) return input.bucket.id
+  if (notification.tag !== undefined) return notification.tag
   if (notification.deviceId !== undefined) return `device-${notification.deviceId}`
-  return input.bucket?.id ?? notification.tag ?? input.threadId
+  return input.threadId
 }
 
 export class PayloadTooLargeError extends Error {

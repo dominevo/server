@@ -102,7 +102,13 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     this.service = service
     const pushStore = PushRegistrationStore.of(records)
     const hubId = PushHubId.of(records)
-    const relay = new RelayClient((url, init) => fetch(url, init))
+    const relay = new RelayClient((url, init) => fetch(url, init), {
+      onCollapseUnsupported: (baseUrl) =>
+        this.ctx.logger.info(
+          'personal device push: the relay refused collapseId (older than R0); sending without it for an hour',
+          { meta: { relay: baseUrl } },
+        ),
+    })
     const bucketStore = BucketStore.of(records)
     const push = this.buildPush(pushStore, hubId, relay, bucketStore)
     this.push = push
