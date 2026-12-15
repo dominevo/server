@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API explorer lists the audit and audit-source methods under System
+
 ## [0.1.109] - 2026-12-15
 
 ### Changed
