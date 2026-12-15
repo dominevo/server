@@ -50,3 +50,18 @@ describe('where the key row sits', () => {
     expect(keyBarBottomInset({ ...base, keyboardHeight: 200, windowShrink: shrink })).toBe(200)
   })
 })
+
+describe("the shell's floating section bar", () => {
+  it('lifts the closed key row above the bar when nothing sits below the column', () => {
+    expect(keyBarBottomInset({ ...base, bottomGap: 0, barInset: 83 })).toBe(83)
+  })
+  it('lifts by the bar even before the gap is measured', () => {
+    expect(keyBarBottomInset({ ...base, bottomGap: null, barInset: 83 })).toBe(83)
+  })
+  it('does not count room the shell already leaves below the column', () => {
+    expect(keyBarBottomInset({ ...base, bottomGap: 83, barInset: 83 })).toBe(0)
+  })
+  it('adds nothing without a bar (the old page, an older viewer)', () => {
+    expect(keyBarBottomInset({ ...base, bottomGap: 0 })).toBe(34)
+  })
+})

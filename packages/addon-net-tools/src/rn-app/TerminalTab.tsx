@@ -22,6 +22,7 @@ import {
   useAuthHeaders,
   useCapClient,
   useHubUrl,
+  useKitBottomInset,
   useKitTheme,
 } from '@dominevo/viewer-kit'
 import { errorText } from './net-model.js'
@@ -74,6 +75,7 @@ import {
   TERMINAL_FONT,
   writeFontSize,
 } from './terminal-font.js'
+import { resolveBarInset } from './bottom-inset.js'
 import { keyBarBottomInset, windowShrink } from './terminal-keybar.js'
 import { shouldAutoReconnect } from './net-setup.js'
 import { useKeyboardHeight } from './use-keyboard-height.js'
@@ -193,6 +195,7 @@ export function TerminalTab({
   const safeArea = useSafeAreaInsets()
   const column = useRef<ViewHandle | null>(null)
   const [bottomGap, setBottomGap] = useState<number | null>(null)
+  const barInset = resolveBarInset(useKitBottomInset)
   const hiddenWindow = useRef({ w: windowSize.width, h: windowSize.height })
   const ctrlRef = useRef(false)
   const client = useRef<TerminalClient | null>(null)
@@ -453,6 +456,7 @@ export function TerminalTab({
     keyboardHeight,
     safeAreaBottom: safeArea.bottom,
     bottomGap,
+    barInset,
     windowShrink: windowShrink({
       hidden: hiddenWindow.current,
       current: { w: windowSize.width, h: windowSize.height },
@@ -478,37 +482,39 @@ export function TerminalTab({
         >
           {status}
         </Text>
-        <View style={styles.fontControls}>
-          <FontButton
-            label={t('net.terminal.font.smaller')}
-            glyph="A-"
-            disabled={shownFont <= TERMINAL_FONT.min}
-            onPress={() => changeFont(-1)}
-          />
-          <FontButton
-            label={t('net.terminal.font.larger')}
-            glyph="A+"
-            disabled={shownFont >= TERMINAL_FONT.max}
-            onPress={() => changeFont(1)}
-          />
+        <View style={styles.actions}>
+          <View style={styles.fontControls}>
+            <FontButton
+              label={t('net.terminal.font.smaller')}
+              glyph="A-"
+              disabled={shownFont <= TERMINAL_FONT.min}
+              onPress={() => changeFont(-1)}
+            />
+            <FontButton
+              label={t('net.terminal.font.larger')}
+              glyph="A+"
+              disabled={shownFont >= TERMINAL_FONT.max}
+              onPress={() => changeFont(1)}
+            />
+          </View>
+          {refusalButton !== null ? (
+            <ActionButton
+              label={t(refusalButton.labelKey)}
+              icon={refusalButton.icon}
+              onPress={refusalButton.fixes === 'sign-in' ? onFixSignIn : onCheckFingerprint}
+            />
+          ) : shell.phase === 'ended' || shell.phase === 'gone' ? (
+            <ActionButton label={t('net.terminal.newShell')} icon="plus" onPress={newShell} />
+          ) : shell.phase === 'taken-over' ? (
+            <ActionButton
+              label={t('net.terminal.takeBack')}
+              icon="refresh"
+              onPress={() => dispatch({ type: 'take-back' })}
+            />
+          ) : shell.phase === 'refused' || shell.phase === 'closed' ? (
+            <ActionButton label={t('net.terminal.reconnect')} icon="refresh" onPress={reconnect} />
+          ) : null}
         </View>
-        {refusalButton !== null ? (
-          <ActionButton
-            label={t(refusalButton.labelKey)}
-            icon={refusalButton.icon}
-            onPress={refusalButton.fixes === 'sign-in' ? onFixSignIn : onCheckFingerprint}
-          />
-        ) : shell.phase === 'ended' || shell.phase === 'gone' ? (
-          <ActionButton label={t('net.terminal.newShell')} icon="plus" onPress={newShell} />
-        ) : shell.phase === 'taken-over' ? (
-          <ActionButton
-            label={t('net.terminal.takeBack')}
-            icon="refresh"
-            onPress={() => dispatch({ type: 'take-back' })}
-          />
-        ) : shell.phase === 'refused' || shell.phase === 'closed' ? (
-          <ActionButton label={t('net.terminal.reconnect')} icon="refresh" onPress={reconnect} />
-        ) : null}
       </View>
       <TerminalSurface
         document={TERMINAL_DOCUMENT}
@@ -660,6 +666,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   fontControls: { flexDirection: 'row', gap: SPACING.md },
   fontButton: {
     minWidth: 40,
@@ -670,7 +677,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusText: { flexShrink: 1, fontSize: TYPOGRAPHY.size.sm },
+  statusText: { flex: 1, fontSize: TYPOGRAPHY.size.sm },
   keys: {
     flexDirection: 'row',
     flexWrap: 'wrap',

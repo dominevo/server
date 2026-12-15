@@ -14,6 +14,8 @@ export interface KeyBarPlacement {
   readonly bottomGap: number | null
   /** How much the window shrank since the keyboard was last hidden; see `windowShrink`. */
   readonly windowShrink: number
+  /** What the shell's floating section bar covers of the body (`useKitBottomInset`, 0 without a bar or on an older viewer). */
+  readonly barInset?: number
 }
 
 export interface WindowSize {
@@ -43,6 +45,8 @@ export function keyBarBottomInset(placement: KeyBarPlacement): number {
   const gap = Math.max(0, placement.bottomGap ?? 0)
   if (placement.keyboardHeight > 0)
     return Math.max(0, placement.keyboardHeight - Math.max(0, placement.windowShrink) - gap)
-  if (placement.bottomGap === null) return 0
-  return Math.max(0, placement.safeAreaBottom - gap)
+  // The bar floats over the body: the key row must end above it, whatever is measured below the column.
+  const bar = Math.max(0, (placement.barInset ?? 0) - gap)
+  if (placement.bottomGap === null) return bar
+  return Math.max(bar, placement.safeAreaBottom - gap)
 }
