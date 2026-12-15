@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A notification sent straight to a phone shows the Dominevo app icon and its own title, no longer a category name and icon (Detections, Alarm…)
+
 ## [0.1.14] - 2026-12-15
 
 ### Changed

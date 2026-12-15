@@ -20,7 +20,6 @@ import { AUDIO_MIN_APP_VERSION, restrictForApp } from './app-media-support.js'
 import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
 import {
   type BucketPushIdentity,
-  categoryPushIdentity,
   type CanonicalNotification,
   PayloadTooLargeError,
   buildRelayPush,
@@ -373,12 +372,9 @@ export class PersonalPushService {
         },
       )
     }
-    // A per-phone push says what KIND it is the same way a bucket push does.
-    const identity =
-      bucket ??
-      (restricted.notification.category === undefined
-        ? undefined
-        : categoryPushIdentity(restricted.notification.category))
+    // A per-phone push carries no face of its own: the phone shows the app icon and the
+    // notification's own title. Only a push sent to a bucket wears that bucket's face (planning#1259).
+    const identity = bucket
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({

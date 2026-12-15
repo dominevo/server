@@ -364,17 +364,14 @@ describe('send', () => {
     expect(request?.payload.f).toBe('fingerprint-1')
   })
 
-  it('a per-phone push of a categorised notification is sent as its category', async () => {
+  it('a per-phone push carries no category face: the app icon and the real title show (planning#1259)', async () => {
     await world.service.registerPush(registerInput())
     await world.service.send(DEVICE, { ...message, category: 'alarm' })
     const request = world.relay.send.mock.calls[0]?.[0]
-    expect(openEnvelope(request?.payload.e ?? '', key.privateKey)).toMatchObject({
-      bid: '5a7b0c1e-0000-4000-8000-000000000002',
-      bn: 'Alarm',
-      bi: 'glyph:alarm',
-      bc: '#DC2626',
-    })
-    expect(request?.payload.aps['thread-id']).toBe('5a7b0c1e-0000-4000-8000-000000000002')
+    const opened = openEnvelope(request?.payload.e ?? '', key.privateKey)
+    expect(opened).toMatchObject({ tit: 'Gate', bdy: 'Motion' })
+    for (const face of ['bid', 'bn', 'bi', 'bc']) expect(opened).not.toHaveProperty(face)
+    expect(request?.payload.aps['thread-id']).toBe(`device-${DEVICE}`)
   })
 
   it('sends the expiry, the collapse id and the camera thread, and seals the expiry for the phone', async () => {
