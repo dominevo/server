@@ -77,12 +77,26 @@ const members: readonly NcTargetRef[] = [
   { id: 'chat', addonId: 'telegram', name: 'chat', kind: 'telegram', enabled: true },
 ]
 
-async function deliver(logs: LogLine[] = []) {
+async function deliver(
+  logs: LogLine[] = [],
+  world: {
+    readonly group?: NcTargetRef
+    readonly catalog?: readonly NcTargetRef[]
+    readonly failAfterFirstRead?: boolean
+  } = {},
+) {
+  const askedGroup = world.group ?? group
+  const catalog = world.catalog ?? [group, ...members]
+  let reads = 0
   const sends: NcSendInput[] = []
   const registry = new NcActionTokenRegistry(() => T0)
   const dispatcher = new NcDispatcher({
     logger: makeRecordingLogger(logs),
-    listTargets: async () => [group, ...members],
+    listTargets: async () => {
+      reads += 1
+      if (world.failAfterFirstRead === true && reads > 1) throw new Error('catalog down')
+      return catalog
+    },
     send: async (input) => {
       sends.push(input)
       return { success: true }
@@ -103,7 +117,7 @@ async function deliver(logs: LogLine[] = []) {
     now: () => T0,
     sleep: async () => undefined,
   })
-  const result = await dispatcher.deliver(entry)
+  const result = await dispatcher.deliver({ ...entry, targetId: askedGroup.id })
   return { sends, result, registry }
 }
 
@@ -155,5 +169,55 @@ describe('live view through a group', () => {
     expect(omissionOf(logs, 'chat')?.extras).toMatchObject({
       meta: { reason: 'kind-not-supported' },
     })
+  })
+
+  it('names a member the catalog no longer has, a disabled one, and a failed lookup, each tagged with the device', async () => {
+    const wanted: NcTargetRef = {
+      ...group,
+      memberIds: ['phone-a', 'ghost', 'phone-off'],
+    }
+    const cases = [
+      {
+        world: {
+          group: wanted,
+          catalog: [
+            wanted,
+            phone('phone-a', { ownerUserId: 'u-alice' }),
+            phone('phone-off', { enabled: false, ownerUserId: 'u-bob' }),
+          ],
+        },
+        id: 'ghost',
+        reason: 'member-missing',
+      },
+      {
+        world: {
+          group: wanted,
+          catalog: [
+            wanted,
+            phone('phone-a', { ownerUserId: 'u-alice' }),
+            phone('phone-off', { enabled: false, ownerUserId: 'u-bob' }),
+          ],
+        },
+        id: 'phone-off',
+        reason: 'member-disabled',
+      },
+      {
+        world: {
+          group: wanted,
+          catalog: [wanted, phone('phone-off', { ownerUserId: 'u-bob' })],
+          failAfterFirstRead: true,
+        },
+        id: 'phone-a',
+        reason: 'member-lookup-failed',
+      },
+    ] as const
+    for (const c of cases) {
+      const logs: LogLine[] = []
+      await deliver(logs, c.world)
+      expect(omissionOf(logs, c.id)?.extras).toMatchObject({
+        tags: { deviceId: 101 },
+        meta: { reason: c.reason },
+      })
+    }
   })
 })

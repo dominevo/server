@@ -2299,24 +2299,34 @@ export class NcDispatcher {
     const memberAttachments: Record<string, readonly NcNotificationAttachment[]> = {}
     let firstOmitted: NcLiveOmittedReason | undefined
     for (const memberId of group.memberIds ?? []) {
-      let member: NcTargetRef | null = null
-      try {
-        member = await this.resolveTarget(memberId)
-      } catch (err) {
+      const skip = (reason: NcLiveOmittedReason, error?: string): void => {
         this.deps.logger.info('notification goes without its live view', {
           tags: { deviceId: entry.deviceId },
           meta: {
             ruleId: entry.ruleId,
             groupId: group.id,
             targetId: memberId,
-            reason: 'mint-failed',
-            error: String(err),
+            reason,
+            ...(error !== undefined ? { error } : {}),
           },
         })
-        firstOmitted ??= 'mint-failed'
+        firstOmitted ??= reason
+      }
+      let member: NcTargetRef | null = null
+      try {
+        member = await this.resolveTarget(memberId)
+      } catch (err) {
+        skip('member-lookup-failed', String(err))
         continue
       }
-      if (member === null || !member.enabled) continue
+      if (member === null) {
+        skip('member-missing')
+        continue
+      }
+      if (!member.enabled) {
+        skip('member-disabled')
+        continue
+      }
       const live = await this.liveGrantOf(entry, member)
       if (live.attachments.length > 0) memberAttachments[member.id] = live.attachments
       else firstOmitted ??= live.omitted

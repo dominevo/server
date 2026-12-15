@@ -5796,7 +5796,7 @@ Enum: `"mosaic" \| "each"`
 
 ### `NcLiveOmittedReasonSchema`
 
-Enum: `"kind-not-supported" \| "no-owner" \| "no-public-endpoint" \| "not-https" \| "mint-failed"`
+Enum: `"kind-not-supported" \| "no-owner" \| "no-public-endpoint" \| "not-https" \| "mint-failed" \| "member-missing" \| "member-disabled" \| "member-lookup-failed"`
 
 ### `NcLockUserMatchSchema`
 

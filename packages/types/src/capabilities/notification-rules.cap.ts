@@ -1503,6 +1503,9 @@ export const NcLiveOmittedReasonSchema = z.enum([
   'no-public-endpoint',
   'not-https',
   'mint-failed',
+  'member-missing',
+  'member-disabled',
+  'member-lookup-failed',
 ])
 export type NcLiveOmittedReason = z.infer<typeof NcLiveOmittedReasonSchema>
 

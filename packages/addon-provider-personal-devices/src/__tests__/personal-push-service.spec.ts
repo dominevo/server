@@ -265,7 +265,10 @@ describe('updatePush', () => {
     await world.service.send(DEVICE, { body: 'hi', format: 'text', priority: 3 })
     const sent = world.relay.send.mock.calls[0]?.[0]
     expect(sent?.credential).toBe(NEW_CREDENTIAL)
-    expect(openEnvelope(sent?.payload.e ?? '', next.privateKey)).toEqual({ bdy: 'hi', exp: sent?.expiration })
+    expect(openEnvelope(sent?.payload.e ?? '', next.privateKey)).toEqual({
+      bdy: 'hi',
+      exp: sent?.expiration,
+    })
     expect(() => openEnvelope(sent?.payload.e ?? '', key.privateKey)).toThrow()
     // f follows the key that seals, never the previous one.
     expect(sent?.payload.f).toBe('fingerprint-2')
@@ -371,25 +374,45 @@ describe('send', () => {
     expect(request?.payload.f).toBe('fingerprint-1')
   })
 
+  it('an explicit face (a notification group) is what the push wears, over its category (planning#1259)', async () => {
+    await world.service.registerPush(registerInput())
+    await world.service.send(
+      DEVICE,
+      { ...message, category: 'detections' },
+      {
+        id: 'group:grp-1',
+        name: 'Famiglia',
+        glyph: 'home',
+        color: '#8B5CF6',
+      },
+    )
+    const request = world.relay.send.mock.calls[0]?.[0]
+    const opened = openEnvelope(request?.payload.e ?? '', key.privateKey)
+    expect(opened).toMatchObject({
+      bid: 'group:grp-1',
+      bn: 'Famiglia',
+      bi: 'glyph:home',
+      bc: '#8B5CF6',
+    })
+    expect(request?.payload.aps['thread-id']).toBe('group:grp-1')
+  })
+
   it.each([
     ['system', SYSTEM_BUCKET_IDS.admin, 'Admin', 'glyph:gear', '#6B7280'],
     ['home', SYSTEM_BUCKET_IDS.home, 'Home', undefined, '#16A34A'],
     ['detections', SYSTEM_BUCKET_IDS.regular, 'Detections', undefined, '#3B82F6'],
     ['media', SYSTEM_BUCKET_IDS.regular, 'Detections', undefined, '#3B82F6'],
     ['alarm', SYSTEM_BUCKET_IDS.alarm, 'Alarm', 'glyph:alarm', '#DC2626'],
-  ] as const)(
-    'a per-phone %s push wears its face and files under its bucket thread (planning#1259)',
-    async (category, id, name, icon, color) => {
-      await world.service.registerPush(registerInput())
-      await world.service.send(DEVICE, { ...message, category })
-      const request = world.relay.send.mock.calls[0]?.[0]
-      const opened = openEnvelope(request?.payload.e ?? '', key.privateKey)
-      expect(opened).toMatchObject({ tit: 'Gate', bid: id, bn: name, bc: color })
-      if (icon === undefined) expect(opened).not.toHaveProperty('bi')
-      else expect(opened).toMatchObject({ bi: icon })
-      expect(request?.payload.aps['thread-id']).toBe(id)
-    },
-  )
+  ] as const)('a per-phone %s push wears its face and files under its bucket thread (planning#1259)', async (category, id, name, icon, color) => {
+    await world.service.registerPush(registerInput())
+    await world.service.send(DEVICE, { ...message, category })
+    const request = world.relay.send.mock.calls[0]?.[0]
+    const opened = openEnvelope(request?.payload.e ?? '', key.privateKey)
+    expect(opened).toMatchObject({ tit: 'Gate', bid: id, bn: name, bc: color })
+    if (icon === undefined) expect(opened).not.toHaveProperty('bi')
+    else expect(opened).toMatchObject({ bi: icon })
+    expect(request?.payload.aps['thread-id']).toBe(id)
+  })
 
   it('sends the expiry, the collapse id and the camera thread, and seals the expiry for the phone', async () => {
     await world.service.registerPush(registerInput())
@@ -404,7 +427,9 @@ describe('send', () => {
     expect(request?.expiration).toBe(expiration)
     expect(request?.collapseId).toBe('7:12:evt-5')
     expect(request?.payload.aps['thread-id']).toBe('device-12')
-    expect(openEnvelope(request?.payload.e ?? '', key.privateKey)).toMatchObject({ exp: expiration })
+    expect(openEnvelope(request?.payload.e ?? '', key.privateKey)).toMatchObject({
+      exp: expiration,
+    })
   })
 
   it('drops with a reason and a deviceId tag when the phone has no registration', async () => {
@@ -1435,13 +1460,27 @@ describe('sendSelfTest as a bucket post (planning#1233)', () => {
       muted: false,
       customName: 'Casa',
     })
-    await world.service.send(DEVICE, { body: 'Motion', title: 'Gate', format: 'text' as const, priority: 3, category: 'home' as const })
+    await world.service.send(DEVICE, {
+      body: 'Motion',
+      title: 'Gate',
+      format: 'text' as const,
+      priority: 3,
+      category: 'home' as const,
+    })
     expect(plain(0)).toMatchObject({ bid: SYSTEM_BUCKET_IDS.home, bn: 'Casa' })
   })
 
   it("a failed read of the owner's bucket name still sends, under the default name", async () => {
     vi.spyOn(buckets!, 'stateOf').mockRejectedValueOnce(new Error('store down'))
-    expect(await world.service.send(DEVICE, { body: 'Motion', title: 'Gate', format: 'text' as const, priority: 3, category: 'home' as const })).toMatchObject({
+    expect(
+      await world.service.send(DEVICE, {
+        body: 'Motion',
+        title: 'Gate',
+        format: 'text' as const,
+        priority: 3,
+        category: 'home' as const,
+      }),
+    ).toMatchObject({
       status: 'sent',
     })
     expect(plain(0)).toMatchObject({ bn: 'Home' })
