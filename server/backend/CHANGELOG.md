@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.141] - 2026-12-15
+
 ### Changed
 
 - A camera's live picture can be served as a signed, expiring JPEG link for surfaces that cannot run WebRTC
