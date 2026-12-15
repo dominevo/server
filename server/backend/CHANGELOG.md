@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.139] - 2026-12-15
+
 ### Changed
 
 - A single audit list on the hub merges the audit rows every addon keeps (auth, media library ...), newest first, and names any source that did not answer

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.86] - 2026-12-15
+
 ### Changed
 
 - New audit-source collection capability (listAudit) and hub audit capability (list): one audit record merged on read from the rows each owner keeps
