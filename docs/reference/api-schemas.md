@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1434 shared schemas.**
+**1436 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4059,6 +4059,23 @@ Enum: `"queued" \| "running" \| "done" \| "failed" \| "cancelled"`
 - `state?`: `JobStateSchema`
 - `progress?`: `JobProgressSchema \| null`
 - `failure?`: `JobFailureSchema \| null`
+
+### `JpegLiveGrantRequestSchema`
+
+- `deviceId`: `number`
+- `slot?`: `CamProfileSchema = "low"`
+- `width?`: `number = 320`
+- `fps?`: `number = 2`
+- `liveIntent?`: `boolean`
+
+### `JpegLiveGrantSchema`
+
+- `url`: `string`
+- `expiresAt`: `number`
+- `slot`: `CamProfileSchema`
+- `width`: `number`
+- `fps`: `number`
+- `liveIntent`: `boolean`
 
 ### `KeychainAdminSecretSchema`
 
