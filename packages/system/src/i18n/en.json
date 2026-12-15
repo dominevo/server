@@ -579,17 +579,9 @@
   "manifest.lock-guest-access.name": "Lock Guest Access",
   "manifest.lock-guest-access.description": "Temporary guest PINs for a lock. The PIN is written to a disabled user and never kept; the user is enabled at the start and removed at the end, and Dominevo decides when, from the clock, every minute. A lock that cannot be reached at the end is retried until it can, with an alert. An unlock by an expired guest raises a security alert. Hub-only.",
   "notification-bucket.invalid-mute": "A mute must end in the future, within a year",
-  "groupConfig": {
-    "s_look": {
-      "title": "Look",
-      "glyph": {
-        "label": "Icon",
-        "description": "The icon an app shows for this group."
-      },
-      "color": {
-        "label": "Colour",
-        "description": "The colour an app shows for this group, as #RRGGBB."
-      }
-    }
-  }
+  "groupConfig.s_look.title": "Look",
+  "groupConfig.s_look.glyph.label": "Icon",
+  "groupConfig.s_look.glyph.description": "The icon an app shows for this group.",
+  "groupConfig.s_look.color.label": "Colour",
+  "groupConfig.s_look.color.description": "The colour an app shows for this group, as #RRGGBB."
 }
