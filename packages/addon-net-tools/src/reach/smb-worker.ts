@@ -333,7 +333,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       } catch {
         return refusal(
           'failed',
-          `the SMB worker answered something that is not JSON: ${scrub(line.slice(0, 120))}`,
+          `the SMB worker answered something that is not JSON: ${scrub(line).slice(0, 120)}`,
           WORKER_STATUS.protocol,
         )
       }
@@ -344,7 +344,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       if (!answered.success)
         return refusal(
           'failed',
-          `the SMB worker answered an unknown shape: ${scrub(line.slice(0, 120))}`,
+          `the SMB worker answered an unknown shape: ${scrub(line).slice(0, 120)}`,
           WORKER_STATUS.protocol,
         )
       return { kind: 'answer', body: answered.data }

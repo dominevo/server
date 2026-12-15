@@ -4,7 +4,7 @@ import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { failedStepMeta } from '../hub/failed-step-meta.js'
 import { createReachProvider } from '../reach/reach-provider.js'
-import { createShareBackendRegistry } from '../reach/share-backend.js'
+import { createShareBackendRegistry, refusalLogMeta } from '../reach/share-backend.js'
 import { createSmbShareBackend } from '../reach/smb.js'
 import { createSmbWorker, type SpawnWorker, type WorkerProcess } from '../reach/smb-worker.js'
 
@@ -130,6 +130,13 @@ describe('an SMB failure names what failed, in the answer and in the log', () =>
     })
   })
 
+  it('scrubs the password before cutting, so a secret straddling the cut leaves no prefix', async () => {
+    const line = `${'x'.repeat(115)}${PASSWORD}\n`
+    const { warn, all } = await probeLogged(scripted({ stdout: line, code: 0 }))
+    expect(warn?.meta).toMatchObject({ status: 'WORKER_PROTOCOL' })
+    expect(all).not.toContain(PASSWORD.slice(0, 5))
+  })
+
   it('a server refusal keeps its NT status in the log', async () => {
     const { warn } = await probeLogged(
       scripted({
@@ -168,5 +175,17 @@ describe('an SMB failure names what failed, in the answer and in the log', () =>
       status: 'WORKER_IMPORT',
     })
     expect(failedStepMeta([])).toEqual({})
+  })
+
+  it('refusalLogMeta on a bare detail has no status, and none invented from prose', () => {
+    expect(refusalLogMeta({ reason: 'failed', detail: 'disk full' })).toEqual({
+      reason: 'failed',
+      detail: 'disk full',
+    })
+    expect(refusalLogMeta({ reason: 'unreachable' })).toEqual({ reason: 'unreachable' })
+    expect(refusalLogMeta({ detail: 'x [not a status]' })).toEqual({
+      reason: 'refused',
+      detail: 'x [not a status]',
+    })
   })
 })
