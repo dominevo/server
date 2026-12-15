@@ -20,7 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Removed the addon's one-time data migrations; a fresh install builds the end state directly and old ledger rows stay inert
 
+### Fixed
 
+- ESPHome devices now receive their live state (switches, sensors, covers, buttons); every state update used to be dropped
 
 ## [0.1.1] - 2026-11-28
 

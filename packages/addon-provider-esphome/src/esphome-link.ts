@@ -1,3 +1,4 @@
+import type { IScopedLogger } from '@dominevo/types'
 import type { EspConnection } from './config.js'
 
 /**
@@ -247,5 +248,9 @@ export interface EspLink {
 
 /** Opens a session. Rejects with {@link EspLinkError}. */
 export interface EspLinkFactory {
-  open(connection: Readonly<EspConnection>, signal: AbortSignal): Promise<EspLink>
+  open(
+    connection: Readonly<EspConnection>,
+    signal: AbortSignal,
+    logger?: IScopedLogger,
+  ): Promise<EspLink>
 }

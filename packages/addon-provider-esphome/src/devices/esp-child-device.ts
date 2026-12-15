@@ -68,6 +68,7 @@ export abstract class EspChildDevice extends BaseDevice<typeof espChildSchema> {
   protected readonly brokerId: string
   protected readonly child: EspChildConfig
   private unsubscribeHub: (() => void) | null = null
+  private readonly unownedLogged = new Set<string>()
 
   protected constructor(ctx: DeviceContext) {
     const parsed = espChildSchema.parse(ctx.persistedConfig ?? {})
@@ -132,7 +133,18 @@ export abstract class EspChildDevice extends BaseDevice<typeof espChildSchema> {
   }
 
   private route(state: EspState, origin: EspStateOrigin): void {
-    if (!this.ownedEntityIds().includes(state.id)) return
+    if (!this.ownedEntityIds().includes(state.id)) {
+      // A board streams every entity to every child; an unowned id is normal,
+      // so it is noted once per id (the first one proves the id shapes agree).
+      if (!this.unownedLogged.has(state.id)) {
+        this.unownedLogged.add(state.id)
+        this.ctx.logger.debug('esphome: state for an entity this device does not own', {
+          tags: { deviceId: this.id },
+          meta: { entityId: state.id, owned: this.ownedEntityIds() },
+        })
+      }
+      return
+    }
     this.applyState(state, origin)
   }
 }

@@ -155,7 +155,7 @@ class BoardSession {
     const { logger } = this.deps
     try {
       const connection = await this.resolveConnection(this.connection)
-      const link = await this.deps.factory.open(connection, this.abort.signal)
+      const link = await this.deps.factory.open(connection, this.abort.signal, logger)
       if (this.stopped || generation !== this.generation) {
         await link.close()
         return

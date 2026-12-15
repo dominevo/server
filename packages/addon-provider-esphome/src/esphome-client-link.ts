@@ -17,6 +17,7 @@ import {
   type ExecuteServiceArgumentValue,
   type TelemetryEvent,
 } from 'esphome-client'
+import type { IScopedLogger } from '@dominevo/types'
 import type { EspConnection } from './config.js'
 import {
   EspLinkError,
@@ -165,9 +166,12 @@ export function toEspEntity(entity: Entity): EspEntity | null {
   }
 }
 
-/** Translate one library state event, or null for a kind this addon does not map. */
-export function toEspState(event: TelemetryEvent): EspState | null {
-  const id = event.entity
+/**
+ * Translate one library state event, or null for a kind this addon does not
+ * map. `id` is the addon's entity id (`<type>-<objectId>`): the event's own
+ * `entity` field is the human-readable name, never an id.
+ */
+export function toEspState(event: TelemetryEvent, id: string): EspState | null {
   switch (event.type) {
     case 'switch':
       return { type: 'switch', id, ...(event.state !== undefined ? { state: event.state } : {}) }
@@ -276,21 +280,60 @@ function toWireArg(
   }
 }
 
+/** Maps a library state event to the addon's state, by the entity's numeric key. */
+export interface EspStateMapper {
+  map(event: TelemetryEvent): EspState | null
+}
+
+/**
+ * A state event names its entity by display name, which is neither unique nor
+ * stable; the numeric `key` is what discovery and state share. The map is built
+ * from the entity list the session discovered. A state whose key (or type) the
+ * board never listed is dropped, and logged once per key.
+ */
+export function createStateMapper(
+  entities: readonly Entity[],
+  logger: IScopedLogger | null,
+): EspStateMapper {
+  const idByKey = new Map<number, { readonly id: string; readonly type: Entity['type'] }>()
+  for (const entity of entities) {
+    idByKey.set(entity.key, { id: entityId(entity.type, entity.objectId), type: entity.type })
+  }
+  const reported = new Set<number>()
+  return {
+    map(event) {
+      const known = idByKey.get(event.key)
+      if (known === undefined || known.type !== event.type) {
+        if (!reported.has(event.key)) {
+          reported.add(event.key)
+          logger?.info('esphome: state for an entity the board never listed is dropped', {
+            meta: { key: event.key, type: event.type, entity: event.entity },
+          })
+        }
+        return null
+      }
+      return toEspState(event, known.id)
+    },
+  }
+}
+
 /** The real session over `esphome-client`. */
 class ClientLink implements EspLink {
   private readonly client: EspHomeClient
   private readonly boardEntities: readonly EspEntity[]
   private readonly boardInfo: EspBoardInfo
+  private readonly stateMapper: EspStateMapper
   private readonly stateHandlers = new Set<(state: EspState) => void>()
   private readonly closeHandlers = new Set<(cause: EspLinkError | null) => void>()
   private readonly disposers: Disposable[] = []
   private closed = false
   private closedByUs = false
 
-  constructor(client: EspHomeClient, encrypted: boolean, host: string) {
+  constructor(client: EspHomeClient, encrypted: boolean, host: string, logger: IScopedLogger | null) {
     this.client = client
-    this.boardEntities = client
-      .entitiesByDevice(undefined)
+    const discovered = client.entitiesByDevice(undefined)
+    this.stateMapper = createStateMapper(discovered, logger)
+    this.boardEntities = discovered
       .map(toEspEntity)
       .filter((e): e is EspEntity => e !== null)
     const info = client.deviceInfo()
@@ -307,7 +350,7 @@ class ClientLink implements EspLink {
     }
     this.disposers.push(
       client.on('telemetry', (event) => {
-        const state = toEspState(event)
+        const state = this.stateMapper.map(event)
         if (state === null) return
         for (const handler of this.stateHandlers) handler(state)
       }),
@@ -325,7 +368,7 @@ class ClientLink implements EspLink {
   snapshot(): readonly EspState[] {
     const out: EspState[] = []
     for (const event of this.client.snapshot().values()) {
-      const state = toEspState(event)
+      const state = this.stateMapper.map(event)
       if (state !== null) out.push(state)
     }
     return out
@@ -442,7 +485,11 @@ class ClientLink implements EspLink {
 
 /** Real factory: a plaintext session when no key is set, a Noise session otherwise. */
 export const clientLinkFactory: EspLinkFactory = {
-  async open(connection: Readonly<EspConnection>, signal: AbortSignal): Promise<EspLink> {
+  async open(
+    connection: Readonly<EspConnection>,
+    signal: AbortSignal,
+    logger?: IScopedLogger,
+  ): Promise<EspLink> {
     const psk = connection.noisePsk.length > 0 ? connection.noisePsk : null
     try {
       const client = await openEspHomeClient({
@@ -453,7 +500,7 @@ export const clientLinkFactory: EspLinkFactory = {
         connectTimeoutMs: CONNECT_TIMEOUT_MS,
         signal,
       })
-      return new ClientLink(client, psk !== null, connection.host)
+      return new ClientLink(client, psk !== null, connection.host, logger ?? null)
     } catch (err: unknown) {
       throw classifyFailure(err)
     }
