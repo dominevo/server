@@ -21,7 +21,8 @@ export const BUCKET_ASSET_UPLOAD_SEGMENT = 'upload'
 /** One group's stored image reference. */
 export interface GroupImageRow {
   readonly id: string
-  readonly image: BucketImage | null
+  /** `null` = the group has no image; `unreadable` = it holds a value that is not an image reference. */
+  readonly image: BucketImage | null | 'unreadable'
 }
 
 /** What the service needs of the groups, which core-notifier owns: read every image, write one. */
@@ -41,6 +42,8 @@ export interface BucketImageServicePorts {
   readonly routeBase: string
   readonly now: () => number
   readonly logger: IScopedLogger
+  /** False when the hub gave this addon no data plane: no ticket is handed out then. */
+  readonly planeAvailable: boolean
 }
 
 export type ImageAcceptance =
@@ -79,6 +82,7 @@ export class BucketImageService {
     readonly target: NotificationBucketImageTarget
     readonly caller: CapCaller
   }) {
+    if (!this.ports.planeAvailable) throw bucketError('images-unavailable')
     await this.assertGate(input.target, personOf(input.caller))
     const ticket = this.ports.tickets.mint({ target: input.target, userId: input.caller.userId })
     return {
@@ -145,19 +149,35 @@ export class BucketImageService {
 
   private async sweepOnce(): Promise<number> {
     try {
-      const stored = await this.ports.assets.list()
+      // The write generation is taken BEFORE anything is read: a write that starts or lands while
+      // the references are read (it moves the generation) makes the sweep defer every delete.
+      const assets = this.ports.assets
+      const generation = assets.writeGeneration()
+      const stored = await assets.list()
       if (stored.length === 0) return 0
       const referenced = new Set<string>()
       for (const bucket of await this.ports.store.list()) {
         if (bucket.image !== undefined) referenced.add(bucket.image.hash)
       }
-      for (const group of await this.ports.groups.list()) {
+      const groups = await this.confirmedGroups()
+      for (const group of groups) {
+        if (group.image === 'unreadable') {
+          this.ports.logger.warn(
+            'bucket images: a group holds an image value that cannot be read, nothing deleted',
+            { meta: { groupId: group.id } },
+          )
+          return 0
+        }
         if (group.image !== null) referenced.add(group.image.hash)
+      }
+      if (assets.writeGeneration() !== generation) {
+        this.ports.logger.info('bucket images: an image was written during the sweep, deferred')
+        return 0
       }
       let removed = 0
       for (const hash of stored) {
-        if (referenced.has(hash) || this.ports.assets.isPending(hash)) continue
-        await this.ports.assets.remove(hash)
+        if (referenced.has(hash) || assets.isPending(hash)) continue
+        await assets.remove(hash)
         removed += 1
       }
       if (removed > 0) {
@@ -175,6 +195,13 @@ export class BucketImageService {
     }
   }
 
+  /** An empty group list is believed only when a second read says the same (D49). */
+  private async confirmedGroups(): Promise<readonly GroupImageRow[]> {
+    const first = await this.ports.groups.list()
+    if (first.length > 0) return first
+    return this.ports.groups.list()
+  }
+
   private async write(
     target: NotificationBucketImageTarget,
     image: BucketImage | null,
@@ -183,6 +210,8 @@ export class BucketImageService {
       await this.ports.groups.set(target.id, image)
       return
     }
+    // The store has no field patch: this read-modify-put can lose an update or revive a bucket
+    // deleted in between (the same window `update` has).
     const bucket = await this.ports.store.get(target.id)
     if (bucket === null) throw bucketError('not-found')
     const { image: _previous, ...rest } = bucket

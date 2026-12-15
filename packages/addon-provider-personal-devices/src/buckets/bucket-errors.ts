@@ -55,6 +55,12 @@ export function bucketError(code: BucketErrorCode, retryAfterSec = 0): Error {
         undefined,
         'You already own the most buckets one person can have',
       )
+    case 'images-unavailable':
+      return userError(
+        'notification-bucket.images-unavailable',
+        undefined,
+        'Bucket images are not available on this hub',
+      )
     case 'invalid-mute':
       return userError(
         'notification-bucket.invalid-mute',

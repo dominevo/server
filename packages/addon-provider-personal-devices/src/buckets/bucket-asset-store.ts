@@ -39,6 +39,7 @@ export function checkImageBytes(bytes: Uint8Array): ImageCheck {
  */
 export class BucketAssetStore {
   private readonly pending = new Map<string, number>()
+  private writes = 0
 
   constructor(private readonly dir: string) {}
 
@@ -83,12 +84,17 @@ export class BucketAssetStore {
     await rm(path, { force: true })
   }
 
-  /** Run `work` with `hash` protected from a sweep. */
+  /**
+   * Run `work` with `hash` protected from a sweep. Every start and end of such a write advances
+   * {@link writeGeneration}, so a sweep can tell that a write began or landed while it was reading.
+   */
   async whilePending<T>(hash: string, work: () => Promise<T>): Promise<T> {
     this.pending.set(hash, (this.pending.get(hash) ?? 0) + 1)
+    this.writes += 1
     try {
       return await work()
     } finally {
+      this.writes += 1
       const left = (this.pending.get(hash) ?? 1) - 1
       if (left <= 0) this.pending.delete(hash)
       else this.pending.set(hash, left)
@@ -97,6 +103,11 @@ export class BucketAssetStore {
 
   isPending(hash: string): boolean {
     return this.pending.has(hash)
+  }
+
+  /** Advances at every start and end of a write: a sweep that saw it move read a moving target. */
+  writeGeneration(): number {
+    return this.writes
   }
 
   private pathOf(hash: string): string | null {

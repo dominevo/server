@@ -59,14 +59,20 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-async function setup() {
+async function setup(options: { readonly planeAvailable?: boolean } = {}) {
   const memory = makeInMemoryRecords('provider-personal-devices', { now: () => 1_000 })
   await memory.records.declare(personalDeviceBucketRecordKinds)
   const store = BucketStore.of(memory.records)
   await store.seedSystemBuckets(1_000)
-  const groups: { rows: GroupImageRow[]; failRead: boolean } = {
+  const groups: {
+    rows: GroupImageRow[]
+    failRead: boolean
+    /** Rows answered to the next reads, one array per read, before `rows` takes over. */
+    queue: GroupImageRow[][]
+  } = {
     rows: [{ id: 'grp-1', image: null }],
     failRead: false,
+    queue: [],
   }
   const assets = new BucketAssetStore(join(dir, 'assets'))
   let clock = 1_000
@@ -77,10 +83,11 @@ async function setup() {
     routeBase: '/addon/provider-personal-devices',
     now: () => clock,
     logger: spyLogger(),
+    planeAvailable: options.planeAvailable ?? true,
     groups: {
       list: async () => {
         if (groups.failRead) throw new Error('groups unreadable')
-        return groups.rows
+        return groups.queue.shift() ?? groups.rows
       },
       set: async (id, image) => {
         groups.rows = groups.rows.map((row) => (row.id === id ? { id, image } : row))
@@ -329,6 +336,87 @@ describe('garbage: an image nothing references is deleted', () => {
       expect(await world.images.sweep()).toBe(0)
     })
     expect(await world.images.sweep()).toBe(1)
+  })
+})
+
+describe('the sweep against a write that lands while it reads', () => {
+  it('a write that begins and lands between the listing and the check does not lose its image', async () => {
+    const world = await setup()
+    const bucket = await world.service.create({ name: 'Garage', glyph: 'car', caller: ann })
+    const bytes = png('raced')
+    const checked = checkImageBytes(bytes)
+    if (checked.kind !== 'ok') throw new Error('fixture is not a png')
+    const { image } = checked
+    // The file is already stored (a replaced image of the same bytes); no row references it yet.
+    await world.assets.put(image.hash, bytes)
+    const original = world.store.list.bind(world.store)
+    vi.spyOn(world.store, 'list').mockImplementation(async () => {
+      const rows = await original()
+      // The sweep holds the OLD rows now; the upload begins and lands before it checks pending.
+      await world.assets.whilePending(image.hash, async () => {
+        await world.assets.put(image.hash, bytes)
+        const row = await world.store.get(bucket.id)
+        if (row === null) throw new Error('bucket vanished')
+        await world.store.put({ ...row, image })
+      })
+      return rows
+    })
+    await world.images.sweep()
+    vi.restoreAllMocks()
+    expect(await world.assets.list()).toEqual([image.hash])
+    expect((await world.store.get(bucket.id))?.image).toEqual(image)
+  })
+
+  it('a hash that was pending when the sweep began is left alone', async () => {
+    const world = await setup()
+    const hash = '0123456789ab'
+    await world.assets.put(hash, png('pending'))
+    let release: () => void = () => undefined
+    const held = world.assets.whilePending(
+      hash,
+      () => new Promise<void>((resolve) => (release = resolve)),
+    )
+    const sweeping = world.images.sweep()
+    release()
+    await held
+    await sweeping
+    expect(await world.assets.list()).toEqual([hash])
+  })
+})
+
+describe('the sweep and a group list it cannot trust (D49)', () => {
+  it('a group whose image value is not a reference blocks every delete', async () => {
+    const world = await setup()
+    await world.assets.put('0123456789ab', png('orphan'))
+    world.groups.rows = [{ id: 'grp-1', image: 'unreadable' }]
+    expect(await world.images.sweep()).toBe(0)
+    expect(await world.assets.list()).toEqual(['0123456789ab'])
+  })
+
+  it('an empty group list is believed only when a second read says the same', async () => {
+    const world = await setup()
+    const onGroup = await upload(world, { kind: 'group', id: 'grp-1' }, admin, png('kept'))
+    const hash = onGroup.kind === 'ok' ? onGroup.image.hash : ''
+    // First read: the provider has not registered yet (empty); the second read has the group.
+    world.groups.queue = [[], [{ id: 'grp-1', image: { hash, mime: 'image/png' } }]]
+    expect(await world.images.sweep()).toBe(0)
+    expect(await world.assets.list()).toEqual([hash])
+    // Empty twice: the group is gone, its image goes.
+    world.groups.queue = [[], []]
+    expect(await world.images.sweep()).toBe(1)
+  })
+})
+
+describe('without a data plane', () => {
+  it('requestImageUpload refuses with a typed reason instead of handing out a ticket that 404s', async () => {
+    const world = await setup({ planeAvailable: false })
+    const bucket = await world.service.create({ name: 'Garage', glyph: 'car', caller: ann })
+    await expect(
+      world.service.requestImageUpload({
+        target: { kind: 'bucket', id: bucket.id },
+        caller: ann,
+      }),
+    ).rejects.toThrow(/not available on this hub/)
   })
 })
 

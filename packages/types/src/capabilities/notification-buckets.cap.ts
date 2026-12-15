@@ -115,6 +115,8 @@ export const NOTIFICATION_BUCKET_ERROR_CODES = [
   'too-many-buckets',
   /** A timed mute must end in the future, within 366 days. */
   'invalid-mute',
+  /** The hub gave the provider no data plane: an image cannot be uploaded or served. */
+  'images-unavailable',
 ] as const
 
 export const notificationBucketsCapability = {

@@ -254,6 +254,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       routeBase: `/addon/${PERSONAL_DEVICES_ROUTE_ID}`,
       now: () => Date.now(),
       logger: this.ctx.logger,
+      planeAvailable: this.ctx.dataPlane !== undefined,
     })
     this.images = images
     await this.serveBucketAssets(images)
@@ -377,8 +378,12 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         return rows
           .filter((row) => row.kind === NOTIFIER_GROUP_KIND)
           .map((row) => {
-            const image = BucketImageSchema.safeParse(row.formValues['image'])
-            return { id: row.id, image: image.success ? image.data : null }
+            const value = row.formValues['image']
+            if (value === undefined || value === null || value === '') {
+              return { id: row.id, image: null }
+            }
+            const image = BucketImageSchema.safeParse(value)
+            return { id: row.id, image: image.success ? image.data : ('unreadable' as const) }
           })
       },
       set: async (id, image) => {

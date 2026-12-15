@@ -579,6 +579,7 @@
   "manifest.lock-guest-access.name": "Accesso ospiti della serratura",
   "manifest.lock-guest-access.description": "PIN temporanei per gli ospiti di una serratura. Il PIN viene scritto su un utente disabilitato e non viene mai conservato; l'utente è abilitato all'inizio e rimosso alla fine, e Dominevo decide quando, dall'orologio, ogni minuto. Una serratura non raggiungibile alla fine viene ritentata finché risponde, con un avviso. Uno sblocco da parte di un ospite scaduto genera un avviso di sicurezza. Solo hub.",
   "notification-bucket.invalid-mute": "Un silenziamento deve terminare nel futuro, entro un anno",
+  "notification-bucket.images-unavailable": "Le immagini dei bucket non sono disponibili su questo hub",
   "groupConfig.s_look.title": "Aspetto",
   "groupConfig.s_look.glyph.label": "Icona",
   "groupConfig.s_look.glyph.description": "L'icona che un'app mostra per questo gruppo.",
