@@ -59,6 +59,31 @@ describe('the capability k', () => {
       verifyPushActionToken(KEY, 'rule:track:target', later.join('.'), NOW_SEC),
     ).toMatchObject({ reason: 'bad-signature' })
   })
+  it('refuses a second spelling of the same claims (leading zeros, upper case, signs, spaces)', () => {
+    const k = signPushActionToken(KEY, claims())
+    const parts = k.split('.')
+    const respell = (index: number, text: string): string => {
+      const copy = [...parts]
+      copy[index] = text
+      return copy.join('.')
+    }
+    expect(verifyPushActionToken(KEY, 'rule:track:target', k, NOW_SEC).ok).toBe(true)
+    for (const bad of [respell(2, '09'), respell(2, '+9'), respell(2, '9.0'), respell(2, ' 9')]) {
+      expect(verifyPushActionToken(KEY, 'rule:track:target', bad, NOW_SEC)).toMatchObject({
+        reason: 'malformed',
+      })
+    }
+    for (const bad of [
+      respell(1, `0${parts[1]}`),
+      respell(1, (parts[1] ?? '').toUpperCase()),
+      respell(1, `-${parts[1]}`),
+      respell(1, ''),
+    ]) {
+      expect(verifyPushActionToken(KEY, 'rule:track:target', bad, NOW_SEC)).toMatchObject({
+        reason: 'malformed',
+      })
+    }
+  })
   it('expires, and garbage is malformed, never a throw', () => {
     const k = signPushActionToken(KEY, claims({ at: NOW_SEC - 1 }))
     expect(verifyPushActionToken(KEY, 'rule:track:target', k, NOW_SEC)).toMatchObject({
@@ -192,7 +217,7 @@ describe('Delete rides with every typed push', () => {
 describe('which phones get typed actions', () => {
   it('an old or unreported app does not (its extension drops what it cannot parse)', () => {
     expect(appAnswersTypedActions('')).toBe(false)
-    expect(appAnswersTypedActions('0.1.105')).toBe(false)
+    expect(appAnswersTypedActions('0.1.104')).toBe(false)
     expect(appAnswersTypedActions(TYPED_ACTIONS_MIN_APP_VERSION)).toBe(true)
     expect(appAnswersTypedActions('0.2.0')).toBe(true)
   })

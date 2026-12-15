@@ -43,7 +43,7 @@ import {
 } from '@dominevo/types'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
-import { collectRecordPages, RANGE_FLOOR } from '../durable/query-pages.js'
+import { collectRecordPages, RANGE_FLOOR, type RecordPageQuery } from '../durable/query-pages.js'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcOutboxGroup } from './grouped/grouped-payload.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
@@ -954,6 +954,8 @@ export class NcOutbox {
   private readonly pending = new Map<string, NcOutboxEntry>()
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
   private readonly knownIds = new Set<string>()
+  /** Ids whose recipient-delete is in flight or done: a late send result writes nothing back. */
+  private readonly deleting = new Map<string, { id: string; deviceId: number; data: Record<string, unknown> }>()
   /** The `outbox` records kind (events.db) — every node reaches it through `ctx.records`. */
   private readonly rows: RecordKindHandle<DurableLedgerBody>
   /** The `meta` records kind (dominevo.db): the boot-reconcile watermark. */
@@ -1119,7 +1121,7 @@ export class NcOutbox {
   async deleteEntry(id: string): Promise<boolean> {
     const entry = await this.getEntry(id)
     if (entry === null) return false
-    await this.rows.put({
+    const tombstone = {
       id,
       deviceId: entry.deviceId,
       data: {
@@ -1129,7 +1131,17 @@ export class NcOutbox {
         createdAt: entry.createdAt,
         deletedAt: this.now(),
       },
-    })
+    }
+    // Marked BEFORE the first await below: a send that finishes while the tombstone is written
+    // finds the mark and writes nothing back (`attempt`), and a row write already in flight is
+    // answered by the tombstone again once it lands (`mutate`), so no late `sent` outlives it.
+    this.deleting.set(id, tombstone)
+    try {
+      await this.rows.put(tombstone)
+    } catch (err) {
+      this.deleting.delete(id)
+      throw err
+    }
     this.pending.delete(id)
     this.retryLoggedAt.delete(id)
     this.knownIds.add(id)
@@ -1660,6 +1672,39 @@ export class NcOutbox {
     }
   }
 
+  /**
+   * Walk a query newest-first until `limit` rows are taken. A tombstone takes no place in the
+   * page, so a window full of deleted rows still gives a full page. `truncated`: the limit stopped the
+   * walk before the store ran out.
+   */
+  private async collectEntries(
+    q: RecordPageQuery,
+    limit: number,
+  ): Promise<{ readonly entries: NcOutboxEntry[]; readonly truncated: boolean }> {
+    const entries: NcOutboxEntry[] = []
+    let taken = 0
+    let cursor: string | undefined
+    for (;;) {
+      if (taken >= limit) return { entries, truncated: true }
+      const page = await this.rows.query({
+        ...q,
+        limit: RECORD_QUERY_MAX,
+        ...(cursor !== undefined ? { cursor } : {}),
+      })
+      for (const row of page.records) {
+        // A tombstone takes no place; a row that parses as nothing else still counts toward the
+        // limit, as it always did (the read's reach is what the store returned).
+        if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) continue
+        taken += 1
+        const entry = rowToEntry(row.id, row.data)
+        if (entry !== null) entries.push(entry)
+        if (taken >= limit) return { entries, truncated: true }
+      }
+      if (page.nextCursor === null) return { entries, truncated: false }
+      cursor = page.nextCursor
+    }
+  }
+
   /** Rows updated in the last `sinceMs` window — cooldown seeding at boot. */
   listRecentEntries(sinceMs: number): readonly NcOutboxEntry[] {
     return [...this.pending.values()].filter((e) => e.createdAt >= sinceMs)
@@ -1674,22 +1719,16 @@ export class NcOutbox {
    */
   async tryQueryRecentPersisted(sinceMs: number): Promise<readonly NcOutboxEntry[] | null> {
     try {
-      const { rows } = await collectRecordPages(
-        this.rows,
+      const { entries, truncated } = await this.collectEntries(
         { where: { createdAt: { gte: sinceMs } }, desc: true },
         NC_OUTBOX_RECENT_QUERY_LIMIT,
       )
-      if (rows.length >= NC_OUTBOX_RECENT_QUERY_LIMIT) {
+      if (truncated) {
         this.logger.warn('outbox recent query hit its limit — older rows were not read', {
           meta: { limit: NC_OUTBOX_RECENT_QUERY_LIMIT, sinceMs },
         })
       }
-      const out: NcOutboxEntry[] = []
-      for (const row of rows) {
-        const entry = rowToEntry(row.id, row.data)
-        if (entry !== null) out.push(entry)
-      }
-      return out
+      return entries
     } catch (err) {
       this.logger.debug('outbox recent query failed', { meta: { error: String(err) } })
       return null
@@ -1723,8 +1762,7 @@ export class NcOutbox {
       }
       const merged: NcOutboxEntry[] = []
       for (const combo of combos) {
-        const { rows } = await collectRecordPages(
-          this.rows,
+        const { entries } = await this.collectEntries(
           {
             where: {
               ...combo,
@@ -1737,10 +1775,7 @@ export class NcOutbox {
           },
           query.limit,
         )
-        for (const row of rows) {
-          const entry = rowToEntry(row.id, row.data)
-          if (entry !== null) merged.push(entry)
-        }
+        merged.push(...entries)
       }
       if (combos.length === 1) return merged
       merged.sort((a, b) =>
@@ -1834,6 +1869,9 @@ export class NcOutbox {
     for (const row of rows) {
       const at = Number(row.data['createdAt'])
       if (Number.isFinite(at) && (oldestReadAt === null || at < oldestReadAt)) oldestReadAt = at
+      // A deleted delivery's tombstone is not malformed and not a run: it is skipped silently, so
+      // a rule's last run is its newest NON-deleted row (the person removed the others).
+      if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) continue
       const parsed = lastRunRow(row.data)
       if (parsed === null) malformed += 1
       else out.push(parsed)
@@ -1931,6 +1969,7 @@ export class NcOutbox {
         }
         await this.rows.delete(row.id)
         this.knownIds.delete(row.id)
+        this.deleting.delete(row.id)
         pruned += 1
       }
     } catch (err) {
@@ -2016,7 +2055,7 @@ export class NcOutbox {
     }
     // A row discarded (or otherwise settled) while its delivery was in flight stays as it is:
     // a late result must not write it back to `pending`/`sent`.
-    if (!this.pending.has(entry.id)) {
+    if (!this.pending.has(entry.id) || this.deleting.has(entry.id)) {
       this.logger.info('outbox: a delivery finished after its row was settled elsewhere', {
         tags: { deviceId: entry.deviceId },
         meta: { id: entry.id, ruleId: entry.ruleId, targetId: entry.targetId, ok: result.ok },
@@ -2235,6 +2274,9 @@ export class NcOutbox {
   private async mutate(entry: NcOutboxEntry): Promise<void> {
     try {
       await this.rows.put(outboxPut(entry))
+      // The delivery was deleted while this write was in flight: the tombstone wins.
+      const tombstone = this.deleting.get(entry.id)
+      if (tombstone !== undefined) await this.rows.put(tombstone)
     } catch (err) {
       this.logger.debug('outbox row update failed', {
         meta: { id: entry.id, error: String(err) },

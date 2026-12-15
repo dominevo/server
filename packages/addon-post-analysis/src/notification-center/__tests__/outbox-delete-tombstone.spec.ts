@@ -13,14 +13,14 @@ import { makeNcRecords, ncTable } from './support/nc-test-deps.js'
 const T0 = 1_000_000
 const DAY = 24 * 3600_000
 
-function input(): NcOutboxEnqueueInput {
+function input(trackId = 't1'): NcOutboxEnqueueInput {
   return {
     ruleId: 'rule-1',
     targetId: 'tgt-1',
     deviceId: 104,
     recordKind: 'object-event',
-    recordId: 'ev-1',
-    trackId: 't1',
+    recordId: `ev-${trackId}`,
+    trackId,
     payload: {
       ruleName: 'Garden',
       delivery: 'immediate',
@@ -28,8 +28,8 @@ function input(): NcOutboxEnqueueInput {
       media: 'best',
       subject: {
         deviceId: 104,
-        trackId: 't1',
-        eventId: 'ev-1',
+        trackId,
+        eventId: `ev-${trackId}`,
         className: 'person',
         zones: [],
         timestamp: 1_000,
@@ -38,7 +38,11 @@ function input(): NcOutboxEnqueueInput {
   }
 }
 
-function boot(world: ReturnType<typeof makeNcRecords>, clock: { now: number }): NcOutbox {
+function boot(
+  world: ReturnType<typeof makeNcRecords>,
+  clock: { now: number },
+  over: Partial<ConstructorParameters<typeof NcOutbox>[0]> = {},
+): NcOutbox {
   return new NcOutbox({
     records: world.records,
     logger: makeSilentLogger(),
@@ -46,6 +50,7 @@ function boot(world: ReturnType<typeof makeNcRecords>, clock: { now: number }): 
     now: () => clock.now,
     backoffBaseMs: 1_000,
     backoffCapMs: 1_000,
+    ...over,
   })
 }
 
@@ -92,5 +97,96 @@ describe('a deleted delivery across a restart', () => {
     expect(await first.pruneBefore(T0 - 1)).toBe(0)
     expect(await first.pruneBefore(T0 + 8 * DAY)).toBe(1)
     expect(ncTable(world, 'outbox').has(id)).toBe(false)
+  })
+})
+
+/** Three live rows (old) and five deleted ones (newer), in one store. */
+async function seeded() {
+  const world = makeNcRecords()
+  const clock = { now: T0 }
+  const warns: string[] = []
+  const logger = { ...makeSilentLogger(), warn: (m: string) => void warns.push(m) }
+  const outbox = boot(world, clock, { logger })
+  await outbox.enqueue(['a', 'b', 'c'].map((t) => input(t)))
+  clock.now = T0 + 1_000
+  await outbox.enqueue(['d', 'e', 'f', 'g', 'h'].map((t) => input(t)))
+  for (const e of outbox.pendingEntries().filter((x) => x.createdAt === T0 + 1_000)) {
+    await outbox.deleteEntry(e.id)
+  }
+  const restarted = boot(world, clock, { logger })
+  await restarted.load()
+  return { world, restarted, warns }
+}
+
+describe('reads with tombstones in the window', () => {
+  it('queryHistory and the recent read still return a full page of live deliveries', async () => {
+    const { restarted } = await seeded()
+    const history = await restarted.queryHistory({ limit: 3 })
+    expect(history.map((e) => e.createdAt)).toEqual([T0, T0, T0])
+    expect(history).toHaveLength(3)
+    expect((await restarted.tryQueryRecentPersisted(0))?.length).toBe(3)
+    expect(await restarted.queryHistory({ limit: 2, status: 'pending' })).toHaveLength(2)
+  })
+  it('the last-run read skips tombstones silently: no malformed warn, newest live row wins', async () => {
+    const { restarted, warns } = await seeded()
+    const read = await restarted.queryLastRunRows(null, 100)
+    expect(read.rows).toHaveLength(3)
+    expect(read.rows.every((r) => r.createdAt === T0)).toBe(true)
+    expect(warns.filter((m) => m.includes('malformed'))).toEqual([])
+  })
+})
+
+describe('a send that completes while its delivery is being deleted', () => {
+  it('does not write the row back as sent', async () => {
+    const world = makeNcRecords()
+    const clock = { now: T0 }
+    let release: (r: { ok: true }) => void = () => undefined
+    const delivering = new Promise<{ ok: true }>((r) => {
+      release = r
+    })
+    let gate: () => void = () => undefined
+    const putGate = new Promise<void>((r) => {
+      gate = r
+    })
+    // The `sent` write is held: it is already in flight when the delete lands, and reaches the
+    // store AFTER the tombstone.
+    const slowTombstone = {
+      ...world.records,
+      kind: (name: Parameters<typeof world.records.kind>[0]) => {
+        const handle = world.records.kind(name)
+        return new Proxy(handle, {
+          get(target, prop) {
+            if (prop === 'put') {
+              return async (row: Parameters<typeof handle.put>[0]) => {
+                if (row.data['status'] === 'sent') await putGate
+                return target.put(row)
+              }
+            }
+            const value = Reflect.get(target, prop)
+            return typeof value === 'function' ? value.bind(target) : value
+          },
+        })
+      },
+    }
+    const outbox = new NcOutbox({
+      records: slowTombstone,
+      logger: makeSilentLogger(),
+      deliver: () => delivering,
+      now: () => clock.now,
+      backoffBaseMs: 1_000,
+      backoffCapMs: 1_000,
+    })
+    await outbox.enqueue([input()])
+    const id = outbox.pendingEntries()[0]?.id ?? ''
+    const draining = outbox.drainOnce()
+    await Promise.resolve()
+    release({ ok: true })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(await outbox.deleteEntry(id)).toBe(true)
+    gate()
+    await draining
+    await outbox.idle()
+    expect(ncTable(world, 'outbox').get(id)?.['status']).toBe('deleted')
+    expect(await outbox.getEntry(id)).toBeNull()
   })
 })

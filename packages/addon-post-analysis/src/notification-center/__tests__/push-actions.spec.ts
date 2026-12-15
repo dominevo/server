@@ -4,10 +4,12 @@
  * bad-value rows fail; make DELETE a no-op -> the record row fails; make `deleteEntry` skip
  * the pending map -> the pending-row case fails.
  */
-import { NC_SNOOZE_MAX_MINUTES, type NcPushActionInput } from '@dominevo/types'
+import { NC_DEFAULT_SNOOZE_MINUTES, NC_SNOOZE_MAX_MINUTES, type NcPushActionInput } from '@dominevo/types'
+import type { SnoozeButtonRule } from '../action-buttons.js'
 import { describe, expect, it } from 'vitest'
 import type { NcSnoozeGrant } from '../action-token.js'
 import type { NcSnoozeOwnerRead } from '../dispatcher.js'
+import { outboxEntryId } from '../outbox-key.js'
 import { NcOutbox, type NcOutboxEnqueueInput } from '../outbox.js'
 import { applyPushAction } from '../push-actions.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
@@ -40,7 +42,13 @@ function enqueueInput(): NcOutboxEnqueueInput {
   }
 }
 
-async function harness(opts: { owner?: NcSnoozeOwnerRead; snoozeThrows?: boolean } = {}) {
+async function harness(
+  opts: {
+    owner?: NcSnoozeOwnerRead
+    snoozeThrows?: boolean
+    rule?: SnoozeButtonRule | null
+  } = {},
+) {
   const world = makeNcRecords()
   const outbox = new NcOutbox({
     records: world.records,
@@ -59,6 +67,7 @@ async function harness(opts: { owner?: NcSnoozeOwnerRead; snoozeThrows?: boolean
     logger: makeSilentLogger(),
     now: () => T0,
     outbox,
+    ruleOf: () => (opts.rule === undefined ? { conditions: {} } : opts.rule),
     snoozeOwnerOf: async () => owner,
     applyGrantedSnooze: async (g: NcSnoozeGrant) => {
       if (opts.snoozeThrows === true) throw new Error('alarm rule')
@@ -85,19 +94,42 @@ describe('SNOOZE', () => {
       targetId: 'tgt-1',
     })
   })
-  it('refuses a value outside 1..max, a fraction or a missing one with bad-value', async () => {
+  const first = NC_DEFAULT_SNOOZE_MINUTES[0] ?? 10
+  it('refuses a value the rule does not offer, a fraction or a missing one with bad-value', async () => {
     const h = await harness()
-    for (const value of [0, -5, 1.5, NC_SNOOZE_MAX_MINUTES + 1, undefined]) {
+    for (const value of [0, -5, 1.5, NC_SNOOZE_MAX_MINUTES + 1, undefined, first + 1]) {
       expect(
         await h.run(value === undefined ? { type: 'SNOOZE' } : { type: 'SNOOZE', value }),
       ).toEqual({ ok: false, reason: 'bad-value' })
     }
-    expect(await h.run({ type: 'SNOOZE', value: NC_SNOOZE_MAX_MINUTES })).toEqual({ ok: true })
+    expect(await h.run({ type: 'SNOOZE', value: first })).toEqual({ ok: true })
     expect(h.grants).toHaveLength(1)
+  })
+  it('only the own choices of the rule: custom options, and none at all', async () => {
+    const custom = await harness({ rule: { conditions: {}, snoozeOptions: [7, 45] } })
+    expect(await custom.run({ type: 'SNOOZE', value: 45 })).toEqual({ ok: true })
+    expect(await custom.run({ type: 'SNOOZE', value: first })).toEqual({
+      ok: false,
+      reason: 'bad-value',
+    })
+    const none = await harness({ rule: { conditions: {}, snoozeOptions: [] } })
+    expect(await none.run({ type: 'SNOOZE', value: first })).toEqual({
+      ok: false,
+      reason: 'bad-value',
+    })
+    expect(none.grants).toHaveLength(0)
+  })
+  it('a deleted or system rule (no stored rule) is not-allowed and never reaches the snooze', async () => {
+    const h = await harness({ rule: null })
+    expect(await h.run({ type: 'SNOOZE', value: first })).toEqual({
+      ok: false,
+      reason: 'not-allowed',
+    })
+    expect(h.grants).toHaveLength(0)
   })
   it('an alarm rule (the snooze throws) is not-allowed', async () => {
     const h = await harness({ snoozeThrows: true })
-    expect(await h.run({ type: 'SNOOZE', value: 10 })).toEqual({ ok: false, reason: 'not-allowed' })
+    expect(await h.run({ type: 'SNOOZE', value: first })).toEqual({ ok: false, reason: 'not-allowed' })
   })
 })
 
@@ -117,6 +149,11 @@ describe('who may act', () => {
       expect(h.grants).toHaveLength(0)
       expect(await h.outbox.getEntry(h.entry.id)).not.toBeNull()
     }
+  })
+  it('the delivery id can never be 32 hex, which the phone would rewrite into dashed form', () => {
+    // `ruleId:dedupRef:targetId`: always two separators, so the phone passes `n` through as is.
+    expect(outboxEntryId({ ...enqueueInput() })).toMatch(/^[^:]+:[^:]+:[^:]+$/)
+    expect(outboxEntryId({ ...enqueueInput() })).not.toMatch(/^[0-9a-f]{32}$/)
   })
   it('an unknown notification is unknown-notification', async () => {
     const h = await harness()

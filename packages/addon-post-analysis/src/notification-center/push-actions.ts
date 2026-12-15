@@ -4,7 +4,6 @@
  * is); this owns what the action MEANS and whether that person may run it on THIS delivery.
  */
 import {
-  NC_SNOOZE_MAX_MINUTES,
   type IScopedLogger,
   type NcPushActionInput,
   type NcPushActionRefusal,
@@ -12,12 +11,17 @@ import {
 } from '@dominevo/types'
 import type { NcSnoozeOwnerRead } from './dispatcher.js'
 import type { NcSnoozeGrant } from './action-token.js'
+import { snoozeChoices, type SnoozeButtonRule } from './action-buttons.js'
 import type { NcOutbox, NcOutboxEntry } from './outbox.js'
+import { isSnoozeExempt, type ActionStepsOf } from './snooze-exempt.js'
 
 export interface PushActionsHost {
   readonly logger: IScopedLogger
   readonly now: () => number
   readonly outbox: Pick<NcOutbox, 'getEntry' | 'deleteEntry'>
+  /** The STORED rule (the one the buttons are minted from), or null: deleted, or a system row. */
+  ruleOf(ruleId: string): SnoozeButtonRule | null
+  readonly actionStepsOf?: ActionStepsOf
   snoozeOwnerOf(targetId: string): Promise<NcSnoozeOwnerRead>
   applyGrantedSnooze(grant: NcSnoozeGrant): Promise<void>
 }
@@ -31,6 +35,8 @@ function snoozeGrantOf(
   minutes: number,
   now: number,
 ): NcSnoozeGrant {
+  // The same source the URL mint reads: the dispatcher builds the mint input's `className` from
+  // `entry.payload.subject.className` (both the send path and the grouped close).
   const className = entry.payload.subject.className
   return {
     kind: 'snooze',
@@ -69,14 +75,20 @@ export async function applyPushAction(
   }
   switch (input.type) {
     case 'SNOOZE': {
+      // The gate the URL mint applies: an owned target (checked above), a STORED rule (a deleted
+      // or system rule had no buttons), not an alarm rule, and only the durations the rule offers.
+      const rule = host.ruleOf(entry.ruleId)
+      if (rule === null) {
+        log('push action refused: the rule no longer exists', {})
+        return refused('not-allowed')
+      }
+      if (isSnoozeExempt(rule, host.actionStepsOf)) {
+        log('push action refused: an alarm rule is never silenced', {})
+        return refused('not-allowed')
+      }
       const minutes = input.value
-      if (
-        minutes === undefined ||
-        !Number.isInteger(minutes) ||
-        minutes < 1 ||
-        minutes > NC_SNOOZE_MAX_MINUTES
-      ) {
-        log('push action refused: snooze minutes out of range', { value: minutes ?? null })
+      if (minutes === undefined || !snoozeChoices(rule.snoozeOptions).includes(minutes)) {
+        log('push action refused: not a duration the rule offers', { value: minutes ?? null })
         return refused('bad-value')
       }
       try {

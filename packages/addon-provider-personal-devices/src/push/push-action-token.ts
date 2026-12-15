@@ -5,6 +5,9 @@ const TOKEN_VERSION = 'v1'
 const KEY_BYTES = 32
 
 /** A fresh 256-bit HMAC key, base64url. The caller stores it as a hub secret. */
+const CANONICAL_BASE36 = /^(0|[1-9a-z][0-9a-z]*)$/
+const CANONICAL_DECIMAL = /^(0|[1-9][0-9]*)$/
+
 export function newPushActionKey(): string {
   return randomBytes(KEY_BYTES).toString('base64url')
 }
@@ -63,6 +66,11 @@ export function verifyPushActionToken(
     userText === undefined ||
     macText === undefined
   ) {
+    return { ok: false, reason: 'malformed' }
+  }
+  // Canonical spellings only: the MAC covers the numbers, not the text, so "09" or "00x" would
+  // otherwise verify as the same claims under a second spelling of the same token.
+  if (!CANONICAL_BASE36.test(expiryText) || !CANONICAL_DECIMAL.test(deviceText)) {
     return { ok: false, reason: 'malformed' }
   }
   const expiresAtSec = Number.parseInt(expiryText, 36)

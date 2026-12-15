@@ -2793,6 +2793,8 @@ export class NotificationCenter implements NcEventConsumer {
             logger: self.logger,
             now: self.now,
             outbox: self.outbox,
+            ruleOf: (ruleId) => self.rules.get(ruleId),
+            actionStepsOf: self.actionStepsOf,
             snoozeOwnerOf: (targetId) => self.dispatcher.snoozeOwnerOf(targetId),
             applyGrantedSnooze: (grant) => self.applyGrantedSnooze(grant),
           },
