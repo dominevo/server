@@ -57,7 +57,11 @@ interface Setup {
   readonly stateFails: Set<string>
   readonly phones: Record<string, number[]>
   readonly clock: { now: number }
+  readonly images: Map<string, { hash: string; mime: 'image/png' }>
+  readonly imageFails: { value: boolean }
 }
+
+const FACE_IMAGE = { hash: 'abcdefabcdef', mime: 'image/png' as const }
 
 function setup(): Setup {
   const logger = spyLogger()
@@ -70,6 +74,8 @@ function setup(): Setup {
   const phoneReads: Setup['phoneReads'] = { count: 0, failFor: null }
   const stateFails = new Set<string>()
   const clock = { now: 1_000 }
+  const images = new Map<string, typeof FACE_IMAGE>()
+  const imageFails = { value: false }
   const ports: BucketFanoutPorts = {
     logger,
     now: () => clock.now,
@@ -95,6 +101,10 @@ function setup(): Setup {
       if (stateFails.has(userId)) throw new Error('state store down')
       return states.get(`${bucketId}:${userId}`) ?? null
     },
+    imageOf: async (bucketId) => {
+      if (imageFails.value) throw new Error('bucket store down')
+      return images.get(bucketId)
+    },
     send: async (deviceId, _n, identity) => {
       sent.push({ deviceId, identity })
       return outcome.of(deviceId)
@@ -111,6 +121,8 @@ function setup(): Setup {
     stateFails,
     phones,
     clock,
+    images,
+    imageFails,
     fanout: new BucketFanout(ports),
   }
 }
@@ -193,6 +205,25 @@ describe('recipients', () => {
       name: 'Media',
     })
     expect(t.sent[0]?.identity).not.toHaveProperty('subtitle')
+  })
+})
+
+describe('an audience wears its category bucket image (planning#1281)', () => {
+  it('seals the image of the category bucket on an audience send', async () => {
+    const s = setup()
+    s.images.set(SYSTEM_BUCKET_IDS.regular, FACE_IMAGE)
+    await s.fanout.deliver({ audience: 'default' }, { ...NOTE, category: 'detections' })
+    expect(s.sent[0]?.identity).toMatchObject({ image: FACE_IMAGE })
+  })
+  it('a failed read of the image keeps the glyph and warns tagged with the camera', async () => {
+    const s = setup()
+    s.imageFails.value = true
+    await s.fanout.deliver({ audience: 'default' }, { ...NOTE, category: 'detections', deviceId: 7 })
+    expect(s.sent[0]?.identity).not.toHaveProperty('image')
+    expect(s.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('glyph is used'),
+      expect.objectContaining({ tags: { deviceId: 7 } }),
+    )
   })
 })
 

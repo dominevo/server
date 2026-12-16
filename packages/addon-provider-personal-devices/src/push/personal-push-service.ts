@@ -1,4 +1,5 @@
 import {
+  type BucketImage,
   type BucketUserState,
   type CapCaller,
   type DeviceTokenMintResult,
@@ -489,8 +490,22 @@ export class PersonalPushService {
     try {
       const owner = await this.ports.ownerOf(deviceId)
       if (owner === null) return categoryPushIdentity(face)
-      const state = await buckets.stateOf(NOTIFICATION_CATEGORY_SPECS[face].id, owner)
-      return categoryPushIdentity(face, state?.customName ? { name: state.customName } : {})
+      const faceId = NOTIFICATION_CATEGORY_SPECS[face].id
+      const state = await buckets.stateOf(faceId, owner)
+      const name = state?.customName ? { name: state.customName } : {}
+      let image: BucketImage | undefined
+      try {
+        image = (await buckets.get(faceId))?.image
+      } catch (err: unknown) {
+        this.ports.logger.warn(
+          `personal device push: the image of the ${face} bucket could not be read, the glyph is used: ${errorText(err)}`,
+          { tags: { deviceId } },
+        )
+      }
+      return {
+        ...categoryPushIdentity(face, name),
+        ...(image === undefined ? {} : { image }),
+      }
     } catch (err: unknown) {
       this.ports.logger.warn(
         `personal device push: the owner's name for the ${face} bucket could not be read, the default name is used: ${errorText(err)}`,

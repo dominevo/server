@@ -244,6 +244,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         return out
       },
       stateOf: (bucketId, userId) => bucketStore.getState(bucketId, userId),
+      imageOf: async (bucketId) => (await bucketStore.get(bucketId))?.image,
       send: (deviceId, notification, identity) => push.send(deviceId, notification, identity),
     })
     const images = new BucketImageService({

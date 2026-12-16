@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A push over the size budget now drops media before the Delete button and logs which shrink step it used and what it dropped
+- A push sent to a phone, or to an audience, now shows the image set on its category bucket instead of the glyph
 
 ## [0.1.20] - 2026-12-16
 

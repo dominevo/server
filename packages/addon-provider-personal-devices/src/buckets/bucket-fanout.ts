@@ -7,6 +7,7 @@ import {
   type Notification,
   NOTIFICATION_CATEGORY_SPECS,
   type RecipientTarget,
+  type BucketImage,
   type BucketUserState,
   audienceDeviceFallback,
   bucketMuteAt,
@@ -37,6 +38,12 @@ export interface BucketFanoutPorts {
   /** The device ids of the registered phones of each of `userIds`; one read of the registrations per send. */
   phonesByUser(userIds: readonly string[]): Promise<ReadonlyMap<string, readonly number[]>>
   stateOf(bucketId: string, userId: string): Promise<BucketUserState | null>
+  /**
+   * The image of a stored bucket, `undefined` when it has none. An audience names no row of its
+   * own, so the image of its CATEGORY's system bucket is read here (planning#1281). Throws on a
+   * failed read: the send keeps the glyph.
+   */
+  imageOf?(bucketId: string): Promise<BucketImage | undefined>
   send(
     deviceId: number,
     notification: Notification,
@@ -113,6 +120,7 @@ export class BucketFanout {
         recipients: outcomes,
       }
     }
+    const audienceImage = await this.audienceImageOf(target, scopeId, tags)
     const members: GroupMemberOutcome[] = []
     const byUser = new Map<string, GroupMemberOutcome[]>()
     let skipped = outcomes.length
@@ -170,7 +178,7 @@ export class BucketFanout {
           })
           continue
         }
-        const identity = identityOf(target, notification, state)
+        const identity = identityOf(target, notification, state, audienceImage)
         work.push(this.pushTo(scopeId, key, deviceId, notification, identity, mine))
       }
     }
@@ -205,6 +213,24 @@ export class BucketFanout {
       members,
       summary,
       recipients: outcomes,
+    }
+  }
+
+  /** The image of the category an audience send wears; a failed read keeps the glyph and says so. */
+  private async audienceImageOf(
+    target: RecipientTarget,
+    scopeId: string,
+    tags: { readonly deviceId: number } | undefined,
+  ): Promise<BucketImage | undefined> {
+    if (!isAudienceTarget(target) || this.ports.imageOf === undefined) return undefined
+    try {
+      return await this.ports.imageOf(scopeId)
+    } catch (err: unknown) {
+      this.ports.logger.warn('bucket send: the image of the category could not be read, the glyph is used', {
+        ...(tags === undefined ? {} : { tags }),
+        meta: { bucketId: scopeId, error: errMsg(err) },
+      })
+      return undefined
     }
   }
 
@@ -304,10 +330,15 @@ export function identityOf(
   target: RecipientTarget,
   notification: Notification,
   state: BucketUserState | null,
+  audienceImage?: BucketImage,
 ): BucketPushIdentity {
   const category = categoryForTarget(target, notification)
   if (isAudienceTarget(target)) {
-    return categoryPushIdentity(category, state?.customName ? { name: state.customName } : {})
+    // An audience has no row, so no image of its own: it wears its category's bucket image.
+    return {
+      ...categoryPushIdentity(category, state?.customName ? { name: state.customName } : {}),
+      ...(audienceImage === undefined ? {} : { image: audienceImage }),
+    }
   }
   // The image of a bucket row is drawn in place of the category's glyph.
   const image = target.image === undefined ? {} : { image: target.image }
