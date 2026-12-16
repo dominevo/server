@@ -278,9 +278,7 @@ export function NotificationTestPanel({ target, kind, open, onClose }: Notificat
           {/* Title + body */}
           {controls.showTitle && (
             <div>
-              <label className={LABEL_CLASS}>
-                {t('system.notificationTestPanel.title')}
-              </label>
+              <label className={LABEL_CLASS}>{t('system.notificationTestPanel.title')}</label>
               <Input
                 className={FIELD_CLASS}
                 value={form.title}

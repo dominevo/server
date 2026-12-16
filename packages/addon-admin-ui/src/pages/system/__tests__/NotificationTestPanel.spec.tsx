@@ -40,12 +40,7 @@ const KIND: Pick<TargetKind, 'label' | 'caps'> = {
 function renderPanel() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <NotificationTestPanel
-        target={TARGET}
-        kind={KIND}
-        open
-        onClose={() => undefined}
-      />
+      <NotificationTestPanel target={TARGET} kind={KIND} open onClose={() => undefined} />
     </QueryClientProvider>,
   )
 }
