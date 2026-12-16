@@ -4,7 +4,12 @@
  * list and the person's own notifier instances. Answers are parsed by the cap's own schemas; a malformed
  * answer is an error, never a silent empty. Every write goes through `runConfirmedWrite`.
  */
-import { loadBucketNames, reportBucketReadFailure } from './nc-bucket-targets.js'
+import {
+  NcBucketListSchema,
+  loadBucketNames,
+  reportBucketReadFailure,
+} from './nc-bucket-targets.js'
+import type { PhoneGroupChoice } from './phone-model.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useCapClient, useConfirm, useNotice, type KitCapClient } from '@dominevo/viewer-kit'
 import { z } from 'zod'
@@ -169,6 +174,22 @@ export function useNcBucketNames(): ReadonlyMap<string, string> {
     if (read.error !== null) reportBucketReadFailure('bucket names', read.error)
   }, [read.error])
   return read.data ?? NO_BUCKET_NAMES
+}
+
+/**
+ * The groups this person receives or manages, for the test panel's group picker (`notificationBuckets.list`: the system
+ * groups plus their own). `enabled: false` reads nothing (a viewer without the picker).
+ */
+export function useNcGroups(enabled: boolean): NcData<readonly PhoneGroupChoice[]> {
+  const client = useCapClient()
+  return useNcRead(enabled ? 'phone-groups' : null, async () =>
+    NcBucketListSchema.parse(await client.query('notificationBuckets', 'list', {})).buckets.map(
+      (bucket) => ({
+        id: bucket.id,
+        name: bucket.customName ?? bucket.name,
+      }),
+    ),
+  )
 }
 
 /** The notifier kinds the person can create (descriptors + their config schema), from the notifiers addon. */

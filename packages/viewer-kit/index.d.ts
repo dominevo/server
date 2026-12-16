@@ -1220,8 +1220,17 @@ export interface KitTestPushInput {
   readonly media: readonly KitTestPushMedia[]
   /** The camera the media is rendered from; required when `media` is not empty. */
   readonly cameraId: number | null
+  /** The notification group to simulate (host API 17): the phone shows the group's identity. Absent: the plain test. An older host ignores it. */
+  readonly bucketId?: string
 }
-export type KitTestPushResult = { readonly ok: true } | { readonly ok: false; readonly error: string }
+export type KitTestPushResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false
+      readonly error: string
+      /** Set when the cause is one the app can act on: the group does not exist for this person (host API 17). */
+      readonly reason?: 'bucket-not-found'
+    }
 export interface KitSendTestPush {
   /** `false` when this phone is not registered. */
   readonly available: boolean
@@ -1230,6 +1239,38 @@ export interface KitSendTestPush {
 }
 /** Host API 10: send a test notification to THIS phone through the hub. */
 export declare function useKitSendTestPush(): KitSendTestPush
+
+export type KitTestCallEndKind = 'withdrawn' | 'answered-elsewhere'
+export interface KitTestCallInput {
+  /** The camera that rings. Absent: the first doorbell the person can see, else the first camera. */
+  readonly cameraId?: number
+  /** Seconds before the ring leaves. Absent: now. */
+  readonly delaySeconds?: 0 | 5 | 10 | 30
+  /** How long the ring lasts, 5 to 120. Absent: the doorbell's own ring time. */
+  readonly ringSeconds?: number
+  /** End the ring early; `afterSeconds` must be shorter than the ring. Absent: it runs out unanswered. */
+  readonly end?: { readonly kind: KitTestCallEndKind; readonly afterSeconds: number }
+}
+export type KitTestCallRefusal =
+  | 'not-own-device'
+  | 'installation-mismatch'
+  | 'rate-limited'
+  | 'no-call-token'
+  | 'camera-not-visible'
+  | 'no-camera'
+  | 'camera-busy'
+  | 'not-ringable'
+  | 'not-sent'
+export type KitTestCallResult =
+  | { readonly status: 'sent'; readonly callId: string; readonly cameraId: number; readonly ringSeconds: number; readonly end?: KitTestCallInput['end'] }
+  | { readonly status: 'scheduled'; readonly callId: string; readonly cameraId: number; readonly ringSeconds: number; readonly startsAtMs: number; readonly end?: KitTestCallInput['end'] }
+  | { readonly status: 'refused'; readonly reason: KitTestCallRefusal; readonly retryAfter?: number; readonly detail?: string; readonly error: string }
+  | { readonly status: 'failed'; readonly error: string }
+export interface KitSendTestCall {
+  readonly send: (input: KitTestCallInput) => Promise<KitTestCallResult>
+}
+/** Host API 17: ring THIS phone as a doorbell call (the host fills in the phone's ids). Absent on an older viewer: guard with `typeof useKitSendTestCall === 'function'`. */
+export declare const useKitSendTestCall: (() => KitSendTestCall) | undefined
 
 /** Host API 10: the query the app was opened with (`{ section: 'history' }`); stable for one launch, new when a new launch carries other params. */
 export declare function useKitLaunchParams(): Readonly<Record<string, string>>

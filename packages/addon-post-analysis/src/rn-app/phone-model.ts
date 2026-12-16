@@ -3,6 +3,7 @@
  * offered, and the draft of a test notification (which media, which camera). The host (viewer API 10) owns
  * registration and the ids a test push needs; the app only describes what the person asked for.
  */
+import type { PersonalDeviceSendSelfTestCallInput } from '@dominevo/types'
 import type { KitPushState, KitTestPushInput, KitTestPushMedia } from '@dominevo/viewer-kit'
 
 /** The media a test push may carry, in the order the chips show them. */
@@ -46,9 +47,11 @@ export function phoneStateView(state: KitPushState): PhoneStateView {
 export interface TestPushDraft {
   readonly media: readonly KitTestPushMedia[]
   readonly cameraId: number | null
+  /** The group to simulate (host API 17); null: the plain test. */
+  readonly bucketId?: string | null
 }
 
-export const EMPTY_TEST_DRAFT: TestPushDraft = { media: [], cameraId: null }
+export const EMPTY_TEST_DRAFT: TestPushDraft = { media: [], cameraId: null, bucketId: null }
 
 /** Flip one medium; the result keeps the fixed chip order. */
 export function toggleMedia(
@@ -71,5 +74,77 @@ export function testPushReady(draft: TestPushDraft): boolean {
 
 /** What the host's `send` takes; the host adds this phone's identity. */
 export function testPushInputOf(draft: TestPushDraft): KitTestPushInput {
-  return { media: draft.media, cameraId: draft.media.length === 0 ? null : draft.cameraId }
+  const base = { media: draft.media, cameraId: draft.media.length === 0 ? null : draft.cameraId }
+  return draft.bucketId === null || draft.bucketId === undefined
+    ? base
+    : { ...base, bucketId: draft.bucketId }
+}
+
+/** The group a person can pick in the test panel. */
+export interface PhoneGroupChoice {
+  readonly id: string
+  readonly name: string
+}
+
+/** The value of the "No group" row; a group id is never empty. */
+export const NO_GROUP = ''
+
+// --- the doorbell call simulation (host API 17), typed from `personalDeviceApp.sendSelfTestCall` -----------------
+
+export type TestCallInput = Pick<
+  PersonalDeviceSendSelfTestCallInput,
+  'cameraId' | 'delaySeconds' | 'ringSeconds' | 'end'
+>
+export type TestCallDelay = NonNullable<PersonalDeviceSendSelfTestCallInput['delaySeconds']>
+export type TestCallEnd = NonNullable<PersonalDeviceSendSelfTestCallInput['end']>
+export type TestCallEndKind = TestCallEnd['kind']
+
+export const TEST_CALL_DELAYS: readonly TestCallDelay[] = [0, 5, 10, 30]
+/** Ring times offered, seconds (the cap accepts 5 to 120). */
+export const TEST_CALL_RING_SECONDS: readonly number[] = [10, 20, 30, 60, 120]
+/** How long into the ring a simulated end comes, seconds. */
+export const TEST_CALL_END_AFTER_SECONDS: readonly number[] = [3, 5, 10, 20, 30, 60]
+/** The ring a doorbell has when none is asked (`DOORBELL_CALL_RING_MS`), seconds. */
+export const DEFAULT_RING_SECONDS = 30
+export const TEST_CALL_END_LABEL_KEYS: Readonly<Record<TestCallEndKind, string>> = {
+  withdrawn: 'app.phone.call.endWithdrawn',
+  'answered-elsewhere': 'app.phone.call.endAnsweredElsewhere',
+}
+
+export interface TestCallDraft {
+  /** Null: the first doorbell the person can see. */
+  readonly cameraId: number | null
+  readonly delaySeconds: TestCallDelay
+  /** Null: the doorbell's own ring time. */
+  readonly ringSeconds: number | null
+  /** Null: the ring runs out unanswered. */
+  readonly endKind: TestCallEndKind | null
+  readonly endAfterSeconds: number
+}
+
+export const EMPTY_CALL_DRAFT: TestCallDraft = {
+  cameraId: null,
+  delaySeconds: 0,
+  ringSeconds: null,
+  endKind: null,
+  endAfterSeconds: 10,
+}
+
+/** A simulated end has to come before the ring runs out. */
+export function testCallReady(draft: TestCallDraft): boolean {
+  return (
+    draft.endKind === null || draft.endAfterSeconds < (draft.ringSeconds ?? DEFAULT_RING_SECONDS)
+  )
+}
+
+/** What the host's `useKitSendTestCall().send` takes; only what the person set is sent. */
+export function testCallInputOf(draft: TestCallDraft): TestCallInput {
+  return {
+    ...(draft.cameraId === null ? {} : { cameraId: draft.cameraId }),
+    delaySeconds: draft.delaySeconds,
+    ...(draft.ringSeconds === null ? {} : { ringSeconds: draft.ringSeconds }),
+    ...(draft.endKind === null
+      ? {}
+      : { end: { kind: draft.endKind, afterSeconds: draft.endAfterSeconds } }),
+  }
 }

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications app, This phone: the test notification can simulate a group, and a new Simulate doorbell call block rings the phone (camera, start delay, ring time, optional simulated end); needs a viewer with host API 17
+
 ## [0.1.65] - 2026-12-16
 
 ### Changed

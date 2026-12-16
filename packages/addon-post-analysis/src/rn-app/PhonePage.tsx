@@ -8,16 +8,16 @@ import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import * as kit from '@dominevo/viewer-kit'
 import { useKitTheme } from '@dominevo/viewer-kit'
-import type { NcData } from './nc-api.js'
+import { useNcGroups, type NcData } from './nc-api.js'
 import { cameraOptions, type NcCamera } from './nc-model.js'
 import { ActionButton, Block, CardRow, Muted, Primary, SectionRoot } from './NcUi.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import {
   EMPTY_TEST_DRAFT,
+  NO_GROUP,
   PHONE_MEDIA_LABEL_KEYS,
   PHONE_TEST_MEDIA,
   phoneStateView,
-  testPushInputOf,
   testPushReady,
   mediaHintKey,
   toggleMedia,
@@ -26,14 +26,12 @@ import {
 } from './phone-model.js'
 import { ChipMultiselect } from './ui/ChipMultiselect.js'
 import { NO_CAMERA, PhoneCameraChooser } from './phone-camera-chooser.js'
+import { HAS_TEST_CALL } from './kit-extras.js'
+import { PhoneCallBlock } from './PhoneCallBlock.js'
+import { PhoneChoiceRow } from './phone-choice-row.js'
+import { PhoneOutcomeRow, type PhoneOutcome } from './phone-outcome.js'
+import { runTestPush } from './phone-send.js'
 import { useNcT } from './use-nc-t.js'
-
-type Outcome =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'sending' }
-  | { readonly kind: 'sent' }
-  | { readonly kind: 'failed'; readonly error: string }
-
 
 export function PhonePage({
   cameras,
@@ -45,7 +43,8 @@ export function PhonePage({
   const push = kit.useKitPushStatus()
   const test = kit.useKitSendTestPush()
   const [draft, setDraft] = useState<TestPushDraft>(EMPTY_TEST_DRAFT)
-  const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' })
+  const groups = useNcGroups(HAS_TEST_CALL)
+  const [outcome, setOutcome] = useState<PhoneOutcome>({ kind: 'idle' })
 
   const view = phoneStateView(push.state)
   const toneColor: Readonly<Record<PhoneTone, string>> = {
@@ -61,17 +60,17 @@ export function PhonePage({
     ...cameraOptions(cameras.data ?? []),
   ]
 
+  const groupChoices = [
+    { value: NO_GROUP, label: t('app.phone.groupNone') },
+    ...(groups.data ?? []).map((group) => ({ value: group.id, label: group.name })),
+  ]
+
   const mediaHint = mediaHintKey(draft.media)
 
   // One explicit tap sends one notification: a one-shot action, never a stored setting (planning#675).
   const send = async (): Promise<void> => {
     setOutcome({ kind: 'sending' })
-    try {
-      const result = await test.send(testPushInputOf(draft))
-      setOutcome(result.ok ? { kind: 'sent' } : { kind: 'failed', error: result.error })
-    } catch (error: unknown) {
-      setOutcome({ kind: 'failed', error: error instanceof Error ? error.message : String(error) })
-    }
+    setOutcome(await runTestPush(test.send, draft, t))
   }
 
   return (
@@ -111,7 +110,9 @@ export function PhonePage({
               disabled={sending}
             />
             {mediaHint === null ? null : (
-              <Text style={{ color: colors.foregroundMuted, fontSize: TYPOGRAPHY.size.sm }}>{t(mediaHint)}</Text>
+              <Text style={{ color: colors.foregroundMuted, fontSize: TYPOGRAPHY.size.sm }}>
+                {t(mediaHint)}
+              </Text>
             )}
           </View>
         </CardRow>
@@ -121,6 +122,17 @@ export function PhonePage({
             choices={choices}
             cameraId={draft.cameraId}
             onChange={(cameraId) => setDraft({ ...draft, cameraId })}
+          />
+        ) : null}
+        {HAS_TEST_CALL && groupChoices.length > 1 ? (
+          <PhoneChoiceRow
+            label={t('app.phone.groupLabel')}
+            choices={groupChoices}
+            value={draft.bucketId ?? NO_GROUP}
+            onChange={(value) =>
+              setDraft({ ...draft, bucketId: value === NO_GROUP ? null : value })
+            }
+            testID="phone-test-group"
           />
         ) : null}
         {ready ? null : (
@@ -140,21 +152,17 @@ export function PhonePage({
           />
           {test.available ? null : <Muted text={t('app.phone.notRegistered')} />}
         </CardRow>
-        {outcome.kind === 'sent' ? (
-          <CardRow>
-            <Text style={{ color: colors.success, fontSize: TYPOGRAPHY.size.sm }}>
-              {t('app.phone.sent')}
-            </Text>
-          </CardRow>
-        ) : null}
-        {outcome.kind === 'failed' ? (
-          <CardRow>
-            <Text style={{ color: colors.danger, fontSize: TYPOGRAPHY.size.sm }}>
-              {outcome.error}
-            </Text>
-          </CardRow>
-        ) : null}
+        <PhoneOutcomeRow outcome={outcome} />
       </Block>
+      {HAS_TEST_CALL ? (
+        <PhoneCallBlock cameras={cameras} />
+      ) : (
+        <Block title={t('app.phone.call.title')}>
+          <CardRow first>
+            <Muted text={t('app.phone.call.updateApp')} />
+          </CardRow>
+        </Block>
+      )}
     </SectionRoot>
   )
 }

@@ -5,7 +5,14 @@
  * clipboard, the JSON shared as text).
  */
 import * as kit from '@dominevo/viewer-kit'
-import { supportsClipboard, supportsRichText, supportsSelector, supportsShareFile } from './nc-kit-gate.js'
+import type { KitSendTestCall } from '@dominevo/viewer-kit'
+import {
+  supportsClipboard,
+  supportsRichText,
+  supportsSelector,
+  supportsShareFile,
+  supportsTestCall,
+} from './nc-kit-gate.js'
 import { copyText, shareJsonFile } from './share-content.js'
 
 /** The kit hook never returns 'copied'; the fallback does, when the share sheet failed and the clipboard took it. */
@@ -36,10 +43,25 @@ function useFallbackShareFile(): ShareFileApi {
 export const KitRichText = supportsRichText(kit) ? kit.KitRichText : undefined
 
 export const useClipboard: () => ClipboardApi =
-  supportsClipboard(kit) && kit.useKitClipboard !== undefined ? kit.useKitClipboard : useFallbackClipboard
+  supportsClipboard(kit) && kit.useKitClipboard !== undefined
+    ? kit.useKitClipboard
+    : useFallbackClipboard
 
 export const useShareFile: () => ShareFileApi =
-  supportsShareFile(kit) && kit.useKitShareFile !== undefined ? kit.useKitShareFile : useFallbackShareFile
+  supportsShareFile(kit) && kit.useKitShareFile !== undefined
+    ? kit.useKitShareFile
+    : useFallbackShareFile
 
 /** The viewer's one selector (host API 14), or `undefined` on a viewer that has none (the caller keeps its own list). */
 export const KitSelector = supportsSelector(kit) ? kit.Selector : undefined
+
+/** Host API 17: the test panel's group picker and call simulation exist. Resolved once, so the hook below is never called conditionally. */
+export const HAS_TEST_CALL = supportsTestCall(kit)
+
+function useAbsentTestCall(): KitSendTestCall {
+  return { send: async () => ({ status: 'failed', error: '' }) }
+}
+
+/** The kit's `useKitSendTestCall`; on an older viewer a stand-in the page never reaches (it renders only when `HAS_TEST_CALL`). */
+export const useSendTestCall: () => KitSendTestCall =
+  HAS_TEST_CALL && kit.useKitSendTestCall !== undefined ? kit.useKitSendTestCall : useAbsentTestCall

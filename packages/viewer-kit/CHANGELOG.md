@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Declares useKitSendTestCall, and bucketId on the test push (host API 17)
+
 ## [0.1.9] - 2026-12-16
 
 ### Changed

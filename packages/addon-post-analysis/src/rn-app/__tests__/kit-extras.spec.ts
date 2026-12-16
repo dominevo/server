@@ -15,7 +15,13 @@ async function load(kit: Record<string, unknown>): Promise<typeof import('../kit
 }
 
 /** An older kit: the names resolve to undefined (the mock refuses a name it does not list). */
-const ABSENT = { useKitClipboard: undefined, useKitShareFile: undefined, KitRichText: undefined, Selector: undefined }
+const ABSENT = {
+  useKitClipboard: undefined,
+  useKitShareFile: undefined,
+  KitRichText: undefined,
+  Selector: undefined,
+  useKitSendTestCall: undefined,
+}
 const FILE = { name: 'a.json', mimeType: 'application/json', text: '{}' }
 
 beforeEach(() => {
@@ -25,7 +31,13 @@ beforeEach(() => {
 
 describe('kit-extras with the kit extras', () => {
   it('picks the kit hooks and the rich text', async () => {
-    const m = await load({ useKitClipboard: kitClipboard, useKitShareFile: kitShareFile, KitRichText, Selector: undefined })
+    const m = await load({
+      useKitClipboard: kitClipboard,
+      useKitShareFile: kitShareFile,
+      KitRichText,
+      Selector: undefined,
+      useKitSendTestCall: undefined,
+    })
     expect(m.useClipboard).toBe(kitClipboard)
     expect(m.useShareFile).toBe(kitShareFile)
     expect(m.KitRichText).toBe(KitRichText)
@@ -61,5 +73,19 @@ describe('kit-extras KitSelector (host API 14)', () => {
     const Selector = (): null => null
     expect((await load({ ...ABSENT, Selector })).KitSelector).toBe(Selector)
     expect((await load(ABSENT)).KitSelector).toBeUndefined()
+  })
+})
+
+describe('kit-extras test call (host API 17)', () => {
+  it('uses the kit hook where the viewer has it, and reports the panel off on an older one', async () => {
+    const useKitSendTestCall = (): { send(): Promise<never> } => ({
+      send: async () => Promise.reject(new Error('unused')),
+    })
+    const on = await load({ ...ABSENT, useKitSendTestCall })
+    expect(on.HAS_TEST_CALL).toBe(true)
+    expect(on.useSendTestCall).toBe(useKitSendTestCall)
+    const off = await load(ABSENT)
+    expect(off.HAS_TEST_CALL).toBe(false)
+    expect(off.useSendTestCall).not.toBe(useKitSendTestCall)
   })
 })

@@ -36,9 +36,7 @@ export function supportsLaunchParams(kit: Readonly<Record<string, unknown>>): bo
 
 /** An older host keeps the History list: the Activity timeline needs the timeline core and the media hand-over. */
 export function supportsActivity(kit: Readonly<Record<string, unknown>>): boolean {
-  return (
-    hasComponents(kit, ACTIVITY_KIT_COMPONENTS) && hasFunctions(kit, ACTIVITY_KIT_HOOKS)
-  )
+  return hasComponents(kit, ACTIVITY_KIT_COMPONENTS) && hasFunctions(kit, ACTIVITY_KIT_HOOKS)
 }
 
 /** The optional text and hand-over exports: each is used when present, the app keeps its own fallback otherwise. */
@@ -57,4 +55,14 @@ export function supportsShareFile(kit: Readonly<Record<string, unknown>>): boole
 /** The viewer's one selector (host API 14): an older host keeps the app's own pickers. */
 export function supportsSelector(kit: Readonly<Record<string, unknown>>): boolean {
   return hasFunctions(kit, ['Selector'])
+}
+
+/**
+ * The test panel's group picker and call simulation (host API 17). `bucketId` on the test push is ignored by an older host,
+ * so the group picker is offered only where the call hook exists: the one export that proves the host takes it.
+ */
+export const TEST_CALL_KIT_EXPORTS = ['useKitSendTestCall'] as const
+
+export function supportsTestCall(kit: Readonly<Record<string, unknown>>): boolean {
+  return hasFunctions(kit, TEST_CALL_KIT_EXPORTS)
 }
