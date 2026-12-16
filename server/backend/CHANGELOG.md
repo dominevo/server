@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The artifacts capability is mounted on the hub
+
 ## [0.1.155] - 2026-12-16
 
 ### Changed
 
 - The phone group mute methods are served
-- The artifacts capability is mounted on the hub
 
 ## [0.1.154] - 2026-12-16
 

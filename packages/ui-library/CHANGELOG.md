@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Generated hooks include the artifacts capability
+
 ## [0.1.69] - 2026-12-16
 
 ### Changed
 
 - Generated hooks for the phone group mute methods
-- Generated hooks include the artifacts capability
 
 ## [0.1.68] - 2026-12-15
 
