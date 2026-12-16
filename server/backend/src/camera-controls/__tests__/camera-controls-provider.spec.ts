@@ -98,6 +98,8 @@ function world(
     siren?: boolean
     tagOnly?: boolean
     ownership?: boolean
+    hiddenActions?: readonly string[]
+    linksThrow?: boolean
     extra?: readonly ExtraDevice[]
   } = {},
 ): World {
@@ -190,6 +192,10 @@ function world(
   const actions: ActionsPort = {
     listForCamera: async ({ deviceId }) =>
       (links[deviceId] ?? []).map((id) => ({ id, name: `Action ${id}` })),
+    getLinks: async () => {
+      if (opts.linksThrow === true) throw new Error('links unreadable')
+      return { notificationHiddenActionIds: opts.hiddenActions ?? [] }
+    },
     run: async ({ actionId, deviceId }) => {
       actionRuns.push({ actionId, deviceId })
       return { outcome: 'ran', runId: 'r1' }
@@ -438,6 +444,111 @@ describe('camera-controls list — Show in notification (planning#1282)', () => 
     })
     expect(result).toEqual({ status: 'refused', reason: 'not-linked' })
     expect(calls).toEqual([])
+  })
+})
+
+describe('camera-controls list — includeHidden (planning#1282)', () => {
+  const ADMIN: CameraControlSubject = { username: 'root', isAdmin: true, scopes: [] }
+  const PIR = 60
+  const FLOOD = 61
+  const own = (id: number, role: string | null, override?: 'show' | 'hide'): ExtraDevice => ({
+    link: {
+      ...linked(id, `own-${id}`, ['switch']),
+      ...(override ? { notificationOverride: override } : {}),
+    },
+    info: { parentDeviceId: CAMERA, role },
+    caps: ['switch'],
+  })
+  const deviceById = (
+    entries: readonly { kind: string; deviceId?: number; notification?: unknown }[],
+    id: number,
+  ) => entries.find((e) => e.kind === 'device' && e.deviceId === id)
+
+  it('without includeHidden the answer has no notification field and omits hidden entries', async () => {
+    const { provider } = world({
+      subject: ADMIN,
+      hiddenActions: ['a-light'],
+      extra: [own(PIR, 'pir-sensor'), own(FLOOD, 'floodlight', 'hide')],
+    })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(entries.some((e) => e.kind === 'action')).toBe(false)
+    expect(deviceById(entries, PIR)).toBeUndefined()
+    expect(deviceById(entries, FLOOD)).toBeUndefined()
+    expect(entries.every((e) => !('notification' in e))).toBe(true)
+  })
+
+  it('with includeHidden: a default-off switch, an override and a hidden action are listed, flagged', async () => {
+    const { provider } = world({
+      subject: ADMIN,
+      hiddenActions: ['a-light'],
+      extra: [
+        own(PIR, 'pir-sensor'),
+        own(FLOOD, 'floodlight', 'hide'),
+        own(64, 'pir-sensor', 'show'),
+      ],
+    })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      includeHidden: true,
+      caller: CALLER,
+    })
+    expect(deviceById(entries, PIR)).toMatchObject({
+      notification: { shown: false, byDefault: false },
+    })
+    expect(deviceById(entries, FLOOD)).toMatchObject({
+      notification: { shown: false, byDefault: true },
+    })
+    expect(deviceById(entries, 64)).toMatchObject({
+      notification: { shown: true, byDefault: false },
+    })
+    expect(deviceById(entries, LOCK)).toMatchObject({
+      notification: { shown: true, byDefault: true },
+    })
+    expect(entries.find((e) => e.kind === 'action')).toMatchObject({
+      actionId: 'a-light',
+      notification: { shown: false, byDefault: true },
+    })
+  })
+
+  it('an action that is not hidden is flagged shown', async () => {
+    const { provider } = world({ subject: ADMIN })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      includeHidden: true,
+      caller: CALLER,
+    })
+    expect(entries.find((e) => e.kind === 'action')).toMatchObject({
+      notification: { shown: true, byDefault: true },
+    })
+  })
+
+  it('a hidden device and a hidden action are listed with includeHidden but still refused on run', async () => {
+    const { provider, calls, actionRuns } = world({
+      subject: ADMIN,
+      hiddenActions: ['a-light'],
+      extra: [own(PIR, 'pir-sensor')],
+    })
+    expect(
+      await provider.run({
+        deviceId: CAMERA,
+        target: { kind: 'action', actionId: 'a-light' },
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'refused', reason: 'not-linked' })
+    expect(
+      await provider.run({
+        deviceId: CAMERA,
+        target: { kind: 'device', deviceId: PIR, control: 'switch.toggle' },
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'refused', reason: 'not-linked' })
+    expect(actionRuns).toEqual([])
+    expect(calls).toEqual([])
+  })
+
+  it('an unreadable action link record fails the list; it is not an empty hidden set', async () => {
+    const { provider } = world({ subject: ADMIN, linksThrow: true })
+    await expect(provider.list({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow()
   })
 })
 

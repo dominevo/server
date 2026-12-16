@@ -956,16 +956,31 @@ export class ActionsService implements IActionsProvider {
     return {
       deviceId: input.deviceId,
       actionIds: [...state.actionIds],
+      notificationHiddenActionIds: [...state.notificationHiddenActionIds],
       updatedAt: state.updatedAt,
     }
   }
 
   async setLinks(input: ActionLinksSetInput): Promise<ActionLinks> {
+    const outside = (input.notificationHiddenActionIds ?? []).filter(
+      (id) => !input.actionIds.includes(id),
+    )
+    if (outside.length > 0) {
+      this.logger.warn('camera action links refused — hidden in notification but not linked', {
+        tags: { deviceId: input.deviceId },
+        meta: { outside },
+      })
+      throw new ActionError(
+        'not-linked',
+        `${outside.join(', ')} cannot be hidden in the notification: not linked to device ${input.deviceId}`,
+      )
+    }
     try {
       const saved = await this.store.setLinks(
         input.deviceId,
         input.actionIds,
         input.expectedUpdatedAt,
+        input.notificationHiddenActionIds,
       )
       this.logger.info('camera action links set', {
         tags: { deviceId: input.deviceId },
@@ -974,6 +989,7 @@ export class ActionsService implements IActionsProvider {
       return {
         deviceId: input.deviceId,
         actionIds: [...saved.actionIds],
+        notificationHiddenActionIds: [...saved.notificationHiddenActionIds],
         updatedAt: saved.updatedAt,
       }
     } catch (err: unknown) {

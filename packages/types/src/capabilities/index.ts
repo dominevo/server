@@ -2318,6 +2318,7 @@ export type {
   CameraControlEntry,
   CameraControlFamily,
   CameraControlKind,
+  CameraControlNotification,
   CameraControlRefusal,
   CameraControlState,
   CameraControlTarget,
@@ -2328,6 +2329,7 @@ export type {
 export {
   CameraControlEntrySchema,
   CameraControlFamilySchema,
+  CameraControlNotificationSchema,
   CameraControlRefusalSchema,
   CameraControlTargetSchema,
   CameraControlsListResultSchema,

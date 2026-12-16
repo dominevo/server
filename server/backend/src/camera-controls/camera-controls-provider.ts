@@ -30,6 +30,7 @@ import {
   normalizeTokenScopes,
   type CameraControlDeviceEntry,
   type CameraControlEntry,
+  type CameraControlNotification,
   type CameraControlRefusal,
   type CameraControlsListResult,
   type CameraControlsRunResult,
@@ -111,6 +112,10 @@ export interface LinkedActionInfo {
 /** The slice of `actions` this provider calls. */
 export interface ActionsPort {
   listForCamera(input: { deviceId: number }): Promise<readonly LinkedActionInfo[]>
+  /** In-process the cap's admin gate does not apply: the provider reads the hidden ids it needs. */
+  getLinks(input: {
+    deviceId: number
+  }): Promise<{ readonly notificationHiddenActionIds?: readonly string[] | undefined }>
   run(input: { actionId: string; deviceId: number; caller: CapCaller }): Promise<{
     readonly outcome: string
     readonly runId: string
@@ -179,6 +184,8 @@ interface ShownDevice {
   readonly linked: LinkedDevice
   /** The cap names bound to the device (`getBindings`), never its feature tags. */
   readonly caps: readonly string[]
+  /** Whether the notification shows it, and whether it would without the operator's choice. */
+  readonly notification: CameraControlNotification
 }
 
 function errorText(err: unknown): string {
@@ -259,7 +266,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
    * device whose own read fails is dropped (warn, tagged by that device) and named
    * in `unreadable`, so a run on it says `unavailable` rather than `not-linked`.
    */
-  const shownDevices = async (cameraId: number): Promise<ShownSet> => {
+  const shownDevices = async (cameraId: number, includeHidden = false): Promise<ShownSet> => {
     const { devices } = await deviceManager().getLinkedDevices({
       deviceId: cameraId,
     })
@@ -297,11 +304,10 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       }
       // "Show in notification": the operator's explicit choice, else the default of the device.
       const choice = linked.notificationOverride
-      const shownInNotification =
-        choice === 'show' ||
-        (choice !== 'hide' && isShownInNotification({ cameraId, features: caps, info }))
-      if (!shownInNotification) continue
-      shown.push({ linked, caps })
+      const byDefault = isShownInNotification({ cameraId, features: caps, info })
+      const shownInNotification = choice === 'show' || (choice !== 'hide' && byDefault)
+      if (!shownInNotification && !includeHidden) continue
+      shown.push({ linked, caps, notification: { shown: shownInNotification, byDefault } })
     }
     return { shown, unreadable }
   }
@@ -329,7 +335,10 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     ).ok
   }
 
-  const deviceEntry = async (device: ShownDevice): Promise<CameraControlDeviceEntry | null> => {
+  const deviceEntry = async (
+    device: ShownDevice,
+    includeHidden: boolean,
+  ): Promise<CameraControlDeviceEntry | null> => {
     const caps = QUICK_CONTROL_CAPS.filter((cap) => device.caps.includes(cap))
     if (caps.length === 0) return null
     let statuses: Readonly<Record<string, unknown>> = {}
@@ -354,14 +363,24 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       state: view.state,
       control: view.control,
       confirm: view.confirm,
+      ...(includeHidden ? { notification: device.notification } : {}),
     }
+  }
+
+  /** The linked actions the operator keeps out of the notification; throws when unreadable. */
+  const hiddenActionIds = async (cameraId: number): Promise<ReadonlySet<string>> => {
+    const links = await actions().getLinks({ deviceId: cameraId })
+    return new Set(links.notificationHiddenActionIds ?? [])
   }
 
   const list = async (input: {
     deviceId: number
+    includeHidden?: boolean | undefined
     caller: CapCaller
   }): Promise<CameraControlsListResult> => {
     const cameraId = input.deviceId
+    const includeHidden = input.includeHidden === true
+    let hiddenActions: ReadonlySet<string>
     let linkedActions: readonly LinkedActionInfo[]
     let visible: readonly ShownDevice[]
     try {
@@ -369,7 +388,8 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       const subject = await deps.subject(input.caller.userId)
       if (subject === null) throw new Error('the subject is not an enabled user')
       linkedActions = await actions().listForCamera({ deviceId: cameraId })
-      const { shown } = await shownDevices(cameraId)
+      hiddenActions = await hiddenActionIds(cameraId)
+      const { shown } = await shownDevices(cameraId, includeHidden)
       visible = shown.filter((d) => visibleTo(subject, input.caller.userId, d))
     } catch (err) {
       log('warn', cameraId, 'camera controls list failed — a source could not be read', {
@@ -378,13 +398,19 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       })
       throw new Error(LIST_UNAVAILABLE)
     }
-    const entries: CameraControlEntry[] = linkedActions.map((action) => ({
-      kind: 'action',
-      actionId: action.id,
-      name: action.name,
-      needsInput: (action.variables ?? []).length > 0,
-    }))
-    const devices = await Promise.all(visible.map(deviceEntry))
+    const entries: CameraControlEntry[] = []
+    for (const action of linkedActions) {
+      const hidden = hiddenActions.has(action.id)
+      if (hidden && !includeHidden) continue
+      entries.push({
+        kind: 'action',
+        actionId: action.id,
+        name: action.name,
+        needsInput: (action.variables ?? []).length > 0,
+        ...(includeHidden ? { notification: { shown: !hidden, byDefault: true } } : {}),
+      })
+    }
+    const devices = await Promise.all(visible.map((d) => deviceEntry(d, includeHidden)))
     for (const device of devices) if (device !== null) entries.push(device)
     log('info', cameraId, 'camera controls listed', {
       userId: input.caller.userId,
@@ -414,9 +440,10 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
   ): Promise<CameraControlsRunResult> => {
     let linked: boolean
     try {
-      linked = (await actions().listForCamera({ deviceId: cameraId })).some(
-        (a) => a.id === actionId,
-      )
+      const hidden = await hiddenActionIds(cameraId)
+      linked =
+        !hidden.has(actionId) &&
+        (await actions().listForCamera({ deviceId: cameraId })).some((a) => a.id === actionId)
     } catch (err) {
       return refuse(cameraId, 'unavailable', 'the camera links could not be read', {
         actionId,

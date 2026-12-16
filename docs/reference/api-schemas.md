@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1452 shared schemas.**
+**1453 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -37,12 +37,14 @@ Enum: `"unknown-route" \| "wrong-node" \| "not-ready" \| "leak" \| "failed"`
 
 - `deviceId`: `number`
 - `actionIds`: `string[]`
+- `notificationHiddenActionIds?`: `string[]`
 - `updatedAt`: `number`
 
 ### `ActionLinksSetInputSchema`
 
 - `deviceId`: `number`
 - `actionIds`: `string[]`
+- `notificationHiddenActionIds?`: `string[]`
 - `expectedUpdatedAt`: `number`
 
 ### `AddBrokerInputSchema`
@@ -1128,12 +1130,17 @@ Enum: `"ha" \| "addon" \| "imported"`
 
 ### `CameraControlEntrySchema`
 
-- `{ kind: "action"; actionId: string; name: string; needsInput: boolean }`
-- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; state: { known: true; value: string } \| { known: false }; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; confirm: boolean }`
+- `{ kind: "action"; actionId: string; name: string; needsInput: boolean; notification?: CameraControlNotificationSchema }`
+- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; state: { known: true; value: string } \| { known: false }; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; confirm: boolean; notification?: CameraControlNotificationSchema }`
 
 ### `CameraControlFamilySchema`
 
 Enum: `"switch" \| "lock" \| "cover" \| "siren" \| "button"`
+
+### `CameraControlNotificationSchema`
+
+- `shown`: `boolean`
+- `byDefault`: `boolean`
 
 ### `CameraControlRefusalSchema`
 

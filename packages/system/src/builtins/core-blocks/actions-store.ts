@@ -28,6 +28,13 @@ import {
 import { KeyedSerialiser } from '../shared/serialise-per-key.js'
 import { type ActionLinksRowBody, type ActionRowBody, ActionRowBodySchema } from './record-kinds.js'
 
+/** What a camera's links row says, with its absent fields read as empty. */
+export interface LinksState {
+  readonly actionIds: readonly string[]
+  readonly notificationHiddenActionIds: readonly string[]
+  readonly updatedAt: number
+}
+
 export interface ActionsStoreOptions {
   readonly actions: RecordKindHandle<ActionRowBody>
   readonly links: RecordKindHandle<ActionLinksRowBody>
@@ -40,6 +47,11 @@ export interface ActionsStoreOptions {
 function tagsBody(tags: readonly string[] | undefined): { tags?: string[] } {
   const normalized = normalizeTags(tags ?? [])
   return normalized.length === 0 ? {} : { tags: normalized }
+}
+
+/** The stored hidden list: absent when empty, so a row never written with it stays as it was. */
+function hiddenBody(ids: readonly string[]): { notificationHiddenActionIds?: string[] } {
+  return ids.length === 0 ? {} : { notificationHiddenActionIds: [...ids] }
 }
 
 function uuidOf(actionId: string): string {
@@ -195,13 +207,15 @@ export class ActionsStore {
   }
 
   /** The camera's links with the stamp a save must carry (D1098): 0 when nothing was written. */
-  async linksStateOf(
-    deviceId: number,
-  ): Promise<{ readonly actionIds: readonly string[]; readonly updatedAt: number }> {
+  async linksStateOf(deviceId: number): Promise<LinksState> {
     const row = await this.links.get(String(deviceId))
     return row === null
-      ? { actionIds: [], updatedAt: 0 }
-      : { actionIds: row.data.actionIds, updatedAt: row.data.updatedAt ?? 0 }
+      ? { actionIds: [], notificationHiddenActionIds: [], updatedAt: 0 }
+      : {
+          actionIds: row.data.actionIds,
+          notificationHiddenActionIds: row.data.notificationHiddenActionIds ?? [],
+          updatedAt: row.data.updatedAt ?? 0,
+        }
   }
 
   /**
@@ -224,6 +238,9 @@ export class ActionsStore {
             ...(row.deviceId === null ? {} : { deviceId: row.deviceId }),
             data: {
               actionIds: row.data.actionIds.filter((id) => id !== actionId),
+              ...hiddenBody(
+                (row.data.notificationHiddenActionIds ?? []).filter((id) => id !== actionId),
+              ),
               updatedAt: nextStamp(row.data.updatedAt ?? 0, this.now()),
             },
           })
@@ -245,9 +262,11 @@ export class ActionsStore {
     deviceId: number,
     actionIds: readonly string[],
     expectedUpdatedAt: number,
-  ): Promise<{ readonly actionIds: readonly string[]; readonly updatedAt: number }> {
+    notificationHiddenActionIds?: readonly string[],
+  ): Promise<LinksState> {
     return this.serial.run(`links:${deviceId}`, async () => {
-      const stored = (await this.linksStateOf(deviceId)).updatedAt
+      const before = await this.linksStateOf(deviceId)
+      const stored = before.updatedAt
       if (stored !== expectedUpdatedAt) {
         throw new StaleStampError(
           `the action links of device ${deviceId}`,
@@ -256,13 +275,17 @@ export class ActionsStore {
         )
       }
       const unique = [...new Set(actionIds)]
+      // A write without the list leaves it as stored; an action this write drops leaves it too.
+      const hidden = [
+        ...new Set(notificationHiddenActionIds ?? before.notificationHiddenActionIds),
+      ].filter((id) => unique.includes(id))
       const updatedAt = nextStamp(stored, this.now())
       await this.links.put({
         id: String(deviceId),
         deviceId,
-        data: { actionIds: unique, updatedAt },
+        data: { actionIds: unique, ...hiddenBody(hidden), updatedAt },
       })
-      return { actionIds: unique, updatedAt }
+      return { actionIds: unique, notificationHiddenActionIds: hidden, updatedAt }
     })
   }
 }

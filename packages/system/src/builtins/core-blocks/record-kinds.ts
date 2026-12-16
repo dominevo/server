@@ -120,9 +120,15 @@ export const SiteModesSettingsRowBodySchema: z.ZodType<SiteModesSettingsRowBody>
   SiteModesSettingsSchema
 
 /** The actions one camera links (D356: the operator picked them). Row id = the deviceId. */
-export type ActionLinksRowBody = { readonly actionIds: string[]; readonly updatedAt?: number }
+export type ActionLinksRowBody = {
+  readonly actionIds: string[]
+  readonly notificationHiddenActionIds?: string[]
+  readonly updatedAt?: number
+}
 export const ActionLinksRowBodySchema: z.ZodType<ActionLinksRowBody> = z.object({
   actionIds: z.array(z.string().min(1)).max(100),
+  /** Linked actions left out of the notification controls (planning#1282); a row without it hides none. */
+  notificationHiddenActionIds: z.array(z.string().min(1)).max(100).optional(),
   /** The stamp a save must carry (D1098); a row written before it has none, which reads as 0. */
   updatedAt: z.number().optional(),
 })

@@ -64,12 +64,24 @@ export const CameraControlStateSchema = z.discriminatedUnion('known', [
 ])
 export type CameraControlState = z.infer<typeof CameraControlStateSchema>
 
+/**
+ * Whether an entry is in the notification's quick controls, and whether it would be
+ * without the operator's choice. Present only when `list` was asked `includeHidden`.
+ */
+export const CameraControlNotificationSchema = z.object({
+  shown: z.boolean(),
+  /** What the entry would be with no override: an action is shown by default. */
+  byDefault: z.boolean(),
+})
+export type CameraControlNotification = z.infer<typeof CameraControlNotificationSchema>
+
 export const CameraControlActionEntrySchema = z.object({
   kind: z.literal('action'),
   actionId: z.string().min(1),
   name: z.string().min(1),
   /** True when the action declares variables the person would have to fill: the phone opens the app. */
   needsInput: z.boolean(),
+  notification: CameraControlNotificationSchema.optional(),
 })
 export type CameraControlActionEntry = z.infer<typeof CameraControlActionEntrySchema>
 
@@ -83,6 +95,7 @@ export const CameraControlDeviceEntrySchema = z.object({
   control: CameraControlSchema.nullable(),
   /** A second tap is required: lock, cover/gate and siren. */
   confirm: z.boolean(),
+  notification: CameraControlNotificationSchema.optional(),
 })
 export type CameraControlDeviceEntry = z.infer<typeof CameraControlDeviceEntrySchema>
 
@@ -125,12 +138,23 @@ export const cameraControlsCapability = {
   mode: 'singleton',
   methods: {
     /** The camera's linked actions and linked devices, each device with one quick control and its state. */
-    list: method(z.object({ deviceId: CameraIdSchema }), CameraControlsListResultSchema, {
-      role: 'baseline',
-      auth: 'protected',
-      kind: 'query',
-      caller: 'required',
-    }),
+    list: method(
+      z.object({
+        deviceId: CameraIdSchema,
+        /**
+         * Also list the linked devices and actions the operator keeps out of the notification,
+         * each entry carrying `notification` (planning#1282). `run` still refuses a hidden target.
+         */
+        includeHidden: z.boolean().optional(),
+      }),
+      CameraControlsListResultSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'query',
+        caller: 'required',
+      },
+    ),
     /** Run one linked action or one linked device's control, as the caller. Refusals are typed. */
     run: method(
       z.object({

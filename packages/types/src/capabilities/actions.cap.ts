@@ -45,6 +45,12 @@ const ActionIdInput = z.object({ actionId: z.string().min(1) })
 export const ActionLinksSchema = z.object({
   deviceId: z.number().int().nonnegative(),
   actionIds: z.array(z.string().min(1)).max(100),
+  /**
+   * The linked actions the operator left OUT of the notification's quick controls
+   * (planning#1282). A read carries it as stored (absent reads `[]`); every id is one of `actionIds`.
+   * `listForCamera` is not filtered by it: the app's camera screen lists every linked action.
+   */
+  notificationHiddenActionIds: z.array(z.string().min(1)).max(100).optional(),
   /** The stamp of the record (D1098): the next `setLinks` carries it. 0 when never written. */
   updatedAt: z.number(),
 })
@@ -53,6 +59,11 @@ export type ActionLinks = z.infer<typeof ActionLinksSchema>
 export const ActionLinksSetInputSchema = z.object({
   deviceId: z.number().int().nonnegative(),
   actionIds: z.array(z.string().min(1)).max(100),
+  /**
+   * Replaces the hidden-in-notification list; absent leaves it untouched. An id not in THIS
+   * write's `actionIds` is refused (`[not-linked]`).
+   */
+  notificationHiddenActionIds: z.array(z.string().min(1)).max(100).optional(),
   /** The `updatedAt` the caller READ; links changed since are refused (`[stale-stamp]`). */
   expectedUpdatedAt: z.number(),
 })

@@ -659,6 +659,92 @@ describe('actions — camera links and who may run what', () => {
     expect((await w.service.getLinks({ deviceId: 616 })).actionIds).toEqual([porch.id, garage.id])
   })
 
+  it('hidden-in-notification ids: absent reads [], a write without it leaves it, a write with it replaces it', async () => {
+    const { w, porch, garage } = await linked()
+    const first = await w.service.getLinks({ deviceId: 616 })
+    expect(first.notificationHiddenActionIds).toEqual([])
+    const both = await w.service.setLinks({
+      deviceId: 616,
+      actionIds: [porch.id, garage.id],
+      notificationHiddenActionIds: [garage.id],
+      expectedUpdatedAt: first.updatedAt,
+    })
+    expect(both.notificationHiddenActionIds).toEqual([garage.id])
+    // A write that does not carry it leaves it untouched.
+    const untouched = await w.service.setLinks({
+      deviceId: 616,
+      actionIds: [porch.id, garage.id],
+      expectedUpdatedAt: both.updatedAt,
+    })
+    expect(untouched.notificationHiddenActionIds).toEqual([garage.id])
+    expect((await w.service.getLinks({ deviceId: 616 })).notificationHiddenActionIds).toEqual([
+      garage.id,
+    ])
+    // A write that carries it replaces it.
+    const replaced = await w.service.setLinks({
+      deviceId: 616,
+      actionIds: [porch.id, garage.id],
+      notificationHiddenActionIds: [porch.id],
+      expectedUpdatedAt: untouched.updatedAt,
+    })
+    expect(replaced.notificationHiddenActionIds).toEqual([porch.id])
+    // listForCamera still lists every linked action.
+    expect((await w.service.listForCamera({ deviceId: 616 })).map((e) => e.id)).toEqual([
+      porch.id,
+      garage.id,
+    ])
+  })
+
+  it('an id outside the same write actionIds is refused, and nothing is stored', async () => {
+    const { w, porch, garage } = await linked()
+    const read = await w.service.getLinks({ deviceId: 616 })
+    await expect(
+      w.service.setLinks({
+        deviceId: 616,
+        actionIds: [porch.id],
+        notificationHiddenActionIds: [garage.id],
+        expectedUpdatedAt: read.updatedAt,
+      }),
+    ).rejects.toThrow(/^\[not-linked\]/)
+    expect(await w.service.getLinks({ deviceId: 616 })).toEqual(read)
+  })
+
+  it('an action dropped from actionIds leaves the hidden list too', async () => {
+    const { w, porch, garage } = await linked()
+    const read = await w.service.getLinks({ deviceId: 616 })
+    const both = await w.service.setLinks({
+      deviceId: 616,
+      actionIds: [porch.id, garage.id],
+      notificationHiddenActionIds: [porch.id, garage.id],
+      expectedUpdatedAt: read.updatedAt,
+    })
+    const dropped = await w.service.setLinks({
+      deviceId: 616,
+      actionIds: [porch.id],
+      expectedUpdatedAt: both.updatedAt,
+    })
+    expect(dropped.notificationHiddenActionIds).toEqual([porch.id])
+    const back = await w.service.setLinks({
+      deviceId: 616,
+      actionIds: [porch.id, garage.id],
+      expectedUpdatedAt: dropped.updatedAt,
+    })
+    expect(back.notificationHiddenActionIds).toEqual([porch.id])
+  })
+
+  it('deleting an action drops it from the hidden list of the cameras that linked it', async () => {
+    const { w, porch, garage } = await linked()
+    const read = await w.service.getLinks({ deviceId: 616 })
+    await w.service.setLinks({
+      deviceId: 616,
+      actionIds: [porch.id, garage.id],
+      notificationHiddenActionIds: [garage.id],
+      expectedUpdatedAt: read.updatedAt,
+    })
+    await w.service.delete({ actionId: garage.id })
+    expect((await w.service.getLinks({ deviceId: 616 })).notificationHiddenActionIds).toEqual([])
+  })
+
   it('a camera removed takes its links with it', async () => {
     const { w, porch } = await linked()
     await w.records.deleteDevice(616)

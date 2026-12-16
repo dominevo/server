@@ -1849,7 +1849,7 @@
 
 ### `actions` → `actions.*`
 
-- **Source:** `packages/types/src/capabilities/actions.cap.ts:61`
+- **Source:** `packages/types/src/capabilities/actions.cap.ts:72`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IActionsProvider`
@@ -2356,14 +2356,14 @@
 
 ### `camera-controls` → `cameraControls.*`
 
-- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:122`
+- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:135`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICameraControlsProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| list | `cameraControls.list` | query | protected | `{ deviceId: number }` | `CameraControlsListResultSchema` |
+| list | `cameraControls.list` | query | protected | `{ deviceId: number; includeHidden?: boolean }` | `CameraControlsListResultSchema` |
 | run | `cameraControls.run` | mutation | protected | `{ deviceId: number; target: CameraControlTargetSchema; unlocked?: boolean }` | `CameraControlsRunResultSchema` |
 
 ### `camera-credentials` → `cameraCredentials.*`

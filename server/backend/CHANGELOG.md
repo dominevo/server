@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A camera's notification can leave out chosen linked actions; hidden actions and devices are listed on request and still refused when run.
+
 ## [0.1.149] - 2026-12-16
 
 ### Changed
