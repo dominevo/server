@@ -932,6 +932,13 @@ function modeControls(
   return controls
 }
 
+/** The tile state of a media player: off while it is off or on standby, else playing or paused. */
+function mediaTileState(view: MediaPlayerView): string | null {
+  if (view.power === 'unknown') return null
+  if (view.power !== 'on') return 'off'
+  return view.running === 'playing' || view.running === 'buffering' ? 'playing' : 'paused'
+}
+
 const mediaPlayerContribution = contribution(
   'media-player',
   MediaPlayerStatusSchema,
@@ -939,6 +946,7 @@ const mediaPlayerContribution = contribution(
     const view = deriveMediaPlayerView(slice, ctx.features, {
       running: ctx.running,
     })
+    const tileState = mediaTileState(view)
     const rows: Draft<HeroRow>[] = []
     const playing = view.nowPlaying
     if (playing !== null && (playing.title !== null || playing.subtitle !== null)) {
@@ -1068,6 +1076,7 @@ const mediaPlayerContribution = contribution(
     }
     return {
       reading: mediaReading(view),
+      ...(tileState === null ? {} : { tileState: { kind: 'media' as const, state: tileState } }),
       facts,
       ...(mediaTiles.left.length === 0 && mediaTiles.right.length === 0
         ? {}

@@ -75,7 +75,7 @@ describe('climate hero', () => {
     expect(m.scene).toEqual({ id: 'ac', mode: 'heat', level: (22 - 16) / 14 })
     expect(m.title.en).toBe('Heating')
     expect(text(m)).toEqual(['Heating', '22° (22.3°)', '58%'])
-    expect(m.look).toMatchObject({ icon: 'flame', tone: 'warning', background: 'heat-rise' })
+    expect(m.look).toMatchObject({ icon: 'flame', tone: 'primary', background: 'heat-rise' })
     expect(m.facts.map((f) => f.text.en)).toContain('58%')
     expect(m.ownPower?.on).toBe(true)
     expect(m.ownPower?.turnOff.call).toEqual({
@@ -345,11 +345,11 @@ describe('power on restores the last mode', () => {
 
 describe('climate looks by mode', () => {
   const modes: [HvacMode, string, string, string][] = [
-    ['heat', 'flame', 'warning', 'Heating'],
+    ['heat', 'flame', 'primary', 'Heating'],
     ['cool', 'snowflake', 'info', 'Cooling'],
-    ['dry', 'droplets', 'info', 'Drying'],
-    ['fan_only', 'fan', 'primary', 'Fan only'],
-    ['auto', 'thermometer', 'success', 'Auto'],
+    ['dry', 'droplets', 'muted', 'Drying'],
+    ['fan_only', 'fan', 'muted', 'Fan only'],
+    ['auto', 'thermometer', 'muted', 'Auto'],
   ]
   for (const [mode, icon, tone, title] of modes) {
     it(`${mode}: ${icon}, ${tone}, "${title}"`, () => {

@@ -418,6 +418,7 @@ const buttonContribution: HeroContribution = {
       false,
       heroPhrase('sensors.button.contribute.reading', 'Ready'),
     ),
+    tileState: { kind: 'action', state: 'ready' },
     rows: [
       row('button', 'pointer', null, [
         asAction(

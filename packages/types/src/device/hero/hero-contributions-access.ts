@@ -128,6 +128,15 @@ function lockControls(state: LockState | null, latch: boolean): Draft<HeroContro
   }
 }
 
+const LOCK_TILE_STATE: Readonly<Record<LockState, string>> = {
+  locked: 'locked',
+  unlocked: 'unlocked',
+  locking: 'moving',
+  unlocking: 'moving',
+  jammed: 'jammed',
+  'door-open': 'unlocked',
+}
+
 const lockContribution = contribution('lock-control', LockControlStatusSchema, (slice, ctx) => {
   const state = slice?.state ?? null
   const words = state === null ? null : LOCK_WORDS[state]
@@ -135,6 +144,7 @@ const lockContribution = contribution('lock-control', LockControlStatusSchema, (
   const title = words?.title ?? NOT_REPORTED_PHRASE
   return {
     reading: reading('lock-control', words?.state ?? 'unknown', false, words?.title),
+    ...(state === null ? {} : { tileState: { kind: 'lock', state: LOCK_TILE_STATE[state] } }),
     rows: [
       row(
         'lock',
@@ -257,6 +267,19 @@ function alarmControls(
   }
 }
 
+const ALARM_TILE_STATE: Readonly<Record<AlarmState, string>> = {
+  disarmed: 'disarmed',
+  armed_home: 'armed_home',
+  armed_away: 'armed_away',
+  armed_night: 'armed_night',
+  armed_vacation: 'armed_away',
+  armed_custom_bypass: 'armed_away',
+  arming: 'arming',
+  disarming: 'arming',
+  pending: 'arming',
+  triggered: 'triggered',
+}
+
 const alarmContribution = contribution('alarm-panel', AlarmPanelStatusSchema, (slice, ctx) => {
   const state = slice?.state ?? null
   const words = state === null ? null : ALARM_WORDS[state]
@@ -264,6 +287,7 @@ const alarmContribution = contribution('alarm-panel', AlarmPanelStatusSchema, (s
   const modes = slice === undefined ? ALARM_MODES : slice.availableModes
   return {
     reading: reading('alarm-panel', words?.state ?? 'unknown', false, words?.title),
+    ...(state === null ? {} : { tileState: { kind: 'alarm', state: ALARM_TILE_STATE[state] } }),
     rows: [
       row(
         'alarm',
@@ -364,6 +388,14 @@ const automationContribution = contribution(
     }
     return {
       reading: reading('automation-control', state, false, title),
+      ...(slice === undefined
+        ? {}
+        : {
+            tileState: {
+              kind: 'action',
+              state: failed ? 'failed' : slice.isRunning ? 'running' : 'ready',
+            },
+          }),
       rows: [
         row(
           'automation',
@@ -422,6 +454,14 @@ const scriptContribution = contribution('script-runner', ScriptRunnerStatusSchem
         )
   return {
     reading: reading('script-runner', state, false, title),
+    ...(slice === undefined
+      ? {}
+      : {
+          tileState: {
+            kind: 'action',
+            state: slice.isRunning ? 'running' : failed ? 'failed' : 'ready',
+          },
+        }),
     rows: [
       row(
         'script',

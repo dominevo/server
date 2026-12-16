@@ -12,6 +12,7 @@ import { AmbientLightSensorStatusSchema } from '../../capabilities/ambient-light
 import { CarbonMonoxideStatusSchema } from '../../capabilities/carbon-monoxide.cap.js'
 import {
   ClimateControlStatusSchema,
+  type ClimateControlStatus,
   type HvacMode,
 } from '../../capabilities/climate-control.cap.js'
 import { EnumSensorStatusSchema } from '../../capabilities/enum-sensor.cap.js'
@@ -35,6 +36,7 @@ import type { HeroFragment } from './hero-fragment.js'
 import {
   airQualityMeasurement,
   emptyMeasurement,
+  HOT_ABOVE_C,
   humidityMeasurement,
   illuminanceMeasurement,
   temperatureMeasurement,
@@ -46,6 +48,7 @@ import type { HeroSceneMode } from './hero-scene.js'
 import {
   climateStatusText,
   deriveClimateView,
+  type ClimateView,
   fanLabelOf,
   modeLabelsOf,
   formatDegrees,
@@ -94,6 +97,27 @@ function setpointRow(
 }
 
 // ── climate-control ────────────────────────────────────────────────────────
+
+/**
+ * What a climate device is doing, for its tile: its own report when it gives one, else the mode
+ * it runs (a heating mode is heating, a cooling mode is cooling, anything else is idle).
+ */
+function climateTileState(slice: ClimateControlStatus, view: ClimateView): string {
+  if (view.isOff) return 'off'
+  switch (slice.action) {
+    case 'heating':
+      return 'heat'
+    case 'cooling':
+      return 'cool'
+    case 'drying':
+    case 'fan':
+    case 'idle':
+    case 'off':
+      return 'idle'
+    default:
+      return slice.mode === 'heat' ? 'heat' : slice.mode === 'cool' ? 'cool' : 'idle'
+  }
+}
 
 const climateContribution = contribution(
   'climate-control',
@@ -243,6 +267,7 @@ const climateContribution = contribution(
     const sceneMode: HeroSceneMode | null = view.sceneMode
     return {
       reading: reading('climate-control', view.isOff ? 'off' : 'on'),
+      tileState: { kind: 'climate', state: climateTileState(slice, view) },
       title: view.modeLabel,
       ...(view.isOff || slice.fanMode === ''
         ? {}
@@ -475,18 +500,37 @@ function sensorFragment(
   }
 }
 
+/** Above this a temperature reads high on a tile (the hot band of the measurement). */
+export const TILE_TEMPERATURE_HIGH_C = HOT_ABOVE_C
+/** Above this a temperature reads critical on a tile. Cold is never critical: a winter reading outdoors is normal. */
+export const TILE_TEMPERATURE_CRITICAL_C = 40
+
+function temperatureTileState(celsius: number | null): HeroFragment {
+  if (celsius === null) return {}
+  const state =
+    celsius > TILE_TEMPERATURE_CRITICAL_C
+      ? 'critical'
+      : celsius > TILE_TEMPERATURE_HIGH_C
+        ? 'high'
+        : 'normal'
+  return { tileState: { kind: 'sensor-measurement', state } }
+}
+
 const temperatureContribution = contribution(
   'temperature-sensor',
   TemperatureSensorStatusSchema,
   (slice) =>
     measured(
-      sensorFragment(
-        slice?.temperature ?? null,
-        'temperature',
-        'thermometer',
-        heroPhrase('climate.temperature', 'Temperature'),
-        formatDegrees(slice?.temperature ?? 0),
-      ),
+      {
+        ...sensorFragment(
+          slice?.temperature ?? null,
+          'temperature',
+          'thermometer',
+          heroPhrase('climate.temperature', 'Temperature'),
+          formatDegrees(slice?.temperature ?? 0),
+        ),
+        ...temperatureTileState(slice?.temperature ?? null),
+      },
       slice?.temperature == null
         ? emptyMeasurement('temperature')
         : temperatureMeasurement(slice.temperature, slice.lastFetchedAt),

@@ -33,6 +33,7 @@ import { HeroMeasurementSchema, HeroMeasurementsSchema } from './hero-measuremen
 import { HeroSceneSchema } from './hero-scene.js'
 import { HeroTextSchema, type HeroText } from './hero-text.js'
 import { heroPhrase, type HeroPhrase } from './hero-draft.js'
+import { TileKindSchema } from '../tile/tile-vocabulary.js'
 
 /** The rows a layout may carry. Each is built from the caps the device is bound to. */
 export const HERO_ROW_IDS = [
@@ -487,6 +488,13 @@ export const HeroModelSchema = z.object({
   state: HeroStateSchema,
   /** The state is the driver's own guess (infrared has no feedback). */
   stateAssumed: z.boolean(),
+  /**
+   * What the device's tile says when the hero's eight states are too coarse to tell it (a lock
+   * that is jammed, a cover half open, an alarm arming): the kind and the state the tile is in.
+   * Absent = the hero state is enough, or the device has no such reading. When present the
+   * hero's tone and animation are the tile's (`TILE_LOOK`): the scene card and a tile agree.
+   */
+  tileState: z.object({ kind: TileKindSchema, state: z.string() }).optional(),
   look: StateLookSchema,
   background: HeroBackgroundSchema,
   /** Which animated picture the hero (and the list row) draws; its motion is `look.animation`. */

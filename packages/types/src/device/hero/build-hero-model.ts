@@ -30,7 +30,8 @@ import type {
 } from './hero-model.js'
 import { HERO_SCENE_ROW_IDS, HERO_SIDE_TILES_MAX } from './hero-model.js'
 import { ROW_READING_FACT_IDS } from './hero-row.js'
-import type { HeroState } from './hero-state.js'
+import type { HeroState, StateLook } from './hero-state.js'
+import type { TileStateReading } from '../tile/tile-identity.js'
 import {
   emptyMeasurement,
   measurementFitsRole,
@@ -38,6 +39,8 @@ import {
   type HeroMeasurement,
 } from './hero-measurement.js'
 import { resolveOwnPower } from './own-power.js'
+import { tileIdentityOf, tileStateOf } from '../tile/tile-identity.js'
+import { tileLookOf } from '../tile/tile-look.js'
 import {
   heroEnglish,
   type Draft,
@@ -275,6 +278,24 @@ function sceneOf(role: string | null, type: string, fragments: readonly HeroFrag
   }
 }
 
+/**
+ * A hero that names its tile state draws the tile's tone and animation (planning#1282,
+ * operator: one table): the scene card and a tile of the same device never disagree.
+ * The icon and the backdrop stay the hero's own.
+ */
+function adoptTileLook(
+  look: StateLook,
+  type: string,
+  role: string | null,
+  heroState: HeroState,
+  reading: TileStateReading | undefined,
+): StateLook {
+  if (reading === undefined) return look
+  const identity = tileIdentityOf(type, role)
+  const tile = tileLookOf(identity.kind, identity.role, tileStateOf(identity, heroState, reading))
+  return tile === null ? look : { ...look, tone: tile.tone, animation: tile.animation }
+}
+
 export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
   const { device } = input
   const ctx: HeroContext = {
@@ -303,7 +324,14 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
   const measurements = measurementsOf(input, fragments)
   const { state, assumed, title } = stateOf(input, readings)
   const scene = sceneOf(device.role, device.type, fragments)
-  const look = resolveHeroLook(device.role, device.type, state, scene.mode)
+  const tileState = fragments.find((f) => f.tileState !== undefined)?.tileState
+  const look = adoptTileLook(
+    resolveHeroLook(device.role, device.type, state, scene.mode),
+    device.type,
+    device.role,
+    state,
+    tileState,
+  )
 
   const artworkUrl = fragments.find((f) => f.artworkUrl !== undefined)?.artworkUrl
   const background: HeroBackground =
@@ -386,6 +414,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     name: device.name,
     state,
     stateAssumed: assumed,
+    ...(tileState === undefined ? {} : { tileState }),
     look,
     background,
     scene,

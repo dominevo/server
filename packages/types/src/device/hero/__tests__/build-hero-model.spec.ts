@@ -424,7 +424,7 @@ describe('media player', () => {
     })
     expect(art.background).toMatchObject({ kind: 'artwork', url: 'https://img/a.jpg' })
     const plain = build(DeviceType.MediaPlayer, MP, { 'media-player': playing })
-    expect(plain.background).toEqual({ kind: 'state', token: 'glow', animation: 'equalizer' })
+    expect(plain.background).toEqual({ kind: 'state', token: 'glow', animation: 'none' })
   })
 
   it('a running-state reading outranks a guessed state (infrared)', () => {

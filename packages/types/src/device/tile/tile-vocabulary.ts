@@ -1,0 +1,259 @@
+/**
+ * The vocabulary of a device TILE (planning#1282): the closed lists a tile is
+ * made of, shared by the hub and by every client (the phone, the watch, the
+ * widgets). Pure data — no I/O.
+ *
+ * A tile is one device (or one linked action) reduced to what a small surface can
+ * draw: a glyph, a tone, a state, at most one primary action and two secondary
+ * controls. Which kind a device is, and which states a kind has, are closed lists
+ * so a client types its renderer over them and a state without a look is a build
+ * error in `tile-look.ts`.
+ */
+import { z } from 'zod'
+
+export const TILE_KINDS = [
+  'light',
+  'switch',
+  'fan',
+  'heater',
+  'siren',
+  'lock',
+  'cover',
+  'valve',
+  'climate',
+  'alarm',
+  'action',
+  'vacuum',
+  'mower',
+  'media',
+  'sensor-binary',
+  'sensor-measurement',
+  'camera',
+  'generic',
+] as const
+export type TileKind = (typeof TILE_KINDS)[number]
+export const TileKindSchema: z.ZodType<TileKind> = z.enum(TILE_KINDS)
+
+/** The roles of every kind and the states each role can be in, `unknown` and `offline` included. */
+export const TILE_ROLE_STATES = {
+  light: { light: ['on', 'off', 'unknown', 'offline'] },
+  switch: { plug: ['on', 'off', 'unknown', 'offline'] },
+  fan: { fan: ['on', 'off', 'unknown', 'offline'] },
+  heater: { heater: ['off', 'heating', 'idle', 'unknown', 'offline'] },
+  siren: { siren: ['silent', 'sounding', 'unknown', 'offline'] },
+  lock: { lock: ['locked', 'unlocked', 'jammed', 'moving', 'unknown', 'offline'] },
+  cover: {
+    shutter: ['open', 'partial', 'closed', 'moving', 'unknown', 'offline'],
+    blind: ['open', 'partial', 'closed', 'moving', 'unknown', 'offline'],
+    curtain: ['open', 'partial', 'closed', 'moving', 'unknown', 'offline'],
+    awning: ['open', 'partial', 'closed', 'moving', 'unknown', 'offline'],
+    window: ['open', 'closed', 'moving', 'unknown', 'offline'],
+    garage: ['open', 'partial', 'closed', 'moving', 'unknown', 'offline'],
+    gate: ['open', 'closed', 'moving', 'unknown', 'offline'],
+    door: ['open', 'closed', 'moving', 'unknown', 'offline'],
+  },
+  valve: { valve: ['closed', 'open', 'moving', 'unknown', 'offline'] },
+  climate: { climate: ['off', 'heat', 'cool', 'idle', 'unknown', 'offline'] },
+  alarm: {
+    alarm: [
+      'disarmed',
+      'armed_home',
+      'armed_away',
+      'armed_night',
+      'arming',
+      'triggered',
+      'unknown',
+      'offline',
+    ],
+  },
+  action: {
+    button: ['ready', 'running', 'failed', 'unknown', 'offline'],
+    scene: ['ready', 'running', 'failed', 'unknown', 'offline'],
+    script: ['ready', 'running', 'failed', 'unknown', 'offline'],
+  },
+  vacuum: { vacuum: ['docked', 'active', 'paused', 'returning', 'error', 'unknown', 'offline'] },
+  mower: { mower: ['docked', 'active', 'paused', 'returning', 'error', 'unknown', 'offline'] },
+  media: { media: ['off', 'paused', 'playing', 'unknown', 'offline'] },
+  'sensor-binary': {
+    leak: ['dry', 'wet', 'unknown', 'offline'],
+    smoke: ['clear', 'smoke', 'unknown', 'offline'],
+    contact: ['closed', 'open', 'unknown', 'offline'],
+    motion: ['clear', 'motion', 'unknown', 'offline'],
+  },
+  'sensor-measurement': { temperature: ['normal', 'high', 'critical', 'unknown', 'offline'] },
+  camera: { camera: ['idle', 'recording', 'detection', 'unknown', 'offline'] },
+  generic: { generic: ['on', 'off', 'unknown', 'offline'] },
+} as const satisfies Record<TileKind, Record<string, readonly string[]>>
+
+export type TileRolesOf<K extends TileKind> = keyof (typeof TILE_ROLE_STATES)[K] & string
+export type TileRole = { [K in TileKind]: TileRolesOf<K> }[TileKind]
+export type TileStatesOf<K extends TileKind, R extends TileRolesOf<K>> = (typeof TILE_ROLE_STATES)[K][R & keyof (typeof TILE_ROLE_STATES)[K]] extends readonly (infer S)[] ? S & string : never
+export type TileState = { [K in TileKind]: { [R in TileRolesOf<K>]: TileStatesOf<K, R> }[TileRolesOf<K>] }[TileKind]
+
+/** Every role of every kind, as one list (a spec holds it to {@link TILE_ROLE_STATES}). */
+export const TILE_ROLES = [
+  'light',
+  'plug',
+  'fan',
+  'heater',
+  'siren',
+  'lock',
+  'shutter',
+  'blind',
+  'curtain',
+  'awning',
+  'window',
+  'garage',
+  'gate',
+  'door',
+  'valve',
+  'climate',
+  'alarm',
+  'button',
+  'scene',
+  'script',
+  'vacuum',
+  'mower',
+  'media',
+  'leak',
+  'smoke',
+  'contact',
+  'motion',
+  'temperature',
+  'camera',
+  'generic',
+] as const satisfies readonly TileRole[]
+/** Every state of every role, as one list (a spec holds it to {@link TILE_ROLE_STATES}). */
+export const TILE_STATES = [
+  'on',
+  'off',
+  'unknown',
+  'offline',
+  'heating',
+  'idle',
+  'silent',
+  'sounding',
+  'locked',
+  'unlocked',
+  'jammed',
+  'moving',
+  'open',
+  'partial',
+  'closed',
+  'heat',
+  'cool',
+  'disarmed',
+  'armed_home',
+  'armed_away',
+  'armed_night',
+  'arming',
+  'triggered',
+  'ready',
+  'running',
+  'failed',
+  'docked',
+  'active',
+  'paused',
+  'returning',
+  'error',
+  'playing',
+  'dry',
+  'wet',
+  'clear',
+  'smoke',
+  'motion',
+  'normal',
+  'high',
+  'critical',
+  'recording',
+  'detection',
+] as const satisfies readonly TileState[]
+export const TileRoleSchema: z.ZodType<TileRole> = z.enum(TILE_ROLES)
+export const TileStateSchema: z.ZodType<TileState> = z.enum(TILE_STATES)
+
+/** The key a glyph is looked up by: `${kind}.${role}`. A closed list, so a client's glyph table is exhaustive. */
+export type TileGlyphKey = { [K in TileKind]: `${K}.${TileRolesOf<K>}` }[TileKind]
+export const TILE_GLYPH_KEYS = [
+  'light.light',
+  'switch.plug',
+  'fan.fan',
+  'heater.heater',
+  'siren.siren',
+  'lock.lock',
+  'cover.shutter',
+  'cover.blind',
+  'cover.curtain',
+  'cover.awning',
+  'cover.window',
+  'cover.garage',
+  'cover.gate',
+  'cover.door',
+  'valve.valve',
+  'climate.climate',
+  'alarm.alarm',
+  'action.button',
+  'action.scene',
+  'action.script',
+  'vacuum.vacuum',
+  'mower.mower',
+  'media.media',
+  'sensor-binary.leak',
+  'sensor-binary.smoke',
+  'sensor-binary.contact',
+  'sensor-binary.motion',
+  'sensor-measurement.temperature',
+  'camera.camera',
+  'generic.generic',
+] as const satisfies readonly TileGlyphKey[]
+export const TileGlyphKeySchema: z.ZodType<TileGlyphKey> = z.enum(TILE_GLYPH_KEYS)
+
+/** What a tap does: the actions a tile's primary button carries. */
+export const TILE_ACTION_IDS = [
+  'turnOn',
+  'turnOff',
+  'lock',
+  'unlock',
+  'retry',
+  'open',
+  'close',
+  'stop',
+  'silence',
+  'armAway',
+  'armHome',
+  'armNight',
+  'disarm',
+  'cancel',
+  'run',
+  'start',
+  'pause',
+  'resume',
+  'dock',
+  'play',
+  'snapshot',
+] as const
+export type TileActionId = (typeof TILE_ACTION_IDS)[number]
+export const TileActionIdSchema: z.ZodType<TileActionId> = z.enum(TILE_ACTION_IDS)
+
+/** The actions that carry a value (a slider, a mode): the secondary controls. */
+export const TILE_VALUE_ACTION_IDS = [
+  'setLevel',
+  'setSpeed',
+  'setPosition',
+  'setSetpoint',
+  'setMode',
+] as const
+export type TileValueActionId = (typeof TILE_VALUE_ACTION_IDS)[number]
+export const TileValueActionIdSchema: z.ZodType<TileValueActionId> = z.enum(TILE_VALUE_ACTION_IDS)
+
+/** Which second step an action needs before it runs. */
+export const TILE_CONFIRMS = ['unlock', 'disarm', 'garage-open'] as const
+export type TileConfirm = (typeof TILE_CONFIRMS)[number]
+export const TileConfirmSchema: z.ZodType<TileConfirm> = z.enum(TILE_CONFIRMS)
+
+export const TILE_ANIMATIONS = ['none', 'pulse', 'spin'] as const
+export type TileAnimation = (typeof TILE_ANIMATIONS)[number]
+export const TileAnimationSchema: z.ZodType<TileAnimation> = z.enum(TILE_ANIMATIONS)
+
+/** The secondary controls a kind may carry. */
+export const TILE_SECONDARY_TYPES = ['level', 'speed', 'position', 'setpoint', 'modes'] as const
+export type TileSecondaryType = (typeof TILE_SECONDARY_TYPES)[number]

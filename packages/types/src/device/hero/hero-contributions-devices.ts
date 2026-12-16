@@ -249,6 +249,24 @@ function vacuumControls(state: VacuumState | null): Draft<HeroControl>[] {
   }
 }
 
+const VACUUM_TILE_STATE: Readonly<Record<VacuumState, string>> = {
+  idle: 'docked',
+  cleaning: 'active',
+  paused: 'paused',
+  returning: 'returning',
+  docked: 'docked',
+  drying: 'returning',
+  error: 'error',
+}
+
+const MOWER_TILE_STATE: Readonly<Record<LawnMowerActivity, string>> = {
+  idle: 'docked',
+  mowing: 'active',
+  paused: 'paused',
+  docked: 'docked',
+  error: 'error',
+}
+
 const vacuumContribution = contribution(
   'vacuum-control',
   VacuumControlStatusSchema,
@@ -294,6 +312,7 @@ const vacuumContribution = contribution(
     ]
     return {
       reading: reading('vacuum-control', words?.state ?? 'unknown', false, title),
+      ...(state === null ? {} : { tileState: { kind: 'vacuum', state: VACUUM_TILE_STATE[state] } }),
       rows: vacuumRows,
       facts: [
         ...ownBattery(slice?.batteryLevel ?? null, ctx),
@@ -383,6 +402,9 @@ const mowerContribution = contribution(
     const progress = activity === 'mowing' ? (slice?.progress ?? null) : null
     return {
       reading: reading('lawn-mower-control', words?.state ?? 'unknown', false, title),
+      ...(activity === null
+        ? {}
+        : { tileState: { kind: 'mower', state: MOWER_TILE_STATE[activity] } }),
       rows: [
         {
           id: 'mower',

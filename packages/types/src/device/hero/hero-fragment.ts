@@ -20,6 +20,7 @@ import type { HeroMeasurement } from './hero-measurement.js'
 import type { HeroSceneMode } from './hero-scene.js'
 import type { HeroState } from './hero-state.js'
 import { type Draft, type HeroPhrase } from './hero-draft.js'
+import type { TileStateReading } from '../tile/tile-identity.js'
 /** Which cap a state reading comes from; `STATE_SOURCE_ORDER` ranks them. */
 export type StateSource =
   | 'media-player'
@@ -102,6 +103,8 @@ export interface HeroContext {
 
 export interface HeroFragment {
   readonly reading?: StateReading
+  /** The tile state this cap knows and the eight hero states cannot say; the first fragment that names one wins. */
+  readonly tileState?: TileStateReading
   /** A way to switch the device's OWN power. The resolver picks one. */
   readonly ownPower?: Draft<HeroOwnPowerSlot>
   readonly timedRun?: Draft<HeroTimedRunSlot>

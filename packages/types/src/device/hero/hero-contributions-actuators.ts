@@ -290,6 +290,25 @@ function positionSlider(s: TravelSurface, position: number | null): Draft<HeroCo
   }
 }
 
+/**
+ * The tile state of a cover or a valve: moving while it travels, `partial` while it sits between
+ * the ends (a valve has no `partial`: the tile reads it as open).
+ */
+function travelTileState(
+  s: TravelSurface,
+  state: TravelState,
+  position: number | null,
+): { readonly kind: 'cover' | 'valve'; readonly state: string } {
+  const kind = s.cap
+  if (state === 'opening' || state === 'closing') return { kind, state: 'moving' }
+  if (state === 'closed') return { kind, state: 'closed' }
+  const between = position !== null && position > 0 && position < 100
+  if (state === 'stopped') {
+    return { kind, state: position === 0 ? 'closed' : between || position === null ? 'partial' : 'open' }
+  }
+  return { kind, state: between ? 'partial' : 'open' }
+}
+
 function travelFragment(
   s: TravelSurface,
   state: TravelState | undefined,
@@ -323,6 +342,7 @@ function travelFragment(
   }
   return {
     reading: reading(s.source, words.state, false, words.title),
+    tileState: travelTileState(s, state, position),
     ...(position === null ? {} : { facts: [fact('level', 'arrow-up-down', pct(position))] }),
     ...(position === null
       ? {}
