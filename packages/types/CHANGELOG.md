@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.95] - 2026-12-16
+
 ### Changed
 
 - A notification group with no icon or image sends no sender face: the phone shows the app icon and the plain title
