@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The notification test dialog labels its title field and explains that a relative attachment path resolves against the Public endpoint.
+
 ## [0.1.122] - 2026-12-16
 
 ### Changed
