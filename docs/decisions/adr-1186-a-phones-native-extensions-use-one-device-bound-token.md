@@ -45,6 +45,12 @@ The credential is a credential-token with the `device-extension` scope, a `devic
   unless the call says `unlocked: true` (refusal `phone-locked`).
 - **Bucket assets.** The asset plane declares `deviceExtension`: a device token reads
   images, an upload is refused 403.
+- **Owner sign-out.** `logout` with `everywhere`, an admin's `revokeSessions` by user and the
+  owner's `changeOwnPassword` also revoke the owner's live device tokens
+  (`revokeDeviceTokensFor`, rows with a `deviceBinding`). An admin password reset runs in the
+  system package, which has no handle on the token store: not wired yet.
+- **Hub-owned header.** `x-dominevo-device-binding` is in the hub-owned set of the data plane:
+  a client copy is dropped before the hub stamps the verified one.
 - **Never logged.** The token is returned once and never written to a log line.
 
 ### Step 8, designed not built: the Watch child credential
@@ -56,12 +62,12 @@ without touching the phone's token. Nothing of it exists yet.
 ## Consequences
 
 One verifier and one revocation story for every bearer. The extension scope is minted only
-by the hub and refused by hand-minting (`scopesWithin`). Known gaps: a person owner does not
+by the hub and refused by hand-minting (`scopesWithin`), an admin's included. Known gaps: a person owner does not
 carry device-scoped reads beyond the intersected grants; bucket assets are not per-owner;
-a session revoke of the owner does not yet end the device token.
+an admin password reset does not yet end the device token.
 
 ## Enforcement
 
 Specs: `device-credential.spec.ts`, `device-credential-route-gate.spec.ts`, `authorize.spec.ts`
 (device credential block), `camera-controls-provider.spec.ts` (phone-locked),
-`cap-router-caller-injection.spec.ts`, `personal-push-service.spec.ts`, `bucket-image.spec.ts`.
+`cap-router-caller-injection.spec.ts`, `caller-headers.spec.ts`, `device-extension-mint.spec.ts`, `auth-router-sessions.spec.ts`, `personal-push-service.spec.ts`, `bucket-image.spec.ts`.

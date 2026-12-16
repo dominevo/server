@@ -111,12 +111,22 @@ export function scopesWithin(
   lookup?: DeviceScopeLookup,
   mintable: ReadonlySet<string> = PERSON_MINTABLE_CAPABILITIES,
 ): EscalationVerdict {
+  // Held by nobody to hand on, an admin included: the hub mints it itself, bound to a personal
+  // device (planning#1285).
+  if (requested.some((scope) => scope !== ADMIN_SCOPE && scope.type === 'device-extension')) {
+    return {
+      ok: false,
+      reason: 'device-extension is issued by the hub to a registered phone, never minted by hand',
+    }
+  }
   if (authorize(scopeSetSubject(held), { kind: 'admin-scope' }).ok) return { ok: true }
   const heldCapability = capabilityScopesOf(held)
   for (const scope of requested) {
     if (scope === ADMIN_SCOPE) {
       return { ok: false, reason: "only an admin can mint '*'" }
     }
+    // Refused above for everyone; this narrows the type for the rest of the loop.
+    if (scope.type === 'device-extension') continue
     if (scope.type === 'share-view') {
       const viewable = filterViewableDeviceIds(heldCapability, scope.grant.deviceIds, lookup)
       if (viewable.length !== scope.grant.deviceIds.length) {
@@ -146,13 +156,6 @@ export function scopesWithin(
       const covered = held.some((h) => h !== ADMIN_SCOPE && h.type === 'preferences-self')
       if (!covered) return { ok: false, reason: `you do not hold ${describe(scope)}` }
       continue
-    }
-    if (scope.type === 'device-extension') {
-      // Held by nobody to hand on: the hub mints it itself, bound to a personal device (planning#1285).
-      return {
-        ok: false,
-        reason: 'device-extension is issued by the hub to a registered phone, never minted by hand',
-      }
     }
     if (scope.type === 'addon-routes') {
       return {

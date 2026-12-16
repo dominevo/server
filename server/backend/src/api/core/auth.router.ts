@@ -1502,6 +1502,8 @@ export function createAuthRouter(
           newPassword: input.newPassword,
           ...(ctx.user.sessionId !== undefined ? { keepSessionId: ctx.user.sessionId } : {}),
         })
+        // A phone's extension credential is the owner's: it ends with the password (planning#1285).
+        await credentialTokens?.revokeDeviceTokensFor(ctx.user.id)
         // The password is written first: a failed write leaves the name alone. A rename that
         // still fails afterwards (a race for the name) leaves the new password in force.
         if (input.newUsername !== undefined) {
@@ -1714,6 +1716,7 @@ export function createAuthRouter(
       minter,
       credentialProcedure,
       ...(nativeLink !== null ? { handoffs: nativeLink.browserHandoffs } : {}),
+      ...(credentialTokens !== null ? { deviceTokens: credentialTokens } : {}),
       ...(options.logger !== undefined ? { logger: options.logger } : {}),
     }),
     ...createCliLoginProcedures({

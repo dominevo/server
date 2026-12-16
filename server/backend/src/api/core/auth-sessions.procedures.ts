@@ -14,6 +14,7 @@ import {
 } from '@dominevo/types'
 import type { HandoffCodeService } from '../../core/auth/handoff-code.service.js'
 import { userManagementInternal } from '../../auth/hub-sessions.js'
+import type { CredentialTokenService } from '../../core/auth/credential-token.service.js'
 import {
   type SessionMinter,
   type SessionRefreshRefusal,
@@ -74,6 +75,8 @@ export interface SessionProcedureDeps {
   /** Ties a browser handoff's session to the one that asked for it; absent without the native wiring. */
   readonly handoffs?: Pick<HandoffCodeService, 'takeChildSessions'>
   readonly logger?: IScopedLogger
+  /** Ends a user's device credentials with their sessions (planning#1285); absent: left alone. */
+  readonly deviceTokens?: Pick<CredentialTokenService, 'revokeDeviceTokensFor'>
 }
 
 function requireSessions(registry: CapabilityRegistry | null) {
@@ -191,6 +194,7 @@ export function createSessionProcedures(deps: SessionProcedureDeps) {
           const revoked = await sessions.revokeAllForUser(ctx.user.id, {
             reason: 'logout-everywhere',
           })
+          await deps.deviceTokens?.revokeDeviceTokensFor(ctx.user.id)
           // Every session of the user is gone, children included: forget the tie.
           if (ctx.user.sessionId !== undefined) deps.handoffs?.takeChildSessions(ctx.user.sessionId)
           return { success: true as const, revoked }
@@ -254,6 +258,7 @@ export function createSessionProcedures(deps: SessionProcedureDeps) {
         if ('id' in input) {
           return { revoked: (await sessions.revoke(input.id, 'revoked-by-admin')) ? 1 : 0 }
         }
+        await deps.deviceTokens?.revokeDeviceTokensFor(input.userId)
         return {
           revoked: await sessions.revokeAllForUser(input.userId, { reason: 'revoked-by-admin' }),
         }

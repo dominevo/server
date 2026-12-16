@@ -42,4 +42,23 @@ describe('stampCallerHeaders', () => {
     expect(headers['x-dominevo-share-devices']).toBe('7')
     expect(headers['x-dominevo-user-id']).toBeUndefined()
   })
+
+  it('drops a forged device binding, and writes the real one (planning#1285)', () => {
+    const forged: IncomingHttpHeaders = { 'x-dominevo-device-binding': '99' }
+    stampCallerHeaders(forged, null, {
+      username: 'alice',
+      userId: 'u-alice',
+      isAdmin: false,
+      deviceBinding: null,
+    })
+    expect(forged['x-dominevo-device-binding']).toBeUndefined()
+    const real: IncomingHttpHeaders = { 'x-dominevo-device-binding': '99' }
+    stampCallerHeaders(real, null, {
+      username: 'alice',
+      userId: 'u-alice',
+      isAdmin: false,
+      deviceBinding: 31,
+    })
+    expect(real['x-dominevo-device-binding']).toBe('31')
+  })
 })

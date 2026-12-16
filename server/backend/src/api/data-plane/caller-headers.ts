@@ -28,6 +28,7 @@ const HUB_OWNED_HEADERS: ReadonlySet<string> = new Set([
   CALLER_USERNAME_HEADER,
   CALLER_USER_ID_HEADER,
   CALLER_IS_ADMIN_HEADER,
+  CALLER_DEVICE_BINDING_HEADER,
 ])
 
 export function stampCallerHeaders(

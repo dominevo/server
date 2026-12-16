@@ -1,4 +1,7 @@
+import { makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { CredentialTokenService } from '../../../core/auth/credential-token.service.js'
+import { coreAuthRecordKinds } from '../../../core/auth/record-kinds.js'
 import { sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
 import { HandoffCodeService, pkceChallenge } from '../../../core/auth/handoff-code.service.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
@@ -18,13 +21,17 @@ function decodeExp(token: string): number {
   return payload.exp * 1000
 }
 
-function setup(native: NativeLinkRouterDeps | null = null) {
+function setup(
+  native: NativeLinkRouterDeps | null = null,
+  credentialTokens: CredentialTokenService | null = null,
+) {
   const users = [{ id: 'u-alice', username: 'alice', isAdmin: false, password: 'pw-alice-1' }]
   const h = sessionHarness(users)
   const handoffs = new HandoffCodeService()
   const router = createAuthRouter(h.auth, h.registry as never, null, handoffs, undefined, native, {
     sessions: h.backing,
     limiters: createAuthLimiters(),
+    credentialTokens,
   })
   const anon = router.createCaller({ user: null })
   /** The principal the tRPC boundary builds from a token, then a caller with it. */
@@ -305,5 +312,52 @@ describe('auth sessions', () => {
     await expect(socket.listOwnSessions()).resolves.toHaveLength(1)
     await h.sessions.revoke(login.sessionId ?? '', 'logout')
     await expect(socket.listOwnSessions()).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+})
+
+describe("the owner's device credentials end with the owner's sign-in (planning#1285)", () => {
+  async function tokensWorld() {
+    const world = makeInMemoryRecords('core-auth')
+    await world.records.declare(coreAuthRecordKinds)
+    const tokens = new CredentialTokenService(
+      { signCredentialToken: (claims) => `jwt:${claims.jti}` },
+      null,
+    )
+    tokens.bindKind(() => world.records.kind(coreAuthRecordKinds['credential-tokens']))
+    const mint = (label: string, deviceBinding?: number) =>
+      tokens.mint({
+        subjectId: 'u-alice',
+        createdBy: 'device-credential',
+        label,
+        scopes: ['*'],
+        expiresAt: null,
+        ...(deviceBinding === undefined ? {} : { deviceBinding }),
+      })
+    return { tokens, mint }
+  }
+
+  it('logout everywhere and a password change revoke the device token, never a plain one', async () => {
+    const { tokens, mint } = await tokensWorld()
+    const device = (await mint('push device 31', 31)).record.id
+    const plain = (await mint('ci script')).record.id
+    const { anon, as } = setup(null, tokens)
+    const a = await anon.login({ username: 'alice', password: 'pw-alice-1', refreshable: true })
+    await as(a.token).logout({ everywhere: true })
+    expect((await tokens.get(device))?.revokedAt).not.toBeNull()
+    expect((await tokens.get(plain))?.revokedAt).toBeNull()
+
+    const second = await tokensWorld()
+    const device2 = (await second.mint('push device 31', 31)).record.id
+    const harness = setup(null, second.tokens)
+    const b = await harness.anon.login({
+      username: 'alice',
+      password: 'pw-alice-1',
+      refreshable: true,
+    })
+    await harness.as(b.token).changeOwnPassword({
+      currentPassword: 'pw-alice-1',
+      newPassword: 'pw-alice-2-long',
+    })
+    expect((await second.tokens.get(device2))?.revokedAt).not.toBeNull()
   })
 })

@@ -338,6 +338,24 @@ export class CredentialTokenService implements VerifierTokenRows {
     return revoked
   }
 
+  /**
+   * Revoke every live DEVICE credential (a row bound to a personal device) of `subjectId`: the
+   * owner signed out everywhere, so a phone's extensions stop with their sessions. Returns how many.
+   */
+  async revokeDeviceTokensFor(subjectId: string): Promise<number> {
+    let revoked = 0
+    for (const token of await this.list(subjectId)) {
+      if (
+        token.deviceBinding !== null &&
+        token.revokedAt === null &&
+        (await this.revoke(token.id))
+      ) {
+        revoked += 1
+      }
+    }
+    return revoked
+  }
+
   /** Delete rows expired or revoked more than 30 days ago. */
   async reap(): Promise<number> {
     const horizon = this.now() - DEAD_RETENTION_MS
