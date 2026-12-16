@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.67] - 2026-12-16
+
 ### Changed
 
 - Notifications app, This phone: when the phone is registered on two or more servers, a Server picker sends the test notification and the simulated doorbell call to the chosen one (needs a viewer with host API 18)

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-16
+
 ### Changed
 
 - The kit declares the test targets a phone is registered on and lets a test push or call name the server it goes to (viewer host API 18).
