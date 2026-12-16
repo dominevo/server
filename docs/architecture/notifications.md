@@ -1680,13 +1680,13 @@ send to it answers `success: false` with `push-lost: <reason>`.
 - Create, update, delete and enable/disable are refused ("managed by the device's push
   registration"); silencing one phone is the rule's per-target opt-out or a snooze.
 - The kind carries up to **8 media**: `attachments.mediaTypes: ['image', 'gif', 'video', 'audio',
-  'live-grant']`, `max: 8` (`APP_KIND_CAPS` in `app-target-kind.ts`). They travel as links in the
-  sealed relay payload (still, GIF, clip, audio, the other cameras, a live grant), bounded by the
-  ~3900-byte push budget; the phone shows the first picture and offers the rest.
-- A phone whose registered app is older than `AUDIO_MIN_APP_VERSION` (0.1.83) gets at most 4
-  media and no audio (`restrictForApp`, `push/app-media-support.ts`; an unknown version counts
-  as old). What was withheld is logged per phone: `personal device push: media withheld`, with
-  the audio and overflow counts and the app version that opens them.
+  'live-grant']`, `max: 8` (`APP_KIND_CAPS` in `app-target-kind.ts`). The sealed relay payload
+  carries **ids and codes, no links** (planning#1285): media as `media/<deliveryId>/<kind>[/<n>]`,
+  the live view as `live/<cameraId>/<deliveryId>`, a rule button as `{t:'RULE', c:<code>}`, the full
+  content of a trimmed push as `more = push/delivery/<deliveryId>`. The phone resolves them with its
+  own device credential (`deviceExtension` routes of post-analysis and personal-devices); the
+  delivery index (24 h, in memory, a hub restart empties it) says whose each delivery is, and a
+  miss is a typed refusal (`unknown`, `expired`, `not-owner`) logged with the device.
 - Delete and edit are not offered for a phone (`allows: {edit: false, delete: false}` on the
   instance) and the provider refuses them anyway.
 - A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule

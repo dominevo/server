@@ -26,7 +26,8 @@ import type { NotificationCenterDeps } from './center-deps.js'
 import { type NcDeviceAccess, userMayBeToldAbout } from './device-access.js'
 import { isCameraIdentity } from './device-directory.js'
 import type { NcDispatcherDeps, NcEventMedia } from './dispatcher.js'
-import type { MintLiveViewGrantResult } from './live-view-grant.js'
+import type { NcDeliveryIndex } from './delivery-index.js'
+import { livePathOf } from './live-exchange-plane.js'
 
 /** How far the test clip reaches back from now, and how long it waits after. */
 export const NC_TEST_MEDIA_PRE_ROLL_SEC = 4
@@ -47,8 +48,8 @@ export interface NcTestMediaDeps {
   readonly getSnapshot?: NotificationCenterDeps['getSnapshot']
   readonly renderEventMedia?: NcDispatcherDeps['renderEventMedia']
   readonly publishArtifact?: NcDispatcherDeps['publishArtifact']
-  /** The live-view grant minter a rule delivery uses. Absent: `live` is refused `not-supported`. */
-  readonly buildLiveGrant?: NcDispatcherDeps['buildLiveGrant']
+  /** Where a live reference is registered, as a rule delivery does. Absent: `live` is refused `not-supported`. */
+  readonly deliveryIndex?: NcDeliveryIndex
   /** How many seconds this camera's clip ring is asked to retain. 0: nothing to cut. */
   readonly ringRetentionSec: (deviceId: number) => number
   /** The asks still running, by {@link inFlightKeyOf}. Owned by the centre, one per process. */
@@ -151,27 +152,19 @@ function produceClip(kind: 'gif' | 'video'): NcTestMediaProducer {
   }
 }
 
-/** Grant misses of a rule delivery, named as the test's own refusals. */
-const LIVE_MISS_REFUSAL: Readonly<
-  Record<Extract<MintLiveViewGrantResult, { ok: false }>['reason'], NcTestMediaRefusal>
-> = {
-  'no-public-endpoint': 'no-public-url',
-  'not-https': 'no-public-url',
-}
-
-/** The live-view link a rule notification carries, minted by the same minter for this user. */
+/** The live reference a rule notification carries, registered for the user the test is for. */
 const produceLive: NcTestMediaProducer = async (run) => {
-  const mint = run.deps.buildLiveGrant
-  if (mint === undefined) return refused('not-supported')
+  const index = run.deps.deliveryIndex
+  if (index === undefined) return refused('not-supported')
   if (run.liveUserId === undefined) return refused('no-access')
-  const grant: MintLiveViewGrantResult = await mint({
-    deviceId: run.deviceId,
-    userId: run.liveUserId,
-    notificationId: `test-${run.deps.now()}`,
-    targetId: 'test-push',
+  const deliveryId = `test-${run.deps.now()}`
+  index.register({
+    deliveryId,
+    ownerUserId: run.liveUserId,
+    cameraDeviceId: run.deviceId,
+    media: [],
   })
-  if (grant.ok) return { status: 'produced', url: grant.url }
-  return refused(LIVE_MISS_REFUSAL[grant.reason])
+  return { status: 'produced', url: livePathOf(run.deviceId, deliveryId) }
 }
 
 /** The per-kind dispatch. */

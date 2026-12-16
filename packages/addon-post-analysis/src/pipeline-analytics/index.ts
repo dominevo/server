@@ -1924,17 +1924,6 @@ export default class PipelineAnalyticsAddon
         logger: this.ctx.logger.child('nc-actions'),
         run: (grant) => center.runGrantedAction(grant),
         deviceName: (deviceId) => center.deviceNameOf(deviceId),
-        liveView: {
-          // The camera as it is NOW. An unanswered read must not look like "gone" (D315): it throws,
-          // the plane has not claimed yet, and the exchange answers a retryable error.
-          camera: async (deviceId) => {
-            const device = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
-            if (device === null) return 'camera-gone'
-            return device.disabled ? 'camera-disabled' : 'ok'
-          },
-          publicBase: async () => pickArtifactBaseUrl(await this.ncEndpoints()),
-          mint: (input) => this.ctx.api.liveViewLink.mint.mutate(input),
-        },
       })
       const served =
         (await this.ctx.dataPlane?.serve({

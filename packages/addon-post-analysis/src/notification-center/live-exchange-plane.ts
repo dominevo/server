@@ -20,7 +20,7 @@ import type {
 } from '@dominevo/types'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { answerJson, callerOfRequest, segmentsOf } from './delivery-media-plane.js'
-import { buildLiveEmbedUrl } from './live-view-grant.js'
+import { buildLiveEmbedUrl } from './live-view-embed.js'
 
 export const LIVE_EXCHANGE_PREFIX = 'live'
 export const LIVE_EXCHANGE_WINDOW_MS = 30 * 60_000

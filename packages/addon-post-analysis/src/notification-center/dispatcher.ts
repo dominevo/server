@@ -49,7 +49,6 @@ import type { NcVerdictSourceMedia } from './action-token.js'
 import { deliverableNotification } from './deliverable-fields.js'
 import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
-import type { MintLiveViewGrantResult } from './live-view-grant.js'
 import { nameMediaByDelivery } from './app-delivery.js'
 import { livePathOf } from './live-exchange-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
@@ -286,15 +285,6 @@ interface LiveGrantResult {
   readonly attachments: readonly NcNotificationAttachment[]
   readonly memberAttachments?: Readonly<Record<string, readonly NcNotificationAttachment[]>>
   readonly omitted?: NcLiveOmittedReason
-}
-
-/** What the live-grant minter is told about one delivery. */
-export interface NcLiveGrantRequest {
-  readonly deviceId: number
-  /** The target's owner: whose view the grant opens. */
-  readonly userId: string
-  readonly notificationId: string
-  readonly targetId: string
 }
 
 export interface NcBuiltNotification {
@@ -729,19 +719,10 @@ export interface NcDispatcherDeps {
    */
   readonly buildActions?: (input: NcMintButtonsInput) => Promise<readonly NotificationAction[]>
   /**
-   * Mint ONE live-view exchange grant for one delivery (planning#971), at SEND. Absent = the
-   * wiring cannot make one, and a rule that asks for a live view records `no-public-endpoint`.
-   */
-  readonly buildLiveGrant?: (input: NcLiveGrantRequest) => Promise<MintLiveViewGrantResult>
-  /**
-   * Is this grant still unclaimed and unexpired? A retry reuses its row's grant only when it is;
-   * absent, a retry always mints afresh.
-   */
-  readonly isLiveGrantUsable?: (grantId: string) => boolean
-  /**
    * The delivery index of the app push (planning#1285 S3). With it, a delivery to a kind that
-   * declares `live-grant` (the app) names its media by delivery id and path instead of by a signed
-   * link, and the index answers the phone's device credential. Absent: the delivery keeps its links.
+   * declares `live-grant` (the app) names its media and live view by delivery id and path, and the
+   * index answers the phone's device credential. Absent: that delivery carries no live view and
+   * keeps its media links.
    */
   readonly deliveryIndex?: NcDeliveryIndex
   /** `notification-output.send`, routed by `addonId`. */
@@ -2270,11 +2251,11 @@ export class NcDispatcher {
   /**
    * The live-view attachment of ONE delivery, or the reason it has none.
    *
-   * Minted here, per target, at SEND — never at enqueue: a row drained late would otherwise carry
-   * a grant already past its window. The conditions are the kind's (`liveGrant`), an owner (the
-   * grant opens THEIR view) and an https public endpoint; each miss is a named reason, logged
+   * It is a reference (`live/<camera>/<delivery>`), never a grant: the phone opens the view with
+   * its device credential and the delivery index decides whose it is (planning#1285). The
+   * conditions are the kind's (`liveGrant`) and an owner; each miss is a named reason, logged
    * with the device, and never costs the notification.
-   */
+      */
   private async liveGrantAttachment(
     entry: NcOutboxEntry,
     target: NcTargetRef,

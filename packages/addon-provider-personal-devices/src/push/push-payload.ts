@@ -166,6 +166,14 @@ function actionsOf(
   return actions
 }
 
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 /** The `att` prefix of each media type. `live-grant` is written `LIVE_GRANT`, the phone's name for it. */
 function attPrefix(mediaType: AttachmentMediaType): string {
   return mediaType.toUpperCase().replace('-', '_')
@@ -180,6 +188,9 @@ function attachmentsOf(notification: CanonicalNotification): string[] {
   const items: string[] = []
   for (const attachment of notification.attachments ?? []) {
     if (attachment.url === undefined) continue
+    // A live PAGE is loaded by the phone as is: https only. A live reference and the media are
+    // hub paths the phone resolves with its device credential, so they are forwarded unchanged.
+    if (attachment.mediaType === 'live' && !isHttpsUrl(attachment.url)) continue
     items.push(`${attPrefix(attachment.mediaType)}:${attachment.url}`)
   }
   return items

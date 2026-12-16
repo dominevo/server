@@ -137,30 +137,22 @@ describe('buildRelayPush', () => {
     expect(await build('not a url')).toEqual(['IMAGE:https://hub.test/snap.jpg'])
   })
 
-  it('carries a live grant as LIVE_GRANT:<https url> after the image, and refuses a non-https one', async () => {
-    const build = async (grant: string, extra: Partial<CanonicalNotification> = {}) =>
-      openEnvelope(
-        (
-          await buildRelayPush({
-            notification: notification({
-              attachments: [
-                { mediaType: 'image', url: 'https://hub.test/snap.jpg' },
-                { mediaType: 'live-grant', url: grant },
-              ],
-              ...extra,
-            }),
-            publicKeyJwk: key.jwk,
-            keyFingerprint: 'fp-test',
-            threadId: 'device-7',
-          })
-        ).payload.e,
-        key.privateKey,
-      ).att
-    expect(await build('https://hub.test/addon/x/nc-action/live-1?exp=1&sig=a')).toEqual([
-      'IMAGE:https://hub.test/snap.jpg',
-      'LIVE_GRANT:https://hub.test/addon/x/nc-action/live-1?exp=1&sig=a',
+  it('carries the live reference as LIVE_GRANT:live/<camera>/<delivery>, unchanged', async () => {
+    const built = await buildRelayPush({
+      notification: notification({
+        attachments: [
+          { mediaType: 'image', url: 'media/d1/still' },
+          { mediaType: 'live-grant', url: 'live/12/d1' },
+        ],
+      }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    expect(openEnvelope(built.payload.e, key.privateKey).att).toEqual([
+      'IMAGE:media/d1/still',
+      'LIVE_GRANT:live/12/d1',
     ])
-    expect(await build('http://hub.test/g')).toEqual(['IMAGE:https://hub.test/snap.jpg'])
   })
 
   it('carries still, gif and video under the prefixes the phone parses (IMAGE, GIF, VIDEO), live last', async () => {
@@ -271,25 +263,25 @@ describe('buildRelayPush', () => {
     expect(openEnvelope(built.payload.e, key.privateKey).att).toEqual([`LIVE_GRANT:${grant}`])
   })
 
-  it('keeps the buttons signed links: navigate opens, background posts, unlock asks for the phone unlock', async () => {
+  it('carries every rule button as its code and icon, never as a link (planning#1285)', async () => {
     const built = await buildRelayPush({
       notification: notification({
         clickUrl: 'https://hub.test/open/1',
-        attachments: [{ mediaType: 'image', url: 'https://hub.test/snap.jpg' }],
+        attachments: [{ mediaType: 'image', url: 'media/d1/still' }],
         actions: [
-          { id: 'a', label: 'Open', url: 'https://hub.test/a?t=sig' },
+          { id: 'a', label: 'Open', url: 'https://hub.test/a/grant-a?exp=1&sig=s', icon: 'view' },
           {
             id: 'b',
             label: 'Silence',
-            url: 'https://hub.test/b?t=sig',
+            url: 'https://hub.test/b/grant-b?exp=1&sig=s',
             mode: 'background',
             destructive: true,
           },
           {
             id: 'c',
             label: 'Disarm',
-            url: 'https://hub.test/confirm',
-            unlock: { url: 'https://hub.test/run?t=sig' },
+            url: 'https://hub.test/confirm/grant-c?exp=1&sig=s',
+            unlock: { url: 'https://hub.test/run/grant-d?exp=1&sig=s' },
           },
         ],
       }),
@@ -298,28 +290,12 @@ describe('buildRelayPush', () => {
       threadId: 'device-7',
     })
     const plain = openEnvelope(built.payload.e, key.privateKey)
-    expect(plain).toEqual({
-      exp: built.expiration,
-      bdy: 'Movimento 🚪',
-      att: ['IMAGE:https://hub.test/snap.jpg'],
-      tap: { type: 'NAVIGATE', value: 'https://hub.test/open/1' },
-      act: [
-        { type: 'NAVIGATE', value: 'https://hub.test/a?t=sig', title: 'Open', destructive: false },
-        {
-          type: 'BACKGROUND_CALL',
-          value: 'POST::https://hub.test/b?t=sig',
-          title: 'Silence',
-          destructive: true,
-        },
-        {
-          type: 'BACKGROUND_CALL',
-          value: 'POST::https://hub.test/run?t=sig',
-          title: 'Disarm',
-          destructive: false,
-          authenticationRequired: true,
-        },
-      ],
-    })
+    expect(plain.act).toEqual([
+      { t: 'RULE', c: 'grant-a', title: 'Open', icon: 'view' },
+      { t: 'RULE', c: 'grant-b', title: 'Silence', destructive: true },
+      { t: 'RULE', c: 'grant-d', title: 'Disarm', authenticationRequired: true },
+    ])
+    expect(JSON.stringify(plain.act)).not.toMatch(/sig=|exp=|https?:/)
   })
 
   it('trims optional fields until it fits, and says it trimmed', async () => {
