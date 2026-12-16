@@ -88,6 +88,10 @@ export interface DeviceManagerPort {
     deviceId: number
   }): Promise<{ readonly devices: readonly LinkedDevice[] }>
   getDevice(input: { deviceId: number }): Promise<ShownDeviceInfo | null>
+  /** The operator's per-role display defaults: the icon level the admin's rows read too. */
+  getRoleDisplayDefaults(input: Record<string, never>): Promise<{
+    readonly defaults: Readonly<Record<string, { readonly icon?: string | undefined }>>
+  }>
   /** One call for many devices; a device the answer omits was not read. */
   getBindingsBatch(input: { deviceIds: number[] }): Promise<
     readonly {
@@ -187,6 +191,8 @@ interface ShownDevice {
   readonly linked: LinkedDevice
   /** What `getDevice` answered: the icon reads its type, role and display override. */
   readonly info: ShownDeviceInfo
+  /** The operator's role icon defaults by role; empty when none are set or they could not be read. */
+  readonly roleIcons: Readonly<Record<string, string | undefined>>
   /** The cap names bound to the device (`getBindings`), never its feature tags. */
   readonly caps: readonly string[]
   /** Whether the notification shows it, and whether it would without the operator's choice. */
@@ -266,6 +272,21 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     return out
   }
 
+  /** The operator's role icon defaults; a failed read is the built-in icons, logged, never a failed list. */
+  const readRoleIcons = async (
+    cameraId: number,
+  ): Promise<Readonly<Record<string, string | undefined>>> => {
+    try {
+      const { defaults } = await deviceManager().getRoleDisplayDefaults({})
+      return Object.fromEntries(Object.entries(defaults).map(([role, d]) => [role, d.icon]))
+    } catch (err) {
+      log('warn', cameraId, 'the role icon defaults could not be read — built-in icons used', {
+        error: errorText(err),
+      })
+      return {}
+    }
+  }
+
   /**
    * The camera's shown linked devices; throws when the set cannot be read. One
    * device whose own read fails is dropped (warn, tagged by that device) and named
@@ -297,6 +318,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       candidates.map((c) => c.linked.deviceId),
       cameraId,
     )
+    const roleIcons = candidates.length === 0 ? {} : await readRoleIcons(cameraId)
     const shown: ShownDevice[] = []
     for (const { linked, info } of candidates) {
       const caps = capsOf.get(linked.deviceId)
@@ -312,7 +334,13 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       const byDefault = isShownInNotification({ cameraId, features: caps, info })
       const shownInNotification = choice === 'show' || (choice !== 'hide' && byDefault)
       if (!shownInNotification && !includeHidden) continue
-      shown.push({ linked, info, caps, notification: { shown: shownInNotification, byDefault } })
+      shown.push({
+        linked,
+        info,
+        roleIcons,
+        caps,
+        notification: { shown: shownInNotification, byDefault },
+      })
     }
     return { shown, unreadable }
   }
@@ -369,6 +397,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         type: device.info.type,
         role: device.info.role,
         displayIcon: device.info.display?.icon,
+        roleIcons: device.roleIcons,
       }),
       state: view.state,
       control: view.control,

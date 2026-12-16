@@ -26,6 +26,7 @@ import {
   type SourceInfo,
   canonicalIconKey,
   primaryChildPreferenceOf,
+  resolveDeviceIconKey,
 } from '@dominevo/types'
 import type { LucideIcon } from 'lucide-react'
 import {
@@ -329,6 +330,13 @@ export function resolveFlags(props: DeviceItemProps): VariantDefaults {
 
 // ── Icon resolution ─────────────────────────────────────────────────
 
+function roleIconsOf(
+  roleDefaults: Readonly<Record<string, RoleDisplayDefault>> | undefined,
+): Readonly<Record<string, string | undefined>> | undefined {
+  if (roleDefaults === undefined) return undefined
+  return Object.fromEntries(Object.entries(roleDefaults).map(([role, d]) => [role, d.icon]))
+}
+
 /**
  * The row's lead icon — the ONE resolution order, the same one
  * `resolveSensorDisplay` applies to unit and precision:
@@ -349,17 +357,16 @@ export function deviceLeadIcon<D extends DeviceLeadIconSource>(
   device: D,
   roleDefaults?: Readonly<Record<string, RoleDisplayDefault>>,
 ): LucideIcon {
-  if (device.display?.icon) {
-    const overridden = resolveDisplayIcon(device.display.icon)
-    if (overridden) return overridden
-  }
-  if (device.role) {
-    const roleDefaultKey = roleDefaults?.[device.role]?.icon
-    if (roleDefaultKey !== undefined) {
-      const fromRoleDefault = resolveDisplayIcon(roleDefaultKey)
-      if (fromRoleDefault) return fromRoleDefault
-    }
-  }
+  // ONE resolver (`resolveDeviceIconKey`, shared with the hub's notification controls); a key the
+  // glyph registry cannot draw yet falls back to the static glyph, never to an empty row.
+  const key = resolveDeviceIconKey({
+    type: device.type,
+    role: device.role,
+    displayIcon: device.display?.icon,
+    roleIcons: roleIconsOf(roleDefaults),
+  })
+  const drawn = resolveDisplayIcon(key)
+  if (drawn) return drawn
   return deviceIconGlyph(device.type, device.role)
 }
 

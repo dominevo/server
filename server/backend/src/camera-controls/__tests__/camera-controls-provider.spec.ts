@@ -101,6 +101,8 @@ function world(
     hiddenActions?: readonly string[]
     linksThrow?: boolean
     extra?: readonly ExtraDevice[]
+    roleDefaults?: Readonly<Record<string, { icon?: string }>>
+    roleDefaultsThrow?: boolean
   } = {},
 ): World {
   const calls: World['calls'] = []
@@ -167,6 +169,10 @@ function world(
     getDevice: async ({ deviceId }) => {
       if (deviceId === BROKEN && opts.brokenDevice === true) throw new Error('read failed')
       return infos[deviceId] ?? null
+    },
+    getRoleDisplayDefaults: async () => {
+      if (opts.roleDefaultsThrow === true) throw new Error('defaults unreadable')
+      return { defaults: opts.roleDefaults ?? {} }
     },
     getBindings: async ({ deviceId }) => {
       if (deviceId === BROKEN && opts.bindingsThrow === true) throw new Error('bindings failed')
@@ -955,6 +961,39 @@ describe('camera-controls icon key (planning#1297)', () => {
       device(71, { type: 'switch', role: 'outlet', display: { icon: 'not-an-icon' } }),
     )
     expect(e).toMatchObject({ ik: 'plug' })
+  })
+
+  it("the operator's role default wins over the built-in role icon, an override over both", async () => {
+    const roleDefaults = { outlet: { icon: 'fan' } }
+    const plain = world({
+      subject: ADMIN,
+      roleDefaults,
+      extra: [device(74, { type: 'switch', role: 'outlet' })],
+    })
+    const entries = (await plain.provider.list({ deviceId: CAMERA, caller: CALLER })).entries
+    expect(entries.find((e) => e.kind === 'device' && e.deviceId === 74)).toMatchObject({
+      ik: 'fan',
+    })
+    const own = world({
+      subject: ADMIN,
+      roleDefaults,
+      extra: [device(75, { type: 'switch', role: 'outlet', display: { icon: 'car' } })],
+    })
+    const own2 = (await own.provider.list({ deviceId: CAMERA, caller: CALLER })).entries
+    expect(own2.find((e) => e.kind === 'device' && e.deviceId === 75)).toMatchObject({ ik: 'car' })
+  })
+
+  it('unreadable role defaults fall back to the built-in icon, logged, and the list still answers', async () => {
+    const w = world({
+      subject: ADMIN,
+      roleDefaultsThrow: true,
+      extra: [device(76, { type: 'switch', role: 'outlet' })],
+    })
+    const entries = (await w.provider.list({ deviceId: CAMERA, caller: CALLER })).entries
+    expect(entries.find((e) => e.kind === 'device' && e.deviceId === 76)).toMatchObject({
+      ik: 'plug',
+    })
+    expect(w.logs.some((l) => l.message.includes('role icon defaults'))).toBe(true)
   })
 
   it('a role without an override takes the role icon', async () => {

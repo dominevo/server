@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Generated hooks include the artifacts capability
 
+- The device panel and the notification controls now resolve a device icon through one shared rule
+
 ## [0.1.69] - 2026-12-16
 
 ### Changed

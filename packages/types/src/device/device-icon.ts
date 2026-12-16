@@ -182,20 +182,27 @@ export function deviceIconKey(type: string, role?: string | null): DeviceIconKey
   return byRole ?? deviceTypeIconKey(type)
 }
 
-/** What decides the icon of one device: its own display override, its role, its type. */
+/** What decides the icon of one device: its own display override, the operator's role default, its role, its type. */
 export interface DeviceIconInput {
   readonly type: string
   readonly role?: string | null | undefined
   /** `DeviceInfo.display.icon`: the operator's per-device override; used only when the catalog knows it. */
   readonly displayIcon?: string | null | undefined
+  /** The operator's per-role icon defaults (`deviceManager.getRoleDisplayDefaults`), keyed by role. */
+  readonly roleIcons?: Readonly<Record<string, string | undefined>> | undefined
 }
 
 /**
- * THE resolved icon key of a device: its `displayIcon` override when the catalog
- * knows it, else its role's icon, else its type's. An override the catalog does
- * not know is skipped, never drawn.
+ * THE resolved icon key of a device, one level at a time, each skipped when the catalog does not
+ * know its value: the device's `displayIcon` override, the operator's role default, the role's
+ * built-in icon, the type's icon.
  */
 export function resolveDeviceIconKey(input: DeviceIconInput): IconKey {
   const override = canonicalIconKey(input.displayIcon)
-  return override ?? deviceIconKey(input.type, input.role)
+  if (override !== undefined) return override
+  if (input.role !== null && input.role !== undefined) {
+    const roleDefault = canonicalIconKey(input.roleIcons?.[input.role])
+    if (roleDefault !== undefined) return roleDefault
+  }
+  return deviceIconKey(input.type, input.role)
 }
