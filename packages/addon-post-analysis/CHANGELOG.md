@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.65] - 2026-12-16
+
 ### Changed
 
 - A scheduled state summary names a consumable in your language even when its alert was opened by an older version
