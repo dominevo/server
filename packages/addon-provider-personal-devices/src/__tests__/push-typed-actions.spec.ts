@@ -6,7 +6,6 @@
  */
 import type { AddonHttpReply, IAddonHttpRoute, NcPushActionResult } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { TYPED_ACTIONS_MIN_APP_VERSION, appAnswersTypedActions } from '../push/app-media-support.js'
 import { pushActionRoutes } from '../push/push-action-route.js'
 import {
   newPushActionKey,
@@ -228,15 +227,6 @@ describe('Delete rides with every typed push', () => {
     expect(JSON.stringify(shrinkingPlaintexts(bare, undefined, undefined, undefined, typedAccess))).not.toContain(
       'DELETE',
     )
-  })
-})
-
-describe('which phones get typed actions', () => {
-  it('an old or unreported app does not (its extension drops what it cannot parse)', () => {
-    expect(appAnswersTypedActions('')).toBe(false)
-    expect(appAnswersTypedActions('0.1.104')).toBe(false)
-    expect(appAnswersTypedActions(TYPED_ACTIONS_MIN_APP_VERSION)).toBe(true)
-    expect(appAnswersTypedActions('0.2.0')).toBe(true)
   })
 })
 

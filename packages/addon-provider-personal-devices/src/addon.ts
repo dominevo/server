@@ -73,10 +73,10 @@ import { DOMINEVO_APP_KIND } from './notify/app-target-kind.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 import { personalDeviceRegistry } from './personal-device-registry.js'
 import { PersonalDeviceService } from './personal-device-service.js'
-import { moreRoutes } from './push/more-route.js'
+import { PUSH_DELIVERY_PREFIX, createPushDeliveryHandler } from './push/delivery-route.js'
 import { pushActionRoutes } from './push/push-action-route.js'
 import { newPushActionKey } from './push/push-action-token.js'
-import { MoreStore } from './push/more-store.js'
+import { PushDeliveryStore } from './push/delivery-store.js'
 import { PersonalPushService } from './push/personal-push-service.js'
 import { PushHubId, personalDevicePushHubRecordKinds } from './push/push-hub-id.js'
 import { personalDevicePushRecordKinds } from './push/push-record-kinds.js'
@@ -99,7 +99,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
 
   private service: PersonalDeviceService | null = null
   private push: PersonalPushService | null = null
-  private readonly moreStore = new MoreStore(() => Date.now())
+  /** The sealed full payload of each trimmed push, by delivery id (24 h, in memory). */
+  private readonly deliveryStore = new PushDeliveryStore(() => Date.now())
   /**
    * The HMAC key of the typed push actions (planning#1263): minted once, hidden state, a
    * keychain secret. Never an env var, never logged, never returned by a route.
@@ -259,6 +260,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     this.images = images
     await this.serveBucketAssets(images)
+    await this.servePushDeliveries()
     // A group deleted in core-notifier leaves its image behind: the next change of the instances
     // sweeps it (an event may be dropped; the sweep also runs at start and after every image change).
     const sweepOnChange = (): void => void images.sweep()
@@ -310,7 +312,6 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     const iconRoutes = buildAddonRouteProvider(PERSONAL_DEVICES_ROUTE_ID, [
       ...appKindIconRoutes([DOMINEVO_APP_KIND, BUCKET_TARGET_KIND]),
-      ...moreRoutes(this.moreStore, this.ctx.logger),
       ...pushActionRoutes({
         logger: this.ctx.logger,
         now: () => Date.now(),
@@ -371,6 +372,24 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         assets: images.assetStore,
         logger: this.ctx.logger,
       }),
+    })
+  }
+
+  /**
+   * `GET push/delivery/<deliveryId>`: the sealed full payload of a trimmed push, for the phone's
+   * device credential (planning#1285). Without a data plane a trimmed push is only trimmed.
+   */
+  private async servePushDeliveries(): Promise<void> {
+    const plane = this.ctx.dataPlane
+    if (plane === undefined) {
+      this.ctx.logger.warn('personal devices: no data plane, trimmed pushes cannot offer their full content')
+      return
+    }
+    await plane.serve({
+      prefix: PUSH_DELIVERY_PREFIX,
+      access: 'viewer',
+      deviceExtension: true,
+      handler: createPushDeliveryHandler({ store: this.deliveryStore, logger: this.ctx.logger }),
     })
   }
 
@@ -556,7 +575,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       now: () => Date.now(),
       actions: { key: () => this.pushActionKey() },
       more: {
-        store: this.moreStore,
+        store: this.deliveryStore,
         baseUrl: async () =>
           (await this.ctx.api.localNetwork.getAddresses.query()).roles.publicEndpoint.resolved,
       },

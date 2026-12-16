@@ -21,11 +21,6 @@ import {
 } from '@dominevo/types'
 import { identityOf } from '../buckets/bucket-fanout.js'
 import { personalDeviceError } from '../personal-device-errors.js'
-import {
-  AUDIO_MIN_APP_VERSION,
-  appAnswersTypedActions,
-  restrictForApp,
-} from './app-media-support.js'
 import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
 import {
   type BucketPushIdentity,
@@ -36,7 +31,7 @@ import {
   PayloadTooLargeError,
   buildRelayPush,
 } from './push-payload.js'
-import type { MoreStore } from './more-store.js'
+import type { PushDeliveryStore } from './delivery-store.js'
 import { signPushActionToken } from './push-action-token.js'
 import { pushExpirationOf } from './push-ttl.js'
 import type { PushRegistrationBody } from './push-record-kinds.js'
@@ -87,10 +82,10 @@ export interface PersonalPushPorts {
   now(): number
   /** The media of a test push, from the notification centre. Absent: every kind is refused. */
   readonly testMedia?: TestMediaProducer
-  /** Parks the full content of a trimmed push. Absent: a trimmed push is only trimmed. */
+  /** Keeps the full content of a trimmed push for its phone. Absent: a trimmed push is only trimmed. */
   readonly more?: {
-    readonly store: MoreStore
-    /** The hub's `publicEndpoint` base, or null; only an https hub address is used. */
+    readonly store: PushDeliveryStore
+    /** The hub's `publicEndpoint` base, or null; only an https hub address is used (typed actions post there). */
     baseUrl(): Promise<string | null>
   }
   /**
@@ -397,9 +392,9 @@ export class PersonalPushService {
 
   /**
    * The capability and hub of a phone that answers typed actions, or null: the notification has
-   * no typed action or no delivery id, the phone is older than the typed protocol, there is no
-   * https hub address, no owner, or the key is unavailable. Null means the URL buttons travel,
-   * as before; the reason is logged only when a typed action was lost to it.
+   * no typed action or no delivery id, there is no https hub address, no owner, or the key is
+   * unavailable. Null means the typed buttons ride as rule buttons by code when they have one;
+   * the reason is logged only when a typed action was lost to it.
    */
   private async typedAccess(
     deviceId: number,
@@ -411,14 +406,11 @@ export class PersonalPushService {
     if (actions === undefined || deliveryId === undefined) return null
     if (!(notification.actions ?? []).some((action) => action.typed !== undefined)) return null
     const fallback = (reason: string): null => {
-      this.ports.logger.info('personal device push: typed actions sent as URL buttons', {
+      this.ports.logger.info('personal device push: typed actions sent as rule buttons', {
         tags: { deviceId },
         meta: { reason },
       })
       return null
-    }
-    if (!appAnswersTypedActions(this.ports.device(deviceId)?.appVersion ?? '')) {
-      return fallback('app-too-old')
     }
     if (hub === null) return fallback('no-hub-address')
     const owner = await this.ports.ownerOf(deviceId)
@@ -468,7 +460,7 @@ export class PersonalPushService {
     if (origin === null && !this.noMoreBaseLogged) {
       this.noMoreBaseLogged = true
       this.ports.logger.info(
-        'personal device push: no public endpoint is set on the Network page; trimmed pushes cannot offer their full content',
+        'personal device push: no public endpoint is set on the Network page; typed actions cannot reach the hub',
         { tags: { deviceId } },
       )
     }
@@ -534,28 +526,19 @@ export class PersonalPushService {
       })
       return { status: 'push-lost', reason: row.body.lostReason ?? 'unknown' }
     }
-    const restricted = restrictForApp(notification, this.ports.device(deviceId)?.appVersion ?? '')
-    if (restricted.withheld.audio > 0 || restricted.withheld.overflow > 0) {
-      this.ports.logger.info(
-        'personal device push: media withheld, the registered app is older than the one that opens it',
-        {
-          tags: { deviceId },
-          meta: { ...restricted.withheld, needsApp: AUDIO_MIN_APP_VERSION },
-        },
-      )
-    }
     // A per-phone push says what KIND it is the same way a bucket push does.
     const identity =
       bucket ??
-      (restricted.notification.category === undefined
+      (notification.category === undefined
         ? undefined
-        : await this.categoryFaceFor(deviceId, restricted.notification.category))
+        : await this.categoryFaceFor(deviceId, notification.category))
     const moreBase = this.ports.more === undefined ? null : await this.moreBase(deviceId)
-    const typed = await this.typedAccess(deviceId, restricted.notification, moreBase)
+    const owner = await this.ports.ownerOf(deviceId)
+    const typed = await this.typedAccess(deviceId, notification, moreBase)
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
-        notification: restricted.notification,
+        notification: notification,
         publicKeyJwk: row.body.publicKeyJwk,
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,
@@ -563,11 +546,13 @@ export class PersonalPushService {
         ...(identity === undefined ? {} : { bucket: identity }),
         ...(this.ports.more === undefined
           ? {}
-          : { more: { store: this.ports.more.store, deviceId, baseUrl: moreBase } }),
+          : owner === null
+            ? {}
+            : { more: { store: this.ports.more.store, deviceId, ownerUserId: owner } }),
         ...(typed === null ? {} : { typed: typed.access }),
-        ...(restricted.notification.deliveryId === undefined
+        ...(notification.deliveryId === undefined
           ? {}
-          : { notificationId: restricted.notification.deliveryId }),
+          : { notificationId: notification.deliveryId }),
       })
     } catch (err: unknown) {
       const reason =
@@ -591,7 +576,9 @@ export class PersonalPushService {
           dropped: built.step.dropped,
           cut: built.cutMedia,
           fallback: built.fallback.parked,
-          ...(built.fallback.parked ? {} : { fallbackReason: built.fallback.reason }),
+          ...(built.fallback.parked
+            ? { fallbackPath: built.fallback.path }
+            : { fallbackReason: built.fallback.reason }),
         },
       })
     }

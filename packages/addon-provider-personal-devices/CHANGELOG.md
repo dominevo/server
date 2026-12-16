@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An app notification's full content, its media and its rule buttons are now opened with the phone's own device credential by id and code, instead of signed links
+
 ## [0.1.21] - 2026-12-16
 
 ### Changed

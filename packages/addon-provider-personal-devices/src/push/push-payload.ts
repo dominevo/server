@@ -10,9 +10,8 @@ import {
   type TypedPushAction,
 } from '@dominevo/types'
 import type { z } from 'zod'
-import { PERSONAL_DEVICES_ROUTE_ID } from '../notify/app-kind-icon.js'
-import { MORE_ROUTE_BASE } from './more-route.js'
-import { type MoreStore, newMoreRef } from './more-store.js'
+import { PUSH_DELIVERY_PREFIX, PUSH_DELIVERY_SEGMENT } from './delivery-route.js'
+import type { PushDeliveryStore } from './delivery-store.js'
 import { encryptWithPublicKey } from './envelope-encryptor.js'
 import { PUSH_EXPIRY_PLAIN_KEY, pushCollapseIdOf, pushExpirationOf } from './push-ttl.js'
 import type { RelayPayload } from './relay-client.js'
@@ -26,11 +25,17 @@ export const RELAY_PAYLOAD_BUDGET_BYTES = 3900
 export const NEUTRAL_ALERT_TITLE = 'Dominevo'
 const MAX_THREAD_ID_LENGTH = 128
 
-/** One action button as the phone's `ActionModel` reads it (`type`, `value`, `title`). */
+/**
+ * A rule button: no link on the wire. `c` is the code of the grant the hub holds for this button
+ * (the last path segment of the link the notifier would have been given); the phone runs it
+ * through the hub's action route with its device credential. `icon` is the button's
+ * `NotificationActionIcon` name.
+ */
 interface PlainAction {
-  readonly type: 'NAVIGATE' | 'BACKGROUND_CALL'
-  readonly value: string
+  readonly t: 'RULE'
+  readonly c: string
   readonly title: string
+  readonly icon?: string
   readonly destructive?: boolean
   readonly authenticationRequired?: boolean
 }
@@ -113,16 +118,27 @@ interface PlainPayload {
   readonly h?: string
   /** The capability of a typed action (`n` + person + expiry), one per notification. */
   readonly k?: string
-  /** Where the phone fetches the full content this trimmed push left out (one shot). */
+  /** The hub path the phone fetches the full content this trimmed push left out from, with its device credential. */
   readonly more?: string
   /** UTC epoch seconds after which the phone's extension drops this push (`apns-expiration`'s twin). */
   readonly [PUSH_EXPIRY_PLAIN_KEY]?: number
 }
 
+/** The code of a button: the grant id, the last path segment of its link. Empty is no code. */
+export function actionCodeOf(url: string): string | undefined {
+  const path = url.split('?')[0] ?? ''
+  const last = path.split('/').filter((segment) => segment.length > 0).pop()
+  if (last === undefined) return undefined
+  try {
+    return decodeURIComponent(last)
+  } catch {
+    return undefined
+  }
+}
+
 /**
- * Buttons stay signed, expiring links (the notifier does the same): a button that reaches its
- * url by navigation opens it, one that does not interrupt posts to it in the background.
- * A confirm button with an `unlock` url runs that url after the phone's own unlock.
+ * Rule buttons travel as a code, never a link; a typed action keeps `{t, v}`. A confirm button
+ * with an `unlock` variant sends the unlock grant and asks the phone to unlock first.
  */
 function actionsOf(
   notification: CanonicalNotification,
@@ -134,42 +150,20 @@ function actionsOf(
       actions.push(action.typed)
       continue
     }
-    if (action.unlock !== undefined) {
-      actions.push({
-        type: 'BACKGROUND_CALL',
-        value: `POST::${action.unlock.url}`,
-        title: action.label,
-        destructive: action.destructive === true,
-        authenticationRequired: true,
-      })
-    } else if (action.url !== undefined) {
-      actions.push(
-        action.mode === 'background'
-          ? {
-              type: 'BACKGROUND_CALL',
-              value: `POST::${action.url}`,
-              title: action.label,
-              destructive: action.destructive === true,
-            }
-          : {
-              type: 'NAVIGATE',
-              value: action.url,
-              title: action.label,
-              destructive: action.destructive === true,
-            },
-      )
-    }
+    const unlocked = action.unlock !== undefined
+    const url = unlocked ? action.unlock?.url : action.url
+    const code = url === undefined ? undefined : actionCodeOf(url)
+    if (code === undefined) continue
+    actions.push({
+      t: 'RULE',
+      c: code,
+      title: action.label,
+      ...(action.icon !== undefined ? { icon: action.icon } : {}),
+      ...(action.destructive === true ? { destructive: true } : {}),
+      ...(unlocked ? { authenticationRequired: true } : {}),
+    })
   }
   return actions
-}
-
-/** A live page is shown by the phone, so it must be a secure web page. Never fetched here. */
-function isHttpsUrl(url: string): boolean {
-  try {
-    return new URL(url).protocol === 'https:'
-  } catch {
-    return false
-  }
 }
 
 /** The `att` prefix of each media type. `live-grant` is written `LIVE_GRANT`, the phone's name for it. */
@@ -186,8 +180,6 @@ function attachmentsOf(notification: CanonicalNotification): string[] {
   const items: string[] = []
   for (const attachment of notification.attachments ?? []) {
     if (attachment.url === undefined) continue
-    const live = attachment.mediaType === 'live' || attachment.mediaType === 'live-grant'
-    if (live && !isHttpsUrl(attachment.url)) continue
     items.push(`${attPrefix(attachment.mediaType)}:${attachment.url}`)
   }
   return items
@@ -209,12 +201,17 @@ function keepFirstMedia(items: readonly string[], keep: number): string[] {
   })
 }
 
+/** A typed entry (`SNOOZE`, `DELETE`...) is answered by the hub's public route; a rule button is not. */
+function isTypedEntry(entry: PlainAction | TypedPlainAction): boolean {
+  return entry.t !== 'RULE'
+}
+
 /** Delete rides with the typed entries, never alone and never on a push the phone cannot answer. */
 function offersDelete(
   rulesAct: readonly (PlainAction | TypedPlainAction)[],
   typed: TypedActionAccess | undefined,
 ): boolean {
-  return typed !== undefined && rulesAct.some((a) => 't' in a)
+  return typed !== undefined && rulesAct.some(isTypedEntry)
 }
 
 /**
@@ -285,7 +282,7 @@ export function shrinkingSteps(
     ...(parts.att.length === 0 ? {} : { att: parts.att }),
     ...(parts.act.length === 0 ? {} : { act: parts.act }),
     // `h` and `k` ride with the typed entries only, so a step that sheds them sheds both.
-    ...(typed !== undefined && parts.act.some((a) => 't' in a) ? { h: typed.hub, k: typed.k } : {}),
+    ...(typed !== undefined && parts.act.some(isTypedEntry) ? { h: typed.hub, k: typed.k } : {}),
     ...(parts.tap && tap !== undefined ? { tap } : {}),
   })
   const body = notification.body
@@ -386,22 +383,24 @@ export interface BuiltRelayPush {
 
 /** `not-trimmed`: nothing to fall back from. */
 export type MoreFallback =
-  | { readonly parked: true; readonly url: string }
+  | { readonly parked: true; readonly path: string }
   | {
       readonly parked: false
-      readonly reason: 'not-trimmed' | 'no-store' | 'no-base' | 'too-big-with-link'
+      readonly reason: 'not-trimmed' | 'no-store' 
     }
 
-/** Where trimmed content is parked, and the hub address a phone fetches it from. */
+/** Where a trimmed push's full content is kept for its phone. */
 export interface MoreTarget {
-  readonly store: MoreStore
+  readonly store: PushDeliveryStore
   readonly deviceId: number
-  /** The hub's `publicEndpoint` base, an https origin; null = none usable. */
-  readonly baseUrl: string | null
+  /** The phone's owner: the only person the kept payload opens for. */
+  readonly ownerUserId: string
 }
 
-/** The route the phone fetches; the addon route prefix plus `/more/<ref>`. */
-export const MORE_URL_PREFIX = `/addon/${PERSONAL_DEVICES_ROUTE_ID}${MORE_ROUTE_BASE}/`
+/** The hub path of a delivery's full payload: the phone prepends the addon's route prefix. */
+export function deliveryPathOf(deliveryId: string): string {
+  return `${PUSH_DELIVERY_PREFIX}/${PUSH_DELIVERY_SEGMENT}/${deliveryId}`
+}
 
 /**
  * The OS groups a notification by `thread-id`: the bucket (a bucket push stays grouped by it), the
@@ -457,56 +456,38 @@ export async function buildRelayPush(input: {
   }
   if (notification.sound !== undefined) aps.sound = notification.sound
   const n = input.notificationId ?? randomUUID()
-  const base = input.more?.baseUrl
-  const ref = base == null ? undefined : newMoreRef()
-  const moreUrl =
-    ref === undefined || base == null
-      ? undefined
-      : `${base.replace(/\/+$/, '')}${MORE_URL_PREFIX}${ref}`
-  const attempt = async (withMore: boolean): Promise<BuiltRelayPush | null> => {
-    const url = withMore ? moreUrl : undefined
-    const steps = shrinkingSteps(notification, input.bucket, expiration, url, input.typed)
-    let fullSealed: string | undefined
-    for (const [index, shrink] of steps.entries()) {
-      const plain = shrink.plain
-      const trimStep = index
-      const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
-      if (index === 0) fullSealed = e
-      const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
-      if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > RELAY_PAYLOAD_BUDGET_BYTES) continue
-      let fallback: MoreFallback = { parked: false, reason: 'not-trimmed' }
-      if (trimStep > 0) {
-        if (input.more === undefined) fallback = { parked: false, reason: 'no-store' }
-        else if (moreUrl === undefined) fallback = { parked: false, reason: 'no-base' }
-        else if (url === undefined) fallback = { parked: false, reason: 'too-big-with-link' }
-        else if (ref === undefined || fullSealed === undefined) {
-          fallback = { parked: false, reason: 'no-base' }
-        } else {
-          input.more.store.park(ref, {
-            deviceId: input.more.deviceId,
-            sealed: fullSealed,
-            expiresAtMs: expiration * 1000,
-          })
-          fallback = { parked: true, url }
-        }
-      }
-      return {
-        fallback,
-        payload,
-        priority: notification.priority <= 2 ? 5 : 10,
-        expiration,
-        ...(collapseId === undefined ? {} : { collapseId }),
-        trimmed: trimStep > 0,
-        step: { name: shrink.name, dropped: shrink.dropped },
-        cutMedia: cutMediaOf(notification, trimStep),
+  const path = input.more === undefined ? undefined : deliveryPathOf(n)
+  const steps = shrinkingSteps(notification, input.bucket, expiration, path, input.typed)
+  let fullSealed: string | undefined
+  for (const [index, shrink] of steps.entries()) {
+    const e = await encryptWithPublicKey(JSON.stringify(shrink.plain), input.publicKeyJwk)
+    if (index === 0) fullSealed = e
+    const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
+    if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > RELAY_PAYLOAD_BUDGET_BYTES) continue
+    let fallback: MoreFallback = { parked: false, reason: 'not-trimmed' }
+    if (index > 0) {
+      if (input.more === undefined || path === undefined || fullSealed === undefined) {
+        fallback = { parked: false, reason: 'no-store' }
+      } else {
+        input.more.store.park({
+          deliveryId: n,
+          deviceId: input.more.deviceId,
+          ownerUserId: input.more.ownerUserId,
+          sealed: fullSealed,
+        })
+        fallback = { parked: true, path }
       }
     }
-    return null
+    return {
+      fallback,
+      payload,
+      priority: notification.priority <= 2 ? 5 : 10,
+      expiration,
+      ...(collapseId === undefined ? {} : { collapseId }),
+      trimmed: index > 0,
+      step: { name: shrink.name, dropped: shrink.dropped },
+      cutMedia: cutMediaOf(notification, index),
+    }
   }
-  const withLink = await attempt(true)
-  if (withLink !== null) return withLink
-  // The link itself can be what tips the last step over: a plain trim is better than a drop.
-  const plain = moreUrl === undefined ? null : await attempt(false)
-  if (plain !== null) return plain
   throw new PayloadTooLargeError()
 }

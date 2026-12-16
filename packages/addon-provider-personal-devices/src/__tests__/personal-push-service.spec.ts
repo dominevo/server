@@ -24,8 +24,7 @@ import {
   PersonalDeviceRegisterPushInputSchema,
 } from '@dominevo/types'
 import { personalDevicePushRecordKinds } from '../push/push-record-kinds.js'
-import { MoreStore } from '../push/more-store.js'
-import { TYPED_ACTIONS_MIN_APP_VERSION } from '../push/app-media-support.js'
+import { PushDeliveryStore } from '../push/delivery-store.js'
 import { newPushActionKey } from '../push/push-action-token.js'
 import { CallPushSender } from '../call/call-push-sender.js'
 import { PushRegistrationStore } from '../push/push-registration-store.js'
@@ -524,58 +523,31 @@ describe('send', () => {
   })
 })
 
-describe('media by app version (planning#1172)', () => {
+describe('media on every app push (planning#1285)', () => {
   const media = [
-    { mediaType: 'image' as const, url: 'https://hub.test/1.jpg' },
-    { mediaType: 'gif' as const, url: 'https://hub.test/2.gif' },
-    { mediaType: 'video' as const, url: 'https://hub.test/3.mp4' },
-    { mediaType: 'audio' as const, url: 'https://hub.test/4.m4a' },
-    { mediaType: 'image' as const, url: 'https://hub.test/5.jpg' },
-    { mediaType: 'image' as const, url: 'https://hub.test/6.jpg' },
-    { mediaType: 'live-grant' as const, url: 'https://hub.test/g' },
+    { mediaType: 'image' as const, url: 'media/rule:1/still' },
+    { mediaType: 'gif' as const, url: 'media/rule:1/gif' },
+    { mediaType: 'video' as const, url: 'media/rule:1/clip' },
+    { mediaType: 'audio' as const, url: 'media/rule:1/audio' },
+    { mediaType: 'image' as const, url: 'media/rule:1/still/1' },
+    { mediaType: 'live-grant' as const, url: 'live/17/rule:1' },
   ]
   const message = { body: 'Motion', format: 'text' as const, priority: 3, attachments: media }
 
-  async function attFor(version: string): Promise<{ att: unknown; world: World }> {
+  it.each(['', '0.1.82', '0.1.83'])('app version %j gets every entry as an id path', async (version) => {
     const world = await setup()
     world.appVersions.set(DEVICE, version)
     await world.service.registerPush(registerInput())
     await world.service.send(DEVICE, message)
     const request = world.relay.send.mock.calls[0]?.[0]
-    return { att: openEnvelope(String(request?.payload.e), key.privateKey).att, world }
-  }
-
-  it('an app below 0.1.83 gets four media and no audio, and the log says what was withheld', async () => {
-    const { att, world } = await attFor('0.1.82')
-    expect(att).toEqual([
-      'IMAGE:https://hub.test/1.jpg',
-      'GIF:https://hub.test/2.gif',
-      'VIDEO:https://hub.test/3.mp4',
-      'IMAGE:https://hub.test/5.jpg',
-      'LIVE_GRANT:https://hub.test/g',
-    ])
-    const call = world.logger.info.mock.calls.find((c) => String(c[0]).includes('withheld'))
-    expect(call?.[1]).toMatchObject({
-      tags: { deviceId: DEVICE },
-      meta: { audio: 1, overflow: 1, needsApp: '0.1.83' },
-    })
-  })
-
-  it.each(['', 'dev-build'])('an app version %j counts as old', async (version) => {
-    const { att } = await attFor(version)
-    expect(JSON.stringify(att)).not.toContain('AUDIO:')
-  })
-
-  it('0.1.83 gets the audio and up to eight media, with no withheld line', async () => {
-    const { att, world } = await attFor('0.1.83')
-    expect(att).toEqual([
-      'IMAGE:https://hub.test/1.jpg',
-      'GIF:https://hub.test/2.gif',
-      'VIDEO:https://hub.test/3.mp4',
-      'AUDIO:https://hub.test/4.m4a',
-      'IMAGE:https://hub.test/5.jpg',
-      'IMAGE:https://hub.test/6.jpg',
-      'LIVE_GRANT:https://hub.test/g',
+    const plain = openEnvelope(String(request?.payload.e), key.privateKey)
+    expect(plain.att).toEqual([
+      'IMAGE:media/rule:1/still',
+      'GIF:media/rule:1/gif',
+      'VIDEO:media/rule:1/clip',
+      'AUDIO:media/rule:1/audio',
+      'IMAGE:media/rule:1/still/1',
+      'LIVE_GRANT:live/17/rule:1',
     ])
     expect(logged(world)).not.toContain('withheld')
   })
@@ -1602,7 +1574,6 @@ describe('typed actions or URL buttons (planning#1263)', () => {
   const HUB_URL = 'https://hub.example.com:4443'
 
   interface Setup {
-    version?: string
     hub?: string | null
     key?: string | null
     deliveryId?: boolean
@@ -1612,12 +1583,11 @@ describe('typed actions or URL buttons (planning#1263)', () => {
   ): Promise<{ plain: ReturnType<typeof openEnvelope>; world: World }> {
     const world = await setup(undefined, {
       more: {
-        store: new MoreStore(() => T0),
+        store: new PushDeliveryStore(() => T0),
         baseUrl: async () => (over.hub === undefined ? HUB_URL : over.hub),
       },
       actions: { key: async () => (over.key === undefined ? newPushActionKey() : over.key) },
     })
-    world.appVersions.set(DEVICE, over.version ?? TYPED_ACTIONS_MIN_APP_VERSION)
     await world.service.registerPush(registerInput())
     const { deliveryId: _unused, ...rest } = message
     await world.service.send(DEVICE, over.deliveryId === false ? rest : message)
@@ -1630,27 +1600,26 @@ describe('typed actions or URL buttons (planning#1263)', () => {
     expect(plain.act).toEqual([{ t: 'SNOOZE', v: 30 }, { t: 'DELETE' }])
     expect(plain.h).toBe(HUB_URL)
     expect(typeof plain.k).toBe('string')
-    expect(logged(world)).not.toContain('sent as URL buttons')
+    expect(logged(world)).not.toContain('sent as rule buttons')
   })
 
   it.each([
-    ['app-too-old', { version: '0.1.104' }],
     ['no-hub-address', { hub: null }],
     ['no-hub-address', { hub: 'http://hub.example.com' }],
     ['no-key', { key: null }],
   ] as const)('%s: URL buttons and the logged reason', async (reason, over) => {
     const { plain, world } = await actFor(over)
-    expect(JSON.stringify(plain.act)).toContain('BACKGROUND_CALL')
-    expect(JSON.stringify(plain.act)).not.toContain('"t":')
+    expect(plain.act).toEqual([expect.objectContaining({ t: 'RULE', c: 'snooze-30' })])
+    expect(JSON.stringify(plain.act)).not.toContain('https://')
     expect(plain.h).toBeUndefined()
     expect(plain.k).toBeUndefined()
-    const line = world.logger.info.mock.calls.find((c) => String(c[0]).includes('as URL buttons'))
+    const line = world.logger.info.mock.calls.find((c) => String(c[0]).includes('as rule buttons'))
     expect(line?.[1]).toMatchObject({ tags: { deviceId: DEVICE }, meta: { reason } })
   })
 
   it('no delivery id: URL buttons, nothing to address', async () => {
     const { plain } = await actFor({ deliveryId: false })
-    expect(JSON.stringify(plain.act)).toContain('BACKGROUND_CALL')
+    expect(plain.act).toEqual([expect.objectContaining({ t: 'RULE', c: 'snooze-30' })])
     expect(plain.k).toBeUndefined()
   })
 })
