@@ -87,7 +87,11 @@ export function createLiveExchangeHandler(deps: {
       if (base === null) return refuse(503, 'no-public-endpoint')
       let minted: LiveViewMintResult
       try {
-        minted = await deps.ports.mint({ cameraDeviceId: cameraId, subjectUserId: caller.userId })
+        minted = await deps.ports.mint({
+          cameraDeviceId: cameraId,
+          subjectUserId: caller.userId,
+          talk: true,
+        })
       } catch (err: unknown) {
         return refuse(503, 'mint-failed', { error: messageOf(err) })
       }

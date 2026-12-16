@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The live view opened from a notification can talk back on a camera with two-way audio, when you may talk on it
+
 ## [0.1.63] - 2026-12-16
 
 ### Changed

@@ -72,6 +72,12 @@ export type DeviceTokenRevokeResult = z.infer<typeof DeviceTokenRevokeResultSche
 export const LiveViewMintInputSchema = z.object({
   cameraDeviceId: z.number().int().nonnegative(),
   subjectUserId: z.string().min(1),
+  /**
+   * The caller wants talk-back on this view. The hub grants it only when the camera has
+   * two-way audio AND the subject may talk on it; otherwise the token is minted without it
+   * (the view still works), never refused.
+   */
+  talk: z.boolean(),
 })
 export type LiveViewMintInput = z.infer<typeof LiveViewMintInputSchema>
 

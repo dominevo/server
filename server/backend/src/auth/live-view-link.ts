@@ -4,7 +4,8 @@
  * `auth.mintToken` needs a login session; the exchange route of a notification
  * holds none, only a one-shot grant. This is the one place that turns that
  * grant into a credential, and it can only make ONE shape: a `share-view` /
- * `grid-view` scope over one device, `talk` absent, ten minutes. The subject is
+ * `grid-view` scope over one device, ten minutes, `talk` only when the caller asked for it, the camera has two-way
+ * audio and the user may talk on it. The subject is
  * the notification's recipient, so the verifier cuts the token to what that
  * user may see and ends it with the user.
  */
@@ -27,6 +28,10 @@ export interface LiveViewLinkDeps {
   readonly tokens: Pick<CredentialTokenService, 'mint'>
   /** Is this user id an enabled user right now (fail closed). */
   readonly liveUser: (userId: string) => Promise<boolean>
+  /** Does the camera support two-way audio (the `two-way-audio` feature the app shows intercom by). */
+  readonly cameraHasTwoWayAudio: (deviceId: number) => Promise<boolean>
+  /** May this user talk on this camera, by the authority that gates `intercom.startSession`. */
+  readonly subjectMayTalk: (userId: string, deviceId: number) => Promise<boolean>
   readonly now?: () => number
   readonly logger?: IScopedLogger
 }
@@ -35,6 +40,35 @@ export function createLiveViewLinkProvider(
   deps: LiveViewLinkDeps,
 ): Pick<ILiveViewLinkProvider, 'mint'> {
   const now = deps.now ?? Date.now
+  /** Talk is granted only when both hold; a failed read withholds it (fail closed), never refuses the view. */
+  const talkDecision = async (input: LiveViewMintInput): Promise<boolean> => {
+    const tags = { deviceId: input.cameraDeviceId }
+    try {
+      if (!(await deps.cameraHasTwoWayAudio(input.cameraDeviceId))) {
+        deps.logger?.info('live view token minted without talk — the camera has no two-way audio', {
+          tags,
+        })
+        return false
+      }
+      if (!(await deps.subjectMayTalk(input.subjectUserId, input.cameraDeviceId))) {
+        deps.logger?.info(
+          'live view token minted without talk — the user is not allowed to talk on it',
+          {
+            tags,
+          },
+        )
+        return false
+      }
+    } catch (err) {
+      deps.logger?.warn('live view token minted without talk — the talk checks could not be read', {
+        tags,
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return false
+    }
+    deps.logger?.info('live view token minted with talk granted', { tags })
+    return true
+  }
   return {
     async mint(input: LiveViewMintInput): Promise<LiveViewMintResult> {
       const tags = { deviceId: input.cameraDeviceId }
@@ -44,6 +78,7 @@ export function createLiveViewLinkProvider(
         })
         return { status: 'refused', reason: 'no-access' }
       }
+      const talk = input.talk && (await talkDecision(input))
       const scopes: readonly CredentialScope[] = [
         {
           type: 'share-view',
@@ -51,6 +86,7 @@ export function createLiveViewLinkProvider(
             kind: 'grid-view',
             deviceIds: [input.cameraDeviceId],
             control: true,
+            ...(talk ? { talk: true } : {}),
           },
         },
       ]

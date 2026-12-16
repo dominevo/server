@@ -102,6 +102,7 @@ import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
 import { createDeviceCredentialProvider } from './auth/device-credential.js'
 import { createLiveViewLinkProvider } from './auth/live-view-link.js'
+import { createLiveViewTalkPorts } from './auth/live-view-talk-ports.js'
 import {
   createCameraControlsProvider,
   subjectLookup,
@@ -800,6 +801,13 @@ async function bootstrap() {
     ...createLiveViewLinkProvider({
       tokens: credentialTokenService,
       liveUser: liveUserCheck(capabilityRegistry),
+      ...createLiveViewTalkPorts({
+        deviceManager: () =>
+          capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
+        users: () =>
+          capabilityRegistry.getSingleton<IUserManagementProvider>('user-management') ?? null,
+        lookup: makeDeviceScopeLookup(addonRegistry, null),
+      }),
       logger: loggingService.createLogger('live-view'),
     }),
     // The device credential of a phone's native extensions (planning#1285).
