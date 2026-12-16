@@ -8,7 +8,7 @@ import type { Readable } from 'node:stream'
  * writing resets the connection and it never sees the answer).
  */
 /** How much of a drained body is discarded before the stream is destroyed after all. */
-export const ARTIFACT_DRAIN_EXTRA_BYTES = 1024 * 1024
+export const ARTIFACT_DRAIN_EXTRA_BYTES: number = 1024 * 1024
 
 export type OverflowMode = 'destroy' | 'drain'
 
