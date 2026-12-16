@@ -715,6 +715,39 @@ describe('an occupancy edge that owns nobody falls back to a photograph of the c
     expect(h.sends[0]?.notification.attachments).toBeUndefined()
   })
 
+  it('an ARRIVAL that owns nobody is a ring still at the moment it was observed, never a live photo', async () => {
+    // A parked member owns no track media; the commit comes a sustain window
+    // (here ~29 s) after the read that saw the arrival, and the live camera
+    // by then shows the car somewhere else.
+    const OBSERVED = NOW - 29_000
+    h = await boot(new Map(), [occupancyRule()], camera, pastRing)
+
+    h.center.observeOccupancy(CAMERA, { ...parkedSnapshot([], OBSERVED), ts: OBSERVED })
+    h.center.observeOccupancy(CAMERA, { ...parkedSnapshot(['car'], OBSERVED), ts: OBSERVED })
+    await vi.waitFor(() => expect(h.sends).toHaveLength(1), { timeout: 8_000 })
+
+    expect(h.pastStills).toEqual([{ deviceId: CAMERA, atMs: OBSERVED }])
+    expect(h.snapshots).toEqual([])
+    const line = h.lines.find((l) => l.message.startsWith('occupancy arrival still'))
+    expect(line?.level).toBe('info')
+    expect(line?.tags).toEqual({ deviceId: CAMERA })
+    expect(line?.meta?.['source']).toBe('ring@observedAt')
+  })
+
+  it('an ARRIVAL with no ring still to cut falls back to the live photo and says why', async () => {
+    h = await boot(new Map(), [occupancyRule()], camera)
+
+    h.center.observeOccupancy(CAMERA, snapshot([]))
+    h.center.observeOccupancy(CAMERA, snapshot(['stationary:car']))
+    await vi.waitFor(() => expect(h.sends).toHaveLength(1), { timeout: 8_000 })
+
+    expect(h.snapshots.length).toBe(1)
+    const line = h.lines.find((l) => l.message.startsWith('occupancy arrival still'))
+    expect(line?.tags).toEqual({ deviceId: CAMERA })
+    expect(line?.meta?.['source']).toBe('live')
+    expect(line?.meta?.['reason']).toBe('no-ring-still')
+  })
+
   it('a camera that does not answer costs the picture, never the notification', async () => {
     // An ARRIVAL that owns nobody (every member parked) is still photographed
     // live — the subject is there now. Only a departure moved to the ring.

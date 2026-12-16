@@ -566,9 +566,41 @@ export function occupancyStillOwner(
     if (!edge.occupied) host.registerDepartureFallback(shelf, edge, edge.mediaTrackId)
     return undefined
   }
-  return edge.occupied
-    ? shelf.capture(edge.deviceId, edge.timestamp, 'occupancy')
-    : host.departureStillOwner(shelf, edge)
+  return edge.occupied ? arrivalStillOwner(host, shelf, edge) : host.departureStillOwner(shelf, edge)
+}
+/**
+ * The picture of an arrival that owns no track (every member is a parked
+ * entry). The edge commits a sustain window after the read that saw the
+ * arrival, so a LIVE photo at the commit shows the scene a whole window later
+ * (a car already parked somewhere else). Dated from the ring at the moment the
+ * subject was observed, exactly like a departure's; the live photo remains only
+ * for an arrival that cannot be dated or a node with no ring still, and the log
+ * names which source the picture came from and why.
+ */
+function arrivalStillOwner(
+  host: OccupancyWatchHost,
+  shelf: NcStillShelf,
+  edge: OccupancyEdge,
+): string {
+  const observedAt = edge.observedAt
+  const zoneId = edge.zoneId ?? '@frame'
+  if (observedAt !== undefined && shelf.canCapturePast()) {
+    host.logger.info('occupancy arrival still: cut from the ring at the observed moment', {
+      tags: { deviceId: edge.deviceId },
+      meta: { source: 'ring@observedAt', zoneId, observedAt, committedAt: edge.timestamp },
+    })
+    return shelf.capture(edge.deviceId, observedAt, 'occupancy', 'past')
+  }
+  host.logger.info('occupancy arrival still: live photo at the commit', {
+    tags: { deviceId: edge.deviceId },
+    meta: {
+      source: 'live',
+      reason: observedAt === undefined ? 'moment-unknown' : 'no-ring-still',
+      zoneId,
+      committedAt: edge.timestamp,
+    },
+  })
+  return shelf.capture(edge.deviceId, edge.timestamp, 'occupancy')
 }
 /** Would an enabled rule fire on THIS edge and want a still? (In-memory rule
  *  mirror — not a fallible read, D49.) */
