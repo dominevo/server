@@ -5,6 +5,7 @@ import * as path from 'node:path'
 import { afterEach, beforeEach, describe, it, expect } from 'vitest'
 import type { IScopedLogger } from '@dominevo/types'
 import {
+  CLOUDFLARED_SHA256,
   DEFAULT_CLOUDFLARED_VERSION,
   MIN_CLOUDFLARED_VERSION,
   cloudflaredAsset,
@@ -32,15 +33,19 @@ describe('cloudflaredAsset', () => {
     })
   })
 
-  it('maps darwin to a .tgz archive (arm64 falls back to amd64 via Rosetta)', () => {
+  it('maps darwin to a .tgz archive, native build per arch (no Rosetta)', () => {
     expect(cloudflaredAsset('darwin', 'x64')).toEqual({
       fileName: 'cloudflared-darwin-amd64.tgz',
       isArchive: true,
     })
     expect(cloudflaredAsset('darwin', 'arm64')).toEqual({
-      fileName: 'cloudflared-darwin-amd64.tgz',
+      fileName: 'cloudflared-darwin-arm64.tgz',
       isArchive: true,
     })
+    for (const arch of ['x64', 'arm64']) {
+      const { fileName } = cloudflaredAsset('darwin', arch)
+      expect(CLOUDFLARED_SHA256['2026.10.5']?.[fileName]).toMatch(/^[0-9a-f]{64}$/)
+    }
   })
 
   it('maps win32 to a .exe', () => {

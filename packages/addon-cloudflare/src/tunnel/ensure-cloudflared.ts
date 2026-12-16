@@ -48,7 +48,7 @@ export type ChecksumTable = Readonly<Record<string, Readonly<Record<string, stri
 /**
  * SHA-256 of the pinned release's assets, shipped as constants (not fetched
  * from the release notes: the notes list the darwin `.tgz` with a hash that
- * does not match the downloadable archive, and a fetch adds a second network
+ * may not match the downloadable archive, and a fetch adds a second network
  * dependency on the provisioning path). Taken from the GitHub release asset
  * digests and checked against downloaded bytes. A version not listed here is
  * refused.
@@ -60,6 +60,8 @@ export const CLOUDFLARED_SHA256: ChecksumTable = {
     'cloudflared-linux-arm': 'a018911e1bbfd739937f3011f589e9e73245baeee14742f8b3413472bb007adc',
     'cloudflared-darwin-amd64.tgz':
       '6699392fed92367808c248c2d90bed66e49bbf66e1b4ee3e4141230f3f7391b3',
+    'cloudflared-darwin-arm64.tgz':
+      '184c7d4f5f977348243a6d7ca8f6cf6073b9b2746cfe8c1fe15aa59e9a522bf0',
     'cloudflared-windows-amd64.exe':
       'db4e4c413612a0916f3e1679d3caaf376f94911952d163028fb726fb2e0516a9',
   },
@@ -88,11 +90,9 @@ export function cloudflaredAsset(platform: NodeJS.Platform, arch: string): Cloud
       // Bare ELF binary.
       return { fileName: `cloudflared-linux-${a}`, isArchive: false }
     case 'darwin':
-      // macOS ships only a .tgz (and only amd64; arm64 runs it via Rosetta).
-      return {
-        fileName: `cloudflared-darwin-${a === 'arm64' ? 'amd64' : a}.tgz`,
-        isArchive: true,
-      }
+      // macOS ships a .tgz per arch; the native build runs without Rosetta
+      // (the amd64 one fails "bad CPU type in executable" on a bare arm64 Mac).
+      return { fileName: `cloudflared-darwin-${a}.tgz`, isArchive: true }
     case 'win32':
       return { fileName: `cloudflared-windows-${a}.exe`, isArchive: false }
     default:
