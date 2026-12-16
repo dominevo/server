@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A camera whose Object detection switch is off no longer opens a detection session on motion, so it stops counting in the cluster's running sessions and no longer blocks the node benchmark preflight
+- The web viewer ships 0.1.112.
 
 ## [0.1.130] - 2026-12-15
 
