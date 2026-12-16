@@ -22,8 +22,9 @@ import { createWatchLiveSessions, type WatchLiveSessions } from './watch-live-se
 
 /** What the plane needs from the broker manager. */
 export interface WatchLiveManagerPort {
-  acquireJpegFrames(request: JpegFrameRequest): Promise<JpegFrameHandle>
-  releaseEgressTranscode(input: { pipelineKey: string }): Promise<unknown>
+  /** The picture, produced here or relayed from the node that holds the camera's source. */
+  acquireWatchFrames(request: JpegFrameRequest): Promise<JpegFrameHandle>
+  releaseWatchFrames(pipelineKey: string): Promise<unknown>
   setWatchViewerCounts(counts: (() => ViewerCounts) | null): void
 }
 
@@ -45,8 +46,8 @@ export async function serveWatchLive(
   }
   const sessions = createWatchLiveSessions({
     logger: logger.child('watch-live'),
-    acquire: (request) => manager.acquireJpegFrames(request),
-    release: (pipelineKey) => manager.releaseEgressTranscode({ pipelineKey }),
+    acquire: (request) => manager.acquireWatchFrames(request),
+    release: (pipelineKey) => manager.releaseWatchFrames(pipelineKey),
   })
   try {
     await dataPlane.serve({

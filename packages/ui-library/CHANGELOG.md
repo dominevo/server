@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Viewers without administrator rights no longer trigger a denied camera-metrics request on every camera tile
+### Added
+
+- The generated system hooks gain the stream-broker offerJpegRelay mutation
+
 ### Removed
 
 - The generated system hooks drop the removed getJpegLiveGrant method

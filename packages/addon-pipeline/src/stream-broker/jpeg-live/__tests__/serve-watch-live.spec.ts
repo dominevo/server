@@ -22,8 +22,8 @@ function logger(): IScopedLogger {
 function manager(): WatchLiveManagerPort & { tally: (() => ReadonlyMap<number, number>) | null } {
   const m = {
     tally: null as (() => ReadonlyMap<number, number>) | null,
-    acquireJpegFrames: async () => ({ pipelineKey: 'k', plane: new JpegFramePlane() }),
-    releaseEgressTranscode: async () => undefined,
+    acquireWatchFrames: async () => ({ pipelineKey: 'k', plane: new JpegFramePlane() }),
+    releaseWatchFrames: async () => undefined,
     setWatchViewerCounts(counts: (() => ReadonlyMap<number, number>) | null) {
       m.tally = counts
     },

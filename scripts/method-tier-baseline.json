@@ -1483,6 +1483,7 @@
   "streamBroker.listAllProfileSlots": "protected",
   "streamBroker.listClients": "protected",
   "streamBroker.listRecentWebrtcConnectFailures": "protected",
+  "streamBroker.offerJpegRelay": "admin",
   "streamBroker.previewDerivedEncode": "protected",
   "streamBroker.probeStream": "admin",
   "streamBroker.produceEventMedia": "admin",

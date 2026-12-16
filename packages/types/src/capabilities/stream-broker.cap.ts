@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { EncodeProfileSchema } from '../encode-profile.js'
+import { NodeStreamOfferSchema } from '../interfaces/addon-node-streams.js'
 import {
   type CapabilityDefinition,
   event,
@@ -276,6 +277,42 @@ export const LiveViewerCountSchema = z.object({
   viewers: z.number().int().positive(),
 })
 export type LiveViewerCount = z.infer<typeof LiveViewerCountSchema>
+
+/** What `ctx.nodeStreams` calls the purpose of a JPEG relay session. */
+export const JPEG_RELAY_PURPOSE = 'jpeg-relay'
+
+/** Why a node cannot produce a relayed JPEG picture (the broker's own refusal vocabulary). */
+export const JPEG_RELAY_REFUSAL_REASONS = [
+  'battery-asleep',
+  'battery-unavailable',
+  'no-source',
+  'source-unavailable',
+  'producer-failed',
+  'capacity',
+] as const
+export const JpegRelayRefusalReasonSchema = z.enum(JPEG_RELAY_REFUSAL_REASONS)
+export type JpegRelayRefusalReason = z.infer<typeof JpegRelayRefusalReasonSchema>
+
+/** One picture stream the hub wants a node to cut and relay (the key of the node's JPEG child). */
+export const JpegRelayOfferInputSchema = z.object({
+  deviceId: z.number().int().positive(),
+  slot: CamProfileSchema,
+  width: z.number().int().positive(),
+  fps: z.number().int().positive(),
+  /** Only an explicit live ask may wake a sleeping battery camera. */
+  liveIntent: z.boolean(),
+})
+export type JpegRelayOfferInput = z.infer<typeof JpegRelayOfferInputSchema>
+
+export const JpegRelayOfferReplySchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('offer'), offer: NodeStreamOfferSchema }),
+  z.object({
+    status: z.literal('refused'),
+    reason: JpegRelayRefusalReasonSchema,
+    detail: z.string(),
+  }),
+])
+export type JpegRelayOfferReply = z.infer<typeof JpegRelayOfferReplySchema>
 
 export const PlaceholderReasonSchema = z.enum([
   'reconnecting',
@@ -822,6 +859,19 @@ export const streamBrokerCapability = {
      * counter to leak. It covers the sessions THIS provider serves; a node
      * with its own stream-broker is asked with a `nodeId` pin.
      */
+    /**
+     * The node that holds a camera's source cuts its JPEG picture and OFFERS it
+     * to the hub as a node stream (D1172), so a watch of an agent-owned camera
+     * pulls small frames, never the video. The node acquires the picture first —
+     * a refusal (a sleeping battery camera, no source, the ffmpeg budget) is the
+     * reply, named — and the offer is opened by the hub's own broker through
+     * `ctx.nodeStreams.open`. Frames are length-prefixed JPEGs, the latest only;
+     * a frame the link has not drained is dropped, never queued.
+     */
+    offerJpegRelay: method(JpegRelayOfferInputSchema, JpegRelayOfferReplySchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
     getLiveViewerCounts: method(z.void(), z.array(LiveViewerCountSchema).readonly(), {
       role: 'baseline',
     }),

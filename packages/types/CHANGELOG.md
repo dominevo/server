@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The WebRTC session debug answer carries the receiver's bandwidth estimate (receiverEstimateKbps)
+### Added
+
+- The stream-broker capability gains offerJpegRelay (a node offers its JPEG picture of a camera to the hub as a node stream)
+
 ### Changed
 
 - A data plane can declare deviceGate 'live-media': the hub then serves it only to callers a WebRTC live view would serve, per camera and per request.

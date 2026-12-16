@@ -371,6 +371,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     // The bare node id pins the egress transcode's `decoder.getInfo` read to
     // THIS node's probe (an unpinned singleton call could answer for another).
     this.brokerManager.setApiAccess(this.ctx.api, localNodeId, this.ctx.kernel.hwaccel)
+    this.brokerManager.setNodeStreams(this.ctx.nodeStreams)
     // A DEVICE-scoped cap is read through the device proxy, not through a
     // system route: `listSignals` takes no deviceId because the proxy already
     // is the device. Injected rather than reached for, so the manager keeps

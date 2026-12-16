@@ -197,7 +197,6 @@
 | `cameraStreams.getRtspEntries` | query | protected | camera-streams |
 | `cameraStreams.getProfileRtspEntries` | query | protected | camera-streams |
 | `cameraStreams.pickStream` | query | protected | camera-streams |
-| `cameraStreams.getJpegLiveGrant` | query | protected | camera-streams |
 | `carbonMonoxide.getStatus` | query | protected | carbon-monoxide (auto) |
 | `climateControl.getStatus` | query | protected | climate-control (auto) |
 | `climateControl.setMode` | mutation | protected | climate-control |
@@ -1610,6 +1609,7 @@
 | `streamBroker.previewDerivedEncode` | query | protected | stream-broker |
 | `streamBroker.probeStream` | mutation | admin | stream-broker |
 | `streamBroker.listClients` | query | protected | stream-broker |
+| `streamBroker.offerJpegRelay` | mutation | admin | stream-broker |
 | `streamBroker.getLiveViewerCounts` | query | protected | stream-broker |
 | `streamBroker.listRecentWebrtcConnectFailures` | query | protected | stream-broker |
 | `streamBroker.killClient` | mutation | admin | stream-broker |
@@ -2434,7 +2434,7 @@
 
 ### `camera-streams` → `cameraStreams.*`
 
-- **Source:** `packages/types/src/capabilities/camera-streams.cap.ts:211`
+- **Source:** `packages/types/src/capabilities/camera-streams.cap.ts:209`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** runtimeState · wrapper(defaultActive)
 - **Provider interface:** `ICameraStreamsProvider`
@@ -2448,7 +2448,6 @@
 | getRtspEntries | `cameraStreams.getRtspEntries` | query | protected | `{ deviceId: number; hostname?: string }` | `RtspRestreamEntrySchema[]` |
 | getProfileRtspEntries | `cameraStreams.getProfileRtspEntries` | query | protected | `{ deviceId: number; hostname?: string }` | `ProfileRtspEntrySchema[]` |
 | pickStream | `cameraStreams.pickStream` | query | protected | `{ deviceId: number; requirements: { acceptCodecs?: StreamCodecSchema[]; minHeight?: number; maxHeight?: number; minWidth?: number; excludeDerived?: boolean; requireSiblingCodec?: StreamCodecSchema[]; allowTranscode?: boolean; requireProfileBound?: boolean }; preferences?: { preferredProviders?: string[]; resolutionPreference?: "highest" \| "lowest"; targetHeight?: number } }` | `PickedCamStreamSchema \| null` |
-| getJpegLiveGrant | `cameraStreams.getJpegLiveGrant` | query | protected | `JpegLiveGrantRequestSchema` | `JpegLiveGrantSchema` |
 
 ### `carbon-monoxide` → `carbonMonoxide.*`
 
@@ -5626,7 +5625,7 @@
 
 ### `stream-broker` → `streamBroker.*`
 
-- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:495`
+- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:532`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** exposesDeviceSettings
 - **Provider interface:** `IStreamBrokerProvider`
@@ -5652,6 +5651,7 @@
 | previewDerivedEncode | `streamBroker.previewDerivedEncode` | query | protected | `{ deviceId: number; profile: { video: { codec: "h264" \| "h265" \| "copy" \| "source"; profile?: "baseline" \| "main" \| "high"; level?: string; width?: number; height?: number; fps?: number; bitrateKbps?: number; gopFrames?: number; bf?: number; preset?: "ultrafast" \| "superfast" \| "veryfast" \| "faster" \| "fast" \| "medium"; tune?: "zerolatency" \| "film" \| "animation"; singleSlicePerFrame?: boolean }; audio: "passthrough" \| { codec: "opus" \| "aac" \| "pcmu" \| "pcma" \| "copy" \| "none"; bitrateKbps?: number; sampleRateHz?: number; channels?: 1 \| 2 }; inputArgs?: string[]; outputArgs?: string[] }; source?: DerivedSourceRefSchema }` | `PreviewDerivedEncodeResultSchema` |
 | probeStream | `streamBroker.probeStream` | mutation | admin | `{ brokerId: string }` | `{ probed: boolean; summary: string }` |
 | listClients | `streamBroker.listClients` | query | protected | `{ brokerId: string }` | `BrokerClientsSchema` |
+| offerJpegRelay | `streamBroker.offerJpegRelay` | mutation | admin | `JpegRelayOfferInputSchema` | `JpegRelayOfferReplySchema` |
 | getLiveViewerCounts | `streamBroker.getLiveViewerCounts` | query | protected | `void` | `LiveViewerCountSchema[]` |
 | listRecentWebrtcConnectFailures | `streamBroker.listRecentWebrtcConnectFailures` | query | protected | `void` | `recentWebrtcConnectFailureSchema[]` |
 | killClient | `streamBroker.killClient` | mutation | admin | `{ brokerId: string; channel: "rtsp" \| "audio"; handle: string }` | `{ killed: boolean }` |

@@ -37,7 +37,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `camera-credentials` | 2 | ✓ | — | — | — | — |
 | `camera-grid-layout` | 5 | — | — | — | — | `camera-grid` |
 | `camera-pipeline-config` | 3 | — | — | — | — | `pipeline-orchestrator` |
-| `camera-streams` | 6 | — | ✓ | none | — | `stream-broker` |
+| `camera-streams` | 5 | — | ✓ | none | — | `stream-broker` |
 | `carbon-monoxide` | 1 | ✓ | ✓ | 1 series | — | — |
 | `climate-control` | 9 | ✓ | ✓ | 6 series | — | `bosch-homecom` |
 | `color` | 2 | ✓ | ✓ | none | — | — |
@@ -263,7 +263,7 @@ Singleton or collection providers, addressed without a device.
 | `storage-migration` | 12 | — | — | — | — | `storage-orchestrator` |
 | `storage-occupancy` | 1 | — | — | — | ✓ | `recorder` `pipeline-analytics` |
 | `storage-provider` | 16 | — | — | — | ✓ | `sftp-storage` `s3-storage` `webdav-storage` `smb-storage` `filesystem-storage` |
-| `stream-broker` | 40 | — | — | — | — | `stream-broker` |
+| `stream-broker` | 41 | — | — | — | — | `stream-broker` |
 | `system` | 17 | — | — | — | — | — |
 | `tags` | 8 | — | — | — | — | `core-blocks` |
 | `template` | 5 | — | — | — | — | `core-blocks` |

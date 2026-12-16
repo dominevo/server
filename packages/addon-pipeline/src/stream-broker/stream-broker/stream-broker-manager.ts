@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import type {
   AddonApi,
+  AddonNodeStreams,
   BrokerStats,
   DerivedSourceProbe,
   PreviewDerivedEncodeResult,
@@ -57,6 +58,8 @@ import {
   errMsg,
   type HwAccelCache,
   isEvent,
+  type JpegRelayOfferInput,
+  type JpegRelayOfferReply,
   makeProfileBrokerId,
   makeSourceBrokerId,
   nodePin,
@@ -67,6 +70,8 @@ import {
 import type { ChildCostRegistry } from '@dominevo/types/node'
 import { z } from 'zod'
 import { mergeViewerCounts, type ViewerCounts } from '../live-viewers.js'
+import { createJpegRelayClient, type JpegRelayClient } from '../jpeg-live/jpeg-relay-client.js'
+import { createJpegRelayOfferer, type JpegRelayOfferer } from '../jpeg-live/jpeg-relay-offerer.js'
 import { deviceIdFromBrokerId } from '../rtsp/broker-device-id.js'
 import { rankDecodeHwAccels } from '../../shared/ffmpeg-decode-args.js'
 import { sourceWaitState } from './egress-source-readiness.js'
@@ -1231,6 +1236,10 @@ export class StreamBrokerManager {
    */
   private readonly batteryWakeOnPlay = new BatteryWakeOnPlaySingleFlight()
   /** Mints a JPEG live link; set by the addon once the `jpeg` plane is served. */
+  /** `ctx.nodeStreams`, set by the addon: the JPEG relay's door to another node. */
+  private nodeStreams: AddonNodeStreams | undefined
+  private jpegRelayClient: JpegRelayClient | null = null
+  private jpegRelayOfferer: JpegRelayOfferer | null = null
   /** Per-camera count of open watch live-image sessions, read live (never a stored counter). */
   private watchViewerCounts: (() => ViewerCounts) | null = null
   /**
@@ -1765,6 +1774,60 @@ export class StreamBrokerManager {
   /** Wire the watch-session tally. Called by the addon once the `live` plane is served. */
   setWatchViewerCounts(counts: (() => ViewerCounts) | null): void {
     this.watchViewerCounts = counts
+  }
+
+  /** `ctx.nodeStreams` of the addon process; absent when loaded in isolation. */
+  setNodeStreams(nodeStreams: AddonNodeStreams | undefined): void {
+    this.nodeStreams = nodeStreams
+  }
+
+  /**
+   * The node that must cut a camera's picture when it is NOT this one: the cluster ingest owner
+   * holds the source, and a watch of its camera relays small frames from there instead of pulling
+   * the video here. `null` — this node produces it — when this node owns ingest, or nothing says
+   * otherwise (not wired, owner unknown): the local path is the one that always worked.
+   */
+  private async remoteJpegOwner(): Promise<string | null> {
+    if (this.api === null || this.localNodeId === null) return null
+    if (await this.isLocalIngestOwner()) return null
+    const owner = this.cachedIngestOwnerNodeId
+    return owner !== null && owner !== this.localNodeId ? owner : null
+  }
+
+  private getJpegRelayClient(api: AddonApi): JpegRelayClient {
+    this.jpegRelayClient ??= createJpegRelayClient({
+      logger: this.logger.child('jpeg-relay'),
+      nodeStreams: this.nodeStreams,
+      offerRelay: (nodeId, input) => api.streamBroker.offerJpegRelay.mutate(input, nodePin(nodeId)),
+    })
+    return this.jpegRelayClient
+  }
+
+  /**
+   * The watch plane's picture: produced here, or relayed from the node that holds the camera's
+   * source. The returned `pipelineKey` is released through {@link releaseWatchFrames}.
+   */
+  async acquireWatchFrames(request: JpegFrameRequest): Promise<JpegFrameHandle> {
+    const owner = await this.remoteJpegOwner()
+    const api = this.api
+    if (owner === null || api === null) return this.acquireJpegFrames(request)
+    return this.getJpegRelayClient(api).acquire(owner, request)
+  }
+
+  async releaseWatchFrames(pipelineKey: string): Promise<void> {
+    if (this.jpegRelayClient !== null && (await this.jpegRelayClient.release(pipelineKey))) return
+    await this.releaseEgressTranscode({ pipelineKey })
+  }
+
+  /** Cap method: offer the hub this node's JPEG picture of a camera as a node stream. */
+  async offerJpegRelay(input: JpegRelayOfferInput): Promise<JpegRelayOfferReply> {
+    this.jpegRelayOfferer ??= createJpegRelayOfferer({
+      logger: this.logger.child('jpeg-relay'),
+      nodeStreams: this.nodeStreams,
+      acquire: (request) => this.acquireJpegFrames(request),
+      release: (pipelineKey) => this.releaseEgressTranscode({ pipelineKey }),
+    })
+    return this.jpegRelayOfferer.offer(input)
   }
 
   /** In-process: the `jpeg` data plane's lease takes a reference here. */
