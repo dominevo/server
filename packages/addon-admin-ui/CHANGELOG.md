@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The notifier group member editor no longer offers the Only these events / classes filter
+
 ## [0.1.120] - 2026-12-16
 
 ### Changed
 
 - Notification targets: the Source column is gone and clicking a target row opens its edit
-- The notifier group member editor no longer offers the Only these events / classes filter
 
 ## [0.1.119] - 2026-12-16
 

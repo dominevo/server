@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notifier group member no longer has a content filter (event kinds / classes); a stored filter is ignored
+
 ## [0.1.153] - 2026-12-16
 
 ### Changed
 
 - A group's app members each receive their own media list: the group's attachments no longer reach a phone as signed links
-- A notifier group member no longer has a content filter (event kinds / classes); a stored filter is ignored
 
 ## [0.1.152] - 2026-12-16
 
