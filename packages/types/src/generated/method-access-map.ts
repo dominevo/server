@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1812 method paths across 246 capabilities.
+ * Coverage: 1814 method paths across 246 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -632,6 +632,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'heroLayout.getHeroModel': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'heroLayout.getLayout': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'heroLayout.getRowModels': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'heroLayout.getTiles': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'heroLayout.resolveTileCall': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'humidifier.getStatus': { capName: "humidifier", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'humidifier.setMode': { capName: "humidifier", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'humidifier.setOn': { capName: "humidifier", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,

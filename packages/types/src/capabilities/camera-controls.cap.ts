@@ -98,6 +98,11 @@ export const CameraControlDeviceEntrySchema = z.object({
   control: CameraControlSchema.nullable(),
   /** A second tap is required: lock, cover/gate and siren. */
   confirm: z.boolean(),
+  /**
+   * A lock, a gate or a garage: a phone credential runs it only with `unlocked: true`
+   * (`phone-locked` otherwise). Narrower than `confirm`: a plain cover and a siren are not guarded.
+   */
+  guarded: z.boolean(),
   notification: CameraControlNotificationSchema.optional(),
 })
 export type CameraControlDeviceEntry = z.infer<typeof CameraControlDeviceEntrySchema>
@@ -165,7 +170,7 @@ export const cameraControlsCapability = {
         target: CameraControlTargetSchema,
         /**
          * The phone was unlocked when the person tapped. A device credential's call to a control
-         * whose entry says `confirm` is refused `phone-locked` unless this is true.
+         * whose entry says `guarded` is refused `phone-locked` unless this is true.
          */
         unlocked: z.boolean().optional(),
       }),

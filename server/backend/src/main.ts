@@ -103,11 +103,8 @@ import { liveUserCheck } from './auth/live-user.js'
 import { createDeviceCredentialProvider } from './auth/device-credential.js'
 import { createLiveViewLinkProvider } from './auth/live-view-link.js'
 import { createLiveViewTalkPorts } from './auth/live-view-talk-ports.js'
-import {
-  createCameraControlsProvider,
-  subjectLookup,
-  type CameraControlSubject,
-} from './camera-controls/camera-controls-provider.js'
+import { createCameraControlsProvider } from './camera-controls/camera-controls-provider.js'
+import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
 import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
@@ -851,7 +848,7 @@ async function bootstrap() {
       deviceProvider: (cap, deviceId) =>
         capabilityRegistry.getNativeProvider<Readonly<Record<string, unknown>>>(cap, deviceId) ??
         capabilityRegistry.getProviderForDevice<Readonly<Record<string, unknown>>>(cap, deviceId),
-      subject: async (userId): Promise<CameraControlSubject | null> => {
+      subject: async (userId): Promise<LinkedSubject | null> => {
         const users = capabilityRegistry.getSingleton<IUserManagementProvider>('user-management')
         return users === null || users === undefined ? null : subjectLookup(users)(userId)
       },

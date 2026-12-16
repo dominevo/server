@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 709 methods carry a device reference, of which
- * 240 are on SYSTEM-scope caps.
+ * Coverage: 711 methods carry a device reference, of which
+ * 241 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -78,6 +78,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'cameraPipelineConfig.getDeviceSettingsContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.getBrokerStreams': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.getCameraStreams': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'cameraStreams.getJpegLiveGrant': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.getProfileRtspEntries': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.getRtspEntries': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.pickStream': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -291,6 +292,8 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'heatPumpStatus.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'heroLayout.getHeroModel': [{ name: "deviceId", form: "single", optional: false }] as const,
   'heroLayout.getRowModels': [{ name: "deviceIds", form: "array", optional: false }] as const,
+  'heroLayout.getTiles': [{ name: "items", form: "object-array", optional: false, itemField: "deviceId" }] as const,
+  'heroLayout.resolveTileCall': [{ name: "deviceId", form: "single", optional: false }] as const,
   'humidifier.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'humidifier.setMode': [{ name: "deviceId", form: "single", optional: false }] as const,
   'humidifier.setOn': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -652,7 +655,6 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'streamBroker.getDeviceLiveContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamBroker.getDeviceSettingsContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamBroker.getStreamWithCodec': [{ name: "deviceId", form: "single", optional: false }] as const,
-  'streamBroker.offerJpegRelay': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamBroker.previewDerivedEncode': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamBroker.produceEventMedia': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamBroker.publishCameraStream': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -851,6 +853,8 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "fanPresets.setPresets",
   "heroLayout.getHeroModel",
   "heroLayout.getRowModels",
+  "heroLayout.getTiles",
+  "heroLayout.resolveTileCall",
   "keychain.deleteDeviceScope",
   "liveViewLink.mintDeviceToken",
   "liveViewLink.revokeDeviceTokens",
@@ -973,7 +977,6 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "streamBroker.getDeviceLiveContribution",
   "streamBroker.getDeviceSettingsContribution",
   "streamBroker.getStreamWithCodec",
-  "streamBroker.offerJpegRelay",
   "streamBroker.previewDerivedEncode",
   "streamBroker.produceEventMedia",
   "streamBroker.publishCameraStream",

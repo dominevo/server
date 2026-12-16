@@ -279,3 +279,97 @@ describe('hero texts reach the wire through the injected catalog lookup', () => 
     expect(m?.sideTiles?.right[0]?.label).toEqual({ en: 'Power', it: 'Power' })
   })
 })
+
+describe('hero-layout tiles (planning#1282)', () => {
+  const lockReader: Partial<HeroLayoutReader> = {
+    device: async () => ({
+      type: DeviceType.Lock,
+      role: null,
+      name: 'Front door',
+      online: true,
+      features: [],
+    }),
+    caps: async () => ['lock-control'],
+    slice: async () => ({ state: 'locked', lastChangedAt: 1_699_999_000_000 }),
+  }
+  const request = {
+    deviceId: 7,
+    ref: { kind: 'device', deviceId: 7 } as const,
+    authority: 7,
+  }
+
+  it('a tile is the projected hero, rendered in the caller locale, stamped with the last change', async () => {
+    const [tile] = await service(lockReader).getTiles({ items: [request], locale: 'it' })
+    expect(tile).toMatchObject({
+      kind: 'lock',
+      state: 'locked',
+      guarded: true,
+      at: 1_699_999_000_000,
+      primary: { id: 'unlock', confirm: 'unlock' },
+    })
+    expect(tile?.stateText.text).toBe('Chiusa')
+    expect(tile?.stateText.key).toMatch(/^vocab:hero\./)
+  })
+
+  it('an unknown device and a failed read are both a null tile, the failure logged with the device', async () => {
+    const logs: Logged[] = []
+    const reader: Partial<HeroLayoutReader> = {
+      device: async (id) => (id === 8 ? null : Promise.reject(new Error('down'))),
+    }
+    const tiles = await service(reader, logs).getTiles({
+      items: [
+        { ...request, deviceId: 8 },
+        { ...request, deviceId: 9 },
+      ],
+      locale: 'en',
+    })
+    expect(tiles).toEqual([null, null])
+    expect(logs.some((l) => JSON.stringify(l.tags) === '{"deviceId":9}')).toBe(true)
+  })
+
+  it('resolves the action the tile offers to the model own call, and refuses one it does not', async () => {
+    const svc = service(lockReader)
+    expect(
+      await svc.resolveTileCall({ deviceId: 7, action: 'unlock', locale: 'en' }),
+    ).toMatchObject({
+      status: 'ok',
+      call: { cap: 'lock-control', method: 'unlock' },
+      confirm: 'unlock',
+    })
+    expect(await svc.resolveTileCall({ deviceId: 7, action: 'lock', locale: 'en' })).toEqual({
+      status: 'refused',
+      reason: 'stale',
+    })
+    expect(
+      await svc.resolveTileCall({ deviceId: 7, action: 'setLevel', value: 3, locale: 'en' }),
+    ).toEqual({ status: 'refused', reason: 'stale' })
+  })
+
+  it('a caller who may not actuate is refused, not handed the call', async () => {
+    expect(
+      await service(lockReader).resolveTileCall({
+        deviceId: 7,
+        canActuate: false,
+        action: 'unlock',
+        locale: 'en',
+      }),
+    ).toEqual({ status: 'refused', reason: 'stale' })
+  })
+
+  it('an action the model carries but the tile does not offer is stale (a jammed lock says retry, not unlock)', async () => {
+    const svc = service({
+      ...lockReader,
+      slice: async () => ({ state: 'jammed', lastChangedAt: 1 }),
+    })
+    expect(await svc.resolveTileCall({ deviceId: 7, action: 'unlock', locale: 'en' })).toEqual({
+      status: 'refused',
+      reason: 'stale',
+    })
+    expect(await svc.resolveTileCall({ deviceId: 7, action: 'retry', locale: 'en' })).toMatchObject(
+      {
+        status: 'ok',
+        call: { method: 'lock' },
+      },
+    )
+  })
+})

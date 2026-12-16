@@ -1694,6 +1694,12 @@ export const useHeroLayoutGetHeroModel: typeof trpc.heroLayout.getHeroModel.useQ
 /** Generated alias around `trpc.heroLayout.getRowModels.useQuery`. */
 export const useHeroLayoutGetRowModels: typeof trpc.heroLayout.getRowModels.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getRowModels.useQuery)
 
+/** Generated alias around `trpc.heroLayout.getTiles.useQuery`. */
+export const useHeroLayoutGetTiles: typeof trpc.heroLayout.getTiles.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getTiles.useQuery)
+
+/** Generated alias around `trpc.heroLayout.resolveTileCall.useQuery`. */
+export const useHeroLayoutResolveTileCall: typeof trpc.heroLayout.resolveTileCall.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.resolveTileCall.useQuery)
+
 /** Generated alias around `trpc.heroLayout.getLayout.useQuery`. */
 export const useHeroLayoutGetLayout: typeof trpc.heroLayout.getLayout.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getLayout.useQuery)
 

@@ -209,3 +209,26 @@ export const DeviceTileSchema: z.ZodType<DeviceTile> = z.object({
   notification: TileNotificationSchema.optional(),
   at: z.number(),
 })
+
+/** The most tiles one request carries. */
+export const DEVICE_TILES_MAX = 64
+
+/** One tile asked of the hero projection: the device, and what only the caller's pass knows about it. */
+export interface TileRequest {
+  readonly deviceId: number
+  readonly ref: TileRef
+  readonly authority: number
+  readonly iconOverride?: IconKey | undefined
+  readonly notification?: TileNotification | undefined
+}
+export const TileRequestSchema: z.ZodType<TileRequest> = z.object({
+  deviceId: z.number().int().nonnegative(),
+  ref: TileRefSchema,
+  authority: z.number().int().nonnegative(),
+  iconOverride: IconKeySchema.optional(),
+  notification: TileNotificationSchema.optional(),
+})
+
+/** Why a tile action was not turned into a call. */
+export const TILE_CALL_REFUSALS = ['stale', 'invalid-value', 'unavailable'] as const
+export type TileCallRefusalReason = (typeof TILE_CALL_REFUSALS)[number]

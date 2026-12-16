@@ -2,6 +2,15 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { HeroModelSchema, HeroRowIdSchema } from '../device/hero/hero-model.js'
 import { HeroRowModelSchema } from '../device/hero/hero-row.js'
+import { HeroCallSchema, HeroConfirmSchema } from '../device/hero/hero-model.js'
+import { LocaleSchema } from '../i18n/locales.js'
+import {
+  DEVICE_TILES_MAX,
+  DeviceTileSchema,
+  TILE_CALL_REFUSALS,
+  TileRequestSchema,
+} from '../device/tile/tile-schema.js'
+import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 
 /**
  * hero-layout — what a device's hero says (D1023). Read-only: the FIXED
@@ -36,6 +45,34 @@ export const HeroLayoutRowsSchema = z.object({
 })
 export type HeroLayoutRows = z.infer<typeof HeroLayoutRowsSchema>
 
+const tilesInput = z.object({
+  items: z.array(TileRequestSchema).max(DEVICE_TILES_MAX),
+  /** As `canActuate` of `getHeroModel`; absent = may. */
+  canActuate: z.boolean().optional(),
+  /** The language every text of the tile is rendered in. */
+  locale: LocaleSchema,
+})
+
+const tileCallInput = z.object({
+  deviceId: z.number().int().nonnegative(),
+  canActuate: z.boolean().optional(),
+  action: z.union([TileActionIdSchema, TileValueActionIdSchema]),
+  value: z.union([z.number(), z.string()]).optional(),
+  locale: LocaleSchema,
+})
+
+/** The call a tile action runs, taken from the model as it is now, with the tile it was offered on. */
+export const TileCallResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('ok'),
+    call: HeroCallSchema,
+    confirm: HeroConfirmSchema.nullable(),
+    tile: DeviceTileSchema,
+  }),
+  z.object({ status: z.literal('refused'), reason: z.enum(TILE_CALL_REFUSALS) }),
+])
+export type TileCallResult = z.infer<typeof TileCallResultSchema>
+
 export const heroLayoutCapability = {
   name: 'hero-layout',
   scope: 'system',
@@ -53,6 +90,22 @@ export const heroLayoutCapability = {
      * provider logs that, tagged). It is never an empty row.
      */
     getRowModels: method(rowModelsInput, z.array(HeroRowModelSchema.nullable()), {
+      auth: 'protected',
+      role: 'baseline',
+    }),
+    /**
+     * The tiles of many devices in ONE call, projected from the same model as the hero (planning#1282).
+     * One entry per request, in order; `null` = the registry does not know the device or reading it failed.
+     */
+    getTiles: method(tilesInput, z.array(DeviceTileSchema.nullable()), {
+      auth: 'protected',
+      role: 'baseline',
+    }),
+    /**
+     * What a tile action RUNS: the model's own call, never one a client names. `stale` = the tile
+     * does not offer the action now; `invalid-value` = the value is outside what the control takes.
+     */
+    resolveTileCall: method(tileCallInput, TileCallResultSchema, {
       auth: 'protected',
       role: 'baseline',
     }),

@@ -10,6 +10,13 @@
  */
 import {
   buildHeroModel,
+  projectDeviceTile,
+  resolveDeviceTile,
+  resolveTileCall,
+  tileIdentityOf,
+  type DeviceTile,
+  type DeviceTileDraft,
+  type TileRequest,
   type Draft,
   type HeroModel,
   type HeroRowModel,
@@ -17,6 +24,7 @@ import {
   type HeroLookups,
   type IHeroLayoutProvider,
   type IScopedLogger,
+  type Locale,
   type ReadingQuantity,
   resolveHeroLayout,
   resolveHeroModel,
@@ -71,6 +79,35 @@ export interface HeroLayoutServiceDeps {
   readonly lookups: HeroLookups
 }
 
+/** The value action each secondary control answers to. */
+const SECONDARY_ACTION: Readonly<Record<string, string>> = {
+  level: 'setLevel',
+  speed: 'setSpeed',
+  position: 'setPosition',
+  setpoint: 'setSetpoint',
+  modes: 'setMode',
+}
+
+/** Whether a projected tile offers `action`: its primary, or one of its secondary controls. */
+function offers(tile: DeviceTileDraft, action: string): boolean {
+  if (tile.primary !== null && tile.primary.id === action && !tile.primary.needsInput) return true
+  return tile.secondary.some((s) => SECONDARY_ACTION[s.type] === action)
+}
+
+/** The latest `lastChangedAt` any slice reports; `null` when none does. */
+function latestChange(slices: Readonly<Record<string, unknown>>): number | null {
+  let latest: number | null = null
+  for (const slice of Object.values(slices)) {
+    if (typeof slice !== 'object' || slice === null) continue
+    const at: unknown = Reflect.get(slice, 'lastChangedAt')
+    if (typeof at === 'number' && at > 0 && (latest === null || at > latest)) latest = at
+  }
+  return latest
+}
+
+/** What `resolveTileCall` answers. */
+type TileCallResult = Awaited<ReturnType<IHeroLayoutProvider['resolveTileCall']>>
+
 const REMOTE_CAP = 'remote'
 const SWITCH_CAP = 'switch'
 const POWER_SOURCE_CAP = 'power-source'
@@ -96,6 +133,14 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     deviceId: number,
     canActuate: boolean | undefined,
   ): Promise<Draft<HeroModel> | null> {
+    return (await this.read(deviceId, canActuate))?.draft ?? null
+  }
+
+  /** The draft and the latest state change among the slices it was built from. */
+  private async read(
+    deviceId: number,
+    canActuate: boolean | undefined,
+  ): Promise<{ readonly draft: Draft<HeroModel>; readonly changedAt: number | null } | null> {
     const { reader, logger } = this.deps
     const device = await reader.device(deviceId)
     if (device === null) {
@@ -125,7 +170,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     const powerSupplySettable = bound.includes(POWER_SOURCE_CAP)
       ? await this.powerSupplySettable(deviceId)
       : null
-    return buildHeroModel({
+    const draft = buildHeroModel({
       device: {
         id: deviceId,
         type: device.type,
@@ -146,6 +191,87 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       ...(switchOptions !== undefined ? { switchOptions } : {}),
       powerSupplySettable,
     })
+    return { draft, changedAt: latestChange(slices) }
+  }
+
+  /** One tile per request, in order; `null` = the device is unknown or could not be read (logged). */
+  readonly getTiles: IHeroLayoutProvider['getTiles'] = async ({ items, canActuate, locale }) => {
+    const out: (DeviceTile | null)[] = []
+    for (let from = 0; from < items.length; from += ROW_MODELS_CONCURRENCY) {
+      const chunk = items.slice(from, from + ROW_MODELS_CONCURRENCY)
+      out.push(...(await Promise.all(chunk.map((item) => this.tileOf(item, canActuate, locale)))))
+    }
+    return out
+  }
+
+  private async tileOf(
+    item: TileRequest,
+    canActuate: boolean | undefined,
+    locale: Locale,
+  ): Promise<DeviceTile | null> {
+    try {
+      const built = await this.read(item.deviceId, canActuate)
+      if (built === null) return null
+      return resolveDeviceTile(
+        projectDeviceTile(built.draft, {
+          ref: item.ref,
+          authority: item.authority,
+          at: built.changedAt ?? this.deps.now(),
+          ...(item.iconOverride === undefined ? {} : { iconOverride: item.iconOverride }),
+          ...(item.notification === undefined ? {} : { notification: item.notification }),
+        }),
+        this.deps.lookups(locale),
+      )
+    } catch (error) {
+      this.deps.logger.warn('device tile: the device could not be read; its tile is absent', {
+        tags: { deviceId: item.deviceId },
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return null
+    }
+  }
+
+  /**
+   * The call a tile action runs. The model is rebuilt NOW; an action the projected tile does not
+   * offer is `stale`, whatever the caller remembers of an older tile.
+   */
+  readonly resolveTileCall: IHeroLayoutProvider['resolveTileCall'] = async ({
+    deviceId,
+    canActuate,
+    action,
+    value,
+    locale,
+  }): Promise<TileCallResult> => {
+    let built: Awaited<ReturnType<HeroLayoutService['read']>>
+    try {
+      built = await this.read(deviceId, canActuate)
+    } catch (error) {
+      this.deps.logger.warn('device tile: the device could not be read for an action', {
+        tags: { deviceId },
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return { status: 'refused', reason: 'unavailable' }
+    }
+    if (built === null) return { status: 'refused', reason: 'unavailable' }
+    const draft: DeviceTileDraft = projectDeviceTile(built.draft, {
+      ref: { kind: 'device', deviceId },
+      authority: deviceId,
+      at: built.changedAt ?? this.deps.now(),
+    })
+    if (!offers(draft, action)) return { status: 'refused', reason: 'stale' }
+    const resolved = resolveTileCall(
+      built.draft,
+      tileIdentityOf(built.draft.type, built.draft.role),
+      action,
+      value,
+    )
+    if (!resolved.ok) return { status: 'refused', reason: resolved.reason }
+    return {
+      status: 'ok',
+      call: resolved.call,
+      confirm: resolved.confirm,
+      tile: resolveDeviceTile(draft, this.deps.lookups(locale)),
+    }
   }
 
   /**

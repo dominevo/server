@@ -134,7 +134,7 @@ export interface SystemProxy {
   readonly egressRoutes: Pick<InferProvider<typeof egressRoutesCapability>, 'listRoutes' | 'upsertRoute' | 'deleteRoute' | 'resolveNordPreset' | 'getRuntime' | 'listRuntimes' | 'refreshRoutes' | 'testRoute' | 'restartRoute' | 'acquire' | 'importRoute'>
   readonly faceGallery: Pick<InferProvider<typeof faceGalleryCapability>, 'listIdentities' | 'createIdentity' | 'renameIdentity' | 'deleteIdentity' | 'listIdentitySamples' | 'auditIdentitySamples' | 'removeSample' | 'moveIdentitySample' | 'getFaceMedia' | 'assignFace' | 'unassignFace' | 'deleteFace' | 'assignFaces' | 'unassignFaces' | 'suggestFaceClusters'>
   readonly fanPresets: Pick<InferProvider<typeof fanPresetsCapability>, 'getPresets' | 'setPresets' | 'applyPreset' | 'capturePreset'>
-  readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getLayout'>
+  readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getTiles' | 'resolveTileCall' | 'getLayout'>
   readonly integrationInstances: Pick<InferProvider<typeof integrationInstancesCapability>, 'describe' | 'instanceFormSchema' | 'listInstances' | 'getInstance' | 'createInstance' | 'redirectInstance' | 'updateInstance' | 'setInstanceEnabled' | 'deleteInstance' | 'testInstance'>
   readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'adoptInstanceRows' | 'update' | 'delete' | 'getAvailableTypes'>
   readonly irLibrary: Pick<InferProvider<typeof irLibraryCapability>, 'describe' | 'browse' | 'search' | 'readFile' | 'coverage'>
@@ -632,6 +632,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const heroLayoutInterface = {
     getHeroModel: (input?: unknown) => dispatch('heroLayout', 'getHeroModel', 'query', input),
     getRowModels: (input?: unknown) => dispatch('heroLayout', 'getRowModels', 'query', input),
+    getTiles: (input?: unknown) => dispatch('heroLayout', 'getTiles', 'query', input),
+    resolveTileCall: (input?: unknown) => dispatch('heroLayout', 'resolveTileCall', 'query', input),
     getLayout: (input?: unknown) => dispatch('heroLayout', 'getLayout', 'query', input),
   }
 

@@ -21,8 +21,8 @@ import {
   type CameraControlSubject,
   type DeviceManagerPort,
   type ShownDeviceInfo,
-  subjectLookup,
 } from '../camera-controls-provider.js'
+import { subjectLookup } from '../linked-set.js'
 
 const CAMERA = 10
 const OTHER_CAMERA = 11
@@ -265,14 +265,15 @@ describe('camera-controls caps come from bindings', () => {
     expect(entries.some((e) => e.kind === 'device' && e.deviceId === TAG_ONLY)).toBe(false)
   })
 
-  it('lists a lock, a switch and a siren together', async () => {
+  it('lists a lock and a switch; a siren is off by default (planning#1282)', async () => {
     const { provider } = world({ siren: true })
     const { entries } = await provider.list({
       deviceId: CAMERA,
       caller: CALLER,
     })
     const families = entries.flatMap((e) => (e.kind === 'device' ? [e.family] : []))
-    expect(families).toEqual(expect.arrayContaining(['lock', 'switch', 'siren']))
+    expect(families).toEqual(expect.arrayContaining(['lock', 'switch']))
+    expect(families).not.toContain('siren')
   })
 
   it('omits from the batch answer: that device is left out and logged, the others stay', async () => {
@@ -341,12 +342,14 @@ describe('camera-controls list', () => {
         state: { known: true, value: 'locked' },
         control: { kind: 'lock', actionId: 'lock.unlock', label: 'Unlock' },
         confirm: true,
+        guarded: true,
         ik: 'lock',
       },
       expect.objectContaining({
         deviceId: SWITCH,
         family: 'switch',
         confirm: false,
+        guarded: false,
       }),
     ])
   })

@@ -146,14 +146,14 @@ export function quickFamilyOf(features: readonly string[]): QuickFamily | null {
 }
 
 /**
- * Roles of a camera's own accessories that ACT on the world (a siren, a light,
- * the doorbell button): shown in a notification by default. Any OTHER switch
- * that is a child of the camera is one of the camera's own functions (PIR,
- * chime silencer, autotrack, night vision, privacy mask, recording, detection):
- * hidden by default, shown only when the operator picks it (planning#1282).
+ * Roles of a camera's own accessories that ACT on the world (a light, the
+ * doorbell button): a switch of the camera's own with one of these roles is shown
+ * in a notification by default. Any OTHER switch that is a child of the camera is
+ * one of the camera's own functions (PIR, chime silencer, autotrack, night
+ * vision, privacy mask, recording, detection): hidden by default, shown only
+ * when the operator picks it (planning#1282). A siren is not here: it is off by default.
  */
 const ACTUATOR_ROLES: ReadonlySet<string> = new Set([
-  DeviceRole.Siren,
   DeviceRole.Floodlight,
   DeviceRole.Spotlight,
   DeviceRole.Doorbell,
@@ -171,14 +171,30 @@ export interface NotificationDefaultInput {
 }
 
 /**
- * Whether a linked device is in the notification controls when the operator
- * made no choice. Every quick family is on (a lock, a cover or a siren runs
- * behind its confirm tap), except a switch that is one of the camera's OWN
- * functions: a child of the camera that is not an actuator.
+ * Whether a linked device is a guarded control: a lock, a gate or garage cover. A phone
+ * credential runs it only while the phone is unlocked. A plain cover, a siren and a switch
+ * are not guarded (planning#1282).
+ */
+export function isGuarded(features: readonly string[], role: string | null | undefined): boolean {
+  const family = quickFamilyOf(features)
+  if (family === null) return false
+  if (family.family === 'lock') return true
+  return (
+    family.family === 'cover' && (role === DeviceRole.CoverGate || role === DeviceRole.CoverGarage)
+  )
+}
+
+/**
+ * Whether a linked device is in the notification controls when the operator made no choice
+ * (planning#1282): a switch or a button, and a lock, gate or garage (behind the unlock). A siren
+ * and a plain cover are off. A switch that is one of the camera's OWN functions is off unless
+ * it is an actuator.
  */
 export function isShownInNotification(input: NotificationDefaultInput): boolean {
   const family = quickFamilyOf(input.features)
   if (family === null) return false
+  if (family.family === 'siren') return false
+  if (family.family === 'cover') return isGuarded(input.features, input.info.role)
   if (family.family !== 'switch') return true
   if (input.info.parentDeviceId !== input.cameraId) return true
   return (
