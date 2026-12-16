@@ -78,7 +78,7 @@ export const artifactsCapability = {
         }),
         z.object({
           ok: z.literal(false),
-          reason: z.enum(['too-many-for-owner', 'user-required']),
+          reason: z.enum(['too-many-for-owner', 'user-required', 'not-yours']),
         }),
       ]),
       { kind: 'mutation', auth: 'protected', caller: 'required', systemCaller: true },

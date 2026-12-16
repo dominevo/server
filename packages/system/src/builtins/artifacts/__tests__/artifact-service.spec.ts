@@ -17,7 +17,7 @@ async function put(world: World, who: ArtifactOwner, width = 64, height = 64): P
   const stored = await world.service.store({
     owner: who,
     read: { kind: 'signed-in' },
-    createdBy: 'u1',
+    actor: { userId: 'u1', isAdmin: false },
     image: decoded.image,
   })
   if (!stored.ok) throw new Error(`fixture not stored: ${stored.reason}`)
@@ -85,7 +85,7 @@ describe('the per-owner bound', () => {
     const ninth = await world.service.store({
       owner,
       read: { kind: 'signed-in' },
-      createdBy: 'u1',
+      actor: { userId: 'u1', isAdmin: false },
       image: decoded.image,
     })
     expect(ninth).toEqual({ ok: false, reason: 'too-many-for-owner' })

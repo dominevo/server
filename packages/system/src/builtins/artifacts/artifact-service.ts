@@ -27,7 +27,7 @@ export interface ArtifactServiceDeps {
 export interface NewArtifact {
   readonly owner: ArtifactOwner
   readonly read: ArtifactReadPolicy
-  readonly createdBy: string
+  readonly actor: ArtifactActor
   readonly image: ImageBody
 }
 
@@ -112,6 +112,15 @@ export class ArtifactService {
     return page.records.map((record) => record.data)
   }
 
+  /**
+   * May the actor put another artifact on this owner record? An administrator always; anyone else
+   * only while the record holds nothing created by someone else (staged or committed).
+   */
+  async mayAttach(owner: ArtifactOwner, actor: ArtifactActor): Promise<boolean> {
+    if (actor.isAdmin) return true
+    return (await this.listOwned(owner)).every((row) => row.createdBy === actor.userId)
+  }
+
   /** How many artifacts the owner record holds now (staged included). */
   async countOwned(owner: ArtifactOwner): Promise<number> {
     return (await this.listOwned(owner)).length
@@ -120,6 +129,12 @@ export class ArtifactService {
   /** Store a decoded image as a staged artifact of `owner`. */
   store(input: NewArtifact): Promise<ArtifactStoreResult> {
     return this.exclusive(async () => {
+      if (!(await this.mayAttach(input.owner, input.actor))) {
+        this.deps.logger.info('artifact refused: the record holds another person’s artifacts', {
+          meta: { owner: input.owner, userId: input.actor.userId },
+        })
+        return { ok: false, reason: 'not-yours' }
+      }
       if ((await this.countOwned(input.owner)) >= ARTIFACT_MAX_PER_OWNER) {
         return { ok: false, reason: 'too-many-for-owner' }
       }
@@ -134,7 +149,7 @@ export class ArtifactService {
         height: input.image.height,
         read: input.read,
         state: 'staged',
-        createdBy: input.createdBy,
+        createdBy: input.actor.userId,
         createdAt: this.deps.now(),
       }
       // Bytes first: a row without a body is the worse failure.
@@ -179,7 +194,7 @@ export class ArtifactService {
     return this.store({
       owner: source.owner,
       read: input.read ?? source.read,
-      createdBy: input.actor.userId,
+      actor: input.actor,
       image: cut.image,
     })
   }

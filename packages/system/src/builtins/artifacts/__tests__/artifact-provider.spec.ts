@@ -100,4 +100,40 @@ describe('who may change an artifact: its creator or an administrator', () => {
     if (!opened.ok) throw new Error('ticket refused')
     expect(tickets.take(opened.ticket)?.userId).toBe('bob')
   })
+
+  it('lets a non-admin attach only to a record that holds nothing of anyone else', async () => {
+    const { world, provider, id } = await setup()
+    const url = 'https://images.example.com/b.png'
+    const read = { kind: 'signed-in' as const }
+    // Ann's record holds Ann's artifact: Bob is refused by every way in.
+    expect(await provider.importUrl({ owner, read, url, caller: bob })).toEqual({
+      ok: false,
+      reason: 'not-yours',
+    })
+    expect(await provider.openUpload({ owner, read, caller: bob })).toEqual({
+      ok: false,
+      reason: 'not-yours',
+    })
+    expect((await world.service.listOwned(owner)).map((row) => row.id)).toEqual([id])
+    // Ann may add to her own record, Bob to an empty one, an administrator anywhere.
+    expect((await provider.importUrl({ owner, read, url, caller: ann })).ok).toBe(true)
+    const empty: ArtifactOwner = { ...owner, recordId: 'g2' }
+    expect((await provider.importUrl({ owner: empty, read, url, caller: bob })).ok).toBe(true)
+    expect((await provider.importUrl({ owner, read, url, caller: admin })).ok).toBe(true)
+    expect((await provider.openUpload({ owner, read, caller: admin, userId: 'ann' })).ok).toBe(true)
+  })
+
+  it('ignores a createdBy the caller forges in the input', async () => {
+    const { provider } = await setup()
+    const empty: ArtifactOwner = { ...owner, recordId: 'g3' }
+    const forged = {
+      owner: empty,
+      read: { kind: 'signed-in' as const },
+      url: 'https://images.example.com/c.png',
+      caller: bob,
+      createdBy: 'ann',
+    }
+    const stored = await provider.importUrl(forged)
+    expect(stored.ok && stored.artifact.createdBy).toBe('bob')
+  })
 })

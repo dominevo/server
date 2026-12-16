@@ -72,7 +72,9 @@ the app, and an addon's own call (it holds no session) is served as the system a
 caller; a caller never supplies it). Changing or deleting an artifact is allowed only to its
 creator or an administrator, decided from the caller the hub stamped, never from a field of the
 call: another person's `setOwned` neither commits nor deletes the artifact (it is `skipped` when
-listed), and `derive` from it is refused `not-yours`. A non-admin's `openUpload` is always for
+listed), and `derive` from it is refused `not-yours`. A non-admin may attach (`openUpload`, `importUrl`, a ticket upload, `derive`) only to an owner
+record that holds no artifact created by someone else, staged or committed: otherwise `not-yours`
+(an administrator is exempt). A non-admin's `openUpload` is always for
 themselves; an administrator or an addon names the person (`user-required` when it names none). A
 device credential reads and never changes: the call is refused. Reading is the row's policy alone.
 

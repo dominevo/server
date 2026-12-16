@@ -61,7 +61,7 @@ async function seed(fx: Fixture, read: ArtifactReadPolicy): Promise<string> {
   const stored = await fx.world.service.store({
     owner,
     read,
-    createdBy: 'u1',
+    actor: { userId: 'u1', isAdmin: false },
     image: decoded.image,
   })
   if (!stored.ok) throw new Error('fixture store')

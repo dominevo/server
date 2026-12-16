@@ -230,7 +230,7 @@ export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHa
     const stored = await deps.service.store({
       owner: ticket.owner,
       read: ticket.read,
-      createdBy: caller.userId,
+      actor: { userId: caller.userId, isAdmin: caller.isAdmin },
       image: image.image,
     })
     if (!stored.ok) return answer(res, 409, { reason: stored.reason })
