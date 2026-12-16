@@ -4,8 +4,8 @@
  * `auth.mintToken` needs a login session; the exchange route of a notification
  * holds none, only a one-shot grant. This is the one place that turns that
  * grant into a credential, and it can only make ONE shape: a `share-view` /
- * `grid-view` scope over one device, ten minutes, `talk` only when the caller asked for it, the camera has two-way
- * audio and the user may talk on it. The subject is
+ * `grid-view` scope over one device, ten minutes. `talk` is set only when the caller
+ * asked for it, the camera has two-way audio and the user may talk on it. The subject is
  * the notification's recipient, so the verifier cuts the token to what that
  * user may see and ends it with the user.
  */

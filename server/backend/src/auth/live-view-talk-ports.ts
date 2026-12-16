@@ -5,14 +5,10 @@
  * Two-way audio is the `two-way-audio` feature tag the apps show the intercom button by. The right
  * to talk is the one that gates `intercom.startSession` for a signed-in user: an admin may, a
  * person needs a grant that covers THAT camera at `create` (`checkScopeAccess`), after the
- * ownership gate. A read that fails answers `false`: no talk, never a refusal of the view.
+ * ownership gate. A provider that is absent or a read that fails THROWS: the mint
+ * withholds talk, names that cause in its log, and still mints the view. A definite "no" is `false`.
  */
-import {
-  DeviceFeature,
-  normalizeTokenScopes,
-  type IDeviceManagerProvider,
-  type IUserManagementProvider,
-} from '@dominevo/types'
+import { DeviceFeature, normalizeTokenScopes } from '@dominevo/types'
 import {
   checkScopeAccess,
   isOwnedDeviceVisible,
@@ -23,9 +19,26 @@ import type { LiveViewLinkDeps } from './live-view-link.js'
 /** The method a talk-back session opens with: the authority every talk grant is judged by. */
 const TALK_METHOD = 'intercom.startSession'
 
+/** The slice of `device-manager` read here. */
+export interface TalkDeviceManager {
+  getDevice(input: { deviceId: number }): Promise<{ readonly features: readonly string[] } | null>
+}
+
+/** The slice of `user-management` read here; `scopes` is the stored, still-unnormalised shape. */
+export interface TalkUserDirectory {
+  listUsers(): Promise<
+    readonly {
+      readonly id: string
+      readonly isAdmin: boolean
+      readonly disabled?: boolean | undefined
+      readonly scopes?: unknown
+    }[]
+  >
+}
+
 export interface LiveViewTalkSources {
-  readonly deviceManager: () => Pick<IDeviceManagerProvider, 'getDevice'> | null
-  readonly users: () => Pick<IUserManagementProvider, 'listUsers'> | null
+  readonly deviceManager: () => TalkDeviceManager | null
+  readonly users: () => TalkUserDirectory | null
   readonly lookup: DeviceScopeLookup
 }
 
@@ -35,13 +48,13 @@ export function createLiveViewTalkPorts(
   return {
     cameraHasTwoWayAudio: async (deviceId) => {
       const manager = sources.deviceManager()
-      if (manager === null) return false
+      if (manager === null) throw new Error('device-manager is not available')
       const info = await manager.getDevice({ deviceId })
       return info?.features.includes(DeviceFeature.TwoWayAudio) === true
     },
     subjectMayTalk: async (userId, deviceId) => {
       const directory = sources.users()
-      if (directory === null) return false
+      if (directory === null) throw new Error('user-management is not available')
       const user = (await directory.listUsers()).find((u) => u.id === userId)
       if (user === undefined || user.disabled === true) return false
       if (isOwnedDeviceVisible(userId, user.isAdmin, deviceId, sources.lookup) === false) {

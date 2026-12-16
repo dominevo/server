@@ -194,6 +194,35 @@ describe('live-view-link.mint talk-back (planning#1298)', () => {
     expect((await grantOf(tokens))?.talk).toBeUndefined()
   })
 
+  it('a talk check that throws withholds talk, names the cause and still mints the view', async () => {
+    const { tokens } = await setup(['u-alice'])
+    const logs: string[] = []
+    const record = (message: string): void => void logs.push(message)
+    const logger: IScopedLogger = {
+      debug: () => undefined,
+      info: record,
+      warn: record,
+      error: record,
+      child: () => logger,
+      withTags: () => logger,
+    }
+    const provider = createLiveViewLinkProvider({
+      tokens,
+      liveUser: async () => true,
+      cameraHasTwoWayAudio: async () => {
+        throw new Error('device-manager is not available')
+      },
+      subjectMayTalk: async () => true,
+      now: () => NOW,
+      logger,
+    })
+    expect(
+      (await provider.mint({ cameraDeviceId: 12, subjectUserId: 'u-alice', talk: true })).status,
+    ).toBe('ok')
+    expect((await grantOf(tokens))?.talk).toBeUndefined()
+    expect(logs.some((m) => m.includes('could not be read'))).toBe(true)
+  })
+
   it('the intercom refusal still refuses a token minted without talk', async () => {
     const { tokens, provider } = await setup(['u-alice'], { twoWay: false, mayTalk: false })
     await provider.mint({ cameraDeviceId: 12, subjectUserId: 'u-alice', talk: true })
