@@ -16,7 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API explorer lists the artifacts methods under Notifications
-- The notification target test dialog now shows the target name in its title, labels its title field, and explains that a relative attachment path resolves against the hub's Public endpoint
 
 ## [0.1.121] - 2026-12-16
 
