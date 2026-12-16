@@ -63,6 +63,8 @@ export interface AuthenticatedAgent extends AuthenticatedUser {
    * list name it; a password change keeps it and ends the others.
    */
   sessionId?: string
+  /** The personal device a device credential is bound to; absent for every other principal. */
+  deviceBinding?: number
 }
 
 /** The tRPC principal a verified credential becomes. */
@@ -78,6 +80,7 @@ export function agentFromPrincipal(principal: Principal): AuthenticatedAgent {
     auditTag: principal.auditTag,
     interactive: principal.interactive,
     userDelegated: principal.userDelegated,
+    ...(principal.deviceBinding !== undefined ? { deviceBinding: principal.deviceBinding } : {}),
     ...(principal.sessionId !== undefined ? { sessionId: principal.sessionId } : {}),
     ...(principal.oauthSessionId !== undefined ? { oauthSessionId: principal.oauthSessionId } : {}),
     ...(principal.credential !== undefined ? { credential: principal.credential } : {}),

@@ -8163,10 +8163,31 @@ export function createCapRouter_liveViewLink(
       .input(liveViewLinkCapability.methods.mint.input.loose())
       .output(liveViewLinkCapability.methods.mint.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('live-view-link', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.mint(methodInput as any)
+      }),
+    mintDeviceToken: adminProcedure
+      .input(liveViewLinkCapability.methods.mintDeviceToken.input.loose())
+      .output(liveViewLinkCapability.methods.mintDeviceToken.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('live-view-link', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.mintDeviceToken(methodInput as any)
+      }),
+    revokeDeviceTokens: adminProcedure
+      .input(liveViewLinkCapability.methods.revokeDeviceTokens.input.loose())
+      .output(liveViewLinkCapability.methods.revokeDeviceTokens.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('live-view-link', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.revokeDeviceTokens(methodInput as any)
       }),
   })
 }

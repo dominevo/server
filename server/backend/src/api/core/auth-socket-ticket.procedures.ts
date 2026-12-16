@@ -88,7 +88,7 @@ export function createSocketTicketProcedures(deps: SocketTicketProcedureDeps) {
         if (endpoint.access !== 'public') {
           const auth = await authorizeAddonBearer({
             bearer: 'socket-ticket-mint',
-            verifier: { verify: async () => principal },
+            verifier: { verify: async () => principal, refusalOf: async () => null },
             target: {
               addonId: input.addonId,
               method: 'GET',

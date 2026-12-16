@@ -65,6 +65,12 @@ export interface CapCaller {
    * person (a token). A person with no policy yet holds an empty list.
    */
   readonly features?: readonly string[]
+  /**
+   * The personal device a DEVICE CREDENTIAL is bound to (planning#1285), stamped by the hub from
+   * the verified token; absent for a person and for every other principal. A method that must be
+   * stricter for a phone extension than for the app reads it.
+   */
+  readonly deviceBinding?: number
 }
 
 /**

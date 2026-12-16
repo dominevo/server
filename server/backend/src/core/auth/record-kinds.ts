@@ -47,6 +47,13 @@ const CredentialTokenBodySchema = z.object({
   lastUsedClient: z.string().nullish(),
   useCount: z.number().nullish(),
   revokedAt: z.number().nullish(),
+  /**
+   * The personal device a device credential is bound to (planning#1285). Absent on every
+   * other token. Revoking a device revokes the rows that name it.
+   */
+  deviceBinding: z.number().int().nullish(),
+  /** The token that replaced this one at a rotation: the verifier answers `rotated`, never `revoked`. */
+  supersededBy: z.string().nullish(),
 })
 
 export type CredentialTokenBody = z.infer<typeof CredentialTokenBodySchema>
@@ -74,6 +81,7 @@ export const coreAuthRecordKinds = defineRecordKinds({
     indexes: [
       { name: 'jti', fields: ['jtiHash'], unique: true },
       { name: 'subject', fields: ['subjectId'] },
+      { name: 'device', fields: ['deviceBinding'] },
     ],
     retention: {
       owner: 'core-auth',

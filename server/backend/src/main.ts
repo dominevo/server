@@ -55,6 +55,7 @@ import {
   type IDeviceManagerProvider,
   type ILocalNetworkProvider,
   type IUserManagementProvider,
+  normalizeTokenScopes,
 } from '@dominevo/types'
 import fastifyCompress from '@fastify/compress'
 import fastifyCookie from '@fastify/cookie'
@@ -99,6 +100,7 @@ import { createSocketTicketStore } from './auth/socket-ticket-store.js'
 import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
+import { createDeviceCredentialProvider } from './auth/device-credential.js'
 import { createLiveViewLinkProvider } from './auth/live-view-link.js'
 import {
   createCameraControlsProvider,
@@ -157,7 +159,11 @@ import { trpcErrorDeviceTags } from './api/trpc/trpc-error-device-tags'
 import { describeTrpcPrincipal } from './api/trpc/trpc-error-principal'
 import { attachWsCensusSession, identifyWsCensusSession } from './api/trpc/ws-request-census'
 import { WsSlowConsumerGuard, wsConnectionFacts } from './api/trpc/ws-slow-consumer-guard.js'
-import { addonRouteCaller, authorizeAddonBearer } from './auth/addon-route-auth.js'
+import {
+  addonRouteCaller,
+  authorizeAddonBearer,
+  DEVICE_CREDENTIAL_RATE,
+} from './auth/addon-route-auth.js'
 import { buildAddonRouteRequest } from './core/addon/addon-route-request.js'
 import { stampCallerHeaders } from './api/data-plane/caller-headers.js'
 import { createAuthNetworkPolicy } from './auth/auth-network-policy.js'
@@ -562,6 +568,8 @@ async function bootstrap() {
   // Public addon routes that declare `rateLimit: 'auth'` (an IdP start /
   // callback) and the SSO finish: 30 per minute per real client address.
   const authRouteLimiter = createRateLimiter({ windowMs: 60_000, max: 30 })
+  // A device credential's own limit on the routes that serve it (planning#1285), per token id.
+  const deviceCredentialLimiter = createRateLimiter(DEVICE_CREDENTIAL_RATE)
   // Login sessions (local-auth's table, reached through its hub-internal
   // surface): every session token minted from here on carries a `sid`, and
   // every verify of one asks whether that session is still live.
@@ -788,15 +796,32 @@ async function bootstrap() {
   addonRegistry.setCredentialTokenService(credentialTokenService)
   // Hub-internal `live-view-link` provider (planning#971): the system-side mint of the
   // watch-only token a notification's live view exchanges its one-shot grant for.
-  capabilityRegistry.registerProvider(
-    'live-view-link',
-    '$hub',
-    createLiveViewLinkProvider({
+  capabilityRegistry.registerProvider('live-view-link', '$hub', {
+    ...createLiveViewLinkProvider({
       tokens: credentialTokenService,
       liveUser: liveUserCheck(capabilityRegistry),
       logger: loggingService.createLogger('live-view'),
     }),
-  )
+    // The device credential of a phone's native extensions (planning#1285).
+    ...createDeviceCredentialProvider({
+      tokens: credentialTokenService,
+      owner: async (userId) => {
+        const users = capabilityRegistry.getSingleton<IUserManagementProvider>('user-management')
+        if (users === null || users === undefined) return null
+        try {
+          const user = (await users.listUsers()).find((u) => u.id === userId)
+          if (user === undefined || user.disabled === true) return null
+          return {
+            isAdmin: user.isAdmin,
+            scopes: normalizeTokenScopes(user.scopes),
+          }
+        } catch {
+          return null
+        }
+      },
+      logger: loggingService.createLogger('device-credential'),
+    }),
+  })
   // Hub-internal `camera-controls` provider (planning#1173): what a notification's expanded
   // view lists under a camera and runs, authorised by a `share-view` token with `control`.
   // Providers are resolved per call: `actions` registers after this point.
@@ -1470,6 +1495,7 @@ async function bootstrap() {
         let callerUsername: string | null = null
         let callerUserId: string | null = null
         let callerIsAdmin = false
+        let callerDeviceBinding: number | null = null
         if (access !== 'public') {
           const authHeader = request.headers.authorization
           const cookieToken = request.cookies?.[SESSION_COOKIE]
@@ -1492,15 +1518,26 @@ async function bootstrap() {
               ...(dpMatch.endpoint.feature !== undefined
                 ? { feature: dpMatch.endpoint.feature }
                 : {}),
+              ...(dpMatch.endpoint.deviceExtension === true ? { deviceExtension: true } : {}),
             },
             facts: requestFacts(request),
             logger: addonGateLogger,
+            deviceLimiter: deviceCredentialLimiter,
           })
-          if (!auth.ok) return reply.status(auth.status).send({ error: auth.error })
+          if (!auth.ok) {
+            if (auth.retryAfterSeconds !== undefined) {
+              reply.header('retry-after', String(auth.retryAfterSeconds))
+            }
+            return reply.status(auth.status).send({
+              error: auth.error,
+              ...(auth.reason !== undefined ? { reason: auth.reason } : {}),
+            })
+          }
           shareHeaders = auth.shareHeaders
           callerUsername = auth.principal.username
           callerUserId = auth.principal.subjectId
           callerIsAdmin = auth.principal.isAdmin
+          callerDeviceBinding = auth.principal.deviceBinding ?? null
         }
         const qIdx = request.url.indexOf('?')
         const queryString = qIdx >= 0 ? request.url.slice(qIdx) : ''
@@ -1513,6 +1550,7 @@ async function bootstrap() {
           username: callerUsername,
           userId: callerUserId,
           isAdmin: callerIsAdmin,
+          deviceBinding: callerDeviceBinding,
         })
         const replayBody = dataPlaneReplayBody(request.raw, request.body, addonGateLogger)
         if (replayBody === null) {

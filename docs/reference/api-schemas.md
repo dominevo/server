@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1447 shared schemas.**
+**1452 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1137,7 +1137,7 @@ Enum: `"switch" \| "lock" \| "cover" \| "siren" \| "button"`
 
 ### `CameraControlRefusalSchema`
 
-Enum: `"not-linked" \| "no-access" \| "unavailable"`
+Enum: `"not-linked" \| "no-access" \| "unavailable" \| "phone-locked"`
 
 ### `CameraControlsListResultSchema`
 
@@ -2339,6 +2339,26 @@ Enum: `"open" \| "closed"`
 - `unknown?`: `true`
 - `lastSeenAt?`: `number`
 - `missingSecrets?`: `string[]`
+
+### `DeviceTokenMintInputSchema`
+
+- `deviceId`: `number`
+- `ownerUserId`: `string`
+- `force?`: `boolean`
+
+### `DeviceTokenMintResultSchema`
+
+- `{ status: "ok"; token: string; expiresAt: number }`
+- `{ status: "fresh"; expiresAt: number }`
+- `{ status: "refused"; reason: LiveViewMintRefusalSchema }`
+
+### `DeviceTokenRevokeInputSchema`
+
+- `deviceId`: `number`
+
+### `DeviceTokenRevokeResultSchema`
+
+- `revoked`: `number`
 
 ### `DeviceTombstoneSchema`
 
@@ -7199,6 +7219,11 @@ Enum: `"foreground" \| "background"`
 
 - `known`: `boolean`
 
+### `PersonalDeviceExtensionCredentialSchema`
+
+- `token`: `string`
+- `expiresAt`: `number`
+
 ### `PersonalDeviceKindSchema`
 
 Enum: `"phone" \| "tablet" \| "e-reader" \| "watch" \| "other"`
@@ -7234,6 +7259,7 @@ Enum: `"wifi" \| "cellular" \| "none"`
 ### `PersonalDevicePushResultSchema`
 
 - `ok`: `boolean`
+- `extensionCredential?`: `PersonalDeviceExtensionCredentialSchema`
 
 ### `PersonalDeviceReadingsSchema`
 

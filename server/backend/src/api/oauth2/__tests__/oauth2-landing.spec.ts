@@ -59,6 +59,7 @@ async function build(registry: unknown): Promise<FastifyInstance> {
     verifier: {
       verify: async (bearer) =>
         bearer ? adminSession({ subjectId: 'u1', username: 'admin' }) : null,
+      refusalOf: async () => null,
     },
     isLiveUser: async () => true,
     publicHubUrl: async () => 'https://hub.example',

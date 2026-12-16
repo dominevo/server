@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1786 of 1801 methods.
+ * Coverage: 1788 of 1803 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -676,6 +676,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "lawnMowerControl.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "lawnMowerControl.pause": "Pause mowing.",
   "lawnMowerControl.startMowing": "Start mowing.",
+  "liveViewLink.mintDeviceToken": "Mint (or keep, while it has over half its life) the device credential of one personal device, for its owner. Only provider-personal-devices may: the transport stamps callerAddonId and any other caller is refused.",
+  "liveViewLink.revokeDeviceTokens": "Revoke every credential bound to a personal device (removal, unregister). Same caller gate.",
   "llm.cancel": "Stop a generation started with a requestId.",
   "llm.deleteModel": "Delete an installed model file from a node.",
   "llm.deleteProvider": "Delete a provider that no profile uses. A provider with profiles is refused, naming them.",

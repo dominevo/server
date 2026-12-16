@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The linked-devices slot value and LinkedDevice carry the per-camera Show in notification choice
+- A phone's native extensions get a device-bound credential: new device-extension scope, device-token mint and revoke methods, and a phone-locked refusal for guarded camera controls
 
 ## [0.1.90] - 2026-12-15
 

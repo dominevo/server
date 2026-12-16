@@ -70,13 +70,33 @@ export const PreferencesSelfScopeSchema = z.object({
 export type PreferencesSelfScope = z.infer<typeof PreferencesSelfScopeSchema>
 
 /** The grant every person's session carries for its own account preferences. */
-export const PREFERENCES_SELF_SCOPE: PreferencesSelfScope = { type: 'preferences-self' }
+export const PREFERENCES_SELF_SCOPE: PreferencesSelfScope = {
+  type: 'preferences-self',
+}
+
+/**
+ * A device credential (planning#1285): the token a phone's native extensions
+ * (notification service extension, widgets, Watch) hold. It carries no grant of
+ * its own: it only opens the addon routes and data planes that DECLARE it
+ * (`deviceExtension: true`), and every such route checks the request against
+ * the principal's subject and device binding. Nothing else the token holds is
+ * widened by it, and a login session never holds it.
+ */
+export const DeviceExtensionScopeSchema = z.object({
+  type: z.literal('device-extension'),
+})
+export type DeviceExtensionScope = z.infer<typeof DeviceExtensionScopeSchema>
+
+export const DEVICE_EXTENSION_SCOPE: DeviceExtensionScope = {
+  type: 'device-extension',
+}
 
 export const CredentialScopeSchema = z.union([
   z.literal(ADMIN_SCOPE),
   ShareViewScopeSchema,
   AddonRoutesScopeSchema,
   PreferencesSelfScopeSchema,
+  DeviceExtensionScopeSchema,
   // A person's grant items: decided by their own rules, alone (D1130).
   GrantsScopeSchema,
   TokenScopeSchema,
@@ -91,7 +111,8 @@ function isUserScope(scope: CredentialScope): scope is UserScope {
     scope !== ADMIN_SCOPE &&
     scope.type !== 'share-view' &&
     scope.type !== 'addon-routes' &&
-    scope.type !== 'preferences-self'
+    scope.type !== 'preferences-self' &&
+    scope.type !== 'device-extension'
   )
 }
 
@@ -121,6 +142,21 @@ export function scopesAllowAddonRoutes(
     (s) => s !== ADMIN_SCOPE && s.type === 'addon-routes' && s.access.includes(access),
   )
 }
+
+/** True iff the set holds the device-extension scope and no share-view grant restricts it. */
+export function scopesAllowDeviceExtension(scopes: readonly CredentialScope[]): boolean {
+  if (shareViewGrantOf(scopes) !== null) return false
+  return scopes.some((s) => s !== ADMIN_SCOPE && s.type === 'device-extension')
+}
+
+/**
+ * Why a bearer that WAS a minted token authenticates nobody (or reached the
+ * wrong route), as the client is told: a native extension acts on it without a
+ * retry loop. `revoked` and `scope` stop; `rotated` and `expired` re-register.
+ * An unknown token is a plain 401 with no reason.
+ */
+export const CredentialRefusalReasonSchema = z.enum(['revoked', 'rotated', 'expired', 'scope'])
+export type CredentialRefusalReason = z.infer<typeof CredentialRefusalReasonSchema>
 
 /**
  * True iff the set may touch its subject's own account preferences: it holds

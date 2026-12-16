@@ -12,7 +12,12 @@
  * exclusion of a `protected` custom action; drop the `access === 'admin'`
  * refusal of an addon route; drop the forbidden-action list of the mesh.
  */
-import type { CredentialScope, GrantItem, TokenScope } from '@dominevo/types'
+import {
+  type CredentialScope,
+  DEVICE_EXTENSION_SCOPE,
+  type GrantItem,
+  type TokenScope,
+} from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   type AuthPrincipal,
@@ -509,5 +514,35 @@ describe('authorize: the device remote (device.remote, on by default)', () => {
 
   it('an admin keeps the remote', () => {
     expect(outcome(ADMIN, on('remote.sendCommand', 8))).toBe('ok')
+  })
+})
+
+describe('a device credential (planning#1285)', () => {
+  const DEVICE = principal(
+    'device:31',
+    [DEVICE_EXTENSION_SCOPE, { type: 'capability', target: 'camera-controls', access: ['view'] }],
+    false,
+  )
+  const DECLARED = addonRoute({ access: 'viewer', deviceExtension: true })
+
+  it('reaches a route that declares deviceExtension', () => {
+    expect(outcome(DEVICE, DECLARED)).toBe('ok')
+    expect(outcome(DEVICE, addonRoute({ access: 'authenticated', deviceExtension: true }))).toBe(
+      'ok',
+    )
+  })
+
+  it('is refused by a route that does not declare it, whatever the tier', () => {
+    expect(outcome(DEVICE, ADDON_GET)).toBe(403)
+    expect(outcome(DEVICE, ADDON_VIEWER)).toBe(403)
+    expect(outcome(DEVICE, ADDON_ADMIN)).toBe(403)
+  })
+
+  it('never reaches an admin route, declared or not', () => {
+    expect(outcome(DEVICE, addonRoute({ access: 'admin', deviceExtension: true }))).toBe(403)
+  })
+
+  it('the declaration opens nothing for a plain token', () => {
+    expect(outcome(TOKEN, DECLARED)).toBe(outcome(TOKEN, ADDON_VIEWER))
   })
 })

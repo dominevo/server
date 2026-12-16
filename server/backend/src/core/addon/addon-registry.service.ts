@@ -424,6 +424,7 @@ export function parseDataPlaneEndpoints(
       ...(typeof feature === 'string' ? { feature } : {}),
       ...(Reflect.get(entry, 'websocket') === true ? { websocket: true } : {}),
       ...(Reflect.get(entry, 'frameable') === true ? { frameable: true } : {}),
+      ...(Reflect.get(entry, 'deviceExtension') === true ? { deviceExtension: true } : {}),
     }
   })
 }

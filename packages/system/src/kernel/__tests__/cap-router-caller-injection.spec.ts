@@ -332,6 +332,36 @@ describe('caller: required — a share-view principal (camera-controls, planning
   })
 })
 
+describe('caller: required — a device credential (planning#1285)', () => {
+  const deviceCtx = (extra: object) => ({
+    user: {
+      id: 'u-owner',
+      username: 'token:device',
+      isAdmin: false,
+      isApiKey: true,
+      scopes: [],
+      ...extra,
+    },
+  })
+
+  it('stamps the device the token is bound to, and a client-supplied binding is discarded', () => {
+    const { services, calls } = makeServices()
+    const router = buildRouter(cameraControlsCapability, services)
+    router.list!.call(
+      { deviceId: 10, caller: { userId: 'x', isAdmin: true, deviceBinding: 99 } },
+      deviceCtx({ deviceBinding: 31 }),
+    )
+    router.list!.call(
+      { deviceId: 10, caller: { userId: 'x', isAdmin: true, deviceBinding: 99 } },
+      deviceCtx({}),
+    )
+    expect(calls.map((c) => c.args[0])).toEqual([
+      expect.objectContaining({ caller: { userId: 'u-owner', isAdmin: false, deviceBinding: 31 } }),
+      expect.objectContaining({ caller: { userId: 'u-owner', isAdmin: false } }),
+    ])
+  })
+})
+
 describe('caller: required — unauthenticated context', () => {
   it.each([
     ['empty ctx', {}],

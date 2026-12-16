@@ -432,7 +432,10 @@ function extractCallerIdentity(ctx: unknown): CapCaller | null {
   const isAdmin: unknown = user.isAdmin
   if (typeof id !== 'string' || id.length === 0 || typeof isAdmin !== 'boolean') return null
   if (isAdmin || !('interactive' in user) || user.interactive !== true) {
-    return { userId: id, isAdmin }
+    const binding = 'deviceBinding' in user ? user.deviceBinding : undefined
+    return typeof binding === 'number'
+      ? { userId: id, isAdmin, deviceBinding: binding }
+      : { userId: id, isAdmin }
   }
   const items = grantItemsOfUser(user)
   return {

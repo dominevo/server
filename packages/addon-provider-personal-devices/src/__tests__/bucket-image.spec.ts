@@ -442,13 +442,16 @@ describe('the byte plane', () => {
   function call(
     method: string,
     path: string,
-    options: { caller?: CapCaller; body?: Buffer } = {},
+    options: { caller?: CapCaller; body?: Buffer; deviceBinding?: number } = {},
   ): Promise<{ status: number; headers: Record<string, unknown>; body: Buffer }> {
     return new Promise((resolve, reject) => {
       const headers: Record<string, string> = {}
       if (options.caller !== undefined) {
         headers['x-dominevo-user-id'] = encodeURIComponent(options.caller.userId)
         headers['x-dominevo-user-admin'] = options.caller.isAdmin ? '1' : '0'
+      }
+      if (options.deviceBinding !== undefined) {
+        headers['x-dominevo-device-binding'] = String(options.deviceBinding)
       }
       const req = request({ host: '127.0.0.1', port, method, path, headers }, (res) => {
         const chunks: Buffer[] = []
@@ -519,5 +522,30 @@ describe('the byte plane', () => {
     })
     expect(big.status).toBe(413)
     expect(await readdir(dir)).toEqual([])
+  })
+
+  it('a device credential reads an image but never uploads one (planning#1285)', async () => {
+    const world = await setup()
+    await serve(world)
+    const bucket = await world.service.create({ name: 'Garage', glyph: 'car', caller: ann })
+    const { path } = await world.service.requestImageUpload({
+      target: { kind: 'bucket', id: bucket.id },
+      caller: ann,
+    })
+    const put = await call('PUT', `/upload/${ticketOf(path)}`, { caller: ann, body: png('dev') })
+    const { hash } = BucketImageSchema.parse(JSON.parse(put.body.toString()))
+    const read = await call('GET', `/${hash}`, { caller: ann, deviceBinding: 31 })
+    expect(read.status).toBe(200)
+    const again = await world.service.requestImageUpload({
+      target: { kind: 'bucket', id: bucket.id },
+      caller: ann,
+    })
+    const refused = await call('PUT', `/upload/${ticketOf(again.path)}`, {
+      caller: ann,
+      body: png('dev2'),
+      deviceBinding: 31,
+    })
+    expect(refused.status).toBe(403)
+    expect(JSON.parse(refused.body.toString())).toEqual({ reason: 'device-credential-reads-only' })
   })
 })

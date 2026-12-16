@@ -47,6 +47,7 @@ interface ServedPrefix {
   readonly feature?: string
   readonly upgrade?: DataPlaneUpgradeHandler
   readonly frameable?: boolean
+  readonly deviceExtension?: boolean
 }
 
 function trimSlashes(s: string): string {
@@ -169,6 +170,7 @@ export function createAddonDataPlaneFacility(args: {
       ...(entry.feature !== undefined ? { feature: entry.feature } : {}),
       ...(entry.upgrade !== undefined ? { websocket: true } : {}),
       ...(entry.frameable === true ? { frameable: true } : {}),
+      ...(entry.deviceExtension === true ? { deviceExtension: true } : {}),
     }))
     args.sink?.set(args.addonId, endpoints)
   }
@@ -201,6 +203,7 @@ export function createAddonDataPlaneFacility(args: {
         ...(options.feature !== undefined ? { feature: options.feature } : {}),
         ...(options.websocket === true ? { upgrade: options.upgrade } : {}),
         ...(options.frameable === true ? { frameable: true } : {}),
+        ...(options.deviceExtension === true ? { deviceExtension: true } : {}),
       })
       publish()
       args.logger.info('data-plane endpoint served', {

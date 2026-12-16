@@ -2291,12 +2291,21 @@ export {
 export type { ISsoBridgeProvider } from './sso-bridge.cap.js'
 export { SsoBridgeClaimsSchema, ssoBridgeCapability } from './sso-bridge.cap.js'
 export type {
+  DeviceTokenMintInput,
+  DeviceTokenMintResult,
+  DeviceTokenRevokeInput,
+  DeviceTokenRevokeResult,
   ILiveViewLinkProvider,
   LiveViewMintInput,
   LiveViewMintRefusal,
   LiveViewMintResult,
 } from './live-view-link.cap.js'
 export {
+  DEVICE_CREDENTIAL_ADDON_ID,
+  DeviceTokenMintInputSchema,
+  DeviceTokenMintResultSchema,
+  DeviceTokenRevokeInputSchema,
+  DeviceTokenRevokeResultSchema,
   LiveViewMintInputSchema,
   LiveViewMintRefusalSchema,
   LiveViewMintResultSchema,
@@ -4403,7 +4412,9 @@ export {
   PersonalDevicePushRelaySchema,
   type PersonalDevicePushRelayInfo,
   PersonalDevicePushRelayInfoSchema,
+  type PersonalDeviceExtensionCredential,
   type PersonalDevicePushResult,
+  PersonalDeviceExtensionCredentialSchema,
   PersonalDevicePushResultSchema,
   PERSONAL_DEVICE_TEST_CALL_DELAYS,
   PERSONAL_DEVICE_TEST_CALL_END_KINDS,

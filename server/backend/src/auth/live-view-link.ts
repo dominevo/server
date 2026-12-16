@@ -31,7 +31,9 @@ export interface LiveViewLinkDeps {
   readonly logger?: IScopedLogger
 }
 
-export function createLiveViewLinkProvider(deps: LiveViewLinkDeps): ILiveViewLinkProvider {
+export function createLiveViewLinkProvider(
+  deps: LiveViewLinkDeps,
+): Pick<ILiveViewLinkProvider, 'mint'> {
   const now = deps.now ?? Date.now
   return {
     async mint(input: LiveViewMintInput): Promise<LiveViewMintResult> {

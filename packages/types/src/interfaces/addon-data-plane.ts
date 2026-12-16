@@ -28,6 +28,13 @@ export const CALLER_USER_ID_HEADER = 'x-dominevo-user-id'
 export const CALLER_IS_ADMIN_HEADER = 'x-dominevo-user-admin'
 
 /**
+ * The personal device a device credential is bound to (planning#1285), written by the
+ * hub gate under the same rules as {@link CALLER_USER_ID_HEADER}; absent for every other
+ * credential. A plane that declares `deviceExtension` decides ownership on it.
+ */
+export const CALLER_DEVICE_BINDING_HEADER = 'x-dominevo-device-binding'
+
+/**
  * Addon HTTP **data-plane** — a generic, framework-level mechanism for an addon
  * to serve HTTP responses of ANY shape (files with `Range`, live streams, large
  * dynamic payloads) through the **hub's own port**, with the **addon producing
@@ -82,6 +89,8 @@ export interface AddonDataPlaneProxyOptions {
   readonly idleTimeoutMs?: number
   /** See {@link AddonDataPlaneServeOptions.feature}. */
   readonly feature?: string
+  /** See {@link AddonDataPlaneServeOptions.deviceExtension}. */
+  readonly deviceExtension?: boolean
 }
 
 export type UpstreamProxyErrorCode =
@@ -155,6 +164,13 @@ export interface AddonDataPlaneServeBase {
    */
   readonly feature?: string
   /**
+   * The plane serves a native extension's device credential (planning#1285). ABSENT
+   * means such a token is refused here, whatever `access` says. A plane that opts in
+   * receives `x-dominevo-device-binding` (the personal deviceId) and the caller headers,
+   * set by the hub, and MUST decide what the token may read from them.
+   */
+  readonly deviceExtension?: boolean
+  /**
    * The endpoint serves HTML meant to be framed by the hub's own pages. A data
    * plane reply bypasses the D425 frame policy, so the hub drops the upstream
    * `X-Frame-Options` and CSP `frame-ancestors` and sets `frame-ancestors
@@ -196,4 +212,6 @@ export interface AddonDataPlaneEndpoint {
   readonly websocket?: boolean
   /** See {@link AddonDataPlaneServeOptions.frameable}. */
   readonly frameable?: boolean
+  /** See {@link AddonDataPlaneServeOptions.deviceExtension}. */
+  readonly deviceExtension?: boolean
 }

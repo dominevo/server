@@ -362,6 +362,9 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     await plane.serve({
       prefix: BUCKET_ASSET_PREFIX,
       access: 'viewer',
+      // The notification service extension fetches a bucket image with its device credential
+      // (planning#1285); the handler reads only, and refuses the upload for that credential.
+      deviceExtension: true,
       handler: createBucketAssetHandler({
         images,
         assets: images.assetStore,
@@ -521,6 +524,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         stateOf: (bucketId, userId) => bucketStore.getState(bucketId, userId),
       },
       hubId: () => hubId.get(),
+      credentials: {
+        mint: (input) => this.ctx.api.liveViewLink.mintDeviceToken.mutate(input),
+        revoke: async (deviceId) =>
+          (await this.ctx.api.liveViewLink.revokeDeviceTokens.mutate({ deviceId })).revoked,
+      },
       device: (deviceId) => {
         const handle = personalDeviceRegistry.device(deviceId)
         return handle === null

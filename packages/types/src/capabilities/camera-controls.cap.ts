@@ -32,6 +32,11 @@ export const CameraControlRefusalSchema = z.enum([
   'no-access',
   /** The target could not be read or run now (offline, no provider, failed). */
   'unavailable',
+  /**
+   * A device credential asked for a lock, cover or siren without stating the phone was unlocked
+   * (planning#1285): the hub holds the line the extension's own check cannot.
+   */
+  'phone-locked',
 ])
 export type CameraControlRefusal = z.infer<typeof CameraControlRefusalSchema>
 
@@ -128,7 +133,15 @@ export const cameraControlsCapability = {
     }),
     /** Run one linked action or one linked device's control, as the caller. Refusals are typed. */
     run: method(
-      z.object({ deviceId: CameraIdSchema, target: CameraControlTargetSchema }),
+      z.object({
+        deviceId: CameraIdSchema,
+        target: CameraControlTargetSchema,
+        /**
+         * The phone was unlocked when the person tapped. A device credential's call to a control
+         * whose entry says `confirm` is refused `phone-locked` unless this is true.
+         */
+        unlocked: z.boolean().optional(),
+      }),
       CameraControlsRunResultSchema,
       {
         role: 'baseline',

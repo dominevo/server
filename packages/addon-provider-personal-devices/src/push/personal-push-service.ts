@@ -1,10 +1,12 @@
 import {
   type BucketUserState,
   type CapCaller,
+  type DeviceTokenMintResult,
   type NotificationBucket,
   type NotificationCategory,
   NOTIFICATION_CATEGORY_SPECS,
   bucketReaches,
+  type PersonalDeviceExtensionCredential,
   type PersonalDevicePushRelayInfo,
   type PersonalDeviceRef,
   type PersonalDeviceRegisterPushInput,
@@ -99,6 +101,23 @@ export interface PersonalPushPorts {
   }
   /** The bucket records a test push can be posted as. Absent: a `bucketId` is refused. */
   readonly buckets?: PersonalPushBuckets
+  /** The device credential of the native extensions. Absent: registration answers without one. */
+  readonly credentials?: PersonalPushCredentials
+}
+
+/**
+ * The device credential of the phone's native extensions (planning#1285), issued and ended by
+ * the hub: this addon never holds the signing key, it asks.
+ */
+export interface PersonalPushCredentials {
+  /** The credential of one device, for its owner: a fresh token, or `fresh` when the live one holds. */
+  mint(input: {
+    readonly deviceId: number
+    readonly ownerUserId: string
+    readonly force: boolean
+  }): Promise<DeviceTokenMintResult>
+  /** End every credential of one device; how many were live. Throws to be retried. */
+  revoke(deviceId: number): Promise<number>
 }
 
 /** What a bucket-posted test push reads: the bucket, and the caller's own state of it. */
@@ -208,6 +227,9 @@ export class PersonalPushService {
   async revokeForRemoval(deviceId: number): Promise<number> {
     return this.serialised(deviceId, async () => {
       this.selfTests.forget(deviceId)
+      // The device credential ends with the device, whether or not a push row is left (D865):
+      // a hub error throws, so the tombstone reconcile retries.
+      await this.ports.credentials?.revoke(deviceId)
       const row = await this.ports.store.getResolved(deviceId)
       if (row === null) {
         const orphan = await this.ports.store.get(deviceId)
@@ -729,10 +751,43 @@ export class PersonalPushService {
     })
     this.ports.emit({ deviceId, change: 'registered' })
     // A reinstall registers a NEW relay device; the one it replaces is revoked with its own credential.
+    const reinstalled = existing === null || existing.body.relayDeviceId !== input.relay.relayDeviceId
     if (existing !== null && existing.body.relayDeviceId !== input.relay.relayDeviceId) {
       await this.revokeReplaced(deviceId, existing.body, existing.sendCredential)
     }
-    return { ok: true }
+    const extensionCredential = await this.extensionCredential(deviceId, input.caller, reinstalled)
+    return extensionCredential === null ? { ok: true } : { ok: true, extensionCredential }
+  }
+
+  /**
+   * The device credential this registration pass hands the phone: a fresh one on the first
+   * registration, a reinstall, or when the live one has under half its life; none otherwise.
+   * A refusal never fails the registration (push works without it): it is named in the log.
+   */
+  private async extensionCredential(
+    deviceId: number,
+    caller: CapCaller,
+    force: boolean,
+  ): Promise<PersonalDeviceExtensionCredential | null> {
+    const credentials = this.ports.credentials
+    if (credentials === undefined) return null
+    try {
+      const minted = await credentials.mint({ deviceId, ownerUserId: caller.userId, force })
+      if (minted.status === 'ok') return { token: minted.token, expiresAt: minted.expiresAt }
+      if (minted.status === 'refused') {
+        this.ports.logger.warn('personal device: the extension credential was refused', {
+          tags: { deviceId },
+          meta: { reason: minted.reason },
+        })
+      }
+      return null
+    } catch (err: unknown) {
+      this.ports.logger.warn('personal device: the extension credential could not be issued', {
+        tags: { deviceId },
+        meta: { error: errorText(err) },
+      })
+      return null
+    }
   }
 
   private async revokeReplaced(
@@ -811,6 +866,7 @@ export class PersonalPushService {
   ): Promise<PersonalDeviceUnregisterPushResult> {
     const deviceId = input.deviceId
     await this.ownedDevice(deviceId, input.caller)
+    await this.ports.credentials?.revoke(deviceId)
     const row = await this.ports.store.getResolved(deviceId)
     if (row === null) {
       if ((await this.ports.store.get(deviceId)) === null) return { revoked: false }

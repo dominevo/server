@@ -14,6 +14,11 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  * for the recipient (`subjectUserId`), so the verifier already cuts it to what
  * that user may see and ends it with the user.
  *
+ * It is also the hub's one door for the DEVICE credential of a phone's native extensions
+ * (planning#1285): `mintDeviceToken` / `revokeDeviceTokens`, callable only by the personal
+ * devices addon (the transport's `callerAddonId` stamp), each a token of the one format (D895)
+ * bound to a personal device.
+ *
  * Provider: `$hub`, registered in `server/backend/src/main.ts`.
  */
 export const LiveViewMintRefusalSchema = z.enum([
@@ -23,6 +28,46 @@ export const LiveViewMintRefusalSchema = z.enum([
   'mint-failed',
 ])
 export type LiveViewMintRefusal = z.infer<typeof LiveViewMintRefusalSchema>
+
+/** The addon that may mint and revoke device credentials: the owner of the personal devices. */
+export const DEVICE_CREDENTIAL_ADDON_ID = 'provider-personal-devices'
+
+export const DeviceTokenMintInputSchema = z.object({
+  /** The personal device the credential is bound to. */
+  deviceId: z.number().int().nonnegative(),
+  /** The device's owner: the credential acts for this user. */
+  ownerUserId: z.string().min(1),
+  /**
+   * Mint even when the live credential still has more than half its life: a reinstall, or a
+   * registration that cannot say the phone still holds it.
+   */
+  force: z.boolean().optional(),
+})
+export type DeviceTokenMintInput = z.infer<typeof DeviceTokenMintInputSchema>
+
+export const DeviceTokenMintResultSchema = z.discriminatedUnion('status', [
+  /** A fresh credential. The raw token is in this answer only. */
+  z.object({
+    status: z.literal('ok'),
+    token: z.string(),
+    /** Epoch ms. */
+    expiresAt: z.number().int(),
+  }),
+  /** The live credential has more than half its life left: the phone keeps the one it holds. */
+  z.object({ status: z.literal('fresh'), expiresAt: z.number().int() }),
+  z.object({ status: z.literal('refused'), reason: LiveViewMintRefusalSchema }),
+])
+export type DeviceTokenMintResult = z.infer<typeof DeviceTokenMintResultSchema>
+
+export const DeviceTokenRevokeInputSchema = z.object({
+  deviceId: z.number().int().nonnegative(),
+})
+export type DeviceTokenRevokeInput = z.infer<typeof DeviceTokenRevokeInputSchema>
+
+export const DeviceTokenRevokeResultSchema = z.object({
+  revoked: z.number().int().nonnegative(),
+})
+export type DeviceTokenRevokeResult = z.infer<typeof DeviceTokenRevokeResultSchema>
 
 export const LiveViewMintInputSchema = z.object({
   cameraDeviceId: z.number().int().nonnegative(),
@@ -48,6 +93,20 @@ export const liveViewLinkCapability = {
   internal: true,
   methods: {
     mint: method(LiveViewMintInputSchema, LiveViewMintResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+    /**
+     * Mint (or keep, while it has over half its life) the device credential of one personal
+     * device, for its owner. Only `provider-personal-devices` may: the transport stamps
+     * `callerAddonId` and any other caller is refused.
+     */
+    mintDeviceToken: method(DeviceTokenMintInputSchema, DeviceTokenMintResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+    /** Revoke every credential bound to a personal device (removal, unregister). Same caller gate. */
+    revokeDeviceTokens: method(DeviceTokenRevokeInputSchema, DeviceTokenRevokeResultSchema, {
       kind: 'mutation',
       auth: 'admin',
     }),

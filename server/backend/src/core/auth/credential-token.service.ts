@@ -14,7 +14,12 @@
  * mint and authenticates nothing — it never falls back to another table.
  */
 import * as crypto from 'node:crypto'
-import type { CredentialScope, IScopedLogger, RecordKindHandle } from '@dominevo/types'
+import type {
+  CredentialRefusalReason,
+  CredentialScope,
+  IScopedLogger,
+  RecordKindHandle,
+} from '@dominevo/types'
 import { CREDENTIAL_TOKEN_KIND, userError } from '@dominevo/types'
 import type { UsageStamp } from '@dominevo/server/system'
 import type { VerifiedTokenRow, VerifierTokenRows } from '../../auth/credential-verifier.js'
@@ -36,6 +41,10 @@ export interface CredentialTokenRecord {
   readonly lastUsedClient: string | null
   readonly useCount: number
   readonly revokedAt: number | null
+  /** The personal device a device credential is bound to, or `null`. */
+  readonly deviceBinding: number | null
+  /** The id of the token that replaced this one at a rotation, or `null`. */
+  readonly supersededBy: string | null
 }
 
 export interface MintCredentialTokenInput {
@@ -44,6 +53,8 @@ export interface MintCredentialTokenInput {
   readonly label: string
   readonly scopes: readonly CredentialScope[]
   readonly expiresAt: number | null
+  /** Bind the token to one personal device (planning#1285). */
+  readonly deviceBinding?: number
 }
 
 export interface CredentialTokenSigner {
@@ -85,6 +96,8 @@ function toRecord(id: string, body: CredentialTokenBody): CredentialTokenRecord 
     lastUsedClient: body.lastUsedClient ?? null,
     useCount: body.useCount ?? 0,
     revokedAt: body.revokedAt ?? null,
+    deviceBinding: body.deviceBinding ?? null,
+    supersededBy: body.supersededBy ?? null,
   }
 }
 
@@ -111,9 +124,10 @@ export class CredentialTokenService implements VerifierTokenRows {
   }
 
   /** Issue a token. The raw token is in this answer only. */
-  async mint(
-    input: MintCredentialTokenInput,
-  ): Promise<{ readonly token: string; readonly record: CredentialTokenRecord }> {
+  async mint(input: MintCredentialTokenInput): Promise<{
+    readonly token: string
+    readonly record: CredentialTokenRecord
+  }> {
     const label = input.label.trim().slice(0, LABEL_MAX)
     if (label.length === 0) {
       throw userError('auth.token-label-required', undefined, 'A token needs a name')
@@ -137,6 +151,7 @@ export class CredentialTokenService implements VerifierTokenRows {
       lastUsedClient: null,
       useCount: 0,
       revokedAt: null,
+      ...(input.deviceBinding !== undefined ? { deviceBinding: input.deviceBinding } : {}),
     }
     const parsed = coreAuthRecordKinds['credential-tokens'].schema.safeParse(body)
     if (!parsed.success) throw new Error(parsed.error.message)
@@ -153,7 +168,12 @@ export class CredentialTokenService implements VerifierTokenRows {
       data: parsed.data,
     })
     this.logger?.info('Token minted', {
-      meta: { tokenId: id, subjectId: input.subjectId, label, expiresAt: input.expiresAt },
+      meta: {
+        tokenId: id,
+        subjectId: input.subjectId,
+        label,
+        expiresAt: input.expiresAt,
+      },
     })
     return { token, record: toRecord(id, parsed.data) }
   }
@@ -176,7 +196,67 @@ export class CredentialTokenService implements VerifierTokenRows {
       subjectId: row.data.subjectId,
       label: row.data.label,
       scopes: row.data.scopes,
+      ...(row.data.deviceBinding !== null && row.data.deviceBinding !== undefined
+        ? { deviceBinding: row.data.deviceBinding }
+        : {}),
     }
+  }
+
+  /**
+   * Why the token behind `jti` is not live, for the client to act on: `rotated` (a newer one
+   * replaced it), `revoked`, `expired`. `null` when the row is unknown (a plain 401) or live.
+   */
+  async refusalOf(jti: string): Promise<CredentialRefusalReason | null> {
+    const kind = this.resolveKind()
+    if (kind === null) return null
+    const digest = hashJti(jti)
+    const page = await kind.query({ where: { jtiHash: digest }, limit: 1 })
+    const row = page.records[0]
+    if (row === undefined || !sameDigest(row.data.jtiHash, digest)) return null
+    if (row.data.supersededBy !== null && row.data.supersededBy !== undefined) return 'rotated'
+    if (row.data.revokedAt !== null && row.data.revokedAt !== undefined) return 'revoked'
+    if (row.data.expiresAt !== null && row.data.expiresAt <= this.now()) return 'expired'
+    return null
+  }
+
+  /** Every token (live or not) bound to one personal device, newest first. */
+  async listByDevice(deviceId: number): Promise<readonly CredentialTokenRecord[]> {
+    const kind = this.resolveKind()
+    if (kind === null) return []
+    const answer = await kind.query({
+      where: { deviceBinding: deviceId },
+      limit: PAGE,
+    })
+    return answer.records
+      .map((row) => toRecord(row.id, row.data))
+      .toSorted((a, b) => b.createdAt - a.createdAt)
+  }
+
+  /** Revoke every live token bound to `deviceId` (the device was removed). Returns how many. */
+  async revokeForDevice(deviceId: number): Promise<number> {
+    let revoked = 0
+    for (const token of await this.listByDevice(deviceId)) {
+      if (token.revokedAt === null && (await this.revoke(token.id))) revoked += 1
+    }
+    return revoked
+  }
+
+  /**
+   * Mark `id` as replaced by `by`, and let it die at `graceEndsAt` (a phone mid-flight keeps
+   * working until then). From now on the verifier answers `rotated` for it.
+   */
+  async supersede(id: string, by: string, graceEndsAt: number): Promise<boolean> {
+    const row = await this.kind().get(id)
+    if (row === null || (row.data.revokedAt !== null && row.data.revokedAt !== undefined)) {
+      return false
+    }
+    const expiresAt =
+      row.data.expiresAt === null ? graceEndsAt : Math.min(row.data.expiresAt, graceEndsAt)
+    await this.kind().patch(id, { supersededBy: by, expiresAt }, { expiresAt })
+    this.logger?.info('Token superseded', {
+      meta: { tokenId: id, supersededBy: by },
+    })
+    return true
   }
 
   /**
@@ -230,7 +310,9 @@ export class CredentialTokenService implements VerifierTokenRows {
       return false
     }
     await this.kind().patch(id, { revokedAt: this.now() })
-    this.logger?.info('Token revoked', { meta: { tokenId: id, subjectId: row.data.subjectId } })
+    this.logger?.info('Token revoked', {
+      meta: { tokenId: id, subjectId: row.data.subjectId },
+    })
     return true
   }
 

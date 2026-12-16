@@ -45,6 +45,7 @@ function logger(): IScopedLogger & { warn: ReturnType<typeof vi.fn> } {
 
 const verifier: CredentialVerifier = {
   verify: async (bearer) => (bearer === 'good' ? ADMIN : null),
+  refusalOf: async () => null,
 }
 
 const policy = (deny: boolean): CorsPolicy => ({

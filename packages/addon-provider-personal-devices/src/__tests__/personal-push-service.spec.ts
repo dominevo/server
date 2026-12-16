@@ -19,6 +19,7 @@ import {
 } from '../push/personal-push-service.js'
 import { SELF_TEST_PUSH_BURST, SELF_TEST_PUSH_REFILL_MS } from '../push/self-test-limiter.js'
 import {
+  type DeviceTokenMintResult,
   PersonalDevicePushRelaySchema,
   PersonalDeviceRegisterPushInputSchema,
 } from '@dominevo/types'
@@ -72,7 +73,7 @@ function registerInput(
 
 async function setup(
   buckets?: PersonalPushPorts['buckets'],
-  extra: Partial<Pick<PersonalPushPorts, 'more' | 'actions'>> = {},
+  extra: Partial<Pick<PersonalPushPorts, 'more' | 'actions' | 'credentials'>> = {},
 ) {
   const memory = makeInMemoryRecords('provider-personal-devices', { now: () => T0 })
   await memory.records.declare(personalDevicePushRecordKinds)
@@ -1574,7 +1575,9 @@ describe('typed actions or URL buttons (planning#1263)', () => {
     key?: string | null
     deliveryId?: boolean
   }
-  async function actFor(over: Setup): Promise<{ plain: ReturnType<typeof openEnvelope>; world: World }> {
+  async function actFor(
+    over: Setup,
+  ): Promise<{ plain: ReturnType<typeof openEnvelope>; world: World }> {
     const world = await setup(undefined, {
       more: {
         store: new MoreStore(() => T0),
@@ -1617,5 +1620,85 @@ describe('typed actions or URL buttons (planning#1263)', () => {
     const { plain } = await actFor({ deliveryId: false })
     expect(JSON.stringify(plain.act)).toContain('BACKGROUND_CALL')
     expect(plain.k).toBeUndefined()
+  })
+})
+
+describe('the extension credential (planning#1285)', () => {
+  const TOKEN = 'eyJ.device.token-secret'
+
+  function credentials(results: DeviceTokenMintResult[]) {
+    const minted: { deviceId: number; ownerUserId: string; force: boolean }[] = []
+    const revoked: number[] = []
+    return {
+      minted,
+      revoked,
+      port: {
+        mint: async (input: { deviceId: number; ownerUserId: string; force: boolean }) => {
+          minted.push(input)
+          return results.shift() ?? { status: 'fresh' as const, expiresAt: T0 + 1 }
+        },
+        revoke: async (deviceId: number) => {
+          revoked.push(deviceId)
+          return 1
+        },
+      },
+    }
+  }
+
+  it('registerPush returns the minted credential, for the caller, forced on a first registration', async () => {
+    const creds = credentials([{ status: 'ok', token: TOKEN, expiresAt: T0 + 5 }])
+    const world = await setup(undefined, { credentials: creds.port })
+    expect(await world.service.registerPush(registerInput())).toEqual({
+      ok: true,
+      extensionCredential: { token: TOKEN, expiresAt: T0 + 5 },
+    })
+    expect(creds.minted).toEqual([{ deviceId: DEVICE, ownerUserId: 'alice', force: true }])
+  })
+
+  it('a re-registration on the same relay device asks without force and gets none while fresh', async () => {
+    const creds = credentials([
+      { status: 'ok', token: TOKEN, expiresAt: T0 + 5 },
+      { status: 'fresh', expiresAt: T0 + 5 },
+    ])
+    const world = await setup(undefined, { credentials: creds.port })
+    await world.service.registerPush(registerInput())
+    expect(await world.service.registerPush(registerInput())).toEqual({ ok: true })
+    expect(creds.minted[1]?.force).toBe(false)
+  })
+
+  it('a refusal or a throw never fails the registration, and the token never reaches a log', async () => {
+    const world = await setup(undefined, {
+      credentials: {
+        mint: async () => ({ status: 'refused', reason: 'no-access' }),
+        revoke: async () => 0,
+      },
+    })
+    expect(await world.service.registerPush(registerInput())).toEqual({ ok: true })
+    const throwing = await setup(undefined, {
+      credentials: {
+        mint: async () => {
+          throw new Error('hub down')
+        },
+        revoke: async () => 0,
+      },
+    })
+    expect(await throwing.service.registerPush(registerInput())).toEqual({ ok: true })
+    const ok = credentials([{ status: 'ok', token: TOKEN, expiresAt: T0 + 5 }])
+    const logging = await setup(undefined, { credentials: ok.port })
+    await logging.service.registerPush(registerInput())
+    expect(logged(logging)).not.toContain(TOKEN)
+    for (const call of world.logger.warn.mock.calls) {
+      expect(call[1]).toMatchObject({ tags: { deviceId: DEVICE } })
+    }
+  })
+
+  it('unregisterPush and the removal hook end the credential, even with no push row', async () => {
+    const creds = credentials([])
+    const world = await setup(undefined, { credentials: creds.port })
+    await world.service.revokeForRemoval(DEVICE)
+    expect(creds.revoked).toEqual([DEVICE])
+    await world.service.registerPush(registerInput())
+    await world.service.unregisterPush({ caller: alice, deviceId: DEVICE })
+    expect(creds.revoked).toEqual([DEVICE, DEVICE])
   })
 })

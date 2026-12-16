@@ -99,6 +99,7 @@ function describe(scope: CredentialScope): string {
   if (scope.type === 'share-view') return `share-view:${scope.grant.kind}`
   if (scope.type === 'addon-routes') return `addon-routes[${scope.access.join(',')}]`
   if (scope.type === 'preferences-self') return 'preferences-self'
+  if (scope.type === 'device-extension') return 'device-extension'
   if (scope.type === 'grants') return 'grants'
   if (scope.type === 'device') return `device[${scope.access.join(',')}]`
   return `${scope.type}:${scope.target}[${scope.access.join(',')}]`
@@ -145,6 +146,13 @@ export function scopesWithin(
       const covered = held.some((h) => h !== ADMIN_SCOPE && h.type === 'preferences-self')
       if (!covered) return { ok: false, reason: `you do not hold ${describe(scope)}` }
       continue
+    }
+    if (scope.type === 'device-extension') {
+      // Held by nobody to hand on: the hub mints it itself, bound to a personal device (planning#1285).
+      return {
+        ok: false,
+        reason: 'device-extension is issued by the hub to a registered phone, never minted by hand',
+      }
     }
     if (scope.type === 'addon-routes') {
       return {
@@ -231,6 +239,11 @@ export function intersectScopes(
     // to nothing must not leave a preferences token behind.
     if (scope.type === 'preferences-self') {
       if (!token.some((s) => s !== ADMIN_SCOPE && s.type === 'share-view')) out.push(scope)
+      continue
+    }
+    // A device credential's own scope: it lives and dies with its row, a live subject never loses it.
+    if (scope.type === 'device-extension') {
+      out.push(scope)
       continue
     }
     const key = grantKey(scope)

@@ -54,5 +54,6 @@ export function fakeVerifier(principals: Readonly<Record<string, Principal>>): C
   return {
     verify: async (bearer) =>
       bearer === null || bearer === undefined ? null : (principals[bearer] ?? null),
+    refusalOf: async () => null,
   }
 }

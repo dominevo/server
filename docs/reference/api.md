@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**245 capabilities · 1801 methods.**
+**245 capabilities · 1803 methods.**
 
 ## Method index
 
@@ -693,6 +693,8 @@
 | `lawnMowerControl.pause` | mutation | protected | lawn-mower-control |
 | `lawnMowerControl.dock` | mutation | protected | lawn-mower-control |
 | `liveViewLink.mint` | mutation | admin | live-view-link |
+| `liveViewLink.mintDeviceToken` | mutation | admin | live-view-link |
+| `liveViewLink.revokeDeviceTokens` | mutation | admin | live-view-link |
 | `llm.generate` | mutation | protected | llm |
 | `llm.generateVision` | mutation | protected | llm |
 | `llm.cancel` | mutation | protected | llm |
@@ -2354,7 +2356,7 @@
 
 ### `camera-controls` → `cameraControls.*`
 
-- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:117`
+- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:122`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICameraControlsProvider`
@@ -2362,7 +2364,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | list | `cameraControls.list` | query | protected | `{ deviceId: number }` | `CameraControlsListResultSchema` |
-| run | `cameraControls.run` | mutation | protected | `{ deviceId: number; target: CameraControlTargetSchema }` | `CameraControlsRunResultSchema` |
+| run | `cameraControls.run` | mutation | protected | `{ deviceId: number; target: CameraControlTargetSchema; unlocked?: boolean }` | `CameraControlsRunResultSchema` |
 
 ### `camera-credentials` → `cameraCredentials.*`
 
@@ -3705,7 +3707,7 @@
 
 ### `live-view-link` → `liveViewLink.*`
 
-- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:44`
+- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:89`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `ILiveViewLinkProvider`
@@ -3713,6 +3715,8 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | mint | `liveViewLink.mint` | mutation | admin | `LiveViewMintInputSchema` | `LiveViewMintResultSchema` |
+| mintDeviceToken | `liveViewLink.mintDeviceToken` | mutation | admin | `DeviceTokenMintInputSchema` | `DeviceTokenMintResultSchema` |
+| revokeDeviceTokens | `liveViewLink.revokeDeviceTokens` | mutation | admin | `DeviceTokenRevokeInputSchema` | `DeviceTokenRevokeResultSchema` |
 
 ### `llm` → `llm.*`
 
@@ -4565,7 +4569,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:457`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:477`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`

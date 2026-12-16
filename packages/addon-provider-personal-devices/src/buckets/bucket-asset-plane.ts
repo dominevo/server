@@ -3,6 +3,7 @@ import {
   BUCKET_IMAGE_HASH_PATTERN,
   BUCKET_IMAGE_MAX_BYTES,
   BUCKET_IMAGE_MIME,
+  CALLER_DEVICE_BINDING_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_USER_ID_HEADER,
   type CapCaller,
@@ -93,6 +94,15 @@ async function takeUpload(
 ): Promise<void> {
   const caller = callerOf(req)
   if (caller === null) return answer(res, 401, { reason: 'no-caller' })
+  // A device credential reads images; an upload is the person's own act, from the app.
+  const binding = Number(header(req, CALLER_DEVICE_BINDING_HEADER))
+  if (header(req, CALLER_DEVICE_BINDING_HEADER) !== null) {
+    deps.logger.warn('bucket image upload refused: a device credential only reads', {
+      ...(Number.isInteger(binding) ? { tags: { deviceId: binding } } : {}),
+      meta: { userId: caller.userId },
+    })
+    return answer(res, 403, { reason: 'device-credential-reads-only' })
+  }
   const declared = Number(req.headers['content-length'])
   if (Number.isFinite(declared) && declared > BUCKET_IMAGE_MAX_BYTES) {
     return answer(res, 413, { reason: 'too-large' })
@@ -116,7 +126,7 @@ async function takeUpload(
  * The byte plane of the bucket and group images, served by the hub under
  * `/addon/provider-personal-devices/bucket-asset` to any signed-in person (the hub answers 401
  * before this runs):
- *   GET /<hash12>          → the PNG, immutable; 404 for an unknown or malformed hash
+ *   GET /<hash12>          → the PNG (a device credential reads only), immutable; 404 for an unknown or malformed hash
  *   PUT /upload/<ticket>   → the PNG body of a ticket `requestImageUpload` handed out
  */
 export function createBucketAssetHandler(deps: BucketAssetPlaneDeps): DataPlaneHandler {

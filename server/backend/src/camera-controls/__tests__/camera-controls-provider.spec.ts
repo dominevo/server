@@ -529,6 +529,52 @@ describe('camera-controls run', () => {
     ).toEqual({ status: 'refused', reason: 'unavailable' })
   })
 
+  it('a device credential runs a lock, cover or siren only when the phone was unlocked (planning#1285)', async () => {
+    const DEVICE_CALLER: CapCaller = { ...CALLER, deviceBinding: 7 }
+    const lock = { kind: 'device', deviceId: LOCK, control: 'lock.unlock' } as const
+    const locked = world()
+    expect(
+      await locked.provider.run({ deviceId: CAMERA, target: lock, caller: DEVICE_CALLER }),
+    ).toEqual({ status: 'refused', reason: 'phone-locked' })
+    expect(
+      await locked.provider.run({
+        deviceId: CAMERA,
+        target: lock,
+        caller: DEVICE_CALLER,
+        unlocked: false,
+      }),
+    ).toEqual({ status: 'refused', reason: 'phone-locked' })
+    expect(locked.calls).toEqual([])
+    const open = world()
+    expect(
+      await open.provider.run({
+        deviceId: CAMERA,
+        target: lock,
+        caller: DEVICE_CALLER,
+        unlocked: true,
+      }),
+    ).toEqual({ status: 'ok' })
+    expect(open.calls).toHaveLength(1)
+  })
+
+  it('a device credential toggles an unguarded switch, and a person needs no statement', async () => {
+    const w = world()
+    expect(
+      await w.provider.run({
+        deviceId: CAMERA,
+        target: { kind: 'device', deviceId: SWITCH, control: 'switch.toggle' },
+        caller: { ...CALLER, deviceBinding: 7 },
+      }),
+    ).toEqual({ status: 'ok' })
+    expect(
+      await w.provider.run({
+        deviceId: CAMERA,
+        target: { kind: 'device', deviceId: LOCK, control: 'lock.unlock' },
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'ok' })
+  })
+
   it('tags every log line with the camera deviceId', async () => {
     const w = world()
     await w.provider.run({

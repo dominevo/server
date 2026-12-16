@@ -169,7 +169,7 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
         }
         const { principal } = redeemed
         bearer = split.ticket
-        effectiveVerifier = { verify: async () => principal }
+        effectiveVerifier = { verify: async () => principal, refusalOf: async () => null }
       }
       if (bearer === null) {
         refuse(logger, socket, '401 Unauthorized', 'no credential', addonId)

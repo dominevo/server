@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1801 method paths across 245 capabilities.
+ * Coverage: 1803 method paths across 245 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -704,6 +704,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'lawnMowerControl.pause': { capName: "lawn-mower-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'lawnMowerControl.startMowing': { capName: "lawn-mower-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'liveViewLink.mint': { capName: "live-view-link", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'liveViewLink.mintDeviceToken': { capName: "live-view-link", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'liveViewLink.revokeDeviceTokens': { capName: "live-view-link", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'llm.cancel': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'llm.deleteModel': { capName: "llm", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'llm.deleteProvider': { capName: "llm", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,

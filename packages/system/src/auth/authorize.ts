@@ -36,6 +36,7 @@ import {
   methodAccessForHttpMethod,
   scopesAllowAddon,
   scopesAllowAddonRoutes,
+  scopesAllowDeviceExtension,
   shareViewGrantOf,
 } from '@dominevo/types'
 import { CORE_ROUTE_TIERS } from './core-route-tiers.js'
@@ -112,6 +113,8 @@ export type AuthTarget =
       readonly share?: readonly ShareViewKind[]
       /** The feature a person needs on an `authenticated` route; absent = admin only. */
       readonly feature?: string
+      /** The route / plane declares it serves a native extension's device credential (planning#1285). */
+      readonly deviceExtension?: boolean
     }
   | {
       readonly kind: 'custom-action'
@@ -359,6 +362,15 @@ function authorizeAddonRoute(principal: AuthPrincipal, target: AddonRouteTarget)
         [SHARE_DEVICES_HEADER]: grant.deviceIds.join(','),
       },
     }
+  }
+  // A device credential reaches ONLY the routes that declare it: every other grant it holds
+  // is for tRPC, and never makes it a person on an addon route.
+  if (scopesAllowDeviceExtension(scopes)) {
+    if (target.deviceExtension === true && target.access !== 'admin') return ALLOW_ALL
+    return refuse(
+      `a device credential does not reach ${target.addonId}'s ${target.access} route`,
+      'Token scope mismatch',
+    )
   }
   if (holdsAdminScope(scopes)) return ALLOW_ALL
   if (target.access === 'admin') return refuse('admin route', 'Admin required')

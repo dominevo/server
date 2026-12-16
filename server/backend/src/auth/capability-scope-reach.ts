@@ -31,7 +31,13 @@ import { effectiveFeaturesOfItems } from '@dominevo/server/system'
  * who manages the bucket. A bucket the caller cannot see is `not-found`, so a token holds no more
  * than the person's session does.
  */
-export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set(['notification-buckets'])
+export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set([
+  'notification-buckets',
+  // `camera-controls` (planning#1285): `list` and `run` read the SUBJECT's live user row per call
+  // (`subjectLookup`), never the token's scopes, so a token shows and runs no more than the
+  // person's session does; a device credential carries it.
+  'camera-controls',
+])
 
 export type CapabilityScopeRow = Extract<UserScope, { readonly type: 'capability' }>
 

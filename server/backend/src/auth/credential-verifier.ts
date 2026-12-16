@@ -22,6 +22,7 @@
 import { createHash } from 'node:crypto'
 import type {
   BearerPayloadShape,
+  CredentialRefusalReason,
   CredentialScope,
   CredentialTokenClaims,
   UserScope,
@@ -85,6 +86,8 @@ export interface Principal {
   readonly oauthSessionId?: string
   /** The `provider` claim of an account-link token, e.g. `oauth-access`. Diagnostics only. */
   readonly credential?: string
+  /** The personal device a device credential is bound to (planning#1285); absent on every other principal. */
+  readonly deviceBinding?: number
 }
 
 /** What the audit of an admin-capable token's use records about the request. */
@@ -146,11 +149,15 @@ export interface VerifiedTokenRow {
   readonly subjectId: string
   readonly label: string
   readonly scopes: readonly CredentialScope[]
+  /** The personal device the token is bound to, when it is a device credential. */
+  readonly deviceBinding?: number
 }
 
 /** The unified-token store: the row behind a `jti`, or `null` (unknown, revoked, expired). */
 export interface VerifierTokenRows {
   lookupLive(jti: string): Promise<VerifiedTokenRow | null>
+  /** Why a known token is not live (`rotated`, `revoked`, `expired`); `null` for an unknown or live one. */
+  refusalOf?(jti: string): Promise<CredentialRefusalReason | null>
 }
 
 /**
@@ -199,6 +206,12 @@ export interface CredentialVerifierDeps {
 export interface CredentialVerifier {
   /** The principal behind `bearer`, or `null` when it authenticates nobody. Never throws. */
   verify(bearer: string | null | undefined, facts?: RequestFacts): Promise<Principal | null>
+  /**
+   * Why a bearer that verified to nobody WAS a minted token that is no longer live, for the
+   * client to act on without a retry loop. `null` when it is not a minted token, is unknown,
+   * or is live. Never throws.
+   */
+  refusalOf(bearer: string | null | undefined): Promise<CredentialRefusalReason | null>
 }
 
 // ── Live scopes for a non-admin session ────────────────────────────────
@@ -416,6 +429,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       auditTag: 'token',
       interactive: false,
       userDelegated: false,
+      ...(row.deviceBinding !== undefined ? { deviceBinding: row.deviceBinding } : {}),
     }
     noteUse('credential-token', row.id, row.subjectId, facts)
     return principal
@@ -548,6 +562,17 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
   }
 
   return {
+    async refusalOf(bearer) {
+      if (bearer === null || bearer === undefined || bearer === '') return null
+      const credential = credentialClaims(bearer)
+      if ('error' in credential) return null
+      try {
+        const rows = deps.tokenRows()
+        return rows?.refusalOf === undefined ? null : await rows.refusalOf(credential.claims.jti)
+      } catch {
+        return null
+      }
+    },
     async verify(bearer, facts = {}) {
       if (bearer === null || bearer === undefined || bearer === '') return null
       try {

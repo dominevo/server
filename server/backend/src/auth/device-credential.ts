@@ -1,0 +1,163 @@
+/**
+ * The device credential of a phone's native extensions (planning#1285, D895 extended).
+ *
+ * One token of the one format, minted for a personal device's OWNER and bound to that device
+ * (`deviceBinding` on its row). It carries the `device-extension` scope, which opens only the
+ * data planes that declare it, plus the tRPC grants a notification's expanded view needs, each
+ * cut down to what the owner holds NOW. It lives 30 days; a registration pass with less than
+ * half of that left mints the next one and lets the previous die after a short grace, answering
+ * `rotated` meanwhile. The value is shown once, in the mint's answer; the row keeps only a hash.
+ */
+import type {
+  CredentialScope,
+  DeviceTokenMintInput,
+  DeviceTokenMintResult,
+  DeviceTokenRevokeInput,
+  DeviceTokenRevokeResult,
+  IScopedLogger,
+  TokenScope,
+  UserScope,
+} from '@dominevo/types'
+import { DEVICE_CREDENTIAL_ADDON_ID, DEVICE_EXTENSION_SCOPE } from '@dominevo/types'
+import type { CredentialTokenService } from '../core/auth/credential-token.service.js'
+import { intersectScopes } from './scope-escalation.js'
+
+/** How long one device credential lives. */
+export const DEVICE_TOKEN_TTL_MS = 30 * 86_400_000
+/** A registration pass mints the next credential when the live one has less than this fraction left. */
+export const DEVICE_TOKEN_ROTATE_BELOW = 0.5
+/** The credential a rotation replaced keeps working this long, for an extension mid-flight. */
+export const DEVICE_TOKEN_ROTATION_GRACE_MS = 60 * 60_000
+
+/** `createdBy` of every row this mint writes: lets the tokens list tell them apart. */
+export const DEVICE_TOKEN_CREATOR = 'device-credential'
+
+/**
+ * The tRPC grants an extension needs, before they are cut to the owner's: the camera controls
+ * of a notification, a camera's still, the recent tracks. Never an admin method.
+ */
+export const DEVICE_EXTENSION_GRANTS: readonly TokenScope[] = [
+  { type: 'capability', target: 'camera-controls', access: ['view', 'create'] },
+  { type: 'capability', target: 'snapshot', access: ['view'] },
+  { type: 'capability', target: 'pipeline-analytics', access: ['view'] },
+]
+
+/** What the mint reads of the owner: `null` when the user is gone or disabled. */
+export interface DeviceOwnerFacts {
+  readonly isAdmin: boolean
+  readonly scopes: readonly UserScope[]
+}
+
+export interface DeviceCredentialDeps {
+  readonly tokens: Pick<
+    CredentialTokenService,
+    'mint' | 'listByDevice' | 'revokeForDevice' | 'supersede'
+  >
+  readonly owner: (userId: string) => Promise<DeviceOwnerFacts | null>
+  readonly now?: () => number
+  readonly logger?: IScopedLogger
+}
+
+export interface DeviceCredentialProvider {
+  mintDeviceToken(input: DeviceTokenMintInput): Promise<DeviceTokenMintResult>
+  revokeDeviceTokens(input: DeviceTokenRevokeInput): Promise<DeviceTokenRevokeResult>
+}
+
+/** The transport's stamp on a call, or `null` when it carries none. */
+function stampOf(input: object): string | null {
+  const raw: unknown = Reflect.get(input, 'callerAddonId')
+  return typeof raw === 'string' && raw.length > 0 ? raw : null
+}
+
+/** Refuse anyone but the personal devices addon: the owner of a phone's registration. */
+function requirePersonalDevices(
+  input: object,
+  what: string,
+  logger: IScopedLogger | undefined,
+): void {
+  const stamp = stampOf(input)
+  if (stamp === DEVICE_CREDENTIAL_ADDON_ID) return
+  logger?.warn(`${what} refused: only the personal devices addon may touch device credentials`, {
+    meta: { caller: stamp ?? 'unstamped' },
+  })
+  throw new Error(
+    `live-view-link: ${what} refused — caller ${stamp ?? '(unstamped)'} is not allowed`,
+  )
+}
+
+/** The scopes of one credential for this owner: the extension scope plus the grants the owner holds. */
+export function deviceCredentialScopes(owner: DeviceOwnerFacts): readonly CredentialScope[] {
+  const grants = owner.isAdmin
+    ? [...DEVICE_EXTENSION_GRANTS]
+    : intersectScopes(DEVICE_EXTENSION_GRANTS, owner.scopes)
+  return [DEVICE_EXTENSION_SCOPE, ...grants]
+}
+
+export function createDeviceCredentialProvider(
+  deps: DeviceCredentialDeps,
+): DeviceCredentialProvider {
+  const now = deps.now ?? Date.now
+  return {
+    async mintDeviceToken(input) {
+      requirePersonalDevices(input, 'mintDeviceToken', deps.logger)
+      const tags = { deviceId: input.deviceId }
+      const owner = await deps.owner(input.ownerUserId)
+      if (owner === null) {
+        deps.logger?.info('device credential refused: the owner is not an enabled user', { tags })
+        return { status: 'refused', reason: 'no-access' }
+      }
+      const at = now()
+      const live = (await deps.tokens.listByDevice(input.deviceId)).filter(
+        (token) =>
+          token.revokedAt === null &&
+          token.supersededBy === null &&
+          token.expiresAt !== null &&
+          token.expiresAt > at,
+      )
+      const current = live.find((token) => token.subjectId === input.ownerUserId)
+      if (
+        input.force !== true &&
+        current !== undefined &&
+        current.expiresAt !== null &&
+        current.expiresAt - at >= DEVICE_TOKEN_TTL_MS * DEVICE_TOKEN_ROTATE_BELOW
+      ) {
+        return { status: 'fresh', expiresAt: current.expiresAt }
+      }
+      const expiresAt = at + DEVICE_TOKEN_TTL_MS
+      try {
+        const minted = await deps.tokens.mint({
+          subjectId: input.ownerUserId,
+          createdBy: DEVICE_TOKEN_CREATOR,
+          label: `push device ${input.deviceId}`,
+          scopes: deviceCredentialScopes(owner),
+          expiresAt,
+          deviceBinding: input.deviceId,
+        })
+        for (const old of live) {
+          await deps.tokens.supersede(old.id, minted.record.id, at + DEVICE_TOKEN_ROTATION_GRACE_MS)
+        }
+        deps.logger?.info('device credential minted', {
+          tags,
+          meta: { tokenId: minted.record.id, expiresAt, rotated: live.length },
+        })
+        return { status: 'ok', token: minted.token, expiresAt }
+      } catch (err) {
+        deps.logger?.warn('device credential could not be minted', {
+          tags,
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        })
+        return { status: 'refused', reason: 'mint-failed' }
+      }
+    },
+
+    async revokeDeviceTokens(input) {
+      requirePersonalDevices(input, 'revokeDeviceTokens', deps.logger)
+      const revoked = await deps.tokens.revokeForDevice(input.deviceId)
+      deps.logger?.info('device credentials revoked', {
+        tags: { deviceId: input.deviceId },
+        meta: { revoked },
+      })
+      return { revoked }
+    },
+  }
+}

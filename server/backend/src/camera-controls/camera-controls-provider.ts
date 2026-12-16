@@ -51,6 +51,7 @@ import {
   QUICK_CONTROL_CAPS,
   isShownInNotification,
   quickControlOf,
+  quickFamilyOf,
   runnableControl,
   viewPathOf,
 } from './quick-control.js'
@@ -468,6 +469,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     targetId: number,
     control: string,
     caller: CapCaller,
+    unlocked: boolean,
   ): Promise<CameraControlsRunResult> => {
     let set: ShownSet
     try {
@@ -495,6 +497,19 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       return refuse(cameraId, 'not-linked', 'the device offers no such control', {
         targetDeviceId: targetId,
         control,
+      })
+    }
+    // A phone extension's tap on a lock, cover or siren is allowed only when it states the phone was
+    // unlocked, the `confirm` of the entry the list showed (planning#1285).
+    if (
+      caller.deviceBinding !== undefined &&
+      !unlocked &&
+      quickFamilyOf(device.caps)?.confirm === true
+    ) {
+      return refuse(cameraId, 'phone-locked', 'a guarded control needs the phone unlocked', {
+        targetDeviceId: targetId,
+        control,
+        userId: caller.userId,
       })
     }
     const method = found.action.method
@@ -579,6 +594,12 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     run: async (input) =>
       input.target.kind === 'action'
         ? runAction(input.deviceId, input.target.actionId, input.caller)
-        : runDevice(input.deviceId, input.target.deviceId, input.target.control, input.caller),
+        : runDevice(
+            input.deviceId,
+            input.target.deviceId,
+            input.target.control,
+            input.caller,
+            input.unlocked === true,
+          ),
   }
 }

@@ -1,0 +1,222 @@
+/**
+ * The device credential of a phone's native extensions (planning#1285, D895).
+ *
+ * The REAL `CredentialTokenService` on in-memory records, the REAL provider and the REAL
+ * verifier: what is asserted is the row that is written, the principal it verifies to, and the
+ * reason a dead token is refused with.
+ *
+ * Disarm checks:
+ *   - drop the caller stamp check in `requirePersonalDevices` → "refuses any other caller" fails;
+ *   - write no `deviceBinding` → the principal carries none and `revokeDeviceTokens` revokes 0;
+ *   - skip `supersede` at a rotation → the old token reads `expired`/live, never `rotated`;
+ *   - build the scopes without `intersectScopes` for a person → the person's token keeps
+ *     `snapshot` and `pipeline-analytics` it does not hold.
+ */
+import { DEVICE_EXTENSION_SCOPE, makeInMemoryRecords, type UserScope } from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import { CredentialTokenService } from '../../core/auth/credential-token.service.js'
+import { coreAuthRecordKinds } from '../../core/auth/record-kinds.js'
+import {
+  DEVICE_TOKEN_ROTATION_GRACE_MS,
+  DEVICE_TOKEN_TTL_MS,
+  createDeviceCredentialProvider,
+  type DeviceOwnerFacts,
+} from '../device-credential.js'
+import { createCredentialVerifier } from '../credential-verifier.js'
+
+const T0 = 1_800_000_000_000
+const STAMP = { callerAddonId: 'provider-personal-devices' }
+/** The hub stamps the calling addon on the input; a spread keeps the stamp out of the input type. */
+function stamped<T extends object>(callerAddonId: string, input: T): T {
+  return { ...input, callerAddonId }
+}
+const DEVICE = 31
+
+async function setup(owners: Record<string, DeviceOwnerFacts | null>) {
+  const world = makeInMemoryRecords('core-auth')
+  await world.records.declare(coreAuthRecordKinds)
+  const kind = world.records.kind(coreAuthRecordKinds['credential-tokens'])
+  const clock = { now: T0 }
+  const tokens = new CredentialTokenService(
+    { signCredentialToken: (claims) => `jwt:${claims.jti}:${claims.sub}` },
+    null,
+    () => clock.now,
+  )
+  tokens.bindKind(() => kind)
+  const provider = createDeviceCredentialProvider({
+    tokens,
+    owner: async (id) => owners[id] ?? null,
+    now: () => clock.now,
+  })
+  const verifier = createCredentialVerifier({
+    verifyJwt: () => {
+      throw new Error('not a session')
+    },
+    verifyCredentialJwt: (token) => {
+      const [, jti, sub] = token.split(':')
+      if (jti === undefined || sub === undefined) throw new Error('malformed')
+      return { kind: 'credential', sub, jti, scopes: ['*'] }
+    },
+    users: () => ({
+      listUsers: async () =>
+        Object.entries(owners).flatMap(([id, facts]) =>
+          facts === null ? [] : [{ id, isAdmin: facts.isAdmin, scopes: [...facts.scopes] }],
+        ),
+    }),
+    internal: () => null,
+    tokenRows: () => tokens,
+    now: () => clock.now,
+    usage: { record: () => {} },
+  })
+  return { tokens, provider, verifier, clock }
+}
+
+const ADMIN: DeviceOwnerFacts = { isAdmin: true, scopes: [] }
+const PERSON_WITH_CONTROLS: DeviceOwnerFacts = {
+  isAdmin: false,
+  scopes: [
+    { type: 'capability', target: 'camera-controls', access: ['view', 'create'] },
+  ] satisfies UserScope[],
+}
+
+describe('mintDeviceToken', () => {
+  it('writes a token for the owner bound to the device, with the extension scope and no admin', async () => {
+    const { tokens, provider } = await setup({ alice: ADMIN })
+    const out = await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'alice' })
+    expect(out.status).toBe('ok')
+    const [row] = await tokens.list('alice')
+    expect(row).toMatchObject({
+      subjectId: 'alice',
+      label: `push device ${DEVICE}`,
+      deviceBinding: DEVICE,
+      expiresAt: T0 + DEVICE_TOKEN_TTL_MS,
+    })
+    expect(row?.scopes).toContainEqual(DEVICE_EXTENSION_SCOPE)
+    expect(row?.scopes).not.toContain('*')
+  })
+
+  it("cuts a person's grants to what the person holds", async () => {
+    const { tokens, provider } = await setup({ bob: PERSON_WITH_CONTROLS })
+    await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'bob' })
+    const [row] = await tokens.list('bob')
+    const targets = (row?.scopes ?? []).flatMap((s) =>
+      s !== '*' && s.type === 'capability' ? [s.target] : [],
+    )
+    expect(targets).toEqual(['camera-controls'])
+    expect(row?.scopes).toContainEqual(DEVICE_EXTENSION_SCOPE)
+  })
+
+  it('refuses any other caller, and an owner that is not an enabled user', async () => {
+    const { provider } = await setup({ alice: ADMIN })
+    await expect(
+      provider.mintDeviceToken({ deviceId: DEVICE, ownerUserId: 'alice' }),
+    ).rejects.toThrow(/not allowed/)
+    await expect(
+      provider.mintDeviceToken(
+        stamped('provider-reolink', { deviceId: DEVICE, ownerUserId: 'alice' }),
+      ),
+    ).rejects.toThrow(/not allowed/)
+    expect(
+      await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'ghost' }),
+    ).toEqual({ status: 'refused', reason: 'no-access' })
+  })
+
+  it('keeps the live token while it has half its life, then rotates and says `rotated` for the old one', async () => {
+    const { provider, verifier, clock } = await setup({ alice: ADMIN })
+    const first = await provider.mintDeviceToken({
+      ...STAMP,
+      deviceId: DEVICE,
+      ownerUserId: 'alice',
+    })
+    if (first.status !== 'ok') throw new Error('expected a token')
+    clock.now = T0 + DEVICE_TOKEN_TTL_MS / 4
+    expect(
+      await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'alice' }),
+    ).toEqual({ status: 'fresh', expiresAt: T0 + DEVICE_TOKEN_TTL_MS })
+    clock.now = T0 + DEVICE_TOKEN_TTL_MS * 0.6
+    const second = await provider.mintDeviceToken({
+      ...STAMP,
+      deviceId: DEVICE,
+      ownerUserId: 'alice',
+    })
+    if (second.status !== 'ok') throw new Error('expected a rotated token')
+    // Inside the grace the old one still works; the verifier names it `rotated` once it is dead.
+    expect((await verifier.verify(first.token))?.deviceBinding).toBe(DEVICE)
+    clock.now += DEVICE_TOKEN_ROTATION_GRACE_MS + 1
+    expect(await verifier.verify(first.token)).toBeNull()
+    expect(await verifier.refusalOf(first.token)).toBe('rotated')
+    expect((await verifier.verify(second.token))?.deviceBinding).toBe(DEVICE)
+  })
+
+  it('force mints even when the live token is fresh (a reinstall)', async () => {
+    const { provider } = await setup({ alice: ADMIN })
+    await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'alice' })
+    const again = await provider.mintDeviceToken({
+      ...STAMP,
+      deviceId: DEVICE,
+      ownerUserId: 'alice',
+      force: true,
+    })
+    expect(again.status).toBe('ok')
+  })
+})
+
+describe('the verifier and a device credential', () => {
+  it('puts the binding on the principal and names why a dead token is dead', async () => {
+    const { provider, verifier, clock } = await setup({ alice: ADMIN })
+    const minted = await provider.mintDeviceToken({
+      ...STAMP,
+      deviceId: DEVICE,
+      ownerUserId: 'alice',
+    })
+    if (minted.status !== 'ok') throw new Error('expected a token')
+    const principal = await verifier.verify(minted.token)
+    expect(principal).toMatchObject({
+      subjectId: 'alice',
+      deviceBinding: DEVICE,
+      interactive: false,
+    })
+    expect(await verifier.refusalOf(minted.token)).toBeNull()
+
+    await provider.revokeDeviceTokens({ ...STAMP, deviceId: DEVICE })
+    expect(await verifier.verify(minted.token)).toBeNull()
+    expect(await verifier.refusalOf(minted.token)).toBe('revoked')
+
+    const next = await provider.mintDeviceToken({
+      ...STAMP,
+      deviceId: DEVICE,
+      ownerUserId: 'alice',
+    })
+    if (next.status !== 'ok') throw new Error('expected a token')
+    clock.now = T0 + DEVICE_TOKEN_TTL_MS + 1
+    expect(await verifier.verify(next.token)).toBeNull()
+    expect(await verifier.refusalOf(next.token)).toBe('expired')
+    expect(await verifier.refusalOf('jwt:unknown-jti-that-was-never-minted:alice')).toBeNull()
+  })
+
+  it('keeps the extension scope for a person subject at every verify', async () => {
+    const { provider, verifier } = await setup({ bob: PERSON_WITH_CONTROLS })
+    const minted = await provider.mintDeviceToken({
+      ...STAMP,
+      deviceId: DEVICE,
+      ownerUserId: 'bob',
+    })
+    if (minted.status !== 'ok') throw new Error('expected a token')
+    const principal = await verifier.verify(minted.token)
+    expect(principal?.scopes).toContainEqual(DEVICE_EXTENSION_SCOPE)
+  })
+})
+
+describe('revokeDeviceTokens', () => {
+  it('revokes only the tokens bound to that device, and only for the personal devices addon', async () => {
+    const { tokens, provider } = await setup({ alice: ADMIN })
+    await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'alice' })
+    await provider.mintDeviceToken({ ...STAMP, deviceId: 32, ownerUserId: 'alice' })
+    await expect(provider.revokeDeviceTokens({ deviceId: DEVICE })).rejects.toThrow(/not allowed/)
+    expect(await provider.revokeDeviceTokens({ ...STAMP, deviceId: DEVICE })).toEqual({
+      revoked: 1,
+    })
+    const live = (await tokens.list('alice')).filter((t) => t.revokedAt === null)
+    expect(live.map((t) => t.deviceBinding)).toEqual([32])
+  })
+})

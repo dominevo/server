@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Every app registration logs whether it refreshed or created the phone and the app version change
+- registerPush now returns the device credential for the phone's native extensions; it is revoked on unregister and removal
 
 ## [0.1.18] - 2026-12-15
 

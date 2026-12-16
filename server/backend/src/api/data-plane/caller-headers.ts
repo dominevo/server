@@ -8,6 +8,7 @@
 import type { IncomingHttpHeaders } from 'node:http'
 import { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from '@dominevo/server/system'
 import {
+  CALLER_DEVICE_BINDING_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_USER_ID_HEADER,
   CALLER_USERNAME_HEADER,
@@ -17,6 +18,8 @@ export interface VerifiedCaller {
   readonly username: string | null
   readonly userId: string | null
   readonly isAdmin: boolean
+  /** The personal device a device credential is bound to; absent for any other caller. */
+  readonly deviceBinding?: number | null
 }
 
 const HUB_OWNED_HEADERS: ReadonlySet<string> = new Set([
@@ -42,5 +45,8 @@ export function stampCallerHeaders(
   if (caller.userId !== null && caller.userId !== '') {
     headers[CALLER_USER_ID_HEADER] = encodeURIComponent(caller.userId)
     headers[CALLER_IS_ADMIN_HEADER] = caller.isAdmin ? '1' : '0'
+  }
+  if (caller.deviceBinding !== undefined && caller.deviceBinding !== null) {
+    headers[CALLER_DEVICE_BINDING_HEADER] = String(caller.deviceBinding)
   }
 }

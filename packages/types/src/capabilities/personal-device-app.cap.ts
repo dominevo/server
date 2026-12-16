@@ -49,7 +49,9 @@ export const PersonalDeviceRegisterInputSchema = z.object({
 })
 export type PersonalDeviceRegisterInput = z.infer<typeof PersonalDeviceRegisterInputSchema>
 
-export const PersonalDeviceRefSchema = z.object({ deviceId: z.number().int().positive() })
+export const PersonalDeviceRefSchema = z.object({
+  deviceId: z.number().int().positive(),
+})
 export type PersonalDeviceRef = z.infer<typeof PersonalDeviceRefSchema>
 
 /** One of the caller's own devices, for the pick after a reinstall. */
@@ -194,7 +196,25 @@ export const PersonalDevicePushRelayInfoSchema = z.object({
 })
 export type PersonalDevicePushRelayInfo = z.infer<typeof PersonalDevicePushRelayInfoSchema>
 
-export const PersonalDevicePushResultSchema = z.object({ ok: z.boolean() })
+/**
+ * The device credential of the phone's native extensions (planning#1285): a token of the one
+ * format (D895), sent as `Authorization: Bearer`. Present only on a registration that issued a
+ * new one (the first, a reinstall, or a rotation with under half its life left); absent means
+ * "keep the one you hold". An older viewer ignores it.
+ */
+export const PersonalDeviceExtensionCredentialSchema = z.object({
+  token: z.string(),
+  /** Epoch ms. */
+  expiresAt: z.number().int(),
+})
+export type PersonalDeviceExtensionCredential = z.infer<
+  typeof PersonalDeviceExtensionCredentialSchema
+>
+
+export const PersonalDevicePushResultSchema = z.object({
+  ok: z.boolean(),
+  extensionCredential: PersonalDeviceExtensionCredentialSchema.optional(),
+})
 export type PersonalDevicePushResult = z.infer<typeof PersonalDevicePushResultSchema>
 
 export const PersonalDeviceUnregisterPushResultSchema = z.object({
