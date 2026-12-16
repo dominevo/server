@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.154] - 2026-12-16
+
 ### Changed
 
 - A notifier group member no longer has a content filter (event kinds / classes); a stored filter is ignored

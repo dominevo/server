@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.153 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.154 | the update itself | — |
 
 ## Framework (4)
 
@@ -55,7 +55,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-osd-manager` | `packages/addon-osd-manager` | 0.1.8 | addons dir | Binds camera on-screen-display slots to live state and recognitions |
 | `@dominevo/addon-pipeline` | `packages/addon-pipeline` | 0.1.19 | addons dir (image-seeded) | Pipeline bundle — runner, detection, motion, audio + stream broker. Multi-entry npm package shipping pipeline addons under a single bundle. |
 | `@dominevo/addon-pipeline-orchestrator` | `packages/addon-pipeline-orchestrator` | 0.1.137 | addons dir (image-seeded) | Hub-side camera-to-agent load balancer — tracks runner capacity and dispatches attachCamera calls to the optimal pipeline-runner instance |
-| `@dominevo/addon-post-analysis` | `packages/addon-post-analysis` | 0.1.62 | addons dir (image-seeded) | Post-Analysis bundle — enrichment, embedding-encoder, pipeline-analytics. Multi-entry npm package shipping addons that consume pipeline output. |
+| `@dominevo/addon-post-analysis` | `packages/addon-post-analysis` | 0.1.63 | addons dir (image-seeded) | Post-Analysis bundle — enrichment, embedding-encoder, pipeline-analytics. Multi-entry npm package shipping addons that consume pipeline output. |
 | `@dominevo/addon-provider-amcrest` | `packages/addon-provider-amcrest` | 0.1.5 | addons dir | Amcrest/Dahua camera device provider addon for Dominevo — Dahua CGI over HTTP(S) with digest auth (snapshot, RTSP catalog, PTZ, image/day-night config) |
 | `@dominevo/addon-provider-bosch` | `packages/addon-provider-bosch` | 0.1.8 | addons dir | Bosch smart-home device-provider addons for Dominevo — SHC, Home Connect, and HomeCom cloud integrations (scaffold) |
 | `@dominevo/addon-provider-dreame` | `packages/addon-provider-dreame` | 0.1.6 | addons dir | Dreame robot-vacuum / lawn-mower device-provider addon for Dominevo — wraps the @apocaliss92/nodedreame Dreamehome cloud client |
@@ -70,7 +70,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-provider-kia` | `packages/addon-provider-kia` | 0.1.5 | addons dir | Kia Connect (Kia UVO / Hyundai Bluelink) vehicle device-provider addon for Dominevo: reads the car (odometer, range, fuel, locks, doors, tyre warnings, position) and locks, unlocks and pre-conditions it through the maker cloud, in a bundled Python worker |
 | `@dominevo/addon-provider-mqtt-ha` | `packages/addon-provider-mqtt-ha` | 0.1.3 | addons dir | Home Assistant MQTT discovery import provider for Dominevo — adopts entities published on homeassistant/+/+/config |
 | `@dominevo/addon-provider-onvif` | `packages/addon-provider-onvif` | 0.1.4 | addons dir | ONVIF camera device provider addon for Dominevo |
-| `@dominevo/addon-provider-personal-devices` | `packages/addon-provider-personal-devices` | 0.1.21 | addons dir | Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network |
+| `@dominevo/addon-provider-personal-devices` | `packages/addon-provider-personal-devices` | 0.1.22 | addons dir | Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network |
 | `@dominevo/addon-provider-petkit` | `packages/addon-provider-petkit` | 0.1.4 | addons dir | PetKit smart-feeder device-provider addon for Dominevo — wraps the @apocaliss92/nodepetkit PetKit cloud client |
 | `@dominevo/addon-provider-rademacher` | `packages/addon-provider-rademacher` | 0.1.3 | addons dir | Rademacher HomePilot device-provider addon for Dominevo — wraps the @apocaliss92/noderademacher local-hub client (roller shutters over the cover cap) |
 | `@dominevo/addon-provider-reolink` | `packages/addon-provider-reolink` | 0.1.10 | addons dir | Reolink camera device provider addon for Dominevo — native Baichuan protocol |

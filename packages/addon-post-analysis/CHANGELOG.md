@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.63] - 2026-12-16
+
 ### Changed
 
 - An app notification's media is now opened by the phone's own device credential from the delivery it belongs to, instead of a signed link
