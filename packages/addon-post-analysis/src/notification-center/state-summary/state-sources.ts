@@ -24,6 +24,7 @@ import {
 } from '../device-directory.js'
 import type { NcLivenessRow } from '../liveness-ledger.js'
 import type { NcSystemEventSubject } from '../rule-engine.js'
+import { parseConsumableSubject } from '../alerts/consumable-subject.js'
 import type { NcOpenAlert } from '../alerts/open-alert.js'
 import { HUB_NODE, type NcSystemStateRow } from './system-state-ledger.js'
 import type {
@@ -104,12 +105,28 @@ function consumableSummaryLineKey(
   return 'summary.line.consumable.bin'
 }
 
+/**
+ * An episode frozen before its params carried `itemKey` still names the item in
+ * its subject (`consumable[@N]:<deviceId>:<key>`): hand that key to the row so
+ * the line and `{{item}}` are worded in the notification language, never in the
+ * provider's frozen English noun.
+ */
+function withConsumableItemKey(
+  section: NcStateSectionId,
+  open: NcOpenAlert,
+): Readonly<Record<string, string>> {
+  const params = open.subject.textParams ?? {}
+  if (section !== 'consumables' || params['itemKey'] !== undefined) return params
+  const parts = parseConsumableSubject(open.subject.subject)
+  return parts === null ? params : { ...params, itemKey: parts.key }
+}
+
 function alertItem(
   section: NcStateSectionId,
   open: NcOpenAlert,
   lookup: NcStateSourcePorts['lookup'],
 ): NcStateItem {
-  const params = open.subject.textParams ?? {}
+  const params = withConsumableItemKey(section, open)
   const lineKey =
     section === 'consumables'
       ? consumableSummaryLineKey(params, open.measured)

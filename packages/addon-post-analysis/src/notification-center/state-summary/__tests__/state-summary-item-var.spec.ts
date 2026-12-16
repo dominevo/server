@@ -187,4 +187,25 @@ describe('{{item}} of a scheduled summary (planning#1256)', () => {
     const vars = buildTemplateVars(new NcTextCatalog({ language: 'it' }), entry, 'x', [], 'UTC')
     expect(vars['item']).toBe('Serbatoio acqua sporca, Serbatoio acqua pulita')
   })
+
+  it('names an episode frozen before the keyed params existed in the notification language', () => {
+    // A row opened by an older build carries only the provider's English noun:
+    // no itemKey, no label reference. Its subject still names the item.
+    const fresh = supply(4385, 'cleanWater', CLEAN, NOW - 4_000)
+    const old: NcOpenAlert = {
+      ...fresh,
+      subject: {
+        ...fresh.subject,
+        textParams: {
+          deviceName: 'Robot piano terra',
+          item: 'Clean water tank',
+          form: 'tank',
+          attention: 'low',
+        },
+      },
+    }
+    const [row] = build([old], 'rule')
+    expect(row?.systemEvent?.textParams?.['item']).toBe('acqua pulita')
+    expect(row?.systemEvent?.textParams?.['summaryText']).not.toContain('Clean water tank')
+  })
 })
