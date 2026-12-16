@@ -15,6 +15,7 @@
  * and the entry then carries no control.
  */
 import {
+  DeviceRole,
   findVocabAction,
   type CameraControl,
   type CameraControlFamily,
@@ -142,6 +143,47 @@ export const QUICK_CONTROL_ACTION_IDS: readonly string[] = FAMILIES.flatMap((f) 
 /** The family of a device, from the caps it carries; `null` when it has none we drive. */
 export function quickFamilyOf(features: readonly string[]): QuickFamily | null {
   return FAMILIES.find((f) => features.includes(f.cap)) ?? null
+}
+
+/**
+ * Roles of a camera's own accessories that ACT on the world (a siren, a light,
+ * the doorbell button): shown in a notification by default. Any OTHER switch
+ * that is a child of the camera is one of the camera's own functions (PIR,
+ * chime silencer, autotrack, night vision, privacy mask, recording, detection):
+ * hidden by default, shown only when the operator picks it (planning#1282).
+ */
+const ACTUATOR_ROLES: ReadonlySet<string> = new Set([
+  DeviceRole.Siren,
+  DeviceRole.Floodlight,
+  DeviceRole.Spotlight,
+  DeviceRole.Doorbell,
+])
+
+/** What `isShownInNotification` reads of a linked device. */
+export interface NotificationDefaultInput {
+  readonly cameraId: number
+  /** The cap names bound to the device. */
+  readonly features: readonly string[]
+  readonly info: {
+    readonly parentDeviceId?: number | null | undefined
+    readonly role?: string | null | undefined
+  }
+}
+
+/**
+ * Whether a linked device is in the notification controls when the operator
+ * made no choice. Every quick family is on (a lock, a cover or a siren runs
+ * behind its confirm tap), except a switch that is one of the camera's OWN
+ * functions: a child of the camera that is not an actuator.
+ */
+export function isShownInNotification(input: NotificationDefaultInput): boolean {
+  const family = quickFamilyOf(input.features)
+  if (family === null) return false
+  if (family.family !== 'switch') return true
+  if (input.info.parentDeviceId !== input.cameraId) return true
+  return (
+    input.info.role !== null && input.info.role !== undefined && ACTUATOR_ROLES.has(input.info.role)
+  )
 }
 
 /** What one device offers now. */

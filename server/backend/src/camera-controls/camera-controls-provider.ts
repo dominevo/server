@@ -47,7 +47,13 @@ import {
   type CommandObserver,
   type DeviceScopeLookup,
 } from '@dominevo/server/system'
-import { QUICK_CONTROL_CAPS, quickControlOf, runnableControl, viewPathOf } from './quick-control.js'
+import {
+  QUICK_CONTROL_CAPS,
+  isShownInNotification,
+  quickControlOf,
+  runnableControl,
+  viewPathOf,
+} from './quick-control.js'
 
 /** The slice of a device-scope cap provider a command is called through. */
 export type DeviceCommandTarget = Readonly<Record<string, unknown>>
@@ -65,6 +71,10 @@ export interface ShownDeviceInfo {
   readonly features: readonly string[]
   readonly disabled: boolean
   readonly display?: { readonly hidden?: boolean } | undefined
+  /** The device tree parent: a camera's own accessories are its children. */
+  readonly parentDeviceId?: number | null | undefined
+  /** The semantic `DeviceRole` of an accessory, when its provider set one. */
+  readonly role?: string | null | undefined
 }
 
 /** The slice of `device-manager` this provider calls. */
@@ -212,7 +222,9 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     const out = new Map<number, readonly string[]>()
     if (deviceIds.length === 0) return out
     try {
-      const rows = await deviceManager().getBindingsBatch({ deviceIds: [...deviceIds] })
+      const rows = await deviceManager().getBindingsBatch({
+        deviceIds: [...deviceIds],
+      })
       for (const row of rows)
         out.set(
           row.deviceId,
@@ -251,7 +263,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       deviceId: cameraId,
     })
     const unreadable = new Set<number>()
-    const candidates: LinkedDevice[] = []
+    const candidates: { linked: LinkedDevice; info: ShownDeviceInfo }[] = []
     for (const linked of devices) {
       if (linked.deviceId === cameraId) continue
       let info: ShownDeviceInfo | null
@@ -266,14 +278,14 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         continue
       }
       if (info === null || info.disabled || info.display?.hidden === true) continue
-      candidates.push(linked)
+      candidates.push({ linked, info })
     }
     const capsOf = await readBoundCaps(
-      candidates.map((c) => c.deviceId),
+      candidates.map((c) => c.linked.deviceId),
       cameraId,
     )
     const shown: ShownDevice[] = []
-    for (const linked of candidates) {
+    for (const { linked, info } of candidates) {
       const caps = capsOf.get(linked.deviceId)
       if (caps === undefined) {
         unreadable.add(linked.deviceId)
@@ -282,6 +294,12 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         })
         continue
       }
+      // "Show in notification": the operator's explicit choice, else the default of the device.
+      const choice = linked.notificationOverride
+      const shownInNotification =
+        choice === 'show' ||
+        (choice !== 'hide' && isShownInNotification({ cameraId, features: caps, info }))
+      if (!shownInNotification) continue
       shown.push({ linked, caps })
     }
     return { shown, unreadable }

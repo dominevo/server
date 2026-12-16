@@ -131,10 +131,17 @@ interface DeviceRef {
 async function add(
   h: Harness,
   name: string,
-  opts: { type?: string; location?: string | null; parentDeviceId?: number | null } = {},
+  opts: {
+    type?: string
+    location?: string | null
+    parentDeviceId?: number | null
+  } = {},
 ): Promise<DeviceRef> {
   const stableId = name
-  const { id } = await h.manager.allocateDeviceId({ addonId: 'test-addon', stableId })
+  const { id } = await h.manager.allocateDeviceId({
+    addonId: 'test-addon',
+    stableId,
+  })
   await h.manager.registerDevice({
     addonId: 'test-addon',
     stableId,
@@ -158,8 +165,14 @@ async function topology(h: Harness) {
   const child = await add(h, 'cam-101-pir', { parentDeviceId: cam.id })
   const porch = await add(h, 'porch-contact', { location: 'porch' })
   const kitchen = await add(h, 'kitchen-flood', { location: 'kitchen' })
-  const container = await add(h, 'lock-container', { type: 'container', location: 'porch' })
-  const lock = await add(h, 'lock', { type: 'lock', parentDeviceId: container.id })
+  const container = await add(h, 'lock-container', {
+    type: 'container',
+    location: 'porch',
+  })
+  const lock = await add(h, 'lock', {
+    type: 'lock',
+    parentDeviceId: container.id,
+  })
   return { cam, child, porch, kitchen, container, lock }
 }
 
@@ -185,10 +198,20 @@ describe('linked-devices slot — the keys the resolver reads', () => {
         slot: 'linked-devices',
         authority: 'device-manager:_linkedDeviceIds',
         // No opt-in stored: NONE, the answer the resolver gives.
-        value: { slot: 'linked-devices', deviceIds: [kitchen.id, 99_999], trackedDeviceIds: [] },
+        value: {
+          slot: 'linked-devices',
+          deviceIds: [kitchen.id, 99_999],
+          trackedDeviceIds: [],
+          notificationShownIds: [],
+          notificationHiddenIds: [],
+        },
         sources: [
           { deviceId: kitchen.id, name: 'kitchen-flood', health: 'ok' },
-          expect.objectContaining({ deviceId: 99_999, name: null, health: 'missing' }),
+          expect.objectContaining({
+            deviceId: 99_999,
+            name: null,
+            health: 'missing',
+          }),
         ],
       }),
     ])
@@ -219,7 +242,10 @@ describe('linked-devices slot — the keys the resolver reads', () => {
       0,
     )
     // The write stamp is a clock reading, so it is compared apart from the picks.
-    const picks = (id: number) => ({ ...h.stores[id], [LINKED_UPDATED_AT_CONFIG_KEY]: 0 })
+    const picks = (id: number) => ({
+      ...h.stores[id],
+      [LINKED_UPDATED_AT_CONFIG_KEY]: 0,
+    })
     expect(JSON.stringify(picks(cam.id))).toBe(JSON.stringify(picks(twin.id)))
   })
 
@@ -273,6 +299,8 @@ describe('linked-devices slot — the keys the resolver reads', () => {
       slot: 'linked-devices',
       deviceIds: [porch.id, kitchen.id],
       trackedDeviceIds: [porch.id],
+      notificationShownIds: [],
+      notificationHiddenIds: [],
     })
   })
 })
@@ -305,7 +333,11 @@ describe('linked-devices slot — the tracked-event opt-in (D655)', () => {
       deviceId: cam.id,
       slotRef: SLOT_REF,
       expectedUpdatedAt: 0,
-      value: { slot: 'linked-devices', deviceIds: [porch.id], trackedDeviceIds: [] },
+      value: {
+        slot: 'linked-devices',
+        deviceIds: [porch.id],
+        trackedDeviceIds: [],
+      },
     })
     expect(h.stores[cam.id]?.[LINKED_TRACKED_IDS_CONFIG_KEY]).toEqual([])
   })
@@ -313,13 +345,19 @@ describe('linked-devices slot — the tracked-event opt-in (D655)', () => {
   it('refuses a NEW opt-in for a device the camera does not link, by name — nothing persisted', async () => {
     const h = await setup()
     const { cam, porch, kitchen } = await topology(h)
-    await h.settings.writeDeviceStore(cam.id, { [LINKED_IDS_CONFIG_KEY]: [porch.id] })
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [porch.id],
+    })
     await expect(
       h.extension.setSlot({
         deviceId: cam.id,
         slotRef: SLOT_REF,
         expectedUpdatedAt: 0,
-        value: { slot: 'linked-devices', deviceIds: [porch.id], trackedDeviceIds: [kitchen.id] },
+        value: {
+          slot: 'linked-devices',
+          deviceIds: [porch.id],
+          trackedDeviceIds: [kitchen.id],
+        },
       }),
     ).rejects.toThrow(new RegExp(`linked device, not ${kitchen.id}`))
     expect(h.stores[cam.id]).toEqual({ [LINKED_IDS_CONFIG_KEY]: [porch.id] })
@@ -344,6 +382,8 @@ describe('linked-devices slot — the tracked-event opt-in (D655)', () => {
       slot: 'linked-devices',
       deviceIds: [porch.id],
       trackedDeviceIds: [child.id, kitchen.id, porch.id],
+      notificationShownIds: [],
+      notificationHiddenIds: [],
     })
     await expect(
       h.extension.setSlot({
@@ -374,7 +414,11 @@ describe('linked-devices slot — the tracked-event opt-in (D655)', () => {
       deviceId: cam.id,
       slotRef: SLOT_REF,
       expectedUpdatedAt: 0,
-      value: { slot: 'linked-devices', deviceIds: [porch.id], trackedDeviceIds: [porch.id] },
+      value: {
+        slot: 'linked-devices',
+        deviceIds: [porch.id],
+        trackedDeviceIds: [porch.id],
+      },
     })
     expect(h.stores[cam.id]?.[LINKED_TRACKED_IDS_CONFIG_KEY]).toEqual([porch.id])
   })
@@ -384,7 +428,9 @@ describe('linked-devices slot — devices linked by structure (D655, D356)', () 
   it('lists the tree children as implied sources, never as picks', async () => {
     const h = await setup()
     const { cam, child, porch } = await topology(h)
-    await h.settings.writeDeviceStore(cam.id, { [LINKED_IDS_CONFIG_KEY]: [porch.id] })
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [porch.id],
+    })
     const rows = await h.extension.listSlots({ deviceId: cam.id })
     const row = rows[0]
     if (row?.state !== 'ok') throw new Error('expected one ok row')
@@ -395,7 +441,9 @@ describe('linked-devices slot — devices linked by structure (D655, D356)', () 
   it('a picked container is never a source of its own — the child it stands for is implied', async () => {
     const h = await setup()
     const { cam, child, container, lock } = await topology(h)
-    await h.settings.writeDeviceStore(cam.id, { [LINKED_IDS_CONFIG_KEY]: [container.id] })
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [container.id],
+    })
     const rows = await h.extension.listSlots({ deviceId: cam.id })
     const row = rows[0]
     if (row?.state !== 'ok') throw new Error('expected one ok row')
@@ -410,12 +458,18 @@ describe('linked-devices slot — devices linked by structure (D655, D356)', () 
   it('a tree child can be opted in, and then produces tracked events', async () => {
     const h = await setup()
     const { cam, child, porch } = await topology(h)
-    await h.settings.writeDeviceStore(cam.id, { [LINKED_IDS_CONFIG_KEY]: [porch.id] })
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [porch.id],
+    })
     await h.extension.setSlot({
       deviceId: cam.id,
       slotRef: SLOT_REF,
       expectedUpdatedAt: 0,
-      value: { slot: 'linked-devices', deviceIds: [porch.id], trackedDeviceIds: [child.id] },
+      value: {
+        slot: 'linked-devices',
+        deviceIds: [porch.id],
+        trackedDeviceIds: [child.id],
+      },
     })
     const resolved = await h.manager.getLinkedDevices({ deviceId: cam.id })
     const byId = new Map(resolved.devices.map((d) => [d.deviceId, d]))
@@ -428,14 +482,19 @@ describe('linked-devices slot — picks and candidates', () => {
   it('refuses a NEW container pick and the camera itself by name — nothing persisted', async () => {
     const h = await setup()
     const { cam, porch, container } = await topology(h)
-    await h.settings.writeDeviceStore(cam.id, { [LINKED_IDS_CONFIG_KEY]: [porch.id] })
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [porch.id],
+    })
 
     await expect(
       h.extension.setSlot({
         deviceId: cam.id,
         slotRef: SLOT_REF,
         expectedUpdatedAt: 0,
-        value: { slot: 'linked-devices', deviceIds: [porch.id, container.id, cam.id] },
+        value: {
+          slot: 'linked-devices',
+          deviceIds: [porch.id, container.id, cam.id],
+        },
       }),
     ).rejects.toThrow(new RegExp(`${container.id} is a container.*${cam.id} is the camera itself`))
     expect(h.stores[cam.id]).toEqual({ [LINKED_IDS_CONFIG_KEY]: [porch.id] })
@@ -448,7 +507,9 @@ describe('linked-devices slot — picks and candidates', () => {
   it('keeps a container that was ALREADY persisted, and shows it as unavailable', async () => {
     const h = await setup()
     const { cam, porch, container } = await topology(h)
-    await h.settings.writeDeviceStore(cam.id, { [LINKED_IDS_CONFIG_KEY]: [container.id] })
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [container.id],
+    })
 
     const rows = await h.extension.listSlots({ deviceId: cam.id })
     const row = rows[0]
@@ -466,7 +527,10 @@ describe('linked-devices slot — picks and candidates', () => {
   it('candidates: never self, its children or a container; same location suggested', async () => {
     const h = await setup()
     const { cam, child, porch, kitchen, container, lock } = await topology(h)
-    const { candidates } = await h.extension.listCandidates({ deviceId: cam.id, slotRef: SLOT_REF })
+    const { candidates } = await h.extension.listCandidates({
+      deviceId: cam.id,
+      slotRef: SLOT_REF,
+    })
     const ids = candidates.map((c) => c.deviceId)
     expect(ids).not.toContain(cam.id)
     expect(ids).not.toContain(child.id)
@@ -485,7 +549,9 @@ describe('linked-devices slot — picks and candidates', () => {
   it('lists without a fleet scan — the picked ids are read by id, in one batch', async () => {
     const h = await setup()
     const { cam, porch, kitchen } = await topology(h)
-    await h.settings.writeDeviceStore(cam.id, { [LINKED_IDS_CONFIG_KEY]: [porch.id, kitchen.id] })
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [porch.id, kitchen.id],
+    })
     const query = vi.spyOn(h.store.backend, 'query')
     await h.extension.listSlots({ deviceId: cam.id })
     const ledgerReads = query.mock.calls
@@ -505,5 +571,101 @@ describe('linked-devices slot — picks and candidates', () => {
     const h = await setup()
     const { porch } = await topology(h)
     expect(await h.extension.listSlots({ deviceId: porch.id })).toEqual([])
+  })
+})
+
+describe('linked-devices slot — "Show in notification" (planning#1282)', () => {
+  const NOTIF_SHOWN = '_linkedDeviceNotificationShownIds'
+  const NOTIF_HIDDEN = '_linkedDeviceNotificationHiddenIds'
+
+  it('persists explicit show and hide lists, and a read carries them as stored', async () => {
+    const h = await setup()
+    const { cam, porch, kitchen } = await topology(h)
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [porch.id, kitchen.id],
+    })
+    await h.extension.setSlot({
+      deviceId: cam.id,
+      slotRef: SLOT_REF,
+      expectedUpdatedAt: 0,
+      value: {
+        slot: 'linked-devices',
+        deviceIds: [porch.id, kitchen.id],
+        notificationShownIds: [porch.id],
+        notificationHiddenIds: [kitchen.id],
+      },
+    })
+    expect(h.stores[cam.id]?.[NOTIF_SHOWN]).toEqual([porch.id])
+    expect(h.stores[cam.id]?.[NOTIF_HIDDEN]).toEqual([kitchen.id])
+    expect(await slotValueOf(h, cam.id)).toMatchObject({
+      notificationShownIds: [porch.id],
+      notificationHiddenIds: [kitchen.id],
+    })
+    const byId = new Map(
+      (await h.manager.getLinkedDevices({ deviceId: cam.id })).devices.map((d) => [d.deviceId, d]),
+    )
+    expect(byId.get(porch.id)?.notificationOverride).toBe('show')
+    expect(byId.get(kitchen.id)?.notificationOverride).toBe('hide')
+  })
+
+  it('a write without the lists leaves the stored choices untouched', async () => {
+    const h = await setup()
+    const { cam, porch, kitchen } = await topology(h)
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [porch.id],
+      [NOTIF_SHOWN]: [porch.id],
+      [NOTIF_HIDDEN]: [kitchen.id],
+    })
+    await h.extension.setSlot({
+      deviceId: cam.id,
+      slotRef: SLOT_REF,
+      expectedUpdatedAt: 0,
+      value: { slot: 'linked-devices', deviceIds: [porch.id, kitchen.id] },
+    })
+    expect(h.stores[cam.id]?.[NOTIF_SHOWN]).toEqual([porch.id])
+    expect(h.stores[cam.id]?.[NOTIF_HIDDEN]).toEqual([kitchen.id])
+  })
+
+  it('refuses an id outside the linked set, by name — nothing persisted', async () => {
+    const h = await setup()
+    const { cam, porch, kitchen } = await topology(h)
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [porch.id],
+    })
+    await expect(
+      h.extension.setSlot({
+        deviceId: cam.id,
+        slotRef: SLOT_REF,
+        expectedUpdatedAt: 0,
+        value: {
+          slot: 'linked-devices',
+          deviceIds: [porch.id],
+          notificationShownIds: [kitchen.id],
+        },
+      }),
+    ).rejects.toThrow(new RegExp(`linked device, not ${kitchen.id}`))
+    expect(h.stores[cam.id]).toEqual({ [LINKED_IDS_CONFIG_KEY]: [porch.id] })
+  })
+
+  it('refuses an id that is both shown and hidden', async () => {
+    const h = await setup()
+    const { cam, porch } = await topology(h)
+    await h.settings.writeDeviceStore(cam.id, {
+      [LINKED_IDS_CONFIG_KEY]: [porch.id],
+    })
+    await expect(
+      h.extension.setSlot({
+        deviceId: cam.id,
+        slotRef: SLOT_REF,
+        expectedUpdatedAt: 0,
+        value: {
+          slot: 'linked-devices',
+          deviceIds: [porch.id],
+          notificationShownIds: [porch.id],
+          notificationHiddenIds: [porch.id],
+        },
+      }),
+    ).rejects.toThrow(/both shown and hidden/)
+    expect(h.stores[cam.id]).toEqual({ [LINKED_IDS_CONFIG_KEY]: [porch.id] })
   })
 })

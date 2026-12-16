@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An image upload with Content-Type image/png reaches the addon instead of being refused with 415
+- A camera's linked devices can be chosen for the notification controls (Show in notification); a camera's own function switches are off by default
 
 ## [0.1.145] - 2026-12-15
 

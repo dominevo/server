@@ -61,9 +61,21 @@ const OWNERSHIP_LOOKUP: DeviceScopeLookup = {
   getGrantees: () => [],
 }
 
+/** One more linked device of CAMERA: what the linked set says of it, and what `getDevice` answers. */
+interface ExtraDevice {
+  readonly link: LinkedDevice
+  readonly info: Partial<ShownDeviceInfo>
+  readonly caps: readonly string[]
+}
+
 interface World {
   readonly observed: DeviceCommandObservation[]
-  readonly followUps: { deviceId: number; capName: string; method: string; outcome: string }[]
+  readonly followUps: {
+    deviceId: number
+    capName: string
+    method: string
+    outcome: string
+  }[]
   readonly calls: { cap: string; method: string; input: unknown }[]
   readonly actionRuns: { actionId: string; deviceId: number }[]
   readonly logs: { message: string; tags: unknown }[]
@@ -86,6 +98,7 @@ function world(
     siren?: boolean
     tagOnly?: boolean
     ownership?: boolean
+    extra?: readonly ExtraDevice[]
   } = {},
 ): World {
   const calls: World['calls'] = []
@@ -120,6 +133,10 @@ function world(
     [TAG_ONLY]: ['battery'],
     [SIREN]: ['siren'],
   }
+  for (const x of opts.extra ?? []) {
+    infos[x.link.deviceId] = { features: tags, disabled: false, ...x.info }
+    bound[x.link.deviceId] = x.caps
+  }
   const rowOf = (deviceId: number): { deviceId: number; entries: { capName: string }[] } => ({
     deviceId,
     entries: (bound[deviceId] ?? []).map((capName) => ({ capName })),
@@ -140,6 +157,7 @@ function world(
                 ...(opts.brokenDevice === true ? [linked(BROKEN, 'Broken', ['switch'])] : []),
                 ...(opts.siren === true ? [linked(SIREN, 'Siren', tags)] : []),
                 ...(opts.tagOnly === true ? [linked(TAG_ONLY, 'Tag only', tags)] : []),
+                ...(opts.extra ?? []).map((x) => x.link),
               ]
             : [linked(STRANGER, 'Elsewhere', ['switch'])],
       }
@@ -219,26 +237,38 @@ function world(
 describe('camera-controls caps come from bindings', () => {
   it('lists a device whose features are tags only through its bound caps', async () => {
     const { provider } = world({ tagOnly: true })
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(entries.some((e) => e.kind === 'device' && e.deviceId === LOCK)).toBe(true)
   })
 
   it('never lists a device whose feature TAG looks like a cap but is not bound', async () => {
     const { provider } = world({ tagOnly: true })
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(entries.some((e) => e.kind === 'device' && e.deviceId === TAG_ONLY)).toBe(false)
   })
 
   it('lists a lock, a switch and a siren together', async () => {
     const { provider } = world({ siren: true })
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     const families = entries.flatMap((e) => (e.kind === 'device' ? [e.family] : []))
     expect(families).toEqual(expect.arrayContaining(['lock', 'switch', 'siren']))
   })
 
   it('omits from the batch answer: that device is left out and logged, the others stay', async () => {
     const { provider, logs } = world({ brokenDevice: true, batchOmits: true })
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(entries.some((e) => e.kind === 'device' && e.deviceId === BROKEN)).toBe(false)
     expect(entries.some((e) => e.kind === 'device' && e.deviceId === LOCK)).toBe(true)
     expect(logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: BROKEN }))).toBe(
@@ -247,15 +277,29 @@ describe('camera-controls caps come from bindings', () => {
   })
 
   it('falls back to per-device reads when the batch fails', async () => {
-    const { provider } = world({ batchThrows: true, brokenDevice: true, bindingsThrow: true })
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { provider } = world({
+      batchThrows: true,
+      brokenDevice: true,
+      bindingsThrow: true,
+    })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(entries.some((e) => e.kind === 'device' && e.deviceId === LOCK)).toBe(true)
     expect(entries.some((e) => e.kind === 'device' && e.deviceId === BROKEN)).toBe(false)
   })
 
   it('leaves out a device whose bindings cannot be read, logged with its deviceId', async () => {
-    const { provider, logs } = world({ brokenDevice: true, batchThrows: true, bindingsThrow: true })
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { provider, logs } = world({
+      brokenDevice: true,
+      batchThrows: true,
+      bindingsThrow: true,
+    })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(entries.some((e) => e.kind === 'device' && e.deviceId === BROKEN)).toBe(false)
     expect(logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: BROKEN }))).toBe(
       true,
@@ -266,9 +310,17 @@ describe('camera-controls caps come from bindings', () => {
 describe('camera-controls list', () => {
   it('lists the linked actions and the shown devices, one control each', async () => {
     const { provider } = world()
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(entries).toEqual([
-      { kind: 'action', actionId: 'a-light', name: 'Action a-light', needsInput: false },
+      {
+        kind: 'action',
+        actionId: 'a-light',
+        name: 'Action a-light',
+        needsInput: false,
+      },
       {
         kind: 'device',
         deviceId: LOCK,
@@ -278,13 +330,20 @@ describe('camera-controls list', () => {
         control: { kind: 'lock', actionId: 'lock.unlock', label: 'Unlock' },
         confirm: true,
       },
-      expect.objectContaining({ deviceId: SWITCH, family: 'switch', confirm: false }),
+      expect.objectContaining({
+        deviceId: SWITCH,
+        family: 'switch',
+        confirm: false,
+      }),
     ])
   })
 
   it('never lists a hidden device, nor the other camera links', async () => {
     const { provider } = world()
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(entries.map((e) => (e.kind === 'device' ? e.deviceId : e.actionId))).not.toContain(
       HIDDEN,
     )
@@ -295,7 +354,10 @@ describe('camera-controls list', () => {
 
   it('an unreadable state is unknown with no control, never off', async () => {
     const { provider } = world({ statusThrows: true })
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     const lock = entries.find((e) => e.kind === 'device' && e.deviceId === LOCK)
     expect(lock).toMatchObject({ state: { known: false }, control: null })
   })
@@ -312,6 +374,70 @@ describe('camera-controls list', () => {
     const { provider, logs } = world({ devicesThrow: true })
     await expect(provider.list({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow()
     expect(logs.at(-1)?.tags).toEqual({ deviceId: CAMERA })
+  })
+})
+
+describe('camera-controls list — Show in notification (planning#1282)', () => {
+  const ADMIN: CameraControlSubject = {
+    username: 'root',
+    isAdmin: true,
+    scopes: [],
+  }
+  const PIR = 60
+  const FLOOD = 61
+  const ROLELESS = 62
+  const PLUG = 63
+  const idsOf = (entries: readonly { kind: string; deviceId?: number }[]): number[] =>
+    entries.flatMap((e) => (e.kind === 'device' && e.deviceId !== undefined ? [e.deviceId] : []))
+  const own = (id: number, role: string | null, override?: 'show' | 'hide'): ExtraDevice => ({
+    link: {
+      ...linked(id, `own-${id}`, ['switch']),
+      ...(override ? { notificationOverride: override } : {}),
+    },
+    info: { parentDeviceId: CAMERA, role },
+    caps: ['switch'],
+  })
+
+  it('defaults: a lock, a plug and an actuator accessory are shown; the camera own function switches are not', async () => {
+    const plug: ExtraDevice = {
+      link: linked(PLUG, 'Plug', ['switch']),
+      info: { parentDeviceId: null, role: 'outlet' },
+      caps: ['switch'],
+    }
+    const { provider } = world({
+      subject: ADMIN,
+      extra: [own(PIR, 'pir-sensor'), own(FLOOD, 'floodlight'), own(ROLELESS, null), plug],
+    })
+    const ids = idsOf((await provider.list({ deviceId: CAMERA, caller: CALLER })).entries)
+    expect(ids).toContain(LOCK)
+    expect(ids).toContain(PLUG)
+    expect(ids).toContain(FLOOD)
+    expect(ids).not.toContain(PIR)
+    expect(ids).not.toContain(ROLELESS)
+  })
+
+  it('an explicit show overrides a default-off, an explicit hide overrides a default-on', async () => {
+    const { provider } = world({
+      subject: ADMIN,
+      extra: [own(PIR, 'pir-sensor', 'show'), own(FLOOD, 'floodlight', 'hide')],
+    })
+    const ids = idsOf((await provider.list({ deviceId: CAMERA, caller: CALLER })).entries)
+    expect(ids).toContain(PIR)
+    expect(ids).not.toContain(FLOOD)
+  })
+
+  it('a hidden control cannot be run either', async () => {
+    const { provider, calls } = world({
+      subject: ADMIN,
+      extra: [own(PIR, 'pir-sensor')],
+    })
+    const result = await provider.run({
+      deviceId: CAMERA,
+      target: { kind: 'device', deviceId: PIR, control: 'switch.toggle' },
+      caller: CALLER,
+    })
+    expect(result).toEqual({ status: 'refused', reason: 'not-linked' })
+    expect(calls).toEqual([])
   })
 })
 
@@ -368,7 +494,9 @@ describe('camera-controls run', () => {
   })
 
   it('refuses no-access when the subject may only view the device, and runs nothing', async () => {
-    const w = world({ subject: { username: 'alice', isAdmin: false, scopes: [VIEW_ONLY] } })
+    const w = world({
+      subject: { username: 'alice', isAdmin: false, scopes: [VIEW_ONLY] },
+    })
     expect(
       await w.provider.run({
         deviceId: CAMERA,
@@ -420,7 +548,10 @@ describe('camera-controls: alarm, ownership, view, failures', () => {
 
   it('a linked alarm panel gets no control: not listed, and an alarm control is refused', async () => {
     const w = world()
-    const { entries } = await w.provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await w.provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(idsOf(entries)).not.toContain(ALARM)
     for (const control of ['alarm.arm.away', 'alarm.disarm']) {
       expect(
@@ -436,12 +567,19 @@ describe('camera-controls: alarm, ownership, view, failures', () => {
 
   it('a device owned by another user is neither listed nor runnable by a non-admin', async () => {
     const w = world()
-    const { entries } = await w.provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await w.provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(idsOf(entries)).not.toContain(OWNED_BY_OTHER)
     expect(
       await w.provider.run({
         deviceId: CAMERA,
-        target: { kind: 'device', deviceId: OWNED_BY_OTHER, control: 'switch.toggle' },
+        target: {
+          kind: 'device',
+          deviceId: OWNED_BY_OTHER,
+          control: 'switch.toggle',
+        },
         caller: CALLER,
       }),
     ).toEqual({ status: 'refused', reason: 'no-access' })
@@ -449,20 +587,33 @@ describe('camera-controls: alarm, ownership, view, failures', () => {
   })
 
   it('an admin subject sees and runs a device owned by another user', async () => {
-    const w = world({ subject: { username: 'root', isAdmin: true, scopes: [] } })
-    const { entries } = await w.provider.list({ deviceId: CAMERA, caller: CALLER })
+    const w = world({
+      subject: { username: 'root', isAdmin: true, scopes: [] },
+    })
+    const { entries } = await w.provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(idsOf(entries)).toContain(OWNED_BY_OTHER)
   })
 
   it('a device the subject may not view is not listed', async () => {
     const { provider } = world()
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(idsOf(entries)).not.toContain(VIEW_DENIED)
   })
 
   it('a view-only subject lists the device (view is enough to see it)', async () => {
-    const { provider } = world({ subject: { username: 'a', isAdmin: false, scopes: [VIEW_ONLY] } })
-    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { provider } = world({
+      subject: { username: 'a', isAdmin: false, scopes: [VIEW_ONLY] },
+    })
+    const { entries } = await provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(idsOf(entries)).toContain(LOCK)
   })
 
@@ -492,7 +643,10 @@ describe('camera-controls: alarm, ownership, view, failures', () => {
 
   it('one device whose read fails is dropped with a warn; the others stay', async () => {
     const w = world({ brokenDevice: true })
-    const { entries } = await w.provider.list({ deviceId: CAMERA, caller: CALLER })
+    const { entries } = await w.provider.list({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     expect(idsOf(entries)).toContain(LOCK)
     expect(idsOf(entries)).toContain(SWITCH)
     expect(idsOf(entries)).not.toContain(BROKEN)
@@ -528,7 +682,12 @@ describe('camera-controls: alarm, ownership, view, failures', () => {
       deviceId: SWITCH,
       capName: 'switch',
       method: 'toggle',
-      actor: { kind: 'user', userId: 'u-alice', username: 'alice', credential: 'token' },
+      actor: {
+        kind: 'user',
+        userId: 'u-alice',
+        username: 'alice',
+        credential: 'token',
+      },
     })
     expect(w.followUps).toEqual([
       { deviceId: SWITCH, capName: 'switch', method: 'toggle', outcome: 'ok' },
@@ -580,6 +739,9 @@ describe('subjectLookup', () => {
     })
     expect(await lookup('nobody')).toBeNull()
     expect(await lookup('u2')).toBeNull()
-    expect(await lookup('u1')).toMatchObject({ username: 'one', isAdmin: false })
+    expect(await lookup('u1')).toMatchObject({
+      username: 'one',
+      isAdmin: false,
+    })
   })
 })

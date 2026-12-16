@@ -47,8 +47,11 @@ import {
   type LinkCandidate,
   type LinkedPickDevice,
   LINKED_IDS_CONFIG_KEY,
+  LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY,
+  LINKED_NOTIFICATION_SHOWN_CONFIG_KEY,
   LINKED_TRACKED_IDS_CONFIG_KEY,
   linkedDevicesStamp,
+  parseIdList,
   parseLinkedDevicesConfig,
   parseTrackedOptIn,
   refusedLinkedPicks,
@@ -138,6 +141,15 @@ export interface TrackedOptInWrite {
 export function refusedTrackedOptIns(params: TrackedOptInWrite): readonly number[] {
   const allowed = new Set([...params.picked, ...params.implied, ...params.stored])
   return params.tracked.filter((id) => !allowed.has(id))
+}
+
+/** The ids named in both "show" and "hide": a choice cannot be both. */
+export function overlappingNotificationIds(
+  shown: readonly number[],
+  hidden: readonly number[],
+): readonly number[] {
+  const hide = new Set(hidden)
+  return shown.filter((id) => hide.has(id))
 }
 
 /** A ledger row as the pure link resolver reads it, or null for an unknown type. */
@@ -277,6 +289,8 @@ export function createDeviceManagerExtensionProvider(
           slot: 'linked-devices',
           deviceIds: [...manualIds],
           trackedDeviceIds: [...parseTrackedOptIn(blob)],
+          notificationShownIds: [...parseIdList(blob, LINKED_NOTIFICATION_SHOWN_CONFIG_KEY)],
+          notificationHiddenIds: [...parseIdList(blob, LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY)],
         },
         sources: manualIds.map((id) => sourceOf(id, byId)),
         ...(implied.length > 0 ? { impliedSources: implied } : {}),
@@ -324,43 +338,66 @@ export function createDeviceManagerExtensionProvider(
           refused.map((r) => describeRefusal(r.deviceId, r.reason)).join('; '),
       )
     }
-    const tracked = value.trackedDeviceIds
-    if (tracked === undefined) {
-      // A card built before D655: the pick list only, the opt-in untouched.
-      const saved = await applyLinkedDevicesPatch(
-        pctx,
-        deviceId,
-        { [LINKED_IDS_CONFIG_KEY]: value.deviceIds },
-        expectedUpdatedAt,
-      )
-      return { applied: true, reload: 'none', updatedAt: saved.updatedAt }
+    const patch: Record<string, unknown> = {
+      [LINKED_IDS_CONFIG_KEY]: value.deviceIds,
     }
-    const implied = await impliedLinks(pctx, deviceId, value.deviceIds, pickedRows)
-    const notLinked = refusedTrackedOptIns({
-      tracked,
-      picked: value.deviceIds,
-      implied: implied.map((s) => s.deviceId),
-      stored: parseTrackedOptIn(blob),
-    })
-    if (notLinked.length > 0) {
-      pctx.host.ctx.logger.warn('linked-devices: write refused — nothing persisted', {
-        tags: { deviceId },
-        meta: { trackedNotLinked: notLinked },
-      })
-      throw new Error(
-        `linked-devices on ${deviceId}: refused — tracked events can only be opted in for a ` +
-          `linked device, not ${notLinked.join(', ')}`,
-      )
-    }
-    const saved = await applyLinkedDevicesPatch(
-      pctx,
-      deviceId,
+    // A card built before D655 / planning#1282 sends the pick list only: the
+    // lists it does not carry stay as stored.
+    const lists = [
       {
-        [LINKED_IDS_CONFIG_KEY]: value.deviceIds,
-        [LINKED_TRACKED_IDS_CONFIG_KEY]: [...new Set(tracked)],
+        key: LINKED_TRACKED_IDS_CONFIG_KEY,
+        written: value.trackedDeviceIds,
+        what: 'tracked events',
       },
-      expectedUpdatedAt,
-    )
+      {
+        key: LINKED_NOTIFICATION_SHOWN_CONFIG_KEY,
+        written: value.notificationShownIds,
+        what: 'show in notification',
+      },
+      {
+        key: LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY,
+        written: value.notificationHiddenIds,
+        what: 'hide in notification',
+      },
+    ]
+    if (lists.some((l) => l.written !== undefined)) {
+      const implied = await impliedLinks(pctx, deviceId, value.deviceIds, pickedRows)
+      for (const l of lists) {
+        if (l.written === undefined) continue
+        const notLinked = refusedTrackedOptIns({
+          tracked: l.written,
+          picked: value.deviceIds,
+          implied: implied.map((s) => s.deviceId),
+          stored: parseIdList(blob, l.key),
+        })
+        if (notLinked.length > 0) {
+          pctx.host.ctx.logger.warn('linked-devices: write refused — nothing persisted', {
+            tags: { deviceId },
+            meta: { notLinked, list: l.key },
+          })
+          throw new Error(
+            `linked-devices on ${deviceId}: refused — ${l.what} can only be set for a ` +
+              `linked device, not ${notLinked.join(', ')}`,
+          )
+        }
+        patch[l.key] = [...new Set(l.written)]
+      }
+      const both = overlappingNotificationIds(
+        value.notificationShownIds ?? parseIdList(blob, LINKED_NOTIFICATION_SHOWN_CONFIG_KEY),
+        value.notificationHiddenIds ?? parseIdList(blob, LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY),
+      )
+      if (both.length > 0) {
+        pctx.host.ctx.logger.warn('linked-devices: write refused — nothing persisted', {
+          tags: { deviceId },
+          meta: { shownAndHidden: both },
+        })
+        throw new Error(
+          `linked-devices on ${deviceId}: refused — ${both.join(', ')} cannot be both shown and ` +
+            'hidden in the notification',
+        )
+      }
+    }
+    const saved = await applyLinkedDevicesPatch(pctx, deviceId, patch, expectedUpdatedAt)
     return { applied: true, reload: 'none', updatedAt: saved.updatedAt }
   }
 

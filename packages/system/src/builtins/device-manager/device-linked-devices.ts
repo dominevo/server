@@ -84,6 +84,9 @@ export const LINKED_IDS_CONFIG_KEY = '_linkedDeviceIds'
  *  explicit operator OPT-IN (2026-07-22 flip: the old absent⇒ALL default
  *  auto-materialized sensor snapshots the operator never asked for). */
 export const LINKED_TRACKED_IDS_CONFIG_KEY = '_linkedDeviceTrackedIds'
+/** Reserved keys: explicit "Show in notification" choices (planning#1282). Absent = none. */
+export const LINKED_NOTIFICATION_SHOWN_CONFIG_KEY = '_linkedDeviceNotificationShownIds'
+export const LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY = '_linkedDeviceNotificationHiddenIds'
 /** Reserved key: the stamp of the linked-devices record (D1098). Absent = never written = 0. */
 export const LINKED_UPDATED_AT_CONFIG_KEY = '_linkedDevicesUpdatedAt'
 
@@ -96,6 +99,8 @@ export const LINKED_DEVICES_RESERVED_KEYS: ReadonlySet<string> = new Set([
   LINKED_MODE_CONFIG_KEY,
   LINKED_IDS_CONFIG_KEY,
   LINKED_TRACKED_IDS_CONFIG_KEY,
+  LINKED_NOTIFICATION_SHOWN_CONFIG_KEY,
+  LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY,
   LINKED_UPDATED_AT_CONFIG_KEY,
 ])
 
@@ -182,7 +187,12 @@ export function resolveTrackedEventDeviceIds(
  * anything else is dropped; deduped, in stored order.
  */
 export function parseTrackedOptIn(config: Record<string, unknown>): readonly number[] {
-  const raw = config[LINKED_TRACKED_IDS_CONFIG_KEY]
+  return parseIdList(config, LINKED_TRACKED_IDS_CONFIG_KEY)
+}
+
+/** An id list stored under `key`, tolerant as `parseTrackedOptIn`; absent ⇒ `[]`. */
+export function parseIdList(config: Record<string, unknown>, key: string): readonly number[] {
+  const raw = config[key]
   if (!Array.isArray(raw)) return []
   const out: number[] = []
   for (const v of raw) {
@@ -237,6 +247,8 @@ function resolveFor(
     candidates: all,
   })
   const trackedIds = new Set(resolveTrackedEventDeviceIds(blob, ids))
+  const notifShown = new Set(parseIdList(blob, LINKED_NOTIFICATION_SHOWN_CONFIG_KEY))
+  const notifHidden = new Set(parseIdList(blob, LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY))
   const devices: LinkedDevice[] = []
   for (const id of ids) {
     const d = byId.get(id)
@@ -247,6 +259,11 @@ function resolveFor(
       location: d.location,
       features: d.features,
       producesTrackedEvents: trackedIds.has(d.id),
+      ...(notifHidden.has(d.id)
+        ? { notificationOverride: 'hide' as const }
+        : notifShown.has(d.id)
+          ? { notificationOverride: 'show' as const }
+          : {}),
     })
   }
   return { mode: config.mode, devices }
@@ -358,6 +375,12 @@ export async function applyLinkedDevicesPatch(
     }
     if (LINKED_TRACKED_IDS_CONFIG_KEY in patch) {
       next[LINKED_TRACKED_IDS_CONFIG_KEY] = [...parseTrackedOptIn(patch)]
+    }
+    for (const key of [
+      LINKED_NOTIFICATION_SHOWN_CONFIG_KEY,
+      LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY,
+    ]) {
+      if (key in patch) next[key] = [...parseIdList(patch, key)]
     }
     await pctx.settings.writeDeviceStore(deviceId, next)
     return { success: true as const, updatedAt }

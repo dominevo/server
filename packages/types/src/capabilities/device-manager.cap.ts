@@ -275,6 +275,9 @@ export const LinkedDeviceSchema = z.object({
   /* whether a state change on this linked device materializes a synthetic tracked event on the
    * camera. Optional for version-skew symmetry — consumers default absent → true. */
   producesTrackedEvents: z.boolean().optional(),
+  /* The operator's explicit "Show in notification" choice for this linked device
+   * (planning#1282): `show` or `hide`, absent when the device follows its default. */
+  notificationOverride: z.enum(['show', 'hide']).optional(),
 })
 export type LinkedDevice = z.infer<typeof LinkedDeviceSchema>
 
@@ -297,6 +300,17 @@ export type LinkedDevice = z.infer<typeof LinkedDeviceSchema>
 export const LinkedDevicesSlotValueSchema = z.object({
   deviceIds: z.array(z.number().int().positive()),
   trackedDeviceIds: z.array(z.number().int().positive()).optional(),
+  /**
+   * "Show in notification" (planning#1282): explicit operator choices only. A linked
+   * device in `notificationShownIds` is offered in a notification's controls even
+   * when its default is off; one in `notificationHiddenIds` is not, even when its
+   * default is on. Every other device follows the default, so a device linked later
+   * needs no write. Same contract as `trackedDeviceIds`: a read carries them as
+   * stored (absent reads `[]`), a write without them leaves them untouched, a NEW
+   * id outside the linked set is refused, and an id in both lists is refused.
+   */
+  notificationShownIds: z.array(z.number().int().positive()).optional(),
+  notificationHiddenIds: z.array(z.number().int().positive()).optional(),
 })
 export type LinkedDevicesSlotValue = z.infer<typeof LinkedDevicesSlotValueSchema>
 
