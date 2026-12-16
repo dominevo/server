@@ -10,13 +10,14 @@ import {
   type BucketImage,
   type BucketUserState,
   audienceDeviceFallback,
-  bucketMuteAt,
+  muteAt,
   categoryForTarget,
   errMsg,
   isAudienceTarget,
   resolveAudience,
 } from '@dominevo/types'
 import { appTargetId } from '../notify/app-target-kind.js'
+import type { PhoneMutes } from '../notify/phone-mutes.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
 import { type BucketPushIdentity, categoryPushIdentity } from '../push/push-payload.js'
 import { BucketDeliveredLedger, bucketNotificationKey } from './bucket-delivered-ledger.js'
@@ -38,6 +39,11 @@ export interface BucketFanoutPorts {
   /** The device ids of the registered phones of each of `userIds`; one read of the registrations per send. */
   phonesByUser(userIds: readonly string[]): Promise<ReadonlyMap<string, readonly number[]>>
   stateOf(bucketId: string, userId: string): Promise<BucketUserState | null>
+  /**
+   * The mute of each phone. An audience send (no bucket row) is muted per phone on its category id;
+   * absent, an audience send is muted by nobody.
+   */
+  readonly phoneMutes?: PhoneMutes
   /**
    * The image of a stored bucket, `undefined` when it has none. An audience names no row of its
    * own, so the image of its CATEGORY's system bucket is read here (planning#1281). Throws on a
@@ -136,9 +142,10 @@ export class BucketFanout {
         })
         continue
       }
-      let state: BucketUserState | null
+      let state: BucketUserState | null = null
       try {
-        state = await this.ports.stateOf(scopeId, userId)
+        // An audience has no row: its mute is the phone's, read below from memory.
+        if (!isAudienceTarget(target)) state = await this.ports.stateOf(scopeId, userId)
       } catch (err: unknown) {
         logger.warn('bucket send failed for a recipient: their settings could not be read', {
           ...(tags === undefined ? {} : { tags }),
@@ -161,9 +168,11 @@ export class BucketFanout {
       byUser.set(userId, mine)
       for (const deviceId of userPhones) {
         const targetId = appTargetId(deviceId)
-        const mute = bucketMuteAt(state, this.ports.now())
+        const mute = isAudienceTarget(target)
+          ? (this.ports.phoneMutes?.readAt(deviceId, scopeId) ?? { muted: false, until: null })
+          : muteAt(state, this.ports.now())
         if (mute.muted) {
-          logger.info('bucket send skipped: the recipient muted the bucket', {
+          logger.info('bucket send skipped: the recipient muted the bucket or category', {
             tags: { deviceId },
             meta: { bucketId: scopeId, userId, mutedUntil: mute.until },
           })
@@ -226,10 +235,13 @@ export class BucketFanout {
     try {
       return await this.ports.imageOf(scopeId)
     } catch (err: unknown) {
-      this.ports.logger.warn('bucket send: the image of the category could not be read, the glyph is used', {
-        ...(tags === undefined ? {} : { tags }),
-        meta: { bucketId: scopeId, error: errMsg(err) },
-      })
+      this.ports.logger.warn(
+        'bucket send: the image of the category could not be read, the glyph is used',
+        {
+          ...(tags === undefined ? {} : { tags }),
+          meta: { bucketId: scopeId, error: errMsg(err) },
+        },
+      )
       return undefined
     }
   }

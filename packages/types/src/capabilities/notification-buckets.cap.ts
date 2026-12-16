@@ -4,13 +4,13 @@ import {
   BucketGlyphSchema,
   BucketGrantsSchema,
   BucketMessageSchema,
-  BucketMuteInputSchema,
   BucketNameSchema,
   BucketPostViewSchema,
   BucketSendSummarySchema,
   BucketViewSchema,
   BUCKET_CUSTOM_NAME_MAX,
 } from '../notification/buckets.js'
+import { MuteInputSchema } from '../notification/mute.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
@@ -47,7 +47,7 @@ export const NotificationBucketSetMyStateInputSchema = z.object({
   /** Legacy alias of `mute`: true is forever, false is off. `mute` wins when both are given. */
   muted: z.boolean().optional(),
   /** Absent keeps the mute. "Until tomorrow" is the client's to compute: it knows the timezone. */
-  mute: BucketMuteInputSchema.optional(),
+  mute: MuteInputSchema.optional(),
   /** Absent keeps it; null clears it. */
   customName: z.string().trim().min(1).max(BUCKET_CUSTOM_NAME_MAX).nullable().optional(),
 })

@@ -26,6 +26,7 @@ import {
   hostTimeZone,
   type INotificationOutputProvider,
   type IScopedLogger,
+  NOTIFICATION_META_GROUP_ID,
   NOTIFIER_GROUP_KIND,
   type Notification,
   type NotificationTargetRef,
@@ -108,7 +109,8 @@ const CANNED: Notification = {
  * (media named by delivery id and a live-view reference for that member's owner) REPLACING the
  * group's when the member has an entry, the map itself never forwarded, and the group's face on it
  * only when the member's kind shows a sender face (`caps.senderFace`) and the group has a look (a
- * glyph or an image).
+ * glyph or an image). The group's id always rides in `metadata.groupId`, look or not: it is the
+ * scope a recipient mutes.
  */
 function notificationForMember(
   group: Target,
@@ -116,11 +118,12 @@ function notificationForMember(
   notification: Notification,
   ownCaps: TargetKindCaps | undefined,
 ): Notification {
-  const { memberAttachments, face: _upstreamFace, ...rest } = notification
+  const { memberAttachments, face: _upstreamFace, metadata, ...rest } = notification
   const own = memberAttachments?.[member.targetId]
   const face = ownCaps?.senderFace === true ? groupFaceOf(group) : undefined
   return {
     ...rest,
+    metadata: { ...metadata, [NOTIFICATION_META_GROUP_ID]: group.id },
     ...(own !== undefined ? { attachments: [...own] } : {}),
     ...(face === undefined ? {} : { face }),
   }
@@ -251,6 +254,8 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         })
         return { targetId: member.targetId, status: 'failed', error }
       }
+      // Accepted and deliberately not sent (a muted phone): nothing was delivered, so a fallback still fires.
+      if (result.skipped !== undefined) return skip(result.skipped)
       if (!isTest) deps.ledger.markDelivered(group.id, notificationKey, member.targetId)
       deps.ledger.markSent(group.id, member.targetId)
       logger.info('group member delivered', {

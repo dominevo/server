@@ -1,6 +1,6 @@
 import {
   type BucketGrant,
-  type BucketMuteInput,
+  type MuteInput,
   type BucketUserState,
   type BucketMessage,
   type BucketPerson,
@@ -21,7 +21,7 @@ import {
   type NotificationBucketSetMyStateInput,
   type NotificationBucketUpdateInput,
   bucketManagedBy,
-  bucketMuteAt,
+  muteAt,
   bucketReaches,
   bucketTargetId,
   bucketVisibleTo,
@@ -411,7 +411,7 @@ export class BucketService implements INotificationBucketsProvider {
     state: BucketUserState | undefined,
   ): BucketView {
     const canManage = bucketManagedBy(bucket, person)
-    const mute = bucketMuteAt(state, this.ports.now())
+    const mute = muteAt(state, this.ports.now())
     return {
       ...bucket,
       grants: canManage
@@ -450,7 +450,7 @@ export class BucketService implements INotificationBucketsProvider {
 const BUCKET_MUTE_MAX_MS = 366 * 24 * 60 * 60 * 1000
 
 /** What the call asks of the mute: `mute` wins over the legacy `muted` flag; undefined keeps it. */
-function muteRequested(input: NotificationBucketSetMyStateInput): BucketMuteInput | undefined {
+function muteRequested(input: NotificationBucketSetMyStateInput): MuteInput | undefined {
   if (input.mute !== undefined) return input.mute
   if (input.muted === undefined) return undefined
   return { mode: input.muted ? 'forever' : 'off' }
@@ -458,7 +458,7 @@ function muteRequested(input: NotificationBucketSetMyStateInput): BucketMuteInpu
 
 /** The mute columns of the row to write: the request, or the previous row untouched. */
 function muteFields(
-  mute: BucketMuteInput | undefined,
+  mute: MuteInput | undefined,
   previous: BucketUserState | null | undefined,
 ): Pick<BucketUserState, 'muted' | 'mutedUntil'> {
   switch (mute?.mode) {

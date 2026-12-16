@@ -59,6 +59,8 @@ interface Setup {
   readonly clock: { now: number }
   readonly images: Map<string, { hash: string; mime: 'image/png' }>
   readonly imageFails: { value: boolean }
+  /** `<deviceId>:<scopeId>` of every muted phone scope. */
+  readonly phoneMuted: Set<string>
 }
 
 const FACE_IMAGE = { hash: 'abcdefabcdef', mime: 'image/png' as const }
@@ -76,6 +78,7 @@ function setup(): Setup {
   const clock = { now: 1_000 }
   const images = new Map<string, typeof FACE_IMAGE>()
   const imageFails = { value: false }
+  const phoneMuted = new Set<string>()
   const ports: BucketFanoutPorts = {
     logger,
     now: () => clock.now,
@@ -96,6 +99,12 @@ function setup(): Setup {
       phoneReads.count += 1
       if (phoneReads.failFor !== null) throw new Error(`registrations down: ${phoneReads.failFor}`)
       return new Map(userIds.map((id) => [id, phones[id] ?? []]))
+    },
+    phoneMutes: {
+      readAt: (deviceId, scopeId) => ({
+        muted: phoneMuted.has(`${deviceId}:${scopeId}`),
+        until: null,
+      }),
     },
     stateOf: async (bucketId, userId) => {
       if (stateFails.has(userId)) throw new Error('state store down')
@@ -123,6 +132,7 @@ function setup(): Setup {
     clock,
     images,
     imageFails,
+    phoneMuted,
     fanout: new BucketFanout(ports),
   }
 }
@@ -218,7 +228,10 @@ describe('an audience wears its category bucket image (planning#1281)', () => {
   it('a failed read of the image keeps the glyph and warns tagged with the camera', async () => {
     const s = setup()
     s.imageFails.value = true
-    await s.fanout.deliver({ audience: 'default' }, { ...NOTE, category: 'detections', deviceId: 7 })
+    await s.fanout.deliver(
+      { audience: 'default' },
+      { ...NOTE, category: 'detections', deviceId: 7 },
+    )
     expect(s.sent[0]?.identity).not.toHaveProperty('image')
     expect(s.logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('glyph is used'),
@@ -269,9 +282,10 @@ describe('audiences (planning#1042)', () => {
     )
   })
 
-  it('the mute of an audience send is the category row of the person, and the sender is the category', async () => {
+  it("the mute of an audience send is the PHONE's mute of the category, and the sender is the category", async () => {
     const s = setup()
-    mute(s, SYSTEM_BUCKET_IDS.regular, 'bob')
+    s.phoneMuted.add(`2:${SYSTEM_BUCKET_IDS.regular}`)
+    s.phoneMuted.add(`3:${SYSTEM_BUCKET_IDS.regular}`)
     await s.fanout.deliver({ audience: 'default' }, { ...NOTE, category: 'detections' })
     expect(ids(s)).toEqual([1, 4, 5, 6])
     expect(s.sent[0]?.identity).toMatchObject({

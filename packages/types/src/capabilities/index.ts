@@ -4386,6 +4386,11 @@ export {
   PERSONAL_DEVICE_MIN_REPORT_SPACING_MS,
   PERSONAL_DEVICE_REPORT_DROP_REASONS,
   type PersonalDeviceAdoptInput,
+  type PersonalDeviceMuteScope,
+  PersonalDeviceMuteScopeKindSchema,
+  PersonalDeviceMuteScopeSchema,
+  type PersonalDeviceSetGroupMuteInput,
+  PersonalDeviceSetGroupMuteInputSchema,
   PersonalDeviceAdoptInputSchema,
   personalDeviceAppCapability,
   type PersonalDeviceAppState,
@@ -4471,6 +4476,7 @@ export {
   notificationBucketsCapability,
 } from './notification-buckets.cap.js'
 export * from '../notification/buckets.js'
+export * from '../notification/mute.js'
 export * from '../notification/category.js'
 export * from '../notification/audience.js'
 // ── Sharing ─────────────────────────────────────────────────────────

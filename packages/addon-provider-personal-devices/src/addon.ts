@@ -52,6 +52,8 @@ import { CallPushSender } from './call/call-push-sender.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
+import { PhoneMuteService } from './notify/phone-mute-service.js'
+import { PhoneMuteStore } from './notify/phone-mutes.js'
 import { readDoorbellCallTexts } from './call/doorbell-call-texts.js'
 import {
   armDoorbellCalls,
@@ -149,6 +151,26 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       logger: this.ctx.logger,
     })
     this.callLists = callLists
+    const phoneMutes = new PhoneMuteStore({
+      settings,
+      logger: this.ctx.logger,
+      now: () => Date.now(),
+    })
+    // A send reads the mirror only (D49): a push before this lands is not muted, and the load says so on failure.
+    void phoneMutes.load()
+    const muteService = new PhoneMuteService({
+      mutes: phoneMutes,
+      ownerOf: async (deviceId) =>
+        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
+      groups: async () =>
+        (
+          await this.ctx.api.integrationInstances.listInstances.query({
+            addonId: NOTIFIER_GROUP_ADDON_ID,
+          })
+        )
+          .filter((row) => row.kind === NOTIFIER_GROUP_KIND)
+          .map((row) => ({ id: row.id, name: row.name, config: row.formValues })),
+    })
     const callSender = this.buildCallSender(pushStore, relay, push)
     const calls = this.buildCalls(callLists, callSender, hubId, push)
     armDoorbellCalls({
@@ -203,6 +225,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       sendTestPush: (input) => push.sendTest(input),
       sendSelfTestPush: (input) => push.sendSelfTest(input),
       sendSelfTestCall: (input) => selfTestCall.send(input),
+      listMyGroups: (input) => muteService.listMyGroups(input),
+      setGroupMute: (input) => muteService.setGroupMute(input),
       ...buildCallReplies(push, calls),
     }
     const doorbellCall = buildDoorbellCallProvider({
@@ -228,6 +252,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       }))
     const fanout = new BucketFanout({
       logger: this.ctx.logger,
+      phoneMutes,
       now: () => Date.now(),
       users: hubUsers,
       usersWhoSeeDevice: async (deviceId, userIds) =>
@@ -308,6 +333,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       addonId: this.addonId,
       logger: this.ctx.logger,
       send: (deviceId, notification, face) => push.send(deviceId, notification, face),
+      mutes: phoneMutes,
       buckets: { get: (id) => bucketStore.get(id), deliver: (b, n) => fanout.deliver(b, n) },
     })
     const iconRoutes = buildAddonRouteProvider(PERSONAL_DEVICES_ROUTE_ID, [
@@ -382,7 +408,9 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   private async servePushDeliveries(): Promise<void> {
     const plane = this.ctx.dataPlane
     if (plane === undefined) {
-      this.ctx.logger.warn('personal devices: no data plane, trimmed pushes cannot offer their full content')
+      this.ctx.logger.warn(
+        'personal devices: no data plane, trimmed pushes cannot offer their full content',
+      )
       return
     }
     await plane.serve({

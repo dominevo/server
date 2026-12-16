@@ -56,6 +56,9 @@ export const NOTIFICATION_META_CLASS_NAME = 'className'
 /** The `metadata` key a sender stamps with the rule that produced a notification. */
 export const NOTIFICATION_META_RULE_ID = 'ruleId'
 
+/** The `metadata` key a notifier group stamps with its own id on what each member receives: the scope a recipient mutes. */
+export const NOTIFICATION_META_GROUP_ID = 'groupId'
+
 /**
  * The `metadata` key a sender stamps with the identity of ONE delivery (the outbox row). A retry of
  * that row carries the same id; a different row never does. A group keys its delivered-set on it.

@@ -201,6 +201,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Container checks in location alignment, linked devices, history and log tags go through the shared device-grouping predicates; behaviour unchanged
 - The hub's mDNS advertisement and its public address answer are derived from one list of hub origins, so the LAN, public and other public origins always agree.
 - Notification groups now show the Dominevo logo instead of a calendar icon
+- A notifier group stamps its id on every member's notification and records a member that accepted but did not send (a muted phone) as skipped, so a fallback member still fires
 
 ### Removed
 

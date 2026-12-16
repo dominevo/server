@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { DOORBELL_CALL_RING_MS } from './doorbell-call.cap.js'
-import { NotificationSchema } from './notification-output.cap.js'
+import { NotificationFaceSchema, NotificationSchema } from './notification-output.cap.js'
+import { MuteInputSchema } from '../notification/mute.js'
 import {
   NC_TEST_MEDIA_KINDS_MAX,
   NcTestMediaKindSchema,
@@ -467,6 +468,30 @@ export const PersonalDeviceCallReplyResultSchema = z.object({
 })
 export type PersonalDeviceCallReplyResult = z.infer<typeof PersonalDeviceCallReplyResultSchema>
 
+/** What one phone mutes: a notifier group, or a category of system notifications. */
+export const PersonalDeviceMuteScopeKindSchema = z.enum(['group', 'category'])
+
+/** One thing a phone can mute, and whether it is muted now. */
+export const PersonalDeviceMuteScopeSchema = z.object({
+  /** A group id or a category id: the key `setGroupMute` takes. */
+  scopeId: z.string().min(1),
+  kind: PersonalDeviceMuteScopeKindSchema,
+  name: z.string(),
+  /** The group's look, when it has one. */
+  face: NotificationFaceSchema.optional(),
+  muted: z.boolean(),
+  /** When a timed mute ends (epoch ms); null when forever or not muted. */
+  mutedUntil: z.number().nullable(),
+})
+export type PersonalDeviceMuteScope = z.infer<typeof PersonalDeviceMuteScopeSchema>
+
+export const PersonalDeviceSetGroupMuteInputSchema = z.object({
+  deviceId: z.number().int().positive(),
+  scopeId: z.string().min(1),
+  mute: MuteInputSchema,
+})
+export type PersonalDeviceSetGroupMuteInput = z.infer<typeof PersonalDeviceSetGroupMuteInputSchema>
+
 /** Typed refusals; the call fails with the matching `personal-device.<code>` error. */
 export const PERSONAL_DEVICE_ERROR_CODES = [
   'not-found',
@@ -619,6 +644,24 @@ export const personalDeviceAppCapability = {
         caller: 'required',
       },
     ),
+    /**
+     * The groups this phone is a member of, and the categories of system notifications, each with
+     * this phone's mute of it. The phone's owner or an admin.
+     */
+    listMyGroups: method(PersonalDeviceRefSchema, z.array(PersonalDeviceMuteScopeSchema), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /** Mute, snooze or unmute one group or category for this phone only. The phone's owner or an admin. */
+    setGroupMute: method(PersonalDeviceSetGroupMuteInputSchema, z.object({ muted: z.boolean() }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
     /** Remove the device. Its owner or an admin. */
     unregister: method(PersonalDeviceRefSchema, z.object({ removed: z.boolean() }), {
       role: 'baseline',

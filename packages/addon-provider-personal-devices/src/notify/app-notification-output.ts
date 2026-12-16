@@ -4,12 +4,15 @@ import {
   type INotificationOutputProvider,
   type IScopedLogger,
   legacySystemBucketRoute,
+  NOTIFICATION_CATEGORY_SPECS,
+  NOTIFICATION_META_GROUP_ID,
   type Notification,
   type NotificationBucket,
   prepareNotification,
   type RecipientTarget,
   type SendResult,
 } from '@dominevo/types'
+import type { PhoneMutes } from './phone-mutes.js'
 import type { BucketDeliveryReport } from '../buckets/bucket-fanout.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
 import type { BucketPushIdentity } from '../push/push-payload.js'
@@ -28,11 +31,25 @@ export interface AppNotificationOutputPorts {
     notification: Notification,
     face?: BucketPushIdentity,
   ): Promise<PushSendResult>
+  /** The phones' mutes; absent = nobody muted anything. */
+  readonly mutes?: PhoneMutes
   /** The bucket targets; absent when the addon contributes none. */
   readonly buckets?: {
     get(bucketId: string): Promise<NotificationBucket | null>
     deliver(target: RecipientTarget, notification: Notification): Promise<BucketDeliveryReport>
   }
+}
+
+/**
+ * What a phone may mute a push by: the id of the group that sent it, else the id of its category.
+ * A push of neither is not muteable (a test, a call).
+ */
+export function muteScopeOf(notification: Notification): string | null {
+  const groupId = notification.metadata?.[NOTIFICATION_META_GROUP_ID]
+  if (typeof groupId === 'string' && groupId !== '') return groupId
+  return notification.category === undefined
+    ? null
+    : NOTIFICATION_CATEGORY_SPECS[notification.category].id
 }
 
 export const APP_TARGET_TEST_NOTIFICATION: Notification = {
@@ -136,6 +153,15 @@ export function buildAppNotificationOutput(
         tags: { deviceId },
         meta: { dropped: prepared.renderedAs.dropped },
       })
+    }
+    const scopeId = muteScopeOf(raw)
+    const mute = scopeId === null ? undefined : ports.mutes?.readAt(deviceId, scopeId)
+    if (mute?.muted === true) {
+      ports.logger.info('dominevo-app push skipped: the phone muted this group or category', {
+        tags: { deviceId },
+        meta: { scopeId, mutedUntil: mute.until },
+      })
+      return { success: true, skipped: 'recipient-muted', renderedAs: prepared.renderedAs }
     }
     try {
       // A group puts its own face on what it fans out: the push is filed under the group.

@@ -536,7 +536,7 @@ export const GroupSkipReasonSchema = z.enum([
   'target-disabled',
   /** A fallback member whose primary members were delivered in this send. */
   'escalation-not-needed',
-  /** A bucket recipient who muted the bucket: skipped for that person only. */
+  /** A recipient who muted the scope (a group, a category): skipped for that phone only. */
   'recipient-muted',
 ])
 export type GroupSkipReason = z.infer<typeof GroupSkipReasonSchema>
@@ -568,6 +568,11 @@ export const SendResultSchema = z.object({
   renderedAs: RenderedAsSchema.optional(),
   /** One entry per member of a notifier group; absent for any other provider. */
   members: z.array(GroupMemberOutcomeSchema).optional(),
+  /**
+   * Set with `success: true` when the kind ACCEPTED the notification and deliberately did not send
+   * it (a recipient who muted the scope). A group records the member as skipped with this reason.
+   */
+  skipped: GroupSkipReasonSchema.optional(),
 })
 export type SendResult = z.infer<typeof SendResultSchema>
 
