@@ -3033,7 +3033,7 @@ Enum: `"auto" \| "manual"`
 
 - `deviceId`: `number`
 - `slotRef`: `string`
-- `value`: `{ deviceIds: number[]; trackedDeviceIds?: number[]; slot: "linked-devices" }`
+- `value`: `{ deviceIds: number[]; trackedDeviceIds?: number[]; notificationShownIds?: number[]; notificationHiddenIds?: number[]; slot: "linked-devices" }`
 - `expectedUpdatedAt`: `number`
 
 ### `ExtensionSlotActivationSchema`
@@ -3066,7 +3066,7 @@ Enum: `"auto" \| "manual"`
 - `slot`: `"linked-devices"`
 - `authority`: `string`
 - `activation`: `ExtensionSlotActivationSchema \| null`
-- `value`: `{ deviceIds: number[]; trackedDeviceIds?: number[]; slot: "linked-devices" }`
+- `value`: `{ deviceIds: number[]; trackedDeviceIds?: number[]; notificationShownIds?: number[]; notificationHiddenIds?: number[]; slot: "linked-devices" }`
 - `updatedAt`: `number`
 - `sources`: `ExtensionSlotSourceSchema[]`
 - `impliedSources?`: `ExtensionSlotSourceSchema[]`
@@ -4262,6 +4262,7 @@ Enum: `"idle" \| "mowing" \| "paused" \| "docked" \| "error"`
 - `location`: `string \| null`
 - `features`: `string[]`
 - `producesTrackedEvents?`: `boolean`
+- `notificationOverride?`: `"show" \| "hide"`
 
 ### `LinkedDevicesModeSchema`
 
