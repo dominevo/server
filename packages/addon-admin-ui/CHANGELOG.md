@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.121] - 2026-12-16
+
 ### Changed
 
 - The notifier group member editor no longer offers the Only these events / classes filter

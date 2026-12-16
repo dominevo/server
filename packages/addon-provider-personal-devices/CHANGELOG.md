@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-16
+
 ### Changed
 
 - A phone can now mute a notification group or a category on its own: the mute is per phone, and a muted phone is skipped while the group's other members still get the message
