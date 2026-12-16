@@ -25,6 +25,7 @@ import {
   type TestPushDraft,
 } from './phone-model.js'
 import { ChipMultiselect } from './ui/ChipMultiselect.js'
+import { KitSelector } from './kit-extras.js'
 import { useNcT } from './use-nc-t.js'
 
 type Outcome =
@@ -116,12 +117,26 @@ export function PhonePage({
           </View>
         </CardRow>
         {choices.length > 1 ? (
-          <SelectRow<number>
-            label={t('app.phone.cameraLabel')}
-            value={draft.cameraId ?? NO_CAMERA}
-            onChange={(id) => setDraft({ ...draft, cameraId: id === NO_CAMERA ? null : id })}
-            options={choices}
-          />
+          KitSelector !== undefined ? (
+            // The viewer's one selector (host API 14): a sheet on a phone, searchable from 8 cameras up.
+            <CardRow>
+              <KitSelector
+                kind="single"
+                label={t('app.phone.cameraLabel')}
+                options={choices.map((choice) => ({ value: String(choice.value), label: choice.label }))}
+                value={String(draft.cameraId ?? NO_CAMERA)}
+                onChange={(id) => setDraft({ ...draft, cameraId: Number(id) === NO_CAMERA ? null : Number(id) })}
+                testID="phone-test-camera"
+              />
+            </CardRow>
+          ) : (
+            <SelectRow<number>
+              label={t('app.phone.cameraLabel')}
+              value={draft.cameraId ?? NO_CAMERA}
+              onChange={(id) => setDraft({ ...draft, cameraId: id === NO_CAMERA ? null : id })}
+              options={choices}
+            />
+          )
         ) : null}
         {ready ? null : (
           <CardRow>

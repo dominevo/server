@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { LayoutChangeEvent, ScrollViewProps, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 13`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Type only: the host exports no such value. */
-export type HOST_API = 13
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 14`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Type only: the host exports no such value. */
+export type HOST_API = 14
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -180,6 +180,71 @@ export type KitScreenScrollProps = ScrollViewProps
  * A screen-level ScrollView: under `AppSections` it adds the bottom bar's inset to the content's bottom padding (base = `paddingBottom` ?? `paddingVertical` ?? `padding` ?? 0, numbers only), keeps every other style key, and adds 0 outside `AppSections` or with the side rail. Use it for every screen scroller instead of `ScrollView`; a `FlatList` keeps `kitScrollBottomPadding(base, useKitBottomInset())`. Host API 13: an app that uses it declares `hostApi: 13`.
  */
 export declare function KitScreenScroll(props: KitScreenScrollProps): ReactElement
+
+export interface KitSelectorOption {
+  readonly value: string
+  readonly label: string
+  /** Second line under the label. */
+  readonly detail?: string
+  readonly disabled?: boolean
+}
+
+export interface KitSelectorGroup {
+  readonly id: string
+  readonly title: string
+  readonly options: readonly KitSelectorOption[]
+}
+
+/** The words a selector draws; pass only the ones the shared words do not fit. */
+export interface KitSelectorLabels {
+  readonly all: string
+  readonly clear: string
+  readonly done: string
+  readonly searchPlaceholder: string
+  readonly noMatches: string
+  readonly loading: string
+  readonly failed: string
+  readonly retry: string
+  readonly noOptions: string
+}
+
+interface KitSelectorBase {
+  /** Title of the sheet, text of the chip. */
+  readonly label: string
+  /** One flat list … */
+  readonly options?: readonly KitSelectorOption[]
+  /** … or titled groups. */
+  readonly groups?: readonly KitSelectorGroup[]
+  /** An unanswered source is not an empty one. */
+  readonly state?: 'ready' | 'loading' | 'failed'
+  /** `chip` draws the selector's own trigger; `none` leaves it to the caller, which controls `open`. */
+  readonly trigger?: 'chip' | 'none'
+  readonly open?: boolean
+  readonly onOpenChange?: (open: boolean) => void
+  readonly disabled?: boolean
+  /** Window the rows; default `auto`, from 60 rows up. */
+  readonly virtualise?: boolean | 'auto'
+  readonly labelOverrides?: Partial<KitSelectorLabels>
+  readonly emptyMessage?: string
+  readonly testID?: string
+}
+
+export type KitSelectorProps =
+  | (KitSelectorBase & { readonly kind: 'single'; readonly value: string | null; readonly onChange: (value: string) => void })
+  | (KitSelectorBase & {
+      readonly kind: 'multi'
+      readonly value: readonly string[]
+      readonly onChange: (value: readonly string[]) => void
+      /** What no tick means: every value (a filter) or none (a pick list). */
+      readonly emptyMeans: 'all' | 'none'
+      /** A Select all button in the header and a Select all / Clear per titled group. */
+      readonly selectAll?: boolean
+    })
+
+/**
+ * The viewer's one selector: a bottom sheet on a phone, an anchored card on a regular window, with a search box from 8 rows up and a windowed list for hundreds of rows. Host API 14: absent on an older host, where the bundle keeps its own list (test `typeof Selector === 'function'`, never a version number).
+ */
+export declare const Selector: ((props: KitSelectorProps) => ReactElement | null) | undefined
 
 /** Whether the hub has confirmed the signed-in user is an admin (`auth.me`). `false` while unanswered or on a hub that cannot say. */
 export declare function useKitIsAdmin(): boolean

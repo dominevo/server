@@ -53,3 +53,8 @@ export function supportsClipboard(kit: Readonly<Record<string, unknown>>): boole
 export function supportsShareFile(kit: Readonly<Record<string, unknown>>): boolean {
   return hasFunctions(kit, ['useKitShareFile'])
 }
+
+/** The viewer's one selector (host API 14): an older host keeps the app's own pickers. */
+export function supportsSelector(kit: Readonly<Record<string, unknown>>): boolean {
+  return hasFunctions(kit, ['Selector'])
+}

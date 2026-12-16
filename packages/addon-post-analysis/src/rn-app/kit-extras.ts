@@ -5,7 +5,7 @@
  * clipboard, the JSON shared as text).
  */
 import * as kit from '@dominevo/viewer-kit'
-import { supportsClipboard, supportsRichText, supportsShareFile } from './nc-kit-gate.js'
+import { supportsClipboard, supportsRichText, supportsSelector, supportsShareFile } from './nc-kit-gate.js'
 import { copyText, shareJsonFile } from './share-content.js'
 
 /** The kit hook never returns 'copied'; the fallback does, when the share sheet failed and the clipboard took it. */
@@ -40,3 +40,6 @@ export const useClipboard: () => ClipboardApi =
 
 export const useShareFile: () => ShareFileApi =
   supportsShareFile(kit) && kit.useKitShareFile !== undefined ? kit.useKitShareFile : useFallbackShareFile
+
+/** The viewer's one selector (host API 14), or `undefined` on a viewer that has none (the caller keeps its own list). */
+export const KitSelector = supportsSelector(kit) ? kit.Selector : undefined

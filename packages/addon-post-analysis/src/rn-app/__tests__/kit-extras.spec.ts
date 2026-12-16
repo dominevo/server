@@ -15,7 +15,7 @@ async function load(kit: Record<string, unknown>): Promise<typeof import('../kit
 }
 
 /** An older kit: the names resolve to undefined (the mock refuses a name it does not list). */
-const ABSENT = { useKitClipboard: undefined, useKitShareFile: undefined, KitRichText: undefined }
+const ABSENT = { useKitClipboard: undefined, useKitShareFile: undefined, KitRichText: undefined, Selector: undefined }
 const FILE = { name: 'a.json', mimeType: 'application/json', text: '{}' }
 
 beforeEach(() => {
@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe('kit-extras with the kit extras', () => {
   it('picks the kit hooks and the rich text', async () => {
-    const m = await load({ useKitClipboard: kitClipboard, useKitShareFile: kitShareFile, KitRichText })
+    const m = await load({ useKitClipboard: kitClipboard, useKitShareFile: kitShareFile, KitRichText, Selector: undefined })
     expect(m.useClipboard).toBe(kitClipboard)
     expect(m.useShareFile).toBe(kitShareFile)
     expect(m.KitRichText).toBe(KitRichText)
@@ -53,5 +53,13 @@ describe('kit-extras without the kit extras', () => {
     shareJsonFile.mockResolvedValue(old)
     await expect(m.useShareFile().share(FILE)).resolves.toBe(expected)
     expect(shareJsonFile).toHaveBeenCalledWith('a.json', '{}')
+  })
+})
+
+describe('kit-extras KitSelector (host API 14)', () => {
+  it('is the kit export when present and undefined on an older host (the caller keeps its own list)', async () => {
+    const Selector = (): null => null
+    expect((await load({ ...ABSENT, Selector })).KitSelector).toBe(Selector)
+    expect((await load(ABSENT)).KitSelector).toBeUndefined()
   })
 })
