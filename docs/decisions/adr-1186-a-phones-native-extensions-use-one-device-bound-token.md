@@ -35,6 +35,8 @@ The credential is a credential-token with the `device-extension` scope, a `devic
   { token, expiresAt }` on a first registration, a reinstall, or when under half the life is
   left; otherwise nothing (the phone keeps its token). A new token supersedes older live ones
   with a one-hour grace.
+  The app can also send `extensionCredential: 'missing'` on `registerPush` (its app-group slot is
+  empty, or the extension saw a 401 `expired` or `rotated`): the hub then always mints.
 - **Revoke.** On `unregisterPush` and from the removal hook (`revokeForRemoval`), even when
   no push row is left.
 - **Typed refusals.** A dead token is a 401 whose `reason` is `revoked | rotated | expired`;

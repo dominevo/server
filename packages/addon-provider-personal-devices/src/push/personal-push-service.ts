@@ -755,13 +755,20 @@ export class PersonalPushService {
     if (existing !== null && existing.body.relayDeviceId !== input.relay.relayDeviceId) {
       await this.revokeReplaced(deviceId, existing.body, existing.sendCredential)
     }
-    const extensionCredential = await this.extensionCredential(deviceId, input.caller, reinstalled)
+    const appAsked = input.extensionCredential === 'missing'
+    if (appAsked && !reinstalled) {
+      this.ports.logger.info('personal device: the app reported its extension credential missing, minting a fresh one', {
+        tags: { deviceId },
+      })
+    }
+    const extensionCredential = await this.extensionCredential(deviceId, input.caller, reinstalled || appAsked)
     return extensionCredential === null ? { ok: true } : { ok: true, extensionCredential }
   }
 
   /**
    * The device credential this registration pass hands the phone: a fresh one on the first
-   * registration, a reinstall, or when the live one has under half its life; none otherwise.
+   * registration, a reinstall, when the app reports its slot empty or the credential dead
+   * (`extensionCredential: 'missing'`), or when the live one has under half its life; none otherwise.
    * A refusal never fails the registration (push works without it): it is named in the log.
    */
   private async extensionCredential(

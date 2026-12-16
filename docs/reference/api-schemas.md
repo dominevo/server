@@ -7294,6 +7294,7 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `apnsToken`: `string`
 - `voipToken?`: `string`
 - `relay`: `PersonalDevicePushRelaySchema`
+- `extensionCredential?`: `"missing"`
 
 ### `PersonalDeviceReportInputSchema`
 

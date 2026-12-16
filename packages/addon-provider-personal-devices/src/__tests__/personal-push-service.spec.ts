@@ -1666,6 +1666,19 @@ describe('the extension credential (planning#1285)', () => {
     expect(creds.minted[1]?.force).toBe(false)
   })
 
+  it('an app that reports its slot empty gets a forced mint on a live, over-half-life credential', async () => {
+    const creds = credentials([
+      { status: 'ok', token: TOKEN, expiresAt: T0 + 5 },
+      { status: 'ok', token: `${TOKEN}-2`, expiresAt: T0 + 9 },
+    ])
+    const world = await setup(undefined, { credentials: creds.port })
+    await world.service.registerPush(registerInput())
+    expect(
+      await world.service.registerPush({ ...registerInput(), extensionCredential: 'missing' }),
+    ).toEqual({ ok: true, extensionCredential: { token: `${TOKEN}-2`, expiresAt: T0 + 9 } })
+    expect(creds.minted[1]?.force).toBe(true)
+  })
+
   it('a refusal or a throw never fails the registration, and the token never reaches a log', async () => {
     const world = await setup(undefined, {
       credentials: {

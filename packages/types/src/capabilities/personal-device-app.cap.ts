@@ -171,6 +171,13 @@ export const PersonalDeviceRegisterPushInputSchema = PushPublicKeySchema.extend(
   /** The phone's CALL token, when its build can ring as a system call (see `voipToken` below). */
   voipToken: VoipTokenSchema.optional(),
   relay: PersonalDevicePushRelaySchema,
+  /**
+   * The app sends `'missing'` when its app-group slot holds no extension credential, or holds
+   * one the extension saw answer 401 `expired` or `rotated`. The hub then always mints a fresh
+   * one, superseding the previous token (one hour of grace). Absent: the hub mints on a first
+   * registration, a reinstall, or when under half the life is left.
+   */
+  extensionCredential: z.enum(['missing']).optional(),
 })
 export type PersonalDeviceRegisterPushInput = z.infer<typeof PersonalDeviceRegisterPushInputSchema>
 
