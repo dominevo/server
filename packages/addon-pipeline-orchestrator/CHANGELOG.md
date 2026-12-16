@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The benchmark page's devices list no longer waits on Auto tune's suggestion: past 8 seconds the devices are served without it
+
 ## [0.1.140] - 2026-12-16
 
 ### Changed
