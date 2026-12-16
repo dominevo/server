@@ -100,6 +100,12 @@ function deviceBindingOf(req: IncomingMessage): number | null {
   return Number.isInteger(id) ? id : null
 }
 
+/** `tags: { deviceId }` for a log line about a request that carried a device binding, else nothing. */
+function deviceTagsOf(req: IncomingMessage): { readonly tags?: { readonly deviceId: number } } {
+  const deviceId = deviceBindingOf(req)
+  return deviceId === null ? {} : { tags: { deviceId } }
+}
+
 function answer(res: ServerResponse, status: number, body: Record<string, unknown>): void {
   const text = JSON.stringify(body)
   res.writeHead(status, {
@@ -124,9 +130,8 @@ function segmentsOf(url: string | undefined): readonly string[] {
 
 export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHandler {
   const unknown = (req: IncomingMessage, res: ServerResponse, why: string, id: string): void => {
-    const deviceId = deviceBindingOf(req)
     deps.logger.info('artifact read refused', {
-      ...(deviceId !== null ? { tags: { deviceId } } : {}),
+      ...deviceTagsOf(req),
       meta: { why, id: ARTIFACT_ID_PATTERN.test(id) ? id : '(malformed)' },
     })
     answer(res, 404, { reason: 'unknown' })
@@ -185,10 +190,9 @@ export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHa
   ): Promise<void> => {
     const caller = callerOfRequest(req)
     if (caller === null) return answer(res, 401, { reason: 'no-caller' })
-    const deviceId = deviceBindingOf(req)
     if (header(req, CALLER_DEVICE_BINDING_HEADER) !== null) {
       deps.logger.warn('artifact upload refused: a device credential only reads', {
-        ...(deviceId !== null ? { tags: { deviceId } } : {}),
+        ...deviceTagsOf(req),
         meta: { userId: caller.userId },
       })
       return answer(res, 403, { reason: 'device-credential-reads-only' })
@@ -196,6 +200,7 @@ export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHa
     const ticket = deps.tickets.take(ticketId)
     if (ticket === null || ticket.userId !== caller.userId) {
       deps.logger.info('artifact upload refused: ticket', {
+        ...deviceTagsOf(req),
         meta: { userId: caller.userId, why: ticket === null ? 'unknown-or-spent' : 'not-yours' },
       })
       return answer(res, 403, { reason: 'ticket-refused' })
@@ -217,6 +222,7 @@ export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHa
     const image = await normalizeImage(body)
     if (!image.ok) {
       deps.logger.info('artifact upload refused: body', {
+        ...deviceTagsOf(req),
         meta: { userId: caller.userId, reason: image.reason },
       })
       return answer(res, image.reason === 'too-large' ? 413 : 400, { reason: image.reason })
