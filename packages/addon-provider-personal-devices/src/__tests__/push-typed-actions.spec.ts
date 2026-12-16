@@ -188,21 +188,38 @@ describe('Delete rides with every typed push', () => {
     })),
   })
   const typedAccess = { hub: HUB, k: signPushActionToken(KEY, claims()) }
-  it('is the last entry, and the first thing the shrink steps drop (before any media)', () => {
+  it('is the last entry, and the LAST action the shrink steps give up (after every media)', () => {
     const steps = shrinkingPlaintexts(withMedia(), undefined, undefined, MORE, typedAccess)
     expect(steps[0]?.act?.at(-1)).toEqual({ t: 'DELETE' })
     expect(steps[0]?.more).toBeUndefined()
-    // Same media, same rule buttons, no Delete, and still not a trim: no fallback link.
-    expect(steps[1]?.att).toEqual(steps[0]?.att)
-    expect(steps[1]?.act).toEqual(steps[0]?.act?.slice(0, -1))
-    expect(steps[1]?.more).toBeUndefined()
-    expect(steps[1]?.h).toBe(HUB)
-    // The first media cut comes after, and links the full content.
-    expect(steps[2]?.att?.length).toBeLessThan(steps[1]?.att?.length ?? 0)
-    expect(steps[2]?.more).toBe(MORE)
-    for (const step of steps.slice(1)) {
-      expect(JSON.stringify(step.act ?? [])).not.toContain('DELETE')
+    // The first cut is media, with every rule button and Delete still there, and links the full content.
+    expect(steps[1]?.att?.length).toBeLessThan(steps[0]?.att?.length ?? 0)
+    expect(steps[1]?.act).toEqual(steps[0]?.act)
+    expect(steps[1]?.more).toBe(MORE)
+    // No step that still carries media has lost Delete.
+    for (const step of steps) {
+      if ((step.att ?? []).length > 0) expect(step.act?.at(-1)).toEqual({ t: 'DELETE' })
     }
+    // Delete outlives the rule buttons: a typed-only step exists, then none.
+    const typedOnly = steps.find((s) => JSON.stringify(s.act) === JSON.stringify([{ t: 'DELETE' }]))
+    expect(typedOnly).toBeDefined()
+    expect(steps.findIndex((s) => s === typedOnly)).toBeLessThan(
+      steps.findIndex((s) => s.act === undefined),
+    )
+  })
+  it('a push over the budget keeps Delete and drops media, and names the step', async () => {
+    const huge = {
+      ...snoozeNotification(),
+      attachments: [1, 2, 3, 4, 5, 6].map((i) => ({
+        mediaType: 'image' as const,
+        url: `https://hub.example.com/a/${'p'.repeat(700)}${i}.jpg`,
+      })),
+    }
+    const built = await build(true, huge)
+    const plain = openEnvelope(built.payload.e, phone.privateKey)
+    expect(JSON.stringify(plain.act)).toContain('{"t":"DELETE"}')
+    expect(built.step.name).not.toBe('full')
+    expect(built.step.dropped.length).toBeGreaterThan(0)
   })
   it('is not offered to a phone that gets URL buttons, nor without a rule button', () => {
     const urlSteps = shrinkingPlaintexts(withMedia())

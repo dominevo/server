@@ -219,8 +219,10 @@ function offersDelete(
 
 /**
  * The plaintext in shrinking steps: the full one first, then the media dropped one at a time from
- * the tail (the first still survives longest) down to the live entries only, then without any attachment, then without every action but
- * the first, then without actions, then with a cut body. The hub never
+ * the tail (the first still survives longest) down to the live entries only, then without any
+ * attachment, then without every rule button but the first, then without the rule buttons, and
+ * only then without the typed Delete, then with a cut body. Media and heavy fields go before any
+ * typed action: Delete costs a few bytes and says nothing of the content. The hub never
  * falls back to sending the text in the clear.
  */
 export function shrinkingPlaintexts(
@@ -230,12 +232,28 @@ export function shrinkingPlaintexts(
   more?: string,
   typed?: TypedActionAccess,
 ): PlainPayload[] {
+  return shrinkingSteps(notification, bucket, expiration, more, typed).map((step) => step.plain)
+}
+
+/** One shrink step: its name, what it drops against the full push, and the plaintext. */
+export interface ShrinkStep {
+  readonly name: string
+  readonly dropped: readonly string[]
+  readonly plain: PlainPayload
+}
+
+export function shrinkingSteps(
+  notification: CanonicalNotification,
+  bucket?: BucketPushIdentity,
+  expiration?: number,
+  more?: string,
+  typed?: TypedActionAccess,
+): ShrinkStep[] {
   const tit = notification.title
   const att = attachmentsOf(notification)
   const rulesAct = actionsOf(notification, typed)
   // Every push that carries typed actions also carries Delete, after the rule's own buttons.
-  // It goes FIRST when the budget is tight (before any media), and dropping it is not a trim:
-  // nothing of the notification's content was lost, so no `more` fallback is parked for it.
+  // It is the LAST action the budget gives up, after every media entry.
   const deleteEntry: TypedPlainAction = { t: 'DELETE' }
   const hasDelete = offersDelete(rulesAct, typed)
   const act = hasDelete ? [...rulesAct, deleteEntry] : rulesAct
@@ -272,27 +290,71 @@ export function shrinkingPlaintexts(
   })
   const body = notification.body
   const mediaCount = att.filter((item) => !isLiveEntry(item)).length
-  const mediaSteps: PlainPayload[] = []
+  const typedTail = hasDelete ? [deleteEntry] : []
+  const step = (name: string, dropped: readonly string[], plain: PlainPayload): ShrinkStep => ({
+    name,
+    dropped,
+    plain,
+  })
+  const steps: ShrinkStep[] = []
   for (let keep = mediaCount; keep >= 0; keep -= 1) {
-    mediaSteps.push(make({ body, att: keepFirstMedia(att, keep), act: rulesAct, tap: true }))
+    const cut = mediaCount - keep
+    steps.push(
+      step(
+        cut === 0 ? 'full' : `media-kept-${keep}`,
+        cut === 0 ? [] : [`media x${cut}`],
+        make({ body, att: keepFirstMedia(att, keep), act, tap: true }),
+      ),
+    )
   }
-  const steps = [
-    ...(hasDelete ? [make({ body, att, act, tap: true })] : []),
-    ...mediaSteps,
-    make({ body, att: [], act: rulesAct, tap: true }),
-    make({ body, att: [], act: rulesAct.slice(0, 1), tap: true }),
-    make({ body, att: [], act: [], tap: true }),
-    make({ body: body.slice(0, 600), att: [], act: [], tap: false }),
-    make({ body: body.slice(0, 200), att: [], act: [], tap: false }),
+  const noAtt = ['all attachments']
+  steps.push(
+    step('no-attachments', noAtt, make({ body, att: [], act, tap: true })),
+    step(
+      'first-rule-button-only',
+      [...noAtt, 'rule buttons after the first'],
+      make({ body, att: [], act: [...rulesAct.slice(0, 1), ...typedTail], tap: true }),
+    ),
+    ...(hasDelete
+      ? [
+          step(
+            'typed-only',
+            [...noAtt, 'every rule button'],
+            make({ body, att: [], act: typedTail, tap: true }),
+          ),
+        ]
+      : []),
+    step(
+      'no-actions',
+      [...noAtt, 'every action', ...(hasDelete ? ['Delete'] : [])],
+      make({ body, att: [], act: [], tap: true }),
+    ),
+    step(
+      'body-600',
+      [...noAtt, 'every action', 'tap url', 'body past 600 chars'],
+      make({ body: body.slice(0, 600), att: [], act: [], tap: false }),
+    ),
+    step(
+      'body-200',
+      [...noAtt, 'every action', 'tap url', 'body past 200 chars'],
+      make({ body: body.slice(0, 200), att: [], act: [], tap: false }),
+    ),
     ...(bucket === undefined
       ? []
-      : [make({ body: body.slice(0, 200), att: [], act: [], tap: false, bucketLook: false })]),
-  ]
-  const untrimmedSteps = hasDelete ? 2 : 1
+      : [
+          step(
+            'no-bucket-look',
+            [...noAtt, 'every action', 'tap url', 'body past 200 chars', 'bucket name and icon'],
+            make({ body: body.slice(0, 200), att: [], act: [], tap: false, bucketLook: false }),
+          ),
+        ]),
+  )
   // Every trimmed step points at the full content; the first (full) one never does.
   return more === undefined
     ? steps
-    : steps.map((step, index) => (index <= untrimmedSteps - 1 ? step : { ...step, more }))
+    : steps.map((entry, index) =>
+        index === 0 ? entry : { ...entry, plain: { ...entry.plain, more } },
+      )
 }
 
 /** The media prefixes the first `step` shrink steps cut, in the order they were cut (tail first). */
@@ -316,6 +378,8 @@ export interface BuiltRelayPush {
   readonly trimmed: boolean
   /** The media entries the shrink cut (prefix and position), bottom first, for the log. */
   readonly cutMedia: readonly string[]
+  /** The shrink step that fit, and what it dropped against the full push, for the log. */
+  readonly step: { readonly name: string; readonly dropped: readonly string[] }
   /** A trimmed push: was the full content parked for the phone to fetch, and if not why. */
   readonly fallback: MoreFallback
 }
@@ -401,12 +465,11 @@ export async function buildRelayPush(input: {
       : `${base.replace(/\/+$/, '')}${MORE_URL_PREFIX}${ref}`
   const attempt = async (withMore: boolean): Promise<BuiltRelayPush | null> => {
     const url = withMore ? moreUrl : undefined
-    const steps = shrinkingPlaintexts(notification, input.bucket, expiration, url, input.typed)
+    const steps = shrinkingSteps(notification, input.bucket, expiration, url, input.typed)
     let fullSealed: string | undefined
-    // Step 1 of a push that offers Delete is the same content without it: not a trim.
-    const deleteShift = offersDelete(actionsOf(notification, input.typed), input.typed) ? 1 : 0
-    for (const [index, plain] of steps.entries()) {
-      const trimStep = Math.max(0, index - deleteShift)
+    for (const [index, shrink] of steps.entries()) {
+      const plain = shrink.plain
+      const trimStep = index
       const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
       if (index === 0) fullSealed = e
       const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
@@ -434,6 +497,7 @@ export async function buildRelayPush(input: {
         expiration,
         ...(collapseId === undefined ? {} : { collapseId }),
         trimmed: trimStep > 0,
+        step: { name: shrink.name, dropped: shrink.dropped },
         cutMedia: cutMediaOf(notification, trimStep),
       }
     }
