@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications app, This phone: the Server picker is removed; a test notification and a simulated call always go to the server the app has selected
+
 ## [0.1.67] - 2026-12-16
 
 ### Changed

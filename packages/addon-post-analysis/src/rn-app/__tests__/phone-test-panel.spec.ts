@@ -9,7 +9,7 @@ import {
 import { translatorFor } from '../i18n/index.js'
 import { runTestCall, runTestPush } from '../phone-send.js'
 import { groupsReadKey } from '../nc-api.js'
-import { supportsTestCall, supportsTestTargets } from '../nc-kit-gate.js'
+import { supportsTestCall } from '../nc-kit-gate.js'
 import {
   DEFAULT_RING_SECONDS,
   EMPTY_CALL_DRAFT,
@@ -24,13 +24,7 @@ import {
   testPanelView,
   testCallReady,
   testPushInputOf,
-  effectiveServerId,
-  serverPickerVisible,
-  testServerId,
 } from '../phone-model.js'
-
-const HUB_A = { serverId: 'hub-a', name: 'Home', active: true }
-const HUB_B = { serverId: 'hub-b', name: 'Cabin', active: false }
 
 describe('the test panel gate (host API 17)', () => {
   it('is on only where the kit carries useKitSendTestCall', () => {
@@ -237,70 +231,19 @@ describe('without the test-call export', () => {
   })
 })
 
-describe('the server picker (host API 18)', () => {
-  it('the gate is the useKitTestTargets export', () => {
-    expect(supportsTestTargets({ useKitTestTargets: () => [] })).toBe(true)
-    expect(supportsTestTargets({ useKitSendTestCall: () => null })).toBe(false)
-    expect(supportsTestTargets({ useKitTestTargets: undefined })).toBe(false)
+describe('a test always goes to the selected server', () => {
+  it('the push input and the call input carry no serverId', () => {
+    expect(testPushInputOf(EMPTY_TEST_DRAFT)).not.toHaveProperty('serverId')
+    expect(testCallInputOf(EMPTY_CALL_DRAFT)).not.toHaveProperty('serverId')
   })
 
-  it('is hidden below host API 18 and with fewer than two targets', () => {
-    expect(serverPickerVisible(false, [HUB_A, HUB_B])).toBe(false)
-    expect(serverPickerVisible(true, [])).toBe(false)
-    expect(serverPickerVisible(true, [HUB_A])).toBe(false)
-    expect(serverPickerVisible(true, [HUB_A, HUB_B])).toBe(true)
-  })
-
-  it('defaults to the active target, keeps a pick that is still a target, drops a stale one', () => {
-    expect(effectiveServerId([HUB_A, HUB_B], null)).toBe('hub-a')
-    expect(effectiveServerId([HUB_A, HUB_B], 'hub-b')).toBe('hub-b')
-    expect(effectiveServerId([HUB_A, HUB_B], 'gone')).toBe('hub-a')
-    expect(effectiveServerId([], null)).toBeNull()
-  })
-
-  it('passes serverId to the test push and to the test call, and omits it when unset', () => {
-    expect(testPushInputOf({ ...EMPTY_TEST_DRAFT, serverId: 'hub-b' })).toEqual({
-      media: [],
-      cameraId: null,
-      serverId: 'hub-b',
-    })
-    expect(testPushInputOf({ ...EMPTY_TEST_DRAFT, serverId: null })).toEqual({
-      media: [],
-      cameraId: null,
-    })
-    expect(testCallInputOf({ ...EMPTY_CALL_DRAFT, serverId: 'hub-b' })).toEqual({
-      delaySeconds: 0,
-      serverId: 'hub-b',
-    })
-    expect(testCallInputOf(EMPTY_CALL_DRAFT)).toEqual({ delaySeconds: 0 })
-  })
-
-  it('sends no serverId unless the picker is visible', () => {
-    for (const targets of [[], [HUB_A]]) {
-      const serverId = testServerId(true, targets, null)
-      expect(serverId).toBeNull()
-      expect(testPushInputOf({ ...EMPTY_TEST_DRAFT, serverId })).not.toHaveProperty('serverId')
-      expect(testCallInputOf({ ...EMPTY_CALL_DRAFT, serverId })).not.toHaveProperty('serverId')
-    }
-    expect(testServerId(false, [HUB_A, HUB_B], 'hub-b')).toBeNull()
-    expect(testServerId(true, [HUB_A, HUB_B], null)).toBe('hub-a')
-    expect(testServerId(true, [HUB_A, HUB_B], 'hub-b')).toBe('hub-b')
-  })
-
-  it('reaches the host send of both runners with the serverId', async () => {
+  it('the runners hand the host send no serverId', async () => {
     const t = translatorFor('en')
-    const push = vi.fn(async () => ({ ok: true as const }))
-    await runTestPush(push, { ...EMPTY_TEST_DRAFT, serverId: 'hub-b' }, t)
-    expect(push).toHaveBeenCalledWith(expect.objectContaining({ serverId: 'hub-b' }))
-    const call = vi.fn(async () => ({
-      status: 'failed' as const,
-      error: 'v2.testPush.unknownServer',
-    }))
-    const outcome = await runTestCall(call, { ...EMPTY_CALL_DRAFT, serverId: 'hub-b' }, t)
-    expect(call).toHaveBeenCalledWith(expect.objectContaining({ serverId: 'hub-b' }))
-    expect(outcome).toEqual({
-      kind: 'failed',
-      error: 'v2.testPush.unknownServer',
-    })
+    const push = vi.fn(async (_input: object) => ({ ok: true as const }))
+    await runTestPush(push, EMPTY_TEST_DRAFT, t)
+    expect(push.mock.calls[0]?.[0]).not.toHaveProperty('serverId')
+    const call = vi.fn(async (_input: object) => ({ status: 'failed' as const, error: 'x' }))
+    await runTestCall(call, EMPTY_CALL_DRAFT, t)
+    expect(call.mock.calls[0]?.[0]).not.toHaveProperty('serverId')
   })
 })

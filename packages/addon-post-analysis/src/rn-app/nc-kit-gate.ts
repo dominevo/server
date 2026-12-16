@@ -66,10 +66,3 @@ export const TEST_CALL_KIT_EXPORTS = ['useKitSendTestCall'] as const
 export function supportsTestCall(kit: Readonly<Record<string, unknown>>): boolean {
   return hasFunctions(kit, TEST_CALL_KIT_EXPORTS)
 }
-
-/** The test panel's server picker (host API 18): `serverId` on a test is ignored by an older host, so the picker needs the export that lists the targets. */
-export const TEST_TARGETS_KIT_EXPORTS = ['useKitTestTargets'] as const
-
-export function supportsTestTargets(kit: Readonly<Record<string, unknown>>): boolean {
-  return hasFunctions(kit, TEST_TARGETS_KIT_EXPORTS)
-}

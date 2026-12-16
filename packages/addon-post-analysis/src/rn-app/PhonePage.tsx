@@ -20,8 +20,6 @@ import {
   PHONE_TEST_MEDIA,
   phoneStateView,
   testPushReady,
-  serverPickerVisible,
-  testServerId,
   mediaHintKey,
   toggleMedia,
   type PhoneTone,
@@ -29,7 +27,7 @@ import {
 } from './phone-model.js'
 import { ChipMultiselect } from './ui/ChipMultiselect.js'
 import { NO_CAMERA, PhoneCameraChooser } from './phone-camera-chooser.js'
-import { HAS_TEST_CALL, HAS_TEST_TARGETS, useTestTargets } from './kit-extras.js'
+import { HAS_TEST_CALL } from './kit-extras.js'
 import { PhoneCallBlock } from './PhoneCallBlock.js'
 import { PhoneChoiceRow } from './phone-choice-row.js'
 import { PhoneOutcomeRow, type PhoneOutcome } from './phone-outcome.js'
@@ -48,7 +46,6 @@ export function PhonePage({
   const [draft, setDraft] = useState<TestPushDraft>(EMPTY_TEST_DRAFT)
   const panel = testPanelView(HAS_TEST_CALL)
   const groups = useNcGroups(panel.readGroups)
-  const targets = useTestTargets()
   const [outcome, setOutcome] = useState<PhoneOutcome>({ kind: 'idle' })
 
   const view = phoneStateView(push.state)
@@ -70,19 +67,12 @@ export function PhonePage({
     ...(groups.data ?? []).map((group) => ({ value: group.id, label: group.name })),
   ]
 
-  const [pickedServer, setPickedServer] = useState<string | null>(null)
-  const serverId = testServerId(HAS_TEST_TARGETS, targets, pickedServer)
-  const serverChoices = targets.map((target) => ({
-    value: target.serverId,
-    label: target.name,
-  }))
-
   const mediaHint = mediaHintKey(draft.media)
 
   // One explicit tap sends one notification: a one-shot action, never a stored setting (planning#675).
   const send = async (): Promise<void> => {
     setOutcome({ kind: 'sending' })
-    setOutcome(await runTestPush(test.send, { ...draft, serverId }, t))
+    setOutcome(await runTestPush(test.send, draft, t))
   }
 
   return (
@@ -147,15 +137,6 @@ export function PhonePage({
             testID="phone-test-group"
           />
         ) : null}
-        {serverPickerVisible(HAS_TEST_TARGETS, targets) ? (
-          <PhoneChoiceRow
-            label={t('app.phone.serverLabel')}
-            choices={serverChoices}
-            value={serverId ?? ''}
-            onChange={setPickedServer}
-            testID="phone-test-server"
-          />
-        ) : null}
         {ready ? null : (
           <CardRow>
             <Text style={{ color: colors.warning, fontSize: TYPOGRAPHY.size.sm }}>
@@ -176,7 +157,7 @@ export function PhonePage({
         <PhoneOutcomeRow outcome={outcome} />
       </Block>
       {panel.callBlock ? (
-        <PhoneCallBlock cameras={cameras} serverId={serverId} />
+        <PhoneCallBlock cameras={cameras} />
       ) : (
         <Block title={t('app.phone.call.title')}>
           <CardRow first>
