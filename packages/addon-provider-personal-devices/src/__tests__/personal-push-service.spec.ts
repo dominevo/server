@@ -413,20 +413,20 @@ describe('send', () => {
   })
 
   it.each([
-    ['system', SYSTEM_BUCKET_IDS.admin, 'Admin', 'glyph:gear', '#6B7280'],
-    ['home', SYSTEM_BUCKET_IDS.home, 'Home', undefined, '#16A34A'],
-    ['detections', SYSTEM_BUCKET_IDS.regular, 'Detections', undefined, '#3B82F6'],
-    ['media', SYSTEM_BUCKET_IDS.regular, 'Detections', undefined, '#3B82F6'],
-    ['alarm', SYSTEM_BUCKET_IDS.alarm, 'Alarm', 'glyph:alarm', '#DC2626'],
-  ] as const)('a per-phone %s push wears its face and files under its bucket thread (planning#1259)', async (category, id, name, icon, color) => {
+    'system',
+    'home',
+    'detections',
+    'media',
+    'alarm',
+  ] as const)('a per-phone %s push with no face passed carries no sender identity (planning#1259)', async (category) => {
     await world.service.registerPush(registerInput())
     await world.service.send(DEVICE, { ...message, category })
     const request = world.relay.send.mock.calls[0]?.[0]
     const opened = openEnvelope(request?.payload.e ?? '', key.privateKey)
-    expect(opened).toMatchObject({ tit: 'Gate', bid: id, bn: name, bc: color })
-    if (icon === undefined) expect(opened).not.toHaveProperty('bi')
-    else expect(opened).toMatchObject({ bi: icon })
-    expect(request?.payload.aps['thread-id']).toBe(id)
+    expect(opened).toMatchObject({ tit: 'Gate' })
+    for (const field of ['bid', 'bn', 'bi', 'bc'] as const) {
+      expect(opened).not.toHaveProperty(field)
+    }
   })
 
   it('sends the expiry, the collapse id and the camera thread, and seals the expiry for the phone', async () => {
@@ -534,7 +534,11 @@ describe('media on every app push (planning#1285)', () => {
   ]
   const message = { body: 'Motion', format: 'text' as const, priority: 3, attachments: media }
 
-  it.each(['', '0.1.82', '0.1.83'])('app version %j gets every entry as an id path', async (version) => {
+  it.each([
+    '',
+    '0.1.82',
+    '0.1.83',
+  ])('app version %j gets every entry as an id path', async (version) => {
     const world = await setup()
     world.appVersions.set(DEVICE, version)
     await world.service.registerPush(registerInput())
@@ -1439,75 +1443,6 @@ describe('sendSelfTest as a bucket post (planning#1233)', () => {
       bucketId: SYSTEM_BUCKET_IDS.alarm,
     })
     expect(plain(1)).toMatchObject({ bn: 'Siren', bi: 'glyph:alarm' })
-  })
-
-  it("a per-phone push wears the name its owner gave the category's system bucket", async () => {
-    states.set(`${SYSTEM_BUCKET_IDS.home}|alice`, {
-      bucketId: SYSTEM_BUCKET_IDS.home,
-      userId: 'alice',
-      muted: false,
-      customName: 'Casa',
-    })
-    await world.service.send(DEVICE, {
-      body: 'Motion',
-      title: 'Gate',
-      format: 'text' as const,
-      priority: 3,
-      category: 'home' as const,
-    })
-    expect(plain(0)).toMatchObject({ bid: SYSTEM_BUCKET_IDS.home, bn: 'Casa' })
-  })
-
-  it("a failed read of the owner's bucket name still sends, under the default name", async () => {
-    vi.spyOn(buckets!, 'stateOf').mockRejectedValueOnce(new Error('store down'))
-    expect(
-      await world.service.send(DEVICE, {
-        body: 'Motion',
-        title: 'Gate',
-        format: 'text' as const,
-        priority: 3,
-        category: 'home' as const,
-      }),
-    ).toMatchObject({
-      status: 'sent',
-    })
-    expect(plain(0)).toMatchObject({ bn: 'Home' })
-    expect(world.logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('default name is used'),
-      expect.objectContaining({ tags: { deviceId: DEVICE } }),
-    )
-  })
-
-  it("a per-phone push wears the image of the category's system bucket (planning#1281)", async () => {
-    const home = { ...alarm, id: SYSTEM_BUCKET_IDS.home, name: 'Home' }
-    all.push({ ...home, image: { hash: 'abcdefabcdef', mime: 'image/png' } })
-    await world.service.send(DEVICE, {
-      body: 'Motion',
-      title: 'Gate',
-      format: 'text' as const,
-      priority: 3,
-      category: 'home' as const,
-    })
-    expect(plain(0)).toMatchObject({ bid: SYSTEM_BUCKET_IDS.home, bi: 'asset:abcdefabcdef' })
-    all.pop()
-  })
-
-  it('a failed read of the bucket image still sends with the glyph and warns tagged with the phone', async () => {
-    vi.spyOn(buckets!, 'get').mockRejectedValueOnce(new Error('store down'))
-    expect(
-      await world.service.send(DEVICE, {
-        body: 'Motion',
-        title: 'Gate',
-        format: 'text' as const,
-        priority: 3,
-        category: 'alarm' as const,
-      }),
-    ).toMatchObject({ status: 'sent' })
-    expect(plain(0)).toMatchObject({ bi: 'glyph:alarm' })
-    expect(world.logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('glyph is used'),
-      expect.objectContaining({ tags: { deviceId: DEVICE } }),
-    )
   })
 
   it("refuses an admin another user's private bucket: managing it is not receiving it", async () => {

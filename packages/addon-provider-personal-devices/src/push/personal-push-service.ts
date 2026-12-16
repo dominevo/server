@@ -1,11 +1,8 @@
 import {
-  type BucketImage,
   type BucketUserState,
   type CapCaller,
   type DeviceTokenMintResult,
   type NotificationBucket,
-  type NotificationCategory,
-  NOTIFICATION_CATEGORY_SPECS,
   bucketReaches,
   type PersonalDeviceExtensionCredential,
   type PersonalDevicePushRelayInfo,
@@ -26,8 +23,6 @@ import {
   type BucketPushIdentity,
   type CanonicalNotification,
   type TypedActionAccess,
-  categoryPushIdentity,
-  pushFaceCategoryOf,
   PayloadTooLargeError,
   buildRelayPush,
 } from './push-payload.js'
@@ -468,45 +463,6 @@ export class PersonalPushService {
     return origin
   }
 
-  /**
-   * The category's face for this phone, wearing the name its OWNER gave that system bucket (the
-   * same `customName` a bucket push applies). A failed read falls back to the default name.
-   */
-  private async categoryFaceFor(
-    deviceId: number,
-    category: NotificationCategory,
-  ): Promise<BucketPushIdentity> {
-    const face = pushFaceCategoryOf(category)
-    const buckets = this.ports.buckets
-    if (buckets === undefined) return categoryPushIdentity(face)
-    try {
-      const owner = await this.ports.ownerOf(deviceId)
-      if (owner === null) return categoryPushIdentity(face)
-      const faceId = NOTIFICATION_CATEGORY_SPECS[face].id
-      const state = await buckets.stateOf(faceId, owner)
-      const name = state?.customName ? { name: state.customName } : {}
-      let image: BucketImage | undefined
-      try {
-        image = (await buckets.get(faceId))?.image
-      } catch (err: unknown) {
-        this.ports.logger.warn(
-          `personal device push: the image of the ${face} bucket could not be read, the glyph is used: ${errorText(err)}`,
-          { tags: { deviceId } },
-        )
-      }
-      return {
-        ...categoryPushIdentity(face, name),
-        ...(image === undefined ? {} : { image }),
-      }
-    } catch (err: unknown) {
-      this.ports.logger.warn(
-        `personal device push: the owner's name for the ${face} bucket could not be read, the default name is used: ${errorText(err)}`,
-        { tags: { deviceId } },
-      )
-      return categoryPushIdentity(face)
-    }
-  }
-
   async send(
     deviceId: number,
     notification: CanonicalNotification,
@@ -526,12 +482,10 @@ export class PersonalPushService {
       })
       return { status: 'push-lost', reason: row.body.lostReason ?? 'unknown' }
     }
-    // A per-phone push says what KIND it is the same way a bucket push does.
-    const identity =
-      bucket ??
-      (notification.category === undefined
-        ? undefined
-        : await this.categoryFaceFor(deviceId, notification.category))
+    // A per-phone push wears a sender identity ONLY when the caller passed one (a notification
+    // group's face). Without it the phone shows the app icon and a plain title: a category fallback
+    // made the phone fill the missing icon from its cached system bucket (a house).
+    const identity = bucket
     const moreBase = this.ports.more === undefined ? null : await this.moreBase(deviceId)
     const owner = await this.ports.ownerOf(deviceId)
     const typed = await this.typedAccess(deviceId, notification, moreBase)
@@ -755,17 +709,25 @@ export class PersonalPushService {
     })
     this.ports.emit({ deviceId, change: 'registered' })
     // A reinstall registers a NEW relay device; the one it replaces is revoked with its own credential.
-    const reinstalled = existing === null || existing.body.relayDeviceId !== input.relay.relayDeviceId
+    const reinstalled =
+      existing === null || existing.body.relayDeviceId !== input.relay.relayDeviceId
     if (existing !== null && existing.body.relayDeviceId !== input.relay.relayDeviceId) {
       await this.revokeReplaced(deviceId, existing.body, existing.sendCredential)
     }
     const appAsked = input.extensionCredential === 'missing'
     if (appAsked && !reinstalled) {
-      this.ports.logger.info('personal device: the app reported its extension credential missing, minting a fresh one', {
-        tags: { deviceId },
-      })
+      this.ports.logger.info(
+        'personal device: the app reported its extension credential missing, minting a fresh one',
+        {
+          tags: { deviceId },
+        },
+      )
     }
-    const extensionCredential = await this.extensionCredential(deviceId, input.caller, reinstalled || appAsked)
+    const extensionCredential = await this.extensionCredential(
+      deviceId,
+      input.caller,
+      reinstalled || appAsked,
+    )
     return extensionCredential === null ? { ok: true } : { ok: true, extensionCredential }
   }
 

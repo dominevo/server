@@ -78,14 +78,6 @@ export function bucketIconRef(
   return face.glyph === undefined ? undefined : `glyph:${face.glyph}`
 }
 
-/**
- * The category whose face a per-phone push wears: `media` is folded into Detections for the
- * operator's eye, while the type keeps it (addon event kinds and stored rules still name it).
- */
-export function pushFaceCategoryOf(category: NotificationCategory): NotificationCategory {
-  return category === 'media' ? 'detections' : category
-}
-
 /** The sender identity of a category, with an optional group subtitle and a name this user gave it. */
 export function categoryPushIdentity(
   category: NotificationCategory,
@@ -127,7 +119,10 @@ interface PlainPayload {
 /** The code of a button: the grant id, the last path segment of its link. Empty is no code. */
 export function actionCodeOf(url: string): string | undefined {
   const path = url.split('?')[0] ?? ''
-  const last = path.split('/').filter((segment) => segment.length > 0).pop()
+  const last = path
+    .split('/')
+    .filter((segment) => segment.length > 0)
+    .pop()
   if (last === undefined) return undefined
   try {
     return decodeURIComponent(last)
@@ -397,7 +392,7 @@ export type MoreFallback =
   | { readonly parked: true; readonly path: string }
   | {
       readonly parked: false
-      readonly reason: 'not-trimmed' | 'no-store' 
+      readonly reason: 'not-trimmed' | 'no-store'
     }
 
 /** Where a trimmed push's full content is kept for its phone. */

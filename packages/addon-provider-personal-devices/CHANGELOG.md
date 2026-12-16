@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An app notification's full content, its media and its rule buttons are now opened with the phone's own device credential by id and code, instead of signed links
+- A phone notification from a delivery group with no icon no longer shows a house as the sender; it shows the app icon
 
 ## [0.1.21] - 2026-12-16
 
