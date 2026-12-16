@@ -17,6 +17,7 @@ import type {
 } from '../composites/camera-stream-player'
 import { useLiveEvent } from './use-live-event'
 import { TurnServerCache } from './turn-server-cache'
+import { pipelineMetricsSeed } from './pipeline-metrics-bootstrap'
 import type { ApplyDownlinkProbe, DownlinkProbeAnswer } from '../composites/adaptive-downlink'
 
 /**
@@ -306,9 +307,10 @@ export function useDeviceWebrtc(
   useEffect(() => {
     if (deviceId === null) return
     let cancelled = false
-    if (trpc.pipelineOrchestrator) {
-      trpc.pipelineOrchestrator.getCameraMetrics
-        .query({ deviceId })
+    const orchestrator = trpc.pipelineOrchestrator
+    if (orchestrator) {
+      void pipelineMetricsSeed
+        .seed(() => orchestrator.getCameraMetrics.query({ deviceId }))
         .then((m) => {
           if (cancelled || !m) return
           setPipelineMetrics({
@@ -318,7 +320,6 @@ export function useDeviceWebrtc(
             droppedFrames: m.droppedFrames,
           })
         })
-        .catch(() => {})
     }
     return () => {
       cancelled = true
