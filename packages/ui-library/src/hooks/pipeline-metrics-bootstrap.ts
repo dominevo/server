@@ -27,4 +27,4 @@ export class PipelineMetricsSeed {
 }
 
 /** One per page: every camera tile shares the verdict. */
-export const pipelineMetricsSeed = new PipelineMetricsSeed()
+export const pipelineMetricsSeed: PipelineMetricsSeed = new PipelineMetricsSeed()
