@@ -111,16 +111,16 @@ function world(
   // Feature TAGS, as production's `getDevice` answers them: never cap names.
   const tags: string[] = ['lock-open', 'timed-run', 'network-link']
   const infos: Record<number, ShownDeviceInfo> = {
-    [LOCK]: { features: tags, disabled: false },
-    [SWITCH]: { features: tags, disabled: false },
-    [HIDDEN]: { features: tags, disabled: false, display: { hidden: true } },
-    [STRANGER]: { features: tags, disabled: false },
-    [ALARM]: { features: tags, disabled: false },
-    [OWNED_BY_OTHER]: { features: tags, disabled: false },
-    [VIEW_DENIED]: { features: tags, disabled: false },
-    [BROKEN]: { features: tags, disabled: false },
-    [TAG_ONLY]: { features: ['switch', 'lock-control'], disabled: false },
-    [SIREN]: { features: tags, disabled: false },
+    [LOCK]: { features: tags, disabled: false, type: 'lock' },
+    [SWITCH]: { features: tags, disabled: false, type: 'switch' },
+    [HIDDEN]: { features: tags, disabled: false, type: 'switch', display: { hidden: true } },
+    [STRANGER]: { features: tags, disabled: false, type: 'switch' },
+    [ALARM]: { features: tags, disabled: false, type: 'switch' },
+    [OWNED_BY_OTHER]: { features: tags, disabled: false, type: 'switch' },
+    [VIEW_DENIED]: { features: tags, disabled: false, type: 'switch' },
+    [BROKEN]: { features: tags, disabled: false, type: 'switch' },
+    [TAG_ONLY]: { features: ['switch', 'lock-control'], disabled: false, type: 'switch' },
+    [SIREN]: { features: tags, disabled: false, type: 'switch' },
   }
   // The caps come ONLY from the bindings (D12).
   const bound: Record<number, readonly string[]> = {
@@ -136,7 +136,7 @@ function world(
     [SIREN]: ['siren'],
   }
   for (const x of opts.extra ?? []) {
-    infos[x.link.deviceId] = { features: tags, disabled: false, ...x.info }
+    infos[x.link.deviceId] = { features: tags, disabled: false, type: 'switch', ...x.info }
     bound[x.link.deviceId] = x.caps
   }
   const rowOf = (deviceId: number): { deviceId: number; entries: { capName: string }[] } => ({
@@ -335,6 +335,7 @@ describe('camera-controls list', () => {
         state: { known: true, value: 'locked' },
         control: { kind: 'lock', actionId: 'lock.unlock', label: 'Unlock' },
         confirm: true,
+        ik: 'lock',
       },
       expect.objectContaining({
         deviceId: SWITCH,
@@ -925,6 +926,46 @@ describe('subjectLookup', () => {
     expect(await lookup('u1')).toMatchObject({
       username: 'one',
       isAdmin: false,
+    })
+  })
+})
+
+describe('camera-controls icon key (planning#1297)', () => {
+  const ADMIN: CameraControlSubject = { username: 'root', isAdmin: true, scopes: [] }
+  const entryOf = async (extra: ExtraDevice): Promise<unknown> => {
+    const { provider } = world({ subject: ADMIN, extra: [extra] })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    return entries.find((e) => e.kind === 'device' && e.deviceId === extra.link.deviceId)
+  }
+  const device = (id: number, info: Partial<ShownDeviceInfo>): ExtraDevice => ({
+    link: { ...linked(id, `d-${id}`, ['switch']), notificationOverride: 'show' },
+    info: { parentDeviceId: CAMERA, ...info },
+    caps: ['switch'],
+  })
+
+  it('a valid display icon override wins over the role and the type', async () => {
+    const e = await entryOf(
+      device(70, { type: 'switch', role: 'outlet', display: { icon: 'fan' } }),
+    )
+    expect(e).toMatchObject({ ik: 'fan' })
+  })
+
+  it('an icon the catalog does not know is ignored: the role default applies', async () => {
+    const e = await entryOf(
+      device(71, { type: 'switch', role: 'outlet', display: { icon: 'not-an-icon' } }),
+    )
+    expect(e).toMatchObject({ ik: 'plug' })
+  })
+
+  it('a role without an override takes the role icon', async () => {
+    expect(await entryOf(device(72, { type: 'switch', role: 'outlet' }))).toMatchObject({
+      ik: 'plug',
+    })
+  })
+
+  it('a device with only a type takes the type icon', async () => {
+    expect(await entryOf(device(73, { type: 'switch', role: null }))).toMatchObject({
+      ik: 'toggle-left',
     })
   })
 })

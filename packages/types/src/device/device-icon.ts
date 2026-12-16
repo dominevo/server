@@ -14,7 +14,7 @@
  * per-role display override is the caller's level above this one.
  */
 import { DeviceRole, DeviceType } from './device-type.js'
-import type { IconKey } from './icon-catalog.js'
+import { canonicalIconKey, type IconKey } from './icon-catalog.js'
 
 /** The icon of each device type. */
 export const DEVICE_TYPE_ICON = {
@@ -180,4 +180,22 @@ export function deviceRoleIconKey(role: string): DeviceIconKey | null {
 export function deviceIconKey(type: string, role?: string | null): DeviceIconKey {
   const byRole = role === null || role === undefined ? null : deviceRoleIconKey(role)
   return byRole ?? deviceTypeIconKey(type)
+}
+
+/** What decides the icon of one device: its own display override, its role, its type. */
+export interface DeviceIconInput {
+  readonly type: string
+  readonly role?: string | null | undefined
+  /** `DeviceInfo.display.icon`: the operator's per-device override; used only when the catalog knows it. */
+  readonly displayIcon?: string | null | undefined
+}
+
+/**
+ * THE resolved icon key of a device: its `displayIcon` override when the catalog
+ * knows it, else its role's icon, else its type's. An override the catalog does
+ * not know is skipped, never drawn.
+ */
+export function resolveDeviceIconKey(input: DeviceIconInput): IconKey {
+  const override = canonicalIconKey(input.displayIcon)
+  return override ?? deviceIconKey(input.type, input.role)
 }

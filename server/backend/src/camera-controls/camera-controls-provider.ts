@@ -28,6 +28,7 @@ import {
   ActionError,
   kebabToCamel,
   normalizeTokenScopes,
+  resolveDeviceIconKey,
   type CameraControlDeviceEntry,
   type CameraControlEntry,
   type CameraControlNotification,
@@ -72,7 +73,9 @@ export interface ShownDeviceInfo {
   /** Feature TAGS (display hints), never cap names: caps come from `getBindings`. */
   readonly features: readonly string[]
   readonly disabled: boolean
-  readonly display?: { readonly hidden?: boolean } | undefined
+  /** The `DeviceType`: the last step of the icon. */
+  readonly type: string
+  readonly display?: { readonly hidden?: boolean; readonly icon?: string } | undefined
   /** The device tree parent: a camera's own accessories are its children. */
   readonly parentDeviceId?: number | null | undefined
   /** The semantic `DeviceRole` of an accessory, when its provider set one. */
@@ -182,6 +185,8 @@ interface ShownSet {
 /** A linked device that is shown: not disabled, not hidden by the operator. */
 interface ShownDevice {
   readonly linked: LinkedDevice
+  /** What `getDevice` answered: the icon reads its type, role and display override. */
+  readonly info: ShownDeviceInfo
   /** The cap names bound to the device (`getBindings`), never its feature tags. */
   readonly caps: readonly string[]
   /** Whether the notification shows it, and whether it would without the operator's choice. */
@@ -307,7 +312,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       const byDefault = isShownInNotification({ cameraId, features: caps, info })
       const shownInNotification = choice === 'show' || (choice !== 'hide' && byDefault)
       if (!shownInNotification && !includeHidden) continue
-      shown.push({ linked, caps, notification: { shown: shownInNotification, byDefault } })
+      shown.push({ linked, info, caps, notification: { shown: shownInNotification, byDefault } })
     }
     return { shown, unreadable }
   }
@@ -360,6 +365,11 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       deviceId: device.linked.deviceId,
       name: device.linked.name,
       family: view.family,
+      ik: resolveDeviceIconKey({
+        type: device.info.type,
+        role: device.info.role,
+        displayIcon: device.info.display?.icon,
+      }),
       state: view.state,
       control: view.control,
       confirm: view.confirm,

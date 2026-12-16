@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { IconKeySchema } from '../device/icon-catalog.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
 /**
@@ -90,6 +91,8 @@ export const CameraControlDeviceEntrySchema = z.object({
   deviceId: z.number().int().nonnegative(),
   name: z.string(),
   family: CameraControlFamilySchema,
+  /** The resolved device icon (catalog key): the override, else the role's, else the type's. */
+  ik: IconKeySchema,
   state: CameraControlStateSchema,
   /** `null` while the state a direction depends on is unknown. */
   control: CameraControlSchema.nullable(),

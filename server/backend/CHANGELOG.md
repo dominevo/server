@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The artifacts capability is mounted on the hub
 
+### Changed
+
+- Device controls in a notification now carry the same icon as the device panel
+
 ## [0.1.155] - 2026-12-16
 
 ### Changed

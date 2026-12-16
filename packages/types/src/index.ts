@@ -1789,6 +1789,7 @@ export {
   DEVICE_ROLE_ICON,
   DEVICE_TYPE_ICON,
   deviceIconKey,
+  resolveDeviceIconKey,
   deviceRoleIconKey,
   deviceTypeIconKey,
 } from './device/device-icon.js'

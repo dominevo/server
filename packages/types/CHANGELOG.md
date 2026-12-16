@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - New artifacts capability and artifact types: the protected image store addons keep a record's images in: ids, a read policy, and writes limited to the owner or an admin
 
+### Changed
+
+- Device controls in a notification now carry the same icon as the device panel
+
 ## [0.1.96] - 2026-12-16
 
 ### Changed

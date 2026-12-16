@@ -153,6 +153,7 @@ export {
   alarmPatchLanded,
   canonicalIconKey,
   deviceIconKey,
+  resolveDeviceIconKey,
   deviceTypeIconKey,
   buildDeviceEnrollmentLink,
   buildDeviceSignatureMessage,
