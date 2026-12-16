@@ -583,14 +583,12 @@ export class PersonalPushService {
       })
       return { status: 'not-sendable', reason }
     }
-    this.ports.logger.info('personal device push: budget step used', {
-      tags: { deviceId },
-      meta: { step: built.step.name, dropped: built.step.dropped },
-    })
     if (built.trimmed) {
       this.ports.logger.info('personal device push: trimmed to fit the payload budget', {
         tags: { deviceId },
         meta: {
+          step: built.step.name,
+          dropped: built.step.dropped,
           cut: built.cutMedia,
           fallback: built.fallback.parked,
           ...(built.fallback.parked ? {} : { fallbackReason: built.fallback.reason }),
