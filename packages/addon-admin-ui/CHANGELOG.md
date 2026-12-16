@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.120] - 2026-12-16
+
 ### Changed
 
 - Notification targets: the Source column is gone and clicking a target row opens its edit
