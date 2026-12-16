@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1812 method paths across 246 capabilities.
+ * Coverage: 1811 method paths across 246 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -205,7 +205,6 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'cameraPipelineConfig.getDeviceSettingsContribution': { capName: "camera-pipeline-config", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'cameraStreams.getBrokerStreams': { capName: "camera-streams", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'cameraStreams.getCameraStreams': { capName: "camera-streams", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
-  'cameraStreams.getJpegLiveGrant': { capName: "camera-streams", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'cameraStreams.getProfileRtspEntries': { capName: "camera-streams", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'cameraStreams.getRtspEntries': { capName: "camera-streams", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'cameraStreams.pickStream': { capName: "camera-streams", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,

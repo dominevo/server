@@ -14,7 +14,7 @@ import type {
   IScopedLogger,
   TokenScope,
 } from '@dominevo/types'
-import { capabilityScopesOf } from '@dominevo/types'
+import { capabilityScopesOf, liveMediaDeviceIdOfPath } from '@dominevo/types'
 import { type AuthTarget, authorize } from '@dominevo/server/system'
 import type { CredentialVerifier, Principal, RequestFacts } from './credential-verifier.js'
 import type { RateLimiter } from './auth-rate-limit.js'
@@ -129,11 +129,7 @@ export async function authorizeAddonBearer(input: {
 
 /** The device a live-media request names: the first path segment after the plane's prefix. */
 export function liveMediaDeviceIdOf(rest: string): number | null {
-  const match = /^\/([1-9]\d{0,9})(?:\.jpg)?(?:\/|$)/.exec(rest)
-  const digits = match?.[1]
-  if (digits === undefined) return null
-  const id = Number.parseInt(digits, 10)
-  return Number.isSafeInteger(id) ? id : null
+  return liveMediaDeviceIdOfPath(rest)
 }
 
 export type LiveMediaVerdict =

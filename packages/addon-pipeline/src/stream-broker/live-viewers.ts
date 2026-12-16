@@ -12,6 +12,10 @@
  *  - an RTSP restream client that is playing and is not one of ours
  *    ({@link isExternalRestreamClient}).
  *
+ *  - an open watch live-image session (`jpeg-watch`, the `live` data plane): a
+ *    session is held by a person's watch / widget and idle-expires in seconds,
+ *    so the open sessions per camera are the viewers of that plane.
+ *
  * Pure module — no I/O, no imports of the broker. Both counters
  * (`RtspRestreamer.countExternalViewers`, `BrokerWebrtcServer.countLiveViewers`)
  * and the manager's per-camera roll-up read these rules, so the definition
@@ -99,5 +103,15 @@ export function mergeViewerCounts(parts: readonly ViewerCounts[]): ViewerCounts 
       if (n > 0) out.set(deviceId, (out.get(deviceId) ?? 0) + n)
     }
   }
+  return out
+}
+
+/** The consumer kind a watch live-image session counts under. */
+export const JPEG_WATCH_VIEWER_KIND = 'jpeg-watch'
+
+/** Open watch sessions as a per-camera tally; one entry of `deviceIds` is one session. */
+export function watchSessionViewerCounts(deviceIds: readonly number[]): ViewerCounts {
+  const out = new Map<number, number>()
+  for (const deviceId of deviceIds) out.set(deviceId, (out.get(deviceId) ?? 0) + 1)
   return out
 }

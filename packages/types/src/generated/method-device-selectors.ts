@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 709 methods carry a device reference, of which
+ * Coverage: 708 methods carry a device reference, of which
  * 239 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -78,7 +78,6 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'cameraPipelineConfig.getDeviceSettingsContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.getBrokerStreams': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.getCameraStreams': [{ name: "deviceId", form: "single", optional: false }] as const,
-  'cameraStreams.getJpegLiveGrant': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.getProfileRtspEntries': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.getRtspEntries': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraStreams.pickStream': [{ name: "deviceId", form: "single", optional: false }] as const,

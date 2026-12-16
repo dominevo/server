@@ -1,7 +1,5 @@
 import { makeSourceBrokerId, rankStreams } from '@dominevo/types'
 import type {
-  JpegLiveGrant,
-  JpegLiveGrantRequest,
   CameraStream,
   ProfileSlot,
   CamProfile,
@@ -94,10 +92,6 @@ export class CameraStreamsProvider {
     hostname?: string
   }): Promise<readonly RtspRestreamEntry[]> {
     return this.manager.getRtspEntriesForDevice(input.deviceId, input.hostname)
-  }
-
-  async getJpegLiveGrant(input: JpegLiveGrantRequest): Promise<JpegLiveGrant> {
-    return this.manager.getJpegLiveGrant(input)
   }
 
   async getProfileRtspEntries(input: {

@@ -70,9 +70,8 @@ import { TokenRecovery } from './rtsp-token-recovery.js'
 import type { FfmpegHwAccelSetting } from './stream-broker/ffmpeg-invocation'
 import { FFMPEG_HW_ACCEL_SETTINGS } from './stream-broker/ffmpeg-invocation'
 import type { CamProfile } from '@dominevo/types'
-import { z } from 'zod'
-import type { JpegLiveHandler } from './jpeg-live/jpeg-live-handler.js'
-import { serveJpegLive } from './jpeg-live/serve-jpeg-live.js'
+import { serveWatchLive } from './jpeg-live/serve-watch-live.js'
+import type { WatchLiveSessions } from './jpeg-live/watch-live-sessions.js'
 import { ChildCostRegistry } from '@dominevo/types/node'
 
 /** Seams `hydratePersistedRtspState` needs (durable handles + broker sinks). */
@@ -216,7 +215,7 @@ const RETIRED_MIGRATION_IDS: readonly string[] = [
 
 export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
   /** The restream tokens of a camera are a per-device setting held in the keychain (D870). */
-  protected override readonly secretStatePaths = ['rtspTokens', 'jpegLiveLinkSecret']
+  protected override readonly secretStatePaths = ['rtspTokens']
 
   private brokerManager: StreamBrokerManager | null = null
   /** The node's pinned ffmpeg, mirrored here so the recorded-playback demuxers
@@ -243,7 +242,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
    *  leaks those sockets and wedges the next runner's werift ICE agent
    *  (DTLS never connects until a full hub restart). */
   private webrtcServer: BrokerWebrtcServer | null = null
-  private jpegLive: JpegLiveHandler | null = null
+  private watchLive: WatchLiveSessions | null = null
   /** Stops the five-minute `[broker-mem]` attribution heartbeat. */
   private stopBrokerMemReport: (() => void) | null = null
   /** Names this process's event-loop stalls — see onInitialize. */
@@ -1038,15 +1037,12 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       })
     }
 
-    // The JPEG live plane: a signed per-frame long-poll for a watch / widget /
-    // notification extension. Its signing secret is a hidden-state secret
-    // (`secretStatePaths`), minted once and persisted.
-    const jpegSecretState = this.state<string>('jpegLiveLinkSecret', z.string(), '')
-    this.jpegLive = await serveJpegLive({
+    // The watch live-image plane: a gated long-poll of the latest JPEG for a watch / widget /
+    // notification extension. The hub authorises every request (`deviceGate: 'live-media'`).
+    this.watchLive = await serveWatchLive({
       logger: this.ctx.logger,
       dataPlane: this.ctx.dataPlane,
       addonId: bareAddonId(this.ctx.id),
-      secretState: { get: () => jpegSecretState.get(), set: (v) => jpegSecretState.set(v) },
       manager: this.brokerManager,
     })
 
@@ -1198,13 +1194,13 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     // Leases first: they hold egress references the manager's own shutdown
     // would otherwise log as leaks.
     try {
-      await this.jpegLive?.dispose()
+      await this.watchLive?.dispose()
     } catch (err) {
       this.ctx?.logger?.warn?.('jpeg live: releasing leases failed during shutdown', {
         meta: { error: errMsg(err) },
       })
     }
-    this.jpegLive = null
+    this.watchLive = null
     // Close the WebRTC server FIRST: it iterates live sessions and closes
     // each PeerConnection, which is the only thing that releases the werift
     // ICE UDP sockets. destroyAll() handles brokers + RTSP but NOT these —

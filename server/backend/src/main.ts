@@ -1545,6 +1545,19 @@ async function bootstrap() {
             if (auth.retryAfterSeconds !== undefined) {
               reply.header('retry-after', String(auth.retryAfterSeconds))
             }
+            if (dpMatch.endpoint.deviceGate !== undefined) {
+              // A live-media client acts on the reason: re-pair, refresh, or give up.
+              reply.header('cache-control', 'no-store')
+              reply.header(
+                'x-live-refusal',
+                auth.reason ??
+                  (auth.status === 429
+                    ? 'rate-limited'
+                    : auth.status === 403
+                      ? 'scope'
+                      : 'invalid'),
+              )
+            }
             return reply.status(auth.status).send({
               error: auth.error,
               ...(auth.reason !== undefined ? { reason: auth.reason } : {}),
@@ -1567,6 +1580,7 @@ async function bootstrap() {
               return reply
                 .status(live.status)
                 .header('cache-control', 'no-store')
+                .header('x-live-refusal', live.status === 429 ? 'rate-limited' : 'not-found')
                 .send(
                   live.status === 429
                     ? { error: 'Too many requests', reason: 'rate-limited' }

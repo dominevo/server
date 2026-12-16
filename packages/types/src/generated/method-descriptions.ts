@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1797 of 1812 methods.
+ * Coverage: 1796 of 1811 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -187,7 +187,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "cameraPipelineConfig.getDeviceSettingsContribution": "The settings form this capability contributes to a device's Config tab, with current values; null when none.",
   "cameraStreams.getBrokerStreams": "List the camera's profile slots and the streams assigned to them.",
   "cameraStreams.getCameraStreams": "List the streams a camera publishes.",
-  "cameraStreams.getJpegLiveGrant": "Mint a signed, expiring link to a camera's JPEG live picture (device, slot, width, fps). The link is served by the stream-broker addon's jpeg data plane; the picture is produced by ONE shared, refcounted ffmpeg child per (device, slot, width, fps) and released when the last poller goes idle.",
   "cameraStreams.getProfileRtspEntries": "Per-device PROFILE RTSP restream entries — one per ASSIGNED profile slot (high/mid/low). Each entry's url is a profile-keyed broker restream that aliases the profile's assigned source broker, so HAP / Alexa / recording / WebRTC all converge on the broker's single on-demand pull for that profile. This is the supported exporter-facing surface; the raw getRtspEntries is live-view only. Returns [] for a device with no assigned profiles (cold-start before first publish).",
   "cameraStreams.getRtspEntries": "Per-device RAW RTSP restream entries — one per published camStream that has RTSP restream enabled (native:main, rtsp:sub, …).",
   "cameraStreams.pickStream": "\"Best source stream for these decode constraints\". Returns the camStreamId the caller should dial (or null when no stream matches). See PickStreamRequirementsSchema for the filter shape and PickStreamPreferencesSchema for the ranking inputs.",

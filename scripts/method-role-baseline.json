@@ -173,7 +173,6 @@
   "cameraPipelineConfig.getDeviceSettingsContribution": "device",
   "cameraStreams.getBrokerStreams": "device",
   "cameraStreams.getCameraStreams": "device",
-  "cameraStreams.getJpegLiveGrant": "device",
   "cameraStreams.getProfileRtspEntries": "device",
   "cameraStreams.getRtspEntries": "device",
   "cameraStreams.pickStream": "device",

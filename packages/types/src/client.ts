@@ -230,6 +230,28 @@ export {
   primaryChildPreferenceOf,
   resolveContainerPrimaryChild,
 } from './index.js'
+export {
+  WATCH_LIVE_DEFAULT_FPS,
+  WATCH_LIVE_DEFAULT_WIDTH,
+  WATCH_LIVE_FPS_PRESETS,
+  WATCH_LIVE_HEADERS,
+  WATCH_LIVE_KEEPALIVE_MS,
+  WATCH_LIVE_LADDER,
+  WATCH_LIVE_MAX_FPS,
+  WATCH_LIVE_PLANE_PREFIX,
+  WATCH_LIVE_POLL_MS,
+  WATCH_LIVE_REFUSAL_REASONS,
+  WATCH_LIVE_WIDTHS,
+  WatchLiveIntentSchema,
+  WatchLiveLadderSchema,
+  WatchLiveRefusalReasonSchema,
+  WatchLiveRefusalSchema,
+  WatchLiveRenegotiationSchema,
+  WatchLiveSessionRequestSchema,
+  WatchLiveSessionSchema,
+  snapWatchLiveFps,
+  snapWatchLiveWidth,
+} from './watch-live/watch-live-protocol.js'
 export type { ContainerPrimaryChildPreference } from './index.js'
 export type { PaletteReady, PaletteResult, PaletteEntryId, PalettePresetId } from './index.js'
 export type { RemoteRoleVocabEntry, VocabEntryText, VocabLocale, VocabText } from './index.js'

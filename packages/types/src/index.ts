@@ -1138,6 +1138,7 @@ export * from './automation/draft/index.js'
 export * from './cap-call-context.js'
 // ── Capability definitions (Zod-schema-first) ──────────────────
 export * from './capabilities/index.js'
+export * from './watch-live/watch-live-protocol.js'
 export * from './running-state/defaults.js'
 export * from './remote/remote-role-vocabulary.js'
 export * from './remote/remote-roles.js'

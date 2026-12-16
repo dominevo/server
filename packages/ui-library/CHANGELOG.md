@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Viewers without administrator rights no longer trigger a denied camera-metrics request on every camera tile
+### Removed
+
+- The generated system hooks drop the removed getJpegLiveGrant method
 
 ## [0.1.70] - 2026-12-16
 

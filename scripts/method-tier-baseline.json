@@ -162,7 +162,6 @@
   "cameraGridLayout.saveLayout": "admin",
   "cameraStreams.getBrokerStreams": "protected",
   "cameraStreams.getCameraStreams": "protected",
-  "cameraStreams.getJpegLiveGrant": "protected",
   "cameraStreams.getProfileRtspEntries": "protected",
   "cameraStreams.getRtspEntries": "protected",
   "cameraStreams.pickStream": "protected",

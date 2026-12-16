@@ -229,4 +229,6 @@ export interface AddonDataPlaneEndpoint {
   readonly frameable?: boolean
   /** See {@link AddonDataPlaneServeOptions.deviceExtension}. */
   readonly deviceExtension?: boolean
+  /** See {@link AddonDataPlaneServeOptions.deviceGate}. */
+  readonly deviceGate?: DataPlaneDeviceGate
 }

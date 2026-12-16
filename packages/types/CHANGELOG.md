@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A data plane can declare deviceGate 'live-media': the hub then serves it only to callers a WebRTC live view would serve, per camera and per request.
+- Watch live-image protocol (session, frame, refusal wire) exported from the client entry; the getJpegLiveGrant method and its schemas are removed
 
 ## [0.1.97] - 2026-12-16
 

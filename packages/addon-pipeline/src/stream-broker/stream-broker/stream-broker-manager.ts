@@ -51,8 +51,6 @@ import {
   DeviceType,
   type EgressTranscode,
   type EgressTranscodeRequest,
-  type JpegLiveGrant,
-  type JpegLiveGrantRequest,
   type EncodeProfile,
   EncodeProfileSchema,
   EventCategory,
@@ -1233,7 +1231,8 @@ export class StreamBrokerManager {
    */
   private readonly batteryWakeOnPlay = new BatteryWakeOnPlaySingleFlight()
   /** Mints a JPEG live link; set by the addon once the `jpeg` plane is served. */
-  private jpegGrantMinter: ((input: JpegLiveGrantRequest) => Promise<JpegLiveGrant>) | null = null
+  /** Per-camera count of open watch live-image sessions, read live (never a stored counter). */
+  private watchViewerCounts: (() => ViewerCounts) | null = null
   /**
    * brokerId → the profile tier a remote-ensured adapter was created for
    * (Slice 3b Task 2). `this.assignments` only tracks LOCALLY-owned devices,
@@ -1763,29 +1762,9 @@ export class StreamBrokerManager {
 
   // ── JPEG live: the grant (cap method) and the in-process producer ────
 
-  /**
-   * Mint a signed link to this camera's JPEG live picture. The signing secret
-   * and the plane prefix belong to the addon that serves the `jpeg` data plane;
-   * it hands the minter in once the plane is up. Until then the answer is a
-   * thrown, named error — never a link nothing serves.
-   */
-  async getJpegLiveGrant(input: JpegLiveGrantRequest): Promise<JpegLiveGrant> {
-    const mint = this.jpegGrantMinter
-    if (mint === null) {
-      this.logger.warn('jpeg live: grant refused — the jpeg plane is not served', {
-        tags: { deviceId: input.deviceId },
-        meta: { slot: input.slot },
-      })
-      throw new Error('jpeg live is not available: the jpeg data plane is not served on this node')
-    }
-    return mint(input)
-  }
-
-  /** Wire the grant minter. Called by the addon once the `jpeg` plane is served. */
-  setJpegLiveGrantMinter(
-    mint: ((input: JpegLiveGrantRequest) => Promise<JpegLiveGrant>) | null,
-  ): void {
-    this.jpegGrantMinter = mint
+  /** Wire the watch-session tally. Called by the addon once the `live` plane is served. */
+  setWatchViewerCounts(counts: (() => ViewerCounts) | null): void {
+    this.watchViewerCounts = counts
   }
 
   /** In-process: the `jpeg` data plane's lease takes a reference here. */
@@ -5003,7 +4982,7 @@ export class StreamBrokerManager {
 
   /**
    * People watching each camera live right now (cap `getLiveViewerCounts`).
-   * Two planes, one definition (`live-viewers.ts`): the WebRTC server's live
+   * Three planes (WebRTC, RTSP restream, the watch live-image sessions), one definition (`live-viewers.ts`): the WebRTC server's live
    * viewer sessions plus every broker's external RTSP restream clients, summed
    * per camera over all of its profile brokers. Both are read off live session
    * maps — no stored counter — so an ended session cannot be left counted.
@@ -5016,7 +4995,8 @@ export class StreamBrokerManager {
       if (n > 0 && deviceId !== undefined) rtsp.set(deviceId, (rtsp.get(deviceId) ?? 0) + n)
     }
     const webrtc: ViewerCounts = this.webrtcServer?.countLiveViewers() ?? new Map<number, number>()
-    return [...mergeViewerCounts([webrtc, rtsp])]
+    const watch: ViewerCounts = this.watchViewerCounts?.() ?? new Map<number, number>()
+    return [...mergeViewerCounts([webrtc, rtsp, watch])]
       .map(([deviceId, viewers]) => ({ deviceId, viewers }))
       .sort((a, b) => a.deviceId - b.deviceId)
   }

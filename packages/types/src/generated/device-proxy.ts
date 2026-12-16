@@ -561,7 +561,6 @@ export function createDeviceProxy(
     getRtspEntries: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('camera-streams', 'cameraStreams', 'getRtspEntries', 'query', input, undefined, options),
     getProfileRtspEntries: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('camera-streams', 'cameraStreams', 'getProfileRtspEntries', 'query', input, undefined, options),
     pickStream: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('camera-streams', 'cameraStreams', 'pickStream', 'query', input, undefined, options),
-    getJpegLiveGrant: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('camera-streams', 'cameraStreams', 'getJpegLiveGrant', 'query', input, undefined, options),
   }
 
   const carbonMonoxideInterface = {
