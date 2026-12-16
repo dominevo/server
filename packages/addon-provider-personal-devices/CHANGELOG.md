@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-16
+
 ### Changed
 
 - A push over the size budget now drops media before the Delete button and logs which shrink step it used and what it dropped
