@@ -102,11 +102,23 @@ describe('group face and member live view', () => {
     expect(sent.find((s) => s.targetId === 'chat')?.notification.face).toBeUndefined()
   })
 
-  it('falls back to the default colour and no icon when the group chose none', async () => {
-    const sent = await run({ members: famiglia.config['members'] })
+  it('sends no face when the group chose no icon and no image, a colour alone included', async () => {
+    for (const config of [
+      { members: famiglia.config['members'] },
+      { color: '#10B981', members: famiglia.config['members'] },
+    ]) {
+      const sent = await run(config)
+      expect(sent.length).toBe(3)
+      for (const s of sent) expect(s.notification).not.toHaveProperty('face')
+    }
+  })
+
+  it('keeps the default colour when the group chose an icon but no colour', async () => {
+    const sent = await run({ glyph: 'home', members: famiglia.config['members'] })
     expect(sent[0]?.notification.face).toEqual({
       id: famiglia.id,
       name: 'Famiglia',
+      glyph: 'home',
       color: '#3B82F6',
     })
   })

@@ -106,7 +106,8 @@ const CANNED: Notification = {
 /**
  * What ONE member is handed (planning#1259): the notification with the member's own attachments
  * (a live-view grant minted for that member's owner) appended, the map itself never forwarded, and
- * the group's face on it only when the member's kind shows a sender face (`caps.senderFace`).
+ * the group's face on it only when the member's kind shows a sender face (`caps.senderFace`) and
+ * the group has a look (a glyph or an image).
  */
 function notificationForMember(
   group: Target,
@@ -116,10 +117,11 @@ function notificationForMember(
 ): Notification {
   const { memberAttachments, face: _upstreamFace, ...rest } = notification
   const own = memberAttachments?.[member.targetId] ?? []
+  const face = ownCaps?.senderFace === true ? groupFaceOf(group) : undefined
   return {
     ...rest,
     ...(own.length > 0 ? { attachments: [...(rest.attachments ?? []), ...own] } : {}),
-    ...(ownCaps?.senderFace === true ? { face: groupFaceOf(group) } : {}),
+    ...(face === undefined ? {} : { face }),
   }
 }
 

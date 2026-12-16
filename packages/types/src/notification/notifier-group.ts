@@ -127,17 +127,20 @@ export type GroupLook = z.infer<typeof GroupLookSchema>
 
 /**
  * The sender face a group's push wears: its id (the phone files the push under it), its name, its
- * glyph and its colour (the bucket default when none was chosen). An unreadable look field is
- * left out, never guessed.
+ * glyph or image and its colour. A group that chose NEITHER a valid glyph nor a valid image has no
+ * look (a colour alone is not one): it returns `undefined`, the push carries no face, and the phone
+ * shows the app icon and the plain title. The default colour only fills in when a glyph or an image
+ * exists. An unreadable look field is left out, never guessed.
  */
 export function groupFaceOf(group: {
   readonly id: string
   readonly name: string
   readonly config: Readonly<Record<string, unknown>>
-}): NotificationFace {
+}): NotificationFace | undefined {
   const glyph = BucketGlyphSchema.safeParse(group.config['glyph'])
   const color = BucketColorSchema.safeParse(group.config['color'])
   const image = BucketImageSchema.safeParse(group.config['image'])
+  if (!glyph.success && !image.success) return undefined
   return {
     id: group.id,
     name: group.name,
