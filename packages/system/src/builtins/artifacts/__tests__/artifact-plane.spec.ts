@@ -219,15 +219,32 @@ describe('PUT /upload/<ticket>', () => {
     expect(res.status).toBe(400)
   })
 
-  it('answers 413 to a declared length past five megabytes without reading the body', async () => {
+  it('answers 413 to a declared length past five megabytes before the body arrives', async () => {
     const fx = await start()
+    const store = vi.spyOn(fx.world.service, 'store')
     const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
-    const res = await fetch(`${fx.base}/upload/${ticket.id}`, {
-      method: 'PUT',
-      headers: { ...headersOf({ user: 'u1' }), 'content-length': String(6 * 1024 * 1024) },
-      body: Buffer.alloc(16),
-    }).catch(() => null)
-    if (res !== null) expect(res.status).toBe(413)
+    const url = new URL(`${fx.base}/upload/${ticket.id}`)
+    const outcome = await new Promise<{ status: number | null; requestEnded: boolean }>(
+      (done, fail) => {
+        const req = request(
+          url,
+          {
+            method: 'PUT',
+            headers: { ...headersOf({ user: 'u1' }), 'content-length': String(6 * 1024 * 1024) },
+          },
+          (res) => {
+            res.resume()
+            // The request was never finished: an answer now was given without waiting for the body.
+            done({ status: res.statusCode ?? null, requestEnded: req.writableEnded })
+            req.destroy()
+          },
+        )
+        req.on('error', fail)
+        req.write(Buffer.alloc(16))
+      },
+    )
+    expect(outcome).toEqual({ status: 413, requestEnded: false })
+    expect(store).not.toHaveBeenCalled()
     expect(await fx.world.service.listOwned(owner)).toHaveLength(0)
   })
 
