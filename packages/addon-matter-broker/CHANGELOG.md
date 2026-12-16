@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-16
+
 ### Changed
 
 - A Matter device that reconnects while the hub is still starting is shown online at once, instead of after the next 5-minute check
