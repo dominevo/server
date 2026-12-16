@@ -6,7 +6,13 @@
 import type { KitSelectorGroup } from '@dominevo/viewer-kit'
 
 import {
+  applyPickerFilters,
   groupPickerDevices,
+  PICKER_NO_AREAS,
+  pickerFacetOptions,
+  pickerHiddenSelectedCount,
+  type PickerFacetOption,
+  type PickerFilters,
   type PickerGroup,
   type PickerId,
   type PickerItem,
@@ -56,4 +62,31 @@ export function idsAfterSelection<Id extends PickerId>(
     return id === undefined ? [] : [id]
   })
   return [...kept, ...picked]
+}
+
+/** What the filters leave of the list, the chips' options, and how many selected devices they hide. */
+export interface PickerView<Id extends PickerId> {
+  readonly matches: readonly PickerItem<Id>[]
+  readonly typeOptions: readonly PickerFacetOption[]
+  readonly areaOptions: readonly PickerFacetOption[]
+  readonly hiddenSelected: number
+}
+
+/**
+ * The search (name, room, type, detail, id) and the Type / Area / Location chips narrow the list
+ * the selector draws. The node and package pickers have no areas: they are judged against an
+ * answered, empty read, so Area and Location draw nothing for them.
+ */
+export function pickerViewOf<Id extends PickerId>(
+  list: readonly PickerItem<Id>[],
+  filters: PickerFilters,
+  value: readonly Id[],
+): PickerView<Id> {
+  const matches = applyPickerFilters(list, filters, PICKER_NO_AREAS)
+  return {
+    matches,
+    typeOptions: pickerFacetOptions(list, 'type', filters.types, PICKER_NO_AREAS),
+    areaOptions: pickerFacetOptions(list, 'area', filters.areas, PICKER_NO_AREAS),
+    hiddenSelected: pickerHiddenSelectedCount(value, list, matches),
+  }
 }

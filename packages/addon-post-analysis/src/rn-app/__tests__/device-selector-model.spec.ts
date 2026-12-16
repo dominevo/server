@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { idsAfterSelection, selectorGroupsOf } from '../editor/device-selector-model.js'
+import { idsAfterSelection, pickerViewOf, selectorGroupsOf } from '../editor/device-selector-model.js'
+import { PICKER_NO_FILTERS } from '../form/device-picker-model.js'
 import { supportsSelector } from '../nc-kit-gate.js'
 
 const FLEET = [
@@ -43,5 +44,30 @@ describe('supportsSelector', () => {
     expect(supportsSelector({ Selector: () => null })).toBe(true)
     expect(supportsSelector({})).toBe(false)
     expect(supportsSelector({ Selector: undefined })).toBe(false)
+  })
+})
+
+describe('pickerViewOf — what the operator could always do', () => {
+  const MIXED = [
+    ...FLEET,
+    { id: 7, name: 'Probe', type: 'sensor', location: 'Cellar' },
+  ]
+
+  it('the search finds a device by its room and by its type, not only its name', () => {
+    expect(pickerViewOf(MIXED, { ...PICKER_NO_FILTERS, query: 'cellar' }, []).matches.map((d) => d.id)).toEqual([7])
+    expect(pickerViewOf(MIXED, { ...PICKER_NO_FILTERS, query: 'sensor' }, []).matches.map((d) => d.id)).toEqual([7])
+  })
+
+  it('the Type chip has its options and narrows the list', () => {
+    const view = pickerViewOf(MIXED, { ...PICKER_NO_FILTERS, types: ['sensor'] }, [])
+    expect(view.typeOptions.length).toBe(2)
+    expect(view.matches.map((d) => d.id)).toEqual([7])
+  })
+
+  it('a selected device the filters hide is counted, and selecting through the view keeps it', () => {
+    const view = pickerViewOf(MIXED, { ...PICKER_NO_FILTERS, query: 'cellar' }, [1])
+    expect(view.hiddenSelected).toBe(1)
+    const { byValue } = selectorGroupsOf(view.matches, () => 'g')
+    expect(idsAfterSelection([1], ['7'], byValue)).toEqual([1, 7])
   })
 })

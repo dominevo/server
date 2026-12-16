@@ -226,6 +226,12 @@ interface KitSelectorBase {
   readonly virtualise?: boolean | 'auto'
   readonly labelOverrides?: Partial<KitSelectorLabels>
   readonly emptyMessage?: string
+  /** `false` hides the built-in search box (the owner runs its own in `toolbar`); default `auto`, from 8 rows up. */
+  readonly searchable?: boolean | 'auto'
+  /** Controls under the search row (filter chips, a count): the owner narrows `groups` itself. */
+  readonly toolbar?: ReactNode
+  /** A line under the list. */
+  readonly footer?: ReactNode
   readonly testID?: string
 }
 
