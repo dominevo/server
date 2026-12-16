@@ -1125,7 +1125,7 @@ Enum: `"ha" \| "addon" \| "imported"`
 ### `CameraControlEntrySchema`
 
 - `{ kind: "action"; actionId: string; name: string; needsInput: boolean; notification?: CameraControlNotificationSchema }`
-- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; state: { known: true; value: string } \| { known: false }; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; confirm: boolean; notification?: CameraControlNotificationSchema }`
+- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; ik: <custom>; state: { known: true; value: string } \| { known: false }; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; confirm: boolean; notification?: CameraControlNotificationSchema }`
 
 ### `CameraControlFamilySchema`
 
@@ -4302,6 +4302,7 @@ Enum: `"manual"`
 
 - `cameraDeviceId`: `number`
 - `subjectUserId`: `string`
+- `talk`: `boolean`
 
 ### `LiveViewMintRefusalSchema`
 
@@ -7280,6 +7281,7 @@ Enum: `"group" \| "category"`
 
 - `ok`: `boolean`
 - `extensionCredential?`: `PersonalDeviceExtensionCredentialSchema`
+- `mediaBase?`: `string \| null`
 
 ### `PersonalDeviceReadingsSchema`
 
