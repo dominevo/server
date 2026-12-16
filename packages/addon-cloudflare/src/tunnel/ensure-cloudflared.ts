@@ -48,7 +48,7 @@ export type ChecksumTable = Readonly<Record<string, Readonly<Record<string, stri
 /**
  * SHA-256 of the pinned release's assets, shipped as constants (not fetched
  * from the release notes: the notes list the darwin `.tgz` with a hash that
- * may not match the downloadable archive, and a fetch adds a second network
+ * does not match the downloadable archive, and a fetch adds a second network
  * dependency on the provisioning path). Taken from the GitHub release asset
  * digests and checked against downloaded bytes. A version not listed here is
  * refused.
