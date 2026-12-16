@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**245 capabilities · 1805 methods.**
+**246 capabilities · 1812 methods.**
 
 ## Method index
 
@@ -97,6 +97,13 @@
 | `appSource.listApps` | query | admin | app-source |
 | `apps.listApps` | query | protected | apps |
 | `apps.getNavBadges` | query | protected | apps |
+| `artifacts.openUpload` | mutation | admin | artifacts |
+| `artifacts.importUrl` | mutation | admin | artifacts |
+| `artifacts.importTicket` | mutation | admin | artifacts |
+| `artifacts.derive` | mutation | admin | artifacts |
+| `artifacts.describe` | query | admin | artifacts |
+| `artifacts.setOwned` | mutation | admin | artifacts |
+| `artifacts.listOwned` | query | admin | artifacts |
 | `audioAnalysis.getDeviceSettingsContribution` | query | protected | audio-analysis (auto) |
 | `audioAnalysis.getDeviceLiveContribution` | query | protected | audio-analysis (auto) |
 | `audioAnalysis.applyDeviceSettingsPatch` | mutation | admin | audio-analysis (auto) |
@@ -2101,6 +2108,23 @@
 |---|---|---|---|---|---|
 | listApps | `apps.listApps` | query | protected | `{}` | `AppInfoSchema[]` |
 | getNavBadges | `apps.getNavBadges` | query | protected | `{ appId: string }` | `Record<string, AppNavBadgeSchema>` |
+
+### `artifacts` → `artifacts.*`
+
+- **Source:** `packages/types/src/capabilities/artifacts.cap.ts:45`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IArtifactsProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| openUpload | `artifacts.openUpload` | mutation | admin | `{ owner: { addonId: string; kind: string; recordId: string }; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; userId: string }` | `{ ok: true; ticket: string; path: string; expiresAt: number } \| { ok: false; reason: "too-many-for-owner" }` |
+| importUrl | `artifacts.importUrl` | mutation | admin | `{ owner: { addonId: string; kind: string; recordId: string }; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; createdBy: string; url: string }` | `{ ok: true; artifact: { id: string; owner: { addonId: string; kind: string; recordId: string }; mime: "image/png" \| "image/jpeg" \| "image/webp"; sizeBytes: number; sha256: string; width?: number; height?: number; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; state: "staged" \| "committed"; createdBy: string; createdAt: number } } \| { ok: false; reason: "too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused"; detail?: string }` |
+| importTicket | `artifacts.importTicket` | mutation | admin | `{ owner: { addonId: string; kind: string; recordId: string }; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; createdBy: string; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } }` | `{ ok: true; artifact: { id: string; owner: { addonId: string; kind: string; recordId: string }; mime: "image/png" \| "image/jpeg" \| "image/webp"; sizeBytes: number; sha256: string; width?: number; height?: number; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; state: "staged" \| "committed"; createdBy: string; createdAt: number } } \| { ok: false; reason: "too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused"; detail?: string }` |
+| derive | `artifacts.derive` | mutation | admin | `{ sourceId: string; transform: { kind: "square-png"; x: number; y: number; size: number; outputSize?: number; maxBytes?: number }; createdBy: string; read?: { kind: "signed-in" } \| { kind: "users"; userIds: string[] } }` | `{ ok: true; artifact: { id: string; owner: { addonId: string; kind: string; recordId: string }; mime: "image/png" \| "image/jpeg" \| "image/webp"; sizeBytes: number; sha256: string; width?: number; height?: number; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; state: "staged" \| "committed"; createdBy: string; createdAt: number } } \| { ok: false; reason: "too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused"; detail?: string }` |
+| describe | `artifacts.describe` | query | admin | `{ id: string }` | `{ id: string; owner: { addonId: string; kind: string; recordId: string }; mime: "image/png" \| "image/jpeg" \| "image/webp"; sizeBytes: number; sha256: string; width?: number; height?: number; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; state: "staged" \| "committed"; createdBy: string; createdAt: number } \| null` |
+| setOwned | `artifacts.setOwned` | mutation | admin | `{ owner: { addonId: string; kind: string; recordId: string }; ids: string[] }` | `{ committed: string[]; deleted: number; skipped: string[] }` |
+| listOwned | `artifacts.listOwned` | query | admin | `{ owner: { addonId: string; kind: string; recordId: string } }` | `({ id: string; owner: { addonId: string; kind: string; recordId: string }; mime: "image/png" \| "image/jpeg" \| "image/webp"; sizeBytes: number; sha256: string; width?: number; height?: number; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; state: "staged" \| "committed"; createdBy: string; createdAt: number })[]` |
 
 ### `audio-analysis` → `audioAnalysis.*`
 
@@ -4571,7 +4595,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:509`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:516`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4592,7 +4616,7 @@
 | sendSelfTestPush | `personalDeviceApp.sendSelfTestPush` | mutation | protected | `PersonalDeviceSendSelfTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | sendSelfTestCall | `personalDeviceApp.sendSelfTestCall` | mutation | protected | `PersonalDeviceSendSelfTestCallInputSchema` | `PersonalDeviceSendSelfTestCallResultSchema` |
 | listMyGroups | `personalDeviceApp.listMyGroups` | query | protected | `PersonalDeviceRefSchema` | `PersonalDeviceMuteScopeSchema[]` |
-| setGroupMute | `personalDeviceApp.setGroupMute` | mutation | protected | `PersonalDeviceSetGroupMuteInputSchema` | `{ muted: boolean }` |
+| setGroupMute | `personalDeviceApp.setGroupMute` | mutation | protected | `PersonalDeviceSetGroupMuteInputSchema` | `{ muted: boolean; mutedUntil: number \| null }` |
 | unregister | `personalDeviceApp.unregister` | mutation | protected | `PersonalDeviceRefSchema` | `{ removed: boolean }` |
 
 ### `pet-feeder` → `petFeeder.*`

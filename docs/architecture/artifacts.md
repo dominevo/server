@@ -1,0 +1,108 @@
+---
+title: The protected artifact store
+last-verified: 2026-12-16
+applies-to:
+  - packages/system/src/builtins/artifacts/artifact-plane.ts
+  - packages/system/src/builtins/artifacts/artifact-service.ts
+  - packages/types/src/capabilities/artifacts.cap.ts
+covers:
+  - packages/system/src/builtins/artifacts/artifacts.addon.ts
+  - packages/system/src/builtins/artifacts/artifact-provider.ts
+  - packages/system/src/builtins/artifacts/artifact-store.ts
+  - packages/system/src/builtins/artifacts/artifact-records.ts
+  - packages/system/src/builtins/artifacts/artifact-tickets.ts
+  - packages/system/src/builtins/artifacts/artifact-image.ts
+  - packages/system/src/builtins/artifacts/artifact-url-import.ts
+  - packages/types/src/artifacts/artifact.ts
+  - packages/system/src/http/upstream-target-policy.ts
+---
+
+# The protected artifact store
+
+An artifact is an immutable image body the hub keeps for an addon's record (a notification
+group's icon is the first customer, planning#1259). The store is the `artifacts` capability, a
+hub-only system builtin in its own process (`packages/system/src/builtins/artifacts/`). Decision
+and rejected alternatives: [D1187](../decisions/adr-1187-an-image-an-addon-keeps-is-an-immutable-artifact-read-through-one-signed-in-route.md).
+
+## The model
+
+One row per body, in the `artifacts` record kind (settings database, through `ctx.records`; the
+store never opens SQLite):
+
+| Field | Meaning |
+| --- | --- |
+| `id` | `art_` + 22 base64url characters (128 random bits). The pattern is checked BEFORE an id is joined to a path. |
+| `owner` | `{ addonId, kind, recordId }`: the record the artifact belongs to. At most 8 artifacts per owner record. |
+| `mime`, `sizeBytes`, `sha256`, `width`, `height` | What was stored. PNG, JPEG or WebP, up to 5 MB, metadata stripped. |
+| `read` | `{ kind: 'signed-in' }` or `{ kind: 'users', userIds }`. An administrator always reads. |
+| `state` | `staged` (just stored) or `committed` (an owner kept it). |
+| `createdBy`, `createdAt` | Who it was stored for, and when. |
+
+A body never changes. A new crop is a new id, so the bytes are cached for a year
+(`cache-control: private, max-age=31536000, immutable`, `etag: "<id>"`, `304` on a matching
+`if-none-match`, one `Range`, `x-content-type-options: nosniff`). Bytes live under
+`<addon data dir>/bytes/<id>` (`addons-data/artifacts/bytes/`), written to a temp file and
+renamed. Rows are immutable until this process deletes them, so a row is cached in the process
+once seen.
+
+A push or a record refers to an artifact as `artifact:<id>` (`artifactPushRef(id)`).
+
+## The one read route
+
+`GET /addon/artifacts/a/<id>` on the hub's data plane (`access: 'viewer'`, `deviceExtension:
+true`): a person's session, an administrator, or a phone's device credential (planning#1285).
+
+- The hub gate writes the caller headers from the verified credential; the plane trusts only
+  those. A `signed-in` row is served to any of them, a `users` row to the listed users and to an
+  administrator.
+- An id that does not exist, one that is malformed and one the caller may not read all answer the
+  same `404 {"reason":"unknown"}`. The real reason is logged (`artifact read refused`), with
+  `tags: { deviceId }` when the request carried a device binding. A failed read is a `503`, never
+  an "unknown".
+- A device credential reads and never writes: `PUT` with one is a `403`.
+
+## Who may call the cap, and who the owner is
+
+Every method is `admin`, so no person reaches the store: an addon calls it through `ctx.api` (the
+synthetic administrator an addon arrives as passes the gate). A person puts bytes in only through
+an upload ticket the owning addon hands them.
+
+**The owner is claimed, not proven.** A cap provider learns a `CapCaller` (`userId`, `isAdmin`,
+`features`, `deviceBinding`) and never WHICH ADDON called: addon-to-addon calls carry no addon
+identity (`transport.md`: tRPC auth is not a boundary between addons). `owner.addonId` is the
+caller's own statement, trusted in the cluster like every other cross-addon argument. It scopes
+the lifecycle (`setOwned` touches only the named owner record) and nothing else; reading is
+decided by the row's read policy alone.
+
+## Lifecycle
+
+- A body enters `staged` from `openUpload` + `PUT`, `importUrl`, `importTicket` or `derive`.
+- `setOwned({ owner, ids })` commits the listed ids that belong to `owner` and deletes every OTHER
+  artifact of that owner record (a group delete is `setOwned([])`). Idempotent. An id of another
+  record is skipped and never touched.
+- A staged artifact nobody committed is swept after one hour, by the store, at start and every
+  ten minutes, on its own rows.
+- A caller that keeps an artifact id in its own record reconciles it with `setOwned` at its boot,
+  after a read it has confirmed (D49): the store never deletes an owner's artifact because the
+  owner's record is absent from a list it was not asked about.
+
+## Getting bytes in
+
+| Method | What it does |
+| --- | --- |
+| `openUpload({ owner, read, userId })` | Mints a one-shot, 60 s ticket bound to `userId`. The person `PUT`s the raw image to `/addon/artifacts/a/upload/<ticket>` (not a device credential; 413 while streaming past 5 MB); the answer is the staged row's summary. |
+| `importUrl({ owner, read, createdBy, url })` | https only, port 443, no credentials in the URL. The target is resolved, every address judged (`judgeTarget` with `denyPrivate`: loopback, RFC 1918, link-local, CGNAT, unique-local, metadata, multicast are refused) and the connection goes to the pinned address. At most three redirects, each judged again; 10 s; 5 MB counted while streaming; `image/*` only. The URL is never stored. |
+| `importTicket({ owner, read, createdBy, ticket })` | Takes a body another addon offered over `ctx.peerBytes`. The ticket is a bearer for one body on this host; a ticket from another node is refused by name (`cross-node`). |
+| `derive({ sourceId, transform, createdBy })` | A square PNG (`outputSize` 256, at most 512 KB) cut from a stored image by a normalised crop: `x`, `y` are fractions of the width and height, `size` a fraction of the shorter side. A NEW id; the source is untouched. |
+
+## Backups
+
+The store's data dir is `addons-data/artifacts`, inside the `addons-data` backup location with the
+default `always` policy (`backups.md`): the bodies are archived with it, and the rows travel in
+the settings database snapshot. No `dataFolders` entry excludes them.
+
+## What this slice does not do
+
+No consumer yet: the group image (S2.3c) and the notification-groups cap (S2.3b) land on it. A
+body whose row is gone (a crash between the row delete and the file delete) is left on disk;
+there is no orphan sweep.

@@ -41,6 +41,7 @@ Read the page for what you are touching:
 | Device providers, runtime state | `docs/architecture/device-model.md` |
 | A camera whose stream is BUILT on demand (battery, cloud relay): the lazy source | `docs/architecture/device-model.md` § "A camera whose stream is BUILT on demand" |
 | Notification rules, outbox, attachments, notifiers | `docs/architecture/notifications.md` |
+| An image an addon keeps for a record, fetched by a phone or the app: the artifact store, ids, read policy, upload and import | `docs/architecture/artifacts.md` |
 | Detection thresholds, gating, why a detection feature seems off | `docs/architecture/object-detection.md` |
 | Frame → detection: engines, per-node devices, how a step reaches one | `docs/architecture/detection-execution.md` |
 | What happens AFTER the pipeline emits a frame; every tuning knob | `docs/architecture/post-analysis.md` |

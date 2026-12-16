@@ -5352,3 +5352,7 @@ not a positive number (0, null, NaN) or older than 15 minutes. A slice with no
 
 Example: a weather-station `rainRate > 0 mm/h` gates "window open while it rains".
 Decision and rejected alternatives: [D1169](../decisions/adr-1169-a-notification-rule-can-be-gated-on-a-device-reading.md).
+
+An image a notification refers to (a group's icon, `artifact:<id>` in the push) is an artifact of the
+hub's protected store, fetched with the phone's device credential through one route; see
+[artifacts.md](artifacts.md).
