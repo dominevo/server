@@ -296,6 +296,10 @@ export const WebrtcSessionDebugSchema = z.object({
    *  validated by the router: a server carrying this schema must still accept
    *  the answer of a stream-broker deployed before the field existed. */
   climbHold: WebrtcClimbHoldSchema.nullable().optional(),
+  /** The receiver's latest bandwidth estimate (REMB), kbps — what the ladder
+   *  steps DOWN on when it stays below the rung's bitrate. Null = the peer has
+   *  sent none (or none fresh); optional for the same reason as `climbHold`. */
+  receiverEstimateKbps: z.number().nullable().optional(),
 })
 export type WebrtcSessionDebug = z.infer<typeof WebrtcSessionDebugSchema>
 

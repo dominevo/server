@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The WebRTC session debug answer carries the receiver's bandwidth estimate (receiverEstimateKbps)
+
 ## [0.1.97] - 2026-12-16
 
 ### Changed

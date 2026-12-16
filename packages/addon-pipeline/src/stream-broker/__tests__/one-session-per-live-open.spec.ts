@@ -20,6 +20,7 @@ import type {
   Unsubscribe,
 } from '@dominevo/types'
 import { BrokerWebrtcServer } from '../webrtc/broker-webrtc-server.js'
+import { ADAPTIVE_CONFIG, ADAPTIVE_TICK_MS } from '../webrtc/adaptive-config.js'
 
 /** What the mocked session saw. */
 interface SessionLog {
@@ -29,6 +30,7 @@ interface SessionLog {
   liveFeedGated: boolean
   controlCb: ((raw: string) => void) | null
   rrCb: ((s: { packetsLost: number; highestSequence: number }) => void) | null
+  rembKbps: number | null
 }
 
 const seen: SessionLog = {
@@ -38,6 +40,7 @@ const seen: SessionLog = {
   liveFeedGated: false,
   controlCb: null,
   rrCb: null,
+  rembKbps: null,
 }
 
 vi.mock('../webrtc/session.js', () => {
@@ -102,7 +105,7 @@ vi.mock('../webrtc/session.js', () => {
       return null
     }
     receiverEstimateKbps(): number | null {
-      return null
+      return seen.rembKbps
     }
     readonly rtpPacketsSentTotal = 0
     readonly sentVideoHistory = { bitsBetween: (): number => 0 }
@@ -245,6 +248,7 @@ describe('one WebRTC session per live open (D733)', () => {
     seen.liveFeedGated = false
     seen.controlCb = null
     seen.rrCb = null
+    seen.rembKbps = null
   })
 
   afterEach(async () => {
@@ -361,6 +365,48 @@ describe('one WebRTC session per live open (D733)', () => {
         ([msg]) => msg === 'adaptive: tier switch needs a re-offer — cannot stay on the session',
       )
     expect(fallback?.[1]).toMatchObject({ meta: { reason: 'target-no-keyframe' } })
+  })
+
+  it('a probe does not raise a session whose receiver estimate is already below its rung (#1304)', async () => {
+    setup('h264')
+    const sessionId = await coldStart()
+    // low's rung is measured at 2000 kbps; the receiver sustains 1000.
+    seen.rembKbps = 1_000
+    expect(server.applyDownlinkProbe(sessionId, 11.1)).toMatchObject({
+      outcome: 'held',
+      reason: 'receiver-estimate-below-send',
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(seen.switches).toEqual([])
+    // Without the estimate the same burst raises it.
+    seen.rembKbps = null
+    expect(server.applyDownlinkProbe(sessionId, 11.1)).toMatchObject({ outcome: 'switching' })
+  })
+
+  it('REMB sustained below the rung steps the open session down, logs it, and a probe cannot undo it (#1304)', async () => {
+    setup('h264')
+    const sessionId = await coldStart()
+    server.applyDownlinkProbe(sessionId, 11.1)
+    await vi.advanceTimersByTimeAsync(0)
+    high.emit('k8', true)
+    expect(server.getSessionDebug(sessionId, Date.now()).servedTier).toBe('high')
+
+    seen.rembKbps = 800 // high's rung is 2000 kbps in this fixture
+    await vi.advanceTimersByTimeAsync(ADAPTIVE_CONFIG.rembStepDownMs + 2 * ADAPTIVE_TICK_MS)
+    const stepped = vi
+      .mocked(logger.info)
+      .mock.calls.find(([msg]) => msg === 'adaptive: receiver estimate steps the session down a rung')
+    expect(stepped?.[1]).toMatchObject({
+      tags: { deviceId: 5 },
+      meta: { sessionId, deviceId: 5, rembKbps: 800, rungKbps: 2_000 },
+    })
+    expect(server.getSessionDebug(sessionId, Date.now()).receiverEstimateKbps).toBe(800)
+    // The burst that put it on high must not put it back there.
+    seen.rembKbps = null
+    expect(server.applyDownlinkProbe(sessionId, 11.1)).toMatchObject({
+      outcome: 'held',
+      reason: 'receiver-estimate-ceiling',
+    })
   })
 
   it('a probe that picks no higher rung holds, and changes nothing', async () => {

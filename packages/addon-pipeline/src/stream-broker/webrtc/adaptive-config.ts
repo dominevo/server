@@ -41,6 +41,13 @@ export const ADAPTIVE_CONFIG: AdaptiveControllerConfig = {
   trialMaxMs: 40_000,
   trialRevertRatio: 0.9,
   trialRevertConsecutive: 2,
+  // Receiver-estimate step-down (#1304): a probe is one burst, REMB is what the
+  // receiver sustains. Below 80 % of the rung for 10 s steps down; back above
+  // 95 % resets the window; the rung is not re-climbed (nor re-probed) for 60 s.
+  rembStepDownRatio: 0.8,
+  rembClearRatio: 0.95,
+  rembStepDownMs: 10_000,
+  rembClimbHoldMs: 60_000,
 }
 
 /** How the delivery window is built from the client's reports. */

@@ -23,7 +23,23 @@ const STALL_CONFIG = {
   trialRevertConsecutive: ADAPTIVE_CONFIG.trialRevertConsecutive,
   freezeDeliveryRatio: ADAPTIVE_CONFIG.freezeDeliveryRatio,
   freezeMinSentKbps: ADAPTIVE_CONFIG.freezeMinSentKbps,
+  rembStepDownRatio: ADAPTIVE_CONFIG.rembStepDownRatio,
+  rembClearRatio: ADAPTIVE_CONFIG.rembClearRatio,
+  rembStepDownMs: ADAPTIVE_CONFIG.rembStepDownMs,
+  rembClimbHoldMs: ADAPTIVE_CONFIG.rembClimbHoldMs,
 } as const
+
+const BASE_CONFIG = {
+  analyzeWindowMs: 15_000,
+  minFailPercent: 0.05,
+  waitAfterResetMs: 8_000,
+  upgradeHealthyMs: 60_000,
+  upgradeHealthyGrowthFactor: 3,
+  maxProgressiveUpgradeHealthyMs: 300_000,
+  minTimeBetweenChangesMs: 60_000,
+  maxUpgradeBackoffMs: 900_000,
+  ...STALL_CONFIG,
+}
 
 /** A delivery window: the client received `received` of the `sent` kbps. */
 function win(received: number, sent: number, serverSending = true): StallSample {
@@ -47,17 +63,7 @@ function makeController(
   const decisions: LadderDecision[] = []
   const ctrl = new AdaptiveController({
     initialTier: 'high',
-    config: {
-      analyzeWindowMs: 15_000,
-      minFailPercent: 0.05,
-      waitAfterResetMs: 8_000,
-      upgradeHealthyMs: 60_000,
-      upgradeHealthyGrowthFactor: 3,
-      maxProgressiveUpgradeHealthyMs: 300_000,
-      minTimeBetweenChangesMs: 60_000,
-      maxUpgradeBackoffMs: 900_000,
-      ...STALL_CONFIG,
-    },
+    config: BASE_CONFIG,
     onSwitchTier: (tier, decision) => {
       calls.push(`tier:${tier}`)
       reasons.push(decision.cause)
@@ -829,5 +835,90 @@ describe('AdaptiveController', () => {
     const { ctrl } = ladder('low', { mid: 1_800, high: 4_600 })
     ctrl.suspend(Date.now())
     expect(ctrl.climbHold?.code).toBe('suspended')
+  })
+
+  describe('REMB step-down (#1304)', () => {
+    const RUNG_KBPS: Readonly<Record<string, number>> = { high: 5_000, mid: 1_800, low: 400 }
+    const rungs = (tier: string): number | null => RUNG_KBPS[tier] ?? null
+    const remb = (kbps: number | null): CapacityEvidence => ({
+      rembKbps: kbps,
+      probeKbps: null,
+      probeFresh: false,
+    })
+
+    it('steps down one rung when REMB stays below the rung for rembStepDownMs, and says why', () => {
+      const { ctrl, calls, reasons, decisions } = makeController({ expectedTierKbps: rungs })
+      ctrl.tick(0)
+      for (let t = 0; t < ADAPTIVE_CONFIG.rembStepDownMs; t += 2_000) {
+        ctrl.onCapacity(remb(2_000))
+        ctrl.tick(t)
+      }
+      expect(calls).toEqual([])
+      ctrl.onCapacity(remb(2_000))
+      ctrl.tick(ADAPTIVE_CONFIG.rembStepDownMs)
+      expect(calls).toEqual(['tier:mid'])
+      expect(reasons).toEqual(['remb'])
+      expect(decisions[0]?.receiver).toEqual({ rembKbps: 2_000, rungKbps: 5_000 })
+    })
+
+    it('a REMB that recovers to the rung resets the window (hysteresis)', () => {
+      const { ctrl, calls } = makeController({ expectedTierKbps: rungs })
+      ctrl.tick(0)
+      ctrl.onCapacity(remb(2_000))
+      ctrl.tick(1_000)
+      ctrl.onCapacity(remb(5_000))
+      ctrl.tick(9_000)
+      ctrl.onCapacity(remb(2_000))
+      ctrl.tick(10_500)
+      ctrl.onCapacity(remb(2_000))
+      ctrl.tick(ADAPTIVE_CONFIG.rembStepDownMs + 1_000)
+      expect(calls).toEqual([])
+    })
+
+    it('no REMB, an unmeasured rung, or the bottom rung never steps down', () => {
+      const none = makeController({ expectedTierKbps: rungs })
+      none.ctrl.tick(0)
+      none.ctrl.onCapacity(remb(null))
+      none.ctrl.tick(60_000)
+      expect(none.calls).toEqual([])
+      const unknown = makeController({ expectedTierKbps: () => null })
+      unknown.ctrl.tick(0)
+      unknown.ctrl.onCapacity(remb(100))
+      unknown.ctrl.tick(60_000)
+      expect(unknown.calls).toEqual([])
+      const bottom = makeController({ initialTier: 'low', expectedTierKbps: rungs })
+      bottom.ctrl.tick(0)
+      bottom.ctrl.onCapacity(remb(50))
+      bottom.ctrl.tick(60_000)
+      expect(bottom.calls).toEqual([])
+    })
+
+    it('does not climb back, nor let a probe raise, within rembClimbHoldMs; the hold is named', () => {
+      const { ctrl, calls } = makeController({
+        expectedTierKbps: rungs,
+        config: { ...BASE_CONFIG, upgradeHealthyMs: 1_000, minTimeBetweenChangesMs: 1_000 },
+      })
+      ctrl.tick(0)
+      ctrl.onCapacity(remb(2_000))
+      ctrl.tick(0)
+      ctrl.onCapacity(remb(2_000))
+      ctrl.tick(ADAPTIVE_CONFIG.rembStepDownMs)
+      expect(calls).toEqual(['tier:mid'])
+      const at = ADAPTIVE_CONFIG.rembStepDownMs
+      expect(ctrl.rembCeiling(at + 1_000)).toBe('high')
+      expect(ctrl.rembCeiling(at + ADAPTIVE_CONFIG.rembClimbHoldMs + 1)).toBeNull()
+      // REMB now clears the next rung: evidence for room, still held.
+      ctrl.onLoss({ packetsLost: 0, highestSequence: 1000 }, at + 5_000)
+      ctrl.onLoss({ packetsLost: 0, highestSequence: 2000 }, at + 6_000)
+      ctrl.onCapacity(remb(20_000))
+      ctrl.tick(at + 30_000)
+      expect(calls).toEqual(['tier:mid'])
+      // Once the hold has elapsed the same evidence climbs again.
+      ctrl.onLoss({ packetsLost: 0, highestSequence: 3000 }, at + ADAPTIVE_CONFIG.rembClimbHoldMs)
+      ctrl.onLoss({ packetsLost: 0, highestSequence: 4000 }, at + ADAPTIVE_CONFIG.rembClimbHoldMs + 1_000)
+      ctrl.onCapacity(remb(20_000))
+      ctrl.tick(at + ADAPTIVE_CONFIG.rembClimbHoldMs + 2_000)
+      expect(calls).toEqual(['tier:mid', 'tier:high'])
+    })
   })
 })

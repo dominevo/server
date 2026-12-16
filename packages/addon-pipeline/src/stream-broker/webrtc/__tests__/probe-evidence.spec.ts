@@ -57,6 +57,7 @@ describe('wireLadderCause — the wire enum predates the try-climb', () => {
     cause,
     lossRatio: 0,
     trial: false,
+    receiver: null,
     stall: {
       clientKbps: null,
       sentKbps: null,

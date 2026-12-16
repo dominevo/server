@@ -3226,6 +3226,7 @@ export class BrokerWebrtcServer {
         needsTranscode: entry.session.needsTranscode,
         rtpPacketsSent: entry.session.rtpPacketsSentTotal,
         trackMode: entry.timeline?.currentMode ?? 'live',
+        receiverEstimateKbps: entry.session.receiverEstimateKbps(now),
       },
       servedTier: this.profileTierResolver?.(entry.brokerId) ?? null,
       origin: this.streamOriginResolver?.(entry.brokerId) ?? null,
@@ -3348,6 +3349,21 @@ export class BrokerWebrtcServer {
         return rungKbps.get(tier) ?? null
       },
       onSwitchTier: (tier, decision) => {
+        if (decision.receiver !== null) {
+          this.logger.info('adaptive: receiver estimate steps the session down a rung', {
+            tags: { deviceId },
+            meta: {
+              sessionId,
+              deviceId,
+              tier,
+              rembKbps: decision.receiver.rembKbps,
+              rungKbps: decision.receiver.rungKbps,
+              stepDownRatio: ADAPTIVE_CONFIG.rembStepDownRatio,
+              sustainedMs: ADAPTIVE_CONFIG.rembStepDownMs,
+              holdMs: ADAPTIVE_CONFIG.rembClimbHoldMs,
+            },
+          })
+        }
         this.recordLadderDecision(sessionId, decision, tier, false)
         this.switchSessionTier(entry, deviceId, tier, sessionId, false, decision)
       },
@@ -3582,6 +3598,18 @@ export class BrokerWebrtcServer {
     const current = entry.pendingSwitch?.tier ?? controller.currentTier
     if (CAM_PROFILE_ORDER.indexOf(pick.tier) >= CAM_PROFILE_ORDER.indexOf(current)) {
       return held(pick.tier === current ? 'already-there' : 'probe-below-current')
+    }
+    // A probe is one burst; the receiver's own estimate is what it sustains.
+    // Where the receiver already cannot take the rung it has, or just stepped
+    // down from the one the probe asks for, the burst does not raise it.
+    const ceiling = controller.rembCeiling(now)
+    if (ceiling !== null && CAM_PROFILE_ORDER.indexOf(pick.tier) <= CAM_PROFILE_ORDER.indexOf(ceiling)) {
+      return held('receiver-estimate-ceiling')
+    }
+    const remb = entry.session.receiverEstimateKbps(now)
+    const currentKbps = this.expectedTierKbps(deviceId, current)
+    if (remb !== null && currentKbps !== null && remb < currentKbps * ADAPTIVE_CONFIG.rembStepDownRatio) {
+      return held('receiver-estimate-below-send')
     }
     controller.settleOn(pick.tier, now)
     this.logger.info('adaptive: downlink probe places the session on a higher rung', {

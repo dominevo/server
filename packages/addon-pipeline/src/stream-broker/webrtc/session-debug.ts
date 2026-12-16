@@ -32,6 +32,8 @@ export interface SessionDebugSessionFacts {
   readonly rtpPacketsSent: number
   /** D42 — live, recorded and scrub share one track. */
   readonly trackMode: 'live' | 'recorded'
+  /** The receiver's REMB, kbps; null = none heard. */
+  readonly receiverEstimateKbps: number | null
 }
 
 /** Where the media is ingested. Every field null when unresolved. */
@@ -113,6 +115,7 @@ const DEAD: Omit<WebrtcSessionDebug, 'sessionId' | 'observedAt'> = {
   tierFailures: [],
   upgradeCount: null,
   climbHold: null,
+  receiverEstimateKbps: null,
 }
 
 export function projectSessionDebug(input: SessionDebugInput): WebrtcSessionDebug {
@@ -153,5 +156,6 @@ export function projectSessionDebug(input: SessionDebugInput): WebrtcSessionDebu
     // Null when no ladder is running at all; 0 is a real count when one is.
     upgradeCount: input.ladder?.upgradeCount ?? null,
     climbHold: input.ladder?.climbHold ?? null,
+    receiverEstimateKbps: session.receiverEstimateKbps,
   }
 }

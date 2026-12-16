@@ -12,6 +12,7 @@ const LIVE: SessionDebugInput = {
     needsTranscode: true,
     rtpPacketsSent: 123_456,
     trackMode: 'live',
+    receiverEstimateKbps: 2_000,
   },
   servedTier: 'mid',
   origin: { ingestNodeId: 'unraid-agent', ingestIsRemote: true },
@@ -65,6 +66,7 @@ describe('projectSessionDebug — a live session', () => {
     expect(d.brokerUptimeMs).toBe(60_000)
     expect(d.rtpPacketsSent).toBe(123_456)
     expect(d.trackMode).toBe('live')
+    expect(d.receiverEstimateKbps).toBe(2_000)
     expect(d.lastDecision).toEqual(LIVE.ladder?.lastDecision)
     expect(d.tierFailures).toEqual([
       { tier: 'high', failures: 2 },
@@ -128,6 +130,7 @@ describe('projectSessionDebug — absence is null, never zero (D393)', () => {
     expect(d.brokerUptimeMs).toBeNull()
     expect(d.rtpPacketsSent).toBeNull()
     expect(d.trackMode).toBeNull()
+    expect(d.receiverEstimateKbps).toBeNull()
     expect(d.lastDecision).toBeNull()
     expect(d.tierFailures).toEqual([])
     expect(d.upgradeCount).toBeNull()

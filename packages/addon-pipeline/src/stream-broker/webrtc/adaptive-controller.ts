@@ -26,9 +26,10 @@ const TIER_ORDER: readonly Tier[] = CAM_PROFILE_ORDER
  * name it and the numbers it rests on. `loss` is the historical RTCP /
  * client-loss path; `stall` is the measured "nothing is arriving" path;
  * `healthy` is a promotion; `trial-revert` is a tried rung that did not land
- * and was stepped back within its first window (D635).
+ * and was stepped back within its first window (D635); `remb` is a step down
+ * because the receiver's own estimate stayed below the rung's bitrate (#1304).
  */
-export type LadderCause = 'loss' | 'stall' | 'healthy' | 'trial-revert'
+export type LadderCause = 'loss' | 'stall' | 'healthy' | 'trial-revert' | 'remb'
 
 /** The measurement a decision rests on, for the log line. */
 export interface LadderDecision {
@@ -38,6 +39,14 @@ export interface LadderDecision {
   readonly stall: StallEvidence
   /** A promotion made WITHOUT capacity evidence — a try, reverted fast if it does not land. */
   readonly trial: boolean
+  /** The receiver's estimate against the rung it was judged on; null unless `cause` is `remb`. */
+  readonly receiver: ReceiverEvidence | null
+}
+
+/** What a REMB step-down rests on, kbps. */
+export interface ReceiverEvidence {
+  readonly rembKbps: number
+  readonly rungKbps: number
 }
 
 /**
@@ -49,6 +58,8 @@ export interface LadderDecision {
  * ("tried mid, reverted: delivery 0.60").
  */
 export function wireLadderCause(decision: LadderDecision, stallConfirmMs: number): WireLadderCause {
+  // The wire enum has no `remb`: undelivered capacity is what loss reads as.
+  if (decision.cause === 'remb') return { cause: 'loss' }
   if (decision.cause !== 'trial-revert') return { cause: decision.cause }
   return {
     cause: decision.stall.stalledForMs >= stallConfirmMs ? 'stall' : 'loss',
@@ -106,6 +117,14 @@ export interface AdaptiveControllerConfig
   readonly tryBackoffBaseMs: number
   /** Backoff ceiling. 600 000 ms — a link that keeps failing is retried every 10 min. */
   readonly tryBackoffMaxMs: number
+  /** Step down when REMB is below this fraction of the current rung's bitrate. 0.8. */
+  readonly rembStepDownRatio: number
+  /** REMB at or above this fraction of the rung resets the step-down window. 0.95. */
+  readonly rembClearRatio: number
+  /** How long REMB must stay below the step-down bar. 10 000 ms. */
+  readonly rembStepDownMs: number
+  /** After a step-down: no climb (and no probe raise) to the rung left. 60 000 ms. */
+  readonly rembClimbHoldMs: number
 }
 
 export interface AdaptiveControllerOptions {
@@ -200,6 +219,10 @@ export class AdaptiveController {
   /** Non-null while the current rung is a trial. */
   private trial: TrialWatch | null
   private hold: ClimbHold | null = null
+  /** When REMB first read below the step-down bar; null = not below. */
+  private rembLowSince: number | null = null
+  /** The rung a REMB step-down left, and until when it may not be re-entered. */
+  private rembLeft: { readonly tier: Tier; readonly until: number } | null = null
 
   constructor(private readonly opts: AdaptiveControllerOptions) {
     this.tracker = new LossTracker(opts.config)
@@ -300,6 +323,20 @@ export class AdaptiveController {
     this.healthySince = now
   }
 
+  /**
+   * The rung a REMB step-down left while its hold runs, else null. The viewer's
+   * downlink probe is a one-shot burst and must not raise the session back to
+   * (or above) it: the receiver's sustained estimate outranks the burst.
+   */
+  rembCeiling(now: number): Tier | null {
+    return this.rembLeft !== null && now < this.rembLeft.until ? this.rembLeft.tier : null
+  }
+
+  /** The receiver's latest estimate, kbps; null = none. */
+  get receiverEstimateKbps(): number | null {
+    return this.capacity.rembKbps
+  }
+
   /** Why the ladder did not climb on the last evaluation; null = at the top, or it just moved. */
   get climbHold(): ClimbHold | null {
     return this.hold
@@ -360,6 +397,7 @@ export class AdaptiveController {
       this.handleFailing(now, 'loss')
       return
     }
+    if (this.judgeRembStepDown(now)) return
     const safety = this.stalls.climbSafety(now)
     if (!safety.safe) {
       // A stall building, or the current rung not landing whole. Not enough
@@ -376,6 +414,46 @@ export class AdaptiveController {
       return
     }
     this.handleHealthy(now)
+  }
+
+  /**
+   * Step ONE rung down when the receiver's estimate has stayed below the
+   * current rung's bitrate for `rembStepDownMs`. REMB is only trusted as
+   * evidence AGAINST room when it sits under what is being SENT (a REMB capped
+   * by a low send rate proves nothing, and the bottom rung has nowhere to go).
+   * Returns true when it moved the ladder.
+   */
+  private judgeRembStepDown(now: number): boolean {
+    const cfg = this.opts.config
+    const remb = this.capacity.rembKbps
+    const rung = this.opts.expectedTierKbps?.(this.tier) ?? null
+    const idx = TIER_ORDER.indexOf(this.tier)
+    const lower = idx < TIER_ORDER.length - 1 ? (TIER_ORDER[idx + 1] ?? null) : null
+    if (remb === null || rung === null || rung <= 0 || lower === null) {
+      this.rembLowSince = null
+      return false
+    }
+    if (remb >= rung * cfg.rembClearRatio) {
+      this.rembLowSince = null
+      return false
+    }
+    if (remb >= rung * cfg.rembStepDownRatio) return false
+    this.rembLowSince ??= now
+    if (now - this.rembLowSince < cfg.rembStepDownMs) return false
+    const failed = this.tier
+    this.failures.set(failed, (this.failures.get(failed) ?? 0) + 1)
+    this.rembLeft = { tier: failed, until: now + cfg.rembClimbHoldMs }
+    this.hold = null
+    this.tier = lower
+    this.mtuReduced = false
+    this.transcodeEngaged = false
+    this.opts.onSwitchTier(lower, {
+      ...this.decisionAt(now, 'remb'),
+      receiver: { rembKbps: remb, rungKbps: rung },
+    })
+    this.commitChange(now)
+    this.healthySince = now
+    return true
   }
 
   private nextTier(): Tier | null {
@@ -521,6 +599,7 @@ export class AdaptiveController {
   }
 
   private commitChange(now: number): void {
+    this.rembLowSince = null
     this.lastChangeAt = now
     this.tracker.markChanged(now)
     this.stalls.markChanged(now)
@@ -533,6 +612,7 @@ export class AdaptiveController {
       lossRatio: this.tracker.lossRatio(),
       stall: this.stalls.evidence(now),
       trial,
+      receiver: null,
     }
   }
 
@@ -575,6 +655,13 @@ export class AdaptiveController {
       this.opts.expectedTierKbps?.(next) ?? null,
       this.opts.config.climbCapacityMargin,
     )
+    if (this.rembLeft !== null && now < this.rembLeft.until) {
+      // A receiver that just could not sustain the rung above is not offered it
+      // again on a good-looking number until the hold has run.
+      this.healthySince = now
+      this.setHold('cooldown', now)
+      return
+    }
     if (capacity.kind === 'probe-short') {
       this.setHold('capacity', now)
       return
