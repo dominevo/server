@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-16
+
 ### Changed
 
 - On an Apple Silicon Mac the tunnel downloads the native cloudflared build, so it works without Rosetta

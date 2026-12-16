@@ -7,11 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.97] - 2026-12-16
+
 ### Changed
+
 - New artifacts capability and artifact types: the protected image store addons keep a record's images in: ids, a read policy, and writes limited to the owner or an admin
-
-### Changed
-
 - Device controls in a notification now carry the same icon as the device panel
 - The live view opened from a notification can talk back on a camera with two-way audio, when you may talk on it
 - The app learns the hub's public address for notification media at registration, so pictures load on the lock screen away from an https connection

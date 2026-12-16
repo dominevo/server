@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-16
+
 ### Changed
 
 - The app learns the hub's public address for notification media at registration, so pictures load on the lock screen away from an https connection

@@ -7,11 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.156] - 2026-12-16
+
 ### Changed
+
 - The artifacts capability is mounted on the hub
-
-### Changed
-
 - Device controls in a notification now carry the same icon as the device panel
 - The live view opened from a notification can talk back on a camera with two-way audio, when you may talk on it
 
