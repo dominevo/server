@@ -213,6 +213,7 @@ export {
 } from './builtins/device-manager/device-source-activation.js'
 export { HubForwarderAddon, HubForwarderDestination } from './builtins/hub-forwarder/index.js'
 export { ClimateWindowWatchAddon } from './builtins/climate-window-watch/index.js'
+export { ArtifactsAddon } from './builtins/artifacts/index.js'
 export { LockGuestAccessAddon } from './builtins/lock-guest-access/index.js'
 export { LivenessMonitorAddon } from './builtins/liveness-monitor/index.js'
 export { LocalAuthAddon } from './builtins/local-auth/index.js'

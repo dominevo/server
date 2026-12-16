@@ -51,6 +51,8 @@ const base = buildLibPreset({
     'builtins/liveness-monitor/index': 'src/builtins/liveness-monitor/index.ts',
     'builtins/liveness-monitor/liveness-monitor.addon':
       'src/builtins/liveness-monitor/liveness-monitor.addon.ts',
+    'builtins/artifacts/index': 'src/builtins/artifacts/index.ts',
+    'builtins/artifacts/artifacts.addon': 'src/builtins/artifacts/artifacts.addon.ts',
     'builtins/lock-guest-access/index': 'src/builtins/lock-guest-access/index.ts',
     'builtins/lock-guest-access/lock-guest-access.addon':
       'src/builtins/lock-guest-access/lock-guest-access.addon.ts',

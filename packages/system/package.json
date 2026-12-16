@@ -364,6 +364,25 @@
         ]
       },
       {
+        "id": "artifacts",
+        "category": "system",
+        "name": "Artifacts",
+        "icon": "assets/artifacts/icon.svg",
+        "color": "#0891b2",
+        "description": "The protected artifact store: immutable image bodies owned by one record of one addon, read through one signed-in route (a phone's device credential included), uploaded with one-shot tickets, imported from an https URL, cropped to a new square artifact. Hub-only, in its own process.",
+        "entry": "./dist/builtins/artifacts/index.js",
+        "protected": true,
+        "execution": {
+          "placement": "hub-only",
+          "isolate": true
+        },
+        "capabilities": [
+          {
+            "name": "artifacts"
+          }
+        ]
+      },
+      {
         "id": "lock-guest-access",
         "category": "system",
         "name": "Lock Guest Access",

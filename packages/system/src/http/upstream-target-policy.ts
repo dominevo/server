@@ -22,11 +22,15 @@ export type TargetRefusalReason =
   | 'unspecified'
   | 'metadata'
   | 'multicast'
+  | 'private'
   | 'unresolvable'
 
 export type AddressClass =
   | 'allowed'
-  | Exclude<TargetRefusalReason, 'invalid-url' | 'unsupported-protocol' | 'unresolvable'>
+  | Exclude<
+      TargetRefusalReason,
+      'invalid-url' | 'unsupported-protocol' | 'unresolvable' | 'private'
+    >
 
 const lists: ReadonlyArray<readonly [AddressClass, BlockList]> = (() => {
   const make = (build: (l: BlockList) => void): BlockList => {
@@ -73,6 +77,30 @@ const lists: ReadonlyArray<readonly [AddressClass, BlockList]> = (() => {
     ],
   ]
 })()
+
+/**
+ * The private and shared ranges a caller that fetches a stranger's URL refuses on top of the
+ * always-refused classes: RFC 1918, the carrier-grade NAT block (100.64/10) and unique-local v6.
+ * Off by default: an operator-configured homelab backend legitimately lives in them.
+ */
+const privateList = (() => {
+  const l = new BlockList()
+  l.addSubnet('10.0.0.0', 8, 'ipv4')
+  l.addSubnet('172.16.0.0', 12, 'ipv4')
+  l.addSubnet('192.168.0.0', 16, 'ipv4')
+  l.addSubnet('100.64.0.0', 10, 'ipv4')
+  l.addSubnet('fc00::', 7, 'ipv6')
+  return l
+})()
+
+/** Whether a literal address (v4-mapped, NAT64 and v4-compatible v6 unwrapped) is private or shared. */
+export function isPrivateAddress(address: string): boolean {
+  if (isIP(address) === 6) {
+    const embedded = embeddedIpv4(address)
+    if (embedded !== null) return isPrivateAddress(embedded)
+  }
+  return privateList.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4')
+}
 
 /** The 8 groups of an IPv6 literal, or null. Handles `::` and an embedded IPv4 tail. */
 function ipv6Groups(address: string): readonly number[] | null {
@@ -138,6 +166,8 @@ export type TargetVerdict =
 
 export interface TargetPolicyOptions {
   readonly allowLoopback: boolean
+  /** Also refuse RFC 1918, CGNAT and unique-local addresses (`private`). Default: allowed. */
+  readonly denyPrivate?: boolean
   readonly resolve?: ResolveHost
 }
 
@@ -173,6 +203,10 @@ export async function judgeTarget(
     if (verdict === 'allowed') continue
     if (verdict === 'loopback' && options.allowLoopback) continue
     return { ok: false, reason: verdict, address }
+  }
+  if (options.denyPrivate === true) {
+    const hit = addresses.find((address) => isPrivateAddress(address))
+    if (hit !== undefined) return { ok: false, reason: 'private', address: hit }
   }
   const pinned = addresses[0]
   if (pinned === undefined) return { ok: false, reason: 'unresolvable' }

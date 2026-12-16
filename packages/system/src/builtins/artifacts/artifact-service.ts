@@ -1,0 +1,215 @@
+import { createHash, randomBytes } from 'node:crypto'
+import {
+  ARTIFACT_ID_PATTERN,
+  ARTIFACT_MAX_PER_OWNER,
+  ARTIFACT_STAGED_TTL_MS,
+  type ArtifactOwner,
+  type ArtifactReadPolicy,
+  type ArtifactRow,
+  type ArtifactStoreResult,
+  type ArtifactTransform,
+  type IScopedLogger,
+  type RecordKindHandle,
+} from '@dominevo/types'
+import { deriveSquarePng, type ImageBody } from './artifact-image.js'
+import type { ArtifactFiles } from './artifact-store.js'
+
+export interface ArtifactServiceDeps {
+  readonly files: ArtifactFiles
+  readonly rows: RecordKindHandle<ArtifactRow>
+  readonly now: () => number
+  readonly logger: IScopedLogger
+  /** Test seam: the id generator. */
+  readonly newId?: () => string
+}
+
+export interface NewArtifact {
+  readonly owner: ArtifactOwner
+  readonly read: ArtifactReadPolicy
+  readonly createdBy: string
+  readonly image: ImageBody
+}
+
+export function newArtifactId(): string {
+  return `art_${randomBytes(16).toString('base64url')}`
+}
+
+function ownerWhere(owner: ArtifactOwner): Record<string, string> {
+  return {
+    'owner.addonId': owner.addonId,
+    'owner.kind': owner.kind,
+    'owner.recordId': owner.recordId,
+  }
+}
+
+function sameOwner(a: ArtifactOwner, b: ArtifactOwner): boolean {
+  return a.addonId === b.addonId && a.kind === b.kind && a.recordId === b.recordId
+}
+
+/**
+ * The artifact rows and the lifecycle over them. A row is immutable until THIS process deletes it
+ * (a commit only flips `state`, which no read decides on), so a read is served from an in-process
+ * map once seen. Writes that look at an owner's rows run one at a time: the per-owner bound and
+ * `setOwned`'s reconcile must not interleave.
+ */
+export class ArtifactService {
+  private readonly cache = new Map<string, ArtifactRow>()
+  private chain: Promise<unknown> = Promise.resolve()
+
+  constructor(private readonly deps: ArtifactServiceDeps) {}
+
+  private exclusive<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.chain.then(work, work)
+    this.chain = run.catch(() => undefined)
+    return run
+  }
+
+  /** The row, or null for an unknown or malformed id. A failed read throws; it is never "unknown". */
+  async describe(id: string): Promise<ArtifactRow | null> {
+    if (!ARTIFACT_ID_PATTERN.test(id)) return null
+    const cached = this.cache.get(id)
+    if (cached !== undefined) return cached
+    const found = await this.deps.rows.get(id)
+    if (found === null) return null
+    this.cache.set(id, found.data)
+    return found.data
+  }
+
+  /** The bytes of a stored artifact, or null when the row or the body is gone. */
+  async readBytes(id: string): Promise<Buffer | null> {
+    return this.deps.files.get(id)
+  }
+
+  async listOwned(owner: ArtifactOwner): Promise<readonly ArtifactRow[]> {
+    const page = await this.deps.rows.query({ where: ownerWhere(owner), limit: 100 })
+    return page.records.map((record) => record.data)
+  }
+
+  /** How many artifacts the owner record holds now (staged included). */
+  async countOwned(owner: ArtifactOwner): Promise<number> {
+    return (await this.listOwned(owner)).length
+  }
+
+  /** Store a decoded image as a staged artifact of `owner`. */
+  store(input: NewArtifact): Promise<ArtifactStoreResult> {
+    return this.exclusive(async () => {
+      if ((await this.countOwned(input.owner)) >= ARTIFACT_MAX_PER_OWNER) {
+        return { ok: false, reason: 'too-many-for-owner' }
+      }
+      const id = (this.deps.newId ?? newArtifactId)()
+      const row: ArtifactRow = {
+        id,
+        owner: input.owner,
+        mime: input.image.mime,
+        sizeBytes: input.image.bytes.length,
+        sha256: createHash('sha256').update(input.image.bytes).digest('hex'),
+        width: input.image.width,
+        height: input.image.height,
+        read: input.read,
+        state: 'staged',
+        createdBy: input.createdBy,
+        createdAt: this.deps.now(),
+      }
+      // Bytes first: a row without a body is the worse failure.
+      await this.deps.files.put(id, input.image.bytes)
+      try {
+        await this.deps.rows.put({ id, data: row })
+      } catch (err: unknown) {
+        await this.deps.files.remove(id)
+        throw err
+      }
+      this.cache.set(id, row)
+      this.deps.logger.info('artifact stored', {
+        meta: { id, owner: input.owner, bytes: row.sizeBytes, mime: row.mime },
+      })
+      return { ok: true, artifact: row }
+    })
+  }
+
+  /** A new artifact cut from a stored one; the source row and bytes are left alone. */
+  async derive(input: {
+    readonly sourceId: string
+    readonly transform: ArtifactTransform
+    readonly createdBy: string
+    readonly read?: ArtifactReadPolicy
+  }): Promise<ArtifactStoreResult> {
+    const source = await this.describe(input.sourceId)
+    const bytes = source === null ? null : await this.deps.files.get(input.sourceId)
+    if (source === null || bytes === null) return { ok: false, reason: 'unknown-source' }
+    const cut = await deriveSquarePng(bytes, input.transform)
+    if (!cut.ok)
+      return {
+        ok: false,
+        reason: cut.reason,
+        ...(cut.detail !== undefined ? { detail: cut.detail } : {}),
+      }
+    return this.store({
+      owner: source.owner,
+      read: input.read ?? source.read,
+      createdBy: input.createdBy,
+      image: cut.image,
+    })
+  }
+
+  /**
+   * Make `ids` the artifacts of `owner`: commit the listed ones that belong to it, delete every
+   * other artifact of that owner record. An id of another record is skipped, never touched.
+   */
+  setOwned(
+    owner: ArtifactOwner,
+    ids: readonly string[],
+  ): Promise<{ committed: string[]; deleted: number; skipped: string[] }> {
+    return this.exclusive(async () => {
+      const held = await this.listOwned(owner)
+      const keep = new Set(ids)
+      const committed: string[] = []
+      const skipped: string[] = []
+      for (const id of keep) {
+        const row = held.find((candidate) => candidate.id === id)
+        if (row === undefined || !sameOwner(row.owner, owner)) {
+          skipped.push(id)
+          continue
+        }
+        if (row.state !== 'committed') {
+          await this.deps.rows.patch(id, { state: 'committed' })
+          this.cache.set(id, { ...row, state: 'committed' })
+        }
+        committed.push(id)
+      }
+      let deleted = 0
+      for (const row of held) {
+        if (keep.has(row.id)) continue
+        await this.remove(row.id)
+        deleted += 1
+      }
+      if (deleted > 0 || skipped.length > 0) {
+        this.deps.logger.info('artifacts reconciled', {
+          meta: { owner, committed: committed.length, deleted, skipped: skipped.length },
+        })
+      }
+      return { committed, deleted, skipped }
+    })
+  }
+
+  /** Delete the staged artifacts nobody committed within their window. Returns how many went. */
+  sweepStaged(): Promise<number> {
+    return this.exclusive(async () => {
+      const cutoff = this.deps.now() - ARTIFACT_STAGED_TTL_MS
+      const page = await this.deps.rows.query({
+        where: { state: 'staged', createdAt: { lt: cutoff } },
+        limit: 200,
+      })
+      for (const record of page.records) await this.remove(record.id)
+      if (page.records.length > 0) {
+        this.deps.logger.info('staged artifacts swept', { meta: { count: page.records.length } })
+      }
+      return page.records.length
+    })
+  }
+
+  private async remove(id: string): Promise<void> {
+    await this.deps.rows.delete(id)
+    this.cache.delete(id)
+    await this.deps.files.remove(id)
+  }
+}
