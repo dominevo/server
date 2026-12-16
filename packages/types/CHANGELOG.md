@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.92] - 2026-12-16
+
 ### Changed
 
 - A phone's native extensions get a device-bound credential: new device-extension scope, device-token mint and revoke methods, and a phone-locked refusal for guarded camera controls

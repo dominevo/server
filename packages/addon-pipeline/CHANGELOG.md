@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-16
+
 ### Changed
 
 - Node benchmark: the free-RAM limit now measures available memory (macOS inactive and purgeable pages, Linux MemAvailable) instead of raw free RAM, so a Mac no longer aborts the decode phase at 6-7% free; an unmeasurable figure skips the limit and is logged

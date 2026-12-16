@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.147] - 2026-12-16
+
 ### Changed
 
 - Native extensions of a phone authenticate with a hub-issued device token: rotation, revoke on unregister or removal, typed 401 reasons and a per-token rate limit
