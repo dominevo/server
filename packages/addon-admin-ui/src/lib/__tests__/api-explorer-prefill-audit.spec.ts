@@ -65,6 +65,8 @@ const REFINED: ReadonlySet<string> = new Set([
   // The PIN is a 4-10 digit pattern; an empty string does not pass it.
   'lock-credentials.setCredential',
   'lock-guest-access.createGuestAccess',
+  // The crop side is an exclusive minimum (above 0); the seed 0 does not pass it.
+  'artifacts.derive',
 ])
 
 interface AuditResult {
