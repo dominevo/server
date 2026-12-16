@@ -371,6 +371,13 @@
         "color": "#0891b2",
         "description": "The protected artifact store: immutable image bodies owned by one record of one addon, read through one signed-in route (a phone's device credential included), uploaded with one-shot tickets, imported from an https URL, cropped to a new square artifact. Hub-only, in its own process.",
         "entry": "./dist/builtins/artifacts/index.js",
+        "dataFolders": [
+          {
+            "path": "bytes",
+            "policy": "always",
+            "label": "Stored artifact bodies (the only copy: the rows are in the settings database)"
+          }
+        ],
         "protected": true,
         "execution": {
           "placement": "hub-only",

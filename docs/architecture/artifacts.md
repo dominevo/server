@@ -108,7 +108,9 @@ decided by the row's read policy alone.
 
 The store's data dir is `addons-data/artifacts`, inside the `addons-data` backup location with the
 default `always` policy (`backups.md`): the bodies are archived with it, and the rows travel in
-the settings database snapshot. No `dataFolders` entry excludes them.
+the settings database snapshot. The manifest still declares `bytes` as `always` so the intent is
+written down and a later broad `never` cannot drop it by accident; a spec pins both the path
+(`ctx.dataDir` is `<node>/addons-data/artifacts`) and the declaration.
 
 ## What this slice does not do
 
