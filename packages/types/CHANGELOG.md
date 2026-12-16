@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- App push contract: rule buttons are codes, media and live view are addressed by delivery id for the device credential; signed links for app pushes are gone
+
 ## [0.1.95] - 2026-12-16
 
 ### Changed
