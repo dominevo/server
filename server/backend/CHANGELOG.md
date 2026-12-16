@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Native extensions of a phone authenticate with a hub-issued device token: rotation, revoke on unregister or removal, typed 401 reasons and a per-token rate limit
+
 ## [0.1.146] - 2026-12-16
 
 ### Changed
@@ -14,7 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An image upload with Content-Type image/png reaches the addon instead of being refused with 415
 - A camera's linked devices can be chosen for the notification controls (Show in notification); a camera's own function switches are off by default
 - A notification shows only the camera controls meant for it: a camera's own function switches (PIR, chime, night vision…) are off by default, and the per-camera Show in notification choice is stored (its editor follows)
-- Native extensions of a phone authenticate with a hub-issued device token: rotation, revoke on unregister or removal, typed 401 reasons and a per-token rate limit
 
 ## [0.1.145] - 2026-12-15
 
