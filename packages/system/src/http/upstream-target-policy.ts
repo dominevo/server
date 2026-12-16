@@ -80,7 +80,8 @@ const lists: ReadonlyArray<readonly [AddressClass, BlockList]> = (() => {
 
 /**
  * The private and shared ranges a caller that fetches a stranger's URL refuses on top of the
- * always-refused classes: RFC 1918, the carrier-grade NAT block (100.64/10) and unique-local v6.
+ * always-refused classes: RFC 1918, the carrier-grade NAT block (100.64/10), unique-local v6, and the 6to4 (2002::/16)
+ * and Teredo (2001::/32) tunnel prefixes.
  * Off by default: an operator-configured homelab backend legitimately lives in them.
  */
 const privateList = (() => {
@@ -90,6 +91,9 @@ const privateList = (() => {
   l.addSubnet('192.168.0.0', 16, 'ipv4')
   l.addSubnet('100.64.0.0', 10, 'ipv4')
   l.addSubnet('fc00::', 7, 'ipv6')
+  // 6to4 and Teredo carry an IPv4 address inside, which a relay on the path would connect to.
+  l.addSubnet('2002::', 16, 'ipv6')
+  l.addSubnet('2001::', 32, 'ipv6')
   return l
 })()
 

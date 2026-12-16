@@ -55,6 +55,10 @@ describe('importFromUrl', () => {
       '169.254.169.254',
       '[::ffff:10.0.0.1]',
       '[fd00::1]',
+      // 6to4 (2002::/16) embeds an IPv4 address a relay would connect to; Teredo (2001::/32) tunnels one.
+      '[2002:a00:1::1]',
+      '[2002:7f00:1::]',
+      '[2001:0:4136:e378:8000:63bf:3fff:fdd2]',
     ]) {
       expect(await importFromUrl(`https://${host}/x.png`, { open })).toMatchObject({
         ok: false,

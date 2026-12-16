@@ -100,7 +100,7 @@ decided by the row's read policy alone.
 | Method | What it does |
 | --- | --- |
 | `openUpload({ owner, read, userId? })` | Mints a one-shot, 60 s ticket bound to the caller (an administrator or addon names `userId`). The person `PUT`s the raw image to `/addon/artifacts/a/upload/<ticket>` (not a device credential; 413 while streaming past 5 MB); the answer is the staged row's summary. |
-| `importUrl({ owner, read, url })` | https only, port 443, no credentials in the URL. The target is resolved, every address judged (`judgeTarget` with `denyPrivate`: loopback, RFC 1918, link-local, CGNAT, unique-local, metadata, multicast are refused) and the connection goes to the pinned address. At most three redirects, each judged again; 10 s; 5 MB counted while streaming; `image/*` only. The URL is never stored. |
+| `importUrl({ owner, read, url })` | https only, port 443, no credentials in the URL. The target is resolved, every address judged (`judgeTarget` with `denyPrivate`: loopback, RFC 1918, link-local, CGNAT, unique-local, 6to4, Teredo, metadata, multicast are refused) and the connection goes to the pinned address. At most three redirects, each judged again; 10 s; 5 MB counted while streaming; `image/*` only. The URL is never stored. |
 | `importTicket({ owner, read, createdBy, ticket })` | Takes a body another addon offered over `ctx.peerBytes`. The ticket is a bearer for one body on this host; a ticket from another node is refused by name (`cross-node`). |
 | `derive({ sourceId, transform })` | A square PNG (`outputSize` 256, at most 512 KB) cut from a stored image by a normalised crop: `x`, `y` are fractions of the width and height, `size` a fraction of the shorter side. A NEW id; the source is untouched. |
 
