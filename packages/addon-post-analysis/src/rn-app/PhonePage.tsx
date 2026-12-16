@@ -15,6 +15,7 @@ import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import {
   EMPTY_TEST_DRAFT,
   NO_GROUP,
+  testPanelView,
   PHONE_MEDIA_LABEL_KEYS,
   PHONE_TEST_MEDIA,
   phoneStateView,
@@ -43,7 +44,8 @@ export function PhonePage({
   const push = kit.useKitPushStatus()
   const test = kit.useKitSendTestPush()
   const [draft, setDraft] = useState<TestPushDraft>(EMPTY_TEST_DRAFT)
-  const groups = useNcGroups(HAS_TEST_CALL)
+  const panel = testPanelView(HAS_TEST_CALL)
+  const groups = useNcGroups(panel.readGroups)
   const [outcome, setOutcome] = useState<PhoneOutcome>({ kind: 'idle' })
 
   const view = phoneStateView(push.state)
@@ -124,7 +126,7 @@ export function PhonePage({
             onChange={(cameraId) => setDraft({ ...draft, cameraId })}
           />
         ) : null}
-        {HAS_TEST_CALL && groupChoices.length > 1 ? (
+        {panel.groupPicker && groupChoices.length > 1 ? (
           <PhoneChoiceRow
             label={t('app.phone.groupLabel')}
             choices={groupChoices}
@@ -154,7 +156,7 @@ export function PhonePage({
         </CardRow>
         <PhoneOutcomeRow outcome={outcome} />
       </Block>
-      {HAS_TEST_CALL ? (
+      {panel.callBlock ? (
         <PhoneCallBlock cameras={cameras} />
       ) : (
         <Block title={t('app.phone.call.title')}>

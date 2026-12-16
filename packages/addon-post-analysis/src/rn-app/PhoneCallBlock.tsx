@@ -12,12 +12,13 @@ import {
   EMPTY_CALL_DRAFT,
   TEST_CALL_DELAYS,
   TEST_CALL_END_AFTER_SECONDS,
+  TEST_CALL_END_KINDS,
   TEST_CALL_END_LABEL_KEYS,
+  delayOfValue,
+  endKindOfValue,
   TEST_CALL_RING_SECONDS,
   testCallReady,
-  type TestCallDelay,
   type TestCallDraft,
-  type TestCallEndKind,
 } from './phone-model.js'
 import { useSendTestCall } from './kit-extras.js'
 import { NO_CAMERA, PhoneCameraChooser } from './phone-camera-chooser.js'
@@ -74,7 +75,9 @@ export function PhoneCallBlock({
               : t('app.phone.call.seconds', { seconds: value }),
         }))}
         value={String(draft.delaySeconds)}
-        onChange={(value) => setDraft({ ...draft, delaySeconds: Number(value) as TestCallDelay })}
+        onChange={(value) =>
+          setDraft({ ...draft, delaySeconds: delayOfValue(value) ?? draft.delaySeconds })
+        }
         testID="phone-call-delay"
       />
       <PhoneChoiceRow
@@ -99,14 +102,14 @@ export function PhoneCallBlock({
         label={t('app.phone.call.endLabel')}
         choices={[
           { value: NO_END, label: t('app.phone.call.endNone') },
-          ...(Object.keys(TEST_CALL_END_LABEL_KEYS) as TestCallEndKind[]).map((kind) => ({
+          ...TEST_CALL_END_KINDS.map((kind) => ({
             value: kind,
             label: t(TEST_CALL_END_LABEL_KEYS[kind]),
           })),
         ]}
         value={draft.endKind ?? NO_END}
         onChange={(value) =>
-          setDraft({ ...draft, endKind: value === NO_END ? null : (value as TestCallEndKind) })
+          setDraft({ ...draft, endKind: value === NO_END ? null : endKindOfValue(value) })
         }
         testID="phone-call-end"
       />

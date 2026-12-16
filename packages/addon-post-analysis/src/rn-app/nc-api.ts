@@ -180,9 +180,14 @@ export function useNcBucketNames(): ReadonlyMap<string, string> {
  * The groups this person receives or manages, for the test panel's group picker (`notificationBuckets.list`: the system
  * groups plus their own). `enabled: false` reads nothing (a viewer without the picker).
  */
+/** No key, no query: a viewer without the group picker reads nothing. */
+export function groupsReadKey(enabled: boolean): string | null {
+  return enabled ? 'phone-groups' : null
+}
+
 export function useNcGroups(enabled: boolean): NcData<readonly PhoneGroupChoice[]> {
   const client = useCapClient()
-  return useNcRead(enabled ? 'phone-groups' : null, async () =>
+  return useNcRead(groupsReadKey(enabled), async () =>
     NcBucketListSchema.parse(await client.query('notificationBuckets', 'list', {})).buckets.map(
       (bucket) => ({
         id: bucket.id,

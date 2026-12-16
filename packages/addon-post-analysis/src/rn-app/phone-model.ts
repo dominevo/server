@@ -106,9 +106,35 @@ export const TEST_CALL_RING_SECONDS: readonly number[] = [10, 20, 30, 60, 120]
 export const TEST_CALL_END_AFTER_SECONDS: readonly number[] = [3, 5, 10, 20, 30, 60]
 /** The ring a doorbell has when none is asked (`DOORBELL_CALL_RING_MS`), seconds. */
 export const DEFAULT_RING_SECONDS = 30
-export const TEST_CALL_END_LABEL_KEYS: Readonly<Record<TestCallEndKind, string>> = {
+export const TEST_CALL_END_KINDS: readonly TestCallEndKind[] = ['withdrawn', 'answered-elsewhere']
+export const TEST_CALL_END_LABEL_KEYS = {
   withdrawn: 'app.phone.call.endWithdrawn',
   'answered-elsewhere': 'app.phone.call.endAnsweredElsewhere',
+} satisfies Record<TestCallEndKind, string>
+
+/** The delay a picker value names, or null: a lookup, never a cast. */
+export function delayOfValue(value: string): TestCallDelay | null {
+  return TEST_CALL_DELAYS.find((delay) => String(delay) === value) ?? null
+}
+
+/** The end kind a picker value names, or null. */
+export function endKindOfValue(value: string): TestCallEndKind | null {
+  return TEST_CALL_END_KINDS.find((kind) => kind === value) ?? null
+}
+
+/** What the test panel shows: the group picker and the call block need the host's call hook (host API 17). */
+export function testPanelView(hasTestCall: boolean): {
+  readonly groupPicker: boolean
+  readonly callBlock: boolean
+  readonly updateHint: boolean
+  readonly readGroups: boolean
+} {
+  return {
+    groupPicker: hasTestCall,
+    callBlock: hasTestCall,
+    updateHint: !hasTestCall,
+    readGroups: hasTestCall,
+  }
 }
 
 export interface TestCallDraft {

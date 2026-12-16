@@ -8,6 +8,7 @@ import {
 } from '@dominevo/types'
 import { translatorFor } from '../i18n/index.js'
 import { runTestCall, runTestPush } from '../phone-send.js'
+import { groupsReadKey } from '../nc-api.js'
 import { supportsTestCall } from '../nc-kit-gate.js'
 import {
   DEFAULT_RING_SECONDS,
@@ -17,7 +18,10 @@ import {
   TEST_CALL_END_AFTER_SECONDS,
   TEST_CALL_END_LABEL_KEYS,
   TEST_CALL_RING_SECONDS,
+  delayOfValue,
+  endKindOfValue,
   testCallInputOf,
+  testPanelView,
   testCallReady,
   testPushInputOf,
 } from '../phone-model.js'
@@ -197,5 +201,32 @@ describe('the sends hand the kit hooks the draft inputs', () => {
       t,
     )
     expect(sent).toEqual({ kind: 'sent', text: 'app.phone.call.sent' })
+  })
+})
+
+describe('without the test-call export', () => {
+  it('reads no groups and shows neither the picker nor the call block, only the hint', () => {
+    expect(testPanelView(false)).toEqual({
+      groupPicker: false,
+      callBlock: false,
+      updateHint: true,
+      readGroups: false,
+    })
+    expect(groupsReadKey(false)).toBeNull()
+  })
+  it('with it, shows both and reads the groups', () => {
+    expect(testPanelView(true)).toEqual({
+      groupPicker: true,
+      callBlock: true,
+      updateHint: false,
+      readGroups: true,
+    })
+    expect(groupsReadKey(true)).not.toBeNull()
+  })
+  it('picker values map to typed values by lookup, an unknown one to null', () => {
+    expect(delayOfValue('10')).toBe(10)
+    expect(delayOfValue('7')).toBeNull()
+    expect(endKindOfValue('withdrawn')).toBe('withdrawn')
+    expect(endKindOfValue('none')).toBeNull()
   })
 })
