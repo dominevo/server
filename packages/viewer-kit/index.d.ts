@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { LayoutChangeEvent, ScrollViewProps, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 14`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Type only: the host exports no such value. */
-export type HOST_API = 14
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 18`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the `bucketId` of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Type only: the host exports no such value. */
+export type HOST_API = 18
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -1116,6 +1116,12 @@ export interface TimelineProps {
   readonly overlay?: ReactNode
   /** `true` draws the axis flat (no card offset by overlap). Absent on a viewer that predates it: the prop is ignored there. */
   readonly flat?: boolean
+  /** Host API 16: a card is a horizontally scrollable row, one thumbnail per entry. Default: `merge || onLongPressEntry !== undefined`. `false` keeps the single 16:9 picture. Ignored on an older viewer. */
+  readonly thumbRow?: boolean
+  /** Host API 16: the camera timeline's range `-` / `+` controls; `zoomIndex` is the start. Ignored on an older viewer. */
+  readonly zoomControls?: boolean
+  /** Host API 16: a hold on one thumbnail. Offer `useKitShareMedia` or `useMediaDownload` here. Ignored on an older viewer. */
+  readonly onLongPressEntry?: (item: TimelineItem) => void
 }
 /** Newest at the top, scrolling down goes back in time. Fills the height its parent gives it. */
 export declare function Timeline(props: TimelineProps): ReactElement
@@ -1314,3 +1320,90 @@ export interface KitShareFileInput {
 export declare const useKitShareFile:
   | (() => { share(file: KitShareFileInput): Promise<'shared' | 'downloaded' | 'failed'> })
   | undefined
+
+/** Host API 16: `shared` the share sheet took it; `downloaded` the browser saved it; `failed` the person got nothing. */
+export type KitShareFileResult = 'shared' | 'downloaded' | 'failed'
+export interface KitShareMediaRequest {
+  /** An absolute URL, or a path on the connected hub (`/api/...`). */
+  readonly url: string
+  /** The name offered to the destination; default is the URL's file name. */
+  readonly fileName?: string
+  /** Default is implied by the extension, else `image/jpeg`. */
+  readonly mimeType?: string
+}
+export interface KitShareMedia {
+  /** Never throws: any failure is `failed`. The hub credential is attached only when the URL is on the hub's own origin. */
+  readonly share: (request: KitShareMediaRequest) => Promise<KitShareFileResult>
+}
+/** Host API 16: an image or other media, by URL, through the system share sheet. Absent on an older viewer: guard with `typeof useKitShareMedia === 'function'`. */
+export declare const useKitShareMedia: (() => KitShareMedia) | undefined
+
+// --- host API 11: a file the person picks, uploaded to a hub URL ---------------------------------
+
+export type KitPickKind = 'documents' | 'media' | 'any'
+export interface KitPickOptions {
+  /** `documents`: PDFs, text, office files, archives. `media`: images, video, audio. `any`: everything. Default `any`. */
+  readonly kinds?: KitPickKind
+  /** Default false. */
+  readonly multiple?: boolean
+}
+export interface KitPickedFile {
+  readonly name: string
+  /** Bytes, or `null` when the platform could not say. */
+  readonly size: number | null
+  readonly mimeType: string | null
+  /** Opaque: give it to `uploadFile` or `release`. Valid until released or the app closes. */
+  readonly handle: string
+}
+export interface KitUploadRequest {
+  /** Absolute URL (`useHubUrl()`). */
+  readonly url: string
+  /** Default `PUT`. */
+  readonly method?: 'PUT' | 'POST'
+  /** The plane's auth headers (`useAuthHeaders()`). */
+  readonly headers?: Record<string, string>
+}
+export interface KitUploadProgress {
+  readonly sent: number
+  /** 0 when unknown. */
+  readonly total: number
+}
+export interface KitUploadOptions {
+  readonly onProgress?: (progress: KitUploadProgress) => void
+  /** Aborting it cancels the transfer: the result is `cancelled`. */
+  readonly signal?: AbortSignal
+}
+export type KitUploadFailure = 'http' | 'network' | 'cancelled' | 'unknown-handle'
+/** `ok` is true for a 2xx answer. `body` is the answer's text (a refusal's `{ reason }` JSON lives there). Never a throw. */
+export type KitUploadResult =
+  | { readonly ok: true; readonly status: number; readonly body: string }
+  | { readonly ok: false; readonly failure: KitUploadFailure; readonly status: number | null; readonly body: string }
+export interface KitFileUpload {
+  readonly pickFiles: (options?: KitPickOptions) => Promise<KitPickedFile[]>
+  readonly uploadFile: (handle: string, request: KitUploadRequest, options?: KitUploadOptions) => Promise<KitUploadResult>
+  /** Forget a picked file (and delete the phone's cache copy). Safe to call twice. */
+  readonly release: (handle: string) => Promise<void>
+  /** Web and Electron: register files dropped on the page; same descriptors as `pickFiles`. */
+  readonly adoptFiles: (files: readonly File[]) => KitPickedFile[]
+}
+/** Host API 11: pick a file and stream it to a hub URL, never as base64. Absent on an older viewer: guard with `typeof useKitFileUpload === 'function'`. */
+export declare const useKitFileUpload: (() => KitFileUpload) | undefined
+
+export interface KitDropZoneProps {
+  /** Dropped files, already registered: hand each `handle` to `uploadFile`. */
+  readonly onFiles: (files: KitPickedFile[]) => void
+  readonly disabled?: boolean
+  readonly style?: StyleProp<ViewStyle>
+  readonly children: (state: { active: boolean }) => ReactNode
+}
+/** Host API 11: a drop target for files on the web and Electron; a plain wrapper on a phone. Absent on an older viewer. */
+export declare const KitDropZone: ((props: KitDropZoneProps) => ReactElement) | undefined
+
+export type KitSharedFilesStatus = 'loading' | 'ready' | 'gone'
+export interface KitSharedFiles {
+  readonly files: readonly KitPickedFile[]
+  /** `gone`: the inbox does not exist any more (released, swept after 24 h, or never written). */
+  readonly status: KitSharedFilesStatus
+}
+/** Host API 15: the files a person sent to this app from the system share sheet (`useKitLaunchParams().share` is the id). A `null` id is `gone`. The handles are the ones `useKitFileUpload` takes. Absent on an older viewer. */
+export declare const useKitSharedFiles: ((inboxId: string | null) => KitSharedFiles) | undefined
