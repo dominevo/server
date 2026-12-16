@@ -95,6 +95,9 @@ export function SelectorDevicePickerSheet<Id extends PickerId = number>({
     open: true,
     // The filter bar is the search; the selector's own box would be a second one.
     searchable: false,
+    // Big groups start folded, as the sheet always did; a running search or a tick opens one.
+    collapsible: true,
+    searching: filters.query.trim() !== '',
     onOpenChange: (open: boolean): void => {
       if (!open) onClose()
     },

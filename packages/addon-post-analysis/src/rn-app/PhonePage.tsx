@@ -7,7 +7,7 @@
 import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import * as kit from '@dominevo/viewer-kit'
-import { SelectRow, useKitTheme } from '@dominevo/viewer-kit'
+import { useKitTheme } from '@dominevo/viewer-kit'
 import type { NcData } from './nc-api.js'
 import { cameraOptions, type NcCamera } from './nc-model.js'
 import { ActionButton, Block, CardRow, Muted, Primary, SectionRoot } from './NcUi.js'
@@ -25,7 +25,7 @@ import {
   type TestPushDraft,
 } from './phone-model.js'
 import { ChipMultiselect } from './ui/ChipMultiselect.js'
-import { KitSelector } from './kit-extras.js'
+import { NO_CAMERA, PhoneCameraChooser } from './phone-camera-chooser.js'
 import { useNcT } from './use-nc-t.js'
 
 type Outcome =
@@ -34,7 +34,6 @@ type Outcome =
   | { readonly kind: 'sent' }
   | { readonly kind: 'failed'; readonly error: string }
 
-const NO_CAMERA = 0
 
 export function PhonePage({
   cameras,
@@ -117,26 +116,12 @@ export function PhonePage({
           </View>
         </CardRow>
         {choices.length > 1 ? (
-          KitSelector !== undefined ? (
-            // The viewer's one selector (host API 14): a sheet on a phone, searchable from 8 cameras up.
-            <CardRow>
-              <KitSelector
-                kind="single"
-                label={t('app.phone.cameraLabel')}
-                options={choices.map((choice) => ({ value: String(choice.value), label: choice.label }))}
-                value={String(draft.cameraId ?? NO_CAMERA)}
-                onChange={(id) => setDraft({ ...draft, cameraId: Number(id) === NO_CAMERA ? null : Number(id) })}
-                testID="phone-test-camera"
-              />
-            </CardRow>
-          ) : (
-            <SelectRow<number>
-              label={t('app.phone.cameraLabel')}
-              value={draft.cameraId ?? NO_CAMERA}
-              onChange={(id) => setDraft({ ...draft, cameraId: id === NO_CAMERA ? null : id })}
-              options={choices}
-            />
-          )
+          <PhoneCameraChooser
+            label={t('app.phone.cameraLabel')}
+            choices={choices}
+            cameraId={draft.cameraId}
+            onChange={(cameraId) => setDraft({ ...draft, cameraId })}
+          />
         ) : null}
         {ready ? null : (
           <CardRow>

@@ -228,6 +228,10 @@ interface KitSelectorBase {
   readonly emptyMessage?: string
   /** `false` hides the built-in search box (the owner runs its own in `toolbar`); default `auto`, from 8 rows up. */
   readonly searchable?: boolean | 'auto'
+  /** Groups fold with a chevron; with several groups, one of 8 rows or more starts folded unless it holds a tick or a search runs. */
+  readonly collapsible?: boolean
+  /** The owner's own search is running: every group opens. */
+  readonly searching?: boolean
   /** Controls under the search row (filter chips, a count): the owner narrows `groups` itself. */
   readonly toolbar?: ReactNode
   /** A line under the list. */
