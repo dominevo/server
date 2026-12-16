@@ -12,7 +12,7 @@ import {
 } from '@dominevo/types'
 import type { Readable } from 'node:stream'
 import { normalizeImage } from './artifact-image.js'
-import type { ArtifactService } from './artifact-service.js'
+import { actorOf, type ArtifactService } from './artifact-service.js'
 import type { ArtifactUploadTickets } from './artifact-tickets.js'
 import { importFromUrl, type UrlImportDeps } from './artifact-url-import.js'
 import { ARTIFACT_UPLOAD_SEGMENT } from './artifact-plane.js'
@@ -77,11 +77,17 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
   }
 
   return {
-    openUpload: async ({ owner, read, userId }) => {
+    openUpload: async ({ owner, read, userId, caller }) => {
+      const actor = actorOf(caller)
+      // A person uploads as themselves; only an administrator or an addon names another.
+      const uploader = actor.isAdmin
+        ? (userId ?? (caller === undefined ? undefined : actor.userId))
+        : actor.userId
+      if (uploader === undefined) return { ok: false, reason: 'user-required' }
       if ((await deps.service.countOwned(owner)) >= ARTIFACT_MAX_PER_OWNER) {
         return { ok: false, reason: 'too-many-for-owner' }
       }
-      const minted = deps.tickets.mint({ owner, read, userId })
+      const minted = deps.tickets.mint({ owner, read, userId: uploader })
       return {
         ok: true,
         ticket: minted.id,
@@ -89,7 +95,8 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
         expiresAt: minted.expiresAt,
       }
     },
-    importUrl: async ({ owner, read, createdBy, url }) => {
+    importUrl: async ({ owner, read, url, caller }) => {
+      const actor = actorOf(caller)
       const fetched = await importFromUrl(url, deps.url)
       if (!fetched.ok) {
         deps.logger.info('artifact url import refused', {
@@ -97,15 +104,21 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
         })
         return fetched
       }
-      return keep(owner, read, createdBy, fetched.bytes)
+      return keep(owner, read, actor.userId, fetched.bytes)
     },
     importTicket: async ({ owner, read, createdBy, ticket }) => {
       const taken = await takeTicket(ticket)
       return Buffer.isBuffer(taken) ? keep(owner, read, createdBy, taken) : taken
     },
-    derive: (input) => deps.service.derive(input),
+    derive: ({ sourceId, transform, read, caller }) =>
+      deps.service.derive({
+        sourceId,
+        transform,
+        actor: actorOf(caller),
+        ...(read !== undefined ? { read } : {}),
+      }),
     describe: ({ id }) => deps.service.describe(ARTIFACT_ID_PATTERN.test(id) ? id : ''),
-    setOwned: ({ owner, ids }) => deps.service.setOwned(owner, ids),
+    setOwned: ({ owner, ids, caller }) => deps.service.setOwned(owner, ids, actorOf(caller)),
     listOwned: async ({ owner }) => [...(await deps.service.listOwned(owner))],
   }
 }

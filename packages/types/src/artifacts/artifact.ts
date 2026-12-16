@@ -93,6 +93,7 @@ export const ArtifactRefusalSchema = z.enum([
   'unsupported-format',
   'too-many-for-owner',
   'unknown-source',
+  'not-yours',
   'bad-crop',
   'result-too-large',
   'url-not-https',

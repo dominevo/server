@@ -20,12 +20,17 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * included; `users`: only those users), and answered 404 `unknown` for an id that does not exist,
  * is malformed or is not allowed alike. A body never changes: a new crop is a new id.
  *
- * ## Who may call
+ * ## Who may call, who may change
  *
- * Every method is `admin`: the store is for addons, which reach it through `ctx.api` (an addon
- * caller arrives as the synthetic administrator, so it passes), never for a person. A person puts
- * bytes in through the one-shot upload ticket {@link openUpload} hands to the owning addon, which
- * hands it to the app; the ticket is bound to that person.
+ * The writing methods ({@link openUpload}, {@link importUrl}, {@link derive}, {@link setOwned})
+ * are open to any signed-in person and an addon alike: the hub stamps the caller (`userId`,
+ * `isAdmin`) from the verified session, never from a field the caller supplies, and an addon's own
+ * call (it holds no session) is served as the system administrator. An artifact records its
+ * creator (`createdBy`, the ticket's person or the caller), and changing or deleting it is
+ * allowed only to that creator or an administrator: another person's `setOwned` neither commits
+ * nor deletes it (it is `skipped`), and `derive` from it is refused `not-yours`. A device
+ * credential only reads. {@link importTicket}, {@link describe} and {@link listOwned} stay
+ * `admin`: they are for addons.
  *
  * ## The owner is claimed, not proven
  *
@@ -56,8 +61,12 @@ export const artifactsCapability = {
       z.object({
         owner: ArtifactOwnerSchema,
         read: ArtifactReadPolicySchema,
-        /** The person who will upload; the ticket is refused to anyone else. */
-        userId: z.string().min(1),
+        /**
+         * The person who will upload; the ticket is refused to anyone else. A non-admin caller is
+         * always its own uploader whatever this says; an administrator or an addon names the
+         * person (and is refused `user-required` when it names none).
+         */
+        userId: z.string().min(1).optional(),
       }),
       z.discriminatedUnion('ok', [
         z.object({
@@ -67,9 +76,12 @@ export const artifactsCapability = {
           path: z.string(),
           expiresAt: z.number(),
         }),
-        z.object({ ok: z.literal(false), reason: z.literal('too-many-for-owner') }),
+        z.object({
+          ok: z.literal(false),
+          reason: z.enum(['too-many-for-owner', 'user-required']),
+        }),
       ]),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'protected', caller: 'required', systemCaller: true },
     ),
     /**
      * Fetch an image from an https URL and store it staged. Only https, to a public address:
@@ -81,11 +93,16 @@ export const artifactsCapability = {
       z.object({
         owner: ArtifactOwnerSchema,
         read: ArtifactReadPolicySchema,
-        createdBy: z.string().min(1),
         url: z.string().min(1).max(2048),
       }),
       ArtifactStoreResultSchema,
-      { kind: 'mutation', auth: 'admin', timeoutMs: 30_000 },
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        caller: 'required',
+        systemCaller: true,
+        timeoutMs: 30_000,
+      },
     ),
     /**
      * Take the body another addon offered over `ctx.peerBytes` (D613) and store it staged. The
@@ -110,11 +127,16 @@ export const artifactsCapability = {
       z.object({
         sourceId: ArtifactIdSchema,
         transform: ArtifactTransformSchema,
-        createdBy: z.string().min(1),
         read: ArtifactReadPolicySchema.optional(),
       }),
       ArtifactStoreResultSchema,
-      { kind: 'mutation', auth: 'admin', timeoutMs: 30_000 },
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        caller: 'required',
+        systemCaller: true,
+        timeoutMs: 30_000,
+      },
     ),
     /** The row of one artifact, or null for an unknown or malformed id. */
     describe: method(z.object({ id: z.string().min(1).max(64) }), ArtifactRowSchema.nullable(), {
@@ -123,7 +145,9 @@ export const artifactsCapability = {
     }),
     /**
      * Make `ids` the artifacts of `owner`: commit those, delete every other artifact of that owner
-     * record. Idempotent; an id owned by another record is skipped and never touched.
+     * record. Idempotent; an id owned by another record is skipped and never touched. A non-admin
+     * caller commits and deletes only the artifacts it created: the others of that record are
+     * left as they are, and a listed one of them is `skipped`.
      */
     setOwned: method(
       z.object({
@@ -136,7 +160,7 @@ export const artifactsCapability = {
         /** Listed ids that do not exist or belong to another owner record. */
         skipped: z.array(z.string()),
       }),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'protected', caller: 'required', systemCaller: true },
     ),
     /** Every artifact of one owner record, staged ones included. */
     listOwned: method(z.object({ owner: ArtifactOwnerSchema }), z.array(ArtifactRowSchema), {

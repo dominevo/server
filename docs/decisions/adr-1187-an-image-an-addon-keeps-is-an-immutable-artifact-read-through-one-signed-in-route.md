@@ -32,9 +32,11 @@ bits), one row naming its owner record, read policy and `staged | committed` sta
 hub-only `artifacts` capability's provider. Reads go through ONE route, `GET
 /addon/artifacts/a/<id>`, for any authenticated principal when the row says `signed-in` (a phone's
 device credential included), for the listed users when it says `users`, and always for an
-administrator; every refusal to read is the same `404 unknown`. Writes go only through the cap, all
-of whose methods are `admin` (an addon, never a person): a person's bytes arrive through a one-shot
-upload ticket bound to them. The owner record keeps only the id and reconciles it with `setOwned`.
+administrator; every refusal to read is the same `404 unknown`. Writes go through the cap and
+are allowed only to the artifact's creator or an administrator, decided from the caller the hub
+stamps (never a field of the call): the writing methods are `protected` so a signed-in person can
+use them from the app, an addon's own call is the system administrator, and a person's bytes
+arrive through a one-shot upload ticket bound to them. The owner record keeps only the id and reconciles it with `setOwned`.
 
 ## Consequences
 
@@ -51,5 +53,5 @@ upload ticket bound to them. The owner record keeps only the id and reconciles i
 
 Specs in `packages/system/src/builtins/artifacts/__tests__/` (read policy, uniform 404, device
 credential cannot write, id pattern before any path, setOwned scope, staged sweep, URL policy).
-`scripts/method-tier-baseline.json` pins every method as `admin`. Nothing else: an addon that
+`scripts/method-tier-baseline.json` pins the writing methods as `protected` and the rest as `admin`. Nothing else: an addon that
 serves its own image plane is caught by review only.

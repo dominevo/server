@@ -5,6 +5,7 @@ import { ARTIFACT_MAX_PER_OWNER, ARTIFACT_STAGED_TTL_MS, type ArtifactOwner } fr
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { normalizeImage } from '../artifact-image.js'
+import { SYSTEM_ACTOR } from '../artifact-service.js'
 import { imageOf, makeWorld, type World } from './support.js'
 
 const owner: ArtifactOwner = { addonId: 'core-notifier', kind: 'notify-group', recordId: 'g1' }
@@ -30,7 +31,7 @@ describe('setOwned', () => {
     const drop = await put(world, owner)
     const foreign = await put(world, other)
 
-    const result = await world.service.setOwned(owner, [keep, foreign])
+    const result = await world.service.setOwned(owner, [keep, foreign], SYSTEM_ACTOR)
 
     expect(result.committed).toEqual([keep])
     // An id of another record is skipped, not adopted and not deleted.
@@ -48,8 +49,8 @@ describe('setOwned', () => {
     const world = await makeWorld()
     const a = await put(world, owner)
     const keptElsewhere = await put(world, other)
-    expect((await world.service.setOwned(owner, [])).deleted).toBe(1)
-    expect((await world.service.setOwned(owner, [])).deleted).toBe(0)
+    expect((await world.service.setOwned(owner, [], SYSTEM_ACTOR)).deleted).toBe(1)
+    expect((await world.service.setOwned(owner, [], SYSTEM_ACTOR)).deleted).toBe(0)
     expect(await world.service.describe(a)).toBeNull()
     expect(await world.service.describe(keptElsewhere)).not.toBeNull()
   })
@@ -60,7 +61,7 @@ describe('the staged window', () => {
     const world = await makeWorld()
     const staged = await put(world, owner)
     const committed = await put(world, other)
-    await world.service.setOwned(other, [committed])
+    await world.service.setOwned(other, [committed], SYSTEM_ACTOR)
 
     world.clock += ARTIFACT_STAGED_TTL_MS - 1
     expect(await world.service.sweepStaged()).toBe(0)
@@ -101,7 +102,7 @@ describe('derive', () => {
 
     const derived = await world.service.derive({
       sourceId,
-      createdBy: 'u1',
+      actor: SYSTEM_ACTOR,
       transform: { kind: 'square-png', x: 0.1, y: 0, size: 0.5 },
     })
     expect(derived.ok).toBe(true)
@@ -123,7 +124,7 @@ describe('derive', () => {
     // A second crop of the same source is a second id.
     const again = await world.service.derive({
       sourceId,
-      createdBy: 'u1',
+      actor: SYSTEM_ACTOR,
       transform: { kind: 'square-png', x: 0.5, y: 0.2, size: 0.5 },
     })
     expect(again.ok && again.artifact.id).not.toBe(derived.artifact.id)
@@ -135,13 +136,13 @@ describe('derive', () => {
     expect(
       await world.service.derive({
         sourceId: 'art_AAAAAAAAAAAAAAAAAAAAAA',
-        createdBy: 'u1',
+        actor: SYSTEM_ACTOR,
         transform: { kind: 'square-png', x: 0, y: 0, size: 1 },
       }),
     ).toEqual({ ok: false, reason: 'unknown-source' })
     const tooBig = await world.service.derive({
       sourceId,
-      createdBy: 'u1',
+      actor: SYSTEM_ACTOR,
       transform: { kind: 'square-png', x: 0, y: 0, size: 1, maxBytes: 10 },
     })
     expect(tooBig).toMatchObject({ ok: false, reason: 'result-too-large' })

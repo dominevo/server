@@ -63,9 +63,18 @@ true`): a person's session, an administrator, or a phone's device credential (pl
 
 ## Who may call the cap, and who the owner is
 
-Every method is `admin`, so no person reaches the store: an addon calls it through `ctx.api` (the
-synthetic administrator an addon arrives as passes the gate). A person puts bytes in only through
-an upload ticket the owning addon hands them.
+The writing methods (`openUpload`, `importUrl`, `derive`, `setOwned`) are `protected` and take the
+hub-stamped caller (`caller: 'required'`, `systemCaller`): any signed-in person may call them from
+the app, and an addon's own call (it holds no session) is served as the system administrator.
+`importTicket`, `describe` and `listOwned` stay `admin`.
+
+**Owner or admin.** Every row records its creator (`createdBy`: the ticket's person, or the
+caller; a caller never supplies it). Changing or deleting an artifact is allowed only to its
+creator or an administrator, decided from the caller the hub stamped, never from a field of the
+call: another person's `setOwned` neither commits nor deletes the artifact (it is `skipped` when
+listed), and `derive` from it is refused `not-yours`. A non-admin's `openUpload` is always for
+themselves; an administrator or an addon names the person (`user-required` when it names none). A
+device credential reads and never changes: the call is refused. Reading is the row's policy alone.
 
 **The owner is claimed, not proven.** A cap provider learns a `CapCaller` (`userId`, `isAdmin`,
 `features`, `deviceBinding`) and never WHICH ADDON called: addon-to-addon calls carry no addon
@@ -90,10 +99,10 @@ decided by the row's read policy alone.
 
 | Method | What it does |
 | --- | --- |
-| `openUpload({ owner, read, userId })` | Mints a one-shot, 60 s ticket bound to `userId`. The person `PUT`s the raw image to `/addon/artifacts/a/upload/<ticket>` (not a device credential; 413 while streaming past 5 MB); the answer is the staged row's summary. |
-| `importUrl({ owner, read, createdBy, url })` | https only, port 443, no credentials in the URL. The target is resolved, every address judged (`judgeTarget` with `denyPrivate`: loopback, RFC 1918, link-local, CGNAT, unique-local, metadata, multicast are refused) and the connection goes to the pinned address. At most three redirects, each judged again; 10 s; 5 MB counted while streaming; `image/*` only. The URL is never stored. |
+| `openUpload({ owner, read, userId? })` | Mints a one-shot, 60 s ticket bound to the caller (an administrator or addon names `userId`). The person `PUT`s the raw image to `/addon/artifacts/a/upload/<ticket>` (not a device credential; 413 while streaming past 5 MB); the answer is the staged row's summary. |
+| `importUrl({ owner, read, url })` | https only, port 443, no credentials in the URL. The target is resolved, every address judged (`judgeTarget` with `denyPrivate`: loopback, RFC 1918, link-local, CGNAT, unique-local, metadata, multicast are refused) and the connection goes to the pinned address. At most three redirects, each judged again; 10 s; 5 MB counted while streaming; `image/*` only. The URL is never stored. |
 | `importTicket({ owner, read, createdBy, ticket })` | Takes a body another addon offered over `ctx.peerBytes`. The ticket is a bearer for one body on this host; a ticket from another node is refused by name (`cross-node`). |
-| `derive({ sourceId, transform, createdBy })` | A square PNG (`outputSize` 256, at most 512 KB) cut from a stored image by a normalised crop: `x`, `y` are fractions of the width and height, `size` a fraction of the shorter side. A NEW id; the source is untouched. |
+| `derive({ sourceId, transform })` | A square PNG (`outputSize` 256, at most 512 KB) cut from a stored image by a normalised crop: `x`, `y` are fractions of the width and height, `size` a fraction of the shorter side. A NEW id; the source is untouched. |
 
 ## Backups
 

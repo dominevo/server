@@ -8,6 +8,7 @@ import {
   type ArtifactRow,
   type ArtifactStoreResult,
   type ArtifactTransform,
+  type CapCaller,
   type IScopedLogger,
   type RecordKindHandle,
 } from '@dominevo/types'
@@ -32,6 +33,32 @@ export interface NewArtifact {
 
 export function newArtifactId(): string {
   return `art_${randomBytes(16).toString('base64url')}`
+}
+
+/** Who is changing artifacts: a person (or an addon acting as the system administrator). */
+export interface ArtifactActor {
+  readonly userId: string
+  readonly isAdmin: boolean
+}
+
+export const SYSTEM_ACTOR: ArtifactActor = { userId: 'system', isAdmin: true }
+
+/**
+ * The actor of a cap call, from the caller the HUB stamped. A call that carries none is an
+ * addon's own (`ctx.api` holds no session) and is the system administrator. A device credential
+ * only reads, so it is refused here, before anything is looked at.
+ */
+export function actorOf(caller: CapCaller | undefined): ArtifactActor {
+  if (caller === undefined) return SYSTEM_ACTOR
+  if (caller.deviceBinding !== undefined) {
+    throw new Error('a device credential reads artifacts, it never changes them')
+  }
+  return { userId: caller.userId, isAdmin: caller.isAdmin }
+}
+
+/** Changing or deleting an artifact: its creator, or an administrator. */
+export function mayChange(row: ArtifactRow, actor: ArtifactActor): boolean {
+  return actor.isAdmin || row.createdBy === actor.userId
 }
 
 function ownerWhere(owner: ArtifactOwner): Record<string, string> {
@@ -130,12 +157,18 @@ export class ArtifactService {
   async derive(input: {
     readonly sourceId: string
     readonly transform: ArtifactTransform
-    readonly createdBy: string
+    readonly actor: ArtifactActor
     readonly read?: ArtifactReadPolicy
   }): Promise<ArtifactStoreResult> {
     const source = await this.describe(input.sourceId)
     const bytes = source === null ? null : await this.deps.files.get(input.sourceId)
     if (source === null || bytes === null) return { ok: false, reason: 'unknown-source' }
+    if (!mayChange(source, input.actor)) {
+      this.deps.logger.info('artifact derive refused: not the creator', {
+        meta: { id: input.sourceId, userId: input.actor.userId },
+      })
+      return { ok: false, reason: 'not-yours' }
+    }
     const cut = await deriveSquarePng(bytes, input.transform)
     if (!cut.ok)
       return {
@@ -146,26 +179,30 @@ export class ArtifactService {
     return this.store({
       owner: source.owner,
       read: input.read ?? source.read,
-      createdBy: input.createdBy,
+      createdBy: input.actor.userId,
       image: cut.image,
     })
   }
 
   /**
    * Make `ids` the artifacts of `owner`: commit the listed ones that belong to it, delete every
-   * other artifact of that owner record. An id of another record is skipped, never touched.
+   * other artifact of that owner record. An id of another record is skipped, never touched. An
+   * actor who is not an administrator changes only what it created: another person's artifact of
+   * the record is neither committed nor deleted, and listing it is a skip.
    */
   setOwned(
     owner: ArtifactOwner,
     ids: readonly string[],
+    actor: ArtifactActor,
   ): Promise<{ committed: string[]; deleted: number; skipped: string[] }> {
     return this.exclusive(async () => {
       const held = await this.listOwned(owner)
+      const changeable = held.filter((row) => mayChange(row, actor))
       const keep = new Set(ids)
       const committed: string[] = []
       const skipped: string[] = []
       for (const id of keep) {
-        const row = held.find((candidate) => candidate.id === id)
+        const row = changeable.find((candidate) => candidate.id === id)
         if (row === undefined || !sameOwner(row.owner, owner)) {
           skipped.push(id)
           continue
@@ -177,7 +214,7 @@ export class ArtifactService {
         committed.push(id)
       }
       let deleted = 0
-      for (const row of held) {
+      for (const row of changeable) {
         if (keep.has(row.id)) continue
         await this.remove(row.id)
         deleted += 1

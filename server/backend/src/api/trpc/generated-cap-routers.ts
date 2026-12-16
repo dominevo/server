@@ -1291,7 +1291,7 @@ export function createCapRouter_artifacts(
   createRemoteProxy?: (capName: string, nodeId: string) => ArtifactsProvider | null,
 ) {
   return trpcRouter({
-    openUpload: adminProcedure
+    openUpload: protectedProcedure
       .input(artifactsCapability.methods.openUpload.input.loose())
       .output(artifactsCapability.methods.openUpload.output)
       .mutation(async ({ input, ctx }) => {
@@ -1300,7 +1300,7 @@ export function createCapRouter_artifacts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.openUpload(methodInput as any)
       }),
-    importUrl: adminProcedure
+    importUrl: protectedProcedure
       .input(artifactsCapability.methods.importUrl.input.loose())
       .output(artifactsCapability.methods.importUrl.output)
       .mutation(async ({ input, ctx }) => {
@@ -1318,7 +1318,7 @@ export function createCapRouter_artifacts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.importTicket(methodInput as any)
       }),
-    derive: adminProcedure
+    derive: protectedProcedure
       .input(artifactsCapability.methods.derive.input.loose())
       .output(artifactsCapability.methods.derive.output)
       .mutation(async ({ input, ctx }) => {
@@ -1336,7 +1336,7 @@ export function createCapRouter_artifacts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.describe(methodInput as any)
       }),
-    setOwned: adminProcedure
+    setOwned: protectedProcedure
       .input(artifactsCapability.methods.setOwned.input.loose())
       .output(artifactsCapability.methods.setOwned.output)
       .mutation(async ({ input, ctx }) => {
