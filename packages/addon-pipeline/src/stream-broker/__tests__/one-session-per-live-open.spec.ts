@@ -108,7 +108,10 @@ vi.mock('../webrtc/session.js', () => {
       return seen.rembKbps
     }
     readonly rtpPacketsSentTotal = 0
-    readonly sentVideoHistory = { bitsBetween: (): number => 0 }
+    readonly sentVideoHistory = {
+      // The broker sends 2000 kbps: kbps × ms = bits.
+      bitsBetween: (from: number, to: number): number => 2_000 * (to - from),
+    }
     setForceRelayOnly(): void {}
     onReceiverReport(cb: (s: { packetsLost: number; highestSequence: number }) => void): void {
       seen.rrCb = cb
@@ -370,7 +373,9 @@ describe('one WebRTC session per live open (D733)', () => {
   it('a probe does not raise a session whose receiver estimate is already below its rung (#1304)', async () => {
     setup('h264')
     const sessionId = await coldStart()
-    // low's rung is measured at 2000 kbps; the receiver sustains 1000.
+    // The session is sending 2000 kbps; the receiver sustains 1000. The ladder
+    // has to have seen the send rate first.
+    await vi.advanceTimersByTimeAsync(ADAPTIVE_TICK_MS)
     seen.rembKbps = 1_000
     expect(server.applyDownlinkProbe(sessionId, 11.1)).toMatchObject({
       outcome: 'held',
@@ -391,14 +396,14 @@ describe('one WebRTC session per live open (D733)', () => {
     high.emit('k8', true)
     expect(server.getSessionDebug(sessionId, Date.now()).servedTier).toBe('high')
 
-    seen.rembKbps = 800 // high's rung is 2000 kbps in this fixture
+    seen.rembKbps = 800 // the fixture sends 2000 kbps
     await vi.advanceTimersByTimeAsync(ADAPTIVE_CONFIG.rembStepDownMs + 2 * ADAPTIVE_TICK_MS)
     const stepped = vi
       .mocked(logger.info)
       .mock.calls.find(([msg]) => msg === 'adaptive: receiver estimate steps the session down a rung')
     expect(stepped?.[1]).toMatchObject({
       tags: { deviceId: 5 },
-      meta: { sessionId, deviceId: 5, rembKbps: 800, rungKbps: 2_000 },
+      meta: { sessionId, deviceId: 5, rembKbps: 800, sentKbps: 2_000 },
     })
     expect(server.getSessionDebug(sessionId, Date.now()).receiverEstimateKbps).toBe(800)
     // The burst that put it on high must not put it back there.

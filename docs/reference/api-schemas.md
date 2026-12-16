@@ -10483,7 +10483,7 @@ Enum: `"no-client-candidates" \| "remote-no-turn" \| "lan-udp-blocked" \| "udp-b
 
 ### `WebrtcLadderDecisionSchema`
 
-- `cause`: `"loss" \| "stall" \| "healthy"`
+- `cause`: `"loss" \| "stall" \| "healthy" \| "remb"`
 - `tier`: `CamProfileSchema \| null`
 - `forcedTranscodeDown`: `boolean`
 - `lossRatio`: `number \| null`
@@ -10523,6 +10523,7 @@ Enum: `"lan" \| "remote" \| "unknown"`
 - `tierFailures`: `WebrtcTierFailureSchema[]`
 - `upgradeCount`: `number \| null`
 - `climbHold?`: `WebrtcClimbHoldSchema \| null`
+- `receiverEstimateKbps?`: `number \| null`
 
 ### `WebrtcStreamChoiceSchema`
 

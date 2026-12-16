@@ -6135,7 +6135,7 @@
 
 ### `webrtc-session` → `webrtcSession.*`
 
-- **Source:** `packages/types/src/capabilities/webrtc-session.cap.ts:317`
+- **Source:** `packages/types/src/capabilities/webrtc-session.cap.ts:323`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `server-provided` · preferredProvider: `stream-broker` · deviceTypes: `camera`
 - **Archetypes:** wrapper(defaultActive)
 - **Provider interface:** `IWebrtcSessionProvider`

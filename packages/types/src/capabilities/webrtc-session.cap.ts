@@ -118,8 +118,9 @@ export type WebrtcStreamChoice = z.infer<typeof WebrtcStreamChoiceSchema>
  */
 export const WebrtcLadderDecisionSchema = z.object({
   /** `loss` — RTCP / client-reported packet loss; `stall` — the picture
-   *  stopped moving; `healthy` — a promotion. */
-  cause: z.enum(['loss', 'stall', 'healthy']),
+   *  stopped moving; `healthy` — a promotion; `remb` — the receiver's own
+   *  bandwidth estimate stayed below the bitrate sent. */
+  cause: z.enum(['loss', 'stall', 'healthy', 'remb']),
   /** The rung the ladder moved TO. Null for a move that changed no rung
    *  (an MTU reduction, a forced transcode-down at the bottom). */
   tier: CamProfileSchema.nullable(),
@@ -162,6 +163,7 @@ export const WEBRTC_CLIMB_HOLD_CODES = [
   'no-evidence',
   'warming',
   'cooldown',
+  'receiver-estimate',
   'capacity',
   'try-unclean',
   'try-backoff',
@@ -178,7 +180,7 @@ export const WebrtcClimbHoldSchema = z.object({
   /** `stall-building` — the client receives ≪ what is sent; `delivery` — the
    *  current rung is not landing whole; `no-evidence` — no receiver feedback;
    *  `warming` — healthy, accumulating the streak; `cooldown` — too soon after
-   *  a change; `capacity` — a MEASURED probe below the next rung's bar;
+   *  a change; `receiver-estimate` — a REMB step-down is being held; `capacity` — a MEASURED probe below the next rung's bar;
    *  `try-unclean` — no capacity evidence, and the path is not clean enough to
    *  try; `try-backoff` — a try reverted, waiting out its backoff; `trial` —
    *  this rung IS a try, reverting if it does not land; `suspended` —

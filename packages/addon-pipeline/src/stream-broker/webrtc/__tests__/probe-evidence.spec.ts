@@ -77,6 +77,8 @@ describe('wireLadderCause — the wire enum predates the try-climb', () => {
       causeDetail: 'trial-revert',
     })
     expect(wireLadderCause(decision('healthy', 0), 6_000)).toEqual({ cause: 'healthy' })
+    // A receiver-estimate step-down is not loss, and the wire must not say so.
+    expect(wireLadderCause(decision('remb', 0), 6_000)).toEqual({ cause: 'remb' })
   })
 })
 

@@ -39,14 +39,14 @@ export interface LadderDecision {
   readonly stall: StallEvidence
   /** A promotion made WITHOUT capacity evidence — a try, reverted fast if it does not land. */
   readonly trial: boolean
-  /** The receiver's estimate against the rung it was judged on; null unless `cause` is `remb`. */
+  /** The receiver's estimate against the send rate it was judged on; null unless `cause` is `remb`. */
   readonly receiver: ReceiverEvidence | null
 }
 
-/** What a REMB step-down rests on, kbps. */
+/** What a REMB step-down rests on, kbps: the receiver's estimate against what was SENT. */
 export interface ReceiverEvidence {
   readonly rembKbps: number
-  readonly rungKbps: number
+  readonly sentKbps: number
 }
 
 /**
@@ -58,8 +58,7 @@ export interface ReceiverEvidence {
  * ("tried mid, reverted: delivery 0.60").
  */
 export function wireLadderCause(decision: LadderDecision, stallConfirmMs: number): WireLadderCause {
-  // The wire enum has no `remb`: undelivered capacity is what loss reads as.
-  if (decision.cause === 'remb') return { cause: 'loss' }
+  if (decision.cause === 'remb') return { cause: 'remb' }
   if (decision.cause !== 'trial-revert') return { cause: decision.cause }
   return {
     cause: decision.stall.stalledForMs >= stallConfirmMs ? 'stall' : 'loss',
@@ -69,7 +68,7 @@ export function wireLadderCause(decision: LadderDecision, stallConfirmMs: number
 
 /** A cause as the wire carries it: the legacy enum, plus the finer name when there is one. */
 export interface WireLadderCause {
-  readonly cause: 'loss' | 'stall' | 'healthy'
+  readonly cause: 'loss' | 'stall' | 'healthy' | 'remb'
   readonly causeDetail?: 'trial-revert'
 }
 
@@ -117,9 +116,9 @@ export interface AdaptiveControllerConfig
   readonly tryBackoffBaseMs: number
   /** Backoff ceiling. 600 000 ms — a link that keeps failing is retried every 10 min. */
   readonly tryBackoffMaxMs: number
-  /** Step down when REMB is below this fraction of the current rung's bitrate. 0.8. */
+  /** Step down when REMB is below this fraction of the bitrate SENT in the window. 0.8. */
   readonly rembStepDownRatio: number
-  /** REMB at or above this fraction of the rung resets the step-down window. 0.95. */
+  /** REMB at or above this fraction of the sent bitrate resets the step-down window. 0.95. */
   readonly rembClearRatio: number
   /** How long REMB must stay below the step-down bar. 10 000 ms. */
   readonly rembStepDownMs: number
@@ -221,6 +220,7 @@ export class AdaptiveController {
   private hold: ClimbHold | null = null
   /** When REMB first read below the step-down bar; null = not below. */
   private rembLowSince: number | null = null
+  private sentKbps: number | null = null
   /** The rung a REMB step-down left, and until when it may not be re-entered. */
   private rembLeft: { readonly tier: Tier; readonly until: number } | null = null
 
@@ -332,6 +332,21 @@ export class AdaptiveController {
     return this.rembLeft !== null && now < this.rembLeft.until ? this.rembLeft.tier : null
   }
 
+  /**
+   * The bitrate this session actually SENT over the last delivery window, kbps
+   * (null = unknown). The step-down compares REMB against THIS, never against
+   * the rung's nominal or lifetime-average rate: a static scene sends far less
+   * than its rung, and a REMB limited by that low send rate proves nothing.
+   */
+  onSendRate(kbps: number | null): void {
+    this.sentKbps = kbps !== null && Number.isFinite(kbps) && kbps > 0 ? kbps : null
+  }
+
+  /** The send rate last reported through {@link onSendRate}; null = unknown. */
+  get sendRateKbps(): number | null {
+    return this.sentKbps
+  }
+
   /** The receiver's latest estimate, kbps; null = none. */
   get receiverEstimateKbps(): number | null {
     return this.capacity.rembKbps
@@ -418,26 +433,26 @@ export class AdaptiveController {
 
   /**
    * Step ONE rung down when the receiver's estimate has stayed below the
-   * current rung's bitrate for `rembStepDownMs`. REMB is only trusted as
-   * evidence AGAINST room when it sits under what is being SENT (a REMB capped
+   * bitrate actually SENT for `rembStepDownMs`. REMB is only trusted as
+   * evidence AGAINST room when it sits under what is being sent (a REMB capped
    * by a low send rate proves nothing, and the bottom rung has nowhere to go).
    * Returns true when it moved the ladder.
    */
   private judgeRembStepDown(now: number): boolean {
     const cfg = this.opts.config
     const remb = this.capacity.rembKbps
-    const rung = this.opts.expectedTierKbps?.(this.tier) ?? null
+    const sent = this.sentKbps
     const idx = TIER_ORDER.indexOf(this.tier)
     const lower = idx < TIER_ORDER.length - 1 ? (TIER_ORDER[idx + 1] ?? null) : null
-    if (remb === null || rung === null || rung <= 0 || lower === null) {
+    if (remb === null || sent === null || lower === null) {
       this.rembLowSince = null
       return false
     }
-    if (remb >= rung * cfg.rembClearRatio) {
+    if (remb >= sent * cfg.rembClearRatio) {
       this.rembLowSince = null
       return false
     }
-    if (remb >= rung * cfg.rembStepDownRatio) return false
+    if (remb >= sent * cfg.rembStepDownRatio) return false
     this.rembLowSince ??= now
     if (now - this.rembLowSince < cfg.rembStepDownMs) return false
     const failed = this.tier
@@ -449,7 +464,7 @@ export class AdaptiveController {
     this.transcodeEngaged = false
     this.opts.onSwitchTier(lower, {
       ...this.decisionAt(now, 'remb'),
-      receiver: { rembKbps: remb, rungKbps: rung },
+      receiver: { rembKbps: remb, sentKbps: sent },
     })
     this.commitChange(now)
     this.healthySince = now
@@ -477,6 +492,7 @@ export class AdaptiveController {
     const clockRunning =
       code === 'warming' ||
       code === 'cooldown' ||
+      code === 'receiver-estimate' ||
       code === 'capacity' ||
       code === 'try-unclean' ||
       code === 'try-backoff'
@@ -659,7 +675,7 @@ export class AdaptiveController {
       // A receiver that just could not sustain the rung above is not offered it
       // again on a good-looking number until the hold has run.
       this.healthySince = now
-      this.setHold('cooldown', now)
+      this.setHold('receiver-estimate', now)
       return
     }
     if (capacity.kind === 'probe-short') {

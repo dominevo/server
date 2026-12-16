@@ -945,6 +945,16 @@ These are all field-learned; each cost a debugging session.
   replays that GOP (`AdaptiveSession.switchLiveSource`). Anything else — a
   different codec (camera 106), a transcode, recorded mode, no keyframe in
   8 s — is the old close-and-recreate re-offer, logged with its `reason`.
+- **A burst probe never outranks what the receiver sustains** (planning#1304).
+  The viewer's 1 MiB probe only ever raises; a receiver whose REMB stays under
+  0.8 × the bitrate the session actually SENT (the delivery-window send rate,
+  never the rung's nominal or lifetime rate, so a static scene's low REMB does
+  not count) for 10 s is stepped down one rung through the same
+  `switchSessionTier` path (cause `remb`, hold `receiver-estimate`; log
+  `adaptive: receiver estimate steps the session down a rung`). That rung is
+  not re-climbed, and `applyDownlinkProbe` holds (`receiver-estimate-ceiling` /
+  `receiver-estimate-below-send`), for 60 s. REMB alone never reduces MTU or
+  transcodes at the bottom rung. `getSessionDebug` carries `receiverEstimateKbps`.
 - **The ladder judges DELIVERY, never an absolute kbps floor**
   ([D635](../decisions/adr-0635-the-adaptive-ladder-judges-delivery-not-an-absolute-rate.md)).
   A 41 kbps sub stream with a 4 s IDR alternates ~250/~40 kbps in 2 s client

@@ -16,6 +16,7 @@ import type { WebrtcClimbHold, WebrtcClimbHoldCode, WebrtcTryBlocker } from '@do
  * - `no-evidence` — no receiver feedback in the loss window: silence is not health.
  * - `warming` — healthy, and accumulating the streak the next rung needs.
  * - `cooldown` — too soon after the last change.
+ * - `receiver-estimate` — the receiver's own estimate (REMB) just forced a step down; held for `rembClimbHoldMs`.
  * - `capacity` — a MEASURED probe is below the next rung's bar.
  * - `try-unclean` — no capacity evidence, and the path is not clean enough to try.
  * - `try-backoff` — a try reverted; waiting out its exponential backoff.
@@ -122,6 +123,8 @@ export function describeClimbHold(h: ClimbHold): string {
       return `climbing: healthy ${seconds(h.healthyForMs ?? 0)} of ${seconds(h.requiredHealthyMs ?? 0)} before ${h.nextTier}`
     case 'cooldown':
       return 'held: too soon after the last change'
+    case 'receiver-estimate':
+      return 'held: the receiver could not sustain the rung above (REMB below the send rate)'
     case 'capacity':
       return `held: probe ${kbps(h.probeKbps)}, ${h.capacityKbps === null ? 'no REMB' : `REMB ${kbps(h.capacityKbps)}`} < ${barPart(h)}`
     case 'try-unclean':

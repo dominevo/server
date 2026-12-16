@@ -87,6 +87,12 @@ playback restarts a running trial.
 60 s, tagged `{ deviceId }`. A reverted try is carried on the wire as
 `stall`/`loss` with `causeDetail: 'trial-revert'`.
 
+**Amendment (planning#1304): the receiver's estimate steps DOWN.** REMB is no
+longer only evidence for room: below 0.8 × the bitrate actually sent for 10 s it
+steps the session one rung down (cause `remb`, now a value of the wire `cause`
+enum; hold `receiver-estimate` for 60 s, during which the viewer's probe cannot
+raise the session either).
+
 **Probe.** 1 MiB of random bytes, `compress: false`, timed from its first body
 byte, run after the session's first decoded frame, single-flight app-wide, never
 on a renegotiation (the cached value only). It requires a session (Bearer or

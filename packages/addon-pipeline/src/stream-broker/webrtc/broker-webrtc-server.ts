@@ -3357,7 +3357,7 @@ export class BrokerWebrtcServer {
               deviceId,
               tier,
               rembKbps: decision.receiver.rembKbps,
-              rungKbps: decision.receiver.rungKbps,
+              sentKbps: decision.receiver.sentKbps,
               stepDownRatio: ADAPTIVE_CONFIG.rembStepDownRatio,
               sustainedMs: ADAPTIVE_CONFIG.rembStepDownMs,
               holdMs: ADAPTIVE_CONFIG.rembClimbHoldMs,
@@ -3547,6 +3547,11 @@ export class BrokerWebrtcServer {
       }),
       now,
     )
+    const sendWindowMs = deliveryWindowMs(
+      this.brokerIdrIntervalMs(entry.brokerId),
+      ADAPTIVE_DELIVERY_CONFIG,
+    )
+    controller.onSendRate(history.bitsBetween(now - sendWindowMs, now) / sendWindowMs)
     const probe = this.deviceProbe.get(deviceId, now)
     controller.onCapacity({
       rembKbps: entry.session.receiverEstimateKbps(now),
@@ -3607,7 +3612,7 @@ export class BrokerWebrtcServer {
       return held('receiver-estimate-ceiling')
     }
     const remb = entry.session.receiverEstimateKbps(now)
-    const currentKbps = this.expectedTierKbps(deviceId, current)
+    const currentKbps = controller.sendRateKbps
     if (remb !== null && currentKbps !== null && remb < currentKbps * ADAPTIVE_CONFIG.rembStepDownRatio) {
       return held('receiver-estimate-below-send')
     }
