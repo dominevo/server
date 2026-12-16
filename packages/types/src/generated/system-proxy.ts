@@ -14,6 +14,7 @@ import type { addonWidgetsCapability } from '../capabilities/addon-widgets.cap.j
 import type { aiActionsCapability } from '../capabilities/ai-actions.cap.js'
 import type { alertsCapability } from '../capabilities/alerts.cap.js'
 import type { appsCapability } from '../capabilities/apps.cap.js'
+import type { artifactsCapability } from '../capabilities/artifacts.cap.js'
 import type { audioAnalyzerCapability } from '../capabilities/audio-analyzer.cap.js'
 import type { audioCodecCapability } from '../capabilities/audio-codec.cap.js'
 import type { auditCapability } from '../capabilities/audit.cap.js'
@@ -108,6 +109,7 @@ export interface SystemProxy {
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'getNavBadges'>
+  readonly artifacts: Pick<InferProvider<typeof artifactsCapability>, 'openUpload' | 'importUrl' | 'importTicket' | 'derive' | 'describe' | 'setOwned' | 'listOwned'>
   readonly audioAnalyzer: Pick<InferProvider<typeof audioAnalyzerCapability>, 'analyseChunk' | 'classify' | 'attachDevice' | 'isReady' | 'dispose' | 'reprobeAudioEngine'>
   readonly audioCodec: Pick<InferProvider<typeof audioCodecCapability>, 'listSupportedCodecs' | 'canHandle' | 'createDecodeSession' | 'createEncodeSession' | 'closeSession' | 'pushEncodedFrame' | 'pullPcm' | 'pushPcm' | 'pullEncoded' | 'flushEncode' | 'listActiveSessions'>
   readonly audit: Pick<InferProvider<typeof auditCapability>, 'list'>
@@ -288,6 +290,16 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const appsInterface = {
     listApps: (input?: unknown) => dispatch('apps', 'listApps', 'query', input),
     getNavBadges: (input?: unknown) => dispatch('apps', 'getNavBadges', 'query', input),
+  }
+
+  const artifactsInterface = {
+    openUpload: (input?: unknown) => dispatch('artifacts', 'openUpload', 'mutation', input),
+    importUrl: (input?: unknown) => dispatch('artifacts', 'importUrl', 'mutation', input),
+    importTicket: (input?: unknown) => dispatch('artifacts', 'importTicket', 'mutation', input),
+    derive: (input?: unknown) => dispatch('artifacts', 'derive', 'mutation', input),
+    describe: (input?: unknown) => dispatch('artifacts', 'describe', 'query', input),
+    setOwned: (input?: unknown) => dispatch('artifacts', 'setOwned', 'mutation', input),
+    listOwned: (input?: unknown) => dispatch('artifacts', 'listOwned', 'query', input),
   }
 
   const audioAnalyzerInterface = {
@@ -1395,6 +1407,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     aiActions: aiActionsInterface,
     alerts: alertsInterface,
     apps: appsInterface,
+    artifacts: artifactsInterface,
     audioAnalyzer: audioAnalyzerInterface,
     audioCodec: audioCodecInterface,
     audit: auditInterface,

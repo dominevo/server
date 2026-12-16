@@ -5,7 +5,7 @@
  * `ALL_CAPABILITY_DEFINITIONS` (the whole Zod schema graph, ~+100 MB heap per
  * runner). See docs/decisions/adr-0028.md.
  *
- * Coverage: 1 advance-derived caps, 92 caps with 530 state leaves, 17 caps with a declared method timeout.
+ * Coverage: 1 advance-derived caps, 92 caps with 530 state leaves, 18 caps with a declared method timeout.
  */
 
 /** A bindable scalar in a capability's runtime state. */
@@ -42,6 +42,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "ambient-light-sensor",
   "app-source",
   "apps",
+  "artifacts",
   "audio-analysis",
   "audio-analyzer",
   "audio-codec",
@@ -472,6 +473,7 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
   Record<string, Readonly<Record<string, number>>>
 > = Object.freeze({
   "actions": { "run": 3630000 },
+  "artifacts": { "derive": 30000, "importTicket": 30000, "importUrl": 30000 },
   "audio-analyzer": { "classify": 30000 },
   "custom-model-registry": { "importModelBundle": 1800000 },
   "database-snapshot": { "writeSnapshot": 1800000 },

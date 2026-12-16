@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1805 method paths across 245 capabilities.
+ * Coverage: 1812 method paths across 246 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -108,6 +108,13 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'apps.getNavBadges': { capName: "apps", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'apps.listApps': { capName: "apps", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'appSource.listApps': { capName: "app-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'artifacts.derive': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'artifacts.describe': { capName: "artifacts", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'artifacts.importTicket': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'artifacts.importUrl': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'artifacts.listOwned': { capName: "artifacts", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'artifacts.openUpload': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'artifacts.setOwned': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'audioAnalysis.applyDeviceSettingsPatch': { capName: "audio-analysis", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'audioAnalysis.getDeviceLiveContribution': { capName: "audio-analysis", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'audioAnalysis.getDeviceSettingsContribution': { capName: "audio-analysis", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
@@ -1852,6 +1859,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "ambient-light-sensor",
   "app-source",
   "apps",
+  "artifacts",
   "audio-analysis",
   "audio-analyzer",
   "audio-codec",
@@ -2217,6 +2225,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "alerts",
   "app-source",
   "apps",
+  "artifacts",
   "audio-analyzer",
   "audio-codec",
   "audit",

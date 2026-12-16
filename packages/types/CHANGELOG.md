@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App push contract: rule buttons are codes, media and live view are addressed by delivery id for the device credential; signed links for app pushes are gone
 - A notifier group member no longer has a content filter (event kinds / classes); every member receives what its other conditions allow
 - A send result can report 'skipped' (accepted, deliberately not sent); the personal-device-app capability gains listMyGroups and setGroupMute; the mute interpreter is shared as muteAt
+- New artifacts capability and artifact types: the protected image store addons keep a record's images in (admin-only methods, ids, read policy)
 
 ## [0.1.95] - 2026-12-16
 

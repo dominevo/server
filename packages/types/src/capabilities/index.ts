@@ -3591,6 +3591,7 @@ export {
   LockUserSchema,
   lockCredentialsCapability,
 } from './lock-credentials.cap.js'
+export { type IArtifactsProvider, artifactsCapability } from './artifacts.cap.js'
 export {
   type GuestAccessRefusal,
   type GuestAccessResult,
@@ -4797,6 +4798,7 @@ import type { localNetworkCapability } from './local-network.cap.js'
 import type { lockControlCapability } from './lock-control.cap.js'
 import type { lockCredentialsCapability } from './lock-credentials.cap.js'
 import type { lockGuestAccessCapability } from './lock-guest-access.cap.js'
+import type { artifactsCapability } from './artifacts.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
 import type { logChannelsCapability } from './log-channels.cap.js'
 import type { logDestinationCapability } from './log-destination.cap.js'
@@ -5032,6 +5034,7 @@ type AnyCapability =
   | typeof lockControlCapability
   | typeof lockCredentialsCapability
   | typeof lockGuestAccessCapability
+  | typeof artifactsCapability
   | typeof powerSourceCapability
   | typeof vacuumControlCapability
   | typeof petFeederCapability

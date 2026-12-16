@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 245 caps (116 device, 129 system).
+ * `*.cap.ts` (D1050): 246 caps (116 device, 130 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -7763,6 +7763,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   'apps': {
     scope: 'system',
     notOperatorFacing: 'admin UI plumbing — pages, widgets and routes, not something a device does',
+  },
+  'artifacts': {
+    scope: 'system',
+    notOperatorFacing: 'the protected byte store addons keep images in; no screen of its own',
   },
   'audio-analyzer': {
     scope: 'system',

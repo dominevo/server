@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1790 of 1805 methods.
+ * Coverage: 1797 of 1812 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -90,6 +90,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "alerts.markRead": "Mark one alert as read.",
   "alerts.update": "Change fields of an existing alert.",
   "ambientLightSensor.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "artifacts.derive": "Cut a NEW artifact from a stored one (a square PNG of a crop). The source is untouched; the result is staged, under the source's owner and read policy unless read says otherwise.",
+  "artifacts.describe": "The row of one artifact, or null for an unknown or malformed id.",
+  "artifacts.importTicket": "Take the body another addon offered over ctx.peerBytes (D613) and store it staged. The ticket is a one-shot bearer for a body on this host: a ticket minted on another node is refused by name.",
+  "artifacts.importUrl": "Fetch an image from an https URL and store it staged. Only https, to a public address: loopback, private, link-local, shared (CGNAT) and metadata ranges are refused, at most three redirects are followed and each hop is judged again, 10 s, 5 MB, image/* only. The URL is never stored.",
+  "artifacts.listOwned": "Every artifact of one owner record, staged ones included.",
+  "artifacts.openUpload": "Hand out a one-shot upload ticket (60 s) for one person: PUT /addon/artifacts/a/upload/<ticket> with the raw image as the body, by that person's session (never a device credential), stores a staged artifact for owner and answers its row.",
+  "artifacts.setOwned": "Make ids the artifacts of owner: commit those, delete every other artifact of that owner record. Idempotent; an id owned by another record is skipped and never touched.",
   "audioAnalysis.applyDeviceSettingsPatch": "Apply a partial settings patch to one device through this capability's provider.",
   "audioAnalysis.getDeviceLiveContribution": "The live controls and readouts this capability contributes to a device's detail page; null when none.",
   "audioAnalysis.getDeviceSettingsContribution": "The settings form this capability contributes to a device's Config tab, with current values; null when none.",

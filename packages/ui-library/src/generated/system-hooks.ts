@@ -251,6 +251,27 @@ export const useAppsListApps: typeof trpc.apps.listApps.useQuery = /*#__PURE__*/
 /** Generated alias around `trpc.apps.getNavBadges.useQuery`. */
 export const useAppsGetNavBadges: typeof trpc.apps.getNavBadges.useQuery = /*#__PURE__*/ alias(() => trpc.apps.getNavBadges.useQuery)
 
+/** Generated alias around `trpc.artifacts.openUpload.useMutation`. */
+export const useArtifactsOpenUpload: typeof trpc.artifacts.openUpload.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.openUpload.useMutation)
+
+/** Generated alias around `trpc.artifacts.importUrl.useMutation`. */
+export const useArtifactsImportUrl: typeof trpc.artifacts.importUrl.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.importUrl.useMutation)
+
+/** Generated alias around `trpc.artifacts.importTicket.useMutation`. */
+export const useArtifactsImportTicket: typeof trpc.artifacts.importTicket.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.importTicket.useMutation)
+
+/** Generated alias around `trpc.artifacts.derive.useMutation`. */
+export const useArtifactsDerive: typeof trpc.artifacts.derive.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.derive.useMutation)
+
+/** Generated alias around `trpc.artifacts.describe.useQuery`. */
+export const useArtifactsDescribe: typeof trpc.artifacts.describe.useQuery = /*#__PURE__*/ alias(() => trpc.artifacts.describe.useQuery)
+
+/** Generated alias around `trpc.artifacts.setOwned.useMutation`. */
+export const useArtifactsSetOwned: typeof trpc.artifacts.setOwned.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.setOwned.useMutation)
+
+/** Generated alias around `trpc.artifacts.listOwned.useQuery`. */
+export const useArtifactsListOwned: typeof trpc.artifacts.listOwned.useQuery = /*#__PURE__*/ alias(() => trpc.artifacts.listOwned.useQuery)
+
 /** Generated alias around `trpc.audioAnalysis.resolveDeviceSettings.useQuery`. */
 export const useAudioAnalysisResolveDeviceSettings: typeof trpc.audioAnalysis.resolveDeviceSettings.useQuery = /*#__PURE__*/ alias(() => trpc.audioAnalysis.resolveDeviceSettings.useQuery)
 

@@ -270,6 +270,7 @@ export {
 } from './interfaces/config-ui-secrets.js'
 export * from './keychain/index.js'
 export * from './records/index.js'
+export * from './artifacts/index.js'
 export * from './audit/device-principal.js'
 export * from './audit/device-transition.js'
 export * from './audit/device-lock-operation.js'
