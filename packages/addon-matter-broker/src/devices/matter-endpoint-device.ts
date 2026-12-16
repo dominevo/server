@@ -365,29 +365,48 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
     // "locked") is a memory, not a fact, and must not be presented as one.
     this.presenceUnsub = matterNodes.onNodePresence((brokerId, nodeId, online) => {
       if (brokerId !== this.brokerId || nodeId !== this.nodeId) return
-      // Unknown (first contact still running) changes nothing: the presumption stays.
-      if (online === null) return
-      // A reachable node is not a lock reading: while the lock has no
-      // LockState, an online event must not end the presumption (an offline
-      // event always applies). Returning from offline restores the presumed
-      // status, not a plain `online: true`.
-      if (online && this.caps.includes('lock-control') && !this.lockReadSeen) {
-        this.ctx.logger.debug('Matter lock presence online ignored: no LockState read yet', {
-          tags: { deviceId: this.id },
-        })
-        if (this.online === false) {
-          this.runtimeState.setCapState('device-status', {
-            online: true,
-            lastChangedAt: Date.now(),
-            unknown: true,
-          })
-        }
-        return
-      }
-      // The first real answer always lands, even when it equals the presumed value.
-      if (this.online !== online || !this.presenceResolved) this.markOnline(online)
-      this.presenceResolved = true
+      this.applyPresence(online)
     })
+    // A presence event fired between construction and this registration had no listener:
+    // apply the CURRENT presence through the same path (the lock gate included) instead of
+    // waiting for the next reconcile (planning#1303).
+    const current = matterNodes.getNode(this.brokerId, this.nodeId)?.online
+    if (typeof current === 'boolean') {
+      const before = this.online
+      this.applyPresence(current)
+      if (this.online !== before) {
+        this.ctx.logger.info('Matter endpoint presence replayed on activate', {
+          tags: { deviceId: this.id },
+          meta: { online: current },
+        })
+      }
+    }
+  }
+
+  /** The one place a node presence answer lands: the listener and the activate replay. */
+  private applyPresence(online: boolean | null): void {
+    // Unknown (first contact still running) changes nothing: the presumption stays.
+    if (online === null) return
+    // A reachable node is not a lock reading: while the lock has no
+    // LockState, an online event must not end the presumption (an offline
+    // event always applies). Returning from offline restores the presumed
+    // status, not a plain `online: true`.
+    if (online && this.caps.includes('lock-control') && !this.lockReadSeen) {
+      this.ctx.logger.debug('Matter lock presence online ignored: no LockState read yet', {
+        tags: { deviceId: this.id },
+      })
+      if (this.online === false) {
+        this.runtimeState.setCapState('device-status', {
+          online: true,
+          lastChangedAt: Date.now(),
+          unknown: true,
+        })
+      }
+      return
+    }
+    // The first real answer always lands, even when it equals the presumed value.
+    if (this.online !== online || !this.presenceResolved) this.markOnline(online)
+    this.presenceResolved = true
   }
 
   override async removeDevice(): Promise<void> {

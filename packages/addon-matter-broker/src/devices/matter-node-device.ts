@@ -123,9 +123,25 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
     })
     this.presenceUnsub = matterNodes.onNodePresence((brokerId, nodeId, online) => {
       if (brokerId !== this.brokerId || nodeId !== this.nodeId) return
-      if (online === null) return
-      if (this.online !== online) this.markOnline(online)
+      this.applyPresence(online)
     })
+    // A presence event fired between construction and this registration had no listener:
+    // apply the CURRENT presence through the same path instead of waiting for the next
+    // reconcile (planning#1303).
+    const current = matterNodes.getNode(this.brokerId, this.nodeId)?.online
+    if (typeof current === 'boolean' && this.online !== current) {
+      this.ctx.logger.info('Matter node presence replayed on activate', {
+        tags: { deviceId: this.id },
+        meta: { online: current },
+      })
+      this.applyPresence(current)
+    }
+  }
+
+  /** The one place a node presence answer lands. Unknown (`null`) changes nothing. */
+  private applyPresence(online: boolean | null): void {
+    if (online === null) return
+    if (this.online !== online) this.markOnline(online)
   }
 
   override async removeDevice(): Promise<void> {
