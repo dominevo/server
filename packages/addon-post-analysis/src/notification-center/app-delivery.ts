@@ -14,13 +14,31 @@ import {
   deliveryMediaPaths,
 } from './delivery-index.js'
 
+/** The code of a rule button: the grant id, the last path segment of its link (query dropped). */
+export function actionCodeOfUrl(url: string): string | null {
+  const path = url.split('?')[0] ?? ''
+  const last = path.split('/').filter((segment) => segment.length > 0).pop()
+  if (last === undefined) return null
+  try {
+    return decodeURIComponent(last)
+  } catch {
+    return null
+  }
+}
+
 interface NamedAttachment {
   readonly mediaType: 'image' | 'gif' | 'video' | 'audio' | 'live-grant'
   readonly url?: string
 }
 
 export function nameMediaByDelivery<
-  N extends { readonly attachments?: readonly (NamedAttachment & object)[] },
+  N extends {
+    readonly attachments?: readonly (NamedAttachment & object)[]
+    readonly actions?: readonly {
+      readonly url?: string
+      readonly unlock?: { readonly url: string }
+    }[]
+  },
 >(input: {
   readonly deliveryId: string
   readonly ownerUserId: string
@@ -60,6 +78,11 @@ export function nameMediaByDelivery<
     ownerUserId: input.ownerUserId,
     cameraDeviceId: input.cameraDeviceId,
     media,
+    actionCodes: (input.notification.actions ?? []).flatMap((action) => {
+      const url = action.unlock?.url ?? action.url
+      const code = url === undefined ? null : actionCodeOfUrl(url)
+      return code === null ? [] : [code]
+    }),
   })
   return { ...input.notification, attachments }
 }

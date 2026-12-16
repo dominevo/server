@@ -12,6 +12,7 @@ import {
 import type {
   AddonContext,
   AddonDataPlaneHandle,
+  DataPlaneHandler,
   AddonInitResult,
   AddRetrainFrameFromRecordingResult,
   AudioEvent,
@@ -162,6 +163,11 @@ import {
   DELIVERY_MEDIA_PREFIX,
   createDeliveryMediaHandler,
 } from '../notification-center/delivery-media-plane.js'
+import {
+  LIVE_EXCHANGE_PREFIX,
+  createLiveExchangeHandler,
+} from '../notification-center/live-exchange-plane.js'
+import { RULE_ACTION_PREFIX, createRuleActionHandler } from '../notification-center/rule-action-plane.js'
 import { NcArtifactReadPlane } from '../notification-center/artifact-read-plane.js'
 import { ARTIFACTS_MEDIA_LOCATION, NcArtifactStore } from '../notification-center/artifact-store.js'
 import { type ArtifactEndpoint, pickArtifactBaseUrl } from '../notification-center/artifact-url.js'
@@ -1950,6 +1956,7 @@ export default class PipelineAnalyticsAddon
                 expMs,
               })
             }
+      await this.serveNcDeviceCredentialPlanes(center)
       this.ctx.logger.info('nc-action data-plane served', {
         meta: { served: served !== null },
       })
@@ -1959,6 +1966,51 @@ export default class PipelineAnalyticsAddon
       })
     }
   }
+
+  /**
+   * The two routes a phone's device credential reaches (planning#1285 S3): the live view its push
+   * named, and the rule buttons it carries as codes. Both answer through the delivery index.
+   */
+  private async serveNcDeviceCredentialPlanes(center: NotificationCenter): Promise<void> {
+    const serve = async (
+      prefix: 'live' | 'action',
+      handler: DataPlaneHandler,
+    ): Promise<AddonDataPlaneHandle | null> =>
+      (await this.ctx.dataPlane?.serve({
+        prefix,
+        access: planeAccess(prefix),
+        deviceExtension: true,
+        handler,
+      })) ?? null
+    const live = await serve(
+      LIVE_EXCHANGE_PREFIX,
+      createLiveExchangeHandler({
+        index: this.ncDeliveryIndex,
+        logger: this.ctx.logger.child('nc-live-exchange'),
+        ports: {
+          camera: async (deviceId) => {
+            const device = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+            if (device === null) return 'camera-gone'
+            return device.disabled ? 'camera-disabled' : 'ok'
+          },
+          publicBase: async () => pickArtifactBaseUrl(await this.ncEndpoints()),
+          mint: (input) => this.ctx.api.liveViewLink.mint.mutate(input),
+        },
+      }),
+    )
+    const action = await serve(
+      RULE_ACTION_PREFIX,
+      createRuleActionHandler({
+        index: this.ncDeliveryIndex,
+        registry: center.actionTokenRegistry,
+        run: (grant) => center.runGrantedAction(grant),
+        logger: this.ctx.logger.child('nc-rule-action'),
+      }),
+    )
+    this.ncDeviceCredentialPlanes = [live, action].flatMap((plane) => (plane === null ? [] : [plane]))
+  }
+
+  private ncDeviceCredentialPlanes: AddonDataPlaneHandle[] = []
 
   /** Mints a button's callback URL once the action plane is served; null until
    *  then, and null forever on an install with no reachable public address. */
@@ -6628,6 +6680,8 @@ export default class PipelineAnalyticsAddon
     }
     await this.ncArtifactReadDataPlane?.dispose()
     await this.ncDeliveryMediaDataPlane?.dispose()
+    for (const plane of this.ncDeviceCredentialPlanes) await plane.dispose()
+    this.ncDeviceCredentialPlanes = []
     this.ncDeliveryMediaDataPlane = null
     this.ncArtifactReadDataPlane = null
     this.ncArtifactIndex = null

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An app notification's media is now opened by the phone's own device credential from the delivery it belongs to, instead of a signed link
+- An app notification's live view and rule buttons are now opened with the phone's own device credential by camera, delivery and code, instead of signed links
 
 ## [0.1.62] - 2026-12-16
 

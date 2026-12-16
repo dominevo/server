@@ -89,6 +89,10 @@ export const PIPELINE_ANALYTICS_PLANE_ACCESS = {
    * credential opens it (`deviceExtension`); the handler decides ownership on the delivery.
    */
   media: 'viewer',
+  /** The live view a push names; the exchange decides ownership on the delivery. */
+  live: 'viewer',
+  /** A rule button a push carries as a code; the delivery decides ownership. */
+  action: 'viewer',
   /** Every frame behind a marked selection — a corpus, not an item. */
   [TRAINING_EXPORT_PREFIX_REF]: 'admin',
   [RETRAIN_EXPORT_PREFIX_REF]: 'admin',

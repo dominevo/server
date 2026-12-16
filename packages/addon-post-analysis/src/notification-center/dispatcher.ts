@@ -51,6 +51,7 @@ import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.j
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
 import type { MintLiveViewGrantResult } from './live-view-grant.js'
 import { nameMediaByDelivery } from './app-delivery.js'
+import { livePathOf } from './live-exchange-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { localizedRowParams } from './localized-text-params.js'
 import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
@@ -280,19 +281,11 @@ export interface NcTargetRef {
  * a second body-composition path that only the AI uses — is two recipes for one
  * sentence, and this file has enough of those.
  */
-/** A held live grant is reused only while it has at least this long left: a push must not arrive dead. */
-const LIVE_GRANT_REUSE_MIN_REMAINING_MS = 60_000
-
 /** What a delivery's live-view step returns: its own attachments, a group's per member, or why none. */
 interface LiveGrantResult {
   readonly attachments: readonly NcNotificationAttachment[]
   readonly memberAttachments?: Readonly<Record<string, readonly NcNotificationAttachment[]>>
   readonly omitted?: NcLiveOmittedReason
-}
-
-/** One grant per (row, target): a retry of a row reuses each target's own grant. */
-function liveGrantKey(entry: NcOutboxEntry, target: NcTargetRef): string {
-  return `${entry.id}\u0000${target.id}`
 }
 
 /** What the live-grant minter is told about one delivery. */
@@ -2274,12 +2267,6 @@ export class NcDispatcher {
     }
   }
 
-  /** The grant each outbox row last carried, so a retry reuses it (planning#1169). */
-  private readonly rowLiveGrants = new Map<
-    string,
-    { readonly grantId: string; readonly url: string; readonly expiresAt: number }
-  >()
-
   /**
    * The live-view attachment of ONE delivery, or the reason it has none.
    *
@@ -2362,49 +2349,22 @@ export class NcDispatcher {
     }
     if (target.liveGrant !== true) return omit('kind-not-supported')
     if (target.ownerUserId === undefined) return omit('no-owner')
-    const mint = this.deps.buildLiveGrant
-    if (mint === undefined) return omit('no-public-endpoint')
-    const grantKey = liveGrantKey(entry, target)
-    const reusable = this.reusableLiveGrant(grantKey)
-    if (reusable !== null) {
-      this.deps.logger.info('notification reuses its live view grant on retry', {
-        tags: { deviceId: entry.deviceId },
-        meta: {
-          ruleId: entry.ruleId,
-          targetId: target.id,
-          grantId: reusable.grantId,
-          expiresAt: reusable.expiresAt,
-        },
-      })
-      return { attachments: [{ mediaType: 'live-grant', url: reusable.url }] }
-    }
-    try {
-      const grant = await mint({
-        deviceId: entry.deviceId,
-        userId: target.ownerUserId,
-        notificationId: entry.id,
-        targetId: target.id,
-      })
-      if (!grant.ok) return omit(grant.reason)
-      this.rowLiveGrants.set(grantKey, {
-        grantId: grant.grantId,
-        url: grant.url,
-        expiresAt: grant.expiresAt,
-      })
-      // The success path speaks too (D391): the grant url travels only inside the push, so
-      // without this line a delivered live view and a silently dropped one look the same.
-      this.deps.logger.info('notification carries a live view grant', {
-        tags: { deviceId: entry.deviceId },
-        meta: {
-          ruleId: entry.ruleId,
-          targetId: target.id,
-          grantId: grant.grantId,
-          expiresAt: grant.expiresAt,
-        },
-      })
-      return { attachments: [{ mediaType: 'live-grant', url: grant.url }] }
-    } catch (err) {
-      return omit('mint-failed', String(err))
+    const index = this.deps.deliveryIndex
+    if (index === undefined) return omit('no-public-endpoint')
+    // No grant is minted: the push names the camera and the delivery, and the phone opens the
+    // view with its device credential (`live-exchange-plane.ts`). The index says whose it is.
+    index.register({
+      deliveryId: entry.id,
+      ownerUserId: target.ownerUserId,
+      cameraDeviceId: entry.deviceId,
+      media: [],
+    })
+    this.deps.logger.info('notification carries a live view reference', {
+      tags: { deviceId: entry.deviceId },
+      meta: { ruleId: entry.ruleId, targetId: target.id },
+    })
+    return {
+      attachments: [{ mediaType: 'live-grant', url: livePathOf(entry.deviceId, entry.id) }],
     }
   }
 
@@ -2430,32 +2390,6 @@ export class NcDispatcher {
           meta: { ruleId: entry.ruleId, targetId: target.id, kind },
         }),
     })
-  }
-
-  /**
-   * The row's earlier grant while it still has {@link LIVE_GRANT_REUSE_MIN_REMAINING_MS} left.
-   * A grant nearly out, or already claimed, is not reused and is NOT revoked: a send that
-   * reported failure may still have landed, so the recipient may hold that link, and its own TTL
-   * bounds it. The caller mints afresh. Expired entries of other rows are pruned here, which
-   * bounds the map by the rows sent inside one grant window.
-   */
-  private reusableLiveGrant(
-    grantKey: string,
-  ): { readonly grantId: string; readonly url: string; readonly expiresAt: number } | null {
-    const now = this.now()
-    for (const [heldKey, held] of this.rowLiveGrants) {
-      if (heldKey !== grantKey && held.expiresAt <= now) this.rowLiveGrants.delete(heldKey)
-    }
-    const held = this.rowLiveGrants.get(grantKey)
-    if (held === undefined) return null
-    if (
-      held.expiresAt - now > LIVE_GRANT_REUSE_MIN_REMAINING_MS &&
-      this.deps.isLiveGrantUsable?.(held.grantId) === true
-    ) {
-      return held
-    }
-    this.rowLiveGrants.delete(grantKey)
-    return null
   }
 
   private async mintActions(

@@ -47,17 +47,31 @@ export interface DeliveryRecord {
   /** The camera the delivery is about; absent for a system notification. */
   readonly cameraDeviceId?: number
   readonly media: readonly DeliveryMediaItem[]
+  /**
+   * The codes of the rule buttons the push carries (the grant ids the hub minted for them): a
+   * phone runs one only through this delivery, so a code opens nothing for anyone it was not
+   * sent to. Absent = none.
+   */
+  readonly actionCodes?: readonly string[]
 }
 
 /** Why a lookup refused; each is typed on the wire and in the log. */
 export type DeliveryRefusal = 'unknown' | 'expired' | 'not-owner' | 'no-such-media'
 
 export type DeliveryLookup =
-  | { readonly ok: true; readonly record: DeliveryRecord }
+  | {
+      readonly ok: true
+      readonly record: DeliveryRecord
+      /** How long ago the delivery was first registered. */
+      readonly ageMs: number
+    }
   | { readonly ok: false; readonly reason: DeliveryRefusal; readonly cameraDeviceId?: number }
 
 interface Held {
   readonly record: DeliveryRecord
+  /** Everyone the delivery was addressed to: a group's members each own it for their own view. */
+  readonly owners: ReadonlySet<string>
+  readonly registeredAt: number
   readonly expiresAt: number
 }
 
@@ -88,8 +102,25 @@ export class NcDeliveryIndex {
   register(record: DeliveryRecord): void {
     const at = this.now()
     this.purge(at)
+    // A second registration of one delivery (a group's next member, a retry, the media after
+    // the live view) adds its owner and keeps the media already named.
+    const earlier = this.entries.get(record.deliveryId)
     this.entries.delete(record.deliveryId)
-    this.entries.set(record.deliveryId, { record, expiresAt: at + DELIVERY_INDEX_TTL_MS })
+    this.entries.set(record.deliveryId, {
+      record:
+        earlier === undefined
+          ? record
+          : {
+              ...record,
+              media: record.media.length === 0 ? earlier.record.media : record.media,
+              actionCodes: [
+                ...new Set([...(earlier.record.actionCodes ?? []), ...(record.actionCodes ?? [])]),
+              ],
+            },
+      owners: new Set([...(earlier?.owners ?? []), record.ownerUserId]),
+      registeredAt: earlier?.registeredAt ?? at,
+      expiresAt: at + DELIVERY_INDEX_TTL_MS,
+    })
     while (this.entries.size > DELIVERY_INDEX_MAX) {
       const oldest = this.entries.keys().next().value
       if (oldest === undefined) break
@@ -110,14 +141,14 @@ export class NcDeliveryIndex {
       return { ok: false, reason: 'expired' }
     }
     const cameraDeviceId = held.record.cameraDeviceId
-    if (held.record.ownerUserId !== userId) {
+    if (!held.owners.has(userId)) {
       return {
         ok: false,
         reason: 'not-owner',
         ...(cameraDeviceId === undefined ? {} : { cameraDeviceId }),
       }
     }
-    return { ok: true, record: held.record }
+    return { ok: true, record: held.record, ageMs: this.now() - held.registeredAt }
   }
 
   /** The artifact behind `<kind>` or `<kind>/<n>` of a record, or null. */

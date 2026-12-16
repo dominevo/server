@@ -1,0 +1,161 @@
+/**
+ * A rule's live view (planning#1285 S3): the push carries the camera id and the delivery id,
+ * never a signed grant, and the delivery index says whose view it is.
+ *
+ * Disarm: drop the owner registration in `liveGrantOf` -> the index does not know the owner and
+ * the lookup is refused; drop the kind check -> the kind-not-supported case ships a reference.
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  type LogLine,
+  makeRecordingLogger,
+} from '../../pipeline-analytics/__tests__/boot-analytics.js'
+import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import { NcDeliveryIndex } from '../delivery-index.js'
+import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
+import type { NcOutboxEntry } from '../outbox.js'
+
+const T0 = 1_787_331_449_282
+
+const entry: NcOutboxEntry = {
+  id: 'rule-1:trk-1:tgt-1',
+  ruleId: 'rule-1',
+  targetId: 'tgt-1',
+  deviceId: 101,
+  recordKind: 'object-event',
+  recordId: 'ev-1',
+  trackId: 'trk-1',
+  status: 'pending',
+  attempts: 0,
+  nextAttemptAt: 0,
+  createdAt: T0,
+  updatedAt: T0,
+  payload: {
+    ruleName: 'Person at gate',
+    delivery: 'immediate',
+    priority: 3,
+    media: 'none',
+    mediaLive: true,
+    subject: {
+      deviceId: 101,
+      trackId: 'trk-1',
+      eventId: 'ev-1',
+      className: 'person',
+      zones: [],
+      timestamp: T0,
+    },
+  },
+}
+
+
+
+const app: NcTargetRef = {
+  id: 'tgt-1',
+  addonId: 'personal',
+  name: 'phone',
+  kind: 'dominevo-app',
+  enabled: true,
+  ownerUserId: 'u-alice',
+  liveGrant: true,
+}
+
+function phone(id: string, over: Partial<NcTargetRef> = {}): NcTargetRef {
+  return {
+    id,
+    addonId: 'personal',
+    name: id,
+    kind: 'dominevo-app',
+    enabled: true,
+    liveGrant: true,
+    ...over,
+  }
+}
+
+async function deliver(opts: {
+  targets?: readonly NcTargetRef[]
+  row?: NcOutboxEntry
+  logs?: LogLine[]
+}) {
+  const sends: NcSendInput[] = []
+  const index = new NcDeliveryIndex(() => T0)
+  const dispatcher = new NcDispatcher({
+    logger: opts.logs === undefined ? makeSilentLogger() : makeRecordingLogger(opts.logs),
+    listTargets: async () => opts.targets ?? [app],
+    send: async (input) => {
+      sends.push(input)
+      return { success: true }
+    },
+    getMediaForOwner: async () => [],
+    getDeviceName: async () => 'Gate',
+    deliveryIndex: index,
+    now: () => T0,
+    sleep: async () => undefined,
+  })
+  const result = await dispatcher.deliver(opts.row ?? entry)
+  return { sends, result, index }
+}
+
+describe('live view reference at send', () => {
+  it('ships one live-grant attachment that is only the camera and delivery ids', async () => {
+    const { sends, index } = await deliver({})
+    const live =
+      sends[0]?.notification.attachments?.filter((a) => a.mediaType === 'live-grant') ?? []
+    expect(live).toEqual([{ mediaType: 'live-grant', url: 'live/101/rule-1:trk-1:tgt-1' }])
+    expect(JSON.stringify(sends[0]?.notification)).not.toContain('sig=')
+    expect(index.lookup(entry.id, 'u-alice')).toMatchObject({
+      ok: true,
+      record: { cameraDeviceId: 101 },
+    })
+    expect(index.lookup(entry.id, 'u-bob')).toMatchObject({ ok: false, reason: 'not-owner' })
+  })
+
+  it.each([
+    ['kind-not-supported', { ...app, liveGrant: undefined }],
+    ['no-owner', { ...app, ownerUserId: undefined }],
+  ] as const)('goes without it and records %s', async (reason, target) => {
+    const { sends, result } = await deliver({ targets: [target] })
+    expect(sends[0]?.notification.attachments ?? []).toEqual([])
+    expect(result).toMatchObject({ ok: true, liveOmitted: reason })
+  })
+
+  it('logs the reference, tagged with the device (D391)', async () => {
+    const logs: LogLine[] = []
+    await deliver({ logs })
+    const line = logs.find((l) => l.message === 'notification carries a live view reference')
+    expect(line?.extras).toMatchObject({ tags: { deviceId: 101 } })
+  })
+
+  it('a rule that did not ask carries no reference', async () => {
+    const row: NcOutboxEntry = { ...entry, payload: { ...entry.payload, mediaLive: undefined } }
+    const { sends, result } = await deliver({ row })
+    expect(sends[0]?.notification.attachments ?? []).toEqual([])
+    expect(result).not.toHaveProperty('liveOmitted')
+  })
+})
+
+describe('live view through a group', () => {
+  const group: NcTargetRef = {
+    id: 'tgt-1',
+    addonId: 'core-notifier',
+    name: 'Famiglia',
+    kind: 'group',
+    enabled: true,
+    liveGrant: true,
+    memberIds: ['phone-a', 'phone-b', 'phone-orphan'],
+  }
+  const members = [
+    phone('phone-a', { ownerUserId: 'u-alice' }),
+    phone('phone-b', { ownerUserId: 'u-bob' }),
+    phone('phone-orphan'),
+  ]
+
+  it('each member that can show it gets the reference, and each owner may open it', async () => {
+    const { sends, index } = await deliver({ targets: [group, ...members] })
+    const perMember = sends[0]?.notification.memberAttachments ?? {}
+    expect(Object.keys(perMember).sort()).toEqual(['phone-a', 'phone-b'])
+    expect(perMember['phone-a']?.[0]?.url).toBe('live/101/rule-1:trk-1:tgt-1')
+    expect(index.lookup(entry.id, 'u-alice').ok).toBe(true)
+    expect(index.lookup(entry.id, 'u-bob').ok).toBe(true)
+    expect(index.lookup(entry.id, 'u-carol').ok).toBe(false)
+  })
+})

@@ -58,7 +58,7 @@ export function answerJson(res: ServerResponse, status: number, body: Record<str
   res.end(text)
 }
 
-function segmentsOf(url: string | undefined): readonly string[] {
+export function segmentsOf(url: string | undefined): readonly string[] {
   const [path = ''] = (url ?? '').split('?')
   return path
     .split('/')
