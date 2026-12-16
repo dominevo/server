@@ -729,6 +729,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             }),
             req,
           ),
+        deliveryIndex: this.ncDeliveryIndex,
         publishArtifact: async (bytes: Uint8Array, mime: string, deviceId: number | null) =>
           (await this.ncArtifactPlane?.publish(bytes, mime, deviceId)) ?? null,
         // The public endpoint: the SAME resolver the artifact and action

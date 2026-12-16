@@ -9,6 +9,7 @@ import type { NcResolveApplianceCycleFacts } from '../../notification-center/app
 import type { AddonContext } from '@dominevo/types'
 import { NcArtifactPlane } from '../../notification-center/artifact-plane.js'
 import type { ArtifactEndpoint } from '../../notification-center/artifact-url.js'
+import type { NcDeliveryIndex } from '../../notification-center/delivery-index.js'
 import type { NcEventMedia, NcEventMediaRequest } from '../../notification-center/dispatcher.js'
 import type { NcTimelapseRenderPorts } from '../../notification-center/index.js'
 import { NotificationCenter } from '../../notification-center/index.js'
@@ -47,6 +48,7 @@ export interface BuildNotificationCenterDeps {
   readonly detectionCoverage: () => DetectionCoverageCache | null
   readonly deviceZones: () => DeviceZoneResolver
   readonly ncArtifactPlane: () => NcArtifactPlane | null
+  readonly ncDeliveryIndex: () => NcDeliveryIndex
   readonly ncActionMintUrl: () =>
     | ((input: { id: string; expMs: number }) => Promise<string | null>)
     | null
@@ -120,6 +122,10 @@ export class BuildNotificationCenterBase {
 
   protected get ncArtifactPlane(): NcArtifactPlane | null {
     return this.deps.ncArtifactPlane()
+  }
+
+  protected get ncDeliveryIndex(): NcDeliveryIndex {
+    return this.deps.ncDeliveryIndex()
   }
 
   protected get ncActionMintUrl():

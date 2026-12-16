@@ -50,6 +50,8 @@ import { deliverableNotification } from './deliverable-fields.js'
 import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
 import type { MintLiveViewGrantResult } from './live-view-grant.js'
+import { nameMediaByDelivery } from './app-delivery.js'
+import type { NcDeliveryIndex } from './delivery-index.js'
 import { localizedRowParams } from './localized-text-params.js'
 import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
 
@@ -743,6 +745,12 @@ export interface NcDispatcherDeps {
    * absent, a retry always mints afresh.
    */
   readonly isLiveGrantUsable?: (grantId: string) => boolean
+  /**
+   * The delivery index of the app push (planning#1285 S3). With it, a delivery to a kind that
+   * declares `live-grant` (the app) names its media by delivery id and path instead of by a signed
+   * link, and the index answers the phone's device credential. Absent: the delivery keeps its links.
+   */
+  readonly deliveryIndex?: NcDeliveryIndex
   /** `notification-output.send`, routed by `addonId`. */
   readonly send: (
     input: NcSendInput,
@@ -1421,7 +1429,10 @@ export class NcDispatcher {
       const result = await this.deps.send({
         addonId: target.addonId,
         targetId: target.id,
-        notification: { ...notification, deliveryId: entry.id },
+        notification: this.byDeliveryId(entry, target, {
+          ...notification,
+          deliveryId: entry.id,
+        }),
       })
       if (!result.success) {
         return { ok: false, error: result.error ?? 'send failed', permanent: false }
@@ -2395,6 +2406,30 @@ export class NcDispatcher {
     } catch (err) {
       return omit('mint-failed', String(err))
     }
+  }
+
+  /** An app delivery names its media by delivery id (planning#1285 S3): see `app-delivery.ts`. */
+  private byDeliveryId(
+    entry: NcOutboxEntry,
+    target: NcTargetRef,
+    notification: NcNotificationInput,
+  ): NcNotificationInput {
+    const index = this.deps.deliveryIndex
+    if (index === undefined || target.liveGrant !== true || target.ownerUserId === undefined) {
+      return notification
+    }
+    return nameMediaByDelivery({
+      deliveryId: entry.id,
+      ownerUserId: target.ownerUserId,
+      cameraDeviceId: entry.deviceId,
+      notification,
+      index,
+      onLeftOut: (kind) =>
+        this.deps.logger.info('app delivery media left out: it has no artifact on the shelf', {
+          tags: { deviceId: entry.deviceId },
+          meta: { ruleId: entry.ruleId, targetId: target.id, kind },
+        }),
+    })
   }
 
   /**

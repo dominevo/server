@@ -157,6 +157,11 @@ import { NcAlarmPanelDevice } from '../notification-center/alarm/alarm-panel-dev
 import { NcArtifactIndex } from '../notification-center/artifact-index.js'
 import { artifactShelfRefusal } from '../notification-center/artifact-locality.js'
 import { NcArtifactPlane } from '../notification-center/artifact-plane.js'
+import { NcDeliveryIndex } from '../notification-center/delivery-index.js'
+import {
+  DELIVERY_MEDIA_PREFIX,
+  createDeliveryMediaHandler,
+} from '../notification-center/delivery-media-plane.js'
 import { NcArtifactReadPlane } from '../notification-center/artifact-read-plane.js'
 import { ARTIFACTS_MEDIA_LOCATION, NcArtifactStore } from '../notification-center/artifact-store.js'
 import { type ArtifactEndpoint, pickArtifactBaseUrl } from '../notification-center/artifact-url.js'
@@ -1728,6 +1733,9 @@ export default class PipelineAnalyticsAddon
    *  bytes route, and the store the two share. Null until served. */
   private ncArtifactIndex: NcArtifactIndex | null = null
   private ncArtifactStore: NcArtifactStore | null = null
+  /** What a phone's device credential may open of each app delivery; in memory, 24 h. */
+  private readonly ncDeliveryIndex = new NcDeliveryIndex()
+  private ncDeliveryMediaDataPlane: AddonDataPlaneHandle | null = null
   /** Tracking tapes (D681) — hub only; null on a node that does not own the
    *  `artifacts` location or does not post-process. */
   private tapeShelf: TapeShelf | null = null
@@ -2103,6 +2111,18 @@ export default class PipelineAnalyticsAddon
           prefix: NC_ARTIFACT_READ_PREFIX_REF,
           access: planeAccess(NC_ARTIFACT_READ_PREFIX_REF),
           handler: readPlane.handler,
+        })) ?? null
+      // The phone's device credential reads the media of its own deliveries here (planning#1285).
+      this.ncDeliveryMediaDataPlane =
+        (await this.ctx.dataPlane?.serve({
+          prefix: DELIVERY_MEDIA_PREFIX,
+          access: planeAccess(DELIVERY_MEDIA_PREFIX),
+          deviceExtension: true,
+          handler: createDeliveryMediaHandler({
+            index: this.ncDeliveryIndex,
+            store,
+            logger: this.ctx.logger.child('nc-delivery-media'),
+          }),
         })) ?? null
       this.startNcArtifactPrune()
       this.ctx.logger.info('nc-artifact data-plane served', {
@@ -4383,6 +4403,7 @@ export default class PipelineAnalyticsAddon
       deviceZones: () => this.deviceZones,
       ncArtifactPlane: () => this.ncArtifactPlane,
       ncActionMintUrl: () => this.ncActionMintUrl,
+      ncDeliveryIndex: () => this.ncDeliveryIndex,
       sceneProvider: () => this.sceneProvider,
       zoneAnalytics: () => this.zoneAnalytics,
       renderEventMedia: (req) => this.renderEventMedia(req),
@@ -6606,6 +6627,8 @@ export default class PipelineAnalyticsAddon
       this.ncArtifactPruneTimer = null
     }
     await this.ncArtifactReadDataPlane?.dispose()
+    await this.ncDeliveryMediaDataPlane?.dispose()
+    this.ncDeliveryMediaDataPlane = null
     this.ncArtifactReadDataPlane = null
     this.ncArtifactIndex = null
     this.ncArtifactStore = null

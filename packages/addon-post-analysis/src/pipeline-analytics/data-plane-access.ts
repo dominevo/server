@@ -84,6 +84,11 @@ export const PIPELINE_ANALYTICS_PLANE_ACCESS = {
    * artefact a user might scroll to is a link-leak surface for no gain.
    */
   [NC_ARTIFACT_READ_PREFIX_REF]: 'viewer',
+  /**
+   * The media of ONE app delivery, by the delivery id the push names. The phone's device
+   * credential opens it (`deviceExtension`); the handler decides ownership on the delivery.
+   */
+  media: 'viewer',
   /** Every frame behind a marked selection — a corpus, not an item. */
   [TRAINING_EXPORT_PREFIX_REF]: 'admin',
   [RETRAIN_EXPORT_PREFIX_REF]: 'admin',

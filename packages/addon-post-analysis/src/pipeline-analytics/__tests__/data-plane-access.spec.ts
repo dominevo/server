@@ -68,6 +68,7 @@ describe('pipeline-analytics data-plane access policy', () => {
     expect(Object.keys(PIPELINE_ANALYTICS_PLANE_ACCESS).sort()).toEqual([
       'debug-export',
       'event-media',
+      'media',
       'nc-action',
       'nc-artifact',
       'nc-artifact-read',

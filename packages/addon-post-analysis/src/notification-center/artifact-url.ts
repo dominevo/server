@@ -97,3 +97,13 @@ export function verifyArtifactSignature(input: {
 }): boolean {
   return verifyExpiringUrl(input)
 }
+
+/** The artifact id a signed link of this plane names (its last path segment), or null. */
+export function artifactIdOfUrl(url: string): string | null {
+  try {
+    const last = new URL(url).pathname.split('/').filter(Boolean).pop()
+    return last === undefined ? null : decodeURIComponent(last)
+  } catch {
+    return null
+  }
+}
