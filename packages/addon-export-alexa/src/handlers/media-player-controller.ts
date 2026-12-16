@@ -113,10 +113,12 @@ async function reportedProperties(
 ): Promise<readonly GenericProperty[]> {
   const deps = c.deps.mediaPlayerController
   try {
-    const slice = await deps.ctx.api.deviceState.getCapSlice.query({
-      deviceId: c.deviceId,
-      capName: CAP_MEDIA_PLAYER,
-    })
+    const read = () =>
+      deps.ctx.api.deviceState.getCapSlice.query({
+        deviceId: c.deviceId,
+        capName: CAP_MEDIA_PLAYER,
+      })
+    const slice = await (c.timer !== undefined ? c.timer.time('reportMs', read) : read())
     const status = readMediaPlayerSlice(slice)
     if (status === null || status.stateSource !== 'reported') return []
     return mediaPlayerProperties(slice).filter((p) => p.namespace === namespace)
@@ -138,7 +140,9 @@ async function attempt(
   options: { readonly namespace?: string; readonly slow?: boolean } = {},
 ): Promise<unknown> {
   const deps = c.deps.mediaPlayerController
-  const settled: Promise<Settled> = run().then(
+  const settled: Promise<Settled> = (
+    c.timer !== undefined ? c.timer.time('mutateMs', run) : run()
+  ).then(
     (): Settled => ({ ok: true }),
     (error: unknown): Settled => ({ ok: false, error }),
   )

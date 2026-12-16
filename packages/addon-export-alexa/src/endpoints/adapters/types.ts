@@ -9,6 +9,7 @@
  */
 import type { AddonApi, IScopedLogger } from '@dominevo/types'
 import type { DirectiveRouterDeps, VerifiedDirectiveIdentity } from '../../directive-router.js'
+import type { DirectiveTimer } from '../../directive-timings.js'
 import type { DirectiveHeader } from '../../handlers/types.js'
 import type { AlexaCapability, AlexaDisplayCategory } from '../types.js'
 
@@ -63,6 +64,8 @@ export interface AdapterDirectiveContext {
   readonly deviceId: number
   readonly deps: DirectiveRouterDeps
   readonly identity: VerifiedDirectiveIdentity
+  /** Per-request latency collector; absent outside the HTTP path. */
+  readonly timer?: DirectiveTimer
 }
 
 export interface AdapterDirective {

@@ -19,6 +19,7 @@ import {
   handleActionSceneDirective,
   parseActionEndpointId,
 } from './action-scenes.js'
+import type { DirectiveTimer } from './directive-timings.js'
 import { parseCameraEndpointId } from './handlers/endpoint-id.js'
 import type { AlexaEndpoint } from './endpoints/types.js'
 import { withholdInvalidEndpoints } from './endpoints/validate-endpoint.js'
@@ -279,8 +280,9 @@ export async function dispatchDirective(
   rawBody: unknown,
   deps: DirectiveRouterDeps,
   callerIdentity: VerifiedDirectiveIdentity,
+  timer?: DirectiveTimer,
 ): Promise<DirectiveResult> {
-  const result = await dispatchParsedDirective(rawBody, deps, callerIdentity)
+  const result = await dispatchParsedDirective(rawBody, deps, callerIdentity, timer)
   const endpoint = (rawBody as { directive?: { endpoint?: unknown } } | null)?.directive?.endpoint
   return {
     status: result.status,
@@ -292,6 +294,7 @@ async function dispatchParsedDirective(
   rawBody: unknown,
   deps: DirectiveRouterDeps,
   callerIdentity: VerifiedDirectiveIdentity,
+  timer?: DirectiveTimer,
 ): Promise<DirectiveResult> {
   const parsed = DirectiveRequestSchema.safeParse(rawBody)
   if (!parsed.success) {
@@ -546,6 +549,7 @@ async function dispatchParsedDirective(
           deviceId: target.deviceId,
           deps,
           identity: callerIdentity,
+          ...(timer !== undefined ? { timer } : {}),
         }
         // Two caps may answer one key (power on a switch and on a thermostat):
         // the first adapter that claims this endpoint handles it.

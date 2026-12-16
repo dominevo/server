@@ -36,6 +36,11 @@ import {
   handleLwaTokensCallback,
   type LwaTokensCallbackDeps,
 } from './handlers/lwa-tokens-callback.js'
+import {
+  createDirectiveTimer,
+  defaultDirectiveClock,
+  type DirectiveClock,
+} from './directive-timings.js'
 import { readIngressHeader, verifyIngressToken } from './ingress-token.js'
 import type { KnownOriginsReader, PublicEndpointReader } from './public-endpoint.js'
 import { judgeRoutingClaim, readRoutingClaim } from './routing-claim.js'
@@ -59,6 +64,13 @@ const OauthVerifiedResultSchema = z
     instanceId: z.string().optional(),
   })
   .nullable()
+
+const ErrorResponseShape = z.object({
+  event: z.object({
+    header: z.object({ name: z.literal('ErrorResponse') }),
+    payload: z.object({ type: z.string() }),
+  }),
+})
 
 /** One skill as the routes act on it: its settings and the wiring its requests run on. */
 export interface RoutedSkill {
@@ -87,6 +99,8 @@ export interface HttpRouteDeps {
   readonly knownOrigins: KnownOriginsReader
   /** R2 (D773): where Alexa fetches a snapshot it was handed. */
   readonly snapshotRoute: SnapshotRouteDeps
+  /** Monotonic clock for the directive timing line; defaults to `performance.now`. */
+  readonly now?: DirectiveClock
 }
 
 /** Header the D753 Lambda sends its broker origin on. */
@@ -273,6 +287,7 @@ export interface DirectiveArrivalInfo {
   readonly name: string
   readonly endpointId?: string
   readonly deviceId?: number
+  readonly messageId?: string
 }
 
 /**
@@ -285,7 +300,11 @@ export interface DirectiveArrivalInfo {
  */
 interface RawDirectiveArrivalBody {
   readonly directive?: {
-    readonly header?: { readonly namespace?: unknown; readonly name?: unknown }
+    readonly header?: {
+      readonly namespace?: unknown
+      readonly name?: unknown
+      readonly messageId?: unknown
+    }
     readonly endpoint?: { readonly endpointId?: unknown }
   }
 }
@@ -299,10 +318,15 @@ export function describeDirectiveArrival(body: unknown): DirectiveArrivalInfo {
   const name = typeof directive?.header?.name === 'string' ? directive.header.name : 'unknown'
   const endpointId =
     typeof directive?.endpoint?.endpointId === 'string' ? directive.endpoint.endpointId : undefined
-  if (endpointId === undefined) return { namespace, name }
+  const messageId =
+    typeof directive?.header?.messageId === 'string' ? directive.header.messageId : undefined
+  const base = { namespace, name, ...(messageId !== undefined ? { messageId } : {}) }
+  if (endpointId === undefined) return base
   const parsed = parseCameraEndpointId(endpointId)
-  if (parsed.kind === 'camera') return { namespace, name, endpointId, deviceId: parsed.deviceId }
-  return { namespace, name, endpointId }
+  if (parsed.kind === 'camera' || parsed.kind === 'generic') {
+    return { ...base, endpointId, deviceId: parsed.deviceId }
+  }
+  return { ...base, endpointId }
 }
 
 async function handleDirective(
@@ -329,6 +353,8 @@ async function handleDirective(
   // header, so anything reaching this point already passed that channel
   // check. Do NOT downgrade to `debug` (operators need it visible) and do
   // NOT move it past OAuth.
+  const clock = deps.now ?? defaultDirectiveClock
+  const arrivedAt = clock()
   const arrival = describeDirectiveArrival(request.body)
   deps.logger.info('alexa directive: arrived', {
     ...(arrival.deviceId !== undefined ? { tags: { deviceId: arrival.deviceId } } : {}),
@@ -336,6 +362,7 @@ async function handleDirective(
       namespace: arrival.namespace,
       name: arrival.name,
       ...(arrival.endpointId !== undefined ? { endpointId: arrival.endpointId } : {}),
+      ...(arrival.messageId !== undefined ? { messageId: arrival.messageId } : {}),
     },
   })
 
@@ -474,8 +501,41 @@ async function handleDirective(
     scopes: verified.scopes,
   }
 
-  const result = await dispatchDirective(request.body, skill.directiveDeps, callerIdentity)
+  const timer = createDirectiveTimer(clock)
+  const dispatchStartedAt = clock()
+  const authMs = Math.round(dispatchStartedAt - arrivedAt)
+  const logAnswered = (outcome: string): void => {
+    const answeredAt = clock()
+    deps.logger.info('alexa directive: answered', {
+      ...(arrival.deviceId !== undefined ? { tags: { deviceId: arrival.deviceId } } : {}),
+      meta: {
+        namespace: arrival.namespace,
+        name: arrival.name,
+        ...(arrival.endpointId !== undefined ? { endpointId: arrival.endpointId } : {}),
+        ...(arrival.messageId !== undefined ? { messageId: arrival.messageId } : {}),
+        totalMs: Math.round(answeredAt - arrivedAt),
+        authMs,
+        dispatchMs: Math.round(answeredAt - dispatchStartedAt),
+        ...timer.snapshot(),
+        outcome,
+      },
+    })
+  }
+  let result: Awaited<ReturnType<typeof dispatchDirective>>
+  try {
+    result = await dispatchDirective(request.body, skill.directiveDeps, callerIdentity, timer)
+  } catch (err: unknown) {
+    logAnswered(err instanceof Error ? err.name : 'UnknownError')
+    throw err
+  }
+  logAnswered(outcomeOf(result.body))
   reply.code(result.status).send(result.body)
+}
+
+/** `success`, or the Alexa error type the response carries. */
+function outcomeOf(body: unknown): string {
+  const parsed = ErrorResponseShape.safeParse(body)
+  return parsed.success ? parsed.data.event.payload.type : 'success'
 }
 
 function readHeader(headers: Record<string, string>, name: string): string | undefined {
