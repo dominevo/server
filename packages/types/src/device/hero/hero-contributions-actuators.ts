@@ -304,7 +304,10 @@ function travelTileState(
   if (state === 'closed') return { kind, state: 'closed' }
   const between = position !== null && position > 0 && position < 100
   if (state === 'stopped') {
-    return { kind, state: position === 0 ? 'closed' : between || position === null ? 'partial' : 'open' }
+    return {
+      kind,
+      state: position === 0 ? 'closed' : between || position === null ? 'partial' : 'open',
+    }
   }
   return { kind, state: between ? 'partial' : 'open' }
 }

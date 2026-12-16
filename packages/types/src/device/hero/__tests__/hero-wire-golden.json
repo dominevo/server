@@ -824,12 +824,7 @@
         "integration": "Midea",
         "quantity": null
       },
-      "caps": [
-        "alarm-panel",
-        "group-status",
-        "temperature-sensor",
-        "air-quality-sensor"
-      ],
+      "caps": ["alarm-panel", "group-status", "temperature-sensor", "air-quality-sensor"],
       "features": [
         "sleeps",
         "native-snapshot",
@@ -1280,12 +1275,7 @@
         "integration": null,
         "quantity": null
       },
-      "caps": [
-        "ambient-light-sensor",
-        "water-heater",
-        "climate-control",
-        "motion"
-      ],
+      "caps": ["ambient-light-sensor", "water-heater", "climate-control", "motion"],
       "features": [
         "resyncable",
         "native-snapshot",
@@ -6776,12 +6766,7 @@
         "integration": null,
         "quantity": "mass"
       },
-      "caps": [
-        "control",
-        "alarm-panel",
-        "temperature-sensor",
-        "air-quality-sensor"
-      ],
+      "caps": ["control", "alarm-panel", "temperature-sensor", "air-quality-sensor"],
       "features": [
         "battery-operated",
         "native-snapshot",
@@ -8695,13 +8680,7 @@
             ]
           }
         ],
-        "gated": [
-          "circuit",
-          "circuit",
-          "system-mode",
-          "system-mode",
-          "system-mode"
-        ],
+        "gated": ["circuit", "circuit", "system-mode", "system-mode", "system-mode"],
         "provenance": [
           {
             "partId": "do-not-disturb",
@@ -9212,12 +9191,7 @@
         "integration": null,
         "quantity": "frequency"
       },
-      "caps": [
-        "event-emitter",
-        "cover",
-        "air-quality-sensor",
-        "climate-control"
-      ],
+      "caps": ["event-emitter", "cover", "air-quality-sensor", "climate-control"],
       "features": [
         "battery-operated",
         "sleeps",
@@ -12696,11 +12670,7 @@
           "operationState": "Finished",
           "program": "drying",
           "selectedProgram": null,
-          "availablePrograms": [
-            "eco",
-            "humidifying",
-            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-          ],
+          "availablePrograms": ["eco", "humidifying", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
           "remaining": 45,
           "delayedStart": 45,
           "progress": null,
@@ -15035,12 +15005,7 @@
         "integration": null,
         "quantity": null
       },
-      "caps": [
-        "lock-control",
-        "humidity-sensor",
-        "air-quality-sensor",
-        "power-source"
-      ],
+      "caps": ["lock-control", "humidity-sensor", "air-quality-sensor", "power-source"],
       "features": [
         "battery-operated",
         "rebootable",
@@ -15486,12 +15451,7 @@
         "integration": "Hue",
         "quantity": "concentration-mass"
       },
-      "caps": [
-        "media-player",
-        "temperature-sensor",
-        "air-quality-sensor",
-        "motion-trigger"
-      ],
+      "caps": ["media-player", "temperature-sensor", "air-quality-sensor", "motion-trigger"],
       "features": [
         "pan-tilt-zoom",
         "motion-trigger",
@@ -16071,12 +16031,7 @@
         "integration": null,
         "quantity": null
       },
-      "caps": [
-        "meter",
-        "ambient-light-sensor",
-        "contact",
-        "air-quality-sensor"
-      ],
+      "caps": ["meter", "ambient-light-sensor", "contact", "air-quality-sensor"],
       "features": [
         "two-way-audio",
         "timed-run",
@@ -16544,10 +16499,7 @@
           "volumeLevel": null,
           "isMuted": false,
           "source": "Some title",
-          "availableSources": [
-            "hm3",
-            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-          ],
+          "availableSources": ["hm3", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
           "declaredSources": [
             {
               "name": "BBC One",
@@ -17123,12 +17075,7 @@
         "integration": "Shelly",
         "quantity": null
       },
-      "caps": [
-        "motion-trigger",
-        "air-quality-sensor",
-        "water-heater",
-        "alarm-panel"
-      ],
+      "caps": ["motion-trigger", "air-quality-sensor", "water-heater", "alarm-panel"],
       "features": [
         "rebootable",
         "doorbell-button",
@@ -17659,12 +17606,7 @@
         "integration": null,
         "quantity": null
       },
-      "caps": [
-        "network-link",
-        "lock-control",
-        "climate-control",
-        "running-state"
-      ],
+      "caps": ["network-link", "lock-control", "climate-control", "running-state"],
       "features": [
         "sleeps",
         "rebootable",
@@ -19229,12 +19171,7 @@
         "integration": "Shelly",
         "quantity": null
       },
-      "caps": [
-        "pet-fountain",
-        "air-quality-sensor",
-        "automation-control",
-        "power-source"
-      ],
+      "caps": ["pet-fountain", "air-quality-sensor", "automation-control", "power-source"],
       "features": [
         "battery-operated",
         "resyncable",
@@ -21826,12 +21763,7 @@
         "integration": "Hue",
         "quantity": null
       },
-      "caps": [
-        "pump-cycle",
-        "humidity-sensor",
-        "pet-feeder",
-        "air-quality-sensor"
-      ],
+      "caps": ["pump-cycle", "humidity-sensor", "pet-feeder", "air-quality-sensor"],
       "features": [
         "two-way-audio",
         "cover-positionable",
@@ -24605,12 +24537,7 @@
         "integration": null,
         "quantity": null
       },
-      "caps": [
-        "tamper",
-        "power-source",
-        "air-quality-sensor",
-        "pressure-sensor"
-      ],
+      "caps": ["tamper", "power-source", "air-quality-sensor", "pressure-sensor"],
       "features": [
         "native-snapshot",
         "switch",
@@ -25056,12 +24983,7 @@
         "integration": null,
         "quantity": "information"
       },
-      "caps": [
-        "temperature-sensor",
-        "humidifier",
-        "air-quality-sensor",
-        "group-status"
-      ],
+      "caps": ["temperature-sensor", "humidifier", "air-quality-sensor", "group-status"],
       "features": [
         "sleeps",
         "light-color-mired",
@@ -28019,12 +27941,7 @@
         "integration": "Shelly",
         "quantity": null
       },
-      "caps": [
-        "water-heater",
-        "air-quality-sensor",
-        "power-source",
-        "ambient-light-sensor"
-      ],
+      "caps": ["water-heater", "air-quality-sensor", "power-source", "ambient-light-sensor"],
       "features": [
         "sleeps",
         "doorbell-button",
@@ -30337,11 +30254,7 @@
               },
               "heatCoolMode": {
                 "value": null,
-                "allowed": [
-                  "BBC One",
-                  "holiday",
-                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                ]
+                "allowed": ["BBC One", "holiday", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]
               },
               "summerWinter": null,
               "comfortSetpoint": null,
@@ -30373,11 +30286,7 @@
             "away": null,
             "additionalHeater": {
               "value": "auto",
-              "allowed": [
-                "humidifying",
-                "holiday",
-                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-              ]
+              "allowed": ["humidifying", "holiday", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]
             },
             "holiday": {
               "value": "off",
@@ -34017,12 +33926,7 @@
         "integration": null,
         "quantity": null
       },
-      "caps": [
-        "heat-pump-status",
-        "remote",
-        "script-runner",
-        "humidity-sensor"
-      ],
+      "caps": ["heat-pump-status", "remote", "script-runner", "humidity-sensor"],
       "features": [
         "battery-operated",
         "motion-trigger",

@@ -32,7 +32,9 @@ export interface TileStateLook {
 
 export type TileLookTable = {
   readonly [K in TileKind]: {
-    readonly [R in TileRolesOf<K>]: { readonly [S in TileStatesOf<K, R>]: TileStateLook }
+    readonly [R in TileRolesOf<K>]: {
+      readonly [S in TileStatesOf<K, R>]: TileStateLook
+    }
   }
 }
 
@@ -41,8 +43,17 @@ interface LookOptions {
   readonly confirm?: TileConfirm
 }
 
-function look(tone: HeroTone, primary: TileActionId | null = null, o: LookOptions = {}): TileStateLook {
-  return { tone, animation: o.animation ?? 'none', primary, confirm: o.confirm ?? null }
+function look(
+  tone: HeroTone,
+  primary: TileActionId | null = null,
+  o: LookOptions = {},
+): TileStateLook {
+  return {
+    tone,
+    animation: o.animation ?? 'none',
+    primary,
+    confirm: o.confirm ?? null,
+  }
 }
 
 const MUTED: TileStateLook = look('muted')
@@ -89,10 +100,20 @@ function actionLook() {
 
 export const TILE_LOOK: TileLookTable = {
   light: {
-    light: { on: look('primary', 'turnOff'), off: look('muted', 'turnOn'), unknown: MUTED, offline: MUTED },
+    light: {
+      on: look('primary', 'turnOff'),
+      off: look('muted', 'turnOn'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
   },
   switch: {
-    plug: { on: look('primary', 'turnOff'), off: look('muted', 'turnOn'), unknown: MUTED, offline: MUTED },
+    plug: {
+      on: look('primary', 'turnOff'),
+      off: look('muted', 'turnOn'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
   },
   fan: {
     fan: {
@@ -165,7 +186,10 @@ export const TILE_LOOK: TileLookTable = {
       armed_away: look('success', 'disarm', { confirm: 'disarm' }),
       armed_night: look('success', 'disarm', { confirm: 'disarm' }),
       arming: look('warning', 'cancel', pulse),
-      triggered: look('danger', 'disarm', { animation: 'pulse', confirm: 'disarm' }),
+      triggered: look('danger', 'disarm', {
+        animation: 'pulse',
+        confirm: 'disarm',
+      }),
       unknown: MUTED,
       offline: MUTED,
     },
@@ -195,8 +219,18 @@ export const TILE_LOOK: TileLookTable = {
       unknown: MUTED,
       offline: MUTED,
     },
-    contact: { closed: MUTED, open: look('primary'), unknown: MUTED, offline: MUTED },
-    motion: { clear: MUTED, motion: look('primary', null, pulse), unknown: MUTED, offline: MUTED },
+    contact: {
+      closed: MUTED,
+      open: look('primary'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+    motion: {
+      clear: MUTED,
+      motion: look('primary', null, pulse),
+      unknown: MUTED,
+      offline: MUTED,
+    },
   },
   'sensor-measurement': {
     temperature: {
@@ -217,7 +251,12 @@ export const TILE_LOOK: TileLookTable = {
     },
   },
   generic: {
-    generic: { on: look('primary'), off: MUTED, unknown: MUTED, offline: MUTED },
+    generic: {
+      on: look('primary'),
+      off: MUTED,
+      unknown: MUTED,
+      offline: MUTED,
+    },
   },
 }
 
@@ -252,7 +291,9 @@ export const TILE_SECONDARY: Readonly<Record<TileKind, readonly TileSecondarySpe
 
 /** The look of one state; `null` when the role does not have that state (a window is never `partial`). */
 export function tileLookOf(kind: string, role: string, state: string): TileStateLook | null {
-  const roles: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, TileStateLook>>>>>> = TILE_LOOK
+  const roles: Readonly<
+    Record<string, Readonly<Record<string, Readonly<Record<string, TileStateLook>>>>>
+  > = TILE_LOOK
   return roles[kind]?.[role]?.[state] ?? null
 }
 
@@ -267,7 +308,12 @@ export function tileLookRows(): readonly TileLookRow[] {
   return TILE_KINDS.flatMap((kind) => {
     const roles: Readonly<Record<string, Readonly<Record<string, TileStateLook>>>> = TILE_LOOK[kind]
     return Object.entries(roles).flatMap(([role, states]) =>
-      Object.entries(states).map(([state, value]) => ({ kind, role, state, ...value })),
+      Object.entries(states).map(([state, value]) => ({
+        kind,
+        role,
+        state,
+        ...value,
+      })),
     )
   })
 }

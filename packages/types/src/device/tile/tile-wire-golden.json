@@ -1,0 +1,619 @@
+[
+  {
+    "label": "light on",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "light",
+      "role": "light",
+      "state": "on",
+      "tone": "primary",
+      "animation": "none",
+      "glyph": "light.light",
+      "icon": "lightbulb",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.build.stateText.on",
+        "params": {},
+        "text": "Acceso"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "turnOff",
+        "label": {
+          "key": "vocab:hero.core.switch.ownPower.turnOff",
+          "params": {},
+          "text": "Spegni"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [
+        {
+          "type": "level",
+          "value": 40,
+          "step": 1
+        }
+      ],
+      "guarded": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "switch off",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "switch",
+      "role": "plug",
+      "state": "off",
+      "tone": "muted",
+      "animation": "none",
+      "glyph": "switch.plug",
+      "icon": "power",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.build.stateText.off",
+        "params": {},
+        "text": "Spento"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "turnOn",
+        "label": {
+          "key": "vocab:hero.core.switch.ownPower.turnOn",
+          "params": {},
+          "text": "Accendi"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "siren sounding",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "siren",
+      "role": "siren",
+      "state": "sounding",
+      "tone": "danger",
+      "animation": "pulse",
+      "glyph": "siren.siren",
+      "icon": "power",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.build.stateText.on",
+        "params": {},
+        "text": "Acceso"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "silence",
+        "label": {
+          "key": "vocab:hero.core.switch.ownPower.turnOff",
+          "params": {},
+          "text": "Spegni"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "lock locked",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "lock",
+      "role": "lock",
+      "state": "locked",
+      "tone": "success",
+      "animation": "none",
+      "glyph": "lock.lock",
+      "icon": "lock",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.access.lockWords.locked.title",
+        "params": {},
+        "text": "Chiusa"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "unlock",
+        "label": {
+          "key": "vocab:hero.access.unlockAction",
+          "params": {},
+          "text": "Apri"
+        },
+        "confirm": "unlock",
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": true,
+      "at": 5
+    }
+  },
+  {
+    "label": "lock jammed",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "lock",
+      "role": "lock",
+      "state": "jammed",
+      "tone": "danger",
+      "animation": "none",
+      "glyph": "lock.lock",
+      "icon": "triangle-alert",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.access.lockWords.jammed.title",
+        "params": {},
+        "text": "Bloccata"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "retry",
+        "label": {
+          "key": "vocab:hero.access.lockAction",
+          "params": {},
+          "text": "Chiudi"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": true,
+      "at": 5
+    }
+  },
+  {
+    "label": "lock locked, read-only",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "lock",
+      "role": "lock",
+      "state": "locked",
+      "tone": "success",
+      "animation": "none",
+      "glyph": "lock.lock",
+      "icon": "lock",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.access.lockWords.locked.title",
+        "params": {},
+        "text": "Chiusa"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": true,
+      "secondary": [],
+      "guarded": true,
+      "at": 5
+    }
+  },
+  {
+    "label": "cover garage closed",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "cover",
+      "role": "garage",
+      "state": "closed",
+      "tone": "muted",
+      "animation": "none",
+      "glyph": "cover.garage",
+      "icon": "blinds",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.actuators.travelWords.title.closed",
+        "params": {},
+        "text": "Chiuso"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "open",
+        "label": {
+          "key": "vocab:hero.actuators.travelActions.open",
+          "params": {},
+          "text": "Apri"
+        },
+        "confirm": "garage-open",
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [
+        {
+          "type": "position",
+          "value": 0,
+          "canStop": true
+        }
+      ],
+      "guarded": true,
+      "at": 5
+    }
+  },
+  {
+    "label": "cover shutter partial",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "cover",
+      "role": "shutter",
+      "state": "partial",
+      "tone": "primary",
+      "animation": "none",
+      "glyph": "cover.shutter",
+      "icon": "blinds",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.actuators.travelWords.title.open.partial",
+        "params": {
+          "at": "60"
+        },
+        "text": "Aperto al 60%"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "close",
+        "label": {
+          "key": "vocab:hero.actuators.travelActions.close",
+          "params": {},
+          "text": "Chiudi"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [
+        {
+          "type": "position",
+          "value": 60,
+          "canStop": true
+        }
+      ],
+      "guarded": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "cover window opening",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "cover",
+      "role": "window",
+      "state": "moving",
+      "tone": "primary",
+      "animation": "pulse",
+      "glyph": "cover.window",
+      "icon": "blinds",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.actuators.travelWords.title.opening",
+        "params": {},
+        "text": "In apertura"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "stop",
+        "label": {
+          "key": "vocab:hero.actuators.travelActions.stop",
+          "params": {},
+          "text": "Ferma"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [
+        {
+          "type": "position",
+          "value": 30,
+          "canStop": true
+        }
+      ],
+      "guarded": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "alarm disarmed",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "alarm",
+      "role": "alarm",
+      "state": "disarmed",
+      "tone": "muted",
+      "animation": "none",
+      "glyph": "alarm.alarm",
+      "icon": "shield-off",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.access.alarmWords.disarmed.title",
+        "params": {},
+        "text": "Disinserito"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "armAway",
+        "label": {
+          "key": "vocab:hero.access.armLabels.away",
+          "params": {},
+          "text": "Inserisci fuori casa"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [
+        {
+          "type": "modes",
+          "current": "disarmed",
+          "options": [
+            {
+              "value": "home",
+              "label": {
+                "key": "vocab:hero.tile.mode.home",
+                "params": {},
+                "text": "Home"
+              }
+            },
+            {
+              "value": "away",
+              "label": {
+                "key": "vocab:hero.tile.mode.away",
+                "params": {},
+                "text": "Away"
+              }
+            },
+            {
+              "value": "night",
+              "label": {
+                "key": "vocab:hero.tile.mode.night",
+                "params": {},
+                "text": "Night"
+              }
+            }
+          ]
+        }
+      ],
+      "guarded": true,
+      "at": 5
+    }
+  },
+  {
+    "label": "alarm armed away, code required",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "alarm",
+      "role": "alarm",
+      "state": "armed_away",
+      "tone": "success",
+      "animation": "none",
+      "glyph": "alarm.alarm",
+      "icon": "shield-check",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.access.alarmWords.armedAway.title",
+        "params": {},
+        "text": "Inserito fuori casa"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "disarm",
+        "label": {
+          "key": "vocab:hero.tile.action.disarm",
+          "params": {},
+          "text": "Disarm"
+        },
+        "confirm": "disarm",
+        "needsInput": true,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": true,
+      "at": 5
+    }
+  },
+  {
+    "label": "script ready",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "action",
+      "role": "script",
+      "state": "unknown",
+      "tone": "muted",
+      "animation": "none",
+      "glyph": "action.script",
+      "icon": "scroll-text",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.value",
+        "params": {
+          "value": "—"
+        },
+        "text": "—"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "button",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "action",
+      "role": "button",
+      "state": "ready",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "action.button",
+      "icon": "pointer",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.sensors.button.contribute.reading",
+        "params": {},
+        "text": "Pronto"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "run",
+        "label": {
+          "key": "vocab:hero.sensors.button.contribute.rows",
+          "params": {},
+          "text": "Premi"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "lock offline",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "lock",
+      "role": "lock",
+      "state": "offline",
+      "tone": "muted",
+      "animation": "none",
+      "glyph": "lock.lock",
+      "icon": "wifi-off",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.build.stateText.offline",
+        "params": {},
+        "text": "Non raggiungibile"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": true,
+      "at": 5
+    }
+  }
+]

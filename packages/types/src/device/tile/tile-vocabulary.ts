@@ -41,7 +41,9 @@ export const TILE_ROLE_STATES = {
   fan: { fan: ['on', 'off', 'unknown', 'offline'] },
   heater: { heater: ['off', 'heating', 'idle', 'unknown', 'offline'] },
   siren: { siren: ['silent', 'sounding', 'unknown', 'offline'] },
-  lock: { lock: ['locked', 'unlocked', 'jammed', 'moving', 'unknown', 'offline'] },
+  lock: {
+    lock: ['locked', 'unlocked', 'jammed', 'moving', 'unknown', 'offline'],
+  },
   cover: {
     shutter: ['open', 'partial', 'closed', 'moving', 'unknown', 'offline'],
     blind: ['open', 'partial', 'closed', 'moving', 'unknown', 'offline'],
@@ -71,8 +73,12 @@ export const TILE_ROLE_STATES = {
     scene: ['ready', 'running', 'failed', 'unknown', 'offline'],
     script: ['ready', 'running', 'failed', 'unknown', 'offline'],
   },
-  vacuum: { vacuum: ['docked', 'active', 'paused', 'returning', 'error', 'unknown', 'offline'] },
-  mower: { mower: ['docked', 'active', 'paused', 'returning', 'error', 'unknown', 'offline'] },
+  vacuum: {
+    vacuum: ['docked', 'active', 'paused', 'returning', 'error', 'unknown', 'offline'],
+  },
+  mower: {
+    mower: ['docked', 'active', 'paused', 'returning', 'error', 'unknown', 'offline'],
+  },
   media: { media: ['off', 'paused', 'playing', 'unknown', 'offline'] },
   'sensor-binary': {
     leak: ['dry', 'wet', 'unknown', 'offline'],
@@ -80,15 +86,27 @@ export const TILE_ROLE_STATES = {
     contact: ['closed', 'open', 'unknown', 'offline'],
     motion: ['clear', 'motion', 'unknown', 'offline'],
   },
-  'sensor-measurement': { temperature: ['normal', 'high', 'critical', 'unknown', 'offline'] },
+  'sensor-measurement': {
+    temperature: ['normal', 'high', 'critical', 'unknown', 'offline'],
+  },
   camera: { camera: ['idle', 'recording', 'detection', 'unknown', 'offline'] },
   generic: { generic: ['on', 'off', 'unknown', 'offline'] },
 } as const satisfies Record<TileKind, Record<string, readonly string[]>>
 
 export type TileRolesOf<K extends TileKind> = keyof (typeof TILE_ROLE_STATES)[K] & string
 export type TileRole = { [K in TileKind]: TileRolesOf<K> }[TileKind]
-export type TileStatesOf<K extends TileKind, R extends TileRolesOf<K>> = (typeof TILE_ROLE_STATES)[K][R & keyof (typeof TILE_ROLE_STATES)[K]] extends readonly (infer S)[] ? S & string : never
-export type TileState = { [K in TileKind]: { [R in TileRolesOf<K>]: TileStatesOf<K, R> }[TileRolesOf<K>] }[TileKind]
+export type TileStatesOf<
+  K extends TileKind,
+  R extends TileRolesOf<K>,
+> = (typeof TILE_ROLE_STATES)[K][R &
+  keyof (typeof TILE_ROLE_STATES)[K]] extends readonly (infer S)[]
+  ? S & string
+  : never
+export type TileState = {
+  [K in TileKind]: {
+    [R in TileRolesOf<K>]: TileStatesOf<K, R>
+  }[TileRolesOf<K>]
+}[TileKind]
 
 /** Every role of every kind, as one list (a spec holds it to {@link TILE_ROLE_STATES}). */
 export const TILE_ROLES = [
@@ -172,7 +190,9 @@ export const TileRoleSchema: z.ZodType<TileRole> = z.enum(TILE_ROLES)
 export const TileStateSchema: z.ZodType<TileState> = z.enum(TILE_STATES)
 
 /** The key a glyph is looked up by: `${kind}.${role}`. A closed list, so a client's glyph table is exhaustive. */
-export type TileGlyphKey = { [K in TileKind]: `${K}.${TileRolesOf<K>}` }[TileKind]
+export type TileGlyphKey = {
+  [K in TileKind]: `${K}.${TileRolesOf<K>}`
+}[TileKind]
 export const TILE_GLYPH_KEYS = [
   'light.light',
   'switch.plug',

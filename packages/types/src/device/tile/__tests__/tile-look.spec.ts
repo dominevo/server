@@ -51,7 +51,9 @@ describe('TILE_LOOK holds the operator-approved table row for row', () => {
     for (const v of VECTORS) {
       const spec = Object.entries(TILE_SECONDARY).find(([k]) => k === v.kind)?.[1] ?? []
       expect(
-        spec.map((s) => (s.type === 'modes' ? { type: s.type, options: [...s.options] } : { type: s.type })),
+        spec.map((s) =>
+          s.type === 'modes' ? { type: s.type, options: [...s.options] } : { type: s.type },
+        ),
         `${v.kind}.${v.role}.${v.state} secondary`,
       ).toEqual(v.secondary)
     }

@@ -52,7 +52,8 @@ export function tileIdentityOf(type: string, role: string | null): TileIdentity 
   if (type === DeviceType.Siren || r === DeviceRole.Siren) return { kind: 'siren', role: 'siren' }
   if (type === DeviceType.Light || LIGHT_ROLES.has(r)) return { kind: 'light', role: 'light' }
   if (type === DeviceType.Fan || r === DeviceRole.SwitchFan) return { kind: 'fan', role: 'fan' }
-  if (type === DeviceType.WaterHeater || HEATER_ROLES.has(r)) return { kind: 'heater', role: 'heater' }
+  if (type === DeviceType.WaterHeater || HEATER_ROLES.has(r))
+    return { kind: 'heater', role: 'heater' }
   if (type === DeviceType.Switch) return { kind: 'switch', role: 'plug' }
   if (type === DeviceType.Lock) return { kind: 'lock', role: 'lock' }
   if (type === DeviceType.Cover) return { kind: 'cover', role: COVER_ROLES[r] ?? 'shutter' }

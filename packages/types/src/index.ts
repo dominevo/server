@@ -1457,6 +1457,8 @@ export {
 
 // The device hero model (D1023): one pure builder for every hero, on every client.
 export * from './device/hero/index.js'
+// The device tile (planning#1282): the closed vocabulary, the look table, the projection.
+export * from './device/tile/index.js'
 export { isDoPickerDeviceType } from './device/device-do-actions.js'
 export {
   containerIdOf,
