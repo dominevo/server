@@ -505,7 +505,7 @@ retired the two sections: the Extensions widget is the only editor.
   tracked-event opt-in (`trackedDeviceIds` over `_linkedDeviceTrackedIds`,
   what `producesTrackedEvents` reads): absent on a write means untouched, a
   present list replaces it, and a NEW opt-in must be a linked device while a
-  stored one is always accepted (a read writes back unchanged). The row's
+  stored one is always accepted (a read writes back unchanged). The same value carries the notification controls choice (`notificationShownIds` / `notificationHiddenIds` over `_linkedDeviceNotificationShownIds` / `_linkedDeviceNotificationHiddenIds`, surfaced as `LinkedDevice.notificationOverride`) with the same write rules; an id in both lists is refused, and without a choice `isShownInNotification` (camera-controls `quick-control.ts`) decides: a camera's own child switch without an actuator role is off (planning#1282). The row's
   `impliedSources` are what the owner links by structure — tree children, a
   picked container's child, never the container (D356) — so the card offers
   the old section's toggles. A save of the old section's keys from a stale

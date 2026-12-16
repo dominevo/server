@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An image upload with Content-Type image/png reaches the addon instead of being refused with 415
 - A camera's linked devices can be chosen for the notification controls (Show in notification); a camera's own function switches are off by default
+- A notification shows only the camera controls meant for it: a camera's own function switches (PIR, chime, night vision…) are off by default, and the per-camera Show in notification choice is stored (its editor follows)
 
 ## [0.1.145] - 2026-12-15
 
