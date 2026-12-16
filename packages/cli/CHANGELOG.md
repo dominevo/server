@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue no longer lists a member content filter on notification groups
+
 ## [0.1.45] - 2026-12-16
 
 ### Changed
