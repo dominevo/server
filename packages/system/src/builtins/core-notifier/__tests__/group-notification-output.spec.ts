@@ -561,7 +561,7 @@ describe('group per-member outcome and the test press', () => {
   })
 })
 
-describe('group escalation and content filter', () => {
+describe('group escalation', () => {
   const targets = [ref('a', 'x'), ref('b', 'x')]
   const members = [{ targetId: 'a' }, { targetId: 'b', onlyIfUndelivered: ['a'] }]
 
@@ -612,34 +612,15 @@ describe('group escalation and content filter', () => {
     expect(r.sent).toEqual([])
   })
 
-  it('a filtered member gets only its event kind and class; a test press reaches it anyway', async () => {
+  it('a member stored with a content filter is no longer filtered (planning#1259)', async () => {
     const r = rig()
-    const g = group([
-      {
-        targetId: 'a',
-        filter: { eventKinds: ['detection'], classes: ['person'] },
-      },
-    ])
-    const { provider } = r.build(targets, [g])
-    const car = await provider.send({
-      targetId: 'g1',
-      notification: {
-        ...NOTIFICATION,
-        metadata: { eventKind: 'detection', className: 'car' },
-      },
-    })
-    expect(car.members).toEqual([{ targetId: 'a', status: 'skipped', reason: 'content-filter' }])
+    const stored = { targetId: 'a', filter: { classes: ['car'] } }
+    const { provider } = r.build(targets, [group([stored])])
     const person = await provider.send({
       targetId: 'g1',
-      notification: {
-        ...NOTIFICATION,
-        eventId: 'e-person',
-        metadata: { eventKind: 'detection', className: 'person' },
-      },
+      notification: { ...NOTIFICATION, metadata: { eventKind: 'detection', className: 'person' } },
     })
     expect(person.members).toEqual([{ targetId: 'a', status: 'sent' }])
-    const tested = await provider.testTarget({ targetId: 'g1' })
-    expect(tested.members).toEqual([{ targetId: 'a', status: 'sent' }])
   })
 })
 

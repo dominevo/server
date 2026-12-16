@@ -7,8 +7,8 @@
  *
  * Rules: fan-out goes through `ctx.api.notificationOutput.send` (the `sendToMember` port); a member
  * that is itself a group is refused (`nested-group`); every skip is logged with its reason and the
- * group's tags (D391); a retry re-sends only the members that failed (the ledger); a test press bypasses that ledger
- * and the content filter. A member with `onlyIfUndelivered` is a fallback: tried only when none of the
+ * group's tags (D391); a retry re-sends only the members that failed (the ledger); a test press bypasses that ledger.
+ * A member with `onlyIfUndelivered` is a fallback: tried only when none of the
  * members it names was delivered in the same send.
  * `SendResult.members` carries every member's outcome.
  */
@@ -226,7 +226,6 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       nowMs: deps.now(),
       ...(site !== undefined ? { site } : {}),
       ...(alarm !== undefined ? { alarmState: alarm } : {}),
-      ...(isTest ? { ignoreFilter: true } : {}),
     })
     if (!decision.send) return skip(decision.reason)
     if (!escalationNeeded(member, earlier)) return skip('escalation-not-needed')

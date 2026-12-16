@@ -934,7 +934,6 @@
         "nestedGroup": "Un gruppo non può contenere un gruppo",
         "unknownTarget": "Il notificatore non esiste più",
         "targetDisabled": "Il notificatore è disattivato",
-        "contentFilter": "Il suo filtro sui contenuti non include questo evento",
         "escalationNotNeeded": "Non necessario: il membro di cui è riserva l'ha ricevuta",
         "recipientMuted": "La persona ha silenziato questo bucket"
       },
@@ -15560,22 +15559,6 @@
     "fallback": "Escalation",
     "fallbackAlways": "Consegna sempre",
     "fallbackFor": "Solo se {{name}} non l'ha ricevuta",
-    "eventKinds": "Solo questi eventi",
-    "allEvents": "Tutti gli eventi",
-    "classes": "Solo queste classi rilevate",
-    "classesPlaceholder": "Qualsiasi classe (es. person, car)",
-    "eventKind": {
-      "detection": "Rilevamento",
-      "audio": "Suono",
-      "device-event": "Evento dispositivo",
-      "occupancy": "Occupazione",
-      "package": "Pacco",
-      "appliance": "Ciclo elettrodomestico",
-      "system-event": "Evento di sistema",
-      "timelapse": "Timelapse",
-      "summary": "Riepilogo",
-      "calendar": "Calendario"
-    },
     "previewSample": {
       "title": "Persona alla porta d'ingresso",
       "body": "È stata rilevata una persona su Porta d'ingresso"

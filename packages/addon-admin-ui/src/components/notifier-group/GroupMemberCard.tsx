@@ -25,15 +25,10 @@ import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScheduleField } from '../../pages/system/notification-schedule-field'
 import {
-  classesText,
   DEFAULT_SCHEDULE,
-  eventKindsOff,
-  MEMBER_EVENT_KINDS,
   MEMBER_FIELDS,
   previewOf,
   PRIORITY_LEVELS,
-  withClassesText,
-  withEventKinds,
   withFallbackFor,
   withoutKey,
 } from './group-members-model'
@@ -238,33 +233,6 @@ export function GroupMemberCard({
               />
             </div>
           )}
-
-          <div className="space-y-1">
-            <Label>{t('notifierGroup.eventKinds', 'Only these events')}</Label>
-            <ToggleChipRow
-              chips={MEMBER_EVENT_KINDS.map((k) => ({
-                id: k,
-                label: t(`notifierGroup.eventKind.${k}`, k),
-              }))}
-              off={eventKindsOff(member)}
-              allLabel={t('notifierGroup.allEvents', 'All events')}
-              ariaLabel={t('notifierGroup.eventKinds', 'Only these events')}
-              onChange={(off) =>
-                onChange(
-                  withEventKinds(
-                    member,
-                    MEMBER_EVENT_KINDS.filter((k) => !off.has(k)),
-                  ),
-                )
-              }
-            />
-            <Input
-              value={classesText(member)}
-              placeholder={t('notifierGroup.classesPlaceholder', 'Any class (e.g. person, car)')}
-              aria-label={t('notifierGroup.classes', 'Only these detected classes')}
-              onChange={(e) => onChange(withClassesText(member, e.target.value))}
-            />
-          </div>
 
           <div className="space-y-1">
             <Label>{t('notifierGroup.fields', 'Fields to deliver')}</Label>

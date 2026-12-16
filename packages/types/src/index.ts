@@ -3366,7 +3366,6 @@ export {
   decideMember,
   escalationNeeded,
   GroupLookSchema,
-  GroupMemberFilterSchema,
   GroupMemberSchema,
   GroupMemberWhenSchema,
   groupFaceOf,
@@ -3378,14 +3377,12 @@ export {
   NOTIFICATION_META_EVENT_KIND,
   NOTIFICATION_META_RULE_ID,
   NotificationEventKindSchema,
-  matchesMemberFilter,
   renderMemberTemplate,
   shapeForMember,
 } from './notification/notifier-group.js'
 export type {
   GroupLook,
   GroupMember,
-  GroupMemberFilter,
   GroupMembersRead,
   GroupMemberWhen,
   MemberDecision,

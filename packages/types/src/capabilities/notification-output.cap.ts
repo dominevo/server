@@ -534,8 +534,6 @@ export const GroupSkipReasonSchema = z.enum([
   'nested-group',
   'unknown-target',
   'target-disabled',
-  /** The member's content filter names event kinds or classes this notification is not. */
-  'content-filter',
   /** A fallback member whose primary members were delivered in this send. */
   'escalation-not-needed',
   /** A bucket recipient who muted the bucket: skipped for that person only. */

@@ -934,7 +934,6 @@
         "nestedGroup": "A group cannot contain a group",
         "unknownTarget": "The notifier no longer exists",
         "targetDisabled": "The notifier is disabled",
-        "contentFilter": "Its content filter does not include this event",
         "escalationNotNeeded": "Not needed: the member it backs up received it",
         "recipientMuted": "The person muted this bucket"
       },
@@ -15538,22 +15537,6 @@
     "fallback": "Escalation",
     "fallbackAlways": "Always delivered",
     "fallbackFor": "Only if {{name}} did not receive it",
-    "eventKinds": "Only these events",
-    "allEvents": "All events",
-    "classes": "Only these detected classes",
-    "classesPlaceholder": "Any class (e.g. person, car)",
-    "eventKind": {
-      "detection": "Detection",
-      "audio": "Sound",
-      "device-event": "Device event",
-      "occupancy": "Occupancy",
-      "package": "Package",
-      "appliance": "Appliance cycle",
-      "system-event": "System event",
-      "timelapse": "Timelapse",
-      "summary": "Summary",
-      "calendar": "Calendar"
-    },
     "previewSample": {
       "title": "Person at the front door",
       "body": "A person was seen on Front door"

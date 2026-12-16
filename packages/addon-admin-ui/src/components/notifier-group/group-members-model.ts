@@ -6,13 +6,10 @@
 import {
   groupMembersOf,
   NOTIFIER_GROUP_KIND,
-  NotificationEventKindSchema,
   NotificationFieldSchema,
   shapeForMember,
   type GroupMember,
-  type GroupMemberFilter,
   type GroupMemberWhen,
-  type NotificationEventKind,
   type NotificationField,
   type Target,
   type TargetKind,
@@ -120,47 +117,6 @@ export function kindLabelOf(
 ): string {
   const match = kinds?.find((k) => k.kind === target.kind && k.addonId === target.addonId)
   return match?.label ?? target.kind
-}
-
-/** The event kinds a member's content filter can name, in the order the editor lists them. */
-export const MEMBER_EVENT_KINDS: readonly NotificationEventKind[] =
-  NotificationEventKindSchema.options
-
-/** The event kinds a member does NOT receive (none when it has no kind filter). */
-export function eventKindsOff(member: GroupMember): ReadonlySet<string> {
-  const kept = member.filter?.eventKinds
-  return new Set(kept === undefined ? [] : MEMBER_EVENT_KINDS.filter((k) => !kept.includes(k)))
-}
-
-function withFilter(member: GroupMember, filter: GroupMemberFilter): GroupMember {
-  return filter.eventKinds === undefined && filter.classes === undefined
-    ? withoutKey(member, 'filter')
-    : { ...member, filter }
-}
-
-/** The member receiving only `kept` kinds; every kind (or none) kept means no kind filter. */
-export function withEventKinds(
-  member: GroupMember,
-  kept: readonly NotificationEventKind[],
-): GroupMember {
-  const { eventKinds: _dropped, ...rest } = member.filter ?? {}
-  const all = kept.length === 0 || kept.length === MEMBER_EVENT_KINDS.length
-  return withFilter(member, all ? rest : { ...rest, eventKinds: [...kept] })
-}
-
-/** The class filter as the operator types it: names separated by commas. */
-export function classesText(member: GroupMember): string {
-  return (member.filter?.classes ?? []).join(', ')
-}
-
-/** The member receiving only the classes typed in `text`; an empty text means no class filter. */
-export function withClassesText(member: GroupMember, text: string): GroupMember {
-  const classes = text
-    .split(',')
-    .map((name) => name.trim())
-    .filter((name) => name !== '')
-  const { classes: _dropped, ...rest } = member.filter ?? {}
-  return withFilter(member, classes.length === 0 ? rest : { ...rest, classes })
 }
 
 /** The members a member can be a fallback for: the ones listed before it. */

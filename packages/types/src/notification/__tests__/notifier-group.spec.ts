@@ -193,43 +193,14 @@ describe('clampToCaps', () => {
   })
 })
 
-describe('member content filter', () => {
-  const person: Notification = {
-    ...BASE,
-    metadata: { eventKind: 'detection', className: 'Person' },
-  }
-  const decide = (filter: Record<string, unknown>, notification: Notification, test = false) =>
-    decideMember({
-      member: { targetId: 'a', filter },
-      notification,
-      nowMs: 0,
-      ...(test ? { ignoreFilter: true } : {}),
-    })
-
-  it('a member filtered on a kind gets that kind and is skipped, with the reason, for another', () => {
-    expect(decide({ eventKinds: ['detection'] }, person)).toEqual({ send: true })
-    expect(decide({ eventKinds: ['system-event'] }, person)).toEqual({
-      send: false,
-      reason: 'content-filter',
-    })
-  })
-
-  it('a class filter compares without case and refuses a notification that names no class', () => {
-    expect(decide({ classes: ['person', 'car'] }, person)).toEqual({ send: true })
-    expect(decide({ classes: ['car'] }, person)).toEqual({ send: false, reason: 'content-filter' })
-    expect(decide({ classes: ['person'] }, BASE)).toEqual({
-      send: false,
-      reason: 'content-filter',
-    })
-  })
-
-  it('both lists must match, and a notification with no event kind matches no kind filter', () => {
-    expect(decide({ eventKinds: ['detection'], classes: ['car'] }, person).send).toBe(false)
-    expect(decide({ eventKinds: ['detection'] }, BASE).send).toBe(false)
-  })
-
-  it('a test press ignores the filter: it carries no event', () => {
-    expect(decide({ eventKinds: ['detection'] }, BASE, true)).toEqual({ send: true })
+describe('a stored member filter', () => {
+  it('no longer skips: the content filter is gone (planning#1259)', () => {
+    const stored = { targetId: 'a', filter: { classes: ['car'] } }
+    const person: Notification = {
+      ...BASE,
+      metadata: { eventKind: 'detection', className: 'Person' },
+    }
+    expect(decideMember({ member: stored, notification: person, nowMs: 0 })).toEqual({ send: true })
   })
 })
 

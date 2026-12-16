@@ -8,11 +8,7 @@ import {
   withMembers,
   withoutKey,
   kindLabelOf,
-  classesText,
-  eventKindsOff,
   fallbackChoices,
-  withClassesText,
-  withEventKinds,
   withFallbackFor,
   withoutMember,
 } from '../group-members-model'
@@ -87,25 +83,7 @@ describe('kindLabelOf', () => {
   })
 })
 
-describe('member content filter and fallback model', () => {
-  it('keeping every kind, or none, removes the kind filter instead of writing an empty list', () => {
-    const filtered = withEventKinds({ targetId: 'a' }, ['detection', 'audio'])
-    expect(filtered.filter).toEqual({ eventKinds: ['detection', 'audio'] })
-    expect(eventKindsOff(filtered).has('system-event')).toBe(true)
-    expect(eventKindsOff(filtered).has('detection')).toBe(false)
-    expect('filter' in withEventKinds(filtered, [])).toBe(false)
-  })
-
-  it('reads typed classes, trims them, and keeps the kind filter beside them', () => {
-    const member = withClassesText(
-      withEventKinds({ targetId: 'a' }, ['detection']),
-      ' person, car ,',
-    )
-    expect(member.filter).toEqual({ eventKinds: ['detection'], classes: ['person', 'car'] })
-    expect(classesText(member)).toBe('person, car')
-    expect(withClassesText(member, '').filter).toEqual({ eventKinds: ['detection'] })
-  })
-
+describe('fallback model', () => {
   it('offers only the members listed before as fallback primaries', () => {
     const members: GroupMember[] = [{ targetId: 'a' }, { targetId: 'b' }, { targetId: 'c' }]
     expect(fallbackChoices(members, 'a')).toEqual([])
