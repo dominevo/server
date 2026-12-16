@@ -252,7 +252,7 @@ describe('GET push/delivery/<deliveryId>', () => {
       ...owner,
       [CALLER_USER_ID_HEADER]: 'bob',
     })
-    expect(seen).toEqual({ status: 403, body: { reason: 'not-owner' } })
+    expect(seen).toEqual({ status: 404, body: { reason: 'unknown' } })
     expect(logger.info).toHaveBeenCalledWith(
       'push delivery refused',
       expect.objectContaining({ tags: { deviceId: 9 } }),
@@ -270,5 +270,14 @@ describe('GET push/delivery/<deliveryId>', () => {
     expect(
       await get(parked(), logger, '/delivery/d', { [CALLER_USER_ID_HEADER]: 'alice' }),
     ).toEqual({ status: 403, body: { reason: 'scope' } })
+  })
+
+  it('answers no-caller, not a 500, for a user header that does not decode', async () => {
+    expect(
+      await get(parked(), spyLogger(), '/delivery/d', {
+        ...owner,
+        [CALLER_USER_ID_HEADER]: '%E0%A4%A',
+      }),
+    ).toEqual({ status: 401, body: { reason: 'no-caller' } })
   })
 })

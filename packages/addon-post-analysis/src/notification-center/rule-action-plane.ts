@@ -6,7 +6,7 @@
  * own, so the ownership is the delivery's: another person's delivery, or a code the delivery
  * never carried, runs nothing.
  *
- * Refusals: `no-caller` 401, `not-owner` 403, `unknown` | `expired` | `unknown-action` 404,
+ * Refusals: `no-caller` 401, `not-owner` answered 404 `unknown`, `unknown` | `expired` | `unknown-action` 404,
  * `already-used` 409, `expired` 410 (the grant's own window), `refused` 409 with the reason the
  * action gave, `failed` 500. As with the signed link the grant is spent BEFORE it runs.
  */
@@ -42,14 +42,18 @@ export function createRuleActionHandler(deps: {
           ...(tags === undefined ? {} : { tags }),
           meta: { reason, deliveryId, userId: caller.userId, ...extra },
         })
-        answerJson(res, status, { reason })
+        // A stranger is told what an unknown id is told: the distinct reason stays in the log.
+        answerJson(res, reason === 'not-owner' ? 404 : status, {
+          reason: reason === 'not-owner' ? 'unknown' : reason,
+        })
       }
       const found = deps.index.lookup(deliveryId, caller.userId)
-      if (!found.ok) return refuse(found.reason === 'not-owner' ? 403 : 404, found.reason)
+      if (!found.ok) return refuse(404, found.reason)
       if (!(found.record.actionCodes ?? []).includes(code)) return refuse(404, 'unknown-action')
       const claim = deps.registry.claim(code)
       if (!claim.ok) {
-        const status = claim.reason === 'already-used' ? 409 : claim.reason === 'expired' ? 410 : 404
+        const status =
+          claim.reason === 'already-used' ? 409 : claim.reason === 'expired' ? 410 : 404
         return refuse(status, claim.reason)
       }
       const grant = claim.grant

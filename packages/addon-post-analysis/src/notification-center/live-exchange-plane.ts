@@ -6,7 +6,7 @@
  * `hubBase`, `deviceId`).
  *
  * The hub's gate has already answered the typed 401 (`revoked` | `rotated` | `expired` |
- * `scope`); this adds `no-caller` 401, `not-owner` 403, `unknown` 404, `expired` 410 (the
+ * `scope`); this adds `no-caller` 401, `not-owner` answered 404 `unknown`, `unknown` 404, `expired` 410 (the
  * delivery is older than {@link LIVE_EXCHANGE_WINDOW_MS}: a stale notification must not open a
  * camera hours later), `camera-gone` | `camera-disabled` 409, and 503 for an unreadable
  * precondition or a missing public endpoint. A refusal is logged with the camera as `deviceId`.
@@ -65,10 +65,13 @@ export function createLiveExchangeHandler(deps: {
           tags,
           meta: { reason, deliveryId, userId: caller.userId, ...extra },
         })
-        answerJson(res, status, { reason })
+        // A stranger is told what an unknown id is told: the distinct reason stays in the log.
+        answerJson(res, reason === 'not-owner' ? 404 : status, {
+          reason: reason === 'not-owner' ? 'unknown' : reason,
+        })
       }
       const found = deps.index.lookup(deliveryId, caller.userId)
-      if (!found.ok) return refuse(found.reason === 'not-owner' ? 403 : 404, found.reason)
+      if (!found.ok) return refuse(404, found.reason)
       if (found.record.cameraDeviceId !== cameraId) return refuse(404, 'unknown')
       if (found.ageMs > LIVE_EXCHANGE_WINDOW_MS) return refuse(410, 'expired')
       // A failed read is unknown, never "gone" (D315): the phone may retry.

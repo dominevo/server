@@ -373,8 +373,9 @@ export interface NcNotificationInput {
   readonly actions?: ReadonlyArray<NotificationAction>
   readonly attachments?: ReadonlyArray<NcNotificationAttachment>
   /**
-   * A group's members' own attachments by member target id: each member's live-view grant, minted
-   * for that member's owner. The group appends a member's entries to its attachments (planning#1259).
+   * A group's members' own attachments by member target id: the live reference and media paths,
+   * registered for that member's owner. A member's entry replaces the group's attachments for it
+   * (planning#1259, #1285).
    */
   readonly memberAttachments?: Readonly<Record<string, ReadonlyArray<NcNotificationAttachment>>>
   /** Declared delivery parameters the rule set for THIS target (D938). */
@@ -2255,7 +2256,7 @@ export class NcDispatcher {
    * its device credential and the delivery index decides whose it is (planning#1285). The
    * conditions are the kind's (`liveGrant`) and an owner; each miss is a named reason, logged
    * with the device, and never costs the notification.
-      */
+   */
   private async liveGrantAttachment(
     entry: NcOutboxEntry,
     target: NcTargetRef,

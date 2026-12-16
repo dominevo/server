@@ -114,11 +114,14 @@ describe('delivery media route', () => {
     clock.now = T0
     const log = logger()
     const out = await get(seeded(), '/d1/still', as('bob', 9), log)
-    expect(out.status).toBe(403)
-    expect(JSON.parse(out.body)).toEqual({ reason: 'not-owner' })
+    expect(out.status).toBe(404)
+    expect(JSON.parse(out.body)).toEqual({ reason: 'unknown' })
     expect(log.info).toHaveBeenCalledWith(
       'delivery media refused',
-      expect.objectContaining({ tags: { deviceId: 9 } }),
+      expect.objectContaining({
+        tags: { deviceId: 9 },
+        meta: expect.objectContaining({ reason: 'not-owner' }),
+      }),
     )
   })
 

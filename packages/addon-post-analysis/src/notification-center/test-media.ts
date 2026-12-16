@@ -93,6 +93,8 @@ interface NcTestMediaRun {
   readonly kinds: readonly NcTestMediaKind[]
   /** Whose live view a `live` kind opens, when anybody's. */
   readonly liveUserId: string | undefined
+  /** The one delivery this call registers, for the live reference and the media alike. */
+  readonly deliveryId: string
   cut: Promise<NcEventMedia | 'render-failed'> | null
 }
 
@@ -163,11 +165,6 @@ function produceClip(kind: 'gif' | 'video'): NcTestMediaProducer {
   }
 }
 
-/** The one delivery a test call registers, whatever the kinds. */
-function testDeliveryIdOf(now: number): string {
-  return `test-${now}`
-}
-
 /** What each media kind of the test call is on the delivery. */
 const DELIVERY_KIND_OF = {
   image: deliveryKindOf('image'),
@@ -180,7 +177,7 @@ const produceLive: NcTestMediaProducer = async (run) => {
   const index = run.deps.deliveryIndex
   if (index === undefined) return refused('not-supported')
   if (run.liveUserId === undefined) return refused('no-access')
-  const deliveryId = testDeliveryIdOf(run.deps.now())
+  const deliveryId = run.deliveryId
   index.register({
     deliveryId,
     ownerUserId: run.liveUserId,
@@ -298,7 +295,9 @@ async function produceUnlocked(
   const blocked = await refusalForAll(deps, input)
   if (blocked !== null) return refuseAll(deps, deviceId, kinds, blocked)
   const liveUserId = input.liveUserId ?? input.audienceUserId
-  const run: NcTestMediaRun = { deps, deviceId, kinds, liveUserId, cut: null }
+  // One id per call: the live reference and the media paths name the same delivery.
+  const deliveryId = `test-${deps.now()}`
+  const run: NcTestMediaRun = { deps, deviceId, kinds, liveUserId, deliveryId, cut: null }
   const produced: NcTestMediaItem[] = []
   for (const kind of kinds) {
     const outcome = await produceOne(run, kind)
@@ -339,8 +338,23 @@ function nameByDelivery(run: NcTestMediaRun, items: readonly NcTestMediaItem[]):
     return item
   })
   const index = deps.deliveryIndex
-  if (index === undefined || run.liveUserId === undefined || media.length === 0) return settled
-  const deliveryId = testDeliveryIdOf(deps.now())
+  if (index === undefined || run.liveUserId === undefined || media.length === 0) {
+    if (items.some((item) => item.kind !== 'live')) {
+      deps.logger.debug('test media: no delivery registered, so no media path is answered', {
+        tags: { deviceId },
+        meta: {
+          reason:
+            index === undefined
+              ? 'no-index'
+              : run.liveUserId === undefined
+                ? 'no-owner'
+                : 'nothing-produced',
+        },
+      })
+    }
+    return settled
+  }
+  const deliveryId = run.deliveryId
   index.register({ deliveryId, ownerUserId: run.liveUserId, cameraDeviceId: deviceId, media })
   const paths = deliveryMediaPaths(deliveryId, kinds)
   let next = 0

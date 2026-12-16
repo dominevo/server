@@ -2,7 +2,7 @@
  * `GET media/<deliveryId>/<kind>[/<n>]` — the bytes of one delivery's media for the phone's
  * device credential (planning#1285 S3). The hub's gate has already answered the typed 401
  * (`revoked` | `rotated` | `expired` | `scope`); this adds the delivery's own refusals:
- * `no-caller` 401, `not-owner` 403, `unknown` | `expired` | `no-such-media` 404.
+ * `no-caller` 401, `not-owner` answered 404 `unknown` (logged as `not-owner`), `unknown` | `expired` | `no-such-media` 404.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
@@ -48,7 +48,11 @@ export function callerOfRequest(req: IncomingMessage): {
     : { userId }
 }
 
-export function answerJson(res: ServerResponse, status: number, body: Record<string, unknown>): void {
+export function answerJson(
+  res: ServerResponse,
+  status: number,
+  body: Record<string, unknown>,
+): void {
   const text = JSON.stringify(body)
   res.writeHead(status, {
     'content-type': 'application/json',
@@ -83,9 +87,12 @@ export function createDeliveryMediaHandler(deps: DeliveryMediaPlaneDeps): DataPl
           ...(tags === undefined ? {} : { tags }),
           meta: { reason, deliveryId, userId: caller.userId },
         })
-        answerJson(res, status, { reason })
+        // A stranger is told what an unknown id is told: the distinct reason stays in the log.
+        answerJson(res, reason === 'not-owner' ? 404 : status, {
+          reason: reason === 'not-owner' ? 'unknown' : reason,
+        })
       }
-      if (!found.ok) return refuse(found.reason, found.reason === 'not-owner' ? 403 : 404)
+      if (!found.ok) return refuse(found.reason, 404)
       const item = NcDeliveryIndex.mediaOf(found.record, kind, n)
       if (item === null) return refuse('no-such-media', 404)
       const bytes = await deps.store.read(item.artifactId)

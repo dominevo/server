@@ -104,7 +104,7 @@ describe('live view exchange', () => {
   it('refuses another person not-owner, logged with the camera', async () => {
     const log = logger()
     const out = await call(handler(seeded(), ports(), log), 'POST', '/12/d1', as('bob'))
-    expect(out).toEqual({ status: 403, body: { reason: 'not-owner' } })
+    expect(out).toEqual({ status: 404, body: { reason: 'unknown' } })
     expect(log.info).toHaveBeenCalledWith(
       'live view exchange refused',
       expect.objectContaining({ tags: { deviceId: 12 } }),
@@ -177,8 +177,9 @@ describe('rule action by code', () => {
 
   it('runs nothing for another person, or for a code the delivery never carried', async () => {
     const { h, run, log } = world()
-    expect((await call(h, 'POST', '/d1/grant-a', as('bob'))).body).toEqual({
-      reason: 'not-owner',
+    expect(await call(h, 'POST', '/d1/grant-a', as('bob'))).toEqual({
+      status: 404,
+      body: { reason: 'unknown' },
     })
     expect((await call(h, 'POST', '/d1/foreign', as('ann'))).body).toEqual({
       reason: 'unknown-action',
