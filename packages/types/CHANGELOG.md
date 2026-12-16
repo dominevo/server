@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.94] - 2026-12-16
+
 ### Added
 
 - Notification quick controls can list the hidden linked devices and actions (`camera-controls.list` `includeHidden`), and a camera's linked actions can be hidden from the notification (`notificationHiddenActionIds` on the action links).
