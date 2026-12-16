@@ -1222,6 +1222,8 @@ export interface KitTestPushInput {
   readonly cameraId: number | null
   /** The notification group to simulate (host API 17): the phone shows the group's identity. Absent: the plain test. An older host ignores it. */
   readonly bucketId?: string
+  /** The saved server to test against (host API 18; `useKitTestTargets` lists them). Absent, or the active server: the active hub. A server that is not saved, or has no registration of this phone, is `{ ok: false }` with the host's translated `error`, and no call is made. */
+  readonly serverId?: string
 }
 export type KitTestPushResult =
   | { readonly ok: true }
@@ -1250,6 +1252,8 @@ export interface KitTestCallInput {
   readonly ringSeconds?: number
   /** End the ring early; `afterSeconds` must be shorter than the ring. Absent: it runs out unanswered. */
   readonly end?: { readonly kind: KitTestCallEndKind; readonly afterSeconds: number }
+  /** The saved server to ring from (host API 18; `useKitTestTargets` lists them). Absent, or the active server: the active hub. Not saved or not registered: `{ status: 'failed' }`, no call is made. */
+  readonly serverId?: string
 }
 export type KitTestCallRefusal =
   | 'not-own-device'
@@ -1271,6 +1275,17 @@ export interface KitSendTestCall {
 }
 /** Host API 17: ring THIS phone as a doorbell call (the host fills in the phone's ids). Absent on an older viewer: guard with `typeof useKitSendTestCall === 'function'`. */
 export declare const useKitSendTestCall: (() => KitSendTestCall) | undefined
+
+export interface KitTestTarget {
+  /** Pass this as `serverId` to `useKitSendTestPush().send` / `useKitSendTestCall().send`. */
+  readonly serverId: string
+  /** The hub's own name when it set one, else the label this phone saved it under. */
+  readonly name: string
+  /** Whether it is the server the app is connected to now. */
+  readonly active: boolean
+}
+/** Host API 18: the saved servers this phone is push-registered on, the targets of a test push or call. Absent on an older viewer: guard with `typeof useKitTestTargets === 'function'`. */
+export declare const useKitTestTargets: (() => readonly KitTestTarget[]) | undefined
 
 /** Host API 10: the query the app was opened with (`{ section: 'history' }`); stable for one launch, new when a new launch carries other params. */
 export declare function useKitLaunchParams(): Readonly<Record<string, string>>

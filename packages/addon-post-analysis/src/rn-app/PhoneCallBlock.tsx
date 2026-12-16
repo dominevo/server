@@ -32,8 +32,11 @@ const NO_END = 'none'
 
 export function PhoneCallBlock({
   cameras,
+  serverId,
 }: {
   readonly cameras: NcData<readonly NcCamera[]>
+  /** The server chosen in the test panel (host API 18); null: the active one. */
+  readonly serverId: string | null
 }): React.JSX.Element {
   const t = useNcT()
   const call = useSendTestCall()
@@ -49,7 +52,7 @@ export function PhoneCallBlock({
   // One explicit tap rings once: a one-shot action, never a stored setting (planning#675).
   const send = async (): Promise<void> => {
     setOutcome({ kind: 'sending' })
-    setOutcome(await runTestCall(call.send, draft, t))
+    setOutcome(await runTestCall(call.send, { ...draft, serverId }, t))
   }
 
   return (

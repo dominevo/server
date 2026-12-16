@@ -4,7 +4,12 @@
  * registration and the ids a test push needs; the app only describes what the person asked for.
  */
 import type { PersonalDeviceSendSelfTestCallInput } from '@dominevo/types'
-import type { KitPushState, KitTestPushInput, KitTestPushMedia } from '@dominevo/viewer-kit'
+import type {
+  KitPushState,
+  KitTestPushInput,
+  KitTestPushMedia,
+  KitTestTarget,
+} from '@dominevo/viewer-kit'
 
 /** The media a test push may carry, in the order the chips show them. */
 export const PHONE_TEST_MEDIA: readonly KitTestPushMedia[] = ['image', 'gif', 'video', 'live']
@@ -49,6 +54,8 @@ export interface TestPushDraft {
   readonly cameraId: number | null
   /** The group to simulate (host API 17); null: the plain test. */
   readonly bucketId?: string | null
+  /** The saved server to test against (host API 18); absent or null: the active server. */
+  readonly serverId?: string | null
 }
 
 export const EMPTY_TEST_DRAFT: TestPushDraft = { media: [], cameraId: null, bucketId: null }
@@ -74,10 +81,49 @@ export function testPushReady(draft: TestPushDraft): boolean {
 
 /** What the host's `send` takes; the host adds this phone's identity. */
 export function testPushInputOf(draft: TestPushDraft): KitTestPushInput {
-  const base = { media: draft.media, cameraId: draft.media.length === 0 ? null : draft.cameraId }
-  return draft.bucketId === null || draft.bucketId === undefined
-    ? base
-    : { ...base, bucketId: draft.bucketId }
+  const base = {
+    media: draft.media,
+    cameraId: draft.media.length === 0 ? null : draft.cameraId,
+  }
+  return {
+    ...base,
+    ...(draft.bucketId === null || draft.bucketId === undefined
+      ? {}
+      : { bucketId: draft.bucketId }),
+    ...serverOf(draft.serverId),
+  }
+}
+
+function serverOf(serverId: string | null | undefined): {
+  readonly serverId?: string
+} {
+  return serverId === null || serverId === undefined ? {} : { serverId }
+}
+
+/** The server picker shows only where the host lists targets (host API 18) and there is a real choice. */
+export function serverPickerVisible(
+  hasTargets: boolean,
+  targets: readonly KitTestTarget[],
+): boolean {
+  return hasTargets && targets.length > 1
+}
+
+/** The target a test goes to: the pick while it is still a target, else the active one; null when nothing lists (the host takes its active server). */
+export function effectiveServerId(
+  targets: readonly KitTestTarget[],
+  picked: string | null,
+): string | null {
+  const chosen = targets.find((target) => target.serverId === picked)
+  return (chosen ?? targets.find((target) => target.active))?.serverId ?? null
+}
+
+/** What a test sends as `serverId`: only a visible picker chooses, so one target or an older host sends none (the host takes its active server). */
+export function testServerId(
+  hasTargets: boolean,
+  targets: readonly KitTestTarget[],
+  picked: string | null,
+): string | null {
+  return serverPickerVisible(hasTargets, targets) ? effectiveServerId(targets, picked) : null
 }
 
 /** The group a person can pick in the test panel. */
@@ -94,7 +140,7 @@ export const NO_GROUP = ''
 export type TestCallInput = Pick<
   PersonalDeviceSendSelfTestCallInput,
   'cameraId' | 'delaySeconds' | 'ringSeconds' | 'end'
->
+> & { readonly serverId?: string }
 export type TestCallDelay = NonNullable<PersonalDeviceSendSelfTestCallInput['delaySeconds']>
 export type TestCallEnd = NonNullable<PersonalDeviceSendSelfTestCallInput['end']>
 export type TestCallEndKind = TestCallEnd['kind']
@@ -146,6 +192,8 @@ export interface TestCallDraft {
   /** Null: the ring runs out unanswered. */
   readonly endKind: TestCallEndKind | null
   readonly endAfterSeconds: number
+  /** The saved server to ring from (host API 18); absent or null: the active server. */
+  readonly serverId?: string | null
 }
 
 export const EMPTY_CALL_DRAFT: TestCallDraft = {
@@ -172,5 +220,6 @@ export function testCallInputOf(draft: TestCallDraft): TestCallInput {
     ...(draft.endKind === null
       ? {}
       : { end: { kind: draft.endKind, afterSeconds: draft.endAfterSeconds } }),
+    ...serverOf(draft.serverId),
   }
 }

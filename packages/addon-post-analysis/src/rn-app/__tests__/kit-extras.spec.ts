@@ -21,6 +21,7 @@ const ABSENT = {
   KitRichText: undefined,
   Selector: undefined,
   useKitSendTestCall: undefined,
+  useKitTestTargets: undefined,
 }
 const FILE = { name: 'a.json', mimeType: 'application/json', text: '{}' }
 
@@ -37,6 +38,7 @@ describe('kit-extras with the kit extras', () => {
       KitRichText,
       Selector: undefined,
       useKitSendTestCall: undefined,
+      useKitTestTargets: undefined,
     })
     expect(m.useClipboard).toBe(kitClipboard)
     expect(m.useShareFile).toBe(kitShareFile)
@@ -87,5 +89,21 @@ describe('kit-extras test call (host API 17)', () => {
     const off = await load(ABSENT)
     expect(off.HAS_TEST_CALL).toBe(false)
     expect(off.useSendTestCall).not.toBe(useKitSendTestCall)
+  })
+})
+
+describe('kit-extras test targets (host API 18)', () => {
+  it('uses the kit hook where the viewer has it; an older one gets a stand-in with no targets', async () => {
+    const useKitTestTargets = (): readonly {
+      serverId: string
+      name: string
+      active: boolean
+    }[] => [{ serverId: 'a', name: 'A', active: true }]
+    const on = await load({ ...ABSENT, useKitTestTargets })
+    expect(on.HAS_TEST_TARGETS).toBe(true)
+    expect(on.useTestTargets).toBe(useKitTestTargets)
+    const off = await load(ABSENT)
+    expect(off.HAS_TEST_TARGETS).toBe(false)
+    expect(off.useTestTargets()).toEqual([])
   })
 })

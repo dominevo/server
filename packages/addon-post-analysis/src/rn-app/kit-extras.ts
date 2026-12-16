@@ -5,13 +5,14 @@
  * clipboard, the JSON shared as text).
  */
 import * as kit from '@dominevo/viewer-kit'
-import type { KitSendTestCall } from '@dominevo/viewer-kit'
+import type { KitSendTestCall, KitTestTarget } from '@dominevo/viewer-kit'
 import {
   supportsClipboard,
   supportsRichText,
   supportsSelector,
   supportsShareFile,
   supportsTestCall,
+  supportsTestTargets,
 } from './nc-kit-gate.js'
 import { copyText, shareJsonFile } from './share-content.js'
 
@@ -65,3 +66,18 @@ function useAbsentTestCall(): KitSendTestCall {
 /** The kit's `useKitSendTestCall`; on an older viewer a stand-in the page never reaches (it renders only when `HAS_TEST_CALL`). */
 export const useSendTestCall: () => KitSendTestCall =
   HAS_TEST_CALL && kit.useKitSendTestCall !== undefined ? kit.useKitSendTestCall : useAbsentTestCall
+
+/** Host API 18: the server picker of the test panel exists. Resolved once, so the hook below is never called conditionally. */
+export const HAS_TEST_TARGETS = supportsTestTargets(kit)
+
+const NO_TARGETS: readonly KitTestTarget[] = []
+
+function useAbsentTestTargets(): readonly KitTestTarget[] {
+  return NO_TARGETS
+}
+
+/** The kit's `useKitTestTargets`; on an older viewer a stand-in with no targets, so the picker never shows. */
+export const useTestTargets: () => readonly KitTestTarget[] =
+  HAS_TEST_TARGETS && kit.useKitTestTargets !== undefined
+    ? kit.useKitTestTargets
+    : useAbsentTestTargets
