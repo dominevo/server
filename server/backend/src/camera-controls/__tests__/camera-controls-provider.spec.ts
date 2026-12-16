@@ -546,9 +546,35 @@ describe('camera-controls list — includeHidden (planning#1282)', () => {
     expect(calls).toEqual([])
   })
 
-  it('an unreadable action link record fails the list; it is not an empty hidden set', async () => {
+  it('a default list survives an unreadable hidden-action list: today entries, a tagged warn', async () => {
+    const { provider, logs } = world({ subject: ADMIN, linksThrow: true })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(entries.find((e) => e.kind === 'action')).toMatchObject({ actionId: 'a-light' })
+    expect(logs.some((l) => /hidden-in-notification/.test(l.message))).toBe(true)
+    expect(
+      logs
+        .filter((l) => /hidden-in-notification/.test(l.message))
+        .every((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: CAMERA })),
+    ).toBe(true)
+  })
+
+  it('a linked action still runs when the hidden-action list is unreadable', async () => {
+    const { provider, actionRuns } = world({ subject: ADMIN, linksThrow: true })
+    expect(
+      await provider.run({
+        deviceId: CAMERA,
+        target: { kind: 'action', actionId: 'a-light' },
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'ok' })
+    expect(actionRuns).toEqual([{ actionId: 'a-light', deviceId: CAMERA }])
+  })
+
+  it('includeHidden fails loudly when the hidden-action list is unreadable', async () => {
     const { provider } = world({ subject: ADMIN, linksThrow: true })
-    await expect(provider.list({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow()
+    await expect(
+      provider.list({ deviceId: CAMERA, includeHidden: true, caller: CALLER }),
+    ).rejects.toThrow()
   })
 })
 

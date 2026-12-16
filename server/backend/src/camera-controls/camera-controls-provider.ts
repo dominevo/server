@@ -367,10 +367,30 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
     }
   }
 
-  /** The linked actions the operator keeps out of the notification; throws when unreadable. */
-  const hiddenActionIds = async (cameraId: number): Promise<ReadonlySet<string>> => {
-    const links = await actions().getLinks({ deviceId: cameraId })
-    return new Set(links.notificationHiddenActionIds ?? [])
+  /**
+   * The linked actions the operator keeps out of the notification. A one-shot path never gates on
+   * a fallible read (D49): unless `strict` (the editor, which must not show a false "shown"), a
+   * failed read is logged and the set is empty.
+   */
+  const hiddenActionIds = async (
+    cameraId: number,
+    strict: boolean,
+  ): Promise<ReadonlySet<string>> => {
+    try {
+      const links = await actions().getLinks({ deviceId: cameraId })
+      return new Set(links.notificationHiddenActionIds ?? [])
+    } catch (err) {
+      if (strict) throw err
+      log(
+        'warn',
+        cameraId,
+        'the hidden-in-notification action list could not be read — none hidden',
+        {
+          error: errorText(err),
+        },
+      )
+      return new Set()
+    }
   }
 
   const list = async (input: {
@@ -388,7 +408,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       const subject = await deps.subject(input.caller.userId)
       if (subject === null) throw new Error('the subject is not an enabled user')
       linkedActions = await actions().listForCamera({ deviceId: cameraId })
-      hiddenActions = await hiddenActionIds(cameraId)
+      hiddenActions = await hiddenActionIds(cameraId, includeHidden)
       const { shown } = await shownDevices(cameraId, includeHidden)
       visible = shown.filter((d) => visibleTo(subject, input.caller.userId, d))
     } catch (err) {
@@ -440,7 +460,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
   ): Promise<CameraControlsRunResult> => {
     let linked: boolean
     try {
-      const hidden = await hiddenActionIds(cameraId)
+      const hidden = await hiddenActionIds(cameraId, false)
       linked =
         !hidden.has(actionId) &&
         (await actions().listForCamera({ deviceId: cameraId })).some((a) => a.id === actionId)
