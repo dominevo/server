@@ -39,7 +39,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
 vi.mock('../../../components/instances/InstancesTable', () => ({
   InstancesTable: ({
     extraColumns,
+    rowOpensEdit,
   }: {
+    rowOpensEdit?: boolean
     extraColumns: ReadonlyArray<{
       key: string
       render: (row: unknown) => ReactElement | null
@@ -47,16 +49,8 @@ vi.mock('../../../components/instances/InstancesTable', () => ({
   }) => (
     <div>
       <div data-testid="owner">{extraColumns[0]?.render({ kind: 'instance', id: 't1' })}</div>
-      <div data-testid="source-core">
-        {extraColumns
-          .find((c) => c.key === 'source')
-          ?.render({ kind: 'instance', id: 'g1', addonId: 'core-notifier' })}
-      </div>
-      <div data-testid="source-vendor">
-        {extraColumns
-          .find((c) => c.key === 'source')
-          ?.render({ kind: 'instance', id: 't1', addonId: 'notifiers' })}
-      </div>
+      <div data-testid="columns">{extraColumns.map((c) => c.key).join(',')}</div>
+      <div data-testid="row-opens-edit">{String(rowOpensEdit === true)}</div>
     </div>
   ),
 }))
@@ -99,10 +93,14 @@ describe('NotificationTargetsPanel owner cell', () => {
   })
 })
 
-describe('NotificationTargetsPanel source column', () => {
-  it('badges a target the core notifier owns and nobody else', () => {
+describe('NotificationTargetsPanel list shape', () => {
+  it('has no Source column: the owner is the only extra column', () => {
     renderPanel()
-    expect(screen.getByTestId('source-core').textContent).toBe('core')
-    expect(screen.getByTestId('source-vendor').textContent).toBe('')
+    expect(screen.getByTestId('columns').textContent).toBe('owner')
+  })
+
+  it('opens a target by clicking its row', () => {
+    renderPanel()
+    expect(screen.getByTestId('row-opens-edit').textContent).toBe('true')
   })
 })

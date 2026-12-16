@@ -100,7 +100,10 @@ vi.mock('@dominevo/ui-library', async () => {
       ],
     }),
     // The Add picker is the New Integration wizard: its own queries stay idle on the picker step.
-    useIntegrationsGetAvailableTypes: () => ({ data: undefined, isLoading: false }),
+    useIntegrationsGetAvailableTypes: () => ({
+      data: undefined,
+      isLoading: false,
+    }),
     useDeviceManagerDiscoveryProviders: () => ({ data: undefined }),
     useIntegrationInstancesDescribe: () => ({ data: undefined }),
     useIntegrationInstancesInstanceFormSchema: () => ({ data: undefined }),
@@ -110,8 +113,14 @@ vi.mock('@dominevo/ui-library', async () => {
       error: null,
       reset: vi.fn(),
     }),
-    useDeviceManagerAdoptDevice: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useDeviceManagerDiscoverDevices: () => ({ mutate: vi.fn(), isPending: false }),
+    useDeviceManagerAdoptDevice: () => ({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    }),
+    useDeviceManagerDiscoverDevices: () => ({
+      mutate: vi.fn(),
+      isPending: false,
+    }),
     useAddonsSetCapabilityProviderEnabled: () => ({
       mutate: h.setEnabled,
       isPending: false,
@@ -171,6 +180,7 @@ function renderPanel(
       | 'extraColumns'
       | 'lead'
       | 'rowActions'
+      | 'rowOpensEdit'
       | 'fixedRowActions'
       | 'pageActions'
       | 'rowFilter'
@@ -290,7 +300,12 @@ describe('InstancesTable', () => {
       h.descriptionExtra = {
         'smtp-nodemailer': {
           kinds: [
-            { id: 'k2', label: 'Kind two', functionCap: 'log-destination', iconUrl: '/i/k2' },
+            {
+              id: 'k2',
+              label: 'Kind two',
+              functionCap: 'log-destination',
+              iconUrl: '/i/k2',
+            },
           ],
         },
       }
@@ -311,15 +326,28 @@ describe('InstancesTable', () => {
       expect(screen.queryByLabelText('Kind')).toBeNull()
       fireEvent.click(await screen.findByRole('button', { name: 'Create' }))
       await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1))
-      expect(h.create.mock.calls[0]?.[0]).toMatchObject({ addonId: 'smtp-nodemailer', kind: 'k2' })
+      expect(h.create.mock.calls[0]?.[0]).toMatchObject({
+        addonId: 'smtp-nodemailer',
+        kind: 'k2',
+      })
     })
 
     it('the editor tests per kind, with the words the page gives', async () => {
       h.descriptionExtra = {
         'smtp-nodemailer': {
           kinds: [
-            { id: 'k1', label: 'Kind one', functionCap: 'log-destination', canTest: false },
-            { id: 'k2', label: 'Kind two', functionCap: 'log-destination', canTest: true },
+            {
+              id: 'k1',
+              label: 'Kind one',
+              functionCap: 'log-destination',
+              canTest: false,
+            },
+            {
+              id: 'k2',
+              label: 'Kind two',
+              functionCap: 'log-destination',
+              canTest: true,
+            },
           ],
         },
       }
@@ -334,7 +362,14 @@ describe('InstancesTable', () => {
     it('a kind that cannot be tested shows no test, whatever its provider says', async () => {
       h.descriptionExtra = {
         'smtp-nodemailer': {
-          kinds: [{ id: 'k2', label: 'Kind two', functionCap: 'log-destination', canTest: false }],
+          kinds: [
+            {
+              id: 'k2',
+              label: 'Kind two',
+              functionCap: 'log-destination',
+              canTest: false,
+            },
+          ],
         },
       }
       renderPanel('?instance=smtp-nodemailer:a')
@@ -900,6 +935,21 @@ describe('InstancesTable slots', () => {
     expect(join.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // The fixed Loki row gets none.
     expect(screen.getAllByRole('button', { name: /^join / })).toHaveLength(1)
+  })
+
+  it('opens the edit by a row click, without an Edit button, and a row action does not open it', async () => {
+    const onTest = vi.fn()
+    renderPanel('', {
+      rowOpensEdit: true,
+      rowActions: (row) => <button type="button" onClick={onTest}>{`join ${row.id}`}</button>,
+    })
+    const join = await screen.findByRole('button', { name: 'join a' })
+    expect(screen.queryByRole('button', { name: 'Edit Relay A' })).toBeNull()
+    fireEvent.click(join)
+    expect(onTest).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Edit Relay A', { selector: 'span' })).toBeNull()
+    fireEvent.click(screen.getByText('Relay A'))
+    expect(await screen.findByText('Edit Relay A', { selector: 'span' })).toBeTruthy()
   })
 
   it('draws fixedRowActions on fixed rows only, before Edit', async () => {

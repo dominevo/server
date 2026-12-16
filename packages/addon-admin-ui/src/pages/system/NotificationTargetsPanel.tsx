@@ -1,9 +1,9 @@
 /**
  * Notification targets (Notifications → Targets): one `<InstancesTable>` over the function cap
  * `notification-output`. A target is an instance of a kind (ntfy, Telegram, webhook, ...), so the
- * list, the add / edit form, the on-switch, the connection test and the delete are the ones every
- * instance list shares. This page adds only what is specific to a target: who owns it, and the
- * test panel that sends a sample the kind can honour.
+ * list, the add / edit form (a row click opens it), the on-switch, the connection test and the delete
+ * are the ones every instance list shares. This page adds only what is specific to a target: who owns
+ * it, and the test panel that sends a sample the kind can honour.
  */
 import { notificationTargetKindOf, type Target } from '@dominevo/types'
 import { IconButton, Badge, Skeleton, useInstancesOfCap, useSystem } from '@dominevo/ui-library'
@@ -47,23 +47,6 @@ function OwnerCell({ row }: { readonly row: PanelRow }): ReactElement | null {
       {name ?? t('system.notificationTargets.unknownUser', 'unknown user')}
     </span>
   )
-}
-
-/** The core notifier owns the group kind: its rows say so, so a group reads apart from a vendor's target. */
-const CORE_ADDON_ID = 'core-notifier'
-
-function sourceColumn(label: string, coreLabel: string): DataColumn<PanelRow> {
-  return {
-    mobile: 'detail',
-    key: 'source',
-    header: label,
-    nowrap: true,
-    sortValue: (row) => (row.kind === 'instance' && row.addonId === CORE_ADDON_ID ? 0 : 1),
-    render: (row) =>
-      row.kind === 'instance' && row.addonId === CORE_ADDON_ID ? (
-        <Badge variant="info">{coreLabel}</Badge>
-      ) : null,
-  }
 }
 
 function ownerColumn(label: string): DataColumn<PanelRow> {
@@ -143,14 +126,9 @@ export function NotificationTargetsPanel(): ReactElement {
           'system.notificationTargets.sendTestHint',
           'Send test message delivers a real notification to the destination typed above, before you save.',
         )}
-        extraColumns={[
-          ownerColumn(t('system.notificationTargets.owner', 'Owner')),
-          sourceColumn(
-            t('system.notificationTargets.source', 'Source'),
-            t('system.notificationTargets.coreBadge', 'core'),
-          ),
-        ]}
+        extraColumns={[ownerColumn(t('system.notificationTargets.owner', 'Owner'))]}
         rowActions={rowActions}
+        rowOpensEdit
       />
       {testTarget !== null && testKind !== undefined && (
         <NotificationTestPanel

@@ -200,6 +200,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The alert badge counts only important unread alerts; a failed model download is now an error
 - Container checks in location alignment, linked devices, history and log tags go through the shared device-grouping predicates; behaviour unchanged
 - The hub's mDNS advertisement and its public address answer are derived from one list of hub origins, so the LAN, public and other public origins always agree.
+- Notification groups now show the Dominevo logo instead of a calendar icon
 
 ### Removed
 

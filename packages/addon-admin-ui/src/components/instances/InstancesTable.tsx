@@ -105,6 +105,11 @@ export interface InstancesTableProps {
    */
   readonly rowActions?: (row: InstanceRow) => ReactNode
   /**
+   * The whole row opens the record's edit (a click anywhere that is not a control), so the row has
+   * no Edit button. Off by default: a list that keeps its Edit button stays as it was.
+   */
+  readonly rowOpensEdit?: boolean
+  /**
    * Controls a page adds to a FIXED row's action cell, before Edit: a provider that keeps no
    * records still has a lifecycle the page owns (a tunnel's Start / Stop). Called per fixed row.
    */
@@ -143,6 +148,19 @@ export interface InstancesTableProps {
   readonly testLabel?: string
   /** What that test does, one sentence under the form, already translated. */
   readonly testHint?: string
+}
+
+/**
+ * Keeps a click on a row's own controls (switch, actions) from also reaching the row, when the whole
+ * row is the edit affordance. The table runs `onRowClick` for any click inside the row.
+ */
+function RowControlsBoundary({ children }: { readonly children: ReactNode }): ReactElement {
+  return (
+    // ui-check-ok: a click boundary, not a control; its children carry the roles and keys
+    <span className="contents" onClick={(event) => event.stopPropagation()}>
+      {children}
+    </span>
+  )
 }
 
 /** A row action: the library tooltip shows the same words as the accessible name. */
@@ -256,6 +274,7 @@ export function InstancesTable({
   extraColumns,
   lead,
   rowActions,
+  rowOpensEdit = false,
   fixedRowActions,
   canDelete,
   deleteNote,
@@ -271,7 +290,11 @@ export function InstancesTable({
   const system = useSystem()
   const queryClient = useQueryClient()
   const data = useInstancesData(functionCap)
-  const form = useItemFormUrl({ editKey: EDIT_KEY, newKey: `${EDIT_KEY}-new`, push: true })
+  const form = useItemFormUrl({
+    editKey: EDIT_KEY,
+    newKey: `${EDIT_KEY}-new`,
+    push: true,
+  })
   const [testing, setTesting] = useState<string | null>(null)
   const [lastTest, setLastTest] = useState<{
     readonly name: string
@@ -356,7 +379,9 @@ export function InstancesTable({
               addonId: row.addonId,
               id: row.id,
             })
-            await queryClient.invalidateQueries({ queryKey: [HOLDER_QUERY_KEY] })
+            await queryClient.invalidateQueries({
+              queryKey: [HOLDER_QUERY_KEY],
+            })
           } catch (err: unknown) {
             // The page took over a refused delete (a forced delete behind a second ask).
             if (onDeleteRefused !== undefined && (await onDeleteRefused(row, err))) return
@@ -475,12 +500,15 @@ export function InstancesTable({
           'providerInstances.onNotSortable',
           'A switch is not a value to order by.',
         ),
-        render: (row) =>
-          row.kind === 'fixed' ? (
-            <EnableCell row={row} functionCap={functionCap} />
-          ) : (
-            <InstanceSwitchCell row={row} pinning={pinningCount(row.id)} />
-          ),
+        render: (row) => (
+          <RowControlsBoundary>
+            {row.kind === 'fixed' ? (
+              <EnableCell row={row} functionCap={functionCap} />
+            ) : (
+              <InstanceSwitchCell row={row} pinning={pinningCount(row.id)} />
+            )}
+          </RowControlsBoundary>
+        ),
       },
       ...(extraColumns ?? []),
       {
@@ -489,77 +517,83 @@ export function InstancesTable({
         align: 'right',
         notSortableReason: t('providerInstances.actionsNotSortable', 'Row actions are not values.'),
         render: (row, _index, table) => (
-          <span className="inline-flex items-center gap-1">
-            {row.kind === 'instance' && row.connectPath !== undefined && (
-              <RowIconButton
-                icon={Link2}
-                variant="ghost"
-                size="sm"
-                aria-label={t('providerInstances.connectRow', 'Connect {{name}}', {
-                  name: row.name,
-                })}
-                onClick={() => runLink(row.connectPath, row.id)}
-              />
-            )}
-            {row.kind === 'instance' && row.disconnectPath !== undefined && (
-              <RowIconButton
-                icon={Link2Off}
-                variant="ghost"
-                size="sm"
-                aria-label={t('providerInstances.disconnectRow', 'Disconnect {{name}}', {
-                  name: row.name,
-                })}
-                onClick={() => runLink(row.disconnectPath, row.id)}
-              />
-            )}
-            {row.kind === 'instance' && row.canTest && (
-              <RowIconButton
-                icon={testing === row.key ? Loader2 : Play}
-                variant="ghost"
-                size="sm"
-                aria-label={t('providerInstances.testRow', 'Test {{name}}', {
-                  name: row.name,
-                })}
-                disabled={testing !== null}
-                onClick={() => void runTest(row)}
-              />
-            )}
-            {row.kind === 'instance' && rowActions?.(row)}
-            {row.kind === 'fixed' && fixedRowActions?.(row)}
-            {rowAllows(row, 'edit') && (
-              <RowIconButton
-                icon={Pencil}
-                variant="ghost"
-                size="sm"
-                aria-label={t('providerInstances.editRow', 'Edit {{name}}', {
-                  name: row.name,
-                })}
-                onClick={() =>
-                  form.openEdit(
-                    formatEditRef(row.addonId, row.kind === 'instance' ? row.id : undefined),
-                  )
-                }
-              />
-            )}
-            <RestartButton
-              iconOnly
-              addonId={row.addonId}
-              displayName={row.providerName}
-              description={t(
-                'providerInstances.restartConfirm',
-                'Restarts the addon on the hub. If it shares a runner group, every addon in that group restarts with it.',
+          <RowControlsBoundary>
+            <span className="inline-flex items-center gap-1">
+              {row.kind === 'instance' && row.connectPath !== undefined && (
+                <RowIconButton
+                  icon={Link2}
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('providerInstances.connectRow', 'Connect {{name}}', {
+                    name: row.name,
+                  })}
+                  onClick={() => runLink(row.connectPath, row.id)}
+                />
               )}
-            />
-            {row.kind === 'instance' && rowAllows(row, 'delete') && (canDelete?.(row) ?? true) && (
-              <RowIconButton
-                icon={Trash2}
-                variant="ghost"
-                size="sm"
-                aria-label={t('providerInstances.deleteRow', 'Delete {{name}}', { name: row.name })}
-                onClick={() => void runDelete(row, table)}
+              {row.kind === 'instance' && row.disconnectPath !== undefined && (
+                <RowIconButton
+                  icon={Link2Off}
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('providerInstances.disconnectRow', 'Disconnect {{name}}', {
+                    name: row.name,
+                  })}
+                  onClick={() => runLink(row.disconnectPath, row.id)}
+                />
+              )}
+              {row.kind === 'instance' && row.canTest && (
+                <RowIconButton
+                  icon={testing === row.key ? Loader2 : Play}
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('providerInstances.testRow', 'Test {{name}}', {
+                    name: row.name,
+                  })}
+                  disabled={testing !== null}
+                  onClick={() => void runTest(row)}
+                />
+              )}
+              {row.kind === 'instance' && rowActions?.(row)}
+              {row.kind === 'fixed' && fixedRowActions?.(row)}
+              {!rowOpensEdit && rowAllows(row, 'edit') && (
+                <RowIconButton
+                  icon={Pencil}
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('providerInstances.editRow', 'Edit {{name}}', {
+                    name: row.name,
+                  })}
+                  onClick={() =>
+                    form.openEdit(
+                      formatEditRef(row.addonId, row.kind === 'instance' ? row.id : undefined),
+                    )
+                  }
+                />
+              )}
+              <RestartButton
+                iconOnly
+                addonId={row.addonId}
+                displayName={row.providerName}
+                description={t(
+                  'providerInstances.restartConfirm',
+                  'Restarts the addon on the hub. If it shares a runner group, every addon in that group restarts with it.',
+                )}
               />
-            )}
-          </span>
+              {row.kind === 'instance' &&
+                rowAllows(row, 'delete') &&
+                (canDelete?.(row) ?? true) && (
+                  <RowIconButton
+                    icon={Trash2}
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('providerInstances.deleteRow', 'Delete {{name}}', {
+                      name: row.name,
+                    })}
+                    onClick={() => void runDelete(row, table)}
+                  />
+                )}
+            </span>
+          </RowControlsBoundary>
         ),
       },
     ],
@@ -569,6 +603,7 @@ export function InstancesTable({
       functionCap,
       pinningCount,
       rowActions,
+      rowOpensEdit,
       fixedRowActions,
       canDelete,
       runDelete,
@@ -608,6 +643,17 @@ export function InstancesTable({
         rows={visibleRows}
         rowKey={(row) => row.key}
         bordered={false}
+        {...(rowOpensEdit
+          ? {
+              onRowClick: (row: PanelRow) => {
+                if (rowAllows(row, 'edit')) {
+                  form.openEdit(
+                    formatEditRef(row.addonId, row.kind === 'instance' ? row.id : undefined),
+                  )
+                }
+              },
+            }
+          : {})}
         onRowActionError={(message, row) =>
           pushToast({
             title: t('providerInstances.deleteFailed', 'Could not delete'),
