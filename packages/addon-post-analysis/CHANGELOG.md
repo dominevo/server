@@ -8,11 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+
 - Notifications app: Settings pages are tabs, Activity shows only your own notifications, clusters close notifications into one card and pages older days on scroll, and a link to a rule's history opens Activity filtered to it
 - A live view sent through a notification group is minted per member for that member's owner; an app member shows the group's name, icon and colour as the sender
 - A scheduled summary notification can use {{item}}: it lists the names of the items it covers, comma-separated and in the operator's language
-
 - The app scrolls its screens in the kit screen scroller (host API 13), so the last rows are never hidden behind the bottom nav; it needs a viewer with host API 13
+- The live view in a notification hides the camera name, the linked-devices bulb, More actions and PTZ, keeping only the speaker
 
 ## [0.1.59] - 2026-12-15
 

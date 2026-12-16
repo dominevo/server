@@ -98,7 +98,7 @@ describe('live-view exchange', () => {
     expect(first.status).toBe(200)
     expect(first.body).toEqual({
       embedUrl:
-        'https://hub.example.com/viewer/dominevo/embed/index.html?mode=grid&v=1&devices=12&layout=auto&q=auto&names=0',
+        'https://hub.example.com/viewer/dominevo/embed/index.html?mode=grid&v=1&devices=12&layout=auto&q=auto&names=0&chrome=watch',
       shareToken: 'tok-secret',
       expiresAt: NOW + 600_000,
       hubBase: 'https://hub.example.com',
@@ -216,7 +216,7 @@ describe('the embed url', () => {
   it('pins the viewer path and the query the contract fixes', () => {
     expect(LIVE_VIEW_EMBED_PATH).toBe('/viewer/dominevo/embed/index.html')
     expect(buildLiveEmbedUrl('https://h.example.com/', 7)).toBe(
-      'https://h.example.com/viewer/dominevo/embed/index.html?mode=grid&v=1&devices=7&layout=auto&q=auto&names=0',
+      'https://h.example.com/viewer/dominevo/embed/index.html?mode=grid&v=1&devices=7&layout=auto&q=auto&names=0&chrome=watch',
     )
   })
 })
