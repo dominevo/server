@@ -296,9 +296,10 @@ export const NotificationSchema = z.object({
   /** The sender face a group puts on what it fans out (planning#1259). */
   face: NotificationFaceSchema.optional(),
   /**
-   * Attachments that belong to ONE member of a group, by member target id: the live-view grant is
-   * minted for that member's owner (planning#1259). The group appends a member's entries to its own
-   * attachments and never forwards the map.
+   * The attachments of ONE member of a group, by member target id (planning#1259, #1285): an app
+   * member's media is named by delivery id and its live view is a reference for that member's owner.
+   * A member with an entry gets EXACTLY that list instead of the group's attachments; one without
+   * keeps the group's. The group never forwards the map.
    */
   memberAttachments: z.record(z.string(), z.array(AttachmentSchema)).optional(),
   deviceId: z.number().optional(),

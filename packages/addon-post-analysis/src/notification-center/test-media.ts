@@ -1,11 +1,15 @@
 /**
- * test-media: the media of ONE camera, taken NOW, as signed links
+ * test-media: the media of ONE camera, taken NOW, as the paths a rule delivery carries
  * (`notification-rules.produceTestMedia`).
  *
  * A test notification has no detection event, so nothing here reads a track or a stored
  * record. It asks the same producers a rule delivery ends on: a live snapshot for the
  * still, one cut of the broker's clip ring for the gif and the video. The bytes go to the
- * artifact plane and only the link leaves this addon.
+ * artifact shelf and the call registers ONE `test-<now>` delivery for the user it is for, so
+ * the test push proves the real path: `media/test-<now>/<kind>` and `live/<camera>/test-<now>`,
+ * opened with the phone's device credential. No signed link leaves this addon. The shelf keeps
+ * the bytes for its scratch window (about 6 h), shorter than the index's 24 h: a later open
+ * reads `expired`.
  *
  * Every requested kind is answered. A kind that cannot be made is a typed refusal, logged
  * with the camera's tag, and never costs the kinds that can. One ask runs at a time per user
@@ -28,6 +32,13 @@ import { isCameraIdentity } from './device-directory.js'
 import type { NcDispatcherDeps, NcEventMedia } from './dispatcher.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { livePathOf } from './live-exchange-plane.js'
+import { artifactIdOfUrl } from './artifact-url.js'
+import {
+  type DeliveryMediaItem,
+  type DeliveryMediaKind,
+  deliveryKindOf,
+  deliveryMediaPaths,
+} from './delivery-index.js'
 
 /** How far the test clip reaches back from now, and how long it waits after. */
 export const NC_TEST_MEDIA_PRE_ROLL_SEC = 4
@@ -152,12 +163,24 @@ function produceClip(kind: 'gif' | 'video'): NcTestMediaProducer {
   }
 }
 
+/** The one delivery a test call registers, whatever the kinds. */
+function testDeliveryIdOf(now: number): string {
+  return `test-${now}`
+}
+
+/** What each media kind of the test call is on the delivery. */
+const DELIVERY_KIND_OF = {
+  image: deliveryKindOf('image'),
+  gif: deliveryKindOf('gif'),
+  video: deliveryKindOf('video'),
+} as const
+
 /** The live reference a rule notification carries, registered for the user the test is for. */
 const produceLive: NcTestMediaProducer = async (run) => {
   const index = run.deps.deliveryIndex
   if (index === undefined) return refused('not-supported')
   if (run.liveUserId === undefined) return refused('no-access')
-  const deliveryId = `test-${run.deps.now()}`
+  const deliveryId = testDeliveryIdOf(run.deps.now())
   index.register({
     deliveryId,
     ownerUserId: run.liveUserId,
@@ -249,10 +272,7 @@ function sayRefused(
   reason: NcTestMediaRefusal,
   kinds: readonly NcTestMediaKind[],
 ): void {
-  const line = {
-    tags: { deviceId },
-    meta: { kinds: [...kinds], reason },
-  }
+  const line = { tags: { deviceId }, meta: { kinds: [...kinds], reason } }
   const message = 'test media refused: these kinds are not on the notification'
   if (EXPECTED_REFUSALS.has(reason)) deps.logger.info(message, line)
   else deps.logger.warn(message, line)
@@ -279,13 +299,57 @@ async function produceUnlocked(
   if (blocked !== null) return refuseAll(deps, deviceId, kinds, blocked)
   const liveUserId = input.liveUserId ?? input.audienceUserId
   const run: NcTestMediaRun = { deps, deviceId, kinds, liveUserId, cut: null }
-  const media: NcTestMediaItem[] = []
+  const produced: NcTestMediaItem[] = []
   for (const kind of kinds) {
     const outcome = await produceOne(run, kind)
     if (outcome.status === 'refused') sayRefused(deps, deviceId, outcome.reason, [kind])
-    media.push({ kind, ...outcome })
+    produced.push({ kind, ...outcome })
   }
-  return { media }
+  return { media: nameByDelivery(run, produced) }
+}
+
+/**
+ * The shelf links of the media kinds become the delivery's paths: the artifact ids go in the
+ * index under the user the test is for, and only the path leaves. A kind with nobody to own it,
+ * or whose link names no artifact, is refused and said.
+ */
+function nameByDelivery(run: NcTestMediaRun, items: readonly NcTestMediaItem[]): NcTestMediaItem[] {
+  const { deps, deviceId } = run
+  const kinds: DeliveryMediaKind[] = []
+  const media: DeliveryMediaItem[] = []
+  const settled = items.map((item): NcTestMediaItem => {
+    if (item.kind === 'live' || item.status !== 'produced') return item
+    const kind = DELIVERY_KIND_OF[item.kind]
+    const artifactId = artifactIdOfUrl(item.url)
+    const reason: NcTestMediaRefusal | null =
+      deps.deliveryIndex === undefined
+        ? 'not-supported'
+        : run.liveUserId === undefined
+          ? 'no-access'
+          : kind === null || artifactId === null
+            ? 'render-failed'
+            : null
+    if (reason !== null || kind === null || artifactId === null) {
+      const why = reason ?? 'render-failed'
+      sayRefused(deps, deviceId, why, [item.kind])
+      return { kind: item.kind, status: 'refused', reason: why }
+    }
+    kinds.push(kind)
+    media.push({ kind, artifactId })
+    return item
+  })
+  const index = deps.deliveryIndex
+  if (index === undefined || run.liveUserId === undefined || media.length === 0) return settled
+  const deliveryId = testDeliveryIdOf(deps.now())
+  index.register({ deliveryId, ownerUserId: run.liveUserId, cameraDeviceId: deviceId, media })
+  const paths = deliveryMediaPaths(deliveryId, kinds)
+  let next = 0
+  return settled.map((item): NcTestMediaItem => {
+    if (item.kind === 'live' || item.status !== 'produced') return item
+    const url = paths[next]
+    next += 1
+    return url === undefined ? item : { ...item, url }
+  })
 }
 
 export async function produceTestMedia(

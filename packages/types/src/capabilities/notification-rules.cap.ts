@@ -4181,16 +4181,19 @@ export const notificationRulesCapability = {
     ),
 
     /**
-     * Media of ONE camera, taken now, as signed links: what a test notification attaches
-     * (the phone test push asks through this). One entry per requested kind, each either a
-     * link or a typed refusal; a kind that cannot be made never fails the call and is never
-     * dropped silently. No bytes are returned: the links point at the artifact plane.
+     * Media of ONE camera, taken now, as the paths a rule delivery carries: what a test
+     * notification attaches (the phone test push asks through this). One entry per requested
+     * kind, each either a path or a typed refusal; a kind that cannot be made never fails the
+     * call and is never dropped silently. No bytes and no signed link are returned: the call
+     * registers one `test-<now>` delivery for the user it is for (`liveUserId`, else the
+     * audience), and the phone opens `media/test-<now>/<kind>` with its device credential.
      *
      * `image` is a fresh snapshot. `gif` and `video` are one cut of the camera's clip ring
      * (4 s before now, 2 s after), so the call waits for the post-roll and the render:
-     * expect 5 to 15 s when either is asked, about 1 s for an image alone. `live` is a one-shot
-     * live-view grant link, minted like a rule notification's (refused `no-public-url` without
-     * an https public endpoint, `no-access` without a user to open it for).
+     * expect 5 to 15 s when either is asked, about 1 s for an image alone. `live` is the
+     * reference `live/<camera>/test-<now>`. Every kind is refused `no-access` without a user to
+     * own it and `not-supported` without a delivery index; the media kinds also
+     * `no-public-url` without a public endpoint to publish through.
      */
     produceTestMedia: method(NcProduceTestMediaInputSchema, NcProduceTestMediaResultSchema, {
       kind: 'mutation',

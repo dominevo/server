@@ -134,4 +134,13 @@ describe('group face and member live view', () => {
     expect(live('chat')).toEqual([])
     for (const s of sent) expect(s.notification.memberAttachments).toBeUndefined()
   })
+
+  it("an app member's own list REPLACES the group's attachments; a member without one keeps them", async () => {
+    const sent = await run()
+    const urls = (id: string): string[] =>
+      (sent.find((s) => s.targetId === id)?.notification.attachments ?? []).map((a) => a.url ?? '')
+    // phone-a / phone-b carry their own list (grant only): the group's image is not appended to it.
+    expect(urls('phone-a')).toEqual(['https://hub/grant-a'])
+    expect(urls('chat')).toEqual(['/a.jpg'])
+  })
 })

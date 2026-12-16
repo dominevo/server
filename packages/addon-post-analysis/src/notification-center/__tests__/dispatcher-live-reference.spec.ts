@@ -47,8 +47,6 @@ const entry: NcOutboxEntry = {
   },
 }
 
-
-
 const app: NcTargetRef = {
   id: 'tgt-1',
   addonId: 'personal',
@@ -157,5 +155,73 @@ describe('live view through a group', () => {
     expect(index.lookup(entry.id, 'u-alice').ok).toBe(true)
     expect(index.lookup(entry.id, 'u-bob').ok).toBe(true)
     expect(index.lookup(entry.id, 'u-carol').ok).toBe(false)
+  })
+})
+
+describe('media through a group (planning#1285)', () => {
+  const group: NcTargetRef = {
+    id: 'tgt-1',
+    addonId: 'core-notifier',
+    name: 'Famiglia',
+    kind: 'group',
+    enabled: true,
+    memberIds: ['phone-a', 'phone-b', 'chat'],
+  }
+  const members = [
+    phone('phone-a', { ownerUserId: 'u-alice' }),
+    phone('phone-b', { ownerUserId: 'u-bob' }),
+    { id: 'chat', addonId: 'zentik', name: 'chat', kind: 'zentik', enabled: true },
+  ] satisfies NcTargetRef[]
+  const row: NcOutboxEntry = {
+    ...entry,
+    payload: { ...entry.payload, media: 'best', mediaLive: undefined },
+  }
+
+  async function run() {
+    const sends: NcSendInput[] = []
+    const index = new NcDeliveryIndex(() => T0)
+    const dispatcher = new NcDispatcher({
+      logger: makeSilentLogger(),
+      listTargets: async () => [group, ...members],
+      send: async (input) => {
+        sends.push(input)
+        return { success: true }
+      },
+      getMediaForOwner: async () => [
+        {
+          mediaId: 1,
+          kind: 'keyFrame',
+          base64: Buffer.from([1, 2, 3]).toString('base64'),
+          mime: 'image/jpeg',
+          sizeBytes: 3,
+          timestamp: T0,
+        },
+      ],
+      getDeviceName: async () => 'Gate',
+      indexArtifact: async (_bytes, _mime, meta) => ({
+        url: `https://hub/a/id-${meta.kind}?sig=x`,
+        artifactId: `id-${meta.kind}`,
+      }),
+      deliveryIndex: index,
+      now: () => T0,
+      sleep: async () => undefined,
+    })
+    await dispatcher.deliver(row)
+    return { sends, index }
+  }
+
+  it('each app member names the media by delivery id and only its own owner opens it', async () => {
+    const { sends, index } = await run()
+    const sent = sends[0]?.notification
+    const own = sent?.memberAttachments ?? {}
+    expect(Object.keys(own).sort()).toEqual(['phone-a', 'phone-b'])
+    for (const id of ['phone-a', 'phone-b']) {
+      expect(own[id]?.map((a) => a.url)).toEqual(['media/rule-1:trk-1:tgt-1/still'])
+    }
+    // The member that is not an app keeps the group's own (signed) attachments.
+    expect(sent?.attachments?.map((a) => a.url)).toEqual([expect.stringContaining('sig=')])
+    expect(index.lookup(entry.id, 'u-alice').ok).toBe(true)
+    expect(index.lookup(entry.id, 'u-bob').ok).toBe(true)
+    expect(index.lookup(entry.id, 'u-carol')).toMatchObject({ ok: false, reason: 'not-owner' })
   })
 })

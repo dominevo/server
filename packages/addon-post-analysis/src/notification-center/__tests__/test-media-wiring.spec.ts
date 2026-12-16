@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DeviceType, type NcTestMediaKind } from '@dominevo/types'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import { NcDeliveryIndex } from '../delivery-index.js'
 import type { NcDeviceAccess } from '../device-access.js'
 import type { NcDeviceIdentity } from '../device-directory.js'
 import { NotificationCenter } from '../index.js'
@@ -49,6 +50,7 @@ async function makeHarness() {
       publicUrlBase: async () => 'https://hub.example.com',
       renderEventMedia,
       publishArtifact,
+      deliveryIndex: new NcDeliveryIndex(() => 1_800_000_000_000),
     },
     listObjectEventsSince: async () => [],
     listRecentTracks: async () => [],
@@ -72,11 +74,14 @@ async function makeHarness() {
   await center.start({ evaluation: true })
   await center.whenHydrated()
   const ask = async (cameraDeviceId: number, kinds: NcTestMediaKind[], audienceUserId?: string) => {
-    const out = await center.buildProvider().produceTestMedia({
-      cameraDeviceId,
-      kinds,
-      ...(audienceUserId !== undefined ? { audienceUserId } : {}),
-    })
+    const out = await center
+      .buildProvider()
+      .produceTestMedia({
+        cameraDeviceId,
+        kinds,
+        liveUserId: audienceUserId ?? 'admin1',
+        ...(audienceUserId !== undefined ? { audienceUserId } : {}),
+      })
     return out.media
   }
   return { ask, getSnapshot, publishArtifact, renderEventMedia }
@@ -86,7 +91,7 @@ describe('produceTestMedia, wired by the centre', () => {
   it('reads the snapshot and the artifact plane it was given', async () => {
     const h = await makeHarness()
     expect(await h.ask(CAMERA, ['image'])).toEqual([
-      { kind: 'image', status: 'produced', url: 'https://hub.example.com/a/1' },
+      { kind: 'image', status: 'produced', url: expect.stringMatching(/^media\/test-\d+\/still$/) },
     ])
     expect(h.getSnapshot).toHaveBeenCalledWith(CAMERA, { force: true })
     expect(h.publishArtifact).toHaveBeenCalledTimes(1)

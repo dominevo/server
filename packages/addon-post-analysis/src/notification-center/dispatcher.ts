@@ -1403,7 +1403,7 @@ export class NcDispatcher {
       const result = await this.deps.send({
         addonId: target.addonId,
         targetId: target.id,
-        notification: this.byDeliveryId(entry, target, {
+        notification: await this.byDeliveryId(entry, target, {
           ...notification,
           deliveryId: entry.id,
         }),
@@ -2349,27 +2349,67 @@ export class NcDispatcher {
     }
   }
 
-  /** An app delivery names its media by delivery id (planning#1285 S3): see `app-delivery.ts`. */
-  private byDeliveryId(
+  /**
+   * An app delivery names its media by delivery id (planning#1285 S3): see `app-delivery.ts`.
+   * A group does it per member: each app member is registered with its OWN owner and handed the
+   * list that names the media by path (live reference included); a member of another kind keeps
+   * the group's attachments.
+   */
+  private async byDeliveryId(
     entry: NcOutboxEntry,
     target: NcTargetRef,
     notification: NcNotificationInput,
-  ): NcNotificationInput {
+  ): Promise<NcNotificationInput> {
     const index = this.deps.deliveryIndex
-    if (index === undefined || target.liveGrant !== true || target.ownerUserId === undefined) {
-      return notification
+    if (index === undefined) return notification
+    const leftOut = (targetId: string) => (kind: string) =>
+      this.deps.logger.info('app delivery media left out: it has no artifact on the shelf', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, targetId, kind },
+      })
+    if (target.memberIds !== undefined) {
+      const { memberAttachments: live, ...groupNotification } = notification
+      const memberAttachments: Record<string, readonly NcNotificationAttachment[]> = {
+        ...(live ?? {}),
+      }
+      for (const memberId of target.memberIds) {
+        let member: NcTargetRef | null = null
+        try {
+          member = await this.resolveTarget(memberId)
+        } catch (err) {
+          this.deps.logger.info('app delivery media left out: the member could not be read', {
+            tags: { deviceId: entry.deviceId },
+            meta: {
+              ruleId: entry.ruleId,
+              groupId: target.id,
+              targetId: memberId,
+              error: String(err),
+            },
+          })
+          continue
+        }
+        if (member === null || !member.enabled) continue
+        if (member.liveGrant !== true || member.ownerUserId === undefined) continue
+        const named = nameMediaByDelivery({
+          deliveryId: entry.id,
+          ownerUserId: member.ownerUserId,
+          cameraDeviceId: entry.deviceId,
+          notification: groupNotification,
+          index,
+          onLeftOut: leftOut(member.id),
+        })
+        memberAttachments[member.id] = [...(named.attachments ?? []), ...(live?.[member.id] ?? [])]
+      }
+      return { ...notification, memberAttachments }
     }
+    if (target.liveGrant !== true || target.ownerUserId === undefined) return notification
     return nameMediaByDelivery({
       deliveryId: entry.id,
       ownerUserId: target.ownerUserId,
       cameraDeviceId: entry.deviceId,
       notification,
       index,
-      onLeftOut: (kind) =>
-        this.deps.logger.info('app delivery media left out: it has no artifact on the shelf', {
-          tags: { deviceId: entry.deviceId },
-          meta: { ruleId: entry.ruleId, targetId: target.id, kind },
-        }),
+      onLeftOut: leftOut(target.id),
     })
   }
 
