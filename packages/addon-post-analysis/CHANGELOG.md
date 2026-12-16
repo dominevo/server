@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.61] - 2026-12-16
+
 ### Changed
 
 - The app's test-push camera and the rule editor's device pickers use the viewer's standard selector (searchable, Select all, long lists) when the viewer has it; an older viewer keeps the previous lists.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-16
+
 ### Changed
 
 - Declares KitScreenScroll and host API 13: a screen scroller that clears the viewer bottom nav

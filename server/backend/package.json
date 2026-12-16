@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.148",
+  "version": "0.1.149",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,8 +68,7 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.117",
-        "@dominevo/addon-provider-personal-devices": ">=0.1.20"
+        "@dominevo/addon-post-analysis": ">=0.1.61"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
