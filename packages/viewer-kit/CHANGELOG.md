@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-16
+
 ### Changed
 
 - Declares host API 18: useKitSharedFiles, useKitShareMedia, useKitFileUpload, KitDropZone and the additive Timeline props thumbRow, zoomControls and onLongPressEntry.
