@@ -106,7 +106,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 17 caps, 110 methods.
+ * Coverage: 17 caps, 112 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -123,7 +123,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "net-hosts": ["addShare", "checkHostKey", "closeShell", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "listMyShells", "listReachNodes", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost", "updateShare"],
   "notification-buckets": ["clearImage", "create", "delete", "list", "requestImageUpload", "sendMessage", "setMyState", "update"],
   "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listSnoozes", "updateRule"],
-  "personal-device-app": ["adopt", "answerCall", "declineCall", "listMine", "register", "registerPush", "report", "sendSelfTestCall", "sendSelfTestPush", "unregister", "unregisterPush", "updatePush"],
+  "personal-device-app": ["adopt", "answerCall", "declineCall", "listMine", "listMyGroups", "register", "registerPush", "report", "sendSelfTestCall", "sendSelfTestPush", "setGroupMute", "unregister", "unregisterPush", "updatePush"],
   "sharing": ["grant", "listGrants", "listSharedWithMe", "revoke"],
   "storage-admin": ["dropOrphanedKind", "unsetStaleSettingsKey"],
   "user-management": ["renameUser", "setUserDisabled", "transferBreakGlass"],

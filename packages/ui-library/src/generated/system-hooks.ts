@@ -2819,6 +2819,12 @@ export const usePersonalDeviceAppSendSelfTestPush: typeof trpc.personalDeviceApp
 /** Generated alias around `trpc.personalDeviceApp.sendSelfTestCall.useMutation`. */
 export const usePersonalDeviceAppSendSelfTestCall: typeof trpc.personalDeviceApp.sendSelfTestCall.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.sendSelfTestCall.useMutation)
 
+/** Generated alias around `trpc.personalDeviceApp.listMyGroups.useQuery`. */
+export const usePersonalDeviceAppListMyGroups: typeof trpc.personalDeviceApp.listMyGroups.useQuery = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.listMyGroups.useQuery)
+
+/** Generated alias around `trpc.personalDeviceApp.setGroupMute.useMutation`. */
+export const usePersonalDeviceAppSetGroupMute: typeof trpc.personalDeviceApp.setGroupMute.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.setGroupMute.useMutation)
+
 /** Generated alias around `trpc.personalDeviceApp.unregister.useMutation`. */
 export const usePersonalDeviceAppUnregister: typeof trpc.personalDeviceApp.unregister.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.unregister.useMutation)
 

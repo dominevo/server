@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1803 method paths across 245 capabilities.
+ * Coverage: 1805 method paths across 245 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1078,12 +1078,14 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'personalDeviceApp.declineCall': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.getPushRelayInfo': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'personalDeviceApp.listMine': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.listMyGroups': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'personalDeviceApp.register': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.registerPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.report': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.sendSelfTestCall': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.sendSelfTestPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.sendTestPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.setGroupMute': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.unregister': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'personalDeviceApp.unregisterPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'personalDeviceApp.updatePush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,

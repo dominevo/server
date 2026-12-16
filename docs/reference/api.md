@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**245 capabilities · 1803 methods.**
+**245 capabilities · 1805 methods.**
 
 ## Method index
 
@@ -1075,6 +1075,8 @@
 | `personalDeviceApp.sendTestPush` | mutation | admin | personal-device-app |
 | `personalDeviceApp.sendSelfTestPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.sendSelfTestCall` | mutation | protected | personal-device-app |
+| `personalDeviceApp.listMyGroups` | query | protected | personal-device-app |
+| `personalDeviceApp.setGroupMute` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregister` | mutation | protected | personal-device-app |
 | `petFeeder.getStatus` | query | protected | pet-feeder (auto) |
 | `petFeeder.feed` | mutation | protected | pet-feeder |
@@ -4416,14 +4418,14 @@
 | delete | `notificationBuckets.delete` | mutation | protected | `{ id: string }` | `{ deleted: true }` |
 | requestImageUpload | `notificationBuckets.requestImageUpload` | mutation | protected | `{ target: NotificationBucketImageTargetSchema }` | `{ path: string; expiresAt: number; maxBytes: number }` |
 | clearImage | `notificationBuckets.clearImage` | mutation | protected | `{ target: NotificationBucketImageTargetSchema }` | `{ cleared: true }` |
-| setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; mute?: BucketMuteInputSchema; customName?: string \| null }` | `BucketViewSchema` |
+| setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; mute?: MuteInputSchema; customName?: string \| null }` | `BucketViewSchema` |
 | sendMessage | `notificationBuckets.sendMessage` | mutation | protected | `{ id: string; message: BucketMessageSchema }` | `BucketSendSummarySchema` |
 | history | `notificationBuckets.history` | query | protected | `{ userId?: string; all?: boolean; since?: number; until?: number; limit?: number = 100 }` | `{ posts: BucketPostViewSchema[] }` |
 | usableBy | `notificationBuckets.usableBy` | query | protected | `{ userId?: string }` | `{ bucketIds: string[]; targetIds: string[] }` |
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:593`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:598`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -4569,7 +4571,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:484`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:509`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4589,6 +4591,8 @@
 | sendTestPush | `personalDeviceApp.sendTestPush` | mutation | admin | `PersonalDeviceSendTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | sendSelfTestPush | `personalDeviceApp.sendSelfTestPush` | mutation | protected | `PersonalDeviceSendSelfTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | sendSelfTestCall | `personalDeviceApp.sendSelfTestCall` | mutation | protected | `PersonalDeviceSendSelfTestCallInputSchema` | `PersonalDeviceSendSelfTestCallResultSchema` |
+| listMyGroups | `personalDeviceApp.listMyGroups` | query | protected | `PersonalDeviceRefSchema` | `PersonalDeviceMuteScopeSchema[]` |
+| setGroupMute | `personalDeviceApp.setGroupMute` | mutation | protected | `PersonalDeviceSetGroupMuteInputSchema` | `{ muted: boolean }` |
 | unregister | `personalDeviceApp.unregister` | mutation | protected | `PersonalDeviceRefSchema` | `{ removed: boolean }` |
 
 ### `pet-feeder` → `petFeeder.*`

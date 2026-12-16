@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1453 shared schemas.**
+**1456 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -977,12 +977,6 @@ Array of `BucketGrantSchema`
 - `body`: `string`
 - `priority?`: `number`
 - `clickUrl?`: `string`
-
-### `BucketMuteInputSchema`
-
-- `{ mode: "off" }`
-- `{ mode: "forever" }`
-- `{ mode: "until"; until: number }`
 
 ### `BucketPostViewSchema`
 
@@ -5389,6 +5383,12 @@ Array of `MotionSourceEnum`
 - `whereNot?`: `Record<string, unknown>`
 - `whereNotIn?`: `Record<string, unknown[]>`
 
+### `MuteInputSchema`
+
+- `{ mode: "off" }`
+- `{ mode: "forever" }`
+- `{ mode: "until"; until: number }`
+
 ### `NativeCropBboxSchema`
 
 - `x`: `number`
@@ -7248,6 +7248,19 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `speed?`: `number`
 - `fixAt`: `number`
 
+### `PersonalDeviceMuteScopeKindSchema`
+
+Enum: `"group" \| "category"`
+
+### `PersonalDeviceMuteScopeSchema`
+
+- `scopeId`: `string`
+- `kind`: `PersonalDeviceMuteScopeKindSchema`
+- `name`: `string`
+- `face?`: `NotificationFaceSchema`
+- `muted`: `boolean`
+- `mutedUntil`: `number \| null`
+
 ### `PersonalDeviceNetworkReportSchema`
 
 - `type`: `PersonalDeviceLinkTypeSchema`
@@ -7356,6 +7369,12 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `reason?`: `string`
 - `trimmed?`: `boolean`
 - `media?`: `PersonalDeviceTestPushMediaSchema[]`
+
+### `PersonalDeviceSetGroupMuteInputSchema`
+
+- `deviceId`: `number`
+- `scopeId`: `string`
+- `mute`: `MuteInputSchema`
 
 ### `PersonalDeviceSummarySchema`
 
@@ -8925,6 +8944,7 @@ Enum: `"matched" \| "diverged" \| "unknown"`
 - `error?`: `string`
 - `renderedAs?`: `RenderedAsSchema`
 - `members?`: `GroupMemberOutcomeSchema[]`
+- `skipped?`: `GroupSkipReasonSchema`
 
 ### `SensorEventSchema`
 
