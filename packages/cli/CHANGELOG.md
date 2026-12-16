@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.44] - 2026-12-16
+
 ### Changed
 
 - The API catalogue shows the new extensionCredential option on the phone app's push registration

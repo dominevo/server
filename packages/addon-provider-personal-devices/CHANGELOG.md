@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-16
+
 ### Changed
 
 - The phone app can ask for a fresh extension credential when its slot is empty or the credential was refused as expired or rotated, so its notification extension recovers on its own.
