@@ -47,7 +47,11 @@ export class PhoneMuteService {
 
   async listMyGroups(input: PersonalDeviceRef & Called): Promise<PersonalDeviceMuteScope[]> {
     await this.gate(input.deviceId, input.caller)
-    const me = appTargetId(input.deviceId)
+    return this.scopesOf(input.deviceId)
+  }
+
+  private async scopesOf(deviceId: number): Promise<PersonalDeviceMuteScope[]> {
+    const me = appTargetId(deviceId)
     const mine = (await this.ports.groups()).filter((group) =>
       groupMembersOf(group.config).members.some((member) => member.targetId === me),
     )
@@ -59,7 +63,7 @@ export class PhoneMuteService {
         kind: 'group',
         name: group.name,
         ...(face === undefined ? {} : { face }),
-        ...this.mutedOf(input.deviceId, group.id),
+        ...this.mutedOf(deviceId, group.id),
       })
     }
     for (const category of NOTIFICATION_CATEGORIES) {
@@ -68,16 +72,26 @@ export class PhoneMuteService {
         scopeId: spec.id,
         kind: 'category',
         name: spec.label,
-        ...this.mutedOf(input.deviceId, spec.id),
+        ...this.mutedOf(deviceId, spec.id),
       })
     }
     return scopes
   }
 
-  async setGroupMute(input: PersonalDeviceSetGroupMuteInput & Called): Promise<{ muted: boolean }> {
+  async setGroupMute(
+    input: PersonalDeviceSetGroupMuteInput & Called,
+  ): Promise<{ muted: boolean; mutedUntil: number | null }> {
     await this.gate(input.deviceId, input.caller)
+    // Only a scope the phone lists can be muted; an unmute is always allowed, so a mute left on a
+    // group that no longer exists can still be cleared.
+    if (input.mute.mode !== 'off') {
+      const scopes = await this.scopesOf(input.deviceId)
+      if (!scopes.some((scope) => scope.scopeId === input.scopeId)) {
+        throw personalDeviceError('scope-not-found', input.deviceId)
+      }
+    }
     const reading = await this.ports.mutes.set(input.deviceId, input.scopeId, input.mute)
-    return { muted: reading.muted }
+    return { muted: reading.muted, mutedUntil: reading.until }
   }
 
   private mutedOf(

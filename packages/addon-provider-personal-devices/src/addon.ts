@@ -408,9 +408,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   private async servePushDeliveries(): Promise<void> {
     const plane = this.ctx.dataPlane
     if (plane === undefined) {
-      this.ctx.logger.warn(
-        'personal devices: no data plane, trimmed pushes cannot offer their full content',
-      )
+      this.ctx.logger.warn('personal devices: no data plane, trimmed pushes cannot offer their full content')
       return
     }
     await plane.serve({

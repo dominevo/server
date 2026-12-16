@@ -487,9 +487,15 @@ export type PersonalDeviceMuteScope = z.infer<typeof PersonalDeviceMuteScopeSche
 
 export const PersonalDeviceSetGroupMuteInputSchema = z.object({
   deviceId: z.number().int().positive(),
-  scopeId: z.string().min(1),
+  scopeId: z.string().min(1).max(128),
   mute: MuteInputSchema,
 })
+/** The mute after the change: `mutedUntil` is when a timed mute ends, null when forever or off. */
+export const PersonalDeviceMuteResultSchema = z.object({
+  muted: z.boolean(),
+  mutedUntil: z.number().nullable(),
+})
+
 export type PersonalDeviceSetGroupMuteInput = z.infer<typeof PersonalDeviceSetGroupMuteInputSchema>
 
 /** Typed refusals; the call fails with the matching `personal-device.<code>` error. */
@@ -503,6 +509,7 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
   'push-relay-invalid',
   'rate-limited',
   'bucket-not-found',
+  'scope-not-found',
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 
@@ -655,7 +662,7 @@ export const personalDeviceAppCapability = {
       caller: 'required',
     }),
     /** Mute, snooze or unmute one group or category for this phone only. The phone's owner or an admin. */
-    setGroupMute: method(PersonalDeviceSetGroupMuteInputSchema, z.object({ muted: z.boolean() }), {
+    setGroupMute: method(PersonalDeviceSetGroupMuteInputSchema, PersonalDeviceMuteResultSchema, {
       role: 'baseline',
       auth: 'protected',
       kind: 'mutation',

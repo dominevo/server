@@ -235,13 +235,10 @@ export class BucketFanout {
     try {
       return await this.ports.imageOf(scopeId)
     } catch (err: unknown) {
-      this.ports.logger.warn(
-        'bucket send: the image of the category could not be read, the glyph is used',
-        {
-          ...(tags === undefined ? {} : { tags }),
-          meta: { bucketId: scopeId, error: errMsg(err) },
-        },
-      )
+      this.ports.logger.warn('bucket send: the image of the category could not be read, the glyph is used', {
+        ...(tags === undefined ? {} : { tags }),
+        meta: { bucketId: scopeId, error: errMsg(err) },
+      })
       return undefined
     }
   }

@@ -54,5 +54,11 @@ export function personalDeviceError(
         params,
         'That notification bucket does not exist or is not visible to you',
       )
+    case 'scope-not-found':
+      return userError(
+        'personal-device.scope-not-found',
+        params,
+        'That group or category is not one this phone can mute',
+      )
   }
 }
