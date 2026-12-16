@@ -728,7 +728,11 @@ export class PersonalPushService {
       input.caller,
       reinstalled || appAsked,
     )
-    return extensionCredential === null ? { ok: true } : { ok: true, extensionCredential }
+    // A failed read of the addresses is `null` (logged by `moreBase`), never a failed registration.
+    const mediaBase = await this.moreBase(deviceId)
+    return extensionCredential === null
+      ? { ok: true, mediaBase }
+      : { ok: true, mediaBase, extensionCredential }
   }
 
   /**

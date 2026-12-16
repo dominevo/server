@@ -157,7 +157,7 @@ describe('registerPush', () => {
   })
 
   it('stores the registration, keeps the credential only in the keychain, and announces it', async () => {
-    expect(await world.service.registerPush(registerInput())).toEqual({ ok: true })
+    expect(await world.service.registerPush(registerInput())).toEqual({ ok: true, mediaBase: null })
     const row = await world.store.getResolved(DEVICE)
     expect(row?.sendCredential).toBe(CREDENTIAL)
     expect(row?.body).toMatchObject({
@@ -1586,6 +1586,7 @@ describe('the extension credential (planning#1285)', () => {
     const world = await setup(undefined, { credentials: creds.port })
     expect(await world.service.registerPush(registerInput())).toEqual({
       ok: true,
+      mediaBase: null,
       extensionCredential: { token: TOKEN, expiresAt: T0 + 5 },
     })
     expect(creds.minted).toEqual([{ deviceId: DEVICE, ownerUserId: 'alice', force: true }])
@@ -1598,7 +1599,7 @@ describe('the extension credential (planning#1285)', () => {
     ])
     const world = await setup(undefined, { credentials: creds.port })
     await world.service.registerPush(registerInput())
-    expect(await world.service.registerPush(registerInput())).toEqual({ ok: true })
+    expect(await world.service.registerPush(registerInput())).toEqual({ ok: true, mediaBase: null })
     expect(creds.minted[1]?.force).toBe(false)
   })
 
@@ -1611,7 +1612,11 @@ describe('the extension credential (planning#1285)', () => {
     await world.service.registerPush(registerInput())
     expect(
       await world.service.registerPush({ ...registerInput(), extensionCredential: 'missing' }),
-    ).toEqual({ ok: true, extensionCredential: { token: `${TOKEN}-2`, expiresAt: T0 + 9 } })
+    ).toEqual({
+      ok: true,
+      mediaBase: null,
+      extensionCredential: { token: `${TOKEN}-2`, expiresAt: T0 + 9 },
+    })
     expect(creds.minted[1]?.force).toBe(true)
   })
 
@@ -1622,7 +1627,7 @@ describe('the extension credential (planning#1285)', () => {
         revoke: async () => 0,
       },
     })
-    expect(await world.service.registerPush(registerInput())).toEqual({ ok: true })
+    expect(await world.service.registerPush(registerInput())).toEqual({ ok: true, mediaBase: null })
     const throwing = await setup(undefined, {
       credentials: {
         mint: async () => {
@@ -1631,7 +1636,10 @@ describe('the extension credential (planning#1285)', () => {
         revoke: async () => 0,
       },
     })
-    expect(await throwing.service.registerPush(registerInput())).toEqual({ ok: true })
+    expect(await throwing.service.registerPush(registerInput())).toEqual({
+      ok: true,
+      mediaBase: null,
+    })
     const ok = credentials([{ status: 'ok', token: TOKEN, expiresAt: T0 + 5 }])
     const logging = await setup(undefined, { credentials: ok.port })
     await logging.service.registerPush(registerInput())
@@ -1649,5 +1657,48 @@ describe('the extension credential (planning#1285)', () => {
     await world.service.registerPush(registerInput())
     await world.service.unregisterPush({ caller: alice, deviceId: DEVICE })
     expect(creds.revoked).toEqual([DEVICE, DEVICE])
+  })
+})
+
+describe('registerPush mediaBase (planning#1285)', () => {
+  const withBase = (baseUrl: () => Promise<string | null>) =>
+    setup(undefined, { more: { store: new PushDeliveryStore(() => T0), baseUrl } })
+
+  it('answers the https public endpoint', async () => {
+    const world = await withBase(async () => 'https://hub.example.com:4443')
+    expect(await world.service.registerPush(registerInput())).toEqual({
+      ok: true,
+      mediaBase: 'https://hub.example.com:4443',
+    })
+  })
+
+  it('answers null for an http-only public endpoint', async () => {
+    const world = await withBase(async () => 'http://192.0.2.10:4443')
+    expect(await world.service.registerPush(registerInput())).toEqual({
+      ok: true,
+      mediaBase: null,
+    })
+  })
+
+  it('answers null when no public endpoint resolves', async () => {
+    const world = await withBase(async () => null)
+    expect(await world.service.registerPush(registerInput())).toEqual({
+      ok: true,
+      mediaBase: null,
+    })
+  })
+
+  it('a failed read of the addresses answers null, warns with the deviceId and still registers', async () => {
+    const world = await withBase(async () => {
+      throw new Error('local-network down')
+    })
+    expect(await world.service.registerPush(registerInput())).toEqual({
+      ok: true,
+      mediaBase: null,
+    })
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('unreadable'),
+      expect.objectContaining({ tags: { deviceId: DEVICE } }),
+    )
   })
 })

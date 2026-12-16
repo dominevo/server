@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Device controls in a notification now carry the same icon as the device panel
 - The live view opened from a notification can talk back on a camera with two-way audio, when you may talk on it
+- The app learns the hub's public address for notification media at registration, so pictures load on the lock screen away from an https connection
 
 ## [0.1.96] - 2026-12-16
 
