@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub's web viewer is 0.1.113: the standard device selector in the rule editor, a watch-sized live view from notifications, and no duplicate test push
+
 ## [0.1.131] - 2026-12-16
 
 ### Changed
