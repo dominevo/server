@@ -43,6 +43,13 @@ export class DataPlaneRegistry {
 
   /** Replace ALL endpoints for an addon (idempotent re-mount). */
   registerAddon(addonId: string, endpoints: readonly AddonDataPlaneEndpoint[]): void {
+    for (const endpoint of endpoints) {
+      if (endpoint.deviceGate !== undefined && endpoint.access === 'public') {
+        throw new Error(
+          `data-plane '${endpoint.prefix}' of ${addonId} declares deviceGate '${endpoint.deviceGate}' and access 'public'`,
+        )
+      }
+    }
     if (endpoints.length === 0) {
       this.byAddon.delete(addonId)
       return

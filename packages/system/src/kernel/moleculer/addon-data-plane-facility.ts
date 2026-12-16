@@ -21,6 +21,7 @@ import type {
   AddonDataPlane,
   AddonDataPlaneHandle,
   AddonDataPlaneEndpoint,
+  DataPlaneDeviceGate,
   DataPlaneHandler,
   DataPlaneUpgradeHandler,
   RouteAccess,
@@ -48,6 +49,7 @@ interface ServedPrefix {
   readonly upgrade?: DataPlaneUpgradeHandler
   readonly frameable?: boolean
   readonly deviceExtension?: boolean
+  readonly deviceGate?: DataPlaneDeviceGate
 }
 
 function trimSlashes(s: string): string {
@@ -171,6 +173,7 @@ export function createAddonDataPlaneFacility(args: {
       ...(entry.upgrade !== undefined ? { websocket: true } : {}),
       ...(entry.frameable === true ? { frameable: true } : {}),
       ...(entry.deviceExtension === true ? { deviceExtension: true } : {}),
+      ...(entry.deviceGate !== undefined ? { deviceGate: entry.deviceGate } : {}),
     }))
     args.sink?.set(args.addonId, endpoints)
   }
@@ -195,6 +198,13 @@ export function createAddonDataPlaneFacility(args: {
       if (options.websocket === true && options.upgrade === undefined) {
         throw new Error('dataPlane.serve: websocket: true requires an upgrade handler')
       }
+      // A device gate judges a PRINCIPAL; a public plane has none, so the gate would be
+      // silently skipped. Refused here, before a listener exists for it.
+      if (options.deviceGate !== undefined && options.access === 'public') {
+        throw new Error(
+          `dataPlane.serve: '${prefix}' declares deviceGate '${options.deviceGate}' and access 'public' — a gated plane needs a caller`,
+        )
+      }
       await ensureServer()
       served.set(prefix, {
         access: options.access,
@@ -204,6 +214,7 @@ export function createAddonDataPlaneFacility(args: {
         ...(options.websocket === true ? { upgrade: options.upgrade } : {}),
         ...(options.frameable === true ? { frameable: true } : {}),
         ...(options.deviceExtension === true ? { deviceExtension: true } : {}),
+        ...(options.deviceGate !== undefined ? { deviceGate: options.deviceGate } : {}),
       })
       publish()
       args.logger.info('data-plane endpoint served', {

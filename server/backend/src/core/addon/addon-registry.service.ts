@@ -95,6 +95,7 @@ import {
   normalizeAddonInitResult,
   resolveAddonPlacement,
   resolveRunnerId,
+  DATA_PLANE_DEVICE_GATES,
   SHARE_VIEW_KINDS,
 } from '@dominevo/types'
 import { createHubApi } from './hub-addon-api.js'
@@ -415,9 +416,16 @@ export function parseDataPlaneEndpoints(
     }
     const share = parseDataPlaneShare(Reflect.get(entry, 'share'))
     const feature = Reflect.get(entry, 'feature')
+    const deviceGate = parseDataPlaneDeviceGate(Reflect.get(entry, 'deviceGate'))
+    const access = asRouteAccess(Reflect.get(entry, 'access'))
+    if (deviceGate !== undefined && access === 'public') {
+      throw new Error(
+        `data-planes: '${prefix}' declares deviceGate '${deviceGate}' and access 'public'`,
+      )
+    }
     return {
       prefix,
-      access: asRouteAccess(Reflect.get(entry, 'access')),
+      access,
       baseUrl,
       secret,
       ...(share !== undefined ? { share } : {}),
@@ -425,6 +433,7 @@ export function parseDataPlaneEndpoints(
       ...(Reflect.get(entry, 'websocket') === true ? { websocket: true } : {}),
       ...(Reflect.get(entry, 'frameable') === true ? { frameable: true } : {}),
       ...(Reflect.get(entry, 'deviceExtension') === true ? { deviceExtension: true } : {}),
+      ...(deviceGate !== undefined ? { deviceGate } : {}),
     }
   })
 }
@@ -443,6 +452,16 @@ function parseDataPlaneShare(
     if (!isShareViewKind(kind)) throw new Error(`data-planes: unknown share kind ${String(kind)}`)
     return kind
   })
+}
+
+/** The device gate a plane declared, `undefined` when none. An unknown gate is refused loudly. */
+function parseDataPlaneDeviceGate(
+  value: unknown,
+): import('@dominevo/types').DataPlaneDeviceGate | undefined {
+  if (value === undefined) return undefined
+  const gate = DATA_PLANE_DEVICE_GATES.find((candidate) => candidate === value)
+  if (gate === undefined) throw new Error(`data-planes: unknown deviceGate ${String(value)}`)
+  return gate
 }
 
 function isShareViewKind(value: unknown): value is import('@dominevo/types').ShareViewKind {

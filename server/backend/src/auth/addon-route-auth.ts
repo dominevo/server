@@ -18,6 +18,8 @@ import { capabilityScopesOf } from '@dominevo/types'
 import { type AuthTarget, authorize } from '@dominevo/server/system'
 import type { CredentialVerifier, Principal, RequestFacts } from './credential-verifier.js'
 import type { RateLimiter } from './auth-rate-limit.js'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { liveMediaAccessOf } from '../api/trpc/device-access.js'
 
 /**
  * One device credential may make this many requests per window on the routes that serve it: a
@@ -25,6 +27,13 @@ import type { RateLimiter } from './auth-rate-limit.js'
  * flood. Past it the hub answers 429 with `retry-after`, once logged per window.
  */
 export const DEVICE_CREDENTIAL_RATE = { windowMs: 60_000, max: 120 } as const
+
+/**
+ * The live-media planes (`deviceGate: 'live-media'`) are polled, one request per picture: a
+ * watch at 4 fps is 240 a minute, a phone with a few tiles more. One bucket per credential,
+ * apart from the 120/min the device credential has on every other route.
+ */
+export const LIVE_MEDIA_RATE = { windowMs: 60_000, max: 420 } as const
 
 /** What an addon's route or data plane declares: the `addon-route` target without its kind. */
 export type AddonRouteTarget = Omit<Extract<AuthTarget, { kind: 'addon-route' }>, 'kind'>
@@ -116,6 +125,72 @@ export async function authorizeAddonBearer(input: {
     return { ok: false, status: verdict.status, error: verdict.error }
   }
   return { ok: true, principal, shareHeaders: verdict.shareHeaders }
+}
+
+/** The device a live-media request names: the first path segment after the plane's prefix. */
+export function liveMediaDeviceIdOf(rest: string): number | null {
+  const match = /^\/([1-9]\d{0,9})(?:\.jpg)?(?:\/|$)/.exec(rest)
+  const digits = match?.[1]
+  if (digits === undefined) return null
+  const id = Number.parseInt(digits, 10)
+  return Number.isSafeInteger(id) ? id : null
+}
+
+export type LiveMediaVerdict =
+  | { readonly ok: true; readonly deviceId: number }
+  | {
+      readonly ok: false
+      /** 404: not allowed OR no such camera, the same answer; 429: the credential's bucket. */
+      readonly status: 404 | 429
+      readonly retryAfterSeconds?: number
+    }
+
+/**
+ * The per-request device gate of a `deviceGate: 'live-media'` plane, run after the plane's tier
+ * check. One verdict for a refusal and for an unknown camera, so the plane is not an oracle for
+ * which cameras exist. Every refusal is logged with the device.
+ */
+export function authorizeLiveMediaRequest(input: {
+  readonly principal: Principal
+  /** The path after the plane's prefix, no query. */
+  readonly rest: string
+  readonly lookup: DeviceScopeLookup
+  readonly limiter: RateLimiter
+  readonly logger: AddonRouteAuthLogger
+  readonly addonId: string
+}): LiveMediaVerdict {
+  const { principal, lookup, logger } = input
+  const bucket = input.limiter.check(`live-media:${principal.credentialId}`)
+  if (!bucket.allowed) {
+    logger.warn('live media: a credential is over its rate limit', {
+      meta: {
+        addonId: input.addonId,
+        credential: principal.auditTag,
+        credentialId: principal.credentialId,
+        retryAfterSeconds: bucket.retryAfterSeconds,
+      },
+    })
+    return { ok: false, status: 429, retryAfterSeconds: bucket.retryAfterSeconds }
+  }
+  const deviceId = liveMediaDeviceIdOf(input.rest)
+  if (deviceId === null) {
+    logger.warn('live media: a request names no camera', { meta: { addonId: input.addonId } })
+    return { ok: false, status: 404 }
+  }
+  const known = lookup.getType(deviceId) !== null
+  if (!known || !liveMediaAccessOf(principal, deviceId, lookup)) {
+    logger.warn('live media: refused', {
+      tags: { deviceId },
+      meta: {
+        addonId: input.addonId,
+        why: known ? 'not-allowed' : 'unknown-camera',
+        credential: principal.auditTag,
+        credentialId: principal.credentialId,
+      },
+    })
+    return { ok: false, status: 404 }
+  }
+  return { ok: true, deviceId }
 }
 
 /** Who the addon's handler is told is calling. */

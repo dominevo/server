@@ -91,6 +91,8 @@ export interface AddonDataPlaneProxyOptions {
   readonly feature?: string
   /** See {@link AddonDataPlaneServeOptions.deviceExtension}. */
   readonly deviceExtension?: boolean
+  /** See {@link DataPlaneDeviceGate}. */
+  readonly deviceGate?: DataPlaneDeviceGate
 }
 
 export type UpstreamProxyErrorCode =
@@ -138,6 +140,17 @@ export type AddonDataPlaneWebSocketOptions =
       readonly upgrade: DataPlaneUpgradeHandler
     }
 
+/**
+ * A per-device gate the HUB runs on every request of a plane, over and above its `access` tier.
+ * `'live-media'`: the first path segment after the prefix names a device (`/<deviceId>` or
+ * `/<deviceId>.jpg`), and the caller must pass EXACTLY the check a WebRTC live view runs
+ * (`webrtcSession.createSession` on that device) — a credential that cannot watch a camera
+ * cannot be served its pictures either. A refusal and an unknown device answer the same 404.
+ * A gated plane is never `public`: there is no principal to check.
+ */
+export const DATA_PLANE_DEVICE_GATES = ['live-media'] as const
+export type DataPlaneDeviceGate = (typeof DATA_PLANE_DEVICE_GATES)[number]
+
 export interface AddonDataPlaneServeBase {
   /** URL namespace under `/addon/<addonId>/`, e.g. `'playback'`. A request's
    *  remaining path after the prefix reaches the handler verbatim (the handler
@@ -170,6 +183,8 @@ export interface AddonDataPlaneServeBase {
    * set by the hub, and MUST decide what the token may read from them.
    */
   readonly deviceExtension?: boolean
+  /** See {@link DataPlaneDeviceGate}. Refused together with `access: 'public'`. */
+  readonly deviceGate?: DataPlaneDeviceGate
   /**
    * The endpoint serves HTML meant to be framed by the hub's own pages. A data
    * plane reply bypasses the D425 frame policy, so the hub drops the upstream

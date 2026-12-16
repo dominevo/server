@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- Live-media data planes are gated per camera by the same check as a WebRTC live view (refusal and unknown camera answer the same 404), with their own 420/min rate bucket per credential.
 
 ## [0.1.160] - 2026-12-16
 

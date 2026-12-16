@@ -163,7 +163,9 @@ import { WsSlowConsumerGuard, wsConnectionFacts } from './api/trpc/ws-slow-consu
 import {
   addonRouteCaller,
   authorizeAddonBearer,
+  authorizeLiveMediaRequest,
   DEVICE_CREDENTIAL_RATE,
+  LIVE_MEDIA_RATE,
 } from './auth/addon-route-auth.js'
 import { buildAddonRouteRequest } from './core/addon/addon-route-request.js'
 import { stampCallerHeaders } from './api/data-plane/caller-headers.js'
@@ -571,6 +573,9 @@ async function bootstrap() {
   const authRouteLimiter = createRateLimiter({ windowMs: 60_000, max: 30 })
   // A device credential's own limit on the routes that serve it (planning#1285), per token id.
   const deviceCredentialLimiter = createRateLimiter(DEVICE_CREDENTIAL_RATE)
+  // The live-media planes' bucket (planning#1282): one request per picture, per credential, apart
+  // from the device credential's 120/min above.
+  const liveMediaLimiter = createRateLimiter(LIVE_MEDIA_RATE)
   // Login sessions (local-auth's table, reached through its hub-internal
   // surface): every session token minted from here on carries a `sid`, and
   // every verify of one asks whether that session is still live.
@@ -1530,7 +1535,11 @@ async function bootstrap() {
             },
             facts: requestFacts(request),
             logger: addonGateLogger,
-            deviceLimiter: deviceCredentialLimiter,
+            // A live-media plane has its own bucket below; the 120/min of a device credential
+            // would cut a watch at one request per frame.
+            ...(dpMatch.endpoint.deviceGate === undefined
+              ? { deviceLimiter: deviceCredentialLimiter }
+              : {}),
           })
           if (!auth.ok) {
             if (auth.retryAfterSeconds !== undefined) {
@@ -1540,6 +1549,30 @@ async function bootstrap() {
               error: auth.error,
               ...(auth.reason !== undefined ? { reason: auth.reason } : {}),
             })
+          }
+          if (dpMatch.endpoint.deviceGate === 'live-media') {
+            // The WebRTC check, per request, on the principal the verifier JUST returned.
+            const live = authorizeLiveMediaRequest({
+              principal: auth.principal,
+              rest: dpMatch.rest,
+              lookup: makeDeviceScopeLookup(addonRegistry, null),
+              limiter: liveMediaLimiter,
+              logger: addonGateLogger,
+              addonId,
+            })
+            if (!live.ok) {
+              if (live.retryAfterSeconds !== undefined) {
+                reply.header('retry-after', String(live.retryAfterSeconds))
+              }
+              return reply
+                .status(live.status)
+                .header('cache-control', 'no-store')
+                .send(
+                  live.status === 429
+                    ? { error: 'Too many requests', reason: 'rate-limited' }
+                    : { error: 'Not found' },
+                )
+            }
           }
           shareHeaders = auth.shareHeaders
           callerUsername = auth.principal.username

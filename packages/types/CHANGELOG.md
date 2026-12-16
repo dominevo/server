@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The WebRTC session debug answer carries the receiver's bandwidth estimate (receiverEstimateKbps)
+### Changed
+
+- A data plane can declare deviceGate 'live-media': the hub then serves it only to callers a WebRTC live view would serve, per camera and per request.
 
 ## [0.1.97] - 2026-12-16
 

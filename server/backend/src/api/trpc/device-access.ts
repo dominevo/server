@@ -84,3 +84,47 @@ export function deviceAccessOf(
     command: probe(DEVICE_COMMAND_PROBE),
   }
 }
+
+/**
+ * The cap method a WebRTC live view opens a session with. A live-media data plane (planning#1282)
+ * asks the SAME question of the SAME matcher, so a picture and a live view cannot disagree about
+ * who may watch a camera.
+ */
+export const LIVE_MEDIA_PROBE = 'webrtcSession.createSession'
+assertProbe(LIVE_MEDIA_PROBE, 'create')
+
+/** The slice of a verified principal the live-media check reads (a data-plane `Principal`). */
+export interface LiveMediaCaller {
+  readonly subjectId: string
+  readonly scopes: readonly CredentialScope[]
+  readonly isAdmin: boolean
+  readonly interactive: boolean
+}
+
+/**
+ * May `caller` watch `deviceId` right now? Exactly
+ * `authorize(principal, { kind: 'procedure', path: 'webrtcSession.createSession', input: { deviceId }, lookup })`
+ * over the scopes the tRPC middleware would enforce (a person is decided by the viewer row alone,
+ * D921). Run on EVERY request: the caller is the principal the verifier just returned, so a
+ * credential revoked or narrowed mid-session stops being served on its next request.
+ */
+export function liveMediaAccessOf(
+  caller: LiveMediaCaller,
+  deviceId: number,
+  lookup: DeviceScopeLookup | undefined,
+): boolean {
+  const scopes =
+    caller.interactive && !caller.isAdmin ? personSessionScopes(caller.scopes) : caller.scopes
+  const principal: AuthPrincipal = {
+    subjectId: caller.subjectId,
+    scopes,
+    isAdmin: caller.isAdmin,
+    interactive: caller.interactive,
+  }
+  return authorize(principal, {
+    kind: 'procedure',
+    path: LIVE_MEDIA_PROBE,
+    input: { deviceId },
+    lookup,
+  }).ok
+}
