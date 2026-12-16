@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.42] - 2026-12-16
+
 ### Changed
 
 - configure_notification_target_test reaches targets owned by another provider (Home Assistant), and configure_notification_rule_save no longer advertises a schema form that strict MCP hosts refuse
