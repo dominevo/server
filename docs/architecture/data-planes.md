@@ -130,8 +130,7 @@ plain-HTTP LAN listener (port 4480 by default; the firmware refuses a self-signe
 host is the `internal` role of the `local-network` palette. Because the hub does no auth on such a plane,
 the handler is the whole gate: it bounds the body (64 KiB), accepts only POST/PUT and only a known
 `stableId`, and answers 404 otherwise ([D999](../decisions/adr-0999-inbound-camera-alarms-ride-existing-planes-smtp-is-a-broker-kind-http-is-the-addon-data-plane.md)).
-The retired private `:9081` listener stays for one release as a receive-only compatibility intake
-feeding the same handler; remove it after 2026-12-15.
+The private `:9081` listener and its one-release compatibility intake are gone (removed after 2026-12-15).
 
 ## A signed link plane for a header-less player: media-library `link`
 

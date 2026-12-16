@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The temporary :9081 webhook listener is removed; battery cameras now post only to the addon's data-plane URL
+
 ## [0.1.9] - 2026-12-14
 
 ### Added

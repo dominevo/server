@@ -89,11 +89,8 @@ access: 'public' })` (the firmware cannot sign in, so the handler is the gate).
   on its first Baichuan contact after the upgrade, only if its own `getHaCfg` shows the webhook armed at
   another URL (an e-mail camera is never switched). Progress is `webhookUrlGeneration` in the device
   store; a failure leaves it unwritten and the next contact retries.
-- **:9081 compatibility window.** For one release a receive-only listener on :9081
-  (`legacy-webhook-intake.ts`) feeds the same handler, so a camera that sleeps through the upgrade
-  loses no alarm. Each camera's first hit logs `legacy webhook port used — camera will be re-pointed`.
-  Remove it after 2026-12-15 (a spec fails from that date while the file exists); then :9081 leaves
-  the container-contract mirrors (D717).
+- **:9081 is retired.** The one-release receive-only listener on :9081 was removed after 2026-12-15; a
+  camera still posting there is re-pointed on its next Baichuan contact and loses alarms until then.
 - **Settings.** `baichuanWebhookEnabled`, `baichuanWebhookPort` and `baichuanWebhookBindHost` no longer
   exist; the migration `provider-reolink/2026-11-02-drop-webhook-intake-settings` (a plan, `deleteKeys`)
   removes the persisted keys.
