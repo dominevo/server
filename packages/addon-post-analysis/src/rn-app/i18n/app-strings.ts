@@ -261,7 +261,8 @@ export const APP_IT: Readonly<Record<string, string>> = {
   'app.phone.groupLabel': 'Gruppo',
   'app.phone.groupNone': 'Nessun gruppo',
   'app.phone.call.title': 'Simula chiamata del campanello',
-  'app.phone.call.hint': 'Fa squillare questo telefono come la pressione di un campanello, per una telecamera che puoi vedere.',
+  'app.phone.call.hint':
+    'Fa squillare questo telefono come la pressione di un campanello, per una telecamera che puoi vedere.',
   'app.phone.call.cameraAuto': 'Primo campanello',
   'app.phone.call.delayLabel': 'Parti dopo',
   'app.phone.call.delayNow': 'Subito',
@@ -277,7 +278,8 @@ export const APP_IT: Readonly<Record<string, string>> = {
   'app.phone.call.send': 'Simula chiamata',
   'app.phone.call.sent': 'La chiamata sta squillando su questo telefono.',
   'app.phone.call.scheduled': 'La chiamata squillerà tra {{seconds}} s.',
-  'app.phone.call.updateApp': "Aggiorna l'app Dominevo per provare i gruppi e le chiamate del campanello.",
+  'app.phone.call.updateApp':
+    "Aggiorna l'app Dominevo per provare i gruppi e le chiamate del campanello.",
   'app.settings.alarm': 'Allarme',
   'app.sections.rules': 'Regole',
   'app.sections.history': 'Cronologia',
