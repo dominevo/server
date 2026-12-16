@@ -23,11 +23,15 @@ import {
   type DataPlaneHandler,
   type IScopedLogger,
 } from '@dominevo/types'
+import { readCapped } from './artifact-read-capped.js'
 import { normalizeImage } from './artifact-image.js'
 import type { ArtifactService } from './artifact-service.js'
 import type { ArtifactUploadTickets } from './artifact-tickets.js'
 
 export const ARTIFACT_UPLOAD_SEGMENT = 'upload'
+
+/** How long an oversized upload may keep writing (discarded) after its 413. */
+const DRAIN_LIMIT_MS = 2000
 
 /** One year, immutable: the bytes behind an id never change, a new crop is a new id. */
 export const ARTIFACT_CACHE_CONTROL = 'private, max-age=31536000, immutable'
@@ -118,19 +122,6 @@ function segmentsOf(url: string | undefined): readonly string[] {
   return path.split('/').filter((part) => part.length > 0)
 }
 
-/** The body, or null once it grows past the limit (breaking the loop ends the request). */
-async function readBody(req: IncomingMessage): Promise<Buffer | null> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req) {
-    const piece = typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk)
-    size += piece.length
-    if (size > ARTIFACT_MAX_BYTES) return null
-    chunks.push(piece)
-  }
-  return Buffer.concat(chunks)
-}
-
 export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHandler {
   const unknown = (req: IncomingMessage, res: ServerResponse, why: string, id: string): void => {
     const deviceId = deviceBindingOf(req)
@@ -213,11 +204,14 @@ export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHa
     if (Number.isFinite(declared) && declared > ARTIFACT_MAX_BYTES) {
       return answer(res, 413, { reason: 'too-large' })
     }
-    const body = await readBody(req)
+    const body = await readCapped(req, 'drain')
     if (body === null) {
-      // Say so and hang up: the rest of an oversized body is not worth reading.
-      res.setHeader('connection', 'close')
+      // Answer now and let the client finish its write (discarded): hanging up on a writer resets
+      // the connection and it never sees the 413. A client that never stops is cut after a while.
       answer(res, 413, { reason: 'too-large' })
+      const cut = setTimeout(() => req.destroy(), DRAIN_LIMIT_MS)
+      cut.unref()
+      req.once('close', () => clearTimeout(cut))
       return
     }
     const image = await normalizeImage(body)

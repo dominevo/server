@@ -10,7 +10,7 @@ import {
   type IScopedLogger,
   type PeerBytesTicket,
 } from '@dominevo/types'
-import type { Readable } from 'node:stream'
+import { readCapped } from './artifact-read-capped.js'
 import { normalizeImage } from './artifact-image.js'
 import { actorOf, type ArtifactService } from './artifact-service.js'
 import type { ArtifactUploadTickets } from './artifact-tickets.js'
@@ -24,21 +24,6 @@ export interface ArtifactProviderDeps {
   /** Absent where the kernel offers no peer-bytes facility: `importTicket` then refuses. */
   readonly peerBytes: AddonPeerBytes | undefined
   readonly url?: UrlImportDeps
-}
-
-async function readCapped(stream: Readable): Promise<Buffer | null> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of stream) {
-    const piece = typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk)
-    size += piece.length
-    if (size > ARTIFACT_MAX_BYTES) {
-      stream.destroy()
-      return null
-    }
-    chunks.push(piece)
-  }
-  return Buffer.concat(chunks)
 }
 
 export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsProvider {
@@ -72,7 +57,7 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
       opened.body.cancel('artifact too large')
       return { ok: false, reason: 'too-large' }
     }
-    const bytes = await readCapped(opened.body.stream)
+    const bytes = await readCapped(opened.body.stream, 'destroy')
     return bytes ?? { ok: false, reason: 'too-large' }
   }
 

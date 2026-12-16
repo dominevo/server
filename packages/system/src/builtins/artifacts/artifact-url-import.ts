@@ -11,7 +11,8 @@
 import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 import type { Readable } from 'node:stream'
-import { ARTIFACT_MAX_BYTES, type ArtifactRefusal } from '@dominevo/types'
+import type { ArtifactRefusal } from '@dominevo/types'
+import { readCapped } from './artifact-read-capped.js'
 import { judgeTarget, type ResolveHost } from '../../http/upstream-target-policy.js'
 
 export const URL_IMPORT_TIMEOUT_MS = 10_000
@@ -69,22 +70,6 @@ export type UrlImportOutcome =
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
 
-/** Read a body up to the cap; null once it grows past it (the stream is destroyed). */
-async function readCapped(body: Readable): Promise<Buffer | null> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of body) {
-    const piece = typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk)
-    size += piece.length
-    if (size > ARTIFACT_MAX_BYTES) {
-      body.destroy()
-      return null
-    }
-    chunks.push(piece)
-  }
-  return Buffer.concat(chunks)
-}
-
 function refused(reason: ArtifactRefusal, detail?: string): UrlImportOutcome {
   return { ok: false, reason, ...(detail !== undefined ? { detail } : {}) }
 }
@@ -132,7 +117,7 @@ export async function importFromUrl(
         res.body.destroy()
         return refused('url-not-an-image', res.contentType ?? 'no content-type')
       }
-      const bytes = await readCapped(res.body)
+      const bytes = await readCapped(res.body, 'destroy')
       return bytes === null ? refused('too-large') : { ok: true, bytes }
     }
     return refused('url-too-many-redirects')

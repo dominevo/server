@@ -248,8 +248,9 @@ describe('PUT /upload/<ticket>', () => {
     expect(await fx.world.service.listOwned(owner)).toHaveLength(0)
   })
 
-  it('stops reading a body that streams past five megabytes, without a declared length', async () => {
+  it('answers 413 to a body that streams past five megabytes without a declared length, and keeps none of it', async () => {
     const fx = await start()
+    const store = vi.spyOn(fx.world.service, 'store')
     const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
     const url = new URL(`${fx.base}/upload/${ticket.id}`)
     const outcome = await new Promise<{ status: number | null; sent: number }>((done) => {
@@ -276,10 +277,10 @@ describe('PUT /upload/<ticket>', () => {
       }
       pump()
     })
-    // The server answers 413 and hangs up while the client is still writing: the client sees the
-    // answer, or the cut when its next write lands first. Either way the body stopped being read.
-    expect([413, null]).toContain(outcome.status)
-    expect(outcome.sent).toBeLessThan(12)
+    // The server answers while the client is still writing and discards the rest: the client
+    // always sees the 413, nothing was kept.
+    expect(outcome.status).toBe(413)
+    expect(store).not.toHaveBeenCalled()
     expect(await fx.world.service.listOwned(owner)).toHaveLength(0)
   })
 })
