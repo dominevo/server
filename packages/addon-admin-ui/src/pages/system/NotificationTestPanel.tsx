@@ -279,7 +279,7 @@ export function NotificationTestPanel({ target, kind, open, onClose }: Notificat
           {controls.showTitle && (
             <div>
               <label className={LABEL_CLASS}>
-                {t('system.notificationTestPanel.testTitle', 'Title')}
+                {t('system.notificationTestPanel.title')}
               </label>
               <Input
                 className={FIELD_CLASS}
@@ -338,6 +338,9 @@ export function NotificationTestPanel({ target, kind, open, onClose }: Notificat
                   </div>
                 ))}
               </div>
+              <p className="mt-1 text-caption text-foreground-subtle">
+                {t('system.notificationTestPanel.attachmentsRelativeHint')}
+              </p>
             </div>
           )}
 

@@ -937,7 +937,8 @@
         "escalationNotNeeded": "Not needed: the member it backs up received it",
         "recipientMuted": "The person muted this bucket"
       },
-      "memberPending": "Still delivering: the outcome is not known yet"
+      "memberPending": "Still delivering: the outcome is not known yet",
+      "attachmentsRelativeHint": "A path starting with / is resolved against the hub's Public endpoint. Use a full URL if the receiving end cannot reach it."
     },
     "notificationTexts": {
       "englishFallback": "English fallback",
