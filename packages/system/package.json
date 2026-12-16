@@ -420,7 +420,7 @@
         "id": "core-notifier",
         "category": "system",
         "name": "Core Notifier",
-        "icon": "assets/core-notifier/icon.svg",
+        "icon": "assets/core-notifier/icon.png",
         "color": "#4f46e5",
         "description": "Owns the notifier group: a notification target that delivers to other targets, each member under its own policy (schedule, alarm state, fields, minimum priority, throttle). Hub-only; a group has no credentials of its own.",
         "entry": "./dist/builtins/core-notifier/index.js",
