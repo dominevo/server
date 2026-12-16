@@ -7,6 +7,9 @@ import type { Readable } from 'node:stream'
  * without keeping it (the right thing for a request body: hanging up on a client that is still
  * writing resets the connection and it never sees the answer).
  */
+/** How much of a drained body is discarded before the stream is destroyed after all. */
+export const ARTIFACT_DRAIN_EXTRA_BYTES = 1024 * 1024
+
 export type OverflowMode = 'destroy' | 'drain'
 
 /**
@@ -24,9 +27,15 @@ export function readCapped(stream: Readable, onOverflow: OverflowMode): Promise<
       settled = true
       finish()
     }
+    let discarded = 0
     stream.on('data', (chunk: Buffer | string) => {
-      if (settled) return
       const piece = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
+      if (settled) {
+        // Draining: nothing is kept, and a writer that does not stop is cut.
+        discarded += piece.length
+        if (discarded > ARTIFACT_DRAIN_EXTRA_BYTES) stream.destroy()
+        return
+      }
       size += piece.length
       if (size <= ARTIFACT_MAX_BYTES) {
         chunks.push(piece)

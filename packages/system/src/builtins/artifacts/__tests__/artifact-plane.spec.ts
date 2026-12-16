@@ -283,4 +283,57 @@ describe('PUT /upload/<ticket>', () => {
     expect(store).not.toHaveBeenCalled()
     expect(await fx.world.service.listOwned(owner)).toHaveLength(0)
   })
+
+  it('cuts the socket once about a megabyte past the cap has been discarded', async () => {
+    const world = await makeWorld()
+    const tickets = new ArtifactUploadTickets(() => world.clock)
+    const handler = createArtifactPlaneHandler({
+      service: world.service,
+      tickets,
+      logger: recordingLogger(world.lines),
+    })
+    let read = -1
+    let socketClosed: () => void = () => undefined
+    const closed = new Promise<void>((done) => {
+      socketClosed = done
+    })
+    const server = createServer((req, res) => {
+      req.socket.once('close', () => {
+        read = req.socket.bytesRead
+        socketClosed()
+      })
+      void handler(req, res)
+    })
+    servers.push(server)
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('no port')
+    const ticket = tickets.mint({ ...owned, userId: 'u1' })
+    await new Promise<void>((done) => {
+      const req = request(
+        {
+          host: '127.0.0.1',
+          port: address.port,
+          path: `/upload/${ticket.id}`,
+          method: 'PUT',
+          headers: { ...headersOf({ user: 'u1' }), 'transfer-encoding': 'chunked' },
+        },
+        (res) => res.resume(),
+      )
+      req.on('error', () => undefined)
+      req.on('close', () => done())
+      const chunk = Buffer.alloc(1024 * 1024, 1)
+      let sent = 0
+      const pump = (): void => {
+        if (sent >= 40 || req.destroyed) return void req.end()
+        sent += 1
+        req.write(chunk, () => setImmediate(pump))
+      }
+      pump()
+    })
+    await closed
+    // Cap 5 MB + about 1 MB of discard + what was already in flight; far under the 40 MB sent.
+    expect(read).toBeGreaterThan(0)
+    expect(read).toBeLessThan(9 * 1024 * 1024)
+  })
 })
