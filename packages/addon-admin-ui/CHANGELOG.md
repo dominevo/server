@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An exporter's exported-devices dialog is a standard modal again (largest width, a scrolling sheet on phones) instead of a full page.
+
 ## [0.1.129] - 2026-12-17
 
 ### Changed
