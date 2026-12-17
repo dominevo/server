@@ -3,6 +3,7 @@ import type { IScopedLogger } from '@dominevo/types'
 import { CastFrameDecoder, encodeCastFrame } from './framing.js'
 import {
   CastInboundSchema,
+  UnrecognisedReplySchema,
   CastPlayerStateSchema,
   DEFAULT_MEDIA_RECEIVER_APP_ID,
   NS_CONNECTION,
@@ -159,7 +160,7 @@ export class CastConnection {
 
   async load(req: CastLoadRequest): Promise<void> {
     const session = this.requireSession()
-    const tracks = req.subtitles.map((s, i) => ({
+    const tracks = (req.subtitles ?? []).map((s, i) => ({
       trackId: i + 1,
       type: 'TEXT',
       subtype: 'SUBTITLES',
@@ -168,15 +169,15 @@ export class CastConnection {
       name: s.label,
       ...(s.language !== null ? { language: s.language } : {}),
     }))
-    const active = req.activeSubtitleIndex
+    const active = req.activeSubtitleIndex ?? null
     await this.request(NS_MEDIA, session.transportId, {
       type: 'LOAD',
       sessionId: session.sessionId,
       autoplay: true,
-      currentTime: req.startPositionMs / 1000,
+      currentTime: (req.startPositionMs ?? 0) / 1000,
       activeTrackIds: active !== null && active < tracks.length ? [active + 1] : [],
       media: {
-        contentId: req.url,
+        contentId: req.mediaId,
         contentType: req.contentType,
         streamType: 'BUFFERED',
         ...(req.title !== undefined || req.imageUrl !== undefined
@@ -275,7 +276,7 @@ export class CastConnection {
           })
           continue
         }
-        this.onPayload(frame.namespace, frame.payload)
+        this.onPayload(frame.sourceId, frame.namespace, frame.payload)
       }
     } catch (err) {
       this.logger.warn('cast stream corrupt, closing', {
@@ -286,7 +287,7 @@ export class CastConnection {
     }
   }
 
-  private onPayload(namespace: string, payload: string): void {
+  private onPayload(sourceId: string, namespace: string, payload: string): void {
     let raw: unknown
     try {
       raw = JSON.parse(payload)
@@ -299,10 +300,7 @@ export class CastConnection {
     }
     const parsed = CastInboundSchema.safeParse(raw)
     if (!parsed.success) {
-      this.logger.debug('cast payload ignored', {
-        tags: { deviceId: this.deviceId },
-        meta: { namespace },
-      })
+      this.onUnrecognised(raw, namespace)
       return
     }
     const msg = parsed.data
@@ -313,7 +311,7 @@ export class CastConnection {
       case 'PONG':
         return
       case 'CLOSE':
-        this.finish('receiver closed the connection')
+        this.onClosed(sourceId)
         return
       case 'RECEIVER_STATUS':
         this.applyReceiverStatus(msg)
@@ -327,9 +325,51 @@ export class CastConnection {
         this.settle(msg.requestId, msg)
         this.emitSnapshot()
         return
-      default:
+      case 'INVALID_REQUEST':
+      case 'LOAD_FAILED':
+      case 'LOAD_CANCELLED':
+      case 'LAUNCH_ERROR':
+      case 'INVALID_PLAYER_STATE':
         this.failRequest(msg.requestId, msg.type, msg.reason)
+        return
     }
+  }
+
+  /** A CLOSE from the platform ends the connection; one from the running app only ends that app. */
+  private onClosed(sourceId: string): void {
+    if (sourceId === PLATFORM_RECEIVER_ID) {
+      this.finish('receiver closed the connection')
+      return
+    }
+    if (sourceId === this.session?.transportId) {
+      this.logger.info('cast app closed', { tags: { deviceId: this.deviceId } })
+      this.session = null
+      this.media = null
+      this.receiver = { ...this.receiver, appId: null, sessionId: null }
+      this.emitSnapshot()
+      return
+    }
+    this.logger.debug('cast close from an unknown source ignored', {
+      tags: { deviceId: this.deviceId },
+      meta: { sourceId },
+    })
+  }
+
+  /** A payload the schema does not know. One that answers a request fails it, so the caller is not left to the timeout. */
+  private onUnrecognised(raw: unknown, namespace: string): void {
+    const loose = UnrecognisedReplySchema.safeParse(raw)
+    if (loose.success && loose.data.requestId !== undefined && loose.data.requestId !== 0) {
+      this.logger.warn('cast reply not recognised', {
+        tags: { deviceId: this.deviceId },
+        meta: { namespace, type: loose.data.type, requestId: loose.data.requestId },
+      })
+      this.failRequest(loose.data.requestId, loose.data.type, 'unrecognised reply')
+      return
+    }
+    this.logger.debug('cast payload ignored', {
+      tags: { deviceId: this.deviceId },
+      meta: { namespace, type: loose.success ? loose.data.type : null },
+    })
   }
 
   private applyReceiverStatus(msg: Extract<CastInbound, { type: 'RECEIVER_STATUS' }>): void {

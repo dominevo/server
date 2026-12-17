@@ -3682,6 +3682,8 @@ export {
   MediaPlayerAcceptedFormatsSchema,
   type MediaPlayerRepeat,
   MediaPlayerRepeatSchema,
+  type MediaPlayerSubtitleTrack,
+  MediaPlayerSubtitleTrackSchema,
   type MediaPlayerState,
   MediaPlayerStateSchema,
   type MediaPlayerStateSource,

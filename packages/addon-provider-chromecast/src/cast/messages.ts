@@ -1,3 +1,4 @@
+import type { IMediaPlayerProvider } from '@dominevo/types'
 import { z } from 'zod'
 
 export const NS_CONNECTION = 'urn:x-cast:com.google.cast.tp.connection'
@@ -61,6 +62,12 @@ const ErrorMessageSchema = z.object({
 
 const KeepaliveSchema = z.object({ type: z.enum(['PING', 'PONG', 'CLOSE']) })
 
+/** The least a reply must carry to be matched to a request, for a payload no schema above knows. */
+export const UnrecognisedReplySchema = z.object({
+  type: z.string(),
+  requestId: z.number().optional(),
+})
+
 /** Every inbound payload the connection understands; anything else fails the parse and is logged. */
 export const CastInboundSchema = z.union([
   ReceiverStatusSchema,
@@ -70,24 +77,15 @@ export const CastInboundSchema = z.union([
 ])
 export type CastInbound = z.infer<typeof CastInboundSchema>
 
-/** A subtitle track to load; structurally the media-player cap's subtitle track. */
-export interface CastSubtitleTrack {
-  readonly url: string
-  readonly language: string | null
-  readonly label: string
-  readonly format: 'webvtt'
-}
+type PlayMediaInput = Parameters<NonNullable<IMediaPlayerProvider['playMedia']>>[0]
 
-/** What a sender asks a receiver to play. Times are ms. */
-export interface CastLoadRequest {
-  readonly url: string
+/** What a sender asks a receiver to play: the shared fields of the cap's play-media input. Times are ms. */
+export type CastLoadRequest = Pick<
+  PlayMediaInput,
+  'mediaId' | 'startPositionMs' | 'title' | 'imageUrl' | 'subtitles' | 'activeSubtitleIndex'
+> & {
+  /** A receiver cannot guess the container, so unlike the cap it is required here. */
   readonly contentType: string
-  readonly startPositionMs: number
-  readonly title?: string
-  readonly imageUrl?: string
-  readonly subtitles: readonly CastSubtitleTrack[]
-  /** Index into `subtitles` shown at start; null for none. */
-  readonly activeSubtitleIndex: number | null
 }
 
 export interface CastReceiverSnapshot {

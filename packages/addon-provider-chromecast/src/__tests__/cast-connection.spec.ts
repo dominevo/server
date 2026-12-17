@@ -84,7 +84,54 @@ async function launched(t: FakeTransport, c: CastConnection) {
   return p
 }
 
+const KNOWN_FRAME = Buffer.concat([
+  Buffer.from([0x00, 0x00, 0x00, 0x22]), // length 34, big-endian
+  Buffer.from([0x08, 0x00]), // 1 protocol_version = CASTV2_1_0
+  Buffer.from([0x12, 0x08]),
+  Buffer.from('sender-0'), // 2 source_id
+  Buffer.from([0x1a, 0x0a]),
+  Buffer.from('receiver-0'), // 3 destination_id
+  Buffer.from([0x22, 0x02]),
+  Buffer.from('ns'), // 4 namespace
+  Buffer.from([0x28, 0x00]), // 5 payload_type = STRING
+  Buffer.from([0x32, 0x02]),
+  Buffer.from('{}'), // 6 payload_utf8
+])
+
 describe('cast framing', () => {
+  it('encodes to the exact wire bytes', () => {
+    const out = encodeCastFrame({
+      sourceId: 'sender-0',
+      destinationId: 'receiver-0',
+      namespace: 'ns',
+      payload: '{}',
+    })
+    expect(out.toString('hex')).toBe(KNOWN_FRAME.toString('hex'))
+  })
+
+  it('decodes fixed bytes, skipping unknown fields and flagging a binary payload', () => {
+    const [frame] = new CastFrameDecoder().push(KNOWN_FRAME)
+    expect(frame).toEqual({
+      sourceId: 'sender-0',
+      destinationId: 'receiver-0',
+      namespace: 'ns',
+      payloadType: 'string',
+      payload: '{}',
+    })
+    // field 9 (varint, unknown) then payload_type 1 and payload_binary (field 7)
+    const body = Buffer.concat([
+      Buffer.from([0x48, 0x05]),
+      Buffer.from([0x22, 0x02]),
+      Buffer.from('ns'),
+      Buffer.from([0x28, 0x01]),
+      Buffer.from([0x3a, 0x02, 0xde, 0xad]),
+    ])
+    const [bin] = new CastFrameDecoder().push(
+      Buffer.concat([Buffer.from([0, 0, 0, body.length]), body]),
+    )
+    expect(bin).toMatchObject({ namespace: 'ns', payloadType: 'binary', payload: '' })
+  })
+
   it('round-trips a message, split across chunks', () => {
     const buf = encodeCastFrame({
       sourceId: 'sender-0',
@@ -167,7 +214,7 @@ describe('CastConnection', () => {
     c.connect()
     await launched(t, c)
     const p = c.load({
-      url: 'https://hub.example/stream.mp4',
+      mediaId: 'https://hub.example/stream.mp4',
       contentType: 'video/mp4',
       startPositionMs: 90_500,
       title: 'Film',
@@ -313,6 +360,51 @@ describe('CastConnection', () => {
     vi.advanceTimersByTime(10_000)
     expect(gone).toHaveBeenCalledTimes(1)
     expect(t.closed).toBe(true)
+  })
+
+  it('a CLOSE from the app clears the session and keeps the connection', async () => {
+    const gone = vi.fn()
+    c.onGone(gone)
+    c.connect()
+    await launched(t, c)
+    const seen: CastReceiverSnapshot[] = []
+    c.onStatus((s) => seen.push(s))
+    t.receive(NS_CONNECTION, { type: 'CLOSE' }, 'web-9')
+    expect(gone).not.toHaveBeenCalled()
+    expect(t.closed).toBe(false)
+    expect(seen.at(-1)).toMatchObject({ appId: null, sessionId: null, playerState: null })
+    await expect(c.pause()).rejects.toThrow(/no receiver app/)
+  })
+
+  it('a CLOSE from the platform ends the connection', () => {
+    const gone = vi.fn()
+    c.onGone(gone)
+    c.connect()
+    t.receive(NS_CONNECTION, { type: 'CLOSE' }, 'receiver-0')
+    expect(gone).toHaveBeenCalledTimes(1)
+    expect(t.closed).toBe(true)
+  })
+
+  it('fails the matching request on an unrecognised reply and warns', async () => {
+    c.connect()
+    await launched(t, c)
+    t.receive(
+      NS_MEDIA,
+      {
+        type: 'MEDIA_STATUS',
+        requestId: 0,
+        status: [{ mediaSessionId: 5, playerState: 'PLAYING' }],
+      },
+      'web-9',
+    )
+    const a = c.pause()
+    const id = t.last('PAUSE').body['requestId']
+    t.receive(NS_MEDIA, { type: 'SOMETHING_NEW', requestId: id }, 'web-9')
+    await expect(a).rejects.toThrow(/SOMETHING_NEW/)
+    expect(logger.warn).toHaveBeenCalledWith(
+      'cast reply not recognised',
+      expect.objectContaining({ tags: { deviceId: 7 } }),
+    )
   })
 
   it('emits gone when the socket closes', () => {
