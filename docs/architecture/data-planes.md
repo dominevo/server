@@ -149,7 +149,7 @@ A link is a bearer of its own: it stays valid until it expires (2-12 h) even aft
 blocked or removed, the same trade-off as D720. A REMOVED item stops serving at once, because the
 delegated file and subtitle handlers look the item up on every request.
 
-## A gated live picture for a watch: stream-broker `live` (D1186)
+## A gated live picture for a watch: stream-broker `live` (D1188)
 
 A surface that cannot run WebRTC (a watch, a widget, a notification extension) reads a camera's
 picture from the `live` plane: `viewer` access, `deviceExtension: true`, `deviceGate: 'live-media'`.
@@ -174,6 +174,8 @@ that does not take a frame within 10 s is cut (D447). Open sessions count as liv
 (`jpeg-watch`). A camera whose source is on another node is produced there: `offerJpegRelay` returns
 a node-stream offer, the hub opens it (`ctx.nodeStreams`) and mirrors length-prefixed JPEGs into a
 plane, skipping any frame the link has not drained.
+
+A phone's push credential (the `device-extension` token of D1186) is asked the live-view question as its OWNER, as the owner stands now (`Principal.liveViewOwner`, set by the verifier): it serves the cameras the user may watch and no others, with no grant stored on the credential.
 
 ## Streaming
 
