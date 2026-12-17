@@ -98,7 +98,7 @@ import {
   timeoutScheduler,
 } from './power-source-service.js'
 import { fanLinkForwardRedirect, type LinkedControlReading } from './fan-link-forward.js'
-import { mediaKeysRedirect } from './media-keys-redirect.js'
+import { mediaKeysRedirect, type OwnKeyAction } from './media-keys-redirect.js'
 import { remoteCallRedirect } from './remote-call-redirect.js'
 import {
   buildRemoteRuntime,
@@ -712,12 +712,51 @@ export class CoreBlocksAddon extends BaseAddon {
           ...(runtime === null ? {} : { remote: runtime.remote }),
           hasNative: (deviceId) => this.hasNativeMediaPlayer(deviceId),
           nativeKeys: async (deviceId) => (await nativeStatus(deviceId))?.keys ?? [],
+          features: async (deviceId) =>
+            new Set(
+              (await this.apiOrThrow().deviceManager.getDevice.query({ deviceId }))?.features,
+            ),
+          reading: async (deviceId) => {
+            const status = await nativeStatus(deviceId)
+            return status === null ? null : { state: status.state, isMuted: status.isMuted }
+          },
+          perform: (deviceId, action) => this.performOwnKey(deviceId, action),
           logger: this.ctx.logger.child('media-keys'),
         }),
         gate.redirect(),
         fanLinkForwardRedirect(this.fanLinkPorts()),
       ]),
     )
+  }
+
+  private apiOrThrow(): AddonApi {
+    const api = this.ctx.api
+    if (!api)
+      throw new Error('core-blocks: no ctx.api on this node — a media key cannot be pressed')
+    return api
+  }
+
+  /** One of a player's OWN methods, for a key its features derive (`ownKeyAction`). */
+  private async performOwnKey(deviceId: number, action: OwnKeyAction): Promise<void> {
+    const player = this.apiOrThrow().mediaPlayer
+    switch (action.method) {
+      case 'play':
+      case 'pause':
+      case 'stop':
+      case 'next':
+      case 'previous':
+        await player[action.method].mutate({ deviceId })
+        return
+      case 'volumeUp':
+      case 'volumeDown':
+      case 'channelUp':
+      case 'channelDown':
+        await player[action.method].mutate({ deviceId, steps: action.steps })
+        return
+      case 'setMute':
+        await player.setMute.mutate({ deviceId, muted: action.muted })
+        return
+    }
   }
 
   /** The fan link forward's reach (D1034): the stored blocks and the linked devices, through `ctx.api`. */

@@ -3,10 +3,17 @@ import { describe, expect, it } from 'vitest'
 import type { AddonApi, DeviceCallRedirect } from '@dominevo/types'
 import { composeRedirects } from '../lock-door-gate.js'
 import { reportedStatusOver } from '../remote-wiring.js'
-import { mediaKeysRedirect, type MediaKeysRedirectDeps } from '../media-keys-redirect.js'
+import {
+  mediaKeysRedirect,
+  type MediaKeysRedirectDeps,
+  type OwnKeyAction,
+  type OwnKeyReading,
+} from '../media-keys-redirect.js'
 import { recordingLogger } from './fixtures.js'
 
 const TV = 12
+/** What every driver-read player offers on its own methods, whatever its features. */
+const OWN = ['play', 'pause', 'play_pause']
 
 /** Documented type boundary: the real `AddonApi` is the whole generated surface, a spec fakes the one call read. */
 function fakeApi(status: unknown): AddonApi {
@@ -18,10 +25,14 @@ interface World {
   readonly native?: readonly string[] | null
   readonly sent?: RemoteSendResult
   readonly noRemote?: boolean
+  readonly features?: readonly string[]
+  readonly reading?: OwnKeyReading | null
+  readonly performFails?: boolean
 }
 
 function world(config: World) {
   const pressed: { role: string; repeat: number }[] = []
+  const performed: OwnKeyAction[] = []
   let statusReads = 0
   const log = recordingLogger()
   const remote: NonNullable<MediaKeysRedirectDeps['remote']> = {
@@ -42,6 +53,12 @@ function world(config: World) {
       statusReads += 1
       return config.native ?? []
     },
+    features: async () => new Set(config.features ?? []),
+    reading: async () => config.reading ?? null,
+    perform: async (_deviceId, action) => {
+      if (config.performFails === true) throw new Error('speaker offline')
+      performed.push(action)
+    },
     logger: log.logger,
   })
   const call = (method: string, args: Record<string, unknown> = {}) =>
@@ -51,7 +68,7 @@ function world(config: World) {
       deviceId: TV,
       args: { deviceId: TV, ...args },
     })
-  return { redirect, call, pressed, reads: () => statusReads, lines: log.lines }
+  return { redirect, call, pressed, performed, reads: () => statusReads, lines: log.lines }
 }
 
 const result = (answer: DeviceCallAnswer) =>
@@ -68,7 +85,7 @@ describe('mediaKeysRedirect (planning#1315)', () => {
 
   it('lists the union of the remote roles and the native keys, once each', async () => {
     const w = world({ bound: ['up', 'custom:netflix', 'ok'], native: ['ok', 'home'] })
-    expect(result(await w.call('listKeys'))).toEqual(['up', 'custom:netflix', 'ok', 'home'])
+    expect(result(await w.call('listKeys'))).toEqual(['up', 'custom:netflix', 'ok', 'home', ...OWN])
   })
 
   it('a key bound on the remote goes through the remote even when the native has it', async () => {
@@ -97,7 +114,7 @@ describe('mediaKeysRedirect (planning#1315)', () => {
 
   it('without a remote the native keys alone answer', async () => {
     const w = world({ noRemote: true, native: ['home'] })
-    expect(result(await w.call('listKeys'))).toEqual(['home'])
+    expect(result(await w.call('listKeys'))).toEqual(['home', ...OWN])
     expect(result(await w.call('sendKey', { key: 'home' }))).toBe('not-redirected')
     expect(result(await w.call('sendKey', { key: 'up' }))).toMatchObject({
       status: 'refused',
@@ -140,6 +157,9 @@ describe('mediaKeysRedirect (planning#1315)', () => {
       },
       hasNative: () => false,
       nativeKeys: async () => [],
+      features: async () => new Set(),
+      reading: async () => null,
+      perform: async () => {},
       logger: recordingLogger().logger,
     })
     const answer = await throwing.attempt({
@@ -166,9 +186,12 @@ describe('mediaKeysRedirect (planning#1315)', () => {
       },
       hasNative: () => true,
       nativeKeys: async () => ['home'],
+      features: async () => new Set(),
+      reading: async () => null,
+      perform: async () => {},
       logger: recordingLogger().logger,
     }).attempt({ capName: 'media-player', method: 'listKeys', deviceId: TV, args: {} })
-    expect(result(answer)).toEqual(['home'])
+    expect(result(answer)).toEqual(['home', ...OWN])
   })
 
   it('composed after a status redirect, the key methods still reach this redirect', async () => {
@@ -214,5 +237,81 @@ describe('mediaKeysRedirect (planning#1315)', () => {
       )(TV)
     expect((await reported('reported'))?.keys).toEqual(['home'])
     expect(await reported('assumed')).toBeNull()
+  })
+
+  describe('a player with no remote (a speaker)', () => {
+    const SPEAKER = {
+      noRemote: true,
+      native: [] as string[],
+      features: ['media-player-next', 'media-player-volume-step', 'media-player-mute'],
+    }
+
+    it('lists the keys its own methods cover, and no arrow', async () => {
+      const keys = result(await world(SPEAKER).call('listKeys'))
+      expect(keys).toEqual([
+        'play',
+        'pause',
+        'play_pause',
+        'next',
+        'volume_up',
+        'volume_down',
+        'mute',
+      ])
+      expect(keys).not.toContain('up')
+    })
+
+    it('PLAY_PAUSE pauses a playing player and plays a paused one', async () => {
+      const playing = world({ ...SPEAKER, reading: { state: 'playing', isMuted: null } })
+      expect(result(await playing.call('sendKey', { key: 'play_pause' }))).toEqual({
+        status: 'sent',
+        sends: 1,
+      })
+      expect(playing.performed).toEqual([{ method: 'pause' }])
+      const paused = world({ ...SPEAKER, reading: { state: 'paused', isMuted: null } })
+      await paused.call('sendKey', { key: 'play_pause' })
+      expect(paused.performed).toEqual([{ method: 'play' }])
+    })
+
+    it('next, volume and mute call the player methods', async () => {
+      const w = world({ ...SPEAKER, reading: { state: 'playing', isMuted: true } })
+      await w.call('sendKey', { key: 'next' })
+      await w.call('sendKey', { key: 'volume_up', repeat: 3 })
+      await w.call('sendKey', { key: 'mute' })
+      expect(w.performed).toEqual([
+        { method: 'next' },
+        { method: 'volumeUp', steps: 3 },
+        { method: 'setMute', muted: false },
+      ])
+    })
+
+    it('an arrow key is refused and nothing is performed', async () => {
+      const w = world(SPEAKER)
+      expect(result(await w.call('sendKey', { key: 'up' }))).toMatchObject({
+        status: 'refused',
+        reason: 'unsupported-key',
+      })
+      expect(w.performed).toEqual([])
+    })
+
+    it('a stop the features do not give is refused; a failing method is action-failed', async () => {
+      expect(result(await world(SPEAKER).call('sendKey', { key: 'stop' }))).toMatchObject({
+        reason: 'unsupported-key',
+      })
+      expect(
+        result(await world({ ...SPEAKER, performFails: true }).call('sendKey', { key: 'play' })),
+      ).toEqual({ status: 'refused', reason: 'action-failed', detail: 'speaker offline' })
+    })
+
+    it('a bound remote role still wins over the player own method', async () => {
+      const w = world({ ...SPEAKER, noRemote: false, bound: ['next'] })
+      await w.call('sendKey', { key: 'next' })
+      expect(w.pressed).toEqual([{ role: 'next', repeat: 1 }])
+      expect(w.performed).toEqual([])
+    })
+
+    it('a remote-only device (no driver) derives nothing', async () => {
+      const w = world({ bound: ['up'], native: null, features: ['media-player-next'] })
+      expect(result(await w.call('listKeys'))).toEqual(['up'])
+    })
   })
 })
