@@ -10,7 +10,7 @@ on:
         options: [patch, minor, major]
         default: patch
       scope:
-        description: "Which packages to publish. affected = changed since the last publish tag; all = every package; forced = ONLY the packages in force_packages (no detection, no bundle or server-closure cascade) — the viewer release uses it for the orchestrator."
+        description: "Which packages to publish. affected = changed since each package's own last publish; all = every package; forced = ONLY the packages in force_packages (no detection, no bundle or server-closure cascade) — the viewer release uses it for the orchestrator."
         required: true
         type: choice
         options: [affected, all, forced]
@@ -147,7 +147,10 @@ jobs:
             # fails exec with "Argument list too long". nx takes it as one
             # argument, so include_dependents still has that limit.
             CHANGED_FILE="$RUNNER_TEMP/publish-changed-files.txt"
-            git diff --name-only "$BASE" HEAD -- . ':(exclude)package-lock.json' > "$CHANGED_FILE"
+            # Per-package base (planning#1328): each package is diffed against the
+            # commit that last PUBLISHED it, so a forced run's tag cannot hide
+            # another package's unpublished change.
+            node scripts/ci/publish-base.mjs --files > "$CHANGED_FILE"
             if [ ! -s "$CHANGED_FILE" ]; then
               echo "mode=affected (no non-lockfile changes)" >> $GITHUB_OUTPUT
               PROJECTS='[]'
@@ -270,7 +273,7 @@ jobs:
       # change and are exempt: the release step writes their line.
       - name: Gate - changed packages have a changelog entry
         if: steps.detect.outputs.packages != '' && steps.base.outputs.found == 'true'
-        run: npx tsx scripts/check-changelog-unreleased.ts --base "${{ steps.base.outputs.tag }}" --only "${{ steps.detect.outputs.packages }}"
+        run: npx tsx scripts/check-changelog-unreleased.ts --only "${{ steps.detect.outputs.packages }}"
 
       # ── Bump versions ─────────────────────────────────────────────
       - name: Bump package versions

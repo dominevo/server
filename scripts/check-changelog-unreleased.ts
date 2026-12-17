@@ -1,12 +1,13 @@
 #!/usr/bin/env tsx
 /**
- * A published package whose own files changed since the last `publish-*` tag
- * must have at least one entry under `## [Unreleased]` in its CHANGELOG.md.
+ * A published package whose own files changed since THAT PACKAGE was last
+ * published must have at least one entry under `## [Unreleased]` in its CHANGELOG.md.
  *
- * The diff base is the one the Publish Packages workflow uses: the newest
- * `publish-*` tag (see "Find last publish tag" in
- * .github/workflows/publish-packages.yml), and "own files" is the same
- * `directOwners` the workflow's affected detection runs. Changes that say
+ * The diff base is the one the Publish Packages workflow uses: per package,
+ * the commit that last published it (`scripts/ci/publish-base.mjs`, planning#1328;
+ * a forced run's tag no longer hides another package's unpublished change),
+ * and "own files" is the same `directOwners` the workflow's affected detection
+ * runs. Changes that say
  * nothing to an operator do not count: specs and their vitest configs, the
  * changelog and README themselves, and the agent notes.
  *
@@ -18,12 +19,13 @@
  *   tsx scripts/check-changelog-unreleased.ts [--base <ref>] [--only <dir>,<dir>]
  *
  * `--only` narrows the check to the packages a publish run is about to ship.
- * No publish tag at all means there is nothing to compare against: the check
- * passes (the workflow publishes everything in that case).
+ * `--base <ref>` overrides the per-package base with one ref for everything.
+ * A package never published has every file changed (a new package needs its entry).
  */
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { changedSincePublish, lastPublishCommit, unpublishedPackages } from './ci/publish-base.mjs'
 import { directOwners } from './ci/publish-scope.mjs'
 import { REBUILT_LINE, unreleasedEntryCount } from './lib/changelog'
 import { readWorkspacePackages } from './lib/workspace-packages'
@@ -86,7 +88,7 @@ export function missingEntries(options: {
 
 export function describeMissing(missing: readonly MissingEntry[]): string {
   const lines = [
-    `✖ changelog: ${missing.length} package(s) changed since the last publish tag with no [Unreleased] entry`,
+    `✖ changelog: ${missing.length} package(s) changed since their last publish with no [Unreleased] entry`,
   ]
   for (const entry of missing) {
     lines.push(`  ${entry.name} (${entry.dir}) — e.g. ${entry.sample.join(', ')}`)
@@ -213,15 +215,21 @@ export function describeMisplaced(misplaced: readonly MisplacedEntry[]): string 
   return lines.join('\n')
 }
 
-function findMisplaced(base: string, changedFiles: readonly string[]): readonly MisplacedEntry[] {
+function findMisplaced(
+  explicitBase: string | undefined,
+  changedFiles: readonly string[],
+): readonly MisplacedEntry[] {
   const packages = readWorkspacePackages(ROOT)
   const out: MisplacedEntry[] = []
   for (const file of changedFiles) {
     if (path.basename(file) !== 'CHANGELOG.md') continue
     const abs = path.join(ROOT, file)
     if (!fs.existsSync(abs)) continue
-    const added = addedEntryLines(git('diff', '--unified=0', base, '--', file))
     const pkg = packages.find((candidate) => `${candidate.dir}/CHANGELOG.md` === file)
+    const base =
+      explicitBase ?? (pkg === undefined ? null : lastPublishCommit(ROOT, pkg.dir, 'HEAD'))
+    if (base === null) continue
+    const added = addedEntryLines(git('diff', '--unified=0', base, '--', file))
     for (const hit of misplacedEntries(fs.readFileSync(abs, 'utf8'), added)) {
       out.push({ dir: pkg?.dir ?? path.dirname(file), name: pkg?.name ?? file, ...hit })
     }
@@ -258,17 +266,19 @@ function fetchPublishTags(): void {
 }
 
 function main(): number {
-  if (argValue('--base') === undefined) fetchPublishTags()
-  const base =
-    argValue('--base') ??
-    git('tag', '--list', 'publish-*', '--sort=-creatordate').split('\n')[0]?.trim()
-  if (base === undefined || base === '') {
-    console.log('✔ changelog: no publish tag, nothing to compare against')
-    return 0
+  const explicitBase = argValue('--base')
+  if (explicitBase === undefined) fetchPublishTags()
+  let changedFiles: string[]
+  if (explicitBase !== undefined) {
+    changedFiles = git('diff', '--name-only', explicitBase, '--', '.', ':(exclude)package-lock.json')
+      .split('\n')
+      .filter(Boolean)
+  } else {
+    const result = changedSincePublish({ root: ROOT })
+    changedFiles = result.files
+    const pending = unpublishedPackages(result)
+    console.log(`changelog: ${pending.length} package(s) with changes since their own last publish`)
   }
-  const changedFiles = git('diff', '--name-only', base, '--', '.', ':(exclude)package-lock.json')
-    .split('\n')
-    .filter(Boolean)
   const onlyArg = argValue('--only')
   const only =
     onlyArg === undefined
@@ -282,11 +292,11 @@ function main(): number {
     changedFiles,
     ...(only === undefined ? {} : { only }),
   })
-  const misplaced = findMisplaced(base, changedFiles)
+  const misplaced = findMisplaced(explicitBase, changedFiles)
   if (misplaced.length > 0) console.error(describeMisplaced(misplaced))
   if (missing.length > 0) console.error(describeMissing(missing))
   if (missing.length > 0 || misplaced.length > 0) return 1
-  console.log(`✔ changelog: every package changed since ${base} has an [Unreleased] entry`)
+  console.log(`✔ changelog: every package changed since ${explicitBase ?? 'its own last publish'} has an [Unreleased] entry`)
   return 0
 }
 
