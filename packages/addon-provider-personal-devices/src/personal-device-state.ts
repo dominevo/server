@@ -14,16 +14,8 @@ import type { PersonalReadingKind } from './config.js'
 /** What a location report did to the stored fix. */
 export type LocationOutcome =
   | { readonly kind: 'applied'; readonly status: LocationStatus }
-  | {
-      readonly kind: 'stale'
-      readonly storedFixAt: number
-      readonly reportedFixAt: number
-    }
-  | {
-      readonly kind: 'future'
-      readonly reportedFixAt: number
-      readonly hubNow: number
-    }
+  | { readonly kind: 'stale'; readonly storedFixAt: number; readonly reportedFixAt: number }
+  | { readonly kind: 'future'; readonly reportedFixAt: number; readonly hubNow: number }
 
 /** A fix this far ahead of the hub clock comes from a wrong phone clock and is not trusted. */
 export const PERSONAL_DEVICE_MAX_FIX_FUTURE_MS = 5 * 60 * 1000

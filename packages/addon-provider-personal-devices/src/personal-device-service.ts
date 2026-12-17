@@ -206,11 +206,7 @@ export class PersonalDeviceService {
       await handle.refreshInfo(input)
       this.ports.logger.info('personal device registration: info refreshed', {
         tags: { deviceId: handle.deviceId },
-        meta: {
-          outcome: 'matched',
-          appVersionFrom,
-          appVersionTo: input.appVersion,
-        },
+        meta: { outcome: 'matched', appVersionFrom, appVersionTo: input.appVersion },
       })
       return { deviceId: handle.deviceId }
     }
@@ -228,9 +224,7 @@ export class PersonalDeviceService {
         // The sweep at the next hub start removes it; the caller still gets the original failure.
         this.ports.logger.error('personal device left without an owner: its removal failed too', {
           tags: { deviceId: handle.deviceId },
-          meta: {
-            error: removeErr instanceof Error ? removeErr.message : String(removeErr),
-          },
+          meta: { error: removeErr instanceof Error ? removeErr.message : String(removeErr) },
         })
       }
       throw err
@@ -241,11 +235,7 @@ export class PersonalDeviceService {
     })
     this.ports.logger.info('personal device registration: device created', {
       tags: { deviceId: handle.deviceId },
-      meta: {
-        outcome: 'created',
-        appVersionFrom: null,
-        appVersionTo: input.appVersion,
-      },
+      meta: { outcome: 'created', appVersionFrom: null, appVersionTo: input.appVersion },
     })
     return { deviceId: handle.deviceId }
   }

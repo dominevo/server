@@ -197,11 +197,21 @@ export class PersonalDevice
     )
     if (samples.length === 0) return
     try {
-      await this.ctx.api.deviceHistory.recordCapSamples.mutate({
+      const result = await this.ctx.api.deviceHistory.recordCapSamples.mutate({
         deviceId: this.id,
         capName: LOCATION_CAP,
         samples,
       })
+      if (result.refused.length > 0 || result.accepted < samples.length) {
+        const byReason: Record<string, number> = {}
+        for (const refusal of result.refused) {
+          byReason[refusal.reason] = (byReason[refusal.reason] ?? 0) + refusal.count
+        }
+        this.ctx.logger.warn('personal device location trail refused by the history', {
+          tags: { deviceId: this.id },
+          meta: { sent: samples.length, accepted: result.accepted, refused: byReason },
+        })
+      }
     } catch (err: unknown) {
       this.ctx.logger.warn('personal device location trail not recorded in the history', {
         tags: { deviceId: this.id },

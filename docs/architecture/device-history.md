@@ -142,12 +142,23 @@ re-queues (`BucketAccumulator` in `@dominevo/types/history`, D58).
 A device that was out of reach delivers fixes it took earlier; stamped at delivery they would
 draw one jump. `recordCapSamples({ deviceId, capName, samples: [{ at, slice }] })` (admin tier,
 an addon's `ctx.api` call bypasses it) hands the capture engine cap slices with their own time.
-Each goes through the same rules as a live change (deadband, capture floor, change-only), applied
-oldest first, so a trail sampled finer than the floor is thinned. Refusals are counted per series:
-`out-of-range` (dated ahead of the hub clock) and `out-of-order` (older than the newest point the
-series already holds: a series never goes back, which is why the producer calls this BEFORE it
-moves the live state, whose event is stamped now). The result's `accepted` counts samples
-examined, not points stored.
+Each goes through the capture rules of a live change EXCEPT the capture floor (a trail is
+history, not a live burst): deadband and change-only apply, so each changed fix is one point at its
+own time. The live state that follows (stamped now) carries the newest fix's slice, finds it
+recorded and writes nothing; nothing is left pending, so no flush re-stamps it later. Samples are
+applied oldest first. Refusals are counted per series or cap:
+
+- `out-of-range`: dated ahead of the hub clock.
+- `out-of-order`: older than the newest point the series holds, recorded OR pending (a series never
+  goes back, which is why the producer calls this BEFORE it moves the live state).
+- `unknown-cap`: the cap has no `history` block. `no-history-field`: no catalogued field of the
+  slice carries a reading. Neither counts as accepted.
+- `unverifiable`: the series is not known to the engine (a restart) and its newest stored point
+  could not be read; the whole batch is refused, never accepted blindly (D49). Keyed-item series are
+  not hydrated.
+
+The tier is `admin`, like `record`: the call is not checked against the device's owner.
+`accepted` counts samples that carried a reading, not points stored.
 
 ## Per-series knobs: `rawRetentionDays` and `rollup`
 

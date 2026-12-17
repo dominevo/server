@@ -2,7 +2,8 @@ import { DeviceType, HISTORY_CATALOG, HISTORY_ITEM_CATALOG } from '@dominevo/typ
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Harness, makeHarness } from '../../__tests__/support/harness.js'
 import { emitState, rawOf, seriesOf } from '../../__tests__/support/read-helpers.js'
-import type { HistoryCatalog } from '../capture-engine.js'
+import { silentLogger } from '../../__tests__/support/real-door.js'
+import { CaptureEngine, type HistoryCatalog } from '../capture-engine.js'
 
 let h: Harness
 afterEach(async () => {
@@ -235,7 +236,7 @@ describe('backfill: a trail recorded at the times it was observed (planning#1317
   it('stamps each sample at its own time, not at the delivery', async () => {
     h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
     const now = h.now()
-    const result = h.runtime.capture.backfill(
+    const result = await h.runtime.capture.backfill(
       1,
       'location',
       [
@@ -257,8 +258,8 @@ describe('backfill: a trail recorded at the times it was observed (planning#1317
   it('refuses a sample dated ahead of the clock and one older than what is recorded', async () => {
     h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
     const now = h.now()
-    h.runtime.capture.backfill(1, 'location', [{ at: now - 100_000, slice: fix(45.0) }], now)
-    const result = h.runtime.capture.backfill(
+    await h.runtime.capture.backfill(1, 'location', [{ at: now - 100_000, slice: fix(45.0) }], now)
+    const result = await h.runtime.capture.backfill(
       1,
       'location',
       [
@@ -272,5 +273,121 @@ describe('backfill: a trail recorded at the times it was observed (planning#1317
     expect(reasons).toContain('out-of-order')
     expect(reasons).toContain('out-of-range')
     expect((await rawOf(h, LAT, 1)).map((p) => p.value)).toEqual([45.0])
+  })
+
+  it('writes one point per fix when the trail is inside the capture floor, and the live event adds none', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const now = h.now()
+    const t = [now - 3_000, now - 2_000, now - 1_000]
+    await h.runtime.capture.backfill(
+      1,
+      'location',
+      [
+        { at: t[0] ?? 0, slice: fix(45.0) },
+        { at: t[1] ?? 0, slice: fix(45.01) },
+        { at: t[2] ?? 0, slice: fix(45.02) },
+      ],
+      now,
+    )
+    // The live state follows, stamped now, with the newest fix's slice; then the floor ends.
+    emitState(h, 1, 'location', fix(45.02))
+    h.advance(60_000)
+    await h.settle()
+    expect((await rawOf(h, LAT, 1)).map((p) => [p.ts, p.value])).toEqual([
+      [t[0], 45.0],
+      [t[1], 45.01],
+      [t[2], 45.02],
+    ])
+  })
+
+  it('judges order against a pending live change too, not only against the recorded point', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const now = h.now()
+    emitState(h, 1, 'location', fix(45.0))
+    h.advance(1_000)
+    emitState(h, 1, 'location', fix(46.0)) // inside the floor: pending, dated now + 1 s
+    const result = await h.runtime.capture.backfill(
+      1,
+      'location',
+      [{ at: now + 500, slice: fix(47.0) }],
+      h.now(),
+    )
+    expect(result.refused.map((r) => r.reason)).toContain('out-of-order')
+  })
+
+  it('refuses an unknown cap and a slice with no catalogued reading, and does not count them accepted', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const now = h.now()
+    const unknown = await h.runtime.capture.backfill(
+      1,
+      'no-such-cap',
+      [{ at: now - 1, slice: {} }],
+      now,
+    )
+    expect(unknown).toMatchObject({ accepted: 0, refused: [{ reason: 'unknown-cap', count: 1 }] })
+    const empty = await h.runtime.capture.backfill(
+      1,
+      'location',
+      [{ at: now - 1, slice: { foo: 1 } }],
+      now,
+    )
+    expect(empty).toMatchObject({
+      accepted: 0,
+      refused: [{ reason: 'no-history-field', count: 1 }],
+    })
+  })
+
+  it('checks order against what the store holds when the engine has not seen the series (restart)', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const now = h.now()
+    await h.runtime.capture.backfill(1, 'location', [{ at: now - 100_000, slice: fix(45.0) }], now)
+    await h.settle()
+    const fresh = new CaptureEngine({
+      catalog: HISTORY_CATALOG,
+      itemCatalog: HISTORY_ITEM_CATALOG,
+      registry: h.runtime.registry,
+      store: h.runtime.store,
+      directory: h.runtime.directory,
+      writer: h.runtime.writer,
+      optedOut: () => new Set(),
+      counters: h.runtime.counters,
+      logger: silentLogger(),
+      clock: () => now,
+    })
+    const older = await fresh.backfill(
+      1,
+      'location',
+      [{ at: now - 200_000, slice: fix(44.0) }],
+      now,
+    )
+    expect(older.refused.map((r) => r.reason)).toContain('out-of-order')
+    expect((await rawOf(h, LAT, 1)).map((p) => p.value)).toEqual([45.0])
+  })
+
+  it('refuses the whole batch when the newest stored point cannot be read', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const now = h.now()
+    await h.runtime.capture.backfill(1, 'location', [{ at: now - 100_000, slice: fix(45.0) }], now)
+    await h.settle()
+    const fresh = new CaptureEngine({
+      catalog: HISTORY_CATALOG,
+      itemCatalog: HISTORY_ITEM_CATALOG,
+      registry: h.runtime.registry,
+      store: h.runtime.store,
+      directory: h.runtime.directory,
+      writer: h.runtime.writer,
+      optedOut: () => new Set(),
+      counters: h.runtime.counters,
+      logger: silentLogger(),
+      clock: () => now,
+    })
+    vi.spyOn(h.runtime.store, 'rawBefore').mockRejectedValue(new Error('store down'))
+    const result = await fresh.backfill(
+      1,
+      'location',
+      [{ at: now - 50_000, slice: fix(46.0) }],
+      now,
+    )
+    expect(result).toMatchObject({ accepted: 0, refused: [{ reason: 'unverifiable', count: 1 }] })
   })
 })

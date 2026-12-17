@@ -25,14 +25,20 @@ type RecordCall = {
   capName: string
   samples: { at: number; slice: Record<string, unknown> }[]
 }
-const recordCapSamples = vi.fn(async (_call: RecordCall) => ({
-  accepted: 0,
-  refused: [],
-}))
+type RecordResult = {
+  accepted: number
+  refused: { key: string; reason: string; count: number }[]
+}
+const recordCapSamples = vi.fn(
+  async (_call: RecordCall): Promise<RecordResult> => ({ accepted: 0, refused: [] }),
+)
 
 async function phone() {
   recordCapSamples.mockReset()
-  recordCapSamples.mockResolvedValue({ accepted: 0, refused: [] })
+  recordCapSamples.mockImplementation(async (call) => ({
+    accepted: call.samples.length,
+    refused: [],
+  }))
   let runtime: IDeviceRuntimeState | null = null
   const stored: Record<string, unknown> = {
     installationId: 'inst-1',
@@ -233,6 +239,51 @@ describe('PersonalDevice', () => {
     expect(out.locationsApplied).toBe(1)
     expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBe(400)
     expect(recordCapSamples.mock.calls[0]?.[0].samples.map((s) => s.at)).toEqual([400])
+  })
+
+  it('warns once, with the counts per reason, when the history answers but refuses fixes', async () => {
+    const { device } = await phone()
+    recordCapSamples.mockResolvedValue({
+      accepted: 1,
+      refused: [
+        { key: 'cap:location.latitude', reason: 'out-of-order', count: 1 },
+        { key: 'cap:location.longitude', reason: 'out-of-order', count: 1 },
+      ],
+    })
+    quiet.warn.mockClear()
+    await device.applyReport(
+      {
+        ...BASE,
+        at: 10,
+        locations: [
+          { latitude: 45, longitude: 9, fixAt: 100 },
+          { latitude: 46, longitude: 9, fixAt: 200 },
+        ],
+      },
+      1_000,
+    )
+    const lines = quiet.warn.mock.calls.filter(([m]) =>
+      String(m).includes('refused by the history'),
+    )
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toEqual([
+      expect.any(String),
+      expect.objectContaining({
+        tags: { deviceId: 42 },
+        meta: { sent: 2, accepted: 1, refused: { 'out-of-order': 2 } },
+      }),
+    ])
+  })
+
+  it('stays quiet when the history takes every fix', async () => {
+    const { device } = await phone()
+    recordCapSamples.mockResolvedValue({ accepted: 1, refused: [] })
+    quiet.warn.mockClear()
+    await device.applyReport(
+      { ...BASE, at: 10, locations: [{ latitude: 45, longitude: 9, fixAt: 100 }] },
+      1_000,
+    )
+    expect(quiet.warn.mock.calls.filter(([m]) => String(m).includes('history'))).toEqual([])
   })
 
   it('keeps the live state when the history refuses the trail, and warns with the device tag', async () => {

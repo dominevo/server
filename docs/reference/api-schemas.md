@@ -2123,7 +2123,7 @@ Enum: `"invalid-range" \| "range-too-large" \| "series-not-found" \| "not-a-poin
 
 ### `DeviceHistoryRefusalReasonSchema`
 
-Enum: `"undeclared" \| "not-owner" \| "opted-out" \| "not-a-real-device" \| "rate" \| "ingest-mismatch" \| "out-of-range" \| "out-of-order"`
+Enum: `"undeclared" \| "not-owner" \| "opted-out" \| "not-a-real-device" \| "rate" \| "ingest-mismatch" \| "out-of-range" \| "out-of-order" \| "unknown-cap" \| "no-history-field" \| "unverifiable"`
 
 ### `DeviceHistoryResolutionSchema`
 

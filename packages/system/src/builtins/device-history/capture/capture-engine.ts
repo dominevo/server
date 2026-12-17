@@ -126,6 +126,8 @@ interface PendingPoint {
   readonly scope: string
   readonly spec: CapabilityHistoryField
   readonly value: number
+  /** When the reading was taken: what the backfill order guard compares against. */
+  readonly at: number
 }
 
 interface ParkedSlice {
@@ -243,38 +245,83 @@ export class CaptureEngine {
    * A trail observed earlier (planning#1317): each sample goes through the live capture rules,
    * stamped at its own `at`. A sample is never recorded before the newest point its series
    * already holds (`out-of-order`: a series never goes back, and the live path stamps with the
-   * clock), nor ahead of `now` (`out-of-range`). Samples are applied oldest first.
+   * clock), nor ahead of `now` (`out-of-range`). Samples are applied oldest first. The capture
+   * floor does NOT apply (a trail is history, not a live burst): deadband and change-only do, so
+   * each changed fix is one point at its own time, and the live event that follows with the
+   * newest fix's slice finds it recorded and writes nothing. An unknown cap is `unknown-cap`, a
+   * slice with no catalogued reading `no-history-field` (not accepted).
    */
-  backfill(
+  async backfill(
     deviceId: number,
     capName: string,
     samples: readonly BackfillSample[],
     now: number,
-  ): BackfillResult {
+  ): Promise<BackfillResult> {
     const refusals = new RefusalTally()
+    const refuseAll = (key: string, reason: DeviceHistoryRefusalReason): BackfillResult => {
+      refusals.add(key, reason, samples.length)
+      return { accepted: 0, refused: refusals.list() }
+    }
+    const capKey = `cap:${capName}`
+    if (this.deps.catalog[capName] === undefined && this.deps.itemCatalog[capName] === undefined) {
+      return refuseAll(capKey, 'unknown-cap')
+    }
     const type = this.deps.directory.typeOf(deviceId)
     const optedOut = this.deps.optedOut().has(deviceId)
     if (optedOut || type === undefined || !isRealDeviceType(type)) {
       const reason = optedOut ? 'opted-out' : 'not-a-real-device'
       this.deps.counters.skip(reason, samples.length)
-      refusals.add(`cap:${capName}`, reason, samples.length)
-      return { accepted: 0, refused: refusals.list() }
+      return refuseAll(capKey, reason)
     }
+    const unreadable = await this.hydrate(deviceId, capName)
+    if (unreadable !== null) return refuseAll(unreadable, 'unverifiable')
     this.backfilling = refusals
     let accepted = 0
     try {
       for (const sample of [...samples].sort((x, y) => x.at - y.at)) {
         if (sample.at > now) {
-          refusals.add(`cap:${capName}`, 'out-of-range', 1)
+          refusals.add(capKey, 'out-of-range', 1)
+          continue
+        }
+        if (!this.captureSlice(deviceId, type, capName, sample.slice, sample.at, false)) {
+          refusals.add(capKey, 'no-history-field', 1)
           continue
         }
         accepted += 1
-        this.captureSlice(deviceId, type, capName, sample.slice, sample.at, false)
       }
     } finally {
       this.backfilling = null
     }
     return { accepted, refused: refusals.list() }
+  }
+
+  /**
+   * Make sure the newest stored point of each scalar series of a cap is known before the order
+   * guard runs (D49: a failed read changes nothing). Returns the key whose read failed, else
+   * `null`. Keyed-item series are not hydrated (their scopes are only known from a slice).
+   */
+  private async hydrate(deviceId: number, capName: string): Promise<string | null> {
+    for (const path of Object.keys(this.deps.catalog[capName] ?? {})) {
+      const key = capSeriesKey(capName, path)
+      const identity = identityOf(key, `d:${deviceId}`, '')
+      if (this.recorded.has(identity)) continue
+      const series = this.deps.registry.find(key, `d:${deviceId}`, '')
+      if (series === undefined) continue
+      try {
+        const newest = await this.deps.store.rawBefore(series.id, Number.MAX_SAFE_INTEGER)
+        if (newest !== null && !this.recorded.has(identity)) this.recorded.set(identity, newest)
+      } catch (err: unknown) {
+        this.deps.logger.warn(
+          'history backfill refused: the newest stored point could not be read',
+          {
+            tags: { deviceId },
+            meta: { key, error: err instanceof Error ? err.message : String(err) },
+          },
+        )
+        return key
+      }
+    }
+    return null
   }
 
   /** Every catalogued field and keyed item of one cap slice, for a real device. */
@@ -285,7 +332,8 @@ export class CaptureEngine {
     slice: Readonly<Record<string, unknown>>,
     at: number,
     reconciling: boolean,
-  ): void {
+  ): boolean {
+    let read = false
     for (const [path, spec] of Object.entries(this.deps.catalog[capName] ?? {})) {
       if (spec.excludeDeviceTypes?.includes(type) === true) {
         if (!reconciling) this.deps.counters.skip('excluded-device-type')
@@ -294,12 +342,14 @@ export class CaptureEngine {
       const key = capSeriesKey(capName, path)
       const value = this.readValue(slice, key, path, spec)
       if (value === null) continue
+      read = true
       this.consider(deviceId, key, '', spec, value, at, reconciling)
     }
     const items = this.deps.itemCatalog[capName]
     if (items !== undefined) {
-      this.captureItems(deviceId, type, capName, items, slice, at, reconciling)
+      if (this.captureItems(deviceId, type, capName, items, slice, at, reconciling)) read = true
     }
+    return read
   }
 
   /**
@@ -315,9 +365,10 @@ export class CaptureEngine {
     slice: Readonly<Record<string, unknown>>,
     at: number,
     reconciling: boolean,
-  ): void {
+  ): boolean {
     const list = readPath(slice, items.path)
-    if (!Array.isArray(list)) return
+    if (!Array.isArray(list)) return false
+    let read = false
     const { counters } = this.deps
     if (list.length > MAX_ITEMS_PER_SLICE) {
       counters.skip('item-overflow', list.length - MAX_ITEMS_PER_SLICE)
@@ -338,9 +389,11 @@ export class CaptureEngine {
         const key = capItemSeriesKey(capName, items, field)
         const value = this.readValue(entry, key, field, spec)
         if (value === null) continue
+        read = true
         this.consider(deviceId, key, scope, spec, value, at, reconciling)
       }
     }
+    return read
   }
 
   /**
@@ -377,13 +430,16 @@ export class CaptureEngine {
   ): void {
     const subject: DeviceHistorySubject = { kind: 'device', deviceId }
     const identity = identityOf(key, `d:${deviceId}`, scope)
-    const newest = this.recorded.get(identity)
-    if (this.backfilling !== null && newest !== undefined && at < newest.ts) {
+    const newestTs = Math.max(
+      this.recorded.get(identity)?.ts ?? Number.NEGATIVE_INFINITY,
+      this.pending.get(identity)?.at ?? Number.NEGATIVE_INFINITY,
+    )
+    if (this.backfilling !== null && at < newestTs) {
       this.backfilling.add(key, 'out-of-order', 1)
       return
     }
     const decision = decideCapture(spec, this.recorded.get(identity) ?? null, value, at, {
-      ignoreFloor: reconciling,
+      ignoreFloor: reconciling || this.backfilling !== null,
     })
     if (decision.action === 'emit') {
       this.emit(identity, key, subject, scope, value, at)
@@ -391,7 +447,7 @@ export class CaptureEngine {
       return
     }
     if (decision.action === 'defer') {
-      this.pending.set(identity, { key, subject, scope, spec, value })
+      this.pending.set(identity, { key, subject, scope, spec, value, at })
       return
     }
     // The current value is NOT worth a point; anything pending for it is stale.

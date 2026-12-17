@@ -2843,7 +2843,7 @@
 
 ### `device-history` → `deviceHistory.*`
 
-- **Source:** `packages/types/src/capabilities/device-history.cap.ts:333`
+- **Source:** `packages/types/src/capabilities/device-history.cap.ts:336`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceHistoryProvider`

@@ -58,6 +58,7 @@ async function fakeContext(
   door: RealDoor['door'],
   events: SystemEvent[],
   handlers: Map<string, BusHandler> = new Map(),
+  devices: readonly { readonly id: number; readonly type: string }[] = [],
 ): Promise<AddonContext> {
   const world = makeRecordsWorld()
   await world.provider.init()
@@ -85,7 +86,7 @@ async function fakeContext(
     api: {
       settingsStore: door,
       deviceManager: {
-        listAll: { query: async () => [] },
+        listAll: { query: async () => devices },
         getDevice: { query: async () => null },
         listDeletedSince: { query: async () => ({ deleted: [], cursor: 0 }) },
       },
@@ -196,5 +197,33 @@ describe('device-history readiness', () => {
     })
     await addon.shutdown()
     expect(handlers.has(EventCategory.EventEmitted)).toBe(false)
+  })
+
+  it('serves recordCapSamples through the provider: a trail is accepted, an unknown cap refused', async () => {
+    rd = await openRealDoor()
+    const addon = new DeviceHistoryAddon()
+    const init = await addon.initialize(
+      await fakeContext(rd.door, [], new Map(), [{ id: 7, type: 'sensor' }]),
+    )
+    await addon.onHubReachable()
+    const providers = init !== undefined && 'providers' in init ? (init.providers ?? []) : []
+    const history = providers.find((p) => p.capability.name === 'device-history')?.provider
+    const call = (input: unknown): Promise<unknown> =>
+      Reflect.apply(Reflect.get(history ?? {}, 'recordCapSamples'), history, [input])
+    const at = Date.now() - 60_000
+    await expect(
+      call({
+        deviceId: 7,
+        capName: 'location',
+        samples: [
+          { at, slice: { latitude: 45, longitude: 9, speed: null } },
+          { at: at + 1_000, slice: { latitude: 45.1, longitude: 9, speed: null } },
+        ],
+      }),
+    ).resolves.toEqual({ accepted: 2, refused: [] })
+    await expect(
+      call({ deviceId: 7, capName: 'no-such-cap', samples: [{ at, slice: {} }] }),
+    ).resolves.toMatchObject({ accepted: 0, refused: [{ reason: 'unknown-cap' }] })
+    await addon.shutdown()
   })
 })

@@ -60,6 +60,12 @@ export const DeviceHistoryRefusalReasonSchema = z.enum([
   'out-of-range',
   /** A backfilled sample older than the newest point already recorded for that series. */
   'out-of-order',
+  /** The capability has no `history` block. */
+  'unknown-cap',
+  /** No field of the slice is a catalogued history field. */
+  'no-history-field',
+  /** The newest stored point of a series could not be read, so order cannot be checked. */
+  'unverifiable',
 ])
 export type DeviceHistoryRefusalReason = z.infer<typeof DeviceHistoryRefusalReasonSchema>
 
@@ -275,10 +281,7 @@ const RangeDeleteResultSchema = z.discriminatedUnion('ok', [
     rows: TierRowsSchema,
     rewritten: RollupRowsSchema.nullable(),
   }),
-  z.object({
-    ok: z.literal(false),
-    reason: DeviceHistoryRangeDeleteRefusalSchema,
-  }),
+  z.object({ ok: z.literal(false), reason: DeviceHistoryRangeDeleteRefusalSchema }),
 ])
 export type DeviceHistoryRangeDeleteResult = z.infer<typeof RangeDeleteResultSchema>
 
@@ -427,10 +430,13 @@ export const deviceHistoryCapability = {
      * Backfill a CAPABILITY field's trail at the times it was observed (planning#1317): a device
      * that was out of reach delivers fixes it took earlier, and the history must hold them at
      * THEIR time, not at the delivery. Each sample is a cap slice and goes through the same capture
-     * rules as a live change (deadband, floor, change-only); the refusal key is the series key.
-     * Only the owner of the device's cap calls it (the addon that hosts the device). A sample dated
-     * ahead of the hub clock is `out-of-range`; one older than the
-     * newest point already recorded for its series is `out-of-order` (a series never goes back).
+     * rules as a live change (deadband, change-only; NOT the capture floor); the refusal key is the series key.
+     * Admin tier, like `record`: an addon's `ctx.api` call bypasses the tier, and nothing checks that
+     * the caller owns the device. A sample dated ahead of the hub clock is `out-of-range`; one older
+     * than the newest point already recorded or pending for its series is `out-of-order` (a series
+     * never goes back). An unknown cap is `unknown-cap`, a slice with no catalogued field
+     * `no-history-field`, and a series whose newest stored point cannot be read `unverifiable`:
+     * the batch is refused, never accepted blindly.
      */
     recordCapSamples: method(
       z.object({
