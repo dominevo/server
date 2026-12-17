@@ -7,7 +7,7 @@
  * is dropped only where values are derived (`fieldsOf`) and where status is read
  * (`readStatus`, which makes no read at all when only wrapper caps remain).
  */
-import type { DeviceBindingEntry } from '@dominevo/types'
+import type { DeviceBindingEntry, ICapabilityRegistry } from '@dominevo/types'
 import type { DeviceSearchDeps, SearchCapFields } from './device-search.js'
 
 export interface SearchCapSourcesDeps {
@@ -22,6 +22,20 @@ export interface SearchCapSourcesDeps {
 }
 
 export type SearchCapSources = Pick<DeviceSearchDeps, 'boundCaps' | 'fieldsOf' | 'readStatus'>
+
+/**
+ * The cap's kind as the search judges it. `CapabilityDefinition.kind` is optional and UNSET
+ * for a device-native cap (`ambient-light-sensor`, `temperature`...), which is still a known
+ * cap: only an undeclared cap is `null` (planning#1323).
+ */
+export function registryCapKind(
+  registry: Pick<ICapabilityRegistry, 'getDefinition'> | undefined,
+): (cap: string) => string | null {
+  return (cap) => {
+    const def = registry?.getDefinition(cap)
+    return def === undefined ? null : (def.kind ?? 'native')
+  }
+}
 
 export function makeSearchCapSources(deps: SearchCapSourcesDeps): SearchCapSources {
   const isWrapper = (cap: string): boolean => deps.capKind(cap) === 'wrapper'

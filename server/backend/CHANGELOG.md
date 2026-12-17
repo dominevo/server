@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A notifier group's look image is stored in the artifact store (upload, https import, crop, preset, clear on the notification-groups cap); the old image format is still read
 
+### Changed
+
+- Device pickers that require a capability (light sensor in Day and night, battery, temperature...) list devices again
+
 ## [0.1.169] - 2026-12-17
 
 ### Changed

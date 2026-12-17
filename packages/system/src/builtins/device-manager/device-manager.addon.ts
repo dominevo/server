@@ -71,7 +71,7 @@ import {
   wireableEntryForDef,
 } from './device-aggregation.js'
 import { searchDevices } from './device-search.js'
-import { makeSearchCapSources } from './device-search-sources.js'
+import { makeSearchCapSources, registryCapKind } from './device-search-sources.js'
 import { mergeAggregates } from './device-aggregation-merge.js'
 import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
 import {
@@ -589,7 +589,7 @@ export class DeviceManagerAddon extends BaseAddon {
   ): ReturnType<IDeviceManagerProvider['search']> {
     const registry = this.capabilityRegistry
     const sources = makeSearchCapSources({
-      capKind: (cap) => registry?.getDefinition(cap)?.kind ?? null,
+      capKind: registryCapKind(registry),
       bindingsBatch: (deviceIds) => getBindingsBatch(this.bindingsDeps, { deviceIds }),
       wireableEntry: (cap) => {
         const def = registry?.getDefinition(cap)
