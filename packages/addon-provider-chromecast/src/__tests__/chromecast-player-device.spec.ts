@@ -1,13 +1,16 @@
 import {
   DeviceFeature,
   DeviceType,
+  createEvent,
   type DeviceContext,
+  EventCategory,
   type IDevice,
   type IDeviceRuntimeState,
   type IMediaPlayerProvider,
   type IScopedLogger,
   makeInMemoryRecords,
   type MediaPlayerStatus,
+  type SystemEvent,
 } from '@dominevo/types'
 import { fakeAddonContext } from '@dominevo/types/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -109,6 +112,9 @@ interface Rig {
   readonly persisted: unknown[]
   readonly failOpens: { value: boolean }
   readonly onConnect: { value: CastReceiverSnapshot | null }
+  /** The operator flips the switch: the kernel emits this event on the bus. */
+  toggle(category: EventCategory.DeviceEnabled | EventCategory.DeviceDisabled, id?: number): void
+  readonly subscriptions: { live: number }
   slice(): MediaPlayerStatus | undefined
   provider(): IMediaPlayerProvider
 }
@@ -143,6 +149,8 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
   const failOpens = { value: false }
   const onConnect: { value: CastReceiverSnapshot | null } = { value: snapshot({}) }
   const providers = new Map<string, unknown>()
+  const handlers = new Map<string, Set<(e: SystemEvent) => void>>()
+  const subscriptions = { live: 0 }
   let runtime: IDeviceRuntimeState | null = null
   const ctx = {
     id: 41,
@@ -159,7 +167,20 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
     persistedConfig: config,
     initialRuntimeState: {},
     logger: makeLogger(logs),
-    eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => {}), getRecent: vi.fn(() => []) },
+    eventBus: {
+      emit: vi.fn(),
+      getRecent: vi.fn(() => []),
+      subscribe: vi.fn((filter: { category: string }, cb: (e: SystemEvent) => void) => {
+        const set = handlers.get(filter.category) ?? new Set()
+        set.add(cb)
+        handlers.set(filter.category, set)
+        subscriptions.live += 1
+        return () => {
+          set.delete(cb)
+          subscriptions.live -= 1
+        }
+      }),
+    },
     persistConfig: vi.fn(async (data: unknown) => {
       persisted.push(data)
     }),
@@ -193,6 +214,15 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
     persisted,
     failOpens,
     onConnect,
+    subscriptions,
+    toggle: (category, id = 41) => {
+      const event = createEvent(
+        category,
+        { type: 'core', id: 'kernel' },
+        { deviceId: id, integrationId: 'provider-chromecast' },
+      )
+      for (const cb of handlers.get(category) ?? []) cb(event)
+    },
     slice: () => device.runtimeState.getCapState<MediaPlayerStatus>('media-player'),
     provider: () => providers.get('media-player') as IMediaPlayerProvider,
   }
@@ -409,12 +439,39 @@ describe('ChromecastPlayerDevice', () => {
     expect(r.slice()?.state).toBe('playing')
   })
 
-  it('a device disabled at activation does not connect, and says so', async () => {
+  it('a device disabled at activation stays shut until it is enabled, then connects', async () => {
     const r = rig(CONFIG, true)
     await r.device.onActivate()
     await vi.advanceTimersByTimeAsync(5 * 60_000)
     expect(r.opened).toHaveLength(0)
     expect(r.logs.some((l) => /disabled/.test(l.msg))).toBe(true)
+    r.toggle(EventCategory.DeviceEnabled, 99)
+    await flush()
+    expect(r.opened).toHaveLength(0)
+    r.toggle(EventCategory.DeviceEnabled)
+    await flush()
+    expect(r.opened).toHaveLength(1)
+    expect(r.device.online).toBe(true)
+  })
+
+  it('disabling closes the connection, reads as off and never reconnects', async () => {
+    const r = rig()
+    await r.device.onActivate()
+    await flush()
+    r.toggle(EventCategory.DeviceDisabled)
+    expect(r.links[0]?.closed).toBe(true)
+    expect(r.slice()?.state).toBe('off')
+    expect(r.device.online).toBe(false)
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(r.opened).toHaveLength(1)
+  })
+
+  it('removing the device unsubscribes from the switch events', async () => {
+    const r = rig()
+    await r.device.onActivate()
+    expect(r.subscriptions.live).toBe(2)
+    await r.device.removeDevice()
+    expect(r.subscriptions.live).toBe(0)
   })
 
   it('stops reconnecting once the device is removed', async () => {

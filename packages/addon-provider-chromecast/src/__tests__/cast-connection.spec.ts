@@ -437,4 +437,18 @@ describe('CastConnection', () => {
     })
     await mute
   })
+  it('connect() opens the platform connection, then asks for the receiver status', () => {
+    c.connect()
+    const [first, second] = t.sent
+    expect(first).toMatchObject({
+      namespace: NS_CONNECTION,
+      destinationId: 'receiver-0',
+      body: { type: 'CONNECT' },
+    })
+    expect(second).toMatchObject({
+      namespace: NS_RECEIVER,
+      destinationId: 'receiver-0',
+      body: { type: 'GET_STATUS' },
+    })
+  })
 })

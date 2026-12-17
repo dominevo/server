@@ -2,10 +2,12 @@ import {
   BaseDevice,
   type DeviceContext,
   DeviceFeature,
+  EventCategory,
   type IMediaPlayerProvider,
   type IScopedLogger,
   type InferNativeProvider,
   type MediaPlayerStatus,
+  isEvent,
   mediaPlayerCapability,
 } from '@dominevo/types'
 import { CastConnection, openTlsTransport } from '../cast/connection.js'
@@ -107,6 +109,9 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   private offTimer: ReturnType<typeof setTimeout> | null = null
   private failures = 0
   private removed = false
+  /** Operator switch: starts from the construction-time flag, then follows enable/disable events. */
+  private enabled: boolean
+  private unsubscribeEnabled: Array<() => void> = []
   /** Bumped per link so a late callback of a replaced link is ignored. */
   private generation = 0
 
@@ -117,12 +122,33 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     super(ctx, chromecastDeviceConfigSchema, { type: ctx.deviceMeta.type })
     this.ctx.registerNativeCap(mediaPlayerCapability, this.buildProvider())
     this.runtimeState.setCapState('media-player', COLD_STATUS)
+    this.enabled = !this.disabled
   }
 
   override async onActivate(): Promise<void> {
-    if (this.disabled) {
-      // BaseDevice exposes `disabled` as a construction-time flag with no change hook, so a device
-      // enabled later connects on its next activation (a respawn), not live.
+    this.unsubscribeEnabled = [
+      this.ctx.eventBus.subscribe({ category: EventCategory.DeviceEnabled }, (event) => {
+        if (isEvent(event, EventCategory.DeviceEnabled) && event.data.deviceId === this.id) {
+          this.log('info', 'cast receiver enabled, connecting')
+          this.enabled = true
+          void this.connectNow()
+        }
+      }),
+      this.ctx.eventBus.subscribe({ category: EventCategory.DeviceDisabled }, (event) => {
+        if (isEvent(event, EventCategory.DeviceDisabled) && event.data.deviceId === this.id) {
+          this.log('info', 'cast receiver disabled, closing the connection')
+          this.enabled = false
+          this.dropLink()
+          this.runtimeState.setCapState('media-player', {
+            ...COLD_STATUS,
+            lastChangedAt: Date.now(),
+          })
+          this.markOnline(false)
+        }
+      }),
+    ]
+    if (!this.enabled) {
+      // The flag is read once at construction; a later enable arrives as an event (above).
       this.log('info', 'cast receiver disabled, not connecting')
       return
     }
@@ -131,10 +157,9 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
 
   override async removeDevice(): Promise<void> {
     this.removed = true
-    this.clearTimers()
-    this.generation += 1
-    this.link?.close()
-    this.link = null
+    for (const off of this.unsubscribeEnabled) off()
+    this.unsubscribeEnabled = []
+    this.dropLink()
     await super.removeDevice()
   }
 
@@ -164,8 +189,18 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     this.ctx.logger[level](msg, { tags: { deviceId: this.id }, ...(meta ? { meta } : {}) })
   }
 
+  /** Close the connection and stop every timer; a later `connectNow` starts clean. */
+  private dropLink(): void {
+    this.clearTimers()
+    this.generation += 1
+    this.link?.close()
+    this.link = null
+    this.appRunning = false
+    this.failures = 0
+  }
+
   private async connectNow(): Promise<void> {
-    if (this.removed) return
+    if (this.removed || !this.enabled) return
     const { host, port } = this.config.values
     const generation = ++this.generation
     let link: CastLink
