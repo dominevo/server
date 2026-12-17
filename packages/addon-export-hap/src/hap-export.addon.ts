@@ -1298,7 +1298,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
    * Measured 2026-09-17 — the stored value read `mid` while the advertisement
    * still said `streamPreference=auto`.
    */
-  private async exposeDevice(
+  protected async exposeDevice(
     inst: BridgeInstance,
     deviceId: string,
     capabilities?: readonly string[],
@@ -1351,19 +1351,19 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       'capabilities',
     ])
     const attached = await this.attachMapper(inst, baseEntry)
-    // Identifiers a Television assigned while it was BUILT: the entry did not exist yet to hold them.
-    const pendingTelevision = this.pendingTelevision.get(`${inst.id}:${deviceId}`)
-    this.pendingTelevision.delete(`${inst.id}:${deviceId}`)
+    // What a Television's build saved WHILE it was building: the entry did not exist yet (a first
+    // expose, held in `pendingTelevision`), or it did and the save already landed on it. Either way
+    // that is newer than the copy `baseEntry` carried in, which would overwrite it.
+    const pendingKey = `${inst.id}:${deviceId}`
+    const television =
+      this.pendingTelevision.get(pendingKey) ??
+      inst.exposure.devices.find((e) => e.deviceId === deviceId)?.settings?.television
+    this.pendingTelevision.delete(pendingKey)
     const finalEntry: ExposedConfigEntry = {
       ...baseEntry,
-      ...(pendingTelevision === undefined
+      ...(television === undefined
         ? {}
-        : {
-            settings: {
-              ...(baseEntry.settings ?? DEFAULT_DEVICE_SETTINGS),
-              television: pendingTelevision,
-            },
-          }),
+        : { settings: { ...(baseEntry.settings ?? DEFAULT_DEVICE_SETTINGS), television } }),
       childAccessoryUuids: attached.childAccessoryUuids,
     }
     const next = inst.exposure.devices.filter((e) => e.deviceId !== deviceId)
@@ -2933,9 +2933,26 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     return empty
   }
 
-  private async writeExposure(inst: BridgeInstance, next: HapBridgeExportsBody): Promise<void> {
+  private writeExposure(inst: BridgeInstance, next: HapBridgeExportsBody): Promise<void> {
+    return this.queueExposureWrite(() => this.writeExposureNow(inst, next))
+  }
+
+  /** The one place a write is made: always inside the queue. */
+  protected async writeExposureNow(
+    inst: BridgeInstance,
+    next: HapBridgeExportsBody,
+  ): Promise<void> {
     await this.exposureHandle().put({ id: inst.id, data: next })
     inst.exposure = next
+  }
+
+  /** Exposure writers run one after the other: each starts from what the previous one stored. */
+  private exposureWrites: Promise<void> = Promise.resolve()
+
+  private queueExposureWrite(write: () => Promise<void>): Promise<void> {
+    const run = this.exposureWrites.then(write)
+    this.exposureWrites = run.catch(() => {})
+    return run
   }
 
   protected setExposedDevices(
@@ -2957,20 +2974,31 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     return this.writeExposure(inst, { ...inst.exposure, actions })
   }
 
-  /** A Television's input identifiers and the operator's choices, written back to its entry. */
-  private async saveTelevisionSettings(
+  /**
+   * A Television's input identifiers and the operator's choices, written back to its entry.
+   * Serialised with every other exposure writer (`writeExposure`): the entry is re-read INSIDE the
+   * queue, so two saves, or a save and a settings write, never overwrite each other.
+   */
+  protected saveTelevisionSettings(
     inst: BridgeInstance,
     deviceIdStr: string,
     television: TelevisionSettings,
   ): Promise<void> {
-    const entry = inst.exposure.devices.find((e) => e.deviceId === deviceIdStr)
-    if (entry === undefined) {
-      this.pendingTelevision.set(`${inst.id}:${deviceIdStr}`, television)
-      return
-    }
-    await this.updateEntrySettings(inst, deviceIdStr, {
-      ...(entry.settings ?? DEFAULT_DEVICE_SETTINGS),
-      television,
+    return this.queueExposureWrite(async () => {
+      const entry = inst.exposure.devices.find((e) => e.deviceId === deviceIdStr)
+      if (entry === undefined) {
+        this.pendingTelevision.set(`${inst.id}:${deviceIdStr}`, television)
+        return
+      }
+      const next = inst.exposure.devices.map<ExposedConfigEntry>((e) =>
+        e.deviceId === deviceIdStr
+          ? { ...e, settings: { ...(e.settings ?? DEFAULT_DEVICE_SETTINGS), television } }
+          : e,
+      )
+      await this.writeExposureNow(inst, {
+        ...inst.exposure,
+        devices: next,
+      })
     })
   }
 

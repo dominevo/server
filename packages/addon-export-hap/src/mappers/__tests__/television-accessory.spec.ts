@@ -1,13 +1,14 @@
 /**
  * The HomeKit Television of a media player (planning#1315).
  *
- * The fakes carry only what the builder reads; `DeviceProxy` is the whole
- * generated surface, so the casts below are the documented type boundary.
+ * The fakes carry only what the builder reads and cross the type boundary
+ * through `boundaryFake`.
  */
 import type { AddonContext, DeviceProxy, LogExtras, LogTags } from '@dominevo/types'
-import { Categories, Characteristic, Service } from '@homebridge/hap-nodejs'
+import { Categories, Characteristic, Perms, Service } from '@homebridge/hap-nodejs'
 import { describe, expect, it } from 'vitest'
 
+import { boundaryFake } from '../../__tests__/boundary-fake.js'
 import { createHapDecodeMemos } from '../builders/stream-hwaccel-memo.js'
 import type { TelevisionSettings } from '../builders/television/television-inputs.js'
 import { accessoryUuidFor, pickMapperKind } from '../index.js'
@@ -73,6 +74,7 @@ function setup(world: World = {}) {
   const calls: { method: string; args: unknown }[] = []
   const saved: TelevisionSettings[] = []
   const pushes: ((value: unknown) => void)[] = []
+  let statusFails = false
   // The remote must never be reached by the exporter.
   const remote = new Proxy(
     {},
@@ -106,7 +108,10 @@ function setup(world: World = {}) {
       },
     },
     mediaPlayer: {
-      getStatus: async () => world.status ?? statusOf(),
+      getStatus: async () => {
+        if (statusFails) throw new Error('no status yet')
+        return world.status ?? statusOf()
+      },
       listKeys: async () => world.keys ?? [],
       sendKey: async (args: unknown) => {
         calls.push({ method: 'sendKey', args })
@@ -122,10 +127,10 @@ function setup(world: World = {}) {
       selectSource: record('selectSource'),
     },
   }
-  const ctx = {
+  const ctx = boundaryFake<AddonContext>({
     logger: logger(lines),
-    fetchDevice: async () => proxy as unknown as DeviceProxy,
-  } as unknown as AddonContext
+    fetchDevice: async () => boundaryFake<DeviceProxy>(proxy),
+  })
   const options = (television?: CameraMapperOptions['television']): CameraMapperOptions => ({
     decodeMemos: createHapDecodeMemos(),
     resolveFfmpeg: async () => '/deps/ffmpeg',
@@ -137,6 +142,14 @@ function setup(world: World = {}) {
     lines,
     calls,
     saved,
+    failFirstStatus: () => {
+      statusFails = true
+      return {
+        release: () => {
+          statusFails = false
+        },
+      }
+    },
     push: (value: unknown) => pushes.forEach((listener) => listener(value)),
     build: (stored?: TelevisionSettings) =>
       buildTelevisionAccessory({
@@ -265,6 +278,56 @@ describe('the television mapper', () => {
     expect(reading.calls).toEqual([{ method: 'turnOff', args: {} }])
     reading.push(statusOf({ state: 'off' }))
     expect(tvOf(r.accessory)?.getCharacteristic(Characteristic.Active).value).toBe(0)
+  })
+
+  it('power is read-only while it is not a reading, writable once a reading arrives, and an unknown state holds', async () => {
+    const world = setup({
+      features: ['media-player-power'],
+      status: statusOf({ stateSource: 'assumed', assumedFields: ['state'] }),
+    })
+    const { accessory } = await world.build()
+    const active = tvOf(accessory)?.getCharacteristic(Characteristic.Active)
+    expect(active?.props.perms).toEqual([Perms.PAIRED_READ, Perms.NOTIFY])
+    world.push(statusOf({ state: 'off' }))
+    expect(active?.props.perms).toEqual([Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.NOTIFY])
+    expect(active?.value).toBe(Characteristic.Active.INACTIVE)
+    world.push(statusOf({ state: 'on' }))
+    expect(active?.value).toBe(Characteristic.Active.ACTIVE)
+    world.push(statusOf({ state: 'surprise' }))
+    expect(active?.value).toBe(Characteristic.Active.ACTIVE)
+    world.push(statusOf({ state: 'off' }))
+    world.push(statusOf({ state: 'surprise' }))
+    expect(active?.value).toBe(Characteristic.Active.INACTIVE)
+  })
+
+  it('a player without power control never offers a power switch', async () => {
+    const { build } = setup({ features: [] })
+    const { accessory } = await build()
+    expect(tvOf(accessory)?.getCharacteristic(Characteristic.Active).props.perms).toEqual([
+      Perms.PAIRED_READ,
+      Perms.NOTIFY,
+    ])
+  })
+
+  it('inputs read after a failed first status are added in place and persisted', async () => {
+    const failing = setup()
+    // A first status that is missing: the build has no source to publish.
+    const firstStatus = failing.failFirstStatus()
+    const { accessory } = await failing.build({ inputs: { Old: { identifier: 4 } } })
+    firstStatus.release()
+    const count = () => accessory.services.filter((s) => s.UUID === Service.InputSource.UUID).length
+    expect(count()).toBe(0)
+    failing.push(statusOf({ availableSources: ['Old', 'HDMI 1'] }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(count()).toBe(2)
+    expect(failing.saved.at(-1)?.inputs).toEqual({
+      Old: { identifier: 4 },
+      'HDMI 1': { identifier: 5 },
+    })
+    failing.push(statusOf({ availableSources: ['Old', 'HDMI 1', 'Apple TV'] }))
+    expect(count()).toBe(3)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(failing.saved.at(-1)?.inputs['Apple TV']).toEqual({ identifier: 6 })
   })
 
   it('publishes only sequence sources as inputs, selects them by name', async () => {

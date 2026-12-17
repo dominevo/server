@@ -31,6 +31,7 @@ import {
   type CharacteristicValue,
   HAPStatus,
   HapStatusError,
+  Perms,
   Service,
 } from '@homebridge/hap-nodejs'
 
@@ -49,8 +50,9 @@ import {
 
 const TV_SUBTYPE = 'television'
 
-/** The power-down states: everything else is the player being on. */
+/** The states that mean powered down, and the ones that mean on; any other word holds the last value. */
 const OFF_STATES: ReadonlySet<string> = new Set(['off', 'standby'])
+const ON_STATES: ReadonlySet<string> = new Set(['on', 'idle', 'playing', 'paused', 'buffering'])
 
 export interface TelevisionBuild {
   readonly handle: BuilderHandle
@@ -113,6 +115,8 @@ export async function buildTelevision(
   // ── inputs ────────────────────────────────────────────────────────────
   const plan = planInputs(status === null ? [] : inputSourcesOf(status), persistence?.settings)
   let settings: TelevisionSettings = plan.settings
+  /** The inputs on the accessory: grows when a source appears after the build. */
+  const published: PlannedInput[] = []
   let saving: Promise<void> = Promise.resolve()
   const persist = (next: TelevisionSettings): void => {
     settings = next
@@ -124,9 +128,14 @@ export async function buildTelevision(
         })
       })
   }
-  if (plan.changed) persist(plan.settings)
+  if (plan.changed) {
+    persist(plan.settings)
+    // Landed before the build returns: the entry's owner reads it right after.
+    await saving
+  }
 
-  for (const input of plan.inputs) {
+  const addInput = (input: PlannedInput): void => {
+    published.push(input)
     const service = accessory.addService(
       Service.InputSource,
       hapServiceName([input.name], `Input ${input.identifier}`),
@@ -161,17 +170,35 @@ export async function buildTelevision(
       })
     tv.addLinkedService(service)
   }
+  for (const input of plan.inputs) addInput(input)
+
+  /**
+   * A source the player gains (or one first read after a failed first status) becomes an input in
+   * place: HAP accepts a service added to a live accessory. A source that goes away keeps its
+   * service until the next rebuild, and its identifier is never handed to another.
+   */
+  const syncInputs = (next: MediaPlayerStatus): void => {
+    const fresh = planInputs(inputSourcesOf(next), settings)
+    const known = new Set(published.map((input) => input.name))
+    const added = fresh.inputs.filter((input) => !known.has(input.name))
+    if (added.length === 0) return
+    for (const input of added) addInput(input)
+    persist(fresh.settings)
+    log.info('export-hap: television gained inputs', {
+      meta: { added: added.map((input) => input.name) },
+    })
+  }
 
   const identifierOf = (source: string): number | null =>
-    plan.inputs.find((input) => input.name === source)?.identifier ?? null
-  const first = plan.inputs[0]
+    published.find((input) => input.name === source)?.identifier ?? null
+  const first = published[0]
   tv.setCharacteristic(
     Characteristic.ActiveIdentifier,
     (status === null ? null : identifierOf(status.source)) ?? first?.identifier ?? 0,
   )
   tv.getCharacteristic(Characteristic.ActiveIdentifier).onSet(
     async (value: CharacteristicValue, _context, connection) => {
-      const target = plan.inputs.find((input) => input.identifier === value)
+      const target = published.find((input) => input.identifier === value)
       if (target === undefined || player?.selectSource === undefined) {
         log.warn('export-hap: television input not selectable — REFUSED', {
           meta: { identifier: value },
@@ -195,6 +222,22 @@ export async function buildTelevision(
   const powerIsReading = (): boolean =>
     hasPower && status !== null && !status.assumedFields.includes('state')
   tv.setCharacteristic(Characteristic.Active, Characteristic.Active.ACTIVE)
+  /**
+   * The power control is OFFERED only while the power state is a reading: without write permission
+   * the Home app shows no power switch at all. The refusal in the handler below is the fallback.
+   */
+  let powerOffered: boolean | null = null
+  const offerPower = (): void => {
+    const offered = powerIsReading()
+    if (offered === powerOffered) return
+    powerOffered = offered
+    tv.getCharacteristic(Characteristic.Active).setProps({
+      perms: offered
+        ? [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.NOTIFY]
+        : [Perms.PAIRED_READ, Perms.NOTIFY],
+    })
+  }
+  offerPower()
   tv.getCharacteristic(Characteristic.Active).onSet(
     async (value: CharacteristicValue, _context, connection) => {
       if (!powerIsReading()) {
@@ -320,11 +363,14 @@ export async function buildTelevision(
   // ── state ─────────────────────────────────────────────────────────────
   const apply = (next: MediaPlayerStatus): void => {
     status = next
+    syncInputs(next)
+    offerPower()
     if (powerIsReading()) {
-      tv.updateCharacteristic(
-        Characteristic.Active,
-        OFF_STATES.has(next.state) ? Characteristic.Active.INACTIVE : Characteristic.Active.ACTIVE,
-      )
+      if (OFF_STATES.has(next.state)) {
+        tv.updateCharacteristic(Characteristic.Active, Characteristic.Active.INACTIVE)
+      } else if (ON_STATES.has(next.state)) {
+        tv.updateCharacteristic(Characteristic.Active, Characteristic.Active.ACTIVE)
+      }
     }
     const active = identifierOf(next.source)
     if (active !== null) tv.updateCharacteristic(Characteristic.ActiveIdentifier, active)
@@ -342,7 +388,7 @@ export async function buildTelevision(
 
   log.info('export-hap: built television', {
     meta: {
-      inputs: plan.inputs.length,
+      inputs: published.length,
       power: powerIsReading(),
       speaker: speaker !== null,
       menu: keysAtBuild.includes('menu'),
@@ -351,7 +397,7 @@ export async function buildTelevision(
   })
 
   return {
-    inputs: plan.inputs,
+    inputs: published,
     handle: {
       async dispose(): Promise<void> {
         try {

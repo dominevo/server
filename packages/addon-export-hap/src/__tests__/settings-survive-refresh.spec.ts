@@ -60,7 +60,7 @@ describe('the refresh after a settings change', () => {
    * the object handed to it or the previous value silently wins.
    */
   it('seeds the rebuilt entry before carrying anything forward', () => {
-    const expose = SOURCE.slice(SOURCE.indexOf('private async exposeDevice'))
+    const expose = SOURCE.slice(SOURCE.indexOf('protected async exposeDevice'))
     const seedAt = expose.indexOf('settings === undefined ? rebuilt : { ...rebuilt, settings }')
     const carryAt = expose.indexOf('carryForward(')
     expect(

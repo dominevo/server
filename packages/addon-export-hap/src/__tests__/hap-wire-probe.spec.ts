@@ -11,6 +11,7 @@ import {
 } from '@homebridge/hap-nodejs'
 import type { IScopedLogger, LogExtras, LogTags } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { boundaryFake } from './boundary-fake.js'
 import { buildHapWireProbe } from '../mappers/builders/hap-wire-probe.js'
 import type { BuilderContext } from '../mappers/types.js'
 
@@ -38,12 +39,11 @@ function setup() {
   const lines: Line[] = []
   const accessory = new Accessory('Front door', 'a3c9c3c0-0000-4000-8000-000000000615')
   const streaming = accessory.addService(Service.CameraRTPStreamManagement, 'stream', 'classic')
-  // Documented type boundary: the probe reads only these three members of the builder context.
-  const bctx = {
+  const bctx = boundaryFake<BuilderContext>({
     accessory,
     numericDeviceId: 615,
     ctx: { logger: logger(lines) },
-  } as unknown as BuilderContext
+  })
   return { lines, accessory, streaming, bctx }
 }
 
@@ -94,12 +94,11 @@ describe('hap wire probe', () => {
     const lines: Line[] = []
     const accessory = new Accessory('Salotto', 'a3c9c3c0-0000-4000-8000-000000000077')
     const tv = accessory.addService(Service.Television, 'Salotto', 'television')
-    // Documented type boundary: the probe reads only these three members of the builder context.
-    const bctx = {
+    const bctx = boundaryFake<BuilderContext>({
       accessory,
       numericDeviceId: 77,
       ctx: { logger: logger(lines) },
-    } as unknown as BuilderContext
+    })
     buildHapWireProbe(bctx, accessory)
 
     tv.getCharacteristic(Characteristic.RemoteKey).updateValue(Characteristic.RemoteKey.ARROW_UP)
