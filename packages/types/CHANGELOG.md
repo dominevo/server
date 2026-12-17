@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The stream-broker capability gains offerJpegRelay (a node offers its JPEG picture of a camera to the hub as a node stream)
 - A data plane can declare deviceGate 'live-media': the hub then serves it only to callers a WebRTC live view would serve, per camera and per request.
 - Watch live-image protocol (session, frame, refusal wire) exported from the client entry; the getJpegLiveGrant method and its schemas are removed
+- Device tiles: ifChangedSince is an opaque revision string, a linked action's tile is stamped with its link record
 
 ## [0.1.98] - 2026-12-16
 

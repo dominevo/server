@@ -342,6 +342,19 @@ describe('hero-layout tiles (planning#1282)', () => {
     expect(reads).toBe(0)
   })
 
+  it('a linked action is stamped with its link record, not with the read', async () => {
+    const items = [
+      {
+        deviceId: 10,
+        ref: { kind: 'action' as const, actionId: 'a-light' },
+        authority: 10,
+        action: { name: 'Lights', needsInput: false, at: 4242 },
+      },
+    ]
+    const [tile] = await service({}).getTiles({ items, locale: 'en' })
+    expect(tile?.at).toBe(4242)
+  })
+
   it('an action request without its name is no tile', async () => {
     const [tile] = await service({}).getTiles({
       items: [{ deviceId: 10, ref: { kind: 'action', actionId: 'a' }, authority: 10 }],

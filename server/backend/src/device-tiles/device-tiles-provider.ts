@@ -21,6 +21,7 @@
  * Every refusal is typed and logged with the device's `deviceId`. A read that fails is
  * `unavailable` or an absent tile, never an empty answer (D315).
  */
+import { createHash } from 'node:crypto'
 import {
   IconKeySchema,
   kebabToCamel,
@@ -90,15 +91,40 @@ function iconOverrideOf(icon: string | undefined): IconKey | undefined {
   return parsed.success ? parsed.data : undefined
 }
 
-function newestAt(tiles: readonly (DeviceTile | null)[]): number {
-  return tiles.reduce((at, t) => (t === null ? at : Math.max(at, t.at)), 0)
+const refKey = (ref: TileRef): string =>
+  ref.kind === 'action' ? `a:${ref.actionId}` : `d:${ref.deviceId}`
+
+/**
+ * The change token of an answer: a hash over what the answer SAYS, so any change a client
+ * would draw differently changes it, and an unchanged one never does. The ordered refs (a tile
+ * unlinked, hidden or lost to the caller leaves the list), the locale, and per tile its last
+ * state change, name, primary, and notification flags. A tile that is absent is its own mark.
+ */
+export function revisionOf(locale: Locale, tiles: readonly (DeviceTile | null)[]): string {
+  const rows = tiles.map((t) =>
+    t === null
+      ? null
+      : [
+          refKey(t.ref),
+          t.at,
+          t.name,
+          t.state,
+          t.primary?.id ?? null,
+          t.primaryGated,
+          t.notification?.shown ?? null,
+          t.notification?.byDefault ?? null,
+        ],
+  )
+  return createHash('sha1')
+    .update(JSON.stringify([locale, rows]))
+    .digest('base64url')
 }
 
 type RunInput = Parameters<IDeviceTilesProvider['run']>[0]
 
 export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesProvider {
   const linked = createLinkedSet(deps, tileShownByDefault)
-  const { actions, log, shownDevices, hiddenActionIds, deviceManager } = linked
+  const { actions, log, shownDevices, deviceManager } = linked
 
   const hero = (): HeroTilesPort => {
     const port = deps.heroLayout()
@@ -116,14 +142,72 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   const mayView = (subject: LinkedSubject, userId: string, deviceId: number): boolean =>
     linked.mayView(subject, userId, deviceId, VIEW_PATH)
 
-  /** The tiles the hero answers for `items`, in order; an unreadable one is `null` (the hero logged it). */
+  /**
+   * The devices of `items` this subject may NOT actuate: the model's own primary call is
+   * judged by `mayRun`, the same check `run` applies. A call that cannot be resolved here
+   * (it needs a value) leaves the device drawn as able; `run` still refuses it.
+   */
+  const deniedDevices = async (
+    items: readonly TileRequest[],
+    tiles: readonly (DeviceTile | null)[],
+    subject: LinkedSubject,
+    locale: Locale,
+  ): Promise<ReadonlySet<number>> => {
+    const denied = new Set<number>()
+    if (subject.isAdmin) return denied
+    await Promise.all(
+      items.map(async (item, i) => {
+        const tile = tiles[i]
+        if (item.ref.kind !== 'device' || !tile?.primary || tile.primary.local) return
+        try {
+          const resolved = await hero().resolveTileCall({
+            deviceId: item.deviceId,
+            action: tile.primary.id,
+            locale,
+          })
+          if (resolved.status !== 'ok') return
+          const path = `${kebabToCamel(resolved.call.cap)}.${resolved.call.method}`
+          if (!linked.mayRun(subject, item.deviceId, path)) denied.add(item.deviceId)
+        } catch (err) {
+          log('warn', item.deviceId, 'the primary call could not be judged — drawn as able', {
+            error: errorText(err),
+          })
+        }
+      }),
+    )
+    return denied
+  }
+
+  /**
+   * The tiles the hero answers for `items`, in order; an unreadable one is `null` (the hero
+   * logged it). A device the subject may not actuate is read again with `canActuate: false`,
+   * so a view-only caller is not drawn a control `run` would refuse.
+   */
   const tilesOf = async (
     items: readonly TileRequest[],
     locale: Locale | undefined,
-  ): Promise<(DeviceTile | null)[]> =>
-    items.length === 0
-      ? []
-      : hero().getTiles({ items: [...items], locale: locale ?? DEFAULT_LOCALE })
+    subject: LinkedSubject | null,
+  ): Promise<(DeviceTile | null)[]> => {
+    if (items.length === 0) return []
+    const lang = locale ?? DEFAULT_LOCALE
+    const read = await hero().getTiles({ items: [...items], locale: lang })
+    const denied =
+      subject === null ? new Set<number>() : await deniedDevices(items, read, subject, lang)
+    if (denied.size === 0) return read
+    const redo = items
+      .map((item, i) => ({ item, i }))
+      .filter(({ item }) => denied.has(item.deviceId))
+    const gated = await hero().getTiles({
+      items: redo.map(({ item }) => item),
+      canActuate: false,
+      locale: lang,
+    })
+    const out = [...read]
+    redo.forEach(({ i }, k) => {
+      out[i] = gated[k] ?? null
+    })
+    return out
+  }
 
   /** The operator's own icon of a device, when one was picked; a failed read is no override. */
   const iconOverrideFor = async (deviceId: number): Promise<IconKey | undefined> => {
@@ -135,6 +219,27 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         error: errorText(err),
       })
       return undefined
+    }
+  }
+
+  /**
+   * The hidden-in-notification ids and the stamp of a camera's link record (what a linked
+   * action's tile is stamped with, so it reads the same until the links change). Strict, a
+   * failed read throws; otherwise it is logged: none hidden.
+   */
+  const linkRecord = async (
+    cameraId: number,
+    strict: boolean,
+  ): Promise<{ readonly hidden: ReadonlySet<string>; readonly stamp: number | undefined }> => {
+    try {
+      const links = await actions().getLinks({ deviceId: cameraId })
+      return { hidden: new Set(links.notificationHiddenActionIds ?? []), stamp: links.updatedAt }
+    } catch (err) {
+      if (strict) throw err
+      log('warn', cameraId, 'the link record could not be read — none hidden, no stamp', {
+        error: errorText(err),
+      })
+      return { hidden: new Set(), stamp: undefined }
     }
   }
 
@@ -161,15 +266,13 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         ...(iconOverride === undefined ? {} : { iconOverride }),
       }
     })
-    const read = await tilesOf(items, input.locale)
+    const read = await tilesOf(items, input.locale, subject)
     const byId = new Map<number, DeviceTile | null>()
     visible.forEach((id, i) => byId.set(id, read[i] ?? null))
     const tiles = input.deviceIds.map((id) => byId.get(id) ?? null)
-    const at = newestAt(tiles)
-    if (input.ifChangedSince !== undefined && at <= input.ifChangedSince) {
-      return { unchanged: true }
-    }
-    return { unchanged: false, tiles, at }
+    const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles)
+    if (input.ifChangedSince === revision) return { unchanged: true }
+    return { unchanged: false, tiles, revision }
   }
 
   const getCameraTiles: IDeviceTilesProvider['getCameraTiles'] = async (input) => {
@@ -179,10 +282,14 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     let linkedActions: readonly LinkedActionInfo[]
     let hiddenActions: ReadonlySet<string>
     let visible: readonly ShownDevice[]
+    let subject: LinkedSubject
+    let linkStamp: number | undefined
     try {
-      const subject = await requireSubject(userId)
+      subject = await requireSubject(userId)
       linkedActions = await actions().listForCamera({ deviceId: cameraId })
-      hiddenActions = await hiddenActionIds(cameraId, includeHidden)
+      const links = await linkRecord(cameraId, includeHidden)
+      hiddenActions = links.hidden
+      linkStamp = links.stamp
       const { shown } = await shownDevices(cameraId, includeHidden)
       visible = shown.filter((d) => mayView(subject, userId, d.linked.deviceId))
     } catch (err) {
@@ -200,7 +307,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         deviceId: cameraId,
         ref: { kind: 'action', actionId: action.id },
         authority: cameraId,
-        action: { name: action.name, needsInput: (action.variables ?? []).length > 0 },
+        action: {
+          name: action.name,
+          needsInput: (action.variables ?? []).length > 0,
+          ...(linkStamp === undefined ? {} : { at: linkStamp }),
+        },
         ...(includeHidden ? { notification: { shown: !hidden, byDefault: true } } : {}),
       })
     }
@@ -214,18 +325,16 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         ...(includeHidden ? { notification: device.notification } : {}),
       })
     }
-    const read = await tilesOf(items, input.locale)
+    const read = await tilesOf(items, input.locale, subject)
     const tiles = read.filter((t): t is DeviceTile => t !== null)
-    const at = newestAt(tiles)
+    const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles)
     log('info', cameraId, 'camera tiles listed', {
       userId,
       asked: items.length,
       tiles: tiles.length,
     })
-    if (input.ifChangedSince !== undefined && at <= input.ifChangedSince) {
-      return { unchanged: true }
-    }
-    return { unchanged: false, tiles, at }
+    if (input.ifChangedSince === revision) return { unchanged: true }
+    return { unchanged: false, tiles, revision }
   }
 
   const listSections: IDeviceTilesProvider['listSections'] = async (input) => {
@@ -279,10 +388,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   const settled = async (
     request: TileRequest,
     locale: Locale | undefined,
+    subject: LinkedSubject | null,
   ): Promise<TileRunResult> => {
     let tile: DeviceTile | null = null
     try {
-      tile = (await tilesOf([request], locale))[0] ?? null
+      tile = (await tilesOf([request], locale, subject))[0] ?? null
     } catch (err) {
       log('warn', request.deviceId, 'the tile could not be read after the command', {
         error: errorText(err),
@@ -301,8 +411,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       return refuse(cameraId, 'stale', 'a linked action offers only run', { actionId })
     }
     let found: LinkedActionInfo | undefined
+    let stamp: number | undefined
     try {
-      const hidden = await hiddenActionIds(cameraId, false)
+      const record = await linkRecord(cameraId, false)
+      const hidden = record.hidden
+      stamp = record.stamp
       found = hidden.has(actionId)
         ? undefined
         : (await actions().listForCamera({ deviceId: cameraId })).find((a) => a.id === actionId)
@@ -350,9 +463,14 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         deviceId: cameraId,
         ref: { kind: 'action', actionId },
         authority: cameraId,
-        action: { name: found.name, needsInput: (found.variables ?? []).length > 0 },
+        action: {
+          name: found.name,
+          needsInput: (found.variables ?? []).length > 0,
+          ...(stamp === undefined ? {} : { at: stamp }),
+        },
       },
       input.locale,
+      null,
     )
   }
 
@@ -498,6 +616,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         ...(target.iconOverride === undefined ? {} : { iconOverride: target.iconOverride }),
       },
       input.locale,
+      subject,
     )
   }
 

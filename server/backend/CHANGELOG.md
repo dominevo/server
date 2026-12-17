@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The snapshot media plane answers only what live view would: the WebRTC live-view check runs on every request
 - Watch live pictures: a gated live-media plane is now also enforced on its WebSocket upgrade, with the same 404 and rate limit as HTTP
 - Phone push credentials keep the pictures of a notification under the gated live plane: their live-view reach is their owner's, checked on each request (a narrowed owner takes effect within 30 seconds), so no re-pair is needed
+- Device tiles: a read answers a revision token, so an unlinked, hidden or newly forbidden device or a language switch is never reported unchanged; a view-only caller is not drawn controls it cannot run
 
 ## [0.1.161] - 2026-12-16
 

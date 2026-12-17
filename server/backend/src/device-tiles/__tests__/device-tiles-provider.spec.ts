@@ -101,6 +101,15 @@ function world(opts: Opts = {}) {
   const ran: { cap: string; method: string; input: unknown }[] = []
   const actionRuns: { actionId: string; deviceId: number }[] = []
   const heroItems: TileRequest[][] = []
+  const heroActuate: (boolean | undefined)[] = []
+  // What a test changes between two reads of the same world.
+  const state = {
+    unlinked: new Set<number>(),
+    scopes: undefined as UserScope[] | undefined,
+    actionName: 'Lights',
+    stamp: 5,
+  }
+  let clock = 1000
   const logs: { message: string; tags: unknown }[] = []
   const infos: Record<number, ShownDeviceInfo> = {
     [LOCK]: { features: [], disabled: false, type: 'lock' },
@@ -134,7 +143,7 @@ function world(opts: Opts = {}) {
               link(HIDDEN, 'Secret'),
               link(OWNED_BY_OTHER, 'Bob lamp'),
               link(SENSOR, 'Sensor'),
-            ]
+            ].filter((l) => !state.unlinked.has(l.deviceId))
           : [link(STRANGER, 'Elsewhere')],
     }),
     getDevice: async ({ deviceId }) => infos[deviceId] ?? null,
@@ -189,19 +198,36 @@ function world(opts: Opts = {}) {
   }
   const actions: ActionsPort = {
     listForCamera: async ({ deviceId }) =>
-      deviceId === CAMERA ? [{ id: 'a-light', name: 'Lights' }] : [{ id: 'a-gate', name: 'Gate' }],
-    getLinks: async () => ({ notificationHiddenActionIds: [] }),
+      deviceId === CAMERA
+        ? [{ id: 'a-light', name: state.actionName }]
+        : [{ id: 'a-gate', name: 'Gate' }],
+    getLinks: async () => ({ notificationHiddenActionIds: [], updatedAt: state.stamp }),
     run: async ({ actionId, deviceId }) => {
       actionRuns.push({ actionId, deviceId })
       return { outcome: 'ran', runId: 'r1' }
     },
   }
   const hero: HeroTilesPort = {
-    getTiles: async ({ items }) => {
+    getTiles: async ({ items, canActuate }) => {
       heroItems.push([...items])
+      heroActuate.push(canActuate)
       return items.map((item) =>
         tileOf(item.ref, item.authority, {
-          at: opts.tileAt ?? 100,
+          // A device tile is stamped by its last state change; a linked action by what the
+          // request says, else by the read itself (what the real hero does without a stamp).
+          at: item.ref.kind === 'action' ? (item.action?.at ?? (clock += 1)) : (opts.tileAt ?? 100),
+          ...(item.ref.kind === 'device' && canActuate !== false
+            ? {
+                primary: {
+                  id: item.deviceId === LOCK ? 'unlock' : 'turnOn',
+                  label: { key: 'k', params: {}, text: 't' },
+                  confirm: null,
+                  needsInput: false,
+                  local: false,
+                },
+                secondary: [{ type: 'level' as const, value: 50, step: 10 }],
+              }
+            : { primaryGated: item.ref.kind === 'device' }),
           ...(item.deviceId === LOCK
             ? { kind: 'lock', role: 'lock', state: opts.lockState ?? 'locked', guarded: true }
             : {}),
@@ -249,11 +275,14 @@ function world(opts: Opts = {}) {
     subject: async () =>
       opts.subject === null
         ? null
-        : { username: 'alice', ...(opts.subject ?? { isAdmin: false, scopes: [SCOPE] }) },
+        : {
+            username: 'alice',
+            ...(opts.subject ?? { isAdmin: false, scopes: state.scopes ?? [SCOPE] }),
+          },
     lookup: OWNERSHIP,
     logger,
   })
-  return { provider, ran, actionRuns, heroItems, logs }
+  return { provider, ran, actionRuns, heroItems, heroActuate, logs, state }
 }
 
 const idsOf = (tiles: readonly DeviceTile[]): (number | string)[] =>
@@ -286,17 +315,124 @@ describe('getCameraTiles', () => {
     expect(r.tiles.every((t) => t.notification !== undefined)).toBe(true)
   })
 
-  it('answers unchanged when nothing is newer than the client has', async () => {
-    const { provider } = world({ tileAt: 100 })
-    expect(
-      await provider.getCameraTiles({ deviceId: CAMERA, ifChangedSince: 100, caller: CALLER }),
-    ).toEqual({ unchanged: true })
-    const newer = await provider.getCameraTiles({
-      deviceId: CAMERA,
-      ifChangedSince: 99,
-      caller: CALLER,
+  describe('the change token', () => {
+    const read = async (
+      provider: ReturnType<typeof world>['provider'],
+      over: { ifChangedSince?: string; locale?: 'en' | 'it' } = {},
+    ) => provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER, ...over })
+
+    it('answers unchanged only for the token it handed out', async () => {
+      const { provider } = world()
+      const first = await read(provider)
+      if (first.unchanged) throw new Error('expected tiles')
+      expect(await read(provider, { ifChangedSince: first.revision })).toEqual({ unchanged: true })
+      expect((await read(provider, { ifChangedSince: 'old' })).unchanged).toBe(false)
     })
-    expect(newer.unchanged).toBe(false)
+
+    it('a camera with a linked action is unchanged between two reads (a stable stamp)', async () => {
+      const { provider } = world()
+      const first = await read(provider)
+      if (first.unchanged) throw new Error('expected tiles')
+      expect(first.tiles.some((t) => t.ref.kind === 'action')).toBe(true)
+      expect((await read(provider, { ifChangedSince: first.revision })).unchanged).toBe(true)
+    })
+
+    it('an unlinked device changes it', async () => {
+      const { provider, state } = world()
+      const first = await read(provider)
+      if (first.unchanged) throw new Error('expected tiles')
+      state.unlinked.add(SWITCH)
+      const next = await read(provider, { ifChangedSince: first.revision })
+      if (next.unchanged) throw new Error('an unlinked device still reads unchanged')
+      expect(idsOf(next.tiles)).not.toContain(SWITCH)
+    })
+
+    it('a device whose view was lost changes it', async () => {
+      const { provider, state } = world()
+      const first = await read(provider)
+      if (first.unchanged) throw new Error('expected tiles')
+      state.scopes = [
+        {
+          type: 'grants',
+          items: [
+            { kind: 'device', deviceId: LOCK },
+            { kind: 'device', deviceId: CAMERA },
+          ],
+        },
+      ]
+      const next = await read(provider, { ifChangedSince: first.revision })
+      if (next.unchanged) throw new Error('a lost view still reads unchanged')
+      expect(idsOf(next.tiles)).not.toContain(SWITCH)
+    })
+
+    it('a locale switch changes it', async () => {
+      const { provider } = world()
+      const first = await read(provider, { locale: 'en' })
+      if (first.unchanged) throw new Error('expected tiles')
+      expect(
+        (await read(provider, { ifChangedSince: first.revision, locale: 'it' })).unchanged,
+      ).toBe(false)
+    })
+
+    it('a renamed linked action changes it', async () => {
+      const { provider, state } = world()
+      const first = await read(provider)
+      if (first.unchanged) throw new Error('expected tiles')
+      state.actionName = 'Porch lights'
+      state.stamp = 6
+      expect((await read(provider, { ifChangedSince: first.revision })).unchanged).toBe(false)
+    })
+
+    it('getTiles carries the same kind of token, and a lost view is a change', async () => {
+      const { provider, state } = world()
+      const first = await provider.getTiles({ deviceIds: [LOCK, SWITCH], caller: CALLER })
+      if (first.unchanged) throw new Error('expected tiles')
+      expect(
+        await provider.getTiles({
+          deviceIds: [LOCK, SWITCH],
+          ifChangedSince: first.revision,
+          caller: CALLER,
+        }),
+      ).toEqual({ unchanged: true })
+      state.scopes = [{ type: 'grants', items: [{ kind: 'device', deviceId: LOCK }] }]
+      const next = await provider.getTiles({
+        deviceIds: [LOCK, SWITCH],
+        ifChangedSince: first.revision,
+        caller: CALLER,
+      })
+      expect(next.unchanged).toBe(false)
+    })
+  })
+
+  describe('what the caller may run is not drawn', () => {
+    it('a view-only person is given tiles with a gated primary and no secondary', async () => {
+      const { provider, heroActuate } = world({
+        subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
+      })
+      const r = await provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })
+      if (r.unchanged) throw new Error('expected tiles')
+      const lock = r.tiles.find((t) => t.ref.kind === 'device' && t.ref.deviceId === LOCK)
+      expect(lock?.primary).toBeNull()
+      expect(lock?.primaryGated).toBe(true)
+      expect(lock?.secondary).toEqual([])
+      expect(heroActuate).toContain(false)
+    })
+
+    it('a person who may run is given the controls', async () => {
+      const { provider } = world()
+      const r = await provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })
+      if (r.unchanged) throw new Error('expected tiles')
+      const lock = r.tiles.find((t) => t.ref.kind === 'device' && t.ref.deviceId === LOCK)
+      expect(lock?.primary?.id).toBe('unlock')
+      expect(lock?.secondary.length).toBe(1)
+    })
+
+    it('getTiles gates the same way', async () => {
+      const { provider } = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
+      const r = await provider.getTiles({ deviceIds: [LOCK], caller: CALLER })
+      if (r.unchanged) throw new Error('expected tiles')
+      expect(r.tiles[0]?.primary).toBeNull()
+    })
   })
 
   it('a subject that is not an enabled user is refused, never an empty list', async () => {

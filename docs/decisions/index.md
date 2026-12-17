@@ -1164,9 +1164,8 @@ that rots.
 | D1184 | [A web client off the hub's origin opens an addon socket with a one-shot, route-bound ticket minted by an authenticated call](adr-1184-a-web-client-off-the-hub-origin-opens-an-addon-socket-with-a-one-shot-route-bound-ticket.md) | 💭 proposed | 2026-12-14 |
 | D1185 | [A dropped terminal socket detaches the shell; the hub holds it for a grace window and a re-attach replays its tail](adr-1185-a-dropped-terminal-socket-detaches-the-shell-and-the-hub-holds-it-for-a-grace-window.md) | 💭 proposed | 2026-12-14 |
 | D1186 | [A phone's native extensions use one device-bound token from the credential-token service](adr-1186-a-phones-native-extensions-use-one-device-bound-token.md) | ✅ accepted | 2026-12-16 |
-| D1186 | [A device tile is a projection of the hero model, and the hub rebuilds an action's call](adr-1186-device-tile-is-a-hero-projection.md) | ✅ accepted | 2026-12-17 |
 | D1187 | [An image an addon keeps is an immutable artifact with an id, read through ONE signed-in route and written only through its cap](adr-1187-an-image-an-addon-keeps-is-an-immutable-artifact-read-through-one-signed-in-route.md) | ✅ accepted | 2026-12-16 |
-| D1188 | [A live picture for a watch is a gated JPEG long-poll, and every live-media plane runs the WebRTC check per request](adr-1188-gated-jpeg-long-poll-live-media-plane.md) | ✅ accepted | 2026-12-17 |
+| D1189 | [A device tile is a projection of the hero model, and the hub rebuilds an action's call](adr-1189-device-tile-is-a-hero-projection.md) | ✅ accepted | 2026-12-17 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

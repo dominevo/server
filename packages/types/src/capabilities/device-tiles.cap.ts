@@ -43,19 +43,20 @@ export type TileRunRefusal = z.infer<typeof TileRunRefusalSchema>
 const DeviceIdSchema = z.number().int().nonnegative()
 
 /**
- * A read that may answer "nothing changed": a client sends the `at` it was last given as
- * `ifChangedSince` and is told `{ unchanged: true }` while no tile it would be given changed
- * after it. A tile added to or removed from a list by the operator's own edit is read again
- * by the client that made it.
+ * A read that may answer "nothing changed": a client sends the `revision` it was last given as
+ * `ifChangedSince` and is told `{ unchanged: true }` while it would be given the same answer.
+ * The revision is a token over what the answer says: the ordered refs, the locale, each tile's
+ * `at`, name, primary and notification flags. A tile unlinked, hidden, lost to the caller, or
+ * read in another locale therefore changes it.
  */
-export const TilesChangedSinceSchema = z.number().nonnegative().optional()
+export const TilesChangedSinceSchema = z.string().min(1).max(128).optional()
 
 export const DeviceTilesResultSchema = z.discriminatedUnion('unchanged', [
   z.object({
     unchanged: z.literal(false),
     tiles: z.array(DeviceTileSchema),
-    /** The newest `at` among the tiles: what the client sends back as `ifChangedSince`. */
-    at: z.number(),
+    /** What the client sends back as `ifChangedSince`. Opaque. */
+    revision: z.string(),
   }),
   z.object({ unchanged: z.literal(true) }),
 ])
@@ -66,7 +67,7 @@ export const DeviceTilesBatchResultSchema = z.discriminatedUnion('unchanged', [
   z.object({
     unchanged: z.literal(false),
     tiles: z.array(DeviceTileSchema.nullable()),
-    at: z.number(),
+    revision: z.string(),
   }),
   z.object({ unchanged: z.literal(true) }),
 ])

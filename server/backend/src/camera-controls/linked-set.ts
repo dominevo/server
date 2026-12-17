@@ -105,9 +105,11 @@ export interface LinkedActionInfo {
 export interface ActionsPort {
   listForCamera(input: { deviceId: number }): Promise<readonly LinkedActionInfo[]>
   /** In-process the cap's admin gate does not apply: the provider reads the hidden ids it needs. */
-  getLinks(input: {
-    deviceId: number
-  }): Promise<{ readonly notificationHiddenActionIds?: readonly string[] | undefined }>
+  getLinks(input: { deviceId: number }): Promise<{
+    readonly notificationHiddenActionIds?: readonly string[] | undefined
+    /** The stamp of the link record: it moves when the links do. */
+    readonly updatedAt?: number | undefined
+  }>
   run(input: { actionId: string; deviceId: number; caller: CapCaller }): Promise<{
     readonly outcome: string
     readonly runId: string

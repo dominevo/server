@@ -1,5 +1,5 @@
 ---
-id: D1186
+id: D1189
 title: A device tile is a projection of the hero model, and the hub rebuilds an action's call
 status: accepted
 date: 2026-12-17
@@ -37,8 +37,10 @@ A camera's linked action is a tile of its own (`ref.kind === 'action'`), run thr
 `actions.run` as the caller.
 
 Every text on the wire is `{ key, params, text }` rendered in the caller's `locale`
-(default `en`: the server holds no user language). `at` is the last state change, so
-`ifChangedSince` can answer `{ unchanged: true }`.
+(default `en`: the server holds no user language). `at` is the last state change (a linked action's is its link record's stamp). A read
+carries a `revision` token, a hash of the ordered refs, the locale and each tile's `at`, name,
+primary and notification flags; `ifChangedSince` is that token, so an unlink, a lost view or a
+locale switch is a change. A device the caller may not actuate is read with `canActuate: false`.
 
 ## Consequences
 

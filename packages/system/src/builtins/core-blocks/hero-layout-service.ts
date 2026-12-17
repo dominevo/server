@@ -219,7 +219,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
           name: item.action.name,
           needsInput: item.action.needsInput,
           cameraId: item.authority,
-          at: this.deps.now(),
+          at: item.action.at ?? this.deps.now(),
           ...(item.notification === undefined ? {} : { notification: item.notification }),
         }),
         this.deps.lookups(locale),
