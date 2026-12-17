@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**247 capabilities · 1821 methods.**
+**248 capabilities · 1824 methods.**
 
 ## Method index
 
@@ -1013,6 +1013,9 @@
 | `notificationBuckets.sendMessage` | mutation | protected | notification-buckets |
 | `notificationBuckets.history` | query | protected | notification-buckets |
 | `notificationBuckets.usableBy` | query | protected | notification-buckets |
+| `notificationGroups.post` | mutation | protected | notification-groups |
+| `notificationGroups.history` | query | protected | notification-groups |
+| `notificationGroups.presets` | query | protected | notification-groups |
 | `notificationOutput.listTargetKinds` | query | protected | notification-output |
 | `notificationOutput.discoverTargets` | query | admin | notification-output |
 | `notificationOutput.probeTargetConfig` | mutation | admin | notification-output |
@@ -4471,6 +4474,19 @@
 | sendMessage | `notificationBuckets.sendMessage` | mutation | protected | `{ id: string; message: BucketMessageSchema }` | `BucketSendSummarySchema` |
 | history | `notificationBuckets.history` | query | protected | `{ userId?: string; all?: boolean; since?: number; until?: number; limit?: number = 100 }` | `{ posts: BucketPostViewSchema[] }` |
 | usableBy | `notificationBuckets.usableBy` | query | protected | `{ userId?: string }` | `{ bucketIds: string[]; targetIds: string[] }` |
+
+### `notification-groups` → `notificationGroups.*`
+
+- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:33`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `INotificationGroupsProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| post | `notificationGroups.post` | mutation | protected | `NotificationGroupPostInputSchema` | `GroupSendSummarySchema` |
+| history | `notificationGroups.history` | query | protected | `NotificationGroupHistoryInputSchema` | `{ posts: GroupPostSchema[] }` |
+| presets | `notificationGroups.presets` | query | protected | `{}` | `{ presets: GroupLookPresetSchema[] }` |
 
 ### `notification-output` → `notificationOutput.*`
 
